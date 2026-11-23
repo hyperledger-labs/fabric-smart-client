@@ -39,6 +39,7 @@ func TestImagePins(t *testing.T) {
 
 	images := map[string]string{
 		"scv2.DefaultCommitterImage": scv2.DefaultCommitterImage,
+		"scv2.DefaultArmaImage":      scv2.DefaultArmaImage,
 		"otlp.JaegerTracing":         otlp.JaegerTracing,
 		"monitoring.PrometheusImg":   monitoring.PrometheusImg,
 		"monitoring.GrafanaImg":      monitoring.GrafanaImg,

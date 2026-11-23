@@ -74,3 +74,19 @@ func TestAllCommitters(t *testing.T) {
 		require.Equal(t, map[string]string{"SC_VC_LOGGING_LOGSPEC": "debug"}, topo.CommitterEnvVars)
 	})
 }
+
+func TestArmaOrdererOptions(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a topology runs the mock orderer unless asked for Arma", func(t *testing.T) {
+		t.Parallel()
+		require.False(t, NewDefaultTopology().ArmaOrderer)
+	})
+
+	t.Run("the image option turns the Arma orderer on", func(t *testing.T) {
+		t.Parallel()
+		topo := NewDefaultTopology().WithArmaImage("img:arma")
+		require.True(t, topo.ArmaOrderer)
+		require.Equal(t, "img:arma", topo.ArmaImage)
+	})
+}
