@@ -11,6 +11,7 @@ FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
 CHAGUAR_TOOLS_VERSION ?= v1.0.4
 CHAGUAR_COMMITTER_VERSION ?= 1.0.8
+CHAGUAR_ORDERER_VERSION ?= 1.0.12
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
@@ -120,8 +121,8 @@ generate-mocks: ## Delete all counterfeiter mock folders and regenerate them wit
 .PHONY: pull-images-fabric fabric-baseos fabric-ccenv
 pull-images-fabric: fabric-baseos fabric-ccenv ## Pull fabric images
 
-.PHONY: pull-images-chaguar chaguar-committer-test-node
-pull-images-chaguar: chaguar-committer-test-node ## Pull Chaguar images
+.PHONY: pull-images-chaguar chaguar-committer-test-node chaguar-orderer-test-node
+pull-images-chaguar: chaguar-committer-test-node chaguar-orderer-test-node ## Pull Chaguar images
 
 .PHONY: pull-images-monitoring explorer-db explorer prometheus grafana jaeger
 pull-images-monitoring: explorer-db explorer prometheus grafana jaeger ## Pull images for monitoring
@@ -142,6 +143,9 @@ fabric-ccenv:
 
 chaguar-committer-test-node:
 	docker pull ghcr.io/chaguar/committer-test-node:$(CHAGUAR_COMMITTER_VERSION)
+
+chaguar-orderer-test-node:
+	docker pull ghcr.io/chaguar/orderer-test-node:$(CHAGUAR_ORDERER_VERSION)
 
 explorer-db:
 	docker pull ghcr.io/hyperledger-labs/explorer-db:$(EXPLORER_VERSION)

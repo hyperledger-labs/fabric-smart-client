@@ -100,6 +100,8 @@ type Topology struct {
 	CommitterEnvVars map[string]string
 	Committers       []CommitterConfig
 	OrdererEnvVars   map[string]string
+	ArmaOrderer      bool
+	ArmaImage        string
 }
 
 // AddCommitter adds a committer for the organization org, with its own container, database
@@ -187,6 +189,21 @@ func (t *Topology) WithOrdererEnv(key, value string) *Topology {
 	}
 	t.OrdererEnvVars[key] = value
 	return t
+}
+
+// WithArmaOrderer replaces the mock ordering service with an Arma orderer, run in a
+// container of its own, with the four parties run_all.sh starts. The committers read
+// from it the way they read them from the mock orderer.
+func (t *Topology) WithArmaOrderer() *Topology {
+	t.ArmaOrderer = true
+	return t
+}
+
+// WithArmaImage sets the Docker image of the Arma orderer's container, over
+// scv2.DefaultArmaImage, and turns the Arma orderer on.
+func (t *Topology) WithArmaImage(image string) *Topology {
+	t.ArmaImage = image
+	return t.WithArmaOrderer()
 }
 
 // SetDefault marks this topology as the default network. Shadows the embedded
