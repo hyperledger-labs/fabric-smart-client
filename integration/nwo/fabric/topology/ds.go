@@ -62,6 +62,13 @@ type Consortium struct {
 type Consensus struct {
 	Type                        string `yaml:"type,omitempty"`
 	ChannelParticipationEnabled bool   `yaml:"channel_participation_enabled,omitempty"`
+	// ArmaSharedConfig is the path to the Arma shared configuration binary that
+	// armageddon createSharedConfigProto writes. configtxgen puts it in the config
+	// block as the consensus metadata, which is what every Arma node, committer and
+	// FSC node then boots from. Empty for a network that does not run Arma, including
+	// the fabric-x networks that set the arma consensus type but order through the
+	// mock service: configtxgen fails on a path that points at nothing.
+	ArmaSharedConfig string `yaml:"arma_shared_config,omitempty"`
 }
 
 // Channel associates a channel name with a configtxgen profile name.

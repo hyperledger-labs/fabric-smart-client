@@ -31,6 +31,9 @@ type configtx struct {
 	Profiles map[string]struct {
 		Orderer struct {
 			ConsenterMapping []consenter `yaml:"ConsenterMapping"`
+			Arma             *struct {
+				Path string `yaml:"Path"`
+			} `yaml:"Arma"`
 		} `yaml:"Orderer"`
 	} `yaml:"Profiles"`
 }
@@ -61,8 +64,9 @@ func testClusterPort(i int) uint16 { return uint16(testClusterPortBase + i) }
 // generateConfigTx renders configtx.yaml for a network of testOrdererCount
 // orderers, each with its own host and its own ports, and returns the parsed
 // result. profileOrderers controls the order in which the profile references
-// them, which need not match the network-wide order.
-func generateConfigTx(t *testing.T, consensusType string, profileOrderers []string) configtx {
+// them, which need not match the network-wide order. opts change the topology
+// before it is rendered.
+func generateConfigTx(t *testing.T, consensusType string, profileOrderers []string, opts ...func(*topology.Topology)) configtx {
 	t.Helper()
 	gomega.RegisterTestingT(t)
 
@@ -92,6 +96,10 @@ func generateConfigTx(t *testing.T, consensusType string, profileOrderers []stri
 			Name:     "OrgsChannel",
 			Orderers: profileOrderers,
 		}},
+	}
+
+	for _, opt := range opts {
+		opt(topo)
 	}
 
 	n := New(nwocontext.New(t.TempDir(), 0, nil), topo, nil, nil, "test-network")
@@ -189,4 +197,28 @@ func TestConfigTxBFTConsenterMapping(t *testing.T) { //nolint:paralleltest // go
 		require.Equal(t, "OrdererMSP", c.MSPID)
 		require.Contains(t, c.Identity, fmt.Sprintf("orderer%d.example.com-cert.pem", i+1))
 	}
+}
+
+// TestConfigTxArmaSharedConfig checks that the Arma shared configuration binary
+// reaches the profile, so configtxgen puts it in the config block as the
+// consensus metadata every Arma node boots from.
+func TestConfigTxArmaSharedConfig(t *testing.T) { //nolint:paralleltest // gomega.RegisterTestingT is process-wide
+	conf := generateConfigTx(t, "arma", allOrderers(), func(topo *topology.Topology) {
+		topo.Consensus.ArmaSharedConfig = "/network/arma.pb.bin"
+	})
+
+	profile, ok := conf.Profiles["OrgsChannel"]
+	require.True(t, ok)
+	require.NotNil(t, profile.Orderer.Arma, "the profile must carry the shared configuration")
+	require.Equal(t, "/network/arma.pb.bin", profile.Orderer.Arma.Path)
+}
+
+// TestConfigTxArmaWithoutSharedConfig checks that a network which does not run
+// Arma gets no Arma section at all. The fabric-x networks that order through the
+// mock service also set the arma consensus type, and configtxgen fails on a path
+// that points at nothing.
+func TestConfigTxArmaWithoutSharedConfig(t *testing.T) { //nolint:paralleltest // gomega.RegisterTestingT is process-wide
+	profile, ok := generateConfigTx(t, "arma", allOrderers()).Profiles["OrgsChannel"]
+	require.True(t, ok)
+	require.Nil(t, profile.Orderer.Arma)
 }

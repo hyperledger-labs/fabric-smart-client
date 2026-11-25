@@ -213,6 +213,10 @@ Profiles:{{ range .Profiles }}
         Identity: {{ $w.OrdererSignCert . }}
         {{- end }}{{- end }}
       {{- end }}
+      {{- with $w.Consensus.ArmaSharedConfig }}
+      Arma:
+        Path: {{ . }}
+      {{- end }}
       Organizations:{{ range $w.OrgsForOrderers .Orderers }}
       - *{{ .MSPID }}
       {{- end }}
