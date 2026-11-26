@@ -15,4 +15,6 @@ const (
 	AuctionPort = integration.ExamplesBasePort + integration.PortsPerSuite*iota
 	// TicketsPort is the port range of the ticket booking demo.
 	TicketsPort
+	// TlogPort is the port range of the transparency log demo.
+	TlogPort
 )

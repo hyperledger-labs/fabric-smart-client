@@ -329,6 +329,7 @@ INTEGRATION_TARGETS += fabricx-faultrecovery-rotation
 ## examples section: the demos of the examples module, see examples/README.md
 INTEGRATION_TARGETS += examples-auction
 INTEGRATION_TARGETS += examples-tickets
+INTEGRATION_TARGETS += examples-tlog
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
@@ -363,6 +364,8 @@ INTEGRATION_DIR_examples-auction = ../examples/auction
 EXAMPLE_NETWORK_examples-auction = fabricx
 INTEGRATION_DIR_examples-tickets = ../examples/tickets
 EXAMPLE_NETWORK_examples-tickets = fabricx
+INTEGRATION_DIR_examples-tlog = ../examples/tlog
+EXAMPLE_NETWORK_examples-tlog = fabricx
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter
