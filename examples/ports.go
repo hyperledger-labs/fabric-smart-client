@@ -1,0 +1,16 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package examples
+
+import "github.com/hyperledger-labs/fabric-smart-client/integration"
+
+// The port ranges of the demos, one integration.PortsPerSuite apart from
+// integration.ExamplesBasePort. A new demo appends its range.
+const (
+	// AuctionPort is the port range of the auction demo.
+	AuctionPort = integration.ExamplesBasePort + integration.PortsPerSuite*iota
+)
