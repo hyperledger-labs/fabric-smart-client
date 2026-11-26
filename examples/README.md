@@ -1,0 +1,32 @@
+# Examples
+
+This module holds FSC demos: applications that each walk through one use case
+built with FSC. A demo's dependencies stay in this module's `go.mod`, out of the
+root and `integration` modules and out of everything that depends on them.
+
+Each demo has a directory of its own. That directory holds the demo's
+integration suite and a `README.md` that walks through it; its subpackages hold
+the views, states and rules, with their unit tests. A demo's suite runs with
+`make examples-<name>`, which is short for its integration target,
+`make integration-tests-examples-<name>`, and `make unit-tests-examples` runs
+the unit tests of every demo.
+
+This module is never released or tagged: it `replace`s the root and
+`integration` modules with local paths, so it always builds against the
+checked-out tree, not a published version.
+
+## Adding a demo
+
+1. Put the demo in `examples/<name>/`, with its views, states and rules in
+   subpackages below it. `make unit-tests-examples` finds their tests by
+   itself.
+1. Add its port range to `examples/ports.go`.
+1. In the `Makefile`, add `examples-<name>` to `INTEGRATION_TARGETS`, set
+   `INTEGRATION_DIR_examples-<name> = ../examples/<name>`, and name the network
+   it runs on in `EXAMPLE_NETWORK_examples-<name>`: `fabricx` for Chaguar, or
+   nothing for a demo without a ledger. CI reads the network from there.
+1. List it below.
+
+## Demos
+
+No demo is in the module yet.

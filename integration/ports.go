@@ -48,6 +48,12 @@ const (
 	FabricXEndorsersPort
 )
 
+// ExamplesBasePort is the start of the port ranges of the demos in the examples
+// module. It lies above every range in the list above, which can grow by about
+// a hundred suites before reaching it. The demos number their ranges from it in
+// the examples module, so adding a demo does not change this module.
+const ExamplesBasePort TestPortRange = 15000
+
 // StartPortForNode On linux, the default ephemeral port range is 32768-60999 and can be
 // allocated by the system for the client side of TCP connections or when
 // programs explicitly request one. Given linux is our default CI system,

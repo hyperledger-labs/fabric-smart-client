@@ -63,6 +63,9 @@ jobs:
           - suite: extensions
             target: unit-tests-extensions
             coverage: true
+          # No coverage: the demos are examples to read, not framework code.
+          - suite: examples
+            target: unit-tests-examples
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
@@ -172,6 +175,12 @@ jobs:
       - name: Install ginkgo
         run: cd tools && go install github.com/onsi/ginkgo/v2/ginkgo
 
+      - name: Find the example's network
+        # An example's target does not name its network; the Makefile does.
+        id: example
+        if: startsWith(matrix.tests, 'examples-')
+        run: echo "network=$(make -s print-example-network-${{ matrix.tests }})" >> "$GITHUB_OUTPUT"
+
       - name: Set up Fabric
         if: startsWith(matrix.tests, 'fabric-')
         run: |
@@ -183,7 +192,7 @@ jobs:
         run: make -j4 pull-images-fabric
 
       - name: Set up Fabric-x
-        if: startsWith(matrix.tests, 'fabricx-') || matrix.tests == 'fabric-mixednets'
+        if: startsWith(matrix.tests, 'fabricx-') || matrix.tests == 'fabric-mixednets' || steps.example.outputs.network == 'fabricx'
         run: |
           make -j4 install-fabricx-tools pull-images-fabricx pull-images-database
 
