@@ -19,4 +19,6 @@ const (
 	TlogPort
 	// EVMIOUPort is the port range of the IOU example on EVM networks.
 	EVMIOUPort
+	// TradingPort is the port range of the trading demo.
+	TradingPort
 )
