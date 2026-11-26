@@ -17,4 +17,6 @@ const (
 	TicketsPort
 	// TlogPort is the port range of the transparency log demo.
 	TlogPort
+	// EVMIOUPort is the port range of the IOU example on EVM networks.
+	EVMIOUPort
 )
