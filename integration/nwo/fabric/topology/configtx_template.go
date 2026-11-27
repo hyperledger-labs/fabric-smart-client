@@ -199,11 +199,17 @@ Profiles:{{ range .Profiles }}
       ConsenterMapping:{{ range .Orderers }}{{ with $w.Orderer . }}
       {{- $arma := eq $w.Consensus.Type "arma" }}
       {{- $endpoint := . }}
-      {{- /* arma runs against the fabric-x committer container, which binds a single
-             ordering endpoint. Every logical consenter therefore shares the address
-             and TLS material of the network's first orderer -- the one the container
-             binds -- while keeping its own id and signing identity. */}}
-      {{- if $arma }}{{ $endpoint = index $.Orderers 0 }}{{ end }}
+      {{- /* An arma network that orders through the fabric-x committer container has a
+             single ordering endpoint, the one the container binds, so every logical
+             consenter shares the address and TLS material of the network's first
+             orderer while keeping its own id and signing identity.
+
+             An Arma orderer is different: each party runs its own consenter, and every
+             node validates the bootstrap block against the shared configuration at
+             startup, which requires each ConsenterMapping entry to match its own
+             party's consenter. Those networks therefore keep one endpoint per orderer.
+             ArmaSharedConfig tells them apart, as only an Arma network has one. */}}
+      {{- if and $arma (not $w.Consensus.ArmaSharedConfig) }}{{ $endpoint = index $.Orderers 0 }}{{ end }}
       - ID: {{ .Id }}
         Host: {{ $w.OrdererHost $endpoint }}
         Port: {{ if $arma }}{{ $w.OrdererPort $endpoint "Listen" }}{{ else }}{{ $w.OrdererPort $endpoint "Cluster" }}{{ end }}
