@@ -222,3 +222,24 @@ func TestConfigTxArmaWithoutSharedConfig(t *testing.T) { //nolint:paralleltest /
 	require.True(t, ok)
 	require.Nil(t, profile.Orderer.Arma)
 }
+
+// TestConfigTxArmaPerPartyConsenters checks that an Arma network gives every
+// consenter its own endpoint and TLS material. Each Arma node validates the
+// bootstrap block against the shared configuration at startup, and that check
+// requires a party's mapping entry to match that party's own consenter.
+func TestConfigTxArmaPerPartyConsenters(t *testing.T) { //nolint:paralleltest // gomega.RegisterTestingT is process-wide
+	conf := generateConfigTx(t, "arma", allOrderers(), func(topo *topology.Topology) {
+		topo.Consensus.ArmaSharedConfig = "/network/arma.pb.bin"
+	})
+
+	profile, ok := conf.Profiles["OrgsChannel"]
+	require.True(t, ok)
+	require.Len(t, profile.Orderer.ConsenterMapping, testOrdererCount)
+
+	for i, c := range profile.Orderer.ConsenterMapping {
+		require.Equal(t, i+1, c.ID)
+		require.Equal(t, testOrdererHost(i), c.Host, "each consenter must carry its own party's host")
+		require.Equal(t, int(testListenPort(i)), c.Port, "each consenter must carry its own party's port")
+		require.Contains(t, c.Identity, fmt.Sprintf("orderer%d.example.com-cert.pem", i+1))
+	}
+}
