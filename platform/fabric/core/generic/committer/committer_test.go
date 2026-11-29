@@ -1062,6 +1062,87 @@ func TestCommitEndorserTransactionSkipsTxCommittedByAnotherReplica(t *testing.T)
 	require.False(t, alreadyValid)
 }
 
+// replicaVault is a vault whose status turns Valid after the first read, as when
+// another replica sharing the vault commits the transaction in between. It maps
+// a read-write set when one is loaded or opened and unmaps it on CommitTX, as
+// the generic vault does.
+func replicaVault(commitErr error) (*fake.Vault, map[cdriver.TxID]bool) {
+	mapped := map[cdriver.TxID]bool{}
+	reads := 0
+	return &fake.Vault{
+		StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			reads++
+			if reads == 1 {
+				return fdriver.Unknown, "", nil
+			}
+			return fdriver.Valid, "", nil
+		},
+		NewRWSetFn: func(_ context.Context, txID cdriver.TxID) (fdriver.RWSet, error) {
+			mapped[txID] = true
+			return &fake.RWSet{}, nil
+		},
+		RWSExistsFn: func(_ context.Context, txID cdriver.TxID) bool { return mapped[txID] },
+		CommitTxFn: func(_ context.Context, txID cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum) error {
+			if commitErr != nil {
+				return commitErr
+			}
+			delete(mapped, txID)
+			return nil
+		},
+	}, mapped
+}
+
+// The vault reports the transaction Unknown, so Status loads its stored
+// envelope, and another replica commits it before CommitTX reads its status.
+// The skip releases the loaded read-write set.
+func TestCommitEndorserTransactionReleasesRWSetOfTxCommittedByAnotherReplica(t *testing.T) {
+	t.Parallel()
+	v, mapped := replicaVault(nil)
+	c := &Committer{
+		logger:          logger,
+		Vault:           v,
+		EnvelopeService: &fake.EnvelopeService{ExistsFn: func(context.Context, string) bool { return true }},
+		RWSetLoaderService: &fake.RWSetLoader{
+			GetFromEnvelopeFn: func(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				rws, err := v.NewRWSet(ctx, txID)
+				return rws, nil, err
+			},
+		},
+	}
+
+	alreadyValid, err := c.CommitEndorserTransaction(t.Context(), "tx1", 52, 0, &common.Envelope{}, &FinalityEvent{TxID: "tx1"})
+	require.NoError(t, err)
+	require.False(t, alreadyValid)
+	require.False(t, mapped["tx1"], "the read-write set of tx1 is still mapped")
+}
+
+// Another replica commits the config transaction after applyConfigCommit opened
+// its read-write set.
+func TestApplyConfigCommitReleasesRWSetOfTxCommittedByAnotherReplica(t *testing.T) {
+	t.Parallel()
+	v, mapped := replicaVault(nil)
+	c := &Committer{logger: logger, Vault: v, ChannelConfig: &fake.ChannelConfig{}}
+	// CommitConfig reads the status before applyConfigCommit
+	_, _, err := v.Status(t.Context(), "config1")
+	require.NoError(t, err)
+
+	require.NoError(t, c.applyConfigCommit(t.Context(), "config1", 3, 0, []byte("envelope")))
+	require.False(t, mapped["config1"], "the read-write set of config1 is still mapped")
+}
+
+// A failure to release the read-write set does not fail the commit: the
+// transaction is Valid.
+func TestCommitTXOfTxCommittedByAnotherReplicaIgnoresReleaseFailure(t *testing.T) {
+	t.Parallel()
+	v, mapped := replicaVault(stderrors.New("store-failed"))
+	mapped["tx1"] = true
+	c := &Committer{logger: logger, Vault: v}
+	_, _, err := v.Status(t.Context(), "tx1")
+	require.NoError(t, err)
+
+	require.NoError(t, c.CommitTX(t.Context(), "tx1", 52, 0, nil))
+}
+
 func TestCommitAdditionalBranches(t *testing.T) {
 	t.Parallel()
 

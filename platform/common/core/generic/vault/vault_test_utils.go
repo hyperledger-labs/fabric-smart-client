@@ -529,9 +529,11 @@ func TTestLateReplicaCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifacts
 	err = vb.CommitTX(ctx, "Y", 11, 0)
 	require.NoError(t, err)
 
-	// Replica A reaches block 10 late and commits X again.
+	// Replica A reaches block 10 late and commits X again, which releases its
+	// read-write set.
 	err = va.CommitTX(ctx, "X", 10, 0)
 	require.NoError(t, err)
+	require.False(t, va.RWSExists(ctx, "X"))
 
 	// K must keep Y's value and version.
 	vaultRead, err := ddb.GetState(ctx, ns, "K")
