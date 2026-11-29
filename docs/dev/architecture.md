@@ -17,12 +17,48 @@ BaseSDK → ViewSDK → FabricSDK → FabricXSDK → Application SDK
 ```
 
 A platform depends on the platforms below it, never on those built on it: no
-package under `platform/fabric/` imports `platform/fabricx/`, and a test in
-`platform/fabric/protos` checks it. Where Fabric code needs per-platform
-behavior, the platform built on it registers it. The transaction formats are an
-example: `platform/fabric/protos` defines the `TransactionEnvelope` and the
-Fabric format, and `platform/fabricx/protos` registers the Chaguar format with
-`RegisterTransactionFormat` in an `init` function.
+package under `platform/fabric/` imports `platform/fabricx/`. Where Fabric code
+needs per-platform behavior, the platform built on it registers it. The
+transaction formats are an example: `platform/fabric/protos` defines the
+`TransactionEnvelope` and the Fabric format, and `platform/fabricx/protos`
+registers the Chaguar format with `RegisterTransactionFormat` in an `init`
+function.
+
+## Module layout
+
+The root module is split into layers, lowest first:
+
+| Layer     | Directories                                    |
+| --------- | ---------------------------------------------- |
+| `pkg`     | `pkg/`, and `internal/` except the rows below  |
+| `common`  | `platform/common/`, `internal/common/`         |
+| `view`    | `platform/view/`, `internal/view/`             |
+| `fabric`  | `platform/fabric/`, `internal/fabric/`         |
+| `fabricx` | `platform/fabricx/`, `internal/fabricx/`       |
+| `node`    | `node/`, `internal/node/`, `scripts/`          |
+
+A package imports packages of its own layer and of the layers below it, never
+of a layer above; test files count. A package under `internal/` takes the layer
+of the path it mirrors, so `internal/fabric/core/x` is in the `fabric` layer.
+
+The public packages of the module are every package outside an `internal/`
+directory, except `main` packages and test helpers: packages with a `mock`,
+`mocks`, `fake` or `fakes` path element, or whose name ends in `test`. Each
+public package is part of the module's API, so a new package goes under
+`internal/` unless applications are meant to import it.
+
+The tests in `internal/layout` check both rules. `testdata/public.txt` lists the
+public packages, and `testdata/layering-exceptions.txt` lists the imports that
+break the layering today; that list only shrinks. After adding, moving or
+removing a package, or removing an import listed there, run:
+
+```bash
+go test ./internal/layout -update
+```
+
+It rewrites `public.txt`, so the change to the API shows in review, and drops
+the exceptions that no longer hold. It never adds an exception: a new import
+against the layering fails the test.
 
 ## The DI Install/Start pattern
 
