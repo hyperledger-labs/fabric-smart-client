@@ -6,8 +6,8 @@ specs that inject faults,
 [Fault-Recovery Tests](../dev/integration-tests/fault-recovery.md) first.
 
 - A new suite has `topology.go`, a `_suite_test.go` with
-  `var _ = AfterSuite(integration.CleanupBuildArtifacts)`, and a target in the
-  `Makefile`.
+  `var _ = AfterSuite(integration.CleanupBuildArtifacts)` and
+  `var _ = integration.ReportSpecProgress()`, and a target in the `Makefile`.
 - Label every `Describe` with the comm type it runs, and name every `It` after
   the behaviour it checks.
 - Code two suites use goes to `integration/fabric/common/` or

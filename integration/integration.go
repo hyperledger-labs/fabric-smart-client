@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/signal"
 	"path"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/onsi/ginkgo/v2"
+	"github.com/onsi/ginkgo/v2/types"
 	"github.com/onsi/gomega"
 	"github.com/onsi/gomega/gexec"
 	dto "github.com/prometheus/client_model/go"
@@ -291,6 +293,31 @@ func (i *Infrastructure) Stop() {
 // CleanupBuildArtifacts deletes the binaries built for the networks of the
 // process. Call it from the AfterSuite of every suite that starts a network.
 func CleanupBuildArtifacts() { common.CleanupBuildArtifacts() }
+
+// ReportSpecProgress prints a line to standard output when a spec starts and one
+// when it ends, with the spec's state and run time. A spec skipped before it
+// starts, by a filter or as pending, prints nothing; a spec that calls Skip
+// prints both lines. The lines bypass GinkgoWriter, so in a serial run they
+// appear while the suite runs, also for passing specs. A suite calls it once at
+// the top level:
+//
+//	var _ = integration.ReportSpecProgress()
+func ReportSpecProgress() bool {
+	// A Ginkgo process runs one spec at a time, so one flag is enough.
+	started := false
+	ginkgo.ReportBeforeEach(func(r ginkgo.SpecReport) {
+		started = !r.State.Is(types.SpecStateSkipped | types.SpecStatePending)
+		if started {
+			_, _ = fmt.Fprintf(os.Stdout, "\n>>> %s\n", r.FullText())
+		}
+	})
+	ginkgo.ReportAfterEach(func(r ginkgo.SpecReport) {
+		if started {
+			_, _ = fmt.Fprintf(os.Stdout, "<<< %s %s (%s)\n", r.State, r.FullText(), r.RunTime.Round(time.Second))
+		}
+	})
+	return true
+}
 
 func (*Infrastructure) Serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -22,6 +22,8 @@ func TestEndToEnd(t *testing.T) { //nolint:paralleltest
 
 var _ = AfterSuite(integration.CleanupBuildArtifacts)
 
+var _ = integration.ReportSpecProgress()
+
 func StartPort() int {
 	return integration.AssetTransferSecuredAgreementWithApprovers.StartPortForNode()
 }

@@ -78,6 +78,14 @@ started in `BeforeAll`, is reported with that node. With `-v`, Ginkgo streams it
 as the spec runs. A Postgres container's lines stop when a spec stops the
 container; nothing is forwarded after it restarts.
 
+Every suite also prints two lines of its own per spec, straight to standard
+output, so in a serial run they appear for passing specs too: `>>> <spec>` when
+the spec starts and `<<< <state> <spec> (<run time>)` when it ends. A spec
+filtered out by a label prints neither; a spec that calls `Skip` ends with
+`<<< skipped`. In CI, GitHub's timestamps on these lines show which spec a job
+is running and how long each spec took. The run time of the first spec of an
+`Ordered` container includes its `BeforeAll`, such as the network startup.
+
 ### Debug logs
 
 `CORE_LOGGING_SPEC` sets the logging spec of the test process and of every FSC
@@ -132,8 +140,8 @@ issue the same way.
 ## Stuck specs and timeouts
 
 Without `-v`, Ginkgo holds back a spec's output until the spec ends, so a hung
-spec would print nothing. Every target therefore runs with these defaults, in
-CI and locally:
+spec prints its `>>>` line and no `<<<` line. Every target therefore runs with
+these defaults, in CI and locally:
 
 - **Progress reports.** Once a spec node (`BeforeEach`, `It`, ...) has run for 5
   minutes, Ginkgo prints a progress report for it, and repeats it every minute.

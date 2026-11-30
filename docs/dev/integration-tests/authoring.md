@@ -16,8 +16,9 @@ and CI jobs relate and how to run them; tests that inject faults are covered in
 3. Implement the test logic in `<test-name>_test.go`; it passes the topology to
    `integration.Generate` or `integration.GenerateAt`.
 4. Add the Ginkgo suite entry point in `<test-name>_suite_test.go`, with
-   `var _ = AfterSuite(integration.CleanupBuildArtifacts)` and the suite's
-   `StartPort()` helper — see below.
+   `var _ = AfterSuite(integration.CleanupBuildArtifacts)`,
+   `var _ = integration.ReportSpecProgress()` (the spec start and end lines)
+   and the suite's `StartPort()` helper — see below.
 5. Register the target in the `Makefile` — see below.
 
 A suite directory holds only its own `_test.go` files plus code no other suite
