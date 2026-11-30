@@ -4,9 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package chat is a chat on FSC without a ledger: a server node keeps channels and fans
+// Package views holds the chat views: a server node keeps channels and fans
 // channel messages out to their members, and clients send each other direct messages.
-package chat
+package views
 
 // Op is an operation a client asks the server for.
 type Op string

@@ -16,13 +16,13 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/hyperledger-labs/fabric-smart-client/examples/chat"
+	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // Run shows the chat of user me until the user quits. It logs in first and logs out last.
-func Run(mgr *viewservice.Manager, inbox *chat.Inbox, me string) error {
+func Run(mgr *viewservice.Manager, inbox *views.Inbox, me string) error {
 	input := textinput.New()
 	input.Placeholder = "type a message or /join <channel>"
 	input.Focus()
@@ -33,7 +33,7 @@ func Run(mgr *viewservice.Manager, inbox *chat.Inbox, me string) error {
 
 type model struct {
 	mgr      *viewservice.Manager
-	inbox    *chat.Inbox
+	inbox    *views.Inbox
 	me, org  string
 	channels []string
 	current  string
@@ -46,15 +46,15 @@ type model struct {
 type (
 	lineMsg    string
 	errMsg     struct{ err error }
-	loginMsg   []chat.User
+	loginMsg   []views.User
 	joinedMsg  string
 	leftMsg    string
-	inboxMsg   []chat.Message
+	inboxMsg   []views.Message
 	logoutDone struct{}
 )
 
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(textinput.Blink, m.waitInbox(), m.request(chat.OpLogin, "", "", func(r *chat.Reply) tea.Msg { return loginMsg(r.Users) }))
+	return tea.Batch(textinput.Blink, m.waitInbox(), m.request(views.OpLogin, "", "", func(r *views.Reply) tea.Msg { return loginMsg(r.Users) }))
 }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -142,14 +142,14 @@ func (m *model) run(line string) tea.Cmd {
 		}
 		channel := m.current
 		echo := fmt.Sprintf("[#%s] %s: %s", channel, m.me, c.Text)
-		return m.request(chat.OpPost, channel, c.Text, func(r *chat.Reply) tea.Msg {
+		return m.request(views.OpPost, channel, c.Text, func(r *views.Reply) tea.Msg {
 			if len(r.Failed) > 0 {
 				return lineMsg(echo + "  (not delivered to " + strings.Join(r.Failed, ", ") + ")")
 			}
 			return lineMsg(echo)
 		})
 	case KindJoin:
-		return m.request(chat.OpJoin, c.Arg, "", func(*chat.Reply) tea.Msg { return joinedMsg(c.Arg) })
+		return m.request(views.OpJoin, c.Arg, "", func(*views.Reply) tea.Msg { return joinedMsg(c.Arg) })
 	case KindLeave:
 		channel := c.Arg
 		if channel == "" {
@@ -158,13 +158,13 @@ func (m *model) run(line string) tea.Cmd {
 		if channel == "" {
 			return msgCmd(lineMsg("! not in a channel"))
 		}
-		return m.request(chat.OpLeave, channel, "", func(*chat.Reply) tea.Msg { return leftMsg(channel) })
+		return m.request(views.OpLeave, channel, "", func(*views.Reply) tea.Msg { return leftMsg(channel) })
 	case KindMsg:
-		return m.call(&chat.DM{To: c.Arg, Text: c.Text}, func(any) tea.Msg {
+		return m.call(&views.DM{To: c.Arg, Text: c.Text}, func(any) tea.Msg {
 			return lineMsg(fmt.Sprintf("[dm to %s] %s: %s", c.Arg, m.me, c.Text))
 		})
 	case KindWho:
-		return m.request(chat.OpWho, "", "", func(r *chat.Reply) tea.Msg {
+		return m.request(views.OpWho, "", "", func(r *views.Reply) tea.Msg {
 			var users []string
 			for _, u := range r.Users {
 				users = append(users, fmt.Sprintf("%s (%s)", u.Name, u.Org))
@@ -177,17 +177,17 @@ func (m *model) run(line string) tea.Cmd {
 }
 
 // request sends a Request to the server in the background and turns the reply into a message.
-func (m *model) request(op chat.Op, channel, text string, done func(*chat.Reply) tea.Msg) tea.Cmd {
-	return m.call(&chat.Call{Op: op, Channel: channel, Text: text}, func(res any) tea.Msg {
-		reply, _ := res.(*chat.Reply)
+func (m *model) request(op views.Op, channel, text string, done func(*views.Reply) tea.Msg) tea.Cmd {
+	return m.call(&views.Call{Op: op, Channel: channel, Text: text}, func(res any) tea.Msg {
+		reply, _ := res.(*views.Reply)
 		if reply == nil {
-			reply = &chat.Reply{}
+			reply = &views.Reply{}
 		}
 		return done(reply)
 	})
 }
 
-// call runs v on the node in the background; errors become a line in the chat.
+// call runs v on the node in the background; errors become a line in the views.
 func (m *model) call(v view.View, done func(any) tea.Msg) tea.Cmd {
 	return func() tea.Msg {
 		res, err := m.mgr.InitiateView(context.Background(), v)
@@ -201,7 +201,7 @@ func (m *model) call(v view.View, done func(any) tea.Msg) tea.Cmd {
 // logout logs out and quits; it quits even when the server cannot be reached.
 func (m *model) logout() tea.Cmd {
 	return func() tea.Msg {
-		_, _ = m.mgr.InitiateView(context.Background(), &chat.Call{Op: chat.OpLogout})
+		_, _ = m.mgr.InitiateView(context.Background(), &views.Call{Op: views.OpLogout})
 		return logoutDone{}
 	}
 }

@@ -42,27 +42,28 @@ creates it when the first user joins.
 ## Talking to the server
 
 Every operation a client asks the server for (log in, log out, list who is
-online, join, leave, post) is one [`Request`](protocol.go): the client opens a
-session to the server, sends the request and waits for a `Reply`. The view
-that does this is `Call` in [`client.go`](client.go); its responder on the
-server is `Server` in [`server.go`](server.go).
+online, join, leave, post) is one [`Request`](views/protocol.go): the client
+opens a session to the server, sends the request and waits for a `Reply`. The
+view that does this is `Call` in [`client.go`](views/client.go); its responder
+on the server is `Server` in [`server.go`](views/server.go).
 
-The request carries no user name. The server reads the caller from the
-session, `Info().Caller`, which is the identity the transport authenticated,
-and looks up that identity in its endpoint resolvers to get the node's name and
-the domain of its organization (`whoIs` in `server.go`). A message from a node
-that the server has no resolver for never reaches the view.
+The request carries no user name. The server reads the caller from the session,
+`Info().Caller`, which is the identity the transport authenticated, and looks up
+that identity in its endpoint resolvers to get the node's name and the domain of
+its organization (`whoIs` in `views/server.go`). A message from a node that the
+server has no resolver for never reaches the view.
 
-The channel rules live in [`rooms.go`](rooms.go): who is online, who is in which
-channel, and who may join an organization's channel. They are plain Go with a
-single lock, and [`rooms_test.go`](rooms_test.go) tests them without a network.
+The channel rules live in [`rooms.go`](views/rooms.go): who is online, who is in
+which channel, and who may join an organization's channel. They are plain Go
+with a single lock, and [`rooms_test.go`](views/rooms_test.go) tests them
+without a network.
 
 ## Channel messages
 
 A post goes to the server, which checks that the sender is a member and then
 delivers the message to every other member at once, one short session each
-(`post` and `Push` in `server.go`). The `From` of the message is the name the
-server took from the session. If a member's node is down or does not answer
+(`post` and `Push` in `views/server.go`). The `From` of the message is the name
+the server took from the session. If a member's node is down or does not answer
 within ten seconds, the others still get the message on time and the sender is
 told who was missed.
 

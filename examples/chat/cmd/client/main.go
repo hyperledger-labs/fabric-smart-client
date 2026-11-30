@@ -15,8 +15,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hyperledger-labs/fabric-smart-client/examples/chat"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/tui"
+	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -37,7 +37,7 @@ func main() {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
-		return chat.RegisterClient(n, chat.NewInbox())
+		return views.RegisterClient(n, views.NewInbox())
 	})
 }
 
@@ -68,8 +68,8 @@ func runTUI() error {
 	if err := n.Start(context.Background()); err != nil {
 		return errors.Wrap(err, "failed starting node")
 	}
-	inbox := chat.NewInbox()
-	if err := chat.RegisterClient(n, inbox); err != nil {
+	inbox := views.NewInbox()
+	if err := views.RegisterClient(n, inbox); err != nil {
 		return err
 	}
 	mgr, err := viewservice.GetManager(n)

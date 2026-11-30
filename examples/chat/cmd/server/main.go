@@ -9,7 +9,7 @@ package main
 import (
 	"log"
 
-	"github.com/hyperledger-labs/fabric-smart-client/examples/chat"
+	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
@@ -21,6 +21,6 @@ func main() {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
-		return chat.RegisterServer(n)
+		return views.RegisterServer(n)
 	})
 }

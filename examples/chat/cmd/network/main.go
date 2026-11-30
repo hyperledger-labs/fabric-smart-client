@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 // Command network generates the configuration and crypto material of the chat network:
 //
-//	go run ./fsc/chat/cmd/network generate -p <dir>
+//	go run ./chat/cmd/network generate -p <dir>
 package main
 
 import (

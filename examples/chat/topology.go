@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 )
@@ -23,7 +24,7 @@ const pkg = "github.com/hyperledger-labs/fabric-smart-client/examples/chat"
 func Topology(commType fsc.P2PCommunicationType) []api.Topology {
 	topology := fsc.NewTopology()
 	topology.P2PCommunicationType = commType
-	topology.AddNodeByName(ServerName).
+	topology.AddNodeByName(views.ServerName).
 		SetExecutable(pkg + "/cmd/server").
 		AddOptions(fsc.WithOrganization("org1"))
 	for _, name := range slices.Sorted(maps.Keys(Users)) {
