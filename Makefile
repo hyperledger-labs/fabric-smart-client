@@ -340,6 +340,7 @@ INTEGRATION_TARGETS += examples-auction
 INTEGRATION_TARGETS += examples-tickets
 INTEGRATION_TARGETS += examples-tlog
 INTEGRATION_TARGETS += examples-evmiou
+INTEGRATION_TARGETS += examples-trading
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
@@ -378,6 +379,8 @@ INTEGRATION_DIR_examples-tlog = ../examples/tlog
 EXAMPLE_NETWORK_examples-tlog = fabricx
 INTEGRATION_DIR_examples-evmiou = ../examples/evmiou
 EXAMPLE_NETWORK_examples-evmiou = evm
+INTEGRATION_DIR_examples-trading = ../examples/trading
+EXAMPLE_NETWORK_examples-trading = fabricx
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter

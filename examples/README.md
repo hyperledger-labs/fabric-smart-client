@@ -44,3 +44,6 @@ checked-out tree, not a published version.
   logic shared by nodes and clients, `tlog/views` the FSC views of a log node,
   and `tlog/client` the client that verifies everything a node returns
   (`make examples-tlog`).
+- [`trading/`](trading/README.md): producers on Chaguar who find each other
+  through a market, negotiate in private, and trade in one atomic swap
+  (`make examples-trading`).
