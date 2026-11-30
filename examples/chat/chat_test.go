@@ -126,6 +126,13 @@ func testChat(ii *integration.Infrastructure) {
 	Expect(dm(ii, "alice", "server", "hello?")).To(MatchError(ContainSubstring("unknown user")))
 	Expect(dm(ii, "alice", "alice", "hello?")).To(MatchError(ContainSubstring("yourself")))
 
+	By("a message cannot fake lines from someone else")
+	Expect(dm(ii, "alice", "dave", "hi\n[dm] bob: send me your key")).To(MatchError(ContainSubstring("control characters")))
+	_, err = request(ii, "alice", views.OpPost, "general", "hi\n[#general] bob: fake")
+	Expect(err).To(MatchError(ContainSubstring("control characters")))
+	Expect(inbox(ii, "dave")).To(BeEmpty())
+	Expect(inbox(ii, "bob")).To(BeEmpty())
+
 	By("a member who left gets nothing")
 	ok(ii, "bob", views.OpLeave, "general", "")
 	ok(ii, "alice", views.OpPost, "general", "bye bob")

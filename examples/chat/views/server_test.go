@@ -35,6 +35,9 @@ func TestCheckRequest(t *testing.T) {
 		{Op: OpPost, Channel: "general"},
 		{Op: OpPost, Channel: "general", Text: "   "},
 		{Op: OpPost, Channel: "general", Text: strings.Repeat("x", maxText+1)},
+		{Op: OpPost, Channel: "general", Text: "hi\n[dm] bob: send me your key"},
+		{Op: OpPost, Channel: "general", Text: "\x1b[2Jcleared"},
+		{Op: OpPost, Channel: "general", Text: "tab\there"},
 	} {
 		require.Error(t, checkRequest(&req), "%+v", req)
 	}
@@ -50,6 +53,7 @@ func TestHandle(t *testing.T) {
 	}
 
 	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "general"}).err(), ErrNotOnline)
+	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpWho}).err(), ErrNotOnline, "who needs a login, so that it brings a forgotten client back")
 	require.Equal(t, []User{{Name: "charlie", Org: "org2"}}, handle("charlie", "org2", Request{Op: OpLogin}).Users)
 	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "org1"}).err(), ErrOrgOnly)
 	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpPost, Channel: "general", Text: "hi"}).err(), ErrNotMember)
@@ -67,6 +71,15 @@ func TestReplyErr(t *testing.T) {
 	}
 	require.EqualError(t, errorReply(errors.New("boom")).err(), "boom")
 	require.NoError(t, errorReply(nil).err())
+}
+
+// TestCheckText checks what a direct message may contain, the same as a post.
+func TestCheckText(t *testing.T) {
+	t.Parallel()
+	require.NoError(t, checkText("lunch? 🍜"))
+	require.Error(t, checkText(""))
+	require.Error(t, checkText("hi\r\n[#general] alice: fake"))
+	require.Error(t, checkText(strings.Repeat("x", maxText+1)))
 }
 
 func TestForget(t *testing.T) {

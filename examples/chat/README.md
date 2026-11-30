@@ -57,7 +57,9 @@ The server is in `org1` only because every node needs an organization; it gives
 Channels named after an organization, `org1` and `org2`, admit only that
 organization's members. Every other channel is open to every user; the server
 creates it when the first user joins. A channel name is 1 to 32 letters, digits
-or dashes, and a message is at most 4096 bytes.
+or dashes, and a message is at most 4096 bytes, with no control characters: a
+line break or a terminal escape code would let a sender print a line that looks
+like someone else's. A client checks a direct message the same way.
 
 ## Talking to the server
 
@@ -94,7 +96,9 @@ delivers the message to every other member at once, one short session each
 the server took from the session. A member whose node is down or does not
 confirm the message within ten seconds delays nobody else: the sender is told
 it did not confirm, and the server logs it out. A node that only hung may still
-show the message later, and its client logs in again with its next command.
+show the message later. Its client logs in again and rejoins its channels with
+its next request to the server: `/who`, a post, `/join` or `/leave`. A direct
+message doesn't go through the server, so it doesn't count.
 
 The client sends what the user types one request after the other, so the other
 members get one user's messages in the order they were typed. Messages from
@@ -138,7 +142,7 @@ deployment has to decide:
   up.
 - State. The server keeps who is online and the channels in memory, and nothing
   keeps old messages. After a server restart the clients log in again with
-  their next command.
+  their next request to the server.
 - Scale. A post opens one session per member. That suits a demo, not a channel
   with thousands of members.
 
@@ -186,7 +190,7 @@ Start from the root of the repository.
 
    Each client writes its logs to `client.log` in its node directory. A client
    started before the server shows a login error and logs in with its next
-   command.
+   request to the server.
 
 Then, for example:
 

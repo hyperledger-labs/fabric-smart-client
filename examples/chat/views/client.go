@@ -86,6 +86,9 @@ func (r *ReceiveDM) Call(ctx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkText(dm.Text); err != nil {
+		return nil, sendWithTimeout(ctx.Context(), js, errorReply(err))
+	}
 	r.inbox.Put(Message{From: from, Text: dm.Text})
 	return nil, sendWithTimeout(ctx.Context(), js, &Reply{})
 }

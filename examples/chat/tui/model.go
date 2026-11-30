@@ -217,8 +217,10 @@ func (m *model) request(op views.Op, channel, text string, done func(*views.Repl
 // knows the user, because it restarted or logged the user out after a missed message, the
 // worker logs in again, rejoins the channels and runs v once more.
 func (m *model) call(v view.View, done func(any) tea.Msg) tea.Cmd {
+	// The channels as they are when the line is typed: a /join still in the queue is not in
+	// them yet, which only matters to someone typing faster than the server answers.
 	channels := slices.Clone(m.channels)
-	m.jobs <- func(send func(tea.Msg)) {
+	j := func(send func(tea.Msg)) {
 		res, err := m.mgr.InitiateView(context.Background(), v)
 		if forgotten(err, v, channels) {
 			if rejoinErr := m.rejoin(channels); rejoinErr != nil {
@@ -234,7 +236,14 @@ func (m *model) call(v view.View, done func(any) tea.Msg) tea.Cmd {
 		}
 		send(done(res))
 	}
-	return nil
+	// Never block here: Update runs on the event loop, and the worker reports through that
+	// loop, so a blocked send would stop both, Ctrl-C included.
+	select {
+	case m.jobs <- j:
+		return nil
+	default:
+		return msgCmd(errMsg{errors.New("too many pending commands; wait for the server to answer")})
+	}
 }
 
 // forgotten reports whether err says the server no longer knows the user: not logged in,

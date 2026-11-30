@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
@@ -61,8 +62,8 @@ const maxText = 4096
 // channelName is what a channel may be called, after lowercasing.
 var channelName = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 
-// checkRequest refuses requests the server should not act on, whoever sends them: the
-// terminal client checks its input too, but any node in the network can send a Request.
+// checkRequest refuses requests the server should not act on. Any node in the network can
+// send a Request, not only the terminal client, so the server checks every one itself.
 func checkRequest(req *Request) error {
 	switch req.Op {
 	case OpJoin, OpLeave, OpPost:
@@ -71,12 +72,23 @@ func checkRequest(req *Request) error {
 		}
 	}
 	if req.Op == OpPost {
-		if strings.TrimSpace(req.Text) == "" {
-			return errors.New("nothing to post")
-		}
-		if len(req.Text) > maxText {
-			return errors.Errorf("a message is at most %d bytes", maxText)
-		}
+		return checkText(req.Text)
+	}
+	return nil
+}
+
+// checkText refuses a message that is empty, longer than maxText, or holds control
+// characters. A line break or a terminal escape code in a message would let its sender print
+// a line that looks like it came from someone else.
+func checkText(text string) error {
+	if strings.TrimSpace(text) == "" {
+		return errors.New("nothing to send")
+	}
+	if len(text) > maxText {
+		return errors.Errorf("a message is at most %d bytes", maxText)
+	}
+	if strings.ContainsFunc(text, unicode.IsControl) {
+		return errors.New("a message cannot contain control characters such as line breaks")
 	}
 	return nil
 }
@@ -92,7 +104,13 @@ func (s *Server) handle(ctx view.Context, name, org string, caller view.Identity
 		s.rooms.Logout(name)
 		return &Reply{}
 	case OpWho:
-		return &Reply{Users: s.rooms.Who()}
+		// who needs a login like the other operations, so that a client the server forgot
+		// learns it and logs in again.
+		users := s.rooms.Who()
+		if !slices.ContainsFunc(users, func(u User) bool { return u.Name == name }) {
+			return errorReply(ErrNotOnline)
+		}
+		return &Reply{Users: users}
 	case OpJoin:
 		return errorReply(s.rooms.Join(name, req.Channel))
 	case OpLeave:

@@ -88,6 +88,7 @@ func WithTLSReloadInterval(d time.Duration) nwonode.Option {
 
 // WithOrganization places the node in the organization name, which gets its own CA, MSP ID
 // name+"MSP" and domain name+".example.com". Nodes without it are in the organization fsc.
+// name must not contain a dot: nwo names a node's process <organization>.<node>.<replica>.
 func WithOrganization(name string) nwonode.Option {
 	return func(o *nwonode.Options) error {
 		o.Put(nwonode.OrganizationKey, name)
