@@ -78,13 +78,18 @@ started in `BeforeAll`, is reported with that node. With `-v`, Ginkgo streams it
 as the spec runs. A Postgres container's lines stop when a spec stops the
 container; nothing is forwarded after it restarts.
 
-Every suite also prints two lines of its own per spec, straight to standard
-output, so in a serial run they appear for passing specs too: `>>> <spec>` when
-the spec starts and `<<< <state> <spec> (<run time>)` when it ends. A spec
-filtered out by a label prints neither; a spec that calls `Skip` ends with
-`<<< skipped`. In CI, GitHub's timestamps on these lines show which spec a job
-is running and how long each spec took. The run time of the first spec of an
-`Ordered` container includes its `BeforeAll`, such as the network startup.
+Every suite that starts a network also prints two lines of its own per spec,
+straight to standard output, so in a serial run they appear for passing specs
+too: `>>> <spec>` when the spec starts and `<<< <state> <spec> (<run time>)`
+when it ends. A spec Ginkgo skips before it starts (a filter, a pending spec, or
+an earlier failure in its `Ordered` container) prints neither; a spec that calls
+`Skip` ends with `<<< skipped`. In CI, GitHub's timestamps on these lines show
+which spec a job is running and how long each spec took. In an `Ordered`
+container, the run time of the first spec includes its `BeforeAll`, such as the
+network startup, and the run time of the last spec includes its `AfterAll` and
+the cleanup `BeforeAll` registered, such as the network shutdown. Under
+`ginkgo -p`, Ginkgo captures each process's standard output, so the two lines
+arrive only after the spec ends, as a block of captured output.
 
 ### Debug logs
 
@@ -140,8 +145,9 @@ issue the same way.
 ## Stuck specs and timeouts
 
 Without `-v`, Ginkgo holds back a spec's output until the spec ends, so a hung
-spec prints its `>>>` line and no `<<<` line. Every target therefore runs with
-these defaults, in CI and locally:
+spec would show nothing of what it did. Its `>>>` line, without a `<<<` line,
+shows which spec hangs; to see where it hangs, every target runs with these
+defaults, in CI and locally:
 
 - **Progress reports.** Once a spec node (`BeforeEach`, `It`, ...) has run for 5
   minutes, Ginkgo prints a progress report for it, and repeats it every minute.

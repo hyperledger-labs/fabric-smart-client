@@ -295,9 +295,9 @@ func (i *Infrastructure) Stop() {
 func CleanupBuildArtifacts() { common.CleanupBuildArtifacts() }
 
 // ReportSpecProgress prints a line to standard output when a spec starts and one
-// when it ends, with the spec's state and run time. A spec skipped before it
-// starts, by a filter or as pending, prints nothing; a spec that calls Skip
-// prints both lines. The lines bypass GinkgoWriter, so in a serial run they
+// when it ends, with the spec's state and run time. A spec Ginkgo skips before
+// it starts (a filter, a pending spec, or an earlier failure in its Ordered
+// container) prints nothing; a spec that calls Skip prints both lines. The lines bypass GinkgoWriter, so in a serial run they
 // appear while the suite runs, also for passing specs. A suite calls it once at
 // the top level:
 //
