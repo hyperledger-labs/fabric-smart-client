@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"testing"
 
@@ -93,6 +95,8 @@ func TestEqualsHidesValues(t *testing.T) {
 			for _, v := range [][]byte{a, b, same} {
 				require.NotContains(t, msg, string(v))
 				require.NotContains(t, msg, fmt.Sprintf("%d", v), "nor as a byte list")
+				require.NotContains(t, msg, hex.EncodeToString(v), "nor in hex")
+				require.NotContains(t, msg, base64.StdEncoding.EncodeToString(v), "nor in base64")
 			}
 		})
 	}

@@ -121,36 +121,39 @@ func (i *Invoke) doQuery() ([]byte, error) {
 		return nil, err
 	}
 
-	// check all responses match
-	resp := responses[0]
-	if resp == nil {
-		return nil, errors.New("error during query: received nil proposal response")
+	if err := checkQueryResponses(responses); err != nil {
+		return nil, err
 	}
-	if resp.Endorsement == nil {
-		return nil, errors.Errorf("endorsement failure during query. endorsement is nil: [%v]", resp.Response)
-	}
-	if resp.Response == nil {
-		return nil, errors.Errorf("endorsement failure during query. response is nil: [%v]", resp.Endorsement)
-	}
-	for i := 1; i < len(responses); i++ {
-		if responses[i].Endorsement == nil {
-			return nil, errors.Errorf("endorsement failure during query. endorsement is nil: [%v]", resp.Response)
-		}
-		if responses[i].Response == nil {
-			return nil, errors.Errorf("endorsement failure during query. response is nil: [%v]", resp.Endorsement)
-		}
-		if !bytes.Equal(responses[i].Response.Payload, resp.Response.Payload) {
-			return nil, errors.New("endorsement failure during query. response payload does not match")
-		}
-		if responses[i].Response.Status != resp.Response.Status {
-			return nil, errors.New("endorsement failure during query. response status does not match")
-		}
-		if responses[i].Response.Message != resp.Response.Message {
-			return nil, errors.New("endorsement failure during query. response message does not match")
-		}
-	}
+	return responses[0].Response.Payload, nil
+}
 
-	return resp.Response.Payload, nil
+// checkQueryResponses returns an error unless there is at least one response,
+// every response is endorsed, and all agree on status, message and payload. The
+// error names a response by its index, never by its payload.
+func checkQueryResponses(responses []*pb.ProposalResponse) error {
+	if len(responses) == 0 {
+		return errors.New("endorsement failure during query: no responses")
+	}
+	for i, r := range responses {
+		switch {
+		case r == nil:
+			return errors.Errorf("endorsement failure during query: response [%d] is nil", i)
+		case r.Endorsement == nil:
+			return errors.Errorf("endorsement failure during query: response [%d] has no endorsement", i)
+		case r.Response == nil:
+			return errors.Errorf("endorsement failure during query: response [%d] has no response", i)
+		}
+		first := responses[0].Response
+		switch {
+		case !bytes.Equal(r.Response.Payload, first.Payload):
+			return errors.Errorf("endorsement failure during query: response [%d] payload does not match response [0]", i)
+		case r.Response.Status != first.Status:
+			return errors.Errorf("endorsement failure during query: response [%d] status does not match response [0]", i)
+		case r.Response.Message != first.Message:
+			return errors.Errorf("endorsement failure during query: response [%d] message does not match response [0]", i)
+		}
+	}
+	return nil
 }
 
 func (i *Invoke) Submit() (string, []byte, error) {
