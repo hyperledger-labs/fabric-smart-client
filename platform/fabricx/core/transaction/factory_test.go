@@ -30,7 +30,7 @@ func TestFactoryNewTransaction(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	creator := []byte("creator")
+	_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
 
 	tests := []struct {
 		name                 string
@@ -79,7 +79,9 @@ func TestFactoryNewTransaction(t *testing.T) {
 
 			fns := &mock.FabricNetworkService{}
 			fns.NameReturns(tc.networkName)
-			fns.ChannelReturns((*mock.Channel)(nil), tc.channelErr)
+			ch := &mock.Channel{}
+			ch.ChannelMembershipReturns(&mock.ChannelMembership{})
+			fns.ChannelReturns(ch, tc.channelErr)
 			factory := NewFactory(fns)
 
 			rawTx, err := factory.NewTransaction(ctx, tc.channelName, tc.nonce, creator, tc.txID, []byte("ignored request"))
@@ -124,4 +126,25 @@ func TestFactoryNewTransaction(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Without a txID, the factory derives one only for a creator, and fails if it cannot.
+func TestFactoryNewTransactionDerivesTxID(t *testing.T) {
+	t.Parallel()
+
+	membership := &mock.ChannelMembership{}
+	ch := &mock.Channel{}
+	ch.ChannelMembershipReturns(membership)
+	fns := &mock.FabricNetworkService{}
+	fns.ChannelReturns(ch, nil)
+	factory := NewFactory(fns)
+
+	tx, err := factory.NewTransaction(t.Context(), "ch", nil, nil, "", nil)
+	require.NoError(t, err)
+	require.Empty(t, tx.ID())
+
+	membership.IsIdemixMSPReturns(false, errors.New("no config"))
+	_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
+	_, err = factory.NewTransaction(t.Context(), "ch", nil, creator, "", nil)
+	require.ErrorContains(t, err, "compute txID")
 }

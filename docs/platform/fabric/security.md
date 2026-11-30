@@ -17,12 +17,12 @@ is stored under or present a creator that disagrees with its proposal.
 `ValidateReceived` checks that:
 
 - the nonce and the creator are not empty;
-- the txID equals `ComputeTxID(nonce, creator)` (Fabric networks only; see below
-  for Chaguar);
 - a signed proposal, if the transaction carries one, is an
   `ENDORSER_TRANSACTION` with epoch `0`, a non-empty nonce and creator, and a
   header whose txID, nonce, and creator all equal those of the transaction;
-- the creator is valid for the channel's MSPs.
+- the creator is valid for the channel's MSPs;
+- the txID is the one the network's transaction manager derives from the nonce,
+  the creator and the channel (`TransactionManager().ComputeTxID`).
 
 It does **not** verify the proposal signature against the creator. FSC builds a
 proposal with the transaction's creator in the header, but the first identity
@@ -30,15 +30,16 @@ that endorses signs it, which need not be the creator; anonymous-creator and
 HSM-based endorser flows rely on this. A node that wants signer-equals-creator
 must check that itself.
 
-On Chaguar networks the txID-equality check is skipped: the Chaguar committer
-does not require `txid == ComputeTxID(nonce, creator)` for data transactions,
-and a Chaguar proposal response is bound to its transaction only by the txID,
-not by a proposal hash. FSC skips the check there because the committer does not
-enforce it (the Chaguar transaction format sets
-`protos.TransactionFormat.SkipTxIDCheck`; a driver without a registered format
-is checked), so on Chaguar a remote peer can still choose the txID its
-transaction is stored under. The proposal header consistency checks and the
-creator check still apply on Chaguar.
+On Fabric the txID is `ComputeTxID(nonce, creator)`. On Chaguar it is
+`ComputeTxID(nonce, creator)` over the creator as the envelope's signature
+header carries it: an X.509 identity names its certificate by the SHA-256 of
+the certificate, and an Idemix identity is carried unchanged. The channel's
+membership tells the two apart. From v1.0.9 on, the Chaguar orderer refuses an
+envelope whose txID is not derived this way, and a Chaguar proposal response is
+bound to its transaction only by the txID, not by a proposal hash. If the
+Chaguar txID cannot be derived, for example because the channel's configuration
+changed between the creator check and the txID check, `ValidateReceived` returns
+an error that does not wrap `ErrInvalidTransaction`.
 
 Validation runs on the two paths that take a transaction from a remote peer:
 decoding it (`endorser.NewTransactionFromBytes`, used by

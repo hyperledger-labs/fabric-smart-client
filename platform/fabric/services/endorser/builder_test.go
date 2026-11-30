@@ -203,7 +203,9 @@ func newReceiveNetwork(name string, key *driver.ChannelKey) (*receiveNetwork, *m
 	n.dtx.CreatorReturns(testCreator)
 	n.tm.NewTransactionFromBytesReturns(n.dtx, nil)
 	n.tm.NewTransactionFromEnvelopeBytesReturns(n.dtx, nil)
-	n.tm.ComputeTxIDStub = func(id *driver.TxIDComponents) string { return protoutil.ComputeTxID(id.Nonce, id.Creator) }
+	n.tm.ComputeTxIDStub = func(id *driver.TxIDComponents) (string, error) {
+		return protoutil.ComputeTxID(id.Nonce, id.Creator), nil
+	}
 	n.conf.DriverNameReturns("generic")
 	n.conf.ChannelIDsReturns([]string{"ch1"})
 
@@ -302,17 +304,6 @@ func TestNewTransactionFromBytes_MSPNotInitializedNotCounted(t *testing.T) {
 	_, _, err := NewTransactionFromBytes(f.ctx, legacyRaw)
 	require.ErrorIs(t, err, driver.ErrNotInitialized)
 	require.Zero(t, f.metrics.count(security.KindInvalidTx))
-}
-
-// A driver whose format sets SkipTxIDCheck accepts a txID not derived from nonce and creator.
-func TestNewTransactionFromBytes_FormatSkipsTxIDCheck(t *testing.T) {
-	t.Parallel()
-	f := newReceiveFixture(t, []byte("bob"))
-	f.conf.DriverNameReturns(skipTxIDDriver)
-	f.dtx.IDReturns("not-derived-txid")
-
-	_, _, err := NewTransactionFromBytes(f.ctx, legacyRaw)
-	require.NoError(t, err)
 }
 
 // A transaction read from a session the view opened itself is reported under

@@ -19,7 +19,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 )
 
@@ -31,10 +30,10 @@ var (
 
 // receivedTx is a transaction as SetFromBytes leaves it, backed by driver mocks.
 type receivedTx struct {
-	tx   *fabric.Transaction
-	dtx  *mock.Transaction
-	cm   *mock.ChannelMembership
-	conf *mock.ConfigService
+	tx  *fabric.Transaction
+	dtx *mock.Transaction
+	cm  *mock.ChannelMembership
+	tm  *mock.TransactionManager
 }
 
 // newReceivedTx returns a transaction with a valid txID, nonce and creator, no
@@ -46,14 +45,11 @@ func newReceivedTx() *receivedTx {
 	dtx.CreatorReturns(testCreator)
 
 	tm := &mock.TransactionManager{}
-	tm.ComputeTxIDStub = func(id *driver.TxIDComponents) string {
-		return protoutil.ComputeTxID(id.Nonce, id.Creator)
+	tm.ComputeTxIDStub = func(id *driver.TxIDComponents) (string, error) {
+		return protoutil.ComputeTxID(id.Nonce, id.Creator), nil
 	}
-	conf := &mock.ConfigService{}
-	conf.DriverNameReturns("generic")
 	fns := &mock.FabricNetworkService{}
 	fns.TransactionManagerReturns(tm)
-	fns.ConfigServiceReturns(conf)
 
 	cm := &mock.ChannelMembership{}
 	dch := &mock.Channel{}
@@ -63,10 +59,10 @@ func newReceivedTx() *receivedTx {
 	dtx.ChannelReturns("channel")
 
 	return &receivedTx{
-		tx:   fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net"), dtx),
-		dtx:  dtx,
-		cm:   cm,
-		conf: conf,
+		tx:  fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net"), dtx),
+		dtx: dtx,
+		cm:  cm,
+		tm:  tm,
 	}
 }
 
@@ -192,44 +188,29 @@ func TestValidateReceived_SignatureNotChecked(t *testing.T) {
 	require.NoError(t, r.validate())
 }
 
-// skipTxIDDriver is the driver name of a test platform whose format skips the txID check, as a
-// platform whose committer does not derive the txID from nonce and creator registers it.
-const skipTxIDDriver = "test-skip-txid"
+// The transaction manager of the network derives the expected txID, on the channel of the
+// transaction, so a platform that derives it differently is checked by its own rule.
+func TestValidateReceived_TxIDDerivedByPlatform(t *testing.T) {
+	t.Parallel()
+	r := newReceivedTx()
+	r.tm.ComputeTxIDReturns("platform-txid", nil)
+	r.dtx.IDReturns("platform-txid")
+	require.NoError(t, r.validate())
+	require.Equal(t, "channel", r.tm.ComputeTxIDArgsForCall(0).Channel)
 
-func init() {
-	protos.RegisterTransactionFormat(skipTxIDDriver, protos.TransactionFormat{
-		SkipTxIDCheck: true,
-		ToPayload:     func(raw []byte) ([]byte, *driver.ChannelKey, error) { return raw, nil, nil },
-		ToJSON:        func(*protos.TransactionEnvelope) ([]byte, error) { return nil, errors.New("not implemented") },
-	})
+	r.dtx.IDReturns(testTxID)
+	require.ErrorContains(t, r.validate(), "txID is not derived from nonce and creator")
 }
 
-// The format of the driver decides whether the txID must equal ComputeTxID(nonce, creator):
-// a driver without a format is checked, a format with SkipTxIDCheck is not.
-func TestValidateReceivedUsesFormat(t *testing.T) {
+// A txID the platform cannot derive, for example while the channel has no configuration
+// in force, is not reported as an invalid transaction.
+func TestValidateReceived_TxIDNotDerivable(t *testing.T) {
 	t.Parallel()
-	for driverName, wantErr := range map[string]bool{"generic": true, "unregistered": true, skipTxIDDriver: false} {
-		t.Run(driverName, func(t *testing.T) {
-			t.Parallel()
-			r := newReceivedTx().withProposal(t, func(m *proposalMsgs) { m.chdr.TxId = "forged" })
-			r.conf.DriverNameReturns(driverName)
-			r.dtx.IDReturns("forged")
-			if wantErr {
-				require.ErrorContains(t, r.validate(), "txID is not derived from nonce and creator")
-				return
-			}
-			require.NoError(t, r.validate())
-		})
-	}
-
-	// Skipping the txID check keeps the proposal checks.
-	r := newReceivedTx().withProposal(t, func(m *proposalMsgs) {
-		m.chdr.TxId = "forged"
-		m.shdr.Nonce = []byte("other-nonce")
-	})
-	r.conf.DriverNameReturns(skipTxIDDriver)
-	r.dtx.IDReturns("forged")
-	require.ErrorContains(t, r.validate(), "proposal nonce does not match")
+	r := newReceivedTx()
+	r.tm.ComputeTxIDReturns("", driver.ErrNotInitialized)
+	err := r.validate()
+	require.ErrorIs(t, err, driver.ErrNotInitialized)
+	require.NotErrorIs(t, err, ErrInvalidTransaction)
 }
 
 // proposalMsgs holds the layers of a signed chaincode proposal.

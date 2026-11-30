@@ -29,8 +29,9 @@ func NewManager() *Manager {
 	return &Manager{factories: map[driver.TransactionType]driver.TransactionFactory{}}
 }
 
-func (*Manager) ComputeTxID(id *driver.TxIDComponents) string {
-	return ComputeTxID(id)
+// ComputeTxID returns ComputeTxID(id). It never fails.
+func (*Manager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
+	return ComputeTxID(id), nil
 }
 
 func (*Manager) NewEnvelope() driver.Envelope {

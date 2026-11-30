@@ -177,7 +177,9 @@ func newEndorseFixture(t *testing.T) *endorseFixture {
 	fakeConf := genericConfig()
 	fakeFNS.ConfigServiceReturns(fakeConf)
 	fakeTM := &mock.TransactionManager{}
-	fakeTM.ComputeTxIDStub = func(id *driver.TxIDComponents) string { return protoutil.ComputeTxID(id.Nonce, id.Creator) }
+	fakeTM.ComputeTxIDStub = func(id *driver.TxIDComponents) (string, error) {
+		return protoutil.ComputeTxID(id.Nonce, id.Creator), nil
+	}
 	fakeFNS.TransactionManagerReturns(fakeTM)
 
 	fakeVault := &mock.Vault{}

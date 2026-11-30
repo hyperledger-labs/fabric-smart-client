@@ -62,7 +62,7 @@ func newFabricxNode(t *testing.T) *fabricxNode {
 	fns.ChannelReturns(n.channel, nil)
 	fns.SignerServiceReturns(sigService)
 
-	n.manager = transaction.NewManager()
+	n.manager = transaction.NewManager(fns)
 	n.manager.AddTransactionFactory(driver.EndorserTransaction, transaction.NewFactory(fns))
 	return n
 }
@@ -165,9 +165,8 @@ func TestKeylessFabricx(t *testing.T) {
 
 func TestFabricxFormat(t *testing.T) {
 	t.Parallel()
-	f, ok := fprotos.TransactionFormatOf(protos.Platform)
+	_, ok := fprotos.TransactionFormatOf(protos.Platform)
 	require.True(t, ok)
-	require.True(t, f.SkipTxIDCheck)
 }
 
 func TestFabricxRejects(t *testing.T) {

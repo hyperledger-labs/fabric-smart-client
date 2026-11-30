@@ -232,8 +232,10 @@ type mockTransactionManager struct {
 	err error
 }
 
-func (*mockTransactionManager) ComputeTxID(*driver.TxIDComponents) string { return "" }
-func (*mockTransactionManager) NewEnvelope() driver.Envelope              { return nil }
+func (*mockTransactionManager) ComputeTxID(*driver.TxIDComponents) (string, error) {
+	return "", nil
+}
+func (*mockTransactionManager) NewEnvelope() driver.Envelope { return nil }
 func (*mockTransactionManager) NewProposalResponseFromBytes([]byte) (driver.ProposalResponse, error) {
 	return nil, nil
 }

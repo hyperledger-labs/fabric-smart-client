@@ -50,14 +50,9 @@ func (t *Transaction) createSCEnvelope() (*cb.Envelope, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "get channel [%s]", t.Channel())
 	}
-
-	membership := ch.ChannelMembership()
-	if membership == nil {
-		return nil, errors.Errorf("no channel membership for channel [%s]", t.Channel())
-	}
-	creatorBytes, err := toMSPSignerIdentityWithCertificateID(signerID, membership.IsIdemixMSP)
+	creatorBytes, err := envelopeCreator(ch, signerID)
 	if err != nil {
-		return nil, errors.Wrap(err, "converting creator to cached identity")
+		return nil, err
 	}
 	signatureHeader := &cb.SignatureHeader{Creator: creatorBytes, Nonce: t.Nonce()}
 	channelHeader := protoutil.MakeChannelHeader(cb.HeaderType_MESSAGE, 0, t.Channel(), 0)

@@ -27,10 +27,8 @@ const Platform = "fabricx"
 
 func init() {
 	fprotos.RegisterTransactionFormat(Platform, fprotos.TransactionFormat{
-		// The Fabric-x committer does not derive the txID from nonce and creator.
-		SkipTxIDCheck: true,
-		ToPayload:     toPayload,
-		ToJSON:        toJSON,
+		ToPayload: toPayload,
+		ToJSON:    toJSON,
 	})
 }
 
