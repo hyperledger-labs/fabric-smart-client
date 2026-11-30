@@ -24,6 +24,8 @@ func TestEndToEnd(t *testing.T) {
 
 var _ = AfterSuite(integration.CleanupBuildArtifacts)
 
+var _ = integration.ReportSpecProgress()
+
 func StartPort() int {
 	return integration.IOUHSMPort.StartPortForNode()
 }
