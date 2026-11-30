@@ -29,6 +29,9 @@ specs that inject faults,
   [Several endorsers that each satisfy the policy](../platform/fabric/fabric-sdk.md#several-endorsers-that-each-satisfy-the-policy).
 - No `time.Sleep` where a signal exists; derive bounds from the timeouts the
   code defines (`SessionCloseTimeout`, `RecoveryTimeout`).
+- After restarting a peer, wait for the next commit, finality or delivery state
+  with `RecoveryTimeout`: a delivery's reconnect backoff reaches one minute (see
+  [Fault-Recovery Tests](../dev/integration-tests/fault-recovery.md#fault-primitives)).
 - A change that renames, moves or relabels specs shows with
   `ginkgo --dry-run -v`, using each affected target's label filter, that every
   spec still runs in exactly one target.

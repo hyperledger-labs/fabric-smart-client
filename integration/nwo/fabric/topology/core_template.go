@@ -325,6 +325,9 @@ fabric:
         retrySleep: 1s
         delivery:
           bufferSize: 300
+          # A delivery that lost its peer, as when a spec restarts it, retries within
+          # seconds rather than after the 10s default; the backoff is still capped at 1m.
+          sleepAfterFailure: 1s
         committer:
           waitForEventTimeout: 300s
           pollingTimeout: 100ms

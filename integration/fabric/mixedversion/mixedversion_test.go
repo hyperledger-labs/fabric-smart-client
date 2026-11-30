@@ -395,11 +395,12 @@ func update(ii *integration.Infrastructure, replica, id string, value int) {
 
 // expectValue waits until replica reads value for the asset id. The replicas of a node
 // commit every block to their shared database, so another replica's commit may land
-// first or last.
+// first or last. It waits faultrecovery.RecoveryTimeout, longer than the one minute a
+// delivery's reconnect backoff can reach after a peer restart.
 func expectValue(ii *integration.Infrastructure, replica, id string, value int) {
 	Eventually(func(g Gomega) {
 		res, err := ii.Client(replica).CallView("query", common.JSONMarshall(&views.Query{ID: id}))
 		g.Expect(err).NotTo(HaveOccurred())
 		g.Expect(common.JSONUnmarshalInt(res)).To(Equal(value))
-	}, time.Minute, time.Second).Should(Succeed())
+	}, faultrecovery.RecoveryTimeout, time.Second).Should(Succeed())
 }
