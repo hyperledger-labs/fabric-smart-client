@@ -21,4 +21,6 @@ const (
 	EVMIOUPort
 	// TradingPort is the port range of the trading demo.
 	TradingPort
+	// ChatPort is the port range of the chat demo.
+	ChatPort
 )

@@ -32,6 +32,9 @@ checked-out tree, not a published version.
 - [`auction/`](auction/README.md): a sealed-bid auction between an auction
   house and three bidders on Chaguar, with bid hashes on the ledger until the
   house reveals the winner (`make examples-auction`).
+- [`chat/`](chat/README.md): a terminal chat without a ledger, a server and
+  four clients in two organizations, with organization-only channels and
+  direct messages between clients (`make examples-chat`).
 - [`evmiou/`](evmiou/README.md): the IOU life cycle on an EVM network, enforced
   by a Solidity contract on Besu instead of a Fabric namespace
   (`make examples-evmiou`).
