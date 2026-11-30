@@ -15,8 +15,8 @@ import (
 func TestParse(t *testing.T) {
 	t.Parallel()
 	for line, want := range map[string]Command{
-		"hello":                {Kind: KindSay, Text: "hello"},
-		"  hi there ":          {Kind: KindSay, Text: "hi there"},
+		"hello":                {Kind: KindPost, Text: "hello"},
+		"  hi there ":          {Kind: KindPost, Text: "hi there"},
 		"/join General":        {Kind: KindJoin, Arg: "general"},
 		"/leave":               {Kind: KindLeave},
 		"/leave org1":          {Kind: KindLeave, Arg: "org1"},

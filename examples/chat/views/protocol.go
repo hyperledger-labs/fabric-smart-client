@@ -8,6 +8,8 @@ SPDX-License-Identifier: Apache-2.0
 // channel messages out to their members, and clients send each other direct messages.
 package views
 
+import "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+
 // Op is an operation a client asks the server for.
 type Op string
 
@@ -35,14 +37,49 @@ type User struct {
 	Org  string `json:"org"`
 }
 
-// Reply is the answer to a Request, and the acknowledgement of a delivered Message.
+// Reply is the answer to a Request, and the acknowledgement of a received Message.
 type Reply struct {
 	// Users is set by login and who.
 	Users []User `json:"users,omitempty"`
-	// Failed lists the members a post did not reach.
+	// Failed lists the members that did not confirm a post in time. The server logs them out;
+	// a member whose node only hung may still get the message later.
 	Failed []string `json:"failed,omitempty"`
 	// Error is set when the request was refused.
 	Error string `json:"error,omitempty"`
+	// Code names the refusal, for the refusals a client acts on; see codes.
+	Code string `json:"code,omitempty"`
+}
+
+// codes maps a Reply.Code to the error it stands for, so that errors.Is works on a client.
+var codes = map[string]error{
+	"not_online": ErrNotOnline,
+	"org_only":   ErrOrgOnly,
+	"not_member": ErrNotMember,
+}
+
+// errorReply returns the Reply for err: empty for nil, else with its message and code.
+func errorReply(err error) *Reply {
+	if err == nil {
+		return &Reply{}
+	}
+	reply := &Reply{Error: err.Error()}
+	for code, sentinel := range codes {
+		if errors.Is(err, sentinel) {
+			reply.Code = code
+		}
+	}
+	return reply
+}
+
+// err returns the refusal r carries, as the sentinel error its code names if it has one.
+func (r *Reply) err() error {
+	if r.Error == "" {
+		return nil
+	}
+	if sentinel, ok := codes[r.Code]; ok {
+		return sentinel
+	}
+	return errors.New(r.Error)
 }
 
 // Message is a chat message as a client receives it.

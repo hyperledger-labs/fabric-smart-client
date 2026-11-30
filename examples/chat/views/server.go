@@ -8,6 +8,7 @@ package views
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -46,15 +47,43 @@ func (s *Server) Call(ctx view.Context) (any, error) {
 	caller := js.Info().Caller
 	name, org, err := whoIs(ctx, caller)
 	if err != nil {
-		return nil, err
+		// FSC drops messages from nodes without a resolver, so this is not expected; answer
+		// anyway instead of letting the client wait.
+		return nil, sendWithTimeout(ctx.Context(), js, errorReply(err))
 	}
 	reply := s.handle(ctx, name, org, caller, req)
 	return nil, sendWithTimeout(ctx.Context(), js, reply)
 }
 
+// maxText is the longest message the server passes on, in bytes.
+const maxText = 4096
+
+// channelName is what a channel may be called, after lowercasing.
+var channelName = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
+
+// checkRequest refuses requests the server should not act on, whoever sends them: the
+// terminal client checks its input too, but any node in the network can send a Request.
+func checkRequest(req *Request) error {
+	switch req.Op {
+	case OpJoin, OpLeave, OpPost:
+		if !channelName.MatchString(strings.ToLower(req.Channel)) {
+			return errors.New("a channel name is 1 to 32 letters, digits or dashes")
+		}
+	}
+	if req.Op == OpPost {
+		if strings.TrimSpace(req.Text) == "" {
+			return errors.New("nothing to post")
+		}
+		if len(req.Text) > maxText {
+			return errors.Errorf("a message is at most %d bytes", maxText)
+		}
+	}
+	return nil
+}
+
 func (s *Server) handle(ctx view.Context, name, org string, caller view.Identity, req *Request) *Reply {
-	if req.Channel == "" && (req.Op == OpJoin || req.Op == OpLeave || req.Op == OpPost) {
-		return &Reply{Error: "no channel given"}
+	if err := checkRequest(req); err != nil {
+		return errorReply(err)
 	}
 	switch req.Op {
 	case OpLogin:
@@ -76,8 +105,8 @@ func (s *Server) handle(ctx view.Context, name, org string, caller view.Identity
 }
 
 // post pushes the message to every other member of the channel, all at once with a session
-// each, so a member whose node hangs delays nobody else, and reports the members it did not
-// reach.
+// each, so a member whose node hangs delays nobody else. It reports and logs out the members
+// that did not confirm the message in time; their clients log in again on their next request.
 func (s *Server) post(ctx view.Context, name string, req *Request) *Reply {
 	recipients, err := s.rooms.Recipients(name, req.Channel)
 	if err != nil {
@@ -98,7 +127,8 @@ func (s *Server) post(ctx view.Context, name string, req *Request) *Reply {
 			// Each push runs in a view context of its own, since a context is not meant to
 			// run views from several goroutines.
 			if _, err := manager.InitiateView(ctx.Context(), &Push{To: id, Msg: msg}); err != nil {
-				logger.Warnf("failed delivering to [%s]: %s", member, err)
+				logger.Warnf("failed delivering to [%s], logging it out: %s", member, err)
+				s.rooms.Forget(member, id)
 				mu.Lock()
 				failed = append(failed, member)
 				mu.Unlock()
@@ -140,17 +170,13 @@ func whoIs(ctx view.Context, id view.Identity) (name, org string, err error) {
 	return r.Name, orgOf(r.Domain), nil
 }
 
-// orgOf returns the organization of a domain: org1 for org1.example.com.
+// orgOf returns the organization of a domain: org1 for org1.example.com. It relies on the
+// naming nwo generates, one domain <org>.example.com per organization. A resolver carries no
+// organization of its own, so a deployment with other domains needs its own mapping, for
+// example from the CA that issued the caller's certificate.
 func orgOf(domain string) string {
 	org, _, _ := strings.Cut(domain, ".")
 	return org
-}
-
-func errorReply(err error) *Reply {
-	if err != nil {
-		return &Reply{Error: err.Error()}
-	}
-	return &Reply{}
 }
 
 // exchange opens a session from v to party, sends out, and waits for the Reply.
@@ -173,8 +199,8 @@ func request(ctx view.Context, v view.View, party view.Identity, out any, wait t
 	if err := js.ReceiveWithTimeout(reply, wait); err != nil {
 		return nil, errors.Wrap(err, "failed receiving reply")
 	}
-	if reply.Error != "" {
-		return nil, errors.New(reply.Error)
+	if err := reply.err(); err != nil {
+		return nil, err
 	}
 	return reply, nil
 }

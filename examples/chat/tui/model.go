@@ -11,25 +11,43 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
+
+// logoutTimeout bounds the logout on quitting, so that a hung server cannot keep the
+// client from exiting.
+const logoutTimeout = 2 * time.Second
 
 // Run shows the chat of user me until the user quits. It logs in first and logs out last.
 func Run(mgr *viewservice.Manager, inbox *views.Inbox, me string) error {
 	input := textinput.New()
 	input.Placeholder = "type a message or /join <channel>"
 	input.Focus()
-	m := &model{mgr: mgr, inbox: inbox, me: me, input: input, viewport: viewport.New(80, 20)}
-	_, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
+	m := &model{mgr: mgr, inbox: inbox, me: me, input: input, viewport: viewport.New(80, 20), jobs: make(chan job, 64)}
+	p := tea.NewProgram(m, tea.WithAltScreen())
+	// One worker runs the view calls one after the other, in the order the user typed them,
+	// so that two lines typed quickly reach the other members in that order.
+	go func() {
+		for j := range m.jobs {
+			j(p.Send)
+		}
+	}()
+	_, err := p.Run()
+	close(m.jobs)
 	return err
 }
+
+// job is a view call the worker runs; it reports to the model through send.
+type job func(send func(tea.Msg))
 
 type model struct {
 	mgr      *viewservice.Manager
@@ -40,6 +58,8 @@ type model struct {
 	lines    []string
 	viewport viewport.Model
 	input    textinput.Model
+	jobs     chan job
+	quitting bool
 }
 
 // The results of the commands the model runs in the background.
@@ -67,6 +87,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		switch msg.Type {
 		case tea.KeyCtrlC:
+			if m.quitting {
+				return m, tea.Quit
+			}
 			return m, m.logout()
 		case tea.KeyEnter:
 			line := m.input.Value()
@@ -83,7 +106,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.org = u.Org
 			}
 		}
-		m.add(fmt.Sprintf("logged in as %s; %s", m.me, usage))
+		m.add(fmt.Sprintf("logged in as %s; %s, Ctrl-C quits", m.me, usage))
 	case joinedMsg:
 		if !slices.Contains(m.channels, string(msg)) {
 			m.channels = append(m.channels, string(msg))
@@ -125,7 +148,10 @@ func (m *model) View() string {
 			fmt.Fprintf(&header, " #%s  ", c)
 		}
 	}
-	fmt.Fprintf(&header, "  %s (%s)", m.me, m.org)
+	fmt.Fprintf(&header, "  %s", m.me)
+	if m.org != "" {
+		fmt.Fprintf(&header, " (%s)", m.org)
+	}
 	return header.String() + "\n" + m.viewport.View() + "\n" + m.input.View()
 }
 
@@ -136,7 +162,7 @@ func (m *model) run(line string) tea.Cmd {
 		return msgCmd(errMsg{err})
 	}
 	switch c.Kind {
-	case KindSay:
+	case KindPost:
 		if m.current == "" {
 			return msgCmd(lineMsg("! join a channel first: /join <channel>"))
 		}
@@ -144,7 +170,7 @@ func (m *model) run(line string) tea.Cmd {
 		echo := fmt.Sprintf("[#%s] %s: %s", channel, m.me, c.Text)
 		return m.request(views.OpPost, channel, c.Text, func(r *views.Reply) tea.Msg {
 			if len(r.Failed) > 0 {
-				return lineMsg(echo + "  (not delivered to " + strings.Join(r.Failed, ", ") + ")")
+				return lineMsg(echo + "  (not confirmed by " + strings.Join(r.Failed, ", ") + ")")
 			}
 			return lineMsg(echo)
 		})
@@ -187,21 +213,61 @@ func (m *model) request(op views.Op, channel, text string, done func(*views.Repl
 	})
 }
 
-// call runs v on the node in the background; errors become a line in the views.
+// call queues v for the worker; errors become a line in the chat. When the server no longer
+// knows the user, because it restarted or logged the user out after a missed message, the
+// worker logs in again, rejoins the channels and runs v once more.
 func (m *model) call(v view.View, done func(any) tea.Msg) tea.Cmd {
-	return func() tea.Msg {
+	channels := slices.Clone(m.channels)
+	m.jobs <- func(send func(tea.Msg)) {
 		res, err := m.mgr.InitiateView(context.Background(), v)
-		if err != nil {
-			return errMsg{err}
+		if forgotten(err, v, channels) {
+			if rejoinErr := m.rejoin(channels); rejoinErr != nil {
+				send(errMsg{rejoinErr})
+				return
+			}
+			send(lineMsg("logged in to the server again"))
+			res, err = m.mgr.InitiateView(context.Background(), v)
 		}
-		return done(res)
+		if err != nil {
+			send(errMsg{err})
+			return
+		}
+		send(done(res))
 	}
+	return nil
 }
 
-// logout logs out and quits; it quits even when the server cannot be reached.
+// forgotten reports whether err says the server no longer knows the user: not logged in,
+// or not a member of a channel the client had joined.
+func forgotten(err error, v view.View, channels []string) bool {
+	if errors.Is(err, views.ErrNotOnline) {
+		return true
+	}
+	c, ok := v.(*views.Call)
+	return ok && errors.Is(err, views.ErrNotMember) && slices.Contains(channels, c.Channel)
+}
+
+// rejoin logs in and joins channels again.
+func (m *model) rejoin(channels []string) error {
+	if _, err := m.mgr.InitiateView(context.Background(), &views.Call{Op: views.OpLogin}); err != nil {
+		return err
+	}
+	for _, c := range channels {
+		if _, err := m.mgr.InitiateView(context.Background(), &views.Call{Op: views.OpJoin, Channel: c}); err != nil {
+			return errors.WithMessagef(err, "failed joining #%s again", c)
+		}
+	}
+	return nil
+}
+
+// logout logs out, waiting at most logoutTimeout, and quits; it quits even when the server
+// cannot be reached. A second Ctrl-C quits at once.
 func (m *model) logout() tea.Cmd {
+	m.quitting = true
 	return func() tea.Msg {
-		_, _ = m.mgr.InitiateView(context.Background(), &views.Call{Op: views.OpLogout})
+		ctx, cancel := context.WithTimeout(context.Background(), logoutTimeout)
+		defer cancel()
+		_, _ = m.mgr.InitiateView(ctx, &views.Call{Op: views.OpLogout})
 		return logoutDone{}
 	}
 }

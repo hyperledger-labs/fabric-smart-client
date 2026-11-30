@@ -4,6 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package chat is a terminal chat on FSC without a ledger: the network topology and the
+// integration suite. The views are in package views and the terminal interface in package tui;
+// README.md walks through them.
 package chat
 
 import (

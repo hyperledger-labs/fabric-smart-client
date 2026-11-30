@@ -123,6 +123,8 @@ func testChat(ii *integration.Infrastructure) {
 	Expect(dm(ii, "alice", "dave", "lunch?")).To(Succeed())
 	Expect(inbox(ii, "dave")).To(Equal([]views.Message{{From: "alice", Text: "lunch?"}}))
 	Expect(dm(ii, "alice", "eve", "hello?")).To(MatchError(ContainSubstring("unknown user")))
+	Expect(dm(ii, "alice", "server", "hello?")).To(MatchError(ContainSubstring("unknown user")))
+	Expect(dm(ii, "alice", "alice", "hello?")).To(MatchError(ContainSubstring("yourself")))
 
 	By("a member who left gets nothing")
 	ok(ii, "bob", views.OpLeave, "general", "")
@@ -137,13 +139,19 @@ func testChat(ii *integration.Infrastructure) {
 	Expect(dm(ii, "alice", "bob", "you there?")).To(Succeed())
 	Expect(inbox(ii, "bob")).To(Equal([]views.Message{{From: "alice", Text: "you there?"}}))
 
-	By("a member whose node hangs delays nobody and is reported to the sender")
+	By("a member whose node hangs delays nobody, is reported to the sender and logged out")
 	ok(ii, "dave", views.OpJoin, "general", "")
 	ii.PauseFSCNode("charlie")
 	defer ii.ResumeFSCNode("charlie") // a failure must not leave the node frozen
 	Expect(ok(ii, "alice", views.OpPost, "general", "anyone awake?").Failed).To(Equal([]string{"charlie"}))
 	Expect(inbox(ii, "dave")).To(Equal([]views.Message{{Channel: "general", From: "alice", Text: "anyone awake?"}}))
 	ii.ResumeFSCNode("charlie")
+	Expect(ok(ii, "alice", views.OpWho, "", "").Users).NotTo(ContainElement(HaveField("Name", "charlie")))
+	_, err = request(ii, "charlie", views.OpPost, "general", "I'm back")
+	Expect(err).To(MatchError(ContainSubstring("not a member")))
+	// charlie logs in and joins again, as the terminal client does on that refusal.
+	ok(ii, "charlie", views.OpLogin, "", "")
+	ok(ii, "charlie", views.OpJoin, "general", "")
 
 	By("a post reaches everyone it can when a member's node is down")
 	ii.StopFSCNode("dave")

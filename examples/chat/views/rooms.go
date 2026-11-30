@@ -68,6 +68,17 @@ func (r *Rooms) Logout(name string) {
 	delete(r.online, name)
 }
 
+// Forget logs name out if it is still online with identity id, so that a user who logged in
+// again from a restarted node in the meantime stays.
+func (r *Rooms) Forget(name string, id view.Identity) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if m, ok := r.online[name]; ok && m.id.Equal(id) {
+		r.leaveAll(name)
+		delete(r.online, name)
+	}
+}
+
 // Who returns the users online, sorted by name.
 func (r *Rooms) Who() []User {
 	r.mu.Lock()

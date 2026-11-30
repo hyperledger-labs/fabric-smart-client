@@ -42,9 +42,15 @@ type DM struct {
 }
 
 func (d *DM) Call(ctx view.Context) (any, error) {
+	if d.To == ServerName {
+		return nil, errors.Errorf("unknown user [%s]", d.To)
+	}
 	to, err := lookup(ctx, d.To)
 	if err != nil {
 		return nil, err
+	}
+	if ctx.IsMe(to) {
+		return nil, errors.New("cannot send a direct message to yourself")
 	}
 	return nil, exchange(ctx, d, to, d)
 }
@@ -93,7 +99,11 @@ func (r *ReadInbox) Call(view.Context) (any, error) {
 	return r.inbox.Drain(), nil
 }
 
-// Inbox buffers the messages a client received until it reads them.
+// maxInbox is how many unread messages an Inbox keeps.
+const maxInbox = 1000
+
+// Inbox buffers the messages a client received until it reads them, the newest maxInbox of
+// them: a headless client nobody reads from must not grow without limit.
 type Inbox struct {
 	mu     sync.Mutex
 	msgs   []Message
@@ -109,6 +119,9 @@ func NewInbox() *Inbox {
 func (i *Inbox) Put(m Message) {
 	i.mu.Lock()
 	i.msgs = append(i.msgs, m)
+	if len(i.msgs) > maxInbox {
+		i.msgs = i.msgs[len(i.msgs)-maxInbox:]
+	}
 	i.mu.Unlock()
 	select {
 	case i.notify <- struct{}{}:
@@ -134,7 +147,7 @@ func (i *Inbox) Notify() <-chan struct{} {
 func OnlyFrom(id view.Identity) viewservice.ResponderAuthorizer {
 	return viewservice.AuthorizerFunc(func(_ context.Context, caller view.Identity) error {
 		if !caller.Equal(id) {
-			return errors.Wrapf(viewservice.ErrDenied, "only the server delivers channel messages, not [%s]", caller)
+			return errors.Wrapf(viewservice.ErrDenied, "only [%s] may start this view, not [%s]", id, caller)
 		}
 		return nil
 	})

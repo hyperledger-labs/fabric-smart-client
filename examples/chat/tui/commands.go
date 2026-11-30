@@ -18,7 +18,7 @@ type Kind int
 
 // The kinds of Command.
 const (
-	KindSay Kind = iota
+	KindPost Kind = iota
 	KindJoin
 	KindLeave
 	KindMsg
@@ -31,7 +31,7 @@ type Command struct {
 	Kind Kind
 	// Arg is the channel of join and leave, or the user of msg.
 	Arg string
-	// Text is the message of say and msg.
+	// Text is the message of post and msg.
 	Text string
 }
 
@@ -44,7 +44,7 @@ func Parse(line string) (Command, error) {
 		return Command{}, errors.New("nothing to send")
 	}
 	if !strings.HasPrefix(line, "/") {
-		return Command{Kind: KindSay, Text: line}, nil
+		return Command{Kind: KindPost, Text: line}, nil
 	}
 	fields := strings.Fields(line)
 	args := fields[1:]
