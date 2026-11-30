@@ -59,9 +59,9 @@ linters:
             - pkg: github.com/onsi/ginkgo/v2
               desc: unit tests use testify (docs/dev/testing.md)
     forbidigo:
-      # Framework code logs through pkg/logging, so its
-      # lines get the node's format and levels and reach the handler set with
-      # logging.SetHandler. analyze-types resolves import aliases (stdlog "log").
+      # Framework code logs through pkg/logging, so its lines get the node's
+      # format and levels and reach the handler set with logging.SetHandler.
+      # analyze-types resolves import aliases (stdlog "log").
       # The builtins have their own entry: `pkg: ^$` matches only identifiers
       # without a package, so a method named print is not flagged.
       analyze-types: true

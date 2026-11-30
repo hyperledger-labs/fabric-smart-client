@@ -28,8 +28,8 @@ At startup the node logs the active spec and handler:
 2026-11-26 20:15:01.627 CET 0001 INFO [fsc.pkg.logging] Init -> logging spec [grpc=error:libp2p=warn:info], handler [default]
 ```
 
-This is an Info line of the logger `fsc.pkg.logging`, so a
-spec that sets that logger, or the default, to Warn hides it.
+This is an Info line of the logger `fsc.pkg.logging`, so a spec that sets that
+logger, or the default, to Warn hides it.
 
 ## Logger names
 

@@ -4,8 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package names builds the names FSC derives from Go package paths: logger names,
-// and the namespaces of metrics and traces.
+// Package names rewrites the names FSC derives from Go package paths: logger
+// names, and the namespaces of metrics and traces.
 package names
 
 import (
