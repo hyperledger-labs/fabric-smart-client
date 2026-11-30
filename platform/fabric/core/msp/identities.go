@@ -198,8 +198,7 @@ func (id *identity) Verify(msg, sig []byte) error {
 	if err != nil {
 		return errors.WithMessage(err, "could not determine the validity of the signature")
 	} else if !valid {
-		mspIdentityLogger.Warnf("The signature is invalid for (certificate subject=%s issuer=%s serialnumber=%d)", id.cert.Subject, id.cert.Issuer, id.cert.SerialNumber)
-		return errors.New("The signature is invalid")
+		return errors.Errorf("signature is invalid for certificate subject [%s] issuer [%s] serial number [%d]", id.cert.Subject, id.cert.Issuer, id.cert.SerialNumber)
 	}
 
 	return nil

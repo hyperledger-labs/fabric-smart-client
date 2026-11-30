@@ -59,7 +59,7 @@ func TestInvalidSigningIdentityNodeOU(t *testing.T) {
 		require.NoError(t, err)
 
 		err = id.Validate()
-		require.EqualError(t, err, "could not validate identity's OUs: the identity does not have an OU that resolves to client, peer, orderer, or admin role. OUs: [], MSP: [SampleOrg]")
+		require.ErrorContains(t, err, "certificate subject [CN=peer0,L=San Francisco,ST=California,C=US] issuer [CN=ca.example.com,O=example.com,L=San Francisco,ST=California,C=US] serial number [211770218326941098897441759041116898570]: could not validate identity's OUs: the identity does not have an OU that resolves to client, peer, orderer, or admin role. OUs: [], MSP: [SampleOrg]")
 	})
 
 	t.Run("signing_identity_validation_fails_with_MSPv1_1", func(t *testing.T) {
@@ -75,7 +75,7 @@ func TestInvalidSigningIdentityNodeOU(t *testing.T) {
 		require.NoError(t, err)
 
 		err = id.Validate()
-		require.EqualError(t, err, "could not validate identity's OUs: the identity does not have an OU that resolves to client or peer. OUs: [], MSP: [SampleOrg]")
+		require.ErrorContains(t, err, "could not validate identity's OUs: the identity does not have an OU that resolves to client or peer. OUs: [], MSP: [SampleOrg]")
 	})
 
 	t.Run("signing_identity_validation_succeeds_with_MSPv1_0", func(t *testing.T) {
@@ -171,7 +171,8 @@ func TestInvalidAdminOU(t *testing.T) {
 	thisMSP, err := getLocalMSPWithVersionAndError(t, "testdata/nodeous4", MSPv1_1)
 	require.True(t, thisMSP.(*bccspmsp).ouEnforcement)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "admin 0 is invalid: The identity is not valid under this MSP [SampleOrg]: could not validate identity's OUs: certifiersIdentifier does not match")
+	require.ErrorContains(t, err, "admin 0 is invalid: The identity is not valid under this MSP [SampleOrg]: certificate subject [")
+	require.ErrorContains(t, err, "could not validate identity's OUs: certifiersIdentifier does not match")
 
 	// MSPv1_0 should not fail as well
 	thisMSP, err = getLocalMSPWithVersionAndError(t, "testdata/nodeous4", MSPv1_0)

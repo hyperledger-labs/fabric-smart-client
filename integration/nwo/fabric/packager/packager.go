@@ -118,9 +118,7 @@ func (p *Packager) Package(replacer replacer.Func) error {
 	}
 	err = p.WriterFile(path.Join(dir, name), pkgTarGzBytes)
 	if err != nil {
-		err = errors.Wrapf(err, "error writing chaincode package to %s", p.Input.OutputFile)
-		logger.Error(err.Error())
-		return err
+		return errors.Wrapf(err, "error writing chaincode package to %s", p.Input.OutputFile)
 	}
 
 	return nil

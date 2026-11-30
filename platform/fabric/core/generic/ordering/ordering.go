@@ -126,7 +126,6 @@ func (o *Service) Broadcast(ctx context.Context, blob any) error { //nolint:cont
 		logger.DebugfContext(ctx, "new envelope to broadcast...")
 		env = b
 	default:
-		logger.ErrorfContext(ctx, "invalid blob type [%T]", blob)
 		return errors.Errorf("invalid blob's type, got [%T]", blob)
 	}
 
