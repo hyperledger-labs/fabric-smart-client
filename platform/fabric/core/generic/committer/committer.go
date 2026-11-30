@@ -323,18 +323,15 @@ func (c *Committer) CommitTX(ctx context.Context, txID string, block driver.Bloc
 	}
 }
 
-// releaseRWSet releases the read-write set the vault holds for txID, a
-// transaction the vault holds as Valid. Vault.CommitTX unmaps the set, and the
-// vault store skips the writes of a transaction it holds as Valid, so the status
-// and state stay as they are. A failure leaves the set mapped and is only
-// logged: the transaction is committed, and a retry of the block would skip it
-// without reaching this point.
+// releaseRWSet unmaps the read-write set of txID, which the vault holds as Valid,
+// through Vault.CommitTX: the vault store skips the writes of a Valid
+// transaction. A failure is only logged, since the transaction is committed.
 func (c *Committer) releaseRWSet(ctx context.Context, txID string, block driver.BlockNum, indexInBlock driver.TxNum) {
 	if !c.Vault.RWSExists(ctx, txID) {
 		return
 	}
 	if err := c.Vault.CommitTX(ctx, txID, block, indexInBlock); err != nil {
-		c.logger.Warnf("failed releasing the read-write set of [%s], which is already valid: %v", txID, err)
+		c.logger.Warnf("failed committing [%s], which is already valid, while releasing its read-write set: %v", txID, err)
 	}
 }
 
