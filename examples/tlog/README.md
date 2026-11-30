@@ -69,8 +69,10 @@ node, its entry node. [`views/log.go`](views/log.go):
    transaction, since its read is current.
 4. It orders the transaction and waits for finality. A transaction that a
    concurrent `log` beat to the same index comes back invalid, or an endorser
-   that already reads `size` at a newer version refuses it as stale (the
-   refusal text carries `stale log size`). The entry node retries only these
+   that already reads `size` at a newer version refuses it as stale, with the
+   reason `tlog.stale_size` (see
+   [Refusals with a reason](../../docs/platform/view/services/comm/readme.md#refusals-with-a-reason)).
+   The entry node retries only these
    two cases, with fresh endorsement sessions and a short backoff, up to three
    times. Any other refusal fails the `log` at once: a failed ACL, a bad
    request, or a wrong index or size written at the version the endorser

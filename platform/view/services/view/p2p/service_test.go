@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	endpointmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -176,17 +177,36 @@ func TestService_PanicIsReturnedToRemoteCaller(t *testing.T) {
 	t.Parallel()
 
 	sensitivePanicText := "failed getting rw set: could not open /var/lib/fabric/kvs/vault.db: permission denied"
-
-	panicView := &mock.View{}
-	panicView.CallStub = func(view.Context) (any, error) {
+	payload := sentErrorPayload(t, func(view.Context) (any, error) {
 		panic(sensitivePanicText)
-	}
+	})
+	require.Contains(t, string(payload), sensitivePanicText)
+}
+
+// TestService_RefusalReasonStartsPayload checks that a responder that fails with a wrapped
+// refusal sends its reason first, so that the initiator can match it.
+func TestService_RefusalReasonStartsPayload(t *testing.T) {
+	t.Parallel()
+
+	payload := sentErrorPayload(t, func(view.Context) (any, error) {
+		return nil, fmt.Errorf("rejected tx [x]: %w", session.NewRefusal("app.stale"))
+	})
+	require.Equal(t, "app.stale: rejected tx [x]: app.stale", string(payload))
+}
+
+// sentErrorPayload runs a responder view whose Call is call for a first message and returns
+// the payload the service sends to the remote caller with Session.SendError.
+func sentErrorPayload(t *testing.T, call func(view.Context) (any, error)) []byte {
+	t.Helper()
+
+	responder := &mock.View{}
+	responder.CallStub = call
 
 	vm := &viewManagerMock{
 		HandleResponderCalled: make(chan struct{}, 10),
 	}
 	vm.ExistResponderForCallerFunc = func(_ string) (view.View, view.Identity, error) {
-		return panicView, nil, nil
+		return responder, nil, nil
 	}
 
 	respSession := &mock.Session{}
@@ -220,9 +240,7 @@ func TestService_PanicIsReturnedToRemoteCaller(t *testing.T) {
 
 	service := p2p.NewService(vm, vm, cl, vm, p2p.NewDefaultRunner(), nil)
 	ctx := t.Context()
-
-	err := service.Start(ctx)
-	require.NoError(t, err)
+	require.NoError(t, service.Start(ctx))
 
 	ch <- &view.Message{
 		ContextID:    "ctx1",
@@ -240,16 +258,16 @@ func TestService_PanicIsReturnedToRemoteCaller(t *testing.T) {
 		t.Fatal("NewResponderContext was not called")
 	}
 
-	// respond() runs the panicking view asynchronously (handleMessage is invoked via
+	// respond() runs the view asynchronously (handleMessage is invoked via
 	// `go s.handleMessage(msg)`); poll briefly for the resulting SendError call.
 	require.Eventually(t, func() bool {
 		return respSession.SendErrorCallCount() > 0
-	}, 5*time.Second, 10*time.Millisecond, "SendError was never called with the panic's error text")
+	}, 5*time.Second, 10*time.Millisecond, "SendError was never called")
 
 	sentCtx, sentPayload := respSession.SendErrorArgsForCall(0)
 	require.NotNil(t, sentCtx)
 	require.NoError(t, sentCtx.Err())
-	require.Contains(t, string(sentPayload), sensitivePanicText)
+	return sentPayload
 }
 
 func TestService_HandleResponderError(t *testing.T) {

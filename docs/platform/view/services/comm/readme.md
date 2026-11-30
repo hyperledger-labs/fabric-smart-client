@@ -296,7 +296,9 @@ path:
   `errors.Is`: `ErrUnknownView`, `ErrBusy` (`busy` and `node_busy`),
   `ErrDraining`, `ErrUnauthorized` or `view.ErrNoCommonVersion`;
   `authorizer_error` wraps only `ErrRejected`. Any other error reply, such as
-  one a responder sends with `SendError`, wraps nothing. The receive helpers in
+  one a responder sends with `SendError`, wraps nothing; a responder view's
+  refusal matches only that refusal (see
+  [Refusals with a reason](#refusals-with-a-reason)). The receive helpers in
   that package (`ReadMessageWithTimeout`, `ReadFirstMessage`,
   `ReadFirstMessageOrPanic` and the JSON session's `Receive`) return these
   errors. The reason is what the remote node claims: a responder can send the
@@ -434,6 +436,42 @@ err = session.Send(context.Background(), []byte("Hello Peer"))
 // Receive a message
 msg := <-session.Receive()
 ```
+
+### Refusals with a reason
+
+A responder view that fails sends its error to the initiator as text. To let
+the initiator tell one refusal from any other failure, a protocol defines a
+refusal with `session.NewRefusal` and shares it between its responder and its
+initiator:
+
+```go
+var errStale = session.NewRefusal("tlog.stale_size")
+
+// Responder: fail with an error that wraps the refusal.
+return errors.Wrapf(errStale, "read at version [%x]", v)
+
+// Initiator: match it in the error of the exchange.
+if errors.Is(err, errStale) {
+    // retry
+}
+```
+
+The view P2P service sends a responder error that wraps a refusal, however
+deeply, as `<reason>: <error text>` (`session.ErrorPayload`); any other error
+as its text. On the initiator, `errors.Is` matches the error from
+`session.RejectionError`, from the receive helpers and from views that wrap it,
+such as `endorser.NewCollectEndorsementsView`, against any refusal with that
+reason. It does not match `session.ErrRejected`, which means that the node
+refused the session.
+
+- **Pick an application reason**: A reason that is also a framework reason,
+  such as `busy`, is matched as that reason (see
+  [Error replies a node sends unasked](#error-replies-a-node-sends-unasked)).
+- **One hop only**: A responder that returns a refusal it received from a third
+  party sends it as text, so its own caller matches no reason. To pass the
+  reason on, wrap the shared refusal again.
+- **A claim, not proof**: As with framework reasons, the reason is what the
+  remote node says.
 
 ### Best practices
 

@@ -20,6 +20,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/translog"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // signedRequest returns a protojson request for artifact whose signature
@@ -96,9 +98,7 @@ func TestValidateLogTx(t *testing.T) {
 				return
 			}
 			require.ErrorContains(t, err, tc.wantErr)
-			// The initiator only gets the endorser's error as text.
-			refusal := errors.New("rejected log transaction [tx]: " + err.Error())
-			require.Equal(t, tc.stale, retryable(endorsementError(refusal)))
+			require.Equal(t, tc.stale, retryable(endorsementFailure(err)))
 		})
 	}
 }
@@ -107,8 +107,15 @@ func TestRetryable(t *testing.T) {
 	t.Parallel()
 
 	require.True(t, retryable(errors.Wrapf(errInvalid, "tx [x]")))
-	require.True(t, retryable(endorsementError(errors.New("rejected: "+staleRefusal+": [size] read at version [1], want [2]"))))
-	require.False(t, retryable(endorsementError(errors.New("proposer failed the channel ACL"))))
-	require.False(t, retryable(endorsementError(errors.New("session to party x closed"))))
+	require.True(t, retryable(endorsementFailure(errors.Wrapf(errStaleSize, "[size] read at version [1], want [2]"))))
+	require.False(t, retryable(endorsementFailure(errors.New("proposer failed the channel ACL"))))
+	require.False(t, retryable(endorsementFailure(errors.New("[size] read at version [1]: tlog.stale_size"))), "the reason not at the start")
 	require.False(t, retryable(errors.New("tx [x] is Unknown")))
+}
+
+// endorsementFailure returns the error the initiator gets when an endorser's
+// LogResponderView fails with err: the reply carries it as text.
+func endorsementFailure(err error) error {
+	err = errors.WithMessagef(err, "rejected log transaction [tx]")
+	return session.RejectionError(&view.Message{Status: view.ERROR, Payload: session.ErrorPayload(err)})
 }

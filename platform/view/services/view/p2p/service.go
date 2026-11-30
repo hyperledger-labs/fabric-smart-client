@@ -545,7 +545,8 @@ func (s *Service) callAuthorizer(ctx context.Context, authorizer viewservice.Res
 	return authorizer.Authorize(actx, caller)
 }
 
-// respond executes a given responder view.
+// respond runs responder and, if it fails, sends its error to the caller as
+// session.ErrorPayload.
 func (s *Service) respond(ctx context.Context, responder view.View, id, remote view.Identity, msg *view.Message) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -570,7 +571,7 @@ func (s *Service) respond(ctx context.Context, responder view.View, id, remote v
 		logger.DebugfContext(viewCtx.Context(), "[%s] Respond Failure [from:%s], [sessionID:%s], [contextID:%s] [%s]\n", id, msg.FromEndpoint, msg.SessionID, msg.ContextID, err) //nolint:contextcheck // same as above: logging against the responder's own view context, not this func's ctx param
 
 		// Keep error reporting uncancellable while preserving values from the responder context.
-		if serr := viewCtx.Session().SendError(context.WithoutCancel(viewCtx.Context()), []byte(err.Error())); serr != nil { //nolint:contextcheck // documented above: error reporting is deliberately made uncancellable via WithoutCancel
+		if serr := viewCtx.Session().SendError(context.WithoutCancel(viewCtx.Context()), session.ErrorPayload(err)); serr != nil { //nolint:contextcheck // documented above: error reporting is deliberately made uncancellable via WithoutCancel
 			logger.Error(serr.Error())
 		}
 	}
