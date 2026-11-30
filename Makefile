@@ -23,6 +23,9 @@ PROMETHEUS_VERSION ?= v3.15.1
 GRAFANA_VERSION ?= 13.3.0
 EXPLORER_VERSION ?= 2.0.0
 
+# Shared with the EVM suite of Panurus; bump the two together.
+BESU_VERSION ?= 24.3.0
+
 # Must match `version:` in .github/workflows/golangci-lint.yml.
 GOLANGCI_LINT_VERSION ?= v2.14.0
 
@@ -125,6 +128,9 @@ pull-images-monitoring: explorer-db explorer prometheus grafana jaeger ## Pull i
 .PHONY: pull-images-database postgres
 pull-images-database: postgres ## Pull images for system testing
 
+.PHONY: pull-images-evm besu
+pull-images-evm: besu ## Pull images for the EVM IOU example
+
 fabric-baseos:
 	docker pull ghcr.io/hyperledger/fabric-baseos:$(FABRIC_TWO_DIGIT_VERSION)
 	docker tag ghcr.io/hyperledger/fabric-baseos:$(FABRIC_TWO_DIGIT_VERSION) hyperledger/fabric-baseos:latest
@@ -154,6 +160,9 @@ jaeger:
 postgres:
 	docker pull postgres:$(POSTGRES_VERSION)
 	docker tag postgres:$(POSTGRES_VERSION) fsc.itests/postgres:latest
+
+besu:
+	docker pull docker.io/hyperledger/besu:$(BESU_VERSION)
 
 .PHONY: chaincode-images
 chaincode-images: ## Build container images for the in-tree CCaaS chaincodes
@@ -330,6 +339,7 @@ INTEGRATION_TARGETS += fabricx-faultrecovery-rotation
 INTEGRATION_TARGETS += examples-auction
 INTEGRATION_TARGETS += examples-tickets
 INTEGRATION_TARGETS += examples-tlog
+INTEGRATION_TARGETS += examples-evmiou
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
@@ -366,6 +376,8 @@ INTEGRATION_DIR_examples-tickets = ../examples/tickets
 EXAMPLE_NETWORK_examples-tickets = fabricx
 INTEGRATION_DIR_examples-tlog = ../examples/tlog
 EXAMPLE_NETWORK_examples-tlog = fabricx
+INTEGRATION_DIR_examples-evmiou = ../examples/evmiou
+EXAMPLE_NETWORK_examples-evmiou = evm
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter
@@ -419,7 +431,7 @@ EXAMPLES = $(patsubst examples-%,%,$(filter examples-%,$(INTEGRATION_TARGETS)))
 $(addprefix examples-,$(EXAMPLES)): examples-%: integration-tests-examples-%
 
 # EXAMPLE_NETWORK_<target> names the network an example's suite runs on, so CI
-# knows what to install for it: fabricx for Chaguar, empty for a demo without a
+# knows what to install for it: fabricx for Chaguar, evm for a Besu dev node,
 # ledger. `make print-example-network-<target>` prints it.
 .PHONY: print-example-network-%
 print-example-network-%:

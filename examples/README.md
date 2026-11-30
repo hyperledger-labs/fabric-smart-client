@@ -32,6 +32,9 @@ checked-out tree, not a published version.
 - [`auction/`](auction/README.md): a sealed-bid auction between an auction
   house and three bidders on Chaguar, with bid hashes on the ledger until the
   house reveals the winner (`make examples-auction`).
+- [`evmiou/`](evmiou/README.md): the IOU life cycle on an EVM network, enforced
+  by a Solidity contract on Besu instead of a Fabric namespace
+  (`make examples-evmiou`).
 - [`tickets/`](tickets/README.md): ticket booking on Chaguar between a
   promoter and two resellers, each FSC node serving a REST API and a web page,
   with the ledger deciding when two resellers sell the same seat
