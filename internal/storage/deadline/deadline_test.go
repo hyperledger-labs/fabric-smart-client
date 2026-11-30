@@ -11,7 +11,6 @@ import (
 	"database/sql/driver"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
@@ -48,6 +47,6 @@ func TestJoin(t *testing.T) {
 	t.Run("error already wrapping the context error is kept", func(t *testing.T) {
 		t.Parallel()
 		err := errors.Wrap(context.DeadlineExceeded, "failed writing state")
-		assert.Equal(t, err, deadline.Join(expired, err))
+		require.Equal(t, err, deadline.Join(expired, err))
 	})
 }

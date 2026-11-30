@@ -8,6 +8,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -36,6 +37,18 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	writes := driver.Writes{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}
 
+	// Two idle connections (MaxIdleConns defaults to 2), one for the lock and one
+	// for the commit, so the commit does not spend its query timeout connecting and
+	// reaches the lock.
+	warm := make([]*sql.Conn, 2)
+	for i := range warm {
+		warm[i], err = store.writeDB.Conn(t.Context())
+		require.NoError(t, err)
+	}
+	for _, c := range warm {
+		require.NoError(t, c.Close())
+	}
+
 	lock, err := store.writeDB.BeginTx(t.Context(), nil)
 	require.NoError(t, err)
 	_, err = lock.ExecContext(t.Context(), "LOCK TABLE "+store.tables.StateTable+" IN ACCESS EXCLUSIVE MODE")
@@ -48,9 +61,8 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	require.Less(t, time.Since(start), 5*time.Second)
 
 	// pgx ends the statement by closing the connection; the server keeps running it
-	// until it notices, so the next commit writes another key. That commit opens a
-	// new connection within the 200ms of one attempt, which a loaded runner can
-	// miss, so it is tried again until it succeeds.
+	// until it notices, so the next commit writes another key. A loaded runner can
+	// miss the 200ms of one attempt, so it is tried again until it succeeds.
 	require.NoError(t, lock.Rollback())
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		assert.NoError(c, store.Store(context.Background(), driver.TxWrites{TxID: "tx2", Writes: driver.Writes{"ns": {"k2": {Raw: []byte("v"), Version: []byte("1")}}}}))
