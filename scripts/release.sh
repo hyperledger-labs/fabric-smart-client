@@ -159,7 +159,8 @@ prepare() {
     [[ -z "$(git status --porcelain)" ]] ||
         die "the working tree is not clean; to prepare again, remove the staged release files as docs/dev/releasing.md, Stopping or abandoning a release, shows"
     check_remote
-    gh auth status >/dev/null 2>&1 || die "gh is not logged in; run gh auth login"
+    # Only github.com: without -h, gh auth status fails when any stored host does.
+    gh auth status -h github.com >/dev/null 2>&1 || die "gh is not logged in to github.com; run gh auth login -h github.com"
     fetch
     local version previous b
     version=${VERSION:-$(go run ./scripts/release bump)}

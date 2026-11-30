@@ -41,7 +41,8 @@ esac`,
 	// gh: generate-notes, the release PR lookups, the Tests run and the release.
 	"gh": `echo "gh $*" >> "$FAKE_LOG"
 case "$*" in
-  "auth status"*) [[ -z "${FAKE_NO_GH:-}" ]] ;;
+  "auth status -h github.com"*) [[ -z "${FAKE_NO_GH:-}" ]] ;;
+  "auth status"*) [[ -z "${FAKE_NO_GH:-}" && -z "${FAKE_BAD_GH_HOST:-}" ]] ;;
   "pr list"*"--search"*) echo "${FAKE_OTHER_RELEASE_PR:-}" ;;
   "pr list"*) echo "${FAKE_OPEN_PR:-}" ;;
   "release view"*) [[ -n "${FAKE_RELEASED:-}" ]] ;;
@@ -275,6 +276,16 @@ func TestReleaseScript(t *testing.T) {
 		out = f.mustRelease("publish", "VERSION=v0.29.0", "FAKE_LABELS=backport/0.30")
 		require.Contains(t, out, "a minor newer than v0.29.0 is released; the backport labels stay")
 		require.NotContains(t, f.logged(), "gh label")
+	})
+
+	// gh auth status without -h fails when any stored host does, such as a GitHub
+	// Enterprise host whose token expired; prepare checks only github.com.
+	t.Run("prepare ignores a failing login to another gh host", func(t *testing.T) {
+		t.Parallel()
+		f := newReleaseFixture(t)
+
+		out := f.mustRelease("prepare", "FAKE_BAD_GH_HOST=1")
+		require.Contains(t, out, "make release-pr")
 	})
 
 	t.Run("prepare, pr and publish release a patch from its release branch", func(t *testing.T) {
@@ -625,7 +636,7 @@ func TestReleaseScriptRefuses(t *testing.T) {
 		{name: "prepare on a dirty tree", setup: func(f *releaseFixture) {
 			writeFiles(f.t, f.dir, map[string]string{"go.mod": "module y\n"})
 		}, step: "prepare", want: "the working tree is not clean"},
-		{name: "prepare without gh", step: "prepare", env: []string{"FAKE_NO_GH=1"}, want: "gh is not logged in"},
+		{name: "prepare without gh", step: "prepare", env: []string{"FAKE_NO_GH=1"}, want: "gh is not logged in to github.com"},
 		{name: "prepare without Docker", step: "prepare", env: []string{"FAKE_NO_DOCKER=1"}, want: "Docker is not running"},
 		{name: "prepare an invalid version", step: "prepare", env: []string{"VERSION=v0.29"}, want: "a release is vX.Y.Z"},
 		{name: "prepare a patch without its release branch", step: "prepare", env: []string{"VERSION=v0.28.1"}, want: "upstream has no branch release-0.28"},

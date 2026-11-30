@@ -69,8 +69,8 @@ to do then.
 You need:
 
 - write access to the repository (see [MAINTAINERS.md](../../MAINTAINERS.md)),
-- `gh` logged in (`gh auth login`), Go, and Docker running: the storage fixtures
-  run Postgres,
+- `gh` logged in to github.com (`gh auth login -h github.com`), Go, and Docker
+  running: the storage fixtures run Postgres,
 - commit signing set up (see [Signing](signing.md)),
 - the git remote `upstream` pointing to
   `https://github.com/hyperledger-labs/fabric-smart-client.git`. The steps push
