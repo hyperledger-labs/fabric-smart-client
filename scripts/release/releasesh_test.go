@@ -371,6 +371,62 @@ func TestReleaseScript(t *testing.T) {
 		require.Contains(t, out, "not part of the release: go.mod")
 	})
 
+	t.Run("the release PR of a minor carries changes to its upgrade guide", func(t *testing.T) {
+		t.Parallel()
+		f := newReleaseFixture(t)
+		const guide = "docs/upgrade/v0.28-to-v0.29.md"
+		pushed := func() (string, string) {
+			t.Helper()
+			content, err := git(f.dir, "show", "upstream/release/v0.29.0:"+guide)
+			require.NoError(t, err)
+			count, err := git(f.dir, "rev-list", "--count", "upstream/main..upstream/release/v0.29.0")
+			require.NoError(t, err)
+			return content, count
+		}
+		// A change after prepare goes into the release commit.
+		f.mustRelease("prepare")
+		writeFiles(t, f.dir, map[string]string{guide: "guide, fixed\n"})
+		run(t, f.dir, "add", guide)
+		f.mustRelease("pr")
+		content, count := pushed()
+		require.Equal(t, "guide, fixed", content)
+		require.Equal(t, "1", count)
+
+		// A change after the PR is open amends the release commit.
+		writeFiles(t, f.dir, map[string]string{guide: "guide, fixed twice\n"})
+		run(t, f.dir, "add", guide)
+		f.mustRelease("pr")
+		content, count = pushed()
+		require.Equal(t, "guide, fixed twice", content)
+		require.Equal(t, "1", count)
+
+		// On a newer main, prepare refuses to drop the change; the commands it prints
+		// carry the change over.
+		work := filepath.Join(t.TempDir(), "main")
+		run(t, f.dir, "clone", "-q", f.upstream, work)
+		run(t, work, "config", "user.email", "test@example.com")
+		run(t, work, "config", "user.name", "test")
+		writeFiles(t, work, map[string]string{"other.txt": "other\n"})
+		run(t, work, "add", "-A")
+		run(t, work, "commit", "-q", "-m", "fix: other")
+		run(t, work, "push", "-q", "origin", "HEAD:main")
+		out, err := f.release("prepare")
+		require.Error(t, err)
+		require.Contains(t, out, "release/v0.29.0 changes "+guide+", which prepare would drop")
+		patch, err := gitRaw(f.dir, "diff", "upstream/main...release/v0.29.0", "--", guide)
+		require.NoError(t, err)
+		patchFile := filepath.Join(t.TempDir(), "guide.patch")
+		require.NoError(t, os.WriteFile(patchFile, patch, 0o600))
+		run(t, f.dir, "switch", "-q", "main")
+		run(t, f.dir, "branch", "-q", "-D", "release/v0.29.0")
+		f.mustRelease("prepare")
+		run(t, f.dir, "apply", "--3way", patchFile)
+		f.mustRelease("pr")
+		content, count = pushed()
+		require.Equal(t, "guide, fixed twice", content)
+		require.Equal(t, "1", count)
+	})
+
 	t.Run("pr updates an open release PR instead of opening another", func(t *testing.T) {
 		t.Parallel()
 		f := newReleaseFixture(t)

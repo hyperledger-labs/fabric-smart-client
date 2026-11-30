@@ -183,7 +183,15 @@ prepare() {
         guide=$(git ls-tree --name-only "$REMOTE/main" docs/upgrade/ | grep -- "-to-${version%.0}\.md$" | head -n1 || true)
         [[ -n "$guide" ]] || die "$REMOTE/main has no upgrade guide docs/upgrade/v…-to-${version%.0}.md"
         say "the upgrade guide of $version is $guide"
-        confirm "Is $guide complete: every breaking change has a section that says what to do, and the checklist lists every step?"
+        # The reset below would drop changes to the guide that the release PR carries.
+        if git rev-parse -q --verify "refs/heads/release/$version" >/dev/null &&
+            ! git diff --quiet "$REMOTE/main...release/$version" -- "$guide"; then
+            die "release/$version changes $guide, which prepare would drop. Save the changes, delete the branch, and apply them again after prepare:
+  git diff $REMOTE/main...release/$version -- $guide > ../guide.patch
+  git switch main && git branch -D release/$version
+  make release-prepare && git apply --3way ../guide.patch"
+        fi
+        confirm "Is $guide complete, or will you complete it in the release PR: every breaking change has a section that says what to do, and the checklist lists every step?"
     else
         # A patch carries fixes only: a feature or a breaking change waits for the next minor.
         # The release steps and CI run from the branch, so it must come from a minor cut with
@@ -233,10 +241,10 @@ pr() {
     b=$(base "$version")
     [[ -z "$(git status --porcelain | grep -v '^[AM] ')" ]] ||
         die "the tree has changes that are not staged; the release PR adds only what make release-prepare staged"
-    # The release files: the data and the notes, and for a minor its storage fixtures and
-    # backport rules.
+    # The release files: the data and the notes, and for a minor its storage fixtures,
+    # backport rules and changes to its upgrade guide.
     local other files="${RELEASES}/${version}\.(json|md)"
-    [[ "$b" != main ]] || files+="|${FIXTURES}/${version}/.+|\.mergify\.yml"
+    [[ "$b" != main ]] || files+="|${FIXTURES}/${version}/.+|\.mergify\.yml|docs/upgrade/v[0-9]+\.[0-9]+-to-${version%.0}\.md"
     other=$(git diff --cached --name-only | grep -v -E "^(${files})$" || true)
     [[ -z "$other" ]] || die "staged files that are not part of the release: $other"
     if git diff --cached --quiet; then
@@ -247,7 +255,15 @@ pr() {
         echo "dry run, would commit (signed off and signed) \"build(release): $version\":"
         git diff --cached --name-only | sed 's/^/  /'
     else
-        git diff --cached --quiet || git commit -q -s -S -m "build(release): $version"
+        # A change to the guide after the release commit amends it: the branch keeps one
+        # commit on its base commit, which the dry run of publish takes as HEAD^.
+        if ! git diff --cached --quiet; then
+            if [[ "$(git log -1 --format=%s)" == "build(release): $version" ]]; then
+                git commit -q -s -S --amend --no-edit
+            else
+                git commit -q -s -S -m "build(release): $version"
+            fi
+        fi
     fi
     write git push -q --force "$REMOTE" "$branch"
     local open
