@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package chaguar
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/onsi/ginkgo/v2"
@@ -107,6 +108,8 @@ func (*PlatformFactory) New(registry api.Context, t api.Topology, builder api.Bu
 		first.Org,
 		first.Name,
 	)
+	n.ArmaOrderer = topo.ArmaOrderer
+	n.ArmaImage = cmp.Or(topo.ArmaImage, scv2.DefaultArmaImage)
 
 	// create the platform
 	p := &Platform{
