@@ -25,11 +25,11 @@ the levels of a running node with [`/logspec`](#changing-levels-at-runtime).
 At startup the node logs the active spec and handler:
 
 ```text
-2026-11-26 20:15:01.627 CET 0001 INFO [fsc.platform.common.services.logging] Init -> logging spec [grpc=error:libp2p=warn:info], handler [default]
+2026-11-26 20:15:01.627 CET 0001 INFO [fsc.pkg.logging] Init -> logging spec [grpc=error:libp2p=warn:info], handler [default]
 ```
 
-This is an Info line of the logger `fsc.platform.common.services.logging`, so a
-spec that sets that logger, or the default, to Warn hides it.
+This is an Info line of the logger `fsc.pkg.logging`, so a spec that sets that
+logger, or the default, to Warn hides it.
 
 ## Logger names
 
@@ -171,7 +171,7 @@ empty format is Fabric's default:
 With `logging.format: json`, each line is one JSON object:
 
 ```json
-{"level":"info","ts":1795719847.0405,"name":"fsc.platform.common.services.logging","caller":"logging/config.go:91","msg":"logging spec [info], handler [default]"}
+{"level":"info","ts":1795719847.0405,"name":"fsc.pkg.logging","caller":"logging/config.go:91","msg":"logging spec [info], handler [default]"}
 ```
 
 - `level`: `debug`, `info`, `warn` or `error`.

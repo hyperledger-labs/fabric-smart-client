@@ -4,9 +4,9 @@ Read [Code Conventions](../dev/conventions.md) first. Before calling a change
 finished:
 
 - No `fmt.Errorf` in the changed files: errors come from `pkg/utils/errors`.
-- Logging goes through `platform/common/services/logging`, never `fmt.Print*`
-  or `log.Print*`. Fix a `forbidigo` finding by logging, or for a CLI result by
-  writing to `cmd.OutOrStdout()`, not with `//nolint`.
+- Logging goes through `pkg/logging`, never `fmt.Print*` or `log.Print*`. Fix a
+  `forbidigo` finding by logging, or for a CLI result by writing to
+  `cmd.OutOrStdout()`, not with `//nolint`.
   No raw state values, payloads, private keys or credentials in log lines or
   error messages; use a hash (`logging.SHA256Base64`), a length, or an
   identifier ([Logging & monitoring](../dev/conventions.md#logging--monitoring)).
