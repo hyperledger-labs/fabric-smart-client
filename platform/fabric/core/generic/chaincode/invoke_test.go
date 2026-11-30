@@ -16,7 +16,8 @@ import (
 
 // TestCheckQueryResponses checks every response is required to be endorsed
 // and to agree with the first, and that the error names the response by index
-// without its payload, which is the query result.
+// without its payload, which is the query result. An unendorsed response keeps
+// the peer's message: Panurus detects an unknown transaction by it.
 func TestCheckQueryResponses(t *testing.T) {
 	t.Parallel()
 
@@ -29,6 +30,7 @@ func TestCheckQueryResponses(t *testing.T) {
 	}
 	noEndorsement, noResponse := ok(), ok()
 	noEndorsement.Endorsement = nil
+	noEndorsement.Response.Status, noEndorsement.Response.Message = 500, "no such transaction ID [tx1]"
 	noResponse.Response = nil
 	otherPayload, otherStatus, otherMessage := ok(), ok(), ok()
 	otherPayload.Response.Payload = []byte("other-result")
@@ -44,8 +46,8 @@ func TestCheckQueryResponses(t *testing.T) {
 		"none":                  {nil, "endorsement failure during query: no responses"},
 		"first nil":             {[]*pb.ProposalResponse{nil}, "endorsement failure during query: response [0] is nil"},
 		"later nil":             {[]*pb.ProposalResponse{ok(), nil}, "endorsement failure during query: response [1] is nil"},
-		"first not endorsed":    {[]*pb.ProposalResponse{noEndorsement}, "endorsement failure during query: response [0] has no endorsement"},
-		"later not endorsed":    {[]*pb.ProposalResponse{ok(), noEndorsement}, "endorsement failure during query: response [1] has no endorsement"},
+		"first not endorsed":    {[]*pb.ProposalResponse{noEndorsement}, "endorsement failure during query: response [0] has no endorsement: status [500], message [no such transaction ID [tx1]]"},
+		"later not endorsed":    {[]*pb.ProposalResponse{ok(), noEndorsement}, "endorsement failure during query: response [1] has no endorsement: status [500], message [no such transaction ID [tx1]]"},
 		"later without payload": {[]*pb.ProposalResponse{ok(), noResponse}, "endorsement failure during query: response [1] has no response"},
 		"payload differs":       {[]*pb.ProposalResponse{ok(), otherPayload}, "endorsement failure during query: response [1] payload does not match response [0]"},
 		"status differs":        {[]*pb.ProposalResponse{ok(), otherStatus}, "endorsement failure during query: response [1] status does not match response [0]"},

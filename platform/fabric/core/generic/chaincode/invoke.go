@@ -129,7 +129,10 @@ func (i *Invoke) doQuery() ([]byte, error) {
 
 // checkQueryResponses returns an error unless there is at least one response,
 // every response is endorsed, and all agree on status, message and payload. The
-// error names a response by its index, never by its payload.
+// error names a response by its index, never by its payload. For a response
+// without endorsement it carries the peer's status and message, which callers
+// match: Fabric's qscc reports an unknown transaction as `no such transaction
+// ID [<txID>]`.
 func checkQueryResponses(responses []*pb.ProposalResponse) error {
 	if len(responses) == 0 {
 		return errors.New("endorsement failure during query: no responses")
@@ -138,10 +141,12 @@ func checkQueryResponses(responses []*pb.ProposalResponse) error {
 		switch {
 		case r == nil:
 			return errors.Errorf("endorsement failure during query: response [%d] is nil", i)
-		case r.Endorsement == nil:
-			return errors.Errorf("endorsement failure during query: response [%d] has no endorsement", i)
 		case r.Response == nil:
 			return errors.Errorf("endorsement failure during query: response [%d] has no response", i)
+		case r.Endorsement == nil:
+			// A peer that fails the query sends no endorsement; its message says why.
+			return errors.Errorf("endorsement failure during query: response [%d] has no endorsement: status [%d], message [%s]",
+				i, r.Response.Status, r.Response.Message)
 		}
 		first := responses[0].Response
 		switch {

@@ -68,7 +68,7 @@ func TestRWSet(t *testing.T) {
 	other := NewRWSet(mrws)
 	require.NoError(t, rws.Equals(other, "ns1"))
 
-	require.ErrorContains(t, rws.Equals("not an rwset"), "expected instance of")
+	require.EqualError(t, rws.Equals("not an rwset"), "expected instance of *RWSet, got [string]")
 
 	// KeyExist: no read matches the requested key, so it returns false without error
 	mrwsMiss := &mock.RWSet{}
