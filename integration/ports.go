@@ -30,12 +30,13 @@ const (
 	SignedPingPongPort
 	IOUPort
 	IOUHSMPort
-	AssetTransferSecuredAgreementWithChaincode
-	AssetTransferSecuredAgreementWithApprovers
+	// Unused ranges stay blank, so that the later ranges keep their ports.
+	_
+	_
 	AssetTransferEventsAgreementWithChaincode
 	TwoFabricNetworksPort
 	RuntimeConfigPort
-	FabricXAssetTransferPort
+	_
 	FabricConfigUpdatePort
 	FabricXConfigUpdatePort
 	FabricFaultRecoveryPort

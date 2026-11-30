@@ -288,7 +288,7 @@ func TestOneOutOfNPolicyMatchesLegacyShape(t *testing.T) { //nolint:paralleltest
 
 // TestSignatureContainerImageAndPeersMatchAddManagedNamespaceShape covers the
 // retired AddManagedNamespace's shape: a verbatim Signature rule, a container
-// image, and explicit peers, as used by integration/fabric/atsachaincode.
+// image, and explicit peers, as used by examples/assettransfer.
 func TestSignatureContainerImageAndPeersMatchAddManagedNamespaceShape(t *testing.T) { //nolint:paralleltest
 	gomega.RegisterTestingT(t)
 

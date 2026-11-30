@@ -15,7 +15,6 @@ import (
 	"go.uber.org/zap/zapcore"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/fabricx/atsa"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabricx/common/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabricx/deployment"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabricx/multiendorsement"
@@ -35,7 +34,6 @@ func TestTopologies_ChaguarDebug(t *testing.T) { //nolint:paralleltest // the to
 	gomega.RegisterTestingT(t)
 
 	for name, topologies := range map[string][]api.Topology{
-		"atsa":             atsa.Topology(&atsa.SDK{}, fsc.WebSocket, integration.NoReplication),
 		"deployment":       deployment.Topology(&deployment.SDK{}, fsc.WebSocket, integration.NoReplication),
 		"multiendorsement": multiendorsement.Topology(&multiendorsement.SDK{}, fsc.WebSocket, integration.NoReplication),
 		"simple":           simple.Topology(&simple.SDK{}, fsc.WebSocket),
