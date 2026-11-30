@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
@@ -55,17 +56,21 @@ func encodeKey(k driver.PKey) any { return []byte(k) }
 // the same transactions again finds them Valid and leaves the rows as they are;
 // this makes a retry safe after a connection lost during COMMIT, when the outcome
 // is unknown. The query timeout bounds the transaction as a whole, COMMIT
-// included. Database errors are mapped by postgres.ErrorMapper.
+// included; when it expires, the error wraps context.DeadlineExceeded, also
+// when pgx reports the connection it closed. Database errors are mapped by
+// postgres.ErrorMapper.
 func (db *VaultStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
 	return (&postgres.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
 }
 
-func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) error {
+func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err error) {
 	db.GlobalLock.RLock()
 	defer db.GlobalLock.RUnlock()
 
 	ctx, cancel := db.Timeout.Context(ctx)
 	defer cancel()
+	// Deferred after cancel, so it runs first and sees only the expiry.
+	defer func() { err = deadline.Join(ctx, err) }()
 	tx, err := db.writeDB.BeginTx(ctx, nil)
 	if err != nil {
 		return errors.Wrap(err, "failed to initiate db transaction")
