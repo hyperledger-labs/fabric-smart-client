@@ -8,11 +8,11 @@ package protoutil
 
 import (
 	"bytes"
-	"encoding/base64"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 )
@@ -189,8 +189,8 @@ func CreateSignedTx(
 		}
 
 		if !bytes.Equal(a1, r.Payload) {
-			return nil, errors.Errorf("ProposalResponsePayloads do not match (base64): '%s' vs '%s'",
-				base64.StdEncoding.EncodeToString(r.Payload), base64.StdEncoding.EncodeToString(a1))
+			return nil, errors.Errorf("ProposalResponsePayloads do not match: response [0] [len=%d, sha256=%s] != response [%d] [len=%d, sha256=%s]",
+				len(a1), logging.SHA256Base64(a1), n, len(r.Payload), logging.SHA256Base64(r.Payload))
 		}
 	}
 

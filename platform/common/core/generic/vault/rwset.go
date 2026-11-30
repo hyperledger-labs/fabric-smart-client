@@ -27,13 +27,13 @@ type MetaWrites = driver.Metadata
 type KeyedMetaWrites map[string]MetaWrites
 
 func (r KeyedMetaWrites) Equals(o KeyedMetaWrites) error {
-	return entriesEqual(r, o, func(a, b MetaWrites) bool { return entriesEqual(a, b, bytes.Equal) == nil })
+	return entriesEqual(r, o, func(a, b MetaWrites) error { return entriesEqual(a, b, valuesEqual) })
 }
 
 type NamespaceKeyedMetaWrites map[driver.Namespace]KeyedMetaWrites
 
 func (r NamespaceKeyedMetaWrites) Equals(o NamespaceKeyedMetaWrites, nss ...string) error {
-	return entriesEqual(r, o, func(a, b KeyedMetaWrites) bool { return a.Equals(b) == nil }, nss...)
+	return entriesEqual(r, o, KeyedMetaWrites.Equals, nss...)
 }
 
 type MetaWriteSet struct {
@@ -81,13 +81,13 @@ func (r NamespaceWrites) Keys() []string {
 }
 
 func (r NamespaceWrites) Equals(o NamespaceWrites) error {
-	return entriesEqual(r, o, bytes.Equal)
+	return entriesEqual(r, o, valuesEqual)
 }
 
 type Writes map[driver.Namespace]NamespaceWrites
 
 func (r Writes) Equals(o Writes, nss ...string) error {
-	return entriesEqual(r, o, func(a, b NamespaceWrites) bool { return a.Equals(b) == nil }, nss...)
+	return entriesEqual(r, o, NamespaceWrites.Equals, nss...)
 }
 
 type WriteSet struct {
@@ -145,13 +145,13 @@ type Version = driver.RawVersion
 type NamespaceReads map[string]Version
 
 func (r NamespaceReads) Equals(o NamespaceReads) error {
-	return entriesEqual(r, o, bytes.Equal)
+	return entriesEqual(r, o, valuesEqual)
 }
 
 type Reads map[driver.Namespace]NamespaceReads
 
 func (r Reads) Equals(o Reads, nss ...driver.Namespace) error {
-	return entriesEqual(r, o, func(a, b NamespaceReads) bool { return a.Equals(b) == nil }, nss...)
+	return entriesEqual(r, o, NamespaceReads.Equals, nss...)
 }
 
 type ReadSet struct {
@@ -194,27 +194,43 @@ func (r *ReadSet) Clear(ns driver.Namespace) {
 	r.OrderedReads[ns] = []string{}
 }
 
-func entriesEqual[T any](r, o map[string]T, compare func(T, T) bool, nss ...driver.Namespace) error {
+// entriesEqual returns an error describing the first difference between r and
+// o, restricted to the keys in nss when given: a key held by one map only, or a
+// key whose values compare differently, with the compare error wrapped in the
+// key. The error names keys, never values.
+func entriesEqual[T any](r, o map[string]T, compare func(T, T) error, nss ...driver.Namespace) error {
 	rKeys := getKeys(r, nss...)
 	sort.Strings(rKeys)
-	oKeys := getKeys(o, nss...)
-	sort.Strings(oKeys)
-
-	if len(rKeys) != len(oKeys) {
-		return errors.Errorf("number of entries do not match [%d]!=[%d], [%v]!=[%v]", len(rKeys), len(oKeys), rKeys, oKeys)
-	}
-
-	for _, rKey := range rKeys {
-		oValue, ok := o[rKey]
+	for _, key := range rKeys {
+		oValue, ok := o[key]
 		if !ok {
-			return errors.Errorf("key not found [%s]", rKey)
+			return errors.Errorf("entry [%s] missing in the other set", key)
 		}
-		rValue := r[rKey]
-		if !compare(rValue, oValue) {
-			return errors.Errorf("entries for [%s] do not match [%v]!=[%v]", rKey, rValue, oValue)
+		if err := compare(r[key], oValue); err != nil {
+			return errors.WithMessagef(err, "entry [%s]", key)
+		}
+	}
+	// Every key of r is in o, so o holds more keys exactly when the counts differ.
+	oKeys := getKeys(o, nss...)
+	if len(oKeys) != len(rKeys) {
+		sort.Strings(oKeys)
+		for _, key := range oKeys {
+			if _, ok := r[key]; !ok {
+				return errors.Errorf("entry [%s] missing in this set", key)
+			}
 		}
 	}
 	return nil
+}
+
+// valuesEqual compares two raw values and describes a difference by length
+// only. A hash would not hide a short value such as an amount or a version:
+// hashing the likely candidates finds it.
+func valuesEqual(a, b []byte) error {
+	if bytes.Equal(a, b) {
+		return nil
+	}
+	return errors.Errorf("values differ [len=%d]!=[len=%d]", len(a), len(b))
 }
 
 func getKeys[V any](m map[driver.Namespace]V, nss ...driver.Namespace) []string {

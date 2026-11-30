@@ -414,7 +414,7 @@ func (i *Interceptor[V]) Equals(other any, nss ...string) error {
 			return errors.Wrap(err, "meta writes do not match")
 		}
 	default:
-		return errors.Errorf("cannot compare to the passed value [%v]", other)
+		return errors.Errorf("cannot compare to a value of type [%T]", other)
 	}
 	return nil
 }

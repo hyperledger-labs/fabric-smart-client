@@ -419,8 +419,8 @@ func TestRWSet_Equals(t *testing.T) {
 		t.Run("differing "+name, func(t *testing.T) {
 			t.Parallel()
 			a, b := build(t, nil), build(t, mutate)
-			require.ErrorContains(t, a.Equals(b), "entries for [ns1] do not match")
-			require.ErrorContains(t, a.Equals(b, "ns1"), "entries for [ns1] do not match")
+			require.ErrorContains(t, a.Equals(b), "entry [ns1]")
+			require.ErrorContains(t, a.Equals(b, "ns1"), "entry [ns1]")
 			require.NoError(t, a.Equals(b, "ns2"), "a filter excluding ns1 must ignore the difference")
 		})
 	}

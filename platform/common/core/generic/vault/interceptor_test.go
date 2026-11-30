@@ -406,7 +406,7 @@ func TestInterceptorEquals(t *testing.T) {
 	require.NoError(t, inspector.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 	require.NoError(t, a.Equals(inspector))
 
-	require.ErrorContains(t, a.Equals("not an rwset"), "cannot compare to the passed value")
+	require.EqualError(t, a.Equals("not an rwset"), "cannot compare to a value of type [string]")
 
 	// A mismatch in any of the three sets is reported against that set.
 	readMismatch := newTestInterceptor(fake.NewQE())

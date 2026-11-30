@@ -81,10 +81,13 @@ func (r *RWSet) KeyExist(key, ns string) (bool, error) {
 	return false, nil
 }
 
+// Equals returns nil if rws, a [*RWSet], holds the same reads, writes and
+// metadata writes as r, restricted to the namespaces nss when given. Otherwise
+// the error names the first namespace or key that differs, never a value.
 func (r *RWSet) Equals(rws any, nss ...string) error {
 	rw, ok := rws.(*RWSet)
 	if !ok {
-		return errors.Errorf("expected instance of *RWSet, got [%t]", rws)
+		return errors.Errorf("expected instance of *RWSet, got [%T]", rws)
 	}
 	return r.RWSet.Equals(rw.RWSet, nss...)
 }
