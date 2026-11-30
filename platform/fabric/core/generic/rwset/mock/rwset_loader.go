@@ -9,8 +9,8 @@ import (
 	"context"
 	"sync"
 
-	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 )
 
@@ -24,7 +24,7 @@ type RWSetLoader struct {
 	addHandlerProviderReturnsOnCall map[int]struct {
 		result1 error
 	}
-	GetInspectingRWSetFromEvnStub        func(context.Context, drivera.TxID, []byte) (driver.RWSet, driver.ProcessTransaction, error)
+	GetInspectingRWSetFromEvnStub        func(context.Context, ledger.TxID, []byte) (driver.RWSet, driver.ProcessTransaction, error)
 	getInspectingRWSetFromEvnMutex       sync.RWMutex
 	getInspectingRWSetFromEvnArgsForCall []RWSetLoaderGetInspectingRWSetFromEvnArgs
 	getInspectingRWSetFromEvnReturns     struct {
@@ -37,7 +37,7 @@ type RWSetLoader struct {
 		result2 driver.ProcessTransaction
 		result3 error
 	}
-	GetRWSetFromETxStub        func(context.Context, drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error)
+	GetRWSetFromETxStub        func(context.Context, ledger.TxID) (driver.RWSet, driver.ProcessTransaction, error)
 	getRWSetFromETxMutex       sync.RWMutex
 	getRWSetFromETxArgsForCall []RWSetLoaderGetRWSetFromETxArgs
 	getRWSetFromETxReturns     struct {
@@ -50,7 +50,7 @@ type RWSetLoader struct {
 		result2 driver.ProcessTransaction
 		result3 error
 	}
-	GetRWSetFromEvnStub        func(context.Context, drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error)
+	GetRWSetFromEvnStub        func(context.Context, ledger.TxID) (driver.RWSet, driver.ProcessTransaction, error)
 	getRWSetFromEvnMutex       sync.RWMutex
 	getRWSetFromEvnArgsForCall []RWSetLoaderGetRWSetFromEvnArgs
 	getRWSetFromEvnReturns     struct {
@@ -77,20 +77,20 @@ type RWSetLoaderAddHandlerProviderArgs struct {
 // RWSetLoaderGetInspectingRWSetFromEvnArgs holds the arguments of one call to GetInspectingRWSetFromEvn.
 type RWSetLoaderGetInspectingRWSetFromEvnArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.TxID
+	Arg2 ledger.TxID
 	Arg3 []byte
 }
 
 // RWSetLoaderGetRWSetFromETxArgs holds the arguments of one call to GetRWSetFromETx.
 type RWSetLoaderGetRWSetFromETxArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.TxID
+	Arg2 ledger.TxID
 }
 
 // RWSetLoaderGetRWSetFromEvnArgs holds the arguments of one call to GetRWSetFromEvn.
 type RWSetLoaderGetRWSetFromEvnArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.TxID
+	Arg2 ledger.TxID
 }
 
 func (fake *RWSetLoader) AddHandlerProvider(arg1 common.HeaderType, arg2 driver.RWSetPayloadHandlerProvider) error {
@@ -160,7 +160,7 @@ func (fake *RWSetLoader) AddHandlerProviderReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSetLoader) GetInspectingRWSetFromEvn(arg1 context.Context, arg2 drivera.TxID, arg3 []byte) (driver.RWSet, driver.ProcessTransaction, error) {
+func (fake *RWSetLoader) GetInspectingRWSetFromEvn(arg1 context.Context, arg2 ledger.TxID, arg3 []byte) (driver.RWSet, driver.ProcessTransaction, error) {
 	var arg3Copy []byte
 	if arg3 != nil {
 		arg3Copy = make([]byte, len(arg3))
@@ -188,13 +188,13 @@ func (fake *RWSetLoader) GetInspectingRWSetFromEvnCallCount() int {
 	return len(fake.getInspectingRWSetFromEvnArgsForCall)
 }
 
-func (fake *RWSetLoader) GetInspectingRWSetFromEvnCalls(stub func(context.Context, drivera.TxID, []byte) (driver.RWSet, driver.ProcessTransaction, error)) {
+func (fake *RWSetLoader) GetInspectingRWSetFromEvnCalls(stub func(context.Context, ledger.TxID, []byte) (driver.RWSet, driver.ProcessTransaction, error)) {
 	fake.getInspectingRWSetFromEvnMutex.Lock()
 	defer fake.getInspectingRWSetFromEvnMutex.Unlock()
 	fake.GetInspectingRWSetFromEvnStub = stub
 }
 
-func (fake *RWSetLoader) GetInspectingRWSetFromEvnArgsForCall(i int) (context.Context, drivera.TxID, []byte) {
+func (fake *RWSetLoader) GetInspectingRWSetFromEvnArgsForCall(i int) (context.Context, ledger.TxID, []byte) {
 	fake.getInspectingRWSetFromEvnMutex.RLock()
 	defer fake.getInspectingRWSetFromEvnMutex.RUnlock()
 	argsForCall := fake.getInspectingRWSetFromEvnArgsForCall[i]
@@ -238,7 +238,7 @@ func (fake *RWSetLoader) GetInspectingRWSetFromEvnReturnsOnCall(i int, result1 d
 	}{result1, result2, result3}
 }
 
-func (fake *RWSetLoader) GetRWSetFromETx(arg1 context.Context, arg2 drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
+func (fake *RWSetLoader) GetRWSetFromETx(arg1 context.Context, arg2 ledger.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	fake.getRWSetFromETxMutex.Lock()
 	ret, specificReturn := fake.getRWSetFromETxReturnsOnCall[len(fake.getRWSetFromETxArgsForCall)]
 	fake.getRWSetFromETxArgsForCall = append(fake.getRWSetFromETxArgsForCall, RWSetLoaderGetRWSetFromETxArgs{arg1, arg2})
@@ -261,13 +261,13 @@ func (fake *RWSetLoader) GetRWSetFromETxCallCount() int {
 	return len(fake.getRWSetFromETxArgsForCall)
 }
 
-func (fake *RWSetLoader) GetRWSetFromETxCalls(stub func(context.Context, drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error)) {
+func (fake *RWSetLoader) GetRWSetFromETxCalls(stub func(context.Context, ledger.TxID) (driver.RWSet, driver.ProcessTransaction, error)) {
 	fake.getRWSetFromETxMutex.Lock()
 	defer fake.getRWSetFromETxMutex.Unlock()
 	fake.GetRWSetFromETxStub = stub
 }
 
-func (fake *RWSetLoader) GetRWSetFromETxArgsForCall(i int) (context.Context, drivera.TxID) {
+func (fake *RWSetLoader) GetRWSetFromETxArgsForCall(i int) (context.Context, ledger.TxID) {
 	fake.getRWSetFromETxMutex.RLock()
 	defer fake.getRWSetFromETxMutex.RUnlock()
 	argsForCall := fake.getRWSetFromETxArgsForCall[i]
@@ -311,7 +311,7 @@ func (fake *RWSetLoader) GetRWSetFromETxReturnsOnCall(i int, result1 driver.RWSe
 	}{result1, result2, result3}
 }
 
-func (fake *RWSetLoader) GetRWSetFromEvn(arg1 context.Context, arg2 drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
+func (fake *RWSetLoader) GetRWSetFromEvn(arg1 context.Context, arg2 ledger.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	fake.getRWSetFromEvnMutex.Lock()
 	ret, specificReturn := fake.getRWSetFromEvnReturnsOnCall[len(fake.getRWSetFromEvnArgsForCall)]
 	fake.getRWSetFromEvnArgsForCall = append(fake.getRWSetFromEvnArgsForCall, RWSetLoaderGetRWSetFromEvnArgs{arg1, arg2})
@@ -334,13 +334,13 @@ func (fake *RWSetLoader) GetRWSetFromEvnCallCount() int {
 	return len(fake.getRWSetFromEvnArgsForCall)
 }
 
-func (fake *RWSetLoader) GetRWSetFromEvnCalls(stub func(context.Context, drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error)) {
+func (fake *RWSetLoader) GetRWSetFromEvnCalls(stub func(context.Context, ledger.TxID) (driver.RWSet, driver.ProcessTransaction, error)) {
 	fake.getRWSetFromEvnMutex.Lock()
 	defer fake.getRWSetFromEvnMutex.Unlock()
 	fake.GetRWSetFromEvnStub = stub
 }
 
-func (fake *RWSetLoader) GetRWSetFromEvnArgsForCall(i int) (context.Context, drivera.TxID) {
+func (fake *RWSetLoader) GetRWSetFromEvnArgsForCall(i int) (context.Context, ledger.TxID) {
 	fake.getRWSetFromEvnMutex.RLock()
 	defer fake.getRWSetFromEvnMutex.RUnlock()
 	argsForCall := fake.getRWSetFromEvnArgsForCall[i]

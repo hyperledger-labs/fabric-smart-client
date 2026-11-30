@@ -20,10 +20,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	commoncommitter "github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/committer"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	commoncommitter "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer/fake"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
 

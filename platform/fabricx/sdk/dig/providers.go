@@ -11,13 +11,13 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel"
@@ -30,6 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
@@ -41,8 +42,8 @@ func NewDriver(in struct {
 	EndpointService identity.EndpointService
 	IDProvider      identity.ViewIdentityProvider
 	KVS             *kvs.KVS
-	SignerInfoStore driver.SignerInfoStore
-	AuditInfoStore  driver.AuditInfoStore
+	SignerInfoStore dbdriver.SignerInfoStore
+	AuditInfoStore  dbdriver.AuditInfoStore
 	ChannelProvider ChannelProvider
 	IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
 },

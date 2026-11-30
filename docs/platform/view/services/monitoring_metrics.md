@@ -111,7 +111,7 @@ wrapper registers the metric family under the tracing package.
 The node-facing families are exported by an FSC node when
 `fsc.metrics.provider = prometheus`. These include:
 
-- the explicit metric families, except `fsc_common_services_grpc_conn_*` (see
+- the explicit metric families, except `fsc_view_services_grpc_conn_*` (see
   [Known gaps](#known-gaps)) and the families of the communication transport the
   node does not use (libp2p or WebSocket)
 - all trace-derived families except `fsc_view_services_view_client_client_*` and
@@ -180,7 +180,7 @@ initialized by `platform/view/services/metrics/operations/system.go`.
 Alert on `fsc_tls_cert_not_after - time()` falling below the renewal margin. A
 failed reload leaves the value unchanged, so a renewed certificate that is
 refused still shows up as an approaching expiry. The gauge is set by
-`platform/common/services/grpc/certreloader.go`.
+`platform/view/services/grpc/certreloader.go`.
 
 ### View runtime
 
@@ -317,15 +317,15 @@ updated in `platform/view/services/view/grpc/server/server.go`.
 
 | Metric                                 | Type    | Labels | Description                        |
 | -------------------------------------- | ------- | ------ | ---------------------------------- |
-| `fsc_common_services_grpc_conn_opened` | counter | none   | Number of gRPC connections opened. |
-| `fsc_common_services_grpc_conn_closed` | counter | none   | Number of gRPC connections closed. |
+| `fsc_view_services_grpc_conn_opened`   | counter | none   | Number of gRPC connections opened. |
+| `fsc_view_services_grpc_conn_closed`   | counter | none   | Number of gRPC connections closed. |
 
 These counters are implemented by FSC's custom gRPC server stats handler. The
 handler itself is tested, but the default runtime wires the gRPC server through
 OpenTelemetry's server handler. See [Known gaps](#known-gaps).
 
-Primary implementation: `platform/common/services/grpc/metrics.go`, with the
-custom stats handler in `platform/common/services/grpc/serverstatshandler.go`.
+Primary implementation: `platform/view/services/grpc/metrics.go`, with the
+custom stats handler in `platform/view/services/grpc/serverstatshandler.go`.
 
 ### Connection state
 
@@ -590,8 +590,8 @@ from `platform/fabric/services/endorser/validate.go`,
 
 | Metric                                         | Type      | Labels | Description                                                                            |
 | ---------------------------------------------- | --------- | ------ | -------------------------------------------------------------------------------------- |
-| `fsc_common_core_generic_vault_commit`         | histogram | none   | Average per-transaction commit duration inside a vault batch commit.                   |
-| `fsc_common_core_generic_vault_batched_commit` | histogram | none   | Total wall-clock time experienced by a `CommitTX` caller, including batching overhead. |
+| `fsc_fabric_core_generic_vault_commit`         | histogram | none   | Average per-transaction commit duration inside a vault batch commit.                   |
+| `fsc_fabric_core_generic_vault_batched_commit` | histogram | none   | Total wall-clock time experienced by a `CommitTX` caller, including batching overhead. |
 
 Operational notes:
 
@@ -599,8 +599,8 @@ Operational notes:
   in the batch.
 - `batched_commit` records the end-to-end duration of the outer `CommitTX` call.
 
-Primary implementation: `platform/common/core/generic/vault/metrics.go`, updated
-in `platform/common/core/generic/vault/vault.go`.
+Primary implementation: `internal/fabric/core/generic/vault/metrics.go`, updated
+in `internal/fabric/core/generic/vault/vault.go`.
 
 ## Trace-derived metrics
 
@@ -669,15 +669,15 @@ Primary implementation:
 
 | Metric Base                                                   | Labels | Description                                                         |
 | ------------------------------------------------------------- | ------ | ------------------------------------------------------------------- |
-| `fsc_common_core_generic_vault_vault`                         | none   | Vault tracer for batch commit operations.                           |
-| `fsc_common_core_generic_committer_finality_listener_manager` | none   | Finality listener manager tracer for listener dispatch.             |
-| `fsc_common_core_generic_committer_finality_manager`          | none   | Finality manager tracer for status polling and event posting logic. |
+| `fsc_fabric_core_generic_vault_vault`                         | none   | Vault tracer for batch commit operations.                           |
+| `fsc_fabric_core_generic_committer_finality_listener_manager` | none   | Finality listener manager tracer for listener dispatch.             |
+| `fsc_fabric_core_generic_committer_finality_manager`          | none   | Finality manager tracer for status polling and event posting logic. |
 
 Primary implementation:
 
-- `platform/common/core/generic/vault/vault.go`
-- `platform/common/core/generic/committer/listenermgr.go`
-- `platform/common/core/generic/committer/finality.go`
+- `internal/fabric/core/generic/vault/vault.go`
+- `internal/fabric/core/generic/committer/listenermgr.go`
+- `internal/fabric/core/generic/committer/finality.go`
 
 ## Label reference
 
@@ -715,8 +715,8 @@ The following families have implementation caveats:
   but never starts a span, so these families are never emitted.
 - `fsc_view_services_comm_host_websocket_ws_closed_subconns`: the counter family
   is declared but never incremented, so it stays at zero.
-- `fsc_common_services_grpc_conn_opened` and
-  `fsc_common_services_grpc_conn_closed`: FSC's custom handler for these
+- `fsc_view_services_grpc_conn_opened` and
+  `fsc_view_services_grpc_conn_closed`: FSC's custom handler for these
   counters is tested, but the default runtime wiring uses OpenTelemetry's gRPC
   server handler instead of the FSC-specific one.
 - `fsc_view_services_view_client_client_*`: these are caller-process metrics.

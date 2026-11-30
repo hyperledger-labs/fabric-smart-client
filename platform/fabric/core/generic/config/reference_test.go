@@ -12,10 +12,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 // TestReferenceConfiguration checks the fabric section of docs/configuration.md against the

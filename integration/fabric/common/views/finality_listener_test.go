@@ -86,7 +86,7 @@ func TestFinalityListenerOnStatusDoesNotBlock(t *testing.T) {
 	t.Parallel()
 	l := views.NewFinalityListener("tx1")
 
-	// OnStatus MUST return promptly (platform/common/driver/committer.go). Nobody is
+	// OnStatus MUST return promptly (platform/fabric/driver/ledger/committer.go). Nobody is
 	// waiting on this listener, so a blocking implementation hangs here.
 	done := make(chan struct{})
 	go func() {

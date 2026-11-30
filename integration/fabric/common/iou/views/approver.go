@@ -108,7 +108,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	assert.NoError(listener.Expect(viewCtx.Context(), driver.Valid, time.Minute), "listener did not report Valid")
 
 	// Registering a listener for a transaction that is already final must report its
-	// status: see the contract in platform/common/driver/committer.go and issue #1714.
+	// status: see the contract in platform/fabric/driver/ledger/committer.go and issue #1714.
 	postListener := views.NewFinalityListener(tx.ID())
 	assert.NoError(committer.AddFinalityListener(tx.ID(), postListener), "failed to add committer listener")
 	defer func() { _ = committer.RemoveFinalityListener(tx.ID(), postListener) }()

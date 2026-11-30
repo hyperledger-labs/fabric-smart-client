@@ -26,7 +26,6 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/sqlite"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
@@ -41,7 +40,7 @@ const network, channel = "net", "ch"
 
 // vaultKeys includes U+0000 and U+10FFFF, so the fixtures check that both
 // round-trip through the BYTEA pkey column of every release.
-var vaultKeys = []driver.PKey{"plain", "\x00Token\x00alice\x00", "end" + string(utf8.MaxRune)}
+var vaultKeys = []string{"plain", "\x00Token\x00alice\x00", "end" + string(utf8.MaxRune)}
 
 func main() {
 	if len(os.Args) != 2 {
@@ -136,7 +135,7 @@ func main() {
 // stores holds one store of every FSC store type.
 type stores struct {
 	kvs interface {
-		SetState(context.Context, driver.Namespace, driver.PKey, driver.UnversionedValue) error
+		SetState(context.Context, string, string, []byte) error
 		BeginUpdate() error
 		Commit() error
 	}
@@ -170,7 +169,7 @@ func write(ctx context.Context, open func() (stores, error)) error {
 	if err := s.kvs.BeginUpdate(); err != nil {
 		return err
 	}
-	for _, ns := range []driver.Namespace{"ns-a", "ns-b"} {
+	for _, ns := range []string{"ns-a", "ns-b"} {
 		if err := s.kvs.SetState(ctx, ns, "k1", []byte("kvs-"+ns)); err != nil {
 			return err
 		}
@@ -196,30 +195,46 @@ func write(ctx context.Context, open func() (stores, error)) error {
 	if err := s.env.PutEnvelope(ctx, "env-key", []byte("env")); err != nil {
 		return err
 	}
-	writes := driver.Writes{"ns": {}}
-	for _, k := range vaultKeys {
-		writes["ns"][k] = driver.VaultValue{Raw: []byte("val-" + strings.ToValidUTF8(string(k), "?")), Version: []byte("v1")}
-	}
-	if err := storeVault(ctx, s.vault, "tx1", writes); err != nil {
+	if err := storeVault(ctx, s.vault, "tx1", "ns", vaultKeys); err != nil {
 		return err
 	}
 	// Every store shares one pool per data source; closing the vault closes it.
 	return s.vault.Close()
 }
 
-// storeVault stores writes as transaction txID with the vault's Store, through
-// reflection: Store takes (ctx, txIDs, writes, metaWrites) up to v0.29 and
-// (ctx, ...driver.TxWrites) from v0.30, and generate.go must build against both.
-func storeVault(ctx context.Context, vault any, txID driver.TxID, writes driver.Writes) error {
+// storeVault writes keys into namespace ns as transaction txID with the vault's
+// Store, through reflection: Store takes (ctx, txIDs, writes, metaWrites) up to
+// v0.29 and (ctx, ...TxWrites) from v0.30, and the package that defines Writes
+// moved in v0.32. generate.go must build against every release, so it takes the
+// Writes type, a map[Namespace]map[PKey]VaultValue, from Store's signature.
+func storeVault(ctx context.Context, vault any, txID, ns string, keys []string) error {
 	store := reflect.ValueOf(vault).MethodByName("Store")
+	t := store.Type()
+	var tx reflect.Value
+	var writesType reflect.Type
+	if t.IsVariadic() {
+		tx = reflect.New(t.In(1).Elem()).Elem()
+		writesType = tx.FieldByName("Writes").Type()
+	} else {
+		writesType = t.In(2)
+	}
+	nsWrites := reflect.MakeMap(writesType.Elem())
+	for _, k := range keys {
+		v := reflect.New(writesType.Elem().Elem()).Elem()
+		v.FieldByName("Raw").SetBytes([]byte("val-" + strings.ToValidUTF8(k, "?")))
+		v.FieldByName("Version").SetBytes([]byte("v1"))
+		nsWrites.SetMapIndex(reflect.ValueOf(k), v)
+	}
+	writes := reflect.MakeMap(writesType)
+	writes.SetMapIndex(reflect.ValueOf(ns), nsWrites)
+
 	args := []reflect.Value{reflect.ValueOf(ctx)}
-	if t := store.Type(); t.IsVariadic() {
-		tx := reflect.New(t.In(1).Elem()).Elem()
+	if t.IsVariadic() {
 		tx.FieldByName("TxID").SetString(txID)
-		tx.FieldByName("Writes").Set(reflect.ValueOf(writes))
+		tx.FieldByName("Writes").Set(writes)
 		args = append(args, tx)
 	} else {
-		args = append(args, reflect.ValueOf([]driver.TxID{txID}), reflect.ValueOf(writes), reflect.Zero(t.In(3)))
+		args = append(args, reflect.ValueOf([]string{txID}), writes, reflect.Zero(t.In(3)))
 	}
 	err, _ := store.Call(args)[0].Interface().(error)
 	return err

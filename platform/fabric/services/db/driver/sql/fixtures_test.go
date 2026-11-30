@@ -25,10 +25,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/sqlite"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
@@ -114,7 +115,7 @@ func readFixture(t *testing.T, dir, file string) []byte {
 // fixtureStores is one store of every FSC store type, opened at HEAD.
 type fixtureStores struct {
 	kvs interface {
-		GetState(context.Context, driver.Namespace, driver.PKey) (driver.UnversionedValue, error)
+		GetState(context.Context, driver.Namespace, driver.PKey) (dbdriver.UnversionedValue, error)
 	}
 	bind interface {
 		GetLongTerm(context.Context, view.Identity) (view.Identity, error)
@@ -144,7 +145,7 @@ func checkRows(t *testing.T, s fixtureStores) {
 	for _, ns := range []driver.Namespace{"ns-a", "ns-b"} {
 		got, err := s.kvs.GetState(ctx, ns, "k1")
 		require.NoError(t, err)
-		assert.Equal(t, driver.UnversionedValue("kvs-"+ns), got)
+		assert.Equal(t, dbdriver.UnversionedValue("kvs-"+ns), got)
 	}
 	lt, err := s.bind.GetLongTerm(ctx, view.Identity("ephemeral"))
 	require.NoError(t, err)

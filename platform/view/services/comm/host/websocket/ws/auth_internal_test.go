@@ -15,7 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
 )
 
 // TestPeerIDFromCertificateECDSAUnchanged pins peerIDFromCertificate to

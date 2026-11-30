@@ -15,7 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
@@ -116,7 +116,7 @@ func TestVaultStoreQueryTimeoutTxLockReader(t *testing.T) {
 	ctx := t.Context()
 	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: timeoutWrites}))
 
-	r, err := store.NewTxLockVaultReader(ctx, "tx", driver.LevelDefault)
+	r, err := store.NewTxLockVaultReader(ctx, "tx", dbdriver.LevelDefault)
 	require.NoError(t, err)
 	_, err = r.GetState(ctx, "ns", "k")
 	require.NoError(t, err)

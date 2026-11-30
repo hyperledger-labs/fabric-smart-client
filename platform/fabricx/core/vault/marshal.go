@@ -17,8 +17,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/keys"
 )
 
@@ -37,7 +37,7 @@ func NewMarshaller() *Marshaller {
 // nsInfo maps each namespace to its version information and must contain an entry for every
 // namespace present in the RWSet. Returns an error if a namespace is missing from nsInfo or if
 // marshalling fails. Taking nsInfo as a parameter keeps the marshaller stateless and race-free.
-func (*Marshaller) Marshal(txID string, rws *vault.ReadWriteSet, nsInfo map[driver.Namespace]driver.RawVersion) ([]byte, error) {
+func (*Marshaller) Marshal(txID string, rws *fdriver.ReadWriteSet, nsInfo map[driver.Namespace]driver.RawVersion) ([]byte, error) {
 	logger.Debugf("Marshal rws into fabricx proto [txID=%v]", txID)
 
 	type namespaceType struct {
@@ -177,8 +177,8 @@ func sortedKeys[V any](m map[string]V) []string {
 // It also returns the namespace versions carried by the serialized transaction, so a
 // reconstructed RWSet re-serializes to the versions it arrived with.
 // Returns an error if deserialization fails; see Append for what counts as malformed.
-func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*vault.ReadWriteSet, map[driver.Namespace]driver.RawVersion, error) {
-	rws := vault.EmptyRWSet()
+func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*fdriver.ReadWriteSet, map[driver.Namespace]driver.RawVersion, error) {
+	rws := fdriver.EmptyRWSet()
 	nsVersions, err := m.Append(&rws, raw, namespaces...)
 	if err != nil {
 		return nil, nil, err
@@ -206,7 +206,7 @@ func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*vault.Re
 // The payload is validated before destination is touched, so a failed Append leaves
 // destination unchanged. Returns an error if deserialization fails, if the input carries
 // unknown fields, or if the payload carries an invalid namespace ID.
-func (*Marshaller) Append(destination *vault.ReadWriteSet, raw []byte, namespaces ...string) (map[driver.Namespace]driver.RawVersion, error) {
+func (*Marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, namespaces ...string) (map[driver.Namespace]driver.RawVersion, error) {
 	var txIn applicationpb.Tx
 	err := proto.Unmarshal(raw, &txIn)
 	if err == nil {

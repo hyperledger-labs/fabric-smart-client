@@ -17,10 +17,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 
-	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
 	cmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
@@ -60,7 +60,7 @@ func TestQueryService_FailsOverWhenConnectedEndpointStops(t *testing.T) {
 
 	fakeConfigProvider := &cmock.ServiceConfigProvider{}
 	fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-		return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{Address: addrA}, {Address: addrB}}}, nil
+		return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{Address: addrA}, {Address: addrB}}}, nil
 	}
 	cp := config.NewClientProvider(fakeConfigProvider)
 	m, rec := connstatetest.NewMetrics()

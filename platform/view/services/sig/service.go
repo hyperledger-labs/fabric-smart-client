@@ -16,8 +16,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -34,15 +35,15 @@ type SignerEntry = driver.SignerEntry
 
 type Service struct {
 	deserializer Deserializer
-	signerKVS    driver.SignerInfoStore
-	auditInfoKVS driver.AuditInfoStore
+	signerKVS    dbdriver.SignerInfoStore
+	auditInfoKVS dbdriver.AuditInfoStore
 
 	mutex     sync.RWMutex
 	signers   map[string]SignerEntry
 	verifiers map[string]VerifierEntry
 }
 
-func NewService(deserializer Deserializer, auditInfoKVS driver.AuditInfoStore, signerKVS driver.SignerInfoStore) *Service {
+func NewService(deserializer Deserializer, auditInfoKVS dbdriver.AuditInfoStore, signerKVS dbdriver.SignerInfoStore) *Service {
 	return &Service{
 		signerKVS:    signerKVS,
 		auditInfoKVS: auditInfoKVS,

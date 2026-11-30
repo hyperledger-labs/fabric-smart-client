@@ -13,9 +13,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
@@ -31,7 +31,7 @@ import (
 // It also commits a transaction whose Busy record a node lost, so a spec that checks
 // such a node does not run on it.
 type SDK struct {
-	dig.SDK
+	fscsdk.SDK
 }
 
 // NewSDK returns an SDK on top of a fresh Fabric SDK for registry. nwo calls it from

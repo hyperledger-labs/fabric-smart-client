@@ -49,6 +49,11 @@ var (
 	replacersMutex sync.RWMutex
 	replacers      = map[string]string{
 		"github.com_hyperledger-labs_fabric-smart-client_platform": "fsc",
+		// internal/{view,fabric,fabricx} mirror platform/, so a package moved there keeps
+		// its name.
+		"github.com_hyperledger-labs_fabric-smart-client_internal_view":    "fsc_view",
+		"github.com_hyperledger-labs_fabric-smart-client_internal_fabric":  "fsc_fabric",
+		"github.com_hyperledger-labs_fabric-smart-client_internal_fabricx": "fsc_fabricx",
 	}
 )
 

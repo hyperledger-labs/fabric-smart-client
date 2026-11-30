@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware"
 )
 
@@ -34,7 +34,7 @@ var (
 type Options struct {
 	ListenAddress string
 	// TLS is the resolved server-side TLS for this listener. Resolution, validation and
-	// file loading all happen in platform/common/services/tlsconfig before it gets here.
+	// file loading all happen in internal/view/services/tlsconfig before it gets here.
 	TLS grpc.SecureOptions
 }
 

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // TestIsolationLevelsMap checks the defined levels map to their sql equivalents and an
@@ -21,15 +21,15 @@ import (
 func TestIsolationLevelsMap(t *testing.T) {
 	t.Parallel()
 
-	il, err := IsolationLevels.Map(cdriver.LevelDefault)
+	il, err := IsolationLevels.Map(driver.LevelDefault)
 	require.NoError(t, err)
 	assert.Equal(t, sql.LevelDefault, il)
 
-	il, err = IsolationLevels.Map(cdriver.LevelSerializable)
+	il, err = IsolationLevels.Map(driver.LevelSerializable)
 	require.NoError(t, err)
 	assert.Equal(t, sql.LevelSerializable, il)
 
-	_, err = IsolationLevels.Map(cdriver.IsolationLevel(99))
+	_, err = IsolationLevels.Map(driver.IsolationLevel(99))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "99", "the requested level is reported")
 }

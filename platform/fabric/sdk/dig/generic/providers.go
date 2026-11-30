@@ -10,10 +10,8 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"go.uber.org/dig"
 
+	ccommitter "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	ccommitter "github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/committer"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
@@ -27,16 +25,20 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/endorsetx"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/envelope"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/metadata"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
+	storagedriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -63,8 +65,8 @@ func NewDriver(in struct {
 	EndpointService identity.EndpointService
 	IDProvider      identity.ViewIdentityProvider
 	KVS             *kvs.KVS
-	AuditInfoKVS    cdriver.AuditInfoStore
-	SignerKVS       cdriver.SignerInfoStore
+	AuditInfoKVS    storagedriver.AuditInfoStore
+	SignerKVS       storagedriver.SignerInfoStore
 	TracerProvider  tracing.Provider
 	ChannelProvider generic.ChannelProvider        `name:"generic-channel-provider"`
 	IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
@@ -217,21 +219,21 @@ func NewChannelProvider(in struct {
 		true)
 }
 
-func NewEndorseTxStore(config cdriver.ConfigService, drivers multiplexed.Driver) (driver.EndorseTxStore, error) {
+func NewEndorseTxStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EndorseTxStore, error) {
 	return endorsetx.NewStore[driver.Key](config, drivers, "default")
 }
 
-func NewMetadataStore(config cdriver.ConfigService, drivers multiplexed.Driver) (driver.MetadataStore, error) {
+func NewMetadataStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.MetadataStore, error) {
 	return metadata.NewStore[driver.Key, driver.TransientMap](config, drivers, "default")
 }
 
-func NewEnvelopeStore(config cdriver.ConfigService, drivers multiplexed.Driver) (driver.EnvelopeStore, error) {
+func NewEnvelopeStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EnvelopeStore, error) {
 	return envelope.NewStore[driver.Key](config, drivers, "default")
 }
 
 func NewMultiplexedDriver(in struct {
 	dig.In
-	Config  cdriver.ConfigService
+	Config  vdriver.ConfigService
 	Drivers []dbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 },
 ) multiplexed.Driver {

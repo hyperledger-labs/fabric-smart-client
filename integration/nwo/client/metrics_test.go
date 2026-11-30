@@ -18,8 +18,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp/tlsgen"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 func TestMetricsClient(t *testing.T) {

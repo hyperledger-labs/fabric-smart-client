@@ -9,15 +9,16 @@ package multiplexed
 import (
 	"sync/atomic"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	vdbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	vmultiplexed "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
 )
 
 func NewDriver(config vdbdriver.Config, ds ...fdbdriver.NamedDriver) Driver {
-	drivers := make(map[driver.PersistenceType]fdbdriver.Driver, len(ds))
+	drivers := make(map[vdriver.PersistenceType]fdbdriver.Driver, len(ds))
 	for _, d := range ds {
 		drivers[d.Name] = d.Driver
 	}
@@ -29,7 +30,7 @@ func NewDriver(config vdbdriver.Config, ds ...fdbdriver.NamedDriver) Driver {
 }
 
 type Driver struct {
-	drivers  map[driver.PersistenceType]fdbdriver.Driver
+	drivers  map[vdriver.PersistenceType]fdbdriver.Driver
 	config   vdbdriver.PersistenceConfig
 	fellBack *atomic.Bool
 }

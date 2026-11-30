@@ -13,10 +13,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -24,13 +25,13 @@ import (
 // the code under test calls; any other call panics.
 
 type fakeQueryExecutor struct {
-	driver.QueryExecutor
-	read *driver.VaultRead
+	ledger.QueryExecutor
+	read *ledger.VaultRead
 	err  error
 	done bool
 }
 
-func (f *fakeQueryExecutor) GetState(context.Context, driver.Namespace, driver.PKey) (*driver.VaultRead, error) {
+func (f *fakeQueryExecutor) GetState(context.Context, driver.Namespace, driver.PKey) (*ledger.VaultRead, error) {
 	return f.read, f.err
 }
 
@@ -46,7 +47,7 @@ type fakeDriverVault struct {
 	err error
 }
 
-func (f *fakeDriverVault) NewQueryExecutor(context.Context) (driver.QueryExecutor, error) {
+func (f *fakeDriverVault) NewQueryExecutor(context.Context) (ledger.QueryExecutor, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -120,11 +121,11 @@ func TestVaultGetState(t *testing.T) {
 		wantErr string
 		wantIs  error
 	}{
-		{name: "success", qe: &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte(`{"name":"a1"}`)}}, want: asset{Name: "a1"}},
+		{name: "success", qe: &fakeQueryExecutor{read: &ledger.VaultRead{Raw: []byte(`{"name":"a1"}`)}}, want: asset{Name: "a1"}},
 		{name: "get state error", qe: &fakeQueryExecutor{err: errors.New("get failed")}, wantErr: "get failed"},
 		{name: "nil read", qe: &fakeQueryExecutor{}, wantErr: "id [k]", wantIs: state.ErrNotFound},
-		{name: "empty value", qe: &fakeQueryExecutor{read: &driver.VaultRead{}}, wantErr: "id [k]", wantIs: state.ErrNotFound},
-		{name: "malformed value", qe: &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte("{bad")}}, wantErr: "invalid character"},
+		{name: "empty value", qe: &fakeQueryExecutor{read: &ledger.VaultRead{}}, wantErr: "id [k]", wantIs: state.ErrNotFound},
+		{name: "malformed value", qe: &fakeQueryExecutor{read: &ledger.VaultRead{Raw: []byte("{bad")}}, wantErr: "invalid character"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -158,7 +159,7 @@ func TestServiceVault(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		qe := &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte(`"v"`)}}
+		qe := &fakeQueryExecutor{read: &ledger.VaultRead{Raw: []byte(`"v"`)}}
 		fns := &fakeFNS{channel: &fakeChannel{vault: &fakeDriverVault{qe: qe}}}
 		sp := noServices{}
 		s := NewService(sp, fabric.NewNetworkServiceProvider(&fakeFNSProvider{fns: fns}, nil))

@@ -17,9 +17,9 @@ import (
 	koanfyaml "github.com/knadh/koanf/parsers/yaml"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commondriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
@@ -40,10 +40,10 @@ type DynamicConfigProvider interface {
 	ProvideFromRaw(raw []byte) (*viewconfig.Provider, error)
 }
 
-// DynamicConfigService is a commondriver.ConfigService that also supports injecting new
+// DynamicConfigService is a vdriver.ConfigService that also supports injecting new
 // configuration into the live configuration tree at runtime. It satisfies DynamicConfigProvider.
 type DynamicConfigService interface {
-	commondriver.ConfigService
+	vdriver.ConfigService
 	// MergeConfig merges the given raw yaml configuration into the current configuration.
 	MergeConfig(raw []byte) error
 	// ProvideFromRaw returns a new, independent provider whose configuration is loaded

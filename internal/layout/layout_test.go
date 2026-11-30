@@ -46,7 +46,7 @@ const publicHeader = `# The public packages of the root module: every package ou
 # module's API. Regenerate with: go test ./internal/layout -update
 `
 
-const exceptionsHeader = `# Imports that break the layering pkg <- common <- view <- fabric <- fabricx <- node,
+const exceptionsHeader = `# Imports that break the layering pkg <- view <- fabric <- fabricx <- node,
 # as "importer -> imported" module-relative package paths, test imports included.
 # This list may only shrink: go test ./internal/layout -update drops the lines
 # that no longer hold and never adds one.
@@ -56,18 +56,16 @@ const exceptionsHeader = `# Imports that break the layering pkg <- common <- vie
 // below it.
 const (
 	layerPkg = iota
-	layerCommon
 	layerView
 	layerFabric
 	layerFabricx
 	layerNode
 )
 
-var layerNames = []string{"pkg", "common", "view", "fabric", "fabricx", "node"}
+var layerNames = []string{"pkg", "view", "fabric", "fabricx", "node"}
 
 // platformLayers maps the directory under platform/, or under internal/, to its layer.
 var platformLayers = map[string]int{
-	"common":  layerCommon,
 	"view":    layerView,
 	"fabric":  layerFabric,
 	"fabricx": layerFabricx,
@@ -344,7 +342,7 @@ func TestLayering(t *testing.T) {
 			toLayer, _ := layer(to)
 			fmt.Fprintf(&msg, "\n  %s (%s imports %s)", l, layerNames[fromLayer], layerNames[toLayer])
 		}
-		require.Fail(t, "imports against the layering pkg <- common <- view <- fabric <- fabricx <- node; "+
+		require.Fail(t, "imports against the layering pkg <- view <- fabric <- fabricx <- node; "+
 			"move the code to the lower layer or invert the dependency:"+msg.String())
 	}
 	if len(stale) == 0 {

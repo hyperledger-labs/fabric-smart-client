@@ -4,6 +4,9 @@ Copyright IBM Corp All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package sdk is the view platform's SDK. It installs the view services in a
+// dig container, registers the services that dig resolves with the FSC service
+// registry, and has the helpers the other platform SDKs use to do the same.
 package sdk
 
 import (
@@ -15,9 +18,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	digendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig/support/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
@@ -59,7 +61,7 @@ var logger = logging.MustGetLogger()
 // it finds in the registry as a node.Drainer, before any SDK stops, so that running views can
 // finish; SDKs that wrap this one need not pass the drain through.
 type SDK struct {
-	commondig.SDK
+	fscsdk.SDK
 
 	// stop stops what Start started; nil before Start succeeded.
 	stop func()
@@ -69,25 +71,25 @@ type SDK struct {
 // configuration from the config.Provider in registry.
 func NewSDKFromContainer(c *dig.Container, registry services.Registry) *SDK {
 	configService := config.GetProvider(registry)
-	return NewSDKFrom(commondig.NewBaseSDK(c, configService), registry)
+	return NewSDKFrom(fscsdk.NewBaseSDK(c, configService), registry)
 }
 
 func NewSDK(registry services.Registry) *SDK {
 	return NewSDKFromContainer(dig.New(), registry)
 }
 
-func NewSDKFrom(baseSDK commondig.SDK, registry services.Registry) *SDK {
+func NewSDKFrom(baseSDK fscsdk.SDK, registry services.Registry) *SDK {
 	migrate.RegisterSchemas("view", viewsql.Schemas)
 	sdk := &SDK{SDK: baseSDK}
 	err := errors.Join(
 		sdk.Container().Provide(func() services.Registry { return registry }),
 		sdk.Container().Provide(
-			digutils.Identity[services.Registry](),
+			Identity[services.Registry](),
 			dig.As(new(services.Provider), new(services.Registry)),
 		),
 		sdk.Container().Provide(func() *config.Provider { return config.GetProvider(registry) }),
 		sdk.Container().Provide(
-			digutils.Identity[*config.Provider](),
+			Identity[*config.Provider](),
 			dig.As(new(driver.ConfigService), new(id.ConfigProvider), new(digendpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
 		),
 	)
@@ -126,7 +128,7 @@ func (p *SDK) Install() error {
 		// Endpoint Service
 		p.Container().Provide(endpoint.NewService),
 		p.Container().Provide(
-			digutils.Identity[*endpoint.Service](),
+			Identity[*endpoint.Service](),
 			dig.As(new(comm.EndpointService), new(id.EndpointService), new(digendpoint.Backend), new(view.EndpointService), new(p2p.EndpointService)),
 		),
 		p.Container().Provide(digendpoint.NewResolversLoader),
@@ -136,7 +138,7 @@ func (p *SDK) Install() error {
 		p.Container().Provide(newKMSDriver),
 		p.Container().Provide(file.NewDriver, dig.Group("kms-drivers")),
 		p.Container().Provide(
-			digutils.Identity[*id.Provider](),
+			Identity[*id.Provider](),
 			dig.As(new(digendpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(view.IdentityProvider), new(p2p.IdentityProvider)),
 		),
 
@@ -147,7 +149,7 @@ func (p *SDK) Install() error {
 		p.Container().Provide(view.NewManager),
 		p.Container().Provide(view.NewDefaultRunner),
 		p.Container().Provide(
-			digutils.Identity[*view.Manager](),
+			Identity[*view.Manager](),
 			dig.As(new(viewgrpcserver.ViewManager), new(p2p.ViewManager), new(drainState), new(p2p.DrainState)),
 		),
 		p.Container().Provide(p2p.NewDefaultRunner),
@@ -176,19 +178,19 @@ func (p *SDK) Install() error {
 		) (*comm.Service, error) {
 			return comm.NewService(hostProvider, endpointService, configService, metricsProvider)
 		}),
-		p.Container().Provide(digutils.Identity[*comm.Service](), dig.As(new(p2p.CommLayer), new(view.SessionFactory))),
+		p.Container().Provide(Identity[*comm.Service](), dig.As(new(p2p.CommLayer), new(view.SessionFactory))),
 
 		// Sig Service
 		p.Container().Provide(sig.NewDeserializer),
 		p.Container().Provide(sig.NewService),
 		p.Container().Provide(
-			digutils.Identity[*sig.Service](),
+			Identity[*sig.Service](),
 			dig.As(new(view.LocalIdentityChecker), new(viewgrpcserver.VerifierProvider), new(viewgrpcserver.SignerProvider), new(id.SigService)),
 		),
 
 		// Tracing
 		p.Container().Provide(NewOperationsLogger),
-		p.Container().Provide(digutils.Identity[operations.OperationsLogger](), dig.As(new(operations.Logger))),
+		p.Container().Provide(Identity[operations.OperationsLogger](), dig.As(new(operations.Logger))),
 		p.Container().Provide(NewOperationsOptions),
 		p.Container().Provide(operations.NewOperationSystem),
 		p.Container().Provide(newTracerProvider),
@@ -233,16 +235,16 @@ func (p *SDK) Install() error {
 	// Register services in services.Registry
 	err = errors.Join(
 		p.Container().Invoke(func(r services.Registry) error { return r.RegisterService(storeOpeners{c: p.Container()}) }),
-		digutils.Register[*comm.Service](p.Container()),
-		digutils.Register[*config.Provider](p.Container()),
-		digutils.Register[*endpoint.Service](p.Container()),
-		digutils.Register[*id.Provider](p.Container()),
-		digutils.Register[*kvs.KVS](p.Container()),
-		digutils.Register[*security.Rejections](p.Container()),
-		digutils.Register[*sig.Service](p.Container()),
-		digutils.Register[tracing.Provider](p.Container()),
-		digutils.Register[*view.Manager](p.Container()),
-		digutils.Register[*view.Registry](p.Container()),
+		Register[*comm.Service](p.Container()),
+		Register[*config.Provider](p.Container()),
+		Register[*endpoint.Service](p.Container()),
+		Register[*id.Provider](p.Container()),
+		Register[*kvs.KVS](p.Container()),
+		Register[*security.Rejections](p.Container()),
+		Register[*sig.Service](p.Container()),
+		Register[tracing.Provider](p.Container()),
+		Register[*view.Manager](p.Container()),
+		Register[*view.Registry](p.Container()),
 	)
 	if err != nil {
 		return err
@@ -384,7 +386,7 @@ func shutdownTracer(tp trace.TracerProvider) {
 
 func (p *SDK) PostStart(ctx context.Context) error {
 	if logger.IsEnabledFor(logging.DebugLevel) {
-		logger.Debugf("Services installed:\n%s", digutils.Visualize(p.Container()))
+		logger.Debugf("Services installed:\n%s", Visualize(p.Container()))
 	}
 	return p.SDK.PostStart(ctx)
 }

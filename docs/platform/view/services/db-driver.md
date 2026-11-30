@@ -72,7 +72,7 @@ type AuditInfoStore interface {
 }
 ```
 
-The store interfaces are defined in `platform/common/driver/kvs.go`.
+The store interfaces are defined in `platform/view/services/storage/driver/stores.go`.
 
 ### Driver
 

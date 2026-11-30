@@ -9,9 +9,9 @@ package common
 import (
 	"database/sql"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type IsolationLevelMapper interface {
-	Map(level driver.IsolationLevel) (sql.IsolationLevel, error)
+	Map(level dbdriver.IsolationLevel) (sql.IsolationLevel, error)
 }

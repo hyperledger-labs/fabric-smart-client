@@ -25,8 +25,8 @@ import (
 	"github.com/hyperledger/fabric-lib-go/bccsp/sw"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	mspdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/driver/mock"
 )

@@ -11,7 +11,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var (
@@ -44,11 +44,27 @@ var (
 	ErrConflict = errors.New("store conflict")
 )
 
-type UnversionedRead = driver.UnversionedRead
+// UnversionedRead is a key and the value stored under it, without a version.
+type UnversionedRead struct {
+	Key driver.PKey
+	Raw driver.RawValue
+}
 
-type UnversionedValue = driver.UnversionedValue
+type UnversionedValue = driver.RawValue
 
-type QueryExecutor = driver.QueryExecutor
+// IsolationLevel is the isolation level of a database transaction.
+type IsolationLevel int
+
+const (
+	LevelDefault IsolationLevel = iota
+	LevelReadUncommitted
+	LevelReadCommitted
+	LevelWriteCommitted
+	LevelRepeatableRead
+	LevelSnapshot
+	LevelSerializable
+	LevelLinearizable
+)
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/error_wrapper.go -fake-name SQLErrorWrapper . SQLErrorWrapper
 
@@ -57,20 +73,14 @@ type SQLErrorWrapper interface {
 	WrapError(error) error
 }
 
-type BindingStore = driver.BindingStore
-
-type SignerInfoStore = driver.SignerInfoStore
-
-type AuditInfoStore = driver.AuditInfoStore
-
 // KeyValueStore models a key-value storage place
 type KeyValueStore interface {
 	// SetState sets the given value for the given namespace, key, and version
-	SetState(ctx context.Context, namespace driver.Namespace, key driver.PKey, value driver.UnversionedValue) error
+	SetState(ctx context.Context, namespace driver.Namespace, key driver.PKey, value UnversionedValue) error
 	// SetStates sets the given values for the given namespace, key, and version
-	SetStates(ctx context.Context, namespace driver.Namespace, kvs map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error
+	SetStates(ctx context.Context, namespace driver.Namespace, kvs map[driver.PKey]UnversionedValue) map[driver.PKey]error
 	// GetState gets the value and version for given namespace and key
-	GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey) (driver.UnversionedValue, error)
+	GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey) (UnversionedValue, error)
 	// DeleteState deletes the given namespace and key
 	DeleteState(ctx context.Context, namespace driver.Namespace, key driver.PKey) error
 	// DeleteStates deletes the given namespace and keys
@@ -79,10 +89,10 @@ type KeyValueStore interface {
 	// startKey is included in the results and endKey is excluded. An empty startKey refers to the first available key
 	// and an empty endKey refers to the last available key. For scanning all the keys, both the startKey and the endKey
 	// can be supplied as empty strings. However, a full scan should be used judiciously for performance reasons.
-	GetStateRangeScanIterator(ctx context.Context, namespace driver.Namespace, startKey, endKey driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error)
+	GetStateRangeScanIterator(ctx context.Context, namespace driver.Namespace, startKey, endKey driver.PKey) (iterators.Iterator[*UnversionedRead], error)
 	// GetStateSetIterator returns an iterator that contains all the values for the passed keys.
 	// The order is not respected.
-	GetStateSetIterator(ctx context.Context, ns driver.Namespace, keys ...driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error)
+	GetStateSetIterator(ctx context.Context, ns driver.Namespace, keys ...driver.PKey) (iterators.Iterator[*UnversionedRead], error)
 	// Close closes this persistence instance
 	Close() error
 	// BeginUpdate starts the session
