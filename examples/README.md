@@ -1,8 +1,9 @@
 # Examples
 
-This module holds FSC demos: applications that each walk through one use case
-built with FSC. A demo's dependencies stay in this module's `go.mod`, out of the
-root and `integration` modules and out of everything that depends on them.
+This module holds FSC demos: applications, and the patterns they build on,
+each walking through one use case built with FSC. A demo's dependencies stay in
+this module's `go.mod`, out of the root and `integration` modules and out of
+everything that depends on them.
 
 Each demo has a directory of its own. That directory holds the demo's
 integration suite and a `README.md` that walks through it; its subpackages hold
@@ -45,6 +46,9 @@ checked-out tree, not a published version.
 - [`evmiou/`](evmiou/README.md): the IOU life cycle on an EVM network, enforced
   by a Solidity contract on Besu instead of a Fabric namespace
   (`make examples-evmiou`).
+- [`signedpingpong/`](signedpingpong/README.md): two nodes that sign their
+  messages and verify each other's with the identities behind the session,
+  without a ledger (`make examples-signedpingpong`).
 - [`tickets/`](tickets/README.md): ticket booking on Chaguar between a
   promoter and two resellers, each FSC node serving a REST API and a web page,
   with the ledger deciding when two resellers sell the same seat

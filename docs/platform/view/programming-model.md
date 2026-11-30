@@ -553,12 +553,13 @@ For complete examples, see:
 
 - [`integration/fsc/pingpong`](../../../integration/fsc/pingpong/): source of a
   ping/pong protocol with timeout and validation
-- [signedpingpong](../../../integration/fsc/signedpingpong) - Symmetric message
-  signing using `SessionInfo.LocalPKID` and `SessionInfo.RemotePKID`
-- [stoprestart](../../../integration/fsc/stoprestart) - Session handling across
-  a responder restart
-- [IOU](../../../integration/fabric/common/iou) - Complex Fabric integration
-  with state management and endorsement collection
+- [`examples/signedpingpong`](../../../examples/signedpingpong/README.md):
+  symmetric message signing with `SessionInfo.LocalPKID` and
+  `SessionInfo.RemotePKID`
+- [`integration/fsc/stoprestart`](../../../integration/fsc/stoprestart):
+  session handling across a responder restart
+- [`integration/fabric/common/iou`](../../../integration/fabric/common/iou): a
+  Fabric application with state management and endorsement collection
 
 ## Symmetric signing with session identity
 
@@ -574,21 +575,30 @@ the session without additional parameters or out-of-band lookups.
   the remote peer sees as its `RemotePKID`.
 
 A view uses the endpoint service to map either PKID to a full `view.Identity`,
-then retrieves a signer or verifier from the sig service:
+then retrieves a signer or verifier from the sig service.
+
+The transport already authenticates the remote peer, so a signature is worth
+something only as a proof the receiver can show to others later. Sign a
+statement bound to the session rather than the bare text: a tag naming the
+message, the session ID, the signer's and the verifier's PKIDs, and the text,
+each after its length. The verifier rebuilds the statement from its own
+session, never from the message. In the snippet, `statement` stands for such
+an encoding; error handling is left out:
 
 ```go
 endpointSvc := endpoint.GetService(viewCtx)
 sigSvc, err := sig.GetService(viewCtx)
+info := session.Info()
 
-// Resolve own identity and sign the outgoing payload.
-localID, err := endpointSvc.GetIdentity("", session.Info().LocalPKID)
+// Resolve own identity and sign a statement bound to this session.
+localID, err := endpointSvc.GetIdentity("", info.LocalPKID)
 signer, err := sigSvc.GetSigner(localID)
-signature, err := signer.Sign(payload)
+signature, err := signer.Sign(statement(tag, info.ID, info.LocalPKID, info.RemotePKID, text))
 
-// Resolve the remote identity and verify the incoming signature.
-remoteID, err := endpointSvc.GetIdentity("", session.Info().RemotePKID)
+// Resolve the remote identity and verify the statement rebuilt from this session.
+remoteID, err := endpointSvc.GetIdentity("", info.RemotePKID)
 verifier, err := sigSvc.GetVerifier(remoteID)
-err = verifier.Verify(payload, signature)
+err = verifier.Verify(statement(tag, info.ID, info.RemotePKID, info.LocalPKID, text), signature)
 ```
 
 Both sides of the protocol apply the same pattern — the initiator's `LocalPKID`
@@ -596,8 +606,9 @@ equals the responder's `RemotePKID` for the same session, and vice versa. This
 makes the logic symmetric and avoids hardcoding identity references in either
 view.
 
-For a complete end-to-end example of this pattern with negative-case checks, see
-[`integration/fsc/signedpingpong`](../../../integration/fsc/signedpingpong).
+For a complete example of this pattern, with the encoding in `statement.go`
+and replay checks, see
+[`examples/signedpingpong`](../../../examples/signedpingpong/README.md).
 
 ## Suggested development flow
 

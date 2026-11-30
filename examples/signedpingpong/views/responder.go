@@ -4,54 +4,41 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package signedpingpong
+package views
 
 import (
-	"bytes"
-	"time"
-
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-// BobResponder receives Alice's signed message, verifies it, and replies with
-// its own signed message.
+// BobResponder receives alice's signed ping, verifies it, and replies with his own signed pong.
 type BobResponder struct{}
 
 func (*BobResponder) Call(viewCtx view.Context) (any, error) {
-	session := viewCtx.Session()
-
 	sigSvc, err := sig.GetService(viewCtx)
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed getting sig service")
 	}
 	endpointSvc := endpoint.GetService(viewCtx)
 
-	// Receive Alice's signed message.
-	var payload []byte
-	select {
-	case msg := <-session.Receive():
-		if msg.Status == view.ERROR {
-			return nil, errors.New(string(msg.Payload))
-		}
-		payload = msg.Payload
-	case <-time.After(1 * time.Minute):
-		return nil, errors.New("bob: timeout waiting for alice's message")
+	// Receive alice's signed ping.
+	session, payload, err := commsession.ReadFirstMessage(viewCtx)
+	if err != nil {
+		return nil, errors.Wrap(err, "bob: failed reading alice's message")
 	}
-
 	msg, err := utils.UnmarshalSignedMessage(payload)
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed unmarshalling alice's message")
 	}
-	if string(msg.Payload) != aliceMsg {
-		return nil, errors.Errorf("bob: expected %q, got %q", aliceMsg, string(msg.Payload))
-	}
+	info := session.Info()
 
-	// Resolve Alice's identity from the session's RemotePKID and verify.
-	aliceID, err := endpointSvc.GetIdentity("", session.Info().RemotePKID)
+	// Resolve alice's identity from the session's RemotePKID and verify the statement rebuilt
+	// from this session, before reading the text.
+	aliceID, err := endpointSvc.GetIdentity("", info.RemotePKID)
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed resolving alice's identity")
 	}
@@ -59,26 +46,20 @@ func (*BobResponder) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed getting verifier for alice")
 	}
-	if err := verifier.Verify(msg.Payload, msg.Signature); err != nil {
+	ping := incoming(pingTag, info, string(msg.Payload))
+	if err := verifier.Verify(ping.bytes(), msg.Signature); err != nil {
 		return nil, errors.Wrap(err, "bob: alice's signature verification failed")
 	}
-	// Negative check: tampered payload must not verify.
-	tampered := append([]byte("x"), msg.Payload...)
-	if err := verifier.Verify(tampered, msg.Signature); err == nil {
-		return nil, errors.New("bob: tampered payload unexpectedly verified")
+	// A check for the demo's spec: the signature is good for this ping only.
+	if err := refusesReplay(verifier, ping, pongTag, msg.Signature); err != nil {
+		return nil, errors.Wrap(err, "bob")
+	}
+	if ping.text != aliceMsg {
+		return nil, errors.Errorf("bob: expected %q, got %q", aliceMsg, ping.text)
 	}
 
-	// Re-resolve the same PKID to confirm stability.
-	aliceID2, err := endpointSvc.GetIdentity("", session.Info().RemotePKID)
-	if err != nil {
-		return nil, errors.Wrap(err, "bob: second identity resolution failed")
-	}
-	if !bytes.Equal(aliceID, aliceID2) {
-		return nil, errors.New("bob: identity resolution is not stable")
-	}
-
-	// Sign and send the reply using the local identity from the session.
-	localID, err := endpointSvc.GetIdentity("", session.Info().LocalPKID)
+	// Sign the pong with the local identity from the session and send it.
+	localID, err := endpointSvc.GetIdentity("", info.LocalPKID)
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed resolving local identity")
 	}
@@ -86,7 +67,7 @@ func (*BobResponder) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed getting signer")
 	}
-	signature, err := signer.Sign([]byte(bobMsg))
+	signature, err := signer.Sign(outgoing(pongTag, info, bobMsg).bytes())
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed signing")
 	}
