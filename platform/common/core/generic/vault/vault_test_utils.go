@@ -313,7 +313,7 @@ func TTestShardLikeCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsPr
 	rwset, err := aVault.NewRWSetFromBytes(context.Background(), "txid-invalid", rwsBytes)
 	require.NoError(t, err)
 	err = rwset.IsValid()
-	require.EqualError(t, err, "invalid read: vault at version namespace:key2 [&{key2 [107 50 118 97 108] [0 0 0 37 0 0 0 3]}], read-write set at version [[0 0 0 37 0 0 0 2]]")
+	require.EqualError(t, err, "invalid read [namespace:key2]: vault at version [[0 0 0 37 0 0 0 3]], read-write set at version [[0 0 0 37 0 0 0 2]]")
 
 	// close the read-write set, even in case of error
 	rwset.Done()
