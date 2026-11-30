@@ -36,3 +36,8 @@ checked-out tree, not a published version.
   promoter and two resellers, each FSC node serving a REST API and a web page,
   with the ledger deciding when two resellers sell the same seat
   (`make examples-tickets`, `make run-examples-tickets`).
+- [`tlog/`](tlog/README.md): a Rekor-style transparency log run by three
+  organizations, one log node each, on Chaguar. `tlog/translog` holds the log
+  logic shared by nodes and clients, `tlog/views` the FSC views of a log node,
+  and `tlog/client` the client that verifies everything a node returns
+  (`make examples-tlog`).
