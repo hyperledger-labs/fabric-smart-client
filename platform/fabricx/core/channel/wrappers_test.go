@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	"github.com/hyperledger/fabric-x-common/api/committerpb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
 )
 
 // mockListenerManager records AddFinalityListener and RemoveFinalityListener calls safely across goroutines.
@@ -179,8 +181,65 @@ func TestFinalityServiceAdapter_IsFinal_Invalid(t *testing.T) {
 	listener.OnStatus(ctx, "tx-invalid", fdriver.Invalid, "mvcc conflict")
 
 	err := <-errCh
-	require.ErrorContains(t, err, "is invalid")
-	require.ErrorContains(t, err, "mvcc conflict")
+	require.ErrorIs(t, err, fdriver.ErrTransactionInvalid)
+	require.ErrorContains(t, err, "transaction [tx-invalid] is invalid: mvcc conflict")
+}
+
+// A later copy of a committed transaction is rejected as a duplicate under the
+// same txID, so a duplicate is no sign that the transaction failed.
+func TestFinalityServiceAdapter_IsFinal_Duplicate(t *testing.T) {
+	t.Parallel()
+	mgr := &mockListenerManager{}
+	adapter := &finalityServiceAdapter{manager: mgr}
+
+	ctx := t.Context()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- adapter.IsFinal(ctx, "tx-dup")
+	}()
+
+	require.Eventually(t, func() bool { return mgr.AddCallsCount() == 1 }, 100*time.Millisecond, time.Millisecond)
+	listener := mgr.GetAddCall(0).listener
+
+	listener.OnStatus(ctx, "tx-dup", fdriver.Invalid, committerpb.Status_REJECTED_DUPLICATE_TX_ID.String())
+
+	err := <-errCh
+	require.ErrorContains(t, err, "transaction [tx-dup] is invalid: REJECTED_DUPLICATE_TX_ID")
+	require.NotErrorIs(t, err, fdriver.ErrTransactionInvalid)
+}
+
+// A transaction already final is answered from the vault, whose status is the
+// one the committer stored for the txID: that of its first envelope, never a
+// duplicate. The vault names the committer's status, so the adapter treats it
+// as it treats a notification.
+func TestFinalityServiceAdapter_IsFinal_ResolvedFromVault(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		status      committerpb.Status
+		wantInvalid bool
+	}{
+		{committerpb.Status_ABORTED_MVCC_CONFLICT, true},
+		{committerpb.Status_REJECTED_DUPLICATE_TX_ID, false},
+	} {
+		t.Run(tc.status.String(), func(t *testing.T) {
+			t.Parallel()
+			qs := &qsmock.QueryService{}
+			qs.GetTransactionStatusesReturns(map[string]int32{"tx-final": int32(tc.status)}, nil)
+			adapter := &finalityServiceAdapter{
+				manager: finality.NewResolvingListenerManager(&mockListenerManager{}, vault.NewVault(qs, nil)),
+			}
+
+			err := adapter.IsFinal(t.Context(), "tx-final")
+			require.ErrorContains(t, err, "transaction [tx-final] is invalid: "+tc.status.String())
+			if tc.wantInvalid {
+				require.ErrorIs(t, err, fdriver.ErrTransactionInvalid)
+			} else {
+				require.NotErrorIs(t, err, fdriver.ErrTransactionInvalid)
+			}
+		})
+	}
 }
 
 func TestFinalityServiceAdapter_IsFinal_Unknown(t *testing.T) {
@@ -202,6 +261,7 @@ func TestFinalityServiceAdapter_IsFinal_Unknown(t *testing.T) {
 
 	err := <-errCh
 	require.ErrorContains(t, err, "status is unknown")
+	require.NotErrorIs(t, err, fdriver.ErrTransactionInvalid)
 }
 
 func TestFinalityServiceAdapter_IsFinal_UnexpectedStatus(t *testing.T) {

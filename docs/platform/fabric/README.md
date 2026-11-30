@@ -61,7 +61,10 @@ identity satisfies the endorsement policy of the `iou` namespace, so its
 signature is the endorsement Fabric checks.
 `NewOrderingAndFinalityWithTimeoutView` submits the transaction to the ordering
 service and waits until it is final; it returns an error if Fabric marks the
-transaction invalid or the timeout passes.
+transaction invalid or the timeout passes. Only the error for an invalid
+transaction wraps `driver.ErrTransactionInvalid`
+(`platform/fabric/driver`), so `errors.Is` tells an invalid transaction, for
+instance one that lost an MVCC race and can be rebuilt, from a timeout.
 
 ```go
 import (

@@ -372,7 +372,57 @@ func TestIsFinalForKnownStatuses(t *testing.T) {
 			},
 		}
 		err := c.IsFinal(t.Context(), "tx12")
-		require.ErrorContains(t, err, "is not valid")
+		require.ErrorIs(t, err, fdriver.ErrTransactionInvalid)
+		require.ErrorContains(t, err, "transaction [tx12] is not valid")
+	})
+}
+
+// A transaction that turns Invalid while the committer listens is reported
+// with the sentinel, whether a poll or a finality event finds it.
+func TestListenToReportsInvalidTransaction(t *testing.T) {
+	t.Parallel()
+
+	newCommitter := func(vc fdriver.ValidationCode) *Committer {
+		return &Committer{
+			logger: logger,
+			Vault: &fake.Vault{
+				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+					return vc, "", nil
+				},
+				SetDiscardedFn: func(context.Context, cdriver.TxID, string) error { return nil },
+			},
+			EnvelopeService: &fake.EnvelopeService{},
+			tracer:          noop.NewTracerProvider().Tracer("test"),
+			listeners:       map[string][]chan FinalityEvent{},
+			pollingTimeout:  time.Millisecond,
+		}
+	}
+
+	t.Run("poll", func(t *testing.T) {
+		t.Parallel()
+		err := newCommitter(fdriver.Invalid).listenTo(t.Context(), "tx-poll", time.Second, fdriver.Busy)
+		require.ErrorIs(t, err, fdriver.ErrTransactionInvalid)
+		require.ErrorContains(t, err, "transaction [tx-poll] is not valid")
+	})
+
+	t.Run("event", func(t *testing.T) {
+		t.Parallel()
+		c := newCommitter(fdriver.Unknown)
+		event := &FinalityEvent{Ctx: t.Context(), TxID: "tx-event", ValidationCode: fdriver.Invalid, ValidationMessage: "MVCC_READ_CONFLICT"}
+		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx-event", 1, nil, event))
+
+		errCh := make(chan error, 1)
+		go func() { errCh <- c.listenTo(t.Context(), "tx-event", time.Minute, fdriver.Busy) }()
+		require.Eventually(t, func() bool {
+			c.mutex.Lock()
+			defer c.mutex.Unlock()
+			return len(c.listeners["tx-event"]) == 1
+		}, time.Second, time.Millisecond)
+		c.notifyFinality(*event)
+
+		err := <-errCh
+		require.ErrorIs(t, err, fdriver.ErrTransactionInvalid)
+		require.ErrorContains(t, err, "MVCC_READ_CONFLICT")
 	})
 }
 
@@ -394,6 +444,7 @@ func TestListenToReturnsContextErrorWhenCanceled(t *testing.T) {
 	err := c.listenTo(ctx, "tx13", 20*time.Millisecond, fdriver.Busy)
 	require.ErrorIs(t, err, context.Canceled)
 	require.NotErrorIs(t, err, fdriver.ErrFinalityTimeout)
+	require.NotErrorIs(t, err, fdriver.ErrTransactionInvalid)
 	require.ErrorContains(t, err, "last known status [busy]")
 }
 
@@ -711,6 +762,7 @@ func TestIsFinalUnknownRemotePaths(t *testing.T) {
 
 		err := c.IsFinal(t.Context(), "tx28")
 		require.ErrorContains(t, err, "not-final")
+		require.NotErrorIs(t, err, fdriver.ErrTransactionInvalid)
 		require.GreaterOrEqual(t, calls, 2)
 	})
 }
@@ -1427,6 +1479,7 @@ func TestIsFinal_BusyTimesOutWithStatus(t *testing.T) {
 	err := c.IsFinal(t.Context(), "tx-busy-timeout")
 	require.Error(t, err)
 	require.ErrorIs(t, err, fdriver.ErrFinalityTimeout)
+	require.NotErrorIs(t, err, fdriver.ErrTransactionInvalid)
 	require.Contains(t, err.Error(), "busy")
 }
 

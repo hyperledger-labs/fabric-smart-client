@@ -717,7 +717,11 @@ func (v *Vault) Status(ctx context.Context, txID cdriver.TxID) (fdriver.Validati
 // Statuses returns the validation statuses for multiple transactions, resolving them from the
 // remote QueryService in a single batched query. A txID that the committer does not know
 // is omitted from the batched result and is reported here as Unknown
-// ("not final yet"). The result preserves the order of the input txIDs.
+// ("not final yet"). The result preserves the order of the input txIDs. The message of a
+// known transaction is the name of the committer's status, for instance ABORTED_MVCC_CONFLICT.
+//
+// The committer stores one status per txID, that of the first envelope carrying it, and never
+// stores REJECTED_DUPLICATE_TX_ID, so a later copy of a transaction does not change its status.
 func (v *Vault) Statuses(_ context.Context, txIDs ...cdriver.TxID) ([]cdriver.TxValidationStatus[fdriver.ValidationCode], error) {
 	codes, err := v.queryService.GetTransactionStatuses(txIDs)
 	if err != nil {
@@ -726,13 +730,13 @@ func (v *Vault) Statuses(_ context.Context, txIDs ...cdriver.TxID) ([]cdriver.Tx
 
 	statuses := make([]cdriver.TxValidationStatus[fdriver.ValidationCode], len(txIDs))
 	for i, txID := range txIDs {
-		code := fdriver.Unknown // omitted from the batched result => not final yet
-		if statusCode, ok := codes[txID]; ok {
-			code = v.mapStatusToValidationCode(statusCode)
-		}
 		statuses[i] = cdriver.TxValidationStatus[fdriver.ValidationCode]{
 			TxID:           txID,
-			ValidationCode: code,
+			ValidationCode: fdriver.Unknown, // omitted from the batched result => not final yet
+		}
+		if statusCode, ok := codes[txID]; ok {
+			statuses[i].ValidationCode = v.mapStatusToValidationCode(statusCode)
+			statuses[i].Message = committerpb.Status(statusCode).String()
 		}
 	}
 	return statuses, nil

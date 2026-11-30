@@ -11,8 +11,9 @@ import (
 )
 
 type Finality interface {
-	// IsFinal takes in input a transaction id and waits for its confirmation
-	// with the respect to the passed context that can be used to set a deadline
-	// for the waiting time.
+	// IsFinal waits until the transaction txID is final, or until ctx is done.
+	// It returns nil if the transaction is valid. An invalid transaction
+	// returns an error wrapping ErrTransactionInvalid, as that error
+	// describes.
 	IsFinal(ctx context.Context, txID string) error
 }

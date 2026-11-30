@@ -327,7 +327,7 @@ func TestVaultX_Status(t *testing.T) {
 	code, msg, err := v.Status(ctx, "tx1")
 	require.NoError(t, err)
 	require.Equal(t, fdriver.Valid, code)
-	require.Empty(t, msg)
+	require.Equal(t, "COMMITTED", msg)
 }
 
 // TestVaultX_Status_Unknown asserts that Status agrees with Statuses on the "committer doesn't know
@@ -391,9 +391,10 @@ func TestVaultX_StatusMapping(t *testing.T) {
 			qs := newMockQueryService()
 			qs.setTxStatus("tx1", int32(tc.status))
 
-			code, _, err := vault.NewVault(qs, nil).Status(context.Background(), "tx1")
+			code, msg, err := vault.NewVault(qs, nil).Status(context.Background(), "tx1")
 			require.NoError(t, err)
 			require.Equal(t, tc.want, code)
+			require.Equal(t, tc.status.String(), msg)
 		})
 	}
 }

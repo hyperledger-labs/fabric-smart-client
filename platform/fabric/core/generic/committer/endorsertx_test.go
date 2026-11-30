@@ -256,7 +256,9 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 		}
-		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx6", 11, []byte("raw"), &FinalityEvent{TxID: "tx6"}))
+		event := &FinalityEvent{TxID: "tx6"}
+		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx6", 11, []byte("raw"), event))
+		require.NoError(t, event.Err)
 	})
 
 	// A listener waiting on the event must see the failure, not success.

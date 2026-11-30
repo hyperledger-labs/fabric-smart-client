@@ -20,6 +20,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/translog"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -106,7 +107,7 @@ func TestValidateLogTx(t *testing.T) {
 func TestRetryable(t *testing.T) {
 	t.Parallel()
 
-	require.True(t, retryable(errors.Wrapf(errInvalid, "tx [x]")))
+	require.True(t, retryable(errors.Wrapf(fdriver.ErrTransactionInvalid, "transaction [x] is invalid")))
 	require.True(t, retryable(endorsementFailure(errors.Wrapf(errStaleSize, "[size] read at version [1], want [2]"))))
 	require.False(t, retryable(endorsementFailure(errors.New("proposer failed the channel ACL"))))
 	require.False(t, retryable(endorsementFailure(errors.New("[size] read at version [1]: tlog.stale_size"))), "the reason not at the start")

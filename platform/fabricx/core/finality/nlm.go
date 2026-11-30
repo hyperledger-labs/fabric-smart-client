@@ -42,8 +42,9 @@ type handlerCall struct {
 	message string
 }
 
-// txStatus is a status with the message that came with it. The committer's
-// notifications carry none; the query service's answers may.
+// txStatus is a status with the message that came with it. A committer
+// notification, and the vault resolving a known transaction, carry the name of
+// the committer's status as the message, for instance REJECTED_DUPLICATE_TX_ID.
 type txStatus struct {
 	code    int
 	message string
@@ -541,7 +542,7 @@ func parseResponse(resp *committerpb.NotificationResponse) map[string]txStatus {
 			s = fdriver.Invalid
 		}
 
-		res[txID] = txStatus{code: s}
+		res[txID] = txStatus{code: s, message: status.String()}
 	}
 
 	return res

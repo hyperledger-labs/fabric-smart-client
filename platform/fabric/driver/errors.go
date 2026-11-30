@@ -20,6 +20,28 @@ var ErrNotImplemented = errors.New("not implemented")
 // status of the transaction.
 var ErrFinalityTimeout = errors.New("finality timeout")
 
+// ErrTransactionInvalid signals that a transaction has status Invalid, for
+// instance because a concurrent transaction changed a key it read first.
+//
+// IsFinal wraps it when the status of the transaction is Invalid, on Fabric and
+// on Chaguar, and for no other outcome: a timeout, an Unknown status or a
+// failed broadcast does not wrap it. The error text names the transaction and,
+// where known, the reason. A caller can rebuild such a transaction and submit
+// it again.
+//
+// A duplicate-txID verdict that this node did not check against its vault
+// does not wrap it, because the envelope rejected as a duplicate may be a copy
+// of a transaction that committed as valid: the DUPLICATE_TXID of the peer that
+// IsFinal asks on Fabric, and REJECTED_DUPLICATE_TX_ID on Chaguar.
+//
+// On Fabric, Invalid is this node's verdict. A transaction that Fabric
+// committed as valid is Invalid on a node that refused to commit it because
+// its read-write set does not match the endorsed one or another envelope is
+// stored under its ID; only a faulty or dishonest endorser causes this. A
+// transaction discarded with DiscardTx before a block orders it is Invalid
+// too, and becomes Valid if a block then orders it as valid.
+var ErrTransactionInvalid = errors.New("transaction invalid")
+
 // ErrNotInitialized signals that a service cannot answer yet because the
 // configuration it depends on has not been loaded.
 //
