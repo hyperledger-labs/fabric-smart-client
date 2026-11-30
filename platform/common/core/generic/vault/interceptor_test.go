@@ -8,6 +8,7 @@ package vault
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 
@@ -335,7 +336,8 @@ func TestInterceptorGetDirectState(t *testing.T) {
 }
 
 // TestInterceptorVersionMismatch checks a read recorded at one version and
-// then re-read at another is rejected rather than silently accepted.
+// then re-read at another is rejected rather than silently accepted, and that
+// IsValid's error carries the versions but not the value.
 func TestInterceptorVersionMismatch(t *testing.T) {
 	t.Parallel()
 
@@ -348,7 +350,11 @@ func TestInterceptorVersionMismatch(t *testing.T) {
 	_, err = i.GetStateMetadata("ns", "k1")
 	require.ErrorContains(t, err, "invalid metadata read")
 
-	require.ErrorContains(t, i.IsValid(), "invalid read")
+	// IsValid reports both versions, never the value the vault holds.
+	err = i.IsValid()
+	require.EqualError(t, err, fmt.Sprintf("invalid read [ns:k1]: vault at version [%v], read-write set at version [%v]",
+		[]byte("stale-version"), []byte("recorded-version")))
+	require.NotContains(t, err.Error(), fmt.Sprintf("%d", []byte("raw")))
 }
 
 // TestInterceptorGetStateMissingKey checks an absent key reads as empty and
@@ -406,7 +412,7 @@ func TestInterceptorEquals(t *testing.T) {
 	require.NoError(t, inspector.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 	require.NoError(t, a.Equals(inspector))
 
-	require.ErrorContains(t, a.Equals("not an rwset"), "cannot compare to the passed value")
+	require.EqualError(t, a.Equals("not an rwset"), "cannot compare to a value of type [string]")
 
 	// A mismatch in any of the three sets is reported against that set.
 	readMismatch := newTestInterceptor(fake.NewQE())

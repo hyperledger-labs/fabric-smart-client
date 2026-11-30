@@ -8,8 +8,6 @@ package fabricutils
 
 import (
 	"bytes"
-	"encoding/base64"
-	"encoding/json"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
@@ -19,8 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
-
-var logger = logging.MustGetLogger()
 
 type SerializableSigner interface {
 	Sign(message []byte) ([]byte, error)
@@ -59,7 +55,9 @@ func CreateEndorserSignedTX(signer SerializableSigner, proposal driver.Proposal,
 	return CreateEnvelope(signer, hdr, data)
 }
 
-// CreateEndorserTX creates header and payload for an endorser transaction
+// CreateEndorserTX creates header and payload for an endorser transaction.
+// It fails if a response is not successful or the responses' payloads differ;
+// that error describes the payloads by length and hash only.
 func CreateEndorserTX(signer SerializableSigner, proposal driver.Proposal, resps ...driver.ProposalResponse) (*common.Header, []byte, error) {
 	if len(resps) == 0 {
 		return nil, nil, errors.New("at least one proposal response is required")
@@ -95,7 +93,6 @@ func CreateEndorserTX(signer SerializableSigner, proposal driver.Proposal, resps
 
 	// ensure that all actions are bitwise equal and that they are successful
 	var a1 []byte
-	var first driver.ProposalResponse
 	for n, r := range resps {
 		if r.ResponseStatus() < 200 || r.ResponseStatus() >= 400 {
 			return nil, nil, errors.Errorf("proposal response was not successful, error code %d, msg %s", r.ResponseStatus(), r.ResponseMessage())
@@ -103,57 +100,12 @@ func CreateEndorserTX(signer SerializableSigner, proposal driver.Proposal, resps
 
 		if n == 0 {
 			a1 = r.Payload()
-			first = r
 			continue
 		}
 
 		if !bytes.Equal(a1, r.Payload()) {
-			upr1, err := UnpackProposalResponse(first.Payload())
-			if err != nil {
-				return nil, nil, err
-			}
-			rwset1, err := json.MarshalIndent(upr1.TxRwSet, "", "  ")
-			if err != nil {
-				return nil, nil, err
-			}
-
-			upr2, err := UnpackProposalResponse(r.Payload())
-			if err != nil {
-				return nil, nil, err
-			}
-			rwset2, err := json.MarshalIndent(upr2.TxRwSet, "", "  ")
-			if err != nil {
-				return nil, nil, err
-			}
-
-			if !bytes.Equal(rwset1, rwset2) {
-				if logger.IsEnabledFor(logging.DebugLevel) {
-					logger.Debugf("ProposalResponsePayloads do not match (%v) \n[%s]\n!=\n[%s]",
-						bytes.Equal(rwset1, rwset2), string(rwset1), string(rwset2),
-					)
-				}
-			} else {
-				pr1, err := json.MarshalIndent(first, "", "  ")
-				if err != nil {
-					return nil, nil, err
-				}
-				pr2, err := json.MarshalIndent(r, "", "  ")
-				if err != nil {
-					return nil, nil, err
-				}
-
-				if logger.IsEnabledFor(logging.DebugLevel) {
-					logger.Debugf("ProposalResponse do not match  \n[%s]\n!=\n[%s]",
-						bytes.Equal(pr1, pr2), string(pr1), string(pr2),
-					)
-				}
-			}
-
-			return nil, nil, errors.Errorf(
-				"ProposalResponsePayloads do not match [%s]!=[%s]",
-				base64.StdEncoding.EncodeToString(a1),
-				base64.StdEncoding.EncodeToString(r.Payload()),
-			)
+			return nil, nil, errors.Errorf("ProposalResponsePayloads do not match: response [0] [len=%d, sha256=%s] != response [%d] [len=%d, sha256=%s]",
+				len(a1), logging.SHA256Base64(a1), n, len(r.Payload()), logging.SHA256Base64(r.Payload()))
 		}
 	}
 

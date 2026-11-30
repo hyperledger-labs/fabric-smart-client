@@ -10,7 +10,6 @@ import (
 	"context"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 )
@@ -95,7 +94,7 @@ func (i *Interceptor[V]) IsValid() error {
 				vaultVersion = vv.Version
 			}
 			if !i.versionComparator.Equal(v, vaultVersion) {
-				return errors.Errorf("invalid read: vault at version %s:%s [%v], read-write set at version [%v]", ns, k, vv, v)
+				return errors.Errorf("invalid read [%s:%s]: vault at version [%v], read-write set at version [%v]", ns, k, vaultVersion, v)
 			}
 		}
 	}
@@ -214,7 +213,7 @@ func (i *Interceptor[V]) SetState(namespace, key string, value []byte) error {
 	if i.IsClosed() {
 		return errors.New("this instance was closed")
 	}
-	i.logger.Debugf("SetState [%s,%s,%s]", namespace, key, logging.SHA256Base64(value))
+	i.logger.Debugf("SetState [%s,%s], value of length [%d]", namespace, key, len(value))
 
 	return i.rws.WriteSet.Add(namespace, key, value)
 }
@@ -414,7 +413,7 @@ func (i *Interceptor[V]) Equals(other any, nss ...string) error {
 			return errors.Wrap(err, "meta writes do not match")
 		}
 	default:
-		return errors.Errorf("cannot compare to the passed value [%v]", other)
+		return errors.Errorf("cannot compare to a value of type [%T]", other)
 	}
 	return nil
 }

@@ -58,7 +58,9 @@ new method through a new interface.
   command that prints a result writes to `cmd.OutOrStdout()`.
 - Raw state values, payloads, private keys and credentials are never logged at
   any level, in log lines or in error messages. Log a hash
-  (`logging.SHA256Base64`), a length, or an identifier instead.
+  (`logging.SHA256Base64`), a length, or an identifier instead. A hash does
+  not hide a short or guessable value, such as an amount, a flag or a version:
+  hashing the likely candidates finds it. Log only the length of such a value.
 - Handle an error or return it, not both: do not log an error and then return
   it, because the caller handles, wraps, logs or recovers from it. If the log
   line carries context the error lacks, move it into the error with

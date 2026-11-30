@@ -7,9 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package protoutil_test
 
 import (
+	"encoding/base64"
 	"errors"
 	"strconv"
-	"strings"
 	"testing"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -222,8 +222,9 @@ func TestCreateSignedTx(t *testing.T) {
 		{Payload: []byte("payload2"), Response: &pb.Response{Status: int32(200)}},
 	}
 	_, err = protoutil.CreateSignedTx(prop, signID, responses...)
-	if err == nil || !strings.HasPrefix(err.Error(), "ProposalResponsePayloads do not match (base64):") {
-		require.FailNow(t, "Error is expected when response payloads do not match")
+	require.ErrorContains(t, err, "ProposalResponsePayloads do not match: response [0] [len=7, sha256=")
+	for _, p := range responses {
+		require.NotContains(t, err.Error(), base64.StdEncoding.EncodeToString(p.Payload), "payloads are not revealed")
 	}
 
 	// no endorsement

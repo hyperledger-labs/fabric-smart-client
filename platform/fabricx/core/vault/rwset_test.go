@@ -411,7 +411,7 @@ func TestRWSet_Equals(t *testing.T) {
 		"writes": func(rws driver.RWSet) {
 			_ = rws.SetState("ns1", "w", []byte("other"))
 		},
-		"metadata writes": func(rws driver.RWSet) {
+		"meta writes": func(rws driver.RWSet) {
 			_ = rws.SetStateMetadata("ns1", "m", driver.Metadata{"k": []byte("other")})
 		},
 	}
@@ -419,8 +419,9 @@ func TestRWSet_Equals(t *testing.T) {
 		t.Run("differing "+name, func(t *testing.T) {
 			t.Parallel()
 			a, b := build(t, nil), build(t, mutate)
-			require.ErrorContains(t, a.Equals(b), "entries for [ns1] do not match")
-			require.ErrorContains(t, a.Equals(b, "ns1"), "entries for [ns1] do not match")
+			want := name + " do not match: entry [ns1]"
+			require.ErrorContains(t, a.Equals(b), want)
+			require.ErrorContains(t, a.Equals(b, "ns1"), want)
 			require.NoError(t, a.Equals(b, "ns2"), "a filter excluding ns1 must ignore the difference")
 		})
 	}

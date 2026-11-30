@@ -7,13 +7,16 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
 // TestEntriesEqual drives every branch of the comparison all six Equals
-// implementations funnel through — length mismatch, missing key, value
+// implementations funnel through — a key missing on either side, value
 // mismatch, match — plus the namespace filter in getKeys.
 func TestEntriesEqual(t *testing.T) {
 	t.Parallel()
@@ -32,13 +35,14 @@ func TestEntriesEqual(t *testing.T) {
 	}
 
 	require.NoError(t, base.Equals(same))
-	require.ErrorContains(t, base.Equals(Writes{"ns1": base["ns1"]}), "number of entries do not match [2]!=[1]")
-	require.ErrorContains(t, base.Equals(Writes{"ns1": base["ns1"], "other": nil}), "key not found [ns2]")
-	require.ErrorContains(t, base.Equals(changed), "entries for [ns2] do not match")
+	require.EqualError(t, base.Equals(Writes{"ns1": base["ns1"]}), "entry [ns2] missing in the other set")
+	require.EqualError(t, base.Equals(Writes{"ns1": base["ns1"], "other": nil}), "entry [ns2] missing in the other set")
+	require.EqualError(t, Writes{"ns1": base["ns1"]}.Equals(base), "entry [ns2] missing in this set")
+	require.ErrorContains(t, base.Equals(changed), "entry [ns2]: entry [k2]: values differ")
 
 	require.NoError(t, base.Equals(changed, "ns1"), "the filter must ignore the ns2 mismatch")
-	require.ErrorContains(t, base.Equals(Writes{"ns1": base["ns1"]}, "ns1", "ns2"),
-		"number of entries do not match [2]!=[1]", "the reported counts are the filtered ones")
+	require.EqualError(t, base.Equals(Writes{"ns1": base["ns1"]}, "ns1", "ns2"),
+		"entry [ns2] missing in the other set", "the filter keeps ns2")
 	require.NoError(t, base.Equals(same, "absent"), "a filter matching no namespace compares nothing")
 }
 
@@ -66,6 +70,36 @@ func TestEqualsWrappers(t *testing.T) {
 	require.Error(t, nsMeta.Equals(NamespaceKeyedMetaWrites{
 		"ns": KeyedMetaWrites{"k": MetaWrites{"m": []byte("x")}},
 	}))
+}
+
+// TestEqualsHidesValues checks a mismatch names the namespace and key that
+// differ and describes the values by length only: neither the
+// differing values nor the unchanged ones appear in the error.
+func TestEqualsHidesValues(t *testing.T) {
+	t.Parallel()
+
+	a, b, same := []byte("secret-a"), []byte("secret-b"), []byte("same-value")
+	tests := map[string]error{
+		"writes": Writes{"iou": {"k1": a, "k2": same}}.Equals(Writes{"iou": {"k1": b, "k2": same}}),
+		"meta writes": NamespaceKeyedMetaWrites{"iou": {"k1": {"m": a}, "k2": {"m": same}}}.Equals(
+			NamespaceKeyedMetaWrites{"iou": {"k1": {"m": b}, "k2": {"m": same}}}),
+		"reads": Reads{"iou": {"k1": a, "k2": same}}.Equals(Reads{"iou": {"k1": b, "k2": same}}),
+	}
+	for name, err := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			require.Error(t, err)
+			msg := err.Error()
+			require.Contains(t, msg, "entry [iou]: entry [k1]")
+			require.Contains(t, msg, "values differ [len=8]!=[len=8]")
+			for _, v := range [][]byte{a, b, same} {
+				require.NotContains(t, msg, string(v))
+				require.NotContains(t, msg, fmt.Sprintf("%d", v), "nor as a byte list")
+				require.NotContains(t, msg, hex.EncodeToString(v), "nor in hex")
+				require.NotContains(t, msg, base64.StdEncoding.EncodeToString(v), "nor in base64")
+			}
+		})
+	}
 }
 
 // TestNamespaceWritesKeys checks Keys reports every key held, and nothing for

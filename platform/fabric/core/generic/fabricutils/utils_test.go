@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package fabricutils
 
 import (
+	"encoding/base64"
 	"errors"
 	"testing"
 
@@ -188,6 +189,10 @@ func TestCreateEndorserTX(t *testing.T) {
 	serializeErr := errors.New("serialize-failed")
 	successCreator := []byte("creator")
 	successResponsePayload := buildProposalResponsePayload(t, buildRWSetBytes(t, "k1", []byte("v1")))
+	secretPayloads := [][]byte{
+		buildProposalResponsePayload(t, buildRWSetBytes(t, "k1", []byte("secret-v1"))),
+		buildProposalResponsePayload(t, buildRWSetBytes(t, "k1", []byte("secret-v2"))),
+	}
 	tests := []struct {
 		name   string
 		setup  func(*testing.T) (SerializableSigner, driver.Proposal, []driver.ProposalResponse)
@@ -305,13 +310,19 @@ func TestCreateEndorserTX(t *testing.T) {
 				t.Helper()
 				proposal := buildProposal(t, []byte("creator"), "mychannel")
 				signer := &fake.SerializableSigner{Serialized: []byte("creator")}
-				resp1 := buildResponse(200, "OK", buildProposalResponsePayload(t, buildRWSetBytes(t, "k1", []byte("v1"))))
-				resp2 := buildResponse(200, "OK", buildProposalResponsePayload(t, buildRWSetBytes(t, "k1", []byte("v2"))))
+				resp1 := buildResponse(200, "OK", secretPayloads[0])
+				resp2 := buildResponse(200, "OK", secretPayloads[1])
 				return signer, proposal, []driver.ProposalResponse{resp1, resp2}
 			},
 			assert: func(t *testing.T, _ *common.Header, _ []byte, err error) {
 				t.Helper()
-				require.ErrorContains(t, err, "ProposalResponsePayloads do not match")
+				require.ErrorContains(t, err, "ProposalResponsePayloads do not match: response [0] [len=")
+				require.ErrorContains(t, err, "!= response [1] [len=")
+				// The payloads carry the written values; the error must not, in any encoding.
+				require.NotContains(t, err.Error(), "secret-v")
+				for _, payload := range secretPayloads {
+					require.NotContains(t, err.Error(), base64.StdEncoding.EncodeToString(payload))
+				}
 			},
 		},
 		{

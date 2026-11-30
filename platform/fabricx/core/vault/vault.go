@@ -643,13 +643,13 @@ func (r *rwSetWrapper) Equals(rws any, nss ...cdriver.Namespace) error {
 	}
 
 	if err := r.rws.Reads.Equals(other.rws.Reads, nss...); err != nil {
-		return err
+		return errors.Wrap(err, "reads do not match")
 	}
 	if err := r.rws.Writes.Equals(other.rws.Writes, nss...); err != nil {
-		return err
+		return errors.Wrap(err, "writes do not match")
 	}
 	if err := r.rws.MetaWrites.Equals(other.rws.MetaWrites, nss...); err != nil {
-		return err
+		return errors.Wrap(err, "meta writes do not match")
 	}
 	// Only namespaces with reads or writes are serialized with an NsVersion. Reads and writes
 	// matched above, so both RWSets hold the same such namespaces.
