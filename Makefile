@@ -328,6 +328,7 @@ INTEGRATION_TARGETS += fabricx-faultrecovery-rotation
 
 ## examples section: the demos of the examples module, see examples/README.md
 INTEGRATION_TARGETS += examples-auction
+INTEGRATION_TARGETS += examples-tickets
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
@@ -360,6 +361,8 @@ INTEGRATION_DIR_fabricx-faultrecovery-rotation = fabricx/faultrecovery
 # Relative to ./integration, where the rule changes directory first.
 INTEGRATION_DIR_examples-auction = ../examples/auction
 EXAMPLE_NETWORK_examples-auction = fabricx
+INTEGRATION_DIR_examples-tickets = ../examples/tickets
+EXAMPLE_NETWORK_examples-tickets = fabricx
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter
@@ -380,6 +383,8 @@ INTEGRATION_FLAGS_fabricx-faultrecovery-partition          = --label-filter=part
 INTEGRATION_FLAGS_fabricx-faultrecovery-crash              = --label-filter=crash
 INTEGRATION_FLAGS_fabricx-faultrecovery-committer-failover = --label-filter=committer-failover
 INTEGRATION_FLAGS_fabricx-faultrecovery-rotation           = --label-filter=rotation
+# The keep-running spec only runs from `make run-examples-tickets`.
+INTEGRATION_FLAGS_examples-tickets = --label-filter='!keep-running'
 
 # Per-target GOFLAGS for the test binary. Every file of fabric/iouhsm is built
 # with the pkcs11 tag; without it the suite compiles to no specs and passes.
@@ -416,6 +421,12 @@ $(addprefix examples-,$(EXAMPLES)): examples-%: integration-tests-examples-%
 .PHONY: print-example-network-%
 print-example-network-%:
 	@echo $(EXAMPLE_NETWORK_$*)
+
+.PHONY: run-examples-tickets
+run-examples-tickets: ## Start the ticket demo network and keep it running for a browser (Ctrl-C stops it)
+	export FAB_BINS=$(FAB_BINS); \
+		cd ./examples/tickets; \
+		TICKETS_KEEP_RUNNING=1 ginkgo -v --label-filter=keep-running --timeout=24h .
 
 #########################
 # Release
