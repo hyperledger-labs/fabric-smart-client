@@ -26,77 +26,116 @@ import (
 // admits []MyByte, which reads fine and then panics in Set.
 var byteSliceType = reflect.TypeFor[[]byte]()
 
+// A transaction's transient data carries the field mapping of a state, the
+// preimages of its hash-hidden fields and, under "_root_", of the whole state,
+// in one of two slots. The write slot holds the mapping of the value the
+// transaction writes, and the platforms persist it when the transaction
+// commits. The input slot holds the mapping of the value the transaction reads.
+// Keeping the two apart lets a transaction read a hash-hidden state and write
+// it again.
+const (
+	writeMappingType = "field_mapping"
+	inputMappingType = "input_field_mapping"
+)
+
+// setFieldMapping stores mapping in the write slot of key, unless it is empty.
 func (n *Namespace) setFieldMapping(namespace, key string, mapping map[string][]byte) error {
-	logger.Debugf("setting field mapping for [%s:%s]", namespace, key)
 	if len(mapping) == 0 {
 		logger.Debugf("setting field mapping for [%s:%s], empty, skipping", namespace, key)
 		return nil
 	}
+	return n.setMapping(writeMappingType, namespace, key, mapping)
+}
+
+func (n *Namespace) setMapping(objectType, namespace, key string, mapping map[string][]byte) error {
+	logger.Debugf("setting %s for [%s:%s]", objectType, namespace, key)
+	if mapping == nil {
+		mapping = map[string][]byte{} // marshals to {}, not null
+	}
 	for k, v := range mapping {
-		logger.Debugf("setting field mapping for [%s:%s], entry [%s:%s]", namespace, key, k, logging.SHA256Base64(v))
+		logger.Debugf("setting %s for [%s:%s], entry [%s:%s]", objectType, namespace, key, k, logging.SHA256Base64(v))
 	}
 
 	raw, err := json.Marshal(mapping)
 	if err != nil {
 		return errors.Wrap(err, "failed marshalling mapping")
 	}
-	k, err := fieldMappingKey(namespace, key)
+	k, err := mappingKey(objectType, namespace, key)
 	if err != nil {
 		return errors.Wrap(err, "failed creating mapping key")
 	}
-	err = n.tx.SetTransient(k, raw)
-	if err != nil {
-		return errors.Wrap(err, "failed setting contract")
+	if err := n.tx.SetTransient(k, raw); err != nil {
+		return errors.Wrapf(err, "failed setting %s", objectType)
 	}
-	logger.Debugf("setting field mapping for [%s:%s][%s], done", namespace, key, logging.SHA256Base64(raw))
+	logger.Debugf("setting %s for [%s:%s][%s], done", objectType, namespace, key, logging.SHA256Base64(raw))
 
 	return nil
 }
 
-func (n *Namespace) getFieldMapping(namespace, key string, flag bool) (map[string][]byte, error) {
-	logger.Debugf("getting field mapping for [%s:%s]", namespace, key)
+// getOutputMapping returns the field mapping of the value a transaction writes
+// at key: from the write slot, or else from the metadata the transaction itself
+// writes. The vault's metadata belongs to the value on the ledger.
+func (n *Namespace) getOutputMapping(namespace, key string) (map[string][]byte, error) {
+	mapping, err := n.transientMapping(writeMappingType, namespace, key)
+	if err != nil || mapping != nil {
+		return mapping, err
+	}
+	return n.storedMapping(namespace, key, driver.FromIntermediate)
+}
 
+// getInputMapping returns the field mapping of the value a transaction reads at
+// key: from the input slot or, for a transaction from a sender that predates
+// the input slot, from the write slot. Without either, and if lookInVault is
+// set, it returns the mapping that the vault holds.
+func (n *Namespace) getInputMapping(namespace, key string, lookInVault bool) (map[string][]byte, error) {
+	for _, objectType := range []string{inputMappingType, writeMappingType} {
+		mapping, err := n.transientMapping(objectType, namespace, key)
+		if err != nil || mapping != nil {
+			return mapping, err
+		}
+	}
+	if !lookInVault {
+		return nil, nil
+	}
+	return n.storedMapping(namespace, key, driver.FromBoth)
+}
+
+// transientMapping returns the mapping in the objectType slot of key, or nil if
+// the transaction's transient data has none there.
+func (n *Namespace) transientMapping(objectType, namespace, key string) (map[string][]byte, error) {
+	k, err := mappingKey(objectType, namespace, key)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed creating mapping key")
+	}
+	raw := n.tx.GetTransient(k)
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	logger.Debugf("getting %s for [%s:%s], found in transient [%s]", objectType, namespace, key, logging.SHA256Base64(raw))
+	return unmarshalMapping(raw)
+}
+
+// storedMapping returns the field mapping that the state metadata of key holds,
+// where the platforms persist the write slot of a committed transaction.
+func (n *Namespace) storedMapping(namespace, key string, from driver.GetStateOpt) (map[string][]byte, error) {
 	k, err := fieldMappingKey(namespace, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating mapping key")
 	}
-	t := n.tx.GetTransient(k)
-	var raw []byte
-	if len(t) != 0 {
-		logger.Debugf("getting field mapping for [%s:%s], found in transient", namespace, key)
-		raw = t
-	} else {
-		if !flag {
-			return nil, nil
-		}
-		logger.Debugf("getting field mapping for [%s:%s], not found in transient, looking into the rws", namespace, key)
-		rws, err := n.tx.RWSet()
-		if err != nil {
-			return nil, errors.Wrap(err, "failed getting rw set")
-		}
-		meta, err := rws.GetStateMetadata(namespace, key, driver.FromBoth)
-		if err != nil {
-			return nil, errors.Wrap(err, "failed getting metadata")
-		}
-		if len(meta) == 0 || len(meta[k]) == 0 {
-			logger.Debugf("getting field mapping for [%s:%s], not found in rws", namespace, key)
-			return map[string][]byte{}, nil
-		}
-		raw = meta[k]
-		logger.Debugf("getting field mapping for [%s:%s], found in rws", namespace, key)
-	}
-
-	mapping := map[string][]byte{}
-	err = json.Unmarshal(raw, &mapping)
+	rws, err := n.tx.RWSet()
 	if err != nil {
-		return nil, errors.Wrap(err, "failed unmarshalling mapping")
+		return nil, errors.Wrap(err, "failed getting rw set")
 	}
-	for k, v := range mapping {
-		logger.Debugf("getting field mapping for [%s:%s], entry [%s:%s]", namespace, key, k, logging.SHA256Base64(v))
+	meta, err := rws.GetStateMetadata(namespace, key, from)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed getting metadata")
 	}
-	logger.Debugf("getting field mapping for [%s:%s], got [%s]", namespace, key, logging.SHA256Base64(raw))
-
-	return mapping, nil
+	if len(meta[k]) == 0 {
+		logger.Debugf("getting field mapping for [%s:%s], not found in rws", namespace, key)
+		return map[string][]byte{}, nil
+	}
+	logger.Debugf("getting field mapping for [%s:%s], found in rws [%s]", namespace, key, logging.SHA256Base64(meta[k]))
+	return unmarshalMapping(meta[k])
 }
 
 func (*Namespace) marshalTags(_ *fabric.RWSet, source any) (any, map[string][]byte, error) {
@@ -210,11 +249,24 @@ func (*Namespace) unmarshalTags(_ *fabric.RWSet, source any, mapping map[string]
 	return nil
 }
 
+func unmarshalMapping(raw []byte) (map[string][]byte, error) {
+	mapping := map[string][]byte{}
+	if err := json.Unmarshal(raw, &mapping); err != nil {
+		return nil, errors.Wrap(err, "failed unmarshalling mapping")
+	}
+	return mapping, nil
+}
+
+// fieldMappingKey returns the transient key of the write slot of key.
 func fieldMappingKey(ns, key string) (string, error) {
+	return mappingKey(writeMappingType, ns, key)
+}
+
+func mappingKey(objectType, ns, key string) (string, error) {
 	prefix, attrs, err := rwset.SplitCompositeKey(key)
 	if err != nil {
 		return "", err
 	}
 	elems := append([]string{ns, prefix}, attrs...)
-	return rwset.CreateCompositeKey("field_mapping", elems)
+	return rwset.CreateCompositeKey(objectType, elems)
 }

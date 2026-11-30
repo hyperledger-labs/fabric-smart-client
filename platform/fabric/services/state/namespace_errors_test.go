@@ -558,9 +558,8 @@ func (e *embeddingHouse) GetState() any { return e.Inner }
 func TestNamespaceAddInputByLinearIDReadsHashHiddenPreimage(t *testing.T) {
 	t.Parallel()
 
-	tx, _, _ := newTestStateTransaction(errNS)
-	original := &House{Address: "hidden", Valuation: 7, LinearID: "id-1"}
-	require.NoError(t, tx.AddOutput(original, WithHashHiding()))
+	tx, rwset, _ := newTestStateTransaction(errNS)
+	commitHidden(t, rwset, "id-1", encodeHouse(t, &House{Address: "hidden", Valuation: 7, LinearID: "id-1"}))
 
 	var got House
 	require.NoError(t, tx.AddInputByLinearID("id-1", &got))

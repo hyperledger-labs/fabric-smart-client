@@ -120,10 +120,10 @@ house trusts nothing in the transaction that it cannot check, because the
 bidder controls all of it, the transaction's ID included:
 
 - The auction is open according to the ledger. The house reads the auction
-  from its own vault. The state service would take a state's value from the
-  transaction's transient data when it is there (`tx.GetInputAt`), and a
-  bidder can put a copy of a closed auction there that says it is open; see
-  [issue #2735][issue-2735].
+  from its own vault. A bidder can put a copy of a closed auction that says it
+  is open into the transaction's transient data, where the state service looks
+  for the preimage of a hash-hidden state; `tx.GetInputAt` returns an error
+  for a copy that does not hash to the value on the ledger.
 - The bid read the auction at the version the house sees open. The bidder
   records the version of each read, and the committer only checks it against
   the ledger when the bid commits. A bid that recorded the version the close
@@ -133,12 +133,10 @@ bidder controls all of it, the transaction's ID included:
   ID, and its ID is the transaction's. On Chaguar the bidder chooses the
   transaction's ID, so the key's shape is what keeps a bid off an auction, and
   the read of the absent key is what keeps it off another bid.
-- The bid matches its commitment. The state service writes the hash the
-  bidder computed and does not check it against the bid in transient data.
-  Without this check, a bidder could commit the hash of one price and show the
-  house another.
-
-[issue-2735]: https://github.com/hyperledger-labs/fabric-smart-client/issues/2735
+- The bid matches its commitment. `tx.GetOutputAt` returns an error for a bid
+  in transient data that does not hash to the value written, and the house
+  checks the hash again itself. Otherwise a bidder could commit the hash of one
+  price and show the house another.
 
 ```go
 if err := CheckBidKey(key, tx.ID(), bid); err != nil {

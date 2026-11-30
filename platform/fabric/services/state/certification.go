@@ -7,9 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"reflect"
 
@@ -279,18 +277,14 @@ func (*TrustedReadCertifier) VerifyInputCertificationAt(n *Namespace, index int,
 		return errors.Errorf("no committed value for [%s, %s]", n.namespace(), key)
 	}
 
-	mapping, err := n.getFieldMapping(n.namespace(), key, true)
+	mapping, err := n.getInputMapping(n.namespace(), key, true)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting field mapping [%s, %s]", n.namespace(), key)
 	}
 
-	if root, ok := mapping["_root_"]; ok && len(root) != 0 {
-		// Whole-state hiding: the committed value is sha256(preimage).
-		h := sha256.Sum256(root)
-		if !bytes.Equal(h[:], committed) {
-			return errors.Errorf("hash mismatch for [%s, %s]", n.namespace(), key)
-		}
-		return nil
+	// Whole-state hiding: the committed value is sha256(preimage).
+	if _, err := rootPreimage(committed, mapping); err != nil {
+		return errors.Wrapf(err, "hash mismatch for [%s, %s]", n.namespace(), key)
 	}
 
 	// Field-level hiding: the committed value IS the marshaled state (the hidden field is

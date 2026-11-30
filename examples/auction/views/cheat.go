@@ -53,8 +53,8 @@ func (f *ForgedBidView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrapf(err, "failed reading auction [%s]", f.AuctionID)
 	}
 
-	// The forgery: the state service lets a transaction carry the preimage of
-	// a state in transient data, and reads it from there first.
+	// The forgery: a copy of the auction in transient data, where the state
+	// service looks for the preimage of a hash-hidden state.
 	open := *auction
 	open.Status = states.Open
 	raw, err := json.Marshal(&open)

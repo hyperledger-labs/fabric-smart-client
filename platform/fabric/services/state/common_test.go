@@ -22,8 +22,11 @@ import (
 type testRWSet struct {
 	state    map[cdriver.Namespace]map[cdriver.PKey]cdriver.RawValue
 	metadata map[cdriver.Namespace]map[cdriver.PKey]cdriver.Metadata
-	reads    map[cdriver.Namespace][]testRead
-	writes   map[cdriver.Namespace][]testWrite
+	// committedMetadata is the metadata in the vault; metadata is what the
+	// transaction writes.
+	committedMetadata map[cdriver.Namespace]map[cdriver.PKey]cdriver.Metadata
+	reads             map[cdriver.Namespace][]testRead
+	writes            map[cdriver.Namespace][]testWrite
 
 	getStateErr         error
 	getStateMetadataErr error
@@ -106,14 +109,23 @@ func (t *testRWSet) DeleteState(ns cdriver.Namespace, key cdriver.PKey) error {
 	return t.SetState(ns, key, nil)
 }
 
-func (t *testRWSet) GetStateMetadata(ns cdriver.Namespace, key cdriver.PKey, _ ...cdriver.GetStateOpt) (cdriver.Metadata, error) {
+func (t *testRWSet) GetStateMetadata(ns cdriver.Namespace, key cdriver.PKey, opts ...cdriver.GetStateOpt) (cdriver.Metadata, error) {
 	if t.getStateMetadataErr != nil {
 		return nil, t.getStateMetadataErr
 	}
-	if _, ok := t.metadata[ns]; !ok {
+	// Without an option, both, unlike the vault: the tests that predate
+	// committedMetadata read back what they set.
+	from := cdriver.FromBoth
+	if len(opts) == 1 {
+		from = opts[0]
+	}
+	if meta, ok := t.metadata[ns][key]; ok && from != cdriver.FromStorage {
+		return cloneMetadata(meta), nil
+	}
+	if from == cdriver.FromIntermediate {
 		return nil, nil
 	}
-	return cloneMetadata(t.metadata[ns][key]), nil
+	return cloneMetadata(t.committedMetadata[ns][key]), nil
 }
 
 func (t *testRWSet) SetStateMetadata(ns cdriver.Namespace, key cdriver.PKey, metadata cdriver.Metadata) error {
