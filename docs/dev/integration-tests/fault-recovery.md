@@ -42,6 +42,13 @@ channel of an etcdraft network has a raft leader (a SmartBFT channel has no
 leader election to wait for) and every peer discovers all the others through
 gossip.
 
+An FSC node's delivery that lost its peer reconnects after a random delay that
+starts below `delivery.sleepAfterFailure`, which nwo sets to `1s`, and doubles
+with each failed attempt up to one minute (see the `delivery` keys of a channel
+in [Node configuration](../../configuration.md)). A spec that restarts a peer
+therefore waits for the next commit, finality or delivery state with
+`faultrecovery.RecoveryTimeout`, or at least two minutes, not one.
+
 ### Chaguar committer
 
 Every organization with a peer in a Chaguar network runs a committer, named

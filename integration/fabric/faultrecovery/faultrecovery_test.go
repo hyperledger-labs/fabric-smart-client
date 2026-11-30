@@ -151,7 +151,7 @@ var _ = Describe("Fault Recovery with Fabric", Ordered, ContinueOnFailure, Label
 		}
 
 		faultrecovery.WaitFinal(s.II, tx.TxID)
-		expectDelivery(s.II, "bob", connstate.Connected, time.Minute)
+		expectDelivery(s.II, "bob", connstate.Connected, faultrecovery.RecoveryTimeout)
 		// A full transaction proves that bob's peers endorse again before the next spec runs.
 		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 	})
