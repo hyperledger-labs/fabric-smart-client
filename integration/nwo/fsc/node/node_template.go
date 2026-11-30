@@ -38,7 +38,7 @@ func main() {
 			return err
 		}{{ end }}
 		{{- range .Responders }}
-		if err := registry.RegisterResponder({{ .Responder }}, {{ .Initiator }}); err != nil {
+		if err := registry.{{ if .ProtocolName }}RegisterResponderWithOptions({{ .Responder }}, {{ .Initiator }}, viewregistry.WithProtocol({{ printf "%q" .ProtocolComponent }}, {{ printf "%q" .ProtocolName }})){{ else }}RegisterResponder({{ .Responder }}, {{ .Initiator }}){{ end }}; err != nil {
 			return err
 		}{{ end }}
 		{{ end }}
@@ -79,7 +79,7 @@ func main() {
 			return err
 		}{{ end }}
 		{{- range .Responders }}
-		registry.RegisterResponder({{ .Responder }}, {{ .Initiator }}){{ end }}
+		registry.{{ if .ProtocolName }}RegisterResponderWithOptions({{ .Responder }}, {{ .Initiator }}, viewregistry.WithProtocol({{ printf "%q" .ProtocolComponent }}, {{ printf "%q" .ProtocolName }})){{ else }}RegisterResponder({{ .Responder }}, {{ .Initiator }}){{ end }}{{ end }}
 		{{ end }}
 		return nil
 	})

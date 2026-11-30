@@ -160,9 +160,10 @@ Org3's node registers one extra, test-only view, `cheat`
 ([`views/cheat.go`](views/cheat.go)), that switches its `log`, `get` and
 `checkpoint` views between the honest mode and three cheating ones. Org1 and
 org2 run none of `cheat.go`'s views; their `log`, `get` and `checkpoint` are
-the plain, honest ones. They only register their usual `LogResponderView` to
-answer org3's `CheatingLogView` as well, since a responder is found by the
-type of the view that asks.
+the plain, honest ones. `CheatingLogView` embeds `LogView` and so inherits
+its protocol name, `tlog/log`; every node registers `LogResponderView` for
+that name, so org1 and org2 answer org3's `CheatingLogView` without naming
+it.
 
 - `rewrite-entry`: `get` flips one byte of the entry body it returns, keeping
   the real inclusion proof. The proof was computed over the real bytes, so it

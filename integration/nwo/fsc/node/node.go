@@ -22,6 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -253,9 +254,14 @@ type FactoryEntry struct {
 	Type string
 }
 
+// ResponderEntry is a responder registration of the generated main: Responder and Initiator
+// are Go expressions of the two views. ProtocolComponent and ProtocolName are the protocol name
+// the registration also binds the responder to, empty for a registration by initiator type only.
 type ResponderEntry struct {
-	Responder string
-	Initiator string
+	Responder         string
+	Initiator         string
+	ProtocolComponent string
+	ProtocolName      string
 }
 
 type SDKEntry struct {
@@ -375,47 +381,53 @@ func (n *Node) AddSDKWithBase(base node.SDK, sdks ...node.SDK) *Node {
 	return n
 }
 
+// RegisterViewFactory registers factory under id in the generated main.
 func (n *Node) RegisterViewFactory(id string, factory Factory) *Node {
-	isFactoryPtr := reflect.ValueOf(factory).Kind() == reflect.Pointer
-	factoryType := reflect.Indirect(reflect.ValueOf(factory)).Type()
-
-	alias := n.addImport(factoryType.PkgPath())
-	factoryStr := ""
-	if isFactoryPtr {
-		factoryStr += "&"
-	}
-	factoryStr += alias + "." + factoryType.Name() + "{}"
-
-	n.Factories = append(n.Factories, FactoryEntry{Id: id, Type: factoryStr})
-
+	n.Factories = append(n.Factories, FactoryEntry{Id: id, Type: n.literal(factory)})
 	return n
 }
 
-// RegisterResponder registers the passed responder to the passed initiator
+// RegisterResponder registers responder in the generated main to answer the sessions of
+// initiator's Go type.
 func (n *Node) RegisterResponder(responder, initiator view.View) *Node {
-	isResponderPtr := reflect.ValueOf(responder).Kind() == reflect.Pointer
-	isInitiatorPtr := reflect.ValueOf(initiator).Kind() == reflect.Pointer
-	responderType := reflect.Indirect(reflect.ValueOf(responder)).Type()
-	initiatorType := reflect.Indirect(reflect.ValueOf(initiator)).Type()
-
-	aliasResponder := n.addImport(responderType.PkgPath())
-	aliasInitiator := n.addImport(initiatorType.PkgPath())
-
-	responderStr := ""
-	if isResponderPtr {
-		responderStr += "&"
-	}
-	responderStr += aliasResponder + "." + responderType.Name() + "{}"
-
-	initiatorStr := ""
-	if isInitiatorPtr {
-		initiatorStr += "&"
-	}
-	initiatorStr += aliasInitiator + "." + initiatorType.Name() + "{}"
-
-	n.Responders = append(n.Responders, ResponderEntry{Responder: responderStr, Initiator: initiatorStr})
-
+	n.Responders = append(n.Responders, ResponderEntry{Responder: n.literal(responder), Initiator: n.literal(initiator)})
 	return n
+}
+
+// RegisterProtocolResponder registers responder in the generated main like RegisterResponder,
+// and also under the protocol name initiator declares, with view.WithProtocol. responder then
+// answers the sessions of every initiator that declares that name, such as a type that embeds
+// initiator. initiator must implement view.ProtocolView and return a non-empty component and
+// name; RegisterProtocolResponder panics otherwise. A name can be registered for one initiator
+// type per node only: the generated main fails at startup on a second. A node built at an FSC
+// release before v0.28 cannot use it, since that release has no view.WithProtocol.
+func (n *Node) RegisterProtocolResponder(responder, initiator view.View) *Node {
+	pv, ok := initiator.(viewregistry.ProtocolView)
+	if !ok {
+		panic(fmt.Sprintf("initiator %T does not implement view.ProtocolView", initiator))
+	}
+	component, name := pv.Protocol()
+	if component == "" || name == "" {
+		panic(fmt.Sprintf("initiator %T declares the protocol name [%s/%s] with an empty part", initiator, component, name))
+	}
+	n.Responders = append(n.Responders, ResponderEntry{
+		Responder:         n.literal(responder),
+		Initiator:         n.literal(initiator),
+		ProtocolComponent: component,
+		ProtocolName:      name,
+	})
+	return n
+}
+
+// literal returns the Go composite literal of v's type, such as "&alias.Type{}" for a pointer,
+// and adds the import of its package.
+func (n *Node) literal(v any) string {
+	t := reflect.TypeOf(v)
+	prefix := ""
+	if t.Kind() == reflect.Pointer {
+		prefix, t = "&", t.Elem()
+	}
+	return prefix + n.addImport(t.PkgPath()) + "." + t.Name() + "{}"
 }
 
 func (n *Node) AddOptions(opts ...Option) *Node {
