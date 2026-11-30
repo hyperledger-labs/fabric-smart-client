@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -194,7 +195,7 @@ func (db *BindingStore) ReplaceBinding(ctx context.Context, longTerm, ephemeral 
 	defer cancel()
 	tx, err := db.writeDB.BeginTx(ctx, nil)
 	if err != nil {
-		return errors.Wrapf(db.errorWrapper.WrapError(err), "failed starting transaction")
+		return errors.Wrapf(db.errorWrapper.WrapError(deadline.Join(ctx, err)), "failed starting transaction")
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, stmt := range []struct {
@@ -211,11 +212,11 @@ func (db *BindingStore) ReplaceBinding(ctx context.Context, longTerm, ephemeral 
 			Build()
 		logger.Debugf("executing replace: %s", query)
 		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return errors.Wrapf(db.errorWrapper.WrapError(err), "failed executing query [%s]", query)
+			return errors.Wrapf(db.errorWrapper.WrapError(deadline.Join(ctx, err)), "failed executing query [%s]", query)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return errors.Wrapf(db.errorWrapper.WrapError(err), "failed committing replace of [%s]", ephemeral)
+		return errors.Wrapf(db.errorWrapper.WrapError(deadline.Join(ctx, err)), "failed committing replace of [%s]", ephemeral)
 	}
 	return nil
 }

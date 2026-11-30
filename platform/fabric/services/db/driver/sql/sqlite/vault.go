@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
@@ -61,12 +62,14 @@ func (db *VaultStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
 	return (&sqlite.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
 }
 
-func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) error {
+func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err error) {
 	db.GlobalLock.RLock()
 	defer db.GlobalLock.RUnlock()
 
 	ctx, cancel := db.Timeout.Context(ctx)
 	defer cancel()
+	// Deferred after cancel, so it runs first and sees only the expiry.
+	defer func() { err = deadline.Join(ctx, err) }()
 	tx, err := db.writeDB.BeginTx(ctx, nil)
 	if err != nil {
 		return errors.Wrap(err, "failed to initiate db transaction")

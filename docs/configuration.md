@@ -1480,7 +1480,10 @@ startup with an error naming the key and the persistence.
 - On Postgres the deadline ends the statement by closing its connection. The
   server keeps running the statement until it notices, and may hold its locks
   meanwhile. Set `statement_timeout` or `client_connection_check_interval` to
-  end it on the server too.
+  end it on the server too. A statement of the vault's batch commit or the
+  binding store's replace that fails after the deadline expired returns an
+  error wrapping `context.DeadlineExceeded`, not `ErrConnectionLost`, also when
+  pgx reports a bad connection.
 
 When a statement of the Fabric committer expires, the committer retries the
 block within `committer.retries`, then degrades the channel (`commit_retries`
@@ -1512,10 +1515,12 @@ and may not apply `queryTimeout`.
 The Postgres driver maps server and connection errors onto the sentinels in
 `platform/view/services/storage/driver`, so callers match them with `errors.Is`:
 
-- `ErrConnectionLost`: a dropped or closed connection, a network error, an
-  expired `connect_timeout`, any other failed connect without a SQLSTATE
-  (including DNS and TLS failures), and SQLSTATE `08000`, `08001`, `08003`,
-  `08006`, `08007`, `57P01`, `57P02`, `57P03` and `53300`
+- `ErrConnectionLost`: a dropped or closed connection, except one the query
+  timeout of the vault's batch commit or the binding store's replace closed
+  (see [Query timeout](#query-timeout)), a network error, an expired
+  `connect_timeout`, any other failed connect without a SQLSTATE (including DNS
+  and TLS failures), and SQLSTATE `08000`, `08001`, `08003`, `08006`, `08007`,
+  `57P01`, `57P02`, `57P03` and `53300`
   (too_many_connections). The Fabric committer retries a block that fails with
   it until the database is back (see
   [Failover to a new primary](#failover-to-a-new-primary) and `commit_retries`
