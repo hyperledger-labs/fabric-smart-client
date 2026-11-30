@@ -10,9 +10,10 @@ import (
 	"bytes"
 	"sort"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/keys"
 )
 
@@ -77,7 +78,7 @@ func (w *MetaWriteSet) Clear(ns string) {
 type NamespaceWrites map[driver.PKey]driver.RawValue
 
 func (r NamespaceWrites) Keys() []string {
-	return collections.Keys(r)
+	return maps.Keys(r)
 }
 
 func (r NamespaceWrites) Equals(o NamespaceWrites) error {
@@ -234,9 +235,9 @@ func valuesEqual(a, b []byte) error {
 }
 
 func getKeys[V any](m map[driver.Namespace]V, nss ...driver.Namespace) []string {
-	metaWriteNamespaces := collections.Keys(m)
+	metaWriteNamespaces := maps.Keys(m)
 	if len(nss) == 0 {
 		return metaWriteNamespaces
 	}
-	return collections.Intersection(nss, metaWriteNamespaces)
+	return slices.Intersection(nss, metaWriteNamespaces)
 }

@@ -14,9 +14,10 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -71,7 +72,7 @@ func (c *finalityListenerManager[V]) RemoveListener(txID driver.TxID, toRemove d
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
-	if ls, ok := collections.Remove(c.txIDListeners[txID], toRemove); ok {
+	if ls, ok := slices.Remove(c.txIDListeners[txID], toRemove); ok {
 		c.txIDListeners[txID] = ls
 		if len(ls) == 0 {
 			delete(c.txIDListeners, txID)
@@ -115,5 +116,5 @@ func (c *finalityListenerManager[V]) cloneListeners(txID driver.TxID) []driver.F
 func (c *finalityListenerManager[V]) TxIDs() []driver.TxID {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
-	return collections.Keys(c.txIDListeners)
+	return maps.Keys(c.txIDListeners)
 }

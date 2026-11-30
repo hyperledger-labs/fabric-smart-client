@@ -7,13 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 package pagination
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 )
 
 // NewPage creates a new page where the id is a string
-func NewPage[V any](results collections.Iterator[*V], pagination driver.Pagination) (*driver.PageIterator[*V], error) {
+func NewPage[V any](results iterators.Iterator[*V], pagination driver.Pagination) (*driver.PageIterator[*V], error) {
 	switch p := pagination.(type) {
 	case *keyset[int, any]:
 		return newKeysetTypedPage[int, V](results, p)
@@ -46,5 +45,5 @@ func newKeysetTypedPage[I comparable, V any](results iterators.Iterator[*V], pag
 	} else {
 		p.LastID = p.idGetter(*items[len(items)-1])
 	}
-	return &driver.PageIterator[*V]{Items: collections.NewSliceIterator[*V](items), Pagination: p}, nil
+	return &driver.PageIterator[*V]{Items: iterators.Slice[*V](items), Pagination: p}, nil
 }

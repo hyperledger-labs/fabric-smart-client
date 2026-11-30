@@ -20,10 +20,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/pagination"
@@ -538,7 +537,7 @@ func (db *vaultReader) GetState(ctx context.Context, namespace driver.Namespace,
 	if err != nil {
 		return nil, err
 	}
-	return collections.GetUnique(it)
+	return iterators.GetUnique(it)
 }
 
 func (db *vaultReader) GetStates(ctx context.Context, namespace driver.Namespace, keys ...driver.PKey) (driver.TxStateIterator, error) {
@@ -628,7 +627,7 @@ func (db *vaultReader) GetLast(ctx context.Context) (*driver.TxStatus, error) {
 	if err != nil {
 		return nil, err
 	}
-	return collections.GetUnique(it)
+	return iterators.GetUnique(it)
 }
 
 func (db *vaultReader) GetTxStatus(ctx context.Context, txID driver.TxID) (*driver.TxStatus, error) {
@@ -636,12 +635,12 @@ func (db *vaultReader) GetTxStatus(ctx context.Context, txID driver.TxID) (*driv
 	if err != nil {
 		return nil, err
 	}
-	return collections.GetUnique(it)
+	return iterators.GetUnique(it)
 }
 
 func (db *vaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID) (driver.TxStatusIterator, error) {
 	if len(txIDs) == 0 {
-		return collections.NewEmptyIterator[*driver.TxStatus](), nil
+		return iterators.Empty[*driver.TxStatus](), nil
 	}
 	return db.queryStatus(ctx, sqlbuild.In("tx_id", txIDs...), pagination.None())
 }

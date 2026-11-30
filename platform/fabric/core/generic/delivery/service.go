@@ -12,8 +12,8 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/fabricutils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -56,7 +56,7 @@ type Service struct {
 	PeerManager         Services
 	Ledger              driver.Ledger
 	transactionManager  driver.TransactionManager
-	acceptedHeaderTypes collections.Set[common.HeaderType]
+	acceptedHeaderTypes sets.Set[common.HeaderType]
 	tracerProvider      tracing.Provider
 	deliveryService     *Delivery
 }
@@ -116,7 +116,7 @@ func NewService(
 		deliveryService:     deliveryService,
 		transactionManager:  transactionManager,
 		tracerProvider:      tracerProvider,
-		acceptedHeaderTypes: collections.NewSet(acceptedHeaderTypes...),
+		acceptedHeaderTypes: sets.New(acceptedHeaderTypes...),
 	}, nil
 }
 

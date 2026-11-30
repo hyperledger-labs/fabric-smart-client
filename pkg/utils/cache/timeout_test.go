@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/cache"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 )
 
 const (
@@ -37,7 +37,7 @@ func TestTimeoutSimple(t *testing.T) {
 
 	c := cache.NewTimeoutCache(t.Context(), evictionTimeout, func(evicted map[int]string) {
 		mu.Lock()
-		collections.CopyMap(allEvicted, evicted)
+		maps.Copy(allEvicted, evicted)
 		mu.Unlock()
 	})
 

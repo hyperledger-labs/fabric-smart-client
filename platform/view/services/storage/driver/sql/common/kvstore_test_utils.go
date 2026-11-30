@@ -17,10 +17,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -91,7 +90,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
 	require.NoError(t, err)
-	res, err := collections.ReadAll(itr)
+	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 4)
 	require.Equal(t, []driver.UnversionedRead{
@@ -103,7 +102,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	expected := []driver.UnversionedRead{
 		{Key: "k1", Raw: []byte("k1_value")},
@@ -115,7 +114,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadFirst(itr, 2)
+	res, err = iterators.ReadFirst(itr, 2)
 	require.NoError(t, err)
 	expected = []driver.UnversionedRead{
 		{Key: "k1", Raw: []byte("k1_value")},
@@ -131,7 +130,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	}
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 3)
 	require.Equal(t, expected, res)
@@ -142,7 +141,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	}
 	itr, err = db.GetStateSetIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 2)
 	for _, read := range expected {
@@ -221,7 +220,7 @@ func populateDB(t *testing.T, db driver.KeyValueStore, ns string, entries map[st
 	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, "", "")
 	require.NoError(t, err)
 
-	res, err := collections.ReadAll(itr)
+	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, len(entries))
 
@@ -238,7 +237,7 @@ func cleanupDB(t *testing.T, db driver.KeyValueStore, ns string) {
 	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, "", "")
 	require.NoError(t, err)
 
-	res, err := collections.ReadAll(itr)
+	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 
 	var keys []string
@@ -325,7 +324,7 @@ func TTestRangeQueries1(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
 	require.NoError(t, err)
-	res, err := collections.ReadAll(itr)
+	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 4)
 	require.Equal(t, []driver.UnversionedRead{
@@ -337,7 +336,7 @@ func TTestRangeQueries1(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 3)
 	require.Equal(t, []driver.UnversionedRead{
@@ -371,7 +370,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
 	require.NoError(t, err)
-	res, err := collections.ReadAll(itr)
+	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 4)
 	require.Equal(t, []driver.UnversionedRead{
@@ -383,7 +382,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	expected := []driver.UnversionedRead{
 		{Key: "k1", Raw: []byte("k1_value")},
@@ -395,7 +394,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadFirst(itr, 2)
+	res, err = iterators.ReadFirst(itr, 2)
 	require.NoError(t, err)
 	expected = []driver.UnversionedRead{
 		{Key: "k1", Raw: []byte("k1_value")},
@@ -411,7 +410,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	}
 	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 3)
 	require.Equal(t, expected, res)

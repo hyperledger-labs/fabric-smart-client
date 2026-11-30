@@ -14,15 +14,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/cache"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 )
 
 func TestLRUSimple(t *testing.T) {
 	t.Parallel()
 	allEvicted := make(map[int]string)
 
-	c := cache.NewLRUCache(3, 2, func(evicted map[int]string) { collections.CopyMap(allEvicted, evicted) })
+	c := cache.NewLRUCache(3, 2, func(evicted map[int]string) { maps.Copy(allEvicted, evicted) })
 
 	c.Put(1, "a")
 	c.Put(2, "b")
@@ -46,7 +46,7 @@ func TestLRUSameKey(t *testing.T) {
 	t.Parallel()
 	allEvicted := make(map[int]string)
 
-	c := cache.NewLRUCache(3, 2, func(evicted map[int]string) { collections.CopyMap(allEvicted, evicted) })
+	c := cache.NewLRUCache(3, 2, func(evicted map[int]string) { maps.Copy(allEvicted, evicted) })
 
 	c.Put(1, "a")
 	c.Put(2, "b")

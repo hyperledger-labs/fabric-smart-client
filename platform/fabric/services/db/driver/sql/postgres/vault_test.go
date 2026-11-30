@@ -16,9 +16,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
@@ -362,7 +362,7 @@ func TestPostgresVaultStoreConvertsTextKeys(t *testing.T) {
 	require.NoError(t, err)
 	it, err := store.GetStateRange(ctx, "ns", start, end)
 	require.NoError(t, err)
-	reads, err := collections.ReadAll(it)
+	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	got := make([]driver.PKey, len(reads))
 	for i, r := range reads {
@@ -396,7 +396,7 @@ func TestPostgresVaultStoreRangeIsSorted(t *testing.T) {
 
 	it, err := store.GetStateRange(ctx, "ns", "k1", "k3")
 	require.NoError(t, err)
-	reads, err := collections.ReadAll(it)
+	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	got := make([]driver.PKey, len(reads))
 	for i, r := range reads {
@@ -529,7 +529,7 @@ func TestPostgresVaultStoreReordersPrimaryKey(t *testing.T) {
 
 	it, err := store.GetStateRange(ctx, "ns-a", "k1", "k3")
 	require.NoError(t, err)
-	reads, err := collections.ReadAll(it)
+	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	require.Len(t, reads, 2)
 	require.Equal(t, []driver.PKey{"k1", "k2"}, []driver.PKey{reads[0].Key, reads[1].Key})

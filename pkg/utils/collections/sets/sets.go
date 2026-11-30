@@ -12,7 +12,7 @@ package sets
 import (
 	"fmt"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/maps"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 )
 
 type set[V comparable] map[V]struct{}

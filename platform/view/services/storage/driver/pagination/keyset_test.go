@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/pagination"
 )
@@ -44,7 +44,7 @@ func setupPaginationWithLastID(t *testing.T) *driver.PageIterator[*any] {
 	require.Equal(t, "SELECT field1, col_id FROM test ORDER BY col_id ASC LIMIT 10 OFFSET 200", query)
 	require.Nil(t, args)
 
-	results := collections.NewSliceIterator([]*any{
+	results := iterators.Slice([]*any{
 		common.CopyPtr[any](dbResult{StringField: "first"}),
 		common.CopyPtr[any](dbResult{StringField: "2"}),
 		common.CopyPtr[any](dbResult{StringField: "3"}),
@@ -142,7 +142,7 @@ func TestKeysetEmptyResults(t *testing.T) {
 	require.Equal(t, "SELECT field1, col_id FROM test ORDER BY col_id ASC LIMIT 10 OFFSET 200", query)
 	require.Nil(t, args)
 
-	results := collections.NewSliceIterator([]*any{})
+	results := iterators.Slice([]*any{})
 	page, err := pagination.NewPage[any](results, p)
 	require.NoError(t, err)
 
@@ -164,7 +164,7 @@ func TestKeysetPartialResults(t *testing.T) {
 	require.Equal(t, "SELECT field1, col_id FROM test ORDER BY col_id ASC LIMIT 20 OFFSET 200", query)
 	require.Nil(t, args)
 
-	results := collections.NewSliceIterator([]*any{})
+	results := iterators.Slice([]*any{})
 	page, err := pagination.NewPage[any](results, p)
 	require.NoError(t, err)
 
@@ -187,7 +187,7 @@ func TestKeysetInt(t *testing.T) {
 	require.Equal(t, "SELECT field1, col_id FROM test ORDER BY col_id ASC LIMIT 10 OFFSET 200", query)
 	require.Nil(t, args)
 
-	results := collections.NewSliceIterator([]*any{
+	results := iterators.Slice([]*any{
 		common.CopyPtr[any](dbResult{IntField: 1}),
 		common.CopyPtr[any](dbResult{IntField: 2}),
 		common.CopyPtr[any](dbResult{IntField: 3}),

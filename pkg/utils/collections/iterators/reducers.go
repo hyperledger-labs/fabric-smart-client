@@ -9,7 +9,7 @@ package iterators
 import (
 	"cmp"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/sets"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 )
 
 // NewReducer creates a generic reducer

@@ -10,9 +10,10 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/events"
 )
@@ -27,14 +28,14 @@ type DeliveryScanQueryByID[T events.EventInfo] struct {
 }
 
 func (q *DeliveryScanQueryByID[T]) QueryByID(ctx context.Context, lastBlock driver.BlockNum, evicted map[driver.TxID][]events.ListenerEntry[T]) (<-chan []T, error) {
-	txIDs := collections.Keys(evicted)
-	results := collections.NewSet(txIDs...)
+	txIDs := maps.Keys(evicted)
+	results := sets.New(txIDs...)
 	ch := make(chan []T, len(txIDs))
 	go q.runQueryByID(ctx, results, ch, lastBlock)
 	return ch, nil
 }
 
-func (q *DeliveryScanQueryByID[T]) runQueryByID(ctx context.Context, results collections.Set[string], ch chan []T, lastBlock uint64) {
+func (q *DeliveryScanQueryByID[T]) runQueryByID(ctx context.Context, results sets.Set[string], ch chan []T, lastBlock uint64) {
 	defer close(ch)
 
 	startingBlock := max(1, lastBlock-10)

@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 )
 
 // NewLRUCache creates a cache with limited size with LRU eviction policy.
@@ -76,5 +76,5 @@ func (c *lruEviction[K]) Push(key K) {
 func (*lruEviction[K]) Touch(K) {}
 
 func (c *lruEviction[K]) String() string {
-	return fmt.Sprintf("Keys: [%v], KeySet: [%v]", c.keys, collections.Keys(c.keySet))
+	return fmt.Sprintf("Keys: [%v], KeySet: [%v]", c.keys, maps.Keys(c.keySet))
 }

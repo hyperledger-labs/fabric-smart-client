@@ -13,7 +13,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/sets"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 )
 
 // Remove removes the first occurrence of the input item from the input slice

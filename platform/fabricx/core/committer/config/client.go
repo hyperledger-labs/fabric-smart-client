@@ -11,8 +11,8 @@ import (
 	"google.golang.org/grpc/connectivity"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/lazy"
 )
 
 // ServiceConfigProvider provides gRPC configuration for a given network. Satisfied by
