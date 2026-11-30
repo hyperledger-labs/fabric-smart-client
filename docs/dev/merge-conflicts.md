@@ -71,6 +71,10 @@ You want to accept or reject content from the top left and top right panes, and
 edit the final pane in the bottom so the final code submission reasonably
 resolves the issue while respecting the work of others.
 
+> [!WARNING]
+> Do not just click “Accept All Incoming” or “Accept All Current”
+> — that usually **deletes** or **corrupts** important code.
+
 #### Steps to resolve in VS Code
 
 1. Open the conflicted file in VS Code.
@@ -102,10 +106,6 @@ resolves the issue while respecting the work of others.
 
 7. If `git rebase --continue` stops again with conflicts, in other files or in a
    later commit, repeat these steps until the rebase completes.
-
-   > [!WARNING]
-   > Do not just click “Accept All Incoming” or “Accept All Current”
-   > — that usually **deletes** or **corrupts** important code.
 
    Once the rebase operation completes, your commits will be layered on top of
    main. It means your commit history will look “different” and you may even see
