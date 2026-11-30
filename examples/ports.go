@@ -13,4 +13,6 @@ import "github.com/hyperledger-labs/fabric-smart-client/integration"
 const (
 	// AuctionPort is the port range of the auction demo.
 	AuctionPort = integration.ExamplesBasePort + integration.PortsPerSuite*iota
+	// TicketsPort is the port range of the ticket booking demo.
+	TicketsPort
 )

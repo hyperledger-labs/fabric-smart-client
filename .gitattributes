@@ -1,0 +1,2 @@
+# Third-party files, copied unchanged: keep them out of diffs and language stats.
+examples/tickets/api/static/beer.min.css linguist-vendored -diff

@@ -32,3 +32,7 @@ checked-out tree, not a published version.
 - [`auction/`](auction/README.md): a sealed-bid auction between an auction
   house and three bidders on Chaguar, with bid hashes on the ledger until the
   house reveals the winner (`make examples-auction`).
+- [`tickets/`](tickets/README.md): ticket booking on Chaguar between a
+  promoter and two resellers, each FSC node serving a REST API and a web page,
+  with the ledger deciding when two resellers sell the same seat
+  (`make examples-tickets`, `make run-examples-tickets`).
