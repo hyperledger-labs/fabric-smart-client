@@ -47,6 +47,10 @@ suite's directory and network definition (see
 | `fabricx/multiendorsement` | `fabricx-multiendorsement`                                                                 | endorsements from several approvers merged into one transaction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `fabricx/simple`           | `fabricx-simple`                                                                           | creating and querying objects, rejecting duplicates and negative values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
+The demos of the [examples module](../../../examples/README.md) run on the same
+harness. A demo's suite lives in `examples/<name>/`, and its target is
+`integration-tests-examples-<name>`, with `examples-<name>` as a short name.
+
 `make list-integration-tests` prints every target. To see the specs a target
 runs without starting a network, run `ginkgo --dry-run -v` in the suite
 directory with the target's `INTEGRATION_FLAGS_<target>` from the `Makefile`.
@@ -64,7 +68,9 @@ target's platform prefix decides which toolchain it needs: `fabric-*` targets
 need `make install-fabric-bins` (binaries in `$FAB_BINS`), `fabricx-*` targets
 need `make install-fabricx-tools` (tools in `$FAB_BINS/fabric-x`, kept apart
 because both toolchains ship a `configtxgen`). Installing both is safe, and
-`fsc-*` targets need neither.
+`fsc-*` targets need neither. An `examples-*` target needs the toolchain of the
+network its demo runs on, which the `Makefile` names in
+`EXAMPLE_NETWORK_<target>` and the demo's README states.
 
 A filter that matches no spec still reports `ok`, so check the
 `Ran N of M Specs` line with `-v` before taking a focused run as evidence.

@@ -176,6 +176,10 @@ GO_PACKAGES = $$(go list ./...)
 # helpers the suites import, and ./fabricx, which checks the Chaguar suites' topologies
 # without running them. The suites themselves are integration tests, not unit tests.
 INTEGRATION_UNIT_PACKAGES = ./nwo/... ./fabric/common/... ./fabricx
+# Unit-testable packages of the examples module: every package below a demo's
+# directory. The module root and each demo's own directory, which holds its
+# integration suite, are left out, so a new demo's subpackages need no entry.
+EXAMPLES_UNIT_PACKAGES = $$(go -C examples list ./... | grep -Ev '/examples(/[^/]+)?$$')
 # Extension modules: optional drivers with their own go.mod, invisible to the root
 # `go list ./...`. Without stepping into them explicitly, the libp2p
 # host-conformance tests (shared with the websocket host) never run.
@@ -209,7 +213,7 @@ UNIT_TEST_ENV = FABRIC_LOGGING_SPEC=error FAB_BINS=$(FAB_BINS)
 
 .PHONY: unit-tests
 unit-tests: ## Run unit tests in every module
-	@$(MAKE) -k unit-tests-root unit-tests-integration unit-tests-extensions
+	@$(MAKE) -k unit-tests-root unit-tests-integration unit-tests-extensions unit-tests-examples
 
 .PHONY: unit-tests-root
 unit-tests-root: ## Run unit tests of the root module
@@ -219,6 +223,11 @@ unit-tests-root: ## Run unit tests of the root module
 .PHONY: unit-tests-integration
 unit-tests-integration: ## Run unit tests of the integration module (nwo harness, shared helpers, Chaguar topologies)
 	@env $(UNIT_TEST_ENV) go test -C integration $(GO_TEST_PARAMS) $(COVER_FLAGS) $(INTEGRATION_UNIT_PACKAGES)
+	@$(FILTER_COVERAGE)
+
+.PHONY: unit-tests-examples
+unit-tests-examples: ## Run unit tests of the examples module (FSC demos with their own go.mod)
+	@env $(UNIT_TEST_ENV) go test -C examples $(GO_TEST_PARAMS) $(COVER_FLAGS) $(EXAMPLES_UNIT_PACKAGES)
 	@$(FILTER_COVERAGE)
 
 .PHONY: unit-tests-extensions
@@ -317,6 +326,9 @@ INTEGRATION_TARGETS += fabricx-faultrecovery-committer-failover
 # Its identity rotation spec runs in a target of its own, as on Fabric.
 INTEGRATION_TARGETS += fabricx-faultrecovery-rotation
 
+## examples section: the demos of the examples module, see examples/README.md
+INTEGRATION_TARGETS += examples-auction
+
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
 # the pull request matrix, leaves them out.
@@ -345,6 +357,9 @@ INTEGRATION_DIR_fabricx-faultrecovery-partition = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-crash = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-committer-failover = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-rotation = fabricx/faultrecovery
+# Relative to ./integration, where the rule changes directory first.
+INTEGRATION_DIR_examples-auction = ../examples/auction
+EXAMPLE_NETWORK_examples-auction = fabricx
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter
@@ -388,6 +403,19 @@ $(addprefix integration-tests-,$(INTEGRATION_TARGETS) $(NIGHTLY_INTEGRATION_TARG
 	export FAB_BINS=$(FAB_BINS); \
 		cd ./integration/$(call integration_dir,$*); \
 		$(if $(INTEGRATION_GOFLAGS_$*),GOFLAGS="$(INTEGRATION_GOFLAGS_$*)" )ginkgo --timeout=$(or $(INTEGRATION_TIMEOUT_$*),20m) --poll-progress-after=5m --poll-progress-interval=1m $(GINKGO_TEST_OPTS) $(INTEGRATION_FLAGS_$*) .
+
+# examples-<name> is short for integration-tests-examples-<name>, the name the
+# demos' READMEs use. CI and `make list-integration-tests` keep the long name.
+EXAMPLES = $(patsubst examples-%,%,$(filter examples-%,$(INTEGRATION_TARGETS)))
+.PHONY: $(addprefix examples-,$(EXAMPLES))
+$(addprefix examples-,$(EXAMPLES)): examples-%: integration-tests-examples-%
+
+# EXAMPLE_NETWORK_<target> names the network an example's suite runs on, so CI
+# knows what to install for it: fabricx for Chaguar, empty for a demo without a
+# ledger. `make print-example-network-<target>` prints it.
+.PHONY: print-example-network-%
+print-example-network-%:
+	@echo $(EXAMPLE_NETWORK_$*)
 
 #########################
 # Release
