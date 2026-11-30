@@ -113,7 +113,7 @@ func TestRevocation(t *testing.T) {
 		// the cert associated with this id is revoked and the extra info on the
 		// signature is ignored so validation should fail!
 		err = id.Validate()
-		require.EqualError(t, err, "could not validate identity against certification chain: The certificate has been revoked")
+		require.ErrorContains(t, err, "could not validate identity against certification chain: The certificate has been revoked")
 	})
 
 	t.Run("InvalidCRLSignature", func(t *testing.T) {

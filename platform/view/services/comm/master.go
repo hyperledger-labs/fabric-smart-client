@@ -67,7 +67,6 @@ func (p *P2PNode) getOrCreateSession(sessionID, endpointAddress, contextID, call
 	if msg != nil {
 		logger.Debugf("pushing first message to [%s], [%s]", internalSessionID, msg)
 		if ok := s.enqueue(msg); !ok {
-			logger.Errorf("can not enqueue message in newly created session [%s]", internalSessionID)
 			return nil, errors.Errorf("can not enqueue message in newly created session [%s]", internalSessionID)
 		}
 	} else {

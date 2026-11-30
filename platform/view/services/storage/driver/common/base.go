@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package common
 
 import (
-	"runtime/debug"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -21,13 +20,19 @@ type DBTransaction interface {
 	Rollback() error
 }
 
+// BaseDB runs at most one transaction at a time: BeginUpdate opens it and
+// blocks while another is open, Commit or Discard ends it.
 type BaseDB[T DBTransaction] struct {
+	// Txn is the open transaction, the zero value when none is open.
 	Txn            T
 	newTransaction func() (T, error)
-	txnLock        sync.Mutex
-	txLock         sync.Mutex
-	debugStack     []byte
-	zero           T
+	// txnLock serializes BeginUpdate, Commit and Discard; IsTxnNil and the
+	// stores built on BaseDB read Txn and open without it.
+	txnLock sync.Mutex
+	// txLock is held from BeginUpdate until Commit or Discard.
+	txLock sync.Mutex
+	open   bool
+	zero   T
 }
 
 func NewBaseDB[T DBTransaction](newTransaction func() (T, error)) *BaseDB[T] {
@@ -39,37 +44,45 @@ func (db *BaseDB[T]) BeginUpdate() error {
 	db.txLock.Lock()
 	db.txnLock.Lock()
 	defer db.txnLock.Unlock()
+	// Release txLock unless the transaction opened, also if newTransaction
+	// panics.
+	opened := false
+	defer func() {
+		if !opened {
+			db.txLock.Unlock()
+		}
+	}()
 
-	if !db.IsTxnNil() {
-		db.txLock.Unlock()
-		logger.Errorf("previous commit in progress, locked by [%s]", db.debugStack)
+	if db.open {
 		return errors.New("previous commit in progress")
 	}
 
 	tx, err := db.newTransaction()
 	if err != nil {
-		db.txLock.Unlock()
 		return errors.Wrap(err, "error starting db transaction")
 	}
 	db.Txn = tx
-	db.debugStack = debug.Stack()
+	db.open = true
+	opened = true
 
 	return nil
 }
 
 func (db *BaseDB[T]) Commit() error {
 	logger.Debugf("commit db transaction")
-	defer db.txLock.Unlock()
 	db.txnLock.Lock()
 	defer db.txnLock.Unlock()
 
-	if db.IsTxnNil() {
+	if !db.open {
 		return errors.New("no commit in progress")
 	}
+	defer db.txLock.Unlock()
 
-	err := db.Txn.Commit()
-	db.Txn = db.zero
-	db.debugStack = nil
+	// End the transaction before calling into it, so that a panic in tx leaves
+	// the DB ready for the next BeginUpdate.
+	tx := db.Txn
+	db.Txn, db.open = db.zero, false
+	err := tx.Commit()
 	if err != nil {
 		return errors.Wrap(err, "could not commit transaction")
 	}
@@ -77,8 +90,9 @@ func (db *BaseDB[T]) Commit() error {
 	return nil
 }
 
+// IsTxnNil reports whether no transaction is open.
 func (db *BaseDB[T]) IsTxnNil() bool {
-	return db.debugStack == nil
+	return !db.open
 }
 
 func (db *BaseDB[T]) Discard() error {
@@ -86,13 +100,13 @@ func (db *BaseDB[T]) Discard() error {
 	db.txnLock.Lock()
 	defer db.txnLock.Unlock()
 
-	if db.IsTxnNil() {
+	if !db.open {
 		return errors.New("no commit in progress")
 	}
 	defer db.txLock.Unlock()
-	err := db.Txn.Rollback()
-	db.Txn = db.zero
-	db.debugStack = nil
+	tx := db.Txn
+	db.Txn, db.open = db.zero, false
+	err := tx.Rollback()
 	if err != nil {
 		logger.Debugf("error rolling back (ignoring): %s", err.Error())
 		return nil

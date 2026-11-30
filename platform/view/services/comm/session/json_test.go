@@ -181,3 +181,46 @@ func TestJSON(t *testing.T) {
 	js := JSON(ctx)
 	require.NotNil(t, js)
 }
+
+// TestJSONSession_ReceiveFailureIsReturnedNotLogged checks that a failed
+// receive returns an error naming the session and logs nothing above Debug:
+// the caller decides whether the failure is worth reporting.
+func TestJSONSession_ReceiveFailureIsReturnedNotLogged(t *testing.T) { //nolint:paralleltest // swaps the package logger
+	tests := []struct {
+		name    string
+		cancel  bool // cancel the session's context before receiving
+		send    bool // deliver msg, even when nil
+		msg     *view.Message
+		wantErr string
+	}{
+		{name: "nil message", send: true, wantErr: "received message is nil on session [s1]"},
+		{name: "rejection", send: true, msg: &view.Message{Status: view.ERROR, Payload: []byte("no")}, wantErr: "received error from remote"},
+		{name: "timeout", wantErr: "time out reached on session [s1]"},
+		{name: "ctx done", cancel: true, wantErr: "ctx done on session [s1]"},
+	}
+	for _, tc := range tests { //nolint:paralleltest // swaps the package logger
+		t.Run(tc.name, func(t *testing.T) {
+			logs := recordLogs(t)
+			ch := make(chan *view.Message, 1)
+			if tc.send {
+				ch <- tc.msg
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			if tc.cancel {
+				cancel()
+			}
+			defer cancel()
+			js := newJSONSession(&mockSession{ch: ch, id: "s1"}, ctx)
+
+			_, err := js.ReceiveRawWithTimeout(50 * time.Millisecond)
+
+			require.ErrorContains(t, err, tc.wantErr)
+			if tc.cancel {
+				require.ErrorIs(t, err, context.Canceled)
+			}
+			for _, e := range logs.Entries() {
+				assert.Contains(t, e, " DEBU ", "only Debug lines expected")
+			}
+		})
+	}
+}

@@ -9,6 +9,7 @@ package common
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -16,16 +17,23 @@ import (
 type fakeTransaction struct {
 	commitErr   error
 	rollbackErr error
+	panics      bool
 	committed   bool
 	rolledBack  bool
 }
 
 func (f *fakeTransaction) Commit() error {
+	if f.panics {
+		panic("commit")
+	}
 	f.committed = true
 	return f.commitErr
 }
 
 func (f *fakeTransaction) Rollback() error {
+	if f.panics {
+		panic("rollback")
+	}
 	f.rolledBack = true
 	return f.rollbackErr
 }
@@ -115,6 +123,61 @@ func TestBaseDB_Errors(t *testing.T) {
 		require.True(t, db.IsTxnNil()) // State cleaned up even on error
 	})
 
+	t.Run("panic in the transaction ends it", func(t *testing.T) {
+		t.Parallel()
+		for name, end := range map[string]func(*BaseDB[*fakeTransaction]) error{
+			"commit":  (*BaseDB[*fakeTransaction]).Commit,
+			"discard": (*BaseDB[*fakeTransaction]).Discard,
+		} {
+			panics := true
+			db := NewBaseDB(func() (*fakeTransaction, error) {
+				return &fakeTransaction{panics: panics}, nil
+			})
+			require.NoError(t, db.BeginUpdate(), name)
+			require.Panics(t, func() { _ = end(db) }, name)
+
+			require.True(t, db.IsTxnNil(), name)
+			panics = false
+			require.NoError(t, db.BeginUpdate(), name)
+			require.NoError(t, db.Commit(), name)
+		}
+	})
+
+	t.Run("panic in newTransaction releases the lock", func(t *testing.T) {
+		t.Parallel()
+		panics := true
+		db := NewBaseDB(func() (*fakeTransaction, error) {
+			if panics {
+				panic("begin")
+			}
+			return &fakeTransaction{}, nil
+		})
+		require.Panics(t, func() { _ = db.BeginUpdate() })
+
+		panics = false
+		done := make(chan error, 1)
+		go func() { done <- db.BeginUpdate() }()
+		select {
+		case err := <-done:
+			require.NoError(t, err)
+		case <-time.After(5 * time.Second):
+			t.Fatal("BeginUpdate blocked after a panic in newTransaction")
+		}
+		require.NoError(t, db.Commit())
+	})
+
+	t.Run("commit without begin", func(t *testing.T) {
+		t.Parallel()
+		db := NewBaseDB(func() (*fakeTransaction, error) {
+			return &fakeTransaction{}, nil
+		})
+
+		err := db.Commit()
+		require.ErrorContains(t, err, "no commit in progress")
+		require.NoError(t, db.BeginUpdate()) // txLock is still usable
+		require.NoError(t, db.Commit())
+	})
+
 	t.Run("discard without begin", func(t *testing.T) {
 		t.Parallel()
 		db := NewBaseDB(func() (*fakeTransaction, error) {
@@ -197,4 +260,32 @@ func TestBaseDB_StateManagement(t *testing.T) {
 		err = db.Discard()
 		require.Error(t, err)
 	})
+}
+
+// TestBaseDB_BeginUpdateWaitsForOpenTransaction checks that a second
+// BeginUpdate blocks until the open transaction ends, then succeeds.
+func TestBaseDB_BeginUpdateWaitsForOpenTransaction(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(*BaseDB[*fakeTransaction]) error{
+		"commit":  (*BaseDB[*fakeTransaction]).Commit,
+		"discard": (*BaseDB[*fakeTransaction]).Discard,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			db := NewBaseDB(func() (*fakeTransaction, error) { return &fakeTransaction{}, nil })
+			require.NoError(t, db.BeginUpdate())
+
+			second := make(chan error, 1)
+			go func() { second <- db.BeginUpdate() }()
+			select {
+			case err := <-second:
+				t.Fatalf("second BeginUpdate returned [%v] while a transaction is open", err)
+			case <-time.After(50 * time.Millisecond):
+			}
+
+			require.NoError(t, end(db))
+			require.NoError(t, <-second)
+			require.NoError(t, db.Commit())
+		})
+	}
 }

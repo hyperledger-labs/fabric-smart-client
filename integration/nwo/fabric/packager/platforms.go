@@ -12,7 +12,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/packager/external"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/packager/golang"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/packager/replacer"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
@@ -40,8 +39,6 @@ type NormalizePather interface {
 type Registry struct {
 	Platforms map[string]Platform
 }
-
-var logger = logging.MustGetLogger()
 
 func NewRegistry(platformTypes ...Platform) *Registry {
 	platforms := make(map[string]Platform)

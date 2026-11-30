@@ -19,9 +19,10 @@ import (
 
 type mockSession struct {
 	ch <-chan *view.Message
+	id string
 }
 
-func (*mockSession) Info() view.SessionInfo { return view.SessionInfo{} }
+func (m *mockSession) Info() view.SessionInfo { return view.SessionInfo{ID: m.id} }
 
 func (*mockSession) Send(context.Context, []byte) error { return nil }
 

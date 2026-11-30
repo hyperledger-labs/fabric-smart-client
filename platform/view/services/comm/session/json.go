@@ -83,20 +83,16 @@ func (j *jsonSession) ReceiveRawWithTimeout(d time.Duration) ([]byte, error) {
 	select {
 	case msg := <-ch:
 		if msg == nil {
-			logger.ErrorfContext(j.ctx, "Received nil message")
-			return nil, errors.New("received message is nil")
+			return nil, errors.Errorf("received message is nil on session [%s]", j.Info().ID)
 		}
 		if msg.Status == view.ERROR {
-			logger.ErrorfContext(j.ctx, "Received error message")
 			return nil, RejectionError(msg)
 		}
 		raw = msg.Payload
 	case <-timeout.C:
-		logger.ErrorfContext(j.ctx, "timeout reached")
 		return nil, errors.Errorf("time out reached on session [%s]", j.Info().ID)
 	case <-j.ctx.Done():
-		logger.ErrorfContext(j.ctx, "ctx done: %v", j.ctx.Err())
-		return nil, errors.Errorf("ctx done [%s]", j.ctx.Err())
+		return nil, errors.Wrapf(j.ctx.Err(), "ctx done on session [%s]", j.Info().ID)
 	}
 	logger.DebugfContext(j.ctx, "json session, received message [%s]", logging.SHA256Base64(raw))
 	return raw, nil
@@ -117,7 +113,7 @@ func (j *jsonSession) SendRaw(ctx context.Context, raw []byte) error {
 }
 
 func (j *jsonSession) SendError(ctx context.Context, err string) error {
-	logger.ErrorfContext(ctx, "json session, send error: %s", err)
+	logger.DebugfContext(ctx, "json session, send error: %s", err)
 	return j.s.SendError(ctx, []byte(err))
 }
 
