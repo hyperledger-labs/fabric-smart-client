@@ -94,7 +94,8 @@ func (c *Committer) GetChaincodeEvents(env *common.Envelope, blockNum cdriver.Bl
 // vault. It returns true if the vault already holds it as Valid, and false
 // otherwise, after committing the transaction or skipping one this node does not
 // track. It also returns false when another replica sharing the vault commits
-// the transaction during this call.
+// the transaction during this call. Either way, a read-write set the vault holds
+// for a Valid transaction is released.
 //
 // A transaction the vault holds as Invalid is committed from the block envelope.
 // Fabric marks a transaction ID as DUPLICATE_TXID once it is in the ledger or a
@@ -122,7 +123,7 @@ func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, 
 	switch vc {
 	case driver.Valid:
 		logger.Debugf("transaction [%s] in block [%d] is already marked as valid, skipping", txID, blockNum)
-		// Nothing to commit
+		c.releaseRWSet(ctx, txID, blockNum, indexInBlock)
 		return true, nil
 	case driver.Invalid:
 		logger.Debugf("transaction [%s] in block [%d] is marked as invalid locally, committing it as fabric found it valid", txID, blockNum)

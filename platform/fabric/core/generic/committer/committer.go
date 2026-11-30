@@ -293,8 +293,10 @@ func (c *Committer) DiscardTx(ctx context.Context, txID, message string) error {
 }
 
 // CommitTX commits the transaction txID at position indexInBlock of block to the
-// vault. A transaction the vault already holds as Valid is left unchanged and
-// nil is returned; one it holds as Invalid is an error.
+// vault. A transaction the vault already holds as Valid, for instance because
+// another replica sharing the vault committed it, keeps its status and state, and
+// nil is returned; a read-write set the vault holds for it is released. A
+// transaction the vault holds as Invalid is an error.
 func (c *Committer) CommitTX(ctx context.Context, txID string, block driver.BlockNum, indexInBlock driver.TxNum, envelope *common.Envelope) (err error) {
 	c.logger.Debugf("Committing transaction [%s,%d,%d]", txID, block, indexInBlock)
 	defer c.logger.Debugf("Committing transaction [%s,%d,%d] done [%s]", txID, block, indexInBlock, err)
@@ -306,6 +308,7 @@ func (c *Committer) CommitTX(ctx context.Context, txID string, block driver.Bloc
 	switch vc {
 	case driver.Valid:
 		c.logger.Debugf("[%s] is already valid", txID)
+		c.releaseRWSet(ctx, txID, block, indexInBlock)
 		return nil
 	case driver.Invalid:
 		// This should generate a panic
@@ -317,6 +320,18 @@ func (c *Committer) CommitTX(ctx context.Context, txID string, block driver.Bloc
 		return c.commitBusyTx(ctx, txID, block, indexInBlock, envelope)
 	default:
 		return errors.Errorf("invalid status code [%d] for [%s]", vc, txID)
+	}
+}
+
+// releaseRWSet unmaps the read-write set of txID, which the vault holds as Valid,
+// through Vault.CommitTX: the vault store skips the writes of a Valid
+// transaction. A failure is only logged, since the transaction is committed.
+func (c *Committer) releaseRWSet(ctx context.Context, txID string, block driver.BlockNum, indexInBlock driver.TxNum) {
+	if !c.Vault.RWSExists(ctx, txID) {
+		return
+	}
+	if err := c.Vault.CommitTX(ctx, txID, block, indexInBlock); err != nil {
+		c.logger.Warnf("failed committing [%s], which is already valid, while releasing its read-write set: %v", txID, err)
 	}
 }
 
