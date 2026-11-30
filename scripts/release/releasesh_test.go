@@ -41,8 +41,9 @@ esac`,
 	// gh: generate-notes, the release PR lookups, the Tests run and the release.
 	"gh": `echo "gh $*" >> "$FAKE_LOG"
 case "$*" in
-  "auth status -h github.com"*) [[ -z "${FAKE_NO_GH:-}" ]] ;;
-  "auth status"*) [[ -z "${FAKE_NO_GH:-}" && -z "${FAKE_BAD_GH_HOST:-}" ]] ;;
+  "auth status -h github.com -a"*) [[ -z "${FAKE_NO_GH:-}" ]] ;;
+  "auth status -h github.com"*) [[ -z "${FAKE_NO_GH:-}" && -z "${FAKE_BAD_GH_ACCOUNT:-}" ]] ;;
+  "auth status"*) [[ -z "${FAKE_NO_GH:-}" && -z "${FAKE_BAD_GH_ACCOUNT:-}" && -z "${FAKE_BAD_GH_HOST:-}" ]] ;;
   "pr list"*"--search"*) echo "${FAKE_OTHER_RELEASE_PR:-}" ;;
   "pr list"*) echo "${FAKE_OPEN_PR:-}" ;;
   "release view"*) [[ -n "${FAKE_RELEASED:-}" ]] ;;
@@ -278,13 +279,14 @@ func TestReleaseScript(t *testing.T) {
 		require.NotContains(t, f.logged(), "gh label")
 	})
 
-	// gh auth status without -h fails when any stored host does, such as a GitHub
-	// Enterprise host whose token expired; prepare checks only github.com.
-	t.Run("prepare ignores a failing login to another gh host", func(t *testing.T) {
+	// gh auth status without -h and -a fails when any stored host or account does,
+	// such as a GitHub Enterprise host or a second github.com account whose token
+	// expired; prepare checks only the active github.com account.
+	t.Run("prepare ignores failing gh logins it does not use", func(t *testing.T) {
 		t.Parallel()
 		f := newReleaseFixture(t)
 
-		out := f.mustRelease("prepare", "FAKE_BAD_GH_HOST=1")
+		out := f.mustRelease("prepare", "FAKE_BAD_GH_HOST=1", "FAKE_BAD_GH_ACCOUNT=1")
 		require.Contains(t, out, "make release-pr")
 	})
 
