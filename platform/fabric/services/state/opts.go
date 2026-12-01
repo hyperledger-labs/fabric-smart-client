@@ -28,7 +28,9 @@ func WithContract(contract string) AddOutputOption {
 // WithHashHiding stores the SHA-256 digest of the encoded state on the ledger in
 // place of the state itself, and keeps the preimage in the transaction's transient
 // data. Recovering the state requires that transient data; the ledger alone yields
-// only the digest.
+// only the digest. A reader uses a preimage only if it hashes to the digest. A
+// transaction can read a hash-hidden state and write it again, because it keeps
+// the preimages of the value read and of the value written in separate entries.
 //
 // This hides the whole state. A single []byte field is hidden the same way by tagging
 // it state:"hash", independently of this option; [Namespace.AddOutput] returns an

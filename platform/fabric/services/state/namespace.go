@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -123,7 +125,8 @@ func (n *Namespace) AddCommand(command string, ids ...view.Identity) error {
 
 // AddInputByLinearID add a reference to the state with the passed id.
 // In addition, the function populates the passed state with the content of state associated to the passed id and
-// stored in the vault.
+// stored in the vault. For a state written with [WithHashHiding], the preimage
+// comes from the vault too, and it is used only if it hashes to the digest.
 // Options can be passed to change the behaviour of the function.
 func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOption) error {
 	rwSet, err := n.tx.RWSet()
@@ -139,14 +142,16 @@ func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOpt
 		return errors.Wrapf(err, "failed getting state [%s, %s]", n.namespace(), id)
 	}
 
-	mapping, err := n.getFieldMapping(n.namespace(), id, true)
+	// The state comes from the vault, so does its mapping: the transaction's
+	// write slot may hold the mapping of a value it writes at id.
+	mapping, err := n.storedMapping(n.namespace(), id, driver.FromBoth)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %s]", n.namespace(), id)
 	}
 
-	if len(mapping) != 0 && len(mapping["_root_"]) != 0 {
-		raw = mapping["_root_"]
-		// TODO: check hash
+	raw, err = rootPreimage(raw, mapping)
+	if err != nil {
+		return errors.Wrapf(err, "failed recovering state [%s]", n.namespace())
 	}
 
 	logger.Debugf("AddInputByLinearID [%s,%s] [%s]", n.namespace(), id, logging.SHA256Base64(raw))
@@ -173,8 +178,9 @@ func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOpt
 		}
 	}
 
-	// add state info
-	if err := n.setFieldMapping(n.namespace(), id, mapping); err != nil {
+	// add state info, even if the mapping is empty: an input slot tells
+	// getInputMapping not to look in the write slot
+	if err := n.setMapping(inputMappingType, n.namespace(), id, mapping); err != nil {
 		return errors.Wrap(err, "failed setting meta mapping")
 	}
 	return nil
@@ -252,7 +258,9 @@ func (n *Namespace) AddOutput(st any, opts ...AddOutputOption) error {
 	return nil
 }
 
-// GetOutputAt populates the passed state with the content of the output in the passed position
+// GetOutputAt populates the passed state with the content of the output in the passed position.
+// For an output written with [WithHashHiding], it returns an error if the preimage in the
+// transaction's transient data does not hash to the digest the transaction writes.
 func (n *Namespace) GetOutputAt(index int, state any) error {
 	rwSet, err := n.tx.RWSet()
 	if err != nil {
@@ -263,14 +271,14 @@ func (n *Namespace) GetOutputAt(index int, state any) error {
 		return errors.Wrapf(err, "failed getting state [%s, %d]", n.namespace(), index)
 	}
 
-	mapping, err := n.getFieldMapping(n.namespace(), k, true)
+	mapping, err := n.getOutputMapping(n.namespace(), k)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
 	}
 
-	if len(mapping) != 0 && len(mapping["_root_"]) != 0 {
-		raw = mapping["_root_"]
-		// TODO: check hash
+	raw, err = rootPreimage(raw, mapping)
+	if err != nil {
+		return errors.Wrapf(err, "failed recovering state [%s]", n.namespace())
 	}
 
 	logger.Debugf("GetOutputAt [%s,%d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
@@ -288,7 +296,9 @@ func (n *Namespace) GetOutputAt(index int, state any) error {
 }
 
 // GetInputAt populates the passed state with the content of the input in the passed position.
-// The content of the input is loaded from the vault.
+// The content of the input is loaded from the vault. For a state written with [WithHashHiding],
+// the vault holds a digest and the preimage comes from the transaction's transient data;
+// GetInputAt returns an error if the preimage does not hash to the digest.
 func (n *Namespace) GetInputAt(index int, state any) error {
 	rwSet, err := n.tx.RWSet()
 	if err != nil {
@@ -316,14 +326,14 @@ func (n *Namespace) GetInputAt(index int, state any) error {
 		flag = false
 	}
 
-	mapping, err := n.getFieldMapping(n.namespace(), k, flag)
+	mapping, err := n.getInputMapping(n.namespace(), k, flag)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
 	}
 
-	if len(mapping) != 0 && len(mapping["_root_"]) != 0 {
-		raw = mapping["_root_"]
-		// TODO: check hash
+	raw, err = rootPreimage(raw, mapping)
+	if err != nil {
+		return errors.Wrapf(err, "failed recovering state [%s]", n.namespace())
 	}
 
 	logger.Debugf("GetInputAt [%s,%d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
@@ -507,4 +517,22 @@ func (n *Namespace) namespace() string {
 		return chaincode
 	}
 	return n.ns
+}
+
+// rootPreimage returns the encoding of a state to decode. stored is the value
+// the state has on the ledger, for an input, or in the transaction, for an
+// output. If mapping carries a "_root_" preimage, as for a state written with
+// WithHashHiding, the preimage is returned, but only if it hashes to stored:
+// the mapping comes from the transaction's transient data, which the sender of
+// a received transaction controls.
+func rootPreimage(stored []byte, mapping map[string][]byte) ([]byte, error) {
+	root := mapping["_root_"]
+	if len(root) == 0 {
+		return stored, nil
+	}
+	digest := sha256.Sum256(root)
+	if !bytes.Equal(digest[:], stored) {
+		return nil, errors.New("the preimage in the transaction does not match the stored state")
+	}
+	return root, nil
 }

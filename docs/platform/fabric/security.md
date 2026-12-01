@@ -41,6 +41,17 @@ Chaguar txID cannot be derived, for example because the channel's configuration
 changed between the creator check and the txID check, `ValidateReceived` returns
 an error that does not wrap `ErrInvalidTransaction`.
 
+A received transaction's transient data also comes from the remote peer. The
+state service (`platform/fabric/services/state`) reads the preimage of a state
+written with `WithHashHiding` from there, and `GetInputAt` and `GetOutputAt`
+use it only if it hashes to the state's value on the ledger (an input) or in
+the transaction (an output); otherwise they return an error. So a peer cannot
+make a responder see a value for a state other than the one the ledger or the
+transaction holds. `AddInputByLinearID` takes the preimage from the vault and
+checks it the same way. The preimage of a state the transaction reads travels
+in its own transient entry, apart from that of the state it writes, so a
+transaction can read a hash-hidden state and write it again.
+
 Validation runs on the two paths that take a transaction from a remote peer:
 decoding it (`endorser.NewTransactionFromBytes`, used by
 `state.ReceiveTransaction`, and `endorser.NewTransactionFromPeer`, used by

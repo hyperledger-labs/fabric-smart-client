@@ -209,8 +209,8 @@ func validateBid(ctx context.Context, qe cdriver.QueryExecutor, tx *state.Transa
 	if err := CheckBidKey(key, tx.ID(), bid); err != nil {
 		return nil, err
 	}
-	// Nothing else ties the bid to the hash: check it, or a bidder could commit
-	// one price and show the house another.
+	// GetOutputAt checked the bid against the hash too. Check it here as well,
+	// or a bidder could commit one price and show the house another.
 	if err := CheckCommitment(written, bid); err != nil {
 		return nil, err
 	}
