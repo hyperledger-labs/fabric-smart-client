@@ -107,7 +107,7 @@ func (r *Runner) Run(sigChan <-chan os.Signal, ready chan<- struct{}) error {
 	)
 
 	errWriter = gexec.NewPrefixedWriter(
-		fmt.Sprintf("\x1b[91m[e]\x1b[%s[%s]\x1b[0m ", r.AnsiColorCode, r.Name),
+		fmt.Sprintf("[e]\x1b[%s[%s]\x1b[0m ", r.AnsiColorCode, r.Name),
 		errWriter,
 	)
 

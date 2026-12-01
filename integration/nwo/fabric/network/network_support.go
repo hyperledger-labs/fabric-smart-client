@@ -1421,13 +1421,9 @@ func (n *Network) PeerPortByName(p *topology.Peer, portName api.PortName) uint16
 }
 
 func (n *Network) nextColor() string {
-	color := n.colorIndex%14 + 31
-	if color > 37 {
-		color = color + 90 - 37
-	}
-
+	color := common.Color(n.colorIndex)
 	n.colorIndex++
-	return fmt.Sprintf("%dm", color)
+	return color
 }
 
 func (n *Network) FSCNodeStorages(uniqueName string) string {
@@ -1461,7 +1457,7 @@ func (n *Network) StartSession(cmd *exec.Cmd, name string) (*gexec.Session, erro
 			ginkgo.GinkgoWriter,
 		),
 		gexec.NewPrefixedWriter(
-			fmt.Sprintf("\x1b[91m[e]\x1b[%s[%s]\x1b[0m ", ansiColorCode, name),
+			fmt.Sprintf("[e]\x1b[%s[%s]\x1b[0m ", ansiColorCode, name),
 			ginkgo.GinkgoWriter,
 		),
 	)
