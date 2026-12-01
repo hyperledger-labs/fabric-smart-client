@@ -114,7 +114,7 @@ type Platform struct {
 	Peers                    []*nwonode.Replica
 	Resolvers                []*Resolver
 	Routing                  map[string][]string
-	colorIndex               int
+	colorIndex               uint
 	metricsAggregatorProcess ifrit.Process
 	cleanDB                  func()
 	// clientTracer traces the view clients PostRun creates.
@@ -568,7 +568,7 @@ func (p *Platform) StartSession(cmd *exec.Cmd, name string) (*gexec.Session, err
 			ginkgo.GinkgoWriter,
 		),
 		gexec.NewPrefixedWriter(
-			fmt.Sprintf("\x1b[91m[e]\x1b[%s[%s]\x1b[0m ", ansiColorCode, name),
+			fmt.Sprintf("[e]\x1b[%s[%s]\x1b[0m ", ansiColorCode, name),
 			ginkgo.GinkgoWriter,
 		),
 	)
@@ -1145,13 +1145,9 @@ func (p *Platform) userLocalCryptoDir(peer *nwonode.Peer, user, cryptoMaterialTy
 }
 
 func (p *Platform) nextColor() string {
-	color := p.colorIndex%14 + 31
-	if color > 37 {
-		color = color + 90 - 37
-	}
-
+	color := common.Color(p.colorIndex)
 	p.colorIndex++
-	return fmt.Sprintf("%dm", color)
+	return color
 }
 
 // PeerPortNames returns the list of ports that need to be reserved for a Peer.
