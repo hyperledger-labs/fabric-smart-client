@@ -104,6 +104,8 @@ func (sp *ServiceProvider) RegisterService(service any) error {
 
 	logger.Debugf("Register Service [%s]", logging.Identifier(service))
 	sp.services = append(sp.services, service)
+	// the new service may match types whose lookup missed before
+	clear(sp.serviceMap)
 
 	return nil
 }
