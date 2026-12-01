@@ -403,7 +403,8 @@ func (r *Service) localResolver(id view.Identity) (*Resolver, bool) {
 // GetIdentity returns the identity associated with the given public key ID or label.
 // A non-empty pkID is authoritative: the label is looked up only when pkID is empty, since
 // a label is matched against names, aliases and addresses, none of which a remote peer
-// proves. An empty label is not looked up.
+// proves. An empty label is not looked up. To accept a resolver name only, use
+// [Service.IdentityByName].
 func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) {
 	r.resolversMutex.RLock()
 	defer r.resolversMutex.RUnlock()
@@ -417,6 +418,27 @@ func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) 
 	}
 
 	return nil, errors.Wrapf(ErrNotFound, "identity not found at [%s,%s]", label, view.Identity(pkID))
+}
+
+// IdentityByName returns the identity of the resolver called name. Unlike GetIdentity, it
+// matches no name.domain, alias, address, identity or PKI ID, so it suits a name a user typed.
+// If several resolvers have the name, it returns the one added last, as GetIdentity does. If
+// no resolver has the name, or name is empty, the error wraps ErrNotFound.
+func (r *Service) IdentityByName(name string) (view.Identity, error) {
+	if len(name) == 0 {
+		return nil, errors.Wrap(ErrNotFound, "empty resolver name")
+	}
+	r.resolversMutex.RLock()
+	defer r.resolversMutex.RUnlock()
+
+	// scan rather than index, since another resolver's alias may have taken the name's key;
+	// backwards, so the resolver added last wins
+	for _, resolver := range slices.Backward(r.resolvers) {
+		if resolver.Name == name {
+			return resolver.ID, nil
+		}
+	}
+	return nil, errors.Wrapf(ErrNotFound, "no resolver called [%s]", name)
 }
 
 // UpdateResolver looks up the resolver that name matches in the index (by name,
