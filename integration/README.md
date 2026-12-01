@@ -13,11 +13,8 @@ starts the networks they run on. `integration/fsc/`, `integration/fabric/` and
 - [Fault-Recovery Tests](../docs/dev/integration-tests/fault-recovery.md):
   injecting faults into a running network.
 
-Some suites are also tutorials, with a README that walks through their code:
-
-- [Ping Pong](fsc/pingpong/README.md): two FSC nodes exchanging messages through
-  views.
-- [Secured Asset Transfer in Fabric](fabric/atsachaincode/README.md): FSC views
-  that invoke a Fabric chaincode.
-- [Secured Asset Transfer](fabric/common/atsa/README.md): the same application
-  written with FSC views and the state service instead of chaincode.
+The [Ping Pong](fsc/pingpong/README.md) suite is also a tutorial, with a README
+that walks through two FSC nodes exchanging messages through views. Complete
+applications, such as the
+[secured asset transfer](../examples/assettransfer/README.md), are in the
+[examples module](../examples/README.md).

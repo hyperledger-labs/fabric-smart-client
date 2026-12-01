@@ -282,8 +282,6 @@ INTEGRATION_TARGETS += fsc-stoprestart
 INTEGRATION_TARGETS += fsc-signedpingpong
 
 ## fabric section
-INTEGRATION_TARGETS += fabric-atsa
-INTEGRATION_TARGETS += fabric-atsachaincode
 INTEGRATION_TARGETS += fabric-configupdate
 INTEGRATION_TARGETS += fabric-endorsers
 INTEGRATION_TARGETS += fabric-events
@@ -318,7 +316,6 @@ INTEGRATION_TARGETS += fabric-mixednets
 
 ## fabricx section
 INTEGRATION_TARGETS += fabricx-iou
-INTEGRATION_TARGETS += fabricx-atsa
 INTEGRATION_TARGETS += fabricx-simple
 INTEGRATION_TARGETS += fabricx-deployment
 INTEGRATION_TARGETS += fabricx-multiendorsement
@@ -342,6 +339,8 @@ INTEGRATION_TARGETS += examples-tlog
 INTEGRATION_TARGETS += examples-evmiou
 INTEGRATION_TARGETS += examples-trading
 INTEGRATION_TARGETS += examples-chat
+INTEGRATION_TARGETS += examples-assettransfer
+INTEGRATION_TARGETS += examples-assettransfer-fabricx
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
@@ -383,6 +382,10 @@ EXAMPLE_NETWORK_examples-evmiou = evm
 INTEGRATION_DIR_examples-trading = ../examples/trading
 EXAMPLE_NETWORK_examples-trading = fabricx
 INTEGRATION_DIR_examples-chat = ../examples/chat
+INTEGRATION_DIR_examples-assettransfer = ../examples/assettransfer
+EXAMPLE_NETWORK_examples-assettransfer = fabric
+INTEGRATION_DIR_examples-assettransfer-fabricx = ../examples/assettransfer
+EXAMPLE_NETWORK_examples-assettransfer-fabricx = fabricx
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter
@@ -405,6 +408,10 @@ INTEGRATION_FLAGS_fabricx-faultrecovery-committer-failover = --label-filter=comm
 INTEGRATION_FLAGS_fabricx-faultrecovery-rotation           = --label-filter=rotation
 # The keep-running spec only runs from `make run-examples-tickets`.
 INTEGRATION_FLAGS_examples-tickets = --label-filter='!keep-running'
+# The asset transfer example runs on Fabric and on Chaguar, which CI sets up
+# differently, so its suite runs as two targets split by label.
+INTEGRATION_FLAGS_examples-assettransfer         = --label-filter='!fabricx'
+INTEGRATION_FLAGS_examples-assettransfer-fabricx = --label-filter=fabricx
 
 # Per-target GOFLAGS for the test binary. Every file of fabric/iouhsm is built
 # with the pkcs11 tag; without it the suite compiles to no specs and passes.
@@ -436,8 +443,9 @@ EXAMPLES = $(patsubst examples-%,%,$(filter examples-%,$(INTEGRATION_TARGETS)))
 $(addprefix examples-,$(EXAMPLES)): examples-%: integration-tests-examples-%
 
 # EXAMPLE_NETWORK_<target> names the network an example's suite runs on, so CI
-# knows what to install for it: fabricx for Chaguar, evm for a Besu dev node,
-# ledger. `make print-example-network-<target>` prints it.
+# knows what to install for it: fabric for Fabric, fabricx for Chaguar, evm
+# for a Besu dev node, and nothing for a demo without a ledger.
+# `make print-example-network-<target>` prints it.
 .PHONY: print-example-network-%
 print-example-network-%:
 	@echo $(EXAMPLE_NETWORK_$*)

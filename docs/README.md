@@ -13,8 +13,9 @@ To write your first FSC application:
    or the [Chaguar platform](platform/fabric-x/README.md).
 4. Configure your node with [`core.yaml`](configuration.md).
 5. Walk through the [examples](../examples/README.md): demos built with FSC on
-   Chaguar, such as a sealed-bid auction and a market where producers
-   negotiate in private and trade in one atomic swap.
+   Fabric, Chaguar, an EVM network or no ledger. Coming from Fabric chaincode,
+   start with the [secured asset transfer](../examples/assettransfer/README.md),
+   which puts the chaincode next to the same process written as views.
 
 ## Core concepts
 

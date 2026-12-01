@@ -23,4 +23,6 @@ const (
 	TradingPort
 	// ChatPort is the port range of the chat demo.
 	ChatPort
+	// AssetTransferPort is the port range of the asset transfer example.
+	AssetTransferPort
 )

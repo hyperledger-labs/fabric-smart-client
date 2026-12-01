@@ -182,13 +182,14 @@ jobs:
         run: echo "network=$(make -s print-example-network-${{ matrix.tests }})" >> "$GITHUB_OUTPUT"
 
       - name: Set up Fabric
-        if: startsWith(matrix.tests, 'fabric-')
+        if: startsWith(matrix.tests, 'fabric-') || steps.example.outputs.network == 'fabric'
         run: |
           make -j4 install-fabric-bins pull-images-database
 
       - name: Set up the legacy chaincode builder
-        # pull-images-fabric serve only the legacy source-packaging which is used it fabric-atsa
-        if: matrix.tests == 'fabric-atsa'
+        # The ccenv and baseos images of pull-images-fabric serve only the legacy
+        # source packaging, which only the asset transfer example uses.
+        if: matrix.tests == 'examples-assettransfer'
         run: make -j4 pull-images-fabric
 
       - name: Set up Fabric-x
@@ -214,7 +215,7 @@ jobs:
           make -j4 pull-images-monitoring
 
       - name: Build chaincode images
-        if: startsWith(matrix.tests, 'fabric-')
+        if: startsWith(matrix.tests, 'fabric-') || steps.example.outputs.network == 'fabric'
         run: make chaincode-images
 
       - name: Run the integration test
