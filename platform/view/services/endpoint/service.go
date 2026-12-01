@@ -602,38 +602,24 @@ func (r *Service) reportAttach(ctx context.Context, longTerm view.Identity, refu
 	}
 }
 
-// RemoveResolver first check if a resolver is bound to the passed identity.
-// If yes, the function removes the resolver, together with the identities AddResolver and
-// AddLocalIdentities registered for it.
-// If no, the function does nothing.
+// RemoveResolver removes the resolver that id matches in the index (by name, name.domain,
+// alias, address, ID, PKI ID or an identity AddResolver or AddLocalIdentities registered for
+// it), together with all those keys, and returns true. If id matches no resolver, it returns
+// false and an error wrapping ErrNotFound.
+//
+// Removal changes lookups and, through Resolvers, the websocket trust anchors only. It closes
+// no connection or session to the node and deletes no binding: an identity the binding store binds to the removed resolver's ID no longer
+// resolves.
 func (r *Service) RemoveResolver(id view.Identity) (bool, error) {
-	r.resolversMutex.RLock()
-	_, ok := r.resolversMap[string(id)]
-	r.resolversMutex.RUnlock()
-	if !ok {
-		return false, errors.Wrapf(ErrNotFound, "cannot find resolver for [%s]", id)
-	}
-
 	r.resolversMutex.Lock()
 	defer r.resolversMutex.Unlock()
 
-	// check again if the resolver is still there
 	resolver, ok := r.resolversMap[string(id)]
 	if !ok {
 		return false, errors.Wrapf(ErrNotFound, "cannot find resolver for [%s]", id)
 	}
-
 	r.unindexResolver(resolver)
-
-	// remove from the resolver list
-	for i, value := range r.resolvers {
-		if value == resolver {
-			r.resolvers[i] = r.resolvers[len(r.resolvers)-1]
-			r.resolvers = r.resolvers[:len(r.resolvers)-1]
-			break
-		}
-	}
-
+	r.resolvers = slices.DeleteFunc(r.resolvers, func(value *Resolver) bool { return value == resolver })
 	return true, nil
 }
 

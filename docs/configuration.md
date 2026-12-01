@@ -569,6 +569,7 @@ fsc:
   # transport authenticates both sides from the TLS certificates, and every replica must hold the same
   # TLS key pair. Use GET /readyz on the fsc.web listener as the balancer's health check: a replica that
   # drains before it stops turns unready at once (see fsc.shutdown).
+  # Adding or removing a node at runtime is described in docs/platform/view/services/endpoint.md.
   endpoint:
     resolvers:
     # name is a name that describes the FSC node (must also match name used in the view)
