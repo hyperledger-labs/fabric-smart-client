@@ -243,18 +243,18 @@ errs := make([]error, len(parties))
 var wg sync.WaitGroup
 for i, party := range parties {
     wg.Go(func() {
-        _, errs[i] = viewCtx.RunView(&PushView{To: party, Msg: msg})
+        _, errs[i] = viewCtx.RunView(&Push{To: party, Msg: msg})
     })
 }
 wg.Wait()
 ```
 
-`PushView` opens its session with `viewCtx.GetSession(v, v.To)`, and every
-party runs on a node of its own, so each view has a session of its own. The
-server of the
-[chat example](../../../examples/chat/README.md) pushes every post to the
-members of a channel this way, in `post` in
+This is how the server of the [chat example](../../../examples/chat/README.md)
+pushes every post to the members of a channel, in `post` in
 [`examples/chat/views/server.go`](../../../examples/chat/views/server.go).
+`Push` opens its session with `session.NewJSON(ctx, p, p.To)`, which calls
+`GetSession(p, p.To)`, and every member runs on a node of its own, so each view
+has a session of its own.
 
 ## Mutable context
 
