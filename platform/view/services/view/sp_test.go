@@ -46,3 +46,18 @@ func TestSP(t *testing.T) {
 	require.NoError(t, err, "Failed to get by ptr to interface")
 	require.Equal(t, impl, s)
 }
+
+// A lookup that misses must not hide a service registered afterwards.
+func TestSPRegisterAfterMiss(t *testing.T) {
+	t.Parallel()
+	sp := view.NewServiceProvider()
+
+	_, err := sp.GetService(&MyImpl{})
+	require.ErrorIs(t, err, view.ErrServiceNotFound)
+
+	impl := &MyImpl{}
+	require.NoError(t, sp.RegisterService(impl))
+	s, err := sp.GetService(&MyImpl{})
+	require.NoError(t, err)
+	require.Same(t, impl, s)
+}
