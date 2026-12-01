@@ -556,12 +556,12 @@ fsc:
   # ------------------- FSC Node endpoint resolvers -------------------------
   # The endpoint section tells how to reach other FSC node in the network.
   # Each entry needs a name and an identity; domain, organization, addresses and aliases are
-  # optional. organization is the organization the node belongs to; a view can read it with
-  # endpoint.Service.Caller for the session's Caller identity.
+  # optional. A view reads the organization of a session's Caller from the Organization of the
+  # resolver endpoint.Service.GetResolver returns, which is empty if the entry has none.
   # The node fails to start if an entry has no name or no identity.path, or if an address key is not
   # one of Listen, View or P2P (case-insensitive).
   # An entry that reuses the name of an earlier entry, such as a replica of the same node, does not get
-  # its own addresses: its identity resolves to the earlier entry. These associations and the aliases
+  # its own addresses or organization: its identity resolves to the earlier entry. These associations and the aliases
   # are rebuilt from this section on every start and never stored, so a rotated certificate takes
   # effect when the node restarts.
   # A replicated node is therefore reached at one P2P address, that of a TCP load balancer in front of

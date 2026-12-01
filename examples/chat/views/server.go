@@ -183,11 +183,11 @@ func RegisterServer(sp services.Provider) error {
 
 // whoIs returns the name and organization of the node with identity id.
 func whoIs(ctx view.Context, id view.Identity) (name, org string, err error) {
-	name, org, err = endpoint.GetService(ctx).Caller(ctx.Context(), id)
+	r, err := endpoint.GetService(ctx).GetResolver(ctx.Context(), id)
 	if err != nil {
 		return "", "", errors.Wrapf(err, "unknown node [%s]", id)
 	}
-	return name, org, nil
+	return r.Name, r.Organization, nil
 }
 
 // exchange opens a session from v to party, sends out, and waits for the Reply.

@@ -71,15 +71,11 @@ on the server is `Server` in [`server.go`](views/server.go).
 
 The request carries no user name. The server reads the caller from the session,
 `Info().Caller`, which is the identity the transport authenticated, and looks up
-that identity in its endpoint resolvers to get the node's name and the domain of
-its organization (`whoIs` in `views/server.go`). The endpoint resolvers are the
-node's list of the other nodes, with their names, identities and addresses,
-from its `core.yaml`. FSC drops a message from a node that has no resolver
-before any view runs.
-
-A resolver carries an optional `organization` (nwo fills it from the node's
-organization). The server reads name and organization with
-`endpoint.Service.Caller` in `whoIs`.
+that identity in its endpoint resolvers to get the node's name and organization
+(`whoIs` in `views/server.go`). The endpoint resolvers are the node's list of
+the other nodes, with their names, organizations, identities and addresses,
+from its `core.yaml`; nwo sets each node's organization there. FSC drops a
+message from a node that has no resolver before any view runs.
 
 The channel rules live in [`rooms.go`](views/rooms.go): who is online, who is in
 which channel, and who may join an organization's channel. They are plain Go

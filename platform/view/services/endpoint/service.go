@@ -65,8 +65,8 @@ type ResolverInfo struct {
 	ID     []byte
 	Name   string
 	Domain string
-	// Organization is the optional organization the node belongs to, from
-	// fsc.endpoint.resolvers[].organization. Empty when the field is omitted.
+	// Organization is the organization the node belongs to, empty if none is
+	// configured.
 	Organization string
 	Addresses    map[PortName]string
 	Aliases      []string
@@ -178,17 +178,6 @@ func (r *Service) Resolve(ctx context.Context, id view.Identity) (view.Identity,
 // GetResolver returns the resolver associated with the given identity.
 func (r *Service) GetResolver(ctx context.Context, id view.Identity) (*Resolver, error) {
 	return r.lookupResolver(ctx, id)
-}
-
-// Caller returns the resolver name and organization of the party whose identity
-// is id. Organization is empty when the resolver has none configured. An
-// unknown identity returns an error.
-func (r *Service) Caller(ctx context.Context, id view.Identity) (name, organization string, err error) {
-	resolver, err := r.GetResolver(ctx, id)
-	if err != nil {
-		return "", "", err
-	}
-	return resolver.Name, resolver.Organization, nil
 }
 
 // Bind associates ephemeral identities with a long-term identity in the binding store.
@@ -427,8 +416,8 @@ func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) 
 
 // UpdateResolver looks up the resolver that name matches in the index (by name,
 // name.domain, alias, address, ID or PKI ID), replaces its addresses with the given ones,
-// adds the given aliases it does not have yet, and returns its ID. domain and id are
-// ignored for an existing resolver.
+// adds the given aliases it does not have yet, and returns its ID. domain, organization
+// and id are ignored for an existing resolver.
 //
 // The resolver is replaced by an updated copy at the same position in Resolvers. The copy
 // is indexed like a newly added resolver, taking over its keys from any other resolver
@@ -486,7 +475,8 @@ func (r *Service) UpdateResolver(
 // AddResolver registers a resolver and returns nil. If name already matches a resolver in
 // the index (by name, name.domain, alias, address, ID or PKI ID), AddResolver registers id and
 // aliases as identities of that resolver, as AddLocalIdentities does, and returns the
-// resolver's identity instead; addresses and domain are only validated. Node configurations
+// resolver's identity instead; addresses are only validated, and domain and organization
+// are ignored. Node configurations
 // rely on this: replicas of a node share its name, and a Fabric resolver attaches a node's MSP
 // identity to its FSC identity by reusing the node's name. Since they are not stored, these
 // identities follow the configuration on every start. id and aliases must come from local

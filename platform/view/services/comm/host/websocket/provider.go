@@ -122,7 +122,8 @@ func (h *hostWrapper) Start(newStreamCallback func(stream commhost.P2PStream)) e
 		"",
 		map[string]string{string(endpoint.P2PPort): actualAddr},
 		nil,
-		[]byte(h.nodeID))
+		[]byte(h.nodeID),
+	)
 	if err != nil {
 		logger.Errorf("failed to update endpoint service for node [%s]: %s", h.nodeID, err)
 	}

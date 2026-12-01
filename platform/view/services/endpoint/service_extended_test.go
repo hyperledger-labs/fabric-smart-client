@@ -186,7 +186,8 @@ func TestUpdateResolver(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"alice-alias"},
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		// Update with new addresses
@@ -222,7 +223,8 @@ func TestUpdateResolver(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"bob-alias"},
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		// Update with new alias
@@ -337,7 +339,8 @@ func TestUpdateResolver(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"charlie-alias"},
-			id)
+			id,
+		)
 		require.NoError(t, err)
 		assert.Nil(t, newID)
 
@@ -380,7 +383,8 @@ func TestSetPublicKeyIDSynthesizer(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		// The custom synthesizer should have been called
@@ -519,7 +523,8 @@ func TestResolveIdentities(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		ids, err := service.ResolveIdentities("alice")
@@ -617,7 +622,8 @@ func TestResolveWithBinding(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
-			longTermID)
+			longTermID,
+		)
 		require.NoError(t, err)
 
 		// Setup binding store to return long-term ID for ephemeral ID
@@ -671,7 +677,8 @@ func TestConcurrency(t *testing.T) {
 					"",
 					map[string]string{"p2p": "localhost:8080"},
 					nil,
-					id)
+					id,
+				)
 				assert.NoError(t, err)
 			}(i)
 		}
@@ -694,7 +701,8 @@ func TestConcurrency(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		var wg sync.WaitGroup
@@ -710,7 +718,8 @@ func TestConcurrency(t *testing.T) {
 					"",
 					map[string]string{"p2p": "localhost:9000"},
 					nil,
-					id)
+					id,
+				)
 				assert.NoError(t, err)
 			}(i)
 		}
@@ -731,7 +740,8 @@ func TestConcurrency(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		var wg sync.WaitGroup
@@ -761,7 +771,8 @@ func TestConcurrency(t *testing.T) {
 						"",
 						map[string]string{"p2p": "localhost:9000"},
 						nil,
-						id)
+						id,
+					)
 					assert.NoError(t, err)
 				}()
 			}
@@ -807,7 +818,8 @@ func TestEdgeCases(t *testing.T) {
 			"",
 			map[string]string{},
 			nil,
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		resolver, err := service.GetResolver(context.Background(), id)
@@ -828,7 +840,8 @@ func TestEdgeCases(t *testing.T) {
 			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
-			id)
+			id,
+		)
 		require.NoError(t, err)
 
 		resolver, err := service.GetResolver(context.Background(), id)

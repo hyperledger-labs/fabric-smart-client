@@ -83,7 +83,8 @@ func TestGetIdentity(t *testing.T) {
 		"",
 		map[string]string{string(endpoint.P2PPort): "localhost:1010"},
 		[]string{"apricot"},
-		[]byte("alice_id2"))
+		[]byte("alice_id2"),
+	)
 	require.NoError(t, err)
 	resolvers = service.Resolvers()
 	require.Len(t, resolvers, 1)
@@ -563,4 +564,27 @@ func TestBindProven_DoesNotFollowPlantedRedirect(t *testing.T) {
 	lt, err := store.GetLongTerm(t.Context(), x)
 	require.NoError(t, err)
 	require.Equal(t, alice, lt)
+}
+
+// A resolver keeps the organization it was added with; a resolver added under the same
+// name and an update leave it unchanged.
+func TestAddResolver_Organization(t *testing.T) {
+	t.Parallel()
+	service, err := endpoint.NewService(&mock.BindingStore{})
+	require.NoError(t, err)
+
+	_, err = service.AddResolver("alice", "org1.example.com", "org1", nil, nil, []byte("alice_id"))
+	require.NoError(t, err)
+	_, err = service.AddResolver("bob", "example.com", "", nil, nil, []byte("bob_id"))
+	require.NoError(t, err)
+	_, err = service.AddResolver("alice", "", "org2", nil, nil, []byte("alice_fabric_id"))
+	require.NoError(t, err)
+	_, err = service.UpdateResolver("alice", "", "org3", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, nil)
+	require.NoError(t, err)
+
+	for id, want := range map[string]string{"alice_id": "org1", "alice_fabric_id": "org1", "bob_id": ""} {
+		r, err := service.GetResolver(t.Context(), view.Identity(id))
+		require.NoError(t, err)
+		assert.Equal(t, want, r.Organization, id)
+	}
 }
