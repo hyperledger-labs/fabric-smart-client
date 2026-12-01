@@ -49,8 +49,9 @@ for CI, or a patch release, and how fixes reach a release branch.
   and its tag; `main` does not get them.
 - The upgrade guide `docs/upgrade/vX.Y-to-vX.Z.md` (for `v0.29.0`,
   `v0.28-to-v0.29.md`) is the only part of a minor written by hand; the release
-  notes link to it. A patch has no upgrade guide: its notes say that it has no
-  breaking changes.
+  notes link to it. A minor's release PR may also change it, so late fixes to
+  the guide can go there. A patch has no upgrade guide: its notes say that it
+  has no breaking changes.
 
 > [!CAUTION]
 > The Go module proxy keeps the first content it sees for a version.
@@ -103,11 +104,13 @@ patch.
    git log --format='%h %s' v0.28.0..upstream/main | grep -E '^[0-9a-f]+ [a-z]+(\([^)]*\))?!:'
    ```
 
-   Fix gaps in a PR and merge it first. If the guide does not exist, add it the
-   same way: `make release-prepare` refuses a release without one.
+   Fix gaps in a PR merged before step 3, or in the release PR itself: edit the
+   guide on the release branch after step 3; see step 4. If the guide does not
+   exist, add it in a PR first: `make release-prepare` refuses a release
+   without one.
 
-2. **Run the mixed-version suite on `main`.** The release PR adds only release
-   files, so the code it releases is the head of `main` it starts from. The
+2. **Run the mixed-version suite on `main`.** The release PR changes no code,
+   so the code it releases is the head of `main` it starts from. The
    `Mixed versions` workflow runs nodes of `v0.28.0` next to nodes of that code:
 
    ```bash
@@ -127,10 +130,16 @@ patch.
 
    It picks the next minor after the latest tag (`VERSION=v0.29.0` overrides
    it). It checks that `upstream/main` has the upgrade guide and that no release
-   PR of another version is open, asks you to confirm that the guide it names is
-   complete, and then whether to start. On the branch `release/v0.29.0`, reset
-   to `upstream/main`, it generates the release files, runs `check` and the
-   fixture tests, and stages the release files.
+   PR of another version is open, asks you to confirm that the guide is
+   complete or that you will complete it in the release PR, and then whether to
+   start. On the branch `release/v0.29.0`, reset to `upstream/main`, it
+   generates the release files, runs `check` and the fixture tests, and stages
+   the release files.
+
+   The reset would drop changes to the guide that an earlier release commit on
+   `release/v0.29.0` holds, so `make release-prepare` refuses to run while the
+   branch has any. It prints the commands that save the changes, delete the
+   branch, and apply the changes again once it has run.
 
    Read the release notes in `docs/upgrade/releases/v0.29.0.md`; after step 4
    the release PR's **Files changed** tab shows them rendered. If it stops, or
@@ -143,11 +152,15 @@ patch.
    make release-pr
    ```
 
-   It commits the staged release files, signed off and signed, as
-   `build(release): v0.29.0`, pushes the branch to `upstream`, and opens the
-   release PR, or updates it if it is open. It refuses any other staged or
-   changed file. The PR-title check labels the PR `skip-changelog`, so it stays
-   out of the next changelog.
+   It commits the staged release files and changes to the upgrade guide, signed
+   off and signed, as `build(release): v0.29.0`, pushes the branch to
+   `upstream`, and opens the release PR, or updates it if it is open. It refuses
+   any other staged or changed file. The PR-title check labels the PR
+   `skip-changelog`, so it stays out of the next changelog.
+
+   To change the guide, edit it on `release/v0.29.0`, `git add` it and run
+   `make release-pr`, before or after the PR is open. Once the release commit
+   exists, it amends it, so the branch keeps one commit, and updates the PR.
 
    CI gates the release. `Tests` runs the full suite on the release PR,
    including the fixture tests on the new fixture. `Release check` fails when
@@ -406,18 +419,26 @@ git branch -D release/v0.29.0
 ```
 
 These commands touch only the release files, staged or not, and put back the
-backport rules.
+backport rules. They leave changes to the upgrade guide in the tree, and
+`make release-prepare` refuses to run on a tree with changes; save them with
+`git diff HEAD -- docs/upgrade/v0.28-to-v0.29.md > ../guide.patch`, restore the
+guide with `git restore --staged --worktree docs/upgrade/v0.28-to-v0.29.md`, and
+after `make release-prepare` apply them with `git apply --3way ../guide.patch`.
 
 > [!CAUTION]
 > Do not use `git reset --hard` unless the tree holds nothing else
 > you want to keep.
 
 **After `make release-pr`, before the merge.** The release PR is open and its
-branch is on `upstream`. To fix the release, change what is wrong on `main` in a
-normal PR and run `make release-prepare` and `make release-pr` again: they
-rebuild the branch, force-push it and update the same PR. To abandon the
+branch is on `upstream`. To fix the upgrade guide, change it in the release PR;
+see step 4 of [Cutting a release](#cutting-a-release). To fix anything else,
+change what is wrong on `main` in a normal PR and run `make release-prepare` and
+`make release-pr` again: they rebuild the branch, force-push it and update the
+same PR. If the release PR changes the guide, `make release-prepare` first
+prints the commands that carry the changes over; see step 3. To abandon the
 release, close the PR; `--delete-branch` deletes the branch both locally and on
-`upstream`:
+`upstream`, and with it the changes to the guide, so open a normal PR for them
+first:
 
 ```bash
 git switch main
@@ -510,8 +531,8 @@ The steps take these settings, all optional, as environment variables or on the
 The steps by hand, for when a script stops and you cannot fix the cause:
 
 1. **The release PR.** In a clean worktree of `upstream/main`, generate the
-   release files and commit them, nothing else. The scratch files go to a
-   temporary directory.
+   release files and commit them, with your changes to the upgrade guide and
+   nothing else. The scratch files go to a temporary directory.
 
    ```bash
    git fetch upstream --tags
