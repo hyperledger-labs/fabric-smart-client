@@ -52,9 +52,39 @@ jobs:
         with:
           fetch-depth: 0 # the tags
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
+        id: setup-go
         with:
           go-version-file: "go.mod"
-          cache-dependency-path: "**/*.sum"
+          # This job manages its own cache, as the itest jobs of tests.yml do.
+          cache: false
+
+      # The suite builds nodes of the current tree, as the itest jobs do, and
+      # nodes of two releases, which no other job builds. A passing nightly
+      # run on main saves them in this job's own cache entry, and pull
+      # requests read it. In a new ISO week the job restores the newest entry
+      # for the same go.sum; until the first save after a go.sum change, it
+      # falls back to the itest jobs' entry, which holds the current tree's
+      # node builds. A new release tag reaches the cache with the next week's
+      # key.
+      - name: Compute the Go cache key
+        id: go-cache
+        run: |
+          suffix="${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('**/go.sum') }}-"
+          echo "prefix=mixedversion-go-${suffix}" >> "$GITHUB_OUTPUT"
+          echo "itest-prefix=itest-go-${suffix}" >> "$GITHUB_OUTPUT"
+          echo "key=mixedversion-go-${suffix}$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Go cache
+        id: go-cache-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.key }}
+          restore-keys: |
+            ${{ steps.go-cache.outputs.prefix }}
+            ${{ steps.go-cache.outputs.itest-prefix }}
 
       - name: Install ginkgo
         # go build, not go install: Scorecard counts a go install without @version as
@@ -72,7 +102,26 @@ jobs:
         # debug logging"; empty otherwise, which keeps each topology's spec.
         env:
           CORE_LOGGING_SPEC: ${{ runner.debug == '1' && 'grpc=error:libp2p=warn:debug' || '' }}
-        run: make integration-tests-fabric-mixedversion
+        # GOCOVERDIR builds the nodes of the current tree with coverage, as in
+        # the itest jobs, so they match the builds in the itest jobs' cache
+        # entry. The coverage data stays on the runner: the Coveralls build of
+        # tests.yml takes no flags from other workflows.
+        run: |
+          mkdir -p covdata
+          GOCOVERDIR=$(realpath covdata) make integration-tests-fabric-mixedversion
+
+      # Only a passing nightly run on main saves, when every node has been
+      # built; pull requests and manual runs only read the entry.
+      - name: Save the Go cache
+        if: >-
+          github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+          && steps.go-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # ratchet:actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ steps.go-cache.outputs.key }}
 
   # Keeps one open issue per failure streak: a failed run opens it or comments on it, a
   # successful run closes it. Pull request runs never report.

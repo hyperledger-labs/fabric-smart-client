@@ -142,7 +142,10 @@ schema steps, the stream preamble, and the protobuf messages of
 opens the issue `Mixed versions nightly run failed`, labeled `testing` and `ci`,
 or comments on it if it is open; the next successful nightly run closes it. A
 run started by hand with the `report` input opens, comments on and closes the
-issue the same way.
+issue the same way. The workflow keeps a Go build cache entry of its own, with
+the node builds of the current tree and of both releases, which a passing
+nightly run on `main` saves and pull requests restore; until the first save
+after a `go.sum` change, it restores the entry of the integration jobs.
 
 ## Stuck specs and timeouts
 
