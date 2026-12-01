@@ -49,6 +49,11 @@ awk '
   /\/tools\// { next }
   /\/docs\// { next }
 
+  # Exclude the demos of the examples module, which are examples to read, and
+  # the release tooling under scripts/: neither is framework code.
+  /\/examples\// { next }
+  /\/scripts\// { next }
+
   # Exclude shared test helpers.
   #
   # Helpers imported by other packages cannot live in _test.go files, so
