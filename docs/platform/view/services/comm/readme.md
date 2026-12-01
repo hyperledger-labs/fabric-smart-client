@@ -27,8 +27,9 @@ session-based interface (`view.Session`). It handles:
    messages to the sessions (see
    [Delivery and slow consumers](#delivery-and-slow-consumers)).
 2. **EndpointService**: The source of truth for peer identities and addresses.
-   It manages resolvers that map PeerIDs to network endpoints and provides the
-   public keys used for dynamic trust updates.
+   It manages resolvers that map PeerIDs to network endpoints and, on WebSocket,
+   provides the certificates the transport trusts at each handshake (see
+   [Endpoint service](../endpoint.md)).
 3. **P2PHost**: An interface for transport-specific implementations. FSC
    supports multiple transport types (e.g., libp2p, WebSocket). The interface
    exposes `PeerID()`, which returns the local node's cryptographic peer
@@ -316,33 +317,22 @@ path:
 
 ## Trust and access control
 
-The Communication layer enforces strict access control at the transport level. A
-remote node can only establish a connection if it is explicitly trusted by the
-local node.
+Every transport authenticates the remote node: a node that cannot prove
+possession of the private key of its claimed identity cannot connect. Which
+authenticated nodes may connect depends on the transport:
 
-### Trust management
+- **WebSocket**: a node connects only if its TLS certificate chains to a root CA
+  configured in `core.yaml` or is the identity of one of the `EndpointService`'s
+  resolvers. The transport reads the resolvers again for every handshake, so a
+  resolver added or removed at runtime applies to the next connection (see
+  [WebSocket](websocket.md#trust-and-access-control)).
+- **libp2p**: any node that proves its key connects; the transport does not
+  consult the `EndpointService`.
 
-FSC uses a **Certificate Authority (CA) model** and **Public Key Infrastructure
-(PKI)** to manage trust:
-
-- **Static Trust**: Initial trust is established through the root CA
-  certificates configured in the node's `core.yaml`.
-- **Dynamic Trust**: The Comm layer integrates with the **EndpointService**.
-  When the system resolves a peer's identity and retrieves its public key (e.g.,
-  from a network-wide resolver or a discovery service), that public key is
-  automatically added to the node's trusted set for subsequent handshakes.
-
-### Connection authorization
-
-- **Mutual Authentication**: Both parties must present credentials (TLS
-  certificates or Noise public keys) that are signed by a trusted CA or match a
-  known public key in the `EndpointService`.
-- **Identity Enforcement**: The transport layer rejects connections from any
-  node that cannot prove possession of the private key corresponding to its
-  claimed identity.
-- **Revocation**: A change to a peer's trust applies to new handshakes. The
-  WebSocket transport does not close established connections when a peer is
-  removed (see [WebSocket](websocket.md)).
+On both transports, the first message of a session starts a responder only if
+the sender's peer ID resolves to a resolver. A change to the resolvers closes no
+connection or session. See
+[Endpoint service](../endpoint.md#what-the-resolvers-decide).
 
 ## Performance and flow control
 

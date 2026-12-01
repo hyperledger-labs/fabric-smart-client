@@ -31,6 +31,8 @@ platforms build on.
 - [Monitoring](services/monitoring.md)
 - [Monitoring metrics](services/monitoring_metrics.md)
 - [Shutdown](services/shutdown.md)
+- [Endpoint service](services/endpoint.md): which nodes a node knows, and
+  adding or removing a node at runtime
 
 ### Internals and extending
 

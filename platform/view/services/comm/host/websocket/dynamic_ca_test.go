@@ -21,12 +21,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/websocket"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/websocket/routing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/websocket/ws"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -311,4 +313,89 @@ func TestDynamicCAInboundWithdrawal(t *testing.T) {
 
 	bobCAs.set()
 	require.ErrorContains(t, dialTestHost(t, "alice", aliceCfg, aliceCAs, bobCfg, bob.Addr()), "unknown certificate authority")
+}
+
+// With the endpoint service as provider, the resolvers decide whom the host accepts: a node
+// added at runtime can connect, and a removed node cannot open a new connection. Removal
+// closes nothing: a session already open keeps working in both directions, and the open
+// connection still carries new sessions.
+func TestDynamicCAFromEndpointService(t *testing.T) {
+	t.Parallel()
+	aliceCfg, aliceCert := newTestNode(t, "alice")
+	bobCfg, bobCert := newTestNode(t, "bob")
+
+	bindings, err := mem.NewDriver().NewBinding("")
+	require.NoError(t, err)
+	es, err := endpoint.NewService(bindings)
+	require.NoError(t, err)
+	require.NoError(t, es.AddPublicKeyExtractor(&comm.PKExtractor{}))
+	es.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
+	discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst[host.PeerIPAddress]())
+	bobHost, err := websocket.NewEndpointBasedProvider(bobCfg, es, discovery, newTestStreamProvider()).GetNewHost()
+	require.NoError(t, err)
+	bob, err := comm.NewNode(t.Context(), bobHost, &disabled.Provider{})
+	require.NoError(t, err)
+	bob.Start(t.Context())
+	t.Cleanup(bob.Stop)
+	master, err := bob.MasterSession()
+	require.NoError(t, err)
+
+	bobAddr := bobHost.(interface{ Addr() string }).Addr()
+	bobID := mustPeerIDFromCert(t, bobCfg.CertPath())
+	newAlice := func() *comm.P2PNode {
+		h, err := websocket.NewHost(mustPeerIDFromCert(t, aliceCfg.CertPath()),
+			routing.NewServiceDiscovery(routing.StaticIDRouter{bobID: {bobAddr}}, routing.AlwaysFirst[host.PeerIPAddress]()),
+			newTestStreamProvider(), aliceCfg, &syncExtraCAs{cas: [][]byte{bobCert}})
+		require.NoError(t, err)
+		n, err := comm.NewNode(t.Context(), h, &disabled.Provider{})
+		require.NoError(t, err)
+		n.Start(t.Context())
+		t.Cleanup(n.Stop)
+		return n
+	}
+	open := func(alice *comm.P2PNode, contextID string) (view.Session, error) {
+		s, err := alice.NewSession("", contextID, bobAddr, []byte(bobID))
+		if err != nil {
+			return nil, err
+		}
+		return s, s.Send(t.Context(), []byte(contextID))
+	}
+	receive := func(s view.Session) *view.Message {
+		select {
+		case m := <-s.Receive():
+			return m
+		case <-time.After(5 * time.Second):
+			t.Fatal("no message received")
+			return nil
+		}
+	}
+
+	_, err = open(newAlice(), "unknown")
+	require.ErrorContains(t, err, "unknown certificate authority")
+
+	_, err = es.AddResolver("alice", "", "", nil, nil, aliceCert)
+	require.NoError(t, err)
+	alice := newAlice()
+	aliceSession, err := open(alice, "added")
+	require.NoError(t, err)
+	first := receive(master)
+	require.Equal(t, "added", first.ContextID)
+	bobSession, err := bob.NewResponderSession(first.SessionID, first.ContextID, "", first.FromPKID, nil, nil)
+	require.NoError(t, err)
+
+	removed, err := es.RemoveResolver(view.Identity(aliceCert))
+	require.NoError(t, err)
+	require.True(t, removed)
+
+	_, err = open(newAlice(), "fresh connection")
+	require.ErrorContains(t, err, "unknown certificate authority")
+
+	require.NoError(t, aliceSession.Send(t.Context(), []byte("to bob")))
+	require.Equal(t, []byte("to bob"), receive(bobSession).Payload)
+	require.NoError(t, bobSession.Send(t.Context(), []byte("to alice")))
+	require.Equal(t, []byte("to alice"), receive(aliceSession).Payload)
+
+	_, err = open(alice, "open connection")
+	require.NoError(t, err)
+	require.Equal(t, "open connection", receive(master).ContextID)
 }

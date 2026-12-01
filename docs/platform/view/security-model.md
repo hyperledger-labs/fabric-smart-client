@@ -197,6 +197,12 @@ authenticated node can send a first message for any responder registered on this
 node, and a responder reads input that node chose. A node limits what such a
 peer can start:
 
+- **Who is known**: a first message starts a responder only if the sender's peer
+  ID resolves to one of the node's resolvers. On websocket, only such a node, or
+  one whose certificate chains to a CA in `clientRootCAs`, can connect at all.
+  Resolvers come from `core.yaml` and can change at runtime; see
+  [Endpoint service](services/endpoint.md), which also says what removing a node
+  does to sessions already open.
 - **Who may start a responder**: a responder registered with
   `view.WithAuthorizer` runs only for the nodes its authorizer accepts; a
   refusal is counted as the security rejection `unauthorized`. See

@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -154,6 +155,53 @@ func TestService_CallerIsVerifiedPeerID(t *testing.T) {
 		remote, _ := cl.NewResponderSessionArgsForCall(cl.NewResponderSessionCallCount() - 1)
 		require.Equal(t, []byte("attacker_id"), remote, "message from [%s]", from)
 	}
+}
+
+// A first message runs a responder only while a resolver has the sending peer, so nodes added
+// and removed at runtime take effect for the next message. A message from a peer without a
+// resolver is dropped without a reply when the responder has no authorizer.
+func TestService_RunsRespondersForResolvedPeersOnly(t *testing.T) {
+	t.Parallel()
+	es, err := endpoint.NewService(&endpointmock.BindingStore{})
+	require.NoError(t, err)
+
+	vm := &viewManagerMock{}
+	cl := &p2pmock.CommLayer{}
+	sess := &mock.Session{}
+	ch := make(chan *view.Message, 10)
+	cl.MasterSessionReturns(sess, nil)
+	sess.ReceiveReturns(ch)
+	var mu sync.Mutex
+	var ran []string
+	vm.NewSessionContextFunc = func(_ context.Context, contextID string, _ view.Session, _ view.Identity) (view.Context, func(), error) {
+		mu.Lock()
+		defer mu.Unlock()
+		ran = append(ran, contextID)
+		return &mock.Context{}, func() {}, nil
+	}
+	ranContexts := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(ran)
+	}
+	require.NoError(t, p2p.NewService(vm, vm, cl, es, p2p.NewDefaultRunner(), nil).Start(t.Context()))
+	send := func(contextID, peer string) {
+		ch <- &view.Message{ContextID: contextID, SessionID: contextID, Caller: "caller", FromEndpoint: "127.0.0.1:20001", FromPKID: []byte(peer), Versions: stated(t), Ctx: t.Context()}
+	}
+
+	send("unknown", "mallory_id")
+	_, err = es.AddResolver("alice", "", "", nil, nil, []byte("alice_id"))
+	require.NoError(t, err)
+	send("added", "alice_id")
+	require.Eventually(t, func() bool { return slices.Contains(ranContexts(), "added") }, 5*time.Second, 5*time.Millisecond)
+
+	removed, err := es.RemoveResolver(view.Identity("alice_id"))
+	require.NoError(t, err)
+	require.True(t, removed)
+	send("removed", "alice_id")
+	require.Never(t, func() bool { return len(ranContexts()) > 1 }, 500*time.Millisecond, 10*time.Millisecond)
+	require.Equal(t, []string{"added"}, ranContexts())
+	require.Zero(t, cl.ReplyErrorCallCount())
 }
 
 func TestService_MasterSessionError(t *testing.T) {

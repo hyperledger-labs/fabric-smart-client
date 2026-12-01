@@ -98,16 +98,18 @@ In libp2p mode, the `PeerID` is the primary identifier.
 
 ## Trust and access control
 
-In libp2p mode, nodes establish trust through the exchange of public keys:
+In libp2p mode, nodes authenticate each other by their public keys:
 
 - **Noise Handshake**: All connections use the Noise protocol (or TLS) where
   both sides exchange public keys.
-- **Identity Verification**: The `PeerID` of the remote node is checked against
-  the local node's trusted set (from static configuration or dynamic
-  `EndpointService` resolutions).
 - **Public Key Invariant**: The connection is only accepted if the remote party
   can cryptographically prove possession of the private key corresponding to its
-  identity.
+  identity. Its `PeerID` is derived from that key.
+- **No membership check**: The transport accepts a connection from any node
+  that proves its key, whether or not the `EndpointService` has a resolver for
+  it. Only the responder check applies: a first message starts a responder only
+  if the sender's `PeerID` resolves to a resolver (see
+  [Endpoint service](../endpoint.md#what-the-resolvers-decide)).
 
 libp2p is configured via the `fsc.p2p` section in `core.yaml`. For a complete
 configuration reference, see
