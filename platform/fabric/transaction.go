@@ -494,6 +494,7 @@ func (t *TransactionManager) ComputeTxID(id *TxID) (string, error) {
 	txID := &driver.TxIDComponents{Nonce: id.Nonce, Creator: id.Creator, Channel: id.Channel}
 	res, err := t.fns.fns.TransactionManager().ComputeTxID(txID)
 	id.Nonce = txID.Nonce
+	id.Creator = txID.Creator
 	return res, err
 }
 

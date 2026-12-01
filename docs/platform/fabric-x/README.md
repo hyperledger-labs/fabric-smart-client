@@ -71,13 +71,12 @@ runs the views of the Fabric IOU example unchanged. Notable differences:
 
 From v1.0.9 on, the orderer accepts a transaction only if its txID is
 `ComputeTxID(nonce, creator)` over the nonce and creator of the envelope's
-signature header. That
-header names an X.509 creator by the SHA-256 of its certificate and carries an
-Idemix creator unchanged, so FSC derives the txID over that encoding, asking the
-channel's membership whether the creator's MSP is Idemix.
-`TransactionManager().ComputeTxID` returns the txID a transaction will get, and
-fails while the channel has no configuration in force. An FSC endorser refuses a
-transaction whose txID is derived any other way; see
+signature header. That header names an X.509 creator by the SHA-256 of its
+certificate and carries an Idemix creator unchanged, so FSC derives the txID
+over that encoding, asking the channel's membership whether the creator's MSP is
+Idemix. `TransactionManager().ComputeTxID` returns the txID a transaction will
+get, and fails while the channel has no configuration in force. An FSC endorser
+refuses a transaction whose txID is derived any other way; see
 [Fabric security](../fabric/security.md#data-received-from-peers).
 
 ## Notification service (transaction finality)

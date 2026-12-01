@@ -308,6 +308,7 @@ func (*mockTxManager) NewProposalResponseFromBytes(_ []byte) (driver.ProposalRes
 
 func (*mockTxManager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
 	id.Nonce = []byte("nonce")
+	id.Creator = []byte("creator")
 	return "computed_txid@" + id.Channel, nil
 }
 
@@ -352,6 +353,7 @@ func TestTransactionManager(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "computed_txid@mychannel", res)
 	require.Equal(t, []byte("nonce"), id.Nonce)
+	require.Equal(t, []byte("creator"), id.Creator)
 
 	// test error cases for missing channels: the manager propagates the
 	// channel-lookup error unchanged, so assert on its distinctive message.
