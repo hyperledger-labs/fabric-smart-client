@@ -207,6 +207,63 @@ func TestContextGetSession(t *testing.T) {
 	require.Equal(t, 1, sessionFactory.NewSessionWithIDCallCount())
 }
 
+// TestGetSessionKeyedByCallerType checks that GetSession keys a session by the caller view's type
+// and the party. A child view that passes Initiator() as caller gets the session the initiator
+// opened, as the bundled endorsement views do; a child view that passes its own type gets a new
+// session; a closed session is replaced.
+// namedView is a view whose values have distinct addresses, unlike those of a zero-size type.
+type namedView struct{ name string }
+
+func (*namedView) Call(view.Context) (any, error) { return nil, nil }
+
+func TestGetSessionKeyedByCallerType(t *testing.T) {
+	t.Parallel()
+	bob := view.Identity("bob")
+	resolver := &mock.EndpointService{}
+	resolver.ResolverReturns(&endpoint.Resolver{ID: bob}, []byte("pkid"), nil)
+	sessionFactory := &mock.SessionFactory{}
+	negotiation, other, replacement := &mock.Session{}, &mock.Session{}, &mock.Session{}
+	sessionFactory.NewSessionReturnsOnCall(0, negotiation, nil)
+	sessionFactory.NewSessionReturnsOnCall(1, other, nil)
+	sessionFactory.NewSessionReturnsOnCall(2, replacement, nil)
+
+	initiator := &namedView{name: "initiator"}
+	ctx, err := viewservice.NewContextForInitiator("c", t.Context(), viewservice.NewServiceProvider(), sessionFactory, resolver, &mock.IdentityProvider{}, nil, initiator, emptyTracer, nil)
+	require.NoError(t, err)
+
+	s, err := ctx.GetSession(ctx.Initiator(), bob)
+	require.NoError(t, err)
+	require.Same(t, negotiation, s)
+
+	child := &mock.View{}
+	_, err = ctx.RunView(child, view.WithViewCall(func(childCtx view.Context) (any, error) {
+		s, err := childCtx.GetSession(childCtx.Initiator(), bob)
+		require.NoError(t, err)
+		require.Same(t, negotiation, s, "a child view finds the initiator's session")
+
+		s, err = childCtx.GetSession(&namedView{name: "another"}, bob)
+		require.NoError(t, err)
+		require.Same(t, negotiation, s, "another value of the initiator's type finds it too")
+
+		s, err = childCtx.GetSession(child, bob)
+		require.NoError(t, err)
+		require.Same(t, other, s, "a child view as caller gets its own session")
+		return nil, nil
+	}))
+	require.NoError(t, err)
+
+	negotiation.InfoReturns(view.SessionInfo{Closed: true})
+	s, err = ctx.GetSession(ctx.Initiator(), bob)
+	require.NoError(t, err)
+	require.Same(t, replacement, s, "a closed session is replaced")
+
+	require.Equal(t, 3, sessionFactory.NewSessionCallCount())
+	for i, caller := range []view.View{initiator, child, initiator} {
+		got, _, _, _ := sessionFactory.NewSessionArgsForCall(i)
+		require.Equal(t, viewservice.GetIdentifier(caller), got, "session %d names its caller, which picks the responder", i)
+	}
+}
+
 func TestContextRace(t *testing.T) {
 	t.Parallel()
 	registry := viewservice.NewServiceProvider()

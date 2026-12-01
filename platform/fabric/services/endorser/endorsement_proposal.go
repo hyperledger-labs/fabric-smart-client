@@ -73,6 +73,10 @@ type parallelCollectEndorsementsOnProposalView struct {
 	timeout time.Duration
 }
 
+// NewParallelCollectEndorsementsOnProposalView returns a view that asks all parties at once to
+// endorse the proposal of tx. As [NewCollectEndorsementsView] does, it reaches a party over the
+// session viewCtx.GetSession(viewCtx.Initiator(), party) returns, reusing one the initiator view
+// opened earlier.
 func NewParallelCollectEndorsementsOnProposalView(tx *Transaction, parties ...view.Identity) *parallelCollectEndorsementsOnProposalView {
 	return &parallelCollectEndorsementsOnProposalView{tx: tx, parties: parties}
 }

@@ -292,7 +292,7 @@ func (c *Context) Caller() view.Identity {
 }
 
 // GetSession returns a session to the passed remote party for the given view caller.
-// Sessions are scoped by the caller view and cached.
+// Sessions are cached by the caller view's type and the party, and a closed one is replaced.
 // The session can be bound to other caller views by passing them as additional parameters.
 // A new session states the protocol name caller declares (see ProtocolView), so views that pass
 // Initiator() as caller, such as FSC's bundled views, open sessions under the protocol of the

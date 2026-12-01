@@ -341,10 +341,15 @@ The `WrappedContext` wraps a parent context to provide a different
 
 Sessions are scoped by:
 
-- **View ID**: The identifier of the calling view
+- **View ID**: The identifier of the calling view's Go type, so two values of
+  one type share a session
 - **Party ID**: The identity of the remote party
 
 This allows different views to have independent sessions to the same party.
+Child views run in their parent's context, so a child view that passes
+`Initiator()` as caller gets the session its initiator opened. A child view
+that a responder runs with `AsInitiator()` is its own initiator, and the
+received session is registered under it for the caller.
 
 ### Session resolution
 

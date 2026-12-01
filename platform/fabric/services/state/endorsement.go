@@ -15,14 +15,17 @@ import (
 // 1. It contacts each passed party sequentially and sends the marshalled version of the passed transaction.
 // 2. It waits for a response containing either the endorsement of the transaction or an error.
 //
-// The errors a caller can match with errors.Is, such as session.ErrDraining when a party
-// drains, are those of [endorser.NewCollectEndorsementsView].
+// It reuses a session the initiator view opened to a party earlier. The errors a caller can
+// match with errors.Is, such as session.ErrDraining when a party drains, are those of
+// [endorser.NewCollectEndorsementsView].
 func NewCollectEndorsementsView(tx *Transaction, parties ...view.Identity) view.View {
 	return endorser.NewCollectEndorsementsView(tx.tx, parties...)
 }
 
+// NewCollectApprovesView returns a view that behaves as [NewCollectEndorsementsView], except that
+// it sends tx to the parties without its transient data; see [endorser.NewCollectApprovesView].
 func NewCollectApprovesView(tx *Transaction, parties ...view.Identity) view.View {
-	return endorser.NewCollectEndorsementsView(tx.tx, parties...)
+	return endorser.NewCollectApprovesView(tx.tx, parties...)
 }
 
 // NewEndorseView returns a view that does the following:
