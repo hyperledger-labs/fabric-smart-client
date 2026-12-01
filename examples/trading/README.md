@@ -108,6 +108,8 @@ and keeps only the ones that are still `open` and whose lot the seller still
 owns and has not sold since, so the board is only an index into the ledger. A
 seller can list a lot twice, and once the lot is sold through one listing, the
 other one drops off the board for good, even if the lot is later sold back.
+[Listing states](../../docs/platform/fabric-x/README.md#listing-states) in the
+Chaguar platform documentation describes this pattern and its alternative.
 
 ### 2. Negotiate
 

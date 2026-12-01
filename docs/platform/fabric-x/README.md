@@ -65,7 +65,53 @@ runs the views of the Fabric IOU example unchanged. Notable differences:
 - `ch.ACLProvider().CheckACL` checks a signed proposal against the channel's
   policies; on Fabric it returns `driver.ErrNotImplemented`.
 - `ch.Committer().ProcessNamespace` has no effect.
-- The vault's query executor does not support range queries (`GetStateRange`).
+- The vault's query executor does not support range queries (`GetStateRange`);
+  see [Listing states](#listing-states).
+
+### Listing states
+
+The committer's query service reads states by key, so `GetStateRange` fails and
+a node cannot scan a namespace for, say, all open listings. An application that
+needs such a list keeps an index of the keys and reads each key from the ledger.
+There are two places to keep it.
+
+#### On an endorser
+
+A node whose endorsement the namespace policy requires sees every transaction
+that writes the namespace before the transaction commits. While it validates a
+transaction, before it endorses, it records the new keys in its local key-value
+store. To answer a query it reads each recorded key back from the ledger and
+skips the ones that no longer match: the transaction has not committed, or never
+will, or the state has since changed or been deleted. The ledger stays
+authoritative, and the index is only a list of keys to look at. The pattern has
+limits:
+
+- The policy must require that node's identity. If any one of several endorsers
+  can sign, or several replicas endorse for the identity without sharing a
+  store, each one sees only the transactions it endorsed.
+- Only that node can answer, and other nodes reach it over a session.
+- A node that misbehaves can leave states out of its answers or list keys that
+  hold nothing, so whoever uses an answer reads each listed state itself. As a
+  required endorser, the node can write states on its own anyway; the index adds
+  only the power to hide states.
+- A key whose transaction has not committed yet reads back as missing, just like
+  a key whose state is gone. The node drops a key only once the transaction that
+  wrote it is final and invalid, or the state it names is closed or deleted.
+
+The [trading example](../../../examples/trading/README.md#1-browse) works this
+way: the market endorses every listing, records its ID on a notice board in its
+local store, and re-reads every listing before it answers a buyer. It never
+drops a key, so its board grows for the life of the node.
+
+#### On the ledger
+
+A state at a well-known key holds the list, and every transaction that adds or
+removes a state also updates it. Any node then gets the list with one read.
+Every such transaction reads and writes that one key, so of two concurrent ones
+the committer invalidates the second. The state also grows with the list, so
+this suits a list that changes rarely. The endorsers check that every
+transaction updates the list correctly; otherwise a writer can leave its state
+off the list or drop another one.
 
 ## Transaction IDs
 
@@ -179,8 +225,9 @@ The notification service is configured under
 
 The query service provides synchronous access to ledger state by connecting to
 the [Chaguar committer](https://github.com/Chaguar/committer)'s
-`Query` service over gRPC. It is used for operations such as retrieving
-transaction status and channel configuration.
+`Query` service over gRPC. It answers the vault's state reads, transaction
+status lookups and channel configuration queries. It reads states by key only;
+see [Listing states](#listing-states).
 
 ### Configuration
 
