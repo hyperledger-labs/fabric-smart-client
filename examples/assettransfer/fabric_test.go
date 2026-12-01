@@ -21,6 +21,7 @@ import (
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type node = [2]string
@@ -96,6 +97,22 @@ func runViewFlow(ii *integration.Infrastructure, issuerNode, sellerNode, buyerNo
 	Expect(err).ToNot(HaveOccurred())
 	Expect(seller.IsTxFinal(txID)).To(Succeed())
 
+	By("the approver refuses a second issue of the asset ID")
+	_, err = issuer.Issue(&states.Asset{ObjectType: "coin", ID: "1234", Owner: buyer.Identity(), PublicDescription: "Copy"})
+	Expect(err).To(MatchError(ContainSubstring("already exists")))
+
+	By("of two concurrent issues of a new asset ID, exactly one commits")
+	errs := make(chan error, 2)
+	for _, owner := range []view.Identity{seller.Identity(), buyer.Identity()} {
+		go func() {
+			_, err := issuer.Issue(&states.Asset{ObjectType: "coin", ID: "5678", Owner: owner, PublicDescription: "Coin"})
+			errs <- err
+		}()
+	}
+	// The approver refuses the second if the first committed before it was
+	// built; otherwise both are endorsed and the ledger rejects the second.
+	Expect([]error{<-errs, <-errs}).To(ConsistOf(BeNil(), MatchError(Or(ContainSubstring("already exists"), ContainSubstring("invalid")))))
+
 	By("the seller agrees to sell at 100")
 	nonce, err := state.CreateNonce()
 	Expect(err).ToNot(HaveOccurred())
@@ -126,4 +143,11 @@ func runViewFlow(ii *integration.Infrastructure, issuerNode, sellerNode, buyerNo
 
 	By("the transfer consumed the agreement to sell")
 	Expect(transferrer.Transfer("1234", agreementID, buyer.Identity())).To(HaveOccurred())
+
+	By("the approver refuses an agreement to sell from the old owner")
+	// Until the approver's vault has the transfer, it refuses on the version.
+	Eventually(func() error {
+		_, err := seller.AgreeToSell(&states.AgreementToSell{TradeID: tradeID, ID: "1234", Price: 100})
+		return err
+	}).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(MatchError(ContainSubstring("to agree to sell it")))
 }

@@ -30,7 +30,7 @@ type AgreeToSellView struct {
 }
 
 func (a *AgreeToSellView) Call(viewCtx view.Context) (any, error) {
-	// The asset owner creates a new transaction, and
+	// The asset owner creates a new transaction
 	tx, err := state.NewAnonymousTransaction(viewCtx)
 	if err != nil {
 		return nil, errors.Wrap(err, "creating transaction")
@@ -39,37 +39,37 @@ func (a *AgreeToSellView) Call(viewCtx view.Context) (any, error) {
 	// Sets the namespace where the state should appear.
 	tx.SetNamespace(states.Namespace)
 
-	// Let's now retrieve the asset whose agreement to sell must be posted on the ledger.
-	// This is needed to retrieve the identity owning that asset.
-	asset := &states.Asset{ID: a.Agreement.ID}
-	assetID, err := asset.GetLinearID()
+	// The transaction reads the asset's key, so the ledger rejects it if the
+	// asset changes hands before it commits. The approver checks that the asset
+	// at that version is the signer's.
+	assetID, err := (&states.Asset{ID: a.Agreement.ID}).GetLinearID()
 	if err != nil {
 		return nil, errors.Wrap(err, "computing the asset's linear ID")
 	}
-	vault, err := state.GetVault(viewCtx)
+	if err := readKey(tx, assetID); err != nil {
+		return nil, err
+	}
+
+	fns, err := fabric.GetDefaultFNS(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "getting the vault")
+		return nil, errors.Wrap(err, "getting the default network")
 	}
-	if err := vault.GetState(viewCtx.Context(), states.Namespace, assetID, asset); err != nil {
-		return nil, errors.Wrapf(err, "loading asset [%s]", assetID)
-	}
+	me := fns.IdentityProvider().DefaultIdentity()
 
 	// Specifies the command this transaction wants to execute.
 	// The approver will use this information to decide how to validate the transaction.
-	if err := tx.AddCommand("agreeToSell", asset.Owner); err != nil {
+	if err := tx.AddCommand("agreeToSell", me); err != nil {
 		return nil, errors.Wrap(err, "adding agreeToSell command")
 	}
 
 	// Add the agreement to sell to the transaction
-	a.Agreement.Owner = asset.Owner
+	a.Agreement.Owner = me
 	if err := tx.AddOutput(a.Agreement, state.WithHashHiding()); err != nil {
 		return nil, errors.Wrap(err, "adding output")
 	}
 
-	// The asset owner is ready to collect all the required signatures.
-	// Namely from the asset owner itself and the approver. In this order.
-	// All signatures are required.
-	if _, err := viewCtx.RunView(state.NewCollectEndorsementsView(tx, asset.Owner, a.Approver)); err != nil {
+	// The asset owner signs, then the approver checks and endorses.
+	if _, err := viewCtx.RunView(state.NewCollectEndorsementsView(tx, me, a.Approver)); err != nil {
 		return nil, errors.Wrap(err, "collecting endorsements")
 	}
 

@@ -62,6 +62,17 @@ func (f *IssueView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "adding issue command")
 	}
 
+	// The issuer reads the asset's key before writing it, and the approver
+	// refuses the issue unless the key is absent, so an issue never replaces
+	// an asset.
+	assetID, err := f.Asset.GetLinearID()
+	if err != nil {
+		return nil, errors.Wrap(err, "computing the asset's linear ID")
+	}
+	if err := readKey(tx, assetID); err != nil {
+		return nil, err
+	}
+
 	// The issuer adds the asset to the transaction
 	if err := tx.AddOutput(f.Asset); err != nil {
 		return nil, errors.Wrap(err, "adding output")
@@ -80,6 +91,20 @@ func (f *IssueView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	return tx.ID(), nil
+}
+
+// readKey adds to tx a read of key at the version this node's vault holds, or
+// at no version if the key is absent. The ledger rejects tx if the key has
+// another version when tx commits.
+func readKey(tx *state.Transaction, key string) error {
+	rws, err := tx.Namespace.RWSet()
+	if err != nil {
+		return errors.Wrap(err, "getting the read-write set")
+	}
+	if _, err := rws.GetState(states.Namespace, key); err != nil {
+		return errors.Wrapf(err, "reading key [%s]", key)
+	}
+	return nil
 }
 
 // IssueViewFactory creates an IssueView from a JSON-encoded Issue.
