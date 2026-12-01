@@ -173,7 +173,7 @@ func newRecipientsEnv(t *testing.T, session *mockSession, nsp *fabric.NetworkSer
 	store := newTestBindingStore()
 	es, err := endpoint.NewService(store)
 	require.NoError(t, err)
-	_, err = es.AddResolver("other", "", nil, nil, otherNodeID)
+	_, err = es.AddResolver("other", "", "", nil, nil, otherNodeID)
 	require.NoError(t, err)
 	idp, err := id.NewProvider(nopConfig{}, nopSigService{}, es, &kms.KMS{Driver: testKMS{}})
 	require.NoError(t, err)

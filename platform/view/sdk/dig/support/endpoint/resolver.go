@@ -26,6 +26,7 @@ type Identity struct {
 type entry struct {
 	Name           string            `yaml:"name,omitempty"`
 	Domain         string            `yaml:"domain,omitempty"`
+	Organization   string            `yaml:"organization,omitempty"`
 	Identity       Identity          `yaml:"identity,omitempty"`
 	Addresses      map[string]string `yaml:"addresses,omitempty"`
 	Aliases        []string          `yaml:"aliases,omitempty"`
@@ -54,7 +55,7 @@ type IdentityService interface {
 }
 
 type Backend interface {
-	AddResolver(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
+	AddResolver(name, domain, organization string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
 }
 
 type ResolversLoader struct {
@@ -91,6 +92,7 @@ func (r *ResolversLoader) LoadResolvers() error {
 	}
 	_, err = r.backend.AddResolver(
 		nodeID,
+		"",
 		"",
 		map[string]string{
 			string(endpoint.ViewPort): r.config.GetString("fsc.grpc.address"),
@@ -131,7 +133,7 @@ func (r *ResolversLoader) LoadResolvers() error {
 			)
 
 			// Add entry
-			if _, err := r.backend.AddResolver(resolver.Name, resolver.Domain, resolver.Addresses, resolver.Aliases, resolver.ID); err != nil {
+			if _, err := r.backend.AddResolver(resolver.Name, resolver.Domain, resolver.Organization, resolver.Addresses, resolver.Aliases, resolver.ID); err != nil {
 				return errors.WithMessagef(err, "fsc.endpoint.resolvers[%d]", i)
 			}
 		}

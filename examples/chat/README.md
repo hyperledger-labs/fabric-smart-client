@@ -77,11 +77,9 @@ node's list of the other nodes, with their names, identities and addresses,
 from its `core.yaml`. FSC drops a message from a node that has no resolver
 before any view runs.
 
-A resolver has a domain but no organization, so the server takes the
-organization from the domain: `org1` for `org1.example.com`. That relies on the
-naming nwo generates. A deployment with other domains needs its own mapping,
-for example from the certificate authority that issued the caller's
-certificate.
+A resolver carries an optional `organization` (nwo fills it from the node's
+organization). The server reads name and organization with
+`endpoint.Service.Caller` in `whoIs`.
 
 The channel rules live in [`rooms.go`](views/rooms.go): who is online, who is in
 which channel, and who may join an organization's channel. They are plain Go

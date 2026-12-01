@@ -18,12 +18,13 @@ type ResolverIdentity struct {
 }
 
 type Resolver struct {
-	Name      string
-	Domain    string
-	Identity  ResolverIdentity
-	Addresses map[api.PortName]string
-	Aliases   []string
-	Port      int
+	Name         string
+	Domain       string
+	Organization string
+	Identity     ResolverIdentity
+	Addresses    map[api.PortName]string
+	Aliases      []string
+	Port         int
 }
 
 func (p *Platform) GenerateResolverMap() {
@@ -52,9 +53,10 @@ func (p *Platform) GenerateResolverMap() {
 				ID:   peer.Name,
 				Path: p.LocalMSPIdentityCert(peer.Peer),
 			},
-			Domain:    org.Domain,
-			Addresses: addresses,
-			Aliases:   peer.Aliases,
+			Domain:       org.Domain,
+			Organization: org.Name,
+			Addresses:    addresses,
+			Aliases:      peer.Aliases,
 		}
 	}
 	p.Resolvers = resolvers

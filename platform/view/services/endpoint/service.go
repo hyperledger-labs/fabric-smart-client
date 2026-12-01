@@ -62,12 +62,15 @@ type PublicKeyIDSynthesizer interface {
 // ResolverInfo carries information about a resolver including its identity,
 // network addresses, and aliases.
 type ResolverInfo struct {
-	ID        []byte
-	Name      string
-	Domain    string
-	Addresses map[PortName]string
-	Aliases   []string
-	PKI       []byte
+	ID     []byte
+	Name   string
+	Domain string
+	// Organization is the optional organization the node belongs to, from
+	// fsc.endpoint.resolvers[].organization. Empty when the field is omitted.
+	Organization string
+	Addresses    map[PortName]string
+	Aliases      []string
+	PKI          []byte
 }
 
 // Resolver wraps ResolverInfo with additional management fields including
@@ -175,6 +178,17 @@ func (r *Service) Resolve(ctx context.Context, id view.Identity) (view.Identity,
 // GetResolver returns the resolver associated with the given identity.
 func (r *Service) GetResolver(ctx context.Context, id view.Identity) (*Resolver, error) {
 	return r.lookupResolver(ctx, id)
+}
+
+// Caller returns the resolver name and organization of the party whose identity
+// is id. Organization is empty when the resolver has none configured. An
+// unknown identity returns an error.
+func (r *Service) Caller(ctx context.Context, id view.Identity) (name, organization string, err error) {
+	resolver, err := r.GetResolver(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return resolver.Name, resolver.Organization, nil
 }
 
 // Bind associates ephemeral identities with a long-term identity in the binding store.
@@ -428,11 +442,12 @@ func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) 
 func (r *Service) UpdateResolver(
 	name string,
 	domain string,
+	organization string,
 	addresses map[string]string,
 	aliases []string,
 	id []byte,
 ) (view.Identity, error) {
-	logger.Debugf("updating resolver [%s,%s,%v,%v,%s]", name, domain, addresses, aliases, view.Identity(id))
+	logger.Debugf("updating resolver [%s,%s,%s,%v,%v,%s]", name, domain, organization, addresses, aliases, view.Identity(id))
 
 	ports, err := ConvertAddresses(addresses)
 	if err != nil {
@@ -465,7 +480,7 @@ func (r *Service) UpdateResolver(
 	}
 	r.resolversMutex.Unlock()
 
-	return r.AddResolver(name, domain, addresses, aliases, id)
+	return r.AddResolver(name, domain, organization, addresses, aliases, id)
 }
 
 // AddResolver registers a resolver and returns nil. If name already matches a resolver in
@@ -487,11 +502,12 @@ func (r *Service) UpdateResolver(
 func (r *Service) AddResolver(
 	name string,
 	domain string,
+	organization string,
 	addresses map[string]string,
 	aliases []string,
 	id []byte,
 ) (view.Identity, error) {
-	logger.Debugf("adding resolver [%s,%s,%v,%v,%s]", name, domain, addresses, aliases, view.Identity(id))
+	logger.Debugf("adding resolver [%s,%s,%s,%v,%v,%s]", name, domain, organization, addresses, aliases, view.Identity(id))
 
 	ports, err := ConvertAddresses(addresses)
 	if err != nil {
@@ -512,11 +528,12 @@ func (r *Service) AddResolver(
 	r.resolversMutex.RUnlock()
 
 	newResolver := &Resolver{
-		Name:      name,
-		Domain:    domain,
-		Addresses: ports,
-		Aliases:   aliases,
-		ID:        id,
+		Name:         name,
+		Domain:       domain,
+		Organization: organization,
+		Addresses:    ports,
+		Aliases:      aliases,
+		ID:           id,
 	}
 	pkiID := r.PkiResolve(newResolver)
 

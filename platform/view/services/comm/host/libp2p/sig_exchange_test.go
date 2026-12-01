@@ -119,9 +119,9 @@ func newLibp2pSignedParty(
 	require.NoError(t, es.AddPublicKeyExtractor(ecdsaPKExtractor{}))
 	es.SetPublicKeyIDSynthesizer(PKIDSynthesizer{})
 
-	_, err = es.AddResolver(name, "", map[string]string{string(endpoint.P2PPort): self.Address}, nil, selfKey.pkixPub)
+	_, err = es.AddResolver(name, "", "", map[string]string{string(endpoint.P2PPort): self.Address}, nil, selfKey.pkixPub)
 	require.NoError(t, err)
-	_, err = es.AddResolver("remote-"+name, "", map[string]string{string(endpoint.P2PPort): remote.Address}, nil, remoteKey.pkixPub)
+	_, err = es.AddResolver("remote-"+name, "", "", map[string]string{string(endpoint.P2PPort): remote.Address}, nil, remoteKey.pkixPub)
 	require.NoError(t, err)
 
 	// --- sig service --------------------------------------------------------

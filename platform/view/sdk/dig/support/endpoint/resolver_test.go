@@ -66,7 +66,7 @@ type mockBackend struct {
 	addResolverFn func(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
 }
 
-func (m *mockBackend) AddResolver(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error) {
+func (m *mockBackend) AddResolver(name, domain, _ string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error) {
 	if m.addResolverFn != nil {
 		return m.addResolverFn(name, domain, addresses, aliases, id)
 	}
