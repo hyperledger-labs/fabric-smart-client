@@ -146,9 +146,11 @@ rules a tool cannot check.
   sparingly; a page full of them stops drawing attention to any.
 - An alert's marker stands alone on the first line of the blockquote, and its
   text starts on the next line. With text on the marker line, GitHub renders a
-  plain quote. The lint checks this with a rule of its own,
-  `scripts/markdownlint/alert-marker.cjs`, and `make docs-lint-fix` moves the
-  text to the next line.
+  plain quote. An alert must also sit at the top level of the page: inside a
+  list item or another blockquote GitHub renders it as a plain quote too, so
+  put it before or after the list or quote. The lint checks both with a rule of
+  its own, `scripts/markdownlint/alert-marker.cjs`. `make docs-lint-fix` moves
+  text off the marker line; it cannot move a nested alert, so do that by hand.
 
 ### Code
 

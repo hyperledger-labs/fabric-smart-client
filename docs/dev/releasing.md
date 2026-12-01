@@ -92,6 +92,12 @@ These are the steps of a minor;
 [Cutting a patch release](#cutting-a-patch-release) lists what differs for a
 patch.
 
+> [!WARNING]
+> If another PR merges into `main` while the release PR is open, never use
+> **Update branch** on the release PR. When that PR had a changelog entry,
+> `Release check` fails because the release notes miss it. Step 5 says how to
+> update the release PR.
+
 1. **Check that the upgrade guide is complete.**
    `docs/upgrade/v0.28-to-v0.29.md` describes what changes for operators and
    developers since `v0.28.0`; PRs that break something add to it as they merge.
@@ -169,14 +175,9 @@ patch.
 
 5. **Get the PR reviewed and merge it.** Another maintainer approves it. `main`
    accepts only a PR that is up to date with it, so a merge to `main` while the
-   release PR is open forces an update.
-
-   > [!WARNING]
-   > Do not use **Update branch** then: run `make release-prepare`
-   > and `make release-pr` again, which rebuild the release on the new `main`
-   > and update the same PR. If you update the branch anyway and the merged PR
-   > had a changelog entry, `Release check` fails because the release notes miss
-   > it.
+   release PR is open forces an update. To update it, run
+   `make release-prepare` and `make release-pr` again, which rebuild the release
+   on the new `main` and update the same PR.
 
 6. **Publish the release.** `Tests` runs again on the release commit once it
    lands on `main`, which takes about an hour, and `make release-publish`
