@@ -17,12 +17,14 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  statuses: write
 
 jobs:
   pr-title:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
 
     concurrency:
       group: pr-title-${{ github.event.pull_request.number }}

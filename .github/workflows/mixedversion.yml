@@ -57,7 +57,9 @@ jobs:
           cache-dependency-path: "**/*.sum"
 
       - name: Install ginkgo
-        run: cd tools && go install github.com/onsi/ginkgo/v2/ginkgo
+        # go build, not go install: Scorecard counts a go install without @version as
+        # unpinned, and tools/go.sum pins the version.
+        run: go -C tools build -o "$(go env GOPATH)/bin/" github.com/onsi/ginkgo/v2/ginkgo
 
       - name: Set up Fabric
         run: make -j4 install-fabric-bins pull-images-database
