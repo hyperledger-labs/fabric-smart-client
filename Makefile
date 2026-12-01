@@ -279,7 +279,6 @@ INTEGRATION_TARGETS =
 ## fsc section
 INTEGRATION_TARGETS += fsc-pingpong
 INTEGRATION_TARGETS += fsc-stoprestart
-INTEGRATION_TARGETS += fsc-signedpingpong
 
 ## fabric section
 INTEGRATION_TARGETS += fabric-configupdate
@@ -341,6 +340,7 @@ INTEGRATION_TARGETS += examples-trading
 INTEGRATION_TARGETS += examples-chat
 INTEGRATION_TARGETS += examples-assettransfer
 INTEGRATION_TARGETS += examples-assettransfer-fabricx
+INTEGRATION_TARGETS += examples-signedpingpong
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
@@ -386,6 +386,7 @@ INTEGRATION_DIR_examples-assettransfer = ../examples/assettransfer
 EXAMPLE_NETWORK_examples-assettransfer = fabric
 INTEGRATION_DIR_examples-assettransfer-fabricx = ../examples/assettransfer
 EXAMPLE_NETWORK_examples-assettransfer-fabricx = fabricx
+INTEGRATION_DIR_examples-signedpingpong = ../examples/signedpingpong
 
 # Per-target ginkgo flags. A suite split into several targets selects each
 # target's specs by label. The suite's default target uses a negative filter

@@ -25,4 +25,6 @@ const (
 	ChatPort
 	// AssetTransferPort is the port range of the asset transfer example.
 	AssetTransferPort
+	// SignedPingPongPort is the port range of the signed ping pong demo.
+	SignedPingPongPort
 )

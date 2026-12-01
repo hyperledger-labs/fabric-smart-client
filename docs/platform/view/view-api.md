@@ -462,7 +462,7 @@ resolves an identity, opens a session with
 from `Receive()`, checking `Message.Status` for `view.ERROR`. A responder reads
 from `Session()` and replies on the same session with `Send` or `SendError`.
 
-[`integration/fsc/signedpingpong`](../../../integration/fsc/signedpingpong)
+[`examples/signedpingpong`](../../../examples/signedpingpong/README.md)
 extends the pattern with message signing based on `SessionInfo.LocalPKID` and
 `SessionInfo.RemotePKID` (see
 [Symmetric signing with session identity](programming-model.md#symmetric-signing-with-session-identity)).

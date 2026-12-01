@@ -27,7 +27,7 @@ const (
 	PingPongPort
 	PingPong2Port
 	PingPongWithAdminPort
-	SignedPingPongPort
+	_
 	IOUPort
 	IOUHSMPort
 	// Unused ranges stay blank, so that the later ranges keep their ports.
