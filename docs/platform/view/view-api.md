@@ -233,8 +233,9 @@ and party. Each concurrent view therefore needs a caller view type or a remote
 node of its own.
 
 The Go context is shared too, so cancelling it stops all the views, and so are
-the services the runtime registered on the context before the view ran. Each
-view starts its own span under the span of the parent.
+the services of the context, including one that a view registers while running
+(see [Mutable context](#mutable-context)). Each view starts its own span under
+the span of the parent.
 
 A fan-out runs one view per party and waits for all of them:
 
@@ -258,7 +259,7 @@ has a session of its own.
 
 ## Mutable context
 
-Some runtime paths expose the optional `view.MutableContext` interface:
+The view manager's contexts also implement `view.MutableContext`:
 
 ```go
 type MutableContext interface {
@@ -267,11 +268,21 @@ type MutableContext interface {
 }
 ```
 
-This interface is used by the runtime to inject execution-local services into a
-view context, most notably stream objects for gRPC and web streaming calls.
+This holds for the context the view manager creates and for every context that
+`RunView` derives from it, with or without `WithSameContext`. Both methods act
+on that root context, so whatever a view changes is visible to every view of
+the same context:
 
-Application code should treat `MutableContext` as an optional capability. A
-`view.Context` does not guarantee that it also implements `MutableContext`.
+- `PutService` registers a service that `GetService` returns before the
+  services of the node. The runtime uses it to inject the stream object of a
+  gRPC or web streaming call.
+- `ResetSessions` closes and forgets every session opened or registered in the
+  context, including those another view of the context is still using. The
+  default session of a responder stays open, and `Session` still returns it.
+
+`view.Context` itself does not include these methods, so a context built
+elsewhere, such as a test fake, may not implement `MutableContext`. Check the
+type assertion.
 
 ## RunView options
 

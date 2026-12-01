@@ -832,7 +832,9 @@ func (*fakeParentContext) Dispose()                 {}
 func (*fakeParentContext) PutSessionByID(_ string, _ viewapi.Identity, _ viewapi.Session) error {
 	return nil
 }
-func (*fakeParentContext) Cleanup() {}
+func (*fakeParentContext) Cleanup()               {}
+func (*fakeParentContext) PutService(_ any) error { return nil }
+func (*fakeParentContext) ResetSessions() error   { return nil }
 func (*fakeParentContext) PutSession(_ viewapi.View, _ viewapi.Identity, _ viewapi.Session) error {
 	return nil
 }

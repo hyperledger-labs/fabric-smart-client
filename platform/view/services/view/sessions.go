@@ -94,19 +94,14 @@ func (s *Sessions) Delete(viewID string, party view.Identity) {
 	delete(s.s, lookupKey(viewID, party))
 }
 
-// Reset removes all registered sessions.
-func (s *Sessions) Reset() {
+// Reset removes all registered sessions and returns them. A session registered under several
+// keys is returned once per key.
+func (s *Sessions) Reset() []view.Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old := s.s
 	s.s = map[string]view.Session{}
-}
-
-// All returns all registered sessions. A session registered under several keys is returned once
-// per key.
-func (s *Sessions) All() []view.Session {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return slices.Collect(maps.Values(s.s))
+	return slices.Collect(maps.Values(old))
 }
 
 func lookupKey(viewID string, party view.Identity) string {

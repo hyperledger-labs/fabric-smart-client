@@ -16,10 +16,13 @@ import (
 )
 
 // ParentContext models the functions required by a parent context.
+// It is mutable, so a view run on any context derived from it can register
+// services and reset sessions on the root context.
 //
 //go:generate counterfeiter -o mock/parent_context.go -fake-name ParentContext . ParentContext
 type ParentContext interface {
 	DisposableContext
+	view.MutableContext
 	// Cleanup calls all error callbacks registered in this context.
 	Cleanup()
 	// PutSession registers a session with the given view and party in the context.
@@ -71,11 +74,7 @@ func (w *ChildContext) GetService(v any) (any, error) {
 }
 
 func (w *ChildContext) PutService(v any) error {
-	mutableContext, ok := w.Parent.(view.MutableContext)
-	if ok {
-		return mutableContext.PutService(v)
-	}
-	return nil
+	return w.Parent.PutService(v)
 }
 
 func (w *ChildContext) ID() string {
@@ -113,11 +112,7 @@ func (w *ChildContext) Session() view.Session {
 }
 
 func (w *ChildContext) ResetSessions() error {
-	mutableContext, ok := w.Parent.(view.MutableContext)
-	if ok {
-		return mutableContext.ResetSessions()
-	}
-	return nil
+	return w.Parent.ResetSessions()
 }
 
 func (w *ChildContext) Initiator() view.View {

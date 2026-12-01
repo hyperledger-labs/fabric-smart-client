@@ -157,8 +157,8 @@ func TestContext(t *testing.T) {
 	responderSession.InfoReturns(view.SessionInfo{ID: "s1", Caller: view.Identity("caller"), RemotePKID: []byte("pkid")})
 	ctx, _ = viewservice.NewContext(context.TODO(), registry, "p", sessionFactory, resolver, idProvider, nil, responderSession, nil, emptyTracer, lic)
 	ctx.Dispose()
-	// NewContext also registers the default session for its caller, so it is closed twice.
-	require.Equal(t, 2, responderSession.CloseCallCount())
+	// NewContext also registers the default session for its caller; Dispose closes it once.
+	require.Equal(t, 1, responderSession.CloseCallCount())
 }
 
 func TestContextGetSession(t *testing.T) {

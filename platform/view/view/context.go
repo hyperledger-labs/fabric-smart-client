@@ -92,7 +92,8 @@ func WithGoContext(ctx context.Context) RunViewOption {
 
 // MutableContext models a mutable context
 type MutableContext interface {
-	// ResetSessions disposes all sessions created in this context
+	// ResetSessions closes and forgets every session registered in this context, except the
+	// default session, which stays open
 	ResetSessions() error
 	// PutService registers a service in this context
 	PutService(v any) error
