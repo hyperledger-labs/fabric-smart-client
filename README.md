@@ -37,6 +37,10 @@ To write your first FSC application:
    [Fabric platform](docs/platform/fabric/README.md) or the
    [Chaguar platform](docs/platform/fabric-x/README.md).
 4. Configure your node with [`core.yaml`](docs/configuration.md).
+5. Walk through the [examples](examples/README.md): demos built with FSC on
+   Fabric, Chaguar, an EVM network or no ledger. Coming from Fabric chaincode,
+   start with the [secured asset transfer](examples/assettransfer/README.md),
+   which puts the chaincode next to the same process written as views.
 
 The [documentation index](docs/README.md) lists every guide, and the
 [Go API reference](https://pkg.go.dev/github.com/hyperledger-labs/fabric-smart-client)
