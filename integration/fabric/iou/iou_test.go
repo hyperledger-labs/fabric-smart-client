@@ -124,8 +124,8 @@ func (s *TestSuite) TestSucceededWithReplicas() {
 	gomega.Expect(iou.Tables(s.II, "borrower.0", borrowerKVS)).To(gomega.ConsistOf("fsc_kvs", "fsc_schema_versions", "fsc_schema_openers"))
 	gomega.Expect(iou.Tables(s.II, "lender.0", common.DefaultPersistence)).To(gomega.ContainElement("fsc_kvs"))
 
-	// The lender's database also accepts plaintext, so check that the lender's replicas, the
-	// only clients of that database, connect over TLS.
+	// The lender's database also accepts plaintext, so check that every TCP connection to it, the
+	// replicas' and this test's own, uses TLS.
 	total, tls := iou.Connections(s.II, "lender.0", common.DefaultPersistence)
 	gomega.Expect(total).To(gomega.BeNumerically(">", 0))
 	gomega.Expect(tls).To(gomega.Equal(total), "every lender connection uses TLS")
