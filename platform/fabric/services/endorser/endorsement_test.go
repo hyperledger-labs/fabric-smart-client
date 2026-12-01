@@ -986,6 +986,17 @@ func TestCollectEndorsementsView_ErrorTypes(t *testing.T) {
 		require.NotErrorIs(t, err, session.ErrRejected)
 	})
 
+	t.Run("refusal", func(t *testing.T) {
+		t.Parallel()
+		stale := session.NewRefusal("app.stale")
+		f := newCollectFixture(t)
+		f.msgCh <- &view.Message{Status: view.ERROR, Payload: session.ErrorPayload(fmt.Errorf("failed endorsing: %w", stale))}
+		_, err := f.view.Call(f.ctx)
+		require.ErrorIs(t, err, stale)
+		require.NotErrorIs(t, err, session.ErrRejected)
+		require.EqualError(t, err, "app.stale: failed endorsing: app.stale")
+	})
+
 	t.Run("session closed", func(t *testing.T) {
 		t.Parallel()
 		f := newCollectFixture(t)

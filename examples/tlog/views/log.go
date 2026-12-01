@@ -11,7 +11,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strings"
 	"time"
 
 	rekorv1 "github.com/sigstore/protobuf-specs/gen/pb-go/rekor/v1"
@@ -26,6 +25,7 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -43,39 +43,23 @@ const (
 	// statusGrace is how long a failed ordering waits for the listener to
 	// report the transaction's status, which arrives asynchronously.
 	statusGrace = 2 * time.Second
-	// staleRefusal is in the text of every refusal by an endorser that
-	// reads another log size than the transaction was built on. Endorsers
-	// report errors as text, so the initiator matches this text to tell a
-	// refusal it may retry from a permanent one.
-	staleRefusal = "stale log size"
 )
 
 // errInvalid marks a log transaction the committer found invalid, usually
 // because a concurrent one changed the size first.
 var errInvalid = errors.New("transaction invalid")
 
-// errStale marks a log transaction an endorser refused as stale: it was built
-// on a size that a concurrent one changed before endorsement.
-var errStale = errors.New("endorsement refused")
-
-// errStaleSize is the cause of the one stale refusal in validateLogTx: size
-// read at another version than the endorser reads.
-var errStaleSize = errors.New(staleRefusal)
-
-// endorsementError marks err, a failure to collect endorsements, with
-// errStale if an endorser refused the transaction as stale.
-func endorsementError(err error) error {
-	if strings.Contains(err.Error(), staleRefusal) {
-		return errors.Join(errStale, err)
-	}
-	return errors.WithMessage(err, "failed collecting endorsements")
-}
+// errStaleSize is the refusal of an endorser that reads the log size at
+// another version than the transaction: it was built on a size that a
+// concurrent one changed before endorsement. The endorser fails with it in
+// validateLogTx, and the initiator matches it in the error of the endorsement.
+var errStaleSize = session.NewRefusal("tlog.stale_size")
 
 // retryable says whether a log transaction that failed with err may be
 // rebuilt and submitted again: only if the committer found it invalid or an
 // endorser refused it as stale.
 func retryable(err error) bool {
-	return errors.Is(err, errInvalid) || errors.Is(err, errStale)
+	return errors.Is(err, errInvalid) || errors.Is(err, errStaleSize)
 }
 
 // LogRequest is the input of the log view.
@@ -235,7 +219,7 @@ func (l *LogView) submit(viewCtx view.Context, body []byte, peers []view.Identit
 
 	me := tx.FabricNetworkService().IdentityProvider().DefaultIdentity()
 	if _, err := viewCtx.RunView(state.NewCollectEndorsementsView(tx, append([]view.Identity{me}, peers...)...)); err != nil {
-		return 0, endorsementError(err)
+		return 0, errors.WithMessage(err, "failed collecting endorsements")
 	}
 
 	// Through the committer: only its listener manager answers for a

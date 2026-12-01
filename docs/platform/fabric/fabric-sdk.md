@@ -67,9 +67,12 @@ an application with several endorsers can try the next one. It matches, with
 | The transaction could not be sent, for example to a node that is down                                    | the send's error, such as a dial error wrapping `syscall.ECONNREFUSED`                                                                                                                                                                           |
 
 An error reply that is not a rejection, and an endorsement that does not verify,
-wrap none of these. On WebSocket, a deadline of the view's context that passes
-during the handshake of a new connection fails opening the session's stream, so
-the error wraps `os.ErrDeadlineExceeded`, not the context's error.
+wrap none of these. A party whose responder failed with a refusal from
+`session.NewRefusal` matches that refusal instead; see
+[Refusals with a reason](../view/services/comm/readme.md#refusals-with-a-reason).
+On WebSocket, a deadline of the view's context that passes during the handshake
+of a new connection fails opening the session's stream, so the error wraps
+`os.ErrDeadlineExceeded`, not the context's error.
 
 The view adds each endorsement to the transaction as soon as it verifies, this
 node's own included, and a failure does not remove the ones added before it. A

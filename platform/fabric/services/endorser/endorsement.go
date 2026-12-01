@@ -227,6 +227,7 @@ func (c *collectEndorsementsView) SetVerifierProviders(p []fabric.VerifierProvid
 // match the error with errors.Is:
 //   - session.ErrRejected and the rejection's sentinel, such as session.ErrDraining,
 //     session.ErrBusy or session.ErrUnknownView, when the party rejected the session;
+//   - a refusal from session.NewRefusal when the party's responder failed with it;
 //   - comm.ErrSessionClosed when the session closed before the party answered;
 //   - context.DeadlineExceeded when the party did not answer within the minute, and the
 //     context's error when the view's context ended first;
