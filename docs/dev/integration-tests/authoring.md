@@ -322,6 +322,36 @@ only suite CI pulls those images for.
 The remaining options are `WithCtor(ctor)` (which also turns on init),
 `WithVersion(v)` and `WithPackageFile(path)` for a package you built yourself.
 
+## Registering responders
+
+A node answers the sessions of an initiator view with the responder registered
+for that view's Go type:
+
+```go
+fscTopology.AddNodeByName("bob").
+    RegisterResponder(&views.BobView{}, &views.AliceView{})
+```
+
+When the initiator implements `view.ProtocolView`, register the responder by
+its protocol name as well. The node then answers every initiator that declares
+the name, such as a view type that embeds the initiator, with one registration,
+and still answers the initiator's type for peers that send no name:
+
+```go
+fscTopology.AddNodeByName("org1").
+    RegisterProtocolResponder(&views.LogResponderView{}, &views.LogView{})
+```
+
+The generated `main.go` registers it with `RegisterResponderWithOptions` and
+`view.WithProtocol`, using the name the initiator's `Protocol()` returns.
+`RegisterProtocolResponder` panics if the initiator declares no name or an
+empty part, and a node fails at startup if it registers one name for two
+initiator types. A node built at an FSC release before v0.28 cannot use it: the
+generated `main.go` does not compile there. `examples/tlog` uses it, so that
+org1 and org2 answer org3's `CheatingLogView` without naming it.
+[Protocol names](../../platform/view/programming-model.md#protocol-names)
+explains how sessions carry the name.
+
 ## Test utilities
 
 - `integration.Infrastructure` — network lifecycle management.

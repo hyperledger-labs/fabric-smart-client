@@ -44,6 +44,9 @@ func main() {
 		if err := registry.RegisterResponder(&responder.Responder{}, &initiator.Initiator{}); err != nil {
 			return err
 		}
+		if err := registry.RegisterResponderWithOptions(&responder.Responder{}, &initiator.ProtocolInitiator{}, viewregistry.WithProtocol("testdata", "initiate")); err != nil {
+			return err
+		}
 		
 		return nil
 	})

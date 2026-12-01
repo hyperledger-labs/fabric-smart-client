@@ -34,7 +34,7 @@ func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
 		node := fscTopology.AddNodeByName(n.node).
 			AddOptions(fabric.WithOrganization(n.org)).
 			RegisterViewFactory("init", &views.InitViewFactory{}).
-			RegisterResponder(&views.LogResponderView{}, &views.LogView{}).
+			RegisterProtocolResponder(&views.LogResponderView{}, &views.LogView{}).
 			RegisterResponder(&views.CosignResponderView{}, &views.CosignView{})
 		if n.node == "org3" {
 			// org3 is the demo's misbehaving org: its log, get and
@@ -45,12 +45,9 @@ func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
 				RegisterViewFactory("checkpoint", &views.CheatingCheckpointViewFactory{})
 			continue
 		}
-		// org3's log view is a CheatingLogView; the honest orgs check
-		// what it sends them with the same responder as for a LogView.
 		node.RegisterViewFactory("log", &views.LogViewFactory{}).
 			RegisterViewFactory("get", &views.GetViewFactory{}).
-			RegisterViewFactory("checkpoint", &views.CheckpointViewFactory{}).
-			RegisterResponder(&views.LogResponderView{}, &views.CheatingLogView{})
+			RegisterViewFactory("checkpoint", &views.CheckpointViewFactory{})
 	}
 
 	fscTopology.AddSDK(sdk)

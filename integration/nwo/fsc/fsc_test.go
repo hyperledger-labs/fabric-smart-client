@@ -51,6 +51,7 @@ var _ = Describe("EndToEnd", func() {
 			n.RegisterViewFactory("responder", &responder.Factory{})
 			n.RegisterViewFactory("initiator2", &testdatainitiator.Factory{})
 			n.RegisterResponder(&responder.Responder{}, &testdatainitiator.Initiator{})
+			n.RegisterProtocolResponder(&responder.Responder{}, &testdatainitiator.ProtocolInitiator{})
 			buf := bytes.NewBuffer(nil)
 			p.GenerateCmd(buf, node.NewReplica(&node.Peer{
 				Name:         "initiator",
@@ -73,6 +74,7 @@ var _ = Describe("EndToEnd", func() {
 			template.RegisterViewFactory("responder", &responder.Factory{})
 			template.RegisterViewFactory("initiator2", &testdatainitiator.Factory{})
 			template.RegisterResponder(&responder.Responder{}, &testdatainitiator.Initiator{})
+			template.RegisterProtocolResponder(&responder.Responder{}, &testdatainitiator.ProtocolInitiator{})
 
 			n := node.NewNodeFromTemplate("test", template)
 			n.AddSDK(&DummySDK{})

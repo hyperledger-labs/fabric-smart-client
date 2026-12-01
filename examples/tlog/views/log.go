@@ -74,6 +74,10 @@ type LogView struct {
 	LogRequest
 }
 
+// Protocol implements view.ProtocolView: a LogView, and any view that embeds
+// it, asks the peers to endorse under the protocol name tlog/log.
+func (*LogView) Protocol() (component, name string) { return "tlog", "log" }
+
 func (l *LogView) Call(viewCtx view.Context) (any, error) {
 	req, err := decodeRequest(l.Request)
 	if err != nil {

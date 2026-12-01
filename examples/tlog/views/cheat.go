@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/translog"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
+	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -182,11 +183,14 @@ func (*CheatingCheckpointViewFactory) NewView(in []byte) (view.View, error) {
 	return f, nil
 }
 
-// CheatingLogView is LogView, except in mode CheatOverwrite. The peers
-// answer it with the same LogResponderView as a LogView.
+// CheatingLogView is LogView, except in mode CheatOverwrite. It inherits
+// LogView's protocol name, so the peers answer it with the LogResponderView
+// they register for that name.
 type CheatingLogView struct {
 	LogView
 }
+
+var _ viewregistry.ProtocolView = (*CheatingLogView)(nil)
 
 func (c *CheatingLogView) Call(viewCtx view.Context) (any, error) {
 	if currentCheat() != CheatOverwrite {
