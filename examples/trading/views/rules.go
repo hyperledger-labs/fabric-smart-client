@@ -180,8 +180,9 @@ func CheckAgreed(listingID string, price uint64, after SwapStates) error {
 }
 
 // CheckKeys returns an error unless a transaction touches exactly the keys
-// want, in any order (a read-write set keeps its keys sorted). The rules above
-// check states; this ties those states to the keys the transaction touches.
+// want, in any order (each node can see the keys of a transaction in another
+// order). The rules above check states; this ties those states to the keys the
+// transaction touches.
 func CheckKeys(got, want []string) error {
 	if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want))) {
 		return errors.Errorf("transaction touches keys %v, expected %v", got, want)

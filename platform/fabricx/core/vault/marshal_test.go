@@ -196,3 +196,30 @@ func TestRWSetFromBytes_AcceptsKnownFields(t *testing.T) {
 		require.Empty(t, rws.Writes)
 	}
 }
+
+// The wire form loses the order in which keys were added to the read-write
+// set, so positions differ between the node that built a transaction and a
+// node that rebuilt it from bytes. Keys stay the same.
+func TestRWSetFromBytes_DoesNotKeepInsertionOrder(t *testing.T) {
+	t.Parallel()
+
+	rws := commonvault.EmptyRWSet()
+	// "a" is read and written, "z" only read, "y" only written.
+	rws.ReadSet.Add("ns", "a", nil)
+	rws.ReadSet.Add("ns", "z", nil)
+	require.NoError(t, rws.WriteSet.Add("ns", "a", []byte("a1")))
+	require.NoError(t, rws.WriteSet.Add("ns", "y", []byte("y1")))
+
+	raw, err := vault.NewMarshaller().Marshal("tx1", &rws, map[string][]byte{"ns": vault.MarshalVersion(1)})
+	require.NoError(t, err)
+	got, _, err := vault.NewMarshaller().RWSetFromBytes(raw)
+	require.NoError(t, err)
+
+	// Read-only reads and blind writes come before the read-writes, so the
+	// rebuilt order is neither the insertion order ([a z], [a y]) nor sorted
+	// by key.
+	require.Equal(t, []string{"z", "a"}, got.OrderedReads["ns"])
+	require.Equal(t, []string{"y", "a"}, got.OrderedWrites["ns"])
+	require.Equal(t, []byte("a1"), got.WriteSet.Get("ns", "a"))
+	require.Equal(t, []byte("y1"), got.WriteSet.Get("ns", "y"))
+}

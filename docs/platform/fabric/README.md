@@ -213,6 +213,15 @@ default one, use `fabric.GetFabricNetworkService` and `fabric.GetChannel` from
 [`platform/fabric`](../../../platform/fabric/fns.go); `fabric.GetDefaultChannel`
 returns the default ones.
 
+The approver can read the IOU with `tx.GetOutputAt(0, iou)` because the
+transaction has a single output. Positions follow the order of the
+transaction's read-write set, and only the node that built the transaction sees
+its states in the order they were added. A node that receives the transaction
+rebuilds the read-write set from its wire form, which orders the keys its own
+way: Fabric sorts them, and Chaguar puts read-only reads and blind writes before
+the keys a transaction both reads and writes. To pick one of several inputs or
+outputs, look it up by key with `tx.GetInputByID` or `tx.GetOutputByID`.
+
 `NewCollectEndorsementsView` waits up to a minute for each party, and the
 finality views wait for the timeout they are given. A view called through the
 remote view API must finish within `fsc.view.remote.timeout` (2m by default), so

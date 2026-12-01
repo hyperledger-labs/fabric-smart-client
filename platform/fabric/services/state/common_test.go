@@ -75,7 +75,15 @@ func (t *testRWSet) Clear(ns cdriver.Namespace) error {
 
 func (t *testRWSet) AddReadAt(ns cdriver.Namespace, key string, version cdriver.RawVersion) error {
 	v, _ := t.GetState(ns, key)
-	t.reads[ns] = append(t.reads[ns], testRead{key: key, value: cloneRaw(v), version: version})
+	r := testRead{key: key, value: cloneRaw(v), version: version}
+	// Like the vault's read set, a key is read once and keeps its position.
+	for i := range t.reads[ns] {
+		if t.reads[ns][i].key == key {
+			t.reads[ns][i] = r
+			return nil
+		}
+	}
+	t.reads[ns] = append(t.reads[ns], r)
 	return nil
 }
 
@@ -87,6 +95,13 @@ func (t *testRWSet) SetState(ns cdriver.Namespace, key cdriver.PKey, value cdriv
 		t.state[ns] = map[cdriver.PKey]cdriver.RawValue{}
 	}
 	t.state[ns][key] = cloneRaw(value)
+	// Like the vault's write set, a key is written once and keeps its position.
+	for i := range t.writes[ns] {
+		if t.writes[ns][i].key == key {
+			t.writes[ns][i].value = cloneRaw(value)
+			return nil
+		}
+	}
 	t.writes[ns] = append(t.writes[ns], testWrite{key: key, value: cloneRaw(value)})
 	return nil
 }

@@ -366,13 +366,6 @@ func TestNamespaceDeleteAbsentKeyIsAccepted(t *testing.T) {
 
 // TestNamespaceInterleavedAddDeleteRead walks a mixed sequence and checks the
 // input/output counts stay consistent throughout.
-//
-// Each key is written exactly once, deliberately. The real vault.WriteSet
-// de-duplicates by key -- only a key's first write extends OrderedWrites (see
-// WriteSet.Add in platform/common/core/generic/vault/rwset.go) -- whereas testRWSet
-// appends every call. A sequence that re-wrote a key would assert counts that hold
-// for the fake and not for the framework, so this walks distinct keys and the
-// overwrite case is left unasserted rather than asserted wrongly.
 func TestNamespaceInterleavedAddDeleteRead(t *testing.T) {
 	t.Parallel()
 
