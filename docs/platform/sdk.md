@@ -62,7 +62,7 @@ This project provides the following SDKs as a base:
   - Finality handlers
   - Identity providers
   - Endorser transaction handling
-  - Vault
+  - Vault, which views get with `state.GetVault` or `state.GetVaultForChannel`
 
 ## Developing new SDKs
 
@@ -81,7 +81,7 @@ Hence, by defining a new SDK, we achieve the following goals:
   available to the views
 
 A general structure for a new SDK, based on
-`integration/fabric/common/iou/sdk.go`, is:
+`integration/fabric/runtimeconfig/sdk.go`, is:
 
 ```go
 package myapp
@@ -92,8 +92,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
@@ -128,7 +128,7 @@ func (p *SDK) Install() error {
 	// Optional: register services, new or from a parent SDK, so that views can get them.
 	return errors.Join(
 		digutils.Register[Service](p.Container()),
-		digutils.Register[state.VaultService](p.Container()),
+		digutils.Register[*core.FSNProvider](p.Container()),
 	)
 }
 

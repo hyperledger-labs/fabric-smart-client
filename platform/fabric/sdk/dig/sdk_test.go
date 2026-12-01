@@ -9,6 +9,7 @@ package sdk
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -23,7 +24,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig/generic"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
@@ -684,4 +687,27 @@ fabric:
 		},
 	})
 	require.ErrorContains(t, err, "failed to add handler to channel mychannel")
+}
+
+// registerRecorder is a container that records the types digutils.Register registers in the
+// service registry, which it invokes with a function of the registry and the service.
+type registerRecorder struct {
+	commondig.Container
+	registered []reflect.Type
+}
+
+func (r *registerRecorder) Invoke(f any, opts ...dig.InvokeOption) error {
+	if ft := reflect.TypeOf(f); ft.NumIn() == 2 && ft.In(0) == reflect.TypeFor[services.Registry]() {
+		r.registered = append(r.registered, ft.In(1))
+	}
+	return r.Container.Invoke(f, opts...)
+}
+
+// TestInstall_RegistersVaultService checks that the Fabric SDK registers the state vault
+// service, so that state.GetVaultService works in a node without an application SDK.
+func TestInstall_RegistersVaultService(t *testing.T) {
+	t.Parallel()
+	c := &registerRecorder{Container: sdk.NewContainer(dig.DryRun(true))}
+	require.NoError(t, sdk.DryRunWiringWithContainer(NewFrom, c, sdk.WithBool("fabric.enabled", true)))
+	require.Contains(t, c.registered, reflect.TypeFor[state.VaultService]())
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	common "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
@@ -36,7 +35,6 @@ func (p *SDK) Install() error {
 		return errors.Wrap(err, "failed providing the log service")
 	}
 	return errors.Join(
-		digutils.Register[state.VaultService](p.Container()),
 		digutils.Register[*views.LogService](p.Container()),
 	)
 }

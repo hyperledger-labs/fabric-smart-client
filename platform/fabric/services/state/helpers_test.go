@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 // helpersProvider serves vs as the vault service and nsp as the fabric network service provider.
@@ -98,4 +99,19 @@ func TestGetVaultForChannel(t *testing.T) {
 		_, err := GetVaultForChannel(helpersProvider(&testCertificationVaultService{err: errors.New("vault failed")}, recipientsNSP()), "ch")
 		require.EqualError(t, err, "vault failed")
 	})
+}
+
+// TestGetVaultService_RegisteredTwice checks that an application SDK that still registers the
+// vault service, as one written for an older release does, leaves the lookup unchanged: the
+// registry keeps both entries and returns the first.
+func TestGetVaultService_RegisteredTwice(t *testing.T) {
+	t.Parallel()
+	registry := view.NewServiceProvider()
+	vs := &testCertificationVaultService{}
+	require.NoError(t, registry.RegisterService(vs))
+	require.NoError(t, registry.RegisterService(vs))
+
+	got, err := GetVaultService(registry)
+	require.NoError(t, err)
+	require.Same(t, vs, got)
 }

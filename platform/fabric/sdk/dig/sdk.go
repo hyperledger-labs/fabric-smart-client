@@ -110,6 +110,7 @@ func (p *SDK) Install() error {
 	// Backward compatibility with SP
 	return errors.Join(
 		digutils.Register[*fabric.NetworkServiceProvider](p.Container()), // GetFabricNetworkService is used by many components
+		digutils.Register[state.VaultService](p.Container()),             // state.GetVaultService is used by views
 	)
 }
 
