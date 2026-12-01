@@ -17,10 +17,11 @@ import (
 
 type Deserializer struct{}
 
-// DeserializeVerifier extracts an ECDSA public key from raw and returns a
-// Verifier for it. It does NOT validate the key against any MSP or CA: any
-// caller-supplied PEM-encoded ECDSA public key deserializes successfully,
-// including one belonging to a self-signed or entirely fabricated identity.
+// DeserializeVerifier extracts an ECDSA public key from raw, a PEM-encoded
+// public key or certificate, and returns a Verifier for it. It does NOT
+// validate the key or certificate against any MSP or CA: any caller-supplied
+// one deserializes successfully, including a self-signed certificate or a key
+// generated a moment ago.
 // This deserializer is registered unconditionally into the multiplex
 // deserializer used by sig.Service, so its output must not be treated as an
 // authorization decision on its own - callers must check the resulting

@@ -157,6 +157,10 @@ for the trust and identity model.
 
 - TLS is configurable for all network communication.
 - View sessions verify peer identity; endorsement policies are validated.
+- An identity named inside a message is not authenticated, and the sig service
+  verifies a signature by any well-formed key. Check such an identity against
+  the parties the protocol expects before trusting its signature; see
+  [Signatures by an identity named in a message](../platform/view/programming-model.md#signatures-by-an-identity-named-in-a-message).
 - Keep endorser/HSM key material out of application views.
 - The view API's HTTP binding ignores unknown JSON fields, as gRPC ignores
   unknown protobuf fields, so an older node accepts a message with a field it
