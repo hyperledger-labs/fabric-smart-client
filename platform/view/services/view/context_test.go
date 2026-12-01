@@ -8,8 +8,10 @@ package view_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,6 +19,7 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
@@ -243,8 +246,76 @@ func TestContextRace(t *testing.T) {
 			_, err := viewCtx.GetSessionByID("session id", []byte("alice"))
 			assert.NoError(t, err)
 		})
+		wg.Go(func() {
+			viewCtx.StartSpan("span").End()
+		})
 	}
 	wg.Wait()
+}
+
+// fanOutView opens a session to its party and fails when told to.
+type fanOutView struct {
+	party view.Identity
+	fail  bool
+	onErr func()
+}
+
+func (v *fanOutView) Call(viewCtx view.Context) (any, error) {
+	if _, err := viewCtx.GetSession(v, v.party); err != nil {
+		return nil, err
+	}
+	viewCtx.OnError(v.onErr)
+	if v.fail {
+		return nil, errors.New("failed")
+	}
+	return nil, nil
+}
+
+// Views run concurrently on one context, one session each, must not race, must have
+// all their sessions disposed with the context, and must run only their own error callbacks.
+func TestContextRunViewConcurrently(t *testing.T) {
+	t.Parallel()
+	resolver := &mock.EndpointService{}
+	resolver.ResolverStub = func(_ context.Context, party view.Identity) (*endpoint.Resolver, []byte, error) {
+		return &endpoint.Resolver{ID: party}, nil, nil
+	}
+	var mu sync.Mutex
+	var sessions []*mock.Session
+	sessionFactory := &mock.SessionFactory{}
+	sessionFactory.NewSessionStub = func(string, string, string, []byte) (view.Session, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		s := &mock.Session{}
+		sessions = append(sessions, s)
+		return s, nil
+	}
+	viewCtx, err := viewservice.NewContext(context.TODO(), viewservice.NewServiceProvider(), "fan-out", sessionFactory, resolver, &mock.IdentityProvider{}, []byte("me"), nil, nil, emptyTracer, nil)
+	require.NoError(t, err)
+
+	const n = 20
+	var callbacks [n]atomic.Bool
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			_, errs[i] = viewCtx.RunView(&fanOutView{
+				party: view.Identity(fmt.Sprintf("party-%d", i)),
+				fail:  i == 0,
+				onErr: func() { callbacks[i].Store(true) },
+			})
+		})
+	}
+	wg.Wait()
+
+	for i := range n {
+		assert.Equal(t, i == 0, errs[i] != nil, "view %d", i)
+		assert.Equal(t, i == 0, callbacks[i].Load(), "callback of view %d", i)
+	}
+	require.Len(t, sessions, n)
+	viewCtx.Dispose()
+	for i, s := range sessions {
+		assert.Equal(t, 1, s.CloseCallCount(), "session %d", i)
+	}
 }
 
 // EndpointService is an interface, so an implementation may return a nil

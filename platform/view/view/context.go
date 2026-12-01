@@ -114,7 +114,12 @@ type Context interface {
 	// ID returns the identifier of this context
 	ID() string
 
-	// RunView runs the passed view on input this context
+	// RunView runs the passed view on input this context.
+	// It may be called from several goroutines at once. Each call runs the view in a child
+	// context with its own error callbacks, unless WithSameContext or WithContext is passed.
+	// The views share this context's sessions, which GetSession caches by caller view type
+	// and remote node, so views running at the same time need a caller view type or a remote
+	// node of their own.
 	RunView(view View, opts ...RunViewOption) (any, error)
 
 	// Me returns the identity bound to this context
@@ -133,7 +138,7 @@ type Context interface {
 	GetSession(caller View, party Identity, boundToViews ...View) (Session, error)
 
 	// GetSessionByID returns a session to the passed remote party and id.
-	// Cashing may be used.
+	// Caching may be used.
 	GetSessionByID(id string, party Identity) (Session, error)
 
 	// Session returns the session created to respond to a
