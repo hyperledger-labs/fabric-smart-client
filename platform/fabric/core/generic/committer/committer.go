@@ -633,9 +633,10 @@ func unmarshalTxs(block *common.Block) ([]CommitTx, error) {
 	return txs, nil
 }
 
-// IsFinal takes in input a transaction id and waits for its confirmation
-// with the respect to the passed context that can be used to set a deadline
-// for the waiting time.
+// IsFinal waits until the transaction txID is final, or until ctx is done. It
+// returns nil if the transaction is valid, and an error wrapping
+// [driver.ErrTransactionInvalid] if the vault, a finality event or the peer
+// asked for a transaction the vault does not know reports it invalid.
 func (c *Committer) IsFinal(ctx context.Context, txID string) error {
 	c.logger.Debugf("Is [%s] final?", txID)
 
@@ -653,7 +654,7 @@ func (c *Committer) IsFinal(ctx context.Context, txID string) error {
 			return nil
 		case driver.Invalid:
 			c.logger.Debugf("Tx [%s] is not valid", txID)
-			return errors.Errorf("transaction [%s] is not valid", txID)
+			return errors.Wrapf(driver.ErrTransactionInvalid, "transaction [%s] is not valid", txID)
 		case driver.Busy:
 			c.logger.Debugf("Tx [%s] is known", txID)
 			if iter < c.ChannelConfig.CommitterFinalityNumRetries()-1 {
@@ -797,7 +798,7 @@ func (c *Committer) listenTo(ctx context.Context, txID string, timeout time.Dura
 					return nil
 				case driver.Invalid:
 					c.logger.Debugf("Listen to finality of [%s]. NOT VALID", txID)
-					return errors.Errorf("transaction [%s] is not valid", txID)
+					return errors.Wrapf(driver.ErrTransactionInvalid, "transaction [%s] is not valid", txID)
 				}
 			}
 			c.logger.Debugf("Is [%s] final? not available yet, wait [err:%s, vc:%d]", txID, err, vd)

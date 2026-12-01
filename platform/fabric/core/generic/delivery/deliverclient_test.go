@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 // fakeDeliverFiltered implements DeliverFiltered by replaying a fixed
@@ -354,6 +355,28 @@ func TestDeliverReceive(t *testing.T) {
 		ch := make(chan TxEvent, 1)
 		err := DeliverReceive(df, "peer0", "tx1", ch)
 		require.ErrorContains(t, err, "status is not valid: MVCC_READ_CONFLICT")
+		require.ErrorIs(t, err, driver.ErrTransactionInvalid)
+	})
+
+	// The stream starts at the newest block, so a DUPLICATE_TXID envelope may be
+	// a copy of a transaction an earlier block committed as valid.
+	t.Run("FilteredBlock DUPLICATE_TXID", func(t *testing.T) {
+		t.Parallel()
+		df := &mockDeliverStream{
+			recvResp: &pb.DeliverResponse{
+				Type: &pb.DeliverResponse_FilteredBlock{
+					FilteredBlock: &pb.FilteredBlock{
+						Number: 10,
+						FilteredTransactions: []*pb.FilteredTransaction{
+							{Txid: "tx1", TxValidationCode: pb.TxValidationCode_DUPLICATE_TXID},
+						},
+					},
+				},
+			},
+		}
+		err := DeliverReceive(df, "peer0", "tx1", make(chan TxEvent, 1))
+		require.ErrorContains(t, err, "status is not valid: DUPLICATE_TXID")
+		require.NotErrorIs(t, err, driver.ErrTransactionInvalid)
 	})
 
 	t.Run("DeliverResponse_Status", func(t *testing.T) {
@@ -368,6 +391,7 @@ func TestDeliverReceive(t *testing.T) {
 		ch := make(chan TxEvent, 1)
 		err := DeliverReceive(df, "peer0", "tx1", ch)
 		require.ErrorContains(t, err, "deliver completed with status (SUCCESS) before txid tx1 received from peer peer0")
+		require.NotErrorIs(t, err, driver.ErrTransactionInvalid)
 	})
 
 	t.Run("DeliverResponse unexpected", func(t *testing.T) {
@@ -405,6 +429,20 @@ func TestDeliverReceive(t *testing.T) {
 	// included in the block - Fabric includes rejected transactions too. The
 	// verdict must be read before reporting the transaction as committed,
 	// matching the FilteredBlock branch.
+	t.Run("DeliverResponse_Block DUPLICATE_TXID", func(t *testing.T) {
+		t.Parallel()
+		df := &mockDeliverStream{
+			recvResp: &pb.DeliverResponse{
+				Type: &pb.DeliverResponse_Block{
+					Block: blockWithTx(11, []string{"tx1"}, pb.TxValidationCode_DUPLICATE_TXID),
+				},
+			},
+		}
+		err := DeliverReceive(df, "peer0", "tx1", make(chan TxEvent, 1))
+		require.ErrorContains(t, err, "status is not valid: DUPLICATE_TXID")
+		require.NotErrorIs(t, err, driver.ErrTransactionInvalid)
+	})
+
 	t.Run("DeliverResponse_Block INVALID", func(t *testing.T) {
 		t.Parallel()
 		df := &mockDeliverStream{
@@ -417,6 +455,7 @@ func TestDeliverReceive(t *testing.T) {
 		ch := make(chan TxEvent, 1)
 		err := DeliverReceive(df, "peer0", "tx1", ch)
 		require.ErrorContains(t, err, "status is not valid: MVCC_READ_CONFLICT")
+		require.ErrorIs(t, err, driver.ErrTransactionInvalid)
 		require.False(t, (<-ch).Committed, "an invalid transaction must not be reported as committed")
 	})
 

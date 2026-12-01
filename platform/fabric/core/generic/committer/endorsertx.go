@@ -141,7 +141,8 @@ func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, 
 
 // DiscardEndorserTransaction marks a transaction as Invalid in the vault, because
 // Fabric found it invalid or its commit failed with [ErrDiscardTX]. It sets
-// event.Err, so a caller waiting on the finality event sees the failure, unless
+// event.Err, wrapping [driver.ErrTransactionInvalid], so a caller waiting on the
+// finality event sees the failure, unless
 // the vault already holds the transaction as Valid. A transient vault failure is
 // returned so the block is retried; any other discard failure is logged, because
 // it would recur on every retry and stop the channel.
@@ -168,7 +169,7 @@ func (c *Committer) DiscardEndorserTransaction(ctx context.Context, txID string,
 		return nil
 	}
 
-	event.Err = errors.Errorf("transaction [%s] status is not valid [%d], message [%s]", txID, event.ValidationCode, event.ValidationMessage)
+	event.Err = errors.Wrapf(driver.ErrTransactionInvalid, "transaction [%s] status is not valid [%d], message [%s]", txID, event.ValidationCode, event.ValidationMessage)
 	if err := c.DiscardTx(ctx, event.TxID, event.ValidationMessage); err != nil {
 		// A transient failure is returned so the block is retried. Any other
 		// failure would recur on every retry and stop the channel, so it is

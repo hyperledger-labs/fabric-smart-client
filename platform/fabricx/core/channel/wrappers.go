@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	"github.com/hyperledger/fabric-x-common/api/committerpb"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
@@ -61,8 +62,9 @@ type finalityServiceAdapter struct {
 	manager finality.ListenerManager
 }
 
-// IsFinal implements the driver.Finality interface by registering a listener
-// and waiting for the transaction to reach finality
+// IsFinal implements driver.Finality: it registers a finality listener for txID
+// and waits for its status. An Invalid status returns an error wrapping
+// fdriver.ErrTransactionInvalid, unless the committer reported a duplicate txID.
 func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error {
 	// Create a channel to receive the finality notification
 	done := make(chan struct {
@@ -76,16 +78,18 @@ func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error
 			var err error
 			switch status {
 			case fdriver.Valid:
-				// Transaction is valid and committed - success
-				err = nil
 			case fdriver.Invalid:
-				// Transaction is invalid
-				err = errors.Errorf("transaction [%s] is invalid: %s", txID, statusMessage)
+				// The committer rejects a later copy of a committed transaction as a
+				// duplicate and notifies it under the same txID, so a duplicate does not
+				// tell that the transaction failed.
+				if statusMessage == committerpb.Status_REJECTED_DUPLICATE_TX_ID.String() {
+					err = errors.Errorf("transaction [%s] is invalid: %s", txID, statusMessage)
+					break
+				}
+				err = errors.Wrapf(fdriver.ErrTransactionInvalid, "transaction [%s] is invalid: %s", txID, statusMessage)
 			case fdriver.Unknown:
-				// Transaction status is unknown (e.g., timeout)
 				err = errors.Errorf("transaction [%s] status is unknown: %s", txID, statusMessage)
 			default:
-				// Unexpected status
 				err = errors.Errorf("transaction [%s] has unexpected status %d: %s", txID, status, statusMessage)
 			}
 

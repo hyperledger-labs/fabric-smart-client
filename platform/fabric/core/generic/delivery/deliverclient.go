@@ -180,14 +180,14 @@ func DeliverSend(df DeliverStream, envelope *common.Envelope) error {
 
 // DeliverReceive reads from a filtered Deliver stream until it sees the
 // transaction txid, then reports the outcome on eventCh exactly once and
-// returns. A stream error, or a status response other than a block, also
+// returns. An invalid transaction produces an event with Err set by
+// invalidTxError. A stream error, or a status response other than a block, also
 // produces an event with Err set.
 //
 // A block can carry several envelopes with txid. The outcome is that of the
 // valid endorser transaction if the block has one, and otherwise that of the
-// first envelope, as
-// committer.ShadowedEnvelopes describes, so an invalid envelope forged with
-// txid cannot hide the honest one.
+// first envelope, as committer.ShadowedEnvelopes describes, so an invalid
+// envelope forged with txid cannot hide the honest one.
 func DeliverReceive(df DeliverFiltered, address, txid string, eventCh chan<- TxEvent) error {
 	event := TxEvent{
 		TxID:       txid,
@@ -224,7 +224,7 @@ read:
 						event.IndexInBlock = i
 					} else {
 						logger.Debugf("transaction [%s] in block [%d] is not valid [%s]", tx.Txid, r.FilteredBlock.Number, tx.TxValidationCode)
-						event.Err = errors.Errorf("transaction [%s] status is not valid: %s", tx.Txid, tx.TxValidationCode)
+						event.Err = invalidTxError(tx.Txid, tx.TxValidationCode)
 					}
 					break read
 				}
@@ -261,7 +261,7 @@ read:
 							continue
 						}
 						logger.Debugf("transaction [%s] in block [%d] is not valid [%s]", txid, r.Block.Header.Number, pb.TxValidationCode(code))
-						event.Err = errors.Errorf("transaction [%s] status is not valid: %s", txid, pb.TxValidationCode(code))
+						event.Err = invalidTxError(txid, pb.TxValidationCode(code))
 						break read
 					}
 					event.Committed = true
@@ -285,6 +285,17 @@ read:
 	}
 
 	return event.Err
+}
+
+// invalidTxError is the error of transaction txID found invalid with code. It
+// wraps driver.ErrTransactionInvalid unless code is DUPLICATE_TXID: the stream
+// starts at the newest block, so the envelope it found may be a copy of txID
+// that a block before it already committed as valid.
+func invalidTxError(txID string, code pb.TxValidationCode) error {
+	if code == pb.TxValidationCode_DUPLICATE_TXID {
+		return errors.Errorf("transaction [%s] status is not valid: %s", txID, code)
+	}
+	return errors.Wrapf(driver.ErrTransactionInvalid, "transaction [%s] status is not valid: %s", txID, code)
 }
 
 // DeliverWaitForResponse waits for either eventChan has value (i.e., response has been received) or ctx is timed out

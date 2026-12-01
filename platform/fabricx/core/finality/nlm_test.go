@@ -1249,3 +1249,16 @@ func TestSweepExpired(t *testing.T) {
 		require.False(t, exists, "entry was removed by the notification")
 	})
 }
+
+// A status event carries the committer's status name as its message, so a
+// listener can tell a duplicate txID from another rejection.
+func TestParseResponseNamesTheStatus(t *testing.T) {
+	t.Parallel()
+
+	res := parseResponse(&committerpb.NotificationResponse{TxStatusEvents: []*committerpb.TxStatus{
+		{Ref: &committerpb.TxRef{TxId: "tx-ok"}, Status: committerpb.Status_COMMITTED},
+		{Ref: &committerpb.TxRef{TxId: "tx-dup"}, Status: committerpb.Status_REJECTED_DUPLICATE_TX_ID},
+	}})
+	require.Equal(t, txStatus{code: fdriver.Valid, message: "COMMITTED"}, res["tx-ok"])
+	require.Equal(t, txStatus{code: fdriver.Invalid, message: "REJECTED_DUPLICATE_TX_ID"}, res["tx-dup"])
+}

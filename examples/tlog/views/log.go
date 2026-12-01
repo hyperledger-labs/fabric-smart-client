@@ -8,7 +8,6 @@ package views
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"slices"
 	"time"
@@ -40,14 +39,7 @@ const (
 	logRetries      = 3
 	retryBackoff    = 100 * time.Millisecond
 	finalityTimeout = 30 * time.Second
-	// statusGrace is how long a failed ordering waits for the listener to
-	// report the transaction's status, which arrives asynchronously.
-	statusGrace = 2 * time.Second
 )
-
-// errInvalid marks a log transaction the committer found invalid, usually
-// because a concurrent one changed the size first.
-var errInvalid = errors.New("transaction invalid")
 
 // errStaleSize is the refusal of an endorser that reads the log size at
 // another version than the transaction: it was built on a size that a
@@ -56,10 +48,11 @@ var errInvalid = errors.New("transaction invalid")
 var errStaleSize = session.NewRefusal("tlog.stale_size")
 
 // retryable says whether a log transaction that failed with err may be
-// rebuilt and submitted again: only if the committer found it invalid or an
-// endorser refused it as stale.
+// rebuilt and submitted again: only if the committer found it invalid, usually
+// because a concurrent one changed the size first, or an endorser refused it as
+// stale.
 func retryable(err error) bool {
-	return errors.Is(err, errInvalid) || errors.Is(err, errStaleSize)
+	return errors.Is(err, fdriver.ErrTransactionInvalid) || errors.Is(err, errStaleSize)
 }
 
 // LogRequest is the input of the log view.
@@ -226,65 +219,12 @@ func (l *LogView) submit(viewCtx view.Context, body []byte, peers []view.Identit
 		return 0, errors.WithMessage(err, "failed collecting endorsements")
 	}
 
-	// Through the committer: only its listener manager answers for a
-	// transaction it already reported on.
-	_, ch, err := fabric.GetDefaultChannel(viewCtx)
-	if err != nil {
-		return 0, errors.Wrap(err, "failed getting the default channel")
-	}
-	lm := ch.Committer()
-	listener := statusListener(make(chan fdriver.ValidationCode, 1))
-	if err := lm.AddFinalityListener(tx.ID(), listener); err != nil {
-		return 0, errors.Wrap(err, "failed adding a finality listener")
-	}
-	defer func() {
-		if err := lm.RemoveFinalityListener(tx.ID(), listener); err != nil {
-			logger.Warnf("failed removing the finality listener of [%s]: %v", tx.ID(), err)
-		}
-	}()
-
-	// An invalid transaction fails here too. The listener hears its status
-	// asynchronously, so give it a short grace to tell why.
+	// An invalid transaction fails with an error wrapping
+	// fdriver.ErrTransactionInvalid, which retryable matches.
 	if _, err := viewCtx.RunView(state.NewOrderingAndFinalityWithTimeoutView(tx, finalityTimeout)); err != nil {
-		select {
-		case vc := <-listener:
-			return n, txStatus(tx.ID(), vc)
-		case <-viewCtx.Context().Done():
-			return 0, errors.Join(viewCtx.Context().Err(), err)
-		case <-time.After(statusGrace):
-			return 0, errors.WithMessagef(err, "failed ordering tx [%s]", tx.ID())
-		}
+		return 0, errors.WithMessagef(err, "tx [%s] not committed", tx.ID())
 	}
-	select {
-	case vc := <-listener:
-		return n, txStatus(tx.ID(), vc)
-	case <-viewCtx.Context().Done():
-		return 0, errors.Wrapf(viewCtx.Context().Err(), "stopped waiting for tx [%s]", tx.ID())
-	case <-time.After(finalityTimeout):
-		return 0, errors.Errorf("tx [%s]: no status reported", tx.ID())
-	}
-}
-
-// txStatus returns nil if vc is Valid, else why tx txID did not commit.
-func txStatus(txID string, vc fdriver.ValidationCode) error {
-	switch vc {
-	case fdriver.Valid:
-		return nil
-	case fdriver.Invalid:
-		return errors.Wrapf(errInvalid, "tx [%s]", txID)
-	default:
-		return errors.Errorf("tx [%s] is %s", txID, fdriver.StatusName(vc))
-	}
-}
-
-// statusListener receives the first status of one transaction.
-type statusListener chan fdriver.ValidationCode
-
-func (l statusListener) OnStatus(_ context.Context, _ cdriver.TxID, vc fdriver.ValidationCode, _ string) {
-	select {
-	case l <- vc:
-	default:
-	}
+	return n, nil
 }
 
 // LogViewFactory creates a LogView from a JSON LogRequest.
