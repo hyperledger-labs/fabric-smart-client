@@ -27,7 +27,7 @@ type pkiExtractor interface {
 type endpointService interface {
 	pkiExtractor
 	Resolvers() []endpoint.ResolverInfo
-	UpdateResolver(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
+	UpdateResolver(name, domain, organization string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
 }
 
 type endpointServiceBasedProvider struct {
@@ -118,6 +118,7 @@ func (h *hostWrapper) Start(newStreamCallback func(stream commhost.P2PStream)) e
 	logger.Infof("Updating endpoint service for node [%s] with actual address [%s]", h.nodeID, actualAddr)
 	_, err := h.endpointService.UpdateResolver(
 		h.nodeID,
+		"",
 		"",
 		map[string]string{string(endpoint.P2PPort): actualAddr},
 		nil,

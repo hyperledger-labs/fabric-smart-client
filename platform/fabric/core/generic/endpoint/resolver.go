@@ -40,7 +40,7 @@ func (r *Resolver) GetIdentity() (view.Identity, error) {
 }
 
 type Service interface {
-	AddResolver(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
+	AddResolver(name, domain, organization string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
 	AddPublicKeyExtractor(extractor endpoint.PublicKeyExtractor) error
 }
 
@@ -117,7 +117,7 @@ func (r *ResolverService) LoadResolvers() error {
 		logger.Debugf("Resolver [%s,%s][%s] %s", resolver.Name, resolver.Domain, resolver.Addresses, view.Identity(resolver.Id))
 
 		// Add Resolver
-		rootID, err := r.service.AddResolver(resolver.Name, resolver.Domain, resolver.Addresses, resolver.Aliases, resolver.Id)
+		rootID, err := r.service.AddResolver(resolver.Name, resolver.Domain, "", resolver.Addresses, resolver.Aliases, resolver.Id)
 		if err != nil {
 			return errors.WithMessagef(err, "endpoint.resolvers[%d] [%s]", i, resolver.Name)
 		}

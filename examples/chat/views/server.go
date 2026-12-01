@@ -173,7 +173,9 @@ func (p *Push) Call(ctx view.Context) (any, error) {
 func RegisterServer(sp services.Provider) error {
 	var orgs []string
 	for _, r := range endpoint.GetService(sp).Resolvers() {
-		orgs = append(orgs, orgOf(r.Domain))
+		if r.Organization != "" {
+			orgs = append(orgs, r.Organization)
+		}
 	}
 	server := &Server{rooms: NewRooms(orgs)}
 	return viewservice.GetRegistry(sp).RegisterResponder(server, &Call{})
@@ -185,16 +187,7 @@ func whoIs(ctx view.Context, id view.Identity) (name, org string, err error) {
 	if err != nil {
 		return "", "", errors.Wrapf(err, "unknown node [%s]", id)
 	}
-	return r.Name, orgOf(r.Domain), nil
-}
-
-// orgOf returns the organization of a domain: org1 for org1.example.com. It relies on the
-// naming nwo generates, one domain <org>.example.com per organization. A resolver carries no
-// organization of its own, so a deployment with other domains needs its own mapping, for
-// example from the CA that issued the caller's certificate.
-func orgOf(domain string) string {
-	org, _, _ := strings.Cut(domain, ".")
-	return org
+	return r.Name, r.Organization, nil
 }
 
 // exchange opens a session from v to party, sends out, and waits for the Reply.

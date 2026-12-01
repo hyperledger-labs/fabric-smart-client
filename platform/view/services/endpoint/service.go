@@ -62,12 +62,15 @@ type PublicKeyIDSynthesizer interface {
 // ResolverInfo carries information about a resolver including its identity,
 // network addresses, and aliases.
 type ResolverInfo struct {
-	ID        []byte
-	Name      string
-	Domain    string
-	Addresses map[PortName]string
-	Aliases   []string
-	PKI       []byte
+	ID     []byte
+	Name   string
+	Domain string
+	// Organization is the organization the node belongs to, empty if none is
+	// configured.
+	Organization string
+	Addresses    map[PortName]string
+	Aliases      []string
+	PKI          []byte
 }
 
 // Resolver wraps ResolverInfo with additional management fields including
@@ -413,8 +416,8 @@ func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) 
 
 // UpdateResolver looks up the resolver that name matches in the index (by name,
 // name.domain, alias, address, ID or PKI ID), replaces its addresses with the given ones,
-// adds the given aliases it does not have yet, and returns its ID. domain and id are
-// ignored for an existing resolver.
+// adds the given aliases it does not have yet, and returns its ID. domain, organization
+// and id are ignored for an existing resolver.
 //
 // The resolver is replaced by an updated copy at the same position in Resolvers. The copy
 // is indexed like a newly added resolver, taking over its keys from any other resolver
@@ -428,11 +431,12 @@ func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) 
 func (r *Service) UpdateResolver(
 	name string,
 	domain string,
+	organization string,
 	addresses map[string]string,
 	aliases []string,
 	id []byte,
 ) (view.Identity, error) {
-	logger.Debugf("updating resolver [%s,%s,%v,%v,%s]", name, domain, addresses, aliases, view.Identity(id))
+	logger.Debugf("updating resolver [%s,%s,%s,%v,%v,%s]", name, domain, organization, addresses, aliases, view.Identity(id))
 
 	ports, err := ConvertAddresses(addresses)
 	if err != nil {
@@ -465,13 +469,14 @@ func (r *Service) UpdateResolver(
 	}
 	r.resolversMutex.Unlock()
 
-	return r.AddResolver(name, domain, addresses, aliases, id)
+	return r.AddResolver(name, domain, organization, addresses, aliases, id)
 }
 
 // AddResolver registers a resolver and returns nil. If name already matches a resolver in
 // the index (by name, name.domain, alias, address, ID or PKI ID), AddResolver registers id and
 // aliases as identities of that resolver, as AddLocalIdentities does, and returns the
-// resolver's identity instead; addresses and domain are only validated. Node configurations
+// resolver's identity instead; addresses are only validated, and domain and organization
+// are ignored. Node configurations
 // rely on this: replicas of a node share its name, and a Fabric resolver attaches a node's MSP
 // identity to its FSC identity by reusing the node's name. Since they are not stored, these
 // identities follow the configuration on every start. id and aliases must come from local
@@ -487,11 +492,12 @@ func (r *Service) UpdateResolver(
 func (r *Service) AddResolver(
 	name string,
 	domain string,
+	organization string,
 	addresses map[string]string,
 	aliases []string,
 	id []byte,
 ) (view.Identity, error) {
-	logger.Debugf("adding resolver [%s,%s,%v,%v,%s]", name, domain, addresses, aliases, view.Identity(id))
+	logger.Debugf("adding resolver [%s,%s,%s,%v,%v,%s]", name, domain, organization, addresses, aliases, view.Identity(id))
 
 	ports, err := ConvertAddresses(addresses)
 	if err != nil {
@@ -512,11 +518,12 @@ func (r *Service) AddResolver(
 	r.resolversMutex.RUnlock()
 
 	newResolver := &Resolver{
-		Name:      name,
-		Domain:    domain,
-		Addresses: ports,
-		Aliases:   aliases,
-		ID:        id,
+		Name:         name,
+		Domain:       domain,
+		Organization: organization,
+		Addresses:    ports,
+		Aliases:      aliases,
+		ID:           id,
 	}
 	pkiID := r.PkiResolve(newResolver)
 

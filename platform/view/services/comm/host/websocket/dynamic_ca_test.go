@@ -51,7 +51,7 @@ func (m *mockEndpointService) AddResolver(id []byte) {
 	m.resolvers = append(m.resolvers, endpoint.ResolverInfo{ID: id})
 }
 
-func (m *mockEndpointService) UpdateResolver(name, domain string, addresses map[string]string, _ []string, id []byte) (view.Identity, error) {
+func (m *mockEndpointService) UpdateResolver(name, domain, _ string, addresses map[string]string, _ []string, id []byte) (view.Identity, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	found := false

@@ -183,6 +183,7 @@ func TestUpdateResolver(t *testing.T) {
 		_, err = service.AddResolver(
 			"alice",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"alice-alias"},
 			id,
@@ -193,6 +194,7 @@ func TestUpdateResolver(t *testing.T) {
 		newID, err := service.UpdateResolver(
 			"alice",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:9090", "view": "localhost:9091"},
 			[]string{"alice-alias", "new-alias"},
 			id,
@@ -218,6 +220,7 @@ func TestUpdateResolver(t *testing.T) {
 		_, err = service.AddResolver(
 			"bob",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"bob-alias"},
 			id,
@@ -228,6 +231,7 @@ func TestUpdateResolver(t *testing.T) {
 		_, err = service.UpdateResolver(
 			"bob",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"bob-alias", "bob-new-alias"},
 			id,
@@ -246,15 +250,15 @@ func TestUpdateResolver(t *testing.T) {
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver("alice", "example.com", map[string]string{"p2p": "localhost:1010"}, []string{"alice-alias"}, aliceID)
+		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:1010"}, []string{"alice-alias"}, aliceID)
 		require.NoError(t, err)
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver("bob", "example.com", map[string]string{"p2p": "localhost:3030"}, nil, bobID)
+		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:3030"}, nil, bobID)
 		require.NoError(t, err)
 		stale, err := service.GetResolver(context.Background(), aliceID)
 		require.NoError(t, err)
 
-		_, err = service.UpdateResolver("alice", "example.com", map[string]string{"p2p": "localhost:2020"}, []string{"alice-alias", "alice2"}, aliceID)
+		_, err = service.UpdateResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:2020"}, []string{"alice-alias", "alice2"}, aliceID)
 		require.NoError(t, err)
 
 		// a resolver obtained before the update keeps the old address
@@ -291,9 +295,9 @@ func TestUpdateResolver(t *testing.T) {
 		service.SetPublicKeyIDSynthesizer(synthesizer)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver("alice", "example.com", map[string]string{"p2p": "localhost:1010"}, nil, aliceID)
+		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:1010"}, nil, aliceID)
 		require.NoError(t, err)
-		_, err = service.UpdateResolver("alice", "example.com", map[string]string{"p2p": "localhost:2020"}, nil, aliceID)
+		_, err = service.UpdateResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:2020"}, nil, aliceID)
 		require.NoError(t, err)
 
 		id, err := service.GetIdentity("", []byte("alice-pki"))
@@ -307,13 +311,13 @@ func TestUpdateResolver(t *testing.T) {
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver("alice", "example.com", map[string]string{"p2p": "localhost:1010"}, nil, aliceID)
+		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:1010"}, nil, aliceID)
 		require.NoError(t, err)
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver("bob", "example.com", map[string]string{"p2p": "localhost:1010"}, nil, bobID)
+		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:1010"}, nil, bobID)
 		require.NoError(t, err)
 
-		_, err = service.UpdateResolver("alice", "example.com", map[string]string{"p2p": "localhost:2020"}, nil, aliceID)
+		_, err = service.UpdateResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:2020"}, nil, aliceID)
 		require.NoError(t, err)
 
 		id, err := service.GetIdentity("localhost:1010", nil)
@@ -332,6 +336,7 @@ func TestUpdateResolver(t *testing.T) {
 		newID, err := service.UpdateResolver(
 			"charlie",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"charlie-alias"},
 			id,
@@ -375,6 +380,7 @@ func TestSetPublicKeyIDSynthesizer(t *testing.T) {
 		_, err = service.AddResolver(
 			"test",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
 			id,
@@ -514,6 +520,7 @@ func TestResolveIdentities(t *testing.T) {
 		_, err = service.AddResolver(
 			"alice",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
 			id,
@@ -535,9 +542,9 @@ func TestResolveIdentities(t *testing.T) {
 		aliceID := []byte("alice-id")
 		bobID := []byte("bob-id")
 
-		_, err = service.AddResolver("alice", "example.com", map[string]string{"p2p": "localhost:8080"}, nil, aliceID)
+		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:8080"}, nil, aliceID)
 		require.NoError(t, err)
-		_, err = service.AddResolver("bob", "example.com", map[string]string{"p2p": "localhost:8081"}, nil, bobID)
+		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:8081"}, nil, bobID)
 		require.NoError(t, err)
 
 		ids, err := service.ResolveIdentities("alice", "bob")
@@ -565,7 +572,7 @@ func TestResolveIdentities(t *testing.T) {
 		require.NoError(t, err)
 
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver("bob", "example.com", map[string]string{"p2p": "localhost:8081"}, nil, bobID)
+		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:8081"}, nil, bobID)
 		require.NoError(t, err)
 
 		_, err = service.ResolveIdentities("non-existent", "bob")
@@ -612,6 +619,7 @@ func TestResolveWithBinding(t *testing.T) {
 		_, err = service.AddResolver(
 			"alice",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
 			longTermID,
@@ -666,6 +674,7 @@ func TestConcurrency(t *testing.T) {
 				_, err := service.AddResolver(
 					name,
 					"example.com",
+					"",
 					map[string]string{"p2p": "localhost:8080"},
 					nil,
 					id,
@@ -689,6 +698,7 @@ func TestConcurrency(t *testing.T) {
 		_, err = service.AddResolver(
 			"test",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
 			id,
@@ -705,6 +715,7 @@ func TestConcurrency(t *testing.T) {
 				_, err := service.UpdateResolver(
 					"test",
 					"example.com",
+					"",
 					map[string]string{"p2p": "localhost:9000"},
 					nil,
 					id,
@@ -726,6 +737,7 @@ func TestConcurrency(t *testing.T) {
 		_, err = service.AddResolver(
 			"test",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
 			id,
@@ -756,6 +768,7 @@ func TestConcurrency(t *testing.T) {
 					_, err := service.UpdateResolver(
 						"test",
 						"example.com",
+						"",
 						map[string]string{"p2p": "localhost:9000"},
 						nil,
 						id,
@@ -802,6 +815,7 @@ func TestEdgeCases(t *testing.T) {
 		_, err = service.AddResolver(
 			"test",
 			"example.com",
+			"",
 			map[string]string{},
 			nil,
 			id,
@@ -823,6 +837,7 @@ func TestEdgeCases(t *testing.T) {
 		_, err = service.AddResolver(
 			"test",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			nil,
 			id,
@@ -844,6 +859,7 @@ func TestEdgeCases(t *testing.T) {
 		_, err = service.AddResolver(
 			"test",
 			"example.com",
+			"",
 			map[string]string{"p2p": "localhost:8080"},
 			[]string{"", "valid-alias", ""},
 			id,

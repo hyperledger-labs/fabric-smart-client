@@ -127,9 +127,9 @@ func TestService_CallerIsVerifiedPeerID(t *testing.T) {
 	es, err := endpoint.NewService(&endpointmock.BindingStore{})
 	require.NoError(t, err)
 	victimAddr := "127.0.0.1:20001"
-	_, err = es.AddResolver("victim", "org1", map[string]string{string(endpoint.P2PPort): victimAddr}, nil, []byte("victim_id"))
+	_, err = es.AddResolver("victim", "org1", "", map[string]string{string(endpoint.P2PPort): victimAddr}, nil, []byte("victim_id"))
 	require.NoError(t, err)
-	_, err = es.AddResolver("attacker", "org2", map[string]string{string(endpoint.P2PPort): "127.0.0.1:20002"}, nil, []byte("attacker_id"))
+	_, err = es.AddResolver("attacker", "org2", "", map[string]string{string(endpoint.P2PPort): "127.0.0.1:20002"}, nil, []byte("attacker_id"))
 	require.NoError(t, err)
 
 	vm := &viewManagerMock{HandleResponderCalled: make(chan struct{}, 10)}

@@ -64,9 +64,13 @@ func (m *mockIdentityService) DefaultIdentity() view.Identity {
 
 type mockBackend struct {
 	addResolverFn func(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error)
+	organizations map[string]string
 }
 
-func (m *mockBackend) AddResolver(name, domain string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error) {
+func (m *mockBackend) AddResolver(name, domain, organization string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error) {
+	if m.organizations != nil {
+		m.organizations[name] = organization
+	}
 	if m.addResolverFn != nil {
 		return m.addResolverFn(name, domain, addresses, aliases, id)
 	}
@@ -375,7 +379,7 @@ func TestLoadResolvers_Success(t *testing.T) {
 		assert.Equal(t, "127.0.0.1:9001", addedAddresses[string(viewendpoint.ViewPort)])
 	})
 
-	t.Run("with extra resolvers and aliases", func(t *testing.T) {
+	t.Run("with extra resolvers, organization and aliases", func(t *testing.T) {
 		t.Parallel()
 		ca, err := tlsgen.NewCA()
 		require.NoError(t, err)
@@ -400,9 +404,10 @@ func TestLoadResolvers_Success(t *testing.T) {
 				target := val.(*[]*entry)
 				*target = []*entry{
 					{
-						Name:     "peer1",
-						Domain:   "example.com",
-						Identity: Identity{Path: "relative/cert.crt"},
+						Name:         "peer1",
+						Domain:       "example.com",
+						Organization: "org1",
+						Identity:     Identity{Path: "relative/cert.crt"},
 						Addresses: map[string]string{
 							"ViewPort": "127.0.0.1:9002",
 						},
@@ -421,11 +426,13 @@ func TestLoadResolvers_Success(t *testing.T) {
 				}
 				return id, nil
 			},
+			organizations: map[string]string{},
 		}
 		loader, err := NewResolversLoader(cfg, backend, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
 		require.NoError(t, loader.LoadResolvers())
 		assert.Equal(t, []string{"alias1", "alias2"}, aliases)
+		assert.Equal(t, map[string]string{"node1": "", "peer1": "org1"}, backend.organizations)
 	})
 }
 

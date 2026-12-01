@@ -181,6 +181,7 @@ fsc:
     resolvers: {{ range Resolvers }}
     - name: {{ .Name }}
       domain: {{ .Domain }}
+      organization: {{ .Organization }}
       identity:
         path: {{ .Identity.Path }}
       addresses: {{ range $key, $value := .Addresses }}

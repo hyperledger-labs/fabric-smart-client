@@ -67,6 +67,7 @@ func TestGetIdentity(t *testing.T) {
 	_, err = service.AddResolver(
 		"alice",
 		"fsc.domain",
+		"",
 		map[string]string{string(endpoint.P2PPort): "localhost:1010"},
 		[]string{"apple", "strawberry"},
 		[]byte("alice_id"),
@@ -79,6 +80,7 @@ func TestGetIdentity(t *testing.T) {
 	_, err = service.AddResolver(
 		"alice",
 		"fabric.domain",
+		"",
 		map[string]string{string(endpoint.P2PPort): "localhost:1010"},
 		[]string{"apricot"},
 		[]byte("alice_id2"),
@@ -164,6 +166,7 @@ func TestGetIdentity(t *testing.T) {
 		_, err = service.AddResolver(
 			"alice",
 			"fsc.domain",
+			"",
 			map[string]string{string(endpoint.P2PPort): "localhost:1010"},
 			[]string{"apple", "strawberry"},
 			[]byte("alice_id"),
@@ -185,9 +188,9 @@ func TestGetIdentity_EmptyLabelResolvesByPKID(t *testing.T) {
 	service, err := endpoint.NewService(&mock.BindingStore{})
 	require.NoError(t, err)
 
-	_, err = service.AddResolver("", "org1", nil, nil, []byte("unnamed_id"))
+	_, err = service.AddResolver("", "org1", "", nil, nil, []byte("unnamed_id"))
 	require.NoError(t, err)
-	_, err = service.AddResolver("bob", "org2", nil, nil, []byte("bob_id"))
+	_, err = service.AddResolver("bob", "org2", "", nil, nil, []byte("bob_id"))
 	require.NoError(t, err)
 
 	id, err := service.GetIdentity("", []byte("bob_id"))
@@ -206,9 +209,9 @@ func TestGetIdentity_PKIDWinsOverLabel(t *testing.T) {
 	require.NoError(t, err)
 
 	victimAddr := "127.0.0.1:20001"
-	_, err = service.AddResolver("victim", "org1", map[string]string{"P2P": victimAddr}, nil, []byte("victim_id"))
+	_, err = service.AddResolver("victim", "org1", "", map[string]string{"P2P": victimAddr}, nil, []byte("victim_id"))
 	require.NoError(t, err)
-	_, err = service.AddResolver("attacker", "org2", map[string]string{"P2P": "127.0.0.1:20002"}, nil, []byte("attacker_id"))
+	_, err = service.AddResolver("attacker", "org2", "", map[string]string{"P2P": "127.0.0.1:20002"}, nil, []byte("attacker_id"))
 	require.NoError(t, err)
 
 	for _, label := range []string{victimAddr, "victim", "127.0.0.1:54321"} {
@@ -233,7 +236,7 @@ func TestUnnamedResolver_NotIndexedUnderEmptyKey(t *testing.T) {
 	service, err := endpoint.NewService(&mock.BindingStore{})
 	require.NoError(t, err)
 
-	_, err = service.AddResolver("", "org1", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, []byte("unnamed_id"))
+	_, err = service.AddResolver("", "org1", "", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, []byte("unnamed_id"))
 	require.NoError(t, err)
 
 	for _, label := range []string{"", ".org1"} {
@@ -261,9 +264,9 @@ func TestAddResolver_UnnamedResolversAreNotBound(t *testing.T) {
 	service, err := endpoint.NewService(bindingStore)
 	require.NoError(t, err)
 
-	_, err = service.AddResolver("", "org1", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, []byte("first_id"))
+	_, err = service.AddResolver("", "org1", "", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, []byte("first_id"))
 	require.NoError(t, err)
-	existing, err := service.AddResolver("", "org2", map[string]string{string(endpoint.P2PPort): "localhost:2020"}, nil, []byte("second_id"))
+	existing, err := service.AddResolver("", "org2", "", map[string]string{string(endpoint.P2PPort): "localhost:2020"}, nil, []byte("second_id"))
 	require.NoError(t, err)
 	require.Nil(t, existing)
 	require.Zero(t, bindingStore.PutBindingsCallCount())
@@ -286,9 +289,9 @@ func TestUpdateResolver_EmptyNameAddsResolver(t *testing.T) {
 	service, err := endpoint.NewService(&mock.BindingStore{})
 	require.NoError(t, err)
 
-	_, err = service.AddResolver("", "org1", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, []byte("first_id"))
+	_, err = service.AddResolver("", "org1", "", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, []byte("first_id"))
 	require.NoError(t, err)
-	_, err = service.UpdateResolver("", "org2", map[string]string{string(endpoint.P2PPort): "localhost:2020"}, nil, []byte("second_id"))
+	_, err = service.UpdateResolver("", "org2", "", map[string]string{string(endpoint.P2PPort): "localhost:2020"}, nil, []byte("second_id"))
 	require.NoError(t, err)
 
 	resolvers := service.Resolvers()
@@ -308,7 +311,7 @@ func TestResolversRacesWithPkiResolve(t *testing.T) {
 
 	// no extractor yet, so AddResolver leaves the PKI empty and Resolve computes it later
 	aliceID := view.Identity("alice_id")
-	_, err = service.AddResolver("alice", "org1", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, aliceID)
+	_, err = service.AddResolver("alice", "org1", "", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, aliceID)
 	require.NoError(t, err)
 	extractor := &mock.PublicKeyExtractor{}
 	extractor.ExtractPublicKeyReturns([]byte("alice_pk"), nil)
@@ -333,21 +336,21 @@ func TestAddResolver_RejectsUnknownAddressKey(t *testing.T) {
 	service, err := endpoint.NewService(&mock.BindingStore{})
 	require.NoError(t, err)
 
-	_, err = service.AddResolver("bob", "org1", map[string]string{"P2PAdress": "localhost:1010"}, nil, []byte("bob_id"))
+	_, err = service.AddResolver("bob", "org1", "", map[string]string{"P2PAdress": "localhost:1010"}, nil, []byte("bob_id"))
 	require.ErrorContains(t, err, "failed adding resolver [bob]: unknown address key [P2PAdress]")
 	require.Empty(t, service.Resolvers())
 
-	_, err = service.AddResolver("bob", "org1", map[string]string{"P2P": "localhost:1010", "p2p": "localhost:2020"}, nil, []byte("bob_id"))
+	_, err = service.AddResolver("bob", "org1", "", map[string]string{"P2P": "localhost:1010", "p2p": "localhost:2020"}, nil, []byte("bob_id"))
 	require.ErrorContains(t, err, "failed adding resolver [bob]: duplicate address key")
 	require.Empty(t, service.Resolvers())
 
-	_, err = service.AddResolver("bob", "org1", map[string]string{"p2p": "localhost:1010"}, nil, []byte("bob_id"))
+	_, err = service.AddResolver("bob", "org1", "", map[string]string{"p2p": "localhost:1010"}, nil, []byte("bob_id"))
 	require.NoError(t, err)
 	_, ports, _, err := service.Resolve(t.Context(), []byte("bob_id"))
 	require.NoError(t, err)
 	require.Equal(t, map[endpoint.PortName]string{endpoint.P2PPort: "localhost:1010"}, ports)
 
-	_, err = service.UpdateResolver("bob", "", map[string]string{"P2PAdress": "localhost:2020"}, nil, nil)
+	_, err = service.UpdateResolver("bob", "", "", map[string]string{"P2PAdress": "localhost:2020"}, nil, nil)
 	require.ErrorContains(t, err, "failed updating resolver [bob]: unknown address key [P2PAdress]")
 	_, ports, _, err = service.Resolve(t.Context(), []byte("bob_id"))
 	require.NoError(t, err)
@@ -401,7 +404,7 @@ func newBindingTestService(t *testing.T) (*endpoint.Service, driver.BindingStore
 	svc.SetRejections(security.NewRejections(p))
 
 	for _, name := range []string{"alice", "bob"} {
-		_, err = svc.AddResolver(name, "org1", map[string]string{string(endpoint.P2PPort): name + ":1"}, nil, view.Identity(name))
+		_, err = svc.AddResolver(name, "org1", "", map[string]string{string(endpoint.P2PPort): name + ":1"}, nil, view.Identity(name))
 		require.NoError(t, err)
 	}
 	return svc, store, p
@@ -494,7 +497,7 @@ func TestAddResolver_ConcurrentSameNameDoesNotDeadlock(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Go(func() {
-			_, err := svc.AddResolver("node", "org1", nil, nil, view.Identity(fmt.Sprintf("node-id-%d", i)))
+			_, err := svc.AddResolver("node", "org1", "", nil, nil, view.Identity(fmt.Sprintf("node-id-%d", i)))
 			assert.NoError(t, err)
 		})
 	}
@@ -561,4 +564,27 @@ func TestBindProven_DoesNotFollowPlantedRedirect(t *testing.T) {
 	lt, err := store.GetLongTerm(t.Context(), x)
 	require.NoError(t, err)
 	require.Equal(t, alice, lt)
+}
+
+// A resolver keeps the organization it was added with; a resolver added under the same
+// name and an update leave it unchanged.
+func TestAddResolver_Organization(t *testing.T) {
+	t.Parallel()
+	service, err := endpoint.NewService(&mock.BindingStore{})
+	require.NoError(t, err)
+
+	_, err = service.AddResolver("alice", "org1.example.com", "org1", nil, nil, []byte("alice_id"))
+	require.NoError(t, err)
+	_, err = service.AddResolver("bob", "example.com", "", nil, nil, []byte("bob_id"))
+	require.NoError(t, err)
+	_, err = service.AddResolver("alice", "", "org2", nil, nil, []byte("alice_fabric_id"))
+	require.NoError(t, err)
+	_, err = service.UpdateResolver("alice", "", "org3", map[string]string{string(endpoint.P2PPort): "localhost:1010"}, nil, nil)
+	require.NoError(t, err)
+
+	for id, want := range map[string]string{"alice_id": "org1", "alice_fabric_id": "org1", "bob_id": ""} {
+		r, err := service.GetResolver(t.Context(), view.Identity(id))
+		require.NoError(t, err)
+		assert.Equal(t, want, r.Organization, id)
+	}
 }

@@ -555,11 +555,13 @@ fsc:
 
   # ------------------- FSC Node endpoint resolvers -------------------------
   # The endpoint section tells how to reach other FSC node in the network.
-  # Each entry needs a name and an identity; domain, addresses and aliases are optional.
+  # Each entry needs a name and an identity; domain, organization, addresses and aliases are
+  # optional. A view reads the organization of a session's Caller from the Organization of the
+  # resolver endpoint.Service.GetResolver returns, which is empty if the entry has none.
   # The node fails to start if an entry has no name or no identity.path, or if an address key is not
   # one of Listen, View or P2P (case-insensitive).
   # An entry that reuses the name of an earlier entry, such as a replica of the same node, does not get
-  # its own addresses: its identity resolves to the earlier entry. These associations and the aliases
+  # its own addresses or organization: its identity resolves to the earlier entry. These associations and the aliases
   # are rebuilt from this section on every start and never stored, so a rotated certificate takes
   # effect when the node restarts.
   # A replicated node is therefore reached at one P2P address, that of a TCP load balancer in front of
@@ -573,6 +575,8 @@ fsc:
     - name: fscNodeA
       # domain can be used to distinguish nodes if name isn't unique
       domain:
+      # organization is the organization this node belongs to (optional)
+      organization:
       # the public identity of this node. With websocket P2P this must be the node's fsc.identity
       # certificate: the node's peer ID is derived from it, and a websocket client accepts the
       # node's TLS server certificate only if it carries the same public key.
@@ -586,6 +590,7 @@ fsc:
     # a node this node opens sessions to needs a P2P address
     - name: fscNodeB
       domain:
+      organization: org2
       identity:
         path: /path/to/fscNodeB-cert.pem
       addresses:

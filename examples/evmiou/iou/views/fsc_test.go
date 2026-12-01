@@ -22,9 +22,9 @@ func TestCheckLenderID(t *testing.T) {
 	ep, err := endpoint.NewService(&mock.BindingStore{})
 	require.NoError(t, err)
 	borrowerID, lenderID := view.Identity("borrower_id"), view.Identity("lender_id")
-	_, err = ep.AddResolver("borrower", "", nil, nil, borrowerID)
+	_, err = ep.AddResolver("borrower", "", "", nil, nil, borrowerID)
 	require.NoError(t, err)
-	_, err = ep.AddResolver("lender", "", nil, nil, lenderID)
+	_, err = ep.AddResolver("lender", "", "", nil, nil, lenderID)
 	require.NoError(t, err)
 
 	require.NoError(t, checkLenderID(t.Context(), ep, borrowerID, lenderID))
