@@ -454,6 +454,32 @@ func TestProvider_DeserializeRefusesOtherMSPID(t *testing.T) { //nolint:parallel
 	require.Error(t, err)
 }
 
+// An identity whose credential revocation information was signed by another
+// revocation key than the one in the MSP configuration does not verify.
+func TestProvider_RejectsOtherRevocationKey(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
+	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
+	require.NoError(t, err)
+	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
+	require.NoError(t, err)
+	other, err := fabricmsp.GetLocalMspConfigWithType("./testdata/sameissuer/idemix", nil, "idemix", "idemix")
+	require.NoError(t, err)
+
+	conf, otherConf := &idemixconfig.IdemixMSPConfig{}, &idemixconfig.IdemixMSPConfig{}
+	require.NoError(t, proto.UnmarshalV1(config.Config, conf))
+	require.NoError(t, proto.UnmarshalV1(other.Config, otherConf))
+	require.NotEqual(t, conf.RevocationPk, otherConf.RevocationPk)
+	conf.RevocationPk = otherConf.RevocationPk
+	config.Config, err = proto.MarshalV1(conf)
+	require.NoError(t, err)
+
+	p, err := idemix.NewProviderWithAnyPolicy(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
+	require.NoError(t, err)
+	id, _, err := p.Identity(nil)
+	require.NoError(t, err)
+	_, err = p.DeserializeVerifier(id)
+	require.ErrorContains(t, err, "revocation epoch public key: epochPKSig invalid")
+}
+
 func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
 	require.NoError(t, err)

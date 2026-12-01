@@ -56,8 +56,11 @@ func ReadFile(file string) ([]byte, error) {
 	return fileCont, nil
 }
 
+// GetLocalMspConfigWithType returns the configuration of the idemix MSP id
+// stored in dir. It reads dir in the layout idemixgen writes and, if that
+// fails, in the layout Fabric CA writes (see [GetFabricCAIdemixMspConfig]).
 func GetLocalMspConfigWithType(dir, id string) (*m.MSPConfig, error) {
-	mspConfig, err := im.GetIdemixMspConfigWithType(dir, id, im.IDEMIX)
+	mspConfig, err := im.GetIdemixMspConfig(dir, id)
 	if err != nil {
 		// load it using the fabric-ca format
 		mspConfig2, err2 := GetFabricCAIdemixMspConfig(dir, id)

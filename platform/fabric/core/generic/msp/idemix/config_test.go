@@ -11,9 +11,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/IBM/idemix/msp/config"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/idemix"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp"
 )
 
 func TestConfigFileErrors(t *testing.T) {
@@ -63,6 +66,31 @@ func TestConfigFileErrors(t *testing.T) {
 	conf, err := idemix.GetFabricCAIdemixMspConfig(dirNoSigner, "test-ca")
 	require.NoError(t, err)
 	require.NotNil(t, conf)
+}
+
+func TestGetLocalMspConfigWithType(t *testing.T) {
+	t.Parallel()
+
+	for layout, dir := range map[string]string{
+		"idemixgen": "./testdata/idemix",
+		"FabricCA":  "./testdata/charlie.ExtraId2",
+	} {
+		t.Run(layout, func(t *testing.T) {
+			t.Parallel()
+
+			conf, err := idemix.GetLocalMspConfigWithType(dir, "my-idemix")
+			require.NoError(t, err)
+			require.Equal(t, int32(msp.IDEMIX), conf.Type)
+
+			idemixConf := &config.IdemixMSPConfig{}
+			require.NoError(t, proto.UnmarshalV1(conf.Config, idemixConf))
+			require.Equal(t, "my-idemix", idemixConf.Name)
+			require.NotEmpty(t, idemixConf.Ipk)
+			require.NotEmpty(t, idemixConf.RevocationPk)
+			require.NotNil(t, idemixConf.Signer)
+			require.NotEmpty(t, idemixConf.Signer.Cred)
+		})
+	}
 }
 
 // keyDir returns a directory holding placeholder issuer and revocation public key files.
