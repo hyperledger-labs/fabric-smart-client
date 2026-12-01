@@ -343,7 +343,7 @@ func readSwap(tx *state.Transaction) (*swap, error) {
 		}
 	}
 	listing := &states.Listing{}
-	if err := inputByKey(tx, listingKey, listing); err != nil {
+	if err := tx.GetInputByID(listingKey, listing); err != nil {
 		return nil, err
 	}
 	want := []string{listingKey, listing.LotID, states.BalanceID(sw.buyer), states.BalanceID(sw.seller)}
@@ -358,13 +358,13 @@ func readSwap(tx *state.Transaction) (*swap, error) {
 	b := SwapStates{Listing: listing, Lot: &states.Lot{}, Buyer: &states.Balance{}, Seller: &states.Balance{}}
 	a := SwapStates{Listing: &states.Listing{}, Lot: &states.Lot{}, Buyer: &states.Balance{}, Seller: &states.Balance{}}
 	if err := errors.Join(
-		inputByKey(tx, want[1], b.Lot),
-		inputByKey(tx, want[2], b.Buyer),
-		inputByKey(tx, want[3], b.Seller),
-		outputByKey(tx, want[0], a.Listing),
-		outputByKey(tx, want[1], a.Lot),
-		outputByKey(tx, want[2], a.Buyer),
-		outputByKey(tx, want[3], a.Seller),
+		tx.GetInputByID(want[1], b.Lot),
+		tx.GetInputByID(want[2], b.Buyer),
+		tx.GetInputByID(want[3], b.Seller),
+		tx.GetOutputByID(want[0], a.Listing),
+		tx.GetOutputByID(want[1], a.Lot),
+		tx.GetOutputByID(want[2], a.Buyer),
+		tx.GetOutputByID(want[3], a.Seller),
 	); err != nil {
 		return nil, err
 	}

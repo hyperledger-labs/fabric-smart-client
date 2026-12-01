@@ -261,6 +261,11 @@ func (n *Namespace) AddOutput(st any, opts ...AddOutputOption) error {
 // GetOutputAt populates the passed state with the content of the output in the passed position.
 // For an output written with [WithHashHiding], it returns an error if the preimage in the
 // transaction's transient data does not hash to the digest the transaction writes.
+//
+// Positions follow the order of the transaction's read-write set. Only the node
+// that built the transaction sees the order in which the states were added; a
+// node that receives it rebuilds the read-write set from its wire form, which
+// orders the keys its own way. Use GetOutputByID to find a given state.
 func (n *Namespace) GetOutputAt(index int, state any) error {
 	rwSet, err := n.tx.RWSet()
 	if err != nil {
@@ -299,6 +304,11 @@ func (n *Namespace) GetOutputAt(index int, state any) error {
 // The content of the input is loaded from the vault. For a state written with [WithHashHiding],
 // the vault holds a digest and the preimage comes from the transaction's transient data;
 // GetInputAt returns an error if the preimage does not hash to the digest.
+//
+// Positions follow the order of the transaction's read-write set. Only the node
+// that built the transaction sees the order in which the states were added; a
+// node that receives it rebuilds the read-write set from its wire form, which
+// orders the keys its own way. Use GetInputByID to find a given state.
 func (n *Namespace) GetInputAt(index int, state any) error {
 	rwSet, err := n.tx.RWSet()
 	if err != nil {
@@ -348,6 +358,44 @@ func (n *Namespace) GetInputAt(index int, state any) error {
 	}
 
 	return nil
+}
+
+// GetInputByID populates the passed state with the content of the input under
+// the key id, decoded like GetInputAt. Unlike a position, the key names the same
+// state on every node. It returns an error if the transaction
+// does not read id.
+func (n *Namespace) GetInputByID(id string, state any) error {
+	inputs, err := n.Inputs()
+	if err != nil {
+		return err
+	}
+	for _, in := range inputs.inputs {
+		if in.key == ID(id) {
+			return in.State(state)
+		}
+	}
+	return errors.Errorf("transaction does not read [%s:%s]", n.namespace(), id)
+}
+
+// GetOutputByID populates the passed state with the content the transaction
+// writes under the key id. Unlike a position, the key names the same state on
+// every node. It returns an error if the transaction does not write id or
+// deletes it.
+func (n *Namespace) GetOutputByID(id string, state any) error {
+	outputs, err := n.Outputs()
+	if err != nil {
+		return err
+	}
+	for _, out := range outputs.outputs {
+		if out.key != ID(id) {
+			continue
+		}
+		if out.delete {
+			return errors.Errorf("transaction deletes [%s:%s]", n.namespace(), id)
+		}
+		return out.State(state)
+	}
+	return errors.Errorf("transaction does not write [%s:%s]", n.namespace(), id)
 }
 
 func (n *Namespace) Delete(state any) error {
@@ -416,7 +464,8 @@ func (n *Namespace) Commands() (*commandStream, error) {
 	}, nil
 }
 
-// Outputs returns a stream containing the outputs in this namespace.
+// Outputs returns a stream containing the outputs in this namespace, in the
+// order of GetOutputAt.
 // It returns an error if the transaction's RWSet cannot be obtained or one of
 // its writes cannot be read.
 func (n *Namespace) Outputs() (*outputStream, error) {
@@ -442,7 +491,8 @@ func (n *Namespace) Outputs() (*outputStream, error) {
 	return &outputStream{namespace: n, outputs: outputs}, nil
 }
 
-// Inputs returns a stream containing the inputs in this namespace.
+// Inputs returns a stream containing the inputs in this namespace, in the
+// order of GetInputAt.
 // It returns an error if the transaction's RWSet cannot be obtained or one of
 // its read keys cannot be read.
 func (n *Namespace) Inputs() (*inputStream, error) {

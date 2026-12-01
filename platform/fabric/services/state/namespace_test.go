@@ -213,11 +213,12 @@ func TestNamespaceAddOutputInputDelete(t *testing.T) {
 	require.Equal(t, house.Valuation, byID.Valuation)
 	require.True(t, byID.Owner.Equal(house.Owner))
 
+	// Deleting replaces the write of the same key.
 	require.NoError(t, tx.Delete(house))
-	require.Equal(t, 2, numOutputs(t, tx))
+	require.Equal(t, 1, numOutputs(t, tx))
 	outs, err := tx.Outputs()
 	require.NoError(t, err)
-	require.True(t, outs.At(1).IsDelete())
+	require.True(t, outs.At(0).IsDelete())
 }
 
 func TestNamespaceHashHidingAndFieldMapping(t *testing.T) {
@@ -479,4 +480,75 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 		err = in.VerifyCertification()
 		require.Error(t, err)
 	})
+}
+
+// newHousesTx returns a transaction that updates the houses, adding them to its
+// read-write set in the given order. Each input is the house with its address
+// prefixed by "old ", each output the house itself.
+func newHousesTx(t *testing.T, houses ...*House) *Transaction {
+	t.Helper()
+	tx, rwset, _ := newTestStateTransaction("assetns")
+	for _, h := range houses {
+		committed, err := json.Marshal(&House{Address: "old " + h.Address, LinearID: h.LinearID})
+		require.NoError(t, err)
+		require.NoError(t, rwset.SetState("assetns", h.LinearID, committed))
+		require.NoError(t, rwset.AddReadAt("assetns", h.LinearID, nil))
+		require.NoError(t, tx.AddOutput(h))
+	}
+	return tx
+}
+
+func TestNamespaceGetByID(t *testing.T) {
+	t.Parallel()
+
+	a := &House{Address: "A", LinearID: "a"}
+	b := &House{Address: "B", LinearID: "b"}
+
+	t.Run("hit", func(t *testing.T) {
+		t.Parallel()
+		tx := newHousesTx(t, a, b)
+		var in, out House
+		require.NoError(t, tx.GetInputByID("b", &in))
+		require.Equal(t, "old B", in.Address)
+		require.NoError(t, tx.GetOutputByID("b", &out))
+		require.Equal(t, "B", out.Address)
+	})
+
+	t.Run("miss", func(t *testing.T) {
+		t.Parallel()
+		tx := newHousesTx(t, a)
+		require.EqualError(t, tx.GetInputByID("b", &House{}), "transaction does not read [assetns:b]")
+		require.EqualError(t, tx.GetOutputByID("b", &House{}), "transaction does not write [assetns:b]")
+	})
+
+	t.Run("deleted output", func(t *testing.T) {
+		t.Parallel()
+		tx := newHousesTx(t, a)
+		require.NoError(t, tx.Delete(a))
+		require.EqualError(t, tx.GetOutputByID("a", &House{}), "transaction deletes [assetns:a]")
+	})
+}
+
+// A node that rebuilds a transaction from its wire form can hold the same
+// entries in another order: lookups by key agree, lookups by position do not.
+func TestNamespaceGetByIDIgnoresOrder(t *testing.T) {
+	t.Parallel()
+
+	a := &House{Address: "A", LinearID: "a"}
+	b := &House{Address: "B", LinearID: "b"}
+	built := newHousesTx(t, a, b)
+	received := newHousesTx(t, b, a)
+
+	for _, tx := range []*Transaction{built, received} {
+		var in, out House
+		require.NoError(t, tx.GetInputByID("a", &in))
+		require.NoError(t, tx.GetOutputByID("a", &out))
+		require.Equal(t, "old A", in.Address)
+		require.Equal(t, "A", out.Address)
+	}
+
+	var builtFirst, receivedFirst House
+	require.NoError(t, built.GetInputAt(0, &builtFirst))
+	require.NoError(t, received.GetInputAt(0, &receivedFirst))
+	require.NotEqual(t, builtFirst.Address, receivedFirst.Address)
 }

@@ -198,37 +198,6 @@ func changesOf(tx *state.Transaction) (*changes, error) {
 	return c, nil
 }
 
-// inputByKey decodes the input under key: the state as committed on the
-// ledger. A read-write set keeps its keys sorted, so find inputs by key, not
-// by the order they were added in.
-func inputByKey(tx *state.Transaction, key string, st any) error {
-	inputs, err := tx.Inputs()
-	if err != nil {
-		return errors.Wrap(err, "failed reading the inputs")
-	}
-	for i := range inputs.Count() {
-		if string(inputs.At(i).ID()) == key {
-			return inputs.At(i).State(st)
-		}
-	}
-	return errors.Errorf("transaction does not read [%s]", key)
-}
-
-// outputByKey decodes the state the transaction writes under key.
-func outputByKey(tx *state.Transaction, key string, st any) error {
-	outputs, err := tx.Outputs()
-	if err != nil {
-		return errors.Wrap(err, "failed reading the outputs")
-	}
-	written := outputs.Written()
-	for i := range written.Count() {
-		if string(written.At(i).ID()) == key {
-			return written.At(i).State(st)
-		}
-	}
-	return errors.Errorf("transaction does not write [%s]", key)
-}
-
 // roleOf reads producer's role from the registry in the market's own vault,
 // never from the transaction.
 func roleOf(viewCtx view.Context, producer view.Identity) (states.Role, error) {
