@@ -173,7 +173,9 @@ jobs:
           restore-keys: ${{ steps.go-cache.outputs.prefix }}
 
       - name: Install ginkgo
-        run: cd tools && go install github.com/onsi/ginkgo/v2/ginkgo
+        # go build, not go install: Scorecard counts a go install without @version as
+        # unpinned, and tools/go.sum pins the version.
+        run: go -C tools build -o "$(go env GOPATH)/bin/" github.com/onsi/ginkgo/v2/ginkgo
 
       - name: Find the example's network
         # An example's target does not name its network; the Makefile does.

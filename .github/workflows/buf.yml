@@ -34,6 +34,8 @@ jobs:
           go-version-file: "go.mod"
           cache-dependency-path: "**/*.sum"
       - name: Install buf
-        run: cd tools && go install github.com/bufbuild/buf/cmd/buf
+        # go build, not go install: Scorecard counts a go install without @version as
+        # unpinned, and tools/go.sum pins the version.
+        run: go -C tools build -o "$(go env GOPATH)/bin/" github.com/bufbuild/buf/cmd/buf
       - name: buf breaking
         run: make buf-breaking
