@@ -693,12 +693,12 @@ fabric:
 // service registry, which it invokes with a function of the registry and the service.
 type registerRecorder struct {
 	commondig.Container
-	registered []string
+	registered []reflect.Type
 }
 
 func (r *registerRecorder) Invoke(f any, opts ...dig.InvokeOption) error {
 	if ft := reflect.TypeOf(f); ft.NumIn() == 2 && ft.In(0) == reflect.TypeFor[services.Registry]() {
-		r.registered = append(r.registered, ft.In(1).String())
+		r.registered = append(r.registered, ft.In(1))
 	}
 	return r.Container.Invoke(f, opts...)
 }
@@ -709,22 +709,5 @@ func TestInstall_RegistersVaultService(t *testing.T) {
 	t.Parallel()
 	c := &registerRecorder{Container: sdk.NewContainer(dig.DryRun(true))}
 	require.NoError(t, sdk.DryRunWiringWithContainer(NewFrom, c, sdk.WithBool("fabric.enabled", true)))
-	require.Contains(t, c.registered, reflect.TypeFor[state.VaultService]().String())
+	require.Contains(t, c.registered, reflect.TypeFor[state.VaultService]())
 }
-
-// TestGetVaultService_RegisteredTwice checks that an application SDK that still registers the
-// vault service, as one written for an older release does, leaves the lookup unchanged: the
-// registry keeps both entries and returns the first.
-func TestGetVaultService_RegisteredTwice(t *testing.T) {
-	t.Parallel()
-	registry := view.NewServiceProvider()
-	vs := &stubVaultService{}
-	require.NoError(t, registry.RegisterService(vs))
-	require.NoError(t, registry.RegisterService(vs))
-
-	got, err := state.GetVaultService(registry)
-	require.NoError(t, err)
-	require.Same(t, vs, got)
-}
-
-type stubVaultService struct{ state.VaultService }

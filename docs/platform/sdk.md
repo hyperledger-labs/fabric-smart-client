@@ -62,7 +62,7 @@ This project provides the following SDKs as a base:
   - Finality handlers
   - Identity providers
   - Endorser transaction handling
-  - Vault, which views get with `state.GetVaultService`
+  - Vault, which views get with `state.GetVault` or `state.GetVaultForChannel`
 
 ## Developing new SDKs
 
@@ -81,7 +81,7 @@ Hence, by defining a new SDK, we achieve the following goals:
   available to the views
 
 A general structure for a new SDK, based on
-`integration/fabric/common/iou/sdk.go`, is:
+`integration/fabric/runtimeconfig/sdk.go`, is:
 
 ```go
 package myapp
