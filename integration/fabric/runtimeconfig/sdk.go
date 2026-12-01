@@ -12,7 +12,6 @@ import (
 	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
@@ -30,7 +29,6 @@ func (p *SDK) Install() error {
 	}
 
 	return errors.Join(
-		digutils.Register[state.VaultService](p.Container()),
 		// The injection view needs the concrete *core.FSNProvider (to call AddNetwork), not just
 		// the driver.FabricNetworkServiceProvider interface it's registered as in the Fabric SDK.
 		digutils.Register[*core.FSNProvider](p.Container()),

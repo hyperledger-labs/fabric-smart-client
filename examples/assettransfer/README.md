@@ -206,10 +206,10 @@ through the same `addViewNodes`. It deploys no chaincode, since Chaguar runs
 none. On Fabric the namespace comes with the state-query chaincode, which also
 answers the certification queries. On Chaguar the namespace is created with its
 policy alone, and certification trusts the committed value the committer
-returns (`state.TrustedReadCertifier`). The SDK differs too: `FabricXSDK` in
-[`sdk.go`](sdk.go) wraps the fabricx SDK (fabricx is FSC's platform for
-Chaguar), which registers that certifier, and adds the state vault;
-`FabricSDK` wraps the Fabric SDK.
+returns (`state.TrustedReadCertifier`). The SDK differs too: the Chaguar
+nodes run the fabricx SDK (fabricx is FSC's platform for Chaguar), which
+registers that certifier, while `FabricSDK` in [`sdk.go`](sdk.go) wraps the
+Fabric SDK.
 
 A Chaguar node reads state from the committer, which returns only the committed
 value: a hash, for hash-hidden states. So each node stores the preimages of the
