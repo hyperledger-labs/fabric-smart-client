@@ -98,31 +98,48 @@ contract with the approver, which picks its checks by that name.
 
 The issuer runs `IssueView` ([`views/issue.go`](views/issue.go)). It asks
 alice's node for an identity to own the asset, adds an `issue` command signed
-by itself and by that identity, and adds the asset as output. The field
-`PrivateProperties` carries the tag `state:"hash"`, so the ledger stores only
-its hash; the parties receive the value with the transaction.
+by itself and by that identity, reads the asset's key, and adds the asset as
+output. The field `PrivateProperties` carries the tag `state:"hash"`, so the
+ledger stores only its hash; the parties receive the value with the
+transaction.
+
+The read keeps an issue from replacing an asset. A read records the key's
+version in the transaction, or no version if the key does not exist, and Fabric
+and Chaguar both reject a transaction whose reads no longer match the ledger
+when it commits. The approver refuses an issue unless it stores the asset under
+the key of its ID and reads that key at no version. If the issuer's vault
+already holds the ID, the approver refuses a second issue of it. Otherwise the
+ledger rejects the second issue when it commits, as it does with the later of
+two issues of a new ID in flight at once.
 
 The issuer then collects three signatures. alice's node runs `AcceptAssetView`
 ([`views/accept.go`](views/accept.go)), which checks that the transaction
 issues one asset owned by her. The approver runs `ApproverView`
 ([`views/approver.go`](views/approver.go)), which checks that the command
-creates one asset with no inputs, that two different identities signed it, and
-that the new owner is one of them.
+creates one asset under a key it reads as absent, that two different
+identities signed it, and that the new owner is one of them.
 
 ### Agree to sell
 
-alice runs `AgreeToSellView` ([`views/agree.go`](views/agree.go)). It loads the
-asset from her vault to find its owner, adds an `agreeToSell` command signed by
-that owner, and writes the agreement with `state.WithHashHiding()`: the ledger
-stores a hash of the whole agreement, price included. The approver checks that
-the transaction creates one agreement under the sell prefix, signed by its
-owner.
+alice runs `AgreeToSellView` ([`views/agree.go`](views/agree.go)). It reads
+the asset's key, adds an `agreeToSell` command signed by her own identity, and
+writes the agreement with `state.WithHashHiding()`: the ledger stores a hash of
+the whole agreement, price included. The approver checks that the transaction
+creates one agreement under the key of its asset, signed by its owner, and that
+the owner owns the asset. alice builds the transaction, so the approver does not
+take the asset's owner from it: it reads the asset from its own vault, and
+requires the transaction to read the asset at the version it found there. If
+the asset changes hands before the agreement commits, the ledger rejects the
+agreement. While the approver's vault lags behind the seller's, the approver
+refuses the agreement, and the seller tries again. The owner may replace her
+agreement, to change the price; nobody else can.
 
 ### Agree to buy
 
 bob runs `AgreeToBuyView` in the same file. He signs an `agreeToBuy` command
-with his own identity and writes his agreement hash-hidden; the approver
-applies the same checks.
+with his own identity and writes his agreement hash-hidden. The approver checks
+the shape and the signature, as for an agreement to sell; anyone may agree to
+buy.
 
 ### Transfer
 
@@ -206,10 +223,10 @@ properties from that store.
   node, does not look at the asset's fields, and leaves the price match to the
   buyer and the seller. A real approver would know who may issue and would
   check more.
-- An issue and an agreement write their output without reading the key first,
-  so nothing stops a second issue of an existing asset ID, or a second
-  agreement under the same asset, from overwriting the first. A real
-  application has the approver refuse an output whose key exists.
+- An agreement to buy is stored under the asset ID alone, so a bid replaces
+  the previous bid for the same asset, whoever made it. If the new bid names
+  another trade or price, the transfer fails. A real application keys a bid by
+  its buyer or its trade.
 - The approver reads every transaction it endorses, agreements included, so it
   sees the prices. Hash hiding keeps them off the ledger only.
 - The owner of an asset is the identity a node hands out when asked for a
@@ -241,11 +258,14 @@ make examples-assettransfer FAB_BINS=/absolute/path/to/fabric/bin
 It runs the chaincode flow, the view flow, and the view flow with replicas:
 the issuer and bob run two replicas each, alice three, with alice and bob on
 Postgres, and the transfer runs on a different replica of alice than the one
-that agreed to sell. The view flow first tries a transfer at a buy price that
-does not match and expects it to fail, then transfers at the agreed price,
-checks with `ReadAssetView` that bob owns the asset, and checks that the used
-agreement cannot transfer it again. The run ends with `Ran 3 of 4 Specs` and
-`Test Suite Passed`.
+that agreed to sell. The view flow checks that the approver refuses a second
+issue of the asset's ID, and that of two concurrent issues of a new ID exactly
+one commits. It then tries a transfer at a buy price that does not match and
+expects it to fail, transfers at the agreed price, and checks with
+`ReadAssetView` that bob owns the asset. Last, it checks that the used
+agreement cannot transfer the asset again, and that the approver refuses
+alice's agreement to sell an asset she no longer owns. The run ends with
+`Ran 3 of 4 Specs` and `Test Suite Passed`.
 
 On Chaguar, the target needs Docker and the Chaguar tools and images:
 

@@ -64,8 +64,9 @@ func (*AcceptAssetView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "getting outputs")
 	}
-	if inputs.Count() != 0 || outputs.Count() != 1 {
-		return nil, errors.Errorf("expected zero inputs and one output, got [%d] and [%d]", inputs.Count(), outputs.Count())
+	// The issue reads the asset's key, which the approver checks is absent.
+	if outputs.Count() != 1 || !inputs.IDs().Match(outputs.IDs()) {
+		return nil, errors.Errorf("expected one output and a read of its key, got [%d] outputs and [%d] reads", outputs.Count(), inputs.Count())
 	}
 	asset := &states.Asset{}
 	if err := outputs.At(0).State(asset); err != nil {
