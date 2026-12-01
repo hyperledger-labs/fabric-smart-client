@@ -130,10 +130,6 @@ func (s *Server) post(ctx view.Context, name string, req *Request) *Reply {
 	if err != nil {
 		return errorReply(err)
 	}
-	manager, err := viewservice.GetManager(ctx)
-	if err != nil {
-		return errorReply(err)
-	}
 	msg := Message{Channel: strings.ToLower(req.Channel), From: name, Text: req.Text}
 	var (
 		mu     sync.Mutex
@@ -142,9 +138,8 @@ func (s *Server) post(ctx view.Context, name string, req *Request) *Reply {
 	)
 	for member, id := range recipients {
 		wg.Go(func() {
-			// Each push runs in a view context of its own, since a context is not meant to
-			// run views from several goroutines.
-			if _, err := manager.InitiateView(ctx.Context(), &Push{To: id, Msg: msg}); err != nil {
+			// The pushes share the request's context; each opens its own session to its member.
+			if _, err := ctx.RunView(&Push{To: id, Msg: msg}); err != nil {
 				logger.Warnf("failed delivering to [%s], logging it out: %s", member, err)
 				s.rooms.Forget(member, id)
 				mu.Lock()

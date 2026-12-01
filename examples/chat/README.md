@@ -85,14 +85,15 @@ without a network.
 ## Channel messages
 
 A post goes to the server, which checks that the sender is a member and then
-delivers the message to every other member at once, one short session each
-(`post` and `Push` in `views/server.go`). The `From` of the message is the name
-the server took from the session. A member whose node is down or does not
-confirm the message within ten seconds delays nobody else: the sender is told
-it did not confirm, and the server logs it out. A node that only hung may still
-show the message later. Its client logs in again and rejoins its channels with
-its next request to the server: `/who`, a post, `/join` or `/leave`. A direct
-message doesn't go through the server, so it doesn't count.
+delivers the message to every other member at once, one session each, all in the
+context of the sender's request (`post` and `Push` in `views/server.go`). The
+`From` of the message is the name the server took from the session. A member
+whose node is down or does not confirm the message within ten seconds delays
+nobody else: the sender is told it did not confirm, and the server logs it out.
+A node that only hung may still show the message later. Its client logs in again
+and rejoins its channels with its next request to the server: `/who`, a post,
+`/join` or `/leave`. A direct message doesn't go through the server, so it
+doesn't count.
 
 The client sends what the user types one request after the other, so the other
 members get one user's messages in the order they were typed. Messages from

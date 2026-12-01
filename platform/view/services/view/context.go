@@ -472,7 +472,7 @@ func (c *Context) Cleanup() {
 func (c *Context) safeInvoke(f func()) {
 	defer func() {
 		if r := recover(); r != nil {
-			logger.DebugfContext(c.ctx, "function [%s] panicked [%s]", f, r)
+			logger.DebugfContext(c.Context(), "function [%s] panicked [%s]", f, r)
 		}
 	}()
 	f()
@@ -482,7 +482,7 @@ func (c *Context) resolve(id view.Identity) (view.Identity, error) {
 	if id.IsNone() {
 		return nil, errors.WithMessage(ErrInvalidIdentity, "no id provided")
 	}
-	resolver, _, err := c.resolver.Resolver(c.ctx, id)
+	resolver, _, err := c.resolver.Resolver(c.Context(), id)
 	if err != nil {
 		return nil, err
 	}
@@ -493,7 +493,7 @@ func (c *Context) resolve(id view.Identity) (view.Identity, error) {
 }
 
 func (c *Context) createSession(caller view.View, party view.Identity, aliases ...view.View) (view.Session, error) {
-	logger.DebugfContext(c.ctx, "create session [%s][%s], [%s:%s]", c.me, c.id, getViewIdentifier(caller), party)
+	logger.DebugfContext(c.Context(), "create session [%s][%s], [%s:%s]", c.me, c.id, getViewIdentifier(caller), party)
 
 	s, err := c.newSession(caller, c.id, party)
 	if err != nil {

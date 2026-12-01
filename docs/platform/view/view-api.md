@@ -201,12 +201,60 @@ around a receive loop or a long-running application-specific operation.
 branch.
 
 This is an error-path cleanup mechanism. The runtime invokes these callbacks
-when the execution returns an error or panics. They are not general-purpose
-finalizers and they are not guaranteed to run on successful completion.
+when the execution returns an error or panics, and never when it succeeds, so
+they are no substitute for a finalizer.
 
 Use `OnError` for releasing temporary resources, rolling back in-memory state,
 or closing application-owned resources that should only be cleaned up on
 failure.
+
+### Running views concurrently
+
+A view may call `RunView` on its context from several goroutines at once, for
+example to send a message to several parties in parallel. Each call runs its
+view in a child context of its own, with its own error callbacks: a view that
+fails runs only the callbacks it registered. `WithSameContext()` and
+`WithContext(ctx)` run the view in the parent context instead, where a failing
+view also runs the callbacks of the views next to it, so concurrent views
+should not use them.
+
+The views share everything else in the context. Every party they talk to sees
+the context's identifier, and a party that knows it can open sessions that join
+this context with responders of its own. Views that should not share a context
+with their parties start with the manager's `InitiateView`, which gives each
+one a context of its own.
+
+The views also share the session cache. `GetSession` caches a session by the
+type of the caller view and by the node the party resolves to, so views with
+the same caller view type that talk to the same node get the same session. If
+they ask at the same time, each may open a session, and the context keeps and
+closes only the last one. `GetSessionByID` behaves the same for one session ID
+and party. Each concurrent view therefore needs a caller view type or a remote
+node of its own.
+
+The Go context is shared too, so cancelling it stops all the views, and so are
+the services the runtime registered on the context before the view ran. Each
+view starts its own span under the span of the parent.
+
+A fan-out runs one view per party and waits for all of them:
+
+```go
+errs := make([]error, len(parties))
+var wg sync.WaitGroup
+for i, party := range parties {
+    wg.Go(func() {
+        _, errs[i] = viewCtx.RunView(&PushView{To: party, Msg: msg})
+    })
+}
+wg.Wait()
+```
+
+`PushView` opens its session with `viewCtx.GetSession(v, v.To)`, and every
+party runs on a node of its own, so each view has a session of its own. The
+server of the
+[chat example](../../../examples/chat/README.md) pushes every post to the
+members of a channel this way, in `post` in
+[`examples/chat/views/server.go`](../../../examples/chat/views/server.go).
 
 ## Mutable context
 
@@ -244,6 +292,9 @@ The public helpers are:
   child context.
 - `WithContext(ctx)`: Reuses the current FSC context and replaces the underlying
   Go `context.Context`.
+- `WithGoContext(ctx)`: Replaces the underlying Go `context.Context` and still
+  runs the nested view in a child context, so `AsResponder` and `AsInitiator`
+  keep their meaning.
 
 Important semantics:
 
