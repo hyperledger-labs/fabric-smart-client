@@ -95,9 +95,10 @@ func (qe *queryExecutor) GetStateMetadata(_ context.Context, namespace cdriver.N
 	return nil, vaultValue.Version, nil
 }
 
-// GetStateRange returns an error as range queries are not supported by the QueryService.
+// GetStateRange always returns an error: the committer's query service reads
+// states by key only. docs/platform/fabric-x/README.md describes how an
+// application lists states without range queries.
 func (*queryExecutor) GetStateRange(_ context.Context, _ cdriver.Namespace, _, _ cdriver.PKey) (cdriver.VersionedResultsIterator, error) {
-	// QueryService doesn't support range queries
 	return nil, errors.New("GetStateRange not supported by VaultX QueryService")
 }
 
