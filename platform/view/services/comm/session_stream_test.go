@@ -124,15 +124,20 @@ func TestSession_PeerChosenMasterIDClosesWhenOnlyStreamDies(t *testing.T) {
 	require.False(t, master.Info().Closed)
 }
 
+// TestSession_SurvivesWhenReplacementStreamAttaches checks that a stream attaching within the
+// grace period keeps the session open: the timer of the first loss fires, finds a stream and
+// leaves the session alone. The replacement must attach within grace of the kill, which includes
+// polling for the loss and a scheduler slowed by the rest of the module's tests, so grace is
+// generous; the check runs after that timer has fired.
 func TestSession_SurvivesWhenReplacementStreamAttaches(t *testing.T) {
 	t.Parallel()
-	const grace = 100 * time.Millisecond
+	const grace = time.Second
 	p, session := newStreamTestSession(t, grace)
 	attachStream(t, p, session).kill()
 	waitNoStreams(t, session)
 
 	attachStream(t, p, session)
-	time.Sleep(3 * grace)
+	time.Sleep(grace + 500*time.Millisecond)
 	require.False(t, session.Info().Closed)
 	require.False(t, receiveClosed(session))
 }
