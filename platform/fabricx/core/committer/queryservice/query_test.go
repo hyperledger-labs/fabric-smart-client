@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package queryservice_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/hyperledger/fabric-x-common/api/applicationpb"
 	"github.com/hyperledger/fabric-x-common/api/committerpb"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protowire"
@@ -116,7 +118,7 @@ func TestQueryService(t *testing.T) {
 
 		for _, tc := range table {
 			fake.GetRowsReturns(tc.q, nil)
-			resp, err := qs.GetState(tc.ns, tc.key)
+			resp, err := qs.GetState(t.Context(), tc.ns, tc.key)
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, resp)
 		}
@@ -141,7 +143,7 @@ func TestQueryService(t *testing.T) {
 
 		for _, tc := range table {
 			fake.GetRowsReturns(tc.q, nil)
-			resp, err := qs.GetState(tc.ns, tc.key)
+			resp, err := qs.GetState(t.Context(), tc.ns, tc.key)
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, resp)
 		}
@@ -161,7 +163,7 @@ func TestQueryService(t *testing.T) {
 		}
 
 		for _, tc := range table {
-			_, err := qs.GetState(tc.ns, tc.key)
+			_, err := qs.GetState(t.Context(), tc.ns, tc.key)
 			require.Error(t, err)
 		}
 	})
@@ -264,7 +266,7 @@ func TestQueryService(t *testing.T) {
 
 		for _, tc := range table {
 			fake.GetRowsReturns(tc.q, nil)
-			resp, err := qs.GetStates(tc.m)
+			resp, err := qs.GetStates(t.Context(), tc.m)
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, resp)
 		}
@@ -348,7 +350,7 @@ func TestQueryService(t *testing.T) {
 
 		for _, tc := range table {
 			fake.GetRowsReturns(tc.q, nil)
-			resp, err := qs.GetStates(tc.m)
+			resp, err := qs.GetStates(t.Context(), tc.m)
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, resp)
 		}
@@ -373,7 +375,7 @@ func TestQueryService(t *testing.T) {
 		}
 
 		for _, tc := range table {
-			_, err := qs.GetStates(tc.m)
+			_, err := qs.GetStates(t.Context(), tc.m)
 			require.Error(t, err)
 		}
 	})
@@ -385,7 +387,7 @@ func TestQueryService(t *testing.T) {
 		expectedError := errors.New("some error")
 
 		fake.GetRowsReturns(nil, expectedError)
-		_, err := qs.GetState("ns", "key1")
+		_, err := qs.GetState(t.Context(), "ns", "key1")
 		require.ErrorIs(t, err, expectedError)
 	})
 
@@ -405,7 +407,7 @@ func TestQueryService(t *testing.T) {
 				},
 			}, nil)
 
-			code, err := qs.GetTransactionStatus("tx1")
+			code, err := qs.GetTransactionStatus(t.Context(), "tx1")
 			require.NoError(t, err)
 			require.Equal(t, int32(committerpb.Status_COMMITTED), code)
 		})
@@ -416,7 +418,7 @@ func TestQueryService(t *testing.T) {
 			expectedError := errors.New("some error")
 			fake.GetTransactionStatusReturns(nil, expectedError)
 
-			_, err := qs.GetTransactionStatus("tx2")
+			_, err := qs.GetTransactionStatus(t.Context(), "tx2")
 			require.ErrorIs(t, err, expectedError)
 		})
 
@@ -425,7 +427,7 @@ func TestQueryService(t *testing.T) {
 			qs, fake := setupTest(t)
 			fake.GetTransactionStatusReturns(&committerpb.TxStatusResponse{Statuses: []*committerpb.TxStatus{}}, nil)
 
-			_, err := qs.GetTransactionStatus("tx3")
+			_, err := qs.GetTransactionStatus(t.Context(), "tx3")
 			require.Error(t, err)
 		})
 	})
@@ -445,7 +447,7 @@ func TestQueryService(t *testing.T) {
 				},
 			}, nil)
 
-			statuses, err := qs.GetTransactionStatuses([]string{"tx1", "tx2", "tx3"})
+			statuses, err := qs.GetTransactionStatuses(t.Context(), []string{"tx1", "tx2", "tx3"})
 			require.NoError(t, err)
 			require.Equal(t, map[string]int32{
 				"tx1": int32(committerpb.Status_COMMITTED),
@@ -465,7 +467,7 @@ func TestQueryService(t *testing.T) {
 				},
 			}, nil)
 
-			statuses, err := qs.GetTransactionStatuses([]string{"tx1", "tx2", "tx1", "tx2"})
+			statuses, err := qs.GetTransactionStatuses(t.Context(), []string{"tx1", "tx2", "tx1", "tx2"})
 			require.NoError(t, err)
 			require.Equal(t, map[string]int32{"tx1": int32(committerpb.Status_COMMITTED)}, statuses)
 			_, query, _ := fake.GetTransactionStatusArgsForCall(0)
@@ -482,7 +484,7 @@ func TestQueryService(t *testing.T) {
 				},
 			}, nil)
 
-			statuses, err := qs.GetTransactionStatuses([]string{"tx1", "tx2"})
+			statuses, err := qs.GetTransactionStatuses(t.Context(), []string{"tx1", "tx2"})
 			require.NoError(t, err)
 			require.Equal(t, map[string]int32{"tx1": int32(committerpb.Status_COMMITTED)}, statuses)
 		})
@@ -491,7 +493,7 @@ func TestQueryService(t *testing.T) {
 			t.Parallel()
 			qs, fake := setupTest(t)
 
-			statuses, err := qs.GetTransactionStatuses(nil)
+			statuses, err := qs.GetTransactionStatuses(t.Context(), nil)
 			require.NoError(t, err)
 			require.Empty(t, statuses)
 			require.Equal(t, 0, fake.GetTransactionStatusCallCount())
@@ -503,7 +505,7 @@ func TestQueryService(t *testing.T) {
 			expectedError := errors.New("some error")
 			fake.GetTransactionStatusReturns(nil, expectedError)
 
-			_, err := qs.GetTransactionStatuses([]string{"tx1"})
+			_, err := qs.GetTransactionStatuses(t.Context(), []string{"tx1"})
 			require.ErrorIs(t, err, expectedError)
 		})
 	})
@@ -529,7 +531,7 @@ func TestQueryService(t *testing.T) {
 				Version:  version,
 			}, nil)
 
-			resp, err := qs.GetConfigTransaction()
+			resp, err := qs.GetConfigTransaction(t.Context())
 			require.NoError(t, err)
 			require.NotNil(t, resp)
 			require.NotNil(t, resp.Envelope)
@@ -544,7 +546,7 @@ func TestQueryService(t *testing.T) {
 			expectedError := errors.New("some error")
 			fake.GetConfigTransactionReturns(nil, expectedError)
 
-			_, err := qs.GetConfigTransaction()
+			_, err := qs.GetConfigTransaction(t.Context())
 			require.ErrorIs(t, err, expectedError)
 		})
 	})
@@ -564,7 +566,7 @@ func TestQueryService(t *testing.T) {
 			}
 			fake.GetNamespacePoliciesReturns(expected, nil)
 
-			resp, err := qs.GetNamespacePolicies()
+			resp, err := qs.GetNamespacePolicies(t.Context())
 			require.NoError(t, err)
 			require.Equal(t, expected, resp)
 			require.Equal(t, 1, fake.GetNamespacePoliciesCallCount())
@@ -576,7 +578,7 @@ func TestQueryService(t *testing.T) {
 			expected := &applicationpb.NamespacePolicies{}
 			fake.GetNamespacePoliciesReturns(expected, nil)
 
-			resp, err := qs.GetNamespacePolicies()
+			resp, err := qs.GetNamespacePolicies(t.Context())
 			require.NoError(t, err)
 			require.Equal(t, expected, resp)
 			require.Empty(t, resp.GetPolicies())
@@ -588,7 +590,7 @@ func TestQueryService(t *testing.T) {
 			expectedError := errors.New("some error")
 			fake.GetNamespacePoliciesReturns(nil, expectedError)
 
-			_, err := qs.GetNamespacePolicies()
+			_, err := qs.GetNamespacePolicies(t.Context())
 			require.ErrorIs(t, err, expectedError)
 		})
 	})
@@ -612,9 +614,9 @@ func TestQueryService_ClientPerRequest(t *testing.T) {
 			return next, "", nil
 		}, nil)
 
-		_, err := qs.GetTransactionStatus("tx1")
+		_, err := qs.GetTransactionStatus(t.Context(), "tx1")
 		require.NoError(t, err)
-		_, err = qs.GetTransactionStatus("tx2")
+		_, err = qs.GetTransactionStatus(t.Context(), "tx2")
 		require.NoError(t, err)
 
 		require.Equal(t, 1, clientA.GetTransactionStatusCallCount())
@@ -628,9 +630,9 @@ func TestQueryService_ClientPerRequest(t *testing.T) {
 			return nil, "", expectedError
 		}, nil)
 
-		_, err := qs.GetTransactionStatus("tx1")
+		_, err := qs.GetTransactionStatus(t.Context(), "tx1")
 		require.ErrorIs(t, err, expectedError)
-		_, err = qs.GetState("ns", "key")
+		_, err = qs.GetState(t.Context(), "ns", "key")
 		require.ErrorIs(t, err, expectedError)
 	})
 }
@@ -651,7 +653,7 @@ func TestQueryService_RetriesUnavailableOnce(t *testing.T) {
 			return next, "", nil
 		}, nil)
 
-		st, err := qs.GetTransactionStatus("tx1")
+		st, err := qs.GetTransactionStatus(t.Context(), "tx1")
 		require.NoError(t, err)
 		require.Equal(t, int32(committerpb.Status_COMMITTED), st)
 		require.Equal(t, 1, down.GetTransactionStatusCallCount())
@@ -672,7 +674,7 @@ func TestQueryService_RetriesUnavailableOnce(t *testing.T) {
 			return down, "a", nil
 		}, nil)
 
-		st, err := qs.GetTransactionStatus("tx1")
+		st, err := qs.GetTransactionStatus(t.Context(), "tx1")
 		require.NoError(t, err)
 		require.Equal(t, int32(committerpb.Status_COMMITTED), st)
 		require.Equal(t, []string{"", "a"}, skips, "the first attempt skips nothing, the retry skips the unavailable endpoint")
@@ -688,7 +690,7 @@ func TestQueryService_RetriesUnavailableOnce(t *testing.T) {
 			return down, "", nil
 		}, nil)
 
-		_, err := qs.GetTransactionStatus("tx1")
+		_, err := qs.GetTransactionStatus(t.Context(), "tx1")
 		require.Equal(t, codes.Unavailable, status.Code(errors.Cause(err)))
 		require.Equal(t, 2, picks)
 		require.Equal(t, 2, down.GetTransactionStatusCallCount())
@@ -704,11 +706,41 @@ func TestQueryService_RetriesUnavailableOnce(t *testing.T) {
 			return bad, "", nil
 		}, nil)
 
-		_, err := qs.GetTransactionStatus("tx1")
+		_, err := qs.GetTransactionStatus(t.Context(), "tx1")
 		require.ErrorContains(t, err, "bad request")
 		require.Equal(t, 1, picks)
 		require.Equal(t, 1, bad.GetTransactionStatusCallCount())
 	})
+}
+
+// A query runs under the caller's context, bounded by RequestTimeout, so cancelling the
+// context stops it and the caller's values, such as its span, reach the gRPC call.
+func TestQueryService_FollowsTheCallersContext(t *testing.T) {
+	t.Parallel()
+	type key struct{}
+	client := &mock.FakeQueryServiceClient{}
+	started := make(chan struct{})
+	client.GetRowsStub = func(ctx context.Context, _ *committerpb.Query, _ ...grpc.CallOption) (*committerpb.Rows, error) {
+		close(started)
+		if ctx.Value(key{}) != "view" {
+			return nil, errors.New("the caller's context does not reach the call")
+		}
+		if _, ok := ctx.Deadline(); !ok {
+			return nil, errors.New("the call has no RequestTimeout deadline")
+		}
+		<-ctx.Done()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+	qs := queryservice.NewRemoteQueryService(&config.Config{RequestTimeout: time.Minute}, func(string) (committerpb.QueryServiceClient, string, error) { return client, "", nil }, nil)
+
+	ctx, cancel := context.WithCancel(context.WithValue(t.Context(), key{}, "view"))
+	go func() {
+		<-started
+		cancel()
+	}()
+	_, err := qs.GetState(ctx, "ns", "key")
+	require.Equal(t, codes.Canceled, status.Code(errors.Cause(err)), "%v", err)
+	require.Equal(t, 1, client.GetRowsCallCount(), "a cancelled query is not retried")
 }
 
 func TestQueryService_ReportsConnectionState(t *testing.T) {
@@ -727,11 +759,12 @@ func TestQueryService_ReportsConnectionState(t *testing.T) {
 		{nil, status.Error(codes.Unavailable, "down")}, // never answered: no series yet
 		{answer, nil}, // connected
 		{nil, status.Error(codes.DeadlineExceeded, "slow")},       // unchanged
+		{nil, status.Error(codes.Canceled, "caller gave up")},     // unchanged
 		{nil, status.Error(codes.Unavailable, "down")},            // reconnecting, once per attempt
 		{nil, status.Error(codes.InvalidArgument, "bad request")}, // answered: connected
 	} {
 		client.GetTransactionStatusReturns(call.res, call.err)
-		_, _ = qs.GetTransactionStatus("tx1")
+		_, _ = qs.GetTransactionStatus(t.Context(), "tx1")
 	}
 
 	require.Equal(t, []connstate.State{connstate.Connected, connstate.Reconnecting, connstate.Reconnecting, connstate.Connected}, rec.States("committer"))

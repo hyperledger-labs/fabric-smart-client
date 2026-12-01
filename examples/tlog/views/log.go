@@ -8,6 +8,7 @@ package views
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"slices"
 	"time"
@@ -136,7 +137,7 @@ func buildEntry(viewCtx view.Context, ls *LogService, index uint64) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	body, err := readEntry(qs, index)
+	body, err := readEntry(viewCtx.Context(), qs, index)
 	if err != nil {
 		return nil, err
 	}
@@ -159,8 +160,8 @@ func buildEntry(viewCtx view.Context, ls *LogService, index uint64) ([]byte, err
 }
 
 // readEntry reads the canonicalized body of the entry at index.
-func readEntry(qs queryservice.QueryService, index uint64) ([]byte, error) {
-	v, err := qs.GetState(Namespace, EntryKey(index))
+func readEntry(ctx context.Context, qs queryservice.QueryService, index uint64) ([]byte, error) {
+	v, err := qs.GetState(ctx, Namespace, EntryKey(index))
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the entry")
 	}
@@ -312,7 +313,7 @@ func checkLogTransaction(viewCtx view.Context, tx *state.Transaction) error {
 	if err != nil {
 		return err
 	}
-	n, ledgerVersion, err := readSize(qs)
+	n, ledgerVersion, err := readSize(viewCtx.Context(), qs)
 	if err != nil {
 		return err
 	}

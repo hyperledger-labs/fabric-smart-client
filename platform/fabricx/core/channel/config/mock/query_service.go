@@ -2,6 +2,7 @@
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel/config"
@@ -9,11 +10,10 @@ import (
 )
 
 type QueryService struct {
-	GetConfigTransactionStub        func() (*queryservice.ConfigTransactionInfo, error)
+	GetConfigTransactionStub        func(context.Context) (*queryservice.ConfigTransactionInfo, error)
 	getConfigTransactionMutex       sync.RWMutex
-	getConfigTransactionArgsForCall []struct {
-	}
-	getConfigTransactionReturns struct {
+	getConfigTransactionArgsForCall []QueryServiceGetConfigTransactionArgs
+	getConfigTransactionReturns     struct {
 		result1 *queryservice.ConfigTransactionInfo
 		result2 error
 	}
@@ -22,20 +22,25 @@ type QueryService struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
-func (fake *QueryService) GetConfigTransaction() (*queryservice.ConfigTransactionInfo, error) {
+// QueryServiceGetConfigTransactionArgs holds the arguments of one call to GetConfigTransaction.
+type QueryServiceGetConfigTransactionArgs struct {
+	Arg1 context.Context
+}
+
+func (fake *QueryService) GetConfigTransaction(arg1 context.Context) (*queryservice.ConfigTransactionInfo, error) {
 	fake.getConfigTransactionMutex.Lock()
 	ret, specificReturn := fake.getConfigTransactionReturnsOnCall[len(fake.getConfigTransactionArgsForCall)]
-	fake.getConfigTransactionArgsForCall = append(fake.getConfigTransactionArgsForCall, struct {
-	}{})
+	fake.getConfigTransactionArgsForCall = append(fake.getConfigTransactionArgsForCall, QueryServiceGetConfigTransactionArgs{arg1})
 	stub := fake.GetConfigTransactionStub
 	fakeReturns := fake.getConfigTransactionReturns
-	fake.recordInvocation("GetConfigTransaction", []interface{}{})
+	fake.recordInvocation("GetConfigTransaction", []interface{}{arg1})
 	fake.getConfigTransactionMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -49,10 +54,25 @@ func (fake *QueryService) GetConfigTransactionCallCount() int {
 	return len(fake.getConfigTransactionArgsForCall)
 }
 
-func (fake *QueryService) GetConfigTransactionCalls(stub func() (*queryservice.ConfigTransactionInfo, error)) {
+func (fake *QueryService) GetConfigTransactionCalls(stub func(context.Context) (*queryservice.ConfigTransactionInfo, error)) {
 	fake.getConfigTransactionMutex.Lock()
 	defer fake.getConfigTransactionMutex.Unlock()
 	fake.GetConfigTransactionStub = stub
+}
+
+func (fake *QueryService) GetConfigTransactionArgsForCall(i int) context.Context {
+	fake.getConfigTransactionMutex.RLock()
+	defer fake.getConfigTransactionMutex.RUnlock()
+	argsForCall := fake.getConfigTransactionArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *QueryService) GetConfigTransactionArgs() []QueryServiceGetConfigTransactionArgs {
+	fake.getConfigTransactionMutex.RLock()
+	defer fake.getConfigTransactionMutex.RUnlock()
+	args := make([]QueryServiceGetConfigTransactionArgs, len(fake.getConfigTransactionArgsForCall))
+	copy(args, fake.getConfigTransactionArgsForCall)
+	return args
 }
 
 func (fake *QueryService) GetConfigTransactionReturns(result1 *queryservice.ConfigTransactionInfo, result2 error) {
@@ -91,9 +111,18 @@ func (fake *QueryService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *QueryService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *QueryService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

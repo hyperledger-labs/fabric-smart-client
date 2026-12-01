@@ -116,7 +116,7 @@ func (c *ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, e
 		return nil, errors.Wrapf(err, "failed to get tx for txID [%s]", txID)
 	}
 
-	status, err := c.queryService.GetTransactionStatus(txID)
+	status, err := c.queryService.GetTransactionStatus(c.baseCtx, txID)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get transaction status for txID [%s]", txID)
 	}

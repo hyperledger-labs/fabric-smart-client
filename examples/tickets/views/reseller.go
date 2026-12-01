@@ -148,7 +148,7 @@ func txStatus(viewCtx view.Context, txID string) (status int32, final bool) {
 		return 0, false
 	}
 	// A transaction the committer has not decided yet is missing from the result.
-	statuses, err := qs.GetTransactionStatuses([]string{txID})
+	statuses, err := qs.GetTransactionStatuses(viewCtx.Context(), []string{txID})
 	if err != nil {
 		return 0, false
 	}
@@ -163,7 +163,7 @@ func classifyCommitFailure(viewCtx view.Context, txID, seatKey, ticket string, e
 	status, final := txStatus(viewCtx, txID)
 	var stored []byte
 	if final && status != int32(committerpb.Status_COMMITTED) {
-		if res, rerr := readStates(viewCtx, seatKey); rerr == nil {
+		if res, rerr := readStates(viewCtx.Context(), viewCtx, seatKey); rerr == nil {
 			stored = res[seatKey]
 		}
 	}

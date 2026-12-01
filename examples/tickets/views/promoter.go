@@ -255,7 +255,7 @@ func checkAgainstLedger(viewCtx view.Context, sale SaleTx, caller string) (*stat
 	if !ok || len(sale.Writes) != 1 {
 		return CheckSale(sale, &states.Event{}, false, caller)
 	}
-	res, err := readStates(viewCtx, states.EventKey(eventID), seatKey)
+	res, err := readStates(viewCtx.Context(), viewCtx, states.EventKey(eventID), seatKey)
 	if err != nil {
 		return nil, err
 	}

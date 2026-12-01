@@ -270,7 +270,7 @@ func TestConfigurationUpdate(t *testing.T) {
 
 		// First call returns version 1, second call returns version 2, then keep returning version 2
 		callCount := 0
-		queryService.GetConfigTransactionCalls(func() (*queryservice.ConfigTransactionInfo, error) {
+		queryService.GetConfigTransactionCalls(func(context.Context) (*queryservice.ConfigTransactionInfo, error) {
 			callCount++
 			if callCount == 1 {
 				return &queryservice.ConfigTransactionInfo{
@@ -379,7 +379,7 @@ func TestErrorHandling(t *testing.T) {
 
 		// Fail first two times, succeed third time, then keep succeeding
 		callCount := 0
-		queryService.GetConfigTransactionCalls(func() (*queryservice.ConfigTransactionInfo, error) {
+		queryService.GetConfigTransactionCalls(func(context.Context) (*queryservice.ConfigTransactionInfo, error) {
 			callCount++
 			if callCount <= 2 {
 				return nil, errors.New("query error")

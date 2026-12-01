@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package api
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"html/template"
@@ -89,14 +90,14 @@ func mountUI(ws WebServer, h *handlers) {
 }
 
 // newPage loads the events and, from ?event= or ?edit=, the selected one.
-func (h *handlers) newPage(q url.Values) (*page, error) {
+func (h *handlers) newPage(ctx context.Context, q url.Values) (*page, error) {
 	p := &page{Node: h.name, Promoter: h.promoter, OK: q.Get("ok")}
 	var err error
-	if p.Events, err = h.events(); err != nil {
+	if p.Events, err = h.events(ctx); err != nil {
 		return p, err
 	}
 	if id := q.Get("event"); id != "" {
-		if p.Selected, err = h.event(id, true); err != nil {
+		if p.Selected, err = h.event(ctx, id, true); err != nil {
 			return p, err
 		}
 	}
@@ -111,7 +112,7 @@ func (h *handlers) newPage(q url.Values) (*page, error) {
 }
 
 func (h *handlers) uiPage(w http.ResponseWriter, r *http.Request) {
-	p, err := h.newPage(r.URL.Query())
+	p, err := h.newPage(r.Context(), r.URL.Query())
 	show(w, p, err)
 }
 
@@ -131,10 +132,10 @@ func show(w http.ResponseWriter, p *page, err error) {
 }
 
 // fail re-renders the page with an error, keeping what loads.
-func (h *handlers) fail(w http.ResponseWriter, q url.Values, err error) {
+func (h *handlers) fail(ctx context.Context, w http.ResponseWriter, q url.Values, err error) {
 	p := &page{Node: h.name, Promoter: h.promoter}
 	if h.sp != nil {
-		if loaded, lerr := h.newPage(q); lerr == nil {
+		if loaded, lerr := h.newPage(ctx, q); lerr == nil {
 			p = loaded
 		}
 	}
@@ -160,12 +161,12 @@ func eventForm(r *http.Request) (states.Event, error) {
 func (h *handlers) uiCreate(w http.ResponseWriter, r *http.Request) {
 	e, err := eventForm(r)
 	if err != nil {
-		h.fail(w, nil, err)
+		h.fail(r.Context(), w, nil, err)
 		return
 	}
 	out, err := h.mgr.InitiateView(r.Context(), &views.CreateEventView{Event: e})
 	if err != nil {
-		h.fail(w, nil, err)
+		h.fail(r.Context(), w, nil, err)
 		return
 	}
 	created, _ := out.(*states.Event)
@@ -176,12 +177,12 @@ func (h *handlers) uiCreate(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) uiUpdate(w http.ResponseWriter, r *http.Request) {
 	e, err := eventForm(r)
 	if err != nil {
-		h.fail(w, url.Values{"edit": {r.PathValue("id")}}, err)
+		h.fail(r.Context(), w, url.Values{"edit": {r.PathValue("id")}}, err)
 		return
 	}
 	e.ID = r.PathValue("id")
 	if _, err := h.mgr.InitiateView(r.Context(), &views.UpdateEventView{Event: e}); err != nil {
-		h.fail(w, url.Values{"edit": {e.ID}}, err)
+		h.fail(r.Context(), w, url.Values{"edit": {e.ID}}, err)
 		return
 	}
 	http.Redirect(w, r, "/?ok="+url.QueryEscape("Updated "+e.Name), http.StatusSeeOther)
@@ -202,7 +203,7 @@ func (h *handlers) uiBuy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Load the page after the buy, so the seat grid shows the result.
-	p, lerr := h.newPage(url.Values{"event": {id}})
+	p, lerr := h.newPage(r.Context(), url.Values{"event": {id}})
 	query := ""
 	if hold != "" {
 		query = "?hold=" + hold

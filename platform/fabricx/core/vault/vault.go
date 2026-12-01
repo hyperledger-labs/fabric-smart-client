@@ -64,8 +64,8 @@ type queryExecutor struct {
 
 // GetState retrieves the state for a specific namespace and key from the remote QueryService.
 // Returns nil if the key does not exist.
-func (qe *queryExecutor) GetState(_ context.Context, namespace cdriver.Namespace, key cdriver.PKey) (*cdriver.VaultRead, error) {
-	vaultValue, err := qe.qs.GetState(namespace, key)
+func (qe *queryExecutor) GetState(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (*cdriver.VaultRead, error) {
+	vaultValue, err := qe.qs.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get state for namespace=%s, key=%s", namespace, key)
 	}
@@ -82,10 +82,10 @@ func (qe *queryExecutor) GetState(_ context.Context, namespace cdriver.Namespace
 // GetStateMetadata retrieves metadata for a specific namespace and key.
 // Since QueryService doesn't support direct metadata queries, this returns empty metadata
 // and the version from the state value.
-func (qe *queryExecutor) GetStateMetadata(_ context.Context, namespace cdriver.Namespace, key cdriver.PKey) (cdriver.Metadata, cdriver.RawVersion, error) {
+func (qe *queryExecutor) GetStateMetadata(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (cdriver.Metadata, cdriver.RawVersion, error) {
 	// QueryService doesn't support metadata queries directly
 	// Return empty metadata and version from state
-	vaultValue, err := qe.qs.GetState(namespace, key)
+	vaultValue, err := qe.qs.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed to get state metadata for namespace=%s, key=%s", namespace, key)
 	}
@@ -224,7 +224,7 @@ func (r *rwSetWrapper) IsValid() error {
 		return nil
 	}
 
-	states, err := r.v.queryService.GetStates(query)
+	states, err := r.v.queryService.GetStates(context.Background(), query)
 	if err != nil {
 		return errors.Wrapf(err, "failed to validate rwset for tx %s", r.txID)
 	}
@@ -263,7 +263,7 @@ func (r *rwSetWrapper) IsValid() error {
 // _meta entry is reported as version 0, matching how an unregistered namespace has always
 // been serialized.
 func (v *Vault) namespaceVersion(ns cdriver.Namespace) (cdriver.RawVersion, error) {
-	states, err := v.queryService.GetStates(map[cdriver.Namespace][]cdriver.PKey{
+	states, err := v.queryService.GetStates(context.Background(), map[cdriver.Namespace][]cdriver.PKey{
 		metaNamespace: {ns},
 	})
 	if err != nil {
@@ -367,7 +367,7 @@ func (r *rwSetWrapper) GetState(namespace cdriver.Namespace, key cdriver.PKey, o
 	}
 
 	// Query from storage via QueryService
-	vaultValue, err := r.v.queryService.GetState(namespace, key)
+	vaultValue, err := r.v.queryService.GetState(context.Background(), namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get state for namespace=%s, key=%s", namespace, key)
 	}
@@ -398,7 +398,7 @@ func (r *rwSetWrapper) GetState(namespace cdriver.Namespace, key cdriver.PKey, o
 // GetDirectState accesses the state directly from the QueryService without checking the RWSet.
 // This allows accessing the query executor while having an RWSet open, avoiding nested locks.
 func (r *rwSetWrapper) GetDirectState(namespace cdriver.Namespace, key cdriver.PKey) (cdriver.RawValue, error) {
-	vaultValue, err := r.v.queryService.GetState(namespace, key)
+	vaultValue, err := r.v.queryService.GetState(context.Background(), namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get direct state for namespace=%s, key=%s", namespace, key)
 	}
@@ -442,7 +442,7 @@ func (r *rwSetWrapper) GetStateMetadata(namespace cdriver.Namespace, key cdriver
 	// Fall back to the hash-hiding field-mapping store: resolve the committed on-ledger
 	// value, key by its sha256 digest, and return the stored {fieldMappingKey: mapping}
 	// so getFieldMapping finds meta[fieldMappingKey] exactly as on Fabric.
-	committed, err := r.v.queryService.GetState(namespace, key)
+	committed, err := r.v.queryService.GetState(context.Background(), namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed getting committed state for namespace=%s, key=%s", namespace, key)
 	}
@@ -511,7 +511,7 @@ func (r *rwSetWrapper) GetReadAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdr
 	}
 
 	// Get the value from storage
-	vaultValue, err := r.v.queryService.GetState(ns, key)
+	vaultValue, err := r.v.queryService.GetState(context.Background(), ns, key)
 	if err != nil {
 		return "", nil, errors.Wrapf(err, "failed to get read at index %d for namespace=%s", i, ns)
 	}
@@ -723,8 +723,8 @@ func (v *Vault) Status(ctx context.Context, txID cdriver.TxID) (fdriver.Validati
 //
 // The committer stores one status per txID, that of the first envelope carrying it, and never
 // stores REJECTED_DUPLICATE_TX_ID, so a later copy of a transaction does not change its status.
-func (v *Vault) Statuses(_ context.Context, txIDs ...cdriver.TxID) ([]cdriver.TxValidationStatus[fdriver.ValidationCode], error) {
-	codes, err := v.queryService.GetTransactionStatuses(txIDs)
+func (v *Vault) Statuses(ctx context.Context, txIDs ...cdriver.TxID) ([]cdriver.TxValidationStatus[fdriver.ValidationCode], error) {
+	codes, err := v.queryService.GetTransactionStatuses(ctx, txIDs)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get transaction statuses")
 	}

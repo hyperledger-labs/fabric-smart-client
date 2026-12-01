@@ -135,7 +135,7 @@ func (c *CheatingCheckpointView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := ls.Sync(qs); err != nil {
+	if err := ls.Sync(viewCtx.Context(), qs); err != nil {
 		return nil, err
 	}
 	// Dropping the last entry would give the honest, smaller tree, which
@@ -149,7 +149,7 @@ func (c *CheatingCheckpointView) Call(viewCtx view.Context) (any, error) {
 		if i == 1 {
 			continue
 		}
-		body, err := readEntry(qs, i)
+		body, err := readEntry(viewCtx.Context(), qs, i)
 		if err != nil {
 			return nil, err
 		}

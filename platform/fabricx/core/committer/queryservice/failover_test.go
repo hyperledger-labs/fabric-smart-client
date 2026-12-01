@@ -74,7 +74,7 @@ func TestQueryService_FailsOverWhenConnectedEndpointStops(t *testing.T) {
 		return m.Tracker("net", "ch", connstate.ComponentFabricxQuery, endpoint)
 	})
 
-	st, err := qs.GetTransactionStatus("tx1")
+	st, err := qs.GetTransactionStatus(t.Context(), "tx1")
 	require.NoError(t, err)
 	require.Equal(t, int32(committerpb.Status_COMMITTED), st, "served by A while it is up")
 
@@ -86,7 +86,7 @@ func TestQueryService_FailsOverWhenConnectedEndpointStops(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond)
 	require.Equal(t, addrA, cc.Target(), "the stopped endpoint is still picked: its connection is not failing yet")
 
-	st, err = qs.GetTransactionStatus("tx1")
+	st, err = qs.GetTransactionStatus(t.Context(), "tx1")
 	require.NoError(t, err, "the query must be retried on the next endpoint")
 	require.Equal(t, int32(committerpb.Status_ABORTED_MVCC_CONFLICT), st, "served by B")
 

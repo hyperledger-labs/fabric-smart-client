@@ -33,7 +33,7 @@ func (g *GetView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := ls.Sync(qs); err != nil {
+	if err := ls.Sync(viewCtx.Context(), qs); err != nil {
 		return nil, err
 	}
 	if size := ls.Tree().Size(); g.Index >= size {
