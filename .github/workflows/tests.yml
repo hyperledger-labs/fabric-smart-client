@@ -154,7 +154,8 @@ jobs:
       # refreshes the cached FSC packages weekly, and the restore key falls
       # back to the newest entry for the same go.sum, so a build recompiles
       # only what changed since that entry was saved. The utest jobs restore
-      # the same entry, so a key change here must be made there too.
+      # the same entry, and the Mixed versions workflow (mixedversion.yml)
+      # falls back to it, so a key change here must be made there too.
       - name: Compute the Go cache key
         id: go-cache
         run: |
