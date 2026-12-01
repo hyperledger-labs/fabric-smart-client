@@ -65,7 +65,7 @@ func (d *Provider) New(network string, b bool) (fdriver.FabricNetworkService, er
 		return nil, err
 	}
 
-	txManager := transaction.NewManager()
+	txManager := transaction.NewManager(net)
 	txManager.AddTransactionFactory(
 		fdriver.EndorserTransaction,
 		transaction.NewFactory(net),

@@ -14,9 +14,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
+// TxIDComponents are the inputs of a txID.
 type TxIDComponents struct {
 	Nonce   []byte
 	Creator []byte
+	// Channel is the channel of the transaction, the network's default channel if empty.
+	// TransactionManager.ComputeTxID uses it on platforms whose txID depends on the
+	// channel's MSPs; a chaincode invocation ignores it.
+	Channel string
 }
 
 // ChaincodeInvocation models a client-side chaincode invocation

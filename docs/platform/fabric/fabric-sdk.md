@@ -153,12 +153,9 @@ network and channel before it decodes the transaction:
 Each platform owns its payload format: `platform/fabric/protos` holds the Fabric
 format and a registry (`RegisterTransactionFormat`), and
 `platform/fabricx/protos` registers the Chaguar format in an `init` function. A
-format also tells the endorser whether to check that the txID is derived from
-nonce and creator (`SkipTxIDCheck`, set for Chaguar; see
-[Fabric security](security.md#data-received-from-peers)). A receiver refuses an
-envelope whose platform has no registered format, whose `channel` differs from
-the channel header of the signed proposal, or whose platform differs from the
-driver of the network that decodes it.
+receiver refuses an envelope whose platform has no registered format, whose
+`channel` differs from the channel header of the signed proposal, or whose
+platform differs from the driver of the network that decodes it.
 
 The conversion is exact or fails. `protos.EnvelopeFromJSON` refuses JSON it
 cannot carry without loss: a field the transaction JSON does not have, trailing

@@ -32,9 +32,9 @@ func NewBuilder(sp services.Provider) (*Builder, error) {
 }
 
 // NewTransaction creates a transaction on the default network from opts.
-// fabric.WithTxID sets its ID. Receiving endorsers on Fabric refuse a txID
-// that is not derived from the nonce and creator (ValidateReceived). Fabric-x
-// does not check that derivation, and tests use the option to choose an ID.
+// fabric.WithTxID sets its ID. Receiving endorsers refuse a txID other than
+// the one TransactionManager().ComputeTxID derives from the nonce, creator and
+// channel (ValidateReceived), so tests use the option to forge one.
 func (t *Builder) NewTransaction(ctx context.Context, opts ...fabric.TransactionOption) (*Transaction, error) {
 	fabricOptions, err := fabric.CompileTransactionOptions(opts...)
 	if err != nil {

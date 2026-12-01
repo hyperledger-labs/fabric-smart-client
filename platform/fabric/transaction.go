@@ -97,9 +97,14 @@ func WithTransactionType(tt TransactionType) TransactionOption {
 	}
 }
 
+// TxID holds the inputs of a txID.
 type TxID struct {
 	Nonce   []byte
 	Creator []byte
+	// Channel is the channel of the transaction, the network's default channel if empty.
+	// ComputeTxID uses it on platforms whose txID depends on the channel's MSPs, such as
+	// Chaguar; a chaincode invocation ignores it.
+	Channel string
 }
 
 func (t *TxID) String() string {
@@ -481,14 +486,16 @@ func (t *TransactionManager) NewTransactionFromEnvelopeBytes(raw []byte, opts ..
 	}, nil
 }
 
-func (t *TransactionManager) ComputeTxID(id *TxID) string {
-	txID := &driver.TxIDComponents{
-		Nonce: id.Nonce, Creator: id.Creator,
-	}
-	res := t.fns.fns.TransactionManager().ComputeTxID(txID)
+// ComputeTxID returns the txID of a transaction with id's nonce and creator, as the network's
+// platform derives it, and sets an empty id.Nonce to the random nonce it used. On Fabric it
+// never fails; on Chaguar it fails if id.Channel's membership cannot tell whether the
+// creator's MSP is Idemix, for example while the channel has no configuration in force.
+func (t *TransactionManager) ComputeTxID(id *TxID) (string, error) {
+	txID := &driver.TxIDComponents{Nonce: id.Nonce, Creator: id.Creator, Channel: id.Channel}
+	res, err := t.fns.fns.TransactionManager().ComputeTxID(txID)
 	id.Nonce = txID.Nonce
 	id.Creator = txID.Creator
-	return res
+	return res, err
 }
 
 type MetadataService struct {

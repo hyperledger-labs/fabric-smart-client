@@ -35,11 +35,8 @@ func (s *stubTransactionFactory) NewTransaction(ctx context.Context, channel str
 
 func TestManagerBasics(t *testing.T) {
 	t.Parallel()
-	m := NewManager()
+	m := NewManager(nil)
 	require.NotNil(t, m)
-
-	id := &driver.TxIDComponents{Nonce: []byte("nonce"), Creator: []byte("creator")}
-	require.Equal(t, transaction.ComputeTxID(id), m.ComputeTxID(id))
 
 	env := m.NewEnvelope()
 	require.NotNil(t, env)
@@ -60,7 +57,7 @@ func TestManagerTransactionFactory(t *testing.T) {
 	t.Parallel()
 	t.Run("missing factory", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 
 		_, err := m.transactionFactory(driver.EndorserTransaction)
 		require.Error(t, err)
@@ -69,7 +66,7 @@ func TestManagerTransactionFactory(t *testing.T) {
 
 	t.Run("wrong stored type panics", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		m.transactionFactories.Store(driver.EndorserTransaction, "not-a-factory")
 
 		require.PanicsWithValue(t, "retrieved factory is not driver.TransactionFactory", func() {
@@ -79,7 +76,7 @@ func TestManagerTransactionFactory(t *testing.T) {
 
 	t.Run("returns stored factory", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		expected := &stubTransactionFactory{}
 		m.AddTransactionFactory(driver.EndorserTransaction, expected)
 
@@ -98,7 +95,7 @@ func TestManagerNewTransaction(t *testing.T) {
 
 	t.Run("factory lookup fails", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 
 		tx, err := m.NewTransaction(ctx, driver.EndorserTransaction, creator, nonce, "tx1", "ch1", rawRequest)
 		require.Nil(t, tx)
@@ -108,7 +105,7 @@ func TestManagerNewTransaction(t *testing.T) {
 
 	t.Run("delegates to factory", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		expectedTx := &Transaction{TTxID: "tx1", TChannel: "ch1"}
 
 		factory := &stubTransactionFactory{
@@ -136,7 +133,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 
 	t.Run("missing default factory", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 
 		tx, err := m.NewTransactionFromBytes(ctx, "ch1", []byte(`{"TTxID":"tx1"}`))
 		require.Nil(t, tx)
@@ -146,7 +143,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 
 	t.Run("factory creation fails", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
 			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
 				return nil, assertErr("boom")
@@ -160,7 +157,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 
 	t.Run("SetFromBytes fails", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
 			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
 				return &Transaction{fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
@@ -175,7 +172,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
 			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
 				return &Transaction{TNetwork: "local", fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
@@ -212,7 +209,7 @@ func endorsedFabricxTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 	require.NoError(t, err)
 	envRaw, err = protos.EnvelopeFromJSONFor(jsonRaw, "fabricx")
 	require.NoError(t, err)
-	m = NewManager()
+	m = NewManager(nil)
 	m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
 		newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
 			return &Transaction{fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
@@ -273,7 +270,7 @@ func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {
 
 	t.Run("missing default factory", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 
 		tx, err := m.NewTransactionFromEnvelopeBytes(ctx, "ch1", []byte("env"))
 		require.Nil(t, tx)
@@ -283,7 +280,7 @@ func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {
 
 	t.Run("factory creation fails", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
 			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
 				return nil, assertErr("boom")
@@ -297,7 +294,7 @@ func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {
 
 	t.Run("SetFromEnvelopeBytes fails", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager()
+		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
 			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
 				return &Transaction{fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
@@ -313,7 +310,7 @@ func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {
 
 func TestManagerProcessedTransactionDelegation(t *testing.T) {
 	t.Parallel()
-	m := NewManager()
+	m := NewManager(nil)
 	payloadRaw := mustEnvelopePayloadBytes(t, "tx1", []byte("results"))
 	envRaw := mustEnvelopeBytes(t, payloadRaw)
 	ptRaw := mustProcessedTransactionBytes(t, int32(committerpb.Status_COMMITTED), payloadRaw)

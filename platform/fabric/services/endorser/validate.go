@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -27,19 +26,17 @@ var ErrInvalidTransaction = errors.New("invalid transaction")
 
 // ValidateReceived checks a transaction received from a remote peer before the
 // node endorses or stores it, so the sender cannot present a creator that
-// disagrees with its proposal or, on Fabric, choose the txID the transaction is
-// stored under. It checks that:
+// disagrees with its proposal or choose the txID the transaction is stored
+// under. It checks that:
 //
 //   - the nonce and creator are non-empty;
-//   - the txID equals ComputeTxID(nonce, creator), unless the transaction format
-//     of the driver of tx's network sets protos.TransactionFormat.SkipTxIDCheck,
-//     as for a platform whose committer does not derive the txID from nonce and
-//     creator. A driver without a registered format is checked;
 //   - a signed proposal, if present, is an ENDORSER_TRANSACTION with epoch 0, a
 //     non-empty nonce and creator, and a header whose txID, nonce and creator
 //     equal those of tx;
 //   - the creator is valid for the MSPs of the channel of tx, in the network tx
-//     was decoded in.
+//     was decoded in;
+//   - the txID is the one TransactionManager.ComputeTxID derives from the nonce,
+//     creator and channel of tx.
 //
 // SetFromBytes copies txID, nonce and creator from the signed proposal, so the
 // header equality checks fail only for a transaction a view changed after
@@ -51,7 +48,8 @@ var ErrInvalidTransaction = errors.New("invalid transaction")
 // Failures wrap ErrInvalidTransaction and name only the txID, quoted, no other
 // bytes taken from tx. While the channel has no configuration in force, the
 // creator check returns an error wrapping driver.ErrNotInitialized or
-// driver.ErrConfigRejected instead, which does not wrap ErrInvalidTransaction.
+// driver.ErrConfigRejected instead, which does not wrap ErrInvalidTransaction;
+// so does a txID that cannot be derived for another reason.
 func ValidateReceived(tx *fabric.Transaction) error {
 	txID := tx.ID()
 	invalid := func(reason string) error {
@@ -67,12 +65,6 @@ func ValidateReceived(tx *fabric.Transaction) error {
 	// ComputeTxID draws a random nonce for an empty one, so check it first.
 	if len(tx.Nonce()) == 0 || len(tx.Creator()) == 0 {
 		return invalid("nonce or creator is empty")
-	}
-	if f, _ := protos.TransactionFormatOf(fns.ConfigService().DriverName()); !f.SkipTxIDCheck {
-		expected := fns.TransactionManager().ComputeTxID(&fabric.TxID{Nonce: tx.Nonce(), Creator: tx.Creator()})
-		if txID != expected {
-			return invalid("txID is not derived from nonce and creator")
-		}
 	}
 
 	if raw := tx.SignedProposal().ProposalBytes(); raw != nil {
@@ -103,6 +95,15 @@ func ValidateReceived(tx *fabric.Transaction) error {
 		}
 		logger.Debugf("tx %q: invalid creator: %v", txID, err)
 		return invalid("creator is not valid")
+	}
+
+	// The creator is valid, so the channel's membership can derive the txID.
+	expected, err := fns.TransactionManager().ComputeTxID(&fabric.TxID{Nonce: tx.Nonce(), Creator: tx.Creator(), Channel: tx.Channel()})
+	if err != nil {
+		return errors.WithMessagef(err, "tx %q: cannot derive txID", txID)
+	}
+	if txID != expected {
+		return invalid("txID is not derived from nonce and creator")
 	}
 	return nil
 }

@@ -54,7 +54,6 @@ var deterministic = proto.MarshalOptions{Deterministic: true}
 
 // TransactionFormat converts one platform's JSON transaction to and from its envelope payload.
 type TransactionFormat struct {
-	SkipTxIDCheck bool // true if the platform's txID is not derived from nonce and creator; zero value applies the check
 	// ToPayload returns the payload of raw and the key raw carries (nil if none).
 	ToPayload func(raw []byte) (payload []byte, key *driver.ChannelKey, err error)
 	// ToJSON returns the JSON of env's payload. It must check env.Channel against the channel

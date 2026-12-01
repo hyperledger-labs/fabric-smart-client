@@ -89,7 +89,9 @@ type TransactionFactory interface {
 }
 
 type TransactionManager interface {
-	ComputeTxID(id *TxIDComponents) string
+	// ComputeTxID returns the txID of a transaction with id's nonce and creator, setting an
+	// empty nonce to a random one.
+	ComputeTxID(id *TxIDComponents) (string, error)
 	NewEnvelope() Envelope
 	NewProposalResponseFromBytes(raw []byte) (ProposalResponse, error)
 	NewTransaction(ctx context.Context, transactionType TransactionType, creator view.Identity, nonce []byte, txid, channel string, rawRequest []byte) (Transaction, error)

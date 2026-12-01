@@ -76,3 +76,4 @@ see [Rolling upgrades](upgrade/rolling-upgrade.md).
 - [Upgrading from v0.27 to v0.28](upgrade/v0.27-to-v0.28.md)
 - [Upgrading from v0.28 to v0.29](upgrade/v0.28-to-v0.29.md)
 - [Upgrading from v0.29 to v0.30](upgrade/v0.29-to-v0.30.md)
+- [Upgrading from v0.30 to v0.31](upgrade/v0.30-to-v0.31.md)

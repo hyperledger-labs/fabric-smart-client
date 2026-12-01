@@ -275,8 +275,12 @@ func TestCreateSCEnvelopeChannelErrors(t *testing.T) {
 			expectedError: "get channel [testchannel]",
 		},
 		{
-			name:          "nil channel membership",
-			channel:       &mock.Channel{},
+			name: "nil channel membership",
+			channel: func() driver.Channel {
+				ch := &mock.Channel{}
+				ch.NameReturns("testchannel")
+				return ch
+			}(),
 			expectedError: "no channel membership for channel [testchannel]",
 		},
 		{

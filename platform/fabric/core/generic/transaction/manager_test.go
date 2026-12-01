@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -216,8 +217,9 @@ func TestWrappedTransaction_BytesWithoutKey(t *testing.T) {
 func TestManager_ComputeTxID(t *testing.T) {
 	t.Parallel()
 	m := transaction.NewManager()
-	id := m.ComputeTxID(&driver.TxIDComponents{Nonce: []byte("nonce"), Creator: []byte("creator")})
-	require.NotEmpty(t, id)
+	id, err := m.ComputeTxID(&driver.TxIDComponents{Nonce: []byte("nonce"), Creator: []byte("creator")})
+	require.NoError(t, err)
+	require.Equal(t, protoutil.ComputeTxID([]byte("nonce"), []byte("creator")), id)
 }
 
 func TestManager_NewEnvelope(t *testing.T) {

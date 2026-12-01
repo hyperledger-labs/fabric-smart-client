@@ -12,26 +12,22 @@ import (
 type TransactionManager struct {
 	AddTransactionFactoryStub        func(driver.TransactionType, driver.TransactionFactory)
 	addTransactionFactoryMutex       sync.RWMutex
-	addTransactionFactoryArgsForCall []struct {
-		arg1 driver.TransactionType
-		arg2 driver.TransactionFactory
-	}
-	ComputeTxIDStub        func(*driver.TxIDComponents) string
-	computeTxIDMutex       sync.RWMutex
-	computeTxIDArgsForCall []struct {
-		arg1 *driver.TxIDComponents
-	}
-	computeTxIDReturns struct {
+	addTransactionFactoryArgsForCall []TransactionManagerAddTransactionFactoryArgs
+	ComputeTxIDStub                  func(*driver.TxIDComponents) (string, error)
+	computeTxIDMutex                 sync.RWMutex
+	computeTxIDArgsForCall           []TransactionManagerComputeTxIDArgs
+	computeTxIDReturns               struct {
 		result1 string
+		result2 error
 	}
 	computeTxIDReturnsOnCall map[int]struct {
 		result1 string
+		result2 error
 	}
 	NewEnvelopeStub        func() driver.Envelope
 	newEnvelopeMutex       sync.RWMutex
-	newEnvelopeArgsForCall []struct {
-	}
-	newEnvelopeReturns struct {
+	newEnvelopeArgsForCall []struct{}
+	newEnvelopeReturns     struct {
 		result1 driver.Envelope
 	}
 	newEnvelopeReturnsOnCall map[int]struct {
@@ -39,10 +35,8 @@ type TransactionManager struct {
 	}
 	NewProcessedTransactionStub        func([]byte) (driver.ProcessedTransaction, error)
 	newProcessedTransactionMutex       sync.RWMutex
-	newProcessedTransactionArgsForCall []struct {
-		arg1 []byte
-	}
-	newProcessedTransactionReturns struct {
+	newProcessedTransactionArgsForCall []TransactionManagerNewProcessedTransactionArgs
+	newProcessedTransactionReturns     struct {
 		result1 driver.ProcessedTransaction
 		result2 error
 	}
@@ -52,10 +46,8 @@ type TransactionManager struct {
 	}
 	NewProcessedTransactionFromEnvelopePayloadStub        func([]byte) (driver.ProcessedTransaction, int32, error)
 	newProcessedTransactionFromEnvelopePayloadMutex       sync.RWMutex
-	newProcessedTransactionFromEnvelopePayloadArgsForCall []struct {
-		arg1 []byte
-	}
-	newProcessedTransactionFromEnvelopePayloadReturns struct {
+	newProcessedTransactionFromEnvelopePayloadArgsForCall []TransactionManagerNewProcessedTransactionFromEnvelopePayloadArgs
+	newProcessedTransactionFromEnvelopePayloadReturns     struct {
 		result1 driver.ProcessedTransaction
 		result2 int32
 		result3 error
@@ -67,10 +59,8 @@ type TransactionManager struct {
 	}
 	NewProcessedTransactionFromEnvelopeRawStub        func([]byte) (driver.ProcessedTransaction, error)
 	newProcessedTransactionFromEnvelopeRawMutex       sync.RWMutex
-	newProcessedTransactionFromEnvelopeRawArgsForCall []struct {
-		arg1 []byte
-	}
-	newProcessedTransactionFromEnvelopeRawReturns struct {
+	newProcessedTransactionFromEnvelopeRawArgsForCall []TransactionManagerNewProcessedTransactionFromEnvelopeRawArgs
+	newProcessedTransactionFromEnvelopeRawReturns     struct {
 		result1 driver.ProcessedTransaction
 		result2 error
 	}
@@ -80,10 +70,8 @@ type TransactionManager struct {
 	}
 	NewProposalResponseFromBytesStub        func([]byte) (driver.ProposalResponse, error)
 	newProposalResponseFromBytesMutex       sync.RWMutex
-	newProposalResponseFromBytesArgsForCall []struct {
-		arg1 []byte
-	}
-	newProposalResponseFromBytesReturns struct {
+	newProposalResponseFromBytesArgsForCall []TransactionManagerNewProposalResponseFromBytesArgs
+	newProposalResponseFromBytesReturns     struct {
 		result1 driver.ProposalResponse
 		result2 error
 	}
@@ -93,16 +81,8 @@ type TransactionManager struct {
 	}
 	NewTransactionStub        func(context.Context, driver.TransactionType, view.Identity, []byte, string, string, []byte) (driver.Transaction, error)
 	newTransactionMutex       sync.RWMutex
-	newTransactionArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.TransactionType
-		arg3 view.Identity
-		arg4 []byte
-		arg5 string
-		arg6 string
-		arg7 []byte
-	}
-	newTransactionReturns struct {
+	newTransactionArgsForCall []TransactionManagerNewTransactionArgs
+	newTransactionReturns     struct {
 		result1 driver.Transaction
 		result2 error
 	}
@@ -112,12 +92,8 @@ type TransactionManager struct {
 	}
 	NewTransactionFromBytesStub        func(context.Context, string, []byte) (driver.Transaction, error)
 	newTransactionFromBytesMutex       sync.RWMutex
-	newTransactionFromBytesArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-	}
-	newTransactionFromBytesReturns struct {
+	newTransactionFromBytesArgsForCall []TransactionManagerNewTransactionFromBytesArgs
+	newTransactionFromBytesReturns     struct {
 		result1 driver.Transaction
 		result2 error
 	}
@@ -127,12 +103,8 @@ type TransactionManager struct {
 	}
 	NewTransactionFromEnvelopeBytesStub        func(context.Context, string, []byte) (driver.Transaction, error)
 	newTransactionFromEnvelopeBytesMutex       sync.RWMutex
-	newTransactionFromEnvelopeBytesArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-	}
-	newTransactionFromEnvelopeBytesReturns struct {
+	newTransactionFromEnvelopeBytesArgsForCall []TransactionManagerNewTransactionFromEnvelopeBytesArgs
+	newTransactionFromEnvelopeBytesReturns     struct {
 		result1 driver.Transaction
 		result2 error
 	}
@@ -141,20 +113,74 @@ type TransactionManager struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// TransactionManagerAddTransactionFactoryArgs holds the arguments of one call to AddTransactionFactory.
+type TransactionManagerAddTransactionFactoryArgs struct {
+	Arg1 driver.TransactionType
+	Arg2 driver.TransactionFactory
+}
+
+// TransactionManagerComputeTxIDArgs holds the arguments of one call to ComputeTxID.
+type TransactionManagerComputeTxIDArgs struct {
+	Arg1 *driver.TxIDComponents
+}
+
+// TransactionManagerNewProcessedTransactionArgs holds the arguments of one call to NewProcessedTransaction.
+type TransactionManagerNewProcessedTransactionArgs struct {
+	Arg1 []byte
+}
+
+// TransactionManagerNewProcessedTransactionFromEnvelopePayloadArgs holds the arguments of one call to NewProcessedTransactionFromEnvelopePayload.
+type TransactionManagerNewProcessedTransactionFromEnvelopePayloadArgs struct {
+	Arg1 []byte
+}
+
+// TransactionManagerNewProcessedTransactionFromEnvelopeRawArgs holds the arguments of one call to NewProcessedTransactionFromEnvelopeRaw.
+type TransactionManagerNewProcessedTransactionFromEnvelopeRawArgs struct {
+	Arg1 []byte
+}
+
+// TransactionManagerNewProposalResponseFromBytesArgs holds the arguments of one call to NewProposalResponseFromBytes.
+type TransactionManagerNewProposalResponseFromBytesArgs struct {
+	Arg1 []byte
+}
+
+// TransactionManagerNewTransactionArgs holds the arguments of one call to NewTransaction.
+type TransactionManagerNewTransactionArgs struct {
+	Arg1 context.Context
+	Arg2 driver.TransactionType
+	Arg3 view.Identity
+	Arg4 []byte
+	Arg5 string
+	Arg6 string
+	Arg7 []byte
+}
+
+// TransactionManagerNewTransactionFromBytesArgs holds the arguments of one call to NewTransactionFromBytes.
+type TransactionManagerNewTransactionFromBytesArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 []byte
+}
+
+// TransactionManagerNewTransactionFromEnvelopeBytesArgs holds the arguments of one call to NewTransactionFromEnvelopeBytes.
+type TransactionManagerNewTransactionFromEnvelopeBytesArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 []byte
 }
 
 func (fake *TransactionManager) AddTransactionFactory(arg1 driver.TransactionType, arg2 driver.TransactionFactory) {
 	fake.addTransactionFactoryMutex.Lock()
-	fake.addTransactionFactoryArgsForCall = append(fake.addTransactionFactoryArgsForCall, struct {
-		arg1 driver.TransactionType
-		arg2 driver.TransactionFactory
-	}{arg1, arg2})
+	fake.addTransactionFactoryArgsForCall = append(fake.addTransactionFactoryArgsForCall, TransactionManagerAddTransactionFactoryArgs{arg1, arg2})
 	stub := fake.AddTransactionFactoryStub
 	fake.recordInvocation("AddTransactionFactory", []interface{}{arg1, arg2})
 	fake.addTransactionFactoryMutex.Unlock()
 	if stub != nil {
-		fake.AddTransactionFactoryStub(arg1, arg2)
+		stub(arg1, arg2)
 	}
 }
 
@@ -174,15 +200,21 @@ func (fake *TransactionManager) AddTransactionFactoryArgsForCall(i int) (driver.
 	fake.addTransactionFactoryMutex.RLock()
 	defer fake.addTransactionFactoryMutex.RUnlock()
 	argsForCall := fake.addTransactionFactoryArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
 }
 
-func (fake *TransactionManager) ComputeTxID(arg1 *driver.TxIDComponents) string {
+func (fake *TransactionManager) AddTransactionFactoryArgs() []TransactionManagerAddTransactionFactoryArgs {
+	fake.addTransactionFactoryMutex.RLock()
+	defer fake.addTransactionFactoryMutex.RUnlock()
+	args := make([]TransactionManagerAddTransactionFactoryArgs, len(fake.addTransactionFactoryArgsForCall))
+	copy(args, fake.addTransactionFactoryArgsForCall)
+	return args
+}
+
+func (fake *TransactionManager) ComputeTxID(arg1 *driver.TxIDComponents) (string, error) {
 	fake.computeTxIDMutex.Lock()
 	ret, specificReturn := fake.computeTxIDReturnsOnCall[len(fake.computeTxIDArgsForCall)]
-	fake.computeTxIDArgsForCall = append(fake.computeTxIDArgsForCall, struct {
-		arg1 *driver.TxIDComponents
-	}{arg1})
+	fake.computeTxIDArgsForCall = append(fake.computeTxIDArgsForCall, TransactionManagerComputeTxIDArgs{arg1})
 	stub := fake.ComputeTxIDStub
 	fakeReturns := fake.computeTxIDReturns
 	fake.recordInvocation("ComputeTxID", []interface{}{arg1})
@@ -191,9 +223,9 @@ func (fake *TransactionManager) ComputeTxID(arg1 *driver.TxIDComponents) string 
 		return stub(arg1)
 	}
 	if specificReturn {
-		return ret.result1
+		return ret.result1, ret.result2
 	}
-	return fakeReturns.result1
+	return fakeReturns.result1, fakeReturns.result2
 }
 
 func (fake *TransactionManager) ComputeTxIDCallCount() int {
@@ -202,7 +234,7 @@ func (fake *TransactionManager) ComputeTxIDCallCount() int {
 	return len(fake.computeTxIDArgsForCall)
 }
 
-func (fake *TransactionManager) ComputeTxIDCalls(stub func(*driver.TxIDComponents) string) {
+func (fake *TransactionManager) ComputeTxIDCalls(stub func(*driver.TxIDComponents) (string, error)) {
 	fake.computeTxIDMutex.Lock()
 	defer fake.computeTxIDMutex.Unlock()
 	fake.ComputeTxIDStub = stub
@@ -212,37 +244,47 @@ func (fake *TransactionManager) ComputeTxIDArgsForCall(i int) *driver.TxIDCompon
 	fake.computeTxIDMutex.RLock()
 	defer fake.computeTxIDMutex.RUnlock()
 	argsForCall := fake.computeTxIDArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
 }
 
-func (fake *TransactionManager) ComputeTxIDReturns(result1 string) {
+func (fake *TransactionManager) ComputeTxIDArgs() []TransactionManagerComputeTxIDArgs {
+	fake.computeTxIDMutex.RLock()
+	defer fake.computeTxIDMutex.RUnlock()
+	args := make([]TransactionManagerComputeTxIDArgs, len(fake.computeTxIDArgsForCall))
+	copy(args, fake.computeTxIDArgsForCall)
+	return args
+}
+
+func (fake *TransactionManager) ComputeTxIDReturns(result1 string, result2 error) {
 	fake.computeTxIDMutex.Lock()
 	defer fake.computeTxIDMutex.Unlock()
 	fake.ComputeTxIDStub = nil
 	fake.computeTxIDReturns = struct {
 		result1 string
-	}{result1}
+		result2 error
+	}{result1, result2}
 }
 
-func (fake *TransactionManager) ComputeTxIDReturnsOnCall(i int, result1 string) {
+func (fake *TransactionManager) ComputeTxIDReturnsOnCall(i int, result1 string, result2 error) {
 	fake.computeTxIDMutex.Lock()
 	defer fake.computeTxIDMutex.Unlock()
 	fake.ComputeTxIDStub = nil
 	if fake.computeTxIDReturnsOnCall == nil {
 		fake.computeTxIDReturnsOnCall = make(map[int]struct {
 			result1 string
+			result2 error
 		})
 	}
 	fake.computeTxIDReturnsOnCall[i] = struct {
 		result1 string
-	}{result1}
+		result2 error
+	}{result1, result2}
 }
 
 func (fake *TransactionManager) NewEnvelope() driver.Envelope {
 	fake.newEnvelopeMutex.Lock()
 	ret, specificReturn := fake.newEnvelopeReturnsOnCall[len(fake.newEnvelopeArgsForCall)]
-	fake.newEnvelopeArgsForCall = append(fake.newEnvelopeArgsForCall, struct {
-	}{})
+	fake.newEnvelopeArgsForCall = append(fake.newEnvelopeArgsForCall, struct{}{})
 	stub := fake.NewEnvelopeStub
 	fakeReturns := fake.newEnvelopeReturns
 	fake.recordInvocation("NewEnvelope", []interface{}{})
@@ -299,9 +341,7 @@ func (fake *TransactionManager) NewProcessedTransaction(arg1 []byte) (driver.Pro
 	}
 	fake.newProcessedTransactionMutex.Lock()
 	ret, specificReturn := fake.newProcessedTransactionReturnsOnCall[len(fake.newProcessedTransactionArgsForCall)]
-	fake.newProcessedTransactionArgsForCall = append(fake.newProcessedTransactionArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.newProcessedTransactionArgsForCall = append(fake.newProcessedTransactionArgsForCall, TransactionManagerNewProcessedTransactionArgs{arg1Copy})
 	stub := fake.NewProcessedTransactionStub
 	fakeReturns := fake.newProcessedTransactionReturns
 	fake.recordInvocation("NewProcessedTransaction", []interface{}{arg1Copy})
@@ -331,7 +371,15 @@ func (fake *TransactionManager) NewProcessedTransactionArgsForCall(i int) []byte
 	fake.newProcessedTransactionMutex.RLock()
 	defer fake.newProcessedTransactionMutex.RUnlock()
 	argsForCall := fake.newProcessedTransactionArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *TransactionManager) NewProcessedTransactionArgs() []TransactionManagerNewProcessedTransactionArgs {
+	fake.newProcessedTransactionMutex.RLock()
+	defer fake.newProcessedTransactionMutex.RUnlock()
+	args := make([]TransactionManagerNewProcessedTransactionArgs, len(fake.newProcessedTransactionArgsForCall))
+	copy(args, fake.newProcessedTransactionArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewProcessedTransactionReturns(result1 driver.ProcessedTransaction, result2 error) {
@@ -368,9 +416,7 @@ func (fake *TransactionManager) NewProcessedTransactionFromEnvelopePayload(arg1 
 	}
 	fake.newProcessedTransactionFromEnvelopePayloadMutex.Lock()
 	ret, specificReturn := fake.newProcessedTransactionFromEnvelopePayloadReturnsOnCall[len(fake.newProcessedTransactionFromEnvelopePayloadArgsForCall)]
-	fake.newProcessedTransactionFromEnvelopePayloadArgsForCall = append(fake.newProcessedTransactionFromEnvelopePayloadArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.newProcessedTransactionFromEnvelopePayloadArgsForCall = append(fake.newProcessedTransactionFromEnvelopePayloadArgsForCall, TransactionManagerNewProcessedTransactionFromEnvelopePayloadArgs{arg1Copy})
 	stub := fake.NewProcessedTransactionFromEnvelopePayloadStub
 	fakeReturns := fake.newProcessedTransactionFromEnvelopePayloadReturns
 	fake.recordInvocation("NewProcessedTransactionFromEnvelopePayload", []interface{}{arg1Copy})
@@ -400,7 +446,15 @@ func (fake *TransactionManager) NewProcessedTransactionFromEnvelopePayloadArgsFo
 	fake.newProcessedTransactionFromEnvelopePayloadMutex.RLock()
 	defer fake.newProcessedTransactionFromEnvelopePayloadMutex.RUnlock()
 	argsForCall := fake.newProcessedTransactionFromEnvelopePayloadArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *TransactionManager) NewProcessedTransactionFromEnvelopePayloadArgs() []TransactionManagerNewProcessedTransactionFromEnvelopePayloadArgs {
+	fake.newProcessedTransactionFromEnvelopePayloadMutex.RLock()
+	defer fake.newProcessedTransactionFromEnvelopePayloadMutex.RUnlock()
+	args := make([]TransactionManagerNewProcessedTransactionFromEnvelopePayloadArgs, len(fake.newProcessedTransactionFromEnvelopePayloadArgsForCall))
+	copy(args, fake.newProcessedTransactionFromEnvelopePayloadArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewProcessedTransactionFromEnvelopePayloadReturns(result1 driver.ProcessedTransaction, result2 int32, result3 error) {
@@ -440,9 +494,7 @@ func (fake *TransactionManager) NewProcessedTransactionFromEnvelopeRaw(arg1 []by
 	}
 	fake.newProcessedTransactionFromEnvelopeRawMutex.Lock()
 	ret, specificReturn := fake.newProcessedTransactionFromEnvelopeRawReturnsOnCall[len(fake.newProcessedTransactionFromEnvelopeRawArgsForCall)]
-	fake.newProcessedTransactionFromEnvelopeRawArgsForCall = append(fake.newProcessedTransactionFromEnvelopeRawArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.newProcessedTransactionFromEnvelopeRawArgsForCall = append(fake.newProcessedTransactionFromEnvelopeRawArgsForCall, TransactionManagerNewProcessedTransactionFromEnvelopeRawArgs{arg1Copy})
 	stub := fake.NewProcessedTransactionFromEnvelopeRawStub
 	fakeReturns := fake.newProcessedTransactionFromEnvelopeRawReturns
 	fake.recordInvocation("NewProcessedTransactionFromEnvelopeRaw", []interface{}{arg1Copy})
@@ -472,7 +524,15 @@ func (fake *TransactionManager) NewProcessedTransactionFromEnvelopeRawArgsForCal
 	fake.newProcessedTransactionFromEnvelopeRawMutex.RLock()
 	defer fake.newProcessedTransactionFromEnvelopeRawMutex.RUnlock()
 	argsForCall := fake.newProcessedTransactionFromEnvelopeRawArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *TransactionManager) NewProcessedTransactionFromEnvelopeRawArgs() []TransactionManagerNewProcessedTransactionFromEnvelopeRawArgs {
+	fake.newProcessedTransactionFromEnvelopeRawMutex.RLock()
+	defer fake.newProcessedTransactionFromEnvelopeRawMutex.RUnlock()
+	args := make([]TransactionManagerNewProcessedTransactionFromEnvelopeRawArgs, len(fake.newProcessedTransactionFromEnvelopeRawArgsForCall))
+	copy(args, fake.newProcessedTransactionFromEnvelopeRawArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewProcessedTransactionFromEnvelopeRawReturns(result1 driver.ProcessedTransaction, result2 error) {
@@ -509,9 +569,7 @@ func (fake *TransactionManager) NewProposalResponseFromBytes(arg1 []byte) (drive
 	}
 	fake.newProposalResponseFromBytesMutex.Lock()
 	ret, specificReturn := fake.newProposalResponseFromBytesReturnsOnCall[len(fake.newProposalResponseFromBytesArgsForCall)]
-	fake.newProposalResponseFromBytesArgsForCall = append(fake.newProposalResponseFromBytesArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.newProposalResponseFromBytesArgsForCall = append(fake.newProposalResponseFromBytesArgsForCall, TransactionManagerNewProposalResponseFromBytesArgs{arg1Copy})
 	stub := fake.NewProposalResponseFromBytesStub
 	fakeReturns := fake.newProposalResponseFromBytesReturns
 	fake.recordInvocation("NewProposalResponseFromBytes", []interface{}{arg1Copy})
@@ -541,7 +599,15 @@ func (fake *TransactionManager) NewProposalResponseFromBytesArgsForCall(i int) [
 	fake.newProposalResponseFromBytesMutex.RLock()
 	defer fake.newProposalResponseFromBytesMutex.RUnlock()
 	argsForCall := fake.newProposalResponseFromBytesArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *TransactionManager) NewProposalResponseFromBytesArgs() []TransactionManagerNewProposalResponseFromBytesArgs {
+	fake.newProposalResponseFromBytesMutex.RLock()
+	defer fake.newProposalResponseFromBytesMutex.RUnlock()
+	args := make([]TransactionManagerNewProposalResponseFromBytesArgs, len(fake.newProposalResponseFromBytesArgsForCall))
+	copy(args, fake.newProposalResponseFromBytesArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewProposalResponseFromBytesReturns(result1 driver.ProposalResponse, result2 error) {
@@ -571,6 +637,11 @@ func (fake *TransactionManager) NewProposalResponseFromBytesReturnsOnCall(i int,
 }
 
 func (fake *TransactionManager) NewTransaction(arg1 context.Context, arg2 driver.TransactionType, arg3 view.Identity, arg4 []byte, arg5 string, arg6 string, arg7 []byte) (driver.Transaction, error) {
+	var arg3Copy view.Identity
+	if arg3 != nil {
+		arg3Copy = make(view.Identity, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	var arg4Copy []byte
 	if arg4 != nil {
 		arg4Copy = make([]byte, len(arg4))
@@ -583,18 +654,10 @@ func (fake *TransactionManager) NewTransaction(arg1 context.Context, arg2 driver
 	}
 	fake.newTransactionMutex.Lock()
 	ret, specificReturn := fake.newTransactionReturnsOnCall[len(fake.newTransactionArgsForCall)]
-	fake.newTransactionArgsForCall = append(fake.newTransactionArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.TransactionType
-		arg3 view.Identity
-		arg4 []byte
-		arg5 string
-		arg6 string
-		arg7 []byte
-	}{arg1, arg2, arg3, arg4Copy, arg5, arg6, arg7Copy})
+	fake.newTransactionArgsForCall = append(fake.newTransactionArgsForCall, TransactionManagerNewTransactionArgs{arg1, arg2, arg3Copy, arg4Copy, arg5, arg6, arg7Copy})
 	stub := fake.NewTransactionStub
 	fakeReturns := fake.newTransactionReturns
-	fake.recordInvocation("NewTransaction", []interface{}{arg1, arg2, arg3, arg4Copy, arg5, arg6, arg7Copy})
+	fake.recordInvocation("NewTransaction", []interface{}{arg1, arg2, arg3Copy, arg4Copy, arg5, arg6, arg7Copy})
 	fake.newTransactionMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3, arg4, arg5, arg6, arg7)
@@ -621,7 +684,15 @@ func (fake *TransactionManager) NewTransactionArgsForCall(i int) (context.Contex
 	fake.newTransactionMutex.RLock()
 	defer fake.newTransactionMutex.RUnlock()
 	argsForCall := fake.newTransactionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4, argsForCall.arg5, argsForCall.arg6, argsForCall.arg7
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5, argsForCall.Arg6, argsForCall.Arg7
+}
+
+func (fake *TransactionManager) NewTransactionArgs() []TransactionManagerNewTransactionArgs {
+	fake.newTransactionMutex.RLock()
+	defer fake.newTransactionMutex.RUnlock()
+	args := make([]TransactionManagerNewTransactionArgs, len(fake.newTransactionArgsForCall))
+	copy(args, fake.newTransactionArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewTransactionReturns(result1 driver.Transaction, result2 error) {
@@ -658,11 +729,7 @@ func (fake *TransactionManager) NewTransactionFromBytes(arg1 context.Context, ar
 	}
 	fake.newTransactionFromBytesMutex.Lock()
 	ret, specificReturn := fake.newTransactionFromBytesReturnsOnCall[len(fake.newTransactionFromBytesArgsForCall)]
-	fake.newTransactionFromBytesArgsForCall = append(fake.newTransactionFromBytesArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.newTransactionFromBytesArgsForCall = append(fake.newTransactionFromBytesArgsForCall, TransactionManagerNewTransactionFromBytesArgs{arg1, arg2, arg3Copy})
 	stub := fake.NewTransactionFromBytesStub
 	fakeReturns := fake.newTransactionFromBytesReturns
 	fake.recordInvocation("NewTransactionFromBytes", []interface{}{arg1, arg2, arg3Copy})
@@ -692,7 +759,15 @@ func (fake *TransactionManager) NewTransactionFromBytesArgsForCall(i int) (conte
 	fake.newTransactionFromBytesMutex.RLock()
 	defer fake.newTransactionFromBytesMutex.RUnlock()
 	argsForCall := fake.newTransactionFromBytesArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *TransactionManager) NewTransactionFromBytesArgs() []TransactionManagerNewTransactionFromBytesArgs {
+	fake.newTransactionFromBytesMutex.RLock()
+	defer fake.newTransactionFromBytesMutex.RUnlock()
+	args := make([]TransactionManagerNewTransactionFromBytesArgs, len(fake.newTransactionFromBytesArgsForCall))
+	copy(args, fake.newTransactionFromBytesArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewTransactionFromBytesReturns(result1 driver.Transaction, result2 error) {
@@ -729,11 +804,7 @@ func (fake *TransactionManager) NewTransactionFromEnvelopeBytes(arg1 context.Con
 	}
 	fake.newTransactionFromEnvelopeBytesMutex.Lock()
 	ret, specificReturn := fake.newTransactionFromEnvelopeBytesReturnsOnCall[len(fake.newTransactionFromEnvelopeBytesArgsForCall)]
-	fake.newTransactionFromEnvelopeBytesArgsForCall = append(fake.newTransactionFromEnvelopeBytesArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.newTransactionFromEnvelopeBytesArgsForCall = append(fake.newTransactionFromEnvelopeBytesArgsForCall, TransactionManagerNewTransactionFromEnvelopeBytesArgs{arg1, arg2, arg3Copy})
 	stub := fake.NewTransactionFromEnvelopeBytesStub
 	fakeReturns := fake.newTransactionFromEnvelopeBytesReturns
 	fake.recordInvocation("NewTransactionFromEnvelopeBytes", []interface{}{arg1, arg2, arg3Copy})
@@ -763,7 +834,15 @@ func (fake *TransactionManager) NewTransactionFromEnvelopeBytesArgsForCall(i int
 	fake.newTransactionFromEnvelopeBytesMutex.RLock()
 	defer fake.newTransactionFromEnvelopeBytesMutex.RUnlock()
 	argsForCall := fake.newTransactionFromEnvelopeBytesArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *TransactionManager) NewTransactionFromEnvelopeBytesArgs() []TransactionManagerNewTransactionFromEnvelopeBytesArgs {
+	fake.newTransactionFromEnvelopeBytesMutex.RLock()
+	defer fake.newTransactionFromEnvelopeBytesMutex.RUnlock()
+	args := make([]TransactionManagerNewTransactionFromEnvelopeBytesArgs, len(fake.newTransactionFromEnvelopeBytesArgsForCall))
+	copy(args, fake.newTransactionFromEnvelopeBytesArgsForCall)
+	return args
 }
 
 func (fake *TransactionManager) NewTransactionFromEnvelopeBytesReturns(result1 driver.Transaction, result2 error) {
@@ -802,9 +881,18 @@ func (fake *TransactionManager) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *TransactionManager) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *TransactionManager) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

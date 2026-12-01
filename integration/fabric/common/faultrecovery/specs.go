@@ -22,7 +22,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -715,9 +714,7 @@ func DependencySpecs(s *integration.TestSuite, dbPrefix string) {
 }
 
 // HostileSpecs registers the hostile counterparty specs for the suite s. Each spec
-// leaves the network healthy, so the specs can run under ShareNetwork. The forged txID
-// spec skips on Fabric-x, whose endorsers do not check that the txID is derived from
-// nonce and creator.
+// leaves the network healthy, so the specs can run under ShareNetwork.
 func HostileSpecs(s *integration.TestSuite) {
 	ginkgo.It("rejects an endorsement over a changed read-write set", func() {
 		rejected := EndorseLiar(s.II, 1)
@@ -738,9 +735,6 @@ func HostileSpecs(s *integration.TestSuite) {
 	})
 
 	ginkgo.It("refuses a transaction whose txID the sender chose", func() {
-		if nwofabricx.FxPlatform(s.II) != nil {
-			ginkgo.Skip("Fabric-x does not derive the txID from nonce and creator, so endorsers do not check it; see docs/platform/fabric/security.md")
-		}
 		rejected := EndorseForgedTxID(s.II, 1)
 		gomega.Expect(rejected.TxID).NotTo(gomega.BeEmpty())
 		gomega.Expect(rejected.Responder).To(gomega.Equal("bob"))

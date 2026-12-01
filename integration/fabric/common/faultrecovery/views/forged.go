@@ -36,11 +36,11 @@ func (v *ForgedTxIDView) Call(viewCtx view.Context) (any, error) {
 	me := fns.IdentityProvider().DefaultIdentity()
 	// A nil nonce makes ComputeTxID draw a fresh one, so the txID is not the one
 	// NewTransaction derives from the transaction's own nonce.
-	_, etx, err := endorser.NewTransaction(
-		viewCtx,
-		fabric.WithCreator(me),
-		fabric.WithTxID(fns.TransactionManager().ComputeTxID(&fabric.TxID{Creator: me})),
-	)
+	forged, err := fns.TransactionManager().ComputeTxID(&fabric.TxID{Creator: me})
+	if err != nil {
+		return nil, err
+	}
+	_, etx, err := endorser.NewTransaction(viewCtx, fabric.WithCreator(me), fabric.WithTxID(forged))
 	if err != nil {
 		return nil, err
 	}

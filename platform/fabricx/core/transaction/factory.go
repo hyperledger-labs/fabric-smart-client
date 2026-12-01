@@ -9,8 +9,7 @@ package transaction
 import (
 	"context"
 
-	"github.com/hyperledger/fabric-x-common/protoutil"
-
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	ftransaction "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -24,6 +23,10 @@ func NewFactory(fns driver.FabricNetworkService) *Factory {
 	return &Factory{fns: fns}
 }
 
+// NewTransaction returns a Chaguar transaction on channelName with nonce (a random one if
+// empty) and creator. An empty txID is derived from nonce and creator as Manager.ComputeTxID
+// does, unless creator is empty too, as for a transaction that then takes its txID from
+// the bytes it is decoded from.
 func (e *Factory) NewTransaction(ctx context.Context, channelName string, nonce, creator []byte, txID cdriver.TxID, _ []byte) (driver.Transaction, error) {
 	ch, err := e.fns.Channel(channelName)
 	if err != nil {
@@ -36,8 +39,11 @@ func (e *Factory) NewTransaction(ctx context.Context, channelName string, nonce,
 			return nil, err
 		}
 	}
-	if len(txID) == 0 {
-		txID = protoutil.ComputeTxID(nonce, creator)
+	if len(txID) == 0 && len(creator) != 0 {
+		txID, err = computeTxID(ch, nonce, creator)
+		if err != nil {
+			return nil, errors.Wrap(err, "compute txID")
+		}
 	}
 
 	return &Transaction{

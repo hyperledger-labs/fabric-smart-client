@@ -25,15 +25,33 @@ import (
 )
 
 type Manager struct {
+	fns                  driver.FabricNetworkService
 	transactionFactories sync.Map
 }
 
-func NewManager() *Manager {
-	return &Manager{}
+// NewManager returns the transaction manager of the Chaguar network fns.
+func NewManager(fns driver.FabricNetworkService) *Manager {
+	return &Manager{fns: fns}
 }
 
-func (*Manager) ComputeTxID(id *driver.TxIDComponents) string {
-	return transaction.ComputeTxID(id)
+// ComputeTxID returns the txID of a transaction with id's nonce and creator on id's channel
+// (the default channel if empty), as the Chaguar orderer checks it: derived from the nonce
+// and the creator encoding of the envelope's SignatureHeader. It sets an empty nonce to a
+// random one. It fails if the channel's membership cannot tell whether the creator's MSP is
+// Idemix, for example while the channel has no configuration in force.
+func (m *Manager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
+	if len(id.Nonce) == 0 {
+		nonce, err := transaction.GetRandomNonce()
+		if err != nil {
+			return "", err
+		}
+		id.Nonce = nonce
+	}
+	ch, err := m.fns.Channel(id.Channel)
+	if err != nil {
+		return "", errors.Wrapf(err, "get channel [%s]", id.Channel)
+	}
+	return computeTxID(ch, id.Nonce, id.Creator)
 }
 
 func (*Manager) NewEnvelope() driver.Envelope {

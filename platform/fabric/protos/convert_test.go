@@ -397,9 +397,8 @@ func TestRegisterTransactionFormatDuplicatePanics(t *testing.T) {
 	require.Panics(t, func() { protos.RegisterTransactionFormat(testFlat, protos.TransactionFormat{}) })
 	require.Panics(t, func() { protos.RegisterTransactionFormat("", protos.TransactionFormat{}) })
 
-	f, ok := protos.TransactionFormatOf("generic")
+	_, ok := protos.TransactionFormatOf("generic")
 	require.True(t, ok)
-	require.False(t, f.SkipTxIDCheck)
 	_, ok = protos.TransactionFormatOf("unregistered")
 	require.False(t, ok)
 }
