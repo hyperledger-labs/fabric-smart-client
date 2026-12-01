@@ -237,10 +237,18 @@ func (c *collectEndorsementsView) SetVerifierProviders(p []fabric.VerifierProvid
 // does not verify, wraps none of these. Each endorsement is added to tx as soon as it
 // verifies, and a failure does not remove those added before it; a party that fails before
 // its reply verifies adds nothing.
+//
+// tx goes to a party over the session that viewCtx.GetSession(viewCtx.Initiator(), party)
+// returns. A session the initiator view opened to the party earlier in the same view context
+// is reused, so the party's responder receives tx on that session after the messages already
+// exchanged. Without one, a new session reaches the responder registered for the initiator's
+// type, or for the protocol name the initiator declares.
 func NewCollectEndorsementsView(tx *Transaction, parties ...view.Identity) *collectEndorsementsView {
 	return &collectEndorsementsView{tx: tx, parties: parties}
 }
 
+// NewCollectApprovesView returns a view that behaves as [NewCollectEndorsementsView], except that
+// it sends tx to the parties without its transient data.
 func NewCollectApprovesView(tx *Transaction, parties ...view.Identity) *collectEndorsementsView {
 	return &collectEndorsementsView{tx: tx, parties: parties, deleteTransient: true}
 }

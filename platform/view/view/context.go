@@ -133,7 +133,9 @@ type Context interface {
 	Initiator() View
 
 	// GetSession returns a session to the passed remote party for the given view caller.
-	// Sessions are scoped by the caller view and cached.
+	// Sessions are cached by the caller view's type and the party, so a later call with the same
+	// type and party, from this view or a child view, returns the same session while it is open;
+	// a closed session is replaced by a new one.
 	// The session can be bound to other caller views by passing them as additional parameters.
 	GetSession(caller View, party Identity, boundToViews ...View) (Session, error)
 

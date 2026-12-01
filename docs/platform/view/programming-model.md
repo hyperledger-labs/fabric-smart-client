@@ -92,6 +92,12 @@ Common usage pattern:
 - responder reads from [`Session()`](services/view-service.md#view-context)
 - responder replies on the same session
 
+A session is identified by the caller view's type and the remote party, so a
+later `GetSession()` for the same pair, in the same protocol run, returns the
+same session while it is open. That lets a protocol exchange messages and then
+collect an endorsement over one session (see
+[Reusing a session for endorsement](#reusing-a-session-for-endorsement)).
+
 ### Identities
 
 Identities represent parties in the FSC network.
@@ -307,6 +313,63 @@ types are renamed.
 
 For more details on initiator/responder dispatch and responder registration, see
 [View service](services/view-service.md).
+
+### Reusing a session for endorsement
+
+A protocol often exchanges a few messages with a party and then has the party
+sign a transaction. Both steps can run over one session.
+
+`GetSession(caller, party)` keeps the sessions it opens in the context of the
+view that started the protocol, keyed by the Go type of `caller` and the party.
+Child views started with `RunView()` share that context. While a session is
+open, a later call with the same caller type and party returns it, from the same
+view or from a child view. A closed session is replaced by a new one. The
+caller's type also tells the party which responder to start: the one registered
+for that type, or for the [protocol name](#protocol-names) it declares.
+
+A responder can run a child view as its own initiator with
+`RunView(v, view.AsInitiator())`: `Initiator()` then returns `v`. The context
+registers the session the responder received under `v` and the caller, so the
+bundled views that `v` runs reach the caller over that session.
+
+FSC's bundled views pass `viewCtx.Initiator()` as caller.
+`state.NewCollectEndorsementsView`, for example, sends the transaction to each
+party over `GetSession(viewCtx.Initiator(), party)`. As a result:
+
+- A session the initiator opened with `viewCtx.Initiator()` as caller carries
+  the transaction after the messages already exchanged on it.
+- A session that a child view opened with itself as caller is a different
+  session, which reached the responder registered for the child view.
+  Endorsement collection does not use it.
+- If the party has no session yet, endorsement collection opens one, which
+  starts the responder registered for the initiator.
+
+The responder handles both steps: after the last message of the exchange, it
+waits for the transaction on its own session and signs it.
+
+```go
+// Initiator: negotiate with the seller, then collect its signature over the same session.
+toSeller, err := commsession.NewJSON(viewCtx, viewCtx.Initiator(), seller)
+// ... exchange messages on toSeller ...
+_, err = viewCtx.RunView(state.NewCollectEndorsementsView(tx, me, seller))
+
+// Responder: negotiate on its session, then sign the transaction it receives on it.
+toBuyer := commsession.JSON(viewCtx)
+// ... exchange messages on toBuyer ...
+tx, err := state.ReceiveTransaction(viewCtx)
+_, err = viewCtx.RunView(state.NewEndorseView(tx))
+```
+
+The [trading example](../../../examples/trading/views/trade.go) uses both kinds
+of session. `BuyView` first browses the market in a child view, `BrowseView`,
+which opens its session with itself as caller and so reaches the market's
+`BoardView`. It then negotiates with the seller over a session opened with
+`viewCtx.Initiator()` as caller, and collects the seller's signature on the swap
+over that session. `SellerView` negotiates, receives the swap with
+`state.ReceiveTransaction` and signs it. The market endorses the swap too: it
+has no session under `BuyView` yet, so endorsement collection opens one, which
+starts the market's `MarketView`. The responder registrations are in
+[`topology.go`](../../../examples/trading/topology.go).
 
 ## View factories and registration
 

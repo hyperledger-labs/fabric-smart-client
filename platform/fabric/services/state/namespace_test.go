@@ -17,6 +17,7 @@ import (
 
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -126,7 +127,8 @@ func TestStateWrapperConstructors(t *testing.T) {
 
 	require.NotNil(t, NewAcceptView(tx))
 	require.NotNil(t, NewCollectEndorsementsView(tx, view.Identity("alice")))
-	require.NotNil(t, NewCollectApprovesView(tx, view.Identity("alice")))
+	// An approval sends tx without its transient data, as endorser.NewCollectApprovesView does.
+	require.Equal(t, endorser.NewCollectApprovesView(tx.tx, view.Identity("alice")), NewCollectApprovesView(tx, view.Identity("alice")))
 	require.NotNil(t, NewEndorseView(tx, view.Identity("alice")))
 	require.NotNil(t, NewParallelCollectEndorsementsOnProposalView(tx, view.Identity("alice")))
 	require.NotNil(t, NewEndorsementOnProposalResponderView(tx))
