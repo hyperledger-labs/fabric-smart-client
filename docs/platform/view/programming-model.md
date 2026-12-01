@@ -610,6 +610,64 @@ For a complete example of this pattern, with the encoding in `statement.go`
 and replay checks, see
 [`examples/signedpingpong`](../../../examples/signedpingpong/README.md).
 
+## Signatures by an identity named in a message
+
+The transport authenticates the remote peer of a session, so a signature by the
+identity that `Session().Info().RemotePKID` resolves to, which a responder also
+finds in `Session().Info().Caller`, comes from that peer. An identity named
+inside a message has no such guarantee, because the sender chose it. Examples
+are a responder that checks a signature by an identity the message names, and an
+approver that checks a co-signer's signature the initiator forwarded. A valid
+signature by such an identity shows only that someone holds its key.
+
+The sig service cannot tell a known party from a made-up one.
+`sig.Service.GetVerifier` and `sig.Service.LookupVerifier` return a verifier for
+any identity a registered deserializer accepts, and the x509 deserializer of the
+view platform accepts any PEM-encoded ECDSA public key or certificate without
+checking it against a CA. A sender can generate a key, sign with it, and name
+that key as the co-signer. `fabric.SignerService` behaves the same for x509
+identities: it does not validate them against an MSP.
+
+Before trusting a signature by an identity named in a message:
+
+1. Check that the identity belongs to the node the protocol expects in that
+   role, with `endpoint.Service.IsBoundTo(ctx, named, expected)`. It holds if
+   `named` is an identity of the expected node's resolver (its ID, an alias, or
+   an identity registered with it) or an identity the binding store binds to
+   that node. Binds require proof of ownership, as
+   [Identity bindings](security-model.md#identity-bindings) describes. If the
+   role has no single expected node, check `named` against each node the
+   application allows, and exclude parties that must not take the role, such as
+   the sender itself.
+2. Get the verifier for the named identity with `LookupVerifier`, which does not
+   cache a verifier it deserializes. `GetVerifier` keeps it for the life of the
+   node, so identities a remote party chooses would grow that cache.
+
+A successful `endpoint.Service.GetResolver` is not such a check on its own: it
+also matches a resolver's name, aliases, addresses and PKI ID, none of which is
+an identity of the node.
+
+In this snippet `named` is the identity in the message and `expected` an
+identity of the node the protocol expects; error handling is left out:
+
+```go
+endpointSvc := endpoint.GetService(viewCtx)
+sigSvc, err := sig.GetService(viewCtx)
+
+if !endpointSvc.IsBoundTo(viewCtx.Context(), named, expected) {
+	return errors.Errorf("[%s] is not the expected party", named)
+}
+verifier, err := sigSvc.LookupVerifier(named)
+err = verifier.Verify(statement, signature)
+```
+
+The approver of the EVM IOU example accepts any known node except the borrower
+as the lender; see `checkLenderID` in
+[`examples/evmiou/iou/views/fsc.go`](../../../examples/evmiou/iou/views/fsc.go).
+It finds the lender's node with `GetResolver`, which is enough there only
+because the signature check that follows rejects a name or an address: neither
+deserializes to a verifier.
+
 ## Suggested development flow
 
 A practical way to build an FSC application is:

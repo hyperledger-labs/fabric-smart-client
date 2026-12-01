@@ -175,7 +175,12 @@ func (r *Service) Resolve(ctx context.Context, id view.Identity) (view.Identity,
 	return resolver.GetId(), out, raw, nil
 }
 
-// GetResolver returns the resolver associated with the given identity.
+// GetResolver returns the resolver of id: the resolver the index holds under id, or else the
+// resolver of the long-term identity the binding store holds for id. The index holds a resolver
+// under its identities and also under its name, name.domain, aliases, addresses and PKI ID, so a
+// match, even one whose GetId is a given node's identity, does not show that id is an identity
+// of that node; use [Service.IsBoundTo] for that. If no resolver matches, the error wraps
+// [ErrNotFound]; an error of the binding store is returned as is.
 func (r *Service) GetResolver(ctx context.Context, id view.Identity) (*Resolver, error) {
 	return r.lookupResolver(ctx, id)
 }
@@ -690,7 +695,7 @@ func (r *Service) ResolveIdentities(endpoints ...string) ([]view.Identity, error
 	return ids, nil
 }
 
-// Resolver returns the resolver and PKI ID for the given identity.
+// Resolver returns the resolver GetResolver returns for id, and its PKI ID.
 func (r *Service) Resolver(ctx context.Context, id view.Identity) (*Resolver, []byte, error) {
 	resolver, err := r.lookupResolver(ctx, id)
 	if err != nil {

@@ -30,6 +30,11 @@ finished:
   needs batches, which `migrate.Step` does not offer
   ([Rewriting a large table](../platform/view/services/schema-versioning.md#rewriting-a-large-table)).
 - A proto change only adds fields; run `make buf-breaking`.
+- A signature by an identity named in a message counts only after
+  `endpoint.Service.IsBoundTo(ctx, named, expected)` holds and it verifies with
+  `LookupVerifier`; a successful `GetResolver` is no such check, it also matches
+  names and addresses
+  ([Signatures by an identity named in a message](../platform/view/programming-model.md#signatures-by-an-identity-named-in-a-message)).
 - `make checks` passes.
 - Changed Markdown passes `make docs-lint`. Wrap new and edited paragraphs at 80
   columns yourself, since `make docs-lint-fix` does not wrap. Never write "here"

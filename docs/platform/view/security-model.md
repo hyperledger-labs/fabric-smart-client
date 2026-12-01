@@ -216,6 +216,10 @@ What a responder does with an accepted message is the responder's
 responsibility: it must validate every payload, as
 [Responder responsibilities](programming-model.md#responder-responsibilities)
 describes.
+An identity a payload names is not authenticated, and the sig service verifies
+a signature by any well-formed key, so a responder checks such an identity
+against the node it expects first; see
+[Signatures by an identity named in a message](programming-model.md#signatures-by-an-identity-named-in-a-message).
 
 ## Best practices
 

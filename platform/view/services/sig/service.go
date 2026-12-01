@@ -279,6 +279,12 @@ func (o *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
 // LookupVerifier returns the verifier registered or cached for identity, or
 // else deserializes one without caching it. It is meant for identities chosen
 // by a remote party, which must not grow the cache before they are verified.
+//
+// Neither LookupVerifier nor GetVerifier checks that identity belongs to a
+// known party: the x509 deserializer accepts any PEM-encoded ECDSA public key
+// or certificate, so a verified signature shows only that the signer holds the
+// key for identity. Check an identity a remote party chose against the parties
+// expected, for example with endpoint.Service.IsBoundTo, before trusting it.
 func (o *Service) LookupVerifier(identity view.Identity) (driver.Verifier, error) {
 	if v, ok := o.cachedVerifier(identity.UniqueID()); ok {
 		return v, nil
