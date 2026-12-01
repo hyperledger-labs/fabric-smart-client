@@ -164,15 +164,20 @@ func Tables(ii *integration.Infrastructure, replica string, name driver.Persiste
 	return tables
 }
 
-// Connections returns how many connections other than its own the Postgres database of the
-// persistence name of the FSC node replica holds, and how many of them use TLS.
+// Connections returns how many TCP connections other than its own the Postgres database of
+// the persistence name of the FSC node replica holds, and how many of them use TLS. It skips
+// connections over the container's Unix socket, such as the pg_isready healthcheck that
+// postgres.StartPostgres runs every second.
 func Connections(ii *integration.Infrastructure, replica string, name driver.PersistenceName) (total, tls int) {
 	db := openPostgres(ii, replica, name)
 	defer func() { _ = db.Close() }()
 
+	// pg_stat_ssl leaves out internal processes such as autovacuum workers, and
+	// client_addr is NULL for a connection over a Unix socket.
 	err := db.QueryRow(`SELECT count(*), count(*) FILTER (WHERE s.ssl)
 		FROM pg_stat_ssl s JOIN pg_stat_activity a USING (pid)
-		WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()`).Scan(&total, &tls)
+		WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
+		AND a.client_addr IS NOT NULL`).Scan(&total, &tls)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	return total, tls
 }
