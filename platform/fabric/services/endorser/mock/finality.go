@@ -11,27 +11,28 @@ import (
 type Finality struct {
 	IsFinalStub        func(context.Context, string) error
 	isFinalMutex       sync.RWMutex
-	isFinalArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-	}
-	isFinalReturns struct {
+	isFinalArgsForCall []FinalityIsFinalArgs
+	isFinalReturns     struct {
 		result1 error
 	}
 	isFinalReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// FinalityIsFinalArgs holds the arguments of one call to IsFinal.
+type FinalityIsFinalArgs struct {
+	Arg1 context.Context
+	Arg2 string
 }
 
 func (fake *Finality) IsFinal(arg1 context.Context, arg2 string) error {
 	fake.isFinalMutex.Lock()
 	ret, specificReturn := fake.isFinalReturnsOnCall[len(fake.isFinalArgsForCall)]
-	fake.isFinalArgsForCall = append(fake.isFinalArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-	}{arg1, arg2})
+	fake.isFinalArgsForCall = append(fake.isFinalArgsForCall, FinalityIsFinalArgs{arg1, arg2})
 	stub := fake.IsFinalStub
 	fakeReturns := fake.isFinalReturns
 	fake.recordInvocation("IsFinal", []interface{}{arg1, arg2})
@@ -61,7 +62,15 @@ func (fake *Finality) IsFinalArgsForCall(i int) (context.Context, string) {
 	fake.isFinalMutex.RLock()
 	defer fake.isFinalMutex.RUnlock()
 	argsForCall := fake.isFinalArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Finality) IsFinalArgs() []FinalityIsFinalArgs {
+	fake.isFinalMutex.RLock()
+	defer fake.isFinalMutex.RUnlock()
+	args := make([]FinalityIsFinalArgs, len(fake.isFinalArgsForCall))
+	copy(args, fake.isFinalArgsForCall)
+	return args
 }
 
 func (fake *Finality) IsFinalReturns(result1 error) {
@@ -97,9 +106,18 @@ func (fake *Finality) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Finality) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Finality) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

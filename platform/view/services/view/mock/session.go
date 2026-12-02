@@ -12,13 +12,11 @@ import (
 type Session struct {
 	CloseStub        func()
 	closeMutex       sync.RWMutex
-	closeArgsForCall []struct {
-	}
-	InfoStub        func() viewa.SessionInfo
-	infoMutex       sync.RWMutex
-	infoArgsForCall []struct {
-	}
-	infoReturns struct {
+	closeArgsForCall []struct{}
+	InfoStub         func() viewa.SessionInfo
+	infoMutex        sync.RWMutex
+	infoArgsForCall  []struct{}
+	infoReturns      struct {
 		result1 viewa.SessionInfo
 	}
 	infoReturnsOnCall map[int]struct {
@@ -26,9 +24,8 @@ type Session struct {
 	}
 	ReceiveStub        func() <-chan *viewa.Message
 	receiveMutex       sync.RWMutex
-	receiveArgsForCall []struct {
-	}
-	receiveReturns struct {
+	receiveArgsForCall []struct{}
+	receiveReturns     struct {
 		result1 <-chan *viewa.Message
 	}
 	receiveReturnsOnCall map[int]struct {
@@ -36,11 +33,8 @@ type Session struct {
 	}
 	SendStub        func(context.Context, []byte) error
 	sendMutex       sync.RWMutex
-	sendArgsForCall []struct {
-		arg1 context.Context
-		arg2 []byte
-	}
-	sendReturns struct {
+	sendArgsForCall []SessionSendArgs
+	sendReturns     struct {
 		result1 error
 	}
 	sendReturnsOnCall map[int]struct {
@@ -48,29 +42,38 @@ type Session struct {
 	}
 	SendErrorStub        func(context.Context, []byte) error
 	sendErrorMutex       sync.RWMutex
-	sendErrorArgsForCall []struct {
-		arg1 context.Context
-		arg2 []byte
-	}
-	sendErrorReturns struct {
+	sendErrorArgsForCall []SessionSendErrorArgs
+	sendErrorReturns     struct {
 		result1 error
 	}
 	sendErrorReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// SessionSendArgs holds the arguments of one call to Send.
+type SessionSendArgs struct {
+	Arg1 context.Context
+	Arg2 []byte
+}
+
+// SessionSendErrorArgs holds the arguments of one call to SendError.
+type SessionSendErrorArgs struct {
+	Arg1 context.Context
+	Arg2 []byte
 }
 
 func (fake *Session) Close() {
 	fake.closeMutex.Lock()
-	fake.closeArgsForCall = append(fake.closeArgsForCall, struct {
-	}{})
+	fake.closeArgsForCall = append(fake.closeArgsForCall, struct{}{})
 	stub := fake.CloseStub
 	fake.recordInvocation("Close", []interface{}{})
 	fake.closeMutex.Unlock()
 	if stub != nil {
-		fake.CloseStub()
+		stub()
 	}
 }
 
@@ -89,8 +92,7 @@ func (fake *Session) CloseCalls(stub func()) {
 func (fake *Session) Info() viewa.SessionInfo {
 	fake.infoMutex.Lock()
 	ret, specificReturn := fake.infoReturnsOnCall[len(fake.infoArgsForCall)]
-	fake.infoArgsForCall = append(fake.infoArgsForCall, struct {
-	}{})
+	fake.infoArgsForCall = append(fake.infoArgsForCall, struct{}{})
 	stub := fake.InfoStub
 	fakeReturns := fake.infoReturns
 	fake.recordInvocation("Info", []interface{}{})
@@ -142,8 +144,7 @@ func (fake *Session) InfoReturnsOnCall(i int, result1 viewa.SessionInfo) {
 func (fake *Session) Receive() <-chan *viewa.Message {
 	fake.receiveMutex.Lock()
 	ret, specificReturn := fake.receiveReturnsOnCall[len(fake.receiveArgsForCall)]
-	fake.receiveArgsForCall = append(fake.receiveArgsForCall, struct {
-	}{})
+	fake.receiveArgsForCall = append(fake.receiveArgsForCall, struct{}{})
 	stub := fake.ReceiveStub
 	fakeReturns := fake.receiveReturns
 	fake.recordInvocation("Receive", []interface{}{})
@@ -200,10 +201,7 @@ func (fake *Session) Send(arg1 context.Context, arg2 []byte) error {
 	}
 	fake.sendMutex.Lock()
 	ret, specificReturn := fake.sendReturnsOnCall[len(fake.sendArgsForCall)]
-	fake.sendArgsForCall = append(fake.sendArgsForCall, struct {
-		arg1 context.Context
-		arg2 []byte
-	}{arg1, arg2Copy})
+	fake.sendArgsForCall = append(fake.sendArgsForCall, SessionSendArgs{arg1, arg2Copy})
 	stub := fake.SendStub
 	fakeReturns := fake.sendReturns
 	fake.recordInvocation("Send", []interface{}{arg1, arg2Copy})
@@ -233,7 +231,15 @@ func (fake *Session) SendArgsForCall(i int) (context.Context, []byte) {
 	fake.sendMutex.RLock()
 	defer fake.sendMutex.RUnlock()
 	argsForCall := fake.sendArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Session) SendArgs() []SessionSendArgs {
+	fake.sendMutex.RLock()
+	defer fake.sendMutex.RUnlock()
+	args := make([]SessionSendArgs, len(fake.sendArgsForCall))
+	copy(args, fake.sendArgsForCall)
+	return args
 }
 
 func (fake *Session) SendReturns(result1 error) {
@@ -267,10 +273,7 @@ func (fake *Session) SendError(arg1 context.Context, arg2 []byte) error {
 	}
 	fake.sendErrorMutex.Lock()
 	ret, specificReturn := fake.sendErrorReturnsOnCall[len(fake.sendErrorArgsForCall)]
-	fake.sendErrorArgsForCall = append(fake.sendErrorArgsForCall, struct {
-		arg1 context.Context
-		arg2 []byte
-	}{arg1, arg2Copy})
+	fake.sendErrorArgsForCall = append(fake.sendErrorArgsForCall, SessionSendErrorArgs{arg1, arg2Copy})
 	stub := fake.SendErrorStub
 	fakeReturns := fake.sendErrorReturns
 	fake.recordInvocation("SendError", []interface{}{arg1, arg2Copy})
@@ -300,7 +303,15 @@ func (fake *Session) SendErrorArgsForCall(i int) (context.Context, []byte) {
 	fake.sendErrorMutex.RLock()
 	defer fake.sendErrorMutex.RUnlock()
 	argsForCall := fake.sendErrorArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Session) SendErrorArgs() []SessionSendErrorArgs {
+	fake.sendErrorMutex.RLock()
+	defer fake.sendErrorMutex.RUnlock()
+	args := make([]SessionSendErrorArgs, len(fake.sendErrorArgsForCall))
+	copy(args, fake.sendErrorArgsForCall)
+	return args
 }
 
 func (fake *Session) SendErrorReturns(result1 error) {
@@ -336,9 +347,18 @@ func (fake *Session) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Session) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Session) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

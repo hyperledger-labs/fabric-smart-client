@@ -11,10 +11,8 @@ import (
 type Factory struct {
 	NewViewStub        func([]byte) (viewa.View, error)
 	newViewMutex       sync.RWMutex
-	newViewArgsForCall []struct {
-		arg1 []byte
-	}
-	newViewReturns struct {
+	newViewArgsForCall []FactoryNewViewArgs
+	newViewReturns     struct {
 		result1 viewa.View
 		result2 error
 	}
@@ -23,7 +21,13 @@ type Factory struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// FactoryNewViewArgs holds the arguments of one call to NewView.
+type FactoryNewViewArgs struct {
+	Arg1 []byte
 }
 
 func (fake *Factory) NewView(arg1 []byte) (viewa.View, error) {
@@ -34,9 +38,7 @@ func (fake *Factory) NewView(arg1 []byte) (viewa.View, error) {
 	}
 	fake.newViewMutex.Lock()
 	ret, specificReturn := fake.newViewReturnsOnCall[len(fake.newViewArgsForCall)]
-	fake.newViewArgsForCall = append(fake.newViewArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.newViewArgsForCall = append(fake.newViewArgsForCall, FactoryNewViewArgs{arg1Copy})
 	stub := fake.NewViewStub
 	fakeReturns := fake.newViewReturns
 	fake.recordInvocation("NewView", []interface{}{arg1Copy})
@@ -66,7 +68,15 @@ func (fake *Factory) NewViewArgsForCall(i int) []byte {
 	fake.newViewMutex.RLock()
 	defer fake.newViewMutex.RUnlock()
 	argsForCall := fake.newViewArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Factory) NewViewArgs() []FactoryNewViewArgs {
+	fake.newViewMutex.RLock()
+	defer fake.newViewMutex.RUnlock()
+	args := make([]FactoryNewViewArgs, len(fake.newViewArgsForCall))
+	copy(args, fake.newViewArgsForCall)
+	return args
 }
 
 func (fake *Factory) NewViewReturns(result1 viewa.View, result2 error) {
@@ -105,9 +115,18 @@ func (fake *Factory) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Factory) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Factory) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

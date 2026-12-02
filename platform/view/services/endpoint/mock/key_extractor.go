@@ -11,10 +11,8 @@ import (
 type PublicKeyExtractor struct {
 	ExtractPublicKeyStub        func(view.Identity) (any, error)
 	extractPublicKeyMutex       sync.RWMutex
-	extractPublicKeyArgsForCall []struct {
-		arg1 view.Identity
-	}
-	extractPublicKeyReturns struct {
+	extractPublicKeyArgsForCall []PublicKeyExtractorExtractPublicKeyArgs
+	extractPublicKeyReturns     struct {
 		result1 any
 		result2 error
 	}
@@ -23,18 +21,27 @@ type PublicKeyExtractor struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// PublicKeyExtractorExtractPublicKeyArgs holds the arguments of one call to ExtractPublicKey.
+type PublicKeyExtractorExtractPublicKeyArgs struct {
+	Arg1 view.Identity
+}
+
 func (fake *PublicKeyExtractor) ExtractPublicKey(arg1 view.Identity) (any, error) {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.extractPublicKeyMutex.Lock()
 	ret, specificReturn := fake.extractPublicKeyReturnsOnCall[len(fake.extractPublicKeyArgsForCall)]
-	fake.extractPublicKeyArgsForCall = append(fake.extractPublicKeyArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.extractPublicKeyArgsForCall = append(fake.extractPublicKeyArgsForCall, PublicKeyExtractorExtractPublicKeyArgs{arg1Copy})
 	stub := fake.ExtractPublicKeyStub
 	fakeReturns := fake.extractPublicKeyReturns
-	fake.recordInvocation("ExtractPublicKey", []interface{}{arg1})
+	fake.recordInvocation("ExtractPublicKey", []interface{}{arg1Copy})
 	fake.extractPublicKeyMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -61,7 +68,15 @@ func (fake *PublicKeyExtractor) ExtractPublicKeyArgsForCall(i int) view.Identity
 	fake.extractPublicKeyMutex.RLock()
 	defer fake.extractPublicKeyMutex.RUnlock()
 	argsForCall := fake.extractPublicKeyArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *PublicKeyExtractor) ExtractPublicKeyArgs() []PublicKeyExtractorExtractPublicKeyArgs {
+	fake.extractPublicKeyMutex.RLock()
+	defer fake.extractPublicKeyMutex.RUnlock()
+	args := make([]PublicKeyExtractorExtractPublicKeyArgs, len(fake.extractPublicKeyArgsForCall))
+	copy(args, fake.extractPublicKeyArgsForCall)
+	return args
 }
 
 func (fake *PublicKeyExtractor) ExtractPublicKeyReturns(result1 any, result2 error) {
@@ -100,9 +115,18 @@ func (fake *PublicKeyExtractor) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *PublicKeyExtractor) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *PublicKeyExtractor) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -10,10 +10,8 @@ import (
 type Deserializer struct {
 	DeserializeSignerStub        func([]byte) (driver.Signer, error)
 	deserializeSignerMutex       sync.RWMutex
-	deserializeSignerArgsForCall []struct {
-		arg1 []byte
-	}
-	deserializeSignerReturns struct {
+	deserializeSignerArgsForCall []DeserializerDeserializeSignerArgs
+	deserializeSignerReturns     struct {
 		result1 driver.Signer
 		result2 error
 	}
@@ -23,10 +21,8 @@ type Deserializer struct {
 	}
 	DeserializeVerifierStub        func([]byte) (driver.Verifier, error)
 	deserializeVerifierMutex       sync.RWMutex
-	deserializeVerifierArgsForCall []struct {
-		arg1 []byte
-	}
-	deserializeVerifierReturns struct {
+	deserializeVerifierArgsForCall []DeserializerDeserializeVerifierArgs
+	deserializeVerifierReturns     struct {
 		result1 driver.Verifier
 		result2 error
 	}
@@ -36,11 +32,8 @@ type Deserializer struct {
 	}
 	InfoStub        func([]byte, []byte) (string, error)
 	infoMutex       sync.RWMutex
-	infoArgsForCall []struct {
-		arg1 []byte
-		arg2 []byte
-	}
-	infoReturns struct {
+	infoArgsForCall []DeserializerInfoArgs
+	infoReturns     struct {
 		result1 string
 		result2 error
 	}
@@ -49,7 +42,24 @@ type Deserializer struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// DeserializerDeserializeSignerArgs holds the arguments of one call to DeserializeSigner.
+type DeserializerDeserializeSignerArgs struct {
+	Arg1 []byte
+}
+
+// DeserializerDeserializeVerifierArgs holds the arguments of one call to DeserializeVerifier.
+type DeserializerDeserializeVerifierArgs struct {
+	Arg1 []byte
+}
+
+// DeserializerInfoArgs holds the arguments of one call to Info.
+type DeserializerInfoArgs struct {
+	Arg1 []byte
+	Arg2 []byte
 }
 
 func (fake *Deserializer) DeserializeSigner(arg1 []byte) (driver.Signer, error) {
@@ -60,9 +70,7 @@ func (fake *Deserializer) DeserializeSigner(arg1 []byte) (driver.Signer, error) 
 	}
 	fake.deserializeSignerMutex.Lock()
 	ret, specificReturn := fake.deserializeSignerReturnsOnCall[len(fake.deserializeSignerArgsForCall)]
-	fake.deserializeSignerArgsForCall = append(fake.deserializeSignerArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.deserializeSignerArgsForCall = append(fake.deserializeSignerArgsForCall, DeserializerDeserializeSignerArgs{arg1Copy})
 	stub := fake.DeserializeSignerStub
 	fakeReturns := fake.deserializeSignerReturns
 	fake.recordInvocation("DeserializeSigner", []interface{}{arg1Copy})
@@ -92,7 +100,15 @@ func (fake *Deserializer) DeserializeSignerArgsForCall(i int) []byte {
 	fake.deserializeSignerMutex.RLock()
 	defer fake.deserializeSignerMutex.RUnlock()
 	argsForCall := fake.deserializeSignerArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Deserializer) DeserializeSignerArgs() []DeserializerDeserializeSignerArgs {
+	fake.deserializeSignerMutex.RLock()
+	defer fake.deserializeSignerMutex.RUnlock()
+	args := make([]DeserializerDeserializeSignerArgs, len(fake.deserializeSignerArgsForCall))
+	copy(args, fake.deserializeSignerArgsForCall)
+	return args
 }
 
 func (fake *Deserializer) DeserializeSignerReturns(result1 driver.Signer, result2 error) {
@@ -129,9 +145,7 @@ func (fake *Deserializer) DeserializeVerifier(arg1 []byte) (driver.Verifier, err
 	}
 	fake.deserializeVerifierMutex.Lock()
 	ret, specificReturn := fake.deserializeVerifierReturnsOnCall[len(fake.deserializeVerifierArgsForCall)]
-	fake.deserializeVerifierArgsForCall = append(fake.deserializeVerifierArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.deserializeVerifierArgsForCall = append(fake.deserializeVerifierArgsForCall, DeserializerDeserializeVerifierArgs{arg1Copy})
 	stub := fake.DeserializeVerifierStub
 	fakeReturns := fake.deserializeVerifierReturns
 	fake.recordInvocation("DeserializeVerifier", []interface{}{arg1Copy})
@@ -161,7 +175,15 @@ func (fake *Deserializer) DeserializeVerifierArgsForCall(i int) []byte {
 	fake.deserializeVerifierMutex.RLock()
 	defer fake.deserializeVerifierMutex.RUnlock()
 	argsForCall := fake.deserializeVerifierArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Deserializer) DeserializeVerifierArgs() []DeserializerDeserializeVerifierArgs {
+	fake.deserializeVerifierMutex.RLock()
+	defer fake.deserializeVerifierMutex.RUnlock()
+	args := make([]DeserializerDeserializeVerifierArgs, len(fake.deserializeVerifierArgsForCall))
+	copy(args, fake.deserializeVerifierArgsForCall)
+	return args
 }
 
 func (fake *Deserializer) DeserializeVerifierReturns(result1 driver.Verifier, result2 error) {
@@ -203,10 +225,7 @@ func (fake *Deserializer) Info(arg1 []byte, arg2 []byte) (string, error) {
 	}
 	fake.infoMutex.Lock()
 	ret, specificReturn := fake.infoReturnsOnCall[len(fake.infoArgsForCall)]
-	fake.infoArgsForCall = append(fake.infoArgsForCall, struct {
-		arg1 []byte
-		arg2 []byte
-	}{arg1Copy, arg2Copy})
+	fake.infoArgsForCall = append(fake.infoArgsForCall, DeserializerInfoArgs{arg1Copy, arg2Copy})
 	stub := fake.InfoStub
 	fakeReturns := fake.infoReturns
 	fake.recordInvocation("Info", []interface{}{arg1Copy, arg2Copy})
@@ -236,7 +255,15 @@ func (fake *Deserializer) InfoArgsForCall(i int) ([]byte, []byte) {
 	fake.infoMutex.RLock()
 	defer fake.infoMutex.RUnlock()
 	argsForCall := fake.infoArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Deserializer) InfoArgs() []DeserializerInfoArgs {
+	fake.infoMutex.RLock()
+	defer fake.infoMutex.RUnlock()
+	args := make([]DeserializerInfoArgs, len(fake.infoArgsForCall))
+	copy(args, fake.infoArgsForCall)
+	return args
 }
 
 func (fake *Deserializer) InfoReturns(result1 string, result2 error) {
@@ -275,9 +302,18 @@ func (fake *Deserializer) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Deserializer) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Deserializer) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

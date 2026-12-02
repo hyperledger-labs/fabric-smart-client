@@ -10,9 +10,8 @@ import (
 type FabricNetworkServiceProvider struct {
 	DefaultNameStub        func() string
 	defaultNameMutex       sync.RWMutex
-	defaultNameArgsForCall []struct {
-	}
-	defaultNameReturns struct {
+	defaultNameArgsForCall []struct{}
+	defaultNameReturns     struct {
 		result1 string
 	}
 	defaultNameReturnsOnCall map[int]struct {
@@ -20,10 +19,8 @@ type FabricNetworkServiceProvider struct {
 	}
 	FabricNetworkServiceStub        func(string) (driver.FabricNetworkService, error)
 	fabricNetworkServiceMutex       sync.RWMutex
-	fabricNetworkServiceArgsForCall []struct {
-		arg1 string
-	}
-	fabricNetworkServiceReturns struct {
+	fabricNetworkServiceArgsForCall []FabricNetworkServiceProviderFabricNetworkServiceArgs
+	fabricNetworkServiceReturns     struct {
 		result1 driver.FabricNetworkService
 		result2 error
 	}
@@ -33,23 +30,27 @@ type FabricNetworkServiceProvider struct {
 	}
 	NamesStub        func() []string
 	namesMutex       sync.RWMutex
-	namesArgsForCall []struct {
-	}
-	namesReturns struct {
+	namesArgsForCall []struct{}
+	namesReturns     struct {
 		result1 []string
 	}
 	namesReturnsOnCall map[int]struct {
 		result1 []string
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// FabricNetworkServiceProviderFabricNetworkServiceArgs holds the arguments of one call to FabricNetworkService.
+type FabricNetworkServiceProviderFabricNetworkServiceArgs struct {
+	Arg1 string
 }
 
 func (fake *FabricNetworkServiceProvider) DefaultName() string {
 	fake.defaultNameMutex.Lock()
 	ret, specificReturn := fake.defaultNameReturnsOnCall[len(fake.defaultNameArgsForCall)]
-	fake.defaultNameArgsForCall = append(fake.defaultNameArgsForCall, struct {
-	}{})
+	fake.defaultNameArgsForCall = append(fake.defaultNameArgsForCall, struct{}{})
 	stub := fake.DefaultNameStub
 	fakeReturns := fake.defaultNameReturns
 	fake.recordInvocation("DefaultName", []interface{}{})
@@ -101,9 +102,7 @@ func (fake *FabricNetworkServiceProvider) DefaultNameReturnsOnCall(i int, result
 func (fake *FabricNetworkServiceProvider) FabricNetworkService(arg1 string) (driver.FabricNetworkService, error) {
 	fake.fabricNetworkServiceMutex.Lock()
 	ret, specificReturn := fake.fabricNetworkServiceReturnsOnCall[len(fake.fabricNetworkServiceArgsForCall)]
-	fake.fabricNetworkServiceArgsForCall = append(fake.fabricNetworkServiceArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.fabricNetworkServiceArgsForCall = append(fake.fabricNetworkServiceArgsForCall, FabricNetworkServiceProviderFabricNetworkServiceArgs{arg1})
 	stub := fake.FabricNetworkServiceStub
 	fakeReturns := fake.fabricNetworkServiceReturns
 	fake.recordInvocation("FabricNetworkService", []interface{}{arg1})
@@ -133,7 +132,15 @@ func (fake *FabricNetworkServiceProvider) FabricNetworkServiceArgsForCall(i int)
 	fake.fabricNetworkServiceMutex.RLock()
 	defer fake.fabricNetworkServiceMutex.RUnlock()
 	argsForCall := fake.fabricNetworkServiceArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *FabricNetworkServiceProvider) FabricNetworkServiceArgs() []FabricNetworkServiceProviderFabricNetworkServiceArgs {
+	fake.fabricNetworkServiceMutex.RLock()
+	defer fake.fabricNetworkServiceMutex.RUnlock()
+	args := make([]FabricNetworkServiceProviderFabricNetworkServiceArgs, len(fake.fabricNetworkServiceArgsForCall))
+	copy(args, fake.fabricNetworkServiceArgsForCall)
+	return args
 }
 
 func (fake *FabricNetworkServiceProvider) FabricNetworkServiceReturns(result1 driver.FabricNetworkService, result2 error) {
@@ -165,8 +172,7 @@ func (fake *FabricNetworkServiceProvider) FabricNetworkServiceReturnsOnCall(i in
 func (fake *FabricNetworkServiceProvider) Names() []string {
 	fake.namesMutex.Lock()
 	ret, specificReturn := fake.namesReturnsOnCall[len(fake.namesArgsForCall)]
-	fake.namesArgsForCall = append(fake.namesArgsForCall, struct {
-	}{})
+	fake.namesArgsForCall = append(fake.namesArgsForCall, struct{}{})
 	stub := fake.NamesStub
 	fakeReturns := fake.namesReturns
 	fake.recordInvocation("Names", []interface{}{})
@@ -225,9 +231,18 @@ func (fake *FabricNetworkServiceProvider) Invocations() map[string][][]interface
 	return copiedInvocations
 }
 
+func (fake *FabricNetworkServiceProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *FabricNetworkServiceProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

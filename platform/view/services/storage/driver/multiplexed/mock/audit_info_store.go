@@ -12,11 +12,8 @@ import (
 type AuditInfoStore struct {
 	GetAuditInfoStub        func(context.Context, view.Identity) ([]byte, error)
 	getAuditInfoMutex       sync.RWMutex
-	getAuditInfoArgsForCall []struct {
-		arg1 context.Context
-		arg2 view.Identity
-	}
-	getAuditInfoReturns struct {
+	getAuditInfoArgsForCall []AuditInfoStoreGetAuditInfoArgs
+	getAuditInfoReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -26,31 +23,43 @@ type AuditInfoStore struct {
 	}
 	PutAuditInfoStub        func(context.Context, view.Identity, []byte) error
 	putAuditInfoMutex       sync.RWMutex
-	putAuditInfoArgsForCall []struct {
-		arg1 context.Context
-		arg2 view.Identity
-		arg3 []byte
-	}
-	putAuditInfoReturns struct {
+	putAuditInfoArgsForCall []AuditInfoStorePutAuditInfoArgs
+	putAuditInfoReturns     struct {
 		result1 error
 	}
 	putAuditInfoReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// AuditInfoStoreGetAuditInfoArgs holds the arguments of one call to GetAuditInfo.
+type AuditInfoStoreGetAuditInfoArgs struct {
+	Arg1 context.Context
+	Arg2 view.Identity
+}
+
+// AuditInfoStorePutAuditInfoArgs holds the arguments of one call to PutAuditInfo.
+type AuditInfoStorePutAuditInfoArgs struct {
+	Arg1 context.Context
+	Arg2 view.Identity
+	Arg3 []byte
+}
+
 func (fake *AuditInfoStore) GetAuditInfo(arg1 context.Context, arg2 view.Identity) ([]byte, error) {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.getAuditInfoMutex.Lock()
 	ret, specificReturn := fake.getAuditInfoReturnsOnCall[len(fake.getAuditInfoArgsForCall)]
-	fake.getAuditInfoArgsForCall = append(fake.getAuditInfoArgsForCall, struct {
-		arg1 context.Context
-		arg2 view.Identity
-	}{arg1, arg2})
+	fake.getAuditInfoArgsForCall = append(fake.getAuditInfoArgsForCall, AuditInfoStoreGetAuditInfoArgs{arg1, arg2Copy})
 	stub := fake.GetAuditInfoStub
 	fakeReturns := fake.getAuditInfoReturns
-	fake.recordInvocation("GetAuditInfo", []interface{}{arg1, arg2})
+	fake.recordInvocation("GetAuditInfo", []interface{}{arg1, arg2Copy})
 	fake.getAuditInfoMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -77,7 +86,15 @@ func (fake *AuditInfoStore) GetAuditInfoArgsForCall(i int) (context.Context, vie
 	fake.getAuditInfoMutex.RLock()
 	defer fake.getAuditInfoMutex.RUnlock()
 	argsForCall := fake.getAuditInfoArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *AuditInfoStore) GetAuditInfoArgs() []AuditInfoStoreGetAuditInfoArgs {
+	fake.getAuditInfoMutex.RLock()
+	defer fake.getAuditInfoMutex.RUnlock()
+	args := make([]AuditInfoStoreGetAuditInfoArgs, len(fake.getAuditInfoArgsForCall))
+	copy(args, fake.getAuditInfoArgsForCall)
+	return args
 }
 
 func (fake *AuditInfoStore) GetAuditInfoReturns(result1 []byte, result2 error) {
@@ -107,6 +124,11 @@ func (fake *AuditInfoStore) GetAuditInfoReturnsOnCall(i int, result1 []byte, res
 }
 
 func (fake *AuditInfoStore) PutAuditInfo(arg1 context.Context, arg2 view.Identity, arg3 []byte) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	var arg3Copy []byte
 	if arg3 != nil {
 		arg3Copy = make([]byte, len(arg3))
@@ -114,14 +136,10 @@ func (fake *AuditInfoStore) PutAuditInfo(arg1 context.Context, arg2 view.Identit
 	}
 	fake.putAuditInfoMutex.Lock()
 	ret, specificReturn := fake.putAuditInfoReturnsOnCall[len(fake.putAuditInfoArgsForCall)]
-	fake.putAuditInfoArgsForCall = append(fake.putAuditInfoArgsForCall, struct {
-		arg1 context.Context
-		arg2 view.Identity
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.putAuditInfoArgsForCall = append(fake.putAuditInfoArgsForCall, AuditInfoStorePutAuditInfoArgs{arg1, arg2Copy, arg3Copy})
 	stub := fake.PutAuditInfoStub
 	fakeReturns := fake.putAuditInfoReturns
-	fake.recordInvocation("PutAuditInfo", []interface{}{arg1, arg2, arg3Copy})
+	fake.recordInvocation("PutAuditInfo", []interface{}{arg1, arg2Copy, arg3Copy})
 	fake.putAuditInfoMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3)
@@ -148,7 +166,15 @@ func (fake *AuditInfoStore) PutAuditInfoArgsForCall(i int) (context.Context, vie
 	fake.putAuditInfoMutex.RLock()
 	defer fake.putAuditInfoMutex.RUnlock()
 	argsForCall := fake.putAuditInfoArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *AuditInfoStore) PutAuditInfoArgs() []AuditInfoStorePutAuditInfoArgs {
+	fake.putAuditInfoMutex.RLock()
+	defer fake.putAuditInfoMutex.RUnlock()
+	args := make([]AuditInfoStorePutAuditInfoArgs, len(fake.putAuditInfoArgsForCall))
+	copy(args, fake.putAuditInfoArgsForCall)
+	return args
 }
 
 func (fake *AuditInfoStore) PutAuditInfoReturns(result1 error) {
@@ -184,9 +210,18 @@ func (fake *AuditInfoStore) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *AuditInfoStore) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *AuditInfoStore) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

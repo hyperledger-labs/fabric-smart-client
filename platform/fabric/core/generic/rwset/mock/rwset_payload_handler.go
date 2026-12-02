@@ -11,11 +11,8 @@ import (
 type RWSetPayloadHandler struct {
 	LoadStub        func(*common.Payload, *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error)
 	loadMutex       sync.RWMutex
-	loadArgsForCall []struct {
-		arg1 *common.Payload
-		arg2 *common.ChannelHeader
-	}
-	loadReturns struct {
+	loadArgsForCall []RWSetPayloadHandlerLoadArgs
+	loadReturns     struct {
 		result1 driver.RWSet
 		result2 driver.ProcessTransaction
 		result3 error
@@ -26,16 +23,20 @@ type RWSetPayloadHandler struct {
 		result3 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// RWSetPayloadHandlerLoadArgs holds the arguments of one call to Load.
+type RWSetPayloadHandlerLoadArgs struct {
+	Arg1 *common.Payload
+	Arg2 *common.ChannelHeader
 }
 
 func (fake *RWSetPayloadHandler) Load(arg1 *common.Payload, arg2 *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error) {
 	fake.loadMutex.Lock()
 	ret, specificReturn := fake.loadReturnsOnCall[len(fake.loadArgsForCall)]
-	fake.loadArgsForCall = append(fake.loadArgsForCall, struct {
-		arg1 *common.Payload
-		arg2 *common.ChannelHeader
-	}{arg1, arg2})
+	fake.loadArgsForCall = append(fake.loadArgsForCall, RWSetPayloadHandlerLoadArgs{arg1, arg2})
 	stub := fake.LoadStub
 	fakeReturns := fake.loadReturns
 	fake.recordInvocation("Load", []interface{}{arg1, arg2})
@@ -65,7 +66,15 @@ func (fake *RWSetPayloadHandler) LoadArgsForCall(i int) (*common.Payload, *commo
 	fake.loadMutex.RLock()
 	defer fake.loadMutex.RUnlock()
 	argsForCall := fake.loadArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSetPayloadHandler) LoadArgs() []RWSetPayloadHandlerLoadArgs {
+	fake.loadMutex.RLock()
+	defer fake.loadMutex.RUnlock()
+	args := make([]RWSetPayloadHandlerLoadArgs, len(fake.loadArgsForCall))
+	copy(args, fake.loadArgsForCall)
+	return args
 }
 
 func (fake *RWSetPayloadHandler) LoadReturns(result1 driver.RWSet, result2 driver.ProcessTransaction, result3 error) {
@@ -107,9 +116,18 @@ func (fake *RWSetPayloadHandler) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *RWSetPayloadHandler) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *RWSetPayloadHandler) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

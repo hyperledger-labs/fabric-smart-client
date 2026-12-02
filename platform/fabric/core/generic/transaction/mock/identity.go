@@ -12,9 +12,8 @@ import (
 type Identity struct {
 	AnonymousStub        func() bool
 	anonymousMutex       sync.RWMutex
-	anonymousArgsForCall []struct {
-	}
-	anonymousReturns struct {
+	anonymousArgsForCall []struct{}
+	anonymousReturns     struct {
 		result1 bool
 	}
 	anonymousReturnsOnCall map[int]struct {
@@ -22,9 +21,8 @@ type Identity struct {
 	}
 	ExpiresAtStub        func() time.Time
 	expiresAtMutex       sync.RWMutex
-	expiresAtArgsForCall []struct {
-	}
-	expiresAtReturns struct {
+	expiresAtArgsForCall []struct{}
+	expiresAtReturns     struct {
 		result1 time.Time
 	}
 	expiresAtReturnsOnCall map[int]struct {
@@ -32,9 +30,8 @@ type Identity struct {
 	}
 	GetIdentifierStub        func() *msp.IdentityIdentifier
 	getIdentifierMutex       sync.RWMutex
-	getIdentifierArgsForCall []struct {
-	}
-	getIdentifierReturns struct {
+	getIdentifierArgsForCall []struct{}
+	getIdentifierReturns     struct {
 		result1 *msp.IdentityIdentifier
 	}
 	getIdentifierReturnsOnCall map[int]struct {
@@ -42,9 +39,8 @@ type Identity struct {
 	}
 	GetMSPIdentifierStub        func() string
 	getMSPIdentifierMutex       sync.RWMutex
-	getMSPIdentifierArgsForCall []struct {
-	}
-	getMSPIdentifierReturns struct {
+	getMSPIdentifierArgsForCall []struct{}
+	getMSPIdentifierReturns     struct {
 		result1 string
 	}
 	getMSPIdentifierReturnsOnCall map[int]struct {
@@ -52,9 +48,8 @@ type Identity struct {
 	}
 	GetOrganizationalUnitsStub        func() []*msp.OUIdentifier
 	getOrganizationalUnitsMutex       sync.RWMutex
-	getOrganizationalUnitsArgsForCall []struct {
-	}
-	getOrganizationalUnitsReturns struct {
+	getOrganizationalUnitsArgsForCall []struct{}
+	getOrganizationalUnitsReturns     struct {
 		result1 []*msp.OUIdentifier
 	}
 	getOrganizationalUnitsReturnsOnCall map[int]struct {
@@ -62,10 +57,8 @@ type Identity struct {
 	}
 	SatisfiesPrincipalStub        func(*mspa.MSPPrincipal) error
 	satisfiesPrincipalMutex       sync.RWMutex
-	satisfiesPrincipalArgsForCall []struct {
-		arg1 *mspa.MSPPrincipal
-	}
-	satisfiesPrincipalReturns struct {
+	satisfiesPrincipalArgsForCall []IdentitySatisfiesPrincipalArgs
+	satisfiesPrincipalReturns     struct {
 		result1 error
 	}
 	satisfiesPrincipalReturnsOnCall map[int]struct {
@@ -73,9 +66,8 @@ type Identity struct {
 	}
 	SerializeStub        func() ([]byte, error)
 	serializeMutex       sync.RWMutex
-	serializeArgsForCall []struct {
-	}
-	serializeReturns struct {
+	serializeArgsForCall []struct{}
+	serializeReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -85,9 +77,8 @@ type Identity struct {
 	}
 	ValidateStub        func() error
 	validateMutex       sync.RWMutex
-	validateArgsForCall []struct {
-	}
-	validateReturns struct {
+	validateArgsForCall []struct{}
+	validateReturns     struct {
 		result1 error
 	}
 	validateReturnsOnCall map[int]struct {
@@ -95,25 +86,33 @@ type Identity struct {
 	}
 	VerifyStub        func([]byte, []byte) error
 	verifyMutex       sync.RWMutex
-	verifyArgsForCall []struct {
-		arg1 []byte
-		arg2 []byte
-	}
-	verifyReturns struct {
+	verifyArgsForCall []IdentityVerifyArgs
+	verifyReturns     struct {
 		result1 error
 	}
 	verifyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// IdentitySatisfiesPrincipalArgs holds the arguments of one call to SatisfiesPrincipal.
+type IdentitySatisfiesPrincipalArgs struct {
+	Arg1 *mspa.MSPPrincipal
+}
+
+// IdentityVerifyArgs holds the arguments of one call to Verify.
+type IdentityVerifyArgs struct {
+	Arg1 []byte
+	Arg2 []byte
 }
 
 func (fake *Identity) Anonymous() bool {
 	fake.anonymousMutex.Lock()
 	ret, specificReturn := fake.anonymousReturnsOnCall[len(fake.anonymousArgsForCall)]
-	fake.anonymousArgsForCall = append(fake.anonymousArgsForCall, struct {
-	}{})
+	fake.anonymousArgsForCall = append(fake.anonymousArgsForCall, struct{}{})
 	stub := fake.AnonymousStub
 	fakeReturns := fake.anonymousReturns
 	fake.recordInvocation("Anonymous", []interface{}{})
@@ -165,8 +164,7 @@ func (fake *Identity) AnonymousReturnsOnCall(i int, result1 bool) {
 func (fake *Identity) ExpiresAt() time.Time {
 	fake.expiresAtMutex.Lock()
 	ret, specificReturn := fake.expiresAtReturnsOnCall[len(fake.expiresAtArgsForCall)]
-	fake.expiresAtArgsForCall = append(fake.expiresAtArgsForCall, struct {
-	}{})
+	fake.expiresAtArgsForCall = append(fake.expiresAtArgsForCall, struct{}{})
 	stub := fake.ExpiresAtStub
 	fakeReturns := fake.expiresAtReturns
 	fake.recordInvocation("ExpiresAt", []interface{}{})
@@ -218,8 +216,7 @@ func (fake *Identity) ExpiresAtReturnsOnCall(i int, result1 time.Time) {
 func (fake *Identity) GetIdentifier() *msp.IdentityIdentifier {
 	fake.getIdentifierMutex.Lock()
 	ret, specificReturn := fake.getIdentifierReturnsOnCall[len(fake.getIdentifierArgsForCall)]
-	fake.getIdentifierArgsForCall = append(fake.getIdentifierArgsForCall, struct {
-	}{})
+	fake.getIdentifierArgsForCall = append(fake.getIdentifierArgsForCall, struct{}{})
 	stub := fake.GetIdentifierStub
 	fakeReturns := fake.getIdentifierReturns
 	fake.recordInvocation("GetIdentifier", []interface{}{})
@@ -271,8 +268,7 @@ func (fake *Identity) GetIdentifierReturnsOnCall(i int, result1 *msp.IdentityIde
 func (fake *Identity) GetMSPIdentifier() string {
 	fake.getMSPIdentifierMutex.Lock()
 	ret, specificReturn := fake.getMSPIdentifierReturnsOnCall[len(fake.getMSPIdentifierArgsForCall)]
-	fake.getMSPIdentifierArgsForCall = append(fake.getMSPIdentifierArgsForCall, struct {
-	}{})
+	fake.getMSPIdentifierArgsForCall = append(fake.getMSPIdentifierArgsForCall, struct{}{})
 	stub := fake.GetMSPIdentifierStub
 	fakeReturns := fake.getMSPIdentifierReturns
 	fake.recordInvocation("GetMSPIdentifier", []interface{}{})
@@ -324,8 +320,7 @@ func (fake *Identity) GetMSPIdentifierReturnsOnCall(i int, result1 string) {
 func (fake *Identity) GetOrganizationalUnits() []*msp.OUIdentifier {
 	fake.getOrganizationalUnitsMutex.Lock()
 	ret, specificReturn := fake.getOrganizationalUnitsReturnsOnCall[len(fake.getOrganizationalUnitsArgsForCall)]
-	fake.getOrganizationalUnitsArgsForCall = append(fake.getOrganizationalUnitsArgsForCall, struct {
-	}{})
+	fake.getOrganizationalUnitsArgsForCall = append(fake.getOrganizationalUnitsArgsForCall, struct{}{})
 	stub := fake.GetOrganizationalUnitsStub
 	fakeReturns := fake.getOrganizationalUnitsReturns
 	fake.recordInvocation("GetOrganizationalUnits", []interface{}{})
@@ -377,9 +372,7 @@ func (fake *Identity) GetOrganizationalUnitsReturnsOnCall(i int, result1 []*msp.
 func (fake *Identity) SatisfiesPrincipal(arg1 *mspa.MSPPrincipal) error {
 	fake.satisfiesPrincipalMutex.Lock()
 	ret, specificReturn := fake.satisfiesPrincipalReturnsOnCall[len(fake.satisfiesPrincipalArgsForCall)]
-	fake.satisfiesPrincipalArgsForCall = append(fake.satisfiesPrincipalArgsForCall, struct {
-		arg1 *mspa.MSPPrincipal
-	}{arg1})
+	fake.satisfiesPrincipalArgsForCall = append(fake.satisfiesPrincipalArgsForCall, IdentitySatisfiesPrincipalArgs{arg1})
 	stub := fake.SatisfiesPrincipalStub
 	fakeReturns := fake.satisfiesPrincipalReturns
 	fake.recordInvocation("SatisfiesPrincipal", []interface{}{arg1})
@@ -409,7 +402,15 @@ func (fake *Identity) SatisfiesPrincipalArgsForCall(i int) *mspa.MSPPrincipal {
 	fake.satisfiesPrincipalMutex.RLock()
 	defer fake.satisfiesPrincipalMutex.RUnlock()
 	argsForCall := fake.satisfiesPrincipalArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Identity) SatisfiesPrincipalArgs() []IdentitySatisfiesPrincipalArgs {
+	fake.satisfiesPrincipalMutex.RLock()
+	defer fake.satisfiesPrincipalMutex.RUnlock()
+	args := make([]IdentitySatisfiesPrincipalArgs, len(fake.satisfiesPrincipalArgsForCall))
+	copy(args, fake.satisfiesPrincipalArgsForCall)
+	return args
 }
 
 func (fake *Identity) SatisfiesPrincipalReturns(result1 error) {
@@ -438,8 +439,7 @@ func (fake *Identity) SatisfiesPrincipalReturnsOnCall(i int, result1 error) {
 func (fake *Identity) Serialize() ([]byte, error) {
 	fake.serializeMutex.Lock()
 	ret, specificReturn := fake.serializeReturnsOnCall[len(fake.serializeArgsForCall)]
-	fake.serializeArgsForCall = append(fake.serializeArgsForCall, struct {
-	}{})
+	fake.serializeArgsForCall = append(fake.serializeArgsForCall, struct{}{})
 	stub := fake.SerializeStub
 	fakeReturns := fake.serializeReturns
 	fake.recordInvocation("Serialize", []interface{}{})
@@ -494,8 +494,7 @@ func (fake *Identity) SerializeReturnsOnCall(i int, result1 []byte, result2 erro
 func (fake *Identity) Validate() error {
 	fake.validateMutex.Lock()
 	ret, specificReturn := fake.validateReturnsOnCall[len(fake.validateArgsForCall)]
-	fake.validateArgsForCall = append(fake.validateArgsForCall, struct {
-	}{})
+	fake.validateArgsForCall = append(fake.validateArgsForCall, struct{}{})
 	stub := fake.ValidateStub
 	fakeReturns := fake.validateReturns
 	fake.recordInvocation("Validate", []interface{}{})
@@ -557,10 +556,7 @@ func (fake *Identity) Verify(arg1 []byte, arg2 []byte) error {
 	}
 	fake.verifyMutex.Lock()
 	ret, specificReturn := fake.verifyReturnsOnCall[len(fake.verifyArgsForCall)]
-	fake.verifyArgsForCall = append(fake.verifyArgsForCall, struct {
-		arg1 []byte
-		arg2 []byte
-	}{arg1Copy, arg2Copy})
+	fake.verifyArgsForCall = append(fake.verifyArgsForCall, IdentityVerifyArgs{arg1Copy, arg2Copy})
 	stub := fake.VerifyStub
 	fakeReturns := fake.verifyReturns
 	fake.recordInvocation("Verify", []interface{}{arg1Copy, arg2Copy})
@@ -590,7 +586,15 @@ func (fake *Identity) VerifyArgsForCall(i int) ([]byte, []byte) {
 	fake.verifyMutex.RLock()
 	defer fake.verifyMutex.RUnlock()
 	argsForCall := fake.verifyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Identity) VerifyArgs() []IdentityVerifyArgs {
+	fake.verifyMutex.RLock()
+	defer fake.verifyMutex.RUnlock()
+	args := make([]IdentityVerifyArgs, len(fake.verifyArgsForCall))
+	copy(args, fake.verifyArgsForCall)
+	return args
 }
 
 func (fake *Identity) VerifyReturns(result1 error) {
@@ -626,9 +630,18 @@ func (fake *Identity) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Identity) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Identity) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

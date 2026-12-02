@@ -8,41 +8,49 @@ import (
 )
 
 type Gauge struct {
-	AddStub        func(float64)
-	addMutex       sync.RWMutex
-	addArgsForCall []struct {
-		arg1 float64
-	}
-	SetStub        func(float64)
-	setMutex       sync.RWMutex
-	setArgsForCall []struct {
-		arg1 float64
-	}
+	AddStub         func(float64)
+	addMutex        sync.RWMutex
+	addArgsForCall  []GaugeAddArgs
+	SetStub         func(float64)
+	setMutex        sync.RWMutex
+	setArgsForCall  []GaugeSetArgs
 	WithStub        func(...string) metrics.Gauge
 	withMutex       sync.RWMutex
-	withArgsForCall []struct {
-		arg1 []string
-	}
-	withReturns struct {
+	withArgsForCall []GaugeWithArgs
+	withReturns     struct {
 		result1 metrics.Gauge
 	}
 	withReturnsOnCall map[int]struct {
 		result1 metrics.Gauge
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// GaugeAddArgs holds the arguments of one call to Add.
+type GaugeAddArgs struct {
+	Arg1 float64
+}
+
+// GaugeSetArgs holds the arguments of one call to Set.
+type GaugeSetArgs struct {
+	Arg1 float64
+}
+
+// GaugeWithArgs holds the arguments of one call to With.
+type GaugeWithArgs struct {
+	Arg1 []string
 }
 
 func (fake *Gauge) Add(arg1 float64) {
 	fake.addMutex.Lock()
-	fake.addArgsForCall = append(fake.addArgsForCall, struct {
-		arg1 float64
-	}{arg1})
+	fake.addArgsForCall = append(fake.addArgsForCall, GaugeAddArgs{arg1})
 	stub := fake.AddStub
 	fake.recordInvocation("Add", []interface{}{arg1})
 	fake.addMutex.Unlock()
 	if stub != nil {
-		fake.AddStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -62,19 +70,25 @@ func (fake *Gauge) AddArgsForCall(i int) float64 {
 	fake.addMutex.RLock()
 	defer fake.addMutex.RUnlock()
 	argsForCall := fake.addArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Gauge) AddArgs() []GaugeAddArgs {
+	fake.addMutex.RLock()
+	defer fake.addMutex.RUnlock()
+	args := make([]GaugeAddArgs, len(fake.addArgsForCall))
+	copy(args, fake.addArgsForCall)
+	return args
 }
 
 func (fake *Gauge) Set(arg1 float64) {
 	fake.setMutex.Lock()
-	fake.setArgsForCall = append(fake.setArgsForCall, struct {
-		arg1 float64
-	}{arg1})
+	fake.setArgsForCall = append(fake.setArgsForCall, GaugeSetArgs{arg1})
 	stub := fake.SetStub
 	fake.recordInvocation("Set", []interface{}{arg1})
 	fake.setMutex.Unlock()
 	if stub != nil {
-		fake.SetStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -94,18 +108,29 @@ func (fake *Gauge) SetArgsForCall(i int) float64 {
 	fake.setMutex.RLock()
 	defer fake.setMutex.RUnlock()
 	argsForCall := fake.setArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Gauge) SetArgs() []GaugeSetArgs {
+	fake.setMutex.RLock()
+	defer fake.setMutex.RUnlock()
+	args := make([]GaugeSetArgs, len(fake.setArgsForCall))
+	copy(args, fake.setArgsForCall)
+	return args
 }
 
 func (fake *Gauge) With(arg1 ...string) metrics.Gauge {
+	var arg1Copy []string
+	if arg1 != nil {
+		arg1Copy = make([]string, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withMutex.Lock()
 	ret, specificReturn := fake.withReturnsOnCall[len(fake.withArgsForCall)]
-	fake.withArgsForCall = append(fake.withArgsForCall, struct {
-		arg1 []string
-	}{arg1})
+	fake.withArgsForCall = append(fake.withArgsForCall, GaugeWithArgs{arg1Copy})
 	stub := fake.WithStub
 	fakeReturns := fake.withReturns
-	fake.recordInvocation("With", []interface{}{arg1})
+	fake.recordInvocation("With", []interface{}{arg1Copy})
 	fake.withMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -132,7 +157,15 @@ func (fake *Gauge) WithArgsForCall(i int) []string {
 	fake.withMutex.RLock()
 	defer fake.withMutex.RUnlock()
 	argsForCall := fake.withArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Gauge) WithArgs() []GaugeWithArgs {
+	fake.withMutex.RLock()
+	defer fake.withMutex.RUnlock()
+	args := make([]GaugeWithArgs, len(fake.withArgsForCall))
+	copy(args, fake.withArgsForCall)
+	return args
 }
 
 func (fake *Gauge) WithReturns(result1 metrics.Gauge) {
@@ -168,9 +201,18 @@ func (fake *Gauge) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Gauge) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Gauge) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

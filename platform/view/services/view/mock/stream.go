@@ -10,10 +10,8 @@ import (
 type Stream struct {
 	RecvStub        func(any) error
 	recvMutex       sync.RWMutex
-	recvArgsForCall []struct {
-		arg1 any
-	}
-	recvReturns struct {
+	recvArgsForCall []StreamRecvArgs
+	recvReturns     struct {
 		result1 error
 	}
 	recvReturnsOnCall map[int]struct {
@@ -21,25 +19,32 @@ type Stream struct {
 	}
 	SendStub        func(any) error
 	sendMutex       sync.RWMutex
-	sendArgsForCall []struct {
-		arg1 any
-	}
-	sendReturns struct {
+	sendArgsForCall []StreamSendArgs
+	sendReturns     struct {
 		result1 error
 	}
 	sendReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// StreamRecvArgs holds the arguments of one call to Recv.
+type StreamRecvArgs struct {
+	Arg1 any
+}
+
+// StreamSendArgs holds the arguments of one call to Send.
+type StreamSendArgs struct {
+	Arg1 any
 }
 
 func (fake *Stream) Recv(arg1 any) error {
 	fake.recvMutex.Lock()
 	ret, specificReturn := fake.recvReturnsOnCall[len(fake.recvArgsForCall)]
-	fake.recvArgsForCall = append(fake.recvArgsForCall, struct {
-		arg1 any
-	}{arg1})
+	fake.recvArgsForCall = append(fake.recvArgsForCall, StreamRecvArgs{arg1})
 	stub := fake.RecvStub
 	fakeReturns := fake.recvReturns
 	fake.recordInvocation("Recv", []interface{}{arg1})
@@ -69,7 +74,15 @@ func (fake *Stream) RecvArgsForCall(i int) any {
 	fake.recvMutex.RLock()
 	defer fake.recvMutex.RUnlock()
 	argsForCall := fake.recvArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Stream) RecvArgs() []StreamRecvArgs {
+	fake.recvMutex.RLock()
+	defer fake.recvMutex.RUnlock()
+	args := make([]StreamRecvArgs, len(fake.recvArgsForCall))
+	copy(args, fake.recvArgsForCall)
+	return args
 }
 
 func (fake *Stream) RecvReturns(result1 error) {
@@ -98,9 +111,7 @@ func (fake *Stream) RecvReturnsOnCall(i int, result1 error) {
 func (fake *Stream) Send(arg1 any) error {
 	fake.sendMutex.Lock()
 	ret, specificReturn := fake.sendReturnsOnCall[len(fake.sendArgsForCall)]
-	fake.sendArgsForCall = append(fake.sendArgsForCall, struct {
-		arg1 any
-	}{arg1})
+	fake.sendArgsForCall = append(fake.sendArgsForCall, StreamSendArgs{arg1})
 	stub := fake.SendStub
 	fakeReturns := fake.sendReturns
 	fake.recordInvocation("Send", []interface{}{arg1})
@@ -130,7 +141,15 @@ func (fake *Stream) SendArgsForCall(i int) any {
 	fake.sendMutex.RLock()
 	defer fake.sendMutex.RUnlock()
 	argsForCall := fake.sendArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Stream) SendArgs() []StreamSendArgs {
+	fake.sendMutex.RLock()
+	defer fake.sendMutex.RUnlock()
+	args := make([]StreamSendArgs, len(fake.sendArgsForCall))
+	copy(args, fake.sendArgsForCall)
+	return args
 }
 
 func (fake *Stream) SendReturns(result1 error) {
@@ -166,9 +185,18 @@ func (fake *Stream) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Stream) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Stream) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

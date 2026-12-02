@@ -10,10 +10,8 @@ import (
 type ServiceBackend struct {
 	IsSetStub        func(string) bool
 	isSetMutex       sync.RWMutex
-	isSetArgsForCall []struct {
-		arg1 string
-	}
-	isSetReturns struct {
+	isSetArgsForCall []ServiceBackendIsSetArgs
+	isSetReturns     struct {
 		result1 bool
 	}
 	isSetReturnsOnCall map[int]struct {
@@ -21,10 +19,8 @@ type ServiceBackend struct {
 	}
 	RawSubtreeStub        func(string) (map[string]any, bool)
 	rawSubtreeMutex       sync.RWMutex
-	rawSubtreeArgsForCall []struct {
-		arg1 string
-	}
-	rawSubtreeReturns struct {
+	rawSubtreeArgsForCall []ServiceBackendRawSubtreeArgs
+	rawSubtreeReturns     struct {
 		result1 map[string]any
 		result2 bool
 	}
@@ -34,10 +30,8 @@ type ServiceBackend struct {
 	}
 	RawSubtreesStub        func(string) []map[string]any
 	rawSubtreesMutex       sync.RWMutex
-	rawSubtreesArgsForCall []struct {
-		arg1 string
-	}
-	rawSubtreesReturns struct {
+	rawSubtreesArgsForCall []ServiceBackendRawSubtreesArgs
+	rawSubtreesReturns     struct {
 		result1 []map[string]any
 	}
 	rawSubtreesReturnsOnCall map[int]struct {
@@ -45,10 +39,8 @@ type ServiceBackend struct {
 	}
 	TranslatePathStub        func(string) string
 	translatePathMutex       sync.RWMutex
-	translatePathArgsForCall []struct {
-		arg1 string
-	}
-	translatePathReturns struct {
+	translatePathArgsForCall []ServiceBackendTranslatePathArgs
+	translatePathReturns     struct {
 		result1 string
 	}
 	translatePathReturnsOnCall map[int]struct {
@@ -56,26 +48,48 @@ type ServiceBackend struct {
 	}
 	UnmarshalKeyStub        func(string, any) error
 	unmarshalKeyMutex       sync.RWMutex
-	unmarshalKeyArgsForCall []struct {
-		arg1 string
-		arg2 any
-	}
-	unmarshalKeyReturns struct {
+	unmarshalKeyArgsForCall []ServiceBackendUnmarshalKeyArgs
+	unmarshalKeyReturns     struct {
 		result1 error
 	}
 	unmarshalKeyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ServiceBackendIsSetArgs holds the arguments of one call to IsSet.
+type ServiceBackendIsSetArgs struct {
+	Arg1 string
+}
+
+// ServiceBackendRawSubtreeArgs holds the arguments of one call to RawSubtree.
+type ServiceBackendRawSubtreeArgs struct {
+	Arg1 string
+}
+
+// ServiceBackendRawSubtreesArgs holds the arguments of one call to RawSubtrees.
+type ServiceBackendRawSubtreesArgs struct {
+	Arg1 string
+}
+
+// ServiceBackendTranslatePathArgs holds the arguments of one call to TranslatePath.
+type ServiceBackendTranslatePathArgs struct {
+	Arg1 string
+}
+
+// ServiceBackendUnmarshalKeyArgs holds the arguments of one call to UnmarshalKey.
+type ServiceBackendUnmarshalKeyArgs struct {
+	Arg1 string
+	Arg2 any
 }
 
 func (fake *ServiceBackend) IsSet(arg1 string) bool {
 	fake.isSetMutex.Lock()
 	ret, specificReturn := fake.isSetReturnsOnCall[len(fake.isSetArgsForCall)]
-	fake.isSetArgsForCall = append(fake.isSetArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.isSetArgsForCall = append(fake.isSetArgsForCall, ServiceBackendIsSetArgs{arg1})
 	stub := fake.IsSetStub
 	fakeReturns := fake.isSetReturns
 	fake.recordInvocation("IsSet", []interface{}{arg1})
@@ -105,7 +119,15 @@ func (fake *ServiceBackend) IsSetArgsForCall(i int) string {
 	fake.isSetMutex.RLock()
 	defer fake.isSetMutex.RUnlock()
 	argsForCall := fake.isSetArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceBackend) IsSetArgs() []ServiceBackendIsSetArgs {
+	fake.isSetMutex.RLock()
+	defer fake.isSetMutex.RUnlock()
+	args := make([]ServiceBackendIsSetArgs, len(fake.isSetArgsForCall))
+	copy(args, fake.isSetArgsForCall)
+	return args
 }
 
 func (fake *ServiceBackend) IsSetReturns(result1 bool) {
@@ -134,9 +156,7 @@ func (fake *ServiceBackend) IsSetReturnsOnCall(i int, result1 bool) {
 func (fake *ServiceBackend) RawSubtree(arg1 string) (map[string]any, bool) {
 	fake.rawSubtreeMutex.Lock()
 	ret, specificReturn := fake.rawSubtreeReturnsOnCall[len(fake.rawSubtreeArgsForCall)]
-	fake.rawSubtreeArgsForCall = append(fake.rawSubtreeArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.rawSubtreeArgsForCall = append(fake.rawSubtreeArgsForCall, ServiceBackendRawSubtreeArgs{arg1})
 	stub := fake.RawSubtreeStub
 	fakeReturns := fake.rawSubtreeReturns
 	fake.recordInvocation("RawSubtree", []interface{}{arg1})
@@ -166,7 +186,15 @@ func (fake *ServiceBackend) RawSubtreeArgsForCall(i int) string {
 	fake.rawSubtreeMutex.RLock()
 	defer fake.rawSubtreeMutex.RUnlock()
 	argsForCall := fake.rawSubtreeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceBackend) RawSubtreeArgs() []ServiceBackendRawSubtreeArgs {
+	fake.rawSubtreeMutex.RLock()
+	defer fake.rawSubtreeMutex.RUnlock()
+	args := make([]ServiceBackendRawSubtreeArgs, len(fake.rawSubtreeArgsForCall))
+	copy(args, fake.rawSubtreeArgsForCall)
+	return args
 }
 
 func (fake *ServiceBackend) RawSubtreeReturns(result1 map[string]any, result2 bool) {
@@ -198,9 +226,7 @@ func (fake *ServiceBackend) RawSubtreeReturnsOnCall(i int, result1 map[string]an
 func (fake *ServiceBackend) RawSubtrees(arg1 string) []map[string]any {
 	fake.rawSubtreesMutex.Lock()
 	ret, specificReturn := fake.rawSubtreesReturnsOnCall[len(fake.rawSubtreesArgsForCall)]
-	fake.rawSubtreesArgsForCall = append(fake.rawSubtreesArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.rawSubtreesArgsForCall = append(fake.rawSubtreesArgsForCall, ServiceBackendRawSubtreesArgs{arg1})
 	stub := fake.RawSubtreesStub
 	fakeReturns := fake.rawSubtreesReturns
 	fake.recordInvocation("RawSubtrees", []interface{}{arg1})
@@ -230,7 +256,15 @@ func (fake *ServiceBackend) RawSubtreesArgsForCall(i int) string {
 	fake.rawSubtreesMutex.RLock()
 	defer fake.rawSubtreesMutex.RUnlock()
 	argsForCall := fake.rawSubtreesArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceBackend) RawSubtreesArgs() []ServiceBackendRawSubtreesArgs {
+	fake.rawSubtreesMutex.RLock()
+	defer fake.rawSubtreesMutex.RUnlock()
+	args := make([]ServiceBackendRawSubtreesArgs, len(fake.rawSubtreesArgsForCall))
+	copy(args, fake.rawSubtreesArgsForCall)
+	return args
 }
 
 func (fake *ServiceBackend) RawSubtreesReturns(result1 []map[string]any) {
@@ -259,9 +293,7 @@ func (fake *ServiceBackend) RawSubtreesReturnsOnCall(i int, result1 []map[string
 func (fake *ServiceBackend) TranslatePath(arg1 string) string {
 	fake.translatePathMutex.Lock()
 	ret, specificReturn := fake.translatePathReturnsOnCall[len(fake.translatePathArgsForCall)]
-	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, ServiceBackendTranslatePathArgs{arg1})
 	stub := fake.TranslatePathStub
 	fakeReturns := fake.translatePathReturns
 	fake.recordInvocation("TranslatePath", []interface{}{arg1})
@@ -291,7 +323,15 @@ func (fake *ServiceBackend) TranslatePathArgsForCall(i int) string {
 	fake.translatePathMutex.RLock()
 	defer fake.translatePathMutex.RUnlock()
 	argsForCall := fake.translatePathArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceBackend) TranslatePathArgs() []ServiceBackendTranslatePathArgs {
+	fake.translatePathMutex.RLock()
+	defer fake.translatePathMutex.RUnlock()
+	args := make([]ServiceBackendTranslatePathArgs, len(fake.translatePathArgsForCall))
+	copy(args, fake.translatePathArgsForCall)
+	return args
 }
 
 func (fake *ServiceBackend) TranslatePathReturns(result1 string) {
@@ -320,10 +360,7 @@ func (fake *ServiceBackend) TranslatePathReturnsOnCall(i int, result1 string) {
 func (fake *ServiceBackend) UnmarshalKey(arg1 string, arg2 any) error {
 	fake.unmarshalKeyMutex.Lock()
 	ret, specificReturn := fake.unmarshalKeyReturnsOnCall[len(fake.unmarshalKeyArgsForCall)]
-	fake.unmarshalKeyArgsForCall = append(fake.unmarshalKeyArgsForCall, struct {
-		arg1 string
-		arg2 any
-	}{arg1, arg2})
+	fake.unmarshalKeyArgsForCall = append(fake.unmarshalKeyArgsForCall, ServiceBackendUnmarshalKeyArgs{arg1, arg2})
 	stub := fake.UnmarshalKeyStub
 	fakeReturns := fake.unmarshalKeyReturns
 	fake.recordInvocation("UnmarshalKey", []interface{}{arg1, arg2})
@@ -353,7 +390,15 @@ func (fake *ServiceBackend) UnmarshalKeyArgsForCall(i int) (string, any) {
 	fake.unmarshalKeyMutex.RLock()
 	defer fake.unmarshalKeyMutex.RUnlock()
 	argsForCall := fake.unmarshalKeyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *ServiceBackend) UnmarshalKeyArgs() []ServiceBackendUnmarshalKeyArgs {
+	fake.unmarshalKeyMutex.RLock()
+	defer fake.unmarshalKeyMutex.RUnlock()
+	args := make([]ServiceBackendUnmarshalKeyArgs, len(fake.unmarshalKeyArgsForCall))
+	copy(args, fake.unmarshalKeyArgsForCall)
+	return args
 }
 
 func (fake *ServiceBackend) UnmarshalKeyReturns(result1 error) {
@@ -389,9 +434,18 @@ func (fake *ServiceBackend) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ServiceBackend) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ServiceBackend) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

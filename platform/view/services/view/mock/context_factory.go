@@ -12,13 +12,8 @@ import (
 type ContextFactory struct {
 	NewForInitiatorStub        func(context.Context, string, viewa.Identity, viewa.View) (view.ParentContext, error)
 	newForInitiatorMutex       sync.RWMutex
-	newForInitiatorArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 viewa.Identity
-		arg4 viewa.View
-	}
-	newForInitiatorReturns struct {
+	newForInitiatorArgsForCall []ContextFactoryNewForInitiatorArgs
+	newForInitiatorReturns     struct {
 		result1 view.ParentContext
 		result2 error
 	}
@@ -28,14 +23,8 @@ type ContextFactory struct {
 	}
 	NewForResponderStub        func(context.Context, string, viewa.Identity, viewa.Session, viewa.Identity) (view.ParentContext, error)
 	newForResponderMutex       sync.RWMutex
-	newForResponderArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 viewa.Identity
-		arg4 viewa.Session
-		arg5 viewa.Identity
-	}
-	newForResponderReturns struct {
+	newForResponderArgsForCall []ContextFactoryNewForResponderArgs
+	newForResponderReturns     struct {
 		result1 view.ParentContext
 		result2 error
 	}
@@ -44,21 +33,39 @@ type ContextFactory struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// ContextFactoryNewForInitiatorArgs holds the arguments of one call to NewForInitiator.
+type ContextFactoryNewForInitiatorArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 viewa.Identity
+	Arg4 viewa.View
+}
+
+// ContextFactoryNewForResponderArgs holds the arguments of one call to NewForResponder.
+type ContextFactoryNewForResponderArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 viewa.Identity
+	Arg4 viewa.Session
+	Arg5 viewa.Identity
+}
+
 func (fake *ContextFactory) NewForInitiator(arg1 context.Context, arg2 string, arg3 viewa.Identity, arg4 viewa.View) (view.ParentContext, error) {
+	var arg3Copy viewa.Identity
+	if arg3 != nil {
+		arg3Copy = make(viewa.Identity, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.newForInitiatorMutex.Lock()
 	ret, specificReturn := fake.newForInitiatorReturnsOnCall[len(fake.newForInitiatorArgsForCall)]
-	fake.newForInitiatorArgsForCall = append(fake.newForInitiatorArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 viewa.Identity
-		arg4 viewa.View
-	}{arg1, arg2, arg3, arg4})
+	fake.newForInitiatorArgsForCall = append(fake.newForInitiatorArgsForCall, ContextFactoryNewForInitiatorArgs{arg1, arg2, arg3Copy, arg4})
 	stub := fake.NewForInitiatorStub
 	fakeReturns := fake.newForInitiatorReturns
-	fake.recordInvocation("NewForInitiator", []interface{}{arg1, arg2, arg3, arg4})
+	fake.recordInvocation("NewForInitiator", []interface{}{arg1, arg2, arg3Copy, arg4})
 	fake.newForInitiatorMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3, arg4)
@@ -85,7 +92,15 @@ func (fake *ContextFactory) NewForInitiatorArgsForCall(i int) (context.Context, 
 	fake.newForInitiatorMutex.RLock()
 	defer fake.newForInitiatorMutex.RUnlock()
 	argsForCall := fake.newForInitiatorArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+}
+
+func (fake *ContextFactory) NewForInitiatorArgs() []ContextFactoryNewForInitiatorArgs {
+	fake.newForInitiatorMutex.RLock()
+	defer fake.newForInitiatorMutex.RUnlock()
+	args := make([]ContextFactoryNewForInitiatorArgs, len(fake.newForInitiatorArgsForCall))
+	copy(args, fake.newForInitiatorArgsForCall)
+	return args
 }
 
 func (fake *ContextFactory) NewForInitiatorReturns(result1 view.ParentContext, result2 error) {
@@ -115,18 +130,22 @@ func (fake *ContextFactory) NewForInitiatorReturnsOnCall(i int, result1 view.Par
 }
 
 func (fake *ContextFactory) NewForResponder(arg1 context.Context, arg2 string, arg3 viewa.Identity, arg4 viewa.Session, arg5 viewa.Identity) (view.ParentContext, error) {
+	var arg3Copy viewa.Identity
+	if arg3 != nil {
+		arg3Copy = make(viewa.Identity, len(arg3))
+		copy(arg3Copy, arg3)
+	}
+	var arg5Copy viewa.Identity
+	if arg5 != nil {
+		arg5Copy = make(viewa.Identity, len(arg5))
+		copy(arg5Copy, arg5)
+	}
 	fake.newForResponderMutex.Lock()
 	ret, specificReturn := fake.newForResponderReturnsOnCall[len(fake.newForResponderArgsForCall)]
-	fake.newForResponderArgsForCall = append(fake.newForResponderArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 viewa.Identity
-		arg4 viewa.Session
-		arg5 viewa.Identity
-	}{arg1, arg2, arg3, arg4, arg5})
+	fake.newForResponderArgsForCall = append(fake.newForResponderArgsForCall, ContextFactoryNewForResponderArgs{arg1, arg2, arg3Copy, arg4, arg5Copy})
 	stub := fake.NewForResponderStub
 	fakeReturns := fake.newForResponderReturns
-	fake.recordInvocation("NewForResponder", []interface{}{arg1, arg2, arg3, arg4, arg5})
+	fake.recordInvocation("NewForResponder", []interface{}{arg1, arg2, arg3Copy, arg4, arg5Copy})
 	fake.newForResponderMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3, arg4, arg5)
@@ -153,7 +172,15 @@ func (fake *ContextFactory) NewForResponderArgsForCall(i int) (context.Context, 
 	fake.newForResponderMutex.RLock()
 	defer fake.newForResponderMutex.RUnlock()
 	argsForCall := fake.newForResponderArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4, argsForCall.arg5
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5
+}
+
+func (fake *ContextFactory) NewForResponderArgs() []ContextFactoryNewForResponderArgs {
+	fake.newForResponderMutex.RLock()
+	defer fake.newForResponderMutex.RUnlock()
+	args := make([]ContextFactoryNewForResponderArgs, len(fake.newForResponderArgsForCall))
+	copy(args, fake.newForResponderArgsForCall)
+	return args
 }
 
 func (fake *ContextFactory) NewForResponderReturns(result1 view.ParentContext, result2 error) {
@@ -192,9 +219,18 @@ func (fake *ContextFactory) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ContextFactory) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ContextFactory) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

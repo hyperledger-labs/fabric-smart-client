@@ -10,10 +10,8 @@ import (
 type ConfigProvider struct {
 	GetPathStub        func(string) string
 	getPathMutex       sync.RWMutex
-	getPathArgsForCall []struct {
-		arg1 string
-	}
-	getPathReturns struct {
+	getPathArgsForCall []ConfigProviderGetPathArgs
+	getPathReturns     struct {
 		result1 string
 	}
 	getPathReturnsOnCall map[int]struct {
@@ -21,10 +19,8 @@ type ConfigProvider struct {
 	}
 	GetStringSliceStub        func(string) []string
 	getStringSliceMutex       sync.RWMutex
-	getStringSliceArgsForCall []struct {
-		arg1 string
-	}
-	getStringSliceReturns struct {
+	getStringSliceArgsForCall []ConfigProviderGetStringSliceArgs
+	getStringSliceReturns     struct {
 		result1 []string
 	}
 	getStringSliceReturnsOnCall map[int]struct {
@@ -32,25 +28,37 @@ type ConfigProvider struct {
 	}
 	TranslatePathStub        func(string) string
 	translatePathMutex       sync.RWMutex
-	translatePathArgsForCall []struct {
-		arg1 string
-	}
-	translatePathReturns struct {
+	translatePathArgsForCall []ConfigProviderTranslatePathArgs
+	translatePathReturns     struct {
 		result1 string
 	}
 	translatePathReturnsOnCall map[int]struct {
 		result1 string
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ConfigProviderGetPathArgs holds the arguments of one call to GetPath.
+type ConfigProviderGetPathArgs struct {
+	Arg1 string
+}
+
+// ConfigProviderGetStringSliceArgs holds the arguments of one call to GetStringSlice.
+type ConfigProviderGetStringSliceArgs struct {
+	Arg1 string
+}
+
+// ConfigProviderTranslatePathArgs holds the arguments of one call to TranslatePath.
+type ConfigProviderTranslatePathArgs struct {
+	Arg1 string
 }
 
 func (fake *ConfigProvider) GetPath(arg1 string) string {
 	fake.getPathMutex.Lock()
 	ret, specificReturn := fake.getPathReturnsOnCall[len(fake.getPathArgsForCall)]
-	fake.getPathArgsForCall = append(fake.getPathArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getPathArgsForCall = append(fake.getPathArgsForCall, ConfigProviderGetPathArgs{arg1})
 	stub := fake.GetPathStub
 	fakeReturns := fake.getPathReturns
 	fake.recordInvocation("GetPath", []interface{}{arg1})
@@ -80,7 +88,15 @@ func (fake *ConfigProvider) GetPathArgsForCall(i int) string {
 	fake.getPathMutex.RLock()
 	defer fake.getPathMutex.RUnlock()
 	argsForCall := fake.getPathArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ConfigProvider) GetPathArgs() []ConfigProviderGetPathArgs {
+	fake.getPathMutex.RLock()
+	defer fake.getPathMutex.RUnlock()
+	args := make([]ConfigProviderGetPathArgs, len(fake.getPathArgsForCall))
+	copy(args, fake.getPathArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) GetPathReturns(result1 string) {
@@ -109,9 +125,7 @@ func (fake *ConfigProvider) GetPathReturnsOnCall(i int, result1 string) {
 func (fake *ConfigProvider) GetStringSlice(arg1 string) []string {
 	fake.getStringSliceMutex.Lock()
 	ret, specificReturn := fake.getStringSliceReturnsOnCall[len(fake.getStringSliceArgsForCall)]
-	fake.getStringSliceArgsForCall = append(fake.getStringSliceArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getStringSliceArgsForCall = append(fake.getStringSliceArgsForCall, ConfigProviderGetStringSliceArgs{arg1})
 	stub := fake.GetStringSliceStub
 	fakeReturns := fake.getStringSliceReturns
 	fake.recordInvocation("GetStringSlice", []interface{}{arg1})
@@ -141,7 +155,15 @@ func (fake *ConfigProvider) GetStringSliceArgsForCall(i int) string {
 	fake.getStringSliceMutex.RLock()
 	defer fake.getStringSliceMutex.RUnlock()
 	argsForCall := fake.getStringSliceArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ConfigProvider) GetStringSliceArgs() []ConfigProviderGetStringSliceArgs {
+	fake.getStringSliceMutex.RLock()
+	defer fake.getStringSliceMutex.RUnlock()
+	args := make([]ConfigProviderGetStringSliceArgs, len(fake.getStringSliceArgsForCall))
+	copy(args, fake.getStringSliceArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) GetStringSliceReturns(result1 []string) {
@@ -170,9 +192,7 @@ func (fake *ConfigProvider) GetStringSliceReturnsOnCall(i int, result1 []string)
 func (fake *ConfigProvider) TranslatePath(arg1 string) string {
 	fake.translatePathMutex.Lock()
 	ret, specificReturn := fake.translatePathReturnsOnCall[len(fake.translatePathArgsForCall)]
-	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, ConfigProviderTranslatePathArgs{arg1})
 	stub := fake.TranslatePathStub
 	fakeReturns := fake.translatePathReturns
 	fake.recordInvocation("TranslatePath", []interface{}{arg1})
@@ -202,7 +222,15 @@ func (fake *ConfigProvider) TranslatePathArgsForCall(i int) string {
 	fake.translatePathMutex.RLock()
 	defer fake.translatePathMutex.RUnlock()
 	argsForCall := fake.translatePathArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ConfigProvider) TranslatePathArgs() []ConfigProviderTranslatePathArgs {
+	fake.translatePathMutex.RLock()
+	defer fake.translatePathMutex.RUnlock()
+	args := make([]ConfigProviderTranslatePathArgs, len(fake.translatePathArgsForCall))
+	copy(args, fake.translatePathArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) TranslatePathReturns(result1 string) {
@@ -238,9 +266,18 @@ func (fake *ConfigProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ConfigProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ConfigProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

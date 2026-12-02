@@ -4,18 +4,16 @@ package mock
 import (
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/services"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 )
 
 type Services struct {
 	NewPeerClientStub        func(grpc.ConnectionConfig) (services.PeerClient, error)
 	newPeerClientMutex       sync.RWMutex
-	newPeerClientArgsForCall []struct {
-		arg1 grpc.ConnectionConfig
-	}
-	newPeerClientReturns struct {
+	newPeerClientArgsForCall []ServicesNewPeerClientArgs
+	newPeerClientReturns     struct {
 		result1 services.PeerClient
 		result2 error
 	}
@@ -24,15 +22,19 @@ type Services struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ServicesNewPeerClientArgs holds the arguments of one call to NewPeerClient.
+type ServicesNewPeerClientArgs struct {
+	Arg1 grpc.ConnectionConfig
 }
 
 func (fake *Services) NewPeerClient(arg1 grpc.ConnectionConfig) (services.PeerClient, error) {
 	fake.newPeerClientMutex.Lock()
 	ret, specificReturn := fake.newPeerClientReturnsOnCall[len(fake.newPeerClientArgsForCall)]
-	fake.newPeerClientArgsForCall = append(fake.newPeerClientArgsForCall, struct {
-		arg1 grpc.ConnectionConfig
-	}{arg1})
+	fake.newPeerClientArgsForCall = append(fake.newPeerClientArgsForCall, ServicesNewPeerClientArgs{arg1})
 	stub := fake.NewPeerClientStub
 	fakeReturns := fake.newPeerClientReturns
 	fake.recordInvocation("NewPeerClient", []interface{}{arg1})
@@ -62,7 +64,15 @@ func (fake *Services) NewPeerClientArgsForCall(i int) grpc.ConnectionConfig {
 	fake.newPeerClientMutex.RLock()
 	defer fake.newPeerClientMutex.RUnlock()
 	argsForCall := fake.newPeerClientArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Services) NewPeerClientArgs() []ServicesNewPeerClientArgs {
+	fake.newPeerClientMutex.RLock()
+	defer fake.newPeerClientMutex.RUnlock()
+	args := make([]ServicesNewPeerClientArgs, len(fake.newPeerClientArgsForCall))
+	copy(args, fake.newPeerClientArgsForCall)
+	return args
 }
 
 func (fake *Services) NewPeerClientReturns(result1 services.PeerClient, result2 error) {
@@ -101,9 +111,18 @@ func (fake *Services) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Services) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Services) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

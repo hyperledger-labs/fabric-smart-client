@@ -45,6 +45,7 @@ Usage: $cli_name [command]
 Commands:
   initwork      creates go workspace for this project (\`go work init\` and \`go work use\` everywhere)
   tidy          runs \`go mod tidy\` everywhere
+  generate      runs \`go generate ./...\` everywhere
   update [XYZ]  updates a specific dep (\`go get XYZ\`) everywhere; if no dep argument given, \`go get -u\` is called
   help          shows this help
   "
@@ -78,6 +79,12 @@ function tidy() {
   in_each_module go mod tidy
 }
 
+# run go generate everywhere
+function generate() {
+  echo "go generate everywhere"
+  in_each_module go generate ./...
+}
+
 main() {
   case "${1-""}" in
     initwork)
@@ -85,6 +92,9 @@ main() {
       ;;
     tidy)
       tidy
+      ;;
+    generate)
+      generate
       ;;
     update)
       update "${2-""}"

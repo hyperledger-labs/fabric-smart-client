@@ -12,12 +12,8 @@ import (
 type EndorserClient struct {
 	ProcessProposalStub        func(context.Context, *peer.SignedProposal, ...grpc.CallOption) (*peer.ProposalResponse, error)
 	processProposalMutex       sync.RWMutex
-	processProposalArgsForCall []struct {
-		arg1 context.Context
-		arg2 *peer.SignedProposal
-		arg3 []grpc.CallOption
-	}
-	processProposalReturns struct {
+	processProposalArgsForCall []EndorserClientProcessProposalArgs
+	processProposalReturns     struct {
 		result1 *peer.ProposalResponse
 		result2 error
 	}
@@ -26,20 +22,29 @@ type EndorserClient struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// EndorserClientProcessProposalArgs holds the arguments of one call to ProcessProposal.
+type EndorserClientProcessProposalArgs struct {
+	Arg1 context.Context
+	Arg2 *peer.SignedProposal
+	Arg3 []grpc.CallOption
+}
+
 func (fake *EndorserClient) ProcessProposal(arg1 context.Context, arg2 *peer.SignedProposal, arg3 ...grpc.CallOption) (*peer.ProposalResponse, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.processProposalMutex.Lock()
 	ret, specificReturn := fake.processProposalReturnsOnCall[len(fake.processProposalArgsForCall)]
-	fake.processProposalArgsForCall = append(fake.processProposalArgsForCall, struct {
-		arg1 context.Context
-		arg2 *peer.SignedProposal
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.processProposalArgsForCall = append(fake.processProposalArgsForCall, EndorserClientProcessProposalArgs{arg1, arg2, arg3Copy})
 	stub := fake.ProcessProposalStub
 	fakeReturns := fake.processProposalReturns
-	fake.recordInvocation("ProcessProposal", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("ProcessProposal", []interface{}{arg1, arg2, arg3Copy})
 	fake.processProposalMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -66,7 +71,15 @@ func (fake *EndorserClient) ProcessProposalArgsForCall(i int) (context.Context, 
 	fake.processProposalMutex.RLock()
 	defer fake.processProposalMutex.RUnlock()
 	argsForCall := fake.processProposalArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *EndorserClient) ProcessProposalArgs() []EndorserClientProcessProposalArgs {
+	fake.processProposalMutex.RLock()
+	defer fake.processProposalMutex.RUnlock()
+	args := make([]EndorserClientProcessProposalArgs, len(fake.processProposalArgsForCall))
+	copy(args, fake.processProposalArgsForCall)
+	return args
 }
 
 func (fake *EndorserClient) ProcessProposalReturns(result1 *peer.ProposalResponse, result2 error) {
@@ -105,9 +118,18 @@ func (fake *EndorserClient) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *EndorserClient) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *EndorserClient) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

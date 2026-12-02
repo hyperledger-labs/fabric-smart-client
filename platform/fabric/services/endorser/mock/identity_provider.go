@@ -11,10 +11,8 @@ import (
 type IdentityProvider struct {
 	IdentityStub        func(string) (view.Identity, error)
 	identityMutex       sync.RWMutex
-	identityArgsForCall []struct {
-		arg1 string
-	}
-	identityReturns struct {
+	identityArgsForCall []IdentityProviderIdentityArgs
+	identityReturns     struct {
 		result1 view.Identity
 		result2 error
 	}
@@ -23,15 +21,19 @@ type IdentityProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// IdentityProviderIdentityArgs holds the arguments of one call to Identity.
+type IdentityProviderIdentityArgs struct {
+	Arg1 string
 }
 
 func (fake *IdentityProvider) Identity(arg1 string) (view.Identity, error) {
 	fake.identityMutex.Lock()
 	ret, specificReturn := fake.identityReturnsOnCall[len(fake.identityArgsForCall)]
-	fake.identityArgsForCall = append(fake.identityArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.identityArgsForCall = append(fake.identityArgsForCall, IdentityProviderIdentityArgs{arg1})
 	stub := fake.IdentityStub
 	fakeReturns := fake.identityReturns
 	fake.recordInvocation("Identity", []interface{}{arg1})
@@ -61,7 +63,15 @@ func (fake *IdentityProvider) IdentityArgsForCall(i int) string {
 	fake.identityMutex.RLock()
 	defer fake.identityMutex.RUnlock()
 	argsForCall := fake.identityArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *IdentityProvider) IdentityArgs() []IdentityProviderIdentityArgs {
+	fake.identityMutex.RLock()
+	defer fake.identityMutex.RUnlock()
+	args := make([]IdentityProviderIdentityArgs, len(fake.identityArgsForCall))
+	copy(args, fake.identityArgsForCall)
+	return args
 }
 
 func (fake *IdentityProvider) IdentityReturns(result1 view.Identity, result2 error) {
@@ -100,9 +110,18 @@ func (fake *IdentityProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *IdentityProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *IdentityProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -8,36 +8,41 @@ import (
 )
 
 type Counter struct {
-	AddStub        func(float64)
-	addMutex       sync.RWMutex
-	addArgsForCall []struct {
-		arg1 float64
-	}
+	AddStub         func(float64)
+	addMutex        sync.RWMutex
+	addArgsForCall  []CounterAddArgs
 	WithStub        func(...string) metrics.Counter
 	withMutex       sync.RWMutex
-	withArgsForCall []struct {
-		arg1 []string
-	}
-	withReturns struct {
+	withArgsForCall []CounterWithArgs
+	withReturns     struct {
 		result1 metrics.Counter
 	}
 	withReturnsOnCall map[int]struct {
 		result1 metrics.Counter
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// CounterAddArgs holds the arguments of one call to Add.
+type CounterAddArgs struct {
+	Arg1 float64
+}
+
+// CounterWithArgs holds the arguments of one call to With.
+type CounterWithArgs struct {
+	Arg1 []string
 }
 
 func (fake *Counter) Add(arg1 float64) {
 	fake.addMutex.Lock()
-	fake.addArgsForCall = append(fake.addArgsForCall, struct {
-		arg1 float64
-	}{arg1})
+	fake.addArgsForCall = append(fake.addArgsForCall, CounterAddArgs{arg1})
 	stub := fake.AddStub
 	fake.recordInvocation("Add", []interface{}{arg1})
 	fake.addMutex.Unlock()
 	if stub != nil {
-		fake.AddStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -57,18 +62,29 @@ func (fake *Counter) AddArgsForCall(i int) float64 {
 	fake.addMutex.RLock()
 	defer fake.addMutex.RUnlock()
 	argsForCall := fake.addArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Counter) AddArgs() []CounterAddArgs {
+	fake.addMutex.RLock()
+	defer fake.addMutex.RUnlock()
+	args := make([]CounterAddArgs, len(fake.addArgsForCall))
+	copy(args, fake.addArgsForCall)
+	return args
 }
 
 func (fake *Counter) With(arg1 ...string) metrics.Counter {
+	var arg1Copy []string
+	if arg1 != nil {
+		arg1Copy = make([]string, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withMutex.Lock()
 	ret, specificReturn := fake.withReturnsOnCall[len(fake.withArgsForCall)]
-	fake.withArgsForCall = append(fake.withArgsForCall, struct {
-		arg1 []string
-	}{arg1})
+	fake.withArgsForCall = append(fake.withArgsForCall, CounterWithArgs{arg1Copy})
 	stub := fake.WithStub
 	fakeReturns := fake.withReturns
-	fake.recordInvocation("With", []interface{}{arg1})
+	fake.recordInvocation("With", []interface{}{arg1Copy})
 	fake.withMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -95,7 +111,15 @@ func (fake *Counter) WithArgsForCall(i int) []string {
 	fake.withMutex.RLock()
 	defer fake.withMutex.RUnlock()
 	argsForCall := fake.withArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Counter) WithArgs() []CounterWithArgs {
+	fake.withMutex.RLock()
+	defer fake.withMutex.RUnlock()
+	args := make([]CounterWithArgs, len(fake.withArgsForCall))
+	copy(args, fake.withArgsForCall)
+	return args
 }
 
 func (fake *Counter) WithReturns(result1 metrics.Counter) {
@@ -131,9 +155,18 @@ func (fake *Counter) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Counter) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Counter) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

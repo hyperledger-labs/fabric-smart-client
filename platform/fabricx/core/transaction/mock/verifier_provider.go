@@ -11,10 +11,8 @@ import (
 type VerifierProvider struct {
 	GetVerifierStub        func(view.Identity) (driver.Verifier, error)
 	getVerifierMutex       sync.RWMutex
-	getVerifierArgsForCall []struct {
-		arg1 view.Identity
-	}
-	getVerifierReturns struct {
+	getVerifierArgsForCall []VerifierProviderGetVerifierArgs
+	getVerifierReturns     struct {
 		result1 driver.Verifier
 		result2 error
 	}
@@ -23,18 +21,27 @@ type VerifierProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// VerifierProviderGetVerifierArgs holds the arguments of one call to GetVerifier.
+type VerifierProviderGetVerifierArgs struct {
+	Arg1 view.Identity
+}
+
 func (fake *VerifierProvider) GetVerifier(arg1 view.Identity) (driver.Verifier, error) {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.getVerifierMutex.Lock()
 	ret, specificReturn := fake.getVerifierReturnsOnCall[len(fake.getVerifierArgsForCall)]
-	fake.getVerifierArgsForCall = append(fake.getVerifierArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.getVerifierArgsForCall = append(fake.getVerifierArgsForCall, VerifierProviderGetVerifierArgs{arg1Copy})
 	stub := fake.GetVerifierStub
 	fakeReturns := fake.getVerifierReturns
-	fake.recordInvocation("GetVerifier", []interface{}{arg1})
+	fake.recordInvocation("GetVerifier", []interface{}{arg1Copy})
 	fake.getVerifierMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -61,7 +68,15 @@ func (fake *VerifierProvider) GetVerifierArgsForCall(i int) view.Identity {
 	fake.getVerifierMutex.RLock()
 	defer fake.getVerifierMutex.RUnlock()
 	argsForCall := fake.getVerifierArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *VerifierProvider) GetVerifierArgs() []VerifierProviderGetVerifierArgs {
+	fake.getVerifierMutex.RLock()
+	defer fake.getVerifierMutex.RUnlock()
+	args := make([]VerifierProviderGetVerifierArgs, len(fake.getVerifierArgsForCall))
+	copy(args, fake.getVerifierArgsForCall)
+	return args
 }
 
 func (fake *VerifierProvider) GetVerifierReturns(result1 driver.Verifier, result2 error) {
@@ -100,9 +115,18 @@ func (fake *VerifierProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *VerifierProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *VerifierProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

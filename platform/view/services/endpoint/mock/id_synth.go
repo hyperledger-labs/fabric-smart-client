@@ -10,10 +10,8 @@ import (
 type PublicKeyIDSynthesizer struct {
 	PublicKeyIDStub        func(any) ([]byte, error)
 	publicKeyIDMutex       sync.RWMutex
-	publicKeyIDArgsForCall []struct {
-		arg1 any
-	}
-	publicKeyIDReturns struct {
+	publicKeyIDArgsForCall []PublicKeyIDSynthesizerPublicKeyIDArgs
+	publicKeyIDReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -22,15 +20,19 @@ type PublicKeyIDSynthesizer struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// PublicKeyIDSynthesizerPublicKeyIDArgs holds the arguments of one call to PublicKeyID.
+type PublicKeyIDSynthesizerPublicKeyIDArgs struct {
+	Arg1 any
 }
 
 func (fake *PublicKeyIDSynthesizer) PublicKeyID(arg1 any) ([]byte, error) {
 	fake.publicKeyIDMutex.Lock()
 	ret, specificReturn := fake.publicKeyIDReturnsOnCall[len(fake.publicKeyIDArgsForCall)]
-	fake.publicKeyIDArgsForCall = append(fake.publicKeyIDArgsForCall, struct {
-		arg1 any
-	}{arg1})
+	fake.publicKeyIDArgsForCall = append(fake.publicKeyIDArgsForCall, PublicKeyIDSynthesizerPublicKeyIDArgs{arg1})
 	stub := fake.PublicKeyIDStub
 	fakeReturns := fake.publicKeyIDReturns
 	fake.recordInvocation("PublicKeyID", []interface{}{arg1})
@@ -60,7 +62,15 @@ func (fake *PublicKeyIDSynthesizer) PublicKeyIDArgsForCall(i int) any {
 	fake.publicKeyIDMutex.RLock()
 	defer fake.publicKeyIDMutex.RUnlock()
 	argsForCall := fake.publicKeyIDArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *PublicKeyIDSynthesizer) PublicKeyIDArgs() []PublicKeyIDSynthesizerPublicKeyIDArgs {
+	fake.publicKeyIDMutex.RLock()
+	defer fake.publicKeyIDMutex.RUnlock()
+	args := make([]PublicKeyIDSynthesizerPublicKeyIDArgs, len(fake.publicKeyIDArgsForCall))
+	copy(args, fake.publicKeyIDArgsForCall)
+	return args
 }
 
 func (fake *PublicKeyIDSynthesizer) PublicKeyIDReturns(result1 []byte, result2 error) {
@@ -99,9 +109,18 @@ func (fake *PublicKeyIDSynthesizer) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *PublicKeyIDSynthesizer) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *PublicKeyIDSynthesizer) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

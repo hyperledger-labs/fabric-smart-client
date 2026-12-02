@@ -11,11 +11,8 @@ import (
 type EndorseTxStore struct {
 	ExistsEndorseTxStub        func(context.Context, driver.Key) (bool, error)
 	existsEndorseTxMutex       sync.RWMutex
-	existsEndorseTxArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}
-	existsEndorseTxReturns struct {
+	existsEndorseTxArgsForCall []EndorseTxStoreExistsEndorseTxArgs
+	existsEndorseTxReturns     struct {
 		result1 bool
 		result2 error
 	}
@@ -25,11 +22,8 @@ type EndorseTxStore struct {
 	}
 	GetEndorseTxStub        func(context.Context, driver.Key) ([]byte, error)
 	getEndorseTxMutex       sync.RWMutex
-	getEndorseTxArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}
-	getEndorseTxReturns struct {
+	getEndorseTxArgsForCall []EndorseTxStoreGetEndorseTxArgs
+	getEndorseTxReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -39,28 +33,41 @@ type EndorseTxStore struct {
 	}
 	PutEndorseTxStub        func(context.Context, driver.Key, []byte) error
 	putEndorseTxMutex       sync.RWMutex
-	putEndorseTxArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-		arg3 []byte
-	}
-	putEndorseTxReturns struct {
+	putEndorseTxArgsForCall []EndorseTxStorePutEndorseTxArgs
+	putEndorseTxReturns     struct {
 		result1 error
 	}
 	putEndorseTxReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// EndorseTxStoreExistsEndorseTxArgs holds the arguments of one call to ExistsEndorseTx.
+type EndorseTxStoreExistsEndorseTxArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+}
+
+// EndorseTxStoreGetEndorseTxArgs holds the arguments of one call to GetEndorseTx.
+type EndorseTxStoreGetEndorseTxArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+}
+
+// EndorseTxStorePutEndorseTxArgs holds the arguments of one call to PutEndorseTx.
+type EndorseTxStorePutEndorseTxArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+	Arg3 []byte
 }
 
 func (fake *EndorseTxStore) ExistsEndorseTx(arg1 context.Context, arg2 driver.Key) (bool, error) {
 	fake.existsEndorseTxMutex.Lock()
 	ret, specificReturn := fake.existsEndorseTxReturnsOnCall[len(fake.existsEndorseTxArgsForCall)]
-	fake.existsEndorseTxArgsForCall = append(fake.existsEndorseTxArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}{arg1, arg2})
+	fake.existsEndorseTxArgsForCall = append(fake.existsEndorseTxArgsForCall, EndorseTxStoreExistsEndorseTxArgs{arg1, arg2})
 	stub := fake.ExistsEndorseTxStub
 	fakeReturns := fake.existsEndorseTxReturns
 	fake.recordInvocation("ExistsEndorseTx", []interface{}{arg1, arg2})
@@ -90,7 +97,15 @@ func (fake *EndorseTxStore) ExistsEndorseTxArgsForCall(i int) (context.Context, 
 	fake.existsEndorseTxMutex.RLock()
 	defer fake.existsEndorseTxMutex.RUnlock()
 	argsForCall := fake.existsEndorseTxArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EndorseTxStore) ExistsEndorseTxArgs() []EndorseTxStoreExistsEndorseTxArgs {
+	fake.existsEndorseTxMutex.RLock()
+	defer fake.existsEndorseTxMutex.RUnlock()
+	args := make([]EndorseTxStoreExistsEndorseTxArgs, len(fake.existsEndorseTxArgsForCall))
+	copy(args, fake.existsEndorseTxArgsForCall)
+	return args
 }
 
 func (fake *EndorseTxStore) ExistsEndorseTxReturns(result1 bool, result2 error) {
@@ -122,10 +137,7 @@ func (fake *EndorseTxStore) ExistsEndorseTxReturnsOnCall(i int, result1 bool, re
 func (fake *EndorseTxStore) GetEndorseTx(arg1 context.Context, arg2 driver.Key) ([]byte, error) {
 	fake.getEndorseTxMutex.Lock()
 	ret, specificReturn := fake.getEndorseTxReturnsOnCall[len(fake.getEndorseTxArgsForCall)]
-	fake.getEndorseTxArgsForCall = append(fake.getEndorseTxArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}{arg1, arg2})
+	fake.getEndorseTxArgsForCall = append(fake.getEndorseTxArgsForCall, EndorseTxStoreGetEndorseTxArgs{arg1, arg2})
 	stub := fake.GetEndorseTxStub
 	fakeReturns := fake.getEndorseTxReturns
 	fake.recordInvocation("GetEndorseTx", []interface{}{arg1, arg2})
@@ -155,7 +167,15 @@ func (fake *EndorseTxStore) GetEndorseTxArgsForCall(i int) (context.Context, dri
 	fake.getEndorseTxMutex.RLock()
 	defer fake.getEndorseTxMutex.RUnlock()
 	argsForCall := fake.getEndorseTxArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EndorseTxStore) GetEndorseTxArgs() []EndorseTxStoreGetEndorseTxArgs {
+	fake.getEndorseTxMutex.RLock()
+	defer fake.getEndorseTxMutex.RUnlock()
+	args := make([]EndorseTxStoreGetEndorseTxArgs, len(fake.getEndorseTxArgsForCall))
+	copy(args, fake.getEndorseTxArgsForCall)
+	return args
 }
 
 func (fake *EndorseTxStore) GetEndorseTxReturns(result1 []byte, result2 error) {
@@ -192,11 +212,7 @@ func (fake *EndorseTxStore) PutEndorseTx(arg1 context.Context, arg2 driver.Key, 
 	}
 	fake.putEndorseTxMutex.Lock()
 	ret, specificReturn := fake.putEndorseTxReturnsOnCall[len(fake.putEndorseTxArgsForCall)]
-	fake.putEndorseTxArgsForCall = append(fake.putEndorseTxArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.putEndorseTxArgsForCall = append(fake.putEndorseTxArgsForCall, EndorseTxStorePutEndorseTxArgs{arg1, arg2, arg3Copy})
 	stub := fake.PutEndorseTxStub
 	fakeReturns := fake.putEndorseTxReturns
 	fake.recordInvocation("PutEndorseTx", []interface{}{arg1, arg2, arg3Copy})
@@ -226,7 +242,15 @@ func (fake *EndorseTxStore) PutEndorseTxArgsForCall(i int) (context.Context, dri
 	fake.putEndorseTxMutex.RLock()
 	defer fake.putEndorseTxMutex.RUnlock()
 	argsForCall := fake.putEndorseTxArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *EndorseTxStore) PutEndorseTxArgs() []EndorseTxStorePutEndorseTxArgs {
+	fake.putEndorseTxMutex.RLock()
+	defer fake.putEndorseTxMutex.RUnlock()
+	args := make([]EndorseTxStorePutEndorseTxArgs, len(fake.putEndorseTxArgsForCall))
+	copy(args, fake.putEndorseTxArgsForCall)
+	return args
 }
 
 func (fake *EndorseTxStore) PutEndorseTxReturns(result1 error) {
@@ -262,9 +286,18 @@ func (fake *EndorseTxStore) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *EndorseTxStore) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *EndorseTxStore) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

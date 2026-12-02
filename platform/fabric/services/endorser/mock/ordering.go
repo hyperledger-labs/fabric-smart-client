@@ -11,11 +11,8 @@ import (
 type Ordering struct {
 	BroadcastStub        func(context.Context, any) error
 	broadcastMutex       sync.RWMutex
-	broadcastArgsForCall []struct {
-		arg1 context.Context
-		arg2 any
-	}
-	broadcastReturns struct {
+	broadcastArgsForCall []OrderingBroadcastArgs
+	broadcastReturns     struct {
 		result1 error
 	}
 	broadcastReturnsOnCall map[int]struct {
@@ -23,26 +20,33 @@ type Ordering struct {
 	}
 	SetConsensusTypeStub        func(string) error
 	setConsensusTypeMutex       sync.RWMutex
-	setConsensusTypeArgsForCall []struct {
-		arg1 string
-	}
-	setConsensusTypeReturns struct {
+	setConsensusTypeArgsForCall []OrderingSetConsensusTypeArgs
+	setConsensusTypeReturns     struct {
 		result1 error
 	}
 	setConsensusTypeReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// OrderingBroadcastArgs holds the arguments of one call to Broadcast.
+type OrderingBroadcastArgs struct {
+	Arg1 context.Context
+	Arg2 any
+}
+
+// OrderingSetConsensusTypeArgs holds the arguments of one call to SetConsensusType.
+type OrderingSetConsensusTypeArgs struct {
+	Arg1 string
 }
 
 func (fake *Ordering) Broadcast(arg1 context.Context, arg2 any) error {
 	fake.broadcastMutex.Lock()
 	ret, specificReturn := fake.broadcastReturnsOnCall[len(fake.broadcastArgsForCall)]
-	fake.broadcastArgsForCall = append(fake.broadcastArgsForCall, struct {
-		arg1 context.Context
-		arg2 any
-	}{arg1, arg2})
+	fake.broadcastArgsForCall = append(fake.broadcastArgsForCall, OrderingBroadcastArgs{arg1, arg2})
 	stub := fake.BroadcastStub
 	fakeReturns := fake.broadcastReturns
 	fake.recordInvocation("Broadcast", []interface{}{arg1, arg2})
@@ -72,7 +76,15 @@ func (fake *Ordering) BroadcastArgsForCall(i int) (context.Context, any) {
 	fake.broadcastMutex.RLock()
 	defer fake.broadcastMutex.RUnlock()
 	argsForCall := fake.broadcastArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Ordering) BroadcastArgs() []OrderingBroadcastArgs {
+	fake.broadcastMutex.RLock()
+	defer fake.broadcastMutex.RUnlock()
+	args := make([]OrderingBroadcastArgs, len(fake.broadcastArgsForCall))
+	copy(args, fake.broadcastArgsForCall)
+	return args
 }
 
 func (fake *Ordering) BroadcastReturns(result1 error) {
@@ -101,9 +113,7 @@ func (fake *Ordering) BroadcastReturnsOnCall(i int, result1 error) {
 func (fake *Ordering) SetConsensusType(arg1 string) error {
 	fake.setConsensusTypeMutex.Lock()
 	ret, specificReturn := fake.setConsensusTypeReturnsOnCall[len(fake.setConsensusTypeArgsForCall)]
-	fake.setConsensusTypeArgsForCall = append(fake.setConsensusTypeArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.setConsensusTypeArgsForCall = append(fake.setConsensusTypeArgsForCall, OrderingSetConsensusTypeArgs{arg1})
 	stub := fake.SetConsensusTypeStub
 	fakeReturns := fake.setConsensusTypeReturns
 	fake.recordInvocation("SetConsensusType", []interface{}{arg1})
@@ -133,7 +143,15 @@ func (fake *Ordering) SetConsensusTypeArgsForCall(i int) string {
 	fake.setConsensusTypeMutex.RLock()
 	defer fake.setConsensusTypeMutex.RUnlock()
 	argsForCall := fake.setConsensusTypeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Ordering) SetConsensusTypeArgs() []OrderingSetConsensusTypeArgs {
+	fake.setConsensusTypeMutex.RLock()
+	defer fake.setConsensusTypeMutex.RUnlock()
+	args := make([]OrderingSetConsensusTypeArgs, len(fake.setConsensusTypeArgsForCall))
+	copy(args, fake.setConsensusTypeArgsForCall)
+	return args
 }
 
 func (fake *Ordering) SetConsensusTypeReturns(result1 error) {
@@ -169,9 +187,18 @@ func (fake *Ordering) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Ordering) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Ordering) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

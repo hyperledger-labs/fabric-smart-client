@@ -11,9 +11,8 @@ import (
 type Configuration struct {
 	ConfigFileUsedStub        func() string
 	configFileUsedMutex       sync.RWMutex
-	configFileUsedArgsForCall []struct {
-	}
-	configFileUsedReturns struct {
+	configFileUsedArgsForCall []struct{}
+	configFileUsedReturns     struct {
 		result1 string
 	}
 	configFileUsedReturnsOnCall map[int]struct {
@@ -21,10 +20,8 @@ type Configuration struct {
 	}
 	GetBoolStub        func(string) bool
 	getBoolMutex       sync.RWMutex
-	getBoolArgsForCall []struct {
-		arg1 string
-	}
-	getBoolReturns struct {
+	getBoolArgsForCall []ConfigurationGetBoolArgs
+	getBoolReturns     struct {
 		result1 bool
 	}
 	getBoolReturnsOnCall map[int]struct {
@@ -32,10 +29,8 @@ type Configuration struct {
 	}
 	GetDurationStub        func(string) time.Duration
 	getDurationMutex       sync.RWMutex
-	getDurationArgsForCall []struct {
-		arg1 string
-	}
-	getDurationReturns struct {
+	getDurationArgsForCall []ConfigurationGetDurationArgs
+	getDurationReturns     struct {
 		result1 time.Duration
 	}
 	getDurationReturnsOnCall map[int]struct {
@@ -43,10 +38,8 @@ type Configuration struct {
 	}
 	GetIntStub        func(string) int
 	getIntMutex       sync.RWMutex
-	getIntArgsForCall []struct {
-		arg1 string
-	}
-	getIntReturns struct {
+	getIntArgsForCall []ConfigurationGetIntArgs
+	getIntReturns     struct {
 		result1 int
 	}
 	getIntReturnsOnCall map[int]struct {
@@ -54,10 +47,8 @@ type Configuration struct {
 	}
 	GetPathStub        func(string) string
 	getPathMutex       sync.RWMutex
-	getPathArgsForCall []struct {
-		arg1 string
-	}
-	getPathReturns struct {
+	getPathArgsForCall []ConfigurationGetPathArgs
+	getPathReturns     struct {
 		result1 string
 	}
 	getPathReturnsOnCall map[int]struct {
@@ -65,10 +56,8 @@ type Configuration struct {
 	}
 	GetStringStub        func(string) string
 	getStringMutex       sync.RWMutex
-	getStringArgsForCall []struct {
-		arg1 string
-	}
-	getStringReturns struct {
+	getStringArgsForCall []ConfigurationGetStringArgs
+	getStringReturns     struct {
 		result1 string
 	}
 	getStringReturnsOnCall map[int]struct {
@@ -76,10 +65,8 @@ type Configuration struct {
 	}
 	GetStringSliceStub        func(string) []string
 	getStringSliceMutex       sync.RWMutex
-	getStringSliceArgsForCall []struct {
-		arg1 string
-	}
-	getStringSliceReturns struct {
+	getStringSliceArgsForCall []ConfigurationGetStringSliceArgs
+	getStringSliceReturns     struct {
 		result1 []string
 	}
 	getStringSliceReturnsOnCall map[int]struct {
@@ -87,10 +74,8 @@ type Configuration struct {
 	}
 	IsSetStub        func(string) bool
 	isSetMutex       sync.RWMutex
-	isSetArgsForCall []struct {
-		arg1 string
-	}
-	isSetReturns struct {
+	isSetArgsForCall []ConfigurationIsSetArgs
+	isSetReturns     struct {
 		result1 bool
 	}
 	isSetReturnsOnCall map[int]struct {
@@ -98,10 +83,8 @@ type Configuration struct {
 	}
 	RawSubtreeStub        func(string) (map[string]any, bool)
 	rawSubtreeMutex       sync.RWMutex
-	rawSubtreeArgsForCall []struct {
-		arg1 string
-	}
-	rawSubtreeReturns struct {
+	rawSubtreeArgsForCall []ConfigurationRawSubtreeArgs
+	rawSubtreeReturns     struct {
 		result1 map[string]any
 		result2 bool
 	}
@@ -111,10 +94,8 @@ type Configuration struct {
 	}
 	RawSubtreesStub        func(string) []map[string]any
 	rawSubtreesMutex       sync.RWMutex
-	rawSubtreesArgsForCall []struct {
-		arg1 string
-	}
-	rawSubtreesReturns struct {
+	rawSubtreesArgsForCall []ConfigurationRawSubtreesArgs
+	rawSubtreesReturns     struct {
 		result1 []map[string]any
 	}
 	rawSubtreesReturnsOnCall map[int]struct {
@@ -122,10 +103,8 @@ type Configuration struct {
 	}
 	TranslatePathStub        func(string) string
 	translatePathMutex       sync.RWMutex
-	translatePathArgsForCall []struct {
-		arg1 string
-	}
-	translatePathReturns struct {
+	translatePathArgsForCall []ConfigurationTranslatePathArgs
+	translatePathReturns     struct {
 		result1 string
 	}
 	translatePathReturnsOnCall map[int]struct {
@@ -133,25 +112,78 @@ type Configuration struct {
 	}
 	UnmarshalKeyStub        func(string, any) error
 	unmarshalKeyMutex       sync.RWMutex
-	unmarshalKeyArgsForCall []struct {
-		arg1 string
-		arg2 any
-	}
-	unmarshalKeyReturns struct {
+	unmarshalKeyArgsForCall []ConfigurationUnmarshalKeyArgs
+	unmarshalKeyReturns     struct {
 		result1 error
 	}
 	unmarshalKeyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ConfigurationGetBoolArgs holds the arguments of one call to GetBool.
+type ConfigurationGetBoolArgs struct {
+	Arg1 string
+}
+
+// ConfigurationGetDurationArgs holds the arguments of one call to GetDuration.
+type ConfigurationGetDurationArgs struct {
+	Arg1 string
+}
+
+// ConfigurationGetIntArgs holds the arguments of one call to GetInt.
+type ConfigurationGetIntArgs struct {
+	Arg1 string
+}
+
+// ConfigurationGetPathArgs holds the arguments of one call to GetPath.
+type ConfigurationGetPathArgs struct {
+	Arg1 string
+}
+
+// ConfigurationGetStringArgs holds the arguments of one call to GetString.
+type ConfigurationGetStringArgs struct {
+	Arg1 string
+}
+
+// ConfigurationGetStringSliceArgs holds the arguments of one call to GetStringSlice.
+type ConfigurationGetStringSliceArgs struct {
+	Arg1 string
+}
+
+// ConfigurationIsSetArgs holds the arguments of one call to IsSet.
+type ConfigurationIsSetArgs struct {
+	Arg1 string
+}
+
+// ConfigurationRawSubtreeArgs holds the arguments of one call to RawSubtree.
+type ConfigurationRawSubtreeArgs struct {
+	Arg1 string
+}
+
+// ConfigurationRawSubtreesArgs holds the arguments of one call to RawSubtrees.
+type ConfigurationRawSubtreesArgs struct {
+	Arg1 string
+}
+
+// ConfigurationTranslatePathArgs holds the arguments of one call to TranslatePath.
+type ConfigurationTranslatePathArgs struct {
+	Arg1 string
+}
+
+// ConfigurationUnmarshalKeyArgs holds the arguments of one call to UnmarshalKey.
+type ConfigurationUnmarshalKeyArgs struct {
+	Arg1 string
+	Arg2 any
 }
 
 func (fake *Configuration) ConfigFileUsed() string {
 	fake.configFileUsedMutex.Lock()
 	ret, specificReturn := fake.configFileUsedReturnsOnCall[len(fake.configFileUsedArgsForCall)]
-	fake.configFileUsedArgsForCall = append(fake.configFileUsedArgsForCall, struct {
-	}{})
+	fake.configFileUsedArgsForCall = append(fake.configFileUsedArgsForCall, struct{}{})
 	stub := fake.ConfigFileUsedStub
 	fakeReturns := fake.configFileUsedReturns
 	fake.recordInvocation("ConfigFileUsed", []interface{}{})
@@ -203,9 +235,7 @@ func (fake *Configuration) ConfigFileUsedReturnsOnCall(i int, result1 string) {
 func (fake *Configuration) GetBool(arg1 string) bool {
 	fake.getBoolMutex.Lock()
 	ret, specificReturn := fake.getBoolReturnsOnCall[len(fake.getBoolArgsForCall)]
-	fake.getBoolArgsForCall = append(fake.getBoolArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getBoolArgsForCall = append(fake.getBoolArgsForCall, ConfigurationGetBoolArgs{arg1})
 	stub := fake.GetBoolStub
 	fakeReturns := fake.getBoolReturns
 	fake.recordInvocation("GetBool", []interface{}{arg1})
@@ -235,7 +265,15 @@ func (fake *Configuration) GetBoolArgsForCall(i int) string {
 	fake.getBoolMutex.RLock()
 	defer fake.getBoolMutex.RUnlock()
 	argsForCall := fake.getBoolArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) GetBoolArgs() []ConfigurationGetBoolArgs {
+	fake.getBoolMutex.RLock()
+	defer fake.getBoolMutex.RUnlock()
+	args := make([]ConfigurationGetBoolArgs, len(fake.getBoolArgsForCall))
+	copy(args, fake.getBoolArgsForCall)
+	return args
 }
 
 func (fake *Configuration) GetBoolReturns(result1 bool) {
@@ -264,9 +302,7 @@ func (fake *Configuration) GetBoolReturnsOnCall(i int, result1 bool) {
 func (fake *Configuration) GetDuration(arg1 string) time.Duration {
 	fake.getDurationMutex.Lock()
 	ret, specificReturn := fake.getDurationReturnsOnCall[len(fake.getDurationArgsForCall)]
-	fake.getDurationArgsForCall = append(fake.getDurationArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getDurationArgsForCall = append(fake.getDurationArgsForCall, ConfigurationGetDurationArgs{arg1})
 	stub := fake.GetDurationStub
 	fakeReturns := fake.getDurationReturns
 	fake.recordInvocation("GetDuration", []interface{}{arg1})
@@ -296,7 +332,15 @@ func (fake *Configuration) GetDurationArgsForCall(i int) string {
 	fake.getDurationMutex.RLock()
 	defer fake.getDurationMutex.RUnlock()
 	argsForCall := fake.getDurationArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) GetDurationArgs() []ConfigurationGetDurationArgs {
+	fake.getDurationMutex.RLock()
+	defer fake.getDurationMutex.RUnlock()
+	args := make([]ConfigurationGetDurationArgs, len(fake.getDurationArgsForCall))
+	copy(args, fake.getDurationArgsForCall)
+	return args
 }
 
 func (fake *Configuration) GetDurationReturns(result1 time.Duration) {
@@ -325,9 +369,7 @@ func (fake *Configuration) GetDurationReturnsOnCall(i int, result1 time.Duration
 func (fake *Configuration) GetInt(arg1 string) int {
 	fake.getIntMutex.Lock()
 	ret, specificReturn := fake.getIntReturnsOnCall[len(fake.getIntArgsForCall)]
-	fake.getIntArgsForCall = append(fake.getIntArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getIntArgsForCall = append(fake.getIntArgsForCall, ConfigurationGetIntArgs{arg1})
 	stub := fake.GetIntStub
 	fakeReturns := fake.getIntReturns
 	fake.recordInvocation("GetInt", []interface{}{arg1})
@@ -357,7 +399,15 @@ func (fake *Configuration) GetIntArgsForCall(i int) string {
 	fake.getIntMutex.RLock()
 	defer fake.getIntMutex.RUnlock()
 	argsForCall := fake.getIntArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) GetIntArgs() []ConfigurationGetIntArgs {
+	fake.getIntMutex.RLock()
+	defer fake.getIntMutex.RUnlock()
+	args := make([]ConfigurationGetIntArgs, len(fake.getIntArgsForCall))
+	copy(args, fake.getIntArgsForCall)
+	return args
 }
 
 func (fake *Configuration) GetIntReturns(result1 int) {
@@ -386,9 +436,7 @@ func (fake *Configuration) GetIntReturnsOnCall(i int, result1 int) {
 func (fake *Configuration) GetPath(arg1 string) string {
 	fake.getPathMutex.Lock()
 	ret, specificReturn := fake.getPathReturnsOnCall[len(fake.getPathArgsForCall)]
-	fake.getPathArgsForCall = append(fake.getPathArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getPathArgsForCall = append(fake.getPathArgsForCall, ConfigurationGetPathArgs{arg1})
 	stub := fake.GetPathStub
 	fakeReturns := fake.getPathReturns
 	fake.recordInvocation("GetPath", []interface{}{arg1})
@@ -418,7 +466,15 @@ func (fake *Configuration) GetPathArgsForCall(i int) string {
 	fake.getPathMutex.RLock()
 	defer fake.getPathMutex.RUnlock()
 	argsForCall := fake.getPathArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) GetPathArgs() []ConfigurationGetPathArgs {
+	fake.getPathMutex.RLock()
+	defer fake.getPathMutex.RUnlock()
+	args := make([]ConfigurationGetPathArgs, len(fake.getPathArgsForCall))
+	copy(args, fake.getPathArgsForCall)
+	return args
 }
 
 func (fake *Configuration) GetPathReturns(result1 string) {
@@ -447,9 +503,7 @@ func (fake *Configuration) GetPathReturnsOnCall(i int, result1 string) {
 func (fake *Configuration) GetString(arg1 string) string {
 	fake.getStringMutex.Lock()
 	ret, specificReturn := fake.getStringReturnsOnCall[len(fake.getStringArgsForCall)]
-	fake.getStringArgsForCall = append(fake.getStringArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getStringArgsForCall = append(fake.getStringArgsForCall, ConfigurationGetStringArgs{arg1})
 	stub := fake.GetStringStub
 	fakeReturns := fake.getStringReturns
 	fake.recordInvocation("GetString", []interface{}{arg1})
@@ -479,7 +533,15 @@ func (fake *Configuration) GetStringArgsForCall(i int) string {
 	fake.getStringMutex.RLock()
 	defer fake.getStringMutex.RUnlock()
 	argsForCall := fake.getStringArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) GetStringArgs() []ConfigurationGetStringArgs {
+	fake.getStringMutex.RLock()
+	defer fake.getStringMutex.RUnlock()
+	args := make([]ConfigurationGetStringArgs, len(fake.getStringArgsForCall))
+	copy(args, fake.getStringArgsForCall)
+	return args
 }
 
 func (fake *Configuration) GetStringReturns(result1 string) {
@@ -508,9 +570,7 @@ func (fake *Configuration) GetStringReturnsOnCall(i int, result1 string) {
 func (fake *Configuration) GetStringSlice(arg1 string) []string {
 	fake.getStringSliceMutex.Lock()
 	ret, specificReturn := fake.getStringSliceReturnsOnCall[len(fake.getStringSliceArgsForCall)]
-	fake.getStringSliceArgsForCall = append(fake.getStringSliceArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getStringSliceArgsForCall = append(fake.getStringSliceArgsForCall, ConfigurationGetStringSliceArgs{arg1})
 	stub := fake.GetStringSliceStub
 	fakeReturns := fake.getStringSliceReturns
 	fake.recordInvocation("GetStringSlice", []interface{}{arg1})
@@ -540,7 +600,15 @@ func (fake *Configuration) GetStringSliceArgsForCall(i int) string {
 	fake.getStringSliceMutex.RLock()
 	defer fake.getStringSliceMutex.RUnlock()
 	argsForCall := fake.getStringSliceArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) GetStringSliceArgs() []ConfigurationGetStringSliceArgs {
+	fake.getStringSliceMutex.RLock()
+	defer fake.getStringSliceMutex.RUnlock()
+	args := make([]ConfigurationGetStringSliceArgs, len(fake.getStringSliceArgsForCall))
+	copy(args, fake.getStringSliceArgsForCall)
+	return args
 }
 
 func (fake *Configuration) GetStringSliceReturns(result1 []string) {
@@ -569,9 +637,7 @@ func (fake *Configuration) GetStringSliceReturnsOnCall(i int, result1 []string) 
 func (fake *Configuration) IsSet(arg1 string) bool {
 	fake.isSetMutex.Lock()
 	ret, specificReturn := fake.isSetReturnsOnCall[len(fake.isSetArgsForCall)]
-	fake.isSetArgsForCall = append(fake.isSetArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.isSetArgsForCall = append(fake.isSetArgsForCall, ConfigurationIsSetArgs{arg1})
 	stub := fake.IsSetStub
 	fakeReturns := fake.isSetReturns
 	fake.recordInvocation("IsSet", []interface{}{arg1})
@@ -601,7 +667,15 @@ func (fake *Configuration) IsSetArgsForCall(i int) string {
 	fake.isSetMutex.RLock()
 	defer fake.isSetMutex.RUnlock()
 	argsForCall := fake.isSetArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) IsSetArgs() []ConfigurationIsSetArgs {
+	fake.isSetMutex.RLock()
+	defer fake.isSetMutex.RUnlock()
+	args := make([]ConfigurationIsSetArgs, len(fake.isSetArgsForCall))
+	copy(args, fake.isSetArgsForCall)
+	return args
 }
 
 func (fake *Configuration) IsSetReturns(result1 bool) {
@@ -630,9 +704,7 @@ func (fake *Configuration) IsSetReturnsOnCall(i int, result1 bool) {
 func (fake *Configuration) RawSubtree(arg1 string) (map[string]any, bool) {
 	fake.rawSubtreeMutex.Lock()
 	ret, specificReturn := fake.rawSubtreeReturnsOnCall[len(fake.rawSubtreeArgsForCall)]
-	fake.rawSubtreeArgsForCall = append(fake.rawSubtreeArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.rawSubtreeArgsForCall = append(fake.rawSubtreeArgsForCall, ConfigurationRawSubtreeArgs{arg1})
 	stub := fake.RawSubtreeStub
 	fakeReturns := fake.rawSubtreeReturns
 	fake.recordInvocation("RawSubtree", []interface{}{arg1})
@@ -662,7 +734,15 @@ func (fake *Configuration) RawSubtreeArgsForCall(i int) string {
 	fake.rawSubtreeMutex.RLock()
 	defer fake.rawSubtreeMutex.RUnlock()
 	argsForCall := fake.rawSubtreeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) RawSubtreeArgs() []ConfigurationRawSubtreeArgs {
+	fake.rawSubtreeMutex.RLock()
+	defer fake.rawSubtreeMutex.RUnlock()
+	args := make([]ConfigurationRawSubtreeArgs, len(fake.rawSubtreeArgsForCall))
+	copy(args, fake.rawSubtreeArgsForCall)
+	return args
 }
 
 func (fake *Configuration) RawSubtreeReturns(result1 map[string]any, result2 bool) {
@@ -694,9 +774,7 @@ func (fake *Configuration) RawSubtreeReturnsOnCall(i int, result1 map[string]any
 func (fake *Configuration) RawSubtrees(arg1 string) []map[string]any {
 	fake.rawSubtreesMutex.Lock()
 	ret, specificReturn := fake.rawSubtreesReturnsOnCall[len(fake.rawSubtreesArgsForCall)]
-	fake.rawSubtreesArgsForCall = append(fake.rawSubtreesArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.rawSubtreesArgsForCall = append(fake.rawSubtreesArgsForCall, ConfigurationRawSubtreesArgs{arg1})
 	stub := fake.RawSubtreesStub
 	fakeReturns := fake.rawSubtreesReturns
 	fake.recordInvocation("RawSubtrees", []interface{}{arg1})
@@ -726,7 +804,15 @@ func (fake *Configuration) RawSubtreesArgsForCall(i int) string {
 	fake.rawSubtreesMutex.RLock()
 	defer fake.rawSubtreesMutex.RUnlock()
 	argsForCall := fake.rawSubtreesArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) RawSubtreesArgs() []ConfigurationRawSubtreesArgs {
+	fake.rawSubtreesMutex.RLock()
+	defer fake.rawSubtreesMutex.RUnlock()
+	args := make([]ConfigurationRawSubtreesArgs, len(fake.rawSubtreesArgsForCall))
+	copy(args, fake.rawSubtreesArgsForCall)
+	return args
 }
 
 func (fake *Configuration) RawSubtreesReturns(result1 []map[string]any) {
@@ -755,9 +841,7 @@ func (fake *Configuration) RawSubtreesReturnsOnCall(i int, result1 []map[string]
 func (fake *Configuration) TranslatePath(arg1 string) string {
 	fake.translatePathMutex.Lock()
 	ret, specificReturn := fake.translatePathReturnsOnCall[len(fake.translatePathArgsForCall)]
-	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, ConfigurationTranslatePathArgs{arg1})
 	stub := fake.TranslatePathStub
 	fakeReturns := fake.translatePathReturns
 	fake.recordInvocation("TranslatePath", []interface{}{arg1})
@@ -787,7 +871,15 @@ func (fake *Configuration) TranslatePathArgsForCall(i int) string {
 	fake.translatePathMutex.RLock()
 	defer fake.translatePathMutex.RUnlock()
 	argsForCall := fake.translatePathArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Configuration) TranslatePathArgs() []ConfigurationTranslatePathArgs {
+	fake.translatePathMutex.RLock()
+	defer fake.translatePathMutex.RUnlock()
+	args := make([]ConfigurationTranslatePathArgs, len(fake.translatePathArgsForCall))
+	copy(args, fake.translatePathArgsForCall)
+	return args
 }
 
 func (fake *Configuration) TranslatePathReturns(result1 string) {
@@ -816,10 +908,7 @@ func (fake *Configuration) TranslatePathReturnsOnCall(i int, result1 string) {
 func (fake *Configuration) UnmarshalKey(arg1 string, arg2 any) error {
 	fake.unmarshalKeyMutex.Lock()
 	ret, specificReturn := fake.unmarshalKeyReturnsOnCall[len(fake.unmarshalKeyArgsForCall)]
-	fake.unmarshalKeyArgsForCall = append(fake.unmarshalKeyArgsForCall, struct {
-		arg1 string
-		arg2 any
-	}{arg1, arg2})
+	fake.unmarshalKeyArgsForCall = append(fake.unmarshalKeyArgsForCall, ConfigurationUnmarshalKeyArgs{arg1, arg2})
 	stub := fake.UnmarshalKeyStub
 	fakeReturns := fake.unmarshalKeyReturns
 	fake.recordInvocation("UnmarshalKey", []interface{}{arg1, arg2})
@@ -849,7 +938,15 @@ func (fake *Configuration) UnmarshalKeyArgsForCall(i int) (string, any) {
 	fake.unmarshalKeyMutex.RLock()
 	defer fake.unmarshalKeyMutex.RUnlock()
 	argsForCall := fake.unmarshalKeyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Configuration) UnmarshalKeyArgs() []ConfigurationUnmarshalKeyArgs {
+	fake.unmarshalKeyMutex.RLock()
+	defer fake.unmarshalKeyMutex.RUnlock()
+	args := make([]ConfigurationUnmarshalKeyArgs, len(fake.unmarshalKeyArgsForCall))
+	copy(args, fake.unmarshalKeyArgsForCall)
+	return args
 }
 
 func (fake *Configuration) UnmarshalKeyReturns(result1 error) {
@@ -885,9 +982,18 @@ func (fake *Configuration) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Configuration) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Configuration) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

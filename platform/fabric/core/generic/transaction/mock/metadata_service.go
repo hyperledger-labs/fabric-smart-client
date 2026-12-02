@@ -11,11 +11,8 @@ import (
 type MetadataService struct {
 	ExistsStub        func(context.Context, string) bool
 	existsMutex       sync.RWMutex
-	existsArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-	}
-	existsReturns struct {
+	existsArgsForCall []MetadataServiceExistsArgs
+	existsReturns     struct {
 		result1 bool
 	}
 	existsReturnsOnCall map[int]struct {
@@ -23,13 +20,8 @@ type MetadataService struct {
 	}
 	GetFieldMappingStub        func(context.Context, string, string, []byte) (driver.TransientMap, error)
 	getFieldMappingMutex       sync.RWMutex
-	getFieldMappingArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 string
-		arg4 []byte
-	}
-	getFieldMappingReturns struct {
+	getFieldMappingArgsForCall []MetadataServiceGetFieldMappingArgs
+	getFieldMappingReturns     struct {
 		result1 driver.TransientMap
 		result2 error
 	}
@@ -39,11 +31,8 @@ type MetadataService struct {
 	}
 	LoadTransientStub        func(context.Context, string) (driver.TransientMap, error)
 	loadTransientMutex       sync.RWMutex
-	loadTransientArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-	}
-	loadTransientReturns struct {
+	loadTransientArgsForCall []MetadataServiceLoadTransientArgs
+	loadTransientReturns     struct {
 		result1 driver.TransientMap
 		result2 error
 	}
@@ -53,14 +42,8 @@ type MetadataService struct {
 	}
 	PutFieldMappingStub        func(context.Context, string, string, []byte, driver.TransientMap) error
 	putFieldMappingMutex       sync.RWMutex
-	putFieldMappingArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 string
-		arg4 []byte
-		arg5 driver.TransientMap
-	}
-	putFieldMappingReturns struct {
+	putFieldMappingArgsForCall []MetadataServicePutFieldMappingArgs
+	putFieldMappingReturns     struct {
 		result1 error
 	}
 	putFieldMappingReturnsOnCall map[int]struct {
@@ -68,28 +51,58 @@ type MetadataService struct {
 	}
 	StoreTransientStub        func(context.Context, string, driver.TransientMap) error
 	storeTransientMutex       sync.RWMutex
-	storeTransientArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 driver.TransientMap
-	}
-	storeTransientReturns struct {
+	storeTransientArgsForCall []MetadataServiceStoreTransientArgs
+	storeTransientReturns     struct {
 		result1 error
 	}
 	storeTransientReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// MetadataServiceExistsArgs holds the arguments of one call to Exists.
+type MetadataServiceExistsArgs struct {
+	Arg1 context.Context
+	Arg2 string
+}
+
+// MetadataServiceGetFieldMappingArgs holds the arguments of one call to GetFieldMapping.
+type MetadataServiceGetFieldMappingArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 string
+	Arg4 []byte
+}
+
+// MetadataServiceLoadTransientArgs holds the arguments of one call to LoadTransient.
+type MetadataServiceLoadTransientArgs struct {
+	Arg1 context.Context
+	Arg2 string
+}
+
+// MetadataServicePutFieldMappingArgs holds the arguments of one call to PutFieldMapping.
+type MetadataServicePutFieldMappingArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 string
+	Arg4 []byte
+	Arg5 driver.TransientMap
+}
+
+// MetadataServiceStoreTransientArgs holds the arguments of one call to StoreTransient.
+type MetadataServiceStoreTransientArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 driver.TransientMap
 }
 
 func (fake *MetadataService) Exists(arg1 context.Context, arg2 string) bool {
 	fake.existsMutex.Lock()
 	ret, specificReturn := fake.existsReturnsOnCall[len(fake.existsArgsForCall)]
-	fake.existsArgsForCall = append(fake.existsArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-	}{arg1, arg2})
+	fake.existsArgsForCall = append(fake.existsArgsForCall, MetadataServiceExistsArgs{arg1, arg2})
 	stub := fake.ExistsStub
 	fakeReturns := fake.existsReturns
 	fake.recordInvocation("Exists", []interface{}{arg1, arg2})
@@ -119,7 +132,15 @@ func (fake *MetadataService) ExistsArgsForCall(i int) (context.Context, string) 
 	fake.existsMutex.RLock()
 	defer fake.existsMutex.RUnlock()
 	argsForCall := fake.existsArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *MetadataService) ExistsArgs() []MetadataServiceExistsArgs {
+	fake.existsMutex.RLock()
+	defer fake.existsMutex.RUnlock()
+	args := make([]MetadataServiceExistsArgs, len(fake.existsArgsForCall))
+	copy(args, fake.existsArgsForCall)
+	return args
 }
 
 func (fake *MetadataService) ExistsReturns(result1 bool) {
@@ -153,12 +174,7 @@ func (fake *MetadataService) GetFieldMapping(arg1 context.Context, arg2 string, 
 	}
 	fake.getFieldMappingMutex.Lock()
 	ret, specificReturn := fake.getFieldMappingReturnsOnCall[len(fake.getFieldMappingArgsForCall)]
-	fake.getFieldMappingArgsForCall = append(fake.getFieldMappingArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 string
-		arg4 []byte
-	}{arg1, arg2, arg3, arg4Copy})
+	fake.getFieldMappingArgsForCall = append(fake.getFieldMappingArgsForCall, MetadataServiceGetFieldMappingArgs{arg1, arg2, arg3, arg4Copy})
 	stub := fake.GetFieldMappingStub
 	fakeReturns := fake.getFieldMappingReturns
 	fake.recordInvocation("GetFieldMapping", []interface{}{arg1, arg2, arg3, arg4Copy})
@@ -188,7 +204,15 @@ func (fake *MetadataService) GetFieldMappingArgsForCall(i int) (context.Context,
 	fake.getFieldMappingMutex.RLock()
 	defer fake.getFieldMappingMutex.RUnlock()
 	argsForCall := fake.getFieldMappingArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+}
+
+func (fake *MetadataService) GetFieldMappingArgs() []MetadataServiceGetFieldMappingArgs {
+	fake.getFieldMappingMutex.RLock()
+	defer fake.getFieldMappingMutex.RUnlock()
+	args := make([]MetadataServiceGetFieldMappingArgs, len(fake.getFieldMappingArgsForCall))
+	copy(args, fake.getFieldMappingArgsForCall)
+	return args
 }
 
 func (fake *MetadataService) GetFieldMappingReturns(result1 driver.TransientMap, result2 error) {
@@ -220,10 +244,7 @@ func (fake *MetadataService) GetFieldMappingReturnsOnCall(i int, result1 driver.
 func (fake *MetadataService) LoadTransient(arg1 context.Context, arg2 string) (driver.TransientMap, error) {
 	fake.loadTransientMutex.Lock()
 	ret, specificReturn := fake.loadTransientReturnsOnCall[len(fake.loadTransientArgsForCall)]
-	fake.loadTransientArgsForCall = append(fake.loadTransientArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-	}{arg1, arg2})
+	fake.loadTransientArgsForCall = append(fake.loadTransientArgsForCall, MetadataServiceLoadTransientArgs{arg1, arg2})
 	stub := fake.LoadTransientStub
 	fakeReturns := fake.loadTransientReturns
 	fake.recordInvocation("LoadTransient", []interface{}{arg1, arg2})
@@ -253,7 +274,15 @@ func (fake *MetadataService) LoadTransientArgsForCall(i int) (context.Context, s
 	fake.loadTransientMutex.RLock()
 	defer fake.loadTransientMutex.RUnlock()
 	argsForCall := fake.loadTransientArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *MetadataService) LoadTransientArgs() []MetadataServiceLoadTransientArgs {
+	fake.loadTransientMutex.RLock()
+	defer fake.loadTransientMutex.RUnlock()
+	args := make([]MetadataServiceLoadTransientArgs, len(fake.loadTransientArgsForCall))
+	copy(args, fake.loadTransientArgsForCall)
+	return args
 }
 
 func (fake *MetadataService) LoadTransientReturns(result1 driver.TransientMap, result2 error) {
@@ -290,13 +319,7 @@ func (fake *MetadataService) PutFieldMapping(arg1 context.Context, arg2 string, 
 	}
 	fake.putFieldMappingMutex.Lock()
 	ret, specificReturn := fake.putFieldMappingReturnsOnCall[len(fake.putFieldMappingArgsForCall)]
-	fake.putFieldMappingArgsForCall = append(fake.putFieldMappingArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 string
-		arg4 []byte
-		arg5 driver.TransientMap
-	}{arg1, arg2, arg3, arg4Copy, arg5})
+	fake.putFieldMappingArgsForCall = append(fake.putFieldMappingArgsForCall, MetadataServicePutFieldMappingArgs{arg1, arg2, arg3, arg4Copy, arg5})
 	stub := fake.PutFieldMappingStub
 	fakeReturns := fake.putFieldMappingReturns
 	fake.recordInvocation("PutFieldMapping", []interface{}{arg1, arg2, arg3, arg4Copy, arg5})
@@ -326,7 +349,15 @@ func (fake *MetadataService) PutFieldMappingArgsForCall(i int) (context.Context,
 	fake.putFieldMappingMutex.RLock()
 	defer fake.putFieldMappingMutex.RUnlock()
 	argsForCall := fake.putFieldMappingArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4, argsForCall.arg5
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5
+}
+
+func (fake *MetadataService) PutFieldMappingArgs() []MetadataServicePutFieldMappingArgs {
+	fake.putFieldMappingMutex.RLock()
+	defer fake.putFieldMappingMutex.RUnlock()
+	args := make([]MetadataServicePutFieldMappingArgs, len(fake.putFieldMappingArgsForCall))
+	copy(args, fake.putFieldMappingArgsForCall)
+	return args
 }
 
 func (fake *MetadataService) PutFieldMappingReturns(result1 error) {
@@ -355,11 +386,7 @@ func (fake *MetadataService) PutFieldMappingReturnsOnCall(i int, result1 error) 
 func (fake *MetadataService) StoreTransient(arg1 context.Context, arg2 string, arg3 driver.TransientMap) error {
 	fake.storeTransientMutex.Lock()
 	ret, specificReturn := fake.storeTransientReturnsOnCall[len(fake.storeTransientArgsForCall)]
-	fake.storeTransientArgsForCall = append(fake.storeTransientArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 driver.TransientMap
-	}{arg1, arg2, arg3})
+	fake.storeTransientArgsForCall = append(fake.storeTransientArgsForCall, MetadataServiceStoreTransientArgs{arg1, arg2, arg3})
 	stub := fake.StoreTransientStub
 	fakeReturns := fake.storeTransientReturns
 	fake.recordInvocation("StoreTransient", []interface{}{arg1, arg2, arg3})
@@ -389,7 +416,15 @@ func (fake *MetadataService) StoreTransientArgsForCall(i int) (context.Context, 
 	fake.storeTransientMutex.RLock()
 	defer fake.storeTransientMutex.RUnlock()
 	argsForCall := fake.storeTransientArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *MetadataService) StoreTransientArgs() []MetadataServiceStoreTransientArgs {
+	fake.storeTransientMutex.RLock()
+	defer fake.storeTransientMutex.RUnlock()
+	args := make([]MetadataServiceStoreTransientArgs, len(fake.storeTransientArgsForCall))
+	copy(args, fake.storeTransientArgsForCall)
+	return args
 }
 
 func (fake *MetadataService) StoreTransientReturns(result1 error) {
@@ -425,9 +460,18 @@ func (fake *MetadataService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *MetadataService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *MetadataService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

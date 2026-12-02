@@ -10,10 +10,8 @@ import (
 type Provider struct {
 	NewCounterStub        func(metrics.CounterOpts) metrics.Counter
 	newCounterMutex       sync.RWMutex
-	newCounterArgsForCall []struct {
-		arg1 metrics.CounterOpts
-	}
-	newCounterReturns struct {
+	newCounterArgsForCall []ProviderNewCounterArgs
+	newCounterReturns     struct {
 		result1 metrics.Counter
 	}
 	newCounterReturnsOnCall map[int]struct {
@@ -21,10 +19,8 @@ type Provider struct {
 	}
 	NewGaugeStub        func(metrics.GaugeOpts) metrics.Gauge
 	newGaugeMutex       sync.RWMutex
-	newGaugeArgsForCall []struct {
-		arg1 metrics.GaugeOpts
-	}
-	newGaugeReturns struct {
+	newGaugeArgsForCall []ProviderNewGaugeArgs
+	newGaugeReturns     struct {
 		result1 metrics.Gauge
 	}
 	newGaugeReturnsOnCall map[int]struct {
@@ -32,25 +28,37 @@ type Provider struct {
 	}
 	NewHistogramStub        func(metrics.HistogramOpts) metrics.Histogram
 	newHistogramMutex       sync.RWMutex
-	newHistogramArgsForCall []struct {
-		arg1 metrics.HistogramOpts
-	}
-	newHistogramReturns struct {
+	newHistogramArgsForCall []ProviderNewHistogramArgs
+	newHistogramReturns     struct {
 		result1 metrics.Histogram
 	}
 	newHistogramReturnsOnCall map[int]struct {
 		result1 metrics.Histogram
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ProviderNewCounterArgs holds the arguments of one call to NewCounter.
+type ProviderNewCounterArgs struct {
+	Arg1 metrics.CounterOpts
+}
+
+// ProviderNewGaugeArgs holds the arguments of one call to NewGauge.
+type ProviderNewGaugeArgs struct {
+	Arg1 metrics.GaugeOpts
+}
+
+// ProviderNewHistogramArgs holds the arguments of one call to NewHistogram.
+type ProviderNewHistogramArgs struct {
+	Arg1 metrics.HistogramOpts
 }
 
 func (fake *Provider) NewCounter(arg1 metrics.CounterOpts) metrics.Counter {
 	fake.newCounterMutex.Lock()
 	ret, specificReturn := fake.newCounterReturnsOnCall[len(fake.newCounterArgsForCall)]
-	fake.newCounterArgsForCall = append(fake.newCounterArgsForCall, struct {
-		arg1 metrics.CounterOpts
-	}{arg1})
+	fake.newCounterArgsForCall = append(fake.newCounterArgsForCall, ProviderNewCounterArgs{arg1})
 	stub := fake.NewCounterStub
 	fakeReturns := fake.newCounterReturns
 	fake.recordInvocation("NewCounter", []interface{}{arg1})
@@ -80,7 +88,15 @@ func (fake *Provider) NewCounterArgsForCall(i int) metrics.CounterOpts {
 	fake.newCounterMutex.RLock()
 	defer fake.newCounterMutex.RUnlock()
 	argsForCall := fake.newCounterArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Provider) NewCounterArgs() []ProviderNewCounterArgs {
+	fake.newCounterMutex.RLock()
+	defer fake.newCounterMutex.RUnlock()
+	args := make([]ProviderNewCounterArgs, len(fake.newCounterArgsForCall))
+	copy(args, fake.newCounterArgsForCall)
+	return args
 }
 
 func (fake *Provider) NewCounterReturns(result1 metrics.Counter) {
@@ -109,9 +125,7 @@ func (fake *Provider) NewCounterReturnsOnCall(i int, result1 metrics.Counter) {
 func (fake *Provider) NewGauge(arg1 metrics.GaugeOpts) metrics.Gauge {
 	fake.newGaugeMutex.Lock()
 	ret, specificReturn := fake.newGaugeReturnsOnCall[len(fake.newGaugeArgsForCall)]
-	fake.newGaugeArgsForCall = append(fake.newGaugeArgsForCall, struct {
-		arg1 metrics.GaugeOpts
-	}{arg1})
+	fake.newGaugeArgsForCall = append(fake.newGaugeArgsForCall, ProviderNewGaugeArgs{arg1})
 	stub := fake.NewGaugeStub
 	fakeReturns := fake.newGaugeReturns
 	fake.recordInvocation("NewGauge", []interface{}{arg1})
@@ -141,7 +155,15 @@ func (fake *Provider) NewGaugeArgsForCall(i int) metrics.GaugeOpts {
 	fake.newGaugeMutex.RLock()
 	defer fake.newGaugeMutex.RUnlock()
 	argsForCall := fake.newGaugeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Provider) NewGaugeArgs() []ProviderNewGaugeArgs {
+	fake.newGaugeMutex.RLock()
+	defer fake.newGaugeMutex.RUnlock()
+	args := make([]ProviderNewGaugeArgs, len(fake.newGaugeArgsForCall))
+	copy(args, fake.newGaugeArgsForCall)
+	return args
 }
 
 func (fake *Provider) NewGaugeReturns(result1 metrics.Gauge) {
@@ -170,9 +192,7 @@ func (fake *Provider) NewGaugeReturnsOnCall(i int, result1 metrics.Gauge) {
 func (fake *Provider) NewHistogram(arg1 metrics.HistogramOpts) metrics.Histogram {
 	fake.newHistogramMutex.Lock()
 	ret, specificReturn := fake.newHistogramReturnsOnCall[len(fake.newHistogramArgsForCall)]
-	fake.newHistogramArgsForCall = append(fake.newHistogramArgsForCall, struct {
-		arg1 metrics.HistogramOpts
-	}{arg1})
+	fake.newHistogramArgsForCall = append(fake.newHistogramArgsForCall, ProviderNewHistogramArgs{arg1})
 	stub := fake.NewHistogramStub
 	fakeReturns := fake.newHistogramReturns
 	fake.recordInvocation("NewHistogram", []interface{}{arg1})
@@ -202,7 +222,15 @@ func (fake *Provider) NewHistogramArgsForCall(i int) metrics.HistogramOpts {
 	fake.newHistogramMutex.RLock()
 	defer fake.newHistogramMutex.RUnlock()
 	argsForCall := fake.newHistogramArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Provider) NewHistogramArgs() []ProviderNewHistogramArgs {
+	fake.newHistogramMutex.RLock()
+	defer fake.newHistogramMutex.RUnlock()
+	args := make([]ProviderNewHistogramArgs, len(fake.newHistogramArgsForCall))
+	copy(args, fake.newHistogramArgsForCall)
+	return args
 }
 
 func (fake *Provider) NewHistogramReturns(result1 metrics.Histogram) {
@@ -238,9 +266,18 @@ func (fake *Provider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Provider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Provider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -10,31 +10,30 @@ import (
 type Processor struct {
 	ProcessStub        func(driver.Request, driver.ProcessTransaction, driver.RWSet, string) error
 	processMutex       sync.RWMutex
-	processArgsForCall []struct {
-		arg1 driver.Request
-		arg2 driver.ProcessTransaction
-		arg3 driver.RWSet
-		arg4 string
-	}
-	processReturns struct {
+	processArgsForCall []ProcessorProcessArgs
+	processReturns     struct {
 		result1 error
 	}
 	processReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ProcessorProcessArgs holds the arguments of one call to Process.
+type ProcessorProcessArgs struct {
+	Arg1 driver.Request
+	Arg2 driver.ProcessTransaction
+	Arg3 driver.RWSet
+	Arg4 string
 }
 
 func (fake *Processor) Process(arg1 driver.Request, arg2 driver.ProcessTransaction, arg3 driver.RWSet, arg4 string) error {
 	fake.processMutex.Lock()
 	ret, specificReturn := fake.processReturnsOnCall[len(fake.processArgsForCall)]
-	fake.processArgsForCall = append(fake.processArgsForCall, struct {
-		arg1 driver.Request
-		arg2 driver.ProcessTransaction
-		arg3 driver.RWSet
-		arg4 string
-	}{arg1, arg2, arg3, arg4})
+	fake.processArgsForCall = append(fake.processArgsForCall, ProcessorProcessArgs{arg1, arg2, arg3, arg4})
 	stub := fake.ProcessStub
 	fakeReturns := fake.processReturns
 	fake.recordInvocation("Process", []interface{}{arg1, arg2, arg3, arg4})
@@ -64,7 +63,15 @@ func (fake *Processor) ProcessArgsForCall(i int) (driver.Request, driver.Process
 	fake.processMutex.RLock()
 	defer fake.processMutex.RUnlock()
 	argsForCall := fake.processArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+}
+
+func (fake *Processor) ProcessArgs() []ProcessorProcessArgs {
+	fake.processMutex.RLock()
+	defer fake.processMutex.RUnlock()
+	args := make([]ProcessorProcessArgs, len(fake.processArgsForCall))
+	copy(args, fake.processArgsForCall)
+	return args
 }
 
 func (fake *Processor) ProcessReturns(result1 error) {
@@ -100,9 +107,18 @@ func (fake *Processor) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Processor) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Processor) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -13,12 +13,8 @@ import (
 type DiscoveryClient struct {
 	SendStub        func(context.Context, *discovery.Request, *discoverya.AuthInfo) (discovery.Response, error)
 	sendMutex       sync.RWMutex
-	sendArgsForCall []struct {
-		arg1 context.Context
-		arg2 *discovery.Request
-		arg3 *discoverya.AuthInfo
-	}
-	sendReturns struct {
+	sendArgsForCall []DiscoveryClientSendArgs
+	sendReturns     struct {
 		result1 discovery.Response
 		result2 error
 	}
@@ -27,17 +23,21 @@ type DiscoveryClient struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// DiscoveryClientSendArgs holds the arguments of one call to Send.
+type DiscoveryClientSendArgs struct {
+	Arg1 context.Context
+	Arg2 *discovery.Request
+	Arg3 *discoverya.AuthInfo
 }
 
 func (fake *DiscoveryClient) Send(arg1 context.Context, arg2 *discovery.Request, arg3 *discoverya.AuthInfo) (discovery.Response, error) {
 	fake.sendMutex.Lock()
 	ret, specificReturn := fake.sendReturnsOnCall[len(fake.sendArgsForCall)]
-	fake.sendArgsForCall = append(fake.sendArgsForCall, struct {
-		arg1 context.Context
-		arg2 *discovery.Request
-		arg3 *discoverya.AuthInfo
-	}{arg1, arg2, arg3})
+	fake.sendArgsForCall = append(fake.sendArgsForCall, DiscoveryClientSendArgs{arg1, arg2, arg3})
 	stub := fake.SendStub
 	fakeReturns := fake.sendReturns
 	fake.recordInvocation("Send", []interface{}{arg1, arg2, arg3})
@@ -67,7 +67,15 @@ func (fake *DiscoveryClient) SendArgsForCall(i int) (context.Context, *discovery
 	fake.sendMutex.RLock()
 	defer fake.sendMutex.RUnlock()
 	argsForCall := fake.sendArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *DiscoveryClient) SendArgs() []DiscoveryClientSendArgs {
+	fake.sendMutex.RLock()
+	defer fake.sendMutex.RUnlock()
+	args := make([]DiscoveryClientSendArgs, len(fake.sendArgsForCall))
+	copy(args, fake.sendArgsForCall)
+	return args
 }
 
 func (fake *DiscoveryClient) SendReturns(result1 discovery.Response, result2 error) {
@@ -106,9 +114,18 @@ func (fake *DiscoveryClient) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *DiscoveryClient) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *DiscoveryClient) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

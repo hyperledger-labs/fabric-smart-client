@@ -11,27 +11,28 @@ import (
 type Broadcaster struct {
 	BroadcastStub        func(context.Context, any) error
 	broadcastMutex       sync.RWMutex
-	broadcastArgsForCall []struct {
-		arg1 context.Context
-		arg2 any
-	}
-	broadcastReturns struct {
+	broadcastArgsForCall []BroadcasterBroadcastArgs
+	broadcastReturns     struct {
 		result1 error
 	}
 	broadcastReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// BroadcasterBroadcastArgs holds the arguments of one call to Broadcast.
+type BroadcasterBroadcastArgs struct {
+	Arg1 context.Context
+	Arg2 any
 }
 
 func (fake *Broadcaster) Broadcast(arg1 context.Context, arg2 any) error {
 	fake.broadcastMutex.Lock()
 	ret, specificReturn := fake.broadcastReturnsOnCall[len(fake.broadcastArgsForCall)]
-	fake.broadcastArgsForCall = append(fake.broadcastArgsForCall, struct {
-		arg1 context.Context
-		arg2 any
-	}{arg1, arg2})
+	fake.broadcastArgsForCall = append(fake.broadcastArgsForCall, BroadcasterBroadcastArgs{arg1, arg2})
 	stub := fake.BroadcastStub
 	fakeReturns := fake.broadcastReturns
 	fake.recordInvocation("Broadcast", []interface{}{arg1, arg2})
@@ -61,7 +62,15 @@ func (fake *Broadcaster) BroadcastArgsForCall(i int) (context.Context, any) {
 	fake.broadcastMutex.RLock()
 	defer fake.broadcastMutex.RUnlock()
 	argsForCall := fake.broadcastArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Broadcaster) BroadcastArgs() []BroadcasterBroadcastArgs {
+	fake.broadcastMutex.RLock()
+	defer fake.broadcastMutex.RUnlock()
+	args := make([]BroadcasterBroadcastArgs, len(fake.broadcastArgsForCall))
+	copy(args, fake.broadcastArgsForCall)
+	return args
 }
 
 func (fake *Broadcaster) BroadcastReturns(result1 error) {
@@ -97,9 +106,18 @@ func (fake *Broadcaster) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Broadcaster) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Broadcaster) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

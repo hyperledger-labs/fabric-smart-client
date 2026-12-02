@@ -10,9 +10,8 @@ import (
 type Event struct {
 	MessageStub        func() any
 	messageMutex       sync.RWMutex
-	messageArgsForCall []struct {
-	}
-	messageReturns struct {
+	messageArgsForCall []struct{}
+	messageReturns     struct {
 		result1 any
 	}
 	messageReturnsOnCall map[int]struct {
@@ -20,23 +19,22 @@ type Event struct {
 	}
 	TopicStub        func() string
 	topicMutex       sync.RWMutex
-	topicArgsForCall []struct {
-	}
-	topicReturns struct {
+	topicArgsForCall []struct{}
+	topicReturns     struct {
 		result1 string
 	}
 	topicReturnsOnCall map[int]struct {
 		result1 string
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
 func (fake *Event) Message() any {
 	fake.messageMutex.Lock()
 	ret, specificReturn := fake.messageReturnsOnCall[len(fake.messageArgsForCall)]
-	fake.messageArgsForCall = append(fake.messageArgsForCall, struct {
-	}{})
+	fake.messageArgsForCall = append(fake.messageArgsForCall, struct{}{})
 	stub := fake.MessageStub
 	fakeReturns := fake.messageReturns
 	fake.recordInvocation("Message", []interface{}{})
@@ -88,8 +86,7 @@ func (fake *Event) MessageReturnsOnCall(i int, result1 any) {
 func (fake *Event) Topic() string {
 	fake.topicMutex.Lock()
 	ret, specificReturn := fake.topicReturnsOnCall[len(fake.topicArgsForCall)]
-	fake.topicArgsForCall = append(fake.topicArgsForCall, struct {
-	}{})
+	fake.topicArgsForCall = append(fake.topicArgsForCall, struct{}{})
 	stub := fake.TopicStub
 	fakeReturns := fake.topicReturns
 	fake.recordInvocation("Topic", []interface{}{})
@@ -148,9 +145,18 @@ func (fake *Event) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Event) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Event) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

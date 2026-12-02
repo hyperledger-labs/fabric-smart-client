@@ -10,9 +10,8 @@ import (
 type SigningIdentity struct {
 	GetPublicVersionStub        func() driver.VerifyingIdentity
 	getPublicVersionMutex       sync.RWMutex
-	getPublicVersionArgsForCall []struct {
-	}
-	getPublicVersionReturns struct {
+	getPublicVersionArgsForCall []struct{}
+	getPublicVersionReturns     struct {
 		result1 driver.VerifyingIdentity
 	}
 	getPublicVersionReturnsOnCall map[int]struct {
@@ -20,9 +19,8 @@ type SigningIdentity struct {
 	}
 	SerializeStub        func() ([]byte, error)
 	serializeMutex       sync.RWMutex
-	serializeArgsForCall []struct {
-	}
-	serializeReturns struct {
+	serializeArgsForCall []struct{}
+	serializeReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -32,10 +30,8 @@ type SigningIdentity struct {
 	}
 	SignStub        func([]byte) ([]byte, error)
 	signMutex       sync.RWMutex
-	signArgsForCall []struct {
-		arg1 []byte
-	}
-	signReturns struct {
+	signArgsForCall []SigningIdentitySignArgs
+	signReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -45,25 +41,33 @@ type SigningIdentity struct {
 	}
 	VerifyStub        func([]byte, []byte) error
 	verifyMutex       sync.RWMutex
-	verifyArgsForCall []struct {
-		arg1 []byte
-		arg2 []byte
-	}
-	verifyReturns struct {
+	verifyArgsForCall []SigningIdentityVerifyArgs
+	verifyReturns     struct {
 		result1 error
 	}
 	verifyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// SigningIdentitySignArgs holds the arguments of one call to Sign.
+type SigningIdentitySignArgs struct {
+	Arg1 []byte
+}
+
+// SigningIdentityVerifyArgs holds the arguments of one call to Verify.
+type SigningIdentityVerifyArgs struct {
+	Arg1 []byte
+	Arg2 []byte
 }
 
 func (fake *SigningIdentity) GetPublicVersion() driver.VerifyingIdentity {
 	fake.getPublicVersionMutex.Lock()
 	ret, specificReturn := fake.getPublicVersionReturnsOnCall[len(fake.getPublicVersionArgsForCall)]
-	fake.getPublicVersionArgsForCall = append(fake.getPublicVersionArgsForCall, struct {
-	}{})
+	fake.getPublicVersionArgsForCall = append(fake.getPublicVersionArgsForCall, struct{}{})
 	stub := fake.GetPublicVersionStub
 	fakeReturns := fake.getPublicVersionReturns
 	fake.recordInvocation("GetPublicVersion", []interface{}{})
@@ -115,8 +119,7 @@ func (fake *SigningIdentity) GetPublicVersionReturnsOnCall(i int, result1 driver
 func (fake *SigningIdentity) Serialize() ([]byte, error) {
 	fake.serializeMutex.Lock()
 	ret, specificReturn := fake.serializeReturnsOnCall[len(fake.serializeArgsForCall)]
-	fake.serializeArgsForCall = append(fake.serializeArgsForCall, struct {
-	}{})
+	fake.serializeArgsForCall = append(fake.serializeArgsForCall, struct{}{})
 	stub := fake.SerializeStub
 	fakeReturns := fake.serializeReturns
 	fake.recordInvocation("Serialize", []interface{}{})
@@ -176,9 +179,7 @@ func (fake *SigningIdentity) Sign(arg1 []byte) ([]byte, error) {
 	}
 	fake.signMutex.Lock()
 	ret, specificReturn := fake.signReturnsOnCall[len(fake.signArgsForCall)]
-	fake.signArgsForCall = append(fake.signArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.signArgsForCall = append(fake.signArgsForCall, SigningIdentitySignArgs{arg1Copy})
 	stub := fake.SignStub
 	fakeReturns := fake.signReturns
 	fake.recordInvocation("Sign", []interface{}{arg1Copy})
@@ -208,7 +209,15 @@ func (fake *SigningIdentity) SignArgsForCall(i int) []byte {
 	fake.signMutex.RLock()
 	defer fake.signMutex.RUnlock()
 	argsForCall := fake.signArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *SigningIdentity) SignArgs() []SigningIdentitySignArgs {
+	fake.signMutex.RLock()
+	defer fake.signMutex.RUnlock()
+	args := make([]SigningIdentitySignArgs, len(fake.signArgsForCall))
+	copy(args, fake.signArgsForCall)
+	return args
 }
 
 func (fake *SigningIdentity) SignReturns(result1 []byte, result2 error) {
@@ -250,10 +259,7 @@ func (fake *SigningIdentity) Verify(arg1 []byte, arg2 []byte) error {
 	}
 	fake.verifyMutex.Lock()
 	ret, specificReturn := fake.verifyReturnsOnCall[len(fake.verifyArgsForCall)]
-	fake.verifyArgsForCall = append(fake.verifyArgsForCall, struct {
-		arg1 []byte
-		arg2 []byte
-	}{arg1Copy, arg2Copy})
+	fake.verifyArgsForCall = append(fake.verifyArgsForCall, SigningIdentityVerifyArgs{arg1Copy, arg2Copy})
 	stub := fake.VerifyStub
 	fakeReturns := fake.verifyReturns
 	fake.recordInvocation("Verify", []interface{}{arg1Copy, arg2Copy})
@@ -283,7 +289,15 @@ func (fake *SigningIdentity) VerifyArgsForCall(i int) ([]byte, []byte) {
 	fake.verifyMutex.RLock()
 	defer fake.verifyMutex.RUnlock()
 	argsForCall := fake.verifyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *SigningIdentity) VerifyArgs() []SigningIdentityVerifyArgs {
+	fake.verifyMutex.RLock()
+	defer fake.verifyMutex.RUnlock()
+	args := make([]SigningIdentityVerifyArgs, len(fake.verifyArgsForCall))
+	copy(args, fake.verifyArgsForCall)
+	return args
 }
 
 func (fake *SigningIdentity) VerifyReturns(result1 error) {
@@ -319,9 +333,18 @@ func (fake *SigningIdentity) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SigningIdentity) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SigningIdentity) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

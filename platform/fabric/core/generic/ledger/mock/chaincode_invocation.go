@@ -6,17 +6,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type ChaincodeInvocation struct {
 	EndorseStub        func() (driver.Envelope, error)
 	endorseMutex       sync.RWMutex
-	endorseArgsForCall []struct {
-	}
-	endorseReturns struct {
+	endorseArgsForCall []struct{}
+	endorseReturns     struct {
 		result1 driver.Envelope
 		result2 error
 	}
@@ -26,9 +25,8 @@ type ChaincodeInvocation struct {
 	}
 	QueryStub        func() ([]byte, error)
 	queryMutex       sync.RWMutex
-	queryArgsForCall []struct {
-	}
-	queryReturns struct {
+	queryArgsForCall []struct{}
+	queryReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -38,9 +36,8 @@ type ChaincodeInvocation struct {
 	}
 	SubmitStub        func() (string, []byte, error)
 	submitMutex       sync.RWMutex
-	submitArgsForCall []struct {
-	}
-	submitReturns struct {
+	submitArgsForCall []struct{}
+	submitReturns     struct {
 		result1 string
 		result2 []byte
 		result3 error
@@ -52,10 +49,8 @@ type ChaincodeInvocation struct {
 	}
 	WithContextStub        func(context.Context) driver.ChaincodeInvocation
 	withContextMutex       sync.RWMutex
-	withContextArgsForCall []struct {
-		arg1 context.Context
-	}
-	withContextReturns struct {
+	withContextArgsForCall []ChaincodeInvocationWithContextArgs
+	withContextReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withContextReturnsOnCall map[int]struct {
@@ -63,10 +58,8 @@ type ChaincodeInvocation struct {
 	}
 	WithDiscoveredEndorsersByEndpointsStub        func(...string) driver.ChaincodeInvocation
 	withDiscoveredEndorsersByEndpointsMutex       sync.RWMutex
-	withDiscoveredEndorsersByEndpointsArgsForCall []struct {
-		arg1 []string
-	}
-	withDiscoveredEndorsersByEndpointsReturns struct {
+	withDiscoveredEndorsersByEndpointsArgsForCall []ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs
+	withDiscoveredEndorsersByEndpointsReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withDiscoveredEndorsersByEndpointsReturnsOnCall map[int]struct {
@@ -74,10 +67,8 @@ type ChaincodeInvocation struct {
 	}
 	WithEndorsersByConnConfigStub        func(...*grpc.ConnectionConfig) driver.ChaincodeInvocation
 	withEndorsersByConnConfigMutex       sync.RWMutex
-	withEndorsersByConnConfigArgsForCall []struct {
-		arg1 []*grpc.ConnectionConfig
-	}
-	withEndorsersByConnConfigReturns struct {
+	withEndorsersByConnConfigArgsForCall []ChaincodeInvocationWithEndorsersByConnConfigArgs
+	withEndorsersByConnConfigReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withEndorsersByConnConfigReturnsOnCall map[int]struct {
@@ -85,10 +76,8 @@ type ChaincodeInvocation struct {
 	}
 	WithEndorsersByMSPIDsStub        func(...string) driver.ChaincodeInvocation
 	withEndorsersByMSPIDsMutex       sync.RWMutex
-	withEndorsersByMSPIDsArgsForCall []struct {
-		arg1 []string
-	}
-	withEndorsersByMSPIDsReturns struct {
+	withEndorsersByMSPIDsArgsForCall []ChaincodeInvocationWithEndorsersByMSPIDsArgs
+	withEndorsersByMSPIDsReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withEndorsersByMSPIDsReturnsOnCall map[int]struct {
@@ -96,9 +85,8 @@ type ChaincodeInvocation struct {
 	}
 	WithEndorsersFromMyOrgStub        func() driver.ChaincodeInvocation
 	withEndorsersFromMyOrgMutex       sync.RWMutex
-	withEndorsersFromMyOrgArgsForCall []struct {
-	}
-	withEndorsersFromMyOrgReturns struct {
+	withEndorsersFromMyOrgArgsForCall []struct{}
+	withEndorsersFromMyOrgReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withEndorsersFromMyOrgReturnsOnCall map[int]struct {
@@ -106,10 +94,8 @@ type ChaincodeInvocation struct {
 	}
 	WithImplicitCollectionsStub        func(...string) driver.ChaincodeInvocation
 	withImplicitCollectionsMutex       sync.RWMutex
-	withImplicitCollectionsArgsForCall []struct {
-		arg1 []string
-	}
-	withImplicitCollectionsReturns struct {
+	withImplicitCollectionsArgsForCall []ChaincodeInvocationWithImplicitCollectionsArgs
+	withImplicitCollectionsReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withImplicitCollectionsReturnsOnCall map[int]struct {
@@ -117,9 +103,8 @@ type ChaincodeInvocation struct {
 	}
 	WithMatchEndorsementPolicyStub        func() driver.ChaincodeInvocation
 	withMatchEndorsementPolicyMutex       sync.RWMutex
-	withMatchEndorsementPolicyArgsForCall []struct {
-	}
-	withMatchEndorsementPolicyReturns struct {
+	withMatchEndorsementPolicyArgsForCall []struct{}
+	withMatchEndorsementPolicyReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withMatchEndorsementPolicyReturnsOnCall map[int]struct {
@@ -127,10 +112,8 @@ type ChaincodeInvocation struct {
 	}
 	WithNumRetriesStub        func(uint) driver.ChaincodeInvocation
 	withNumRetriesMutex       sync.RWMutex
-	withNumRetriesArgsForCall []struct {
-		arg1 uint
-	}
-	withNumRetriesReturns struct {
+	withNumRetriesArgsForCall []ChaincodeInvocationWithNumRetriesArgs
+	withNumRetriesReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withNumRetriesReturnsOnCall map[int]struct {
@@ -138,10 +121,8 @@ type ChaincodeInvocation struct {
 	}
 	WithRetrySleepStub        func(time.Duration) driver.ChaincodeInvocation
 	withRetrySleepMutex       sync.RWMutex
-	withRetrySleepArgsForCall []struct {
-		arg1 time.Duration
-	}
-	withRetrySleepReturns struct {
+	withRetrySleepArgsForCall []ChaincodeInvocationWithRetrySleepArgs
+	withRetrySleepReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withRetrySleepReturnsOnCall map[int]struct {
@@ -149,10 +130,8 @@ type ChaincodeInvocation struct {
 	}
 	WithSignerIdentityStub        func(view.Identity) driver.ChaincodeInvocation
 	withSignerIdentityMutex       sync.RWMutex
-	withSignerIdentityArgsForCall []struct {
-		arg1 view.Identity
-	}
-	withSignerIdentityReturns struct {
+	withSignerIdentityArgsForCall []ChaincodeInvocationWithSignerIdentityArgs
+	withSignerIdentityReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withSignerIdentityReturnsOnCall map[int]struct {
@@ -160,11 +139,8 @@ type ChaincodeInvocation struct {
 	}
 	WithTransientEntryStub        func(string, any) (driver.ChaincodeInvocation, error)
 	withTransientEntryMutex       sync.RWMutex
-	withTransientEntryArgsForCall []struct {
-		arg1 string
-		arg2 any
-	}
-	withTransientEntryReturns struct {
+	withTransientEntryArgsForCall []ChaincodeInvocationWithTransientEntryArgs
+	withTransientEntryReturns     struct {
 		result1 driver.ChaincodeInvocation
 		result2 error
 	}
@@ -174,24 +150,73 @@ type ChaincodeInvocation struct {
 	}
 	WithTxIDStub        func(driver.TxIDComponents) driver.ChaincodeInvocation
 	withTxIDMutex       sync.RWMutex
-	withTxIDArgsForCall []struct {
-		arg1 driver.TxIDComponents
-	}
-	withTxIDReturns struct {
+	withTxIDArgsForCall []ChaincodeInvocationWithTxIDArgs
+	withTxIDReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	withTxIDReturnsOnCall map[int]struct {
 		result1 driver.ChaincodeInvocation
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ChaincodeInvocationWithContextArgs holds the arguments of one call to WithContext.
+type ChaincodeInvocationWithContextArgs struct {
+	Arg1 context.Context
+}
+
+// ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs holds the arguments of one call to WithDiscoveredEndorsersByEndpoints.
+type ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs struct {
+	Arg1 []string
+}
+
+// ChaincodeInvocationWithEndorsersByConnConfigArgs holds the arguments of one call to WithEndorsersByConnConfig.
+type ChaincodeInvocationWithEndorsersByConnConfigArgs struct {
+	Arg1 []*grpc.ConnectionConfig
+}
+
+// ChaincodeInvocationWithEndorsersByMSPIDsArgs holds the arguments of one call to WithEndorsersByMSPIDs.
+type ChaincodeInvocationWithEndorsersByMSPIDsArgs struct {
+	Arg1 []string
+}
+
+// ChaincodeInvocationWithImplicitCollectionsArgs holds the arguments of one call to WithImplicitCollections.
+type ChaincodeInvocationWithImplicitCollectionsArgs struct {
+	Arg1 []string
+}
+
+// ChaincodeInvocationWithNumRetriesArgs holds the arguments of one call to WithNumRetries.
+type ChaincodeInvocationWithNumRetriesArgs struct {
+	Arg1 uint
+}
+
+// ChaincodeInvocationWithRetrySleepArgs holds the arguments of one call to WithRetrySleep.
+type ChaincodeInvocationWithRetrySleepArgs struct {
+	Arg1 time.Duration
+}
+
+// ChaincodeInvocationWithSignerIdentityArgs holds the arguments of one call to WithSignerIdentity.
+type ChaincodeInvocationWithSignerIdentityArgs struct {
+	Arg1 view.Identity
+}
+
+// ChaincodeInvocationWithTransientEntryArgs holds the arguments of one call to WithTransientEntry.
+type ChaincodeInvocationWithTransientEntryArgs struct {
+	Arg1 string
+	Arg2 any
+}
+
+// ChaincodeInvocationWithTxIDArgs holds the arguments of one call to WithTxID.
+type ChaincodeInvocationWithTxIDArgs struct {
+	Arg1 driver.TxIDComponents
 }
 
 func (fake *ChaincodeInvocation) Endorse() (driver.Envelope, error) {
 	fake.endorseMutex.Lock()
 	ret, specificReturn := fake.endorseReturnsOnCall[len(fake.endorseArgsForCall)]
-	fake.endorseArgsForCall = append(fake.endorseArgsForCall, struct {
-	}{})
+	fake.endorseArgsForCall = append(fake.endorseArgsForCall, struct{}{})
 	stub := fake.EndorseStub
 	fakeReturns := fake.endorseReturns
 	fake.recordInvocation("Endorse", []interface{}{})
@@ -246,8 +271,7 @@ func (fake *ChaincodeInvocation) EndorseReturnsOnCall(i int, result1 driver.Enve
 func (fake *ChaincodeInvocation) Query() ([]byte, error) {
 	fake.queryMutex.Lock()
 	ret, specificReturn := fake.queryReturnsOnCall[len(fake.queryArgsForCall)]
-	fake.queryArgsForCall = append(fake.queryArgsForCall, struct {
-	}{})
+	fake.queryArgsForCall = append(fake.queryArgsForCall, struct{}{})
 	stub := fake.QueryStub
 	fakeReturns := fake.queryReturns
 	fake.recordInvocation("Query", []interface{}{})
@@ -302,8 +326,7 @@ func (fake *ChaincodeInvocation) QueryReturnsOnCall(i int, result1 []byte, resul
 func (fake *ChaincodeInvocation) Submit() (string, []byte, error) {
 	fake.submitMutex.Lock()
 	ret, specificReturn := fake.submitReturnsOnCall[len(fake.submitArgsForCall)]
-	fake.submitArgsForCall = append(fake.submitArgsForCall, struct {
-	}{})
+	fake.submitArgsForCall = append(fake.submitArgsForCall, struct{}{})
 	stub := fake.SubmitStub
 	fakeReturns := fake.submitReturns
 	fake.recordInvocation("Submit", []interface{}{})
@@ -361,9 +384,7 @@ func (fake *ChaincodeInvocation) SubmitReturnsOnCall(i int, result1 string, resu
 func (fake *ChaincodeInvocation) WithContext(arg1 context.Context) driver.ChaincodeInvocation {
 	fake.withContextMutex.Lock()
 	ret, specificReturn := fake.withContextReturnsOnCall[len(fake.withContextArgsForCall)]
-	fake.withContextArgsForCall = append(fake.withContextArgsForCall, struct {
-		arg1 context.Context
-	}{arg1})
+	fake.withContextArgsForCall = append(fake.withContextArgsForCall, ChaincodeInvocationWithContextArgs{arg1})
 	stub := fake.WithContextStub
 	fakeReturns := fake.withContextReturns
 	fake.recordInvocation("WithContext", []interface{}{arg1})
@@ -393,7 +414,15 @@ func (fake *ChaincodeInvocation) WithContextArgsForCall(i int) context.Context {
 	fake.withContextMutex.RLock()
 	defer fake.withContextMutex.RUnlock()
 	argsForCall := fake.withContextArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithContextArgs() []ChaincodeInvocationWithContextArgs {
+	fake.withContextMutex.RLock()
+	defer fake.withContextMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithContextArgs, len(fake.withContextArgsForCall))
+	copy(args, fake.withContextArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithContextReturns(result1 driver.ChaincodeInvocation) {
@@ -420,14 +449,17 @@ func (fake *ChaincodeInvocation) WithContextReturnsOnCall(i int, result1 driver.
 }
 
 func (fake *ChaincodeInvocation) WithDiscoveredEndorsersByEndpoints(arg1 ...string) driver.ChaincodeInvocation {
+	var arg1Copy []string
+	if arg1 != nil {
+		arg1Copy = make([]string, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withDiscoveredEndorsersByEndpointsMutex.Lock()
 	ret, specificReturn := fake.withDiscoveredEndorsersByEndpointsReturnsOnCall[len(fake.withDiscoveredEndorsersByEndpointsArgsForCall)]
-	fake.withDiscoveredEndorsersByEndpointsArgsForCall = append(fake.withDiscoveredEndorsersByEndpointsArgsForCall, struct {
-		arg1 []string
-	}{arg1})
+	fake.withDiscoveredEndorsersByEndpointsArgsForCall = append(fake.withDiscoveredEndorsersByEndpointsArgsForCall, ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs{arg1Copy})
 	stub := fake.WithDiscoveredEndorsersByEndpointsStub
 	fakeReturns := fake.withDiscoveredEndorsersByEndpointsReturns
-	fake.recordInvocation("WithDiscoveredEndorsersByEndpoints", []interface{}{arg1})
+	fake.recordInvocation("WithDiscoveredEndorsersByEndpoints", []interface{}{arg1Copy})
 	fake.withDiscoveredEndorsersByEndpointsMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -454,7 +486,15 @@ func (fake *ChaincodeInvocation) WithDiscoveredEndorsersByEndpointsArgsForCall(i
 	fake.withDiscoveredEndorsersByEndpointsMutex.RLock()
 	defer fake.withDiscoveredEndorsersByEndpointsMutex.RUnlock()
 	argsForCall := fake.withDiscoveredEndorsersByEndpointsArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithDiscoveredEndorsersByEndpointsArgs() []ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs {
+	fake.withDiscoveredEndorsersByEndpointsMutex.RLock()
+	defer fake.withDiscoveredEndorsersByEndpointsMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs, len(fake.withDiscoveredEndorsersByEndpointsArgsForCall))
+	copy(args, fake.withDiscoveredEndorsersByEndpointsArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithDiscoveredEndorsersByEndpointsReturns(result1 driver.ChaincodeInvocation) {
@@ -481,14 +521,17 @@ func (fake *ChaincodeInvocation) WithDiscoveredEndorsersByEndpointsReturnsOnCall
 }
 
 func (fake *ChaincodeInvocation) WithEndorsersByConnConfig(arg1 ...*grpc.ConnectionConfig) driver.ChaincodeInvocation {
+	var arg1Copy []*grpc.ConnectionConfig
+	if arg1 != nil {
+		arg1Copy = make([]*grpc.ConnectionConfig, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withEndorsersByConnConfigMutex.Lock()
 	ret, specificReturn := fake.withEndorsersByConnConfigReturnsOnCall[len(fake.withEndorsersByConnConfigArgsForCall)]
-	fake.withEndorsersByConnConfigArgsForCall = append(fake.withEndorsersByConnConfigArgsForCall, struct {
-		arg1 []*grpc.ConnectionConfig
-	}{arg1})
+	fake.withEndorsersByConnConfigArgsForCall = append(fake.withEndorsersByConnConfigArgsForCall, ChaincodeInvocationWithEndorsersByConnConfigArgs{arg1Copy})
 	stub := fake.WithEndorsersByConnConfigStub
 	fakeReturns := fake.withEndorsersByConnConfigReturns
-	fake.recordInvocation("WithEndorsersByConnConfig", []interface{}{arg1})
+	fake.recordInvocation("WithEndorsersByConnConfig", []interface{}{arg1Copy})
 	fake.withEndorsersByConnConfigMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -515,7 +558,15 @@ func (fake *ChaincodeInvocation) WithEndorsersByConnConfigArgsForCall(i int) []*
 	fake.withEndorsersByConnConfigMutex.RLock()
 	defer fake.withEndorsersByConnConfigMutex.RUnlock()
 	argsForCall := fake.withEndorsersByConnConfigArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithEndorsersByConnConfigArgs() []ChaincodeInvocationWithEndorsersByConnConfigArgs {
+	fake.withEndorsersByConnConfigMutex.RLock()
+	defer fake.withEndorsersByConnConfigMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithEndorsersByConnConfigArgs, len(fake.withEndorsersByConnConfigArgsForCall))
+	copy(args, fake.withEndorsersByConnConfigArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithEndorsersByConnConfigReturns(result1 driver.ChaincodeInvocation) {
@@ -542,14 +593,17 @@ func (fake *ChaincodeInvocation) WithEndorsersByConnConfigReturnsOnCall(i int, r
 }
 
 func (fake *ChaincodeInvocation) WithEndorsersByMSPIDs(arg1 ...string) driver.ChaincodeInvocation {
+	var arg1Copy []string
+	if arg1 != nil {
+		arg1Copy = make([]string, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withEndorsersByMSPIDsMutex.Lock()
 	ret, specificReturn := fake.withEndorsersByMSPIDsReturnsOnCall[len(fake.withEndorsersByMSPIDsArgsForCall)]
-	fake.withEndorsersByMSPIDsArgsForCall = append(fake.withEndorsersByMSPIDsArgsForCall, struct {
-		arg1 []string
-	}{arg1})
+	fake.withEndorsersByMSPIDsArgsForCall = append(fake.withEndorsersByMSPIDsArgsForCall, ChaincodeInvocationWithEndorsersByMSPIDsArgs{arg1Copy})
 	stub := fake.WithEndorsersByMSPIDsStub
 	fakeReturns := fake.withEndorsersByMSPIDsReturns
-	fake.recordInvocation("WithEndorsersByMSPIDs", []interface{}{arg1})
+	fake.recordInvocation("WithEndorsersByMSPIDs", []interface{}{arg1Copy})
 	fake.withEndorsersByMSPIDsMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -576,7 +630,15 @@ func (fake *ChaincodeInvocation) WithEndorsersByMSPIDsArgsForCall(i int) []strin
 	fake.withEndorsersByMSPIDsMutex.RLock()
 	defer fake.withEndorsersByMSPIDsMutex.RUnlock()
 	argsForCall := fake.withEndorsersByMSPIDsArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithEndorsersByMSPIDsArgs() []ChaincodeInvocationWithEndorsersByMSPIDsArgs {
+	fake.withEndorsersByMSPIDsMutex.RLock()
+	defer fake.withEndorsersByMSPIDsMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithEndorsersByMSPIDsArgs, len(fake.withEndorsersByMSPIDsArgsForCall))
+	copy(args, fake.withEndorsersByMSPIDsArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithEndorsersByMSPIDsReturns(result1 driver.ChaincodeInvocation) {
@@ -605,8 +667,7 @@ func (fake *ChaincodeInvocation) WithEndorsersByMSPIDsReturnsOnCall(i int, resul
 func (fake *ChaincodeInvocation) WithEndorsersFromMyOrg() driver.ChaincodeInvocation {
 	fake.withEndorsersFromMyOrgMutex.Lock()
 	ret, specificReturn := fake.withEndorsersFromMyOrgReturnsOnCall[len(fake.withEndorsersFromMyOrgArgsForCall)]
-	fake.withEndorsersFromMyOrgArgsForCall = append(fake.withEndorsersFromMyOrgArgsForCall, struct {
-	}{})
+	fake.withEndorsersFromMyOrgArgsForCall = append(fake.withEndorsersFromMyOrgArgsForCall, struct{}{})
 	stub := fake.WithEndorsersFromMyOrgStub
 	fakeReturns := fake.withEndorsersFromMyOrgReturns
 	fake.recordInvocation("WithEndorsersFromMyOrg", []interface{}{})
@@ -656,14 +717,17 @@ func (fake *ChaincodeInvocation) WithEndorsersFromMyOrgReturnsOnCall(i int, resu
 }
 
 func (fake *ChaincodeInvocation) WithImplicitCollections(arg1 ...string) driver.ChaincodeInvocation {
+	var arg1Copy []string
+	if arg1 != nil {
+		arg1Copy = make([]string, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withImplicitCollectionsMutex.Lock()
 	ret, specificReturn := fake.withImplicitCollectionsReturnsOnCall[len(fake.withImplicitCollectionsArgsForCall)]
-	fake.withImplicitCollectionsArgsForCall = append(fake.withImplicitCollectionsArgsForCall, struct {
-		arg1 []string
-	}{arg1})
+	fake.withImplicitCollectionsArgsForCall = append(fake.withImplicitCollectionsArgsForCall, ChaincodeInvocationWithImplicitCollectionsArgs{arg1Copy})
 	stub := fake.WithImplicitCollectionsStub
 	fakeReturns := fake.withImplicitCollectionsReturns
-	fake.recordInvocation("WithImplicitCollections", []interface{}{arg1})
+	fake.recordInvocation("WithImplicitCollections", []interface{}{arg1Copy})
 	fake.withImplicitCollectionsMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -690,7 +754,15 @@ func (fake *ChaincodeInvocation) WithImplicitCollectionsArgsForCall(i int) []str
 	fake.withImplicitCollectionsMutex.RLock()
 	defer fake.withImplicitCollectionsMutex.RUnlock()
 	argsForCall := fake.withImplicitCollectionsArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithImplicitCollectionsArgs() []ChaincodeInvocationWithImplicitCollectionsArgs {
+	fake.withImplicitCollectionsMutex.RLock()
+	defer fake.withImplicitCollectionsMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithImplicitCollectionsArgs, len(fake.withImplicitCollectionsArgsForCall))
+	copy(args, fake.withImplicitCollectionsArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithImplicitCollectionsReturns(result1 driver.ChaincodeInvocation) {
@@ -719,8 +791,7 @@ func (fake *ChaincodeInvocation) WithImplicitCollectionsReturnsOnCall(i int, res
 func (fake *ChaincodeInvocation) WithMatchEndorsementPolicy() driver.ChaincodeInvocation {
 	fake.withMatchEndorsementPolicyMutex.Lock()
 	ret, specificReturn := fake.withMatchEndorsementPolicyReturnsOnCall[len(fake.withMatchEndorsementPolicyArgsForCall)]
-	fake.withMatchEndorsementPolicyArgsForCall = append(fake.withMatchEndorsementPolicyArgsForCall, struct {
-	}{})
+	fake.withMatchEndorsementPolicyArgsForCall = append(fake.withMatchEndorsementPolicyArgsForCall, struct{}{})
 	stub := fake.WithMatchEndorsementPolicyStub
 	fakeReturns := fake.withMatchEndorsementPolicyReturns
 	fake.recordInvocation("WithMatchEndorsementPolicy", []interface{}{})
@@ -772,9 +843,7 @@ func (fake *ChaincodeInvocation) WithMatchEndorsementPolicyReturnsOnCall(i int, 
 func (fake *ChaincodeInvocation) WithNumRetries(arg1 uint) driver.ChaincodeInvocation {
 	fake.withNumRetriesMutex.Lock()
 	ret, specificReturn := fake.withNumRetriesReturnsOnCall[len(fake.withNumRetriesArgsForCall)]
-	fake.withNumRetriesArgsForCall = append(fake.withNumRetriesArgsForCall, struct {
-		arg1 uint
-	}{arg1})
+	fake.withNumRetriesArgsForCall = append(fake.withNumRetriesArgsForCall, ChaincodeInvocationWithNumRetriesArgs{arg1})
 	stub := fake.WithNumRetriesStub
 	fakeReturns := fake.withNumRetriesReturns
 	fake.recordInvocation("WithNumRetries", []interface{}{arg1})
@@ -804,7 +873,15 @@ func (fake *ChaincodeInvocation) WithNumRetriesArgsForCall(i int) uint {
 	fake.withNumRetriesMutex.RLock()
 	defer fake.withNumRetriesMutex.RUnlock()
 	argsForCall := fake.withNumRetriesArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithNumRetriesArgs() []ChaincodeInvocationWithNumRetriesArgs {
+	fake.withNumRetriesMutex.RLock()
+	defer fake.withNumRetriesMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithNumRetriesArgs, len(fake.withNumRetriesArgsForCall))
+	copy(args, fake.withNumRetriesArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithNumRetriesReturns(result1 driver.ChaincodeInvocation) {
@@ -833,9 +910,7 @@ func (fake *ChaincodeInvocation) WithNumRetriesReturnsOnCall(i int, result1 driv
 func (fake *ChaincodeInvocation) WithRetrySleep(arg1 time.Duration) driver.ChaincodeInvocation {
 	fake.withRetrySleepMutex.Lock()
 	ret, specificReturn := fake.withRetrySleepReturnsOnCall[len(fake.withRetrySleepArgsForCall)]
-	fake.withRetrySleepArgsForCall = append(fake.withRetrySleepArgsForCall, struct {
-		arg1 time.Duration
-	}{arg1})
+	fake.withRetrySleepArgsForCall = append(fake.withRetrySleepArgsForCall, ChaincodeInvocationWithRetrySleepArgs{arg1})
 	stub := fake.WithRetrySleepStub
 	fakeReturns := fake.withRetrySleepReturns
 	fake.recordInvocation("WithRetrySleep", []interface{}{arg1})
@@ -865,7 +940,15 @@ func (fake *ChaincodeInvocation) WithRetrySleepArgsForCall(i int) time.Duration 
 	fake.withRetrySleepMutex.RLock()
 	defer fake.withRetrySleepMutex.RUnlock()
 	argsForCall := fake.withRetrySleepArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithRetrySleepArgs() []ChaincodeInvocationWithRetrySleepArgs {
+	fake.withRetrySleepMutex.RLock()
+	defer fake.withRetrySleepMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithRetrySleepArgs, len(fake.withRetrySleepArgsForCall))
+	copy(args, fake.withRetrySleepArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithRetrySleepReturns(result1 driver.ChaincodeInvocation) {
@@ -892,14 +975,17 @@ func (fake *ChaincodeInvocation) WithRetrySleepReturnsOnCall(i int, result1 driv
 }
 
 func (fake *ChaincodeInvocation) WithSignerIdentity(arg1 view.Identity) driver.ChaincodeInvocation {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withSignerIdentityMutex.Lock()
 	ret, specificReturn := fake.withSignerIdentityReturnsOnCall[len(fake.withSignerIdentityArgsForCall)]
-	fake.withSignerIdentityArgsForCall = append(fake.withSignerIdentityArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.withSignerIdentityArgsForCall = append(fake.withSignerIdentityArgsForCall, ChaincodeInvocationWithSignerIdentityArgs{arg1Copy})
 	stub := fake.WithSignerIdentityStub
 	fakeReturns := fake.withSignerIdentityReturns
-	fake.recordInvocation("WithSignerIdentity", []interface{}{arg1})
+	fake.recordInvocation("WithSignerIdentity", []interface{}{arg1Copy})
 	fake.withSignerIdentityMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -926,7 +1012,15 @@ func (fake *ChaincodeInvocation) WithSignerIdentityArgsForCall(i int) view.Ident
 	fake.withSignerIdentityMutex.RLock()
 	defer fake.withSignerIdentityMutex.RUnlock()
 	argsForCall := fake.withSignerIdentityArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithSignerIdentityArgs() []ChaincodeInvocationWithSignerIdentityArgs {
+	fake.withSignerIdentityMutex.RLock()
+	defer fake.withSignerIdentityMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithSignerIdentityArgs, len(fake.withSignerIdentityArgsForCall))
+	copy(args, fake.withSignerIdentityArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithSignerIdentityReturns(result1 driver.ChaincodeInvocation) {
@@ -955,10 +1049,7 @@ func (fake *ChaincodeInvocation) WithSignerIdentityReturnsOnCall(i int, result1 
 func (fake *ChaincodeInvocation) WithTransientEntry(arg1 string, arg2 any) (driver.ChaincodeInvocation, error) {
 	fake.withTransientEntryMutex.Lock()
 	ret, specificReturn := fake.withTransientEntryReturnsOnCall[len(fake.withTransientEntryArgsForCall)]
-	fake.withTransientEntryArgsForCall = append(fake.withTransientEntryArgsForCall, struct {
-		arg1 string
-		arg2 any
-	}{arg1, arg2})
+	fake.withTransientEntryArgsForCall = append(fake.withTransientEntryArgsForCall, ChaincodeInvocationWithTransientEntryArgs{arg1, arg2})
 	stub := fake.WithTransientEntryStub
 	fakeReturns := fake.withTransientEntryReturns
 	fake.recordInvocation("WithTransientEntry", []interface{}{arg1, arg2})
@@ -988,7 +1079,15 @@ func (fake *ChaincodeInvocation) WithTransientEntryArgsForCall(i int) (string, a
 	fake.withTransientEntryMutex.RLock()
 	defer fake.withTransientEntryMutex.RUnlock()
 	argsForCall := fake.withTransientEntryArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *ChaincodeInvocation) WithTransientEntryArgs() []ChaincodeInvocationWithTransientEntryArgs {
+	fake.withTransientEntryMutex.RLock()
+	defer fake.withTransientEntryMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithTransientEntryArgs, len(fake.withTransientEntryArgsForCall))
+	copy(args, fake.withTransientEntryArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithTransientEntryReturns(result1 driver.ChaincodeInvocation, result2 error) {
@@ -1020,9 +1119,7 @@ func (fake *ChaincodeInvocation) WithTransientEntryReturnsOnCall(i int, result1 
 func (fake *ChaincodeInvocation) WithTxID(arg1 driver.TxIDComponents) driver.ChaincodeInvocation {
 	fake.withTxIDMutex.Lock()
 	ret, specificReturn := fake.withTxIDReturnsOnCall[len(fake.withTxIDArgsForCall)]
-	fake.withTxIDArgsForCall = append(fake.withTxIDArgsForCall, struct {
-		arg1 driver.TxIDComponents
-	}{arg1})
+	fake.withTxIDArgsForCall = append(fake.withTxIDArgsForCall, ChaincodeInvocationWithTxIDArgs{arg1})
 	stub := fake.WithTxIDStub
 	fakeReturns := fake.withTxIDReturns
 	fake.recordInvocation("WithTxID", []interface{}{arg1})
@@ -1052,7 +1149,15 @@ func (fake *ChaincodeInvocation) WithTxIDArgsForCall(i int) driver.TxIDComponent
 	fake.withTxIDMutex.RLock()
 	defer fake.withTxIDMutex.RUnlock()
 	argsForCall := fake.withTxIDArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeInvocation) WithTxIDArgs() []ChaincodeInvocationWithTxIDArgs {
+	fake.withTxIDMutex.RLock()
+	defer fake.withTxIDMutex.RUnlock()
+	args := make([]ChaincodeInvocationWithTxIDArgs, len(fake.withTxIDArgsForCall))
+	copy(args, fake.withTxIDArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeInvocation) WithTxIDReturns(result1 driver.ChaincodeInvocation) {
@@ -1088,9 +1193,18 @@ func (fake *ChaincodeInvocation) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ChaincodeInvocation) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ChaincodeInvocation) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

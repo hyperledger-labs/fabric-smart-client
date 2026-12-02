@@ -10,18 +10,22 @@ import (
 type Verifier struct {
 	VerifyStub        func([]byte, []byte) error
 	verifyMutex       sync.RWMutex
-	verifyArgsForCall []struct {
-		arg1 []byte
-		arg2 []byte
-	}
-	verifyReturns struct {
+	verifyArgsForCall []VerifierVerifyArgs
+	verifyReturns     struct {
 		result1 error
 	}
 	verifyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// VerifierVerifyArgs holds the arguments of one call to Verify.
+type VerifierVerifyArgs struct {
+	Arg1 []byte
+	Arg2 []byte
 }
 
 func (fake *Verifier) Verify(arg1 []byte, arg2 []byte) error {
@@ -37,10 +41,7 @@ func (fake *Verifier) Verify(arg1 []byte, arg2 []byte) error {
 	}
 	fake.verifyMutex.Lock()
 	ret, specificReturn := fake.verifyReturnsOnCall[len(fake.verifyArgsForCall)]
-	fake.verifyArgsForCall = append(fake.verifyArgsForCall, struct {
-		arg1 []byte
-		arg2 []byte
-	}{arg1Copy, arg2Copy})
+	fake.verifyArgsForCall = append(fake.verifyArgsForCall, VerifierVerifyArgs{arg1Copy, arg2Copy})
 	stub := fake.VerifyStub
 	fakeReturns := fake.verifyReturns
 	fake.recordInvocation("Verify", []interface{}{arg1Copy, arg2Copy})
@@ -70,7 +71,15 @@ func (fake *Verifier) VerifyArgsForCall(i int) ([]byte, []byte) {
 	fake.verifyMutex.RLock()
 	defer fake.verifyMutex.RUnlock()
 	argsForCall := fake.verifyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Verifier) VerifyArgs() []VerifierVerifyArgs {
+	fake.verifyMutex.RLock()
+	defer fake.verifyMutex.RUnlock()
+	args := make([]VerifierVerifyArgs, len(fake.verifyArgsForCall))
+	copy(args, fake.verifyArgsForCall)
+	return args
 }
 
 func (fake *Verifier) VerifyReturns(result1 error) {
@@ -106,9 +115,18 @@ func (fake *Verifier) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Verifier) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Verifier) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

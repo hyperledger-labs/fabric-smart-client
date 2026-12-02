@@ -10,10 +10,8 @@ import (
 type ServiceConfigProvider struct {
 	NotificationServiceConfigStub        func(string) (*config.Config, error)
 	notificationServiceConfigMutex       sync.RWMutex
-	notificationServiceConfigArgsForCall []struct {
-		arg1 string
-	}
-	notificationServiceConfigReturns struct {
+	notificationServiceConfigArgsForCall []ServiceConfigProviderNotificationServiceConfigArgs
+	notificationServiceConfigReturns     struct {
 		result1 *config.Config
 		result2 error
 	}
@@ -23,10 +21,8 @@ type ServiceConfigProvider struct {
 	}
 	QueryServiceConfigStub        func(string) (*config.Config, error)
 	queryServiceConfigMutex       sync.RWMutex
-	queryServiceConfigArgsForCall []struct {
-		arg1 string
-	}
-	queryServiceConfigReturns struct {
+	queryServiceConfigArgsForCall []ServiceConfigProviderQueryServiceConfigArgs
+	queryServiceConfigReturns     struct {
 		result1 *config.Config
 		result2 error
 	}
@@ -35,15 +31,24 @@ type ServiceConfigProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ServiceConfigProviderNotificationServiceConfigArgs holds the arguments of one call to NotificationServiceConfig.
+type ServiceConfigProviderNotificationServiceConfigArgs struct {
+	Arg1 string
+}
+
+// ServiceConfigProviderQueryServiceConfigArgs holds the arguments of one call to QueryServiceConfig.
+type ServiceConfigProviderQueryServiceConfigArgs struct {
+	Arg1 string
 }
 
 func (fake *ServiceConfigProvider) NotificationServiceConfig(arg1 string) (*config.Config, error) {
 	fake.notificationServiceConfigMutex.Lock()
 	ret, specificReturn := fake.notificationServiceConfigReturnsOnCall[len(fake.notificationServiceConfigArgsForCall)]
-	fake.notificationServiceConfigArgsForCall = append(fake.notificationServiceConfigArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.notificationServiceConfigArgsForCall = append(fake.notificationServiceConfigArgsForCall, ServiceConfigProviderNotificationServiceConfigArgs{arg1})
 	stub := fake.NotificationServiceConfigStub
 	fakeReturns := fake.notificationServiceConfigReturns
 	fake.recordInvocation("NotificationServiceConfig", []interface{}{arg1})
@@ -73,7 +78,15 @@ func (fake *ServiceConfigProvider) NotificationServiceConfigArgsForCall(i int) s
 	fake.notificationServiceConfigMutex.RLock()
 	defer fake.notificationServiceConfigMutex.RUnlock()
 	argsForCall := fake.notificationServiceConfigArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceConfigProvider) NotificationServiceConfigArgs() []ServiceConfigProviderNotificationServiceConfigArgs {
+	fake.notificationServiceConfigMutex.RLock()
+	defer fake.notificationServiceConfigMutex.RUnlock()
+	args := make([]ServiceConfigProviderNotificationServiceConfigArgs, len(fake.notificationServiceConfigArgsForCall))
+	copy(args, fake.notificationServiceConfigArgsForCall)
+	return args
 }
 
 func (fake *ServiceConfigProvider) NotificationServiceConfigReturns(result1 *config.Config, result2 error) {
@@ -105,9 +118,7 @@ func (fake *ServiceConfigProvider) NotificationServiceConfigReturnsOnCall(i int,
 func (fake *ServiceConfigProvider) QueryServiceConfig(arg1 string) (*config.Config, error) {
 	fake.queryServiceConfigMutex.Lock()
 	ret, specificReturn := fake.queryServiceConfigReturnsOnCall[len(fake.queryServiceConfigArgsForCall)]
-	fake.queryServiceConfigArgsForCall = append(fake.queryServiceConfigArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.queryServiceConfigArgsForCall = append(fake.queryServiceConfigArgsForCall, ServiceConfigProviderQueryServiceConfigArgs{arg1})
 	stub := fake.QueryServiceConfigStub
 	fakeReturns := fake.queryServiceConfigReturns
 	fake.recordInvocation("QueryServiceConfig", []interface{}{arg1})
@@ -137,7 +148,15 @@ func (fake *ServiceConfigProvider) QueryServiceConfigArgsForCall(i int) string {
 	fake.queryServiceConfigMutex.RLock()
 	defer fake.queryServiceConfigMutex.RUnlock()
 	argsForCall := fake.queryServiceConfigArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceConfigProvider) QueryServiceConfigArgs() []ServiceConfigProviderQueryServiceConfigArgs {
+	fake.queryServiceConfigMutex.RLock()
+	defer fake.queryServiceConfigMutex.RUnlock()
+	args := make([]ServiceConfigProviderQueryServiceConfigArgs, len(fake.queryServiceConfigArgsForCall))
+	copy(args, fake.queryServiceConfigArgsForCall)
+	return args
 }
 
 func (fake *ServiceConfigProvider) QueryServiceConfigReturns(result1 *config.Config, result2 error) {
@@ -176,9 +195,18 @@ func (fake *ServiceConfigProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ServiceConfigProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ServiceConfigProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

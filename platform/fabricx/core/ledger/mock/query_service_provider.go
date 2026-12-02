@@ -10,11 +10,8 @@ import (
 type QueryServiceProvider struct {
 	GetStub        func(string, string) (queryservice.QueryService, error)
 	getMutex       sync.RWMutex
-	getArgsForCall []struct {
-		arg1 string
-		arg2 string
-	}
-	getReturns struct {
+	getArgsForCall []QueryServiceProviderGetArgs
+	getReturns     struct {
 		result1 queryservice.QueryService
 		result2 error
 	}
@@ -23,16 +20,20 @@ type QueryServiceProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// QueryServiceProviderGetArgs holds the arguments of one call to Get.
+type QueryServiceProviderGetArgs struct {
+	Arg1 string
+	Arg2 string
 }
 
 func (fake *QueryServiceProvider) Get(arg1 string, arg2 string) (queryservice.QueryService, error) {
 	fake.getMutex.Lock()
 	ret, specificReturn := fake.getReturnsOnCall[len(fake.getArgsForCall)]
-	fake.getArgsForCall = append(fake.getArgsForCall, struct {
-		arg1 string
-		arg2 string
-	}{arg1, arg2})
+	fake.getArgsForCall = append(fake.getArgsForCall, QueryServiceProviderGetArgs{arg1, arg2})
 	stub := fake.GetStub
 	fakeReturns := fake.getReturns
 	fake.recordInvocation("Get", []interface{}{arg1, arg2})
@@ -62,7 +63,15 @@ func (fake *QueryServiceProvider) GetArgsForCall(i int) (string, string) {
 	fake.getMutex.RLock()
 	defer fake.getMutex.RUnlock()
 	argsForCall := fake.getArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *QueryServiceProvider) GetArgs() []QueryServiceProviderGetArgs {
+	fake.getMutex.RLock()
+	defer fake.getMutex.RUnlock()
+	args := make([]QueryServiceProviderGetArgs, len(fake.getArgsForCall))
+	copy(args, fake.getArgsForCall)
+	return args
 }
 
 func (fake *QueryServiceProvider) GetReturns(result1 queryservice.QueryService, result2 error) {
@@ -101,9 +110,18 @@ func (fake *QueryServiceProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *QueryServiceProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *QueryServiceProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

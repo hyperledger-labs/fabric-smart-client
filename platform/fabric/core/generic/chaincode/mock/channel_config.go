@@ -11,9 +11,8 @@ import (
 type ChannelConfig struct {
 	ChaincodeConfigsStub        func() []driver.ChaincodeConfig
 	chaincodeConfigsMutex       sync.RWMutex
-	chaincodeConfigsArgsForCall []struct {
-	}
-	chaincodeConfigsReturns struct {
+	chaincodeConfigsArgsForCall []struct{}
+	chaincodeConfigsReturns     struct {
 		result1 []driver.ChaincodeConfig
 	}
 	chaincodeConfigsReturnsOnCall map[int]struct {
@@ -21,9 +20,8 @@ type ChannelConfig struct {
 	}
 	CommitParallelismStub        func() int
 	commitParallelismMutex       sync.RWMutex
-	commitParallelismArgsForCall []struct {
-	}
-	commitParallelismReturns struct {
+	commitParallelismArgsForCall []struct{}
+	commitParallelismReturns     struct {
 		result1 int
 	}
 	commitParallelismReturnsOnCall map[int]struct {
@@ -31,9 +29,8 @@ type ChannelConfig struct {
 	}
 	CommitterFinalityNumRetriesStub        func() int
 	committerFinalityNumRetriesMutex       sync.RWMutex
-	committerFinalityNumRetriesArgsForCall []struct {
-	}
-	committerFinalityNumRetriesReturns struct {
+	committerFinalityNumRetriesArgsForCall []struct{}
+	committerFinalityNumRetriesReturns     struct {
 		result1 int
 	}
 	committerFinalityNumRetriesReturnsOnCall map[int]struct {
@@ -41,9 +38,8 @@ type ChannelConfig struct {
 	}
 	CommitterFinalityUnknownTXTimeoutStub        func() time.Duration
 	committerFinalityUnknownTXTimeoutMutex       sync.RWMutex
-	committerFinalityUnknownTXTimeoutArgsForCall []struct {
-	}
-	committerFinalityUnknownTXTimeoutReturns struct {
+	committerFinalityUnknownTXTimeoutArgsForCall []struct{}
+	committerFinalityUnknownTXTimeoutReturns     struct {
 		result1 time.Duration
 	}
 	committerFinalityUnknownTXTimeoutReturnsOnCall map[int]struct {
@@ -51,9 +47,8 @@ type ChannelConfig struct {
 	}
 	CommitterPollingTimeoutStub        func() time.Duration
 	committerPollingTimeoutMutex       sync.RWMutex
-	committerPollingTimeoutArgsForCall []struct {
-	}
-	committerPollingTimeoutReturns struct {
+	committerPollingTimeoutArgsForCall []struct{}
+	committerPollingTimeoutReturns     struct {
 		result1 time.Duration
 	}
 	committerPollingTimeoutReturnsOnCall map[int]struct {
@@ -61,9 +56,8 @@ type ChannelConfig struct {
 	}
 	CommitterWaitForEventTimeoutStub        func() time.Duration
 	committerWaitForEventTimeoutMutex       sync.RWMutex
-	committerWaitForEventTimeoutArgsForCall []struct {
-	}
-	committerWaitForEventTimeoutReturns struct {
+	committerWaitForEventTimeoutArgsForCall []struct{}
+	committerWaitForEventTimeoutReturns     struct {
 		result1 time.Duration
 	}
 	committerWaitForEventTimeoutReturnsOnCall map[int]struct {
@@ -71,9 +65,8 @@ type ChannelConfig struct {
 	}
 	DeliveryBufferSizeStub        func() int
 	deliveryBufferSizeMutex       sync.RWMutex
-	deliveryBufferSizeArgsForCall []struct {
-	}
-	deliveryBufferSizeReturns struct {
+	deliveryBufferSizeArgsForCall []struct{}
+	deliveryBufferSizeReturns     struct {
 		result1 int
 	}
 	deliveryBufferSizeReturnsOnCall map[int]struct {
@@ -81,9 +74,8 @@ type ChannelConfig struct {
 	}
 	DeliverySleepAfterFailureStub        func() time.Duration
 	deliverySleepAfterFailureMutex       sync.RWMutex
-	deliverySleepAfterFailureArgsForCall []struct {
-	}
-	deliverySleepAfterFailureReturns struct {
+	deliverySleepAfterFailureArgsForCall []struct{}
+	deliverySleepAfterFailureReturns     struct {
 		result1 time.Duration
 	}
 	deliverySleepAfterFailureReturnsOnCall map[int]struct {
@@ -91,9 +83,8 @@ type ChannelConfig struct {
 	}
 	DiscoveryDefaultTTLSStub        func() time.Duration
 	discoveryDefaultTTLSMutex       sync.RWMutex
-	discoveryDefaultTTLSArgsForCall []struct {
-	}
-	discoveryDefaultTTLSReturns struct {
+	discoveryDefaultTTLSArgsForCall []struct{}
+	discoveryDefaultTTLSReturns     struct {
 		result1 time.Duration
 	}
 	discoveryDefaultTTLSReturnsOnCall map[int]struct {
@@ -101,9 +92,8 @@ type ChannelConfig struct {
 	}
 	DiscoveryTimeoutStub        func() time.Duration
 	discoveryTimeoutMutex       sync.RWMutex
-	discoveryTimeoutArgsForCall []struct {
-	}
-	discoveryTimeoutReturns struct {
+	discoveryTimeoutArgsForCall []struct{}
+	discoveryTimeoutReturns     struct {
 		result1 time.Duration
 	}
 	discoveryTimeoutReturnsOnCall map[int]struct {
@@ -111,9 +101,8 @@ type ChannelConfig struct {
 	}
 	FinalityEventQueueWorkersStub        func() int
 	finalityEventQueueWorkersMutex       sync.RWMutex
-	finalityEventQueueWorkersArgsForCall []struct {
-	}
-	finalityEventQueueWorkersReturns struct {
+	finalityEventQueueWorkersArgsForCall []struct{}
+	finalityEventQueueWorkersReturns     struct {
 		result1 int
 	}
 	finalityEventQueueWorkersReturnsOnCall map[int]struct {
@@ -121,9 +110,8 @@ type ChannelConfig struct {
 	}
 	FinalityForPartiesWaitTimeoutStub        func() time.Duration
 	finalityForPartiesWaitTimeoutMutex       sync.RWMutex
-	finalityForPartiesWaitTimeoutArgsForCall []struct {
-	}
-	finalityForPartiesWaitTimeoutReturns struct {
+	finalityForPartiesWaitTimeoutArgsForCall []struct{}
+	finalityForPartiesWaitTimeoutReturns     struct {
 		result1 time.Duration
 	}
 	finalityForPartiesWaitTimeoutReturnsOnCall map[int]struct {
@@ -131,9 +119,8 @@ type ChannelConfig struct {
 	}
 	FinalityWaitTimeoutStub        func() time.Duration
 	finalityWaitTimeoutMutex       sync.RWMutex
-	finalityWaitTimeoutArgsForCall []struct {
-	}
-	finalityWaitTimeoutReturns struct {
+	finalityWaitTimeoutArgsForCall []struct{}
+	finalityWaitTimeoutReturns     struct {
 		result1 time.Duration
 	}
 	finalityWaitTimeoutReturnsOnCall map[int]struct {
@@ -141,9 +128,8 @@ type ChannelConfig struct {
 	}
 	GetNumRetriesStub        func() uint
 	getNumRetriesMutex       sync.RWMutex
-	getNumRetriesArgsForCall []struct {
-	}
-	getNumRetriesReturns struct {
+	getNumRetriesArgsForCall []struct{}
+	getNumRetriesReturns     struct {
 		result1 uint
 	}
 	getNumRetriesReturnsOnCall map[int]struct {
@@ -151,9 +137,8 @@ type ChannelConfig struct {
 	}
 	GetRetrySleepStub        func() time.Duration
 	getRetrySleepMutex       sync.RWMutex
-	getRetrySleepArgsForCall []struct {
-	}
-	getRetrySleepReturns struct {
+	getRetrySleepArgsForCall []struct{}
+	getRetrySleepReturns     struct {
 		result1 time.Duration
 	}
 	getRetrySleepReturnsOnCall map[int]struct {
@@ -161,23 +146,22 @@ type ChannelConfig struct {
 	}
 	IDStub        func() string
 	iDMutex       sync.RWMutex
-	iDArgsForCall []struct {
-	}
-	iDReturns struct {
+	iDArgsForCall []struct{}
+	iDReturns     struct {
 		result1 string
 	}
 	iDReturnsOnCall map[int]struct {
 		result1 string
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
 func (fake *ChannelConfig) ChaincodeConfigs() []driver.ChaincodeConfig {
 	fake.chaincodeConfigsMutex.Lock()
 	ret, specificReturn := fake.chaincodeConfigsReturnsOnCall[len(fake.chaincodeConfigsArgsForCall)]
-	fake.chaincodeConfigsArgsForCall = append(fake.chaincodeConfigsArgsForCall, struct {
-	}{})
+	fake.chaincodeConfigsArgsForCall = append(fake.chaincodeConfigsArgsForCall, struct{}{})
 	stub := fake.ChaincodeConfigsStub
 	fakeReturns := fake.chaincodeConfigsReturns
 	fake.recordInvocation("ChaincodeConfigs", []interface{}{})
@@ -229,8 +213,7 @@ func (fake *ChannelConfig) ChaincodeConfigsReturnsOnCall(i int, result1 []driver
 func (fake *ChannelConfig) CommitParallelism() int {
 	fake.commitParallelismMutex.Lock()
 	ret, specificReturn := fake.commitParallelismReturnsOnCall[len(fake.commitParallelismArgsForCall)]
-	fake.commitParallelismArgsForCall = append(fake.commitParallelismArgsForCall, struct {
-	}{})
+	fake.commitParallelismArgsForCall = append(fake.commitParallelismArgsForCall, struct{}{})
 	stub := fake.CommitParallelismStub
 	fakeReturns := fake.commitParallelismReturns
 	fake.recordInvocation("CommitParallelism", []interface{}{})
@@ -282,8 +265,7 @@ func (fake *ChannelConfig) CommitParallelismReturnsOnCall(i int, result1 int) {
 func (fake *ChannelConfig) CommitterFinalityNumRetries() int {
 	fake.committerFinalityNumRetriesMutex.Lock()
 	ret, specificReturn := fake.committerFinalityNumRetriesReturnsOnCall[len(fake.committerFinalityNumRetriesArgsForCall)]
-	fake.committerFinalityNumRetriesArgsForCall = append(fake.committerFinalityNumRetriesArgsForCall, struct {
-	}{})
+	fake.committerFinalityNumRetriesArgsForCall = append(fake.committerFinalityNumRetriesArgsForCall, struct{}{})
 	stub := fake.CommitterFinalityNumRetriesStub
 	fakeReturns := fake.committerFinalityNumRetriesReturns
 	fake.recordInvocation("CommitterFinalityNumRetries", []interface{}{})
@@ -335,8 +317,7 @@ func (fake *ChannelConfig) CommitterFinalityNumRetriesReturnsOnCall(i int, resul
 func (fake *ChannelConfig) CommitterFinalityUnknownTXTimeout() time.Duration {
 	fake.committerFinalityUnknownTXTimeoutMutex.Lock()
 	ret, specificReturn := fake.committerFinalityUnknownTXTimeoutReturnsOnCall[len(fake.committerFinalityUnknownTXTimeoutArgsForCall)]
-	fake.committerFinalityUnknownTXTimeoutArgsForCall = append(fake.committerFinalityUnknownTXTimeoutArgsForCall, struct {
-	}{})
+	fake.committerFinalityUnknownTXTimeoutArgsForCall = append(fake.committerFinalityUnknownTXTimeoutArgsForCall, struct{}{})
 	stub := fake.CommitterFinalityUnknownTXTimeoutStub
 	fakeReturns := fake.committerFinalityUnknownTXTimeoutReturns
 	fake.recordInvocation("CommitterFinalityUnknownTXTimeout", []interface{}{})
@@ -388,8 +369,7 @@ func (fake *ChannelConfig) CommitterFinalityUnknownTXTimeoutReturnsOnCall(i int,
 func (fake *ChannelConfig) CommitterPollingTimeout() time.Duration {
 	fake.committerPollingTimeoutMutex.Lock()
 	ret, specificReturn := fake.committerPollingTimeoutReturnsOnCall[len(fake.committerPollingTimeoutArgsForCall)]
-	fake.committerPollingTimeoutArgsForCall = append(fake.committerPollingTimeoutArgsForCall, struct {
-	}{})
+	fake.committerPollingTimeoutArgsForCall = append(fake.committerPollingTimeoutArgsForCall, struct{}{})
 	stub := fake.CommitterPollingTimeoutStub
 	fakeReturns := fake.committerPollingTimeoutReturns
 	fake.recordInvocation("CommitterPollingTimeout", []interface{}{})
@@ -441,8 +421,7 @@ func (fake *ChannelConfig) CommitterPollingTimeoutReturnsOnCall(i int, result1 t
 func (fake *ChannelConfig) CommitterWaitForEventTimeout() time.Duration {
 	fake.committerWaitForEventTimeoutMutex.Lock()
 	ret, specificReturn := fake.committerWaitForEventTimeoutReturnsOnCall[len(fake.committerWaitForEventTimeoutArgsForCall)]
-	fake.committerWaitForEventTimeoutArgsForCall = append(fake.committerWaitForEventTimeoutArgsForCall, struct {
-	}{})
+	fake.committerWaitForEventTimeoutArgsForCall = append(fake.committerWaitForEventTimeoutArgsForCall, struct{}{})
 	stub := fake.CommitterWaitForEventTimeoutStub
 	fakeReturns := fake.committerWaitForEventTimeoutReturns
 	fake.recordInvocation("CommitterWaitForEventTimeout", []interface{}{})
@@ -494,8 +473,7 @@ func (fake *ChannelConfig) CommitterWaitForEventTimeoutReturnsOnCall(i int, resu
 func (fake *ChannelConfig) DeliveryBufferSize() int {
 	fake.deliveryBufferSizeMutex.Lock()
 	ret, specificReturn := fake.deliveryBufferSizeReturnsOnCall[len(fake.deliveryBufferSizeArgsForCall)]
-	fake.deliveryBufferSizeArgsForCall = append(fake.deliveryBufferSizeArgsForCall, struct {
-	}{})
+	fake.deliveryBufferSizeArgsForCall = append(fake.deliveryBufferSizeArgsForCall, struct{}{})
 	stub := fake.DeliveryBufferSizeStub
 	fakeReturns := fake.deliveryBufferSizeReturns
 	fake.recordInvocation("DeliveryBufferSize", []interface{}{})
@@ -547,8 +525,7 @@ func (fake *ChannelConfig) DeliveryBufferSizeReturnsOnCall(i int, result1 int) {
 func (fake *ChannelConfig) DeliverySleepAfterFailure() time.Duration {
 	fake.deliverySleepAfterFailureMutex.Lock()
 	ret, specificReturn := fake.deliverySleepAfterFailureReturnsOnCall[len(fake.deliverySleepAfterFailureArgsForCall)]
-	fake.deliverySleepAfterFailureArgsForCall = append(fake.deliverySleepAfterFailureArgsForCall, struct {
-	}{})
+	fake.deliverySleepAfterFailureArgsForCall = append(fake.deliverySleepAfterFailureArgsForCall, struct{}{})
 	stub := fake.DeliverySleepAfterFailureStub
 	fakeReturns := fake.deliverySleepAfterFailureReturns
 	fake.recordInvocation("DeliverySleepAfterFailure", []interface{}{})
@@ -600,8 +577,7 @@ func (fake *ChannelConfig) DeliverySleepAfterFailureReturnsOnCall(i int, result1
 func (fake *ChannelConfig) DiscoveryDefaultTTLS() time.Duration {
 	fake.discoveryDefaultTTLSMutex.Lock()
 	ret, specificReturn := fake.discoveryDefaultTTLSReturnsOnCall[len(fake.discoveryDefaultTTLSArgsForCall)]
-	fake.discoveryDefaultTTLSArgsForCall = append(fake.discoveryDefaultTTLSArgsForCall, struct {
-	}{})
+	fake.discoveryDefaultTTLSArgsForCall = append(fake.discoveryDefaultTTLSArgsForCall, struct{}{})
 	stub := fake.DiscoveryDefaultTTLSStub
 	fakeReturns := fake.discoveryDefaultTTLSReturns
 	fake.recordInvocation("DiscoveryDefaultTTLS", []interface{}{})
@@ -653,8 +629,7 @@ func (fake *ChannelConfig) DiscoveryDefaultTTLSReturnsOnCall(i int, result1 time
 func (fake *ChannelConfig) DiscoveryTimeout() time.Duration {
 	fake.discoveryTimeoutMutex.Lock()
 	ret, specificReturn := fake.discoveryTimeoutReturnsOnCall[len(fake.discoveryTimeoutArgsForCall)]
-	fake.discoveryTimeoutArgsForCall = append(fake.discoveryTimeoutArgsForCall, struct {
-	}{})
+	fake.discoveryTimeoutArgsForCall = append(fake.discoveryTimeoutArgsForCall, struct{}{})
 	stub := fake.DiscoveryTimeoutStub
 	fakeReturns := fake.discoveryTimeoutReturns
 	fake.recordInvocation("DiscoveryTimeout", []interface{}{})
@@ -706,8 +681,7 @@ func (fake *ChannelConfig) DiscoveryTimeoutReturnsOnCall(i int, result1 time.Dur
 func (fake *ChannelConfig) FinalityEventQueueWorkers() int {
 	fake.finalityEventQueueWorkersMutex.Lock()
 	ret, specificReturn := fake.finalityEventQueueWorkersReturnsOnCall[len(fake.finalityEventQueueWorkersArgsForCall)]
-	fake.finalityEventQueueWorkersArgsForCall = append(fake.finalityEventQueueWorkersArgsForCall, struct {
-	}{})
+	fake.finalityEventQueueWorkersArgsForCall = append(fake.finalityEventQueueWorkersArgsForCall, struct{}{})
 	stub := fake.FinalityEventQueueWorkersStub
 	fakeReturns := fake.finalityEventQueueWorkersReturns
 	fake.recordInvocation("FinalityEventQueueWorkers", []interface{}{})
@@ -759,8 +733,7 @@ func (fake *ChannelConfig) FinalityEventQueueWorkersReturnsOnCall(i int, result1
 func (fake *ChannelConfig) FinalityForPartiesWaitTimeout() time.Duration {
 	fake.finalityForPartiesWaitTimeoutMutex.Lock()
 	ret, specificReturn := fake.finalityForPartiesWaitTimeoutReturnsOnCall[len(fake.finalityForPartiesWaitTimeoutArgsForCall)]
-	fake.finalityForPartiesWaitTimeoutArgsForCall = append(fake.finalityForPartiesWaitTimeoutArgsForCall, struct {
-	}{})
+	fake.finalityForPartiesWaitTimeoutArgsForCall = append(fake.finalityForPartiesWaitTimeoutArgsForCall, struct{}{})
 	stub := fake.FinalityForPartiesWaitTimeoutStub
 	fakeReturns := fake.finalityForPartiesWaitTimeoutReturns
 	fake.recordInvocation("FinalityForPartiesWaitTimeout", []interface{}{})
@@ -812,8 +785,7 @@ func (fake *ChannelConfig) FinalityForPartiesWaitTimeoutReturnsOnCall(i int, res
 func (fake *ChannelConfig) FinalityWaitTimeout() time.Duration {
 	fake.finalityWaitTimeoutMutex.Lock()
 	ret, specificReturn := fake.finalityWaitTimeoutReturnsOnCall[len(fake.finalityWaitTimeoutArgsForCall)]
-	fake.finalityWaitTimeoutArgsForCall = append(fake.finalityWaitTimeoutArgsForCall, struct {
-	}{})
+	fake.finalityWaitTimeoutArgsForCall = append(fake.finalityWaitTimeoutArgsForCall, struct{}{})
 	stub := fake.FinalityWaitTimeoutStub
 	fakeReturns := fake.finalityWaitTimeoutReturns
 	fake.recordInvocation("FinalityWaitTimeout", []interface{}{})
@@ -865,8 +837,7 @@ func (fake *ChannelConfig) FinalityWaitTimeoutReturnsOnCall(i int, result1 time.
 func (fake *ChannelConfig) GetNumRetries() uint {
 	fake.getNumRetriesMutex.Lock()
 	ret, specificReturn := fake.getNumRetriesReturnsOnCall[len(fake.getNumRetriesArgsForCall)]
-	fake.getNumRetriesArgsForCall = append(fake.getNumRetriesArgsForCall, struct {
-	}{})
+	fake.getNumRetriesArgsForCall = append(fake.getNumRetriesArgsForCall, struct{}{})
 	stub := fake.GetNumRetriesStub
 	fakeReturns := fake.getNumRetriesReturns
 	fake.recordInvocation("GetNumRetries", []interface{}{})
@@ -918,8 +889,7 @@ func (fake *ChannelConfig) GetNumRetriesReturnsOnCall(i int, result1 uint) {
 func (fake *ChannelConfig) GetRetrySleep() time.Duration {
 	fake.getRetrySleepMutex.Lock()
 	ret, specificReturn := fake.getRetrySleepReturnsOnCall[len(fake.getRetrySleepArgsForCall)]
-	fake.getRetrySleepArgsForCall = append(fake.getRetrySleepArgsForCall, struct {
-	}{})
+	fake.getRetrySleepArgsForCall = append(fake.getRetrySleepArgsForCall, struct{}{})
 	stub := fake.GetRetrySleepStub
 	fakeReturns := fake.getRetrySleepReturns
 	fake.recordInvocation("GetRetrySleep", []interface{}{})
@@ -971,8 +941,7 @@ func (fake *ChannelConfig) GetRetrySleepReturnsOnCall(i int, result1 time.Durati
 func (fake *ChannelConfig) ID() string {
 	fake.iDMutex.Lock()
 	ret, specificReturn := fake.iDReturnsOnCall[len(fake.iDArgsForCall)]
-	fake.iDArgsForCall = append(fake.iDArgsForCall, struct {
-	}{})
+	fake.iDArgsForCall = append(fake.iDArgsForCall, struct{}{})
 	stub := fake.IDStub
 	fakeReturns := fake.iDReturns
 	fake.recordInvocation("ID", []interface{}{})
@@ -1031,9 +1000,18 @@ func (fake *ChannelConfig) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ChannelConfig) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ChannelConfig) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

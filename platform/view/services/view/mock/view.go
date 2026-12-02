@@ -11,10 +11,8 @@ import (
 type View struct {
 	CallStub        func(viewa.Context) (any, error)
 	callMutex       sync.RWMutex
-	callArgsForCall []struct {
-		arg1 viewa.Context
-	}
-	callReturns struct {
+	callArgsForCall []ViewCallArgs
+	callReturns     struct {
 		result1 any
 		result2 error
 	}
@@ -23,15 +21,19 @@ type View struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ViewCallArgs holds the arguments of one call to Call.
+type ViewCallArgs struct {
+	Arg1 viewa.Context
 }
 
 func (fake *View) Call(arg1 viewa.Context) (any, error) {
 	fake.callMutex.Lock()
 	ret, specificReturn := fake.callReturnsOnCall[len(fake.callArgsForCall)]
-	fake.callArgsForCall = append(fake.callArgsForCall, struct {
-		arg1 viewa.Context
-	}{arg1})
+	fake.callArgsForCall = append(fake.callArgsForCall, ViewCallArgs{arg1})
 	stub := fake.CallStub
 	fakeReturns := fake.callReturns
 	fake.recordInvocation("Call", []interface{}{arg1})
@@ -61,7 +63,15 @@ func (fake *View) CallArgsForCall(i int) viewa.Context {
 	fake.callMutex.RLock()
 	defer fake.callMutex.RUnlock()
 	argsForCall := fake.callArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *View) CallArgs() []ViewCallArgs {
+	fake.callMutex.RLock()
+	defer fake.callMutex.RUnlock()
+	args := make([]ViewCallArgs, len(fake.callArgsForCall))
+	copy(args, fake.callArgsForCall)
+	return args
 }
 
 func (fake *View) CallReturns(result1 any, result2 error) {
@@ -100,9 +110,18 @@ func (fake *View) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *View) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *View) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

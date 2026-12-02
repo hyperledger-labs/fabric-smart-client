@@ -12,18 +12,11 @@ import (
 type Manager struct {
 	AddDeserializerStub        func(driver.Deserializer)
 	addDeserializerMutex       sync.RWMutex
-	addDeserializerArgsForCall []struct {
-		arg1 driver.Deserializer
-	}
-	AddMSPStub        func(string, string, string, drivera.GetIdentityFunc) error
-	addMSPMutex       sync.RWMutex
-	addMSPArgsForCall []struct {
-		arg1 string
-		arg2 string
-		arg3 string
-		arg4 drivera.GetIdentityFunc
-	}
-	addMSPReturns struct {
+	addDeserializerArgsForCall []ManagerAddDeserializerArgs
+	AddMSPStub                 func(string, string, string, drivera.GetIdentityFunc) error
+	addMSPMutex                sync.RWMutex
+	addMSPArgsForCall          []ManagerAddMSPArgs
+	addMSPReturns              struct {
 		result1 error
 	}
 	addMSPReturnsOnCall map[int]struct {
@@ -31,9 +24,8 @@ type Manager struct {
 	}
 	CacheSizeStub        func() int
 	cacheSizeMutex       sync.RWMutex
-	cacheSizeArgsForCall []struct {
-	}
-	cacheSizeReturns struct {
+	cacheSizeArgsForCall []struct{}
+	cacheSizeReturns     struct {
 		result1 int
 	}
 	cacheSizeReturnsOnCall map[int]struct {
@@ -41,9 +33,8 @@ type Manager struct {
 	}
 	ConfigStub        func() driver.Config
 	configMutex       sync.RWMutex
-	configArgsForCall []struct {
-	}
-	configReturns struct {
+	configArgsForCall []struct{}
+	configReturns     struct {
 		result1 driver.Config
 	}
 	configReturnsOnCall map[int]struct {
@@ -51,9 +42,8 @@ type Manager struct {
 	}
 	DefaultMSPStub        func() string
 	defaultMSPMutex       sync.RWMutex
-	defaultMSPArgsForCall []struct {
-	}
-	defaultMSPReturns struct {
+	defaultMSPArgsForCall []struct{}
+	defaultMSPReturns     struct {
 		result1 string
 	}
 	defaultMSPReturnsOnCall map[int]struct {
@@ -61,35 +51,49 @@ type Manager struct {
 	}
 	SetDefaultIdentityStub        func(string, view.Identity, driver.SigningIdentity)
 	setDefaultIdentityMutex       sync.RWMutex
-	setDefaultIdentityArgsForCall []struct {
-		arg1 string
-		arg2 view.Identity
-		arg3 driver.SigningIdentity
-	}
-	SignerServiceStub        func() driver.SignerService
-	signerServiceMutex       sync.RWMutex
-	signerServiceArgsForCall []struct {
-	}
-	signerServiceReturns struct {
+	setDefaultIdentityArgsForCall []ManagerSetDefaultIdentityArgs
+	SignerServiceStub             func() driver.SignerService
+	signerServiceMutex            sync.RWMutex
+	signerServiceArgsForCall      []struct{}
+	signerServiceReturns          struct {
 		result1 driver.SignerService
 	}
 	signerServiceReturnsOnCall map[int]struct {
 		result1 driver.SignerService
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ManagerAddDeserializerArgs holds the arguments of one call to AddDeserializer.
+type ManagerAddDeserializerArgs struct {
+	Arg1 driver.Deserializer
+}
+
+// ManagerAddMSPArgs holds the arguments of one call to AddMSP.
+type ManagerAddMSPArgs struct {
+	Arg1 string
+	Arg2 string
+	Arg3 string
+	Arg4 drivera.GetIdentityFunc
+}
+
+// ManagerSetDefaultIdentityArgs holds the arguments of one call to SetDefaultIdentity.
+type ManagerSetDefaultIdentityArgs struct {
+	Arg1 string
+	Arg2 view.Identity
+	Arg3 driver.SigningIdentity
 }
 
 func (fake *Manager) AddDeserializer(arg1 driver.Deserializer) {
 	fake.addDeserializerMutex.Lock()
-	fake.addDeserializerArgsForCall = append(fake.addDeserializerArgsForCall, struct {
-		arg1 driver.Deserializer
-	}{arg1})
+	fake.addDeserializerArgsForCall = append(fake.addDeserializerArgsForCall, ManagerAddDeserializerArgs{arg1})
 	stub := fake.AddDeserializerStub
 	fake.recordInvocation("AddDeserializer", []interface{}{arg1})
 	fake.addDeserializerMutex.Unlock()
 	if stub != nil {
-		fake.AddDeserializerStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -109,18 +113,21 @@ func (fake *Manager) AddDeserializerArgsForCall(i int) driver.Deserializer {
 	fake.addDeserializerMutex.RLock()
 	defer fake.addDeserializerMutex.RUnlock()
 	argsForCall := fake.addDeserializerArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Manager) AddDeserializerArgs() []ManagerAddDeserializerArgs {
+	fake.addDeserializerMutex.RLock()
+	defer fake.addDeserializerMutex.RUnlock()
+	args := make([]ManagerAddDeserializerArgs, len(fake.addDeserializerArgsForCall))
+	copy(args, fake.addDeserializerArgsForCall)
+	return args
 }
 
 func (fake *Manager) AddMSP(arg1 string, arg2 string, arg3 string, arg4 drivera.GetIdentityFunc) error {
 	fake.addMSPMutex.Lock()
 	ret, specificReturn := fake.addMSPReturnsOnCall[len(fake.addMSPArgsForCall)]
-	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, struct {
-		arg1 string
-		arg2 string
-		arg3 string
-		arg4 drivera.GetIdentityFunc
-	}{arg1, arg2, arg3, arg4})
+	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, ManagerAddMSPArgs{arg1, arg2, arg3, arg4})
 	stub := fake.AddMSPStub
 	fakeReturns := fake.addMSPReturns
 	fake.recordInvocation("AddMSP", []interface{}{arg1, arg2, arg3, arg4})
@@ -150,7 +157,15 @@ func (fake *Manager) AddMSPArgsForCall(i int) (string, string, string, drivera.G
 	fake.addMSPMutex.RLock()
 	defer fake.addMSPMutex.RUnlock()
 	argsForCall := fake.addMSPArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+}
+
+func (fake *Manager) AddMSPArgs() []ManagerAddMSPArgs {
+	fake.addMSPMutex.RLock()
+	defer fake.addMSPMutex.RUnlock()
+	args := make([]ManagerAddMSPArgs, len(fake.addMSPArgsForCall))
+	copy(args, fake.addMSPArgsForCall)
+	return args
 }
 
 func (fake *Manager) AddMSPReturns(result1 error) {
@@ -179,8 +194,7 @@ func (fake *Manager) AddMSPReturnsOnCall(i int, result1 error) {
 func (fake *Manager) CacheSize() int {
 	fake.cacheSizeMutex.Lock()
 	ret, specificReturn := fake.cacheSizeReturnsOnCall[len(fake.cacheSizeArgsForCall)]
-	fake.cacheSizeArgsForCall = append(fake.cacheSizeArgsForCall, struct {
-	}{})
+	fake.cacheSizeArgsForCall = append(fake.cacheSizeArgsForCall, struct{}{})
 	stub := fake.CacheSizeStub
 	fakeReturns := fake.cacheSizeReturns
 	fake.recordInvocation("CacheSize", []interface{}{})
@@ -232,8 +246,7 @@ func (fake *Manager) CacheSizeReturnsOnCall(i int, result1 int) {
 func (fake *Manager) Config() driver.Config {
 	fake.configMutex.Lock()
 	ret, specificReturn := fake.configReturnsOnCall[len(fake.configArgsForCall)]
-	fake.configArgsForCall = append(fake.configArgsForCall, struct {
-	}{})
+	fake.configArgsForCall = append(fake.configArgsForCall, struct{}{})
 	stub := fake.ConfigStub
 	fakeReturns := fake.configReturns
 	fake.recordInvocation("Config", []interface{}{})
@@ -285,8 +298,7 @@ func (fake *Manager) ConfigReturnsOnCall(i int, result1 driver.Config) {
 func (fake *Manager) DefaultMSP() string {
 	fake.defaultMSPMutex.Lock()
 	ret, specificReturn := fake.defaultMSPReturnsOnCall[len(fake.defaultMSPArgsForCall)]
-	fake.defaultMSPArgsForCall = append(fake.defaultMSPArgsForCall, struct {
-	}{})
+	fake.defaultMSPArgsForCall = append(fake.defaultMSPArgsForCall, struct{}{})
 	stub := fake.DefaultMSPStub
 	fakeReturns := fake.defaultMSPReturns
 	fake.recordInvocation("DefaultMSP", []interface{}{})
@@ -336,17 +348,18 @@ func (fake *Manager) DefaultMSPReturnsOnCall(i int, result1 string) {
 }
 
 func (fake *Manager) SetDefaultIdentity(arg1 string, arg2 view.Identity, arg3 driver.SigningIdentity) {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.setDefaultIdentityMutex.Lock()
-	fake.setDefaultIdentityArgsForCall = append(fake.setDefaultIdentityArgsForCall, struct {
-		arg1 string
-		arg2 view.Identity
-		arg3 driver.SigningIdentity
-	}{arg1, arg2, arg3})
+	fake.setDefaultIdentityArgsForCall = append(fake.setDefaultIdentityArgsForCall, ManagerSetDefaultIdentityArgs{arg1, arg2Copy, arg3})
 	stub := fake.SetDefaultIdentityStub
-	fake.recordInvocation("SetDefaultIdentity", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("SetDefaultIdentity", []interface{}{arg1, arg2Copy, arg3})
 	fake.setDefaultIdentityMutex.Unlock()
 	if stub != nil {
-		fake.SetDefaultIdentityStub(arg1, arg2, arg3)
+		stub(arg1, arg2, arg3)
 	}
 }
 
@@ -366,14 +379,21 @@ func (fake *Manager) SetDefaultIdentityArgsForCall(i int) (string, view.Identity
 	fake.setDefaultIdentityMutex.RLock()
 	defer fake.setDefaultIdentityMutex.RUnlock()
 	argsForCall := fake.setDefaultIdentityArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *Manager) SetDefaultIdentityArgs() []ManagerSetDefaultIdentityArgs {
+	fake.setDefaultIdentityMutex.RLock()
+	defer fake.setDefaultIdentityMutex.RUnlock()
+	args := make([]ManagerSetDefaultIdentityArgs, len(fake.setDefaultIdentityArgsForCall))
+	copy(args, fake.setDefaultIdentityArgsForCall)
+	return args
 }
 
 func (fake *Manager) SignerService() driver.SignerService {
 	fake.signerServiceMutex.Lock()
 	ret, specificReturn := fake.signerServiceReturnsOnCall[len(fake.signerServiceArgsForCall)]
-	fake.signerServiceArgsForCall = append(fake.signerServiceArgsForCall, struct {
-	}{})
+	fake.signerServiceArgsForCall = append(fake.signerServiceArgsForCall, struct{}{})
 	stub := fake.SignerServiceStub
 	fakeReturns := fake.signerServiceReturns
 	fake.recordInvocation("SignerService", []interface{}{})
@@ -432,9 +452,18 @@ func (fake *Manager) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Manager) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Manager) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -13,11 +13,8 @@ import (
 type EndpointService struct {
 	GetIdentityStub        func(string, []byte) (viewa.Identity, error)
 	getIdentityMutex       sync.RWMutex
-	getIdentityArgsForCall []struct {
-		arg1 string
-		arg2 []byte
-	}
-	getIdentityReturns struct {
+	getIdentityArgsForCall []EndpointServiceGetIdentityArgs
+	getIdentityReturns     struct {
 		result1 viewa.Identity
 		result2 error
 	}
@@ -27,11 +24,8 @@ type EndpointService struct {
 	}
 	ResolverStub        func(context.Context, viewa.Identity) (*endpoint.Resolver, []byte, error)
 	resolverMutex       sync.RWMutex
-	resolverArgsForCall []struct {
-		arg1 context.Context
-		arg2 viewa.Identity
-	}
-	resolverReturns struct {
+	resolverArgsForCall []EndpointServiceResolverArgs
+	resolverReturns     struct {
 		result1 *endpoint.Resolver
 		result2 []byte
 		result3 error
@@ -42,7 +36,20 @@ type EndpointService struct {
 		result3 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// EndpointServiceGetIdentityArgs holds the arguments of one call to GetIdentity.
+type EndpointServiceGetIdentityArgs struct {
+	Arg1 string
+	Arg2 []byte
+}
+
+// EndpointServiceResolverArgs holds the arguments of one call to Resolver.
+type EndpointServiceResolverArgs struct {
+	Arg1 context.Context
+	Arg2 viewa.Identity
 }
 
 func (fake *EndpointService) GetIdentity(arg1 string, arg2 []byte) (viewa.Identity, error) {
@@ -53,10 +60,7 @@ func (fake *EndpointService) GetIdentity(arg1 string, arg2 []byte) (viewa.Identi
 	}
 	fake.getIdentityMutex.Lock()
 	ret, specificReturn := fake.getIdentityReturnsOnCall[len(fake.getIdentityArgsForCall)]
-	fake.getIdentityArgsForCall = append(fake.getIdentityArgsForCall, struct {
-		arg1 string
-		arg2 []byte
-	}{arg1, arg2Copy})
+	fake.getIdentityArgsForCall = append(fake.getIdentityArgsForCall, EndpointServiceGetIdentityArgs{arg1, arg2Copy})
 	stub := fake.GetIdentityStub
 	fakeReturns := fake.getIdentityReturns
 	fake.recordInvocation("GetIdentity", []interface{}{arg1, arg2Copy})
@@ -86,7 +90,15 @@ func (fake *EndpointService) GetIdentityArgsForCall(i int) (string, []byte) {
 	fake.getIdentityMutex.RLock()
 	defer fake.getIdentityMutex.RUnlock()
 	argsForCall := fake.getIdentityArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EndpointService) GetIdentityArgs() []EndpointServiceGetIdentityArgs {
+	fake.getIdentityMutex.RLock()
+	defer fake.getIdentityMutex.RUnlock()
+	args := make([]EndpointServiceGetIdentityArgs, len(fake.getIdentityArgsForCall))
+	copy(args, fake.getIdentityArgsForCall)
+	return args
 }
 
 func (fake *EndpointService) GetIdentityReturns(result1 viewa.Identity, result2 error) {
@@ -116,15 +128,17 @@ func (fake *EndpointService) GetIdentityReturnsOnCall(i int, result1 viewa.Ident
 }
 
 func (fake *EndpointService) Resolver(arg1 context.Context, arg2 viewa.Identity) (*endpoint.Resolver, []byte, error) {
+	var arg2Copy viewa.Identity
+	if arg2 != nil {
+		arg2Copy = make(viewa.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.resolverMutex.Lock()
 	ret, specificReturn := fake.resolverReturnsOnCall[len(fake.resolverArgsForCall)]
-	fake.resolverArgsForCall = append(fake.resolverArgsForCall, struct {
-		arg1 context.Context
-		arg2 viewa.Identity
-	}{arg1, arg2})
+	fake.resolverArgsForCall = append(fake.resolverArgsForCall, EndpointServiceResolverArgs{arg1, arg2Copy})
 	stub := fake.ResolverStub
 	fakeReturns := fake.resolverReturns
-	fake.recordInvocation("Resolver", []interface{}{arg1, arg2})
+	fake.recordInvocation("Resolver", []interface{}{arg1, arg2Copy})
 	fake.resolverMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -151,7 +165,15 @@ func (fake *EndpointService) ResolverArgsForCall(i int) (context.Context, viewa.
 	fake.resolverMutex.RLock()
 	defer fake.resolverMutex.RUnlock()
 	argsForCall := fake.resolverArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EndpointService) ResolverArgs() []EndpointServiceResolverArgs {
+	fake.resolverMutex.RLock()
+	defer fake.resolverMutex.RUnlock()
+	args := make([]EndpointServiceResolverArgs, len(fake.resolverArgsForCall))
+	copy(args, fake.resolverArgsForCall)
+	return args
 }
 
 func (fake *EndpointService) ResolverReturns(result1 *endpoint.Resolver, result2 []byte, result3 error) {
@@ -193,9 +215,18 @@ func (fake *EndpointService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *EndpointService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *EndpointService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

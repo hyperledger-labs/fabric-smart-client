@@ -10,25 +10,27 @@ import (
 type SQLErrorWrapper struct {
 	WrapErrorStub        func(error) error
 	wrapErrorMutex       sync.RWMutex
-	wrapErrorArgsForCall []struct {
-		arg1 error
-	}
-	wrapErrorReturns struct {
+	wrapErrorArgsForCall []SQLErrorWrapperWrapErrorArgs
+	wrapErrorReturns     struct {
 		result1 error
 	}
 	wrapErrorReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// SQLErrorWrapperWrapErrorArgs holds the arguments of one call to WrapError.
+type SQLErrorWrapperWrapErrorArgs struct {
+	Arg1 error
 }
 
 func (fake *SQLErrorWrapper) WrapError(arg1 error) error {
 	fake.wrapErrorMutex.Lock()
 	ret, specificReturn := fake.wrapErrorReturnsOnCall[len(fake.wrapErrorArgsForCall)]
-	fake.wrapErrorArgsForCall = append(fake.wrapErrorArgsForCall, struct {
-		arg1 error
-	}{arg1})
+	fake.wrapErrorArgsForCall = append(fake.wrapErrorArgsForCall, SQLErrorWrapperWrapErrorArgs{arg1})
 	stub := fake.WrapErrorStub
 	fakeReturns := fake.wrapErrorReturns
 	fake.recordInvocation("WrapError", []interface{}{arg1})
@@ -58,7 +60,15 @@ func (fake *SQLErrorWrapper) WrapErrorArgsForCall(i int) error {
 	fake.wrapErrorMutex.RLock()
 	defer fake.wrapErrorMutex.RUnlock()
 	argsForCall := fake.wrapErrorArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *SQLErrorWrapper) WrapErrorArgs() []SQLErrorWrapperWrapErrorArgs {
+	fake.wrapErrorMutex.RLock()
+	defer fake.wrapErrorMutex.RUnlock()
+	args := make([]SQLErrorWrapperWrapErrorArgs, len(fake.wrapErrorArgsForCall))
+	copy(args, fake.wrapErrorArgsForCall)
+	return args
 }
 
 func (fake *SQLErrorWrapper) WrapErrorReturns(result1 error) {
@@ -94,9 +104,18 @@ func (fake *SQLErrorWrapper) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SQLErrorWrapper) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SQLErrorWrapper) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}
