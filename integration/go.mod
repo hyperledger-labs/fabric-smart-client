@@ -9,7 +9,7 @@ replace (
 )
 
 require (
-	github.com/IBM/idemix v0.3.1
+	github.com/IBM/idemix v0.4.0
 	github.com/containerd/errdefs v1.0.0
 	github.com/hyperledger-labs/fabric-smart-client v0.0.0-00010101000000-000000000000
 	github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/cc/query v0.0.0-00010101000000-000000000000
@@ -45,7 +45,7 @@ require (
 require (
 	filippo.io/bigmod v0.1.1-0.20260103110540-f8a47775ebe5 // indirect
 	filippo.io/keygen v1.0.0 // indirect
-	github.com/IBM/mathlib v0.3.2 // indirect
+	github.com/IBM/mathlib v0.4.0 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/XSAM/otelsql v0.44.0 // indirect
