@@ -107,10 +107,10 @@ buf-breaking: ## Check that the FSC protos (buf.yaml) only add to what $(BUF_AGA
 	buf breaking --against '.git#tag=$(or $(BUF_AGAINST),$(error no v* tag reachable; git fetch --tags or set BUF_AGAINST))' --against-config buf.yaml
 
 .PHONY: generate-mocks
-generate-mocks: ## Delete all counterfeiter mock folders and regenerate via go generate ./...
+generate-mocks: ## Delete all counterfeiter mock folders and regenerate them with go generate in every module
 	@./scripts/find-mocks.sh > /dev/null
 	@./scripts/find-mocks.sh --delete
-	go generate ./...
+	@./scripts/gomate.sh generate
 
 #########################
 # Container images

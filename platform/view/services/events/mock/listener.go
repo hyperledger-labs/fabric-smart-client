@@ -10,23 +10,25 @@ import (
 type Listener struct {
 	OnReceiveStub        func(events.Event)
 	onReceiveMutex       sync.RWMutex
-	onReceiveArgsForCall []struct {
-		arg1 events.Event
-	}
-	invocations      map[string][][]interface{}
-	invocationsMutex sync.RWMutex
+	onReceiveArgsForCall []ListenerOnReceiveArgs
+	invocations          map[string][][]interface{}
+	callOrder            []string
+	invocationsMutex     sync.RWMutex
+}
+
+// ListenerOnReceiveArgs holds the arguments of one call to OnReceive.
+type ListenerOnReceiveArgs struct {
+	Arg1 events.Event
 }
 
 func (fake *Listener) OnReceive(arg1 events.Event) {
 	fake.onReceiveMutex.Lock()
-	fake.onReceiveArgsForCall = append(fake.onReceiveArgsForCall, struct {
-		arg1 events.Event
-	}{arg1})
+	fake.onReceiveArgsForCall = append(fake.onReceiveArgsForCall, ListenerOnReceiveArgs{arg1})
 	stub := fake.OnReceiveStub
 	fake.recordInvocation("OnReceive", []interface{}{arg1})
 	fake.onReceiveMutex.Unlock()
 	if stub != nil {
-		fake.OnReceiveStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -46,7 +48,15 @@ func (fake *Listener) OnReceiveArgsForCall(i int) events.Event {
 	fake.onReceiveMutex.RLock()
 	defer fake.onReceiveMutex.RUnlock()
 	argsForCall := fake.onReceiveArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Listener) OnReceiveArgs() []ListenerOnReceiveArgs {
+	fake.onReceiveMutex.RLock()
+	defer fake.onReceiveMutex.RUnlock()
+	args := make([]ListenerOnReceiveArgs, len(fake.onReceiveArgsForCall))
+	copy(args, fake.onReceiveArgsForCall)
+	return args
 }
 
 func (fake *Listener) Invocations() map[string][][]interface{} {
@@ -59,9 +69,18 @@ func (fake *Listener) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Listener) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Listener) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

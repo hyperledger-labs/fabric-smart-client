@@ -39,7 +39,7 @@ import (
 //go:generate counterfeiter -o mock/services.go -fake-name Services github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/chaincode.Services
 //go:generate counterfeiter -o mock/broadcaster.go -fake-name Broadcaster github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/chaincode.Broadcaster
 //go:generate counterfeiter -o mock/msp_provider.go -fake-name MSPProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/chaincode.MSPProvider
-//go:generate counterfeiter -o mock/discovery_client.go -fake-name DiscoveryClient github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/discovery.DiscoveryClient
+//go:generate counterfeiter -o mock/discovery_client.go -fake-name DiscoveryClient github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/services.DiscoveryClient
 //go:generate counterfeiter -o mock/channel_response.go -fake-name ChannelResponse github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/discovery.ChannelResponse
 //go:generate counterfeiter -o mock/endorser_client.go -fake-name EndorserClient github.com/hyperledger/fabric-protos-go-apiv2/peer.EndorserClient
 //go:generate counterfeiter -o mock/peer_client.go -fake-name PeerClient github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/services.PeerClient

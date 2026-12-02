@@ -10,9 +10,8 @@ import (
 type Proposal struct {
 	HeaderStub        func() []byte
 	headerMutex       sync.RWMutex
-	headerArgsForCall []struct {
-	}
-	headerReturns struct {
+	headerArgsForCall []struct{}
+	headerReturns     struct {
 		result1 []byte
 	}
 	headerReturnsOnCall map[int]struct {
@@ -20,23 +19,22 @@ type Proposal struct {
 	}
 	PayloadStub        func() []byte
 	payloadMutex       sync.RWMutex
-	payloadArgsForCall []struct {
-	}
-	payloadReturns struct {
+	payloadArgsForCall []struct{}
+	payloadReturns     struct {
 		result1 []byte
 	}
 	payloadReturnsOnCall map[int]struct {
 		result1 []byte
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
 func (fake *Proposal) Header() []byte {
 	fake.headerMutex.Lock()
 	ret, specificReturn := fake.headerReturnsOnCall[len(fake.headerArgsForCall)]
-	fake.headerArgsForCall = append(fake.headerArgsForCall, struct {
-	}{})
+	fake.headerArgsForCall = append(fake.headerArgsForCall, struct{}{})
 	stub := fake.HeaderStub
 	fakeReturns := fake.headerReturns
 	fake.recordInvocation("Header", []interface{}{})
@@ -88,8 +86,7 @@ func (fake *Proposal) HeaderReturnsOnCall(i int, result1 []byte) {
 func (fake *Proposal) Payload() []byte {
 	fake.payloadMutex.Lock()
 	ret, specificReturn := fake.payloadReturnsOnCall[len(fake.payloadArgsForCall)]
-	fake.payloadArgsForCall = append(fake.payloadArgsForCall, struct {
-	}{})
+	fake.payloadArgsForCall = append(fake.payloadArgsForCall, struct{}{})
 	stub := fake.PayloadStub
 	fakeReturns := fake.payloadReturns
 	fake.recordInvocation("Payload", []interface{}{})
@@ -148,9 +145,18 @@ func (fake *Proposal) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Proposal) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Proposal) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

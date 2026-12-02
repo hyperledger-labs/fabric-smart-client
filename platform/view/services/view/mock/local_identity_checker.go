@@ -12,30 +12,36 @@ import (
 type LocalIdentityChecker struct {
 	IsMeStub        func(context.Context, viewa.Identity) bool
 	isMeMutex       sync.RWMutex
-	isMeArgsForCall []struct {
-		arg1 context.Context
-		arg2 viewa.Identity
-	}
-	isMeReturns struct {
+	isMeArgsForCall []LocalIdentityCheckerIsMeArgs
+	isMeReturns     struct {
 		result1 bool
 	}
 	isMeReturnsOnCall map[int]struct {
 		result1 bool
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// LocalIdentityCheckerIsMeArgs holds the arguments of one call to IsMe.
+type LocalIdentityCheckerIsMeArgs struct {
+	Arg1 context.Context
+	Arg2 viewa.Identity
+}
+
 func (fake *LocalIdentityChecker) IsMe(arg1 context.Context, arg2 viewa.Identity) bool {
+	var arg2Copy viewa.Identity
+	if arg2 != nil {
+		arg2Copy = make(viewa.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.isMeMutex.Lock()
 	ret, specificReturn := fake.isMeReturnsOnCall[len(fake.isMeArgsForCall)]
-	fake.isMeArgsForCall = append(fake.isMeArgsForCall, struct {
-		arg1 context.Context
-		arg2 viewa.Identity
-	}{arg1, arg2})
+	fake.isMeArgsForCall = append(fake.isMeArgsForCall, LocalIdentityCheckerIsMeArgs{arg1, arg2Copy})
 	stub := fake.IsMeStub
 	fakeReturns := fake.isMeReturns
-	fake.recordInvocation("IsMe", []interface{}{arg1, arg2})
+	fake.recordInvocation("IsMe", []interface{}{arg1, arg2Copy})
 	fake.isMeMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -62,7 +68,15 @@ func (fake *LocalIdentityChecker) IsMeArgsForCall(i int) (context.Context, viewa
 	fake.isMeMutex.RLock()
 	defer fake.isMeMutex.RUnlock()
 	argsForCall := fake.isMeArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *LocalIdentityChecker) IsMeArgs() []LocalIdentityCheckerIsMeArgs {
+	fake.isMeMutex.RLock()
+	defer fake.isMeMutex.RUnlock()
+	args := make([]LocalIdentityCheckerIsMeArgs, len(fake.isMeArgsForCall))
+	copy(args, fake.isMeArgsForCall)
+	return args
 }
 
 func (fake *LocalIdentityChecker) IsMeReturns(result1 bool) {
@@ -98,9 +112,18 @@ func (fake *LocalIdentityChecker) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *LocalIdentityChecker) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *LocalIdentityChecker) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

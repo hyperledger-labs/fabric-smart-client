@@ -12,12 +12,8 @@ import (
 type RWSetInspector struct {
 	InspectRWSetStub        func(context.Context, []byte, ...drivera.Namespace) (driver.RWSet, error)
 	inspectRWSetMutex       sync.RWMutex
-	inspectRWSetArgsForCall []struct {
-		arg1 context.Context
-		arg2 []byte
-		arg3 []drivera.Namespace
-	}
-	inspectRWSetReturns struct {
+	inspectRWSetArgsForCall []RWSetInspectorInspectRWSetArgs
+	inspectRWSetReturns     struct {
 		result1 driver.RWSet
 		result2 error
 	}
@@ -27,12 +23,8 @@ type RWSetInspector struct {
 	}
 	NewRWSetFromBytesStub        func(context.Context, drivera.TxID, []byte) (driver.RWSet, error)
 	newRWSetFromBytesMutex       sync.RWMutex
-	newRWSetFromBytesArgsForCall []struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-		arg3 []byte
-	}
-	newRWSetFromBytesReturns struct {
+	newRWSetFromBytesArgsForCall []RWSetInspectorNewRWSetFromBytesArgs
+	newRWSetFromBytesReturns     struct {
 		result1 driver.RWSet
 		result2 error
 	}
@@ -41,7 +33,22 @@ type RWSetInspector struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// RWSetInspectorInspectRWSetArgs holds the arguments of one call to InspectRWSet.
+type RWSetInspectorInspectRWSetArgs struct {
+	Arg1 context.Context
+	Arg2 []byte
+	Arg3 []drivera.Namespace
+}
+
+// RWSetInspectorNewRWSetFromBytesArgs holds the arguments of one call to NewRWSetFromBytes.
+type RWSetInspectorNewRWSetFromBytesArgs struct {
+	Arg1 context.Context
+	Arg2 drivera.TxID
+	Arg3 []byte
 }
 
 func (fake *RWSetInspector) InspectRWSet(arg1 context.Context, arg2 []byte, arg3 ...drivera.Namespace) (driver.RWSet, error) {
@@ -50,16 +57,17 @@ func (fake *RWSetInspector) InspectRWSet(arg1 context.Context, arg2 []byte, arg3
 		arg2Copy = make([]byte, len(arg2))
 		copy(arg2Copy, arg2)
 	}
+	var arg3Copy []drivera.Namespace
+	if arg3 != nil {
+		arg3Copy = make([]drivera.Namespace, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.inspectRWSetMutex.Lock()
 	ret, specificReturn := fake.inspectRWSetReturnsOnCall[len(fake.inspectRWSetArgsForCall)]
-	fake.inspectRWSetArgsForCall = append(fake.inspectRWSetArgsForCall, struct {
-		arg1 context.Context
-		arg2 []byte
-		arg3 []drivera.Namespace
-	}{arg1, arg2Copy, arg3})
+	fake.inspectRWSetArgsForCall = append(fake.inspectRWSetArgsForCall, RWSetInspectorInspectRWSetArgs{arg1, arg2Copy, arg3Copy})
 	stub := fake.InspectRWSetStub
 	fakeReturns := fake.inspectRWSetReturns
-	fake.recordInvocation("InspectRWSet", []interface{}{arg1, arg2Copy, arg3})
+	fake.recordInvocation("InspectRWSet", []interface{}{arg1, arg2Copy, arg3Copy})
 	fake.inspectRWSetMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -86,7 +94,15 @@ func (fake *RWSetInspector) InspectRWSetArgsForCall(i int) (context.Context, []b
 	fake.inspectRWSetMutex.RLock()
 	defer fake.inspectRWSetMutex.RUnlock()
 	argsForCall := fake.inspectRWSetArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSetInspector) InspectRWSetArgs() []RWSetInspectorInspectRWSetArgs {
+	fake.inspectRWSetMutex.RLock()
+	defer fake.inspectRWSetMutex.RUnlock()
+	args := make([]RWSetInspectorInspectRWSetArgs, len(fake.inspectRWSetArgsForCall))
+	copy(args, fake.inspectRWSetArgsForCall)
+	return args
 }
 
 func (fake *RWSetInspector) InspectRWSetReturns(result1 driver.RWSet, result2 error) {
@@ -123,11 +139,7 @@ func (fake *RWSetInspector) NewRWSetFromBytes(arg1 context.Context, arg2 drivera
 	}
 	fake.newRWSetFromBytesMutex.Lock()
 	ret, specificReturn := fake.newRWSetFromBytesReturnsOnCall[len(fake.newRWSetFromBytesArgsForCall)]
-	fake.newRWSetFromBytesArgsForCall = append(fake.newRWSetFromBytesArgsForCall, struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.newRWSetFromBytesArgsForCall = append(fake.newRWSetFromBytesArgsForCall, RWSetInspectorNewRWSetFromBytesArgs{arg1, arg2, arg3Copy})
 	stub := fake.NewRWSetFromBytesStub
 	fakeReturns := fake.newRWSetFromBytesReturns
 	fake.recordInvocation("NewRWSetFromBytes", []interface{}{arg1, arg2, arg3Copy})
@@ -157,7 +169,15 @@ func (fake *RWSetInspector) NewRWSetFromBytesArgsForCall(i int) (context.Context
 	fake.newRWSetFromBytesMutex.RLock()
 	defer fake.newRWSetFromBytesMutex.RUnlock()
 	argsForCall := fake.newRWSetFromBytesArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSetInspector) NewRWSetFromBytesArgs() []RWSetInspectorNewRWSetFromBytesArgs {
+	fake.newRWSetFromBytesMutex.RLock()
+	defer fake.newRWSetFromBytesMutex.RUnlock()
+	args := make([]RWSetInspectorNewRWSetFromBytesArgs, len(fake.newRWSetFromBytesArgsForCall))
+	copy(args, fake.newRWSetFromBytesArgsForCall)
+	return args
 }
 
 func (fake *RWSetInspector) NewRWSetFromBytesReturns(result1 driver.RWSet, result2 error) {
@@ -196,9 +216,18 @@ func (fake *RWSetInspector) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *RWSetInspector) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *RWSetInspector) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

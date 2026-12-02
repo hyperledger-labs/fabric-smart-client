@@ -4,25 +4,29 @@ package mock
 import (
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel/config"
 )
 
 type OrderingService struct {
 	ConfigureStub        func(string, []*grpc.ConnectionConfig) error
 	configureMutex       sync.RWMutex
-	configureArgsForCall []struct {
-		arg1 string
-		arg2 []*grpc.ConnectionConfig
-	}
-	configureReturns struct {
+	configureArgsForCall []OrderingServiceConfigureArgs
+	configureReturns     struct {
 		result1 error
 	}
 	configureReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// OrderingServiceConfigureArgs holds the arguments of one call to Configure.
+type OrderingServiceConfigureArgs struct {
+	Arg1 string
+	Arg2 []*grpc.ConnectionConfig
 }
 
 func (fake *OrderingService) Configure(arg1 string, arg2 []*grpc.ConnectionConfig) error {
@@ -33,10 +37,7 @@ func (fake *OrderingService) Configure(arg1 string, arg2 []*grpc.ConnectionConfi
 	}
 	fake.configureMutex.Lock()
 	ret, specificReturn := fake.configureReturnsOnCall[len(fake.configureArgsForCall)]
-	fake.configureArgsForCall = append(fake.configureArgsForCall, struct {
-		arg1 string
-		arg2 []*grpc.ConnectionConfig
-	}{arg1, arg2Copy})
+	fake.configureArgsForCall = append(fake.configureArgsForCall, OrderingServiceConfigureArgs{arg1, arg2Copy})
 	stub := fake.ConfigureStub
 	fakeReturns := fake.configureReturns
 	fake.recordInvocation("Configure", []interface{}{arg1, arg2Copy})
@@ -66,7 +67,15 @@ func (fake *OrderingService) ConfigureArgsForCall(i int) (string, []*grpc.Connec
 	fake.configureMutex.RLock()
 	defer fake.configureMutex.RUnlock()
 	argsForCall := fake.configureArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *OrderingService) ConfigureArgs() []OrderingServiceConfigureArgs {
+	fake.configureMutex.RLock()
+	defer fake.configureMutex.RUnlock()
+	args := make([]OrderingServiceConfigureArgs, len(fake.configureArgsForCall))
+	copy(args, fake.configureArgsForCall)
+	return args
 }
 
 func (fake *OrderingService) ConfigureReturns(result1 error) {
@@ -102,9 +111,18 @@ func (fake *OrderingService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *OrderingService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *OrderingService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

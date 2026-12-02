@@ -10,9 +10,8 @@ import (
 type Envelope struct {
 	BytesStub        func() ([]byte, error)
 	bytesMutex       sync.RWMutex
-	bytesArgsForCall []struct {
-	}
-	bytesReturns struct {
+	bytesArgsForCall []struct{}
+	bytesReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -22,9 +21,8 @@ type Envelope struct {
 	}
 	CreatorStub        func() []byte
 	creatorMutex       sync.RWMutex
-	creatorArgsForCall []struct {
-	}
-	creatorReturns struct {
+	creatorArgsForCall []struct{}
+	creatorReturns     struct {
 		result1 []byte
 	}
 	creatorReturnsOnCall map[int]struct {
@@ -32,10 +30,8 @@ type Envelope struct {
 	}
 	FromBytesStub        func([]byte) error
 	fromBytesMutex       sync.RWMutex
-	fromBytesArgsForCall []struct {
-		arg1 []byte
-	}
-	fromBytesReturns struct {
+	fromBytesArgsForCall []EnvelopeFromBytesArgs
+	fromBytesReturns     struct {
 		result1 error
 	}
 	fromBytesReturnsOnCall map[int]struct {
@@ -43,9 +39,8 @@ type Envelope struct {
 	}
 	NonceStub        func() []byte
 	nonceMutex       sync.RWMutex
-	nonceArgsForCall []struct {
-	}
-	nonceReturns struct {
+	nonceArgsForCall []struct{}
+	nonceReturns     struct {
 		result1 []byte
 	}
 	nonceReturnsOnCall map[int]struct {
@@ -53,9 +48,8 @@ type Envelope struct {
 	}
 	ResultsStub        func() []byte
 	resultsMutex       sync.RWMutex
-	resultsArgsForCall []struct {
-	}
-	resultsReturns struct {
+	resultsArgsForCall []struct{}
+	resultsReturns     struct {
 		result1 []byte
 	}
 	resultsReturnsOnCall map[int]struct {
@@ -63,9 +57,8 @@ type Envelope struct {
 	}
 	StringStub        func() string
 	stringMutex       sync.RWMutex
-	stringArgsForCall []struct {
-	}
-	stringReturns struct {
+	stringArgsForCall []struct{}
+	stringReturns     struct {
 		result1 string
 	}
 	stringReturnsOnCall map[int]struct {
@@ -73,23 +66,27 @@ type Envelope struct {
 	}
 	TxIDStub        func() string
 	txIDMutex       sync.RWMutex
-	txIDArgsForCall []struct {
-	}
-	txIDReturns struct {
+	txIDArgsForCall []struct{}
+	txIDReturns     struct {
 		result1 string
 	}
 	txIDReturnsOnCall map[int]struct {
 		result1 string
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// EnvelopeFromBytesArgs holds the arguments of one call to FromBytes.
+type EnvelopeFromBytesArgs struct {
+	Arg1 []byte
 }
 
 func (fake *Envelope) Bytes() ([]byte, error) {
 	fake.bytesMutex.Lock()
 	ret, specificReturn := fake.bytesReturnsOnCall[len(fake.bytesArgsForCall)]
-	fake.bytesArgsForCall = append(fake.bytesArgsForCall, struct {
-	}{})
+	fake.bytesArgsForCall = append(fake.bytesArgsForCall, struct{}{})
 	stub := fake.BytesStub
 	fakeReturns := fake.bytesReturns
 	fake.recordInvocation("Bytes", []interface{}{})
@@ -144,8 +141,7 @@ func (fake *Envelope) BytesReturnsOnCall(i int, result1 []byte, result2 error) {
 func (fake *Envelope) Creator() []byte {
 	fake.creatorMutex.Lock()
 	ret, specificReturn := fake.creatorReturnsOnCall[len(fake.creatorArgsForCall)]
-	fake.creatorArgsForCall = append(fake.creatorArgsForCall, struct {
-	}{})
+	fake.creatorArgsForCall = append(fake.creatorArgsForCall, struct{}{})
 	stub := fake.CreatorStub
 	fakeReturns := fake.creatorReturns
 	fake.recordInvocation("Creator", []interface{}{})
@@ -202,9 +198,7 @@ func (fake *Envelope) FromBytes(arg1 []byte) error {
 	}
 	fake.fromBytesMutex.Lock()
 	ret, specificReturn := fake.fromBytesReturnsOnCall[len(fake.fromBytesArgsForCall)]
-	fake.fromBytesArgsForCall = append(fake.fromBytesArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.fromBytesArgsForCall = append(fake.fromBytesArgsForCall, EnvelopeFromBytesArgs{arg1Copy})
 	stub := fake.FromBytesStub
 	fakeReturns := fake.fromBytesReturns
 	fake.recordInvocation("FromBytes", []interface{}{arg1Copy})
@@ -234,7 +228,15 @@ func (fake *Envelope) FromBytesArgsForCall(i int) []byte {
 	fake.fromBytesMutex.RLock()
 	defer fake.fromBytesMutex.RUnlock()
 	argsForCall := fake.fromBytesArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Envelope) FromBytesArgs() []EnvelopeFromBytesArgs {
+	fake.fromBytesMutex.RLock()
+	defer fake.fromBytesMutex.RUnlock()
+	args := make([]EnvelopeFromBytesArgs, len(fake.fromBytesArgsForCall))
+	copy(args, fake.fromBytesArgsForCall)
+	return args
 }
 
 func (fake *Envelope) FromBytesReturns(result1 error) {
@@ -263,8 +265,7 @@ func (fake *Envelope) FromBytesReturnsOnCall(i int, result1 error) {
 func (fake *Envelope) Nonce() []byte {
 	fake.nonceMutex.Lock()
 	ret, specificReturn := fake.nonceReturnsOnCall[len(fake.nonceArgsForCall)]
-	fake.nonceArgsForCall = append(fake.nonceArgsForCall, struct {
-	}{})
+	fake.nonceArgsForCall = append(fake.nonceArgsForCall, struct{}{})
 	stub := fake.NonceStub
 	fakeReturns := fake.nonceReturns
 	fake.recordInvocation("Nonce", []interface{}{})
@@ -316,8 +317,7 @@ func (fake *Envelope) NonceReturnsOnCall(i int, result1 []byte) {
 func (fake *Envelope) Results() []byte {
 	fake.resultsMutex.Lock()
 	ret, specificReturn := fake.resultsReturnsOnCall[len(fake.resultsArgsForCall)]
-	fake.resultsArgsForCall = append(fake.resultsArgsForCall, struct {
-	}{})
+	fake.resultsArgsForCall = append(fake.resultsArgsForCall, struct{}{})
 	stub := fake.ResultsStub
 	fakeReturns := fake.resultsReturns
 	fake.recordInvocation("Results", []interface{}{})
@@ -369,8 +369,7 @@ func (fake *Envelope) ResultsReturnsOnCall(i int, result1 []byte) {
 func (fake *Envelope) String() string {
 	fake.stringMutex.Lock()
 	ret, specificReturn := fake.stringReturnsOnCall[len(fake.stringArgsForCall)]
-	fake.stringArgsForCall = append(fake.stringArgsForCall, struct {
-	}{})
+	fake.stringArgsForCall = append(fake.stringArgsForCall, struct{}{})
 	stub := fake.StringStub
 	fakeReturns := fake.stringReturns
 	fake.recordInvocation("String", []interface{}{})
@@ -422,8 +421,7 @@ func (fake *Envelope) StringReturnsOnCall(i int, result1 string) {
 func (fake *Envelope) TxID() string {
 	fake.txIDMutex.Lock()
 	ret, specificReturn := fake.txIDReturnsOnCall[len(fake.txIDArgsForCall)]
-	fake.txIDArgsForCall = append(fake.txIDArgsForCall, struct {
-	}{})
+	fake.txIDArgsForCall = append(fake.txIDArgsForCall, struct{}{})
 	stub := fake.TxIDStub
 	fakeReturns := fake.txIDReturns
 	fake.recordInvocation("TxID", []interface{}{})
@@ -482,9 +480,18 @@ func (fake *Envelope) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Envelope) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Envelope) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

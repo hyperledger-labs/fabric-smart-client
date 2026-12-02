@@ -12,9 +12,8 @@ import (
 type PeerClient struct {
 	AddressStub        func() string
 	addressMutex       sync.RWMutex
-	addressArgsForCall []struct {
-	}
-	addressReturns struct {
+	addressArgsForCall []struct{}
+	addressReturns     struct {
 		result1 string
 	}
 	addressReturnsOnCall map[int]struct {
@@ -22,23 +21,20 @@ type PeerClient struct {
 	}
 	CertificateStub        func() tls.Certificate
 	certificateMutex       sync.RWMutex
-	certificateArgsForCall []struct {
-	}
-	certificateReturns struct {
+	certificateArgsForCall []struct{}
+	certificateReturns     struct {
 		result1 tls.Certificate
 	}
 	certificateReturnsOnCall map[int]struct {
 		result1 tls.Certificate
 	}
-	CloseStub        func()
-	closeMutex       sync.RWMutex
-	closeArgsForCall []struct {
-	}
+	CloseStub                func()
+	closeMutex               sync.RWMutex
+	closeArgsForCall         []struct{}
 	DeliverClientStub        func() (peer.DeliverClient, error)
 	deliverClientMutex       sync.RWMutex
-	deliverClientArgsForCall []struct {
-	}
-	deliverClientReturns struct {
+	deliverClientArgsForCall []struct{}
+	deliverClientReturns     struct {
 		result1 peer.DeliverClient
 		result2 error
 	}
@@ -48,9 +44,8 @@ type PeerClient struct {
 	}
 	DiscoveryClientStub        func() (services.DiscoveryClient, error)
 	discoveryClientMutex       sync.RWMutex
-	discoveryClientArgsForCall []struct {
-	}
-	discoveryClientReturns struct {
+	discoveryClientArgsForCall []struct{}
+	discoveryClientReturns     struct {
 		result1 services.DiscoveryClient
 		result2 error
 	}
@@ -60,9 +55,8 @@ type PeerClient struct {
 	}
 	EndorserClientStub        func() (peer.EndorserClient, error)
 	endorserClientMutex       sync.RWMutex
-	endorserClientArgsForCall []struct {
-	}
-	endorserClientReturns struct {
+	endorserClientArgsForCall []struct{}
+	endorserClientReturns     struct {
 		result1 peer.EndorserClient
 		result2 error
 	}
@@ -71,14 +65,14 @@ type PeerClient struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
 func (fake *PeerClient) Address() string {
 	fake.addressMutex.Lock()
 	ret, specificReturn := fake.addressReturnsOnCall[len(fake.addressArgsForCall)]
-	fake.addressArgsForCall = append(fake.addressArgsForCall, struct {
-	}{})
+	fake.addressArgsForCall = append(fake.addressArgsForCall, struct{}{})
 	stub := fake.AddressStub
 	fakeReturns := fake.addressReturns
 	fake.recordInvocation("Address", []interface{}{})
@@ -130,8 +124,7 @@ func (fake *PeerClient) AddressReturnsOnCall(i int, result1 string) {
 func (fake *PeerClient) Certificate() tls.Certificate {
 	fake.certificateMutex.Lock()
 	ret, specificReturn := fake.certificateReturnsOnCall[len(fake.certificateArgsForCall)]
-	fake.certificateArgsForCall = append(fake.certificateArgsForCall, struct {
-	}{})
+	fake.certificateArgsForCall = append(fake.certificateArgsForCall, struct{}{})
 	stub := fake.CertificateStub
 	fakeReturns := fake.certificateReturns
 	fake.recordInvocation("Certificate", []interface{}{})
@@ -182,13 +175,12 @@ func (fake *PeerClient) CertificateReturnsOnCall(i int, result1 tls.Certificate)
 
 func (fake *PeerClient) Close() {
 	fake.closeMutex.Lock()
-	fake.closeArgsForCall = append(fake.closeArgsForCall, struct {
-	}{})
+	fake.closeArgsForCall = append(fake.closeArgsForCall, struct{}{})
 	stub := fake.CloseStub
 	fake.recordInvocation("Close", []interface{}{})
 	fake.closeMutex.Unlock()
 	if stub != nil {
-		fake.CloseStub()
+		stub()
 	}
 }
 
@@ -207,8 +199,7 @@ func (fake *PeerClient) CloseCalls(stub func()) {
 func (fake *PeerClient) DeliverClient() (peer.DeliverClient, error) {
 	fake.deliverClientMutex.Lock()
 	ret, specificReturn := fake.deliverClientReturnsOnCall[len(fake.deliverClientArgsForCall)]
-	fake.deliverClientArgsForCall = append(fake.deliverClientArgsForCall, struct {
-	}{})
+	fake.deliverClientArgsForCall = append(fake.deliverClientArgsForCall, struct{}{})
 	stub := fake.DeliverClientStub
 	fakeReturns := fake.deliverClientReturns
 	fake.recordInvocation("DeliverClient", []interface{}{})
@@ -263,8 +254,7 @@ func (fake *PeerClient) DeliverClientReturnsOnCall(i int, result1 peer.DeliverCl
 func (fake *PeerClient) DiscoveryClient() (services.DiscoveryClient, error) {
 	fake.discoveryClientMutex.Lock()
 	ret, specificReturn := fake.discoveryClientReturnsOnCall[len(fake.discoveryClientArgsForCall)]
-	fake.discoveryClientArgsForCall = append(fake.discoveryClientArgsForCall, struct {
-	}{})
+	fake.discoveryClientArgsForCall = append(fake.discoveryClientArgsForCall, struct{}{})
 	stub := fake.DiscoveryClientStub
 	fakeReturns := fake.discoveryClientReturns
 	fake.recordInvocation("DiscoveryClient", []interface{}{})
@@ -319,8 +309,7 @@ func (fake *PeerClient) DiscoveryClientReturnsOnCall(i int, result1 services.Dis
 func (fake *PeerClient) EndorserClient() (peer.EndorserClient, error) {
 	fake.endorserClientMutex.Lock()
 	ret, specificReturn := fake.endorserClientReturnsOnCall[len(fake.endorserClientArgsForCall)]
-	fake.endorserClientArgsForCall = append(fake.endorserClientArgsForCall, struct {
-	}{})
+	fake.endorserClientArgsForCall = append(fake.endorserClientArgsForCall, struct{}{})
 	stub := fake.EndorserClientStub
 	fakeReturns := fake.endorserClientReturns
 	fake.recordInvocation("EndorserClient", []interface{}{})
@@ -382,9 +371,18 @@ func (fake *PeerClient) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *PeerClient) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *PeerClient) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -11,12 +11,8 @@ import (
 type RWSet struct {
 	AddReadAtStub        func(drivera.Namespace, string, drivera.RawVersion) error
 	addReadAtMutex       sync.RWMutex
-	addReadAtArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 string
-		arg3 drivera.RawVersion
-	}
-	addReadAtReturns struct {
+	addReadAtArgsForCall []RWSetAddReadAtArgs
+	addReadAtReturns     struct {
 		result1 error
 	}
 	addReadAtReturnsOnCall map[int]struct {
@@ -24,11 +20,8 @@ type RWSet struct {
 	}
 	AppendRWSetStub        func([]byte, ...drivera.Namespace) error
 	appendRWSetMutex       sync.RWMutex
-	appendRWSetArgsForCall []struct {
-		arg1 []byte
-		arg2 []drivera.Namespace
-	}
-	appendRWSetReturns struct {
+	appendRWSetArgsForCall []RWSetAppendRWSetArgs
+	appendRWSetReturns     struct {
 		result1 error
 	}
 	appendRWSetReturnsOnCall map[int]struct {
@@ -36,9 +29,8 @@ type RWSet struct {
 	}
 	BytesStub        func() ([]byte, error)
 	bytesMutex       sync.RWMutex
-	bytesArgsForCall []struct {
-	}
-	bytesReturns struct {
+	bytesArgsForCall []struct{}
+	bytesReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -48,10 +40,8 @@ type RWSet struct {
 	}
 	ClearStub        func(drivera.Namespace) error
 	clearMutex       sync.RWMutex
-	clearArgsForCall []struct {
-		arg1 drivera.Namespace
-	}
-	clearReturns struct {
+	clearArgsForCall []RWSetClearArgs
+	clearReturns     struct {
 		result1 error
 	}
 	clearReturnsOnCall map[int]struct {
@@ -59,27 +49,20 @@ type RWSet struct {
 	}
 	DeleteStateStub        func(drivera.Namespace, drivera.PKey) error
 	deleteStateMutex       sync.RWMutex
-	deleteStateArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-	}
-	deleteStateReturns struct {
+	deleteStateArgsForCall []RWSetDeleteStateArgs
+	deleteStateReturns     struct {
 		result1 error
 	}
 	deleteStateReturnsOnCall map[int]struct {
 		result1 error
 	}
-	DoneStub        func()
-	doneMutex       sync.RWMutex
-	doneArgsForCall []struct {
-	}
+	DoneStub          func()
+	doneMutex         sync.RWMutex
+	doneArgsForCall   []struct{}
 	EqualsStub        func(any, ...drivera.Namespace) error
 	equalsMutex       sync.RWMutex
-	equalsArgsForCall []struct {
-		arg1 any
-		arg2 []drivera.Namespace
-	}
-	equalsReturns struct {
+	equalsArgsForCall []RWSetEqualsArgs
+	equalsReturns     struct {
 		result1 error
 	}
 	equalsReturnsOnCall map[int]struct {
@@ -87,11 +70,8 @@ type RWSet struct {
 	}
 	GetDirectStateStub        func(drivera.Namespace, drivera.PKey) (drivera.RawValue, error)
 	getDirectStateMutex       sync.RWMutex
-	getDirectStateArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-	}
-	getDirectStateReturns struct {
+	getDirectStateArgsForCall []RWSetGetDirectStateArgs
+	getDirectStateReturns     struct {
 		result1 drivera.RawValue
 		result2 error
 	}
@@ -101,11 +81,8 @@ type RWSet struct {
 	}
 	GetReadAtStub        func(drivera.Namespace, int) (drivera.PKey, drivera.RawValue, error)
 	getReadAtMutex       sync.RWMutex
-	getReadAtArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 int
-	}
-	getReadAtReturns struct {
+	getReadAtArgsForCall []RWSetGetReadAtArgs
+	getReadAtReturns     struct {
 		result1 drivera.PKey
 		result2 drivera.RawValue
 		result3 error
@@ -117,11 +94,8 @@ type RWSet struct {
 	}
 	GetReadKeyAtStub        func(drivera.Namespace, int) (drivera.PKey, error)
 	getReadKeyAtMutex       sync.RWMutex
-	getReadKeyAtArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 int
-	}
-	getReadKeyAtReturns struct {
+	getReadKeyAtArgsForCall []RWSetGetReadKeyAtArgs
+	getReadKeyAtReturns     struct {
 		result1 drivera.PKey
 		result2 error
 	}
@@ -131,11 +105,8 @@ type RWSet struct {
 	}
 	GetReadVersionStub        func(drivera.Namespace, drivera.PKey) (drivera.RawVersion, error)
 	getReadVersionMutex       sync.RWMutex
-	getReadVersionArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-	}
-	getReadVersionReturns struct {
+	getReadVersionArgsForCall []RWSetGetReadVersionArgs
+	getReadVersionReturns     struct {
 		result1 drivera.RawVersion
 		result2 error
 	}
@@ -145,12 +116,8 @@ type RWSet struct {
 	}
 	GetStateStub        func(drivera.Namespace, drivera.PKey, ...drivera.GetStateOpt) (drivera.RawValue, error)
 	getStateMutex       sync.RWMutex
-	getStateArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 []drivera.GetStateOpt
-	}
-	getStateReturns struct {
+	getStateArgsForCall []RWSetGetStateArgs
+	getStateReturns     struct {
 		result1 drivera.RawValue
 		result2 error
 	}
@@ -160,12 +127,8 @@ type RWSet struct {
 	}
 	GetStateMetadataStub        func(drivera.Namespace, drivera.PKey, ...drivera.GetStateOpt) (drivera.Metadata, error)
 	getStateMetadataMutex       sync.RWMutex
-	getStateMetadataArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 []drivera.GetStateOpt
-	}
-	getStateMetadataReturns struct {
+	getStateMetadataArgsForCall []RWSetGetStateMetadataArgs
+	getStateMetadataReturns     struct {
 		result1 drivera.Metadata
 		result2 error
 	}
@@ -175,11 +138,8 @@ type RWSet struct {
 	}
 	GetWriteAtStub        func(drivera.Namespace, int) (drivera.PKey, drivera.RawValue, error)
 	getWriteAtMutex       sync.RWMutex
-	getWriteAtArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 int
-	}
-	getWriteAtReturns struct {
+	getWriteAtArgsForCall []RWSetGetWriteAtArgs
+	getWriteAtReturns     struct {
 		result1 drivera.PKey
 		result2 drivera.RawValue
 		result3 error
@@ -191,9 +151,8 @@ type RWSet struct {
 	}
 	IsClosedStub        func() bool
 	isClosedMutex       sync.RWMutex
-	isClosedArgsForCall []struct {
-	}
-	isClosedReturns struct {
+	isClosedArgsForCall []struct{}
+	isClosedReturns     struct {
 		result1 bool
 	}
 	isClosedReturnsOnCall map[int]struct {
@@ -201,9 +160,8 @@ type RWSet struct {
 	}
 	IsValidStub        func() error
 	isValidMutex       sync.RWMutex
-	isValidArgsForCall []struct {
-	}
-	isValidReturns struct {
+	isValidArgsForCall []struct{}
+	isValidReturns     struct {
 		result1 error
 	}
 	isValidReturnsOnCall map[int]struct {
@@ -211,9 +169,8 @@ type RWSet struct {
 	}
 	NamespacesStub        func() []drivera.Namespace
 	namespacesMutex       sync.RWMutex
-	namespacesArgsForCall []struct {
-	}
-	namespacesReturns struct {
+	namespacesArgsForCall []struct{}
+	namespacesReturns     struct {
 		result1 []drivera.Namespace
 	}
 	namespacesReturnsOnCall map[int]struct {
@@ -221,10 +178,8 @@ type RWSet struct {
 	}
 	NumReadsStub        func(drivera.Namespace) int
 	numReadsMutex       sync.RWMutex
-	numReadsArgsForCall []struct {
-		arg1 drivera.Namespace
-	}
-	numReadsReturns struct {
+	numReadsArgsForCall []RWSetNumReadsArgs
+	numReadsReturns     struct {
 		result1 int
 	}
 	numReadsReturnsOnCall map[int]struct {
@@ -232,10 +187,8 @@ type RWSet struct {
 	}
 	NumWritesStub        func(drivera.Namespace) int
 	numWritesMutex       sync.RWMutex
-	numWritesArgsForCall []struct {
-		arg1 drivera.Namespace
-	}
-	numWritesReturns struct {
+	numWritesArgsForCall []RWSetNumWritesArgs
+	numWritesReturns     struct {
 		result1 int
 	}
 	numWritesReturnsOnCall map[int]struct {
@@ -243,12 +196,8 @@ type RWSet struct {
 	}
 	SetStateStub        func(drivera.Namespace, drivera.PKey, drivera.RawValue) error
 	setStateMutex       sync.RWMutex
-	setStateArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 drivera.RawValue
-	}
-	setStateReturns struct {
+	setStateArgsForCall []RWSetSetStateArgs
+	setStateReturns     struct {
 		result1 error
 	}
 	setStateReturnsOnCall map[int]struct {
@@ -256,19 +205,114 @@ type RWSet struct {
 	}
 	SetStateMetadataStub        func(drivera.Namespace, drivera.PKey, drivera.Metadata) error
 	setStateMetadataMutex       sync.RWMutex
-	setStateMetadataArgsForCall []struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 drivera.Metadata
-	}
-	setStateMetadataReturns struct {
+	setStateMetadataArgsForCall []RWSetSetStateMetadataArgs
+	setStateMetadataReturns     struct {
 		result1 error
 	}
 	setStateMetadataReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// RWSetAddReadAtArgs holds the arguments of one call to AddReadAt.
+type RWSetAddReadAtArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 string
+	Arg3 drivera.RawVersion
+}
+
+// RWSetAppendRWSetArgs holds the arguments of one call to AppendRWSet.
+type RWSetAppendRWSetArgs struct {
+	Arg1 []byte
+	Arg2 []drivera.Namespace
+}
+
+// RWSetClearArgs holds the arguments of one call to Clear.
+type RWSetClearArgs struct {
+	Arg1 drivera.Namespace
+}
+
+// RWSetDeleteStateArgs holds the arguments of one call to DeleteState.
+type RWSetDeleteStateArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+}
+
+// RWSetEqualsArgs holds the arguments of one call to Equals.
+type RWSetEqualsArgs struct {
+	Arg1 any
+	Arg2 []drivera.Namespace
+}
+
+// RWSetGetDirectStateArgs holds the arguments of one call to GetDirectState.
+type RWSetGetDirectStateArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+}
+
+// RWSetGetReadAtArgs holds the arguments of one call to GetReadAt.
+type RWSetGetReadAtArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 int
+}
+
+// RWSetGetReadKeyAtArgs holds the arguments of one call to GetReadKeyAt.
+type RWSetGetReadKeyAtArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 int
+}
+
+// RWSetGetReadVersionArgs holds the arguments of one call to GetReadVersion.
+type RWSetGetReadVersionArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+}
+
+// RWSetGetStateArgs holds the arguments of one call to GetState.
+type RWSetGetStateArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+	Arg3 []drivera.GetStateOpt
+}
+
+// RWSetGetStateMetadataArgs holds the arguments of one call to GetStateMetadata.
+type RWSetGetStateMetadataArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+	Arg3 []drivera.GetStateOpt
+}
+
+// RWSetGetWriteAtArgs holds the arguments of one call to GetWriteAt.
+type RWSetGetWriteAtArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 int
+}
+
+// RWSetNumReadsArgs holds the arguments of one call to NumReads.
+type RWSetNumReadsArgs struct {
+	Arg1 drivera.Namespace
+}
+
+// RWSetNumWritesArgs holds the arguments of one call to NumWrites.
+type RWSetNumWritesArgs struct {
+	Arg1 drivera.Namespace
+}
+
+// RWSetSetStateArgs holds the arguments of one call to SetState.
+type RWSetSetStateArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+	Arg3 drivera.RawValue
+}
+
+// RWSetSetStateMetadataArgs holds the arguments of one call to SetStateMetadata.
+type RWSetSetStateMetadataArgs struct {
+	Arg1 drivera.Namespace
+	Arg2 drivera.PKey
+	Arg3 drivera.Metadata
 }
 
 func (fake *RWSet) AddReadAt(arg1 drivera.Namespace, arg2 string, arg3 drivera.RawVersion) error {
@@ -279,11 +323,7 @@ func (fake *RWSet) AddReadAt(arg1 drivera.Namespace, arg2 string, arg3 drivera.R
 	}
 	fake.addReadAtMutex.Lock()
 	ret, specificReturn := fake.addReadAtReturnsOnCall[len(fake.addReadAtArgsForCall)]
-	fake.addReadAtArgsForCall = append(fake.addReadAtArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 string
-		arg3 drivera.RawVersion
-	}{arg1, arg2, arg3Copy})
+	fake.addReadAtArgsForCall = append(fake.addReadAtArgsForCall, RWSetAddReadAtArgs{arg1, arg2, arg3Copy})
 	stub := fake.AddReadAtStub
 	fakeReturns := fake.addReadAtReturns
 	fake.recordInvocation("AddReadAt", []interface{}{arg1, arg2, arg3Copy})
@@ -313,7 +353,15 @@ func (fake *RWSet) AddReadAtArgsForCall(i int) (drivera.Namespace, string, drive
 	fake.addReadAtMutex.RLock()
 	defer fake.addReadAtMutex.RUnlock()
 	argsForCall := fake.addReadAtArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSet) AddReadAtArgs() []RWSetAddReadAtArgs {
+	fake.addReadAtMutex.RLock()
+	defer fake.addReadAtMutex.RUnlock()
+	args := make([]RWSetAddReadAtArgs, len(fake.addReadAtArgsForCall))
+	copy(args, fake.addReadAtArgsForCall)
+	return args
 }
 
 func (fake *RWSet) AddReadAtReturns(result1 error) {
@@ -352,10 +400,7 @@ func (fake *RWSet) AppendRWSet(arg1 []byte, arg2 ...drivera.Namespace) error {
 	}
 	fake.appendRWSetMutex.Lock()
 	ret, specificReturn := fake.appendRWSetReturnsOnCall[len(fake.appendRWSetArgsForCall)]
-	fake.appendRWSetArgsForCall = append(fake.appendRWSetArgsForCall, struct {
-		arg1 []byte
-		arg2 []drivera.Namespace
-	}{arg1Copy, arg2Copy})
+	fake.appendRWSetArgsForCall = append(fake.appendRWSetArgsForCall, RWSetAppendRWSetArgs{arg1Copy, arg2Copy})
 	stub := fake.AppendRWSetStub
 	fakeReturns := fake.appendRWSetReturns
 	fake.recordInvocation("AppendRWSet", []interface{}{arg1Copy, arg2Copy})
@@ -385,7 +430,15 @@ func (fake *RWSet) AppendRWSetArgsForCall(i int) ([]byte, []drivera.Namespace) {
 	fake.appendRWSetMutex.RLock()
 	defer fake.appendRWSetMutex.RUnlock()
 	argsForCall := fake.appendRWSetArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) AppendRWSetArgs() []RWSetAppendRWSetArgs {
+	fake.appendRWSetMutex.RLock()
+	defer fake.appendRWSetMutex.RUnlock()
+	args := make([]RWSetAppendRWSetArgs, len(fake.appendRWSetArgsForCall))
+	copy(args, fake.appendRWSetArgsForCall)
+	return args
 }
 
 func (fake *RWSet) AppendRWSetReturns(result1 error) {
@@ -414,8 +467,7 @@ func (fake *RWSet) AppendRWSetReturnsOnCall(i int, result1 error) {
 func (fake *RWSet) Bytes() ([]byte, error) {
 	fake.bytesMutex.Lock()
 	ret, specificReturn := fake.bytesReturnsOnCall[len(fake.bytesArgsForCall)]
-	fake.bytesArgsForCall = append(fake.bytesArgsForCall, struct {
-	}{})
+	fake.bytesArgsForCall = append(fake.bytesArgsForCall, struct{}{})
 	stub := fake.BytesStub
 	fakeReturns := fake.bytesReturns
 	fake.recordInvocation("Bytes", []interface{}{})
@@ -470,9 +522,7 @@ func (fake *RWSet) BytesReturnsOnCall(i int, result1 []byte, result2 error) {
 func (fake *RWSet) Clear(arg1 drivera.Namespace) error {
 	fake.clearMutex.Lock()
 	ret, specificReturn := fake.clearReturnsOnCall[len(fake.clearArgsForCall)]
-	fake.clearArgsForCall = append(fake.clearArgsForCall, struct {
-		arg1 drivera.Namespace
-	}{arg1})
+	fake.clearArgsForCall = append(fake.clearArgsForCall, RWSetClearArgs{arg1})
 	stub := fake.ClearStub
 	fakeReturns := fake.clearReturns
 	fake.recordInvocation("Clear", []interface{}{arg1})
@@ -502,7 +552,15 @@ func (fake *RWSet) ClearArgsForCall(i int) drivera.Namespace {
 	fake.clearMutex.RLock()
 	defer fake.clearMutex.RUnlock()
 	argsForCall := fake.clearArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *RWSet) ClearArgs() []RWSetClearArgs {
+	fake.clearMutex.RLock()
+	defer fake.clearMutex.RUnlock()
+	args := make([]RWSetClearArgs, len(fake.clearArgsForCall))
+	copy(args, fake.clearArgsForCall)
+	return args
 }
 
 func (fake *RWSet) ClearReturns(result1 error) {
@@ -531,10 +589,7 @@ func (fake *RWSet) ClearReturnsOnCall(i int, result1 error) {
 func (fake *RWSet) DeleteState(arg1 drivera.Namespace, arg2 drivera.PKey) error {
 	fake.deleteStateMutex.Lock()
 	ret, specificReturn := fake.deleteStateReturnsOnCall[len(fake.deleteStateArgsForCall)]
-	fake.deleteStateArgsForCall = append(fake.deleteStateArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-	}{arg1, arg2})
+	fake.deleteStateArgsForCall = append(fake.deleteStateArgsForCall, RWSetDeleteStateArgs{arg1, arg2})
 	stub := fake.DeleteStateStub
 	fakeReturns := fake.deleteStateReturns
 	fake.recordInvocation("DeleteState", []interface{}{arg1, arg2})
@@ -564,7 +619,15 @@ func (fake *RWSet) DeleteStateArgsForCall(i int) (drivera.Namespace, drivera.PKe
 	fake.deleteStateMutex.RLock()
 	defer fake.deleteStateMutex.RUnlock()
 	argsForCall := fake.deleteStateArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) DeleteStateArgs() []RWSetDeleteStateArgs {
+	fake.deleteStateMutex.RLock()
+	defer fake.deleteStateMutex.RUnlock()
+	args := make([]RWSetDeleteStateArgs, len(fake.deleteStateArgsForCall))
+	copy(args, fake.deleteStateArgsForCall)
+	return args
 }
 
 func (fake *RWSet) DeleteStateReturns(result1 error) {
@@ -592,13 +655,12 @@ func (fake *RWSet) DeleteStateReturnsOnCall(i int, result1 error) {
 
 func (fake *RWSet) Done() {
 	fake.doneMutex.Lock()
-	fake.doneArgsForCall = append(fake.doneArgsForCall, struct {
-	}{})
+	fake.doneArgsForCall = append(fake.doneArgsForCall, struct{}{})
 	stub := fake.DoneStub
 	fake.recordInvocation("Done", []interface{}{})
 	fake.doneMutex.Unlock()
 	if stub != nil {
-		fake.DoneStub()
+		stub()
 	}
 }
 
@@ -622,10 +684,7 @@ func (fake *RWSet) Equals(arg1 any, arg2 ...drivera.Namespace) error {
 	}
 	fake.equalsMutex.Lock()
 	ret, specificReturn := fake.equalsReturnsOnCall[len(fake.equalsArgsForCall)]
-	fake.equalsArgsForCall = append(fake.equalsArgsForCall, struct {
-		arg1 any
-		arg2 []drivera.Namespace
-	}{arg1, arg2Copy})
+	fake.equalsArgsForCall = append(fake.equalsArgsForCall, RWSetEqualsArgs{arg1, arg2Copy})
 	stub := fake.EqualsStub
 	fakeReturns := fake.equalsReturns
 	fake.recordInvocation("Equals", []interface{}{arg1, arg2Copy})
@@ -655,7 +714,15 @@ func (fake *RWSet) EqualsArgsForCall(i int) (any, []drivera.Namespace) {
 	fake.equalsMutex.RLock()
 	defer fake.equalsMutex.RUnlock()
 	argsForCall := fake.equalsArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) EqualsArgs() []RWSetEqualsArgs {
+	fake.equalsMutex.RLock()
+	defer fake.equalsMutex.RUnlock()
+	args := make([]RWSetEqualsArgs, len(fake.equalsArgsForCall))
+	copy(args, fake.equalsArgsForCall)
+	return args
 }
 
 func (fake *RWSet) EqualsReturns(result1 error) {
@@ -684,10 +751,7 @@ func (fake *RWSet) EqualsReturnsOnCall(i int, result1 error) {
 func (fake *RWSet) GetDirectState(arg1 drivera.Namespace, arg2 drivera.PKey) (drivera.RawValue, error) {
 	fake.getDirectStateMutex.Lock()
 	ret, specificReturn := fake.getDirectStateReturnsOnCall[len(fake.getDirectStateArgsForCall)]
-	fake.getDirectStateArgsForCall = append(fake.getDirectStateArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-	}{arg1, arg2})
+	fake.getDirectStateArgsForCall = append(fake.getDirectStateArgsForCall, RWSetGetDirectStateArgs{arg1, arg2})
 	stub := fake.GetDirectStateStub
 	fakeReturns := fake.getDirectStateReturns
 	fake.recordInvocation("GetDirectState", []interface{}{arg1, arg2})
@@ -717,7 +781,15 @@ func (fake *RWSet) GetDirectStateArgsForCall(i int) (drivera.Namespace, drivera.
 	fake.getDirectStateMutex.RLock()
 	defer fake.getDirectStateMutex.RUnlock()
 	argsForCall := fake.getDirectStateArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) GetDirectStateArgs() []RWSetGetDirectStateArgs {
+	fake.getDirectStateMutex.RLock()
+	defer fake.getDirectStateMutex.RUnlock()
+	args := make([]RWSetGetDirectStateArgs, len(fake.getDirectStateArgsForCall))
+	copy(args, fake.getDirectStateArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetDirectStateReturns(result1 drivera.RawValue, result2 error) {
@@ -749,10 +821,7 @@ func (fake *RWSet) GetDirectStateReturnsOnCall(i int, result1 drivera.RawValue, 
 func (fake *RWSet) GetReadAt(arg1 drivera.Namespace, arg2 int) (drivera.PKey, drivera.RawValue, error) {
 	fake.getReadAtMutex.Lock()
 	ret, specificReturn := fake.getReadAtReturnsOnCall[len(fake.getReadAtArgsForCall)]
-	fake.getReadAtArgsForCall = append(fake.getReadAtArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 int
-	}{arg1, arg2})
+	fake.getReadAtArgsForCall = append(fake.getReadAtArgsForCall, RWSetGetReadAtArgs{arg1, arg2})
 	stub := fake.GetReadAtStub
 	fakeReturns := fake.getReadAtReturns
 	fake.recordInvocation("GetReadAt", []interface{}{arg1, arg2})
@@ -782,7 +851,15 @@ func (fake *RWSet) GetReadAtArgsForCall(i int) (drivera.Namespace, int) {
 	fake.getReadAtMutex.RLock()
 	defer fake.getReadAtMutex.RUnlock()
 	argsForCall := fake.getReadAtArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) GetReadAtArgs() []RWSetGetReadAtArgs {
+	fake.getReadAtMutex.RLock()
+	defer fake.getReadAtMutex.RUnlock()
+	args := make([]RWSetGetReadAtArgs, len(fake.getReadAtArgsForCall))
+	copy(args, fake.getReadAtArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetReadAtReturns(result1 drivera.PKey, result2 drivera.RawValue, result3 error) {
@@ -817,10 +894,7 @@ func (fake *RWSet) GetReadAtReturnsOnCall(i int, result1 drivera.PKey, result2 d
 func (fake *RWSet) GetReadKeyAt(arg1 drivera.Namespace, arg2 int) (drivera.PKey, error) {
 	fake.getReadKeyAtMutex.Lock()
 	ret, specificReturn := fake.getReadKeyAtReturnsOnCall[len(fake.getReadKeyAtArgsForCall)]
-	fake.getReadKeyAtArgsForCall = append(fake.getReadKeyAtArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 int
-	}{arg1, arg2})
+	fake.getReadKeyAtArgsForCall = append(fake.getReadKeyAtArgsForCall, RWSetGetReadKeyAtArgs{arg1, arg2})
 	stub := fake.GetReadKeyAtStub
 	fakeReturns := fake.getReadKeyAtReturns
 	fake.recordInvocation("GetReadKeyAt", []interface{}{arg1, arg2})
@@ -850,7 +924,15 @@ func (fake *RWSet) GetReadKeyAtArgsForCall(i int) (drivera.Namespace, int) {
 	fake.getReadKeyAtMutex.RLock()
 	defer fake.getReadKeyAtMutex.RUnlock()
 	argsForCall := fake.getReadKeyAtArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) GetReadKeyAtArgs() []RWSetGetReadKeyAtArgs {
+	fake.getReadKeyAtMutex.RLock()
+	defer fake.getReadKeyAtMutex.RUnlock()
+	args := make([]RWSetGetReadKeyAtArgs, len(fake.getReadKeyAtArgsForCall))
+	copy(args, fake.getReadKeyAtArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetReadKeyAtReturns(result1 drivera.PKey, result2 error) {
@@ -882,10 +964,7 @@ func (fake *RWSet) GetReadKeyAtReturnsOnCall(i int, result1 drivera.PKey, result
 func (fake *RWSet) GetReadVersion(arg1 drivera.Namespace, arg2 drivera.PKey) (drivera.RawVersion, error) {
 	fake.getReadVersionMutex.Lock()
 	ret, specificReturn := fake.getReadVersionReturnsOnCall[len(fake.getReadVersionArgsForCall)]
-	fake.getReadVersionArgsForCall = append(fake.getReadVersionArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-	}{arg1, arg2})
+	fake.getReadVersionArgsForCall = append(fake.getReadVersionArgsForCall, RWSetGetReadVersionArgs{arg1, arg2})
 	stub := fake.GetReadVersionStub
 	fakeReturns := fake.getReadVersionReturns
 	fake.recordInvocation("GetReadVersion", []interface{}{arg1, arg2})
@@ -915,7 +994,15 @@ func (fake *RWSet) GetReadVersionArgsForCall(i int) (drivera.Namespace, drivera.
 	fake.getReadVersionMutex.RLock()
 	defer fake.getReadVersionMutex.RUnlock()
 	argsForCall := fake.getReadVersionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) GetReadVersionArgs() []RWSetGetReadVersionArgs {
+	fake.getReadVersionMutex.RLock()
+	defer fake.getReadVersionMutex.RUnlock()
+	args := make([]RWSetGetReadVersionArgs, len(fake.getReadVersionArgsForCall))
+	copy(args, fake.getReadVersionArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetReadVersionReturns(result1 drivera.RawVersion, result2 error) {
@@ -952,11 +1039,7 @@ func (fake *RWSet) GetState(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 ...d
 	}
 	fake.getStateMutex.Lock()
 	ret, specificReturn := fake.getStateReturnsOnCall[len(fake.getStateArgsForCall)]
-	fake.getStateArgsForCall = append(fake.getStateArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 []drivera.GetStateOpt
-	}{arg1, arg2, arg3Copy})
+	fake.getStateArgsForCall = append(fake.getStateArgsForCall, RWSetGetStateArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetStateStub
 	fakeReturns := fake.getStateReturns
 	fake.recordInvocation("GetState", []interface{}{arg1, arg2, arg3Copy})
@@ -986,7 +1069,15 @@ func (fake *RWSet) GetStateArgsForCall(i int) (drivera.Namespace, drivera.PKey, 
 	fake.getStateMutex.RLock()
 	defer fake.getStateMutex.RUnlock()
 	argsForCall := fake.getStateArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSet) GetStateArgs() []RWSetGetStateArgs {
+	fake.getStateMutex.RLock()
+	defer fake.getStateMutex.RUnlock()
+	args := make([]RWSetGetStateArgs, len(fake.getStateArgsForCall))
+	copy(args, fake.getStateArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetStateReturns(result1 drivera.RawValue, result2 error) {
@@ -1023,11 +1114,7 @@ func (fake *RWSet) GetStateMetadata(arg1 drivera.Namespace, arg2 drivera.PKey, a
 	}
 	fake.getStateMetadataMutex.Lock()
 	ret, specificReturn := fake.getStateMetadataReturnsOnCall[len(fake.getStateMetadataArgsForCall)]
-	fake.getStateMetadataArgsForCall = append(fake.getStateMetadataArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 []drivera.GetStateOpt
-	}{arg1, arg2, arg3Copy})
+	fake.getStateMetadataArgsForCall = append(fake.getStateMetadataArgsForCall, RWSetGetStateMetadataArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetStateMetadataStub
 	fakeReturns := fake.getStateMetadataReturns
 	fake.recordInvocation("GetStateMetadata", []interface{}{arg1, arg2, arg3Copy})
@@ -1057,7 +1144,15 @@ func (fake *RWSet) GetStateMetadataArgsForCall(i int) (drivera.Namespace, driver
 	fake.getStateMetadataMutex.RLock()
 	defer fake.getStateMetadataMutex.RUnlock()
 	argsForCall := fake.getStateMetadataArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSet) GetStateMetadataArgs() []RWSetGetStateMetadataArgs {
+	fake.getStateMetadataMutex.RLock()
+	defer fake.getStateMetadataMutex.RUnlock()
+	args := make([]RWSetGetStateMetadataArgs, len(fake.getStateMetadataArgsForCall))
+	copy(args, fake.getStateMetadataArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetStateMetadataReturns(result1 drivera.Metadata, result2 error) {
@@ -1089,10 +1184,7 @@ func (fake *RWSet) GetStateMetadataReturnsOnCall(i int, result1 drivera.Metadata
 func (fake *RWSet) GetWriteAt(arg1 drivera.Namespace, arg2 int) (drivera.PKey, drivera.RawValue, error) {
 	fake.getWriteAtMutex.Lock()
 	ret, specificReturn := fake.getWriteAtReturnsOnCall[len(fake.getWriteAtArgsForCall)]
-	fake.getWriteAtArgsForCall = append(fake.getWriteAtArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 int
-	}{arg1, arg2})
+	fake.getWriteAtArgsForCall = append(fake.getWriteAtArgsForCall, RWSetGetWriteAtArgs{arg1, arg2})
 	stub := fake.GetWriteAtStub
 	fakeReturns := fake.getWriteAtReturns
 	fake.recordInvocation("GetWriteAt", []interface{}{arg1, arg2})
@@ -1122,7 +1214,15 @@ func (fake *RWSet) GetWriteAtArgsForCall(i int) (drivera.Namespace, int) {
 	fake.getWriteAtMutex.RLock()
 	defer fake.getWriteAtMutex.RUnlock()
 	argsForCall := fake.getWriteAtArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSet) GetWriteAtArgs() []RWSetGetWriteAtArgs {
+	fake.getWriteAtMutex.RLock()
+	defer fake.getWriteAtMutex.RUnlock()
+	args := make([]RWSetGetWriteAtArgs, len(fake.getWriteAtArgsForCall))
+	copy(args, fake.getWriteAtArgsForCall)
+	return args
 }
 
 func (fake *RWSet) GetWriteAtReturns(result1 drivera.PKey, result2 drivera.RawValue, result3 error) {
@@ -1157,8 +1257,7 @@ func (fake *RWSet) GetWriteAtReturnsOnCall(i int, result1 drivera.PKey, result2 
 func (fake *RWSet) IsClosed() bool {
 	fake.isClosedMutex.Lock()
 	ret, specificReturn := fake.isClosedReturnsOnCall[len(fake.isClosedArgsForCall)]
-	fake.isClosedArgsForCall = append(fake.isClosedArgsForCall, struct {
-	}{})
+	fake.isClosedArgsForCall = append(fake.isClosedArgsForCall, struct{}{})
 	stub := fake.IsClosedStub
 	fakeReturns := fake.isClosedReturns
 	fake.recordInvocation("IsClosed", []interface{}{})
@@ -1210,8 +1309,7 @@ func (fake *RWSet) IsClosedReturnsOnCall(i int, result1 bool) {
 func (fake *RWSet) IsValid() error {
 	fake.isValidMutex.Lock()
 	ret, specificReturn := fake.isValidReturnsOnCall[len(fake.isValidArgsForCall)]
-	fake.isValidArgsForCall = append(fake.isValidArgsForCall, struct {
-	}{})
+	fake.isValidArgsForCall = append(fake.isValidArgsForCall, struct{}{})
 	stub := fake.IsValidStub
 	fakeReturns := fake.isValidReturns
 	fake.recordInvocation("IsValid", []interface{}{})
@@ -1263,8 +1361,7 @@ func (fake *RWSet) IsValidReturnsOnCall(i int, result1 error) {
 func (fake *RWSet) Namespaces() []drivera.Namespace {
 	fake.namespacesMutex.Lock()
 	ret, specificReturn := fake.namespacesReturnsOnCall[len(fake.namespacesArgsForCall)]
-	fake.namespacesArgsForCall = append(fake.namespacesArgsForCall, struct {
-	}{})
+	fake.namespacesArgsForCall = append(fake.namespacesArgsForCall, struct{}{})
 	stub := fake.NamespacesStub
 	fakeReturns := fake.namespacesReturns
 	fake.recordInvocation("Namespaces", []interface{}{})
@@ -1316,9 +1413,7 @@ func (fake *RWSet) NamespacesReturnsOnCall(i int, result1 []drivera.Namespace) {
 func (fake *RWSet) NumReads(arg1 drivera.Namespace) int {
 	fake.numReadsMutex.Lock()
 	ret, specificReturn := fake.numReadsReturnsOnCall[len(fake.numReadsArgsForCall)]
-	fake.numReadsArgsForCall = append(fake.numReadsArgsForCall, struct {
-		arg1 drivera.Namespace
-	}{arg1})
+	fake.numReadsArgsForCall = append(fake.numReadsArgsForCall, RWSetNumReadsArgs{arg1})
 	stub := fake.NumReadsStub
 	fakeReturns := fake.numReadsReturns
 	fake.recordInvocation("NumReads", []interface{}{arg1})
@@ -1348,7 +1443,15 @@ func (fake *RWSet) NumReadsArgsForCall(i int) drivera.Namespace {
 	fake.numReadsMutex.RLock()
 	defer fake.numReadsMutex.RUnlock()
 	argsForCall := fake.numReadsArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *RWSet) NumReadsArgs() []RWSetNumReadsArgs {
+	fake.numReadsMutex.RLock()
+	defer fake.numReadsMutex.RUnlock()
+	args := make([]RWSetNumReadsArgs, len(fake.numReadsArgsForCall))
+	copy(args, fake.numReadsArgsForCall)
+	return args
 }
 
 func (fake *RWSet) NumReadsReturns(result1 int) {
@@ -1377,9 +1480,7 @@ func (fake *RWSet) NumReadsReturnsOnCall(i int, result1 int) {
 func (fake *RWSet) NumWrites(arg1 drivera.Namespace) int {
 	fake.numWritesMutex.Lock()
 	ret, specificReturn := fake.numWritesReturnsOnCall[len(fake.numWritesArgsForCall)]
-	fake.numWritesArgsForCall = append(fake.numWritesArgsForCall, struct {
-		arg1 drivera.Namespace
-	}{arg1})
+	fake.numWritesArgsForCall = append(fake.numWritesArgsForCall, RWSetNumWritesArgs{arg1})
 	stub := fake.NumWritesStub
 	fakeReturns := fake.numWritesReturns
 	fake.recordInvocation("NumWrites", []interface{}{arg1})
@@ -1409,7 +1510,15 @@ func (fake *RWSet) NumWritesArgsForCall(i int) drivera.Namespace {
 	fake.numWritesMutex.RLock()
 	defer fake.numWritesMutex.RUnlock()
 	argsForCall := fake.numWritesArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *RWSet) NumWritesArgs() []RWSetNumWritesArgs {
+	fake.numWritesMutex.RLock()
+	defer fake.numWritesMutex.RUnlock()
+	args := make([]RWSetNumWritesArgs, len(fake.numWritesArgsForCall))
+	copy(args, fake.numWritesArgsForCall)
+	return args
 }
 
 func (fake *RWSet) NumWritesReturns(result1 int) {
@@ -1443,11 +1552,7 @@ func (fake *RWSet) SetState(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 driv
 	}
 	fake.setStateMutex.Lock()
 	ret, specificReturn := fake.setStateReturnsOnCall[len(fake.setStateArgsForCall)]
-	fake.setStateArgsForCall = append(fake.setStateArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 drivera.RawValue
-	}{arg1, arg2, arg3Copy})
+	fake.setStateArgsForCall = append(fake.setStateArgsForCall, RWSetSetStateArgs{arg1, arg2, arg3Copy})
 	stub := fake.SetStateStub
 	fakeReturns := fake.setStateReturns
 	fake.recordInvocation("SetState", []interface{}{arg1, arg2, arg3Copy})
@@ -1477,7 +1582,15 @@ func (fake *RWSet) SetStateArgsForCall(i int) (drivera.Namespace, drivera.PKey, 
 	fake.setStateMutex.RLock()
 	defer fake.setStateMutex.RUnlock()
 	argsForCall := fake.setStateArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSet) SetStateArgs() []RWSetSetStateArgs {
+	fake.setStateMutex.RLock()
+	defer fake.setStateMutex.RUnlock()
+	args := make([]RWSetSetStateArgs, len(fake.setStateArgsForCall))
+	copy(args, fake.setStateArgsForCall)
+	return args
 }
 
 func (fake *RWSet) SetStateReturns(result1 error) {
@@ -1506,11 +1619,7 @@ func (fake *RWSet) SetStateReturnsOnCall(i int, result1 error) {
 func (fake *RWSet) SetStateMetadata(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 drivera.Metadata) error {
 	fake.setStateMetadataMutex.Lock()
 	ret, specificReturn := fake.setStateMetadataReturnsOnCall[len(fake.setStateMetadataArgsForCall)]
-	fake.setStateMetadataArgsForCall = append(fake.setStateMetadataArgsForCall, struct {
-		arg1 drivera.Namespace
-		arg2 drivera.PKey
-		arg3 drivera.Metadata
-	}{arg1, arg2, arg3})
+	fake.setStateMetadataArgsForCall = append(fake.setStateMetadataArgsForCall, RWSetSetStateMetadataArgs{arg1, arg2, arg3})
 	stub := fake.SetStateMetadataStub
 	fakeReturns := fake.setStateMetadataReturns
 	fake.recordInvocation("SetStateMetadata", []interface{}{arg1, arg2, arg3})
@@ -1540,7 +1649,15 @@ func (fake *RWSet) SetStateMetadataArgsForCall(i int) (drivera.Namespace, driver
 	fake.setStateMetadataMutex.RLock()
 	defer fake.setStateMetadataMutex.RUnlock()
 	argsForCall := fake.setStateMetadataArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSet) SetStateMetadataArgs() []RWSetSetStateMetadataArgs {
+	fake.setStateMetadataMutex.RLock()
+	defer fake.setStateMetadataMutex.RUnlock()
+	args := make([]RWSetSetStateMetadataArgs, len(fake.setStateMetadataArgsForCall))
+	copy(args, fake.setStateMetadataArgsForCall)
+	return args
 }
 
 func (fake *RWSet) SetStateMetadataReturns(result1 error) {
@@ -1576,9 +1693,18 @@ func (fake *RWSet) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *RWSet) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *RWSet) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

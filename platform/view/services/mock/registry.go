@@ -10,10 +10,8 @@ import (
 type ServiceRegistry struct {
 	GetServiceStub        func(any) (any, error)
 	getServiceMutex       sync.RWMutex
-	getServiceArgsForCall []struct {
-		arg1 any
-	}
-	getServiceReturns struct {
+	getServiceArgsForCall []ServiceRegistryGetServiceArgs
+	getServiceReturns     struct {
 		result1 any
 		result2 error
 	}
@@ -23,25 +21,32 @@ type ServiceRegistry struct {
 	}
 	RegisterServiceStub        func(any) error
 	registerServiceMutex       sync.RWMutex
-	registerServiceArgsForCall []struct {
-		arg1 any
-	}
-	registerServiceReturns struct {
+	registerServiceArgsForCall []ServiceRegistryRegisterServiceArgs
+	registerServiceReturns     struct {
 		result1 error
 	}
 	registerServiceReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ServiceRegistryGetServiceArgs holds the arguments of one call to GetService.
+type ServiceRegistryGetServiceArgs struct {
+	Arg1 any
+}
+
+// ServiceRegistryRegisterServiceArgs holds the arguments of one call to RegisterService.
+type ServiceRegistryRegisterServiceArgs struct {
+	Arg1 any
 }
 
 func (fake *ServiceRegistry) GetService(arg1 any) (any, error) {
 	fake.getServiceMutex.Lock()
 	ret, specificReturn := fake.getServiceReturnsOnCall[len(fake.getServiceArgsForCall)]
-	fake.getServiceArgsForCall = append(fake.getServiceArgsForCall, struct {
-		arg1 any
-	}{arg1})
+	fake.getServiceArgsForCall = append(fake.getServiceArgsForCall, ServiceRegistryGetServiceArgs{arg1})
 	stub := fake.GetServiceStub
 	fakeReturns := fake.getServiceReturns
 	fake.recordInvocation("GetService", []interface{}{arg1})
@@ -71,7 +76,15 @@ func (fake *ServiceRegistry) GetServiceArgsForCall(i int) any {
 	fake.getServiceMutex.RLock()
 	defer fake.getServiceMutex.RUnlock()
 	argsForCall := fake.getServiceArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceRegistry) GetServiceArgs() []ServiceRegistryGetServiceArgs {
+	fake.getServiceMutex.RLock()
+	defer fake.getServiceMutex.RUnlock()
+	args := make([]ServiceRegistryGetServiceArgs, len(fake.getServiceArgsForCall))
+	copy(args, fake.getServiceArgsForCall)
+	return args
 }
 
 func (fake *ServiceRegistry) GetServiceReturns(result1 any, result2 error) {
@@ -103,9 +116,7 @@ func (fake *ServiceRegistry) GetServiceReturnsOnCall(i int, result1 any, result2
 func (fake *ServiceRegistry) RegisterService(arg1 any) error {
 	fake.registerServiceMutex.Lock()
 	ret, specificReturn := fake.registerServiceReturnsOnCall[len(fake.registerServiceArgsForCall)]
-	fake.registerServiceArgsForCall = append(fake.registerServiceArgsForCall, struct {
-		arg1 any
-	}{arg1})
+	fake.registerServiceArgsForCall = append(fake.registerServiceArgsForCall, ServiceRegistryRegisterServiceArgs{arg1})
 	stub := fake.RegisterServiceStub
 	fakeReturns := fake.registerServiceReturns
 	fake.recordInvocation("RegisterService", []interface{}{arg1})
@@ -135,7 +146,15 @@ func (fake *ServiceRegistry) RegisterServiceArgsForCall(i int) any {
 	fake.registerServiceMutex.RLock()
 	defer fake.registerServiceMutex.RUnlock()
 	argsForCall := fake.registerServiceArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ServiceRegistry) RegisterServiceArgs() []ServiceRegistryRegisterServiceArgs {
+	fake.registerServiceMutex.RLock()
+	defer fake.registerServiceMutex.RUnlock()
+	args := make([]ServiceRegistryRegisterServiceArgs, len(fake.registerServiceArgsForCall))
+	copy(args, fake.registerServiceArgsForCall)
+	return args
 }
 
 func (fake *ServiceRegistry) RegisterServiceReturns(result1 error) {
@@ -171,9 +190,18 @@ func (fake *ServiceRegistry) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ServiceRegistry) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ServiceRegistry) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

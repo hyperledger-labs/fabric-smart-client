@@ -10,9 +10,8 @@ import (
 type ProcessedTransaction struct {
 	EnvelopeStub        func() []byte
 	envelopeMutex       sync.RWMutex
-	envelopeArgsForCall []struct {
-	}
-	envelopeReturns struct {
+	envelopeArgsForCall []struct{}
+	envelopeReturns     struct {
 		result1 []byte
 	}
 	envelopeReturnsOnCall map[int]struct {
@@ -20,9 +19,8 @@ type ProcessedTransaction struct {
 	}
 	IsValidStub        func() bool
 	isValidMutex       sync.RWMutex
-	isValidArgsForCall []struct {
-	}
-	isValidReturns struct {
+	isValidArgsForCall []struct{}
+	isValidReturns     struct {
 		result1 bool
 	}
 	isValidReturnsOnCall map[int]struct {
@@ -30,9 +28,8 @@ type ProcessedTransaction struct {
 	}
 	ResultsStub        func() []byte
 	resultsMutex       sync.RWMutex
-	resultsArgsForCall []struct {
-	}
-	resultsReturns struct {
+	resultsArgsForCall []struct{}
+	resultsReturns     struct {
 		result1 []byte
 	}
 	resultsReturnsOnCall map[int]struct {
@@ -40,9 +37,8 @@ type ProcessedTransaction struct {
 	}
 	TxIDStub        func() string
 	txIDMutex       sync.RWMutex
-	txIDArgsForCall []struct {
-	}
-	txIDReturns struct {
+	txIDArgsForCall []struct{}
+	txIDReturns     struct {
 		result1 string
 	}
 	txIDReturnsOnCall map[int]struct {
@@ -50,23 +46,22 @@ type ProcessedTransaction struct {
 	}
 	ValidationCodeStub        func() int32
 	validationCodeMutex       sync.RWMutex
-	validationCodeArgsForCall []struct {
-	}
-	validationCodeReturns struct {
+	validationCodeArgsForCall []struct{}
+	validationCodeReturns     struct {
 		result1 int32
 	}
 	validationCodeReturnsOnCall map[int]struct {
 		result1 int32
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
 func (fake *ProcessedTransaction) Envelope() []byte {
 	fake.envelopeMutex.Lock()
 	ret, specificReturn := fake.envelopeReturnsOnCall[len(fake.envelopeArgsForCall)]
-	fake.envelopeArgsForCall = append(fake.envelopeArgsForCall, struct {
-	}{})
+	fake.envelopeArgsForCall = append(fake.envelopeArgsForCall, struct{}{})
 	stub := fake.EnvelopeStub
 	fakeReturns := fake.envelopeReturns
 	fake.recordInvocation("Envelope", []interface{}{})
@@ -118,8 +113,7 @@ func (fake *ProcessedTransaction) EnvelopeReturnsOnCall(i int, result1 []byte) {
 func (fake *ProcessedTransaction) IsValid() bool {
 	fake.isValidMutex.Lock()
 	ret, specificReturn := fake.isValidReturnsOnCall[len(fake.isValidArgsForCall)]
-	fake.isValidArgsForCall = append(fake.isValidArgsForCall, struct {
-	}{})
+	fake.isValidArgsForCall = append(fake.isValidArgsForCall, struct{}{})
 	stub := fake.IsValidStub
 	fakeReturns := fake.isValidReturns
 	fake.recordInvocation("IsValid", []interface{}{})
@@ -171,8 +165,7 @@ func (fake *ProcessedTransaction) IsValidReturnsOnCall(i int, result1 bool) {
 func (fake *ProcessedTransaction) Results() []byte {
 	fake.resultsMutex.Lock()
 	ret, specificReturn := fake.resultsReturnsOnCall[len(fake.resultsArgsForCall)]
-	fake.resultsArgsForCall = append(fake.resultsArgsForCall, struct {
-	}{})
+	fake.resultsArgsForCall = append(fake.resultsArgsForCall, struct{}{})
 	stub := fake.ResultsStub
 	fakeReturns := fake.resultsReturns
 	fake.recordInvocation("Results", []interface{}{})
@@ -224,8 +217,7 @@ func (fake *ProcessedTransaction) ResultsReturnsOnCall(i int, result1 []byte) {
 func (fake *ProcessedTransaction) TxID() string {
 	fake.txIDMutex.Lock()
 	ret, specificReturn := fake.txIDReturnsOnCall[len(fake.txIDArgsForCall)]
-	fake.txIDArgsForCall = append(fake.txIDArgsForCall, struct {
-	}{})
+	fake.txIDArgsForCall = append(fake.txIDArgsForCall, struct{}{})
 	stub := fake.TxIDStub
 	fakeReturns := fake.txIDReturns
 	fake.recordInvocation("TxID", []interface{}{})
@@ -277,8 +269,7 @@ func (fake *ProcessedTransaction) TxIDReturnsOnCall(i int, result1 string) {
 func (fake *ProcessedTransaction) ValidationCode() int32 {
 	fake.validationCodeMutex.Lock()
 	ret, specificReturn := fake.validationCodeReturnsOnCall[len(fake.validationCodeArgsForCall)]
-	fake.validationCodeArgsForCall = append(fake.validationCodeArgsForCall, struct {
-	}{})
+	fake.validationCodeArgsForCall = append(fake.validationCodeArgsForCall, struct{}{})
 	stub := fake.ValidationCodeStub
 	fakeReturns := fake.validationCodeReturns
 	fake.recordInvocation("ValidationCode", []interface{}{})
@@ -337,9 +328,18 @@ func (fake *ProcessedTransaction) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ProcessedTransaction) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ProcessedTransaction) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -46,11 +46,16 @@ Regenerate all mocks from scratch:
 make generate-mocks
 ```
 
-This target runs `scripts/find-mocks.sh --delete` (removes every `package mock`
-directory) and then `go generate ./...` to recreate them all.
+This target runs `scripts/find-mocks.sh --delete`, which removes every
+`package mock` directory in the repository, and then `./scripts/gomate.sh
+generate`, which runs `go generate ./...` in every module (the root module,
+`integration`, `examples`, the libp2p host, the chaincode query module and
+`tools`), so the mocks of every module are recreated. Run it with the
+counterfeiter version that `tools/go.mod` pins (`make install-tools`): a
+checkout regenerated with it is unchanged.
 
 To regenerate only the mocks for one package, run `go generate` scoped to that
-directory:
+directory, from the module that holds it:
 
 ```bash
 go generate ./platform/fabricx/core/transaction/...

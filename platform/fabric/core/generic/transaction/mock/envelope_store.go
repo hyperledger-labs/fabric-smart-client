@@ -11,11 +11,8 @@ import (
 type EnvelopeStore struct {
 	ExistsEnvelopeStub        func(context.Context, driver.Key) (bool, error)
 	existsEnvelopeMutex       sync.RWMutex
-	existsEnvelopeArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}
-	existsEnvelopeReturns struct {
+	existsEnvelopeArgsForCall []EnvelopeStoreExistsEnvelopeArgs
+	existsEnvelopeReturns     struct {
 		result1 bool
 		result2 error
 	}
@@ -25,11 +22,8 @@ type EnvelopeStore struct {
 	}
 	GetEnvelopeStub        func(context.Context, driver.Key) ([]byte, error)
 	getEnvelopeMutex       sync.RWMutex
-	getEnvelopeArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}
-	getEnvelopeReturns struct {
+	getEnvelopeArgsForCall []EnvelopeStoreGetEnvelopeArgs
+	getEnvelopeReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -39,28 +33,41 @@ type EnvelopeStore struct {
 	}
 	PutEnvelopeStub        func(context.Context, driver.Key, []byte) error
 	putEnvelopeMutex       sync.RWMutex
-	putEnvelopeArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-		arg3 []byte
-	}
-	putEnvelopeReturns struct {
+	putEnvelopeArgsForCall []EnvelopeStorePutEnvelopeArgs
+	putEnvelopeReturns     struct {
 		result1 error
 	}
 	putEnvelopeReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// EnvelopeStoreExistsEnvelopeArgs holds the arguments of one call to ExistsEnvelope.
+type EnvelopeStoreExistsEnvelopeArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+}
+
+// EnvelopeStoreGetEnvelopeArgs holds the arguments of one call to GetEnvelope.
+type EnvelopeStoreGetEnvelopeArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+}
+
+// EnvelopeStorePutEnvelopeArgs holds the arguments of one call to PutEnvelope.
+type EnvelopeStorePutEnvelopeArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+	Arg3 []byte
 }
 
 func (fake *EnvelopeStore) ExistsEnvelope(arg1 context.Context, arg2 driver.Key) (bool, error) {
 	fake.existsEnvelopeMutex.Lock()
 	ret, specificReturn := fake.existsEnvelopeReturnsOnCall[len(fake.existsEnvelopeArgsForCall)]
-	fake.existsEnvelopeArgsForCall = append(fake.existsEnvelopeArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}{arg1, arg2})
+	fake.existsEnvelopeArgsForCall = append(fake.existsEnvelopeArgsForCall, EnvelopeStoreExistsEnvelopeArgs{arg1, arg2})
 	stub := fake.ExistsEnvelopeStub
 	fakeReturns := fake.existsEnvelopeReturns
 	fake.recordInvocation("ExistsEnvelope", []interface{}{arg1, arg2})
@@ -90,7 +97,15 @@ func (fake *EnvelopeStore) ExistsEnvelopeArgsForCall(i int) (context.Context, dr
 	fake.existsEnvelopeMutex.RLock()
 	defer fake.existsEnvelopeMutex.RUnlock()
 	argsForCall := fake.existsEnvelopeArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EnvelopeStore) ExistsEnvelopeArgs() []EnvelopeStoreExistsEnvelopeArgs {
+	fake.existsEnvelopeMutex.RLock()
+	defer fake.existsEnvelopeMutex.RUnlock()
+	args := make([]EnvelopeStoreExistsEnvelopeArgs, len(fake.existsEnvelopeArgsForCall))
+	copy(args, fake.existsEnvelopeArgsForCall)
+	return args
 }
 
 func (fake *EnvelopeStore) ExistsEnvelopeReturns(result1 bool, result2 error) {
@@ -122,10 +137,7 @@ func (fake *EnvelopeStore) ExistsEnvelopeReturnsOnCall(i int, result1 bool, resu
 func (fake *EnvelopeStore) GetEnvelope(arg1 context.Context, arg2 driver.Key) ([]byte, error) {
 	fake.getEnvelopeMutex.Lock()
 	ret, specificReturn := fake.getEnvelopeReturnsOnCall[len(fake.getEnvelopeArgsForCall)]
-	fake.getEnvelopeArgsForCall = append(fake.getEnvelopeArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}{arg1, arg2})
+	fake.getEnvelopeArgsForCall = append(fake.getEnvelopeArgsForCall, EnvelopeStoreGetEnvelopeArgs{arg1, arg2})
 	stub := fake.GetEnvelopeStub
 	fakeReturns := fake.getEnvelopeReturns
 	fake.recordInvocation("GetEnvelope", []interface{}{arg1, arg2})
@@ -155,7 +167,15 @@ func (fake *EnvelopeStore) GetEnvelopeArgsForCall(i int) (context.Context, drive
 	fake.getEnvelopeMutex.RLock()
 	defer fake.getEnvelopeMutex.RUnlock()
 	argsForCall := fake.getEnvelopeArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EnvelopeStore) GetEnvelopeArgs() []EnvelopeStoreGetEnvelopeArgs {
+	fake.getEnvelopeMutex.RLock()
+	defer fake.getEnvelopeMutex.RUnlock()
+	args := make([]EnvelopeStoreGetEnvelopeArgs, len(fake.getEnvelopeArgsForCall))
+	copy(args, fake.getEnvelopeArgsForCall)
+	return args
 }
 
 func (fake *EnvelopeStore) GetEnvelopeReturns(result1 []byte, result2 error) {
@@ -192,11 +212,7 @@ func (fake *EnvelopeStore) PutEnvelope(arg1 context.Context, arg2 driver.Key, ar
 	}
 	fake.putEnvelopeMutex.Lock()
 	ret, specificReturn := fake.putEnvelopeReturnsOnCall[len(fake.putEnvelopeArgsForCall)]
-	fake.putEnvelopeArgsForCall = append(fake.putEnvelopeArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.putEnvelopeArgsForCall = append(fake.putEnvelopeArgsForCall, EnvelopeStorePutEnvelopeArgs{arg1, arg2, arg3Copy})
 	stub := fake.PutEnvelopeStub
 	fakeReturns := fake.putEnvelopeReturns
 	fake.recordInvocation("PutEnvelope", []interface{}{arg1, arg2, arg3Copy})
@@ -226,7 +242,15 @@ func (fake *EnvelopeStore) PutEnvelopeArgsForCall(i int) (context.Context, drive
 	fake.putEnvelopeMutex.RLock()
 	defer fake.putEnvelopeMutex.RUnlock()
 	argsForCall := fake.putEnvelopeArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *EnvelopeStore) PutEnvelopeArgs() []EnvelopeStorePutEnvelopeArgs {
+	fake.putEnvelopeMutex.RLock()
+	defer fake.putEnvelopeMutex.RUnlock()
+	args := make([]EnvelopeStorePutEnvelopeArgs, len(fake.putEnvelopeArgsForCall))
+	copy(args, fake.putEnvelopeArgsForCall)
+	return args
 }
 
 func (fake *EnvelopeStore) PutEnvelopeReturns(result1 error) {
@@ -262,9 +286,18 @@ func (fake *EnvelopeStore) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *EnvelopeStore) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *EnvelopeStore) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

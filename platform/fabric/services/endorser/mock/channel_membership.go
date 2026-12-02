@@ -11,10 +11,8 @@ import (
 type ChannelMembership struct {
 	CheckACLStub        func(driver.SignedProposal) error
 	checkACLMutex       sync.RWMutex
-	checkACLArgsForCall []struct {
-		arg1 driver.SignedProposal
-	}
-	checkACLReturns struct {
+	checkACLArgsForCall []ChannelMembershipCheckACLArgs
+	checkACLReturns     struct {
 		result1 error
 	}
 	checkACLReturnsOnCall map[int]struct {
@@ -22,9 +20,8 @@ type ChannelMembership struct {
 	}
 	ConfigSequenceStub        func() (uint64, error)
 	configSequenceMutex       sync.RWMutex
-	configSequenceArgsForCall []struct {
-	}
-	configSequenceReturns struct {
+	configSequenceArgsForCall []struct{}
+	configSequenceReturns     struct {
 		result1 uint64
 		result2 error
 	}
@@ -34,9 +31,8 @@ type ChannelMembership struct {
 	}
 	GetMSPIDsStub        func() ([]string, error)
 	getMSPIDsMutex       sync.RWMutex
-	getMSPIDsArgsForCall []struct {
-	}
-	getMSPIDsReturns struct {
+	getMSPIDsArgsForCall []struct{}
+	getMSPIDsReturns     struct {
 		result1 []string
 		result2 error
 	}
@@ -46,10 +42,8 @@ type ChannelMembership struct {
 	}
 	GetVerifierStub        func(view.Identity) (driver.Verifier, error)
 	getVerifierMutex       sync.RWMutex
-	getVerifierArgsForCall []struct {
-		arg1 view.Identity
-	}
-	getVerifierReturns struct {
+	getVerifierArgsForCall []ChannelMembershipGetVerifierArgs
+	getVerifierReturns     struct {
 		result1 driver.Verifier
 		result2 error
 	}
@@ -59,10 +53,8 @@ type ChannelMembership struct {
 	}
 	IsIdemixMSPStub        func(string) (bool, error)
 	isIdemixMSPMutex       sync.RWMutex
-	isIdemixMSPArgsForCall []struct {
-		arg1 string
-	}
-	isIdemixMSPReturns struct {
+	isIdemixMSPArgsForCall []ChannelMembershipIsIdemixMSPArgs
+	isIdemixMSPReturns     struct {
 		result1 bool
 		result2 error
 	}
@@ -72,10 +64,8 @@ type ChannelMembership struct {
 	}
 	IsValidStub        func(view.Identity) error
 	isValidMutex       sync.RWMutex
-	isValidArgsForCall []struct {
-		arg1 view.Identity
-	}
-	isValidReturns struct {
+	isValidArgsForCall []ChannelMembershipIsValidArgs
+	isValidReturns     struct {
 		result1 error
 	}
 	isValidReturnsOnCall map[int]struct {
@@ -83,24 +73,42 @@ type ChannelMembership struct {
 	}
 	MSPManagerStub        func() driver.MSPManager
 	mSPManagerMutex       sync.RWMutex
-	mSPManagerArgsForCall []struct {
-	}
-	mSPManagerReturns struct {
+	mSPManagerArgsForCall []struct{}
+	mSPManagerReturns     struct {
 		result1 driver.MSPManager
 	}
 	mSPManagerReturnsOnCall map[int]struct {
 		result1 driver.MSPManager
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ChannelMembershipCheckACLArgs holds the arguments of one call to CheckACL.
+type ChannelMembershipCheckACLArgs struct {
+	Arg1 driver.SignedProposal
+}
+
+// ChannelMembershipGetVerifierArgs holds the arguments of one call to GetVerifier.
+type ChannelMembershipGetVerifierArgs struct {
+	Arg1 view.Identity
+}
+
+// ChannelMembershipIsIdemixMSPArgs holds the arguments of one call to IsIdemixMSP.
+type ChannelMembershipIsIdemixMSPArgs struct {
+	Arg1 string
+}
+
+// ChannelMembershipIsValidArgs holds the arguments of one call to IsValid.
+type ChannelMembershipIsValidArgs struct {
+	Arg1 view.Identity
 }
 
 func (fake *ChannelMembership) CheckACL(arg1 driver.SignedProposal) error {
 	fake.checkACLMutex.Lock()
 	ret, specificReturn := fake.checkACLReturnsOnCall[len(fake.checkACLArgsForCall)]
-	fake.checkACLArgsForCall = append(fake.checkACLArgsForCall, struct {
-		arg1 driver.SignedProposal
-	}{arg1})
+	fake.checkACLArgsForCall = append(fake.checkACLArgsForCall, ChannelMembershipCheckACLArgs{arg1})
 	stub := fake.CheckACLStub
 	fakeReturns := fake.checkACLReturns
 	fake.recordInvocation("CheckACL", []interface{}{arg1})
@@ -130,7 +138,15 @@ func (fake *ChannelMembership) CheckACLArgsForCall(i int) driver.SignedProposal 
 	fake.checkACLMutex.RLock()
 	defer fake.checkACLMutex.RUnlock()
 	argsForCall := fake.checkACLArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChannelMembership) CheckACLArgs() []ChannelMembershipCheckACLArgs {
+	fake.checkACLMutex.RLock()
+	defer fake.checkACLMutex.RUnlock()
+	args := make([]ChannelMembershipCheckACLArgs, len(fake.checkACLArgsForCall))
+	copy(args, fake.checkACLArgsForCall)
+	return args
 }
 
 func (fake *ChannelMembership) CheckACLReturns(result1 error) {
@@ -159,8 +175,7 @@ func (fake *ChannelMembership) CheckACLReturnsOnCall(i int, result1 error) {
 func (fake *ChannelMembership) ConfigSequence() (uint64, error) {
 	fake.configSequenceMutex.Lock()
 	ret, specificReturn := fake.configSequenceReturnsOnCall[len(fake.configSequenceArgsForCall)]
-	fake.configSequenceArgsForCall = append(fake.configSequenceArgsForCall, struct {
-	}{})
+	fake.configSequenceArgsForCall = append(fake.configSequenceArgsForCall, struct{}{})
 	stub := fake.ConfigSequenceStub
 	fakeReturns := fake.configSequenceReturns
 	fake.recordInvocation("ConfigSequence", []interface{}{})
@@ -215,8 +230,7 @@ func (fake *ChannelMembership) ConfigSequenceReturnsOnCall(i int, result1 uint64
 func (fake *ChannelMembership) GetMSPIDs() ([]string, error) {
 	fake.getMSPIDsMutex.Lock()
 	ret, specificReturn := fake.getMSPIDsReturnsOnCall[len(fake.getMSPIDsArgsForCall)]
-	fake.getMSPIDsArgsForCall = append(fake.getMSPIDsArgsForCall, struct {
-	}{})
+	fake.getMSPIDsArgsForCall = append(fake.getMSPIDsArgsForCall, struct{}{})
 	stub := fake.GetMSPIDsStub
 	fakeReturns := fake.getMSPIDsReturns
 	fake.recordInvocation("GetMSPIDs", []interface{}{})
@@ -269,14 +283,17 @@ func (fake *ChannelMembership) GetMSPIDsReturnsOnCall(i int, result1 []string, r
 }
 
 func (fake *ChannelMembership) GetVerifier(arg1 view.Identity) (driver.Verifier, error) {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.getVerifierMutex.Lock()
 	ret, specificReturn := fake.getVerifierReturnsOnCall[len(fake.getVerifierArgsForCall)]
-	fake.getVerifierArgsForCall = append(fake.getVerifierArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.getVerifierArgsForCall = append(fake.getVerifierArgsForCall, ChannelMembershipGetVerifierArgs{arg1Copy})
 	stub := fake.GetVerifierStub
 	fakeReturns := fake.getVerifierReturns
-	fake.recordInvocation("GetVerifier", []interface{}{arg1})
+	fake.recordInvocation("GetVerifier", []interface{}{arg1Copy})
 	fake.getVerifierMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -303,7 +320,15 @@ func (fake *ChannelMembership) GetVerifierArgsForCall(i int) view.Identity {
 	fake.getVerifierMutex.RLock()
 	defer fake.getVerifierMutex.RUnlock()
 	argsForCall := fake.getVerifierArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChannelMembership) GetVerifierArgs() []ChannelMembershipGetVerifierArgs {
+	fake.getVerifierMutex.RLock()
+	defer fake.getVerifierMutex.RUnlock()
+	args := make([]ChannelMembershipGetVerifierArgs, len(fake.getVerifierArgsForCall))
+	copy(args, fake.getVerifierArgsForCall)
+	return args
 }
 
 func (fake *ChannelMembership) GetVerifierReturns(result1 driver.Verifier, result2 error) {
@@ -335,9 +360,7 @@ func (fake *ChannelMembership) GetVerifierReturnsOnCall(i int, result1 driver.Ve
 func (fake *ChannelMembership) IsIdemixMSP(arg1 string) (bool, error) {
 	fake.isIdemixMSPMutex.Lock()
 	ret, specificReturn := fake.isIdemixMSPReturnsOnCall[len(fake.isIdemixMSPArgsForCall)]
-	fake.isIdemixMSPArgsForCall = append(fake.isIdemixMSPArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.isIdemixMSPArgsForCall = append(fake.isIdemixMSPArgsForCall, ChannelMembershipIsIdemixMSPArgs{arg1})
 	stub := fake.IsIdemixMSPStub
 	fakeReturns := fake.isIdemixMSPReturns
 	fake.recordInvocation("IsIdemixMSP", []interface{}{arg1})
@@ -367,7 +390,15 @@ func (fake *ChannelMembership) IsIdemixMSPArgsForCall(i int) string {
 	fake.isIdemixMSPMutex.RLock()
 	defer fake.isIdemixMSPMutex.RUnlock()
 	argsForCall := fake.isIdemixMSPArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChannelMembership) IsIdemixMSPArgs() []ChannelMembershipIsIdemixMSPArgs {
+	fake.isIdemixMSPMutex.RLock()
+	defer fake.isIdemixMSPMutex.RUnlock()
+	args := make([]ChannelMembershipIsIdemixMSPArgs, len(fake.isIdemixMSPArgsForCall))
+	copy(args, fake.isIdemixMSPArgsForCall)
+	return args
 }
 
 func (fake *ChannelMembership) IsIdemixMSPReturns(result1 bool, result2 error) {
@@ -397,14 +428,17 @@ func (fake *ChannelMembership) IsIdemixMSPReturnsOnCall(i int, result1 bool, res
 }
 
 func (fake *ChannelMembership) IsValid(arg1 view.Identity) error {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.isValidMutex.Lock()
 	ret, specificReturn := fake.isValidReturnsOnCall[len(fake.isValidArgsForCall)]
-	fake.isValidArgsForCall = append(fake.isValidArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.isValidArgsForCall = append(fake.isValidArgsForCall, ChannelMembershipIsValidArgs{arg1Copy})
 	stub := fake.IsValidStub
 	fakeReturns := fake.isValidReturns
-	fake.recordInvocation("IsValid", []interface{}{arg1})
+	fake.recordInvocation("IsValid", []interface{}{arg1Copy})
 	fake.isValidMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -431,7 +465,15 @@ func (fake *ChannelMembership) IsValidArgsForCall(i int) view.Identity {
 	fake.isValidMutex.RLock()
 	defer fake.isValidMutex.RUnlock()
 	argsForCall := fake.isValidArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChannelMembership) IsValidArgs() []ChannelMembershipIsValidArgs {
+	fake.isValidMutex.RLock()
+	defer fake.isValidMutex.RUnlock()
+	args := make([]ChannelMembershipIsValidArgs, len(fake.isValidArgsForCall))
+	copy(args, fake.isValidArgsForCall)
+	return args
 }
 
 func (fake *ChannelMembership) IsValidReturns(result1 error) {
@@ -460,8 +502,7 @@ func (fake *ChannelMembership) IsValidReturnsOnCall(i int, result1 error) {
 func (fake *ChannelMembership) MSPManager() driver.MSPManager {
 	fake.mSPManagerMutex.Lock()
 	ret, specificReturn := fake.mSPManagerReturnsOnCall[len(fake.mSPManagerArgsForCall)]
-	fake.mSPManagerArgsForCall = append(fake.mSPManagerArgsForCall, struct {
-	}{})
+	fake.mSPManagerArgsForCall = append(fake.mSPManagerArgsForCall, struct{}{})
 	stub := fake.MSPManagerStub
 	fakeReturns := fake.mSPManagerReturns
 	fake.recordInvocation("MSPManager", []interface{}{})
@@ -520,9 +561,18 @@ func (fake *ChannelMembership) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ChannelMembership) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ChannelMembership) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

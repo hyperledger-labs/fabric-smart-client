@@ -4,19 +4,17 @@ package mock
 import (
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 )
 
 type MembershipService struct {
 	OrdererConfigStub        func(driver.ConfigService) (string, []*grpc.ConnectionConfig, error)
 	ordererConfigMutex       sync.RWMutex
-	ordererConfigArgsForCall []struct {
-		arg1 driver.ConfigService
-	}
-	ordererConfigReturns struct {
+	ordererConfigArgsForCall []MembershipServiceOrdererConfigArgs
+	ordererConfigReturns     struct {
 		result1 string
 		result2 []*grpc.ConnectionConfig
 		result3 error
@@ -28,25 +26,32 @@ type MembershipService struct {
 	}
 	UpdateStub        func(*common.Envelope) error
 	updateMutex       sync.RWMutex
-	updateArgsForCall []struct {
-		arg1 *common.Envelope
-	}
-	updateReturns struct {
+	updateArgsForCall []MembershipServiceUpdateArgs
+	updateReturns     struct {
 		result1 error
 	}
 	updateReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// MembershipServiceOrdererConfigArgs holds the arguments of one call to OrdererConfig.
+type MembershipServiceOrdererConfigArgs struct {
+	Arg1 driver.ConfigService
+}
+
+// MembershipServiceUpdateArgs holds the arguments of one call to Update.
+type MembershipServiceUpdateArgs struct {
+	Arg1 *common.Envelope
 }
 
 func (fake *MembershipService) OrdererConfig(arg1 driver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
 	fake.ordererConfigMutex.Lock()
 	ret, specificReturn := fake.ordererConfigReturnsOnCall[len(fake.ordererConfigArgsForCall)]
-	fake.ordererConfigArgsForCall = append(fake.ordererConfigArgsForCall, struct {
-		arg1 driver.ConfigService
-	}{arg1})
+	fake.ordererConfigArgsForCall = append(fake.ordererConfigArgsForCall, MembershipServiceOrdererConfigArgs{arg1})
 	stub := fake.OrdererConfigStub
 	fakeReturns := fake.ordererConfigReturns
 	fake.recordInvocation("OrdererConfig", []interface{}{arg1})
@@ -76,7 +81,15 @@ func (fake *MembershipService) OrdererConfigArgsForCall(i int) driver.ConfigServ
 	fake.ordererConfigMutex.RLock()
 	defer fake.ordererConfigMutex.RUnlock()
 	argsForCall := fake.ordererConfigArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *MembershipService) OrdererConfigArgs() []MembershipServiceOrdererConfigArgs {
+	fake.ordererConfigMutex.RLock()
+	defer fake.ordererConfigMutex.RUnlock()
+	args := make([]MembershipServiceOrdererConfigArgs, len(fake.ordererConfigArgsForCall))
+	copy(args, fake.ordererConfigArgsForCall)
+	return args
 }
 
 func (fake *MembershipService) OrdererConfigReturns(result1 string, result2 []*grpc.ConnectionConfig, result3 error) {
@@ -111,9 +124,7 @@ func (fake *MembershipService) OrdererConfigReturnsOnCall(i int, result1 string,
 func (fake *MembershipService) Update(arg1 *common.Envelope) error {
 	fake.updateMutex.Lock()
 	ret, specificReturn := fake.updateReturnsOnCall[len(fake.updateArgsForCall)]
-	fake.updateArgsForCall = append(fake.updateArgsForCall, struct {
-		arg1 *common.Envelope
-	}{arg1})
+	fake.updateArgsForCall = append(fake.updateArgsForCall, MembershipServiceUpdateArgs{arg1})
 	stub := fake.UpdateStub
 	fakeReturns := fake.updateReturns
 	fake.recordInvocation("Update", []interface{}{arg1})
@@ -143,7 +154,15 @@ func (fake *MembershipService) UpdateArgsForCall(i int) *common.Envelope {
 	fake.updateMutex.RLock()
 	defer fake.updateMutex.RUnlock()
 	argsForCall := fake.updateArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *MembershipService) UpdateArgs() []MembershipServiceUpdateArgs {
+	fake.updateMutex.RLock()
+	defer fake.updateMutex.RUnlock()
+	args := make([]MembershipServiceUpdateArgs, len(fake.updateArgsForCall))
+	copy(args, fake.updateArgsForCall)
+	return args
 }
 
 func (fake *MembershipService) UpdateReturns(result1 error) {
@@ -179,9 +198,18 @@ func (fake *MembershipService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *MembershipService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *MembershipService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

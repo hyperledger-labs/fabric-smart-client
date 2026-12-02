@@ -13,11 +13,8 @@ import (
 type SignerService struct {
 	AreMeStub        func(context.Context, ...view.Identity) []string
 	areMeMutex       sync.RWMutex
-	areMeArgsForCall []struct {
-		arg1 context.Context
-		arg2 []view.Identity
-	}
-	areMeReturns struct {
+	areMeArgsForCall []SignerServiceAreMeArgs
+	areMeReturns     struct {
 		result1 []string
 	}
 	areMeReturnsOnCall map[int]struct {
@@ -25,10 +22,8 @@ type SignerService struct {
 	}
 	GetSignerStub        func(view.Identity) (drivera.Signer, error)
 	getSignerMutex       sync.RWMutex
-	getSignerArgsForCall []struct {
-		arg1 view.Identity
-	}
-	getSignerReturns struct {
+	getSignerArgsForCall []SignerServiceGetSignerArgs
+	getSignerReturns     struct {
 		result1 drivera.Signer
 		result2 error
 	}
@@ -38,10 +33,8 @@ type SignerService struct {
 	}
 	GetSigningIdentityStub        func(view.Identity) (drivera.SigningIdentity, error)
 	getSigningIdentityMutex       sync.RWMutex
-	getSigningIdentityArgsForCall []struct {
-		arg1 view.Identity
-	}
-	getSigningIdentityReturns struct {
+	getSigningIdentityArgsForCall []SignerServiceGetSigningIdentityArgs
+	getSigningIdentityReturns     struct {
 		result1 drivera.SigningIdentity
 		result2 error
 	}
@@ -51,10 +44,8 @@ type SignerService struct {
 	}
 	GetVerifierStub        func(view.Identity) (drivera.Verifier, error)
 	getVerifierMutex       sync.RWMutex
-	getVerifierArgsForCall []struct {
-		arg1 view.Identity
-	}
-	getVerifierReturns struct {
+	getVerifierArgsForCall []SignerServiceGetVerifierArgs
+	getVerifierReturns     struct {
 		result1 drivera.Verifier
 		result2 error
 	}
@@ -64,30 +55,57 @@ type SignerService struct {
 	}
 	IsMeStub        func(context.Context, view.Identity) bool
 	isMeMutex       sync.RWMutex
-	isMeArgsForCall []struct {
-		arg1 context.Context
-		arg2 view.Identity
-	}
-	isMeReturns struct {
+	isMeArgsForCall []SignerServiceIsMeArgs
+	isMeReturns     struct {
 		result1 bool
 	}
 	isMeReturnsOnCall map[int]struct {
 		result1 bool
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// SignerServiceAreMeArgs holds the arguments of one call to AreMe.
+type SignerServiceAreMeArgs struct {
+	Arg1 context.Context
+	Arg2 []view.Identity
+}
+
+// SignerServiceGetSignerArgs holds the arguments of one call to GetSigner.
+type SignerServiceGetSignerArgs struct {
+	Arg1 view.Identity
+}
+
+// SignerServiceGetSigningIdentityArgs holds the arguments of one call to GetSigningIdentity.
+type SignerServiceGetSigningIdentityArgs struct {
+	Arg1 view.Identity
+}
+
+// SignerServiceGetVerifierArgs holds the arguments of one call to GetVerifier.
+type SignerServiceGetVerifierArgs struct {
+	Arg1 view.Identity
+}
+
+// SignerServiceIsMeArgs holds the arguments of one call to IsMe.
+type SignerServiceIsMeArgs struct {
+	Arg1 context.Context
+	Arg2 view.Identity
+}
+
 func (fake *SignerService) AreMe(arg1 context.Context, arg2 ...view.Identity) []string {
+	var arg2Copy []view.Identity
+	if arg2 != nil {
+		arg2Copy = make([]view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.areMeMutex.Lock()
 	ret, specificReturn := fake.areMeReturnsOnCall[len(fake.areMeArgsForCall)]
-	fake.areMeArgsForCall = append(fake.areMeArgsForCall, struct {
-		arg1 context.Context
-		arg2 []view.Identity
-	}{arg1, arg2})
+	fake.areMeArgsForCall = append(fake.areMeArgsForCall, SignerServiceAreMeArgs{arg1, arg2Copy})
 	stub := fake.AreMeStub
 	fakeReturns := fake.areMeReturns
-	fake.recordInvocation("AreMe", []interface{}{arg1, arg2})
+	fake.recordInvocation("AreMe", []interface{}{arg1, arg2Copy})
 	fake.areMeMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -114,7 +132,15 @@ func (fake *SignerService) AreMeArgsForCall(i int) (context.Context, []view.Iden
 	fake.areMeMutex.RLock()
 	defer fake.areMeMutex.RUnlock()
 	argsForCall := fake.areMeArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *SignerService) AreMeArgs() []SignerServiceAreMeArgs {
+	fake.areMeMutex.RLock()
+	defer fake.areMeMutex.RUnlock()
+	args := make([]SignerServiceAreMeArgs, len(fake.areMeArgsForCall))
+	copy(args, fake.areMeArgsForCall)
+	return args
 }
 
 func (fake *SignerService) AreMeReturns(result1 []string) {
@@ -141,14 +167,17 @@ func (fake *SignerService) AreMeReturnsOnCall(i int, result1 []string) {
 }
 
 func (fake *SignerService) GetSigner(arg1 view.Identity) (drivera.Signer, error) {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.getSignerMutex.Lock()
 	ret, specificReturn := fake.getSignerReturnsOnCall[len(fake.getSignerArgsForCall)]
-	fake.getSignerArgsForCall = append(fake.getSignerArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.getSignerArgsForCall = append(fake.getSignerArgsForCall, SignerServiceGetSignerArgs{arg1Copy})
 	stub := fake.GetSignerStub
 	fakeReturns := fake.getSignerReturns
-	fake.recordInvocation("GetSigner", []interface{}{arg1})
+	fake.recordInvocation("GetSigner", []interface{}{arg1Copy})
 	fake.getSignerMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -175,7 +204,15 @@ func (fake *SignerService) GetSignerArgsForCall(i int) view.Identity {
 	fake.getSignerMutex.RLock()
 	defer fake.getSignerMutex.RUnlock()
 	argsForCall := fake.getSignerArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *SignerService) GetSignerArgs() []SignerServiceGetSignerArgs {
+	fake.getSignerMutex.RLock()
+	defer fake.getSignerMutex.RUnlock()
+	args := make([]SignerServiceGetSignerArgs, len(fake.getSignerArgsForCall))
+	copy(args, fake.getSignerArgsForCall)
+	return args
 }
 
 func (fake *SignerService) GetSignerReturns(result1 drivera.Signer, result2 error) {
@@ -205,14 +242,17 @@ func (fake *SignerService) GetSignerReturnsOnCall(i int, result1 drivera.Signer,
 }
 
 func (fake *SignerService) GetSigningIdentity(arg1 view.Identity) (drivera.SigningIdentity, error) {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.getSigningIdentityMutex.Lock()
 	ret, specificReturn := fake.getSigningIdentityReturnsOnCall[len(fake.getSigningIdentityArgsForCall)]
-	fake.getSigningIdentityArgsForCall = append(fake.getSigningIdentityArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.getSigningIdentityArgsForCall = append(fake.getSigningIdentityArgsForCall, SignerServiceGetSigningIdentityArgs{arg1Copy})
 	stub := fake.GetSigningIdentityStub
 	fakeReturns := fake.getSigningIdentityReturns
-	fake.recordInvocation("GetSigningIdentity", []interface{}{arg1})
+	fake.recordInvocation("GetSigningIdentity", []interface{}{arg1Copy})
 	fake.getSigningIdentityMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -239,7 +279,15 @@ func (fake *SignerService) GetSigningIdentityArgsForCall(i int) view.Identity {
 	fake.getSigningIdentityMutex.RLock()
 	defer fake.getSigningIdentityMutex.RUnlock()
 	argsForCall := fake.getSigningIdentityArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *SignerService) GetSigningIdentityArgs() []SignerServiceGetSigningIdentityArgs {
+	fake.getSigningIdentityMutex.RLock()
+	defer fake.getSigningIdentityMutex.RUnlock()
+	args := make([]SignerServiceGetSigningIdentityArgs, len(fake.getSigningIdentityArgsForCall))
+	copy(args, fake.getSigningIdentityArgsForCall)
+	return args
 }
 
 func (fake *SignerService) GetSigningIdentityReturns(result1 drivera.SigningIdentity, result2 error) {
@@ -269,14 +317,17 @@ func (fake *SignerService) GetSigningIdentityReturnsOnCall(i int, result1 driver
 }
 
 func (fake *SignerService) GetVerifier(arg1 view.Identity) (drivera.Verifier, error) {
+	var arg1Copy view.Identity
+	if arg1 != nil {
+		arg1Copy = make(view.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.getVerifierMutex.Lock()
 	ret, specificReturn := fake.getVerifierReturnsOnCall[len(fake.getVerifierArgsForCall)]
-	fake.getVerifierArgsForCall = append(fake.getVerifierArgsForCall, struct {
-		arg1 view.Identity
-	}{arg1})
+	fake.getVerifierArgsForCall = append(fake.getVerifierArgsForCall, SignerServiceGetVerifierArgs{arg1Copy})
 	stub := fake.GetVerifierStub
 	fakeReturns := fake.getVerifierReturns
-	fake.recordInvocation("GetVerifier", []interface{}{arg1})
+	fake.recordInvocation("GetVerifier", []interface{}{arg1Copy})
 	fake.getVerifierMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -303,7 +354,15 @@ func (fake *SignerService) GetVerifierArgsForCall(i int) view.Identity {
 	fake.getVerifierMutex.RLock()
 	defer fake.getVerifierMutex.RUnlock()
 	argsForCall := fake.getVerifierArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *SignerService) GetVerifierArgs() []SignerServiceGetVerifierArgs {
+	fake.getVerifierMutex.RLock()
+	defer fake.getVerifierMutex.RUnlock()
+	args := make([]SignerServiceGetVerifierArgs, len(fake.getVerifierArgsForCall))
+	copy(args, fake.getVerifierArgsForCall)
+	return args
 }
 
 func (fake *SignerService) GetVerifierReturns(result1 drivera.Verifier, result2 error) {
@@ -333,15 +392,17 @@ func (fake *SignerService) GetVerifierReturnsOnCall(i int, result1 drivera.Verif
 }
 
 func (fake *SignerService) IsMe(arg1 context.Context, arg2 view.Identity) bool {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.isMeMutex.Lock()
 	ret, specificReturn := fake.isMeReturnsOnCall[len(fake.isMeArgsForCall)]
-	fake.isMeArgsForCall = append(fake.isMeArgsForCall, struct {
-		arg1 context.Context
-		arg2 view.Identity
-	}{arg1, arg2})
+	fake.isMeArgsForCall = append(fake.isMeArgsForCall, SignerServiceIsMeArgs{arg1, arg2Copy})
 	stub := fake.IsMeStub
 	fakeReturns := fake.isMeReturns
-	fake.recordInvocation("IsMe", []interface{}{arg1, arg2})
+	fake.recordInvocation("IsMe", []interface{}{arg1, arg2Copy})
 	fake.isMeMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -368,7 +429,15 @@ func (fake *SignerService) IsMeArgsForCall(i int) (context.Context, view.Identit
 	fake.isMeMutex.RLock()
 	defer fake.isMeMutex.RUnlock()
 	argsForCall := fake.isMeArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *SignerService) IsMeArgs() []SignerServiceIsMeArgs {
+	fake.isMeMutex.RLock()
+	defer fake.isMeMutex.RUnlock()
+	args := make([]SignerServiceIsMeArgs, len(fake.isMeArgsForCall))
+	copy(args, fake.isMeArgsForCall)
+	return args
 }
 
 func (fake *SignerService) IsMeReturns(result1 bool) {
@@ -404,9 +473,18 @@ func (fake *SignerService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SignerService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SignerService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

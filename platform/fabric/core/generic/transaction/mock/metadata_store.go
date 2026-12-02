@@ -11,11 +11,8 @@ import (
 type MetadataStore struct {
 	ExistMetadataStub        func(context.Context, driver.Key) (bool, error)
 	existMetadataMutex       sync.RWMutex
-	existMetadataArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}
-	existMetadataReturns struct {
+	existMetadataArgsForCall []MetadataStoreExistMetadataArgs
+	existMetadataReturns     struct {
 		result1 bool
 		result2 error
 	}
@@ -25,11 +22,8 @@ type MetadataStore struct {
 	}
 	GetMetadataStub        func(context.Context, driver.Key) (driver.TransientMap, error)
 	getMetadataMutex       sync.RWMutex
-	getMetadataArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}
-	getMetadataReturns struct {
+	getMetadataArgsForCall []MetadataStoreGetMetadataArgs
+	getMetadataReturns     struct {
 		result1 driver.TransientMap
 		result2 error
 	}
@@ -39,28 +33,41 @@ type MetadataStore struct {
 	}
 	PutMetadataStub        func(context.Context, driver.Key, driver.TransientMap) error
 	putMetadataMutex       sync.RWMutex
-	putMetadataArgsForCall []struct {
-		arg1 context.Context
-		arg2 driver.Key
-		arg3 driver.TransientMap
-	}
-	putMetadataReturns struct {
+	putMetadataArgsForCall []MetadataStorePutMetadataArgs
+	putMetadataReturns     struct {
 		result1 error
 	}
 	putMetadataReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// MetadataStoreExistMetadataArgs holds the arguments of one call to ExistMetadata.
+type MetadataStoreExistMetadataArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+}
+
+// MetadataStoreGetMetadataArgs holds the arguments of one call to GetMetadata.
+type MetadataStoreGetMetadataArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+}
+
+// MetadataStorePutMetadataArgs holds the arguments of one call to PutMetadata.
+type MetadataStorePutMetadataArgs struct {
+	Arg1 context.Context
+	Arg2 driver.Key
+	Arg3 driver.TransientMap
 }
 
 func (fake *MetadataStore) ExistMetadata(arg1 context.Context, arg2 driver.Key) (bool, error) {
 	fake.existMetadataMutex.Lock()
 	ret, specificReturn := fake.existMetadataReturnsOnCall[len(fake.existMetadataArgsForCall)]
-	fake.existMetadataArgsForCall = append(fake.existMetadataArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}{arg1, arg2})
+	fake.existMetadataArgsForCall = append(fake.existMetadataArgsForCall, MetadataStoreExistMetadataArgs{arg1, arg2})
 	stub := fake.ExistMetadataStub
 	fakeReturns := fake.existMetadataReturns
 	fake.recordInvocation("ExistMetadata", []interface{}{arg1, arg2})
@@ -90,7 +97,15 @@ func (fake *MetadataStore) ExistMetadataArgsForCall(i int) (context.Context, dri
 	fake.existMetadataMutex.RLock()
 	defer fake.existMetadataMutex.RUnlock()
 	argsForCall := fake.existMetadataArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *MetadataStore) ExistMetadataArgs() []MetadataStoreExistMetadataArgs {
+	fake.existMetadataMutex.RLock()
+	defer fake.existMetadataMutex.RUnlock()
+	args := make([]MetadataStoreExistMetadataArgs, len(fake.existMetadataArgsForCall))
+	copy(args, fake.existMetadataArgsForCall)
+	return args
 }
 
 func (fake *MetadataStore) ExistMetadataReturns(result1 bool, result2 error) {
@@ -122,10 +137,7 @@ func (fake *MetadataStore) ExistMetadataReturnsOnCall(i int, result1 bool, resul
 func (fake *MetadataStore) GetMetadata(arg1 context.Context, arg2 driver.Key) (driver.TransientMap, error) {
 	fake.getMetadataMutex.Lock()
 	ret, specificReturn := fake.getMetadataReturnsOnCall[len(fake.getMetadataArgsForCall)]
-	fake.getMetadataArgsForCall = append(fake.getMetadataArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-	}{arg1, arg2})
+	fake.getMetadataArgsForCall = append(fake.getMetadataArgsForCall, MetadataStoreGetMetadataArgs{arg1, arg2})
 	stub := fake.GetMetadataStub
 	fakeReturns := fake.getMetadataReturns
 	fake.recordInvocation("GetMetadata", []interface{}{arg1, arg2})
@@ -155,7 +167,15 @@ func (fake *MetadataStore) GetMetadataArgsForCall(i int) (context.Context, drive
 	fake.getMetadataMutex.RLock()
 	defer fake.getMetadataMutex.RUnlock()
 	argsForCall := fake.getMetadataArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *MetadataStore) GetMetadataArgs() []MetadataStoreGetMetadataArgs {
+	fake.getMetadataMutex.RLock()
+	defer fake.getMetadataMutex.RUnlock()
+	args := make([]MetadataStoreGetMetadataArgs, len(fake.getMetadataArgsForCall))
+	copy(args, fake.getMetadataArgsForCall)
+	return args
 }
 
 func (fake *MetadataStore) GetMetadataReturns(result1 driver.TransientMap, result2 error) {
@@ -187,11 +207,7 @@ func (fake *MetadataStore) GetMetadataReturnsOnCall(i int, result1 driver.Transi
 func (fake *MetadataStore) PutMetadata(arg1 context.Context, arg2 driver.Key, arg3 driver.TransientMap) error {
 	fake.putMetadataMutex.Lock()
 	ret, specificReturn := fake.putMetadataReturnsOnCall[len(fake.putMetadataArgsForCall)]
-	fake.putMetadataArgsForCall = append(fake.putMetadataArgsForCall, struct {
-		arg1 context.Context
-		arg2 driver.Key
-		arg3 driver.TransientMap
-	}{arg1, arg2, arg3})
+	fake.putMetadataArgsForCall = append(fake.putMetadataArgsForCall, MetadataStorePutMetadataArgs{arg1, arg2, arg3})
 	stub := fake.PutMetadataStub
 	fakeReturns := fake.putMetadataReturns
 	fake.recordInvocation("PutMetadata", []interface{}{arg1, arg2, arg3})
@@ -221,7 +237,15 @@ func (fake *MetadataStore) PutMetadataArgsForCall(i int) (context.Context, drive
 	fake.putMetadataMutex.RLock()
 	defer fake.putMetadataMutex.RUnlock()
 	argsForCall := fake.putMetadataArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *MetadataStore) PutMetadataArgs() []MetadataStorePutMetadataArgs {
+	fake.putMetadataMutex.RLock()
+	defer fake.putMetadataMutex.RUnlock()
+	args := make([]MetadataStorePutMetadataArgs, len(fake.putMetadataArgsForCall))
+	copy(args, fake.putMetadataArgsForCall)
+	return args
 }
 
 func (fake *MetadataStore) PutMetadataReturns(result1 error) {
@@ -257,9 +281,18 @@ func (fake *MetadataStore) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *MetadataStore) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *MetadataStore) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

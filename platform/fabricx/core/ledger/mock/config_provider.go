@@ -10,10 +10,8 @@ import (
 type ConfigProvider struct {
 	GetConfigStub        func(string) (config.ConfigService, error)
 	getConfigMutex       sync.RWMutex
-	getConfigArgsForCall []struct {
-		arg1 string
-	}
-	getConfigReturns struct {
+	getConfigArgsForCall []ConfigProviderGetConfigArgs
+	getConfigReturns     struct {
 		result1 config.ConfigService
 		result2 error
 	}
@@ -22,15 +20,19 @@ type ConfigProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ConfigProviderGetConfigArgs holds the arguments of one call to GetConfig.
+type ConfigProviderGetConfigArgs struct {
+	Arg1 string
 }
 
 func (fake *ConfigProvider) GetConfig(arg1 string) (config.ConfigService, error) {
 	fake.getConfigMutex.Lock()
 	ret, specificReturn := fake.getConfigReturnsOnCall[len(fake.getConfigArgsForCall)]
-	fake.getConfigArgsForCall = append(fake.getConfigArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getConfigArgsForCall = append(fake.getConfigArgsForCall, ConfigProviderGetConfigArgs{arg1})
 	stub := fake.GetConfigStub
 	fakeReturns := fake.getConfigReturns
 	fake.recordInvocation("GetConfig", []interface{}{arg1})
@@ -60,7 +62,15 @@ func (fake *ConfigProvider) GetConfigArgsForCall(i int) string {
 	fake.getConfigMutex.RLock()
 	defer fake.getConfigMutex.RUnlock()
 	argsForCall := fake.getConfigArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ConfigProvider) GetConfigArgs() []ConfigProviderGetConfigArgs {
+	fake.getConfigMutex.RLock()
+	defer fake.getConfigMutex.RUnlock()
+	args := make([]ConfigProviderGetConfigArgs, len(fake.getConfigArgsForCall))
+	copy(args, fake.getConfigArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) GetConfigReturns(result1 config.ConfigService, result2 error) {
@@ -99,9 +109,18 @@ func (fake *ConfigProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ConfigProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ConfigProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

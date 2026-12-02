@@ -10,9 +10,8 @@ import (
 type ProposalResponse struct {
 	BytesStub        func() ([]byte, error)
 	bytesMutex       sync.RWMutex
-	bytesArgsForCall []struct {
-	}
-	bytesReturns struct {
+	bytesArgsForCall []struct{}
+	bytesReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -22,9 +21,8 @@ type ProposalResponse struct {
 	}
 	EndorserStub        func() []byte
 	endorserMutex       sync.RWMutex
-	endorserArgsForCall []struct {
-	}
-	endorserReturns struct {
+	endorserArgsForCall []struct{}
+	endorserReturns     struct {
 		result1 []byte
 	}
 	endorserReturnsOnCall map[int]struct {
@@ -32,9 +30,8 @@ type ProposalResponse struct {
 	}
 	EndorserSignatureStub        func() []byte
 	endorserSignatureMutex       sync.RWMutex
-	endorserSignatureArgsForCall []struct {
-	}
-	endorserSignatureReturns struct {
+	endorserSignatureArgsForCall []struct{}
+	endorserSignatureReturns     struct {
 		result1 []byte
 	}
 	endorserSignatureReturnsOnCall map[int]struct {
@@ -42,9 +39,8 @@ type ProposalResponse struct {
 	}
 	PayloadStub        func() []byte
 	payloadMutex       sync.RWMutex
-	payloadArgsForCall []struct {
-	}
-	payloadReturns struct {
+	payloadArgsForCall []struct{}
+	payloadReturns     struct {
 		result1 []byte
 	}
 	payloadReturnsOnCall map[int]struct {
@@ -52,9 +48,8 @@ type ProposalResponse struct {
 	}
 	ResponseMessageStub        func() string
 	responseMessageMutex       sync.RWMutex
-	responseMessageArgsForCall []struct {
-	}
-	responseMessageReturns struct {
+	responseMessageArgsForCall []struct{}
+	responseMessageReturns     struct {
 		result1 string
 	}
 	responseMessageReturnsOnCall map[int]struct {
@@ -62,9 +57,8 @@ type ProposalResponse struct {
 	}
 	ResponseStatusStub        func() int32
 	responseStatusMutex       sync.RWMutex
-	responseStatusArgsForCall []struct {
-	}
-	responseStatusReturns struct {
+	responseStatusArgsForCall []struct{}
+	responseStatusReturns     struct {
 		result1 int32
 	}
 	responseStatusReturnsOnCall map[int]struct {
@@ -72,9 +66,8 @@ type ProposalResponse struct {
 	}
 	ResultsStub        func() []byte
 	resultsMutex       sync.RWMutex
-	resultsArgsForCall []struct {
-	}
-	resultsReturns struct {
+	resultsArgsForCall []struct{}
+	resultsReturns     struct {
 		result1 []byte
 	}
 	resultsReturnsOnCall map[int]struct {
@@ -82,24 +75,27 @@ type ProposalResponse struct {
 	}
 	VerifyEndorsementStub        func(driver.VerifierProvider) error
 	verifyEndorsementMutex       sync.RWMutex
-	verifyEndorsementArgsForCall []struct {
-		arg1 driver.VerifierProvider
-	}
-	verifyEndorsementReturns struct {
+	verifyEndorsementArgsForCall []ProposalResponseVerifyEndorsementArgs
+	verifyEndorsementReturns     struct {
 		result1 error
 	}
 	verifyEndorsementReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ProposalResponseVerifyEndorsementArgs holds the arguments of one call to VerifyEndorsement.
+type ProposalResponseVerifyEndorsementArgs struct {
+	Arg1 driver.VerifierProvider
 }
 
 func (fake *ProposalResponse) Bytes() ([]byte, error) {
 	fake.bytesMutex.Lock()
 	ret, specificReturn := fake.bytesReturnsOnCall[len(fake.bytesArgsForCall)]
-	fake.bytesArgsForCall = append(fake.bytesArgsForCall, struct {
-	}{})
+	fake.bytesArgsForCall = append(fake.bytesArgsForCall, struct{}{})
 	stub := fake.BytesStub
 	fakeReturns := fake.bytesReturns
 	fake.recordInvocation("Bytes", []interface{}{})
@@ -154,8 +150,7 @@ func (fake *ProposalResponse) BytesReturnsOnCall(i int, result1 []byte, result2 
 func (fake *ProposalResponse) Endorser() []byte {
 	fake.endorserMutex.Lock()
 	ret, specificReturn := fake.endorserReturnsOnCall[len(fake.endorserArgsForCall)]
-	fake.endorserArgsForCall = append(fake.endorserArgsForCall, struct {
-	}{})
+	fake.endorserArgsForCall = append(fake.endorserArgsForCall, struct{}{})
 	stub := fake.EndorserStub
 	fakeReturns := fake.endorserReturns
 	fake.recordInvocation("Endorser", []interface{}{})
@@ -207,8 +202,7 @@ func (fake *ProposalResponse) EndorserReturnsOnCall(i int, result1 []byte) {
 func (fake *ProposalResponse) EndorserSignature() []byte {
 	fake.endorserSignatureMutex.Lock()
 	ret, specificReturn := fake.endorserSignatureReturnsOnCall[len(fake.endorserSignatureArgsForCall)]
-	fake.endorserSignatureArgsForCall = append(fake.endorserSignatureArgsForCall, struct {
-	}{})
+	fake.endorserSignatureArgsForCall = append(fake.endorserSignatureArgsForCall, struct{}{})
 	stub := fake.EndorserSignatureStub
 	fakeReturns := fake.endorserSignatureReturns
 	fake.recordInvocation("EndorserSignature", []interface{}{})
@@ -260,8 +254,7 @@ func (fake *ProposalResponse) EndorserSignatureReturnsOnCall(i int, result1 []by
 func (fake *ProposalResponse) Payload() []byte {
 	fake.payloadMutex.Lock()
 	ret, specificReturn := fake.payloadReturnsOnCall[len(fake.payloadArgsForCall)]
-	fake.payloadArgsForCall = append(fake.payloadArgsForCall, struct {
-	}{})
+	fake.payloadArgsForCall = append(fake.payloadArgsForCall, struct{}{})
 	stub := fake.PayloadStub
 	fakeReturns := fake.payloadReturns
 	fake.recordInvocation("Payload", []interface{}{})
@@ -313,8 +306,7 @@ func (fake *ProposalResponse) PayloadReturnsOnCall(i int, result1 []byte) {
 func (fake *ProposalResponse) ResponseMessage() string {
 	fake.responseMessageMutex.Lock()
 	ret, specificReturn := fake.responseMessageReturnsOnCall[len(fake.responseMessageArgsForCall)]
-	fake.responseMessageArgsForCall = append(fake.responseMessageArgsForCall, struct {
-	}{})
+	fake.responseMessageArgsForCall = append(fake.responseMessageArgsForCall, struct{}{})
 	stub := fake.ResponseMessageStub
 	fakeReturns := fake.responseMessageReturns
 	fake.recordInvocation("ResponseMessage", []interface{}{})
@@ -366,8 +358,7 @@ func (fake *ProposalResponse) ResponseMessageReturnsOnCall(i int, result1 string
 func (fake *ProposalResponse) ResponseStatus() int32 {
 	fake.responseStatusMutex.Lock()
 	ret, specificReturn := fake.responseStatusReturnsOnCall[len(fake.responseStatusArgsForCall)]
-	fake.responseStatusArgsForCall = append(fake.responseStatusArgsForCall, struct {
-	}{})
+	fake.responseStatusArgsForCall = append(fake.responseStatusArgsForCall, struct{}{})
 	stub := fake.ResponseStatusStub
 	fakeReturns := fake.responseStatusReturns
 	fake.recordInvocation("ResponseStatus", []interface{}{})
@@ -419,8 +410,7 @@ func (fake *ProposalResponse) ResponseStatusReturnsOnCall(i int, result1 int32) 
 func (fake *ProposalResponse) Results() []byte {
 	fake.resultsMutex.Lock()
 	ret, specificReturn := fake.resultsReturnsOnCall[len(fake.resultsArgsForCall)]
-	fake.resultsArgsForCall = append(fake.resultsArgsForCall, struct {
-	}{})
+	fake.resultsArgsForCall = append(fake.resultsArgsForCall, struct{}{})
 	stub := fake.ResultsStub
 	fakeReturns := fake.resultsReturns
 	fake.recordInvocation("Results", []interface{}{})
@@ -472,9 +462,7 @@ func (fake *ProposalResponse) ResultsReturnsOnCall(i int, result1 []byte) {
 func (fake *ProposalResponse) VerifyEndorsement(arg1 driver.VerifierProvider) error {
 	fake.verifyEndorsementMutex.Lock()
 	ret, specificReturn := fake.verifyEndorsementReturnsOnCall[len(fake.verifyEndorsementArgsForCall)]
-	fake.verifyEndorsementArgsForCall = append(fake.verifyEndorsementArgsForCall, struct {
-		arg1 driver.VerifierProvider
-	}{arg1})
+	fake.verifyEndorsementArgsForCall = append(fake.verifyEndorsementArgsForCall, ProposalResponseVerifyEndorsementArgs{arg1})
 	stub := fake.VerifyEndorsementStub
 	fakeReturns := fake.verifyEndorsementReturns
 	fake.recordInvocation("VerifyEndorsement", []interface{}{arg1})
@@ -504,7 +492,15 @@ func (fake *ProposalResponse) VerifyEndorsementArgsForCall(i int) driver.Verifie
 	fake.verifyEndorsementMutex.RLock()
 	defer fake.verifyEndorsementMutex.RUnlock()
 	argsForCall := fake.verifyEndorsementArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ProposalResponse) VerifyEndorsementArgs() []ProposalResponseVerifyEndorsementArgs {
+	fake.verifyEndorsementMutex.RLock()
+	defer fake.verifyEndorsementMutex.RUnlock()
+	args := make([]ProposalResponseVerifyEndorsementArgs, len(fake.verifyEndorsementArgsForCall))
+	copy(args, fake.verifyEndorsementArgsForCall)
+	return args
 }
 
 func (fake *ProposalResponse) VerifyEndorsementReturns(result1 error) {
@@ -540,9 +536,18 @@ func (fake *ProposalResponse) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ProposalResponse) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ProposalResponse) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

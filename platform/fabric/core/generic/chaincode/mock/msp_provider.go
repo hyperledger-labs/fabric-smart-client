@@ -11,9 +11,8 @@ import (
 type MSPProvider struct {
 	MSPManagerStub        func() driver.MSPManager
 	mSPManagerMutex       sync.RWMutex
-	mSPManagerArgsForCall []struct {
-	}
-	mSPManagerReturns struct {
+	mSPManagerArgsForCall []struct{}
+	mSPManagerReturns     struct {
 		result1 driver.MSPManager
 	}
 	mSPManagerReturnsOnCall map[int]struct {
@@ -21,10 +20,8 @@ type MSPProvider struct {
 	}
 	TLSRootCertsByMSPIDStub        func(string) ([][]byte, error)
 	tLSRootCertsByMSPIDMutex       sync.RWMutex
-	tLSRootCertsByMSPIDArgsForCall []struct {
-		arg1 string
-	}
-	tLSRootCertsByMSPIDReturns struct {
+	tLSRootCertsByMSPIDArgsForCall []MSPProviderTLSRootCertsByMSPIDArgs
+	tLSRootCertsByMSPIDReturns     struct {
 		result1 [][]byte
 		result2 error
 	}
@@ -33,14 +30,19 @@ type MSPProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// MSPProviderTLSRootCertsByMSPIDArgs holds the arguments of one call to TLSRootCertsByMSPID.
+type MSPProviderTLSRootCertsByMSPIDArgs struct {
+	Arg1 string
 }
 
 func (fake *MSPProvider) MSPManager() driver.MSPManager {
 	fake.mSPManagerMutex.Lock()
 	ret, specificReturn := fake.mSPManagerReturnsOnCall[len(fake.mSPManagerArgsForCall)]
-	fake.mSPManagerArgsForCall = append(fake.mSPManagerArgsForCall, struct {
-	}{})
+	fake.mSPManagerArgsForCall = append(fake.mSPManagerArgsForCall, struct{}{})
 	stub := fake.MSPManagerStub
 	fakeReturns := fake.mSPManagerReturns
 	fake.recordInvocation("MSPManager", []interface{}{})
@@ -92,9 +94,7 @@ func (fake *MSPProvider) MSPManagerReturnsOnCall(i int, result1 driver.MSPManage
 func (fake *MSPProvider) TLSRootCertsByMSPID(arg1 string) ([][]byte, error) {
 	fake.tLSRootCertsByMSPIDMutex.Lock()
 	ret, specificReturn := fake.tLSRootCertsByMSPIDReturnsOnCall[len(fake.tLSRootCertsByMSPIDArgsForCall)]
-	fake.tLSRootCertsByMSPIDArgsForCall = append(fake.tLSRootCertsByMSPIDArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.tLSRootCertsByMSPIDArgsForCall = append(fake.tLSRootCertsByMSPIDArgsForCall, MSPProviderTLSRootCertsByMSPIDArgs{arg1})
 	stub := fake.TLSRootCertsByMSPIDStub
 	fakeReturns := fake.tLSRootCertsByMSPIDReturns
 	fake.recordInvocation("TLSRootCertsByMSPID", []interface{}{arg1})
@@ -124,7 +124,15 @@ func (fake *MSPProvider) TLSRootCertsByMSPIDArgsForCall(i int) string {
 	fake.tLSRootCertsByMSPIDMutex.RLock()
 	defer fake.tLSRootCertsByMSPIDMutex.RUnlock()
 	argsForCall := fake.tLSRootCertsByMSPIDArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *MSPProvider) TLSRootCertsByMSPIDArgs() []MSPProviderTLSRootCertsByMSPIDArgs {
+	fake.tLSRootCertsByMSPIDMutex.RLock()
+	defer fake.tLSRootCertsByMSPIDMutex.RUnlock()
+	args := make([]MSPProviderTLSRootCertsByMSPIDArgs, len(fake.tLSRootCertsByMSPIDArgsForCall))
+	copy(args, fake.tLSRootCertsByMSPIDArgsForCall)
+	return args
 }
 
 func (fake *MSPProvider) TLSRootCertsByMSPIDReturns(result1 [][]byte, result2 error) {
@@ -163,9 +171,18 @@ func (fake *MSPProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *MSPProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *MSPProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -11,9 +11,8 @@ import (
 type Config struct {
 	DefaultMSPStub        func() string
 	defaultMSPMutex       sync.RWMutex
-	defaultMSPArgsForCall []struct {
-	}
-	defaultMSPReturns struct {
+	defaultMSPArgsForCall []struct{}
+	defaultMSPReturns     struct {
 		result1 string
 	}
 	defaultMSPReturnsOnCall map[int]struct {
@@ -21,9 +20,8 @@ type Config struct {
 	}
 	MSPsStub        func() ([]config.MSP, error)
 	mSPsMutex       sync.RWMutex
-	mSPsArgsForCall []struct {
-	}
-	mSPsReturns struct {
+	mSPsArgsForCall []struct{}
+	mSPsReturns     struct {
 		result1 []config.MSP
 		result2 error
 	}
@@ -33,9 +31,8 @@ type Config struct {
 	}
 	NetworkNameStub        func() string
 	networkNameMutex       sync.RWMutex
-	networkNameArgsForCall []struct {
-	}
-	networkNameReturns struct {
+	networkNameArgsForCall []struct{}
+	networkNameReturns     struct {
 		result1 string
 	}
 	networkNameReturnsOnCall map[int]struct {
@@ -43,24 +40,27 @@ type Config struct {
 	}
 	TranslatePathStub        func(string) string
 	translatePathMutex       sync.RWMutex
-	translatePathArgsForCall []struct {
-		arg1 string
-	}
-	translatePathReturns struct {
+	translatePathArgsForCall []ConfigTranslatePathArgs
+	translatePathReturns     struct {
 		result1 string
 	}
 	translatePathReturnsOnCall map[int]struct {
 		result1 string
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ConfigTranslatePathArgs holds the arguments of one call to TranslatePath.
+type ConfigTranslatePathArgs struct {
+	Arg1 string
 }
 
 func (fake *Config) DefaultMSP() string {
 	fake.defaultMSPMutex.Lock()
 	ret, specificReturn := fake.defaultMSPReturnsOnCall[len(fake.defaultMSPArgsForCall)]
-	fake.defaultMSPArgsForCall = append(fake.defaultMSPArgsForCall, struct {
-	}{})
+	fake.defaultMSPArgsForCall = append(fake.defaultMSPArgsForCall, struct{}{})
 	stub := fake.DefaultMSPStub
 	fakeReturns := fake.defaultMSPReturns
 	fake.recordInvocation("DefaultMSP", []interface{}{})
@@ -112,8 +112,7 @@ func (fake *Config) DefaultMSPReturnsOnCall(i int, result1 string) {
 func (fake *Config) MSPs() ([]config.MSP, error) {
 	fake.mSPsMutex.Lock()
 	ret, specificReturn := fake.mSPsReturnsOnCall[len(fake.mSPsArgsForCall)]
-	fake.mSPsArgsForCall = append(fake.mSPsArgsForCall, struct {
-	}{})
+	fake.mSPsArgsForCall = append(fake.mSPsArgsForCall, struct{}{})
 	stub := fake.MSPsStub
 	fakeReturns := fake.mSPsReturns
 	fake.recordInvocation("MSPs", []interface{}{})
@@ -168,8 +167,7 @@ func (fake *Config) MSPsReturnsOnCall(i int, result1 []config.MSP, result2 error
 func (fake *Config) NetworkName() string {
 	fake.networkNameMutex.Lock()
 	ret, specificReturn := fake.networkNameReturnsOnCall[len(fake.networkNameArgsForCall)]
-	fake.networkNameArgsForCall = append(fake.networkNameArgsForCall, struct {
-	}{})
+	fake.networkNameArgsForCall = append(fake.networkNameArgsForCall, struct{}{})
 	stub := fake.NetworkNameStub
 	fakeReturns := fake.networkNameReturns
 	fake.recordInvocation("NetworkName", []interface{}{})
@@ -221,9 +219,7 @@ func (fake *Config) NetworkNameReturnsOnCall(i int, result1 string) {
 func (fake *Config) TranslatePath(arg1 string) string {
 	fake.translatePathMutex.Lock()
 	ret, specificReturn := fake.translatePathReturnsOnCall[len(fake.translatePathArgsForCall)]
-	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.translatePathArgsForCall = append(fake.translatePathArgsForCall, ConfigTranslatePathArgs{arg1})
 	stub := fake.TranslatePathStub
 	fakeReturns := fake.translatePathReturns
 	fake.recordInvocation("TranslatePath", []interface{}{arg1})
@@ -253,7 +249,15 @@ func (fake *Config) TranslatePathArgsForCall(i int) string {
 	fake.translatePathMutex.RLock()
 	defer fake.translatePathMutex.RUnlock()
 	argsForCall := fake.translatePathArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Config) TranslatePathArgs() []ConfigTranslatePathArgs {
+	fake.translatePathMutex.RLock()
+	defer fake.translatePathMutex.RUnlock()
+	args := make([]ConfigTranslatePathArgs, len(fake.translatePathArgsForCall))
+	copy(args, fake.translatePathArgsForCall)
+	return args
 }
 
 func (fake *Config) TranslatePathReturns(result1 string) {
@@ -289,9 +293,18 @@ func (fake *Config) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Config) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Config) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

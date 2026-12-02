@@ -10,9 +10,8 @@ import (
 type MSPIdentity struct {
 	GetMSPIdentifierStub        func() string
 	getMSPIdentifierMutex       sync.RWMutex
-	getMSPIdentifierArgsForCall []struct {
-	}
-	getMSPIdentifierReturns struct {
+	getMSPIdentifierArgsForCall []struct{}
+	getMSPIdentifierReturns     struct {
 		result1 string
 	}
 	getMSPIdentifierReturnsOnCall map[int]struct {
@@ -20,9 +19,8 @@ type MSPIdentity struct {
 	}
 	ValidateStub        func() error
 	validateMutex       sync.RWMutex
-	validateArgsForCall []struct {
-	}
-	validateReturns struct {
+	validateArgsForCall []struct{}
+	validateReturns     struct {
 		result1 error
 	}
 	validateReturnsOnCall map[int]struct {
@@ -30,25 +28,28 @@ type MSPIdentity struct {
 	}
 	VerifyStub        func([]byte, []byte) error
 	verifyMutex       sync.RWMutex
-	verifyArgsForCall []struct {
-		arg1 []byte
-		arg2 []byte
-	}
-	verifyReturns struct {
+	verifyArgsForCall []MSPIdentityVerifyArgs
+	verifyReturns     struct {
 		result1 error
 	}
 	verifyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// MSPIdentityVerifyArgs holds the arguments of one call to Verify.
+type MSPIdentityVerifyArgs struct {
+	Arg1 []byte
+	Arg2 []byte
 }
 
 func (fake *MSPIdentity) GetMSPIdentifier() string {
 	fake.getMSPIdentifierMutex.Lock()
 	ret, specificReturn := fake.getMSPIdentifierReturnsOnCall[len(fake.getMSPIdentifierArgsForCall)]
-	fake.getMSPIdentifierArgsForCall = append(fake.getMSPIdentifierArgsForCall, struct {
-	}{})
+	fake.getMSPIdentifierArgsForCall = append(fake.getMSPIdentifierArgsForCall, struct{}{})
 	stub := fake.GetMSPIdentifierStub
 	fakeReturns := fake.getMSPIdentifierReturns
 	fake.recordInvocation("GetMSPIdentifier", []interface{}{})
@@ -100,8 +101,7 @@ func (fake *MSPIdentity) GetMSPIdentifierReturnsOnCall(i int, result1 string) {
 func (fake *MSPIdentity) Validate() error {
 	fake.validateMutex.Lock()
 	ret, specificReturn := fake.validateReturnsOnCall[len(fake.validateArgsForCall)]
-	fake.validateArgsForCall = append(fake.validateArgsForCall, struct {
-	}{})
+	fake.validateArgsForCall = append(fake.validateArgsForCall, struct{}{})
 	stub := fake.ValidateStub
 	fakeReturns := fake.validateReturns
 	fake.recordInvocation("Validate", []interface{}{})
@@ -163,10 +163,7 @@ func (fake *MSPIdentity) Verify(arg1 []byte, arg2 []byte) error {
 	}
 	fake.verifyMutex.Lock()
 	ret, specificReturn := fake.verifyReturnsOnCall[len(fake.verifyArgsForCall)]
-	fake.verifyArgsForCall = append(fake.verifyArgsForCall, struct {
-		arg1 []byte
-		arg2 []byte
-	}{arg1Copy, arg2Copy})
+	fake.verifyArgsForCall = append(fake.verifyArgsForCall, MSPIdentityVerifyArgs{arg1Copy, arg2Copy})
 	stub := fake.VerifyStub
 	fakeReturns := fake.verifyReturns
 	fake.recordInvocation("Verify", []interface{}{arg1Copy, arg2Copy})
@@ -196,7 +193,15 @@ func (fake *MSPIdentity) VerifyArgsForCall(i int) ([]byte, []byte) {
 	fake.verifyMutex.RLock()
 	defer fake.verifyMutex.RUnlock()
 	argsForCall := fake.verifyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *MSPIdentity) VerifyArgs() []MSPIdentityVerifyArgs {
+	fake.verifyMutex.RLock()
+	defer fake.verifyMutex.RUnlock()
+	args := make([]MSPIdentityVerifyArgs, len(fake.verifyArgsForCall))
+	copy(args, fake.verifyArgsForCall)
+	return args
 }
 
 func (fake *MSPIdentity) VerifyReturns(result1 error) {
@@ -232,9 +237,18 @@ func (fake *MSPIdentity) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *MSPIdentity) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *MSPIdentity) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

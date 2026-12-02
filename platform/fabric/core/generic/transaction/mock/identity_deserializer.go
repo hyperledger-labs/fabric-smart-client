@@ -11,10 +11,8 @@ import (
 type IdentityDeserializer struct {
 	DeserializeIdentityStub        func([]byte) (msp.Identity, error)
 	deserializeIdentityMutex       sync.RWMutex
-	deserializeIdentityArgsForCall []struct {
-		arg1 []byte
-	}
-	deserializeIdentityReturns struct {
+	deserializeIdentityArgsForCall []IdentityDeserializerDeserializeIdentityArgs
+	deserializeIdentityReturns     struct {
 		result1 msp.Identity
 		result2 error
 	}
@@ -24,17 +22,26 @@ type IdentityDeserializer struct {
 	}
 	IsWellFormedStub        func(*mspa.SerializedIdentity) error
 	isWellFormedMutex       sync.RWMutex
-	isWellFormedArgsForCall []struct {
-		arg1 *mspa.SerializedIdentity
-	}
-	isWellFormedReturns struct {
+	isWellFormedArgsForCall []IdentityDeserializerIsWellFormedArgs
+	isWellFormedReturns     struct {
 		result1 error
 	}
 	isWellFormedReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// IdentityDeserializerDeserializeIdentityArgs holds the arguments of one call to DeserializeIdentity.
+type IdentityDeserializerDeserializeIdentityArgs struct {
+	Arg1 []byte
+}
+
+// IdentityDeserializerIsWellFormedArgs holds the arguments of one call to IsWellFormed.
+type IdentityDeserializerIsWellFormedArgs struct {
+	Arg1 *mspa.SerializedIdentity
 }
 
 func (fake *IdentityDeserializer) DeserializeIdentity(arg1 []byte) (msp.Identity, error) {
@@ -45,9 +52,7 @@ func (fake *IdentityDeserializer) DeserializeIdentity(arg1 []byte) (msp.Identity
 	}
 	fake.deserializeIdentityMutex.Lock()
 	ret, specificReturn := fake.deserializeIdentityReturnsOnCall[len(fake.deserializeIdentityArgsForCall)]
-	fake.deserializeIdentityArgsForCall = append(fake.deserializeIdentityArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.deserializeIdentityArgsForCall = append(fake.deserializeIdentityArgsForCall, IdentityDeserializerDeserializeIdentityArgs{arg1Copy})
 	stub := fake.DeserializeIdentityStub
 	fakeReturns := fake.deserializeIdentityReturns
 	fake.recordInvocation("DeserializeIdentity", []interface{}{arg1Copy})
@@ -77,7 +82,15 @@ func (fake *IdentityDeserializer) DeserializeIdentityArgsForCall(i int) []byte {
 	fake.deserializeIdentityMutex.RLock()
 	defer fake.deserializeIdentityMutex.RUnlock()
 	argsForCall := fake.deserializeIdentityArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *IdentityDeserializer) DeserializeIdentityArgs() []IdentityDeserializerDeserializeIdentityArgs {
+	fake.deserializeIdentityMutex.RLock()
+	defer fake.deserializeIdentityMutex.RUnlock()
+	args := make([]IdentityDeserializerDeserializeIdentityArgs, len(fake.deserializeIdentityArgsForCall))
+	copy(args, fake.deserializeIdentityArgsForCall)
+	return args
 }
 
 func (fake *IdentityDeserializer) DeserializeIdentityReturns(result1 msp.Identity, result2 error) {
@@ -109,9 +122,7 @@ func (fake *IdentityDeserializer) DeserializeIdentityReturnsOnCall(i int, result
 func (fake *IdentityDeserializer) IsWellFormed(arg1 *mspa.SerializedIdentity) error {
 	fake.isWellFormedMutex.Lock()
 	ret, specificReturn := fake.isWellFormedReturnsOnCall[len(fake.isWellFormedArgsForCall)]
-	fake.isWellFormedArgsForCall = append(fake.isWellFormedArgsForCall, struct {
-		arg1 *mspa.SerializedIdentity
-	}{arg1})
+	fake.isWellFormedArgsForCall = append(fake.isWellFormedArgsForCall, IdentityDeserializerIsWellFormedArgs{arg1})
 	stub := fake.IsWellFormedStub
 	fakeReturns := fake.isWellFormedReturns
 	fake.recordInvocation("IsWellFormed", []interface{}{arg1})
@@ -141,7 +152,15 @@ func (fake *IdentityDeserializer) IsWellFormedArgsForCall(i int) *mspa.Serialize
 	fake.isWellFormedMutex.RLock()
 	defer fake.isWellFormedMutex.RUnlock()
 	argsForCall := fake.isWellFormedArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *IdentityDeserializer) IsWellFormedArgs() []IdentityDeserializerIsWellFormedArgs {
+	fake.isWellFormedMutex.RLock()
+	defer fake.isWellFormedMutex.RUnlock()
+	args := make([]IdentityDeserializerIsWellFormedArgs, len(fake.isWellFormedArgsForCall))
+	copy(args, fake.isWellFormedArgsForCall)
+	return args
 }
 
 func (fake *IdentityDeserializer) IsWellFormedReturns(result1 error) {
@@ -177,9 +196,18 @@ func (fake *IdentityDeserializer) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *IdentityDeserializer) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *IdentityDeserializer) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

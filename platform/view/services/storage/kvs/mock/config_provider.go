@@ -10,10 +10,8 @@ import (
 type ConfigProvider struct {
 	GetIntStub        func(string) int
 	getIntMutex       sync.RWMutex
-	getIntArgsForCall []struct {
-		arg1 string
-	}
-	getIntReturns struct {
+	getIntArgsForCall []ConfigProviderGetIntArgs
+	getIntReturns     struct {
 		result1 int
 	}
 	getIntReturnsOnCall map[int]struct {
@@ -21,10 +19,8 @@ type ConfigProvider struct {
 	}
 	IsSetStub        func(string) bool
 	isSetMutex       sync.RWMutex
-	isSetArgsForCall []struct {
-		arg1 string
-	}
-	isSetReturns struct {
+	isSetArgsForCall []ConfigProviderIsSetArgs
+	isSetReturns     struct {
 		result1 bool
 	}
 	isSetReturnsOnCall map[int]struct {
@@ -32,26 +28,38 @@ type ConfigProvider struct {
 	}
 	UnmarshalKeyStub        func(string, any) error
 	unmarshalKeyMutex       sync.RWMutex
-	unmarshalKeyArgsForCall []struct {
-		arg1 string
-		arg2 any
-	}
-	unmarshalKeyReturns struct {
+	unmarshalKeyArgsForCall []ConfigProviderUnmarshalKeyArgs
+	unmarshalKeyReturns     struct {
 		result1 error
 	}
 	unmarshalKeyReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ConfigProviderGetIntArgs holds the arguments of one call to GetInt.
+type ConfigProviderGetIntArgs struct {
+	Arg1 string
+}
+
+// ConfigProviderIsSetArgs holds the arguments of one call to IsSet.
+type ConfigProviderIsSetArgs struct {
+	Arg1 string
+}
+
+// ConfigProviderUnmarshalKeyArgs holds the arguments of one call to UnmarshalKey.
+type ConfigProviderUnmarshalKeyArgs struct {
+	Arg1 string
+	Arg2 any
 }
 
 func (fake *ConfigProvider) GetInt(arg1 string) int {
 	fake.getIntMutex.Lock()
 	ret, specificReturn := fake.getIntReturnsOnCall[len(fake.getIntArgsForCall)]
-	fake.getIntArgsForCall = append(fake.getIntArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.getIntArgsForCall = append(fake.getIntArgsForCall, ConfigProviderGetIntArgs{arg1})
 	stub := fake.GetIntStub
 	fakeReturns := fake.getIntReturns
 	fake.recordInvocation("GetInt", []interface{}{arg1})
@@ -81,7 +89,15 @@ func (fake *ConfigProvider) GetIntArgsForCall(i int) string {
 	fake.getIntMutex.RLock()
 	defer fake.getIntMutex.RUnlock()
 	argsForCall := fake.getIntArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ConfigProvider) GetIntArgs() []ConfigProviderGetIntArgs {
+	fake.getIntMutex.RLock()
+	defer fake.getIntMutex.RUnlock()
+	args := make([]ConfigProviderGetIntArgs, len(fake.getIntArgsForCall))
+	copy(args, fake.getIntArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) GetIntReturns(result1 int) {
@@ -110,9 +126,7 @@ func (fake *ConfigProvider) GetIntReturnsOnCall(i int, result1 int) {
 func (fake *ConfigProvider) IsSet(arg1 string) bool {
 	fake.isSetMutex.Lock()
 	ret, specificReturn := fake.isSetReturnsOnCall[len(fake.isSetArgsForCall)]
-	fake.isSetArgsForCall = append(fake.isSetArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.isSetArgsForCall = append(fake.isSetArgsForCall, ConfigProviderIsSetArgs{arg1})
 	stub := fake.IsSetStub
 	fakeReturns := fake.isSetReturns
 	fake.recordInvocation("IsSet", []interface{}{arg1})
@@ -142,7 +156,15 @@ func (fake *ConfigProvider) IsSetArgsForCall(i int) string {
 	fake.isSetMutex.RLock()
 	defer fake.isSetMutex.RUnlock()
 	argsForCall := fake.isSetArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ConfigProvider) IsSetArgs() []ConfigProviderIsSetArgs {
+	fake.isSetMutex.RLock()
+	defer fake.isSetMutex.RUnlock()
+	args := make([]ConfigProviderIsSetArgs, len(fake.isSetArgsForCall))
+	copy(args, fake.isSetArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) IsSetReturns(result1 bool) {
@@ -171,10 +193,7 @@ func (fake *ConfigProvider) IsSetReturnsOnCall(i int, result1 bool) {
 func (fake *ConfigProvider) UnmarshalKey(arg1 string, arg2 any) error {
 	fake.unmarshalKeyMutex.Lock()
 	ret, specificReturn := fake.unmarshalKeyReturnsOnCall[len(fake.unmarshalKeyArgsForCall)]
-	fake.unmarshalKeyArgsForCall = append(fake.unmarshalKeyArgsForCall, struct {
-		arg1 string
-		arg2 any
-	}{arg1, arg2})
+	fake.unmarshalKeyArgsForCall = append(fake.unmarshalKeyArgsForCall, ConfigProviderUnmarshalKeyArgs{arg1, arg2})
 	stub := fake.UnmarshalKeyStub
 	fakeReturns := fake.unmarshalKeyReturns
 	fake.recordInvocation("UnmarshalKey", []interface{}{arg1, arg2})
@@ -204,7 +223,15 @@ func (fake *ConfigProvider) UnmarshalKeyArgsForCall(i int) (string, any) {
 	fake.unmarshalKeyMutex.RLock()
 	defer fake.unmarshalKeyMutex.RUnlock()
 	argsForCall := fake.unmarshalKeyArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *ConfigProvider) UnmarshalKeyArgs() []ConfigProviderUnmarshalKeyArgs {
+	fake.unmarshalKeyMutex.RLock()
+	defer fake.unmarshalKeyMutex.RUnlock()
+	args := make([]ConfigProviderUnmarshalKeyArgs, len(fake.unmarshalKeyArgsForCall))
+	copy(args, fake.unmarshalKeyArgsForCall)
+	return args
 }
 
 func (fake *ConfigProvider) UnmarshalKeyReturns(result1 error) {
@@ -240,9 +267,18 @@ func (fake *ConfigProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ConfigProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ConfigProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

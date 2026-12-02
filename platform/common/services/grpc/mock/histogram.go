@@ -10,34 +10,39 @@ import (
 type Histogram struct {
 	ObserveStub        func(float64)
 	observeMutex       sync.RWMutex
-	observeArgsForCall []struct {
-		arg1 float64
-	}
-	WithStub        func(...string) metrics.Histogram
-	withMutex       sync.RWMutex
-	withArgsForCall []struct {
-		arg1 []string
-	}
-	withReturns struct {
+	observeArgsForCall []HistogramObserveArgs
+	WithStub           func(...string) metrics.Histogram
+	withMutex          sync.RWMutex
+	withArgsForCall    []HistogramWithArgs
+	withReturns        struct {
 		result1 metrics.Histogram
 	}
 	withReturnsOnCall map[int]struct {
 		result1 metrics.Histogram
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// HistogramObserveArgs holds the arguments of one call to Observe.
+type HistogramObserveArgs struct {
+	Arg1 float64
+}
+
+// HistogramWithArgs holds the arguments of one call to With.
+type HistogramWithArgs struct {
+	Arg1 []string
 }
 
 func (fake *Histogram) Observe(arg1 float64) {
 	fake.observeMutex.Lock()
-	fake.observeArgsForCall = append(fake.observeArgsForCall, struct {
-		arg1 float64
-	}{arg1})
+	fake.observeArgsForCall = append(fake.observeArgsForCall, HistogramObserveArgs{arg1})
 	stub := fake.ObserveStub
 	fake.recordInvocation("Observe", []interface{}{arg1})
 	fake.observeMutex.Unlock()
 	if stub != nil {
-		fake.ObserveStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -57,18 +62,29 @@ func (fake *Histogram) ObserveArgsForCall(i int) float64 {
 	fake.observeMutex.RLock()
 	defer fake.observeMutex.RUnlock()
 	argsForCall := fake.observeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Histogram) ObserveArgs() []HistogramObserveArgs {
+	fake.observeMutex.RLock()
+	defer fake.observeMutex.RUnlock()
+	args := make([]HistogramObserveArgs, len(fake.observeArgsForCall))
+	copy(args, fake.observeArgsForCall)
+	return args
 }
 
 func (fake *Histogram) With(arg1 ...string) metrics.Histogram {
+	var arg1Copy []string
+	if arg1 != nil {
+		arg1Copy = make([]string, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.withMutex.Lock()
 	ret, specificReturn := fake.withReturnsOnCall[len(fake.withArgsForCall)]
-	fake.withArgsForCall = append(fake.withArgsForCall, struct {
-		arg1 []string
-	}{arg1})
+	fake.withArgsForCall = append(fake.withArgsForCall, HistogramWithArgs{arg1Copy})
 	stub := fake.WithStub
 	fakeReturns := fake.withReturns
-	fake.recordInvocation("With", []interface{}{arg1})
+	fake.recordInvocation("With", []interface{}{arg1Copy})
 	fake.withMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -95,7 +111,15 @@ func (fake *Histogram) WithArgsForCall(i int) []string {
 	fake.withMutex.RLock()
 	defer fake.withMutex.RUnlock()
 	argsForCall := fake.withArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Histogram) WithArgs() []HistogramWithArgs {
+	fake.withMutex.RLock()
+	defer fake.withMutex.RUnlock()
+	args := make([]HistogramWithArgs, len(fake.withArgsForCall))
+	copy(args, fake.withArgsForCall)
+	return args
 }
 
 func (fake *Histogram) WithReturns(result1 metrics.Histogram) {
@@ -131,9 +155,18 @@ func (fake *Histogram) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Histogram) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Histogram) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

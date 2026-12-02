@@ -14,12 +14,8 @@ import (
 type FakeQueryServiceClient struct {
 	BeginViewStub        func(context.Context, *committerpb.ViewParameters, ...grpc.CallOption) (*committerpb.View, error)
 	beginViewMutex       sync.RWMutex
-	beginViewArgsForCall []struct {
-		arg1 context.Context
-		arg2 *committerpb.ViewParameters
-		arg3 []grpc.CallOption
-	}
-	beginViewReturns struct {
+	beginViewArgsForCall []FakeQueryServiceClientBeginViewArgs
+	beginViewReturns     struct {
 		result1 *committerpb.View
 		result2 error
 	}
@@ -29,12 +25,8 @@ type FakeQueryServiceClient struct {
 	}
 	EndViewStub        func(context.Context, *committerpb.View, ...grpc.CallOption) (*emptypb.Empty, error)
 	endViewMutex       sync.RWMutex
-	endViewArgsForCall []struct {
-		arg1 context.Context
-		arg2 *committerpb.View
-		arg3 []grpc.CallOption
-	}
-	endViewReturns struct {
+	endViewArgsForCall []FakeQueryServiceClientEndViewArgs
+	endViewReturns     struct {
 		result1 *emptypb.Empty
 		result2 error
 	}
@@ -44,12 +36,8 @@ type FakeQueryServiceClient struct {
 	}
 	GetConfigTransactionStub        func(context.Context, *emptypb.Empty, ...grpc.CallOption) (*applicationpb.ConfigTransaction, error)
 	getConfigTransactionMutex       sync.RWMutex
-	getConfigTransactionArgsForCall []struct {
-		arg1 context.Context
-		arg2 *emptypb.Empty
-		arg3 []grpc.CallOption
-	}
-	getConfigTransactionReturns struct {
+	getConfigTransactionArgsForCall []FakeQueryServiceClientGetConfigTransactionArgs
+	getConfigTransactionReturns     struct {
 		result1 *applicationpb.ConfigTransaction
 		result2 error
 	}
@@ -59,12 +47,8 @@ type FakeQueryServiceClient struct {
 	}
 	GetNamespacePoliciesStub        func(context.Context, *emptypb.Empty, ...grpc.CallOption) (*applicationpb.NamespacePolicies, error)
 	getNamespacePoliciesMutex       sync.RWMutex
-	getNamespacePoliciesArgsForCall []struct {
-		arg1 context.Context
-		arg2 *emptypb.Empty
-		arg3 []grpc.CallOption
-	}
-	getNamespacePoliciesReturns struct {
+	getNamespacePoliciesArgsForCall []FakeQueryServiceClientGetNamespacePoliciesArgs
+	getNamespacePoliciesReturns     struct {
 		result1 *applicationpb.NamespacePolicies
 		result2 error
 	}
@@ -74,12 +58,8 @@ type FakeQueryServiceClient struct {
 	}
 	GetRowsStub        func(context.Context, *committerpb.Query, ...grpc.CallOption) (*committerpb.Rows, error)
 	getRowsMutex       sync.RWMutex
-	getRowsArgsForCall []struct {
-		arg1 context.Context
-		arg2 *committerpb.Query
-		arg3 []grpc.CallOption
-	}
-	getRowsReturns struct {
+	getRowsArgsForCall []FakeQueryServiceClientGetRowsArgs
+	getRowsReturns     struct {
 		result1 *committerpb.Rows
 		result2 error
 	}
@@ -89,12 +69,8 @@ type FakeQueryServiceClient struct {
 	}
 	GetTransactionStatusStub        func(context.Context, *committerpb.TxStatusQuery, ...grpc.CallOption) (*committerpb.TxStatusResponse, error)
 	getTransactionStatusMutex       sync.RWMutex
-	getTransactionStatusArgsForCall []struct {
-		arg1 context.Context
-		arg2 *committerpb.TxStatusQuery
-		arg3 []grpc.CallOption
-	}
-	getTransactionStatusReturns struct {
+	getTransactionStatusArgsForCall []FakeQueryServiceClientGetTransactionStatusArgs
+	getTransactionStatusReturns     struct {
 		result1 *committerpb.TxStatusResponse
 		result2 error
 	}
@@ -103,20 +79,64 @@ type FakeQueryServiceClient struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// FakeQueryServiceClientBeginViewArgs holds the arguments of one call to BeginView.
+type FakeQueryServiceClientBeginViewArgs struct {
+	Arg1 context.Context
+	Arg2 *committerpb.ViewParameters
+	Arg3 []grpc.CallOption
+}
+
+// FakeQueryServiceClientEndViewArgs holds the arguments of one call to EndView.
+type FakeQueryServiceClientEndViewArgs struct {
+	Arg1 context.Context
+	Arg2 *committerpb.View
+	Arg3 []grpc.CallOption
+}
+
+// FakeQueryServiceClientGetConfigTransactionArgs holds the arguments of one call to GetConfigTransaction.
+type FakeQueryServiceClientGetConfigTransactionArgs struct {
+	Arg1 context.Context
+	Arg2 *emptypb.Empty
+	Arg3 []grpc.CallOption
+}
+
+// FakeQueryServiceClientGetNamespacePoliciesArgs holds the arguments of one call to GetNamespacePolicies.
+type FakeQueryServiceClientGetNamespacePoliciesArgs struct {
+	Arg1 context.Context
+	Arg2 *emptypb.Empty
+	Arg3 []grpc.CallOption
+}
+
+// FakeQueryServiceClientGetRowsArgs holds the arguments of one call to GetRows.
+type FakeQueryServiceClientGetRowsArgs struct {
+	Arg1 context.Context
+	Arg2 *committerpb.Query
+	Arg3 []grpc.CallOption
+}
+
+// FakeQueryServiceClientGetTransactionStatusArgs holds the arguments of one call to GetTransactionStatus.
+type FakeQueryServiceClientGetTransactionStatusArgs struct {
+	Arg1 context.Context
+	Arg2 *committerpb.TxStatusQuery
+	Arg3 []grpc.CallOption
+}
+
 func (fake *FakeQueryServiceClient) BeginView(arg1 context.Context, arg2 *committerpb.ViewParameters, arg3 ...grpc.CallOption) (*committerpb.View, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.beginViewMutex.Lock()
 	ret, specificReturn := fake.beginViewReturnsOnCall[len(fake.beginViewArgsForCall)]
-	fake.beginViewArgsForCall = append(fake.beginViewArgsForCall, struct {
-		arg1 context.Context
-		arg2 *committerpb.ViewParameters
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.beginViewArgsForCall = append(fake.beginViewArgsForCall, FakeQueryServiceClientBeginViewArgs{arg1, arg2, arg3Copy})
 	stub := fake.BeginViewStub
 	fakeReturns := fake.beginViewReturns
-	fake.recordInvocation("BeginView", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("BeginView", []interface{}{arg1, arg2, arg3Copy})
 	fake.beginViewMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -143,7 +163,15 @@ func (fake *FakeQueryServiceClient) BeginViewArgsForCall(i int) (context.Context
 	fake.beginViewMutex.RLock()
 	defer fake.beginViewMutex.RUnlock()
 	argsForCall := fake.beginViewArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *FakeQueryServiceClient) BeginViewArgs() []FakeQueryServiceClientBeginViewArgs {
+	fake.beginViewMutex.RLock()
+	defer fake.beginViewMutex.RUnlock()
+	args := make([]FakeQueryServiceClientBeginViewArgs, len(fake.beginViewArgsForCall))
+	copy(args, fake.beginViewArgsForCall)
+	return args
 }
 
 func (fake *FakeQueryServiceClient) BeginViewReturns(result1 *committerpb.View, result2 error) {
@@ -173,16 +201,17 @@ func (fake *FakeQueryServiceClient) BeginViewReturnsOnCall(i int, result1 *commi
 }
 
 func (fake *FakeQueryServiceClient) EndView(arg1 context.Context, arg2 *committerpb.View, arg3 ...grpc.CallOption) (*emptypb.Empty, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.endViewMutex.Lock()
 	ret, specificReturn := fake.endViewReturnsOnCall[len(fake.endViewArgsForCall)]
-	fake.endViewArgsForCall = append(fake.endViewArgsForCall, struct {
-		arg1 context.Context
-		arg2 *committerpb.View
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.endViewArgsForCall = append(fake.endViewArgsForCall, FakeQueryServiceClientEndViewArgs{arg1, arg2, arg3Copy})
 	stub := fake.EndViewStub
 	fakeReturns := fake.endViewReturns
-	fake.recordInvocation("EndView", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("EndView", []interface{}{arg1, arg2, arg3Copy})
 	fake.endViewMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -209,7 +238,15 @@ func (fake *FakeQueryServiceClient) EndViewArgsForCall(i int) (context.Context, 
 	fake.endViewMutex.RLock()
 	defer fake.endViewMutex.RUnlock()
 	argsForCall := fake.endViewArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *FakeQueryServiceClient) EndViewArgs() []FakeQueryServiceClientEndViewArgs {
+	fake.endViewMutex.RLock()
+	defer fake.endViewMutex.RUnlock()
+	args := make([]FakeQueryServiceClientEndViewArgs, len(fake.endViewArgsForCall))
+	copy(args, fake.endViewArgsForCall)
+	return args
 }
 
 func (fake *FakeQueryServiceClient) EndViewReturns(result1 *emptypb.Empty, result2 error) {
@@ -239,16 +276,17 @@ func (fake *FakeQueryServiceClient) EndViewReturnsOnCall(i int, result1 *emptypb
 }
 
 func (fake *FakeQueryServiceClient) GetConfigTransaction(arg1 context.Context, arg2 *emptypb.Empty, arg3 ...grpc.CallOption) (*applicationpb.ConfigTransaction, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.getConfigTransactionMutex.Lock()
 	ret, specificReturn := fake.getConfigTransactionReturnsOnCall[len(fake.getConfigTransactionArgsForCall)]
-	fake.getConfigTransactionArgsForCall = append(fake.getConfigTransactionArgsForCall, struct {
-		arg1 context.Context
-		arg2 *emptypb.Empty
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.getConfigTransactionArgsForCall = append(fake.getConfigTransactionArgsForCall, FakeQueryServiceClientGetConfigTransactionArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetConfigTransactionStub
 	fakeReturns := fake.getConfigTransactionReturns
-	fake.recordInvocation("GetConfigTransaction", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("GetConfigTransaction", []interface{}{arg1, arg2, arg3Copy})
 	fake.getConfigTransactionMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -275,7 +313,15 @@ func (fake *FakeQueryServiceClient) GetConfigTransactionArgsForCall(i int) (cont
 	fake.getConfigTransactionMutex.RLock()
 	defer fake.getConfigTransactionMutex.RUnlock()
 	argsForCall := fake.getConfigTransactionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *FakeQueryServiceClient) GetConfigTransactionArgs() []FakeQueryServiceClientGetConfigTransactionArgs {
+	fake.getConfigTransactionMutex.RLock()
+	defer fake.getConfigTransactionMutex.RUnlock()
+	args := make([]FakeQueryServiceClientGetConfigTransactionArgs, len(fake.getConfigTransactionArgsForCall))
+	copy(args, fake.getConfigTransactionArgsForCall)
+	return args
 }
 
 func (fake *FakeQueryServiceClient) GetConfigTransactionReturns(result1 *applicationpb.ConfigTransaction, result2 error) {
@@ -305,16 +351,17 @@ func (fake *FakeQueryServiceClient) GetConfigTransactionReturnsOnCall(i int, res
 }
 
 func (fake *FakeQueryServiceClient) GetNamespacePolicies(arg1 context.Context, arg2 *emptypb.Empty, arg3 ...grpc.CallOption) (*applicationpb.NamespacePolicies, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.getNamespacePoliciesMutex.Lock()
 	ret, specificReturn := fake.getNamespacePoliciesReturnsOnCall[len(fake.getNamespacePoliciesArgsForCall)]
-	fake.getNamespacePoliciesArgsForCall = append(fake.getNamespacePoliciesArgsForCall, struct {
-		arg1 context.Context
-		arg2 *emptypb.Empty
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.getNamespacePoliciesArgsForCall = append(fake.getNamespacePoliciesArgsForCall, FakeQueryServiceClientGetNamespacePoliciesArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetNamespacePoliciesStub
 	fakeReturns := fake.getNamespacePoliciesReturns
-	fake.recordInvocation("GetNamespacePolicies", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("GetNamespacePolicies", []interface{}{arg1, arg2, arg3Copy})
 	fake.getNamespacePoliciesMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -341,7 +388,15 @@ func (fake *FakeQueryServiceClient) GetNamespacePoliciesArgsForCall(i int) (cont
 	fake.getNamespacePoliciesMutex.RLock()
 	defer fake.getNamespacePoliciesMutex.RUnlock()
 	argsForCall := fake.getNamespacePoliciesArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *FakeQueryServiceClient) GetNamespacePoliciesArgs() []FakeQueryServiceClientGetNamespacePoliciesArgs {
+	fake.getNamespacePoliciesMutex.RLock()
+	defer fake.getNamespacePoliciesMutex.RUnlock()
+	args := make([]FakeQueryServiceClientGetNamespacePoliciesArgs, len(fake.getNamespacePoliciesArgsForCall))
+	copy(args, fake.getNamespacePoliciesArgsForCall)
+	return args
 }
 
 func (fake *FakeQueryServiceClient) GetNamespacePoliciesReturns(result1 *applicationpb.NamespacePolicies, result2 error) {
@@ -371,16 +426,17 @@ func (fake *FakeQueryServiceClient) GetNamespacePoliciesReturnsOnCall(i int, res
 }
 
 func (fake *FakeQueryServiceClient) GetRows(arg1 context.Context, arg2 *committerpb.Query, arg3 ...grpc.CallOption) (*committerpb.Rows, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.getRowsMutex.Lock()
 	ret, specificReturn := fake.getRowsReturnsOnCall[len(fake.getRowsArgsForCall)]
-	fake.getRowsArgsForCall = append(fake.getRowsArgsForCall, struct {
-		arg1 context.Context
-		arg2 *committerpb.Query
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.getRowsArgsForCall = append(fake.getRowsArgsForCall, FakeQueryServiceClientGetRowsArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetRowsStub
 	fakeReturns := fake.getRowsReturns
-	fake.recordInvocation("GetRows", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("GetRows", []interface{}{arg1, arg2, arg3Copy})
 	fake.getRowsMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -407,7 +463,15 @@ func (fake *FakeQueryServiceClient) GetRowsArgsForCall(i int) (context.Context, 
 	fake.getRowsMutex.RLock()
 	defer fake.getRowsMutex.RUnlock()
 	argsForCall := fake.getRowsArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *FakeQueryServiceClient) GetRowsArgs() []FakeQueryServiceClientGetRowsArgs {
+	fake.getRowsMutex.RLock()
+	defer fake.getRowsMutex.RUnlock()
+	args := make([]FakeQueryServiceClientGetRowsArgs, len(fake.getRowsArgsForCall))
+	copy(args, fake.getRowsArgsForCall)
+	return args
 }
 
 func (fake *FakeQueryServiceClient) GetRowsReturns(result1 *committerpb.Rows, result2 error) {
@@ -437,16 +501,17 @@ func (fake *FakeQueryServiceClient) GetRowsReturnsOnCall(i int, result1 *committ
 }
 
 func (fake *FakeQueryServiceClient) GetTransactionStatus(arg1 context.Context, arg2 *committerpb.TxStatusQuery, arg3 ...grpc.CallOption) (*committerpb.TxStatusResponse, error) {
+	var arg3Copy []grpc.CallOption
+	if arg3 != nil {
+		arg3Copy = make([]grpc.CallOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.getTransactionStatusMutex.Lock()
 	ret, specificReturn := fake.getTransactionStatusReturnsOnCall[len(fake.getTransactionStatusArgsForCall)]
-	fake.getTransactionStatusArgsForCall = append(fake.getTransactionStatusArgsForCall, struct {
-		arg1 context.Context
-		arg2 *committerpb.TxStatusQuery
-		arg3 []grpc.CallOption
-	}{arg1, arg2, arg3})
+	fake.getTransactionStatusArgsForCall = append(fake.getTransactionStatusArgsForCall, FakeQueryServiceClientGetTransactionStatusArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetTransactionStatusStub
 	fakeReturns := fake.getTransactionStatusReturns
-	fake.recordInvocation("GetTransactionStatus", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("GetTransactionStatus", []interface{}{arg1, arg2, arg3Copy})
 	fake.getTransactionStatusMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -473,7 +538,15 @@ func (fake *FakeQueryServiceClient) GetTransactionStatusArgsForCall(i int) (cont
 	fake.getTransactionStatusMutex.RLock()
 	defer fake.getTransactionStatusMutex.RUnlock()
 	argsForCall := fake.getTransactionStatusArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *FakeQueryServiceClient) GetTransactionStatusArgs() []FakeQueryServiceClientGetTransactionStatusArgs {
+	fake.getTransactionStatusMutex.RLock()
+	defer fake.getTransactionStatusMutex.RUnlock()
+	args := make([]FakeQueryServiceClientGetTransactionStatusArgs, len(fake.getTransactionStatusArgsForCall))
+	copy(args, fake.getTransactionStatusArgsForCall)
+	return args
 }
 
 func (fake *FakeQueryServiceClient) GetTransactionStatusReturns(result1 *committerpb.TxStatusResponse, result2 error) {
@@ -512,9 +585,18 @@ func (fake *FakeQueryServiceClient) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *FakeQueryServiceClient) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *FakeQueryServiceClient) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

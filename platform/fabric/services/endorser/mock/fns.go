@@ -10,10 +10,8 @@ import (
 type FabricNetworkService struct {
 	ChannelStub        func(string) (driver.Channel, error)
 	channelMutex       sync.RWMutex
-	channelArgsForCall []struct {
-		arg1 string
-	}
-	channelReturns struct {
+	channelArgsForCall []FabricNetworkServiceChannelArgs
+	channelReturns     struct {
 		result1 driver.Channel
 		result2 error
 	}
@@ -23,10 +21,8 @@ type FabricNetworkService struct {
 	}
 	CommitterStub        func(string) (driver.Committer, error)
 	committerMutex       sync.RWMutex
-	committerArgsForCall []struct {
-		arg1 string
-	}
-	committerReturns struct {
+	committerArgsForCall []FabricNetworkServiceCommitterArgs
+	committerReturns     struct {
 		result1 driver.Committer
 		result2 error
 	}
@@ -36,9 +32,8 @@ type FabricNetworkService struct {
 	}
 	ConfigServiceStub        func() driver.ConfigService
 	configServiceMutex       sync.RWMutex
-	configServiceArgsForCall []struct {
-	}
-	configServiceReturns struct {
+	configServiceArgsForCall []struct{}
+	configServiceReturns     struct {
 		result1 driver.ConfigService
 	}
 	configServiceReturnsOnCall map[int]struct {
@@ -46,9 +41,8 @@ type FabricNetworkService struct {
 	}
 	IdentityProviderStub        func() driver.IdentityProvider
 	identityProviderMutex       sync.RWMutex
-	identityProviderArgsForCall []struct {
-	}
-	identityProviderReturns struct {
+	identityProviderArgsForCall []struct{}
+	identityProviderReturns     struct {
 		result1 driver.IdentityProvider
 	}
 	identityProviderReturnsOnCall map[int]struct {
@@ -56,10 +50,8 @@ type FabricNetworkService struct {
 	}
 	LedgerStub        func(string) (driver.Ledger, error)
 	ledgerMutex       sync.RWMutex
-	ledgerArgsForCall []struct {
-		arg1 string
-	}
-	ledgerReturns struct {
+	ledgerArgsForCall []FabricNetworkServiceLedgerArgs
+	ledgerReturns     struct {
 		result1 driver.Ledger
 		result2 error
 	}
@@ -69,9 +61,8 @@ type FabricNetworkService struct {
 	}
 	LocalMembershipStub        func() driver.LocalMembership
 	localMembershipMutex       sync.RWMutex
-	localMembershipArgsForCall []struct {
-	}
-	localMembershipReturns struct {
+	localMembershipArgsForCall []struct{}
+	localMembershipReturns     struct {
 		result1 driver.LocalMembership
 	}
 	localMembershipReturnsOnCall map[int]struct {
@@ -79,9 +70,8 @@ type FabricNetworkService struct {
 	}
 	NameStub        func() string
 	nameMutex       sync.RWMutex
-	nameArgsForCall []struct {
-	}
-	nameReturns struct {
+	nameArgsForCall []struct{}
+	nameReturns     struct {
 		result1 string
 	}
 	nameReturnsOnCall map[int]struct {
@@ -89,9 +79,8 @@ type FabricNetworkService struct {
 	}
 	OrderingServiceStub        func() driver.Ordering
 	orderingServiceMutex       sync.RWMutex
-	orderingServiceArgsForCall []struct {
-	}
-	orderingServiceReturns struct {
+	orderingServiceArgsForCall []struct{}
+	orderingServiceReturns     struct {
 		result1 driver.Ordering
 	}
 	orderingServiceReturnsOnCall map[int]struct {
@@ -99,9 +88,8 @@ type FabricNetworkService struct {
 	}
 	ProcessorManagerStub        func() driver.ProcessorManager
 	processorManagerMutex       sync.RWMutex
-	processorManagerArgsForCall []struct {
-	}
-	processorManagerReturns struct {
+	processorManagerArgsForCall []struct{}
+	processorManagerReturns     struct {
 		result1 driver.ProcessorManager
 	}
 	processorManagerReturnsOnCall map[int]struct {
@@ -109,9 +97,8 @@ type FabricNetworkService struct {
 	}
 	SignerServiceStub        func() driver.SignerService
 	signerServiceMutex       sync.RWMutex
-	signerServiceArgsForCall []struct {
-	}
-	signerServiceReturns struct {
+	signerServiceArgsForCall []struct{}
+	signerServiceReturns     struct {
 		result1 driver.SignerService
 	}
 	signerServiceReturnsOnCall map[int]struct {
@@ -119,24 +106,37 @@ type FabricNetworkService struct {
 	}
 	TransactionManagerStub        func() driver.TransactionManager
 	transactionManagerMutex       sync.RWMutex
-	transactionManagerArgsForCall []struct {
-	}
-	transactionManagerReturns struct {
+	transactionManagerArgsForCall []struct{}
+	transactionManagerReturns     struct {
 		result1 driver.TransactionManager
 	}
 	transactionManagerReturnsOnCall map[int]struct {
 		result1 driver.TransactionManager
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// FabricNetworkServiceChannelArgs holds the arguments of one call to Channel.
+type FabricNetworkServiceChannelArgs struct {
+	Arg1 string
+}
+
+// FabricNetworkServiceCommitterArgs holds the arguments of one call to Committer.
+type FabricNetworkServiceCommitterArgs struct {
+	Arg1 string
+}
+
+// FabricNetworkServiceLedgerArgs holds the arguments of one call to Ledger.
+type FabricNetworkServiceLedgerArgs struct {
+	Arg1 string
 }
 
 func (fake *FabricNetworkService) Channel(arg1 string) (driver.Channel, error) {
 	fake.channelMutex.Lock()
 	ret, specificReturn := fake.channelReturnsOnCall[len(fake.channelArgsForCall)]
-	fake.channelArgsForCall = append(fake.channelArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.channelArgsForCall = append(fake.channelArgsForCall, FabricNetworkServiceChannelArgs{arg1})
 	stub := fake.ChannelStub
 	fakeReturns := fake.channelReturns
 	fake.recordInvocation("Channel", []interface{}{arg1})
@@ -166,7 +166,15 @@ func (fake *FabricNetworkService) ChannelArgsForCall(i int) string {
 	fake.channelMutex.RLock()
 	defer fake.channelMutex.RUnlock()
 	argsForCall := fake.channelArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *FabricNetworkService) ChannelArgs() []FabricNetworkServiceChannelArgs {
+	fake.channelMutex.RLock()
+	defer fake.channelMutex.RUnlock()
+	args := make([]FabricNetworkServiceChannelArgs, len(fake.channelArgsForCall))
+	copy(args, fake.channelArgsForCall)
+	return args
 }
 
 func (fake *FabricNetworkService) ChannelReturns(result1 driver.Channel, result2 error) {
@@ -198,9 +206,7 @@ func (fake *FabricNetworkService) ChannelReturnsOnCall(i int, result1 driver.Cha
 func (fake *FabricNetworkService) Committer(arg1 string) (driver.Committer, error) {
 	fake.committerMutex.Lock()
 	ret, specificReturn := fake.committerReturnsOnCall[len(fake.committerArgsForCall)]
-	fake.committerArgsForCall = append(fake.committerArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.committerArgsForCall = append(fake.committerArgsForCall, FabricNetworkServiceCommitterArgs{arg1})
 	stub := fake.CommitterStub
 	fakeReturns := fake.committerReturns
 	fake.recordInvocation("Committer", []interface{}{arg1})
@@ -230,7 +236,15 @@ func (fake *FabricNetworkService) CommitterArgsForCall(i int) string {
 	fake.committerMutex.RLock()
 	defer fake.committerMutex.RUnlock()
 	argsForCall := fake.committerArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *FabricNetworkService) CommitterArgs() []FabricNetworkServiceCommitterArgs {
+	fake.committerMutex.RLock()
+	defer fake.committerMutex.RUnlock()
+	args := make([]FabricNetworkServiceCommitterArgs, len(fake.committerArgsForCall))
+	copy(args, fake.committerArgsForCall)
+	return args
 }
 
 func (fake *FabricNetworkService) CommitterReturns(result1 driver.Committer, result2 error) {
@@ -262,8 +276,7 @@ func (fake *FabricNetworkService) CommitterReturnsOnCall(i int, result1 driver.C
 func (fake *FabricNetworkService) ConfigService() driver.ConfigService {
 	fake.configServiceMutex.Lock()
 	ret, specificReturn := fake.configServiceReturnsOnCall[len(fake.configServiceArgsForCall)]
-	fake.configServiceArgsForCall = append(fake.configServiceArgsForCall, struct {
-	}{})
+	fake.configServiceArgsForCall = append(fake.configServiceArgsForCall, struct{}{})
 	stub := fake.ConfigServiceStub
 	fakeReturns := fake.configServiceReturns
 	fake.recordInvocation("ConfigService", []interface{}{})
@@ -315,8 +328,7 @@ func (fake *FabricNetworkService) ConfigServiceReturnsOnCall(i int, result1 driv
 func (fake *FabricNetworkService) IdentityProvider() driver.IdentityProvider {
 	fake.identityProviderMutex.Lock()
 	ret, specificReturn := fake.identityProviderReturnsOnCall[len(fake.identityProviderArgsForCall)]
-	fake.identityProviderArgsForCall = append(fake.identityProviderArgsForCall, struct {
-	}{})
+	fake.identityProviderArgsForCall = append(fake.identityProviderArgsForCall, struct{}{})
 	stub := fake.IdentityProviderStub
 	fakeReturns := fake.identityProviderReturns
 	fake.recordInvocation("IdentityProvider", []interface{}{})
@@ -368,9 +380,7 @@ func (fake *FabricNetworkService) IdentityProviderReturnsOnCall(i int, result1 d
 func (fake *FabricNetworkService) Ledger(arg1 string) (driver.Ledger, error) {
 	fake.ledgerMutex.Lock()
 	ret, specificReturn := fake.ledgerReturnsOnCall[len(fake.ledgerArgsForCall)]
-	fake.ledgerArgsForCall = append(fake.ledgerArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.ledgerArgsForCall = append(fake.ledgerArgsForCall, FabricNetworkServiceLedgerArgs{arg1})
 	stub := fake.LedgerStub
 	fakeReturns := fake.ledgerReturns
 	fake.recordInvocation("Ledger", []interface{}{arg1})
@@ -400,7 +410,15 @@ func (fake *FabricNetworkService) LedgerArgsForCall(i int) string {
 	fake.ledgerMutex.RLock()
 	defer fake.ledgerMutex.RUnlock()
 	argsForCall := fake.ledgerArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *FabricNetworkService) LedgerArgs() []FabricNetworkServiceLedgerArgs {
+	fake.ledgerMutex.RLock()
+	defer fake.ledgerMutex.RUnlock()
+	args := make([]FabricNetworkServiceLedgerArgs, len(fake.ledgerArgsForCall))
+	copy(args, fake.ledgerArgsForCall)
+	return args
 }
 
 func (fake *FabricNetworkService) LedgerReturns(result1 driver.Ledger, result2 error) {
@@ -432,8 +450,7 @@ func (fake *FabricNetworkService) LedgerReturnsOnCall(i int, result1 driver.Ledg
 func (fake *FabricNetworkService) LocalMembership() driver.LocalMembership {
 	fake.localMembershipMutex.Lock()
 	ret, specificReturn := fake.localMembershipReturnsOnCall[len(fake.localMembershipArgsForCall)]
-	fake.localMembershipArgsForCall = append(fake.localMembershipArgsForCall, struct {
-	}{})
+	fake.localMembershipArgsForCall = append(fake.localMembershipArgsForCall, struct{}{})
 	stub := fake.LocalMembershipStub
 	fakeReturns := fake.localMembershipReturns
 	fake.recordInvocation("LocalMembership", []interface{}{})
@@ -485,8 +502,7 @@ func (fake *FabricNetworkService) LocalMembershipReturnsOnCall(i int, result1 dr
 func (fake *FabricNetworkService) Name() string {
 	fake.nameMutex.Lock()
 	ret, specificReturn := fake.nameReturnsOnCall[len(fake.nameArgsForCall)]
-	fake.nameArgsForCall = append(fake.nameArgsForCall, struct {
-	}{})
+	fake.nameArgsForCall = append(fake.nameArgsForCall, struct{}{})
 	stub := fake.NameStub
 	fakeReturns := fake.nameReturns
 	fake.recordInvocation("Name", []interface{}{})
@@ -538,8 +554,7 @@ func (fake *FabricNetworkService) NameReturnsOnCall(i int, result1 string) {
 func (fake *FabricNetworkService) OrderingService() driver.Ordering {
 	fake.orderingServiceMutex.Lock()
 	ret, specificReturn := fake.orderingServiceReturnsOnCall[len(fake.orderingServiceArgsForCall)]
-	fake.orderingServiceArgsForCall = append(fake.orderingServiceArgsForCall, struct {
-	}{})
+	fake.orderingServiceArgsForCall = append(fake.orderingServiceArgsForCall, struct{}{})
 	stub := fake.OrderingServiceStub
 	fakeReturns := fake.orderingServiceReturns
 	fake.recordInvocation("OrderingService", []interface{}{})
@@ -591,8 +606,7 @@ func (fake *FabricNetworkService) OrderingServiceReturnsOnCall(i int, result1 dr
 func (fake *FabricNetworkService) ProcessorManager() driver.ProcessorManager {
 	fake.processorManagerMutex.Lock()
 	ret, specificReturn := fake.processorManagerReturnsOnCall[len(fake.processorManagerArgsForCall)]
-	fake.processorManagerArgsForCall = append(fake.processorManagerArgsForCall, struct {
-	}{})
+	fake.processorManagerArgsForCall = append(fake.processorManagerArgsForCall, struct{}{})
 	stub := fake.ProcessorManagerStub
 	fakeReturns := fake.processorManagerReturns
 	fake.recordInvocation("ProcessorManager", []interface{}{})
@@ -644,8 +658,7 @@ func (fake *FabricNetworkService) ProcessorManagerReturnsOnCall(i int, result1 d
 func (fake *FabricNetworkService) SignerService() driver.SignerService {
 	fake.signerServiceMutex.Lock()
 	ret, specificReturn := fake.signerServiceReturnsOnCall[len(fake.signerServiceArgsForCall)]
-	fake.signerServiceArgsForCall = append(fake.signerServiceArgsForCall, struct {
-	}{})
+	fake.signerServiceArgsForCall = append(fake.signerServiceArgsForCall, struct{}{})
 	stub := fake.SignerServiceStub
 	fakeReturns := fake.signerServiceReturns
 	fake.recordInvocation("SignerService", []interface{}{})
@@ -697,8 +710,7 @@ func (fake *FabricNetworkService) SignerServiceReturnsOnCall(i int, result1 driv
 func (fake *FabricNetworkService) TransactionManager() driver.TransactionManager {
 	fake.transactionManagerMutex.Lock()
 	ret, specificReturn := fake.transactionManagerReturnsOnCall[len(fake.transactionManagerArgsForCall)]
-	fake.transactionManagerArgsForCall = append(fake.transactionManagerArgsForCall, struct {
-	}{})
+	fake.transactionManagerArgsForCall = append(fake.transactionManagerArgsForCall, struct{}{})
 	stub := fake.TransactionManagerStub
 	fakeReturns := fake.transactionManagerReturns
 	fake.recordInvocation("TransactionManager", []interface{}{})
@@ -757,9 +769,18 @@ func (fake *FabricNetworkService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *FabricNetworkService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *FabricNetworkService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

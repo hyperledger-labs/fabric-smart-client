@@ -10,25 +10,27 @@ import (
 type ChaincodeManager struct {
 	ChaincodeStub        func(string) driver.Chaincode
 	chaincodeMutex       sync.RWMutex
-	chaincodeArgsForCall []struct {
-		arg1 string
-	}
-	chaincodeReturns struct {
+	chaincodeArgsForCall []ChaincodeManagerChaincodeArgs
+	chaincodeReturns     struct {
 		result1 driver.Chaincode
 	}
 	chaincodeReturnsOnCall map[int]struct {
 		result1 driver.Chaincode
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ChaincodeManagerChaincodeArgs holds the arguments of one call to Chaincode.
+type ChaincodeManagerChaincodeArgs struct {
+	Arg1 string
 }
 
 func (fake *ChaincodeManager) Chaincode(arg1 string) driver.Chaincode {
 	fake.chaincodeMutex.Lock()
 	ret, specificReturn := fake.chaincodeReturnsOnCall[len(fake.chaincodeArgsForCall)]
-	fake.chaincodeArgsForCall = append(fake.chaincodeArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.chaincodeArgsForCall = append(fake.chaincodeArgsForCall, ChaincodeManagerChaincodeArgs{arg1})
 	stub := fake.ChaincodeStub
 	fakeReturns := fake.chaincodeReturns
 	fake.recordInvocation("Chaincode", []interface{}{arg1})
@@ -58,7 +60,15 @@ func (fake *ChaincodeManager) ChaincodeArgsForCall(i int) string {
 	fake.chaincodeMutex.RLock()
 	defer fake.chaincodeMutex.RUnlock()
 	argsForCall := fake.chaincodeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChaincodeManager) ChaincodeArgs() []ChaincodeManagerChaincodeArgs {
+	fake.chaincodeMutex.RLock()
+	defer fake.chaincodeMutex.RUnlock()
+	args := make([]ChaincodeManagerChaincodeArgs, len(fake.chaincodeArgsForCall))
+	copy(args, fake.chaincodeArgsForCall)
+	return args
 }
 
 func (fake *ChaincodeManager) ChaincodeReturns(result1 driver.Chaincode) {
@@ -94,9 +104,18 @@ func (fake *ChaincodeManager) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ChaincodeManager) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ChaincodeManager) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

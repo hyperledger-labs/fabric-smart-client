@@ -11,15 +11,8 @@ import (
 type TransactionFactory struct {
 	NewTransactionStub        func(context.Context, string, []byte, []byte, string, []byte) (driver.Transaction, error)
 	newTransactionMutex       sync.RWMutex
-	newTransactionArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-		arg4 []byte
-		arg5 string
-		arg6 []byte
-	}
-	newTransactionReturns struct {
+	newTransactionArgsForCall []TransactionFactoryNewTransactionArgs
+	newTransactionReturns     struct {
 		result1 driver.Transaction
 		result2 error
 	}
@@ -28,7 +21,18 @@ type TransactionFactory struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// TransactionFactoryNewTransactionArgs holds the arguments of one call to NewTransaction.
+type TransactionFactoryNewTransactionArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 []byte
+	Arg4 []byte
+	Arg5 string
+	Arg6 []byte
 }
 
 func (fake *TransactionFactory) NewTransaction(arg1 context.Context, arg2 string, arg3 []byte, arg4 []byte, arg5 string, arg6 []byte) (driver.Transaction, error) {
@@ -49,14 +53,7 @@ func (fake *TransactionFactory) NewTransaction(arg1 context.Context, arg2 string
 	}
 	fake.newTransactionMutex.Lock()
 	ret, specificReturn := fake.newTransactionReturnsOnCall[len(fake.newTransactionArgsForCall)]
-	fake.newTransactionArgsForCall = append(fake.newTransactionArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-		arg4 []byte
-		arg5 string
-		arg6 []byte
-	}{arg1, arg2, arg3Copy, arg4Copy, arg5, arg6Copy})
+	fake.newTransactionArgsForCall = append(fake.newTransactionArgsForCall, TransactionFactoryNewTransactionArgs{arg1, arg2, arg3Copy, arg4Copy, arg5, arg6Copy})
 	stub := fake.NewTransactionStub
 	fakeReturns := fake.newTransactionReturns
 	fake.recordInvocation("NewTransaction", []interface{}{arg1, arg2, arg3Copy, arg4Copy, arg5, arg6Copy})
@@ -86,7 +83,15 @@ func (fake *TransactionFactory) NewTransactionArgsForCall(i int) (context.Contex
 	fake.newTransactionMutex.RLock()
 	defer fake.newTransactionMutex.RUnlock()
 	argsForCall := fake.newTransactionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4, argsForCall.arg5, argsForCall.arg6
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5, argsForCall.Arg6
+}
+
+func (fake *TransactionFactory) NewTransactionArgs() []TransactionFactoryNewTransactionArgs {
+	fake.newTransactionMutex.RLock()
+	defer fake.newTransactionMutex.RUnlock()
+	args := make([]TransactionFactoryNewTransactionArgs, len(fake.newTransactionArgsForCall))
+	copy(args, fake.newTransactionArgsForCall)
+	return args
 }
 
 func (fake *TransactionFactory) NewTransactionReturns(result1 driver.Transaction, result2 error) {
@@ -125,9 +130,18 @@ func (fake *TransactionFactory) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *TransactionFactory) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *TransactionFactory) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

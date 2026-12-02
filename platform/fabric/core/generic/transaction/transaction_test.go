@@ -27,7 +27,7 @@ import (
 //go:generate counterfeiter -o mock/chaincode_manager.go -fake-name ChaincodeManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChaincodeManager
 //go:generate counterfeiter -o mock/channel.go -fake-name Channel github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Channel
 //go:generate counterfeiter -o mock/channel_membership.go -fake-name ChannelMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChannelMembership
-//go:generate counterfeiter -o mock/channel_provider.go -fake-name ChannelProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChannelProvider
+//go:generate counterfeiter -o mock/channel_provider.go -fake-name ChannelProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction.ChannelProvider
 //go:generate counterfeiter -o mock/endorse_tx_store.go -fake-name EndorseTxStore github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.EndorseTxStore
 //go:generate counterfeiter -o mock/envelope_store.go -fake-name EnvelopeStore github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.EnvelopeStore
 //go:generate counterfeiter -o mock/identity.go -fake-name Identity github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp.Identity

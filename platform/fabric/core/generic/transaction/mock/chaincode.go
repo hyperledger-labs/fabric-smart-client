@@ -10,9 +10,8 @@ import (
 type Chaincode struct {
 	IsAvailableStub        func() (bool, error)
 	isAvailableMutex       sync.RWMutex
-	isAvailableArgsForCall []struct {
-	}
-	isAvailableReturns struct {
+	isAvailableArgsForCall []struct{}
+	isAvailableReturns     struct {
 		result1 bool
 		result2 error
 	}
@@ -22,9 +21,8 @@ type Chaincode struct {
 	}
 	NewDiscoverStub        func() driver.ChaincodeDiscover
 	newDiscoverMutex       sync.RWMutex
-	newDiscoverArgsForCall []struct {
-	}
-	newDiscoverReturns struct {
+	newDiscoverArgsForCall []struct{}
+	newDiscoverReturns     struct {
 		result1 driver.ChaincodeDiscover
 	}
 	newDiscoverReturnsOnCall map[int]struct {
@@ -32,11 +30,8 @@ type Chaincode struct {
 	}
 	NewInvocationStub        func(string, ...any) driver.ChaincodeInvocation
 	newInvocationMutex       sync.RWMutex
-	newInvocationArgsForCall []struct {
-		arg1 string
-		arg2 []any
-	}
-	newInvocationReturns struct {
+	newInvocationArgsForCall []ChaincodeNewInvocationArgs
+	newInvocationReturns     struct {
 		result1 driver.ChaincodeInvocation
 	}
 	newInvocationReturnsOnCall map[int]struct {
@@ -44,9 +39,8 @@ type Chaincode struct {
 	}
 	VersionStub        func() (string, error)
 	versionMutex       sync.RWMutex
-	versionArgsForCall []struct {
-	}
-	versionReturns struct {
+	versionArgsForCall []struct{}
+	versionReturns     struct {
 		result1 string
 		result2 error
 	}
@@ -55,14 +49,20 @@ type Chaincode struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ChaincodeNewInvocationArgs holds the arguments of one call to NewInvocation.
+type ChaincodeNewInvocationArgs struct {
+	Arg1 string
+	Arg2 []any
 }
 
 func (fake *Chaincode) IsAvailable() (bool, error) {
 	fake.isAvailableMutex.Lock()
 	ret, specificReturn := fake.isAvailableReturnsOnCall[len(fake.isAvailableArgsForCall)]
-	fake.isAvailableArgsForCall = append(fake.isAvailableArgsForCall, struct {
-	}{})
+	fake.isAvailableArgsForCall = append(fake.isAvailableArgsForCall, struct{}{})
 	stub := fake.IsAvailableStub
 	fakeReturns := fake.isAvailableReturns
 	fake.recordInvocation("IsAvailable", []interface{}{})
@@ -117,8 +117,7 @@ func (fake *Chaincode) IsAvailableReturnsOnCall(i int, result1 bool, result2 err
 func (fake *Chaincode) NewDiscover() driver.ChaincodeDiscover {
 	fake.newDiscoverMutex.Lock()
 	ret, specificReturn := fake.newDiscoverReturnsOnCall[len(fake.newDiscoverArgsForCall)]
-	fake.newDiscoverArgsForCall = append(fake.newDiscoverArgsForCall, struct {
-	}{})
+	fake.newDiscoverArgsForCall = append(fake.newDiscoverArgsForCall, struct{}{})
 	stub := fake.NewDiscoverStub
 	fakeReturns := fake.newDiscoverReturns
 	fake.recordInvocation("NewDiscover", []interface{}{})
@@ -168,15 +167,17 @@ func (fake *Chaincode) NewDiscoverReturnsOnCall(i int, result1 driver.ChaincodeD
 }
 
 func (fake *Chaincode) NewInvocation(arg1 string, arg2 ...any) driver.ChaincodeInvocation {
+	var arg2Copy []any
+	if arg2 != nil {
+		arg2Copy = make([]any, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.newInvocationMutex.Lock()
 	ret, specificReturn := fake.newInvocationReturnsOnCall[len(fake.newInvocationArgsForCall)]
-	fake.newInvocationArgsForCall = append(fake.newInvocationArgsForCall, struct {
-		arg1 string
-		arg2 []any
-	}{arg1, arg2})
+	fake.newInvocationArgsForCall = append(fake.newInvocationArgsForCall, ChaincodeNewInvocationArgs{arg1, arg2Copy})
 	stub := fake.NewInvocationStub
 	fakeReturns := fake.newInvocationReturns
-	fake.recordInvocation("NewInvocation", []interface{}{arg1, arg2})
+	fake.recordInvocation("NewInvocation", []interface{}{arg1, arg2Copy})
 	fake.newInvocationMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -203,7 +204,15 @@ func (fake *Chaincode) NewInvocationArgsForCall(i int) (string, []any) {
 	fake.newInvocationMutex.RLock()
 	defer fake.newInvocationMutex.RUnlock()
 	argsForCall := fake.newInvocationArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Chaincode) NewInvocationArgs() []ChaincodeNewInvocationArgs {
+	fake.newInvocationMutex.RLock()
+	defer fake.newInvocationMutex.RUnlock()
+	args := make([]ChaincodeNewInvocationArgs, len(fake.newInvocationArgsForCall))
+	copy(args, fake.newInvocationArgsForCall)
+	return args
 }
 
 func (fake *Chaincode) NewInvocationReturns(result1 driver.ChaincodeInvocation) {
@@ -232,8 +241,7 @@ func (fake *Chaincode) NewInvocationReturnsOnCall(i int, result1 driver.Chaincod
 func (fake *Chaincode) Version() (string, error) {
 	fake.versionMutex.Lock()
 	ret, specificReturn := fake.versionReturnsOnCall[len(fake.versionArgsForCall)]
-	fake.versionArgsForCall = append(fake.versionArgsForCall, struct {
-	}{})
+	fake.versionArgsForCall = append(fake.versionArgsForCall, struct{}{})
 	stub := fake.VersionStub
 	fakeReturns := fake.versionReturns
 	fake.recordInvocation("Version", []interface{}{})
@@ -295,9 +303,18 @@ func (fake *Chaincode) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Chaincode) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Chaincode) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

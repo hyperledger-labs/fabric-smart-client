@@ -13,34 +13,38 @@ import (
 type SigService struct {
 	RegisterSignerStub        func(context.Context, view.Identity, driver.Signer, driver.Verifier) error
 	registerSignerMutex       sync.RWMutex
-	registerSignerArgsForCall []struct {
-		arg1 context.Context
-		arg2 view.Identity
-		arg3 driver.Signer
-		arg4 driver.Verifier
-	}
-	registerSignerReturns struct {
+	registerSignerArgsForCall []SigServiceRegisterSignerArgs
+	registerSignerReturns     struct {
 		result1 error
 	}
 	registerSignerReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// SigServiceRegisterSignerArgs holds the arguments of one call to RegisterSigner.
+type SigServiceRegisterSignerArgs struct {
+	Arg1 context.Context
+	Arg2 view.Identity
+	Arg3 driver.Signer
+	Arg4 driver.Verifier
+}
+
 func (fake *SigService) RegisterSigner(arg1 context.Context, arg2 view.Identity, arg3 driver.Signer, arg4 driver.Verifier) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.registerSignerMutex.Lock()
 	ret, specificReturn := fake.registerSignerReturnsOnCall[len(fake.registerSignerArgsForCall)]
-	fake.registerSignerArgsForCall = append(fake.registerSignerArgsForCall, struct {
-		arg1 context.Context
-		arg2 view.Identity
-		arg3 driver.Signer
-		arg4 driver.Verifier
-	}{arg1, arg2, arg3, arg4})
+	fake.registerSignerArgsForCall = append(fake.registerSignerArgsForCall, SigServiceRegisterSignerArgs{arg1, arg2Copy, arg3, arg4})
 	stub := fake.RegisterSignerStub
 	fakeReturns := fake.registerSignerReturns
-	fake.recordInvocation("RegisterSigner", []interface{}{arg1, arg2, arg3, arg4})
+	fake.recordInvocation("RegisterSigner", []interface{}{arg1, arg2Copy, arg3, arg4})
 	fake.registerSignerMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3, arg4)
@@ -67,7 +71,15 @@ func (fake *SigService) RegisterSignerArgsForCall(i int) (context.Context, view.
 	fake.registerSignerMutex.RLock()
 	defer fake.registerSignerMutex.RUnlock()
 	argsForCall := fake.registerSignerArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3, argsForCall.arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+}
+
+func (fake *SigService) RegisterSignerArgs() []SigServiceRegisterSignerArgs {
+	fake.registerSignerMutex.RLock()
+	defer fake.registerSignerMutex.RUnlock()
+	args := make([]SigServiceRegisterSignerArgs, len(fake.registerSignerArgsForCall))
+	copy(args, fake.registerSignerArgsForCall)
+	return args
 }
 
 func (fake *SigService) RegisterSignerReturns(result1 error) {
@@ -103,9 +115,18 @@ func (fake *SigService) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SigService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SigService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -11,11 +11,8 @@ import (
 type EndorserTransactionService struct {
 	ExistsStub        func(context.Context, string) bool
 	existsMutex       sync.RWMutex
-	existsArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-	}
-	existsReturns struct {
+	existsArgsForCall []EndorserTransactionServiceExistsArgs
+	existsReturns     struct {
 		result1 bool
 	}
 	existsReturnsOnCall map[int]struct {
@@ -23,11 +20,8 @@ type EndorserTransactionService struct {
 	}
 	LoadTransactionStub        func(context.Context, string) ([]byte, error)
 	loadTransactionMutex       sync.RWMutex
-	loadTransactionArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-	}
-	loadTransactionReturns struct {
+	loadTransactionArgsForCall []EndorserTransactionServiceLoadTransactionArgs
+	loadTransactionReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -37,28 +31,41 @@ type EndorserTransactionService struct {
 	}
 	StoreTransactionStub        func(context.Context, string, []byte) error
 	storeTransactionMutex       sync.RWMutex
-	storeTransactionArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-	}
-	storeTransactionReturns struct {
+	storeTransactionArgsForCall []EndorserTransactionServiceStoreTransactionArgs
+	storeTransactionReturns     struct {
 		result1 error
 	}
 	storeTransactionReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// EndorserTransactionServiceExistsArgs holds the arguments of one call to Exists.
+type EndorserTransactionServiceExistsArgs struct {
+	Arg1 context.Context
+	Arg2 string
+}
+
+// EndorserTransactionServiceLoadTransactionArgs holds the arguments of one call to LoadTransaction.
+type EndorserTransactionServiceLoadTransactionArgs struct {
+	Arg1 context.Context
+	Arg2 string
+}
+
+// EndorserTransactionServiceStoreTransactionArgs holds the arguments of one call to StoreTransaction.
+type EndorserTransactionServiceStoreTransactionArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 []byte
 }
 
 func (fake *EndorserTransactionService) Exists(arg1 context.Context, arg2 string) bool {
 	fake.existsMutex.Lock()
 	ret, specificReturn := fake.existsReturnsOnCall[len(fake.existsArgsForCall)]
-	fake.existsArgsForCall = append(fake.existsArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-	}{arg1, arg2})
+	fake.existsArgsForCall = append(fake.existsArgsForCall, EndorserTransactionServiceExistsArgs{arg1, arg2})
 	stub := fake.ExistsStub
 	fakeReturns := fake.existsReturns
 	fake.recordInvocation("Exists", []interface{}{arg1, arg2})
@@ -88,7 +95,15 @@ func (fake *EndorserTransactionService) ExistsArgsForCall(i int) (context.Contex
 	fake.existsMutex.RLock()
 	defer fake.existsMutex.RUnlock()
 	argsForCall := fake.existsArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EndorserTransactionService) ExistsArgs() []EndorserTransactionServiceExistsArgs {
+	fake.existsMutex.RLock()
+	defer fake.existsMutex.RUnlock()
+	args := make([]EndorserTransactionServiceExistsArgs, len(fake.existsArgsForCall))
+	copy(args, fake.existsArgsForCall)
+	return args
 }
 
 func (fake *EndorserTransactionService) ExistsReturns(result1 bool) {
@@ -117,10 +132,7 @@ func (fake *EndorserTransactionService) ExistsReturnsOnCall(i int, result1 bool)
 func (fake *EndorserTransactionService) LoadTransaction(arg1 context.Context, arg2 string) ([]byte, error) {
 	fake.loadTransactionMutex.Lock()
 	ret, specificReturn := fake.loadTransactionReturnsOnCall[len(fake.loadTransactionArgsForCall)]
-	fake.loadTransactionArgsForCall = append(fake.loadTransactionArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-	}{arg1, arg2})
+	fake.loadTransactionArgsForCall = append(fake.loadTransactionArgsForCall, EndorserTransactionServiceLoadTransactionArgs{arg1, arg2})
 	stub := fake.LoadTransactionStub
 	fakeReturns := fake.loadTransactionReturns
 	fake.recordInvocation("LoadTransaction", []interface{}{arg1, arg2})
@@ -150,7 +162,15 @@ func (fake *EndorserTransactionService) LoadTransactionArgsForCall(i int) (conte
 	fake.loadTransactionMutex.RLock()
 	defer fake.loadTransactionMutex.RUnlock()
 	argsForCall := fake.loadTransactionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *EndorserTransactionService) LoadTransactionArgs() []EndorserTransactionServiceLoadTransactionArgs {
+	fake.loadTransactionMutex.RLock()
+	defer fake.loadTransactionMutex.RUnlock()
+	args := make([]EndorserTransactionServiceLoadTransactionArgs, len(fake.loadTransactionArgsForCall))
+	copy(args, fake.loadTransactionArgsForCall)
+	return args
 }
 
 func (fake *EndorserTransactionService) LoadTransactionReturns(result1 []byte, result2 error) {
@@ -187,11 +207,7 @@ func (fake *EndorserTransactionService) StoreTransaction(arg1 context.Context, a
 	}
 	fake.storeTransactionMutex.Lock()
 	ret, specificReturn := fake.storeTransactionReturnsOnCall[len(fake.storeTransactionArgsForCall)]
-	fake.storeTransactionArgsForCall = append(fake.storeTransactionArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.storeTransactionArgsForCall = append(fake.storeTransactionArgsForCall, EndorserTransactionServiceStoreTransactionArgs{arg1, arg2, arg3Copy})
 	stub := fake.StoreTransactionStub
 	fakeReturns := fake.storeTransactionReturns
 	fake.recordInvocation("StoreTransaction", []interface{}{arg1, arg2, arg3Copy})
@@ -221,7 +237,15 @@ func (fake *EndorserTransactionService) StoreTransactionArgsForCall(i int) (cont
 	fake.storeTransactionMutex.RLock()
 	defer fake.storeTransactionMutex.RUnlock()
 	argsForCall := fake.storeTransactionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *EndorserTransactionService) StoreTransactionArgs() []EndorserTransactionServiceStoreTransactionArgs {
+	fake.storeTransactionMutex.RLock()
+	defer fake.storeTransactionMutex.RUnlock()
+	args := make([]EndorserTransactionServiceStoreTransactionArgs, len(fake.storeTransactionArgsForCall))
+	copy(args, fake.storeTransactionArgsForCall)
+	return args
 }
 
 func (fake *EndorserTransactionService) StoreTransactionReturns(result1 error) {
@@ -257,9 +281,18 @@ func (fake *EndorserTransactionService) Invocations() map[string][][]interface{}
 	return copiedInvocations
 }
 
+func (fake *EndorserTransactionService) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *EndorserTransactionService) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -12,9 +12,8 @@ import (
 type ChannelResponse struct {
 	ConfigStub        func() (*discoverya.ConfigResult, error)
 	configMutex       sync.RWMutex
-	configArgsForCall []struct {
-	}
-	configReturns struct {
+	configArgsForCall []struct{}
+	configReturns     struct {
 		result1 *discoverya.ConfigResult
 		result2 error
 	}
@@ -24,11 +23,8 @@ type ChannelResponse struct {
 	}
 	EndorsersStub        func(discovery.InvocationChain, discovery.Filter) (discovery.Endorsers, error)
 	endorsersMutex       sync.RWMutex
-	endorsersArgsForCall []struct {
-		arg1 discovery.InvocationChain
-		arg2 discovery.Filter
-	}
-	endorsersReturns struct {
+	endorsersArgsForCall []ChannelResponseEndorsersArgs
+	endorsersReturns     struct {
 		result1 discovery.Endorsers
 		result2 error
 	}
@@ -38,10 +34,8 @@ type ChannelResponse struct {
 	}
 	PeersStub        func(...*peer.ChaincodeCall) ([]*discovery.Peer, error)
 	peersMutex       sync.RWMutex
-	peersArgsForCall []struct {
-		arg1 []*peer.ChaincodeCall
-	}
-	peersReturns struct {
+	peersArgsForCall []ChannelResponsePeersArgs
+	peersReturns     struct {
 		result1 []*discovery.Peer
 		result2 error
 	}
@@ -50,14 +44,25 @@ type ChannelResponse struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ChannelResponseEndorsersArgs holds the arguments of one call to Endorsers.
+type ChannelResponseEndorsersArgs struct {
+	Arg1 discovery.InvocationChain
+	Arg2 discovery.Filter
+}
+
+// ChannelResponsePeersArgs holds the arguments of one call to Peers.
+type ChannelResponsePeersArgs struct {
+	Arg1 []*peer.ChaincodeCall
 }
 
 func (fake *ChannelResponse) Config() (*discoverya.ConfigResult, error) {
 	fake.configMutex.Lock()
 	ret, specificReturn := fake.configReturnsOnCall[len(fake.configArgsForCall)]
-	fake.configArgsForCall = append(fake.configArgsForCall, struct {
-	}{})
+	fake.configArgsForCall = append(fake.configArgsForCall, struct{}{})
 	stub := fake.ConfigStub
 	fakeReturns := fake.configReturns
 	fake.recordInvocation("Config", []interface{}{})
@@ -110,15 +115,17 @@ func (fake *ChannelResponse) ConfigReturnsOnCall(i int, result1 *discoverya.Conf
 }
 
 func (fake *ChannelResponse) Endorsers(arg1 discovery.InvocationChain, arg2 discovery.Filter) (discovery.Endorsers, error) {
+	var arg1Copy discovery.InvocationChain
+	if arg1 != nil {
+		arg1Copy = make(discovery.InvocationChain, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.endorsersMutex.Lock()
 	ret, specificReturn := fake.endorsersReturnsOnCall[len(fake.endorsersArgsForCall)]
-	fake.endorsersArgsForCall = append(fake.endorsersArgsForCall, struct {
-		arg1 discovery.InvocationChain
-		arg2 discovery.Filter
-	}{arg1, arg2})
+	fake.endorsersArgsForCall = append(fake.endorsersArgsForCall, ChannelResponseEndorsersArgs{arg1Copy, arg2})
 	stub := fake.EndorsersStub
 	fakeReturns := fake.endorsersReturns
-	fake.recordInvocation("Endorsers", []interface{}{arg1, arg2})
+	fake.recordInvocation("Endorsers", []interface{}{arg1Copy, arg2})
 	fake.endorsersMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -145,7 +152,15 @@ func (fake *ChannelResponse) EndorsersArgsForCall(i int) (discovery.InvocationCh
 	fake.endorsersMutex.RLock()
 	defer fake.endorsersMutex.RUnlock()
 	argsForCall := fake.endorsersArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *ChannelResponse) EndorsersArgs() []ChannelResponseEndorsersArgs {
+	fake.endorsersMutex.RLock()
+	defer fake.endorsersMutex.RUnlock()
+	args := make([]ChannelResponseEndorsersArgs, len(fake.endorsersArgsForCall))
+	copy(args, fake.endorsersArgsForCall)
+	return args
 }
 
 func (fake *ChannelResponse) EndorsersReturns(result1 discovery.Endorsers, result2 error) {
@@ -175,14 +190,17 @@ func (fake *ChannelResponse) EndorsersReturnsOnCall(i int, result1 discovery.End
 }
 
 func (fake *ChannelResponse) Peers(arg1 ...*peer.ChaincodeCall) ([]*discovery.Peer, error) {
+	var arg1Copy []*peer.ChaincodeCall
+	if arg1 != nil {
+		arg1Copy = make([]*peer.ChaincodeCall, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.peersMutex.Lock()
 	ret, specificReturn := fake.peersReturnsOnCall[len(fake.peersArgsForCall)]
-	fake.peersArgsForCall = append(fake.peersArgsForCall, struct {
-		arg1 []*peer.ChaincodeCall
-	}{arg1})
+	fake.peersArgsForCall = append(fake.peersArgsForCall, ChannelResponsePeersArgs{arg1Copy})
 	stub := fake.PeersStub
 	fakeReturns := fake.peersReturns
-	fake.recordInvocation("Peers", []interface{}{arg1})
+	fake.recordInvocation("Peers", []interface{}{arg1Copy})
 	fake.peersMutex.Unlock()
 	if stub != nil {
 		return stub(arg1...)
@@ -209,7 +227,15 @@ func (fake *ChannelResponse) PeersArgsForCall(i int) []*peer.ChaincodeCall {
 	fake.peersMutex.RLock()
 	defer fake.peersMutex.RUnlock()
 	argsForCall := fake.peersArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChannelResponse) PeersArgs() []ChannelResponsePeersArgs {
+	fake.peersMutex.RLock()
+	defer fake.peersMutex.RUnlock()
+	args := make([]ChannelResponsePeersArgs, len(fake.peersArgsForCall))
+	copy(args, fake.peersArgsForCall)
+	return args
 }
 
 func (fake *ChannelResponse) PeersReturns(result1 []*discovery.Peer, result2 error) {
@@ -248,9 +274,18 @@ func (fake *ChannelResponse) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ChannelResponse) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ChannelResponse) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

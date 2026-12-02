@@ -13,24 +13,20 @@ import (
 type DisposableContext struct {
 	ContextStub        func() context.Context
 	contextMutex       sync.RWMutex
-	contextArgsForCall []struct {
-	}
-	contextReturns struct {
+	contextArgsForCall []struct{}
+	contextReturns     struct {
 		result1 context.Context
 	}
 	contextReturnsOnCall map[int]struct {
 		result1 context.Context
 	}
-	DisposeStub        func()
-	disposeMutex       sync.RWMutex
-	disposeArgsForCall []struct {
-	}
+	DisposeStub           func()
+	disposeMutex          sync.RWMutex
+	disposeArgsForCall    []struct{}
 	GetServiceStub        func(any) (any, error)
 	getServiceMutex       sync.RWMutex
-	getServiceArgsForCall []struct {
-		arg1 any
-	}
-	getServiceReturns struct {
+	getServiceArgsForCall []DisposableContextGetServiceArgs
+	getServiceReturns     struct {
 		result1 any
 		result2 error
 	}
@@ -40,12 +36,8 @@ type DisposableContext struct {
 	}
 	GetSessionStub        func(viewa.View, viewa.Identity, ...viewa.View) (viewa.Session, error)
 	getSessionMutex       sync.RWMutex
-	getSessionArgsForCall []struct {
-		arg1 viewa.View
-		arg2 viewa.Identity
-		arg3 []viewa.View
-	}
-	getSessionReturns struct {
+	getSessionArgsForCall []DisposableContextGetSessionArgs
+	getSessionReturns     struct {
 		result1 viewa.Session
 		result2 error
 	}
@@ -55,11 +47,8 @@ type DisposableContext struct {
 	}
 	GetSessionByIDStub        func(string, viewa.Identity) (viewa.Session, error)
 	getSessionByIDMutex       sync.RWMutex
-	getSessionByIDArgsForCall []struct {
-		arg1 string
-		arg2 viewa.Identity
-	}
-	getSessionByIDReturns struct {
+	getSessionByIDArgsForCall []DisposableContextGetSessionByIDArgs
+	getSessionByIDReturns     struct {
 		result1 viewa.Session
 		result2 error
 	}
@@ -69,9 +58,8 @@ type DisposableContext struct {
 	}
 	IDStub        func() string
 	iDMutex       sync.RWMutex
-	iDArgsForCall []struct {
-	}
-	iDReturns struct {
+	iDArgsForCall []struct{}
+	iDReturns     struct {
 		result1 string
 	}
 	iDReturnsOnCall map[int]struct {
@@ -79,9 +67,8 @@ type DisposableContext struct {
 	}
 	InitiatorStub        func() viewa.View
 	initiatorMutex       sync.RWMutex
-	initiatorArgsForCall []struct {
-	}
-	initiatorReturns struct {
+	initiatorArgsForCall []struct{}
+	initiatorReturns     struct {
 		result1 viewa.View
 	}
 	initiatorReturnsOnCall map[int]struct {
@@ -89,10 +76,8 @@ type DisposableContext struct {
 	}
 	IsMeStub        func(viewa.Identity) bool
 	isMeMutex       sync.RWMutex
-	isMeArgsForCall []struct {
-		arg1 viewa.Identity
-	}
-	isMeReturns struct {
+	isMeArgsForCall []DisposableContextIsMeArgs
+	isMeReturns     struct {
 		result1 bool
 	}
 	isMeReturnsOnCall map[int]struct {
@@ -100,27 +85,20 @@ type DisposableContext struct {
 	}
 	MeStub        func() viewa.Identity
 	meMutex       sync.RWMutex
-	meArgsForCall []struct {
-	}
-	meReturns struct {
+	meArgsForCall []struct{}
+	meReturns     struct {
 		result1 viewa.Identity
 	}
 	meReturnsOnCall map[int]struct {
 		result1 viewa.Identity
 	}
-	OnErrorStub        func(func())
-	onErrorMutex       sync.RWMutex
-	onErrorArgsForCall []struct {
-		arg1 func()
-	}
+	OnErrorStub               func(func())
+	onErrorMutex              sync.RWMutex
+	onErrorArgsForCall        []DisposableContextOnErrorArgs
 	PutSessionByIDStub        func(string, viewa.Identity, viewa.Session) error
 	putSessionByIDMutex       sync.RWMutex
-	putSessionByIDArgsForCall []struct {
-		arg1 string
-		arg2 viewa.Identity
-		arg3 viewa.Session
-	}
-	putSessionByIDReturns struct {
+	putSessionByIDArgsForCall []DisposableContextPutSessionByIDArgs
+	putSessionByIDReturns     struct {
 		result1 error
 	}
 	putSessionByIDReturnsOnCall map[int]struct {
@@ -128,11 +106,8 @@ type DisposableContext struct {
 	}
 	RunViewStub        func(viewa.View, ...viewa.RunViewOption) (any, error)
 	runViewMutex       sync.RWMutex
-	runViewArgsForCall []struct {
-		arg1 viewa.View
-		arg2 []viewa.RunViewOption
-	}
-	runViewReturns struct {
+	runViewArgsForCall []DisposableContextRunViewArgs
+	runViewReturns     struct {
 		result1 any
 		result2 error
 	}
@@ -142,9 +117,8 @@ type DisposableContext struct {
 	}
 	SessionStub        func() viewa.Session
 	sessionMutex       sync.RWMutex
-	sessionArgsForCall []struct {
-	}
-	sessionReturns struct {
+	sessionArgsForCall []struct{}
+	sessionReturns     struct {
 		result1 viewa.Session
 	}
 	sessionReturnsOnCall map[int]struct {
@@ -152,12 +126,8 @@ type DisposableContext struct {
 	}
 	StartSpanFromStub        func(context.Context, string, ...trace.SpanStartOption) (context.Context, trace.Span)
 	startSpanFromMutex       sync.RWMutex
-	startSpanFromArgsForCall []struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []trace.SpanStartOption
-	}
-	startSpanFromReturns struct {
+	startSpanFromArgsForCall []DisposableContextStartSpanFromArgs
+	startSpanFromReturns     struct {
 		result1 context.Context
 		result2 trace.Span
 	}
@@ -166,14 +136,62 @@ type DisposableContext struct {
 		result2 trace.Span
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// DisposableContextGetServiceArgs holds the arguments of one call to GetService.
+type DisposableContextGetServiceArgs struct {
+	Arg1 any
+}
+
+// DisposableContextGetSessionArgs holds the arguments of one call to GetSession.
+type DisposableContextGetSessionArgs struct {
+	Arg1 viewa.View
+	Arg2 viewa.Identity
+	Arg3 []viewa.View
+}
+
+// DisposableContextGetSessionByIDArgs holds the arguments of one call to GetSessionByID.
+type DisposableContextGetSessionByIDArgs struct {
+	Arg1 string
+	Arg2 viewa.Identity
+}
+
+// DisposableContextIsMeArgs holds the arguments of one call to IsMe.
+type DisposableContextIsMeArgs struct {
+	Arg1 viewa.Identity
+}
+
+// DisposableContextOnErrorArgs holds the arguments of one call to OnError.
+type DisposableContextOnErrorArgs struct {
+	Arg1 func()
+}
+
+// DisposableContextPutSessionByIDArgs holds the arguments of one call to PutSessionByID.
+type DisposableContextPutSessionByIDArgs struct {
+	Arg1 string
+	Arg2 viewa.Identity
+	Arg3 viewa.Session
+}
+
+// DisposableContextRunViewArgs holds the arguments of one call to RunView.
+type DisposableContextRunViewArgs struct {
+	Arg1 viewa.View
+	Arg2 []viewa.RunViewOption
+}
+
+// DisposableContextStartSpanFromArgs holds the arguments of one call to StartSpanFrom.
+type DisposableContextStartSpanFromArgs struct {
+	Arg1 context.Context
+	Arg2 string
+	Arg3 []trace.SpanStartOption
 }
 
 func (fake *DisposableContext) Context() context.Context {
 	fake.contextMutex.Lock()
 	ret, specificReturn := fake.contextReturnsOnCall[len(fake.contextArgsForCall)]
-	fake.contextArgsForCall = append(fake.contextArgsForCall, struct {
-	}{})
+	fake.contextArgsForCall = append(fake.contextArgsForCall, struct{}{})
 	stub := fake.ContextStub
 	fakeReturns := fake.contextReturns
 	fake.recordInvocation("Context", []interface{}{})
@@ -224,13 +242,12 @@ func (fake *DisposableContext) ContextReturnsOnCall(i int, result1 context.Conte
 
 func (fake *DisposableContext) Dispose() {
 	fake.disposeMutex.Lock()
-	fake.disposeArgsForCall = append(fake.disposeArgsForCall, struct {
-	}{})
+	fake.disposeArgsForCall = append(fake.disposeArgsForCall, struct{}{})
 	stub := fake.DisposeStub
 	fake.recordInvocation("Dispose", []interface{}{})
 	fake.disposeMutex.Unlock()
 	if stub != nil {
-		fake.DisposeStub()
+		stub()
 	}
 }
 
@@ -249,9 +266,7 @@ func (fake *DisposableContext) DisposeCalls(stub func()) {
 func (fake *DisposableContext) GetService(arg1 any) (any, error) {
 	fake.getServiceMutex.Lock()
 	ret, specificReturn := fake.getServiceReturnsOnCall[len(fake.getServiceArgsForCall)]
-	fake.getServiceArgsForCall = append(fake.getServiceArgsForCall, struct {
-		arg1 any
-	}{arg1})
+	fake.getServiceArgsForCall = append(fake.getServiceArgsForCall, DisposableContextGetServiceArgs{arg1})
 	stub := fake.GetServiceStub
 	fakeReturns := fake.getServiceReturns
 	fake.recordInvocation("GetService", []interface{}{arg1})
@@ -281,7 +296,15 @@ func (fake *DisposableContext) GetServiceArgsForCall(i int) any {
 	fake.getServiceMutex.RLock()
 	defer fake.getServiceMutex.RUnlock()
 	argsForCall := fake.getServiceArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *DisposableContext) GetServiceArgs() []DisposableContextGetServiceArgs {
+	fake.getServiceMutex.RLock()
+	defer fake.getServiceMutex.RUnlock()
+	args := make([]DisposableContextGetServiceArgs, len(fake.getServiceArgsForCall))
+	copy(args, fake.getServiceArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) GetServiceReturns(result1 any, result2 error) {
@@ -311,16 +334,22 @@ func (fake *DisposableContext) GetServiceReturnsOnCall(i int, result1 any, resul
 }
 
 func (fake *DisposableContext) GetSession(arg1 viewa.View, arg2 viewa.Identity, arg3 ...viewa.View) (viewa.Session, error) {
+	var arg2Copy viewa.Identity
+	if arg2 != nil {
+		arg2Copy = make(viewa.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
+	var arg3Copy []viewa.View
+	if arg3 != nil {
+		arg3Copy = make([]viewa.View, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.getSessionMutex.Lock()
 	ret, specificReturn := fake.getSessionReturnsOnCall[len(fake.getSessionArgsForCall)]
-	fake.getSessionArgsForCall = append(fake.getSessionArgsForCall, struct {
-		arg1 viewa.View
-		arg2 viewa.Identity
-		arg3 []viewa.View
-	}{arg1, arg2, arg3})
+	fake.getSessionArgsForCall = append(fake.getSessionArgsForCall, DisposableContextGetSessionArgs{arg1, arg2Copy, arg3Copy})
 	stub := fake.GetSessionStub
 	fakeReturns := fake.getSessionReturns
-	fake.recordInvocation("GetSession", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("GetSession", []interface{}{arg1, arg2Copy, arg3Copy})
 	fake.getSessionMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -347,7 +376,15 @@ func (fake *DisposableContext) GetSessionArgsForCall(i int) (viewa.View, viewa.I
 	fake.getSessionMutex.RLock()
 	defer fake.getSessionMutex.RUnlock()
 	argsForCall := fake.getSessionArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *DisposableContext) GetSessionArgs() []DisposableContextGetSessionArgs {
+	fake.getSessionMutex.RLock()
+	defer fake.getSessionMutex.RUnlock()
+	args := make([]DisposableContextGetSessionArgs, len(fake.getSessionArgsForCall))
+	copy(args, fake.getSessionArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) GetSessionReturns(result1 viewa.Session, result2 error) {
@@ -377,15 +414,17 @@ func (fake *DisposableContext) GetSessionReturnsOnCall(i int, result1 viewa.Sess
 }
 
 func (fake *DisposableContext) GetSessionByID(arg1 string, arg2 viewa.Identity) (viewa.Session, error) {
+	var arg2Copy viewa.Identity
+	if arg2 != nil {
+		arg2Copy = make(viewa.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.getSessionByIDMutex.Lock()
 	ret, specificReturn := fake.getSessionByIDReturnsOnCall[len(fake.getSessionByIDArgsForCall)]
-	fake.getSessionByIDArgsForCall = append(fake.getSessionByIDArgsForCall, struct {
-		arg1 string
-		arg2 viewa.Identity
-	}{arg1, arg2})
+	fake.getSessionByIDArgsForCall = append(fake.getSessionByIDArgsForCall, DisposableContextGetSessionByIDArgs{arg1, arg2Copy})
 	stub := fake.GetSessionByIDStub
 	fakeReturns := fake.getSessionByIDReturns
-	fake.recordInvocation("GetSessionByID", []interface{}{arg1, arg2})
+	fake.recordInvocation("GetSessionByID", []interface{}{arg1, arg2Copy})
 	fake.getSessionByIDMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -412,7 +451,15 @@ func (fake *DisposableContext) GetSessionByIDArgsForCall(i int) (string, viewa.I
 	fake.getSessionByIDMutex.RLock()
 	defer fake.getSessionByIDMutex.RUnlock()
 	argsForCall := fake.getSessionByIDArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *DisposableContext) GetSessionByIDArgs() []DisposableContextGetSessionByIDArgs {
+	fake.getSessionByIDMutex.RLock()
+	defer fake.getSessionByIDMutex.RUnlock()
+	args := make([]DisposableContextGetSessionByIDArgs, len(fake.getSessionByIDArgsForCall))
+	copy(args, fake.getSessionByIDArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) GetSessionByIDReturns(result1 viewa.Session, result2 error) {
@@ -444,8 +491,7 @@ func (fake *DisposableContext) GetSessionByIDReturnsOnCall(i int, result1 viewa.
 func (fake *DisposableContext) ID() string {
 	fake.iDMutex.Lock()
 	ret, specificReturn := fake.iDReturnsOnCall[len(fake.iDArgsForCall)]
-	fake.iDArgsForCall = append(fake.iDArgsForCall, struct {
-	}{})
+	fake.iDArgsForCall = append(fake.iDArgsForCall, struct{}{})
 	stub := fake.IDStub
 	fakeReturns := fake.iDReturns
 	fake.recordInvocation("ID", []interface{}{})
@@ -497,8 +543,7 @@ func (fake *DisposableContext) IDReturnsOnCall(i int, result1 string) {
 func (fake *DisposableContext) Initiator() viewa.View {
 	fake.initiatorMutex.Lock()
 	ret, specificReturn := fake.initiatorReturnsOnCall[len(fake.initiatorArgsForCall)]
-	fake.initiatorArgsForCall = append(fake.initiatorArgsForCall, struct {
-	}{})
+	fake.initiatorArgsForCall = append(fake.initiatorArgsForCall, struct{}{})
 	stub := fake.InitiatorStub
 	fakeReturns := fake.initiatorReturns
 	fake.recordInvocation("Initiator", []interface{}{})
@@ -548,14 +593,17 @@ func (fake *DisposableContext) InitiatorReturnsOnCall(i int, result1 viewa.View)
 }
 
 func (fake *DisposableContext) IsMe(arg1 viewa.Identity) bool {
+	var arg1Copy viewa.Identity
+	if arg1 != nil {
+		arg1Copy = make(viewa.Identity, len(arg1))
+		copy(arg1Copy, arg1)
+	}
 	fake.isMeMutex.Lock()
 	ret, specificReturn := fake.isMeReturnsOnCall[len(fake.isMeArgsForCall)]
-	fake.isMeArgsForCall = append(fake.isMeArgsForCall, struct {
-		arg1 viewa.Identity
-	}{arg1})
+	fake.isMeArgsForCall = append(fake.isMeArgsForCall, DisposableContextIsMeArgs{arg1Copy})
 	stub := fake.IsMeStub
 	fakeReturns := fake.isMeReturns
-	fake.recordInvocation("IsMe", []interface{}{arg1})
+	fake.recordInvocation("IsMe", []interface{}{arg1Copy})
 	fake.isMeMutex.Unlock()
 	if stub != nil {
 		return stub(arg1)
@@ -582,7 +630,15 @@ func (fake *DisposableContext) IsMeArgsForCall(i int) viewa.Identity {
 	fake.isMeMutex.RLock()
 	defer fake.isMeMutex.RUnlock()
 	argsForCall := fake.isMeArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *DisposableContext) IsMeArgs() []DisposableContextIsMeArgs {
+	fake.isMeMutex.RLock()
+	defer fake.isMeMutex.RUnlock()
+	args := make([]DisposableContextIsMeArgs, len(fake.isMeArgsForCall))
+	copy(args, fake.isMeArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) IsMeReturns(result1 bool) {
@@ -611,8 +667,7 @@ func (fake *DisposableContext) IsMeReturnsOnCall(i int, result1 bool) {
 func (fake *DisposableContext) Me() viewa.Identity {
 	fake.meMutex.Lock()
 	ret, specificReturn := fake.meReturnsOnCall[len(fake.meArgsForCall)]
-	fake.meArgsForCall = append(fake.meArgsForCall, struct {
-	}{})
+	fake.meArgsForCall = append(fake.meArgsForCall, struct{}{})
 	stub := fake.MeStub
 	fakeReturns := fake.meReturns
 	fake.recordInvocation("Me", []interface{}{})
@@ -663,14 +718,12 @@ func (fake *DisposableContext) MeReturnsOnCall(i int, result1 viewa.Identity) {
 
 func (fake *DisposableContext) OnError(arg1 func()) {
 	fake.onErrorMutex.Lock()
-	fake.onErrorArgsForCall = append(fake.onErrorArgsForCall, struct {
-		arg1 func()
-	}{arg1})
+	fake.onErrorArgsForCall = append(fake.onErrorArgsForCall, DisposableContextOnErrorArgs{arg1})
 	stub := fake.OnErrorStub
 	fake.recordInvocation("OnError", []interface{}{arg1})
 	fake.onErrorMutex.Unlock()
 	if stub != nil {
-		fake.OnErrorStub(arg1)
+		stub(arg1)
 	}
 }
 
@@ -690,20 +743,29 @@ func (fake *DisposableContext) OnErrorArgsForCall(i int) func() {
 	fake.onErrorMutex.RLock()
 	defer fake.onErrorMutex.RUnlock()
 	argsForCall := fake.onErrorArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *DisposableContext) OnErrorArgs() []DisposableContextOnErrorArgs {
+	fake.onErrorMutex.RLock()
+	defer fake.onErrorMutex.RUnlock()
+	args := make([]DisposableContextOnErrorArgs, len(fake.onErrorArgsForCall))
+	copy(args, fake.onErrorArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) PutSessionByID(arg1 string, arg2 viewa.Identity, arg3 viewa.Session) error {
+	var arg2Copy viewa.Identity
+	if arg2 != nil {
+		arg2Copy = make(viewa.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.putSessionByIDMutex.Lock()
 	ret, specificReturn := fake.putSessionByIDReturnsOnCall[len(fake.putSessionByIDArgsForCall)]
-	fake.putSessionByIDArgsForCall = append(fake.putSessionByIDArgsForCall, struct {
-		arg1 string
-		arg2 viewa.Identity
-		arg3 viewa.Session
-	}{arg1, arg2, arg3})
+	fake.putSessionByIDArgsForCall = append(fake.putSessionByIDArgsForCall, DisposableContextPutSessionByIDArgs{arg1, arg2Copy, arg3})
 	stub := fake.PutSessionByIDStub
 	fakeReturns := fake.putSessionByIDReturns
-	fake.recordInvocation("PutSessionByID", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("PutSessionByID", []interface{}{arg1, arg2Copy, arg3})
 	fake.putSessionByIDMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3)
@@ -730,7 +792,15 @@ func (fake *DisposableContext) PutSessionByIDArgsForCall(i int) (string, viewa.I
 	fake.putSessionByIDMutex.RLock()
 	defer fake.putSessionByIDMutex.RUnlock()
 	argsForCall := fake.putSessionByIDArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *DisposableContext) PutSessionByIDArgs() []DisposableContextPutSessionByIDArgs {
+	fake.putSessionByIDMutex.RLock()
+	defer fake.putSessionByIDMutex.RUnlock()
+	args := make([]DisposableContextPutSessionByIDArgs, len(fake.putSessionByIDArgsForCall))
+	copy(args, fake.putSessionByIDArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) PutSessionByIDReturns(result1 error) {
@@ -757,15 +827,17 @@ func (fake *DisposableContext) PutSessionByIDReturnsOnCall(i int, result1 error)
 }
 
 func (fake *DisposableContext) RunView(arg1 viewa.View, arg2 ...viewa.RunViewOption) (any, error) {
+	var arg2Copy []viewa.RunViewOption
+	if arg2 != nil {
+		arg2Copy = make([]viewa.RunViewOption, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.runViewMutex.Lock()
 	ret, specificReturn := fake.runViewReturnsOnCall[len(fake.runViewArgsForCall)]
-	fake.runViewArgsForCall = append(fake.runViewArgsForCall, struct {
-		arg1 viewa.View
-		arg2 []viewa.RunViewOption
-	}{arg1, arg2})
+	fake.runViewArgsForCall = append(fake.runViewArgsForCall, DisposableContextRunViewArgs{arg1, arg2Copy})
 	stub := fake.RunViewStub
 	fakeReturns := fake.runViewReturns
-	fake.recordInvocation("RunView", []interface{}{arg1, arg2})
+	fake.recordInvocation("RunView", []interface{}{arg1, arg2Copy})
 	fake.runViewMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -792,7 +864,15 @@ func (fake *DisposableContext) RunViewArgsForCall(i int) (viewa.View, []viewa.Ru
 	fake.runViewMutex.RLock()
 	defer fake.runViewMutex.RUnlock()
 	argsForCall := fake.runViewArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *DisposableContext) RunViewArgs() []DisposableContextRunViewArgs {
+	fake.runViewMutex.RLock()
+	defer fake.runViewMutex.RUnlock()
+	args := make([]DisposableContextRunViewArgs, len(fake.runViewArgsForCall))
+	copy(args, fake.runViewArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) RunViewReturns(result1 any, result2 error) {
@@ -824,8 +904,7 @@ func (fake *DisposableContext) RunViewReturnsOnCall(i int, result1 any, result2 
 func (fake *DisposableContext) Session() viewa.Session {
 	fake.sessionMutex.Lock()
 	ret, specificReturn := fake.sessionReturnsOnCall[len(fake.sessionArgsForCall)]
-	fake.sessionArgsForCall = append(fake.sessionArgsForCall, struct {
-	}{})
+	fake.sessionArgsForCall = append(fake.sessionArgsForCall, struct{}{})
 	stub := fake.SessionStub
 	fakeReturns := fake.sessionReturns
 	fake.recordInvocation("Session", []interface{}{})
@@ -875,16 +954,17 @@ func (fake *DisposableContext) SessionReturnsOnCall(i int, result1 viewa.Session
 }
 
 func (fake *DisposableContext) StartSpanFrom(arg1 context.Context, arg2 string, arg3 ...trace.SpanStartOption) (context.Context, trace.Span) {
+	var arg3Copy []trace.SpanStartOption
+	if arg3 != nil {
+		arg3Copy = make([]trace.SpanStartOption, len(arg3))
+		copy(arg3Copy, arg3)
+	}
 	fake.startSpanFromMutex.Lock()
 	ret, specificReturn := fake.startSpanFromReturnsOnCall[len(fake.startSpanFromArgsForCall)]
-	fake.startSpanFromArgsForCall = append(fake.startSpanFromArgsForCall, struct {
-		arg1 context.Context
-		arg2 string
-		arg3 []trace.SpanStartOption
-	}{arg1, arg2, arg3})
+	fake.startSpanFromArgsForCall = append(fake.startSpanFromArgsForCall, DisposableContextStartSpanFromArgs{arg1, arg2, arg3Copy})
 	stub := fake.StartSpanFromStub
 	fakeReturns := fake.startSpanFromReturns
-	fake.recordInvocation("StartSpanFrom", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("StartSpanFrom", []interface{}{arg1, arg2, arg3Copy})
 	fake.startSpanFromMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2, arg3...)
@@ -911,7 +991,15 @@ func (fake *DisposableContext) StartSpanFromArgsForCall(i int) (context.Context,
 	fake.startSpanFromMutex.RLock()
 	defer fake.startSpanFromMutex.RUnlock()
 	argsForCall := fake.startSpanFromArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *DisposableContext) StartSpanFromArgs() []DisposableContextStartSpanFromArgs {
+	fake.startSpanFromMutex.RLock()
+	defer fake.startSpanFromMutex.RUnlock()
+	args := make([]DisposableContextStartSpanFromArgs, len(fake.startSpanFromArgsForCall))
+	copy(args, fake.startSpanFromArgsForCall)
+	return args
 }
 
 func (fake *DisposableContext) StartSpanFromReturns(result1 context.Context, result2 trace.Span) {
@@ -950,9 +1038,18 @@ func (fake *DisposableContext) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *DisposableContext) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *DisposableContext) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

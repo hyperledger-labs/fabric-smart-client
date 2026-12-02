@@ -10,25 +10,27 @@ import (
 type Response struct {
 	ForChannelStub        func(string) discovery.ChannelResponse
 	forChannelMutex       sync.RWMutex
-	forChannelArgsForCall []struct {
-		arg1 string
-	}
-	forChannelReturns struct {
+	forChannelArgsForCall []ResponseForChannelArgs
+	forChannelReturns     struct {
 		result1 discovery.ChannelResponse
 	}
 	forChannelReturnsOnCall map[int]struct {
 		result1 discovery.ChannelResponse
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ResponseForChannelArgs holds the arguments of one call to ForChannel.
+type ResponseForChannelArgs struct {
+	Arg1 string
 }
 
 func (fake *Response) ForChannel(arg1 string) discovery.ChannelResponse {
 	fake.forChannelMutex.Lock()
 	ret, specificReturn := fake.forChannelReturnsOnCall[len(fake.forChannelArgsForCall)]
-	fake.forChannelArgsForCall = append(fake.forChannelArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.forChannelArgsForCall = append(fake.forChannelArgsForCall, ResponseForChannelArgs{arg1})
 	stub := fake.ForChannelStub
 	fakeReturns := fake.forChannelReturns
 	fake.recordInvocation("ForChannel", []interface{}{arg1})
@@ -58,7 +60,15 @@ func (fake *Response) ForChannelArgsForCall(i int) string {
 	fake.forChannelMutex.RLock()
 	defer fake.forChannelMutex.RUnlock()
 	argsForCall := fake.forChannelArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *Response) ForChannelArgs() []ResponseForChannelArgs {
+	fake.forChannelMutex.RLock()
+	defer fake.forChannelMutex.RUnlock()
+	args := make([]ResponseForChannelArgs, len(fake.forChannelArgsForCall))
+	copy(args, fake.forChannelArgsForCall)
+	return args
 }
 
 func (fake *Response) ForChannelReturns(result1 discovery.ChannelResponse) {
@@ -94,9 +104,18 @@ func (fake *Response) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Response) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Response) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

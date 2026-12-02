@@ -11,10 +11,8 @@ import (
 type ChannelProvider struct {
 	ChannelStub        func(string) (driver.Channel, error)
 	channelMutex       sync.RWMutex
-	channelArgsForCall []struct {
-		arg1 string
-	}
-	channelReturns struct {
+	channelArgsForCall []ChannelProviderChannelArgs
+	channelReturns     struct {
 		result1 driver.Channel
 		result2 error
 	}
@@ -23,15 +21,19 @@ type ChannelProvider struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// ChannelProviderChannelArgs holds the arguments of one call to Channel.
+type ChannelProviderChannelArgs struct {
+	Arg1 string
 }
 
 func (fake *ChannelProvider) Channel(arg1 string) (driver.Channel, error) {
 	fake.channelMutex.Lock()
 	ret, specificReturn := fake.channelReturnsOnCall[len(fake.channelArgsForCall)]
-	fake.channelArgsForCall = append(fake.channelArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.channelArgsForCall = append(fake.channelArgsForCall, ChannelProviderChannelArgs{arg1})
 	stub := fake.ChannelStub
 	fakeReturns := fake.channelReturns
 	fake.recordInvocation("Channel", []interface{}{arg1})
@@ -61,7 +63,15 @@ func (fake *ChannelProvider) ChannelArgsForCall(i int) string {
 	fake.channelMutex.RLock()
 	defer fake.channelMutex.RUnlock()
 	argsForCall := fake.channelArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *ChannelProvider) ChannelArgs() []ChannelProviderChannelArgs {
+	fake.channelMutex.RLock()
+	defer fake.channelMutex.RUnlock()
+	args := make([]ChannelProviderChannelArgs, len(fake.channelArgsForCall))
+	copy(args, fake.channelArgsForCall)
+	return args
 }
 
 func (fake *ChannelProvider) ChannelReturns(result1 driver.Channel, result2 error) {
@@ -100,9 +110,18 @@ func (fake *ChannelProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *ChannelProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *ChannelProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

@@ -12,11 +12,8 @@ import (
 type SignerInfoStore struct {
 	FilterExistingSignersStub        func(context.Context, ...view.Identity) ([]view.Identity, error)
 	filterExistingSignersMutex       sync.RWMutex
-	filterExistingSignersArgsForCall []struct {
-		arg1 context.Context
-		arg2 []view.Identity
-	}
-	filterExistingSignersReturns struct {
+	filterExistingSignersArgsForCall []SignerInfoStoreFilterExistingSignersArgs
+	filterExistingSignersReturns     struct {
 		result1 []view.Identity
 		result2 error
 	}
@@ -26,30 +23,42 @@ type SignerInfoStore struct {
 	}
 	PutSignerStub        func(context.Context, view.Identity) error
 	putSignerMutex       sync.RWMutex
-	putSignerArgsForCall []struct {
-		arg1 context.Context
-		arg2 view.Identity
-	}
-	putSignerReturns struct {
+	putSignerArgsForCall []SignerInfoStorePutSignerArgs
+	putSignerReturns     struct {
 		result1 error
 	}
 	putSignerReturnsOnCall map[int]struct {
 		result1 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// SignerInfoStoreFilterExistingSignersArgs holds the arguments of one call to FilterExistingSigners.
+type SignerInfoStoreFilterExistingSignersArgs struct {
+	Arg1 context.Context
+	Arg2 []view.Identity
+}
+
+// SignerInfoStorePutSignerArgs holds the arguments of one call to PutSigner.
+type SignerInfoStorePutSignerArgs struct {
+	Arg1 context.Context
+	Arg2 view.Identity
+}
+
 func (fake *SignerInfoStore) FilterExistingSigners(arg1 context.Context, arg2 ...view.Identity) ([]view.Identity, error) {
+	var arg2Copy []view.Identity
+	if arg2 != nil {
+		arg2Copy = make([]view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.filterExistingSignersMutex.Lock()
 	ret, specificReturn := fake.filterExistingSignersReturnsOnCall[len(fake.filterExistingSignersArgsForCall)]
-	fake.filterExistingSignersArgsForCall = append(fake.filterExistingSignersArgsForCall, struct {
-		arg1 context.Context
-		arg2 []view.Identity
-	}{arg1, arg2})
+	fake.filterExistingSignersArgsForCall = append(fake.filterExistingSignersArgsForCall, SignerInfoStoreFilterExistingSignersArgs{arg1, arg2Copy})
 	stub := fake.FilterExistingSignersStub
 	fakeReturns := fake.filterExistingSignersReturns
-	fake.recordInvocation("FilterExistingSigners", []interface{}{arg1, arg2})
+	fake.recordInvocation("FilterExistingSigners", []interface{}{arg1, arg2Copy})
 	fake.filterExistingSignersMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -76,7 +85,15 @@ func (fake *SignerInfoStore) FilterExistingSignersArgsForCall(i int) (context.Co
 	fake.filterExistingSignersMutex.RLock()
 	defer fake.filterExistingSignersMutex.RUnlock()
 	argsForCall := fake.filterExistingSignersArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *SignerInfoStore) FilterExistingSignersArgs() []SignerInfoStoreFilterExistingSignersArgs {
+	fake.filterExistingSignersMutex.RLock()
+	defer fake.filterExistingSignersMutex.RUnlock()
+	args := make([]SignerInfoStoreFilterExistingSignersArgs, len(fake.filterExistingSignersArgsForCall))
+	copy(args, fake.filterExistingSignersArgsForCall)
+	return args
 }
 
 func (fake *SignerInfoStore) FilterExistingSignersReturns(result1 []view.Identity, result2 error) {
@@ -106,15 +123,17 @@ func (fake *SignerInfoStore) FilterExistingSignersReturnsOnCall(i int, result1 [
 }
 
 func (fake *SignerInfoStore) PutSigner(arg1 context.Context, arg2 view.Identity) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.putSignerMutex.Lock()
 	ret, specificReturn := fake.putSignerReturnsOnCall[len(fake.putSignerArgsForCall)]
-	fake.putSignerArgsForCall = append(fake.putSignerArgsForCall, struct {
-		arg1 context.Context
-		arg2 view.Identity
-	}{arg1, arg2})
+	fake.putSignerArgsForCall = append(fake.putSignerArgsForCall, SignerInfoStorePutSignerArgs{arg1, arg2Copy})
 	stub := fake.PutSignerStub
 	fakeReturns := fake.putSignerReturns
-	fake.recordInvocation("PutSigner", []interface{}{arg1, arg2})
+	fake.recordInvocation("PutSigner", []interface{}{arg1, arg2Copy})
 	fake.putSignerMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2)
@@ -141,7 +160,15 @@ func (fake *SignerInfoStore) PutSignerArgsForCall(i int) (context.Context, view.
 	fake.putSignerMutex.RLock()
 	defer fake.putSignerMutex.RUnlock()
 	argsForCall := fake.putSignerArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *SignerInfoStore) PutSignerArgs() []SignerInfoStorePutSignerArgs {
+	fake.putSignerMutex.RLock()
+	defer fake.putSignerMutex.RUnlock()
+	args := make([]SignerInfoStorePutSignerArgs, len(fake.putSignerArgsForCall))
+	copy(args, fake.putSignerArgsForCall)
+	return args
 }
 
 func (fake *SignerInfoStore) PutSignerReturns(result1 error) {
@@ -177,9 +204,18 @@ func (fake *SignerInfoStore) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SignerInfoStore) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SignerInfoStore) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

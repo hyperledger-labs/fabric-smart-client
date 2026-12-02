@@ -13,11 +13,8 @@ import (
 type RWSetLoader struct {
 	AddHandlerProviderStub        func(common.HeaderType, driver.RWSetPayloadHandlerProvider) error
 	addHandlerProviderMutex       sync.RWMutex
-	addHandlerProviderArgsForCall []struct {
-		arg1 common.HeaderType
-		arg2 driver.RWSetPayloadHandlerProvider
-	}
-	addHandlerProviderReturns struct {
+	addHandlerProviderArgsForCall []RWSetLoaderAddHandlerProviderArgs
+	addHandlerProviderReturns     struct {
 		result1 error
 	}
 	addHandlerProviderReturnsOnCall map[int]struct {
@@ -25,12 +22,8 @@ type RWSetLoader struct {
 	}
 	GetInspectingRWSetFromEvnStub        func(context.Context, drivera.TxID, []byte) (driver.RWSet, driver.ProcessTransaction, error)
 	getInspectingRWSetFromEvnMutex       sync.RWMutex
-	getInspectingRWSetFromEvnArgsForCall []struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-		arg3 []byte
-	}
-	getInspectingRWSetFromEvnReturns struct {
+	getInspectingRWSetFromEvnArgsForCall []RWSetLoaderGetInspectingRWSetFromEvnArgs
+	getInspectingRWSetFromEvnReturns     struct {
 		result1 driver.RWSet
 		result2 driver.ProcessTransaction
 		result3 error
@@ -42,11 +35,8 @@ type RWSetLoader struct {
 	}
 	GetRWSetFromETxStub        func(context.Context, drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error)
 	getRWSetFromETxMutex       sync.RWMutex
-	getRWSetFromETxArgsForCall []struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-	}
-	getRWSetFromETxReturns struct {
+	getRWSetFromETxArgsForCall []RWSetLoaderGetRWSetFromETxArgs
+	getRWSetFromETxReturns     struct {
 		result1 driver.RWSet
 		result2 driver.ProcessTransaction
 		result3 error
@@ -58,11 +48,8 @@ type RWSetLoader struct {
 	}
 	GetRWSetFromEvnStub        func(context.Context, drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error)
 	getRWSetFromEvnMutex       sync.RWMutex
-	getRWSetFromEvnArgsForCall []struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-	}
-	getRWSetFromEvnReturns struct {
+	getRWSetFromEvnArgsForCall []RWSetLoaderGetRWSetFromEvnArgs
+	getRWSetFromEvnReturns     struct {
 		result1 driver.RWSet
 		result2 driver.ProcessTransaction
 		result3 error
@@ -73,16 +60,39 @@ type RWSetLoader struct {
 		result3 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// RWSetLoaderAddHandlerProviderArgs holds the arguments of one call to AddHandlerProvider.
+type RWSetLoaderAddHandlerProviderArgs struct {
+	Arg1 common.HeaderType
+	Arg2 driver.RWSetPayloadHandlerProvider
+}
+
+// RWSetLoaderGetInspectingRWSetFromEvnArgs holds the arguments of one call to GetInspectingRWSetFromEvn.
+type RWSetLoaderGetInspectingRWSetFromEvnArgs struct {
+	Arg1 context.Context
+	Arg2 drivera.TxID
+	Arg3 []byte
+}
+
+// RWSetLoaderGetRWSetFromETxArgs holds the arguments of one call to GetRWSetFromETx.
+type RWSetLoaderGetRWSetFromETxArgs struct {
+	Arg1 context.Context
+	Arg2 drivera.TxID
+}
+
+// RWSetLoaderGetRWSetFromEvnArgs holds the arguments of one call to GetRWSetFromEvn.
+type RWSetLoaderGetRWSetFromEvnArgs struct {
+	Arg1 context.Context
+	Arg2 drivera.TxID
 }
 
 func (fake *RWSetLoader) AddHandlerProvider(arg1 common.HeaderType, arg2 driver.RWSetPayloadHandlerProvider) error {
 	fake.addHandlerProviderMutex.Lock()
 	ret, specificReturn := fake.addHandlerProviderReturnsOnCall[len(fake.addHandlerProviderArgsForCall)]
-	fake.addHandlerProviderArgsForCall = append(fake.addHandlerProviderArgsForCall, struct {
-		arg1 common.HeaderType
-		arg2 driver.RWSetPayloadHandlerProvider
-	}{arg1, arg2})
+	fake.addHandlerProviderArgsForCall = append(fake.addHandlerProviderArgsForCall, RWSetLoaderAddHandlerProviderArgs{arg1, arg2})
 	stub := fake.AddHandlerProviderStub
 	fakeReturns := fake.addHandlerProviderReturns
 	fake.recordInvocation("AddHandlerProvider", []interface{}{arg1, arg2})
@@ -112,7 +122,15 @@ func (fake *RWSetLoader) AddHandlerProviderArgsForCall(i int) (common.HeaderType
 	fake.addHandlerProviderMutex.RLock()
 	defer fake.addHandlerProviderMutex.RUnlock()
 	argsForCall := fake.addHandlerProviderArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSetLoader) AddHandlerProviderArgs() []RWSetLoaderAddHandlerProviderArgs {
+	fake.addHandlerProviderMutex.RLock()
+	defer fake.addHandlerProviderMutex.RUnlock()
+	args := make([]RWSetLoaderAddHandlerProviderArgs, len(fake.addHandlerProviderArgsForCall))
+	copy(args, fake.addHandlerProviderArgsForCall)
+	return args
 }
 
 func (fake *RWSetLoader) AddHandlerProviderReturns(result1 error) {
@@ -146,11 +164,7 @@ func (fake *RWSetLoader) GetInspectingRWSetFromEvn(arg1 context.Context, arg2 dr
 	}
 	fake.getInspectingRWSetFromEvnMutex.Lock()
 	ret, specificReturn := fake.getInspectingRWSetFromEvnReturnsOnCall[len(fake.getInspectingRWSetFromEvnArgsForCall)]
-	fake.getInspectingRWSetFromEvnArgsForCall = append(fake.getInspectingRWSetFromEvnArgsForCall, struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-		arg3 []byte
-	}{arg1, arg2, arg3Copy})
+	fake.getInspectingRWSetFromEvnArgsForCall = append(fake.getInspectingRWSetFromEvnArgsForCall, RWSetLoaderGetInspectingRWSetFromEvnArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetInspectingRWSetFromEvnStub
 	fakeReturns := fake.getInspectingRWSetFromEvnReturns
 	fake.recordInvocation("GetInspectingRWSetFromEvn", []interface{}{arg1, arg2, arg3Copy})
@@ -180,7 +194,15 @@ func (fake *RWSetLoader) GetInspectingRWSetFromEvnArgsForCall(i int) (context.Co
 	fake.getInspectingRWSetFromEvnMutex.RLock()
 	defer fake.getInspectingRWSetFromEvnMutex.RUnlock()
 	argsForCall := fake.getInspectingRWSetFromEvnArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+}
+
+func (fake *RWSetLoader) GetInspectingRWSetFromEvnArgs() []RWSetLoaderGetInspectingRWSetFromEvnArgs {
+	fake.getInspectingRWSetFromEvnMutex.RLock()
+	defer fake.getInspectingRWSetFromEvnMutex.RUnlock()
+	args := make([]RWSetLoaderGetInspectingRWSetFromEvnArgs, len(fake.getInspectingRWSetFromEvnArgsForCall))
+	copy(args, fake.getInspectingRWSetFromEvnArgsForCall)
+	return args
 }
 
 func (fake *RWSetLoader) GetInspectingRWSetFromEvnReturns(result1 driver.RWSet, result2 driver.ProcessTransaction, result3 error) {
@@ -215,10 +237,7 @@ func (fake *RWSetLoader) GetInspectingRWSetFromEvnReturnsOnCall(i int, result1 d
 func (fake *RWSetLoader) GetRWSetFromETx(arg1 context.Context, arg2 drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	fake.getRWSetFromETxMutex.Lock()
 	ret, specificReturn := fake.getRWSetFromETxReturnsOnCall[len(fake.getRWSetFromETxArgsForCall)]
-	fake.getRWSetFromETxArgsForCall = append(fake.getRWSetFromETxArgsForCall, struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-	}{arg1, arg2})
+	fake.getRWSetFromETxArgsForCall = append(fake.getRWSetFromETxArgsForCall, RWSetLoaderGetRWSetFromETxArgs{arg1, arg2})
 	stub := fake.GetRWSetFromETxStub
 	fakeReturns := fake.getRWSetFromETxReturns
 	fake.recordInvocation("GetRWSetFromETx", []interface{}{arg1, arg2})
@@ -248,7 +267,15 @@ func (fake *RWSetLoader) GetRWSetFromETxArgsForCall(i int) (context.Context, dri
 	fake.getRWSetFromETxMutex.RLock()
 	defer fake.getRWSetFromETxMutex.RUnlock()
 	argsForCall := fake.getRWSetFromETxArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSetLoader) GetRWSetFromETxArgs() []RWSetLoaderGetRWSetFromETxArgs {
+	fake.getRWSetFromETxMutex.RLock()
+	defer fake.getRWSetFromETxMutex.RUnlock()
+	args := make([]RWSetLoaderGetRWSetFromETxArgs, len(fake.getRWSetFromETxArgsForCall))
+	copy(args, fake.getRWSetFromETxArgsForCall)
+	return args
 }
 
 func (fake *RWSetLoader) GetRWSetFromETxReturns(result1 driver.RWSet, result2 driver.ProcessTransaction, result3 error) {
@@ -283,10 +310,7 @@ func (fake *RWSetLoader) GetRWSetFromETxReturnsOnCall(i int, result1 driver.RWSe
 func (fake *RWSetLoader) GetRWSetFromEvn(arg1 context.Context, arg2 drivera.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	fake.getRWSetFromEvnMutex.Lock()
 	ret, specificReturn := fake.getRWSetFromEvnReturnsOnCall[len(fake.getRWSetFromEvnArgsForCall)]
-	fake.getRWSetFromEvnArgsForCall = append(fake.getRWSetFromEvnArgsForCall, struct {
-		arg1 context.Context
-		arg2 drivera.TxID
-	}{arg1, arg2})
+	fake.getRWSetFromEvnArgsForCall = append(fake.getRWSetFromEvnArgsForCall, RWSetLoaderGetRWSetFromEvnArgs{arg1, arg2})
 	stub := fake.GetRWSetFromEvnStub
 	fakeReturns := fake.getRWSetFromEvnReturns
 	fake.recordInvocation("GetRWSetFromEvn", []interface{}{arg1, arg2})
@@ -316,7 +340,15 @@ func (fake *RWSetLoader) GetRWSetFromEvnArgsForCall(i int) (context.Context, dri
 	fake.getRWSetFromEvnMutex.RLock()
 	defer fake.getRWSetFromEvnMutex.RUnlock()
 	argsForCall := fake.getRWSetFromEvnArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *RWSetLoader) GetRWSetFromEvnArgs() []RWSetLoaderGetRWSetFromEvnArgs {
+	fake.getRWSetFromEvnMutex.RLock()
+	defer fake.getRWSetFromEvnMutex.RUnlock()
+	args := make([]RWSetLoaderGetRWSetFromEvnArgs, len(fake.getRWSetFromEvnArgsForCall))
+	copy(args, fake.getRWSetFromEvnArgsForCall)
+	return args
 }
 
 func (fake *RWSetLoader) GetRWSetFromEvnReturns(result1 driver.RWSet, result2 driver.ProcessTransaction, result3 error) {
@@ -358,9 +390,18 @@ func (fake *RWSetLoader) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *RWSetLoader) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *RWSetLoader) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

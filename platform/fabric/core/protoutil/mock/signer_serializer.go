@@ -10,9 +10,8 @@ import (
 type SignerSerializer struct {
 	SerializeStub        func() ([]byte, error)
 	serializeMutex       sync.RWMutex
-	serializeArgsForCall []struct {
-	}
-	serializeReturns struct {
+	serializeArgsForCall []struct{}
+	serializeReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -22,10 +21,8 @@ type SignerSerializer struct {
 	}
 	SignStub        func([]byte) ([]byte, error)
 	signMutex       sync.RWMutex
-	signArgsForCall []struct {
-		arg1 []byte
-	}
-	signReturns struct {
+	signArgsForCall []SignerSerializerSignArgs
+	signReturns     struct {
 		result1 []byte
 		result2 error
 	}
@@ -34,14 +31,19 @@ type SignerSerializer struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// SignerSerializerSignArgs holds the arguments of one call to Sign.
+type SignerSerializerSignArgs struct {
+	Arg1 []byte
 }
 
 func (fake *SignerSerializer) Serialize() ([]byte, error) {
 	fake.serializeMutex.Lock()
 	ret, specificReturn := fake.serializeReturnsOnCall[len(fake.serializeArgsForCall)]
-	fake.serializeArgsForCall = append(fake.serializeArgsForCall, struct {
-	}{})
+	fake.serializeArgsForCall = append(fake.serializeArgsForCall, struct{}{})
 	stub := fake.SerializeStub
 	fakeReturns := fake.serializeReturns
 	fake.recordInvocation("Serialize", []interface{}{})
@@ -101,9 +103,7 @@ func (fake *SignerSerializer) Sign(arg1 []byte) ([]byte, error) {
 	}
 	fake.signMutex.Lock()
 	ret, specificReturn := fake.signReturnsOnCall[len(fake.signArgsForCall)]
-	fake.signArgsForCall = append(fake.signArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.signArgsForCall = append(fake.signArgsForCall, SignerSerializerSignArgs{arg1Copy})
 	stub := fake.SignStub
 	fakeReturns := fake.signReturns
 	fake.recordInvocation("Sign", []interface{}{arg1Copy})
@@ -133,7 +133,15 @@ func (fake *SignerSerializer) SignArgsForCall(i int) []byte {
 	fake.signMutex.RLock()
 	defer fake.signMutex.RUnlock()
 	argsForCall := fake.signArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *SignerSerializer) SignArgs() []SignerSerializerSignArgs {
+	fake.signMutex.RLock()
+	defer fake.signMutex.RUnlock()
+	args := make([]SignerSerializerSignArgs, len(fake.signArgsForCall))
+	copy(args, fake.signArgsForCall)
+	return args
 }
 
 func (fake *SignerSerializer) SignReturns(result1 []byte, result2 error) {
@@ -172,9 +180,18 @@ func (fake *SignerSerializer) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SignerSerializer) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SignerSerializer) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

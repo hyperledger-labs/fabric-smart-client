@@ -11,9 +11,8 @@ import (
 type IdentityProvider struct {
 	DefaultIdentityStub        func() viewa.Identity
 	defaultIdentityMutex       sync.RWMutex
-	defaultIdentityArgsForCall []struct {
-	}
-	defaultIdentityReturns struct {
+	defaultIdentityArgsForCall []struct{}
+	defaultIdentityReturns     struct {
 		result1 viewa.Identity
 	}
 	defaultIdentityReturnsOnCall map[int]struct {
@@ -21,24 +20,27 @@ type IdentityProvider struct {
 	}
 	IdentityStub        func(string) viewa.Identity
 	identityMutex       sync.RWMutex
-	identityArgsForCall []struct {
-		arg1 string
-	}
-	identityReturns struct {
+	identityArgsForCall []IdentityProviderIdentityArgs
+	identityReturns     struct {
 		result1 viewa.Identity
 	}
 	identityReturnsOnCall map[int]struct {
 		result1 viewa.Identity
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// IdentityProviderIdentityArgs holds the arguments of one call to Identity.
+type IdentityProviderIdentityArgs struct {
+	Arg1 string
 }
 
 func (fake *IdentityProvider) DefaultIdentity() viewa.Identity {
 	fake.defaultIdentityMutex.Lock()
 	ret, specificReturn := fake.defaultIdentityReturnsOnCall[len(fake.defaultIdentityArgsForCall)]
-	fake.defaultIdentityArgsForCall = append(fake.defaultIdentityArgsForCall, struct {
-	}{})
+	fake.defaultIdentityArgsForCall = append(fake.defaultIdentityArgsForCall, struct{}{})
 	stub := fake.DefaultIdentityStub
 	fakeReturns := fake.defaultIdentityReturns
 	fake.recordInvocation("DefaultIdentity", []interface{}{})
@@ -90,9 +92,7 @@ func (fake *IdentityProvider) DefaultIdentityReturnsOnCall(i int, result1 viewa.
 func (fake *IdentityProvider) Identity(arg1 string) viewa.Identity {
 	fake.identityMutex.Lock()
 	ret, specificReturn := fake.identityReturnsOnCall[len(fake.identityArgsForCall)]
-	fake.identityArgsForCall = append(fake.identityArgsForCall, struct {
-		arg1 string
-	}{arg1})
+	fake.identityArgsForCall = append(fake.identityArgsForCall, IdentityProviderIdentityArgs{arg1})
 	stub := fake.IdentityStub
 	fakeReturns := fake.identityReturns
 	fake.recordInvocation("Identity", []interface{}{arg1})
@@ -122,7 +122,15 @@ func (fake *IdentityProvider) IdentityArgsForCall(i int) string {
 	fake.identityMutex.RLock()
 	defer fake.identityMutex.RUnlock()
 	argsForCall := fake.identityArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *IdentityProvider) IdentityArgs() []IdentityProviderIdentityArgs {
+	fake.identityMutex.RLock()
+	defer fake.identityMutex.RUnlock()
+	args := make([]IdentityProviderIdentityArgs, len(fake.identityArgsForCall))
+	copy(args, fake.identityArgsForCall)
+	return args
 }
 
 func (fake *IdentityProvider) IdentityReturns(result1 viewa.Identity) {
@@ -158,9 +166,18 @@ func (fake *IdentityProvider) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *IdentityProvider) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *IdentityProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

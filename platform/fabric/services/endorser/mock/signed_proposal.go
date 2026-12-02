@@ -10,9 +10,8 @@ import (
 type SignedProposal struct {
 	ChaincodeNameStub        func() string
 	chaincodeNameMutex       sync.RWMutex
-	chaincodeNameArgsForCall []struct {
-	}
-	chaincodeNameReturns struct {
+	chaincodeNameArgsForCall []struct{}
+	chaincodeNameReturns     struct {
 		result1 string
 	}
 	chaincodeNameReturnsOnCall map[int]struct {
@@ -20,9 +19,8 @@ type SignedProposal struct {
 	}
 	ChaincodeVersionStub        func() string
 	chaincodeVersionMutex       sync.RWMutex
-	chaincodeVersionArgsForCall []struct {
-	}
-	chaincodeVersionReturns struct {
+	chaincodeVersionArgsForCall []struct{}
+	chaincodeVersionReturns     struct {
 		result1 string
 	}
 	chaincodeVersionReturnsOnCall map[int]struct {
@@ -30,9 +28,8 @@ type SignedProposal struct {
 	}
 	InternalStub        func() any
 	internalMutex       sync.RWMutex
-	internalArgsForCall []struct {
-	}
-	internalReturns struct {
+	internalArgsForCall []struct{}
+	internalReturns     struct {
 		result1 any
 	}
 	internalReturnsOnCall map[int]struct {
@@ -40,9 +37,8 @@ type SignedProposal struct {
 	}
 	ProposalBytesStub        func() []byte
 	proposalBytesMutex       sync.RWMutex
-	proposalBytesArgsForCall []struct {
-	}
-	proposalBytesReturns struct {
+	proposalBytesArgsForCall []struct{}
+	proposalBytesReturns     struct {
 		result1 []byte
 	}
 	proposalBytesReturnsOnCall map[int]struct {
@@ -50,9 +46,8 @@ type SignedProposal struct {
 	}
 	ProposalHashStub        func() []byte
 	proposalHashMutex       sync.RWMutex
-	proposalHashArgsForCall []struct {
-	}
-	proposalHashReturns struct {
+	proposalHashArgsForCall []struct{}
+	proposalHashReturns     struct {
 		result1 []byte
 	}
 	proposalHashReturnsOnCall map[int]struct {
@@ -60,23 +55,22 @@ type SignedProposal struct {
 	}
 	SignatureStub        func() []byte
 	signatureMutex       sync.RWMutex
-	signatureArgsForCall []struct {
-	}
-	signatureReturns struct {
+	signatureArgsForCall []struct{}
+	signatureReturns     struct {
 		result1 []byte
 	}
 	signatureReturnsOnCall map[int]struct {
 		result1 []byte
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
 func (fake *SignedProposal) ChaincodeName() string {
 	fake.chaincodeNameMutex.Lock()
 	ret, specificReturn := fake.chaincodeNameReturnsOnCall[len(fake.chaincodeNameArgsForCall)]
-	fake.chaincodeNameArgsForCall = append(fake.chaincodeNameArgsForCall, struct {
-	}{})
+	fake.chaincodeNameArgsForCall = append(fake.chaincodeNameArgsForCall, struct{}{})
 	stub := fake.ChaincodeNameStub
 	fakeReturns := fake.chaincodeNameReturns
 	fake.recordInvocation("ChaincodeName", []interface{}{})
@@ -128,8 +122,7 @@ func (fake *SignedProposal) ChaincodeNameReturnsOnCall(i int, result1 string) {
 func (fake *SignedProposal) ChaincodeVersion() string {
 	fake.chaincodeVersionMutex.Lock()
 	ret, specificReturn := fake.chaincodeVersionReturnsOnCall[len(fake.chaincodeVersionArgsForCall)]
-	fake.chaincodeVersionArgsForCall = append(fake.chaincodeVersionArgsForCall, struct {
-	}{})
+	fake.chaincodeVersionArgsForCall = append(fake.chaincodeVersionArgsForCall, struct{}{})
 	stub := fake.ChaincodeVersionStub
 	fakeReturns := fake.chaincodeVersionReturns
 	fake.recordInvocation("ChaincodeVersion", []interface{}{})
@@ -181,8 +174,7 @@ func (fake *SignedProposal) ChaincodeVersionReturnsOnCall(i int, result1 string)
 func (fake *SignedProposal) Internal() any {
 	fake.internalMutex.Lock()
 	ret, specificReturn := fake.internalReturnsOnCall[len(fake.internalArgsForCall)]
-	fake.internalArgsForCall = append(fake.internalArgsForCall, struct {
-	}{})
+	fake.internalArgsForCall = append(fake.internalArgsForCall, struct{}{})
 	stub := fake.InternalStub
 	fakeReturns := fake.internalReturns
 	fake.recordInvocation("Internal", []interface{}{})
@@ -234,8 +226,7 @@ func (fake *SignedProposal) InternalReturnsOnCall(i int, result1 any) {
 func (fake *SignedProposal) ProposalBytes() []byte {
 	fake.proposalBytesMutex.Lock()
 	ret, specificReturn := fake.proposalBytesReturnsOnCall[len(fake.proposalBytesArgsForCall)]
-	fake.proposalBytesArgsForCall = append(fake.proposalBytesArgsForCall, struct {
-	}{})
+	fake.proposalBytesArgsForCall = append(fake.proposalBytesArgsForCall, struct{}{})
 	stub := fake.ProposalBytesStub
 	fakeReturns := fake.proposalBytesReturns
 	fake.recordInvocation("ProposalBytes", []interface{}{})
@@ -287,8 +278,7 @@ func (fake *SignedProposal) ProposalBytesReturnsOnCall(i int, result1 []byte) {
 func (fake *SignedProposal) ProposalHash() []byte {
 	fake.proposalHashMutex.Lock()
 	ret, specificReturn := fake.proposalHashReturnsOnCall[len(fake.proposalHashArgsForCall)]
-	fake.proposalHashArgsForCall = append(fake.proposalHashArgsForCall, struct {
-	}{})
+	fake.proposalHashArgsForCall = append(fake.proposalHashArgsForCall, struct{}{})
 	stub := fake.ProposalHashStub
 	fakeReturns := fake.proposalHashReturns
 	fake.recordInvocation("ProposalHash", []interface{}{})
@@ -340,8 +330,7 @@ func (fake *SignedProposal) ProposalHashReturnsOnCall(i int, result1 []byte) {
 func (fake *SignedProposal) Signature() []byte {
 	fake.signatureMutex.Lock()
 	ret, specificReturn := fake.signatureReturnsOnCall[len(fake.signatureArgsForCall)]
-	fake.signatureArgsForCall = append(fake.signatureArgsForCall, struct {
-	}{})
+	fake.signatureArgsForCall = append(fake.signatureArgsForCall, struct{}{})
 	stub := fake.SignatureStub
 	fakeReturns := fake.signatureReturns
 	fake.recordInvocation("Signature", []interface{}{})
@@ -400,9 +389,18 @@ func (fake *SignedProposal) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *SignedProposal) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *SignedProposal) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

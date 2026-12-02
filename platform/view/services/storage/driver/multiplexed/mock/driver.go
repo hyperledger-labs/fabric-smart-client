@@ -10,11 +10,8 @@ import (
 type Driver struct {
 	NewAuditInfoStub        func(driver.PersistenceName, ...string) (driver.AuditInfoStore, error)
 	newAuditInfoMutex       sync.RWMutex
-	newAuditInfoArgsForCall []struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}
-	newAuditInfoReturns struct {
+	newAuditInfoArgsForCall []DriverNewAuditInfoArgs
+	newAuditInfoReturns     struct {
 		result1 driver.AuditInfoStore
 		result2 error
 	}
@@ -24,11 +21,8 @@ type Driver struct {
 	}
 	NewBindingStub        func(driver.PersistenceName, ...string) (driver.BindingStore, error)
 	newBindingMutex       sync.RWMutex
-	newBindingArgsForCall []struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}
-	newBindingReturns struct {
+	newBindingArgsForCall []DriverNewBindingArgs
+	newBindingReturns     struct {
 		result1 driver.BindingStore
 		result2 error
 	}
@@ -38,11 +32,8 @@ type Driver struct {
 	}
 	NewKVSStub        func(driver.PersistenceName, ...string) (driver.KeyValueStore, error)
 	newKVSMutex       sync.RWMutex
-	newKVSArgsForCall []struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}
-	newKVSReturns struct {
+	newKVSArgsForCall []DriverNewKVSArgs
+	newKVSReturns     struct {
 		result1 driver.KeyValueStore
 		result2 error
 	}
@@ -52,11 +43,8 @@ type Driver struct {
 	}
 	NewSignerInfoStub        func(driver.PersistenceName, ...string) (driver.SignerInfoStore, error)
 	newSignerInfoMutex       sync.RWMutex
-	newSignerInfoArgsForCall []struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}
-	newSignerInfoReturns struct {
+	newSignerInfoArgsForCall []DriverNewSignerInfoArgs
+	newSignerInfoReturns     struct {
 		result1 driver.SignerInfoStore
 		result2 error
 	}
@@ -65,19 +53,46 @@ type Driver struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
 }
 
+// DriverNewAuditInfoArgs holds the arguments of one call to NewAuditInfo.
+type DriverNewAuditInfoArgs struct {
+	Arg1 driver.PersistenceName
+	Arg2 []string
+}
+
+// DriverNewBindingArgs holds the arguments of one call to NewBinding.
+type DriverNewBindingArgs struct {
+	Arg1 driver.PersistenceName
+	Arg2 []string
+}
+
+// DriverNewKVSArgs holds the arguments of one call to NewKVS.
+type DriverNewKVSArgs struct {
+	Arg1 driver.PersistenceName
+	Arg2 []string
+}
+
+// DriverNewSignerInfoArgs holds the arguments of one call to NewSignerInfo.
+type DriverNewSignerInfoArgs struct {
+	Arg1 driver.PersistenceName
+	Arg2 []string
+}
+
 func (fake *Driver) NewAuditInfo(arg1 driver.PersistenceName, arg2 ...string) (driver.AuditInfoStore, error) {
+	var arg2Copy []string
+	if arg2 != nil {
+		arg2Copy = make([]string, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.newAuditInfoMutex.Lock()
 	ret, specificReturn := fake.newAuditInfoReturnsOnCall[len(fake.newAuditInfoArgsForCall)]
-	fake.newAuditInfoArgsForCall = append(fake.newAuditInfoArgsForCall, struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}{arg1, arg2})
+	fake.newAuditInfoArgsForCall = append(fake.newAuditInfoArgsForCall, DriverNewAuditInfoArgs{arg1, arg2Copy})
 	stub := fake.NewAuditInfoStub
 	fakeReturns := fake.newAuditInfoReturns
-	fake.recordInvocation("NewAuditInfo", []interface{}{arg1, arg2})
+	fake.recordInvocation("NewAuditInfo", []interface{}{arg1, arg2Copy})
 	fake.newAuditInfoMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -104,7 +119,15 @@ func (fake *Driver) NewAuditInfoArgsForCall(i int) (driver.PersistenceName, []st
 	fake.newAuditInfoMutex.RLock()
 	defer fake.newAuditInfoMutex.RUnlock()
 	argsForCall := fake.newAuditInfoArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Driver) NewAuditInfoArgs() []DriverNewAuditInfoArgs {
+	fake.newAuditInfoMutex.RLock()
+	defer fake.newAuditInfoMutex.RUnlock()
+	args := make([]DriverNewAuditInfoArgs, len(fake.newAuditInfoArgsForCall))
+	copy(args, fake.newAuditInfoArgsForCall)
+	return args
 }
 
 func (fake *Driver) NewAuditInfoReturns(result1 driver.AuditInfoStore, result2 error) {
@@ -134,15 +157,17 @@ func (fake *Driver) NewAuditInfoReturnsOnCall(i int, result1 driver.AuditInfoSto
 }
 
 func (fake *Driver) NewBinding(arg1 driver.PersistenceName, arg2 ...string) (driver.BindingStore, error) {
+	var arg2Copy []string
+	if arg2 != nil {
+		arg2Copy = make([]string, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.newBindingMutex.Lock()
 	ret, specificReturn := fake.newBindingReturnsOnCall[len(fake.newBindingArgsForCall)]
-	fake.newBindingArgsForCall = append(fake.newBindingArgsForCall, struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}{arg1, arg2})
+	fake.newBindingArgsForCall = append(fake.newBindingArgsForCall, DriverNewBindingArgs{arg1, arg2Copy})
 	stub := fake.NewBindingStub
 	fakeReturns := fake.newBindingReturns
-	fake.recordInvocation("NewBinding", []interface{}{arg1, arg2})
+	fake.recordInvocation("NewBinding", []interface{}{arg1, arg2Copy})
 	fake.newBindingMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -169,7 +194,15 @@ func (fake *Driver) NewBindingArgsForCall(i int) (driver.PersistenceName, []stri
 	fake.newBindingMutex.RLock()
 	defer fake.newBindingMutex.RUnlock()
 	argsForCall := fake.newBindingArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Driver) NewBindingArgs() []DriverNewBindingArgs {
+	fake.newBindingMutex.RLock()
+	defer fake.newBindingMutex.RUnlock()
+	args := make([]DriverNewBindingArgs, len(fake.newBindingArgsForCall))
+	copy(args, fake.newBindingArgsForCall)
+	return args
 }
 
 func (fake *Driver) NewBindingReturns(result1 driver.BindingStore, result2 error) {
@@ -199,15 +232,17 @@ func (fake *Driver) NewBindingReturnsOnCall(i int, result1 driver.BindingStore, 
 }
 
 func (fake *Driver) NewKVS(arg1 driver.PersistenceName, arg2 ...string) (driver.KeyValueStore, error) {
+	var arg2Copy []string
+	if arg2 != nil {
+		arg2Copy = make([]string, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.newKVSMutex.Lock()
 	ret, specificReturn := fake.newKVSReturnsOnCall[len(fake.newKVSArgsForCall)]
-	fake.newKVSArgsForCall = append(fake.newKVSArgsForCall, struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}{arg1, arg2})
+	fake.newKVSArgsForCall = append(fake.newKVSArgsForCall, DriverNewKVSArgs{arg1, arg2Copy})
 	stub := fake.NewKVSStub
 	fakeReturns := fake.newKVSReturns
-	fake.recordInvocation("NewKVS", []interface{}{arg1, arg2})
+	fake.recordInvocation("NewKVS", []interface{}{arg1, arg2Copy})
 	fake.newKVSMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -234,7 +269,15 @@ func (fake *Driver) NewKVSArgsForCall(i int) (driver.PersistenceName, []string) 
 	fake.newKVSMutex.RLock()
 	defer fake.newKVSMutex.RUnlock()
 	argsForCall := fake.newKVSArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Driver) NewKVSArgs() []DriverNewKVSArgs {
+	fake.newKVSMutex.RLock()
+	defer fake.newKVSMutex.RUnlock()
+	args := make([]DriverNewKVSArgs, len(fake.newKVSArgsForCall))
+	copy(args, fake.newKVSArgsForCall)
+	return args
 }
 
 func (fake *Driver) NewKVSReturns(result1 driver.KeyValueStore, result2 error) {
@@ -264,15 +307,17 @@ func (fake *Driver) NewKVSReturnsOnCall(i int, result1 driver.KeyValueStore, res
 }
 
 func (fake *Driver) NewSignerInfo(arg1 driver.PersistenceName, arg2 ...string) (driver.SignerInfoStore, error) {
+	var arg2Copy []string
+	if arg2 != nil {
+		arg2Copy = make([]string, len(arg2))
+		copy(arg2Copy, arg2)
+	}
 	fake.newSignerInfoMutex.Lock()
 	ret, specificReturn := fake.newSignerInfoReturnsOnCall[len(fake.newSignerInfoArgsForCall)]
-	fake.newSignerInfoArgsForCall = append(fake.newSignerInfoArgsForCall, struct {
-		arg1 driver.PersistenceName
-		arg2 []string
-	}{arg1, arg2})
+	fake.newSignerInfoArgsForCall = append(fake.newSignerInfoArgsForCall, DriverNewSignerInfoArgs{arg1, arg2Copy})
 	stub := fake.NewSignerInfoStub
 	fakeReturns := fake.newSignerInfoReturns
-	fake.recordInvocation("NewSignerInfo", []interface{}{arg1, arg2})
+	fake.recordInvocation("NewSignerInfo", []interface{}{arg1, arg2Copy})
 	fake.newSignerInfoMutex.Unlock()
 	if stub != nil {
 		return stub(arg1, arg2...)
@@ -299,7 +344,15 @@ func (fake *Driver) NewSignerInfoArgsForCall(i int) (driver.PersistenceName, []s
 	fake.newSignerInfoMutex.RLock()
 	defer fake.newSignerInfoMutex.RUnlock()
 	argsForCall := fake.newSignerInfoArgsForCall[i]
-	return argsForCall.arg1, argsForCall.arg2
+	return argsForCall.Arg1, argsForCall.Arg2
+}
+
+func (fake *Driver) NewSignerInfoArgs() []DriverNewSignerInfoArgs {
+	fake.newSignerInfoMutex.RLock()
+	defer fake.newSignerInfoMutex.RUnlock()
+	args := make([]DriverNewSignerInfoArgs, len(fake.newSignerInfoArgsForCall))
+	copy(args, fake.newSignerInfoArgsForCall)
+	return args
 }
 
 func (fake *Driver) NewSignerInfoReturns(result1 driver.SignerInfoStore, result2 error) {
@@ -338,9 +391,18 @@ func (fake *Driver) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *Driver) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *Driver) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}

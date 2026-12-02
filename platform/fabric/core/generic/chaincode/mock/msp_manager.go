@@ -10,10 +10,8 @@ import (
 type MSPManager struct {
 	DeserializeIdentityStub        func([]byte) (driver.MSPIdentity, error)
 	deserializeIdentityMutex       sync.RWMutex
-	deserializeIdentityArgsForCall []struct {
-		arg1 []byte
-	}
-	deserializeIdentityReturns struct {
+	deserializeIdentityArgsForCall []MSPManagerDeserializeIdentityArgs
+	deserializeIdentityReturns     struct {
 		result1 driver.MSPIdentity
 		result2 error
 	}
@@ -22,7 +20,13 @@ type MSPManager struct {
 		result2 error
 	}
 	invocations      map[string][][]interface{}
+	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// MSPManagerDeserializeIdentityArgs holds the arguments of one call to DeserializeIdentity.
+type MSPManagerDeserializeIdentityArgs struct {
+	Arg1 []byte
 }
 
 func (fake *MSPManager) DeserializeIdentity(arg1 []byte) (driver.MSPIdentity, error) {
@@ -33,9 +37,7 @@ func (fake *MSPManager) DeserializeIdentity(arg1 []byte) (driver.MSPIdentity, er
 	}
 	fake.deserializeIdentityMutex.Lock()
 	ret, specificReturn := fake.deserializeIdentityReturnsOnCall[len(fake.deserializeIdentityArgsForCall)]
-	fake.deserializeIdentityArgsForCall = append(fake.deserializeIdentityArgsForCall, struct {
-		arg1 []byte
-	}{arg1Copy})
+	fake.deserializeIdentityArgsForCall = append(fake.deserializeIdentityArgsForCall, MSPManagerDeserializeIdentityArgs{arg1Copy})
 	stub := fake.DeserializeIdentityStub
 	fakeReturns := fake.deserializeIdentityReturns
 	fake.recordInvocation("DeserializeIdentity", []interface{}{arg1Copy})
@@ -65,7 +67,15 @@ func (fake *MSPManager) DeserializeIdentityArgsForCall(i int) []byte {
 	fake.deserializeIdentityMutex.RLock()
 	defer fake.deserializeIdentityMutex.RUnlock()
 	argsForCall := fake.deserializeIdentityArgsForCall[i]
-	return argsForCall.arg1
+	return argsForCall.Arg1
+}
+
+func (fake *MSPManager) DeserializeIdentityArgs() []MSPManagerDeserializeIdentityArgs {
+	fake.deserializeIdentityMutex.RLock()
+	defer fake.deserializeIdentityMutex.RUnlock()
+	args := make([]MSPManagerDeserializeIdentityArgs, len(fake.deserializeIdentityArgsForCall))
+	copy(args, fake.deserializeIdentityArgsForCall)
+	return args
 }
 
 func (fake *MSPManager) DeserializeIdentityReturns(result1 driver.MSPIdentity, result2 error) {
@@ -104,9 +114,18 @@ func (fake *MSPManager) Invocations() map[string][][]interface{} {
 	return copiedInvocations
 }
 
+func (fake *MSPManager) CallOrder() []string {
+	fake.invocationsMutex.RLock()
+	defer fake.invocationsMutex.RUnlock()
+	order := make([]string, len(fake.callOrder))
+	copy(order, fake.callOrder)
+	return order
+}
+
 func (fake *MSPManager) recordInvocation(key string, args []interface{}) {
 	fake.invocationsMutex.Lock()
 	defer fake.invocationsMutex.Unlock()
+	fake.callOrder = append(fake.callOrder, key)
 	if fake.invocations == nil {
 		fake.invocations = map[string][][]interface{}{}
 	}
