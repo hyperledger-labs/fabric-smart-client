@@ -8,13 +8,10 @@ on:
       - 'docs/**'
       - 'LICENSE'
       - '.gitignore'
+  # No paths-ignore here: OpenSSF Scorecard's SAST check expects a CodeQL
+  # result on every merged pull request, docs-only ones included.
   pull_request:
     branches: [main, 'release-*']
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - '.gitignore'
   schedule:
     - cron: '39 22 * * 5'
 
