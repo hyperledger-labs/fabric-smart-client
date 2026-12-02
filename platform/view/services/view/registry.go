@@ -43,12 +43,14 @@ func (f AuthorizerFunc) Authorize(ctx context.Context, caller view.Identity) err
 func AllowIdentities(ids ...view.Identity) ResponderAuthorizer {
 	allowed := make(map[string]bool, len(ids))
 	for _, i := range ids {
+		// Skipping empty identities keeps the empty key out of allowed, so an empty caller,
+		// whose canonical form is empty, matches nothing.
 		if !i.IsNone() {
 			allowed[string(id.CanonicalIdentity(i))] = true
 		}
 	}
 	return AuthorizerFunc(func(_ context.Context, caller view.Identity) error {
-		if caller.IsNone() || !allowed[string(id.CanonicalIdentity(caller))] {
+		if !allowed[string(id.CanonicalIdentity(caller))] {
 			return errors.Wrapf(ErrDenied, "node [%s] may not start this view", caller)
 		}
 		return nil

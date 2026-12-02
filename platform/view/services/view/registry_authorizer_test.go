@@ -8,19 +8,13 @@ package view_test
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/pem"
-	"math/big"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -129,18 +123,18 @@ func TestRegistry_AuthorizerNeedsInitiator(t *testing.T) {
 	require.ErrorIs(t, err, view.ErrViewNotFound)
 }
 
-// testCert returns a self-signed certificate in PEM, as LoadIdentity returns it, and the same
-// certificate in another PEM encoding: with headers and text around the block.
-func testCert(t *testing.T, cn string) (canonical, other viewapi.Identity) {
+// testCert returns a CA certificate in PEM, and the same certificate in another PEM encoding:
+// with a header and text around the block.
+func testCert(t *testing.T, name string) (cert, other viewapi.Identity) {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ca, err := tlsgen.NewCA()
 	require.NoError(t, err)
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: cn}, NotAfter: time.Now().Add(time.Hour)}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	require.NoError(t, err)
-	canonical = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	other = append([]byte("issued for "+cn+"\n"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Headers: map[string]string{"Note": cn}, Bytes: der})...)
-	return canonical, other
+	cert = ca.CertBytes()
+	block, _ := pem.Decode(cert)
+	require.NotNil(t, block)
+	block.Headers = map[string]string{"Note": name}
+	other = append([]byte("issued for "+name+"\n"), pem.EncodeToMemory(block)...)
+	return cert, other
 }
 
 func TestAllowIdentities(t *testing.T) {

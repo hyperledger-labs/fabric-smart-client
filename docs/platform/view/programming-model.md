@@ -767,28 +767,37 @@ err := view.GetRegistry(sp).RegisterResponderWithOptions(
 It compares identities in the form `id.CanonicalIdentity` gives, so a
 certificate read in another PEM encoding still matches, and it refuses every
 other caller, an empty one included. Any other policy implements
-`view.ResponderAuthorizer`, or wraps a function in `view.AuthorizerFunc`:
+`view.ResponderAuthorizer`, or wraps a function in `view.AuthorizerFunc`. This
+one admits every node of one organization, which it reads from the endpoint
+resolver of the caller:
 
 ```go
 import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-// policy is the application's own access policy.
+endpoints := endpoint.GetService(sp)
 err := view.GetRegistry(sp).RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
 	view.WithAuthorizer(view.AuthorizerFunc(func(ctx context.Context, caller viewapi.Identity) error {
-		if !policy.Admits(ctx, caller) {
-			return errors.Wrapf(view.ErrDenied, "node [%s]", caller)
+		r, err := endpoints.GetResolver(ctx, caller)
+		if err != nil || r.Organization != "org1" {
+			return errors.Wrapf(view.ErrDenied, "node [%s] is not in org1", caller)
 		}
 		return nil
 	})),
 )
 ```
+
+A resolver has an organization only when its entry in `fsc.endpoint.resolvers`
+names one (see [Node configuration](../../configuration.md)). The example
+refuses a caller it finds no resolver for: an error that does not wrap
+`view.ErrDenied` would count as a failure of the authorizer instead.
 
 `caller` is the FSC node identity the transport authenticated, the same identity
 the responder later sees as `Session().Info().Caller`. The P2P service calls the
