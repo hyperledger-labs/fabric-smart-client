@@ -8,6 +8,7 @@ package config_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -517,6 +518,46 @@ func TestContextCancellation(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, monitor.IsRunning())
 	})
+}
+
+// Stop cancels a config query in flight: Stop returns without waiting for the query, which
+// is neither retried nor logged as a failure.
+func TestStopCancelsTheQueryInFlight(t *testing.T) { //nolint:paralleltest // swaps the package logger
+	logs := channelconfig.RecordLogs(t)
+	queryService := &mock.QueryService{}
+	started := make(chan struct{})
+	queryService.GetConfigTransactionCalls(func(ctx context.Context) (*queryservice.ConfigTransactionInfo, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	monitor, err := channelconfig.NewChannelConfigMonitor(&channelconfig.Config{
+		PollInterval:      time.Hour,
+		MaxRetries:        2,
+		InitialRetryDelay: time.Millisecond,
+		MaxRetryDelay:     time.Millisecond,
+	}, queryService, &mock.MembershipService{}, &mock.OrderingService{}, &mock.ConfigService{}, "testnet", "mychannel")
+	require.NoError(t, err)
+	require.NoError(t, monitor.Start(t.Context()))
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the monitor did not query")
+	}
+	stopped := make(chan error, 1)
+	go func() { stopped <- monitor.Stop() }()
+	select {
+	case err := <-stopped:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("Stop waits for the query in flight")
+	}
+
+	require.Equal(t, 1, queryService.GetConfigTransactionCallCount(), "a cancelled query is not retried")
+	joined := strings.Join(logs.Messages(), "\n")
+	require.NotContains(t, joined, "Operation failed", "a cancelled query is not logged as a retry")
+	require.NotContains(t, joined, "config check failed", "a cancelled check is not logged as a failure")
 }
 
 func TestQueryService_MonitorReportsConnected(t *testing.T) {
