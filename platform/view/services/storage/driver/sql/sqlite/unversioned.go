@@ -12,7 +12,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/notifier"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
@@ -50,10 +49,6 @@ func (db *KeyValueStore) Steps() []migrate.Step {
 
 func NewKeyValueStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*KeyValueStore, error) {
 	return buildKeyValueStore(dbs.ReadDB, NewRetryWriteDB(dbs.WriteDB), tables.KVS, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
-}
-
-func NewKeyValueStoreNotifier(dbs *drivercommon.RWDB, table string) (*notifier.UnversionedPersistenceNotifier, error) {
-	return notifier.NewUnversioned(buildKeyValueStore(dbs.ReadDB, NewRetryWriteDB(dbs.WriteDB), table, sqlcommon.QueryTimeout(dbs.QueryTimeout))), nil
 }
 
 func buildKeyValueStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *KeyValueStore {

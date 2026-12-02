@@ -135,27 +135,23 @@ type Driver interface {
 	NewAuditInfo(PersistenceName, ...string) (AuditInfoStore, error)
 }
 
+// Change notifications. The stores of FSC send none; these types are for a store that
+// implements them on its own, such as one built on Postgres LISTEN/NOTIFY.
 type (
-	ColumnKey       = string
+	// ColumnKey is the name of a column of a changed row.
+	ColumnKey = string
+	// TriggerCallback receives one change: the operation and the changed row's column
+	// values by column name.
 	TriggerCallback func(Operation, map[ColumnKey]string)
-	Operation       int
+	// Operation is the kind of change a TriggerCallback receives.
+	Operation int
 )
 
+// The operations a TriggerCallback receives. Unknown is a change the store could not
+// classify.
 const (
 	Unknown Operation = iota
 	Delete
 	Insert
 	Update
 )
-
-type Notifier interface {
-	// Subscribe registers a listener for when a value is inserted/updated/deleted in the given table
-	Subscribe(callback TriggerCallback) error
-	// UnsubscribeAll removes all registered listeners for the given table
-	UnsubscribeAll() error
-}
-
-type UnversionedNotifier interface {
-	KeyValueStore
-	Notifier
-}
