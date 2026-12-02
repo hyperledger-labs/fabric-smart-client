@@ -5,24 +5,13 @@ import (
 	"context"
 	"sync"
 
+	"github.com/Chaguar/common/api/committerpb"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-x-common/api/committerpb"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type SidecarServiceClient struct {
-	DeleteDBCloneForSnapshotStub        func(context.Context, *committerpb.DeleteDBCloneForSnapshotRequest, ...grpc.CallOption) (*emptypb.Empty, error)
-	deleteDBCloneForSnapshotMutex       sync.RWMutex
-	deleteDBCloneForSnapshotArgsForCall []SidecarServiceClientDeleteDBCloneForSnapshotArgs
-	deleteDBCloneForSnapshotReturns     struct {
-		result1 *emptypb.Empty
-		result2 error
-	}
-	deleteDBCloneForSnapshotReturnsOnCall map[int]struct {
-		result1 *emptypb.Empty
-		result2 error
-	}
 	GetBlockByNumberStub        func(context.Context, *committerpb.BlockNumber, ...grpc.CallOption) (*common.Block, error)
 	getBlockByNumberMutex       sync.RWMutex
 	getBlockByNumberArgsForCall []SidecarServiceClientGetBlockByNumberArgs
@@ -94,13 +83,6 @@ type SidecarServiceClient struct {
 	invocationsMutex sync.RWMutex
 }
 
-// SidecarServiceClientDeleteDBCloneForSnapshotArgs holds the arguments of one call to DeleteDBCloneForSnapshot.
-type SidecarServiceClientDeleteDBCloneForSnapshotArgs struct {
-	Arg1 context.Context
-	Arg2 *committerpb.DeleteDBCloneForSnapshotRequest
-	Arg3 []grpc.CallOption
-}
-
 // SidecarServiceClientGetBlockByNumberArgs holds the arguments of one call to GetBlockByNumber.
 type SidecarServiceClientGetBlockByNumberArgs struct {
 	Arg1 context.Context
@@ -140,81 +122,6 @@ type SidecarServiceClientStreamBlocksArgs struct {
 	Arg1 context.Context
 	Arg2 *committerpb.StreamBlocksRequest
 	Arg3 []grpc.CallOption
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshot(arg1 context.Context, arg2 *committerpb.DeleteDBCloneForSnapshotRequest, arg3 ...grpc.CallOption) (*emptypb.Empty, error) {
-	var arg3Copy []grpc.CallOption
-	if arg3 != nil {
-		arg3Copy = make([]grpc.CallOption, len(arg3))
-		copy(arg3Copy, arg3)
-	}
-	fake.deleteDBCloneForSnapshotMutex.Lock()
-	ret, specificReturn := fake.deleteDBCloneForSnapshotReturnsOnCall[len(fake.deleteDBCloneForSnapshotArgsForCall)]
-	fake.deleteDBCloneForSnapshotArgsForCall = append(fake.deleteDBCloneForSnapshotArgsForCall, SidecarServiceClientDeleteDBCloneForSnapshotArgs{arg1, arg2, arg3Copy})
-	stub := fake.DeleteDBCloneForSnapshotStub
-	fakeReturns := fake.deleteDBCloneForSnapshotReturns
-	fake.recordInvocation("DeleteDBCloneForSnapshot", []interface{}{arg1, arg2, arg3Copy})
-	fake.deleteDBCloneForSnapshotMutex.Unlock()
-	if stub != nil {
-		return stub(arg1, arg2, arg3...)
-	}
-	if specificReturn {
-		return ret.result1, ret.result2
-	}
-	return fakeReturns.result1, fakeReturns.result2
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshotCallCount() int {
-	fake.deleteDBCloneForSnapshotMutex.RLock()
-	defer fake.deleteDBCloneForSnapshotMutex.RUnlock()
-	return len(fake.deleteDBCloneForSnapshotArgsForCall)
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshotCalls(stub func(context.Context, *committerpb.DeleteDBCloneForSnapshotRequest, ...grpc.CallOption) (*emptypb.Empty, error)) {
-	fake.deleteDBCloneForSnapshotMutex.Lock()
-	defer fake.deleteDBCloneForSnapshotMutex.Unlock()
-	fake.DeleteDBCloneForSnapshotStub = stub
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshotArgsForCall(i int) (context.Context, *committerpb.DeleteDBCloneForSnapshotRequest, []grpc.CallOption) {
-	fake.deleteDBCloneForSnapshotMutex.RLock()
-	defer fake.deleteDBCloneForSnapshotMutex.RUnlock()
-	argsForCall := fake.deleteDBCloneForSnapshotArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshotArgs() []SidecarServiceClientDeleteDBCloneForSnapshotArgs {
-	fake.deleteDBCloneForSnapshotMutex.RLock()
-	defer fake.deleteDBCloneForSnapshotMutex.RUnlock()
-	args := make([]SidecarServiceClientDeleteDBCloneForSnapshotArgs, len(fake.deleteDBCloneForSnapshotArgsForCall))
-	copy(args, fake.deleteDBCloneForSnapshotArgsForCall)
-	return args
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshotReturns(result1 *emptypb.Empty, result2 error) {
-	fake.deleteDBCloneForSnapshotMutex.Lock()
-	defer fake.deleteDBCloneForSnapshotMutex.Unlock()
-	fake.DeleteDBCloneForSnapshotStub = nil
-	fake.deleteDBCloneForSnapshotReturns = struct {
-		result1 *emptypb.Empty
-		result2 error
-	}{result1, result2}
-}
-
-func (fake *SidecarServiceClient) DeleteDBCloneForSnapshotReturnsOnCall(i int, result1 *emptypb.Empty, result2 error) {
-	fake.deleteDBCloneForSnapshotMutex.Lock()
-	defer fake.deleteDBCloneForSnapshotMutex.Unlock()
-	fake.DeleteDBCloneForSnapshotStub = nil
-	if fake.deleteDBCloneForSnapshotReturnsOnCall == nil {
-		fake.deleteDBCloneForSnapshotReturnsOnCall = make(map[int]struct {
-			result1 *emptypb.Empty
-			result2 error
-		})
-	}
-	fake.deleteDBCloneForSnapshotReturnsOnCall[i] = struct {
-		result1 *emptypb.Empty
-		result2 error
-	}{result1, result2}
 }
 
 func (fake *SidecarServiceClient) GetBlockByNumber(arg1 context.Context, arg2 *committerpb.BlockNumber, arg3 ...grpc.CallOption) (*common.Block, error) {

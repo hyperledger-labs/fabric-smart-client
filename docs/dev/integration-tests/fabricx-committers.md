@@ -1,7 +1,7 @@
 # Chaguar committers in integration tests
 
 The Chaguar integration tests use the
-[fabric-x-committer-test-node](https://github.com/hyperledger/fabric-x-committer/pkgs/container/fabric-x-committer-test-node)
+[committer-test-node](https://github.com/Chaguar/committer/pkgs/container/committer-test-node)
 container image. From it nwo starts:
 
 - a mock ordering service in a container of its own, reached as
@@ -28,11 +28,11 @@ option has a default, so a standard test needs none of them.
 
 ### Settings for every committer
 
-| Method                                | Default                                                                                 | Description                                                                                                                   |
-| ------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `WithCommitterImage(image string)`    | `ghcr.io/hyperledger/fabric-x-committer-test-node:1.0.7` (`scv2.DefaultCommitterImage`) | Docker image for every committer container and the orderer container.                                                         |
-| `WithCommitterEnv(key, value string)` | _(see below)_                                                                           | Set an environment variable of every committer container; an empty value removes a default.                                   |
-| `WithOrdererEnv(key, value string)`   | _(see below)_                                                                           | Set an environment variable of the mock orderer container, such as `SC_ORDERER_BLOCK_SIZE`; an empty value removes a default. |
+| Method                                | Default                                                                    | Description                                                                                                                   |
+| ------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `WithCommitterImage(image string)`    | `ghcr.io/chaguar/committer-test-node:1.0.8` (`scv2.DefaultCommitterImage`) | Docker image for every committer container and the orderer container.                                                         |
+| `WithCommitterEnv(key, value string)` | _(see below)_                                                              | Set an environment variable of every committer container; an empty value removes a default.                                   |
+| `WithOrdererEnv(key, value string)`   | _(see below)_                                                              | Set an environment variable of the mock orderer container, such as `SC_ORDERER_BLOCK_SIZE`; an empty value removes a default. |
 
 ### Adding committers
 
@@ -70,8 +70,9 @@ by the orderer container, the rest by the committer containers:
 fxTopo := nwofabricx.NewDefaultTopology()
 fxTopo.AddOrganizationsByName("Org1", "Org2") // runs Org1_committer_0 and Org2_committer_0
 
-// run a committer image built locally from a Chaguar committer checkout
-fxTopo.WithCommitterImage("hyperledger/fabric-x-committer-test-node:local")
+// run the image that `make build-image-test-node` builds in a Chaguar committer
+// checkout
+fxTopo.WithCommitterImage("docker.io/lfdtchaguar/committer-test-node:latest")
 
 // increase the orderer's block size and turn on its debug logging
 fxTopo.

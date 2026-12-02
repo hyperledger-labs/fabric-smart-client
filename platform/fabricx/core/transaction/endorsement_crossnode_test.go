@@ -9,7 +9,7 @@ package transaction
 import (
 	"testing"
 
-	"github.com/hyperledger/fabric-x-common/api/applicationpb"
+	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"

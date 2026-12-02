@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Chaguar/common/api/msppb"
+	"github.com/Chaguar/common/common/channelconfig"
+	"github.com/Chaguar/common/common/configtx"
+	"github.com/Chaguar/common/core/config/configtest"
+	fxmsp "github.com/Chaguar/common/msp"
+	"github.com/Chaguar/common/protoutil"
+	"github.com/Chaguar/common/tools/configtxgen"
 	bccsp "github.com/IBM/idemix/bccsp/types"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	msp_proto "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
-	"github.com/hyperledger/fabric-x-common/api/msppb"
-	"github.com/hyperledger/fabric-x-common/common/channelconfig"
-	"github.com/hyperledger/fabric-x-common/common/configtx"
-	"github.com/hyperledger/fabric-x-common/core/config/configtest"
-	fxmsp "github.com/hyperledger/fabric-x-common/msp"
-	"github.com/hyperledger/fabric-x-common/protoutil"
-	"github.com/hyperledger/fabric-x-common/tools/configtxgen"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -507,7 +507,7 @@ func TestAccessorsBeforeFirstUpdate(t *testing.T) {
 }
 
 // TestPolicyManagerGetterBeforeFirstUpdate covers the closure handed to
-// fabric-x-common's policy checker, which must answer nil rather than
+// Chaguar common's policy checker, which must answer nil rather than
 // dereferencing an absent configuration.
 func TestPolicyManagerGetterBeforeFirstUpdate(t *testing.T) {
 	t.Parallel()

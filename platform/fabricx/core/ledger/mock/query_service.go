@@ -5,9 +5,9 @@ import (
 	"context"
 	"sync"
 
+	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
-	"github.com/hyperledger/fabric-x-common/api/applicationpb"
 )
 
 type QueryService struct {

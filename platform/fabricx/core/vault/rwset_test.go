@@ -11,7 +11,7 @@ import (
 	"crypto/sha256"
 	"testing"
 
-	"github.com/hyperledger/fabric-x-common/api/applicationpb"
+	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 

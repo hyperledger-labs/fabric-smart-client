@@ -48,7 +48,8 @@ A node also has these names:
   - with the Fabric platform, also `bccsp`, `bccsp_sw` and `protoutil`;
   - with the Chaguar platform, also `msp`, `msp.identity`, `policies`,
     `policy`, `cauthdsl`, `common.channelconfig`, `common.configtx`,
-    `common.capabilities` and `aclmgmt`, from fabric-x-common.
+    `common.capabilities` and `aclmgmt`, from Chaguar common
+    (`github.com/Chaguar/common`).
 
 These prefixes are a good start when you look into one part of a node:
 
@@ -79,7 +80,7 @@ only, not the ones below it.
 
 So `fsc.platform.fabricx=debug` turns on Debug for the whole Chaguar platform,
 and `fabricx=debug` matches no logger at all. On a Chaguar node, `msp=debug`
-changes only fabric-x-common's MSP: FSC's own MSP code logs under
+changes only the MSP of Chaguar common: FSC's own MSP code logs under
 `fsc.platform.fabric.core.generic.msp` and `fsc.platform.fabric.core.msp`.
 
 The specs FSC ships quiet gRPC and libp2p, which log routine events at Info:

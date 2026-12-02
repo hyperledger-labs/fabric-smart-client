@@ -9,8 +9,8 @@
 FABRIC_VERSION ?= 3.1.4
 FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
-FABRIC_X_TOOLS_VERSION ?= v1.0.3
-FABRIC_X_COMMITTER_VERSION ?= 1.0.7
+FABRIC_X_TOOLS_VERSION ?= v1.0.4
+FABRIC_X_COMMITTER_VERSION ?= 1.0.8
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
@@ -78,6 +78,7 @@ install-fabric-bins: ## Install fabric binaries in $(FABRIC_BINARY_BASE)
 	}
 
 .PHONY: install-fabricx-tools
+# The Chaguar tools module still declares the path github.com/hyperledger/fabric-x.
 install-fabricx-tools: ## Install the fabric-x tools in $(FABRIC_X_BINS)
 	@env GOBIN=$(FABRIC_X_BINS) go install $(addprefix github.com/hyperledger/fabric-x/tools/,$(addsuffix @$(FABRIC_X_TOOLS_VERSION),fxconfig configtxgen cryptogen))
 
@@ -140,7 +141,7 @@ fabric-ccenv:
 	docker tag ghcr.io/hyperledger/fabric-ccenv:$(FABRIC_TWO_DIGIT_VERSION) hyperledger/fabric-ccenv:latest
 
 fabric-x-committer-test-node:
-	docker pull ghcr.io/hyperledger/fabric-x-committer-test-node:$(FABRIC_X_COMMITTER_VERSION)
+	docker pull ghcr.io/chaguar/committer-test-node:$(FABRIC_X_COMMITTER_VERSION)
 
 explorer-db:
 	docker pull ghcr.io/hyperledger-labs/explorer-db:$(EXPLORER_VERSION)
