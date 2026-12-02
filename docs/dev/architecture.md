@@ -42,8 +42,9 @@ of a layer above; test files count. A package under `internal/` takes the layer
 of the path it mirrors, so `internal/fabric/core/x` is in the `fabric` layer.
 
 The public packages of the module are every package outside an `internal/`
-directory, except `main` packages and test helpers: packages with a `mock`,
-`mocks`, `fake` or `fakes` path element, or whose name ends in `test`. Each
+directory, except `main` packages and test helpers: packages whose last path
+element is `mock`, `mocks`, `fake`, `fakes`, `testing`, `testpb` or `testdata`,
+or the parent's name followed by `test`, as in `sdk/sdktest`. Each
 public package is part of the module's API, so a new package goes under
 `internal/` unless applications are meant to import it.
 

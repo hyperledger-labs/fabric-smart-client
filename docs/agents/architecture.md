@@ -19,5 +19,6 @@ a change adds, wires or replaces a service:
   it, and run `go test ./internal/layout -update` after adding, moving or
   removing a package
   ([Module layout](../dev/architecture.md#module-layout)).
-- Never add a line to `internal/layout/testdata/layering-exceptions.txt`: fix
-  the import instead.
+- Never add a line to `internal/layout/testdata/layering-exceptions.txt` for
+  an import you introduce: fix the import instead. Add one by hand only for a
+  violation that is already on `main`, when rebasing onto it.

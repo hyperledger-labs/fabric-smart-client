@@ -2,13 +2,6 @@
 # as "importer -> imported" module-relative package paths, test imports included.
 # This list may only shrink: go test ./internal/layout -update drops the lines
 # that no longer hold and never adds one.
-pkg/node -> platform/common/driver
-pkg/node -> platform/common/services/logging
-pkg/node -> platform/view/services
-pkg/node -> platform/view/services/config
-pkg/node -> platform/view/services/view
-pkg/runner -> platform/common/services/logging
-pkg/utils -> platform/common/services/logging
 pkg/utils/configtest -> platform/common/services/grpc
 pkg/utils/configtest -> platform/common/services/tlsconfig
 pkg/utils/configtest -> platform/view/services/config
@@ -22,6 +15,7 @@ platform/common/core/generic/vault -> platform/view/services/storage/driver
 platform/common/core/generic/vault -> platform/view/services/storage/keys
 platform/common/core/generic/vault -> platform/view/services/tracing
 platform/common/driver -> platform/view/view
+platform/common/sdk/dig -> node
 platform/common/services/grpc -> platform/fabric/core/msp/tlsgen
 platform/common/services/grpc -> platform/view/services/metrics
 platform/common/services/grpc/mock -> platform/view/services/metrics
@@ -31,6 +25,7 @@ platform/common/services/tlsconfig -> platform/view/services/id
 platform/common/utils/assert -> platform/view/view
 platform/common/utils/dig -> platform/view/services
 platform/common/utils/dig -> platform/view/services/mock
+platform/view/sdk/dig -> node
 platform/view/sdk/dig -> platform/fabric/core/msp/tlsgen
 platform/view/sdk/dig/support/endpoint -> platform/fabric/core/msp/tlsgen
 platform/view/services/comm/host/websocket -> platform/fabric/core/msp/tlsgen

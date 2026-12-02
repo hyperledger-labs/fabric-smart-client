@@ -40,8 +40,9 @@ const (
 )
 
 const publicHeader = `# The public packages of the root module: every package outside an internal/
-# directory, except main packages and test helpers (mock, mocks, fake, fakes and
-# packages whose name ends in "test"). A package on this list is part of the
+# directory, except main packages and test helpers (a last path element mock,
+# mocks, fake, fakes, testing, testpb or testdata, or the parent's name followed
+# by "test", as in sdk/sdktest). A package on this list is part of the
 # module's API. Regenerate with: go test ./internal/layout -update
 `
 
@@ -225,15 +226,15 @@ func internal(rel string) bool {
 }
 
 // testHelper tells whether the package at rel is a mock, a fake or a test helper, which are
-// importable but outside the compatibility promise.
+// importable but outside the compatibility promise: its last path element is mock, mocks,
+// fake, fakes, testing, testpb or testdata, or the parent's name followed by "test".
 func testHelper(rel string) bool {
-	for e := range strings.SplitSeq(rel, "/") {
-		switch e {
-		case "mock", "mocks", "fake", "fakes":
-			return true
-		}
+	switch base := path.Base(rel); base {
+	case "mock", "mocks", "fake", "fakes", "testing", "testpb", "testdata":
+		return true
+	default:
+		return base == path.Base(path.Dir(rel))+"test"
 	}
-	return strings.HasSuffix(path.Base(rel), "test")
 }
 
 // readLines returns the lines of a testdata file, without blank lines and comments.

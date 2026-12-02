@@ -1,16 +1,17 @@
 # The public packages of the root module: every package outside an internal/
-# directory, except main packages and test helpers (mock, mocks, fake, fakes and
-# packages whose name ends in "test"). A package on this list is part of the
+# directory, except main packages and test helpers (a last path element mock,
+# mocks, fake, fakes, testing, testpb or testdata, or the parent's name followed
+# by "test", as in sdk/sdktest). A package on this list is part of the
 # module's API. Regenerate with: go test ./internal/layout -update
 node
-node/start
-node/start/profile
-node/version
-pkg/node
+node/cli
+node/cli/profile
+pkg/logging
 pkg/runner
 pkg/utils
 pkg/utils/buildinfo
 pkg/utils/compose
+pkg/utils/configtest
 pkg/utils/errors
 pkg/utils/proto
 platform/common/core/generic/committer
@@ -19,10 +20,8 @@ platform/common/driver
 platform/common/sdk/dig
 platform/common/services/grpc
 platform/common/services/grpc/logging
-platform/common/services/grpc/testpb
 platform/common/services/grpc/tlsgen
 platform/common/services/identity
-platform/common/services/logging
 platform/common/services/tlsconfig
 platform/common/utils
 platform/common/utils/assert
@@ -145,7 +144,6 @@ platform/view/services/storage/binding
 platform/view/services/storage/db
 platform/view/services/storage/driver
 platform/view/services/storage/driver/common
-platform/view/services/storage/driver/common/testing
 platform/view/services/storage/driver/memory
 platform/view/services/storage/driver/multiplexed
 platform/view/services/storage/driver/notifier
