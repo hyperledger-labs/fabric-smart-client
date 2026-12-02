@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
-	"context"
 	"encoding/json"
 	"sync"
 
@@ -146,16 +145,6 @@ func (i *Inbox) Notify() <-chan struct{} {
 	return i.notify
 }
 
-// OnlyFrom admits only the node with identity id.
-func OnlyFrom(id view.Identity) viewservice.ResponderAuthorizer {
-	return viewservice.AuthorizerFunc(func(_ context.Context, caller view.Identity) error {
-		if !caller.Equal(id) {
-			return errors.Wrapf(viewservice.ErrDenied, "only [%s] may start this view, not [%s]", id, caller)
-		}
-		return nil
-	})
-}
-
 type factory func(in []byte) (view.View, error)
 
 func (f factory) NewView(in []byte) (view.View, error) { return f(in) }
@@ -198,7 +187,7 @@ func RegisterClient(sp services.Provider, inbox *Inbox) error {
 // registerResponders registers the responders for channel messages, which only server may
 // start, and for direct messages.
 func registerResponders(registry *viewservice.Registry, inbox *Inbox, server view.Identity) error {
-	if err := registry.RegisterResponderWithOptions(&Deliver{inbox: inbox}, &Push{}, viewservice.WithAuthorizer(OnlyFrom(server))); err != nil {
+	if err := registry.RegisterResponderWithOptions(&Deliver{inbox: inbox}, &Push{}, viewservice.WithAuthorizer(viewservice.AllowIdentities(server))); err != nil {
 		return err
 	}
 	return registry.RegisterResponder(&ReceiveDM{inbox: inbox}, &DM{})

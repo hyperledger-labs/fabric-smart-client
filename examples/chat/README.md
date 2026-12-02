@@ -100,9 +100,9 @@ members get one user's messages in the order they were typed. Messages from
 different users have no defined order.
 
 On the client, `Deliver` receives the message and puts it in the inbox. It is
-registered with `OnlyFrom(server)`, a responder authorizer that refuses any
-node other than the server before the view runs, so another client cannot fake
-a channel message.
+registered with `viewservice.AllowIdentities(server)`, a responder authorizer
+that refuses any node other than the server before the view runs, so another
+client cannot fake a channel message.
 
 ## Direct messages
 

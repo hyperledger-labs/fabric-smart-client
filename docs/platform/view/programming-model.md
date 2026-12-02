@@ -752,31 +752,52 @@ format versions and claimed identities.
 
 By default, any node that the transport authenticates can start any registered
 responder. A responder registered with an authorizer runs only for the nodes the
-authorizer accepts:
+authorizer accepts. `view.AllowIdentities` admits a fixed set of nodes:
+
+```go
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+
+// alice and bob are the FSC node identities that may start the responder.
+err := view.GetRegistry(sp).RegisterResponderWithOptions(
+	&Responder{}, &Initiator{},
+	view.WithAuthorizer(view.AllowIdentities(alice, bob)),
+)
+```
+
+It compares identities in the form `id.CanonicalIdentity` gives, so a
+certificate read in another PEM encoding still matches, and it refuses every
+other caller, an empty one included. Any other policy implements
+`view.ResponderAuthorizer`, or wraps a function in `view.AuthorizerFunc`. This
+one admits every node of one organization, which it reads from the endpoint
+resolver of the caller:
 
 ```go
 import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-// allowed holds the canonical node identities that may start the responder.
-var allowed map[string]bool
-
+endpoints := endpoint.GetService(sp)
 err := view.GetRegistry(sp).RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
 	view.WithAuthorizer(view.AuthorizerFunc(func(ctx context.Context, caller viewapi.Identity) error {
-		if !allowed[string(id.CanonicalIdentity(caller))] {
-			return errors.Wrapf(view.ErrDenied, "node [%s]", caller)
+		r, err := endpoints.GetResolver(ctx, caller)
+		if err != nil || r.Organization != "org1" {
+			return errors.Wrapf(view.ErrDenied, "node [%s] is not in org1", caller)
 		}
 		return nil
 	})),
 )
 ```
+
+A resolver has an organization only when its entry in `fsc.endpoint.resolvers`
+names one (see [Node configuration](../../configuration.md)). The example
+refuses a caller it finds no resolver for: an error that does not wrap
+`view.ErrDenied` would count as a failure of the authorizer instead.
 
 `caller` is the FSC node identity the transport authenticated, the same identity
 the responder later sees as `Session().Info().Caller`. The P2P service calls the

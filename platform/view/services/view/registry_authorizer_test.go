@@ -8,11 +8,13 @@ package view_test
 
 import (
 	"context"
+	"encoding/pem"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -119,4 +121,36 @@ func TestRegistry_AuthorizerNeedsInitiator(t *testing.T) {
 	require.Error(t, r.RegisterResponderWithOptions(&mock.View{}, "", view.WithAuthorizer(named("a"))))
 	_, err := r.GetView(view.GetIdentifier(&mock.View{}))
 	require.ErrorIs(t, err, view.ErrViewNotFound)
+}
+
+// testCert returns a CA certificate in PEM, and the same certificate in another PEM encoding:
+// with a header and text around the block.
+func testCert(t *testing.T, name string) (cert, other viewapi.Identity) {
+	t.Helper()
+	ca, err := tlsgen.NewCA()
+	require.NoError(t, err)
+	cert = ca.CertBytes()
+	block, _ := pem.Decode(cert)
+	require.NotNil(t, block)
+	block.Headers = map[string]string{"Note": name}
+	other = append([]byte("issued for "+name+"\n"), pem.EncodeToMemory(block)...)
+	return cert, other
+}
+
+func TestAllowIdentities(t *testing.T) {
+	t.Parallel()
+	alice, aliceOther := testCert(t, "alice")
+	bob, _ := testCert(t, "bob")
+	auth := view.AllowIdentities(alice, viewapi.Identity("server"))
+
+	require.NoError(t, auth.Authorize(t.Context(), alice))
+	require.NoError(t, auth.Authorize(t.Context(), aliceOther), "another encoding of an allowed certificate")
+	require.NoError(t, auth.Authorize(t.Context(), viewapi.Identity("server")), "an identity that is not a certificate")
+	require.ErrorIs(t, auth.Authorize(t.Context(), bob), view.ErrDenied)
+	require.ErrorIs(t, auth.Authorize(t.Context(), nil), view.ErrDenied)
+	require.ErrorIs(t, auth.Authorize(t.Context(), viewapi.Identity{}), view.ErrDenied)
+
+	// An empty identity in the list admits nobody, the empty caller included.
+	require.ErrorIs(t, view.AllowIdentities(nil).Authorize(t.Context(), nil), view.ErrDenied)
+	require.ErrorIs(t, view.AllowIdentities().Authorize(t.Context(), alice), view.ErrDenied)
 }
