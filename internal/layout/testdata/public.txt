@@ -125,7 +125,6 @@ platform/view/services/events
 platform/view/services/events/simple
 platform/view/services/id
 platform/view/services/id/ecdsa
-platform/view/services/id/kms
 platform/view/services/id/kms/driver
 platform/view/services/id/kms/driver/file
 platform/view/services/id/x509

@@ -14,7 +14,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -76,11 +75,11 @@ func newKMSDriver(in struct {
 	Config  vdriver.ConfigService
 	Drivers []driver.NamedDriver `group:"kms-drivers"`
 },
-) (*kms.KMS, error) {
+) (driver.Driver, error) {
 	driverName := cmp.Or(in.Config.GetString("fsc.identity.type"), "file")
-	for _, driver := range in.Drivers {
-		if string(driver.Name) == driverName {
-			return &kms.KMS{Driver: driver.Driver}, nil
+	for _, d := range in.Drivers {
+		if string(d.Name) == driverName {
+			return d.Driver, nil
 		}
 	}
 	return nil, errors.Errorf("unknown fsc.identity.type [%s]", driverName)
