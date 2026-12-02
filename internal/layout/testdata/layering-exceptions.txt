@@ -1,0 +1,32 @@
+# Imports that break the layering pkg <- common <- view <- fabric <- fabricx <- node,
+# as "importer -> imported" module-relative package paths, test imports included.
+# This list may only shrink: go test ./internal/layout -update drops the lines
+# that no longer hold and never adds one.
+pkg/utils/configtest -> platform/common/services/grpc
+pkg/utils/configtest -> platform/common/services/tlsconfig
+pkg/utils/configtest -> platform/view/services/config
+platform/common/core/generic/committer -> platform/view/services/tracing
+platform/common/core/generic/vault -> platform/fabric/driver
+platform/common/core/generic/vault -> platform/fabric/services/db/driver
+platform/common/core/generic/vault -> platform/fabric/services/storage/vault
+platform/common/core/generic/vault -> platform/view/services/metrics
+platform/common/core/generic/vault -> platform/view/services/metrics/disabled
+platform/common/core/generic/vault -> platform/view/services/storage/driver
+platform/common/core/generic/vault -> platform/view/services/storage/keys
+platform/common/core/generic/vault -> platform/view/services/tracing
+platform/common/driver -> platform/view/view
+platform/common/sdk/dig -> node
+platform/common/services/grpc -> platform/fabric/core/msp/tlsgen
+platform/common/services/grpc -> platform/view/services/metrics
+platform/common/services/grpc/mock -> platform/view/services/metrics
+platform/common/services/tlsconfig -> platform/fabric/core/msp/tlsgen
+platform/common/services/tlsconfig -> platform/view/services/config
+platform/common/services/tlsconfig -> platform/view/services/id
+platform/common/utils/assert -> platform/view/view
+platform/common/utils/dig -> platform/view/services
+platform/common/utils/dig -> platform/view/services/mock
+platform/view/sdk/dig -> node
+platform/view/sdk/dig -> platform/fabric/core/msp/tlsgen
+platform/view/sdk/dig/support/endpoint -> platform/fabric/core/msp/tlsgen
+platform/view/services/comm/host/websocket -> platform/fabric/core/msp/tlsgen
+platform/view/services/view/client -> platform/fabric/core/msp/tlsgen

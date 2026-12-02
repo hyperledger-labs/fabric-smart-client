@@ -15,3 +15,10 @@ a change adds, wires or replaces a service:
   new command type ([Conventions → Security](../dev/conventions.md#security)).
 - Align with the Chaguar committer only on the wire protocol, not on its Go
   style.
+- Put a new package under `internal/` unless applications are meant to import
+  it, and run `go test ./internal/layout -update` after adding, moving or
+  removing a package
+  ([Module layout](../dev/architecture.md#module-layout)).
+- Never add a line to `internal/layout/testdata/layering-exceptions.txt` for
+  an import you introduce: fix the import instead. Add one by hand only for a
+  violation that is already on `main`, when rebasing onto it.

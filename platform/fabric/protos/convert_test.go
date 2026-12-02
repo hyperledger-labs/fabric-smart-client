@@ -8,9 +8,7 @@ package protos_test
 
 import (
 	"encoding/json"
-	"os/exec"
 	"slices"
-	"strings"
 	"testing"
 
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
@@ -379,16 +377,6 @@ func init() {
 			return json.Marshal(&flatJSON{TxJSON: *tx, Key: protos.EnvelopeKey(env)})
 		},
 	})
-}
-
-// The Fabric platform does not depend on the platforms built on it (docs/dev/architecture.md).
-func TestFabricDoesNotDependOnFabricx(t *testing.T) {
-	t.Parallel()
-	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", "-test", "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/...").Output()
-	require.NoError(t, err)
-	for pkg := range strings.SplitSeq(string(out), "\n") {
-		require.NotContains(t, pkg, "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx")
-	}
 }
 
 func TestRegisterTransactionFormatDuplicatePanics(t *testing.T) {
