@@ -84,7 +84,11 @@ func getState(viewCtx view.Context, key string, st any) error {
 // lookup reads one committed state into st and reports whether there is one.
 // A missing state is not an error; a failed read is.
 func lookup(viewCtx view.Context, key string, st any) (bool, error) {
-	err := getState(viewCtx, key, st)
+	return statePresence(getState(viewCtx, key, st))
+}
+
+// statePresence turns a GetState result into the (found, err) form lookup returns.
+func statePresence(err error) (bool, error) {
 	if err == nil {
 		return true, nil
 	}

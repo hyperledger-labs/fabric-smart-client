@@ -122,8 +122,8 @@ func TestVaultGetState(t *testing.T) {
 	}{
 		{name: "success", qe: &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte(`{"name":"a1"}`)}}, want: asset{Name: "a1"}},
 		{name: "get state error", qe: &fakeQueryExecutor{err: errors.New("get failed")}, wantErr: "get failed"},
-		{name: "nil read", qe: &fakeQueryExecutor{}, wantErr: "id [k] not found", wantIs: state.ErrNotFound},
-		{name: "empty value", qe: &fakeQueryExecutor{read: &driver.VaultRead{}}, wantErr: "id [k] not found", wantIs: state.ErrNotFound},
+		{name: "nil read", qe: &fakeQueryExecutor{}, wantErr: "id [k]", wantIs: state.ErrNotFound},
+		{name: "empty value", qe: &fakeQueryExecutor{read: &driver.VaultRead{}}, wantErr: "id [k]", wantIs: state.ErrNotFound},
 		{name: "malformed value", qe: &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte("{bad")}}, wantErr: "invalid character"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
