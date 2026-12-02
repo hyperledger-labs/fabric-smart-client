@@ -5,6 +5,9 @@ a change adds, wires or replaces a service:
 
 - Register it in the platform's `sdk/dig/sdk.go`, and keep the call to the
   parent `p.SDK.Install()` in `Install()`.
+- Build a service whose constructor dials another system in `Start()` and
+  register it before calling the parent `p.SDK.Start()`; never resolve it in
+  `Install()`, where `digutils.Register` runs the constructor.
 - In `Stop()`, stop the SDK's own components first, then call the wrapped SDK's
   `Stop()`. Never tear down in a goroutine waiting on `ctx.Done()`.
 - Replace a listener by decorating its constructor, never the built server, so a

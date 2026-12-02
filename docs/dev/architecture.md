@@ -65,6 +65,7 @@ against the layering fails the test.
 
 All services are registered and resolved through the DI container. `Install()`
 registers providers and **must call the parent SDK's `Install()`**; `Start()`
+calls the parent SDK's `Start()`, before or after its own work (see below), and
 resolves and starts services.
 
 ```go
@@ -78,6 +79,9 @@ func (p *SDK) Install() error {
 }
 
 func (p *SDK) Start(ctx context.Context) error {
+    if err := p.SDK.Start(ctx); err != nil { // always call the parent
+        return err
+    }
     return p.Container().Invoke(func(svc *Service) error {
         return svc.Start(ctx)
     })
@@ -87,6 +91,47 @@ func (p *SDK) Start(ctx context.Context) error {
 - Use `dig.In` structs to inject multiple dependencies; `dig.Group(...)` for
   collections (e.g. storage drivers register into the `db-drivers` group).
 - Dependencies are resolved automatically via constructor injection.
+- `Provide` only records a constructor. dig calls it the first time something
+  resolves its type: an `Invoke`, the resolution of a constructor that
+  depends on it, or `digutils.Register[T]`, which adds the service to the
+  registry that views read with `GetService`.
+
+**A service that connects at start.** Some services can only be built by
+talking to another system: they dial a node, read a remote configuration or
+check a chain ID. Do not resolve such a service in `Install`, where
+`digutils.Register` would run its constructor. Build it in `Start` and register
+it before calling the `Start` of the SDK it wraps, the view SDK directly or
+through the Fabric or Chaguar SDK:
+
+```go
+func (p *SDK) Start(ctx context.Context) error {
+    var cfg Config
+    if err := p.ConfigService().UnmarshalKey("mysvc", &cfg); err != nil {
+        return err
+    }
+    svc, err := NewService(ctx, cfg) // dials the external system
+    if err != nil {
+        return err // the node does not start
+    }
+    if err := p.registry.RegisterService(svc); err != nil {
+        return err
+    }
+    return p.SDK.Start(ctx)
+}
+```
+
+The order matters because the view SDK's `Start` starts the comm layer and the
+servers: a responder or a view-API call can run before the parent's `Start`
+returns, and a service registered after that is missing for it. An SDK
+installed next to the view SDK, instead of wrapping it, starts after the servers
+are up and cannot close this window. The EVM IOU example
+(`examples/evmiou/iou/sdk.go`) follows this pattern.
+
+Work that needs the parent's services built, such as looking up a Fabric
+network, goes after the parent's `Start`. Work that needs the networks running
+goes in `PostStart`, after the parent's `PostStart`, because the Fabric SDK
+starts delivery and the committer there. A view that runs before that work is
+done must cope without it.
 
 ## Lifecycle and shutdown
 
