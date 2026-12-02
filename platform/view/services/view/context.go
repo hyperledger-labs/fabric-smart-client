@@ -361,10 +361,16 @@ func (c *Context) Session() view.Session {
 	return c.session
 }
 
-// ResetSessions disposes all sessions created in this context.
+// ResetSessions closes and forgets every session registered in this context.
+// The default session is forgotten too but stays open, so Session still returns it.
 func (c *Context) ResetSessions() error {
-	c.sessions.Reset()
-
+	for _, session := range c.sessions.Reset() {
+		if session == c.session {
+			continue
+		}
+		logger.DebugfContext(c.Context(), "Close session %s", session.Info().ID)
+		session.Close()
+	}
 	return nil
 }
 
@@ -410,12 +416,7 @@ func (c *Context) Dispose() {
 		logger.DebugfContext(c.Context(), "Close one session to %s", string(c.session.Info().Caller))
 		c.session.Close()
 	}
-
-	for _, session := range c.sessions.All() {
-		logger.DebugfContext(c.Context(), "Close session %s", session.Info().ID)
-		session.Close()
-	}
-	c.sessions.Reset()
+	_ = c.ResetSessions()
 }
 
 func (c *Context) newSession(view view.View, contextID string, party view.Identity) (view.Session, error) {

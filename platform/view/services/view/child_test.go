@@ -20,7 +20,7 @@ import (
 
 func TestChildContext(t *testing.T) {
 	t.Parallel()
-	parent := &mock.MutableParentContext{}
+	parent := &mock.ParentContext{}
 	parent.IDReturns("parent-id")
 	parent.MeReturns(viewapi.Identity("me"))
 	parent.ContextReturns(context.Background())
@@ -86,14 +86,6 @@ func TestChildContext(t *testing.T) {
 	err = child4.PutSessionByID("", nil, nil)
 	require.NoError(t, err)
 	require.Equal(t, 1, parent.PutSessionByIDCallCount())
-
-	// Test case where parent is not mutable
-	parentNotMutable := &mock.ParentContext{}
-	childNotMutable := view.NewChildContextFromParent(parentNotMutable)
-	err = childNotMutable.PutService("test")
-	require.NoError(t, err)
-	err = childNotMutable.ResetSessions()
-	require.NoError(t, err)
 
 	// Test Initiator when w.initiator is nil
 	parent.InitiatorReturns(initiator)
