@@ -150,6 +150,22 @@ func TestProviderIdentity(t *testing.T) {
 	})
 }
 
+func TestProviderIdentity_UnknownLabelLogsAtDebug(t *testing.T) { //nolint:paralleltest // swaps the package logger
+	cp := &mock.ConfigProvider{}
+	cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
+	cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
+	cp.GetStringSliceReturns([]string{})
+	endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
+	idProvider, err := id.NewProvider(cp, &mock.SigService{}, endpoint, &kms.KMS{Driver: &file.Driver{}})
+	require.NoError(t, err)
+	logs := id.RecordLogs(t)
+
+	require.Nil(t, idProvider.Identity("bob"))
+	require.Len(t, logs.Entries(), 1)
+	require.Contains(t, logs.Entries()[0], "-> DEBU ")
+	require.Contains(t, logs.Entries()[0], `no identity for label "bob"`)
+}
+
 func TestGetProvider(t *testing.T) {
 	t.Parallel()
 

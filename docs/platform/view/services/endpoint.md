@@ -36,6 +36,8 @@ separate and persistent (see
 The service indexes each resolver by its name, `name.domain`, aliases,
 addresses, identity, the public-key ID derived from the identity, and the further
 identities registered for it. A lookup by any of these keys finds the resolver.
+`IdentityByName` matches the name only, so it suits a name a user typed: an alias
+or an address of a node does not match it.
 
 ## What the resolvers decide
 

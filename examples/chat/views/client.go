@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -204,15 +204,12 @@ func registerResponders(registry *viewservice.Registry, inbox *Inbox, server vie
 	return registry.RegisterResponder(&ReceiveDM{inbox: inbox}, &DM{})
 }
 
-// lookup returns the identity of the node called name.
+// lookup returns the identity of the node called name. It accepts a name only, not an alias
+// or an address of a node.
 func lookup(sp services.Provider, name string) (view.Identity, error) {
-	provider, err := id.GetProvider(sp)
+	identity, err := endpoint.GetService(sp).IdentityByName(name)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting identity provider")
-	}
-	identity := provider.Identity(name)
-	if identity.IsNone() {
-		return nil, errors.Errorf("unknown user [%s]", name)
+		return nil, errors.Wrapf(err, "unknown user [%s]", name)
 	}
 	return identity, nil
 }

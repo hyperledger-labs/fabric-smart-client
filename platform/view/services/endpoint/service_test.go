@@ -181,6 +181,60 @@ func TestGetIdentity(t *testing.T) {
 	require.False(t, ok)
 }
 
+// IdentityByName matches the name only, not the other keys GetIdentity accepts.
+func TestIdentityByName(t *testing.T) {
+	t.Parallel()
+	svc, err := endpoint.NewService(&mock.BindingStore{})
+	require.NoError(t, err)
+	_, err = svc.AddResolver("alice", "example.com", "", map[string]string{"P2P": "127.0.0.1:20005"}, []string{"ally"}, []byte("alice-id"))
+	require.NoError(t, err)
+	// bob's alias takes the key of alice's name in the index
+	_, err = svc.AddResolver("bob", "", "", nil, []string{"alice"}, []byte("bob-id"))
+	require.NoError(t, err)
+	// a resolver without a name must not match the empty name
+	_, err = svc.AddResolver("", "", "", nil, []string{"anon"}, []byte("anon-id"))
+	require.NoError(t, err)
+
+	got, err := svc.IdentityByName("alice")
+	require.NoError(t, err)
+	require.Equal(t, view.Identity("alice-id"), got)
+
+	for _, label := range []string{"alice.example.com", "ally", "127.0.0.1:20005", "alice-id", "", "carol"} {
+		// GetIdentity accepts all but the last two
+		_, err := svc.IdentityByName(label)
+		require.ErrorIs(t, err, endpoint.ErrNotFound, label)
+	}
+
+	_, err = svc.RemoveResolver(view.Identity("alice-id"))
+	require.NoError(t, err)
+	_, err = svc.IdentityByName("alice")
+	require.ErrorIs(t, err, endpoint.ErrNotFound)
+}
+
+// With two resolvers of the same name, IdentityByName agrees with GetIdentity.
+func TestIdentityByName_DuplicateNameReturnsLastAdded(t *testing.T) {
+	t.Parallel()
+	svc, err := endpoint.NewService(&mock.BindingStore{})
+	require.NoError(t, err)
+	_, err = svc.AddResolver("alice", "", "", nil, nil, []byte("alice-old"))
+	require.NoError(t, err)
+	_, err = svc.AddResolver("bob", "", "", nil, []string{"alice"}, []byte("bob-id"))
+	require.NoError(t, err)
+	// removing bob also removes the index key alice, so the next alice is a second resolver
+	_, err = svc.RemoveResolver(view.Identity("bob-id"))
+	require.NoError(t, err)
+	_, err = svc.AddResolver("alice", "", "", nil, nil, []byte("alice-new"))
+	require.NoError(t, err)
+	require.Len(t, svc.Resolvers(), 2)
+
+	byLabel, err := svc.GetIdentity("alice", nil)
+	require.NoError(t, err)
+	byName, err := svc.IdentityByName("alice")
+	require.NoError(t, err)
+	require.Equal(t, view.Identity("alice-new"), byName)
+	require.Equal(t, byLabel, byName)
+}
+
 // An empty label is not looked up, so a resolver registered without a name cannot
 // claim callers identified by pkID alone.
 func TestGetIdentity_EmptyLabelResolvesByPKID(t *testing.T) {

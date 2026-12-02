@@ -108,8 +108,9 @@ a channel message.
 
 A direct message goes from one client to the other without the server: `DM`
 opens a session to the other user's node, and `ReceiveDM` takes the sender's
-name from the session caller, never from the message. A direct message reaches
-a user whose node is running, even if the user is not logged in to the server.
+name from the session caller, never from the message. `DM` looks the user up by
+name only, with `endpoint.Service.IdentityByName`. A direct message reaches a
+user whose node is running, even if the user is not logged in to the server.
 
 ## What the server can and cannot do
 

@@ -88,10 +88,15 @@ func (p *Provider) DefaultIdentity() view.Identity {
 	return p.defaultID
 }
 
+// Identity returns the identity the endpoint service holds for label, which it matches
+// against resolver names, name.domain, aliases, addresses, identities and PKI IDs, or nil
+// if none matches.
 func (p *Provider) Identity(label string) view.Identity {
 	id, err := p.endpointService.GetIdentity(label, nil)
 	if err != nil {
-		logger.Warnf("failed to get identity for label %s: %s", label, err)
+		// not a warning: the caller handles nil, and a view context also passes identities
+		// that are not in the index, such as bound ephemerals, as labels
+		logger.Debugf("no identity for label %q: %s", label, err)
 		return nil
 	}
 	return id
