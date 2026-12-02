@@ -9,10 +9,12 @@ package views
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -48,30 +50,49 @@ func TestCheckRequest(t *testing.T) {
 func TestHandle(t *testing.T) {
 	t.Parallel()
 	s := &Server{rooms: NewRooms([]string{"org1", "org2"})}
-	handle := func(name, org string, req Request) *Reply {
-		return s.handle(nil, name, org, view.Identity(name), &req)
+	handle := func(name, org string, req Request) error {
+		_, err := s.handle(nil, name, org, view.Identity(name), &req)
+		return err
 	}
 
-	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "general"}).err(), ErrNotOnline)
-	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpWho}).err(), ErrNotOnline, "who needs a login, so that it brings a forgotten client back")
-	require.Equal(t, []User{{Name: "charlie", Org: "org2"}}, handle("charlie", "org2", Request{Op: OpLogin}).Users)
-	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "org1"}).err(), ErrOrgOnly)
-	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpPost, Channel: "general", Text: "hi"}).err(), ErrNotMember)
-	require.NoError(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "general"}).err())
-	require.ErrorContains(t, handle("charlie", "org2", Request{Op: OpJoin}).err(), "channel")
-	require.ErrorContains(t, handle("charlie", "org2", Request{Op: "shout"}).err(), "unknown operation")
+	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "general"}), ErrNotOnline)
+	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpWho}), ErrNotOnline, "who needs a login, so that it brings a forgotten client back")
+	reply, err := s.handle(nil, "charlie", "org2", view.Identity("charlie"), &Request{Op: OpLogin})
+	require.NoError(t, err)
+	require.Equal(t, []User{{Name: "charlie", Org: "org2"}}, reply.Users)
+	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "org1"}), ErrOrgOnly)
+	require.ErrorIs(t, handle("charlie", "org2", Request{Op: OpPost, Channel: "general", Text: "hi"}), ErrNotMember)
+	require.NoError(t, handle("charlie", "org2", Request{Op: OpJoin, Channel: "general"}))
+	require.ErrorContains(t, handle("charlie", "org2", Request{Op: OpJoin}), "channel")
+	require.ErrorContains(t, handle("charlie", "org2", Request{Op: "shout"}), "unknown operation")
 }
 
-// TestReplyErr checks that the refusals a client acts on keep their identity on the wire.
-func TestReplyErr(t *testing.T) {
+// TestRefusals checks that the refusals a client acts on keep their identity and their text
+// on the wire: the server's error goes out as the payload of an error reply, and the client
+// reads it back from the error its session receives, through receiveReply as request does.
+func TestRefusals(t *testing.T) {
 	t.Parallel()
-	for _, sentinel := range []error{ErrNotOnline, ErrOrgOnly, ErrNotMember} {
-		reply := errorReply(errors.Wrap(sentinel, "context"))
-		require.ErrorIs(t, reply.err(), sentinel)
+	overTheWire := func(err error) error {
+		msg := &view.Message{Status: view.ERROR, Payload: session.ErrorPayload(refuse(err))}
+		_, got := receiveReply(failingReceiver{session.RejectionError(msg)}, time.Second)
+		return got
 	}
-	require.EqualError(t, errorReply(errors.New("boom")).err(), "boom")
-	require.NoError(t, errorReply(nil).err())
+	for _, sentinel := range []error{ErrNotOnline, ErrOrgOnly, ErrNotMember} {
+		got := overTheWire(errors.Wrap(sentinel, "context"))
+		require.ErrorIs(t, got, sentinel)
+		require.EqualError(t, got, sentinel.Error())
+	}
+	got := overTheWire(errors.New("nothing to send"))
+	require.EqualError(t, got, "failed receiving reply: received error from remote [nothing to send]")
+	for _, sentinel := range []error{ErrNotOnline, ErrOrgOnly, ErrNotMember} {
+		require.NotErrorIs(t, got, sentinel)
+	}
 }
+
+// failingReceiver is a session whose receive fails with err.
+type failingReceiver struct{ err error }
+
+func (f failingReceiver) ReceiveWithTimeout(any, time.Duration) error { return f.err }
 
 // TestCheckText checks what a direct message may contain, the same as a post.
 func TestCheckText(t *testing.T) {
