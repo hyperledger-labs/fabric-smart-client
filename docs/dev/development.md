@@ -104,11 +104,11 @@ differently from Docker and the peer configuration names the Fabric images.
 Install Chaguar configuration tools and Docker images:
 
 ```bash
-make install-fabricx-tools pull-images-fabricx
+make install-chaguar-tools pull-images-chaguar
 ```
 
 Chaguar ships a `configtxgen` and a `cryptogen` of its own, so the tools are
-installed into a `fabric-x` subdirectory of `FAB_BINS` rather than next to
+installed into a `chaguar` subdirectory of `FAB_BINS` rather than next to
 fabric's binaries of the same name. Both toolchains can be installed at the same
 time, and neither install target disturbs the other.
 
@@ -138,8 +138,8 @@ export FAB_BINS=$FSC_PATH/../fabric/bin
 ```
 
 One variable covers both platforms: `fabric-*` suites read `$FAB_BINS`, and
-`fabricx-*` suites read `$FAB_BINS/fabric-x`, which is where
-`make install-fabricx-tools` puts its tools.
+`fabricx-*` suites read `$FAB_BINS/chaguar`, which is where
+`make install-chaguar-tools` puts its tools.
 
 > [!NOTE]
 > Do _not_ store the Fabric binaries inside your fabric-smart-client
@@ -374,22 +374,22 @@ that `FAB_BINS` points to the directory created by `make install-fabric-bins`:
 ```bash
 echo $FAB_BINS
 ls $FAB_BINS            # fabric binaries
-ls $FAB_BINS/fabric-x   # Chaguar tools
+ls $FAB_BINS/chaguar    # Chaguar tools
 ```
 
 ### Fabric suites failing in `configtxgen`
 
 Every `fabric-*` suite fails while generating artifacts when the `configtxgen`
 and `cryptogen` in `$FAB_BINS` are the Chaguar ones rather than fabric's. This
-happens when an older checkout's `make install-fabricx-tools` installed them
-directly into `$FAB_BINS` instead of `$FAB_BINS/fabric-x`.
+happens when the `make install-fabricx-tools` of an older checkout installed
+them directly into `$FAB_BINS` instead of a subdirectory.
 `make install-fabric-bins` will not repair it, because it skips the download
 whenever `bin/peer version` already matches `FABRIC_VERSION`. Remove the
 directory and re-install once:
 
 ```bash
 rm -rf $(dirname $FAB_BINS)
-make install-fabric-bins install-fabricx-tools
+make install-fabric-bins install-chaguar-tools
 ```
 
 ### Missing chaincode image

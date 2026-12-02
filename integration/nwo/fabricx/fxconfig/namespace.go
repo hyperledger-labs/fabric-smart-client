@@ -20,12 +20,12 @@ const (
 	FabricBinsPathEnvKey = "FAB_BINS"
 	fxconfigCMD          = "fxconfig"
 
-	// BinSubdir is the subdirectory of $FAB_BINS holding the fabric-x tools.
+	// BinSubdir is the subdirectory of $FAB_BINS holding the Chaguar tools.
 	// They are kept apart from the fabric ones because the two toolchains ship
 	// binaries of the same name (configtxgen), and a shared directory means
-	// whichever was installed last wins. Keep in sync with FABRIC_X_BINS in the
+	// whichever was installed last wins. Keep in sync with CHAGUAR_BINS in the
 	// Makefile.
-	BinSubdir = "fabric-x"
+	BinSubdir = "chaguar"
 )
 
 type OrdererConfig struct {
@@ -182,7 +182,7 @@ func pathExists(path string) bool {
 // Example:
 //
 //	export FAB_BINS=/tmp/fabric/bin/
-//	findCmdAtEnv("fxconfig") will return "/tmp/fabric/bin/fabric-x/fxconfig" if exists
+//	findCmdAtEnv("fxconfig") will return "/tmp/fabric/bin/chaguar/fxconfig" if exists
 func findCmdAtEnv(cmd string) string {
 	cmdPath := path.Join(os.Getenv(FabricBinsPathEnvKey), BinSubdir, cmd)
 	if !pathExists(cmdPath) {

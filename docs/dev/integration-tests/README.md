@@ -62,7 +62,7 @@ Run one target at a time: concurrent targets share ports, containers and `out/`,
 and fail (see [One target at a time](../development.md#one-target-at-a-time)). A
 target's platform prefix decides which toolchain it needs: `fabric-*` targets
 need `make install-fabric-bins` (binaries in `$FAB_BINS`), `fabricx-*` targets
-need `make install-fabricx-tools` (tools in `$FAB_BINS/fabric-x`, kept apart
+need `make install-chaguar-tools` (tools in `$FAB_BINS/chaguar`, kept apart
 because both toolchains ship a `configtxgen`). Installing both is safe, and
 `fsc-*` targets need neither. An `examples-*` target needs the toolchain of the
 network its demo runs on, which the `Makefile` names in

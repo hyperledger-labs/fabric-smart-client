@@ -16,7 +16,7 @@ import (
 
 func TestFindCmdAtEnv(t *testing.T) { //nolint:paralleltest // t.Setenv
 	bins := t.TempDir()
-	subdir := filepath.Join(bins, "fabric-x")
+	subdir := filepath.Join(bins, "chaguar")
 	require.NoError(t, os.Mkdir(subdir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(bins, "configtxgen"), nil, 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(subdir, "configtxgen"), nil, 0o600))
@@ -28,7 +28,7 @@ func TestFindCmdAtEnv(t *testing.T) { //nolint:paralleltest // t.Setenv
 	require.Equal(t, filepath.Join(bins, "configtxgen"), fabric.findCmdAtEnv(configtxgenCMD))
 
 	// With a subdirectory, its binaries win over the same names in $FAB_BINS...
-	fabricx := &Network{BinSubdir: "fabric-x"}
+	fabricx := &Network{BinSubdir: "chaguar"}
 	require.Equal(t, filepath.Join(subdir, "configtxgen"), fabricx.findCmdAtEnv(configtxgenCMD))
 
 	// ...and $FAB_BINS is not searched as a fallback, so a binary that only the
