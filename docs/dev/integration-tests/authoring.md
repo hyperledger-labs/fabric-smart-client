@@ -365,39 +365,33 @@ them from a topology in two ways:
 - **A topology written in Go,** as the suites and the examples define them: the
   topology is made of Go values, and of the SDK and view types the nodes
   register, so no shared binary can read it. The example builds a small `main`
-  around `network.NewCmd` (`integration/nwo/cmd/commands/network`) instead:
+  around `network.NewCmd` (`integration/nwo/cmd/commands/network`) instead, as
+  [`examples/chat/cmd/network`](../../../examples/chat/cmd/network/main.go)
+  does:
 
   ```go
-  package main
-
-  import (
-  	"os"
-
-  	"github.com/hyperledger-labs/fabric-smart-client/examples/chat"
-  	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/network"
-  	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-  )
-
-  func main() {
-  	if network.NewCmd(chat.Topology(fsc.WebSocket)...).Execute() != nil {
-  		os.Exit(1)
-  	}
-  }
+  network.NewCmd(chat.Topology(fsc.WebSocket)...).Execute()
   ```
 
-  This is `examples/chat/cmd/network`; run it from its module, for example
+  Run it from its module, for example
   `go run ./chat/cmd/network generate -p /tmp/chat-net` from `examples/`.
+
+Every node of the topology needs `SetExecutable` with the import path of the
+example's own node `main`, as the chat topology does. For a node without one,
+nwo writes a `main` to `out/cmd/<node>` in the current directory instead, and
+there is no binary of the example to run by hand.
 
 `network.NewCmd` returns a cobra command with three subcommands:
 
-| Subcommand        | Effect                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate -p <d>` | writes the network to `<d>` and starts nothing                                                                                        |
-| `start -p <d>`    | loads the network from `<d>`, or generates it if `<d>` does not exist, and runs every node in the one process until it is interrupted |
-| `clean -p <d>`    | deletes `<d>`, and a `cmd` directory in the current directory                                                                         |
+| Subcommand        | Effect                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate -p <d>` | writes the network to `<d>` and starts nothing                                                                                           |
+| `start -p <d>`    | loads the network from `<d>`, or generates it if `<d>` does not exist, builds each node and runs it as a child process until interrupted |
+| `clean -p <d>`    | deletes `<d>`                                                                                                                            |
 
-With several topologies, `network.NewCmdWithMultipleTopologies` takes them by
-name and `-t <name>` selects one. The ports start at 20000.
+Always pass `-p`: without it, nwo writes to a new temporary directory. The ports
+start at 20000 and the command has no flag to change them, so only one such
+network runs on a host at a time.
 
 Each node gets a directory `<d>/fsc/nodes/<node>.0` with its `core.yaml` and
 `client-config.yaml`; the crypto material is under `<d>/fsc/crypto`. A node
@@ -405,7 +399,8 @@ binary built from the example's own `main` runs with that directory as its
 configuration:
 
 ```bash
-FSCNODE_CFG_PATH=/tmp/chat-net/fsc/nodes/server.0 ./chat-server node start
+go build -o /tmp/chat-net/chat-server ./chat/cmd/server
+FSCNODE_CFG_PATH=/tmp/chat-net/fsc/nodes/server.0 /tmp/chat-net/chat-server node start
 ```
 
 The [chat example's README](../../../examples/chat/README.md) walks through the
