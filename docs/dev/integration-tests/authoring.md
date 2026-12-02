@@ -353,6 +353,64 @@ org1 and org2 answer org3's `CheatingLogView` without naming it.
 [Protocol names](../../platform/view/programming-model.md#protocol-names)
 explains how sessions carry the name.
 
+## Generating a network to run nodes by hand
+
+An example that people run in their own terminals needs the configuration and
+crypto material of its network, without nwo starting the nodes. nwo writes
+them from a topology in two ways:
+
+- **A topology in a YAML file:** `fsccli artifactsgen gen -t <topology.yaml>
+  -o <dir>` (see the
+  [FSC CLI reference](../../reference/fsc-cli.md#artifactsgen)).
+- **A topology written in Go,** as the suites and the examples define them: the
+  topology is made of Go values, and of the SDK and view types the nodes
+  register, so no shared binary can read it. The example builds a small `main`
+  around `network.NewCmd` (`integration/nwo/cmd/commands/network`) instead:
+
+  ```go
+  package main
+
+  import (
+  	"os"
+
+  	"github.com/hyperledger-labs/fabric-smart-client/examples/chat"
+  	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/network"
+  	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+  )
+
+  func main() {
+  	if network.NewCmd(chat.Topology(fsc.WebSocket)...).Execute() != nil {
+  		os.Exit(1)
+  	}
+  }
+  ```
+
+  This is `examples/chat/cmd/network`; run it from its module, for example
+  `go run ./chat/cmd/network generate -p /tmp/chat-net` from `examples/`.
+
+`network.NewCmd` returns a cobra command with three subcommands:
+
+| Subcommand        | Effect                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate -p <d>` | writes the network to `<d>` and starts nothing                                                                                        |
+| `start -p <d>`    | loads the network from `<d>`, or generates it if `<d>` does not exist, and runs every node in the one process until it is interrupted |
+| `clean -p <d>`    | deletes `<d>`, and a `cmd` directory in the current directory                                                                         |
+
+With several topologies, `network.NewCmdWithMultipleTopologies` takes them by
+name and `-t <name>` selects one. The ports start at 20000.
+
+Each node gets a directory `<d>/fsc/nodes/<node>.0` with its `core.yaml` and
+`client-config.yaml`; the crypto material is under `<d>/fsc/crypto`. A node
+binary built from the example's own `main` runs with that directory as its
+configuration:
+
+```bash
+FSCNODE_CFG_PATH=/tmp/chat-net/fsc/nodes/server.0 ./chat-server node start
+```
+
+The [chat example's README](../../../examples/chat/README.md) walks through the
+whole flow, with a server and two clients in separate terminals.
+
 ## Test utilities
 
 - `integration.Infrastructure` — network lifecycle management.

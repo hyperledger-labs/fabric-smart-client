@@ -29,6 +29,10 @@ checked-out tree, not a published version.
    without a ledger. CI reads the network from there. A demo that runs on two
    networks has one target per network, split by label, like
    `examples-assettransfer` and `examples-assettransfer-fabricx`.
+1. For a demo that people run by hand, add a `cmd/network` that generates its
+   network, as
+   [Generating a network to run nodes by hand](../docs/dev/integration-tests/authoring.md#generating-a-network-to-run-nodes-by-hand)
+   describes.
 1. List it below.
 
 ## Demos
