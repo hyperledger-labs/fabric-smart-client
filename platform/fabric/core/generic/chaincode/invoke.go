@@ -208,14 +208,19 @@ func (i *Invoke) doSubmit() (string, []byte, error) {
 // returns early, with an error wrapping the context's error, when the invocation's
 // context ends first.
 func (i *Invoke) waitToRetry() error {
-	ctx := i.Ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if err := utils.Sleep(ctx, i.RetrySleep); err != nil {
+	if err := utils.Sleep(i.invocationContext(), i.RetrySleep); err != nil {
 		return errors.Wrap(err, "stopped retrying chaincode invocation")
 	}
 	return nil
+}
+
+// invocationContext returns the context set with WithContext, or
+// context.Background if none was set.
+func (i *Invoke) invocationContext() context.Context {
+	if i.Ctx == nil {
+		return context.Background()
+	}
+	return i.Ctx
 }
 
 func (i *Invoke) WithContext(ctx context.Context) driver.ChaincodeInvocation {
@@ -338,7 +343,7 @@ func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalRespon
 		if query {
 			discovery.WithForQuery()
 		}
-		peers, err := discovery.Call()
+		peers, err := discovery.discover(i.invocationContext())
 		if err != nil {
 			return "", nil, nil, nil, err
 		}
@@ -472,11 +477,7 @@ func (i *Invoke) collectResponses(endorserClients []pb.EndorserClient, signedPro
 		wg.Add(1)
 		go func(endorser pb.EndorserClient) {
 			defer wg.Done()
-			ctx := i.Ctx
-			if ctx == nil {
-				ctx = context.Background()
-			}
-			proposalResp, err := endorser.ProcessProposal(ctx, signedProposal)
+			proposalResp, err := endorser.ProcessProposal(i.invocationContext(), signedProposal)
 			if err != nil {
 				errorCh <- err
 				return
@@ -552,10 +553,7 @@ func (*Invoke) toBytes(arg any) ([]byte, error) {
 }
 
 func (i *Invoke) broadcast(txID string, env *common.Envelope) error {
-	ctx := i.Ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ctx := i.invocationContext()
 	if err := i.Chaincode.Broadcaster.Broadcast(ctx, env); err != nil {
 		return err
 	}

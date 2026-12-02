@@ -482,3 +482,18 @@ func TestNewTransactionFromBytes_ConsultsOnlyConfiguredChannels(t *testing.T) {
 		})
 	}
 }
+
+// TestNewTransactionFromBytes_UsesTheViewContext checks that the transaction
+// manager decodes a received transaction under the view's context.
+func TestNewTransactionFromBytes_UsesTheViewContext(t *testing.T) {
+	t.Parallel()
+	type key struct{}
+	f := newReceiveFixture(t, []byte("bob"))
+	f.ctx.ContextReturns(context.WithValue(t.Context(), key{}, "view"))
+
+	_, _, err := NewTransactionFromBytes(f.ctx, legacyRaw)
+	require.NoError(t, err)
+	require.Equal(t, 1, f.tm.NewTransactionFromBytesCallCount())
+	ctx, _, _ := f.tm.NewTransactionFromBytesArgsForCall(0)
+	require.Equal(t, "view", ctx.Value(key{}))
+}

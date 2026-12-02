@@ -942,3 +942,39 @@ func TestInvoke_RetryWaitHonorsContext(t *testing.T) {
 		})
 	}
 }
+
+// TestInvoke_DiscoveryFollowsTheInvocationContext checks that discovery, which an
+// invocation without explicit endorsers runs first, is sent under the context set
+// with WithContext, bounded by the channel's discovery timeout.
+func TestInvoke_DiscoveryFollowsTheInvocationContext(t *testing.T) {
+	t.Parallel()
+
+	type key struct{}
+	calls := map[string]func(*chaincode.Invoke) error{
+		"Endorse": func(inv *chaincode.Invoke) error { _, err := inv.Endorse(); return err },
+		"Query":   func(inv *chaincode.Invoke) error { _, err := inv.Query(); return err },
+		"Submit":  func(inv *chaincode.Invoke) error { _, _, err := inv.Submit(); return err },
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fix := setupInvokeTest(t)
+			dc := &mock.DiscoveryClient{}
+			dc.SendReturns(nil, errors.New("discovery unavailable"))
+			pc, err := fix.Services.NewPeerClient(fscGrpc.ConnectionConfig{})
+			require.NoError(t, err)
+			pc.(*mock.PeerClient).DiscoveryClientReturns(dc, nil)
+
+			inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
+			inv.WithSignerIdentity(view.Identity("user1"))
+			inv.WithContext(context.WithValue(t.Context(), key{}, "invocation"))
+
+			require.ErrorContains(t, call(inv), "discovery unavailable")
+			require.Equal(t, 1, dc.SendCallCount())
+			ctx, _, _ := dc.SendArgsForCall(0)
+			require.Equal(t, "invocation", ctx.Value(key{}))
+			_, ok := ctx.Deadline()
+			require.True(t, ok, "the discovery timeout bounds the query")
+		})
+	}
+}
