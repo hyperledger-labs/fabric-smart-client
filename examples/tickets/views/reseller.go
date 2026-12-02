@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hyperledger/fabric-x-common/api/committerpb"
+	"github.com/Chaguar/common/api/committerpb"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/states"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"

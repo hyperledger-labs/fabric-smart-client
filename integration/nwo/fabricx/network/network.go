@@ -234,6 +234,7 @@ func createNSCommon(n *Network, chaincode *topology.ChannelChaincode) fxconfig.N
 	gomega.Expect(committerNode).NotTo(gomega.BeNil())
 
 	notificationsEndpoint := fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committerNode, fabric_network.ListenPort))
+	queryEndpoint := fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committerNode, QueryServicePortName))
 
 	var tlsConfig fxconfig.TLSConfig
 	if n.TLSEnabled {
@@ -258,6 +259,9 @@ func createNSCommon(n *Network, chaincode *topology.ChannelChaincode) fxconfig.N
 		},
 		NotificationsConfig: fxconfig.NotificationsConfig{
 			Address: notificationsEndpoint,
+		},
+		QueryConfig: fxconfig.QueryConfig{
+			Address: queryEndpoint,
 		},
 		TLSConfig: tlsConfig,
 		Policy:    chaincode.Chaincode.SignaturePolicy,

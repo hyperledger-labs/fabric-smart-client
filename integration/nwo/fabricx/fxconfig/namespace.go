@@ -65,7 +65,10 @@ type NamespaceCommon struct {
 	MSPConfig           MSPConfig
 	OrdererConfig       OrdererConfig
 	NotificationsConfig NotificationsConfig
-	TLSConfig           TLSConfig
+	// QueryConfig is the query service fxconfig reads the channel config
+	// version from.
+	QueryConfig QueryConfig
+	TLSConfig   TLSConfig
 }
 
 type CreateNamespace struct {
@@ -90,6 +93,7 @@ func (n *NamespaceCommon) Env() []string {
 		"FXCONFIG_ORDERER_CHANNEL=" + n.Channel,
 		"FXCONFIG_ORDERER_ADDRESS=" + n.OrdererConfig.Address,
 		"FXCONFIG_NOTIFICATIONS_ADDRESS=" + n.NotificationsConfig.Address,
+		"FXCONFIG_QUERIES_ADDRESS=" + n.QueryConfig.Address,
 	}
 
 	// TLS

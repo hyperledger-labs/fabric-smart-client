@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Chaguar/common/api/applicationpb"
+	"github.com/Chaguar/common/api/committerpb"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-x-common/api/applicationpb"
-	"github.com/hyperledger/fabric-x-common/api/committerpb"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -31,7 +31,7 @@ import (
 )
 
 // To re-generate the mock/ run "go generate" directive
-//go:generate counterfeiter -o mock/query_service_client.go github.com/hyperledger/fabric-x-common/api/committerpb.QueryServiceClient
+//go:generate counterfeiter -o mock/query_service_client.go github.com/Chaguar/common/api/committerpb.QueryServiceClient
 
 func setupTest(tb testing.TB) (*queryservice.RemoteQueryService, *mock.FakeQueryServiceClient) {
 	tb.Helper()

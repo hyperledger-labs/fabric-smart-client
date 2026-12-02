@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	xprotoutil "github.com/Chaguar/common/protoutil"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	xprotoutil "github.com/hyperledger/fabric-x-common/protoutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
