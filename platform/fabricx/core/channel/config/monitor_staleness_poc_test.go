@@ -73,7 +73,7 @@ func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
 	envelopeB := configEnvelopeWithSequence(t, 2)
 
 	callCount := 0
-	queryService.GetConfigTransactionCalls(func() (*queryservice.ConfigTransactionInfo, error) {
+	queryService.GetConfigTransactionCalls(func(context.Context) (*queryservice.ConfigTransactionInfo, error) {
 		callCount++
 		if callCount == 1 {
 			// Legitimate initial config, version 1, sequence 1.

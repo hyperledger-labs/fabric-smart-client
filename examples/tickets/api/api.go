@@ -10,6 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -90,8 +91,8 @@ type Seat struct {
 	Reseller string `json:"reseller,omitempty"`
 }
 
-func (h *handlers) event(id string, withSeating bool) (*Event, error) {
-	e, seats, err := views.GetEvent(h.sp, id)
+func (h *handlers) event(ctx context.Context, id string, withSeating bool) (*Event, error) {
+	e, seats, err := views.GetEvent(ctx, h.sp, id)
 	if err != nil {
 		return nil, err
 	}
@@ -109,14 +110,14 @@ func (h *handlers) event(id string, withSeating bool) (*Event, error) {
 	return out, nil
 }
 
-func (h *handlers) events() ([]*Event, error) {
-	list, err := views.ListEvents(h.sp)
+func (h *handlers) events(ctx context.Context) ([]*Event, error) {
+	list, err := views.ListEvents(ctx, h.sp)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]*Event, 0, len(list))
 	for _, e := range list {
-		ev, err := h.event(e.ID, false)
+		ev, err := h.event(ctx, e.ID, false)
 		if err != nil {
 			return nil, err
 		}
@@ -125,13 +126,13 @@ func (h *handlers) events() ([]*Event, error) {
 	return out, nil
 }
 
-func (h *handlers) list(w http.ResponseWriter, _ *http.Request) {
-	out, err := h.events()
+func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
+	out, err := h.events(r.Context())
 	reply(w, http.StatusOK, out, err)
 }
 
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
-	out, err := h.event(r.PathValue("id"), true)
+	out, err := h.event(r.Context(), r.PathValue("id"), true)
 	reply(w, http.StatusOK, out, err)
 }
 

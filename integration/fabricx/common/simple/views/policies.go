@@ -35,7 +35,7 @@ func (*NamespacePoliciesView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 
-	policies, err := qs.GetNamespacePolicies()
+	policies, err := qs.GetNamespacePolicies(viewCtx.Context())
 	if err != nil {
 		return nil, err
 	}

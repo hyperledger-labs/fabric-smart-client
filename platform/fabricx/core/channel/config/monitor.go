@@ -28,7 +28,7 @@ var logger = logging.MustGetLogger()
 //go:generate counterfeiter -o mock/query_service.go -fake-name QueryService . QueryService
 type QueryService interface {
 	// GetConfigTransaction retrieves the latest configuration transaction for the channel
-	GetConfigTransaction() (*queryservice.ConfigTransactionInfo, error)
+	GetConfigTransaction(ctx context.Context) (*queryservice.ConfigTransactionInfo, error)
 }
 
 // MembershipService defines the interface for updating channel membership
@@ -172,8 +172,9 @@ func (s *ChannelConfigMonitor) monitorLoop() {
 	logger.Debugf("Monitor loop started for [%s:%s], poll interval: %v",
 		s.network, s.channel, s.config.PollInterval)
 
-	// Perform initial check immediately
-	if err := s.checkAndUpdate(); err != nil {
+	// Perform initial check immediately. A check that fails because Stop cancelled it is not
+	// an error.
+	if err := s.checkAndUpdate(); err != nil && s.ctx.Err() == nil {
 		logger.Errorf("Initial config check failed for [%s:%s]: %v", s.network, s.channel, err)
 	}
 
@@ -183,7 +184,7 @@ func (s *ChannelConfigMonitor) monitorLoop() {
 			logger.Debugf("Monitor loop stopping for [%s:%s]: context cancelled", s.network, s.channel)
 			return
 		case <-ticker.C:
-			if err := s.checkAndUpdate(); err != nil {
+			if err := s.checkAndUpdate(); err != nil && s.ctx.Err() == nil {
 				logger.Errorf("Config check failed for [%s:%s]: %v", s.network, s.channel, err)
 			}
 		}
@@ -197,7 +198,7 @@ func (s *ChannelConfigMonitor) checkAndUpdate() error {
 	// Wrap the operation with retry logic
 	return s.retryWithBackoff(func() error {
 		// Query for the latest configuration transaction
-		configInfo, err := s.queryService.GetConfigTransaction()
+		configInfo, err := s.queryService.GetConfigTransaction(s.ctx)
 		if err != nil {
 			return errors.Wrap(err, "failed to get config transaction")
 		}
@@ -313,8 +314,8 @@ func (s *ChannelConfigMonitor) retryWithBackoff(operation func() error) error {
 
 		lastErr = err
 
-		// If this was the last attempt, return the error
-		if attempt == s.config.MaxRetries {
+		// If this was the last attempt, or Stop cancelled it, return the error
+		if attempt == s.config.MaxRetries || s.ctx.Err() != nil {
 			break
 		}
 

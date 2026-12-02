@@ -102,7 +102,10 @@ func newMockQueryService() *mockQueryService {
 	}
 }
 
-func (m *mockQueryService) GetState(ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error) {
+func (m *mockQueryService) GetState(ctx context.Context, ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if m.getStateErr != nil {
 		return nil, m.getStateErr
 	}
@@ -119,7 +122,7 @@ func (m *mockQueryService) lastQuery() map[driver.Namespace][]driver.PKey {
 	return m.lastGetStates
 }
 
-func (m *mockQueryService) GetStates(keys map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
+func (m *mockQueryService) GetStates(_ context.Context, keys map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
 	m.getStatesCount.Add(1)
 	m.queryMu.Lock()
 	m.lastGetStates = keys
@@ -139,14 +142,17 @@ func (m *mockQueryService) GetStates(keys map[driver.Namespace][]driver.PKey) (m
 	return result, nil
 }
 
-func (m *mockQueryService) GetTransactionStatus(txID string) (int32, error) {
+func (m *mockQueryService) GetTransactionStatus(_ context.Context, txID string) (int32, error) {
 	if status, ok := m.txStatuses[txID]; ok {
 		return status, nil
 	}
 	return 0, nil
 }
 
-func (m *mockQueryService) GetTransactionStatuses(txIDs []string) (map[string]int32, error) {
+func (m *mockQueryService) GetTransactionStatuses(ctx context.Context, txIDs []string) (map[string]int32, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if m.txStatusesErr != nil {
 		return nil, m.txStatusesErr
 	}
@@ -159,11 +165,11 @@ func (m *mockQueryService) GetTransactionStatuses(txIDs []string) (map[string]in
 	return out, nil
 }
 
-func (*mockQueryService) GetConfigTransaction() (*queryservice.ConfigTransactionInfo, error) {
+func (*mockQueryService) GetConfigTransaction(context.Context) (*queryservice.ConfigTransactionInfo, error) {
 	return nil, nil
 }
 
-func (*mockQueryService) GetNamespacePolicies() (*applicationpb.NamespacePolicies, error) {
+func (*mockQueryService) GetNamespacePolicies(context.Context) (*applicationpb.NamespacePolicies, error) {
 	return nil, nil
 }
 
@@ -237,6 +243,26 @@ func TestVaultX_QueryExecutor(t *testing.T) {
 	require.ErrorContains(t, err, "failed to get state for namespace=ns1, key=key1")
 	_, _, err = qe.GetStateMetadata(ctx, "ns1", "key1")
 	require.ErrorContains(t, err, "failed to get state metadata for namespace=ns1, key=key1")
+}
+
+// TestVaultX_ReadsFollowTheCallersContext checks that the query executor and Statuses pass
+// their context to the query service, so a cancelled view stops its reads.
+func TestVaultX_ReadsFollowTheCallersContext(t *testing.T) {
+	t.Parallel()
+	qs := newMockQueryService()
+	qs.setState("ns1", "key1", []byte("value1"), 1)
+	v := vault.NewVault(qs, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	qe, err := v.NewQueryExecutor(ctx)
+	require.NoError(t, err)
+	_, err = qe.GetState(ctx, "ns1", "key1")
+	require.ErrorIs(t, err, context.Canceled)
+	_, _, err = qe.GetStateMetadata(ctx, "ns1", "key1")
+	require.ErrorIs(t, err, context.Canceled)
+	_, err = v.Statuses(ctx, "tx1")
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 func TestVaultX_NewRWSet(t *testing.T) {

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 
@@ -41,13 +42,13 @@ func (q *QueryView) Call(viewCtx view.Context) (any, error) {
 	keys := q.params.SomeIDs
 
 	// single shot
-	objs1, err := getObjectsViaSingleGet(qs, ns, keys...)
+	objs1, err := getObjectsViaSingleGet(viewCtx.Context(), qs, ns, keys...)
 	if err != nil {
 		return nil, err
 	}
 
 	// multiget
-	objs2, err := getObjectsViaMultiGet(qs, ns, keys...)
+	objs2, err := getObjectsViaMultiGet(viewCtx.Context(), qs, ns, keys...)
 	if err != nil {
 		return nil, err
 	}
@@ -60,11 +61,11 @@ func (q *QueryView) Call(viewCtx view.Context) (any, error) {
 	return objs1, nil
 }
 
-func getObjectsViaSingleGet(qs queryservice.QueryService, ns driver.Namespace, keys ...driver.PKey) ([]*SomeObject, error) {
+func getObjectsViaSingleGet(ctx context.Context, qs queryservice.QueryService, ns driver.Namespace, keys ...driver.PKey) ([]*SomeObject, error) {
 	objs := make([]*SomeObject, 0, len(keys))
 
 	for _, id := range keys {
-		val, err := qs.GetState(ns, id)
+		val, err := qs.GetState(ctx, ns, id)
 		if err != nil {
 			return nil, err
 		}
@@ -86,13 +87,13 @@ func getObjectsViaSingleGet(qs queryservice.QueryService, ns driver.Namespace, k
 	return objs, nil
 }
 
-func getObjectsViaMultiGet(qs queryservice.QueryService, ns driver.Namespace, keys ...driver.PKey) ([]*SomeObject, error) {
+func getObjectsViaMultiGet(ctx context.Context, qs queryservice.QueryService, ns driver.Namespace, keys ...driver.PKey) ([]*SomeObject, error) {
 	objs := make([]*SomeObject, len(keys))
 
 	input := make(map[driver.Namespace][]driver.PKey)
 	input[ns] = keys
 
-	output, err := qs.GetStates(input)
+	output, err := qs.GetStates(ctx, input)
 	if err != nil {
 		return nil, err
 	}

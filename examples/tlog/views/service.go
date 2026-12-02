@@ -9,6 +9,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"math"
 	"reflect"
 	"strconv"
@@ -50,12 +51,13 @@ type LogService struct {
 	peers     []view.Identity
 }
 
-// Sync appends the entries committed on the ledger since the last Sync.
-func (s *LogService) Sync(qs queryservice.QueryService) error {
+// Sync appends the entries committed on the ledger since the last Sync,
+// reading them under ctx.
+func (s *LogService) Sync(ctx context.Context, qs queryservice.QueryService) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	size, _, err := readSize(qs)
+	size, _, err := readSize(ctx, qs)
 	if err != nil {
 		return err
 	}
@@ -71,7 +73,7 @@ func (s *LogService) Sync(qs queryservice.QueryService) error {
 	for i := next.Size(); i < size; i++ {
 		keys = append(keys, EntryKey(i))
 	}
-	values, err := qs.GetStates(map[driver.Namespace][]driver.PKey{Namespace: keys})
+	values, err := qs.GetStates(ctx, map[driver.Namespace][]driver.PKey{Namespace: keys})
 	if err != nil {
 		return errors.Wrap(err, "failed reading the log entries")
 	}
@@ -121,7 +123,7 @@ func (s *LogService) checkpointAt(viewCtx view.Context) (cp []byte, tree *transl
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if err := s.Sync(qs); err != nil {
+	if err := s.Sync(viewCtx.Context(), qs); err != nil {
 		return nil, nil, nil, err
 	}
 	t := s.Tree()
@@ -215,8 +217,8 @@ func (s *LogService) keys() (note.Signer, []note.Verifier, []view.Identity, erro
 
 // readSize returns the committed log size, 0 if nothing is logged yet, and
 // the version of size, nil if nothing is logged yet.
-func readSize(qs queryservice.QueryService) (uint64, driver.RawVersion, error) {
-	v, err := qs.GetState(Namespace, SizeKey)
+func readSize(ctx context.Context, qs queryservice.QueryService) (uint64, driver.RawVersion, error) {
+	v, err := qs.GetState(ctx, Namespace, SizeKey)
 	if err != nil {
 		return 0, nil, errors.Wrap(err, "failed reading the log size")
 	}

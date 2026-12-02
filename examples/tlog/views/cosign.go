@@ -87,7 +87,7 @@ func (*CosignResponderView) Call(viewCtx view.Context) (any, error) {
 	var decision string
 	deadline := time.Now().Add(catchUpTimeout)
 	for {
-		if err := ls.Sync(qs); err != nil {
+		if err := ls.Sync(viewCtx.Context(), qs); err != nil {
 			return nil, err
 		}
 		decision, err = cosignDecision(ls.Tree(), req.Size, req.Root)

@@ -71,7 +71,7 @@ func (*ApproveView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 
-	val, err := qs.GetState("simple", objKey)
+	val, err := qs.GetState(viewCtx.Context(), "simple", objKey)
 	if err != nil {
 		return nil, err
 	}

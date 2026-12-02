@@ -56,7 +56,8 @@ type RemoteQueryService struct {
 //
 // The outcome of each query is reported to the tracker newConn returns for the endpoint that
 // served it: connected when the query service answers, including with an error, and
-// reconnecting when it is unavailable. A query that times out does not change the state.
+// reconnecting when it is unavailable. A query that times out or whose context is cancelled
+// does not change the state.
 // newConn is called when an endpoint answers and it is not the one currently tracked, so a
 // series exists only once its endpoint has been reached, and a query service that is unused
 // or never reached reports nothing. When a different endpoint answers, as after a failover,
@@ -80,8 +81,8 @@ func (s *RemoteQueryService) report(endpoint string, err error) {
 		if endpoint == s.connEndpoint {
 			s.conn.Set(connstate.Reconnecting) // no-op until the first answer
 		}
-	case codes.DeadlineExceeded:
-		// A slow answer says nothing about the connection.
+	case codes.DeadlineExceeded, codes.Canceled:
+		// A slow answer or a caller that gave up says nothing about the connection.
 	default:
 		if s.conn == nil || endpoint != s.connEndpoint {
 			s.conn.Set(connstate.Disconnected) // nil-safe
@@ -94,7 +95,7 @@ func (s *RemoteQueryService) report(endpoint string, err error) {
 	}
 }
 
-func (s *RemoteQueryService) GetState(ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error) {
+func (s *RemoteQueryService) GetState(ctx context.Context, ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error) {
 	if len(ns) == 0 || len(key) == 0 {
 		return nil, ErrInvalidQueryInput
 	}
@@ -104,7 +105,7 @@ func (s *RemoteQueryService) GetState(ns driver.Namespace, key driver.PKey) (*dr
 	}
 
 	logger.Debugf("QS GetState %v %v", ns, key)
-	res, err := s.GetStates(m)
+	res, err := s.GetStates(ctx, m)
 	if err != nil {
 		return nil, errors.Wrap(err, "get states")
 	}
@@ -123,13 +124,13 @@ func (s *RemoteQueryService) GetState(ns driver.Namespace, key driver.PKey) (*dr
 	return &r, nil
 }
 
-func (s *RemoteQueryService) GetStates(m map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
-	return s.query(m)
+func (s *RemoteQueryService) GetStates(ctx context.Context, m map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
+	return s.query(ctx, m)
 }
 
-func (s *RemoteQueryService) GetTransactionStatus(txID string) (int32, error) {
+func (s *RemoteQueryService) GetTransactionStatus(ctx context.Context, txID string) (int32, error) {
 	now := time.Now()
-	res, err := call(s, func(ctx context.Context, c committerpb.QueryServiceClient) (*committerpb.TxStatusResponse, error) {
+	res, err := call(ctx, s, func(ctx context.Context, c committerpb.QueryServiceClient) (*committerpb.TxStatusResponse, error) {
 		return c.GetTransactionStatus(ctx, &committerpb.TxStatusQuery{TxIds: []string{txID}})
 	})
 	if err != nil {
@@ -147,7 +148,7 @@ func (s *RemoteQueryService) GetTransactionStatus(txID string) (int32, error) {
 // Unlike GetTransactionStatus, which returns an error for a transaction unknown
 // to the committer, unknown transactions are omitted from the result so callers
 // can treat a missing entry as "not final yet".
-func (s *RemoteQueryService) GetTransactionStatuses(txIDs []string) (map[string]int32, error) {
+func (s *RemoteQueryService) GetTransactionStatuses(ctx context.Context, txIDs []string) (map[string]int32, error) {
 	if len(txIDs) == 0 {
 		return map[string]int32{}, nil
 	}
@@ -163,7 +164,7 @@ func (s *RemoteQueryService) GetTransactionStatuses(txIDs []string) (map[string]
 	}
 
 	now := time.Now()
-	res, err := call(s, func(ctx context.Context, c committerpb.QueryServiceClient) (*committerpb.TxStatusResponse, error) {
+	res, err := call(ctx, s, func(ctx context.Context, c committerpb.QueryServiceClient) (*committerpb.TxStatusResponse, error) {
 		return c.GetTransactionStatus(ctx, &committerpb.TxStatusQuery{TxIds: unique})
 	})
 	if err != nil {
@@ -181,9 +182,9 @@ func (s *RemoteQueryService) GetTransactionStatuses(txIDs []string) (map[string]
 }
 
 // GetConfigTransaction returns the envelope and version of the most recent config transaction
-func (s *RemoteQueryService) GetConfigTransaction() (*ConfigTransactionInfo, error) {
+func (s *RemoteQueryService) GetConfigTransaction(ctx context.Context) (*ConfigTransactionInfo, error) {
 	now := time.Now()
-	res, err := call(s, func(ctx context.Context, c committerpb.QueryServiceClient) (*applicationpb.ConfigTransaction, error) {
+	res, err := call(ctx, s, func(ctx context.Context, c committerpb.QueryServiceClient) (*applicationpb.ConfigTransaction, error) {
 		return c.GetConfigTransaction(ctx, &emptypb.Empty{})
 	})
 	if err != nil {
@@ -205,9 +206,9 @@ func (s *RemoteQueryService) GetConfigTransaction() (*ConfigTransactionInfo, err
 
 // GetNamespacePolicies returns the endorsement policies currently registered
 // for every namespace, together with their version.
-func (s *RemoteQueryService) GetNamespacePolicies() (*applicationpb.NamespacePolicies, error) {
+func (s *RemoteQueryService) GetNamespacePolicies(ctx context.Context) (*applicationpb.NamespacePolicies, error) {
 	now := time.Now()
-	res, err := call(s, func(ctx context.Context, c committerpb.QueryServiceClient) (*applicationpb.NamespacePolicies, error) {
+	res, err := call(ctx, s, func(ctx context.Context, c committerpb.QueryServiceClient) (*applicationpb.NamespacePolicies, error) {
 		return c.GetNamespacePolicies(ctx, &emptypb.Empty{})
 	})
 	if err != nil {
@@ -218,7 +219,7 @@ func (s *RemoteQueryService) GetNamespacePolicies() (*applicationpb.NamespacePol
 	return res, nil
 }
 
-func (s *RemoteQueryService) query(m map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
+func (s *RemoteQueryService) query(ctx context.Context, m map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
 	logger.Debugf("QS GetState: query input %v", m)
 
 	q, err := createQuery(m)
@@ -227,7 +228,7 @@ func (s *RemoteQueryService) query(m map[driver.Namespace][]driver.PKey) (map[dr
 	}
 
 	now := time.Now()
-	res, err := call(s, func(ctx context.Context, c committerpb.QueryServiceClient) (*committerpb.Rows, error) {
+	res, err := call(ctx, s, func(ctx context.Context, c committerpb.QueryServiceClient) (*committerpb.Rows, error) {
 		return c.GetRows(ctx, q)
 	})
 	if err != nil {
@@ -292,9 +293,10 @@ func createResult(res *committerpb.Rows) map[driver.Namespace]map[driver.PKey]dr
 	return result
 }
 
-// call runs rpc on a freshly picked client with its own RequestTimeout. If the endpoint
-// turns out to be unavailable, it runs rpc once more on a client that skips that endpoint.
-func call[T any](s *RemoteQueryService, rpc func(context.Context, committerpb.QueryServiceClient) (T, error)) (T, error) {
+// call runs rpc on a freshly picked client under ctx and its own RequestTimeout. If the
+// endpoint turns out to be unavailable, it runs rpc once more on a client that skips that
+// endpoint.
+func call[T any](ctx context.Context, s *RemoteQueryService, rpc func(context.Context, committerpb.QueryServiceClient) (T, error)) (T, error) {
 	var zero T
 	var err error
 	var endpoint string
@@ -304,8 +306,8 @@ func call[T any](s *RemoteQueryService, rpc func(context.Context, committerpb.Qu
 		if client, endpoint, err = s.newClient(endpoint); err != nil {
 			return zero, err
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), s.config.RequestTimeout) // own deadline per attempt
-		res, rpcErr := rpc(ctx, client)
+		attemptCtx, cancel := context.WithTimeout(ctx, s.config.RequestTimeout) // own deadline per attempt
+		res, rpcErr := rpc(attemptCtx, client)
 		cancel() // not deferred: released before the next attempt
 		s.report(endpoint, rpcErr)
 		if status.Code(rpcErr) != codes.Unavailable {

@@ -94,7 +94,7 @@ func TestLedger_GetTransactionByID(t *testing.T) {
 	require.Equal(t, txID, argTxID.TxId)
 
 	require.Equal(t, 1, fakeQueryService.GetTransactionStatusCallCount())
-	argStatusQueryTxID := fakeQueryService.GetTransactionStatusArgsForCall(0)
+	_, argStatusQueryTxID := fakeQueryService.GetTransactionStatusArgsForCall(0)
 	require.Equal(t, txID, argStatusQueryTxID)
 }
 

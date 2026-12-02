@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/states"
@@ -23,7 +24,7 @@ import (
 
 // readStates returns the committed values of keys; a key that does not exist
 // is missing from the result.
-func readStates(sp services.Provider, keys ...string) (map[string][]byte, error) {
+func readStates(ctx context.Context, sp services.Provider, keys ...string) (map[string][]byte, error) {
 	fns, ch, err := fabric.GetDefaultChannel(sp)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the default channel")
@@ -32,7 +33,7 @@ func readStates(sp services.Provider, keys ...string) (map[string][]byte, error)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the query service")
 	}
-	res, err := qs.GetStates(map[driver.Namespace][]driver.PKey{Namespace: keys})
+	res, err := qs.GetStates(ctx, map[driver.Namespace][]driver.PKey{Namespace: keys})
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading %d keys", len(keys))
 	}
@@ -46,8 +47,8 @@ func readStates(sp services.Provider, keys ...string) (map[string][]byte, error)
 }
 
 // ListEvents returns every event, in the order the promoter created them.
-func ListEvents(sp services.Provider) ([]*states.Event, error) {
-	res, err := readStates(sp, states.EventsKey)
+func ListEvents(ctx context.Context, sp services.Provider) ([]*states.Event, error) {
+	res, err := readStates(ctx, sp, states.EventsKey)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +66,7 @@ func ListEvents(sp services.Provider) ([]*states.Event, error) {
 	for i, id := range ids {
 		keys[i] = states.EventKey(id)
 	}
-	res, err = readStates(sp, keys...)
+	res, err = readStates(ctx, sp, keys...)
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +83,8 @@ func ListEvents(sp services.Provider) ([]*states.Event, error) {
 
 // GetEvent returns the event and its seats: seats[i] is seat i+1, nil while it
 // is free.
-func GetEvent(sp services.Provider, id string) (*states.Event, []*states.Seat, error) {
-	res, err := readStates(sp, states.EventKey(id))
+func GetEvent(ctx context.Context, sp services.Provider, id string) (*states.Event, []*states.Seat, error) {
+	res, err := readStates(ctx, sp, states.EventKey(id))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -95,7 +96,7 @@ func GetEvent(sp services.Provider, id string) (*states.Event, []*states.Seat, e
 	if err := json.Unmarshal(raw, e); err != nil {
 		return nil, nil, errors.Wrapf(err, "failed decoding event [%s]", id)
 	}
-	seats, err := Seats(sp, e)
+	seats, err := Seats(ctx, sp, e)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -104,7 +105,7 @@ func GetEvent(sp services.Provider, id string) (*states.Event, []*states.Seat, e
 
 // Seats returns the seats of every event, by event ID, in one batched read:
 // seats[id][i] is seat i+1 of event id, nil while it is free.
-func Seats(sp services.Provider, events ...*states.Event) (map[string][]*states.Seat, error) {
+func Seats(ctx context.Context, sp services.Provider, events ...*states.Event) (map[string][]*states.Seat, error) {
 	var keys []string
 	for _, e := range events {
 		for n := 1; n <= e.Seats; n++ {
@@ -115,7 +116,7 @@ func Seats(sp services.Provider, events ...*states.Event) (map[string][]*states.
 	if len(keys) == 0 {
 		return out, nil
 	}
-	res, err := readStates(sp, keys...)
+	res, err := readStates(ctx, sp, keys...)
 	if err != nil {
 		return nil, err
 	}
