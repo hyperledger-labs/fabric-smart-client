@@ -421,7 +421,9 @@ of the nodes it talks to. The `Initiator` above needs a second node, `bob`, that
 runs the `Responder` and is listed under `fsc.endpoint.resolvers`.
 `fsccli artifactsgen gen` generates all of this from a topology file, with one
 directory per node under `fsc/nodes/` (see the
-[FSC CLI reference](../../reference/fsc-cli.md#artifactsgen)).
+[FSC CLI reference](../../reference/fsc-cli.md#artifactsgen)). For a topology
+written in Go, a small `main` around nwo's `network.NewCmd` does the same (see
+[Generating a network to run nodes by hand](../../dev/integration-tests/authoring.md#generating-a-network-to-run-nodes-by-hand)).
 
 The binary is a command-line tool. `node start` starts the node and keeps it
 running until it receives `SIGINT` or `SIGTERM`. The node reads its `core.yaml`
