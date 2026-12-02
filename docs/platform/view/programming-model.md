@@ -752,25 +752,37 @@ format versions and claimed identities.
 
 By default, any node that the transport authenticates can start any registered
 responder. A responder registered with an authorizer runs only for the nodes the
-authorizer accepts:
+authorizer accepts. `view.AllowIdentities` admits a fixed set of nodes:
+
+```go
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+
+// alice and bob are the FSC node identities that may start the responder.
+err := view.GetRegistry(sp).RegisterResponderWithOptions(
+	&Responder{}, &Initiator{},
+	view.WithAuthorizer(view.AllowIdentities(alice, bob)),
+)
+```
+
+It compares identities in the form `id.CanonicalIdentity` gives, so a
+certificate read in another PEM encoding still matches, and it refuses every
+other caller, an empty one included. Any other policy implements
+`view.ResponderAuthorizer`, or wraps a function in `view.AuthorizerFunc`:
 
 ```go
 import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-// allowed holds the canonical node identities that may start the responder.
-var allowed map[string]bool
-
+// policy is the application's own access policy.
 err := view.GetRegistry(sp).RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
 	view.WithAuthorizer(view.AuthorizerFunc(func(ctx context.Context, caller viewapi.Identity) error {
-		if !allowed[string(id.CanonicalIdentity(caller))] {
+		if !policy.Admits(ctx, caller) {
 			return errors.Wrapf(view.ErrDenied, "node [%s]", caller)
 		}
 		return nil

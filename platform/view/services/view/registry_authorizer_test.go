@@ -8,7 +8,15 @@ package view_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -119,4 +127,36 @@ func TestRegistry_AuthorizerNeedsInitiator(t *testing.T) {
 	require.Error(t, r.RegisterResponderWithOptions(&mock.View{}, "", view.WithAuthorizer(named("a"))))
 	_, err := r.GetView(view.GetIdentifier(&mock.View{}))
 	require.ErrorIs(t, err, view.ErrViewNotFound)
+}
+
+// testCert returns a self-signed certificate in PEM, as LoadIdentity returns it, and the same
+// certificate in another PEM encoding: with headers and text around the block.
+func testCert(t *testing.T, cn string) (canonical, other viewapi.Identity) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: cn}, NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	require.NoError(t, err)
+	canonical = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	other = append([]byte("issued for "+cn+"\n"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Headers: map[string]string{"Note": cn}, Bytes: der})...)
+	return canonical, other
+}
+
+func TestAllowIdentities(t *testing.T) {
+	t.Parallel()
+	alice, aliceOther := testCert(t, "alice")
+	bob, _ := testCert(t, "bob")
+	auth := view.AllowIdentities(alice, viewapi.Identity("server"))
+
+	require.NoError(t, auth.Authorize(t.Context(), alice))
+	require.NoError(t, auth.Authorize(t.Context(), aliceOther), "another encoding of an allowed certificate")
+	require.NoError(t, auth.Authorize(t.Context(), viewapi.Identity("server")), "an identity that is not a certificate")
+	require.ErrorIs(t, auth.Authorize(t.Context(), bob), view.ErrDenied)
+	require.ErrorIs(t, auth.Authorize(t.Context(), nil), view.ErrDenied)
+	require.ErrorIs(t, auth.Authorize(t.Context(), viewapi.Identity{}), view.ErrDenied)
+
+	// An empty identity in the list admits nobody, the empty caller included.
+	require.ErrorIs(t, view.AllowIdentities(nil).Authorize(t.Context(), nil), view.ErrDenied)
+	require.ErrorIs(t, view.AllowIdentities().Authorize(t.Context(), alice), view.ErrDenied)
 }

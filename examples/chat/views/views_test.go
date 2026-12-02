@@ -15,15 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-func TestOnlyFrom(t *testing.T) {
-	t.Parallel()
-	auth := OnlyFrom(view.Identity("server"))
-
-	require.NoError(t, auth.Authorize(t.Context(), view.Identity("server")))
-	require.ErrorIs(t, auth.Authorize(t.Context(), view.Identity("bob")), viewservice.ErrDenied)
-	require.ErrorIs(t, auth.Authorize(t.Context(), nil), viewservice.ErrDenied)
-}
-
 // TestDeliverOnlyFromServer checks that the client registers its channel-message responder
 // with an authorizer that admits the server and nobody else.
 func TestDeliverOnlyFromServer(t *testing.T) {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -33,6 +34,25 @@ type AuthorizerFunc func(ctx context.Context, caller view.Identity) error
 // Authorize calls f(ctx, caller).
 func (f AuthorizerFunc) Authorize(ctx context.Context, caller view.Identity) error {
 	return f(ctx, caller)
+}
+
+// AllowIdentities returns an authorizer that admits a caller whose identity is one of ids, and
+// refuses any other caller, an empty one included, with an error wrapping ErrDenied. Identities
+// are compared in the form id.CanonicalIdentity gives, so two PEM encodings of the same
+// certificate match. An empty identity in ids admits nobody.
+func AllowIdentities(ids ...view.Identity) ResponderAuthorizer {
+	allowed := make(map[string]bool, len(ids))
+	for _, i := range ids {
+		if !i.IsNone() {
+			allowed[string(id.CanonicalIdentity(i))] = true
+		}
+	}
+	return AuthorizerFunc(func(_ context.Context, caller view.Identity) error {
+		if caller.IsNone() || !allowed[string(id.CanonicalIdentity(caller))] {
+			return errors.Wrapf(ErrDenied, "node [%s] may not start this view", caller)
+		}
+		return nil
+	})
 }
 
 // ResponderOption configures a responder registration.
