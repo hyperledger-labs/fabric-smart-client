@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -117,11 +118,12 @@ func TestVaultGetState(t *testing.T) {
 		qe      *fakeQueryExecutor
 		want    asset
 		wantErr string
+		wantIs  error
 	}{
 		{name: "success", qe: &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte(`{"name":"a1"}`)}}, want: asset{Name: "a1"}},
 		{name: "get state error", qe: &fakeQueryExecutor{err: errors.New("get failed")}, wantErr: "get failed"},
-		{name: "nil read", qe: &fakeQueryExecutor{}, wantErr: "id [k] not found"},
-		{name: "empty value", qe: &fakeQueryExecutor{read: &driver.VaultRead{}}, wantErr: "id [k] not found"},
+		{name: "nil read", qe: &fakeQueryExecutor{}, wantErr: "id [k]", wantIs: state.ErrNotFound},
+		{name: "empty value", qe: &fakeQueryExecutor{read: &driver.VaultRead{}}, wantErr: "id [k]", wantIs: state.ErrNotFound},
 		{name: "malformed value", qe: &fakeQueryExecutor{read: &driver.VaultRead{Raw: []byte("{bad")}}, wantErr: "invalid character"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -131,6 +133,9 @@ func TestVaultGetState(t *testing.T) {
 			err := v.GetState(t.Context(), "ns", "k", &got)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
+				if tc.wantIs != nil {
+					require.ErrorIs(t, err, tc.wantIs)
+				}
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, tc.want, got)

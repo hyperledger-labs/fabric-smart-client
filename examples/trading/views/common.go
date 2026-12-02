@@ -72,41 +72,30 @@ func kvsOf(viewCtx view.Context) (*kvs.KVS, error) {
 	return store, nil
 }
 
-// getState reads one committed state.
+// getState reads one committed state through the state vault.
 func getState(viewCtx view.Context, key string, st any) error {
-	found, err := lookup(viewCtx, key, st)
+	vault, err := state.GetVault(viewCtx)
 	if err != nil {
-		return err
+		return errors.Wrap(err, "failed getting the state vault")
 	}
-	if !found {
-		return errors.Errorf("[%s] not found", key)
-	}
-	return nil
+	return vault.GetState(viewCtx.Context(), Namespace, key, st)
 }
 
 // lookup reads one committed state into st and reports whether there is one.
 // A missing state is not an error; a failed read is.
 func lookup(viewCtx view.Context, key string, st any) (bool, error) {
-	_, ch, err := fabric.GetDefaultChannel(viewCtx)
-	if err != nil {
-		return false, errors.Wrap(err, "failed getting the default channel")
+	return statePresence(getState(viewCtx, key, st))
+}
+
+// statePresence turns a GetState result into the (found, err) form lookup returns.
+func statePresence(err error) (bool, error) {
+	if err == nil {
+		return true, nil
 	}
-	qe, err := ch.Vault().NewQueryExecutor(viewCtx.Context())
-	if err != nil {
-		return false, errors.Wrap(err, "failed opening a vault query")
-	}
-	defer func() { _ = qe.Done() }()
-	read, err := qe.GetState(viewCtx.Context(), Namespace, key)
-	if err != nil {
-		return false, errors.Wrapf(err, "failed reading [%s]", key)
-	}
-	if read == nil || len(read.Raw) == 0 {
+	if errors.Is(err, state.ErrNotFound) {
 		return false, nil
 	}
-	if err := json.Unmarshal(read.Raw, st); err != nil {
-		return false, errors.Wrapf(err, "failed decoding [%s]", key)
-	}
-	return true, nil
+	return false, err
 }
 
 // QueryState is the input of StateView.

@@ -35,7 +35,7 @@ type vault struct {
 	localMembership localMembership
 }
 
-func (f *vault) GetState(ctx context.Context, namespace driver.Namespace, id driver.PKey, state any) error {
+func (f *vault) GetState(ctx context.Context, namespace driver.Namespace, id driver.PKey, out any) error {
 	qe, err := f.vaultStore.NewQueryExecutor(ctx)
 	if err != nil {
 		return err
@@ -49,10 +49,10 @@ func (f *vault) GetState(ctx context.Context, namespace driver.Namespace, id dri
 		return err
 	}
 	if value == nil || len(value.Raw) == 0 {
-		return errors.Errorf("id [%s] not found", id)
+		return errors.Wrapf(state.ErrNotFound, "id [%s]", id)
 	}
 
-	if err := json.Unmarshal(value.Raw, state); err != nil {
+	if err := json.Unmarshal(value.Raw, out); err != nil {
 		return err
 	}
 	return nil
