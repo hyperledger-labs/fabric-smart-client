@@ -48,11 +48,15 @@ func (s *Server) Call(ctx view.Context) (any, error) {
 	caller := js.Info().Caller
 	name, org, err := whoIs(ctx, caller)
 	if err != nil {
-		// FSC drops messages from nodes without a resolver, so this is not expected; answer
-		// anyway instead of letting the client wait.
-		return nil, sendWithTimeout(ctx.Context(), js, errorReply(err))
+		// FSC drops messages from nodes without a resolver, so this is not expected; fail
+		// anyway, which answers the client instead of letting it wait.
+		return nil, err
 	}
-	reply := s.handle(ctx, name, org, caller, req)
+	reply, err := s.handle(ctx, name, org, caller, req)
+	if err != nil {
+		// The view P2P service sends a failing responder's error to the caller.
+		return nil, refuse(err)
+	}
 	return nil, sendWithTimeout(ctx.Context(), js, reply)
 }
 
@@ -93,42 +97,49 @@ func checkText(text string) error {
 	return nil
 }
 
-func (s *Server) handle(ctx view.Context, name, org string, caller view.Identity, req *Request) *Reply {
+// handle answers req from the user name of organization org, or refuses it with an error.
+func (s *Server) handle(ctx view.Context, name, org string, caller view.Identity, req *Request) (*Reply, error) {
 	if err := checkRequest(req); err != nil {
-		return errorReply(err)
+		return nil, err
 	}
 	switch req.Op {
 	case OpLogin:
-		return &Reply{Users: s.rooms.Login(name, org, caller)}
+		return &Reply{Users: s.rooms.Login(name, org, caller)}, nil
 	case OpLogout:
 		s.rooms.Logout(name)
-		return &Reply{}
+		return &Reply{}, nil
 	case OpWho:
 		// who needs a login like the other operations, so that a client the server forgot
 		// learns it and logs in again.
 		users := s.rooms.Who()
 		if !slices.ContainsFunc(users, func(u User) bool { return u.Name == name }) {
-			return errorReply(ErrNotOnline)
+			return nil, ErrNotOnline
 		}
-		return &Reply{Users: users}
+		return &Reply{Users: users}, nil
 	case OpJoin:
-		return errorReply(s.rooms.Join(name, req.Channel))
+		if err := s.rooms.Join(name, req.Channel); err != nil {
+			return nil, err
+		}
+		return &Reply{}, nil
 	case OpLeave:
-		return errorReply(s.rooms.Leave(name, req.Channel))
+		if err := s.rooms.Leave(name, req.Channel); err != nil {
+			return nil, err
+		}
+		return &Reply{}, nil
 	case OpPost:
 		return s.post(ctx, name, req)
 	default:
-		return &Reply{Error: "unknown operation " + string(req.Op)}
+		return nil, errors.Errorf("unknown operation %s", req.Op)
 	}
 }
 
 // post pushes the message to every other member of the channel, all at once with a session
 // each, so a member whose node hangs delays nobody else. It reports and logs out the members
 // that did not confirm the message in time; their clients log in again on their next request.
-func (s *Server) post(ctx view.Context, name string, req *Request) *Reply {
+func (s *Server) post(ctx view.Context, name string, req *Request) (*Reply, error) {
 	recipients, err := s.rooms.Recipients(name, req.Channel)
 	if err != nil {
-		return errorReply(err)
+		return nil, err
 	}
 	msg := Message{Channel: strings.ToLower(req.Channel), From: name, Text: req.Text}
 	var (
@@ -150,7 +161,7 @@ func (s *Server) post(ctx view.Context, name string, req *Request) *Reply {
 	}
 	wg.Wait()
 	slices.Sort(failed)
-	return &Reply{Failed: failed}
+	return &Reply{Failed: failed}, nil
 }
 
 // Push delivers a channel message from the server to one member.
@@ -192,7 +203,7 @@ func exchange(ctx view.Context, v view.View, party view.Identity, out any) error
 }
 
 // request opens a session from v to party, sends out, and returns the Reply, waiting for it
-// at most wait; a Reply with an error is returned as an error.
+// at most wait. A refusal is returned as its sentinel (see local).
 func request(ctx view.Context, v view.View, party view.Identity, out any, wait time.Duration) (*Reply, error) {
 	js, err := session.NewJSON(ctx, v, party)
 	if err != nil {
@@ -201,12 +212,19 @@ func request(ctx view.Context, v view.View, party view.Identity, out any, wait t
 	if err := sendWithTimeout(ctx.Context(), js, out); err != nil {
 		return nil, err
 	}
+	return receiveReply(js, wait)
+}
+
+type receiver interface {
+	ReceiveWithTimeout(state any, d time.Duration) error
+}
+
+// receiveReply waits at most wait for the Reply on r. A refusal is returned as its sentinel
+// (see local), so that errors.Is works and the user reads the sentinel's text.
+func receiveReply(r receiver, wait time.Duration) (*Reply, error) {
 	reply := &Reply{}
-	if err := js.ReceiveWithTimeout(reply, wait); err != nil {
-		return nil, errors.Wrap(err, "failed receiving reply")
-	}
-	if err := reply.err(); err != nil {
-		return nil, err
+	if err := r.ReceiveWithTimeout(reply, wait); err != nil {
+		return nil, local(errors.Wrap(err, "failed receiving reply"))
 	}
 	return reply, nil
 }

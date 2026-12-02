@@ -29,6 +29,8 @@ chat gets from FSC on top of that, without writing it:
   to the view registered for it.
 - Responder authorizers: a client refuses a channel message from any node but
   the server before the view runs.
+- Refusal reasons: a responder that fails with a `session.NewRefusal` reason
+  lets its caller match the refusal with `errors.Is` instead of its text.
 - Each organization has its own certificate authority, and FSC trusts exactly
   the nodes in its configuration.
 
@@ -68,6 +70,23 @@ online, join, leave, post) is one [`Request`](views/protocol.go): the client
 opens a session to the server, sends the request and waits for a `Reply`. The
 view that does this is `Call` in [`client.go`](views/client.go); its responder
 on the server is `Server` in [`server.go`](views/server.go).
+
+A refused request gets no `Reply`: the server's responder fails, and FSC sends
+its error to the client. The three refusals the client acts on (not logged in,
+an organization's channel, not a member of the channel) wrap a reason from
+`session.NewRefusal`, such as `chat.not_online`, so the error reply starts with
+it. The client matches the reason with `errors.Is` and reports the error from
+[`rooms.go`](views/rooms.go) instead (`refuse`, `local` and `refusals` in
+`views/protocol.go`); that is how it knows to log in again. Any other refusal,
+such as a bad channel name, reaches the user wrapped, as
+`failed receiving reply: received error from remote [<the server's text>]`. The
+[transparency log example](../tlog/README.md) refuses a stale endorsement the
+same way.
+
+A reason is what the other node claims, not proof that a check ran. The client
+also maps a reason it receives from another client, so a client that answers a
+direct message with `chat.not_online` makes the sender log in, join its channels
+again and send the message once more, and no more than that.
 
 The request carries no user name. The server reads the caller from the session,
 `Info().Caller`, which is the identity the transport authenticated, and looks up

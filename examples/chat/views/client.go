@@ -86,7 +86,8 @@ func (r *ReceiveDM) Call(ctx view.Context) (any, error) {
 		return nil, err
 	}
 	if err := checkText(dm.Text); err != nil {
-		return nil, sendWithTimeout(ctx.Context(), js, errorReply(err))
+		// The view P2P service sends a failing responder's error to the sender.
+		return nil, err
 	}
 	r.inbox.Put(Message{From: from, Text: dm.Text})
 	return nil, sendWithTimeout(ctx.Context(), js, &Reply{})

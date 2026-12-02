@@ -8,7 +8,10 @@ SPDX-License-Identifier: Apache-2.0
 // channel messages out to their members, and clients send each other direct messages.
 package views
 
-import "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+import (
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
+)
 
 // Op is an operation a client asks the server for.
 type Op string
@@ -37,49 +40,45 @@ type User struct {
 	Org  string `json:"org"`
 }
 
-// Reply is the answer to a Request, and the acknowledgement of a received Message.
+// Reply is the answer to a Request, and the acknowledgement of a received Message. A refused
+// request gets no Reply: the responder fails, and the caller receives its error (see refuse).
 type Reply struct {
 	// Users is set by login and who.
 	Users []User `json:"users,omitempty"`
 	// Failed lists the members that did not confirm a post in time. The server logs them out;
 	// a member whose node only hung may still get the message later.
 	Failed []string `json:"failed,omitempty"`
-	// Error is set when the request was refused.
-	Error string `json:"error,omitempty"`
-	// Code names the refusal, for the refusals a client acts on; see codes.
-	Code string `json:"code,omitempty"`
 }
 
-// codes maps a Reply.Code to the error it stands for, so that errors.Is works on a client.
-var codes = map[string]error{
-	"not_online": ErrNotOnline,
-	"org_only":   ErrOrgOnly,
-	"not_member": ErrNotMember,
+// refusals pairs each refusal a client acts on with the reason it carries on the wire.
+var refusals = []struct{ sentinel, reason error }{
+	{ErrNotOnline, session.NewRefusal("chat.not_online")},
+	{ErrOrgOnly, session.NewRefusal("chat.org_only")},
+	{ErrNotMember, session.NewRefusal("chat.not_member")},
 }
 
-// errorReply returns the Reply for err: empty for nil, else with its message and code.
-func errorReply(err error) *Reply {
-	if err == nil {
-		return &Reply{}
-	}
-	reply := &Reply{Error: err.Error()}
-	for code, sentinel := range codes {
-		if errors.Is(err, sentinel) {
-			reply.Code = code
+// refuse returns the error a responder fails with for err. If err is one of the refusals,
+// the error wraps its reason, so the error reply starts with the reason and the caller can
+// match it; any other error goes out as its text.
+func refuse(err error) error {
+	for _, r := range refusals {
+		if errors.Is(err, r.sentinel) {
+			return errors.Wrap(r.reason, err.Error())
 		}
 	}
-	return reply
+	return err
 }
 
-// err returns the refusal r carries, as the sentinel error its code names if it has one.
-func (r *Reply) err() error {
-	if r.Error == "" {
-		return nil
+// local returns the error a caller reports for err, the error its session received: the
+// refusal's sentinel if err carries one of the reasons, so that errors.Is works and the
+// user reads the sentinel's text, else err itself.
+func local(err error) error {
+	for _, r := range refusals {
+		if errors.Is(err, r.reason) {
+			return r.sentinel
+		}
 	}
-	if sentinel, ok := codes[r.Code]; ok {
-		return sentinel
-	}
-	return errors.New(r.Error)
+	return err
 }
 
 // Message is a chat message as a client receives it.
