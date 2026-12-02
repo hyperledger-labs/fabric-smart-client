@@ -10,6 +10,11 @@ SPDX-License-Identifier: Apache-2.0
 // transaction is exchanged and stored as a fabric/protos.TransactionEnvelope whose payload is
 // a Transaction. Importing the package, as the Fabric-x transaction core does, makes the
 // format available to every conversion in the process.
+//
+// The init function also registers "chaguar", the name a later release writes, as an alias of
+// "fabricx" for envelopes and finality requests (fabric/protos.RegisterPlatformAlias) and for
+// the preamble component (preamble.RegisterComponentAlias), so that this release reads what a
+// node of the later release sends. This release itself still writes "fabricx".
 package protos
 
 import (
@@ -20,16 +25,22 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	fprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 )
 
 // Platform is the driver name of Fabric-x networks, as driver.ChannelKey.Platform holds it.
 const Platform = "fabricx"
+
+// chaguar is the name of the platform and of its preamble component that a later release writes.
+const chaguar = "chaguar"
 
 func init() {
 	fprotos.RegisterTransactionFormat(Platform, fprotos.TransactionFormat{
 		ToPayload: toPayload,
 		ToJSON:    toJSON,
 	})
+	fprotos.RegisterPlatformAlias(chaguar, Platform)
+	preamble.RegisterComponentAlias(chaguar, Platform)
 }
 
 // txJSON has the JSON field names of a Fabric-x Transaction: the fields it shares with Fabric

@@ -198,6 +198,12 @@ each other's sessions, whichever opens them.
   `node peers --check` report them without starting a node. A name registered
   twice panics, naming both ranges. Names match `[a-z0-9-]+`. The components
   belong to the process: every node it runs publishes the same.
+- **Aliases**: `preamble.RegisterComponentAlias(alias, name)` gives a component
+  a second name, so that a component can be renamed across releases. A peer
+  that lists or states `alias` and not `name` counts as listing or stating
+  `name`; the node itself keeps publishing and stating `name`. A component has
+  at most one alias, and an alias registered twice panics. The Chaguar platform
+  registers `chaguar` as the alias of `fabricx`.
 - **Choosing**: an initiator session (one this node opened with `NewSession` or
   `NewSessionWithID`) chooses, per local component, the highest version in both
   ranges, from the preamble of the stream its first message goes on, and states

@@ -15,7 +15,8 @@ SPDX-License-Identifier: Apache-2.0
 // An envelope names its platform by driver name (driver.ChannelKey.Platform) and carries the
 // transaction as an opaque payload. Each platform owns the format of its payload, a
 // TransactionFormat: this package holds the format of Fabric (driver "generic"), and other
-// platforms register theirs with RegisterTransactionFormat. The envelope's routing fields are
+// platforms register theirs with RegisterTransactionFormat, and a second name for themselves
+// with RegisterPlatformAlias. The envelope's routing fields are
 // filled and read here, so every platform routes the same way.
 //
 // The package depends on the Fabric protos and platform/fabric/driver only, so storage
@@ -97,6 +98,39 @@ func TransactionFormatOf(platform string) (TransactionFormat, bool) {
 	defer formatsMu.RUnlock()
 	f, ok := formats[platform]
 	return f, ok
+}
+
+// aliases maps another name a platform's envelopes may carry to the platform's driver name.
+// formatsMu guards it.
+var aliases = map[string]string{}
+
+// RegisterPlatformAlias makes alias another name of the platform whose driver is named platform:
+// an envelope or a finality request that names alias is read as one that names platform. It lets
+// a platform's driver name change across releases while nodes of both run side by side; what a
+// node writes keeps its own driver name. A platform registers its alias next to its transaction
+// format. It panics if alias is empty, equals platform, or is already an alias: two parts of a
+// binary claiming one name is a programming error.
+func RegisterPlatformAlias(alias, platform string) {
+	if alias == "" || alias == platform {
+		panic("invalid alias [" + alias + "] of platform [" + platform + "]")
+	}
+	formatsMu.Lock()
+	defer formatsMu.Unlock()
+	if old, ok := aliases[alias]; ok {
+		panic("platform alias [" + alias + "] registered twice: for [" + old + "] and [" + platform + "]")
+	}
+	aliases[alias] = platform
+}
+
+// CanonicalPlatform returns the platform name is an alias of, and any other name unchanged.
+// A receiver passes a platform it reads from a peer or a store through it before it uses it.
+func CanonicalPlatform(name string) string {
+	formatsMu.RLock()
+	defer formatsMu.RUnlock()
+	if p, ok := aliases[name]; ok {
+		return p
+	}
+	return name
 }
 
 // isEnvelope reports whether raw, the bytes of a transaction, is a TransactionEnvelope: its
@@ -210,12 +244,13 @@ func TxJSONFromMessage(msg *Transaction, env *TransactionEnvelope) (*TxJSON, err
 	return tx, nil
 }
 
-// EnvelopeKey returns the channel key env carries, or nil if env has no genesis hash.
+// EnvelopeKey returns the channel key env carries, with its platform passed through
+// CanonicalPlatform, or nil if env has no genesis hash.
 func EnvelopeKey(env *TransactionEnvelope) *driver.ChannelKey {
 	if len(env.GetChannelGenesisHash()) == 0 {
 		return nil
 	}
-	return &driver.ChannelKey{Platform: env.GetPlatform(), Channel: env.GetChannel(), GenesisHash: env.GetChannelGenesisHash()}
+	return &driver.ChannelKey{Platform: CanonicalPlatform(env.GetPlatform()), Channel: env.GetChannel(), GenesisHash: env.GetChannelGenesisHash()}
 }
 
 // wrapperJSON has the JSON field names of the Fabric SerializedTransaction, which wraps the
@@ -374,7 +409,8 @@ func JSONFromEnvelope(raw []byte) ([]byte, error) {
 // JSONFor returns raw, the bytes of a transaction, as JSON for a network whose driver is named
 // want: an envelope is converted with JSONFromEnvelope, any other bytes are returned unchanged
 // for the JSON decoder to accept or reject. It fails on an envelope that does not convert, and,
-// unless want is "", on an envelope of a platform other than want.
+// unless want is "", on an envelope of a platform other than want; an alias of want (see
+// RegisterPlatformAlias) is want.
 func JSONFor(raw []byte, want string) ([]byte, error) {
 	if !isEnvelope(raw) {
 		return raw, nil
@@ -383,7 +419,7 @@ func JSONFor(raw []byte, want string) ([]byte, error) {
 	if err := proto.Unmarshal(raw, env); err != nil {
 		return nil, errors.Wrap(err, "unmarshal transaction envelope")
 	}
-	if want != "" && env.GetPlatform() != want {
+	if want != "" && CanonicalPlatform(env.GetPlatform()) != want {
 		return nil, errors.Errorf("transaction for platform [%s] on a [%s] network", env.GetPlatform(), want)
 	}
 	return jsonOf(env)
@@ -394,7 +430,7 @@ func jsonOf(env *TransactionEnvelope) ([]byte, error) {
 	if env.GetPlatform() == "" {
 		return nil, errors.New("transaction envelope names no platform")
 	}
-	f, ok := TransactionFormatOf(env.GetPlatform())
+	f, ok := TransactionFormatOf(CanonicalPlatform(env.GetPlatform()))
 	if !ok {
 		return nil, errors.Wrapf(ErrNoFormat, "unsupported platform [%s] in transaction envelope", env.GetPlatform())
 	}

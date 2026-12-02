@@ -105,7 +105,7 @@ func (*FinalityViewFactory) NewView(in []byte) (view.View, error) {
 		if req.GetPlatform() == "" {
 			return nil, errors.New("finality request with a channel genesis hash names no platform")
 		}
-		f.key = &driver.ChannelKey{Platform: req.GetPlatform(), Channel: req.GetChannel(), GenesisHash: req.GetChannelGenesisHash()}
+		f.key = &driver.ChannelKey{Platform: protos.CanonicalPlatform(req.GetPlatform()), Channel: req.GetChannel(), GenesisHash: req.GetChannelGenesisHash()}
 	}
 	return f, nil
 }

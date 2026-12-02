@@ -391,6 +391,43 @@ func TestRegisterTransactionFormatDuplicatePanics(t *testing.T) {
 	require.False(t, ok)
 }
 
+// testAlias is a name that envelopes may carry for testFlat.
+const testAlias = "testalias"
+
+func init() { protos.RegisterPlatformAlias(testAlias, testFlat) }
+
+func TestCanonicalPlatform(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, testFlat, protos.CanonicalPlatform(testAlias))
+	require.Equal(t, testFlat, protos.CanonicalPlatform(testFlat))
+	require.Equal(t, "unregistered", protos.CanonicalPlatform("unregistered"))
+	require.Panics(t, func() { protos.RegisterPlatformAlias(testAlias, "generic") }, "an alias registered twice")
+	require.Panics(t, func() { protos.RegisterPlatformAlias("", testFlat) })
+	require.Panics(t, func() { protos.RegisterPlatformAlias("testself", "testself") })
+}
+
+// An envelope that names its platform by an alias converts as one that names the platform.
+func TestEnvelopeWithPlatformAlias(t *testing.T) {
+	t.Parallel()
+	keyed := []byte(`{"TTxID":"tx","TChannel":"channel","Key":{"platform":"testflat","channel":"channel","genesisHash":"Zw=="}}`)
+	raw, err := protos.EnvelopeFromJSONFor(keyed, testFlat)
+	require.NoError(t, err)
+	env := &protos.TransactionEnvelope{}
+	require.NoError(t, proto.Unmarshal(raw, env))
+	env.Platform = testAlias
+	aliased, err := proto.Marshal(env)
+	require.NoError(t, err)
+
+	require.Equal(t, testFlat, protos.EnvelopeKey(env).Platform)
+	back, err := protos.JSONFor(aliased, testFlat)
+	require.NoError(t, err)
+	var flat flatJSON
+	require.NoError(t, json.Unmarshal(back, &flat))
+	require.Equal(t, testFlat, flat.Key.Platform)
+	_, err = protos.JSONFor(aliased, "generic")
+	require.ErrorContains(t, err, "transaction for platform [testalias] on a [generic] network")
+}
+
 func TestRegisterTransactionFormatNilFuncsPanics(t *testing.T) {
 	t.Parallel()
 	toPayload := func(raw []byte) ([]byte, *driver.ChannelKey, error) { return raw, nil, nil }

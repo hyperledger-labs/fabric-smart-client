@@ -174,6 +174,36 @@ func TestInitiatorNegotiates(t *testing.T) {
 	})
 }
 
+// fabricAlias is a name a peer may use for the fabric component.
+const fabricAlias = "fabric-alias"
+
+func init() { preamble.RegisterComponentAlias(fabricAlias, "fabric") }
+
+// A peer that names a component by its alias negotiates it, as initiator and as responder.
+func TestComponentAliasNegotiates(t *testing.T) {
+	t.Parallel()
+	s, h := newInitiatorSession(t, peerWith(
+		&preamble.ComponentRange{Component: fabricAlias, Min: 2, Max: 3},
+		&preamble.ComponentRange{Component: "fabricx", Min: 2, Max: 2},
+	))
+	v, err := view.SessionVersion(t.Context(), s, "fabric")
+	require.NoError(t, err)
+	require.Equal(t, uint32(2), v)
+	require.NoError(t, s.Send(t.Context(), nil))
+	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2}, statedVersions(t, h.packets(t)[0]), "the initiator states its own names")
+
+	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
+	require.NoError(t, err)
+	t.Cleanup(p.Stop)
+	raw, err := preamble.EncodeVersions(map[string]uint32{"view": 1, fabricAlias: 2})
+	require.NoError(t, err)
+	r, err := p.NewResponderSession("aliased", "ctx", "addr", []byte("peer"), view.Identity("caller"), &view.Message{SessionID: "aliased", Versions: raw, Ctx: t.Context()})
+	require.NoError(t, err)
+	v, err = view.SessionVersion(t.Context(), r, "fabric")
+	require.NoError(t, err)
+	require.Equal(t, uint32(2), v, "a version stated under the alias")
+}
+
 // TestInitiatorChoosesHighest changes the process-wide components, so it runs alone and restores
 // them before the parallel tests of the package run.
 func TestInitiatorChoosesHighest(t *testing.T) { //nolint:paralleltest

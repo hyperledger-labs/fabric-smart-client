@@ -40,6 +40,39 @@ func TestPeerRange(t *testing.T) {
 	require.Equal(t, DefaultRange, PeerRange(nil, "iou"), "a peer without a preamble")
 }
 
+// unregisterComponentAlias removes the alias of name, so a test can restore the registry.
+func unregisterComponentAlias(name string) {
+	aliasMu.Lock()
+	defer aliasMu.Unlock()
+	delete(aliases, name)
+}
+
+// TestComponentAlias changes process-wide state, so it runs alone.
+func TestComponentAlias(t *testing.T) { //nolint:paralleltest
+	RegisterComponentAlias("iou-new", "iou")
+	t.Cleanup(func() { unregisterComponentAlias("iou") })
+
+	onlyAlias := &Preamble{Ranges: []*ComponentRange{{Component: "iou-new", Min: 2, Max: 3}}}
+	require.Equal(t, Range{2, 3}, PeerRange(onlyAlias, "iou"), "a peer that lists only the alias")
+	both := &Preamble{Ranges: []*ComponentRange{{Component: "iou-new", Min: 2, Max: 3}, {Component: "iou", Min: 1, Max: 2}}}
+	require.Equal(t, Range{1, 2}, PeerRange(both, "iou"), "the name wins over its alias")
+	require.Equal(t, DefaultRange, PeerRange(onlyAlias, "view"))
+
+	v, ok := StatedVersion(map[string]uint32{"iou-new": 3}, "iou")
+	require.True(t, ok)
+	require.Equal(t, uint32(3), v, "a version stated under the alias")
+	v, ok = StatedVersion(map[string]uint32{"iou-new": 3, "iou": 2}, "iou")
+	require.True(t, ok)
+	require.Equal(t, uint32(2), v, "the name wins over its alias")
+	_, ok = StatedVersion(map[string]uint32{"view": 1}, "iou")
+	require.False(t, ok)
+
+	require.Panics(t, func() { RegisterComponentAlias("iou-other", "iou") }, "a second alias for a name")
+	require.Panics(t, func() { RegisterComponentAlias("iou-new", "view") }, "an alias registered twice")
+	require.Panics(t, func() { RegisterComponentAlias("Bad/Name", "view") })
+	require.Panics(t, func() { RegisterComponentAlias("view", "view") })
+}
+
 func TestFSCComponents(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, []Component{

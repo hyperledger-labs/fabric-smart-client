@@ -28,6 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 )
 
 // fabricxNode is a Fabric-x transaction manager wired to mocks that let its
@@ -161,6 +162,33 @@ func TestKeylessFabricx(t *testing.T) {
 	require.NoError(t, err)
 	_, err = newFabricxNode(t).manager.NewTransactionFromBytes(t.Context(), "channel", back)
 	require.NoError(t, err)
+}
+
+// A peer of a later release names the platform chaguar: its envelopes decode on a fabricx network,
+// and its preamble range and stated versions count for the fabricx component.
+func TestChaguarAlias(t *testing.T) {
+	t.Parallel()
+	key := &driver.ChannelKey{Platform: protos.Platform, Channel: "channel", GenesisHash: []byte("genesis")}
+	_, raw := newFabricxNode(t).endorsedTx(t, key)
+	env, err := fprotos.EnvelopeFromJSON(raw)
+	require.NoError(t, err)
+	var msg fprotos.TransactionEnvelope
+	require.NoError(t, proto.Unmarshal(env, &msg))
+	msg.Platform = "chaguar"
+	aliased, err := proto.Marshal(&msg)
+	require.NoError(t, err)
+
+	require.Equal(t, protos.Platform, fprotos.EnvelopeKey(&msg).Platform)
+	back, err := fprotos.JSONFor(aliased, protos.Platform)
+	require.NoError(t, err)
+	_, err = newFabricxNode(t).manager.NewTransactionFromBytes(t.Context(), "channel", back)
+	require.NoError(t, err)
+
+	peer := &preamble.Preamble{Ranges: []*preamble.ComponentRange{{Component: "chaguar", Min: 2, Max: 3}}}
+	require.Equal(t, preamble.Range{Min: 2, Max: 3}, preamble.PeerRange(peer, protos.Platform))
+	v, ok := preamble.StatedVersion(map[string]uint32{"chaguar": 2}, protos.Platform)
+	require.True(t, ok)
+	require.Equal(t, uint32(2), v)
 }
 
 func TestFabricxFormat(t *testing.T) {

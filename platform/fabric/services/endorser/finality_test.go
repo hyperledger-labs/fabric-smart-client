@@ -78,6 +78,28 @@ func TestFinalityViewFactory_ProtoMatchingKeyPicksNetwork(t *testing.T) {
 	require.Zero(t, fin1.IsFinalCallCount())
 }
 
+func init() { protos.RegisterPlatformAlias("generic-alias", "generic") }
+
+// A request that names its platform by an alias finds the network of the platform.
+func TestFinalityViewFactory_ProtoPlatformAliasPicksNetwork(t *testing.T) {
+	t.Parallel()
+	f, fin1, fin2 := newFinalityFixture(t)
+	in, err := proto.Marshal(&protos.FinalityRequest{
+		TxId:               "tx1",
+		Platform:           "generic-alias",
+		ChannelGenesisHash: net2Key.GenesisHash,
+		Channel:            "ch1",
+	})
+	require.NoError(t, err)
+
+	v, err := (&FinalityViewFactory{}).NewView(in)
+	require.NoError(t, err)
+	_, err = v.Call(f.ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, fin2.IsFinalCallCount())
+	require.Zero(t, fin1.IsFinalCallCount())
+}
+
 func TestFinalityViewFactory_ProtoNoGenesisHashUsesDefaultNetwork(t *testing.T) {
 	t.Parallel()
 	f, fin1, _ := newFinalityFixture(t)
