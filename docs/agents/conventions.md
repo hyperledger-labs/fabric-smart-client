@@ -19,7 +19,9 @@ finished:
 - A function that does I/O, blocks, or calls something that takes a context
   takes `ctx context.Context` first: never `nil`, never an option, no
   `Foo`/`FooWithContext` pair, and no `context.Background()` where a caller's
-  context is at hand ([Contexts](../dev/conventions.md#contexts)).
+  context is at hand. Getters, builder options, pure computation, constructors
+  without I/O and `Sign` take none
+  ([Contexts](../dev/conventions.md#contexts)).
 - Every new exported identifier has a Godoc comment
   ([Conventions → Godoc](../dev/conventions.md#godoc)).
 - A configuration key added, renamed or removed is updated in
