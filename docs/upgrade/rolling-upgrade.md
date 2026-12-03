@@ -89,8 +89,10 @@ the transactions of the other, that a node keeps reading and updating its stores
 while its replicas are upgraded and rolled back one at a time on a shared
 database, and that transactions keep committing while a responder's replicas
 behind a load balancer are upgraded and rolled back one at a time, with at most
-one failed transaction per restart and none of the failed ones committed. A
-release is marked `rolling` only after this suite has run against its previous
-release. See [Integration Tests](../dev/integration-tests/README.md).
+one failed transaction per restart and none of the failed ones committed. The
+`fabricx-mixedversion` suite runs nodes of both releases on Chaguar: approvers
+of one release endorse the transactions of a borrower and a lender of the
+other, in both directions. A release is marked `rolling` only after these
+suites have run against its previous release. See [Integration Tests](../dev/integration-tests/README.md).
 
 The release guides are listed under [Upgrading](../README.md#upgrading).

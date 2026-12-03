@@ -47,6 +47,7 @@ const (
 	// Skipped: 7000, where the AirPlay Receiver of macOS listens.
 	_
 	FabricXEndorsersPort
+	FabricXMixedVersionPort
 )
 
 // ExamplesBasePort is the start of the port ranges of the demos in the examples
