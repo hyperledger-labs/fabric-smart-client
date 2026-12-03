@@ -389,7 +389,7 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 	})
 }
 
-func TestBuilder(t *testing.T) {
+func TestTransactionConstructors(t *testing.T) {
 	t.Parallel()
 	fakeSP := &mock.Provider{}
 	fakeFNSP := &mock.FabricNetworkServiceProvider{}
@@ -413,10 +413,6 @@ func TestBuilder(t *testing.T) {
 	fakeIP := &mock.IdentityProvider{}
 	fakeFNS.IdentityProviderReturns(fakeIP)
 
-	builder, err := NewBuilder(fakeSP)
-	require.NoError(t, err)
-	require.NotNil(t, builder)
-
 	// Test NewTransaction
 	fakeTM := &mock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
@@ -427,19 +423,19 @@ func TestBuilder(t *testing.T) {
 	fakeTx := &mock.Transaction{}
 	fakeTM.NewTransactionReturns(fakeTx, nil)
 
-	tx, err := builder.NewTransaction(context.Background(), fabric.WithChannel("ch1"))
+	tx, err := newWithOptions(context.Background(), fakeSP, fabric.WithChannel("ch1"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 
-	// Test NewTransactionFromBytes
+	// Test receivedTransactionFromBytes
 	fakeTM.NewTransactionFromBytesReturns(fakeTx, nil)
-	tx, err = builder.NewTransactionFromBytes(legacyRaw)
+	tx, err = receivedTransactionFromBytes(context.Background(), fakeSP, "", legacyRaw)
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 
 	// Test NewTransactionFromEnvelopeBytes
 	fakeTM.NewTransactionFromEnvelopeBytesReturns(fakeTx, nil)
-	tx, err = builder.NewTransactionFromEnvelopeBytes(context.Background(), []byte("raw"))
+	tx, err = NewTransactionFromEnvelopeBytes(context.Background(), fakeSP, []byte("raw"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 }

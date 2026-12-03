@@ -27,46 +27,27 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-func TestBuilderWithNilServiceProvider(t *testing.T) {
+func TestNilServiceProvider(t *testing.T) {
 	t.Parallel()
 
-	for name, build := range map[string]func() (*Builder, *Transaction, error){
-		"NewBuilder": func() (*Builder, *Transaction, error) {
-			b, err := NewBuilder(nil)
-			return b, nil, err
+	for name, build := range map[string]func() (*Transaction, error){
+		"newWithOptions": func() (*Transaction, error) {
+			return newWithOptions(context.Background(), nil)
 		},
-		"NewTransactionWith": func() (*Builder, *Transaction, error) {
+		"NewTransactionWith": func() (*Transaction, error) {
 			return NewTransactionWith(context.Background(), nil, "", "", nil)
 		},
-		"NewTransactionFromEnvelopeBytes": func() (*Builder, *Transaction, error) {
+		"NewTransactionFromEnvelopeBytes": func() (*Transaction, error) {
 			return NewTransactionFromEnvelopeBytes(context.Background(), nil, []byte("raw"))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			builder, tx, err := build()
+			tx, err := build()
 			require.EqualError(t, err, "service provider must be set")
-			require.Nil(t, builder)
 			require.Nil(t, tx)
 		})
 	}
-
-	t.Run("zero value Builder", func(t *testing.T) {
-		t.Parallel()
-		var b Builder
-		for name, build := range map[string]func() (*Transaction, error){
-			"NewTransaction":          func() (*Transaction, error) { return b.NewTransaction(context.Background()) },
-			"NewTransactionFromBytes": func() (*Transaction, error) { return b.NewTransactionFromBytes([]byte("raw")) },
-			"NewTransactionFromEnvelopeBytes": func() (*Transaction, error) {
-				return b.NewTransactionFromEnvelopeBytes(context.Background(), []byte("raw"))
-			},
-			"NewTransactionWithIdentity": func() (*Transaction, error) { return b.NewTransactionWithIdentity(nil) },
-		} {
-			tx, err := build()
-			require.EqualError(t, err, "service provider must be set", name)
-			require.Nil(t, tx, name)
-		}
-	})
 }
 
 // countingMetrics counts every Add on its counters by label values.
@@ -246,12 +227,9 @@ func TestNewTransaction_WithTxID(t *testing.T) {
 	mgr.AddTransactionFactory(driver.EndorserTransaction, transaction.NewEndorserTransactionFactory("net1", fakeFNS, nil))
 	fakeFNS.TransactionManagerReturns(mgr)
 
-	builder, err := NewBuilder(fakeSP)
-	require.NoError(t, err)
-
 	t.Run("set", func(t *testing.T) {
 		t.Parallel()
-		tx, err := builder.NewTransaction(t.Context(),
+		tx, err := newWithOptions(t.Context(), fakeSP,
 			fabric.WithChannel("ch1"),
 			fabric.WithCreator(creator),
 			fabric.WithNonce(nonce),
@@ -263,7 +241,7 @@ func TestNewTransaction_WithTxID(t *testing.T) {
 
 	t.Run("derived", func(t *testing.T) {
 		t.Parallel()
-		tx, err := builder.NewTransaction(t.Context(),
+		tx, err := newWithOptions(t.Context(), fakeSP,
 			fabric.WithChannel("ch1"),
 			fabric.WithCreator(creator),
 			fabric.WithNonce(nonce),
@@ -278,7 +256,7 @@ func TestNewTransactionFromBytes_RejectsForgedTxID(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.dtx.IDReturns("forged")
 
-	_, _, err := NewTransactionFromBytes(f.ctx, legacyRaw)
+	_, err := NewTransactionFromBytes(f.ctx, legacyRaw)
 	require.ErrorIs(t, err, ErrInvalidTransaction)
 	require.InDelta(t, 1, f.metrics.count(security.KindInvalidTx), 0)
 	// The error, which is also the reason the rejection reports, names the cause.
@@ -289,7 +267,7 @@ func TestNewTransactionFromBytes_Valid(t *testing.T) {
 	t.Parallel()
 	f := newReceiveFixture(t, []byte("bob"))
 
-	_, tx, err := NewTransactionFromBytes(f.ctx, legacyRaw)
+	tx, err := NewTransactionFromBytes(f.ctx, legacyRaw)
 	require.NoError(t, err)
 	require.Equal(t, testTxID, tx.ID())
 	require.Equal(t, testCreator, []byte(f.cm.IsValidArgsForCall(0)))
@@ -301,7 +279,7 @@ func TestNewTransactionFromBytes_MSPNotInitializedNotCounted(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.cm.IsValidReturns(driver.ErrNotInitialized)
 
-	_, _, err := NewTransactionFromBytes(f.ctx, legacyRaw)
+	_, err := NewTransactionFromBytes(f.ctx, legacyRaw)
 	require.ErrorIs(t, err, driver.ErrNotInitialized)
 	require.Zero(t, f.metrics.count(security.KindInvalidTx))
 }
@@ -314,7 +292,7 @@ func TestNewTransactionFromPeer_DoesNotUseContextSession(t *testing.T) {
 	f := newReceiveFixture(t, []byte("carol"))
 	f.dtx.IDReturns("forged")
 
-	_, _, err := NewTransactionFromPeer(f.ctx, []byte("dave"), legacyRaw)
+	_, err := NewTransactionFromPeer(f.ctx, []byte("dave"), legacyRaw)
 	require.ErrorIs(t, err, ErrInvalidTransaction)
 	require.InDelta(t, 1, f.metrics.count(security.KindInvalidTx), 0)
 	require.Zero(t, f.ctx.SessionCallCount())
@@ -337,7 +315,7 @@ func TestNewTransactionFromBytes_RoutesByChannelKey(t *testing.T) {
 			t.Parallel()
 			f := newReceiveFixture(t, []byte("bob"))
 
-			_, tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, c.key))
+			tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, c.key))
 			require.NoError(t, err)
 			require.Equal(t, c.network, tx.Network())
 			require.Equal(t, c.network, tx.FabricNetworkService().Name())
@@ -354,7 +332,7 @@ func TestNewTransactionFromBytes_ValidatesOnRoutedNetwork(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.cm.IsValidReturns(errors.New("unknown MSP"))
 
-	_, tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
+	tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
 	require.NoError(t, err)
 	require.Equal(t, "net2", tx.Network())
 	require.Zero(t, f.metrics.count(security.KindInvalidTx))
@@ -371,7 +349,7 @@ func TestNewTransactionFromBytes_RejectsUnknownChannelKey(t *testing.T) {
 			t.Parallel()
 			f := newReceiveFixture(t, []byte("bob"))
 
-			_, _, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, key))
+			_, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, key))
 			require.ErrorContains(t, err, "no local network matches channel ["+key.Channel+"]")
 			require.Zero(t, f.tm.NewTransactionFromBytesCallCount(), "nothing is decoded")
 		})
@@ -385,7 +363,7 @@ func TestNewTransactionFromBytes_RejectsWhileGenesisHashUnknown(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.ch2.ChannelKeyReturns(nil, errors.New("ledger unavailable"))
 
-	_, _, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
+	_, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
 	require.ErrorContains(t, err, "no local network matches channel [ch1]")
 	require.ErrorContains(t, err, "network [net2]: genesis hash unknown: ledger unavailable")
 	require.Zero(t, f.tm.NewTransactionFromBytesCallCount(), "not built on the default network")
@@ -397,7 +375,7 @@ func TestNewTransactionFromBytes_LegacyBytesUseDefaultNetwork(t *testing.T) {
 	t.Parallel()
 	f := newReceiveFixture(t, []byte("bob"))
 
-	_, tx, err := NewTransactionFromBytes(f.ctx, legacyRaw)
+	tx, err := NewTransactionFromBytes(f.ctx, legacyRaw)
 	require.NoError(t, err)
 	require.Equal(t, "net1", tx.Network())
 }
@@ -408,7 +386,7 @@ func TestNewTransactionFromBytes_RejectsChannelMismatch(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.dtx2.ChannelReturns("ch2")
 
-	_, _, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
+	_, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
 	require.ErrorContains(t, err, "transaction channel [ch2] does not match its channel key [ch1]")
 }
 
@@ -418,7 +396,7 @@ func TestNewTransactionFromBytes_SkipsFailingNetwork(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.fnsp.NamesReturns([]string{"broken", "net1", "net2"})
 
-	_, tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
+	tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net2Key))
 	require.NoError(t, err)
 	require.Equal(t, "net2", tx.Network())
 }
@@ -430,7 +408,7 @@ func TestNewTransactionFromBytes_SameKeyPrefersDefault(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.ch2.ChannelKeyReturns(net1Key, nil)
 
-	_, tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net1Key))
+	tx, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net1Key))
 	require.NoError(t, err)
 	require.Equal(t, "net1", tx.Network())
 }
@@ -442,7 +420,7 @@ func TestNewTransactionFromBytes_SameKeyWithoutDefaultIsAmbiguous(t *testing.T) 
 	f.ch2.ChannelKeyReturns(net1Key, nil)
 	f.fnsp.DefaultNameReturns("other")
 
-	_, _, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net1Key))
+	_, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, net1Key))
 	require.ErrorContains(t, err, "networks [net1 net2] all match channel [ch1] and none is the default network")
 }
 
@@ -452,7 +430,7 @@ func TestNewTransactionFromEnvelopeBytesOn(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 
 	for network, want := range map[string]string{"": "net1", "net2": "net2"} {
-		_, tx, err := NewTransactionFromEnvelopeBytesOn(t.Context(), f.ctx, network, []byte("envelope"))
+		tx, err := NewTransactionFromEnvelopeBytesOn(t.Context(), f.ctx, network, []byte("envelope"))
 		require.NoError(t, err)
 		require.Equal(t, want, tx.FabricNetworkService().Name())
 	}
@@ -474,7 +452,7 @@ func TestNewTransactionFromBytes_ConsultsOnlyConfiguredChannels(t *testing.T) {
 			f := newReceiveFixture(t, []byte("bob"))
 			f.ch2.ChannelKeyReturns(key, nil)
 
-			_, _, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, key))
+			_, err := NewTransactionFromBytes(f.ctx, keyedRaw(t, key))
 			require.ErrorContains(t, err, "no local network matches channel ["+key.Channel+"]")
 			for _, n := range f.nets {
 				require.Zero(t, n.ChannelCallCount(), "network [%s] opened a channel", n.Name())
@@ -491,7 +469,7 @@ func TestNewTransactionFromBytes_UsesTheViewContext(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	f.ctx.ContextReturns(context.WithValue(t.Context(), key{}, "view"))
 
-	_, _, err := NewTransactionFromBytes(f.ctx, legacyRaw)
+	_, err := NewTransactionFromBytes(f.ctx, legacyRaw)
 	require.NoError(t, err)
 	require.Equal(t, 1, f.tm.NewTransactionFromBytesCallCount())
 	ctx, _, _ := f.tm.NewTransactionFromBytesArgsForCall(0)

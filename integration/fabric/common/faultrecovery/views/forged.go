@@ -40,7 +40,7 @@ func (v *ForgedTxIDView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, etx, err := endorser.NewTransaction(viewCtx, fabric.WithCreator(me), fabric.WithTxID(forged))
+	etx, err := endorser.NewTransaction(viewCtx, fabric.WithCreator(me), fabric.WithTxID(forged))
 	if err != nil {
 		return nil, err
 	}

@@ -64,7 +64,7 @@ func TestNewTransactionFromBytes_ManagerReceivesEnvelope(t *testing.T) {
 	f := newReceiveFixture(t, []byte("bob"))
 	env := envelopeRaw(t, &driver.ChannelKey{Platform: "generic", Channel: "ch1"})
 
-	_, _, err := NewTransactionFromBytes(f.ctx, env)
+	_, err := NewTransactionFromBytes(f.ctx, env)
 	require.NoError(t, err)
 	require.Equal(t, 1, f.tm.NewTransactionFromBytesCallCount())
 	_, _, got := f.tm.NewTransactionFromBytesArgsForCall(0)
