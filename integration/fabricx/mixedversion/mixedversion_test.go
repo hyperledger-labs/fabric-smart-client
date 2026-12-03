@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package mixedversion_test
 
 import (
+	"context"
 	"os"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -85,7 +86,7 @@ var _ = Describe("Mixed versions", Label(fsc.WebSocket), func() {
 			current, err := fsc.ReleaseHasPackage(previousRelease, "fabricx/mixedversion")
 			Expect(err).NotTo(HaveOccurred())
 			if !current {
-				_, err := s.II.Client("borrower").CallView("create", common.JSONMarshall(&views.Create{
+				_, err := s.II.Client("borrower").CallView(context.Background(), "create", common.JSONMarshall(&views.Create{
 					Amount:   10,
 					Lender:   s.II.Identity("lender"),
 					Approver: s.II.Identity("approver1"),
