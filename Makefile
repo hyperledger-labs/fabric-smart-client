@@ -346,15 +346,20 @@ INTEGRATION_TARGETS += examples-signedpingpong
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
 # the pull request matrix, leaves them out.
-NIGHTLY_INTEGRATION_TARGETS = fabric-mixedversion
+NIGHTLY_INTEGRATION_TARGETS = fabric-mixedversion fabricx-mixedversion
 
-# fabric-mixedversion runs nodes of FSC_PREVIOUS_RELEASE and of FSC_OLDER_RELEASE: a
-# module version, or the absolute path of a checkout. FSC_PREVIOUS_RELEASE defaults to the
-# latest release tag other than one at HEAD itself; FSC_OLDER_RELEASE to v0.27.0, the last
-# release without version negotiation, which the current tree refuses. See
-# docs/dev/integration-tests/authoring.md.
+# The latest release tag other than one at HEAD itself, the default previous release of
+# the mixed-version suites.
+LATEST_RELEASE_TAG = $(shell git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname --no-contains HEAD 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -n1)
+
+# fabric-mixedversion runs nodes of FSC_PREVIOUS_RELEASE and of FSC_OLDER_RELEASE, and
+# fabricx-mixedversion nodes of FSC_PREVIOUS_RELEASE: a module version, or the absolute path
+# of a checkout. FSC_PREVIOUS_RELEASE defaults to LATEST_RELEASE_TAG; FSC_OLDER_RELEASE to
+# v0.27.0, the last release without version negotiation, which the current tree refuses.
+# See docs/dev/integration-tests/authoring.md.
 integration-tests-fabric-mixedversion: export FSC_OLDER_RELEASE ?= v0.27.0
-integration-tests-fabric-mixedversion: export FSC_PREVIOUS_RELEASE ?= $(shell git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname --no-contains HEAD 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -n1)
+integration-tests-fabric-mixedversion: export FSC_PREVIOUS_RELEASE ?= $(LATEST_RELEASE_TAG)
+integration-tests-fabricx-mixedversion: export FSC_PREVIOUS_RELEASE ?= $(LATEST_RELEASE_TAG)
 
 # Targets are normally named <platform>-<suite> and map onto
 # ./integration/<platform>/<suite>. Targets that run one suite under a
@@ -420,8 +425,9 @@ INTEGRATION_FLAGS_examples-assettransfer-fabricx = --label-filter=fabricx
 INTEGRATION_GOFLAGS_fabric-iouhsm = -tags=pkcs11
 
 # Per-target suite timeout; the default is 20m. The timer includes compiling
-# the test binary, and fabric-mixedversion also builds the previous release.
+# the test binary, and the mixed-version suites also build the previous release.
 INTEGRATION_TIMEOUT_fabric-mixedversion = 40m
+INTEGRATION_TIMEOUT_fabricx-mixedversion = 40m
 
 integration_default_dir = $(firstword $(subst -, ,$(1)))/$(subst $(firstword $(subst -, ,$(1)))-,,$(1))
 integration_dir = $(or $(INTEGRATION_DIR_$(1)),$(call integration_default_dir,$(1)))

@@ -40,6 +40,7 @@ suite's directory and network definition (see
 | `fabricx/endorsers`        | `fabricx-endorsers`                                                                        | an app that spreads its transactions over three endorser nodes of one organization, any one of which satisfies the endorsement policy, and moves to the next one when an endorser is killed, drains or hangs, after which the endorser it gave up on still ends with the transaction `Valid`                                                                                                                                                                                                                                                                                                                                                          |
 | `fabricx/faultrecovery`    | `fabricx-faultrecovery`, `-crash`, `-replication`, `-partition`, `-committer-failover`     | see [Fault-Recovery Tests](fault-recovery.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `fabricx/iou`              | `fabricx-iou`                                                                              | the IOU life cycle on Chaguar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `fabricx/mixedversion`     | `fabricx-mixedversion` (nightly)                                                           | nodes of the previous FSC release next to nodes of the current tree on Chaguar, with the IOU views of `fabric/common/iou`: approvers of the previous release endorse for a borrower and a lender of the current tree, and the other way round, which against v0.30 ends in a refusal of the old txIDs; see [Nodes of another release](authoring.md#nodes-of-another-release)                                                                                                                                                                                                                                                                          |
 | `fabricx/multiendorsement` | `fabricx-multiendorsement`                                                                 | endorsements from several approvers merged into one transaction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `fabricx/simple`           | `fabricx-simple`                                                                           | creating and querying objects, rejecting duplicates and negative values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
@@ -133,19 +134,23 @@ logging" in GitHub. The integration test step, and the suite step of the
 each topology's spec.
 
 Targets in `NIGHTLY_INTEGRATION_TARGETS` are left out of that list and run on a
-schedule instead. `fabric-mixedversion` builds a second set of node binaries, at
-the previous release, so the `Mixed versions` workflow runs it nightly, on
-demand, and on pull requests that change the suite, the release build, or code
-two releases share: the SQL stores of the view and Fabric platforms and their
-schema steps, the stream preamble, and the protobuf messages of
-`platform/fabric/protos` and `platform/fabricx/protos`. A failed nightly run
-opens the issue `Mixed versions nightly run failed`, labeled `testing` and `ci`,
-or comments on it if it is open; the next successful nightly run closes it. A
-run started by hand with the `report` input opens, comments on and closes the
-issue the same way. The workflow keeps a Go build cache entry of its own, with
-the node builds of the current tree and of both releases, which a passing
-nightly run on `main` saves and pull requests restore; until the first save
-after a `go.sum` change, it restores the entry of the integration jobs.
+schedule instead. `fabric-mixedversion` and `fabricx-mixedversion` build a
+second set of node binaries, at the previous release, so the `Mixed versions`
+workflow runs them nightly, on demand, and on pull requests that change a suite,
+the release build, or code two releases share: the SQL stores of the view and
+Fabric platforms and their schema steps, the stream preamble, the protobuf
+messages of `platform/fabric/protos` and `platform/fabricx/protos`, the Chaguar
+transaction IDs of `platform/fabricx/core/transaction`, and the IOU views and
+SDK that `fabricx-mixedversion` runs at the previous release. The workflow runs
+each target in a job of its own, and a failure of either fails the run. A
+failed nightly run opens the issue `Mixed versions nightly run failed`, labeled
+`testing` and `ci`, or comments on it if it is open; the next successful nightly
+run closes it. A run started by hand with the `report` input opens, comments on
+and closes the issue the same way. Each job keeps a Go build cache entry of its
+own, keyed by its target, with the node builds of the current tree and of the
+other releases, which a passing nightly run on `main` saves and pull requests
+restore; until the first save after a `go.sum` change, it restores the entry of
+the integration jobs.
 
 ## Stuck specs and timeouts
 
@@ -165,12 +170,13 @@ defaults, in CI and locally:
   progress report and runs the cleanup nodes. It leaves a hung node running in
   the background: at once if the node takes no `SpecContext`, after 30 seconds
   (`--grace-period`) if it does. Each cleanup node gets the same 30 seconds.
-  `fabric-mixedversion`, which also builds the previous release, gets 40
-  minutes from `INTEGRATION_TIMEOUT_<target>` in the `Makefile`.
+  `fabric-mixedversion` and `fabricx-mixedversion`, which also build the
+  previous release, get 40 minutes from `INTEGRATION_TIMEOUT_<target>` in the
+  `Makefile`.
 - **Job timeout.** The `itest` jobs stop after 30 minutes, which leaves room for
   set-up after the 20-minute suite timeout. It catches hangs Ginkgo can't see,
-  such as a stuck `docker` call before the suite starts. The `Mixed versions`
-  job stops after 60 minutes.
+  such as a stuck `docker` call before the suite starts. The jobs of the
+  `Mixed versions` workflow stop after 60 minutes.
 
 `GINKGO_TEST_OPTS` comes after these defaults on the `ginkgo` command line, so
 its flags win. To debug with breakpoints, turn the suite timeout off:

@@ -117,7 +117,8 @@ patch.
 
 2. **Run the mixed-version suite on `main`.** The release PR changes no code,
    so the code it releases is the head of `main` it starts from. The
-   `Mixed versions` workflow runs nodes of `v0.28.0` next to nodes of that code:
+   `Mixed versions` workflow runs nodes of `v0.28.0` next to nodes of that code,
+   on Fabric and on Chaguar, in one job each:
 
    ```bash
    gh workflow run mixedversion.yml -R hyperledger-labs/fabric-smart-client --ref main
@@ -125,8 +126,8 @@ patch.
      --workflow mixedversion.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
    ```
 
-   In the run's log, every spec must have passed and none skipped. If it fails,
-   do not release: fix `main` first.
+   In the log of each job, every spec must have passed and none skipped. If
+   either job fails, do not release: fix `main` first.
 
 3. **Prepare the release.**
 

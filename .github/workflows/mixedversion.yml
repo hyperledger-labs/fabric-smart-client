@@ -1,15 +1,17 @@
 name: Mixed versions
 
-# Runs integration/fabric/mixedversion: nodes of the latest release tag other than
-# one at HEAD next to nodes built from HEAD (see FSC_PREVIOUS_RELEASE in the
-# Makefile), and nodes of the last release without version negotiation, which
-# HEAD refuses (FSC_OLDER_RELEASE). It builds more sets of node binaries, so it
-# runs nightly, on demand, and on pull requests that touch the suite, the release
-# build, or what two releases share: the SQL stores and their schema steps, the
-# stream preamble and version negotiation, and the wire and stored messages and
-# the views that send them. A failed nightly run, or a manual run with
-# report, opens or comments on the issue the report job keeps; the next
-# successful reported run closes it.
+# Runs the mixed-version suites, one per leg: integration/fabric/mixedversion and
+# integration/fabricx/mixedversion. Both run nodes of the latest release tag other
+# than one at HEAD next to nodes built from HEAD (see FSC_PREVIOUS_RELEASE in the
+# Makefile), on Fabric and on Chaguar; the Fabric suite also runs nodes of the last
+# release without version negotiation, which HEAD refuses (FSC_OLDER_RELEASE). It
+# builds more sets of node binaries, so it runs nightly, on demand, and on pull
+# requests that touch a suite, the release build, or what two releases share: the
+# SQL stores and their schema steps, the stream preamble and version negotiation,
+# the wire and stored messages and the views that send them, and the Chaguar
+# transaction IDs. A failed nightly run, or a manual run with report, opens or
+# comments on the issue the report job keeps; the next successful reported run
+# closes it.
 on:
   schedule:
     # Nightly, off the round minute and away from the fixtures and fuzz runs.
@@ -25,6 +27,10 @@ on:
     paths:
       - '.github/workflows/mixedversion.yml'
       - 'integration/fabric/mixedversion/**'
+      - 'integration/fabricx/mixedversion/**'
+      - 'integration/fabricx/common/iou/**'
+      - 'integration/fabric/common/iou/**'
+      - 'integration/fabric/common/views/**'
       - 'integration/nwo/fsc/release.go'
       - 'platform/fabric/services/db/driver/sql/**'
       - 'platform/view/services/storage/driver/sql/**'
@@ -35,6 +41,7 @@ on:
       - 'platform/fabricx/protos/**'
       - 'platform/fabric/services/endorser/**'
       - 'platform/fabric/services/state/**'
+      - 'platform/fabricx/core/transaction/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -45,8 +52,13 @@ permissions:
 
 jobs:
   previous-release:
+    name: previous-release (${{ matrix.target }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fabric-mixedversion, fabricx-mixedversion]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
         with:
@@ -58,21 +70,23 @@ jobs:
           # This job manages its own cache, as the itest jobs of tests.yml do.
           cache: false
 
-      # The suite builds nodes of the current tree, as the itest jobs do, and
-      # nodes of two releases, which no other job builds. A passing nightly
-      # run on main saves them in this job's own cache entry, and pull
-      # requests read it. In a new ISO week the job restores the newest entry
-      # for the same go.sum; until the first save after a go.sum change, it
-      # falls back to the itest jobs' entry, which holds the current tree's
-      # node builds. A new release tag reaches the cache with the next week's
-      # key.
+      # Each suite builds nodes of the current tree, as the itest jobs do, and
+      # nodes of other releases, which no other job builds. A passing nightly
+      # run on main saves them in the leg's own cache entry, keyed by its
+      # target, and pull requests read it. In a new ISO week a leg restores
+      # the newest entry of its target for the same go.sum; until the first
+      # save after a go.sum change, it falls back to the itest jobs' entry,
+      # which holds the current tree's node builds. A new release tag reaches
+      # the cache with the next week's key.
       - name: Compute the Go cache key
         id: go-cache
         run: |
           suffix="${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('**/go.sum') }}-"
-          echo "prefix=mixedversion-go-${suffix}" >> "$GITHUB_OUTPUT"
-          echo "itest-prefix=itest-go-${suffix}" >> "$GITHUB_OUTPUT"
-          echo "key=mixedversion-go-${suffix}$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+          {
+            echo "prefix=mixedversion-${{ matrix.target }}-go-${suffix}"
+            echo "itest-prefix=itest-go-${suffix}"
+            echo "key=mixedversion-${{ matrix.target }}-go-${suffix}$(date -u +%G-%V)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Restore the Go cache
         id: go-cache-restore
@@ -92,10 +106,16 @@ jobs:
         run: go -C tools build -o "$(go env GOPATH)/bin/" github.com/onsi/ginkgo/v2/ginkgo
 
       - name: Set up Fabric
+        if: matrix.target == 'fabric-mixedversion'
         run: make -j4 install-fabric-bins pull-images-database
 
       - name: Build chaincode images
+        if: matrix.target == 'fabric-mixedversion'
         run: make chaincode-images
+
+      - name: Set up Chaguar
+        if: matrix.target == 'fabricx-mixedversion'
+        run: make -j4 install-chaguar-tools pull-images-chaguar pull-images-database
 
       - name: Run the mixed-version suite
         # Debug logs for the test process and every FSC node on a re-run with "Enable
@@ -108,7 +128,7 @@ jobs:
         # tests.yml takes no flags from other workflows.
         run: |
           mkdir -p covdata
-          GOCOVERDIR=$(realpath covdata) make integration-tests-fabric-mixedversion
+          GOCOVERDIR=$(realpath covdata) make integration-tests-${{ matrix.target }}
 
       # Only a passing nightly run on main saves, when every node has been
       # built; pull requests and manual runs only read the entry.

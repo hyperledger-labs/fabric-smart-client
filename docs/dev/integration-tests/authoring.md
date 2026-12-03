@@ -71,7 +71,8 @@ A node or replica can run a binary built at another FSC release instead of the
 current tree, to test that releases work together:
 
 - `ii.FscPlatform.SetRelease(id, release)`, called in the suite's generator
-  after `integration.Generate` and before the network starts, selects the
+  after the network is generated (`integration.Generate`, or `ii.Generate` in a
+  suite that registers a platform factory) and before it starts, selects the
   release of a node (all its replicas) or of one replica such as `alice.1`.
 - `ii.UpgradeFSCNode(id, release)` stops a running replica and starts it on the
   binary of `release`, keeping its configuration and databases, as an operator's
@@ -92,6 +93,18 @@ it to a checkout to run the suite against local changes. Its specs that the
 current tree refuses run at `FSC_OLDER_RELEASE`, which the `Makefile` sets to
 v0.27.0, the last release without version negotiation; they use the views of
 `integration/fsc/pingpong`, which exist at that release.
+
+`integration/fabricx/mixedversion` runs Chaguar nodes at `FSC_PREVIOUS_RELEASE`
+too, with approvers on one release and the borrower and lender on the other.
+Instead of a package of its own, it reuses the IOU views of
+`integration/fabric/common/iou/views`, the finality view of
+`integration/fabric/common/views` and the SDK of
+`integration/fabricx/common/iou`, which the previous release must have. A
+change to the input or behaviour of one of those views therefore needs a new
+view name. The suite copies the Chaguar IOU
+topology instead of calling `iou.Topology`, so that a view or SDK added to the
+shared topology later does not break the build of the previous release's nodes,
+and it fails when the release lacks `fabricx/common/iou`.
 
 ## Network topology options
 
