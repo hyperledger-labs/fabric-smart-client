@@ -49,7 +49,7 @@ var funcTypeMap = map[string]driver.PeerFunctionType{
 
 // Configuration is an alias for driver.Configuration
 //
-//go:generate counterfeiter -o mock/configuration.go -fake-name Configuration . Configuration
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/configuration.go -fake-name Configuration . Configuration
 type Configuration = driver.Configuration
 
 type Service struct {

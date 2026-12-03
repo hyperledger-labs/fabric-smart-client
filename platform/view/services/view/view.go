@@ -20,12 +20,12 @@ import (
 
 // ViewContext is an alias for view.Context.
 //
-//go:generate counterfeiter -o mock/context.go -fake-name Context . ViewContext
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/context.go -fake-name Context . ViewContext
 type ViewContext = view.Context
 
 // View is an alias for view.View.
 //
-//go:generate counterfeiter -o mock/view.go -fake-name View . View
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/view.go -fake-name View . View
 type View = view.View
 
 // RunCall is a shortcut for `viewCtx.RunView(nil, view.WithViewCall(v))` and can be used to run a view call in a given context.

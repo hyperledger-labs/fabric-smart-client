@@ -18,12 +18,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed/mock"
 )
 
-//go:generate counterfeiter -o mock/driver.go --fake-name Driver github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.Driver
-//go:generate counterfeiter -o mock/config.go --fake-name Config github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.Config
-//go:generate counterfeiter -o mock/kvs.go --fake-name KeyValueStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.KeyValueStore
-//go:generate counterfeiter -o mock/binding_store.go --fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.BindingStore
-//go:generate counterfeiter -o mock/signer_info_store.go --fake-name SignerInfoStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.SignerInfoStore
-//go:generate counterfeiter -o mock/audit_info_store.go --fake-name AuditInfoStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.AuditInfoStore
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/driver.go --fake-name Driver github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.Driver
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/config.go --fake-name Config github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.Config
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/kvs.go --fake-name KeyValueStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.KeyValueStore
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/binding_store.go --fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.BindingStore
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/signer_info_store.go --fake-name SignerInfoStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.SignerInfoStore
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/audit_info_store.go --fake-name AuditInfoStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.AuditInfoStore
 
 func TestNewDriver(t *testing.T) {
 	t.Parallel()

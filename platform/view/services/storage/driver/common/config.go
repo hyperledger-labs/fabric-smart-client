@@ -21,7 +21,7 @@ const (
 	DefaultPersistence  dbdriver.PersistenceName = "default"
 )
 
-//go:generate counterfeiter -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
 
 type ConfigProvider interface {
 	// IsSet checks to see if the key has been set in any of the data locations

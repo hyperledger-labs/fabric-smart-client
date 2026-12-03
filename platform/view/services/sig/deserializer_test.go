@@ -16,9 +16,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
 )
 
-//go:generate counterfeiter -o mock/deserializer.go -fake-name Deserializer github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.SigDeserializer
-//go:generate counterfeiter -o mock/verifier.go -fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.Verifier
-//go:generate counterfeiter -o mock/signer.go -fake-name Signer github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.Signer
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/deserializer.go -fake-name Deserializer github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.SigDeserializer
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/verifier.go -fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.Verifier
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signer.go -fake-name Signer github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.Signer
 
 func TestNewMultiplexDeserializer(t *testing.T) {
 	t.Parallel()

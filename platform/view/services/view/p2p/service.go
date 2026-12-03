@@ -105,7 +105,7 @@ type ViewManager interface {
 
 // CommLayer models the communication layer for P2P operations.
 //
-//go:generate counterfeiter -o mock/comm.go -fake-name CommLayer . CommLayer
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/comm.go -fake-name CommLayer . CommLayer
 type CommLayer interface {
 	// MasterSession returns the master session.
 	MasterSession() (view.Session, error)

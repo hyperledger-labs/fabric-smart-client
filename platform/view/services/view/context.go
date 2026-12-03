@@ -27,7 +27,7 @@ import (
 // LocalIdentityChecker models the dependency to the view-sdk's sig service.
 // It allows checking if a given identity is local to the node.
 //
-//go:generate counterfeiter -o mock/local_identity_checker.go -fake-name LocalIdentityChecker . LocalIdentityChecker
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/local_identity_checker.go -fake-name LocalIdentityChecker . LocalIdentityChecker
 type LocalIdentityChecker interface {
 	// IsMe returns true if the passed identity is local to the node.
 	IsMe(ctx context.Context, id view.Identity) bool
@@ -36,7 +36,7 @@ type LocalIdentityChecker interface {
 // EndpointService models the dependency to the view-sdk's endpoint service.
 // It provides methods to retrieve identities and resolvers for endpoints.
 //
-//go:generate counterfeiter -o mock/resolver.go -fake-name EndpointService . EndpointService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/resolver.go -fake-name EndpointService . EndpointService
 type EndpointService interface {
 	// GetIdentity returns the identity for the given endpoint and public key ID.
 	GetIdentity(endpoint string, pkID []byte) (view.Identity, error)
@@ -47,7 +47,7 @@ type EndpointService interface {
 // IdentityProvider models the dependency to the view-sdk's identity provider.
 // It provides methods to retrieve identities by label and the default identity.
 //
-//go:generate counterfeiter -o mock/identity_provider.go -fake-name IdentityProvider . IdentityProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/identity_provider.go -fake-name IdentityProvider . IdentityProvider
 type IdentityProvider interface {
 	// Identity returns the identity for the given label.
 	Identity(string) view.Identity

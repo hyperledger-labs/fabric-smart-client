@@ -6,10 +6,10 @@ SPDX-License-Identifier: Apache-2.0
 
 package grpc_test
 
-//go:generate counterfeiter -o mock/counter.go -fake-name Counter github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Counter
-//go:generate counterfeiter -o mock/gauge.go -fake-name Gauge github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Gauge
-//go:generate counterfeiter -o mock/histogram.go -fake-name Histogram github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Histogram
-//go:generate counterfeiter -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/counter.go -fake-name Counter github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Counter
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/gauge.go -fake-name Gauge github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Gauge
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/histogram.go -fake-name Histogram github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Histogram
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Provider
 
 import (
 	"net"

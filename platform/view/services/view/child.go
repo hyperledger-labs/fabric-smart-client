@@ -19,7 +19,7 @@ import (
 // It is mutable, so a view run on any context derived from it can register
 // services and reset sessions on the root context.
 //
-//go:generate counterfeiter -o mock/parent_context.go -fake-name ParentContext . ParentContext
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/parent_context.go -fake-name ParentContext . ParentContext
 type ParentContext interface {
 	DisposableContext
 	view.MutableContext

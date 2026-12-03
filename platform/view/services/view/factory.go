@@ -8,7 +8,7 @@ package view
 
 import "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 
-//go:generate counterfeiter -o mock/factory.go -fake-name Factory . Factory
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/factory.go -fake-name Factory . Factory
 
 // Factory is used to create instances of the View interface.
 type Factory interface {

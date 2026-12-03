@@ -24,7 +24,7 @@ type MSP struct {
 
 type Deserializer = cdriver.SigDeserializer
 
-//go:generate counterfeiter -o mock/config.go -fake-name Config . Config
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/config.go -fake-name Config . Config
 type Config interface {
 	NetworkName() string
 	DefaultMSP() string
@@ -32,13 +32,13 @@ type Config interface {
 	TranslatePath(path string) string
 }
 
-//go:generate counterfeiter -o mock/signer_service.go -fake-name SignerService . SignerService
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/signer_service.go -fake-name SignerService . SignerService
 type SignerService interface {
 	RegisterSigner(ctx context.Context, identity view.Identity, signer driver.Signer, verifier driver.Verifier) error
 	IsMe(ctx context.Context, id view.Identity) bool
 }
 
-//go:generate counterfeiter -o mock/binder_service.go -fake-name BinderService . BinderService
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/binder_service.go -fake-name BinderService . BinderService
 type BinderService interface {
 	// Bind binds identities created at runtime, such as Idemix pseudonyms, as
 	// endpoint.Service.Bind does.
@@ -49,7 +49,7 @@ type BinderService interface {
 	GetIdentity(label string, pkiID []byte) (view.Identity, error)
 }
 
-//go:generate counterfeiter -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
 type ConfigProvider interface {
 	driver.ConfigService
 }
@@ -58,7 +58,7 @@ type DeserializerManager interface {
 	AddDeserializer(deserializer Deserializer)
 }
 
-//go:generate counterfeiter -o mock/manager.go -fake-name Manager . Manager
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/manager.go -fake-name Manager . Manager
 type Manager interface {
 	AddDeserializer(deserializer Deserializer)
 	AddMSP(name, mspType, enrollmentID string, idGetter driver.GetIdentityFunc) error
@@ -84,7 +84,7 @@ type Identity interface {
 // array of bytes; it is needed to sign the commands transmitted to
 // the prover peer service.
 //
-//go:generate counterfeiter -o mock/signing_identity.go -fake-name SigningIdentity . SigningIdentity
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/signing_identity.go -fake-name SigningIdentity . SigningIdentity
 type SigningIdentity interface {
 	Identity // extends Identity
 

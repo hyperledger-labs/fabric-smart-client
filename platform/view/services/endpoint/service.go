@@ -43,7 +43,7 @@ var ErrNotFound = errors.New("not found")
 
 // PublicKeyExtractor extracts public keys from identities for PKI operations.
 //
-//go:generate counterfeiter -o mock/key_extractor.go -fake-name PublicKeyExtractor . PublicKeyExtractor
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/key_extractor.go -fake-name PublicKeyExtractor . PublicKeyExtractor
 type PublicKeyExtractor interface {
 	// ExtractPublicKey returns the public key corresponding to the passed identity.
 	// Returns nil and an error if the public key cannot be extracted.
@@ -52,7 +52,7 @@ type PublicKeyExtractor interface {
 
 // PublicKeyIDSynthesizer generates unique identifiers from public keys.
 //
-//go:generate counterfeiter -o mock/id_synth.go -fake-name PublicKeyIDSynthesizer . PublicKeyIDSynthesizer
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/id_synth.go -fake-name PublicKeyIDSynthesizer . PublicKeyIDSynthesizer
 type PublicKeyIDSynthesizer interface {
 	// PublicKeyID generates a unique identifier for the given public key.
 	// Returns an error if the key type is unsupported or cannot be processed.
@@ -111,7 +111,7 @@ func (r *Resolver) GetIdentity() (view.Identity, error) {
 
 // BindingStore is an alias for cdriver.BindingStore
 //
-//go:generate counterfeiter -o mock/binding_store.go -fake-name BindingStore . BindingStore
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/binding_store.go -fake-name BindingStore . BindingStore
 type BindingStore = cdriver.BindingStore
 
 // Service manages endpoint resolution, identity binding, and PKI extraction

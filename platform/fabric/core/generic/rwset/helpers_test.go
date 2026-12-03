@@ -21,11 +21,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 )
 
-//go:generate counterfeiter -o mock/transaction_manager.go --fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
-//go:generate counterfeiter -o mock/rwset_inspector.go --fake-name RWSetInspector github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSetInspector
-//go:generate counterfeiter -o mock/rwset_payload_handler.go --fake-name RWSetPayloadHandler github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSetPayloadHandler
-//go:generate counterfeiter -o mock/rwset_loader.go --fake-name RWSetLoader github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSetLoader
-//go:generate counterfeiter -o mock/processor.go --fake-name Processor github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Processor
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/transaction_manager.go --fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/rwset_inspector.go --fake-name RWSetInspector github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSetInspector
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/rwset_payload_handler.go --fake-name RWSetPayloadHandler github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSetPayloadHandler
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/rwset_loader.go --fake-name RWSetLoader github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSetLoader
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/processor.go --fake-name Processor github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Processor
 
 func mustMarshalProto(t *testing.T, msg gproto.Message) []byte {
 	t.Helper()

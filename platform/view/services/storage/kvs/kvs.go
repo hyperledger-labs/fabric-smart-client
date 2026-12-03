@@ -26,7 +26,7 @@ const (
 	DefaultCacheSize   = 100
 )
 
-//go:generate counterfeiter -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
 
 // ConfigProvider models the DB configuration provider
 type ConfigProvider interface {

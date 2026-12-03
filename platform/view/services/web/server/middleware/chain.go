@@ -15,6 +15,8 @@ import (
 
 var logger = logging.MustGetLogger()
 
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o fakes/http_handler.go -fake-name HTTPHandler net/http.Handler
+
 type Middleware func(http.Handler) http.Handler
 
 // A Chain is a middleware chain use for http request processing.

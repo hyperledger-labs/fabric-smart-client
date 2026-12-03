@@ -33,7 +33,7 @@ var logger = logging.MustGetLogger()
 
 // DisposableContext extends view.Context with additional functions for lifecycle management.
 //
-//go:generate counterfeiter -o mock/disposable_context.go -fake-name DisposableContext . DisposableContext
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/disposable_context.go -fake-name DisposableContext . DisposableContext
 type DisposableContext interface {
 	view.Context
 	// Dispose releases all resources held by the context.
@@ -44,7 +44,7 @@ type DisposableContext interface {
 
 // ContextFactory defines the interface for creating new view contexts.
 //
-//go:generate counterfeiter -o mock/context_factory.go -fake-name ContextFactory . ContextFactory
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/context_factory.go -fake-name ContextFactory . ContextFactory
 type ContextFactory interface {
 	// NewForInitiator returns a new ParentContext for an initiator view.
 	NewForInitiator(

@@ -13,7 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
-//go:generate counterfeiter -o mock/stream.go -fake-name Stream . Stream
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/stream.go -fake-name Stream . Stream
 
 // Stream models a communication stream.
 type Stream interface {

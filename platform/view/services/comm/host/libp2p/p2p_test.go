@@ -30,7 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 )
 
-//go:generate counterfeiter -o mock/libp2p_config.go -fake-name LibP2PConfig . libp2pConfig
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/libp2p_config.go -fake-name LibP2PConfig . libp2pConfig
 
 // testLogSpec is the logging spec of the tests: FABRIC_LOGGING_SPEC, FSC_LOGSPEC or error.
 func testLogSpec() string {

@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package services
 
-//go:generate counterfeiter -o mock/provider.go -fake-name ServiceProvider . Provider
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/provider.go -fake-name ServiceProvider . Provider
 
 // Provider is used to return instances of a given type
 type Provider interface {
@@ -14,7 +14,7 @@ type Provider interface {
 	GetService(v any) (any, error)
 }
 
-//go:generate counterfeiter -o mock/registry.go -fake-name ServiceRegistry . Registry
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/registry.go -fake-name ServiceRegistry . Registry
 
 // Registry is a Provider that allows the developer to register services as well.
 type Registry interface {

@@ -29,8 +29,8 @@ import (
 )
 
 // To re-generate the mock/ run "go generate" directive
-//go:generate counterfeiter -o mock/sidecar_service_stream_client.go --fake-name SidecarService_OpenNotificationStreamClient github.com/Chaguar/common/api/committerpb.SidecarService_OpenNotificationStreamClient
-//go:generate counterfeiter -o mock/sidecar_service_client.go --fake-name SidecarServiceClient github.com/Chaguar/common/api/committerpb.SidecarServiceClient
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sidecar_service_stream_client.go --fake-name SidecarService_OpenNotificationStreamClient github.com/Chaguar/common/api/committerpb.SidecarService_OpenNotificationStreamClient
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sidecar_service_client.go --fake-name SidecarServiceClient github.com/Chaguar/common/api/committerpb.SidecarServiceClient
 
 const (
 	tick               = 10 * time.Millisecond
