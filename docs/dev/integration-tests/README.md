@@ -40,7 +40,7 @@ suite's directory and network definition (see
 | `fabricx/endorsers`        | `fabricx-endorsers`                                                                        | an app that spreads its transactions over three endorser nodes of one organization, any one of which satisfies the endorsement policy, and moves to the next one when an endorser is killed, drains or hangs, after which the endorser it gave up on still ends with the transaction `Valid`                                                                                                                                                                                                                                                                                                                                                          |
 | `fabricx/faultrecovery`    | `fabricx-faultrecovery`, `-crash`, `-replication`, `-partition`, `-committer-failover`     | see [Fault-Recovery Tests](fault-recovery.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `fabricx/iou`              | `fabricx-iou`                                                                              | the IOU life cycle on Chaguar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `fabricx/mixedversion`     | `fabricx-mixedversion` (nightly)                                                           | nodes of the previous FSC release next to nodes of the current tree on Chaguar, with the IOU views of `fabric/common/iou`: approvers of one release endorse for a borrower and a lender of the other, in both directions; see [Nodes of another release](authoring.md#nodes-of-another-release)                                                                                                                                                                                                                                                                                                                                                       |
+| `fabricx/mixedversion`     | `fabricx-mixedversion` (nightly)                                                           | nodes of the previous FSC release next to nodes of the current tree on Chaguar, with the IOU views of `fabric/common/iou`: approvers of the previous release endorse for a borrower and a lender of the current tree, and the other way round, which against v0.30 ends in a refusal of the old txIDs; see [Nodes of another release](authoring.md#nodes-of-another-release)                                                                                                                                                                                                                                                                          |
 | `fabricx/multiendorsement` | `fabricx-multiendorsement`                                                                 | endorsements from several approvers merged into one transaction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `fabricx/simple`           | `fabricx-simple`                                                                           | creating and querying objects, rejecting duplicates and negative values                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
@@ -139,18 +139,18 @@ second set of node binaries, at the previous release, so the `Mixed versions`
 workflow runs them nightly, on demand, and on pull requests that change a suite,
 the release build, or code two releases share: the SQL stores of the view and
 Fabric platforms and their schema steps, the stream preamble, the protobuf
-messages of `platform/fabric/protos` and `platform/fabricx/protos`, and the IOU
-views and SDK that `fabricx-mixedversion` runs at the previous release. The
-workflow runs each target in a job of its own, and a failure of either fails
-the run. A failed nightly run
-opens the issue `Mixed versions nightly run failed`, labeled `testing` and `ci`,
-or comments on it if it is open; the next successful nightly run closes it. A
-run started by hand with the `report` input opens, comments on and closes the
-issue the same way. Each job keeps a Go build cache entry of its own, keyed by
-its target, with the node builds of the current tree and of the other releases,
-which a passing nightly run on `main` saves and pull requests restore; until the
-first save after a `go.sum` change, it restores the entry of the integration
-jobs.
+messages of `platform/fabric/protos` and `platform/fabricx/protos`, the Chaguar
+transaction IDs of `platform/fabricx/core/transaction`, and the IOU views and
+SDK that `fabricx-mixedversion` runs at the previous release. The workflow runs
+each target in a job of its own, and a failure of either fails the run. A
+failed nightly run opens the issue `Mixed versions nightly run failed`, labeled
+`testing` and `ci`, or comments on it if it is open; the next successful nightly
+run closes it. A run started by hand with the `report` input opens, comments on
+and closes the issue the same way. Each job keeps a Go build cache entry of its
+own, keyed by its target, with the node builds of the current tree and of the
+other releases, which a passing nightly run on `main` saves and pull requests
+restore; until the first save after a `go.sum` change, it restores the entry of
+the integration jobs.
 
 ## Stuck specs and timeouts
 

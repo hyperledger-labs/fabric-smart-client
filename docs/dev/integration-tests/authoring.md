@@ -98,9 +98,10 @@ v0.27.0, the last release without version negotiation; they use the views of
 too, with approvers on one release and the borrower and lender on the other.
 Instead of a package of its own, it reuses the IOU views of
 `integration/fabric/common/iou/views`, the finality view of
-`integration/fabric/common/views` and the SDK of `integration/fabricx/common/iou`,
-which exist unchanged at v0.30. A change to the input or behaviour of one of
-those views therefore needs a new view name. The suite copies the Chaguar IOU
+`integration/fabric/common/views` and the SDK of
+`integration/fabricx/common/iou`, which the previous release must have. A
+change to the input or behaviour of one of those views therefore needs a new
+view name. The suite copies the Chaguar IOU
 topology instead of calling `iou.Topology`, so that a view or SDK added to the
 shared topology later does not break the build of the previous release's nodes,
 and it fails when the release lacks `fabricx/common/iou`.
