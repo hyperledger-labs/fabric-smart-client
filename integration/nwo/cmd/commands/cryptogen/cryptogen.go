@@ -17,6 +17,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/ca"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/csp"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
@@ -59,6 +60,10 @@ type NodeSpec struct {
 	PostalCode         string   `yaml:"PostalCode"`
 	SANS               []string `yaml:"SANS"`
 	HSM                bool     `yaml:"HSM"`
+	// PublicKeyAlgorithm selects the signing-key algorithm for a peer node
+	// (see csp.GeneratePrivateKey); it is read only for PeerOrgs specs. The
+	// CA, orderers and users always sign with ECDSA.
+	PublicKeyAlgorithm string `yaml:"PublicKeyAlgorithm"`
 }
 
 type UserSpec struct {
@@ -232,7 +237,28 @@ func getConfig() (*Config, error) {
 		return nil, errors.Errorf("error Unmarshaling YAML: %s", err)
 	}
 
+	if err := validatePeerPublicKeyAlgorithms(config); err != nil {
+		return nil, err
+	}
+
 	return config, nil
+}
+
+// validatePeerPublicKeyAlgorithms rejects an unknown PublicKeyAlgorithm on a
+// peer org's node specs. Users, the CA, and orderer specs always sign with
+// ECDSA and never read this field.
+func validatePeerPublicKeyAlgorithms(config *Config) error {
+	for _, org := range config.PeerOrgs {
+		for _, spec := range org.Specs {
+			if err := csp.ValidateAlgorithm(spec.PublicKeyAlgorithm); err != nil {
+				return errors.Errorf(
+					"unsupported PublicKeyAlgorithm %q for peer %q, must be one of: %q, %q, %q, %q",
+					spec.PublicKeyAlgorithm, spec.Hostname, csp.ECDSA, csp.MLDSA44, csp.MLDSA65, csp.MLDSA87,
+				)
+			}
+		}
+	}
+	return nil
 }
 
 func generate() {
@@ -480,7 +506,13 @@ func generateNodes(baseDir string, nodes []NodeSpec, signCA, tlsCA *ca.CA, nodeT
 			if node.isAdmin && nodeOUs {
 				currentNodeType = msp.ADMIN
 			}
-			err := msp.GenerateLocalMSP(nodeDir, node.CommonName, node.SANS, signCA, tlsCA, currentNodeType, nodeOUs, node.HSM, nil)
+			// PublicKeyAlgorithm is read only for peer specs; the CA, users
+			// and orderers always sign with ECDSA.
+			alg := ""
+			if nodeType == msp.PEER {
+				alg = node.PublicKeyAlgorithm
+			}
+			err := msp.GenerateLocalMSP(nodeDir, node.CommonName, node.SANS, signCA, tlsCA, currentNodeType, nodeOUs, node.HSM, nil, alg)
 			if err != nil {
 				fmt.Printf("Error generating local MSP for %v:\n%v\n", node, err)
 				os.Exit(1)

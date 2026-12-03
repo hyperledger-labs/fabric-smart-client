@@ -264,6 +264,27 @@ var _ = Describe("EndToEnd", func() {
 		It("serves a renewed TLS certificate without a restart", s.TestTLSCertReload)
 	})
 
+	// The initiator's identity is ML-DSA-65, the responder's ECDSA. The group has a network of
+	// its own, torn down after its specs.
+	Describe("Ping pong between an ML-DSA and an ECDSA node", Label(fsc.WebSocket), Ordered, func() {
+		s := &TestSuite{TestSuite: integration.NewTestSuite(func() (*integration.Infrastructure, error) {
+			ii, err := integration.Generate(StartPortWithGeneration(), integration.WithRaceDetection, pingpong.MLDSATopology()...)
+			if err != nil {
+				return nil, err
+			}
+			ii.DeleteOnStop = false
+			return ii, nil
+		})}
+		BeforeAll(s.Setup)
+		AfterAll(s.TearDown)
+		It("pings the responder", func() { s.TestPingPong("initiator") })
+		It("streams a view call", func() { s.TestPingPongStream("initiator") })
+		It("uses an ML-DSA identity for the initiator only", func() {
+			Expect(s.identityAlgorithm("initiator")).To(Equal(x509.MLDSA))
+			Expect(s.identityAlgorithm("responder")).To(Equal(x509.ECDSA))
+		})
+	})
+
 	// Replication generates, so this group is genuinely websocket.
 	Describe("Network-based Ping pong With Websockets and replication", Label(fsc.WebSocket), Ordered, func() {
 		s := NewTestSuite(fsc.WebSocket, doGenerate, &integration.ReplicationOptions{
@@ -613,6 +634,19 @@ func (n tlsNode) expectNewWebClientCalls(pair fsc.TLSPair) {
 	res, err := c.CallView("init", nil)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	ExpectWithOffset(1, common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
+}
+
+// identityAlgorithm returns the public-key algorithm of the identity certificate of the named
+// node.
+func (s *TestSuite) identityAlgorithm(name string) x509.PublicKeyAlgorithm {
+	p := s.II.FscPlatform
+	raw, err := os.ReadFile(p.NodeLocalCertPath(p.Peer("fsc", name)))
+	ExpectWithOffset(1, err).NotTo(HaveOccurred())
+	block, _ := pem.Decode(raw)
+	ExpectWithOffset(1, block).NotTo(BeNil())
+	cert, err := x509.ParseCertificate(block.Bytes)
+	ExpectWithOffset(1, err).NotTo(HaveOccurred())
+	return cert.PublicKeyAlgorithm
 }
 
 // notAfterOf returns the expiry of the certificate in pair.

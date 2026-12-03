@@ -42,7 +42,7 @@ func TestLoadCertificateECDSA(t *testing.T) {
 
 	// generate private key
 	certDir := t.TempDir()
-	priv, err := csp.GeneratePrivateKey(certDir)
+	priv, err := csp.GeneratePrivateKey(certDir, csp.ECDSA)
 	require.NoError(t, err, "Failed to generate signed certificate")
 
 	// create our CA
@@ -60,7 +60,7 @@ func TestLoadCertificateECDSA(t *testing.T) {
 	)
 	require.NoError(t, err, "Error generating CA")
 
-	cert, err := rootCA.SignCertificate(certDir, testName3, nil, nil, &priv.PublicKey, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
+	cert, err := rootCA.SignCertificate(certDir, testName3, nil, nil, priv.Public(), x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
 	require.NoError(t, err, "Failed to generate signed certificate")
 	// KeyUsage should be x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment
 	require.Equal(t, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment,
@@ -150,7 +150,7 @@ func TestGenerateSignCertificate(t *testing.T) {
 
 	// generate private key
 	certDir := t.TempDir()
-	priv, err := csp.GeneratePrivateKey(certDir)
+	priv, err := csp.GeneratePrivateKey(certDir, csp.ECDSA)
 	require.NoError(t, err, "Failed to generate signed certificate")
 
 	// create our CA
@@ -168,27 +168,27 @@ func TestGenerateSignCertificate(t *testing.T) {
 	)
 	require.NoError(t, err, "Error generating CA")
 
-	cert, err := rootCA.SignCertificate(certDir, testName, nil, nil, &priv.PublicKey, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
+	cert, err := rootCA.SignCertificate(certDir, testName, nil, nil, priv.Public(), x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
 	require.NoError(t, err, "Failed to generate signed certificate")
 	// KeyUsage should be x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment
 	require.Equal(t, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment,
 		cert.KeyUsage)
 	require.Contains(t, cert.ExtKeyUsage, x509.ExtKeyUsageAny)
 
-	cert, err = rootCA.SignCertificate(certDir, testName, nil, nil, &priv.PublicKey, x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
+	cert, err = rootCA.SignCertificate(certDir, testName, nil, nil, priv.Public(), x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
 	require.NoError(t, err, "Failed to generate signed certificate")
 	require.Empty(t, cert.ExtKeyUsage)
 
 	// make sure ous are correctly set
 	ous := []string{"TestOU", "PeerOU"}
-	cert, err = rootCA.SignCertificate(certDir, testName, ous, nil, &priv.PublicKey, x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
+	cert, err = rootCA.SignCertificate(certDir, testName, ous, nil, priv.Public(), x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
 	require.NoError(t, err)
 	require.Contains(t, cert.Subject.OrganizationalUnit, ous[0])
 	require.Contains(t, cert.Subject.OrganizationalUnit, ous[1])
 
 	// make sure sans are correctly set
 	sans := []string{testName2, testName3, testIP}
-	cert, err = rootCA.SignCertificate(certDir, testName, nil, sans, &priv.PublicKey, x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
+	cert, err = rootCA.SignCertificate(certDir, testName, nil, sans, priv.Public(), x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
 	require.NoError(t, err)
 	require.Contains(t, cert.DNSNames, testName2)
 	require.Contains(t, cert.DNSNames, testName3)
@@ -198,7 +198,7 @@ func TestGenerateSignCertificate(t *testing.T) {
 	// check to make sure the signed public key was stored
 	pemFile := filepath.Join(certDir, testName+"-cert.pem")
 	require.True(t, checkForFile(pemFile), "Expected to find file "+pemFile)
-	_, err = rootCA.SignCertificate(certDir, "empty/CA", nil, nil, &priv.PublicKey, x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
+	_, err = rootCA.SignCertificate(certDir, "empty/CA", nil, nil, priv.Public(), x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
 	require.Error(t, err, "Bad name should fail")
 
 	// use an empty CA to test error path
@@ -208,6 +208,38 @@ func TestGenerateSignCertificate(t *testing.T) {
 	}
 	_, err = badCA.SignCertificate(certDir, testName, nil, nil, &ecdsa.PublicKey{}, x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{x509.ExtKeyUsageAny}, 0)
 	require.Error(t, err, "Empty CA should not be able to sign")
+}
+
+// TestSignCertificateMLDSALeaf verifies that an ECDSA CA (CAs stay ECDSA)
+// can sign a leaf certificate for an ML-DSA public key, and that the
+// resulting certificate verifies against the CA's own certificate.
+func TestSignCertificateMLDSALeaf(t *testing.T) {
+	t.Parallel()
+	testDir := t.TempDir()
+	certDir := t.TempDir()
+
+	leafSigner, err := csp.GeneratePrivateKey(certDir, csp.MLDSA65)
+	require.NoError(t, err, "Failed to generate ML-DSA leaf key")
+
+	caDir := filepath.Join(testDir, "ca")
+	rootCA, err := ca.NewCA(
+		caDir,
+		testCAName,
+		testCAName,
+		testCountry,
+		testProvince,
+		testLocality,
+		testOrganizationalUnit,
+		testStreetAddress,
+		testPostalCode,
+	)
+	require.NoError(t, err, "Error generating CA")
+
+	cert, err := rootCA.SignCertificate(certDir, testName, nil, nil, leafSigner.Public(), x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
+	require.NoError(t, err, "Failed to sign ML-DSA leaf certificate")
+	require.Equal(t, x509.MLDSA, cert.PublicKeyAlgorithm)
+
+	require.NoError(t, cert.CheckSignatureFrom(rootCA.SignCert))
 }
 
 func checkForFile(file string) bool {

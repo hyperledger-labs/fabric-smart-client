@@ -46,3 +46,12 @@ func TLSReloadTopology(commType fsc.P2PCommunicationType) []api.Topology {
 
 // TLSReloadInterval is the initiator's fsc.tls.reloadInterval in TLSReloadTopology.
 const TLSReloadInterval = time.Second
+
+// MLDSATopology is Topology over websocket with an ML-DSA-65 identity for the initiator; the
+// responder keeps ECDSA.
+func MLDSATopology() []api.Topology {
+	topologies := Topology(fsc.WebSocket, integration.NoReplication)
+	t := topologies[0].(*fsc.Topology)
+	t.ListNodes("initiator")[0].AddOptions(fsc.WithPublicKeyAlgorithm("mldsa65"))
+	return topologies
+}

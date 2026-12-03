@@ -9,6 +9,7 @@ package csp_test
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -28,14 +29,48 @@ import (
 func TestLoadPrivateKey(t *testing.T) {
 	t.Parallel()
 	testDir := t.TempDir()
-	priv, err := csp.GeneratePrivateKey(testDir)
+	priv, err := csp.GeneratePrivateKey(testDir, csp.ECDSA)
 	require.NoError(t, err, "Failed to generate private key")
 	pkFile := filepath.Join(testDir, "priv_sk")
 	require.True(t, checkForFile(pkFile), "Expected to find private key file")
 	loadedPriv, err := csp.LoadPrivateKey(testDir)
 	require.NoError(t, err, "Failed to load private key")
-	require.NotNil(t, loadedPriv, "Should have returned an *ecdsa.PrivateKey")
+	require.NotNil(t, loadedPriv, "Should have returned a crypto.Signer")
 	require.Equal(t, priv, loadedPriv, "Expected private keys to match")
+}
+
+func TestGeneratePrivateKeyDefaultIsECDSA(t *testing.T) {
+	t.Parallel()
+	testDir := t.TempDir()
+	signer, err := csp.GeneratePrivateKey(testDir, "")
+	require.NoError(t, err, "Failed to generate private key")
+	_, ok := signer.Public().(*ecdsa.PublicKey)
+	require.True(t, ok, "Expected an ECDSA public key for the default algorithm")
+}
+
+func TestGenerateAndLoadPrivateKeyMLDSA65(t *testing.T) {
+	t.Parallel()
+	testDir := t.TempDir()
+	signer, err := csp.GeneratePrivateKey(testDir, csp.MLDSA65)
+	require.NoError(t, err, "Failed to generate ML-DSA private key")
+	_, ok := signer.(*mldsa.PrivateKey)
+	require.True(t, ok, "Expected GeneratePrivateKey to return an *mldsa.PrivateKey for MLDSA65")
+
+	loadedSigner, err := csp.LoadPrivateKey(testDir)
+	require.NoError(t, err, "Failed to load ML-DSA private key")
+	loadedPriv, ok := loadedSigner.(*mldsa.PrivateKey)
+	require.True(t, ok, "Expected LoadPrivateKey to return an *mldsa.PrivateKey")
+	require.True(t, loadedPriv.Equal(signer), "Expected loaded ML-DSA private key to match the generated one")
+}
+
+func TestGeneratePrivateKeyUnsupportedAlgorithm(t *testing.T) {
+	t.Parallel()
+	testDir := t.TempDir()
+	_, err := csp.GeneratePrivateKey(testDir, "rsa")
+	require.Error(t, err)
+	require.ErrorContains(t, err, "rsa")
+	require.ErrorContains(t, err, csp.ECDSA)
+	require.ErrorContains(t, err, csp.MLDSA65)
 }
 
 func TestLoadPrivateKey_BadPEM(t *testing.T) { //nolint:tparallel
@@ -67,9 +102,9 @@ func TestLoadPrivateKey_BadPEM(t *testing.T) { //nolint:tparallel
 			errMsg: fmt.Sprintf("%s: bytes are not PEM encoded", badPEMFile),
 		},
 		{
-			name:   "not EC key",
+			name:   "not EC or ML-DSA key",
 			data:   pkcs8RSAPem,
-			errMsg: fmt.Sprintf("%s: pem bytes do not contain an EC private key", badPEMFile),
+			errMsg: fmt.Sprintf("%s: pem bytes do not contain an EC or ML-DSA private key", badPEMFile),
 		},
 		{
 			name:   "not PKCS8 encoded",
@@ -97,13 +132,13 @@ func TestGeneratePrivateKey(t *testing.T) {
 	testDir := t.TempDir()
 
 	expectedFile := filepath.Join(testDir, "priv_sk")
-	priv, err := csp.GeneratePrivateKey(testDir)
+	priv, err := csp.GeneratePrivateKey(testDir, csp.ECDSA)
 	require.NoError(t, err, "Failed to generate private key")
-	require.NotNil(t, priv, "Should have returned an *ecdsa.Key")
+	require.NotNil(t, priv, "Should have returned a crypto.Signer")
 	require.True(t, checkForFile(expectedFile),
 		"Expected to find private key file")
 
-	_, err = csp.GeneratePrivateKey("notExist")
+	_, err = csp.GeneratePrivateKey("notExist", csp.ECDSA)
 	require.Contains(t, err.Error(), "no such file or directory")
 }
 
