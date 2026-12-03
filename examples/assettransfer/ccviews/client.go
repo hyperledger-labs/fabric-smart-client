@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package ccviews
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -15,7 +16,7 @@ import (
 
 // ViewClient calls a view on an FSC node.
 type ViewClient interface {
-	CallView(fid string, in []byte) (any, error)
+	CallView(ctx context.Context, fid string, in []byte) (any, error)
 }
 
 // Client calls the chaincode version's views on one FSC node.
@@ -89,7 +90,7 @@ func (c *Client) call(fid string, in, out any) error {
 	if err != nil {
 		return errors.Wrapf(err, "marshalling the input of [%s]", fid)
 	}
-	res, err := c.c.CallView(fid, raw)
+	res, err := c.c.CallView(context.Background(), fid, raw)
 	if err != nil {
 		return err
 	}

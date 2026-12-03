@@ -7,13 +7,15 @@ SPDX-License-Identifier: Apache-2.0
 package events
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/events/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type ViewClient interface {
-	CallView(fid string, in []byte) (any, error)
+	CallView(ctx context.Context, fid string, in []byte) (any, error)
 }
 
 type Client struct {
@@ -26,7 +28,7 @@ func NewClient(c ViewClient, id view.Identity) *Client {
 }
 
 func (c *Client) EventsView(chaincodeFunction, eventName string) (any, error) {
-	event, err := c.c.CallView("EventsView", common.JSONMarshall(&views.Events{
+	event, err := c.c.CallView(context.Background(), "EventsView", common.JSONMarshall(&views.Events{
 		Function:  chaincodeFunction,
 		EventName: eventName,
 	}))
@@ -34,7 +36,7 @@ func (c *Client) EventsView(chaincodeFunction, eventName string) (any, error) {
 }
 
 func (c *Client) MultipleListenersView(chaincodeFunction, eventName string, listenerCount int) (any, error) {
-	event, err := c.c.CallView("MultipleListenersView", common.JSONMarshall(&views.MultipleListeners{
+	event, err := c.c.CallView(context.Background(), "MultipleListenersView", common.JSONMarshall(&views.MultipleListeners{
 		Function:      chaincodeFunction,
 		EventName:     eventName,
 		ListenerCount: listenerCount,
@@ -43,7 +45,7 @@ func (c *Client) MultipleListenersView(chaincodeFunction, eventName string, list
 }
 
 func (c *Client) MultipleEventsView(chaincodeFunctions []string, eventCount uint8) (any, error) {
-	event, err := c.c.CallView("MultipleEventsView", common.JSONMarshall(&views.MultipleEvents{
+	event, err := c.c.CallView(context.Background(), "MultipleEventsView", common.JSONMarshall(&views.MultipleEvents{
 		Functions:  chaincodeFunctions,
 		EventCount: eventCount,
 	}))

@@ -204,7 +204,7 @@ func (c *Client) call(ctx context.Context, fid string, in any) ([]byte, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed marshaling the %s request", fid)
 	}
-	res, err := c.Node.CallViewWithContext(ctx, fid, payload)
+	res, err := c.Node.CallView(ctx, fid, payload)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed calling the %s view", fid)
 	}

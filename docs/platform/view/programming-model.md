@@ -471,8 +471,13 @@ if err != nil {
 }
 ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 defer cancel()
-res, err := c.CallViewWithContext(ctx, "init", []byte("bob"))
+res, err := c.CallView(ctx, "init", []byte("bob"))
 ```
+
+The context bounds the call: once it ends, `CallView` returns its error.
+`StreamCallView(ctx, fid, input)` opens a stream to the view instead, and its
+context bounds the whole stream, so keep it alive until the stream's `Result`
+returns.
 
 If the node requires client certificates (`clientAuthRequired`), also set
 `Certificate`, `Key` and `RequireClientCert` in `grpc.SecureOptions`.

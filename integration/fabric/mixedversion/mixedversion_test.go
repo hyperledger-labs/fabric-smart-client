@@ -136,16 +136,16 @@ var _ = Describe("Mixed versions", Label(fsc.WebSocket), func() {
 			for i, r := range [][2]string{{"alice.0", "alice.1"}, {"alice.1", "alice.0"}} {
 				killed, survivor := "fsc."+r[0], "fsc."+r[1]
 				id := fmt.Sprintf("k%d", i)
-				res, err := s.II.Client(killed).CallView("endorse", common.JSONMarshall(&views.Create{
+				res, err := s.II.Client(killed).CallView(context.Background(), "endorse", common.JSONMarshall(&views.Create{
 					ID: id, Value: 10, Contract: contract, Approver: s.II.Identity("approver"),
 				}))
 				Expect(err).NotTo(HaveOccurred())
 				s.II.StopPeer("Org2_peer_0")
-				_, err = s.II.Client(killed).CallView("broadcast", common.JSONMarshall(&views.Broadcast{Tx: res.([]byte)}))
+				_, err = s.II.Client(killed).CallView(context.Background(), "broadcast", common.JSONMarshall(&views.Broadcast{Tx: res.([]byte)}))
 				Expect(err).NotTo(HaveOccurred())
 				s.II.KillFSCNode(r[0])
 				Consistently(func() error {
-					_, err := s.II.Client(survivor).CallView("query", common.JSONMarshall(&views.Query{ID: id}))
+					_, err := s.II.Client(survivor).CallView(context.Background(), "query", common.JSONMarshall(&views.Query{ID: id}))
 					return err
 				}, 3*time.Second, time.Second).Should(MatchError(ContainSubstring("not found")), "a replica committed [%s] before the kill", id)
 
@@ -281,7 +281,7 @@ var _ = Describe("Mixed versions", Label(fsc.WebSocket), func() {
 			Expect(len(failed)).To(BeNumerically("<=", len(releases)), "at most one failed submission per restart")
 			for _, sub := range failed {
 				Consistently(func() error {
-					_, err := s.II.Client("fsc.approver.0").CallView("query", common.JSONMarshall(&views.Query{ID: sub.id}))
+					_, err := s.II.Client("fsc.approver.0").CallView(context.Background(), "query", common.JSONMarshall(&views.Query{ID: sub.id}))
 					return err
 				}, 5*time.Second, time.Second).Should(MatchError(ContainSubstring("not found")), "failed submission [%s] committed", sub.id)
 			}
@@ -312,7 +312,7 @@ func submitUntil(ctx context.Context, ii *integration.Infrastructure, committed 
 		// ctx only says when to stop: cancelling a submission in progress would record a
 		// failure the spec did not cause.
 		callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-		_, sub.err = ii.Client("alice").CallViewWithContext(callCtx, "create", common.JSONMarshall(&views.Create{
+		_, sub.err = ii.Client("alice").CallView(callCtx, "create", common.JSONMarshall(&views.Create{
 			ID: sub.id, Value: i, Approver: ii.Identity("approver"),
 		}))
 		cancel()
@@ -380,14 +380,14 @@ func expectMigrate(ii *integration.Infrastructure, code int, id string, flags ..
 const contract = "mixedversion"
 
 func create(ii *integration.Infrastructure, replica, id string, value int, contract string) {
-	_, err := ii.Client(replica).CallView("create", common.JSONMarshall(&views.Create{
+	_, err := ii.Client(replica).CallView(context.Background(), "create", common.JSONMarshall(&views.Create{
 		ID: id, Value: value, Contract: contract, Approver: ii.Identity("approver"),
 	}))
 	Expect(err).NotTo(HaveOccurred())
 }
 
 func update(ii *integration.Infrastructure, replica, id string, value int) {
-	_, err := ii.Client(replica).CallView("update", common.JSONMarshall(&views.Update{
+	_, err := ii.Client(replica).CallView(context.Background(), "update", common.JSONMarshall(&views.Update{
 		ID: id, Value: value, Contract: contract, Approver: ii.Identity("approver"),
 	}))
 	Expect(err).NotTo(HaveOccurred())
@@ -399,7 +399,7 @@ func update(ii *integration.Infrastructure, replica, id string, value int) {
 // delivery's reconnect backoff can reach after a peer restart.
 func expectValue(ii *integration.Infrastructure, replica, id string, value int) {
 	Eventually(func(g Gomega) {
-		res, err := ii.Client(replica).CallView("query", common.JSONMarshall(&views.Query{ID: id}))
+		res, err := ii.Client(replica).CallView(context.Background(), "query", common.JSONMarshall(&views.Query{ID: id}))
 		g.Expect(err).NotTo(HaveOccurred())
 		g.Expect(common.JSONUnmarshalInt(res)).To(Equal(value))
 	}, faultrecovery.RecoveryTimeout, time.Second).Should(Succeed())

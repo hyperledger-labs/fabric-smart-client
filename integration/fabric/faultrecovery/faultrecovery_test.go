@@ -718,7 +718,7 @@ var _ = Describe("Fault Recovery with Fabric during a long Postgres outage", Ord
 
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		_, err := s.II.Client("bob").CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
+		_, err := s.II.Client("bob").CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
 		Expect(err).To(MatchError(ContainSubstring(fdriver.ErrFinalityTimeout.Error())))
 		Expect(err).To(MatchError(ContainSubstring("last known status [busy]")))
 

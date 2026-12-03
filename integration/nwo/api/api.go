@@ -87,15 +87,18 @@ type Builder interface {
 	Build(path string) string
 }
 
+// ViewClient calls a node's views.
 type ViewClient interface {
-	CallViewWithContext(ctx context.Context, fid string, in []byte) (any, error)
-	CallView(fid string, in []byte) (any, error)
+	// CallView calls view fid with input in and returns its result; ctx bounds the call.
+	CallView(ctx context.Context, fid string, in []byte) (any, error)
 }
 
 // RemoteViewClient calls a node's views through its view service, over gRPC or HTTP.
 type RemoteViewClient interface {
 	ViewClient
-	StreamCallView(fid string, input []byte) (*client.Stream, error)
+	// StreamCallView calls view fid with input and returns a stream to communicate with it;
+	// ctx bounds the whole stream.
+	StreamCallView(ctx context.Context, fid string, input []byte) (*client.Stream, error)
 }
 
 // WebClient calls a node's views through the view service's HTTP binding, reads the

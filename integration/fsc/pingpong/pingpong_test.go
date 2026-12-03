@@ -81,7 +81,7 @@ var _ = Describe("EndToEnd", func() {
 			time.Sleep(3 * time.Second)
 
 			initiatorWebClient := newWebClient("./testdata/fsc/nodes/initiator.0")
-			res, err := initiatorWebClient.CallView("init", common.JSONMarshall(&pingpong.Params{Rounds: 5}))
+			res, err := initiatorWebClient.CallView(context.Background(), "init", common.JSONMarshall(&pingpong.Params{Rounds: 5}))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 
@@ -92,7 +92,7 @@ var _ = Describe("EndToEnd", func() {
 			stranger, err := viewclient.NewX509SigningIdentity(crypto+"signcerts/responder.fsc.example.com-cert.pem", crypto+"keystore/priv_sk")
 			Expect(err).NotTo(HaveOccurred())
 			initiatorWebClient.SigningIdentity = stranger
-			_, err = initiatorWebClient.CallView("init", common.JSONMarshall(&pingpong.Params{Rounds: 5}))
+			_, err = initiatorWebClient.CallView(context.Background(), "init", common.JSONMarshall(&pingpong.Params{Rounds: 5}))
 			Expect(err).To(MatchError(ContainSubstring("not recognized")))
 		})
 
@@ -113,7 +113,7 @@ var _ = Describe("EndToEnd", func() {
 			time.Sleep(3 * time.Second)
 
 			client := newWebClient("./testdata/fsc/nodes/initiator.0")
-			stream, err := client.StreamCallView("stream", nil)
+			stream, err := client.StreamCallView(context.Background(), "stream", nil)
 			Expect(err).NotTo(HaveOccurred())
 			var s string
 			Expect(stream.Recv(&s)).To(Succeed())
@@ -122,16 +122,16 @@ var _ = Describe("EndToEnd", func() {
 			Expect(err).NotTo(HaveOccurred(), "a stream from the node identity passes the ACL")
 
 			client.SigningIdentity = signingIdentity("users/Admin@fsc.example.com", "Admin@fsc.example.com")
-			res, err := client.CallView("init", common.JSONMarshall(&pingpong.Params{Rounds: 1}))
+			res, err := client.CallView(context.Background(), "init", common.JSONMarshall(&pingpong.Params{Rounds: 1}))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
-			_, err = client.CallView("stream", nil)
+			_, err = client.CallView(context.Background(), "stream", nil)
 			Expect(err).To(MatchError(And(ContainSubstring("access denied"), ContainSubstring("view [stream]"))))
 
 			// The access control check refuses a signer that is not a client before the ACL
 			// runs; the ACL would answer "access denied".
 			client.SigningIdentity = signingIdentity("peers/responder.fsc.example.com", "responder.fsc.example.com")
-			_, err = client.CallView("init", nil)
+			_, err = client.CallView(context.Background(), "init", nil)
 			Expect(err).To(MatchError(ContainSubstring("not recognized")))
 		})
 
@@ -156,7 +156,7 @@ var _ = Describe("EndToEnd", func() {
 			time.Sleep(3 * time.Second)
 
 			start := time.Now()
-			_, err = viewclient.NewLocalClient(initiator).CallView("init", nil)
+			_, err = viewclient.NewLocalClient(initiator).CallView(context.Background(), "init", nil)
 			// The initiator's view fails with the responder's rejection; typed errors do not
 			// cross the view API, so match the text.
 			Expect(err).To(MatchError(ContainSubstring("unauthorized: caller may not start this view")))
@@ -178,7 +178,7 @@ var _ = Describe("EndToEnd", func() {
 			time.Sleep(3 * time.Second)
 
 			initiatorWebClient := newWebClient("./testdata/fsc/nodes/initiator.0")
-			stream, err := initiatorWebClient.StreamCallView("stream", nil)
+			stream, err := initiatorWebClient.StreamCallView(context.Background(), "stream", nil)
 			Expect(err).NotTo(HaveOccurred())
 			var s string
 			Expect(stream.Recv(&s)).NotTo(HaveOccurred())
@@ -210,7 +210,7 @@ var _ = Describe("EndToEnd", func() {
 
 			time.Sleep(3 * time.Second)
 			// Initiate a view and check the output
-			res, err := viewclient.NewLocalClient(initiator).CallView("init", nil)
+			res, err := viewclient.NewLocalClient(initiator).CallView(context.Background(), "init", nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 		})
@@ -402,7 +402,7 @@ func NewTestSuite(commType fsc.P2PCommunicationType, generate bool, nodeOpts *in
 func (s *TestSuite) TestPingPong(clients ...string) {
 	// Initiate a view and check the output
 	for _, clientName := range clients {
-		res, err := s.II.Client(clientName).CallView("init", nil)
+		res, err := s.II.Client(clientName).CallView(context.Background(), "init", nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 	}
@@ -411,7 +411,7 @@ func (s *TestSuite) TestPingPong(clients ...string) {
 func (s *TestSuite) TestPingPongStream(clients ...string) {
 	// Initiate a view and check the output
 	for _, clientName := range clients {
-		channel, err := s.II.Client(clientName).StreamCallView("init", nil)
+		channel, err := s.II.Client(clientName).StreamCallView(context.Background(), "init", nil)
 		Expect(err).NotTo(HaveOccurred())
 
 		res, err := channel.Result()
@@ -422,7 +422,7 @@ func (s *TestSuite) TestPingPongStream(clients ...string) {
 
 func (s *TestSuite) TestStream(clients ...string) {
 	for _, clientName := range clients {
-		channel, err := s.II.Client(clientName).StreamCallView("stream", nil)
+		channel, err := s.II.Client(clientName).StreamCallView(context.Background(), "stream", nil)
 		Expect(err).NotTo(HaveOccurred())
 		var str string
 		Expect(channel.Recv(&str)).NotTo(HaveOccurred())
@@ -447,7 +447,7 @@ func (s *TestSuite) TestStreamWebsocket(clients ...string) {
 		var channel *viewclient.Stream
 		Eventually(func() error {
 			var err error
-			channel, err = initiator.StreamCallView("stream", nil)
+			channel, err = initiator.StreamCallView(context.Background(), "stream", nil)
 			return err
 		}, 30*time.Second, 250*time.Millisecond).Should(Succeed())
 		var str string
@@ -469,19 +469,19 @@ func (s *TestSuite) TestLoadInitPingPong() {
 	// Get a client for the fsc node labelled initiator
 	initiator := iiClients.Client("initiator")
 	// Initiate a view and check the output
-	res, err := initiator.CallView("init", nil)
+	res, err := initiator.CallView(context.Background(), "init", nil)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 }
 
 func (s *TestSuite) TestMockPingPong() {
 	// Init with mock=false, a failure must happen
-	_, err := s.II.Client("initiator").CallView("mockInit", common.JSONMarshall(&fake.Params{Mock: false}))
+	_, err := s.II.Client("initiator").CallView(context.Background(), "mockInit", common.JSONMarshall(&fake.Params{Mock: false}))
 	Expect(err).To(HaveOccurred())
 	Expect(strings.Contains(err.Error(), "expected mock pong, got pong")).To(BeTrue())
 
 	// Init with mock=true, a success must happen
-	res, err := s.II.Client("initiator").CallView("mockInit", common.JSONMarshall(&fake.Params{Mock: true}))
+	res, err := s.II.Client("initiator").CallView(context.Background(), "mockInit", common.JSONMarshall(&fake.Params{Mock: true}))
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 }
@@ -500,7 +500,7 @@ func (s *TestSuite) TestPeersCheck() {
 // the responder's unknown_view rejection, instead of waiting for its session to time out.
 func (s *TestSuite) TestUnhostedView() {
 	start := time.Now()
-	_, err := s.II.Client("initiator").CallView("unhosted", nil)
+	_, err := s.II.Client("initiator").CallView(context.Background(), "unhosted", nil)
 	Expect(err).To(MatchError(ContainSubstring("unknown_view: github.com/hyperledger-labs/fabric-smart-client/integration/fsc/pingpong/Unhosted")))
 	// Well under roundTimeout (one minute), which the call takes without the rejection.
 	Expect(time.Since(start)).To(BeNumerically("<", 10*time.Second))
@@ -510,7 +510,7 @@ func (s *TestSuite) TestUnhostedView() {
 // {1, 2} both observe version 2, the highest both support, on their session. The Initiator's
 // ping-pong in the other specs reaches its responder by the protocol name pingpong/ping.
 func (s *TestSuite) TestVersion() {
-	res, err := s.II.Client("initiator").CallView("version", nil)
+	res, err := s.II.Client("initiator").CallView(context.Background(), "version", nil)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalInt(res)).To(BeEquivalentTo(2))
 }
@@ -631,7 +631,7 @@ func (n tlsNode) expectNewWebClientCalls(pair fsc.TLSPair) {
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	c, err := viewclient.NewClient(&viewclient.Config{ConnectionConfig: withPair(cc, pair), Transport: viewclient.TransportHTTP}, signer, noop.NewTracerProvider())
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
-	res, err := c.CallView("init", nil)
+	res, err := c.CallView(context.Background(), "init", nil)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	ExpectWithOffset(1, common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 }

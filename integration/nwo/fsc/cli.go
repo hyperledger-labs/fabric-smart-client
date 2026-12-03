@@ -22,11 +22,9 @@ type fscCLIViewClient struct {
 	CMD     commands.View
 }
 
-func (f *fscCLIViewClient) CallView(fid string, in []byte) (any, error) {
-	return f.CallViewWithContext(context.Background(), fid, in)
-}
-
-func (f *fscCLIViewClient) CallViewWithContext(_ context.Context, fid string, in []byte) (any, error) {
+// CallView runs fsccli view for fid with input in and returns what it prints. The command
+// runs until it exits or the platform's EventuallyTimeout passes; ctx does not stop it.
+func (f *fscCLIViewClient) CallView(_ context.Context, fid string, in []byte) (any, error) {
 	f.CMD.Input = string(in)
 	f.CMD.Function = fid
 

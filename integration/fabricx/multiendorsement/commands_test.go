@@ -36,7 +36,7 @@ func CreateMultiendorsementWithCreatorAndApprovers(ii *integration.Infrastructur
 		ids = append(ids, ii.Identity(approver))
 	}
 
-	res, err := ii.Client(creator).CallViewWithContext(
+	res, err := ii.Client(creator).CallView(
 		ctx,
 		"create", common.JSONMarshall(&views.CreateParams{
 			Owner:     identityLabel,
@@ -54,7 +54,7 @@ func CreateMultiendorsementWithCreatorAndApprovers(ii *integration.Infrastructur
 }
 
 func CheckState(ii *integration.Infrastructure, partyID string, testObjects []views.SomeObject) {
-	res, err := ii.CLI(partyID).CallView("query", common.JSONMarshall(&views.QueryParams{
+	res, err := ii.CLI(partyID).CallView(context.Background(), "query", common.JSONMarshall(&views.QueryParams{
 		SomeIDs:   []string{testObjects[0].Owner},
 		Namespace: "simple",
 	}))

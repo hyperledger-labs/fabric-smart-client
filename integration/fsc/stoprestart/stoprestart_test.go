@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package stoprestart_test
 
 import (
+	"context"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -43,14 +44,14 @@ func NewTestSuite(commType fsc.P2PCommunicationType) *TestSuite {
 }
 
 func (s *TestSuite) TestSucceeded() {
-	res, err := s.II.Client("alice").CallView("init", nil)
+	res, err := s.II.Client("alice").CallView(context.Background(), "init", nil)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 
 	s.II.StopFSCNode("bob")
 	s.II.StartFSCNode("bob")
 
-	res, err = s.II.Client("alice").CallView("init", nil)
+	res, err = s.II.Client("alice").CallView(context.Background(), "init", nil)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 
@@ -64,7 +65,7 @@ func (s *TestSuite) TestDrains() {
 	res := make(chan any, 1)
 	go func() {
 		defer GinkgoRecover()
-		r, err := s.II.Client("alice").CallView("slow", nil)
+		r, err := s.II.Client("alice").CallView(context.Background(), "slow", nil)
 		Expect(err).NotTo(HaveOccurred())
 		res <- r
 	}()

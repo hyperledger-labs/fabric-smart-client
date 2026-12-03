@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package iou
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -43,7 +44,7 @@ func CreateIOU(ii *integration.Infrastructure, identityLabel string, amount uint
 }
 
 func CreateIOUWithBorrower(ii *integration.Infrastructure, borrower, identityLabel string, amount uint, approver string) string {
-	res, err := ii.Client(borrower).CallView(
+	res, err := ii.Client(borrower).CallView(context.Background(),
 		"create", common.JSONMarshall(&views.Create{
 			Amount:   amount,
 			Identity: identityLabel,
@@ -57,7 +58,7 @@ func CreateIOUWithBorrower(ii *integration.Infrastructure, borrower, identityLab
 }
 
 func CheckState(ii *integration.Infrastructure, partyID, iouStateID string, expected int) {
-	res, err := ii.CLI(partyID).CallView("query", common.JSONMarshall(&views.Query{LinearID: iouStateID}))
+	res, err := ii.CLI(partyID).CallView(context.Background(), "query", common.JSONMarshall(&views.Query{LinearID: iouStateID}))
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	gomega.Expect(common.JSONUnmarshalInt(res)).To(gomega.BeEquivalentTo(expected))
 }
@@ -67,7 +68,7 @@ func UpdateIOU(ii *integration.Infrastructure, iouStateID string, amount uint, a
 }
 
 func UpdateIOUWithBorrower(ii *integration.Infrastructure, borrower, iouStateID string, amount uint, approver string) {
-	txIDBoxed, err := ii.Client(borrower).CallView("update",
+	txIDBoxed, err := ii.Client(borrower).CallView(context.Background(), "update",
 		common.JSONMarshall(&views.Update{
 			LinearID: iouStateID,
 			Amount:   amount,
@@ -76,12 +77,12 @@ func UpdateIOUWithBorrower(ii *integration.Infrastructure, borrower, iouStateID 
 	)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	txID := common.JSONUnmarshalString(txIDBoxed)
-	_, err = ii.Client("lender").CallView("finality", common.JSONMarshall(cviews.Finality{TxID: txID}))
+	_, err = ii.Client("lender").CallView(context.Background(), "finality", common.JSONMarshall(cviews.Finality{TxID: txID}))
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 }
 
 func InitApprover(ii *integration.Infrastructure, approver string) {
-	_, err := ii.Client(approver).CallView("init", nil)
+	_, err := ii.Client(approver).CallView(context.Background(), "init", nil)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 }
 

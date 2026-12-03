@@ -74,7 +74,7 @@ func waitFinalOnWithOffset(offset int, ii *integration.Infrastructure, node stri
 		gomega.EventuallyWithOffset(offset, func() error {
 			ctx, cancel := context.WithTimeout(context.Background(), pollTimeout)
 			defer cancel()
-			_, err := ii.Client(node).CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: txID}))
+			_, err := ii.Client(node).CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: txID}))
 			return err
 		}, viewTimeout, time.Second).Should(gomega.Succeed(), "tx [%s] not final on [%s]", txID, node)
 	}
@@ -87,7 +87,7 @@ func StartFinality(ii *integration.Infrastructure, node, txID string) <-chan err
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 		defer cancel()
-		_, err := ii.Client(node).CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: txID}))
+		_, err := ii.Client(node).CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: txID}))
 		final <- err
 	}()
 	return final
@@ -128,7 +128,7 @@ func TrySubmit(ii *integration.Infrastructure, value int) (string, error) {
 func TrySubmitTo(ii *integration.Infrastructure, value int, responders ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	raw, err := ii.Client("alice").CallViewWithContext(ctx, "endorse", common.JSONMarshall(submit(ii, value, responders...)))
+	raw, err := ii.Client("alice").CallView(ctx, "endorse", common.JSONMarshall(submit(ii, value, responders...)))
 	if err != nil {
 		return "", err
 	}
@@ -136,7 +136,7 @@ func TrySubmitTo(ii *integration.Infrastructure, value int, responders ...string
 	if err := json.Unmarshal(raw.([]byte), tx); err != nil {
 		return "", err
 	}
-	res, err := ii.Client("alice").CallViewWithContext(ctx, "order", common.JSONMarshall(&views.Order{Tx: tx.Tx}))
+	res, err := ii.Client("alice").CallView(ctx, "order", common.JSONMarshall(&views.Order{Tx: tx.Tx}))
 	if err != nil {
 		return tx.TxID, err
 	}
@@ -202,7 +202,7 @@ func EndorseKey(ii *integration.Infrastructure, key string, value int) *views.En
 func TryEndorseFrom(ii *integration.Infrastructure, value int, responders ...string) (*views.Endorsed, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	raw, err := ii.Client("alice").CallViewWithContext(ctx, "endorse", common.JSONMarshall(submit(ii, value, responders...)))
+	raw, err := ii.Client("alice").CallView(ctx, "endorse", common.JSONMarshall(submit(ii, value, responders...)))
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func EndorseEventually(ii *integration.Infrastructure, value int) *views.Endorse
 	gomega.EventuallyWithOffset(1, func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), pollTimeout)
 		defer cancel()
-		raw, err := ii.Client("alice").CallViewWithContext(ctx, "endorse", common.JSONMarshall(submit(ii, value, "bob")))
+		raw, err := ii.Client("alice").CallView(ctx, "endorse", common.JSONMarshall(submit(ii, value, "bob")))
 		if err != nil {
 			return err
 		}
@@ -295,7 +295,7 @@ func OrderEventually(ii *integration.Infrastructure, tx *views.Endorsed) {
 	gomega.EventuallyWithOffset(1, func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 		defer cancel()
-		_, err := ii.Client("alice").CallViewWithContext(ctx, "order", common.JSONMarshall(&views.Order{Tx: tx.Tx}))
+		_, err := ii.Client("alice").CallView(ctx, "order", common.JSONMarshall(&views.Order{Tx: tx.Tx}))
 		return err
 	}, 3*viewTimeout, time.Second).Should(gomega.Succeed(), "tx [%s] not ordered", tx.TxID)
 }
@@ -309,7 +309,7 @@ func Query(ii *integration.Infrastructure, node, txID string) (*views.QueryResul
 func queryKey(ii *integration.Infrastructure, node, txID, key string) (*views.QueryResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), pollTimeout)
 	defer cancel()
-	raw, err := ii.Client(node).CallViewWithContext(ctx, "query", common.JSONMarshall(&views.Query{TxID: txID, Key: key}))
+	raw, err := ii.Client(node).CallView(ctx, "query", common.JSONMarshall(&views.Query{TxID: txID, Key: key}))
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +351,7 @@ func sumFamily(families map[string]*dto.MetricFamily, name string) float64 {
 func callView(ii *integration.Infrastructure, node, fid string, in any) any {
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	res, err := ii.Client(node).CallViewWithContext(ctx, fid, common.JSONMarshall(in))
+	res, err := ii.Client(node).CallView(ctx, fid, common.JSONMarshall(in))
 	gomega.ExpectWithOffset(2, err).NotTo(gomega.HaveOccurred(), "view [%s] on [%s] failed", fid, node)
 	return res
 }
@@ -390,7 +390,7 @@ func AwaitEcho(ii *integration.Infrastructure, c api.ViewClient) error {
 func callEcho(ctx context.Context, c api.ViewClient, in *views.Echo) error {
 	ctx, cancel := context.WithTimeout(ctx, viewTimeout)
 	defer cancel()
-	_, err := c.CallViewWithContext(ctx, "echo", common.JSONMarshall(in))
+	_, err := c.CallView(ctx, "echo", common.JSONMarshall(in))
 	return err
 }
 

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package client_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -16,6 +17,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -25,6 +27,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
@@ -230,20 +234,20 @@ func TestTransportParity(t *testing.T) {
 	stranger := newID(t, "stranger")
 
 	scenarios := map[string]func(c *client.Client) outcome{
-		"call succeeds":  func(c *client.Client) outcome { return outcomeOf(c.CallView("echo", []byte("hi"))) },
-		"view fails":     func(c *client.Client) outcome { return outcomeOf(c.CallView("fail", nil)) },
-		"unknown view":   func(c *client.Client) outcome { return outcomeOf(c.CallView("nope", nil)) },
-		"view times out": func(c *client.Client) outcome { return outcomeOf(c.CallView("slow", nil)) },
+		"call succeeds":  func(c *client.Client) outcome { return outcomeOf(c.CallView(t.Context(), "echo", []byte("hi"))) },
+		"view fails":     func(c *client.Client) outcome { return outcomeOf(c.CallView(t.Context(), "fail", nil)) },
+		"unknown view":   func(c *client.Client) outcome { return outcomeOf(c.CallView(t.Context(), "nope", nil)) },
+		"view times out": func(c *client.Client) outcome { return outcomeOf(c.CallView(t.Context(), "slow", nil)) },
 		"unknown identity": func(c *client.Client) outcome {
 			c.SigningIdentity = stranger
-			return outcomeOf(c.CallView("echo", nil))
+			return outcomeOf(c.CallView(t.Context(), "echo", nil))
 		},
 		"stale command": func(c *client.Client) outcome {
 			c.Time = func() time.Time { return time.Now().Add(-time.Hour) }
-			return outcomeOf(c.CallView("echo", nil))
+			return outcomeOf(c.CallView(t.Context(), "echo", nil))
 		},
 		"stream": func(c *client.Client) outcome {
-			s, err := c.StreamCallView("chat", nil)
+			s, err := c.StreamCallView(t.Context(), "chat", nil)
 			if err != nil {
 				return outcome{err: err.Error()}
 			}
@@ -260,22 +264,48 @@ func TestTransportParity(t *testing.T) {
 			return outcomeOf(append([]byte(got+"|"), res...), err)
 		},
 		"failing stream": func(c *client.Client) outcome {
-			s, err := c.StreamCallView("fail", nil)
+			s, err := c.StreamCallView(t.Context(), "fail", nil)
 			if err != nil {
 				return outcome{err: err.Error()}
 			}
 			return outcomeOf(s.Result())
 		},
+		"cancelled call": func(c *client.Client) outcome {
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			return outcomeOf(c.CallView(ctx, "echo", nil))
+		},
+		"call cancelled while the view runs": func(c *client.Client) outcome {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			time.AfterFunc(100*time.Millisecond, cancel)
+			return outcomeOf(c.CallView(ctx, "slow", nil))
+		},
+		// The view waits for a message that never comes; cancelling ctx ends the stream.
+		"cancelled stream": func(c *client.Client) outcome {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			s, err := c.StreamCallView(ctx, "chat", nil)
+			if err != nil {
+				return outcome{err: err.Error()}
+			}
+			time.AfterFunc(100*time.Millisecond, cancel)
+			var got string
+			return outcomeOf(nil, s.Recv(&got))
+		},
 	}
 	expect := map[string]string{
-		"call succeeds":    "result:hi",
-		"view fails":       "view says no",
-		"unknown view":     "no factory found for id [nope]",
-		"view times out":   "view execution timed out",
-		"unknown identity": "not recognized",
-		"stale command":    "away from local time",
-		"stream":           "result:echo:ping|done",
-		"failing stream":   "view says no",
+		"call succeeds":                      "result:hi",
+		"view fails":                         "view says no",
+		"unknown view":                       "no factory found for id [nope]",
+		"view times out":                     "view execution timed out",
+		"unknown identity":                   "not recognized",
+		"stale command":                      "away from local time",
+		"stream":                             "result:echo:ping|done",
+		"failing stream":                     "view says no",
+		"cancelled call":                     "code = Canceled",
+		"call cancelled while the view runs": "code = Canceled",
+		"cancelled stream":                   "code = Canceled",
 	}
 	for name, run := range scenarios {
 		t.Run(name, func(t *testing.T) {
@@ -295,6 +325,22 @@ func TestTransportParity(t *testing.T) {
 	}
 }
 
+// A call whose context has ended does not dial: against a listener that never completes a
+// gRPC handshake, the dial would wait out the connection timeout instead.
+func TestCancelledCallDoesNotDial(t *testing.T) {
+	t.Parallel()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = l.Close() })
+	c, err := client.NewClient(&client.Config{ConnectionConfig: &grpc.ConnectionConfig{Address: l.Addr().String(), ConnectionTimeout: time.Minute}}, newID(t, "client"), noop.NewTracerProvider())
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = c.CallView(ctx, "echo", nil)
+	require.Equal(t, codes.Canceled, status.Code(err))
+}
+
 // A command accepted on one transport is a replay on the other.
 func TestReplayAcrossTransports(t *testing.T) {
 	t.Parallel()
@@ -304,7 +350,7 @@ func TestReplayAcrossTransports(t *testing.T) {
 	require.NoError(t, err)
 
 	for i, tr := range transports {
-		svc, closer, err := n.client(t, tr, n.allowed).Transport.Open()
+		svc, closer, err := n.client(t, tr, n.allowed).Transport.Open(t.Context())
 		require.NoError(t, err)
 		scr, err := svc.ProcessCommand(t.Context(), sc)
 		require.NoError(t, err)
@@ -352,9 +398,9 @@ func TestBindingParity(t *testing.T) {
 	ok, bad := map[client.TransportType]outcome{}, map[client.TransportType]outcome{}
 	for _, tr := range transports {
 		c := n.client(t, tr, n.allowed)
-		ok[tr] = outcomeOf(c.CallView("echo", []byte("hi")))
+		ok[tr] = outcomeOf(c.CallView(t.Context(), "echo", []byte("hi")))
 		c.Transport = wrongCert{Transport: c.Transport, other: &other}
-		bad[tr] = outcomeOf(c.CallView("echo", nil))
+		bad[tr] = outcomeOf(c.CallView(t.Context(), "echo", nil))
 	}
 	require.Equal(t, outcome{result: "hi"}, ok[client.TransportGRPC])
 	require.Equal(t, ok[client.TransportGRPC], ok[client.TransportHTTP])

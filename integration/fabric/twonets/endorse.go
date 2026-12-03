@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package twonets
 
 import (
+	"context"
 	"time"
 
 	"github.com/onsi/ginkgo/v2"
@@ -29,7 +30,7 @@ type Endorsement struct {
 func EndorseAcross(ii *integration.Infrastructure, endorsements []Endorsement) {
 	for _, e := range endorsements {
 		ginkgo.By(e.Initiator + " builds on " + e.Network + " and collects " + e.Endorser + "'s endorsement")
-		res, err := ii.Client(e.Initiator).CallView("endorse", common.JSONMarshall(&views.Endorse{
+		res, err := ii.Client(e.Initiator).CallView(context.Background(), "endorse", common.JSONMarshall(&views.Endorse{
 			Network: e.Network, Namespace: e.Namespace, Endorser: e.Endorser,
 		}))
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
@@ -45,7 +46,7 @@ func EndorseAcrossEventually(ii *integration.Infrastructure, endorsements []Endo
 		ginkgo.By(e.Initiator + " builds on " + e.Network + " and collects " + e.Endorser + "'s endorsement, retrying")
 		var txID string
 		gomega.Eventually(func() error {
-			res, err := ii.Client(e.Initiator).CallView("endorse", common.JSONMarshall(&views.Endorse{
+			res, err := ii.Client(e.Initiator).CallView(context.Background(), "endorse", common.JSONMarshall(&views.Endorse{
 				Network: e.Network, Namespace: e.Namespace, Endorser: e.Endorser,
 			}))
 			if err != nil {
@@ -63,7 +64,7 @@ func EndorseAcrossEventually(ii *integration.Infrastructure, endorsements []Endo
 func expectValid(ii *integration.Infrastructure, e Endorsement, txID string) {
 	for _, node := range []string{e.Initiator, e.Endorser} {
 		gomega.Eventually(func() int {
-			res, err := ii.Client(node).CallView("status", common.JSONMarshall(&views.Status{Network: e.Network, TxID: txID}))
+			res, err := ii.Client(node).CallView(context.Background(), "status", common.JSONMarshall(&views.Status{Network: e.Network, TxID: txID}))
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			return common.JSONUnmarshalInt(res)
 		}).WithTimeout(time.Minute).WithPolling(time.Second).Should(gomega.Equal(driver.Valid),

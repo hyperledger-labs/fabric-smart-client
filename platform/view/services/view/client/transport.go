@@ -7,8 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 package client
 
 import (
+	"context"
 	"crypto/tls"
 	"io"
+
+	"google.golang.org/grpc/status"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
@@ -20,7 +23,8 @@ import (
 // every transport gives the same results and errors.
 type Transport interface {
 	// Open returns a view service client and a closer that releases what Open acquired.
-	Open() (protos.ViewServiceClient, io.Closer, error)
+	// It fails with the gRPC status of ctx (Canceled or DeadlineExceeded) if ctx has ended.
+	Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error)
 	// Certificate returns the client TLS certificate the transport presents, or nil. Commands
 	// name its hash, which the view service checks against the connection.
 	Certificate() *tls.Certificate
@@ -42,8 +46,13 @@ type grpcTransport struct {
 	client  *grpc.Client
 }
 
-func (t *grpcTransport) Open() (protos.ViewServiceClient, io.Closer, error) {
-	conn, err := t.client.NewConnection(t.address)
+// Open dials the node. A ctx that ends while the dial waits for the connection does not
+// cut the wait short: the dial is bounded by the connection timeout alone.
+func (t *grpcTransport) Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, status.FromContextError(err).Err()
+	}
+	conn, err := t.client.NewConnection(t.address) //nolint:contextcheck // NewConnection takes no context; its connection timeout bounds the dial
 	if err != nil {
 		if conn != nil {
 			_ = conn.Close()

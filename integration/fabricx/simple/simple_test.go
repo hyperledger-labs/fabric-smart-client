@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package simple_test
 
 import (
+	"context"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -77,7 +78,7 @@ var negativeTestObjects = []views.SomeObject{
 func RunTest(n *integration.Infrastructure) {
 	// create some objects
 	for _, obj := range testObjects {
-		res, err := n.Client(simple.CreatorNode).CallView("create", nwocommon.JSONMarshall(views.CreateParams{
+		res, err := n.Client(simple.CreatorNode).CallView(context.Background(), "create", nwocommon.JSONMarshall(views.CreateParams{
 			Owner:     obj.Owner,
 			Value:     obj.Value,
 			Namespace: simple.Namespace,
@@ -89,7 +90,7 @@ func RunTest(n *integration.Infrastructure) {
 
 	// try to create one of our objects again, this should fail and return with an error
 	someExistingObject := testObjects[0]
-	_, err := n.Client(simple.CreatorNode).CallView("create", nwocommon.JSONMarshall(views.CreateParams{
+	_, err := n.Client(simple.CreatorNode).CallView(context.Background(), "create", nwocommon.JSONMarshall(views.CreateParams{
 		Owner:     someExistingObject.Owner,
 		Value:     someExistingObject.Value,
 		Namespace: simple.Namespace,
@@ -99,7 +100,7 @@ func RunTest(n *integration.Infrastructure) {
 
 	// try to create an object with a negative value, this should fail and return with an error
 	someAbsurdObject := negativeTestObjects[0]
-	_, err = n.Client(simple.CreatorNode).CallView("create", nwocommon.JSONMarshall(views.CreateParams{
+	_, err = n.Client(simple.CreatorNode).CallView(context.Background(), "create", nwocommon.JSONMarshall(views.CreateParams{
 		Owner:     someAbsurdObject.Owner,
 		Value:     someAbsurdObject.Value,
 		Namespace: simple.Namespace,
@@ -115,7 +116,7 @@ func RunTest(n *integration.Infrastructure) {
 		lookupIDs[i] = linearID
 	}
 
-	res, err := n.Client(simple.CreatorNode).CallView("query", nwocommon.JSONMarshall(views.QueryParams{
+	res, err := n.Client(simple.CreatorNode).CallView(context.Background(), "query", nwocommon.JSONMarshall(views.QueryParams{
 		SomeIDs:   lookupIDs,
 		Namespace: simple.Namespace,
 	}))
@@ -128,14 +129,14 @@ func RunTest(n *integration.Infrastructure) {
 	Expect(objs).To(ConsistOf(testObjects))
 
 	// do some lookup which do not exist
-	_, err = n.Client(simple.CreatorNode).CallView("query", nwocommon.JSONMarshall(views.QueryParams{
+	_, err = n.Client(simple.CreatorNode).CallView(context.Background(), "query", nwocommon.JSONMarshall(views.QueryParams{
 		SomeIDs:   []string{"doo", "boo", "bong", "ding"},
 		Namespace: simple.Namespace,
 	}))
 	Expect(err).ToNot(HaveOccurred())
 
 	// query the namespace policies and make sure our namespace has one registered
-	res, err = n.Client(simple.CreatorNode).CallView("namespacePolicies", nil)
+	res, err = n.Client(simple.CreatorNode).CallView(context.Background(), "namespacePolicies", nil)
 	Expect(err).ToNot(HaveOccurred())
 	raw, ok = res.([]byte)
 	Expect(ok).To(BeTrue())

@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package runtimeconfig
 
 import (
+	"context"
+
 	"github.com/onsi/gomega"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
@@ -38,7 +40,7 @@ func InjectAll(ii *integration.Infrastructure) {
 		raw, err := n.RenderFSCFabricExtension(p)
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 
-		_, err = ii.Client(p.Name).CallView("inject", common.JSONMarshall(&views.InjectNetwork{
+		_, err = ii.Client(p.Name).CallView(context.Background(), "inject", common.JSONMarshall(&views.InjectNetwork{
 			Raw:     []byte(raw),
 			Network: networkName,
 		}))

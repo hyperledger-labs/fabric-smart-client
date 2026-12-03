@@ -21,7 +21,7 @@ c, err := client.NewClient(&client.Config{
 	ConnectionConfig: &grpc.ConnectionConfig{Address: "node:20002", TLS: tlsOpts},
 	Transport:        client.TransportHTTP,
 }, signer, tracerProvider)
-res, err := c.CallView("myView", input)
+res, err := c.CallView(ctx, "myView", input)
 ```
 
 The client signs every command and accepts a response only if its header names
@@ -78,6 +78,9 @@ node drains before it stops or is busy
 (`fsc.view.remote.maxConcurrentRequests`); a view the node's shutdown cancelled
 closes with 1011 and a reason that says so ([shutdown.md](shutdown.md)). A frame
 larger than `fsc.web.maxRecvMsgSize` (100 MiB when unset) ends the stream.
+The Go client closes the connection without a close frame once the context of
+the stream ends, and reports a gRPC `Canceled` or `DeadlineExceeded` status, as
+over gRPC.
 Browsers may open a stream only from the listener's own origin.
 
 ## Configuration

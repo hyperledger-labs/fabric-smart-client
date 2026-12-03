@@ -98,7 +98,7 @@ func TestClient_CallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		res, err := cl.CallView("fid", []byte("input"))
+		res, err := cl.CallView(t.Context(), "fid", []byte("input"))
 		require.NoError(t, err)
 		require.Equal(t, []byte("view-result"), res)
 	})
@@ -114,7 +114,7 @@ func TestClient_CallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		_, err := cl.CallView("fid", []byte("input"))
+		_, err := cl.CallView(t.Context(), "fid", []byte("input"))
 		require.ErrorContains(t, err, "sign error")
 	})
 
@@ -129,7 +129,7 @@ func TestClient_CallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		_, err := cl.CallView("fid", []byte("input"))
+		_, err := cl.CallView(t.Context(), "fid", []byte("input"))
 		require.ErrorContains(t, err, "process error")
 	})
 
@@ -144,7 +144,7 @@ func TestClient_CallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		_, err := cl.CallView("fid", []byte("input"))
+		_, err := cl.CallView(t.Context(), "fid", []byte("input"))
 		require.Error(t, err)
 	})
 
@@ -161,7 +161,7 @@ func TestClient_CallView(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		_, err := cl.CallViewWithContext(ctx, "fid", []byte("input"))
+		_, err := cl.CallView(ctx, "fid", []byte("input"))
 		require.Error(t, err)
 	})
 }
@@ -181,7 +181,7 @@ func TestClient_StreamCallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		st, err := cl.StreamCallView("fid", []byte("input"))
+		st, err := cl.StreamCallView(t.Context(), "fid", []byte("input"))
 		require.NoError(t, err)
 		require.NotNil(t, st)
 	})
@@ -197,7 +197,7 @@ func TestClient_StreamCallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		_, err := cl.StreamCallView("fid", []byte("input"))
+		_, err := cl.StreamCallView(t.Context(), "fid", []byte("input"))
 		require.ErrorContains(t, err, "sign error")
 	})
 
@@ -212,7 +212,7 @@ func TestClient_StreamCallView(t *testing.T) {
 			SigningIdentity:  sid,
 			tracer:           tp.Tracer("test"),
 		}
-		_, err := cl.StreamCallView("fid", []byte("input"))
+		_, err := cl.StreamCallView(t.Context(), "fid", []byte("input"))
 		require.ErrorContains(t, err, "stream error")
 	})
 }
@@ -475,7 +475,7 @@ func TestLocalClient(t *testing.T) {
 	sp.vm = vm
 
 	lc := NewLocalClient(sp)
-	res, err := lc.CallView("fid", []byte("input"))
+	res, err := lc.CallView(t.Context(), "fid", []byte("input"))
 	require.NoError(t, err)
 	require.Equal(t, []byte("local-res"), res)
 
@@ -489,7 +489,7 @@ func TestLocalClient(t *testing.T) {
 	)
 	sp.vm = vmStruct
 	lcStruct := NewLocalClient(sp)
-	resStruct, err := lcStruct.CallView("fid", []byte("input"))
+	resStruct, err := lcStruct.CallView(t.Context(), "fid", []byte("input"))
 	require.NoError(t, err)
 	expectedJSON, _ := json.Marshal(map[string]string{"status": "ok"})
 	require.JSONEq(t, string(expectedJSON), string(resStruct.([]byte)))
@@ -497,15 +497,13 @@ func TestLocalClient(t *testing.T) {
 	// getTracer error
 	spErr := &fakeServiceProvider{tpErr: fmt.Errorf("tracer provider error")}
 	lcErr := NewLocalClient(spErr)
-	_, err = lcErr.CallView("fid", []byte("input"))
+	_, err = lcErr.CallView(t.Context(), "fid", []byte("input"))
 	require.ErrorContains(t, err, "tracer provider error")
 
 	// GetManager error
 	spErrVM := &fakeServiceProvider{vmErr: fmt.Errorf("view manager error")}
 	lcErrVM := NewLocalClient(spErrVM)
-	// initialize lcErrVM tracer to avoid getTracer failure
-	_, _ = lcErrVM.CallView("fid", []byte("input")) // fails at manager lookup
-	_, err = lcErrVM.CallView("fid", []byte("input"))
+	_, err = lcErrVM.CallView(t.Context(), "fid", []byte("input"))
 	require.ErrorContains(t, err, "view manager error")
 
 	// NewView error
@@ -517,7 +515,7 @@ func TestLocalClient(t *testing.T) {
 		&fakeContextFactory{ctx: &fakeParentContext{id: "ctx3"}},
 		&fakeRunner{res: []byte("local-res")},
 	)
-	_, err = lc.CallView("missing-fid", []byte("input"))
+	_, err = lc.CallView(t.Context(), "missing-fid", []byte("input"))
 	require.ErrorContains(t, err, "failed instantiating view")
 
 	// InitiateView error
@@ -529,7 +527,7 @@ func TestLocalClient(t *testing.T) {
 		&fakeContextFactory{ctx: &fakeParentContext{id: "ctx4"}},
 		&fakeRunner{err: fmt.Errorf("runner execution fault")},
 	)
-	_, err = lc.CallView("failing-run", []byte("input"))
+	_, err = lc.CallView(t.Context(), "failing-run", []byte("input"))
 	require.ErrorContains(t, err, "runner execution fault")
 }
 
@@ -562,7 +560,7 @@ type fakeStreamClient struct {
 	closed  bool
 }
 
-func (f *fakeStreamClient) Open() (protos.ViewServiceClient, io.Closer, error) {
+func (f *fakeStreamClient) Open(context.Context) (protos.ViewServiceClient, io.Closer, error) {
 	if f.openErr != nil {
 		return nil, nil, f.openErr
 	}

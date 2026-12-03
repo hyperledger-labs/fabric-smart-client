@@ -31,7 +31,7 @@ func CreateIOUWithBorrower(ii *integration.Infrastructure, borrower, identityLab
 	ctx, cancel := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel()
 
-	res, err := ii.Client(borrower).CallViewWithContext(
+	res, err := ii.Client(borrower).CallView(
 		ctx,
 		"create", common.JSONMarshall(&views.Create{
 			Amount:   amount,
@@ -49,7 +49,7 @@ func CreateIOUWithBorrower(ii *integration.Infrastructure, borrower, identityLab
 }
 
 func CheckState(ii *integration.Infrastructure, partyID, iouStateID string, expected int) {
-	res, err := ii.CLI(partyID).CallView("query", common.JSONMarshall(&views.Query{LinearID: iouStateID}))
+	res, err := ii.CLI(partyID).CallView(context.Background(), "query", common.JSONMarshall(&views.Query{LinearID: iouStateID}))
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalInt(res)).To(BeEquivalentTo(expected))
 }
@@ -62,7 +62,7 @@ func UpdateIOUWithBorrower(ii *integration.Infrastructure, borrower, iouStateID 
 	ctx, cancel := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel()
 
-	txIDBoxed, err := ii.Client(borrower).CallViewWithContext(ctx, "update",
+	txIDBoxed, err := ii.Client(borrower).CallView(ctx, "update",
 		common.JSONMarshall(&views.Update{
 			LinearID: iouStateID,
 			Amount:   amount,
@@ -83,13 +83,13 @@ func UpdateIOUWithBorrower(ii *integration.Infrastructure, borrower, iouStateID 
 
 	ctx2, cancel2 := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel2()
-	_, err = ii.Client("lender").CallViewWithContext(ctx2, "finality", common.JSONMarshall(cviews.Finality{TxID: txID}))
+	_, err = ii.Client("lender").CallView(ctx2, "finality", common.JSONMarshall(cviews.Finality{TxID: txID}))
 	Expect(err).NotTo(HaveOccurred())
 }
 
 func InitApprover(ii *integration.Infrastructure, approver string) {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel()
-	_, err := ii.Client(approver).CallViewWithContext(ctx, "init", nil)
+	_, err := ii.Client(approver).CallView(ctx, "init", nil)
 	Expect(err).NotTo(HaveOccurred())
 }

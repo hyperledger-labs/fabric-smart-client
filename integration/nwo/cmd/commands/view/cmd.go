@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package view
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -14,10 +15,10 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
 )
 
@@ -47,8 +48,8 @@ func NewCmd() *cobra.Command {
 		Use:   "view",
 		Short: "Invoke a view.",
 		Long:  `Invoke a view.`,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return invoke()
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return invoke(cmd.Context())
 		},
 	}
 	// TODO: introduce -web flag to use REST API
@@ -134,7 +135,7 @@ func out(a ...any) {
 	_, _ = fmt.Fprintln(outWriter, a...)
 }
 
-func invoke() error {
+func invoke(ctx context.Context) error {
 	var config Config
 	if configFile == "" {
 		config = parseFlagsToConfig()
@@ -181,22 +182,12 @@ func invoke() error {
 		return err
 	}
 
-	tracerProvider, err := tracing.NewProviderFromConfig(tracing.NoOp)
-	if err != nil {
-		return err
-	}
-	c, err := client.NewClient(
-		&client.Config{
-			ConnectionConfig: cc,
-		},
-		signer,
-		tracerProvider,
-	)
+	c, err := client.NewClient(&client.Config{ConnectionConfig: cc}, signer, noop.NewTracerProvider())
 	if err != nil {
 		return err
 	}
 
-	res, err := c.CallView(function, rawInput)
+	res, err := c.CallView(ctx, function, rawInput)
 	if err != nil {
 		return err
 	}

@@ -338,18 +338,14 @@ func ClientSpecs(s *integration.TestSuite) {
 		get  func() api.ViewClient
 		// failed matches the error of a call in flight when the node dies.
 		failed types.GomegaMatcher
-		// cancelled matches the error of a call whose context the caller cancelled.
-		cancelled types.GomegaMatcher
 	}{
 		{
 			"grpc", func() api.ViewClient { return s.II.Client("alice") },
 			gomega.WithTransform(status.Code, gomega.Equal(codes.Unavailable)),
-			gomega.WithTransform(status.Code, gomega.Equal(codes.Canceled)),
 		},
 		{
 			"web", func() api.ViewClient { return s.II.WebClient("alice") },
 			gomega.WithTransform(func(err error) bool { return errors.HasType(err, &url.Error{}) }, gomega.BeTrue()),
-			gomega.MatchError(context.Canceled),
 		},
 	}
 	for _, cl := range clients {
@@ -386,7 +382,8 @@ func ClientSpecs(s *integration.TestSuite) {
 
 			var err error
 			gomega.Eventually(echo, SessionCloseTimeout).Should(gomega.Receive(&err))
-			gomega.Expect(err).To(cl.cancelled)
+			// Both clients report a cancelled call as a gRPC Canceled status.
+			gomega.Expect(status.Code(err)).To(gomega.Equal(codes.Canceled))
 			// The leak check after the spec proves bob freed the responder's view context;
 			// this states it where the spec is about it.
 			gomega.Eventually(func() float64 {

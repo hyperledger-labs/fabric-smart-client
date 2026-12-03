@@ -177,13 +177,9 @@ type fakeNode struct {
 	in  []byte
 }
 
-func (f *fakeNode) CallViewWithContext(_ context.Context, fid string, in []byte) (any, error) {
+func (f *fakeNode) CallView(_ context.Context, fid string, in []byte) (any, error) {
 	f.fid, f.in = fid, in
 	return f.out, nil
-}
-
-func (f *fakeNode) CallView(fid string, in []byte) (any, error) {
-	return f.CallViewWithContext(context.Background(), fid, in)
 }
 
 func TestGetRejectsMismatchedIndex(t *testing.T) {
