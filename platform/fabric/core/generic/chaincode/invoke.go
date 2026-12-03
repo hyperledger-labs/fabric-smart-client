@@ -343,7 +343,7 @@ func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalRespon
 		if query {
 			discovery.WithForQuery()
 		}
-		peers, err := discovery.discover(i.invocationContext())
+		peers, err := discovery.Call(i.invocationContext())
 		if err != nil {
 			return "", nil, nil, nil, err
 		}

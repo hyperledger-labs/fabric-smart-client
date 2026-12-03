@@ -53,25 +53,18 @@ func NewDiscovery(chaincode *Chaincode) *Discovery {
 	}
 }
 
-func (d *Discovery) Call() ([]driver.DiscoveredPeer, error) {
-	return d.discover(context.Background())
-}
-
-// discover is Call under ctx: a query sent to the discovery peer ends when ctx
-// does, or when the channel's discovery timeout expires, whichever is first.
-func (d *Discovery) discover(ctx context.Context) ([]driver.DiscoveredPeer, error) {
+// Call returns the discovered peers, or the endorsers unless WithForQuery was set. A query
+// sent to the discovery peer ends when ctx does, or when the channel's discovery timeout
+// expires, whichever is first; a cached response is returned without a query.
+func (d *Discovery) Call(ctx context.Context) ([]driver.DiscoveredPeer, error) {
 	if d.QueryForPeers {
-		return d.peers(ctx)
+		return d.GetPeers(ctx)
 	}
-	return d.endorsers(ctx)
+	return d.GetEndorsers(ctx)
 }
 
-func (d *Discovery) GetEndorsers() ([]driver.DiscoveredPeer, error) {
-	return d.endorsers(context.Background())
-}
-
-func (d *Discovery) endorsers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
-	response, err := d.fetchResponse(ctx)
+func (d *Discovery) GetEndorsers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
+	response, err := d.Response(ctx)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to get discovery response")
 	}
@@ -104,12 +97,8 @@ func (d *Discovery) endorsers(ctx context.Context) ([]driver.DiscoveredPeer, err
 	return d.toDiscoveredPeers(endorsers)
 }
 
-func (d *Discovery) GetPeers() ([]driver.DiscoveredPeer, error) {
-	return d.peers(context.Background())
-}
-
-func (d *Discovery) peers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
-	response, err := d.fetchResponse(ctx)
+func (d *Discovery) GetPeers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
+	response, err := d.Response(ctx)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to get discovery response")
 	}
@@ -135,11 +124,7 @@ func (d *Discovery) peers(ctx context.Context) ([]driver.DiscoveredPeer, error) 
 	return d.toDiscoveredPeers(peers)
 }
 
-func (d *Discovery) Response() (discovery.Response, error) {
-	return d.fetchResponse(context.Background())
-}
-
-func (d *Discovery) fetchResponse(ctx context.Context) (discovery.Response, error) {
+func (d *Discovery) Response(ctx context.Context) (discovery.Response, error) {
 	var sb strings.Builder
 	sb.WriteString(d.chaincode.NetworkID)
 	sb.WriteString(d.chaincode.ChannelID)
@@ -416,8 +401,8 @@ func (d *Discovery) validatePeer(mspManager driver.MSPManager, peer *discovery.P
 	return tlsRootCerts, nil
 }
 
-func (d *Discovery) ChaincodeVersion() (string, error) {
-	response, err := d.Response()
+func (d *Discovery) ChaincodeVersion(ctx context.Context) (string, error) {
+	response, err := d.Response(ctx)
 	if err != nil {
 		return "", errors.Wrapf(err, "unable to discover channel information for chaincode [%s] on channel [%s]", d.chaincode.name, d.chaincode.ChannelID)
 	}

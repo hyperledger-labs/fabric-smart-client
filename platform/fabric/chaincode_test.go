@@ -54,11 +54,11 @@ func (m *mockChaincode) NewDiscover() driver.ChaincodeDiscover {
 	return m.mcd
 }
 
-func (*mockChaincode) IsAvailable() (bool, error) {
+func (*mockChaincode) IsAvailable(context.Context) (bool, error) {
 	return true, nil
 }
 
-func (*mockChaincode) Version() (string, error) {
+func (*mockChaincode) Version(context.Context) (string, error) {
 	return "v1", nil
 }
 
@@ -91,11 +91,11 @@ func TestChaincode(t *testing.T) {
 	disc := cc.Discover()
 	require.NotNil(t, disc)
 
-	av, err := cc.IsAvailable()
+	av, err := cc.IsAvailable(t.Context())
 	require.NoError(t, err)
 	require.True(t, av)
 
-	v, err := cc.Version()
+	v, err := cc.Version(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, "v1", v)
 }
@@ -295,7 +295,9 @@ type dummyChaincodeDiscover struct {
 	callResult []driver.DiscoveredPeer
 }
 
-func (d *dummyChaincodeDiscover) Call() ([]driver.DiscoveredPeer, error)                { return d.callResult, nil }
+func (d *dummyChaincodeDiscover) Call(context.Context) ([]driver.DiscoveredPeer, error) {
+	return d.callResult, nil
+}
 func (d *dummyChaincodeDiscover) WithFilterByMSPIDs(...string) driver.ChaincodeDiscover { return d }
 
 func TestChaincodeDiscover(t *testing.T) {
@@ -306,7 +308,7 @@ func TestChaincodeDiscover(t *testing.T) {
 	}
 	d := &ChaincodeDiscover{ChaincodeDiscover: mcd}
 
-	peers, err := d.Call()
+	peers, err := d.Call(t.Context())
 	require.NoError(t, err)
 	require.Len(t, peers, 1)
 

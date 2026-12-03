@@ -707,7 +707,7 @@ func (t *Transaction) getProposalResponse(signer SerializableSigner) (*pb.Propos
 		// fetch current chaincode version
 		chaincode := t.channel.ChaincodeManager().Chaincode(signedProposal.ChaincodeName())
 		var err error
-		version, err = chaincode.Version()
+		version, err = chaincode.Version(t.ctx)
 		if err != nil {
 			return nil, errors.WithMessage(err, "failed to get chaincode version, proposal didn't contain it")
 		}

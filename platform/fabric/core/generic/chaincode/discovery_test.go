@@ -91,7 +91,7 @@ func discoverPeers(t *testing.T, fix *discoveryTestFixture, peers ...*discoveryA
 
 	d := chaincode.NewDiscovery(fix.Chaincode)
 	d.QueryForPeers = true
-	return d.GetPeers()
+	return d.GetPeers(t.Context())
 }
 
 func TestToDiscoveredPeersValidIdentityPasses(t *testing.T) {
@@ -296,7 +296,7 @@ func discoverEndorsersForCollections(t *testing.T, fix *discoveryTestFixture, co
 
 	d := chaincode.NewDiscovery(fix.Chaincode)
 	d.WithImplicitCollections(collections...)
-	return d.GetEndorsers()
+	return d.GetEndorsers(t.Context())
 }
 
 // mspManagerAcceptingOnly returns an MSPManager that validates identities of the

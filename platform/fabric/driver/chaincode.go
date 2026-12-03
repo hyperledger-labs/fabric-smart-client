@@ -81,8 +81,9 @@ type DiscoveredPeer struct {
 
 // ChaincodeDiscover models a client-side chaincode's endorsers discovery operation
 type ChaincodeDiscover interface {
-	// Call invokes discovery service and returns the discovered peers
-	Call() ([]DiscoveredPeer, error)
+	// Call invokes the discovery service and returns the discovered peers. The query ends
+	// when ctx does, or when the channel's discovery timeout expires, whichever is first.
+	Call(ctx context.Context) ([]DiscoveredPeer, error)
 	WithFilterByMSPIDs(mspIDs ...string) ChaincodeDiscover
 	WithImplicitCollections(mspIDs ...string) ChaincodeDiscover
 }
@@ -91,10 +92,11 @@ type ChaincodeDiscover interface {
 type Chaincode interface {
 	NewInvocation(function string, args ...any) ChaincodeInvocation
 	NewDiscover() ChaincodeDiscover
-	IsAvailable() (bool, error)
-	// Version returns the version of this chaincode.
+	// IsAvailable reports whether discovery finds an endorser of this chaincode, under ctx.
+	IsAvailable(ctx context.Context) (bool, error)
+	// Version returns the version of this chaincode, found by discovery under ctx.
 	// It returns an error if a failure happens during the computation.
-	Version() (string, error)
+	Version(ctx context.Context) (string, error)
 }
 
 // ChaincodeManager manages chaincodes
