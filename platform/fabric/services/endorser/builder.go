@@ -18,50 +18,28 @@ import (
 
 var logger = logging.MustGetLogger()
 
-type Builder struct {
-	sp services.Provider
-}
+// errNoViewContext is returned by the functions that take a view context when it is nil.
+var errNoViewContext = errors.New("view context must be set")
 
-// NewBuilder returns a Builder that creates transactions using the given service provider.
-// It returns an error if sp is nil.
-func NewBuilder(sp services.Provider) (*Builder, error) {
-	if sp == nil {
-		return nil, errors.New("service provider must be set")
-	}
-	return &Builder{sp: sp}, nil
-}
-
-// NewTransaction creates a transaction on the default network from opts.
-// fabric.WithTxID sets its ID. Receiving endorsers refuse a txID other than
-// the one TransactionManager().ComputeTxID derives from the nonce, creator and
-// channel (ValidateReceived), so tests use the option to forge one.
-func (t *Builder) NewTransaction(ctx context.Context, opts ...fabric.TransactionOption) (*Transaction, error) {
+// newWithOptions creates a transaction on the default network from opts.
+func newWithOptions(ctx context.Context, sp services.Provider, opts ...fabric.TransactionOption) (*Transaction, error) {
 	fabricOptions, err := fabric.CompileTransactionOptions(opts...)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to compile options")
 	}
-	return t.buildFromOptions(ctx, "", nil, false, fabricOptions)
+	return buildFromOptions(ctx, sp, "", nil, false, fabricOptions)
 }
 
-// NewTransactionFromBytes decodes a transaction from its serialized form on the
-// local network whose channel matches the ChannelKey in bytes; see routeReceived.
-// Bytes without a key are decoded on the default network. It does not validate
-// data received from a peer; use ValidateReceived.
-func (t *Builder) NewTransactionFromBytes(bytes []byte) (*Transaction, error) {
-	return t.receivedTransactionFromBytes(context.Background(), "", bytes)
-}
-
-// receivedTransactionFromBytes is NewTransactionFromBytes under ctx for bytes
-// received from sender, which names the sender in the warning for bytes without a key.
-func (t *Builder) receivedTransactionFromBytes(ctx context.Context, sender string, bytes []byte) (*Transaction, error) {
-	if t.sp == nil {
-		return nil, errors.New("service provider must be set")
-	}
-	network, key, err := routeReceived(ctx, t.sp, sender, bytes)
+// receivedTransactionFromBytes decodes bytes received from sender on the local
+// network whose channel matches the ChannelKey in bytes; see routeReceived.
+// Bytes without a key are decoded on the default network, and sender names the
+// sender in the warning logged for them. It does not validate the transaction.
+func receivedTransactionFromBytes(ctx context.Context, sp services.Provider, sender string, bytes []byte) (*Transaction, error) {
+	network, key, err := routeReceived(ctx, sp, sender, bytes)
 	if err != nil {
 		return nil, err
 	}
-	tx, err := t.buildTransaction(ctx, nil, network, "", nil, bytes, false)
+	tx, err := buildTransaction(ctx, sp, nil, network, "", bytes, false)
 	if err != nil {
 		return nil, err
 	}
@@ -73,28 +51,11 @@ func (t *Builder) receivedTransactionFromBytes(ctx context.Context, sender strin
 	return tx, nil
 }
 
-// NewTransactionFromEnvelopeBytes decodes an endorser transaction envelope on the
-// default network. An envelope carries no channel key; use
-// NewTransactionFromEnvelopeBytesOn for an envelope of another network.
-func (t *Builder) NewTransactionFromEnvelopeBytes(ctx context.Context, bytes []byte) (*Transaction, error) {
-	return t.buildTransaction(ctx, nil, "", "", nil, bytes, true)
-}
-
-func (t *Builder) NewTransactionWithIdentity(id view.Identity) (*Transaction, error) {
-	logger.Debugf("NewTransactionWithIdentity with identity %s\n", id.UniqueID())
-
-	tx, err := t.buildTransaction(context.Background(), id, "", "", nil, nil, false)
-	if err != nil {
-		return nil, err
-	}
-
-	return tx, nil
-}
-
-func (t *Builder) buildTransaction(ctx context.Context, creator []byte, network, channel string, nonce, raw []byte, envelope bool) (*Transaction, error) {
-	return t.buildFromOptions(ctx, network, raw, envelope, &fabric.TransactionOptions{
+// buildTransaction creates an endorser transaction with creator on channel of
+// network, or decodes it from raw, an envelope if envelope is set, when raw is set.
+func buildTransaction(ctx context.Context, sp services.Provider, creator []byte, network, channel string, raw []byte, envelope bool) (*Transaction, error) {
+	return buildFromOptions(ctx, sp, network, raw, envelope, &fabric.TransactionOptions{
 		Creator:         creator,
-		Nonce:           nonce,
 		Channel:         channel,
 		TransactionType: fabric.EndorserTransaction,
 	})
@@ -102,15 +63,15 @@ func (t *Builder) buildTransaction(ctx context.Context, creator []byte, network,
 
 // buildFromOptions creates a transaction on network from o, or decodes it from raw
 // when raw is set. ctx takes precedence over o.Ctx.
-func (t *Builder) buildFromOptions(ctx context.Context, network string, raw []byte, envelope bool, o *fabric.TransactionOptions) (*Transaction, error) {
+func buildFromOptions(ctx context.Context, sp services.Provider, network string, raw []byte, envelope bool, o *fabric.TransactionOptions) (*Transaction, error) {
 	creator := o.Creator
 	logger.Debugf("NewTransaction [%s,%s,%s]", creator.UniqueID(), o.Channel, logging.SHA256Base64(raw))
 	defer logger.Debugf("NewTransaction...done.")
 
-	if t.sp == nil {
+	if sp == nil {
 		return nil, errors.New("service provider must be set")
 	}
-	fNetwork, err := fabric.GetFabricNetworkService(t.sp, network)
+	fNetwork, err := fabric.GetFabricNetworkService(sp, network)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "fabric network service [%s] not found", network)
 	}
@@ -142,93 +103,89 @@ func (t *Builder) buildFromOptions(ctx context.Context, network string, raw []by
 		return nil, err
 	}
 	return &Transaction{
-		Provider:    t.sp,
+		Provider:    sp,
 		Transaction: fabricTransaction,
 	}, nil
 }
 
-func NewTransaction(viewCtx view.Context, opts ...fabric.TransactionOption) (*Builder, *Transaction, error) {
-	txBuilder, err := NewBuilder(viewCtx)
-	if err != nil {
-		return nil, nil, err
+// NewTransaction creates a transaction on the default network from opts under
+// the context of viewCtx and closes it if the view fails. fabric.WithTxID sets
+// its ID. Receiving endorsers refuse a txID other than the one
+// TransactionManager().ComputeTxID derives from the nonce, creator and channel
+// (ValidateReceived), so tests use the option to forge one.
+func NewTransaction(viewCtx view.Context, opts ...fabric.TransactionOption) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
 	}
-	tx, err := txBuilder.NewTransaction(viewCtx.Context(), opts...)
+	tx, err := newWithOptions(viewCtx.Context(), viewCtx, opts...)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	viewCtx.OnError(tx.Close)
-	return txBuilder, tx, nil
+	return tx, nil
 }
 
 // NewTransactionFromBytes decodes a transaction received from the caller of the
 // session of viewCtx; see NewTransactionFromPeer.
-func NewTransactionFromBytes(viewCtx view.Context, bytes []byte) (*Builder, *Transaction, error) {
+func NewTransactionFromBytes(viewCtx view.Context, bytes []byte) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
+	}
 	return NewTransactionFromPeer(viewCtx, sessionCaller(viewCtx), bytes)
 }
 
 // NewTransactionFromPeer decodes a transaction received from peer on the local
-// network its ChannelKey names (see Builder.NewTransactionFromBytes) and validates
-// it with ValidateReceived against that network before returning it. A failure
-// that wraps ErrInvalidTransaction is reported to security.Rejections under peer.
-func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []byte) (*Builder, *Transaction, error) {
-	txBuilder, err := NewBuilder(viewCtx)
-	if err != nil {
-		return nil, nil, err
+// network whose channel matches the ChannelKey in bytes, the default network if
+// bytes carry no key, and validates it with ValidateReceived against that
+// network before returning it. It closes the transaction if the view fails. A
+// failure that wraps ErrInvalidTransaction is reported to security.Rejections
+// under peer.
+func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []byte) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
 	}
-	tx, err := txBuilder.receivedTransactionFromBytes(viewCtx.Context(), peer.String(), bytes)
+	tx, err := receivedTransactionFromBytes(viewCtx.Context(), viewCtx, peer.String(), bytes)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := checkReceived(viewCtx, peer, tx.Transaction); err != nil {
 		tx.Close()
-		return nil, nil, err
+		return nil, err
 	}
 	viewCtx.OnError(tx.Close)
-	return txBuilder, tx, nil
+	return tx, nil
 }
 
-func NewTransactionWithSigner(viewCtx view.Context, network, channel string, id view.Identity) (*Builder, *Transaction, error) {
-	txBuilder, err := NewBuilder(viewCtx)
-	if err != nil {
-		return nil, nil, err
+// NewTransactionWithSigner creates a transaction on channel of network with
+// creator id under the context of viewCtx, and closes it if the view fails. An
+// empty network or channel, or a nil id, selects the default one.
+func NewTransactionWithSigner(viewCtx view.Context, network, channel string, id view.Identity) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
 	}
-	tx, err := txBuilder.buildTransaction(viewCtx.Context(), id, network, channel, nil, nil, false)
+	tx, err := buildTransaction(viewCtx.Context(), viewCtx, id, network, channel, nil, false)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	viewCtx.OnError(tx.Close)
-	return txBuilder, tx, nil
+	return tx, nil
 }
 
-func NewTransactionWith(ctx context.Context, sp services.Provider, network, channel string, id view.Identity) (*Builder, *Transaction, error) {
-	txBuilder, err := NewBuilder(sp)
-	if err != nil {
-		return nil, nil, err
-	}
-	tx, err := txBuilder.buildTransaction(ctx, id, network, channel, nil, nil, false)
-	if err != nil {
-		return nil, nil, err
-	}
-	return txBuilder, tx, nil
+// NewTransactionWith is NewTransactionWithSigner outside a view: it uses ctx and
+// sp, and the caller closes the transaction.
+func NewTransactionWith(ctx context.Context, sp services.Provider, network, channel string, id view.Identity) (*Transaction, error) {
+	return buildTransaction(ctx, sp, id, network, channel, nil, false)
 }
 
 // NewTransactionFromEnvelopeBytes decodes an endorser transaction envelope on the
 // default network; see NewTransactionFromEnvelopeBytesOn.
-func NewTransactionFromEnvelopeBytes(ctx context.Context, sp services.Provider, bytes []byte) (*Builder, *Transaction, error) {
+func NewTransactionFromEnvelopeBytes(ctx context.Context, sp services.Provider, bytes []byte) (*Transaction, error) {
 	return NewTransactionFromEnvelopeBytesOn(ctx, sp, "", bytes)
 }
 
 // NewTransactionFromEnvelopeBytesOn decodes an endorser transaction envelope on the
 // local network named network, the default network if it is empty. An envelope
 // carries no channel key, so the caller names the network it belongs to.
-func NewTransactionFromEnvelopeBytesOn(ctx context.Context, sp services.Provider, network string, bytes []byte) (*Builder, *Transaction, error) {
-	txBuilder, err := NewBuilder(sp)
-	if err != nil {
-		return nil, nil, err
-	}
-	tx, err := txBuilder.buildTransaction(ctx, nil, network, "", nil, bytes, true)
-	if err != nil {
-		return nil, nil, err
-	}
-	return txBuilder, tx, nil
+func NewTransactionFromEnvelopeBytesOn(ctx context.Context, sp services.Provider, network string, bytes []byte) (*Transaction, error) {
+	return buildTransaction(ctx, sp, nil, network, "", bytes, true)
 }

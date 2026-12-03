@@ -61,9 +61,8 @@ node's own previously stored transactions, so a creator certificate that expired
 or was revoked after endorsement does not block that transaction from
 committing. The lower-level decoding constructors
 (`fabric.TransactionManager.NewTransactionFromBytes`,
-`endorser.Builder.NewTransactionFromBytes`, `Transaction.SetFromBytes`) do not
-validate either; call `ValidateReceived` explicitly if building a transaction
-from bytes outside those two paths.
+`Transaction.SetFromBytes`) do not validate either; call `ValidateReceived`
+explicitly if building a transaction from bytes outside those two paths.
 
 Signatures are verified over the bytes the signer produced, which either form of
 a transaction keeps byte for byte (see

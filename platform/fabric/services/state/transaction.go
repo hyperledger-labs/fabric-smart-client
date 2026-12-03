@@ -35,7 +35,7 @@ func Wrap(tx *endorser.Transaction) (*Transaction, error) {
 
 // NewTransaction returns a new instance of a state-based transaction that embeds a single namespace.
 func NewTransaction(viewCtx view.Context) (*Transaction, error) {
-	_, tx, err := endorser.NewTransaction(viewCtx)
+	tx, err := endorser.NewTransaction(viewCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func NewAnonymousTransaction(viewCtx view.Context) (*Transaction, error) {
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed getting anonymous identity")
 	}
-	_, tx, err := endorser.NewTransactionWithSigner(
+	tx, err := endorser.NewTransactionWithSigner(
 		viewCtx,
 		fns.Name(),
 		fns.ConfigService().DefaultChannel(),
@@ -82,13 +82,13 @@ func NewAnonymousTransaction(viewCtx view.Context) (*Transaction, error) {
 }
 
 func NewTransactionFromBytes(viewCtx view.Context, raw []byte) (*Transaction, error) {
-	_, tx, err := endorser.NewTransactionFromBytes(viewCtx, raw)
+	tx, err := endorser.NewTransactionFromBytes(viewCtx, raw)
 	return wrapReceived(tx, err)
 }
 
 // newTransactionFromPeer decodes and validates a transaction received from peer.
 func newTransactionFromPeer(viewCtx view.Context, peer view.Identity, raw []byte) (*Transaction, error) {
-	_, tx, err := endorser.NewTransactionFromPeer(viewCtx, peer, raw)
+	tx, err := endorser.NewTransactionFromPeer(viewCtx, peer, raw)
 	return wrapReceived(tx, err)
 }
 
