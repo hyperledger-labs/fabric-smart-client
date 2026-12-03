@@ -37,10 +37,11 @@ node's binary one node at a time relies on this; see
    `fsc.shutdown.teardownTimeout` in total. With the usual
    `fabricsdk.NewFrom(viewsdk.NewSDK(...))` this stops the Fabric networks
    (delivery and committer) first, then the view SDK's web, metrics, gRPC and
-   operations servers, then the comm service, then the KVS. The comm service
-   runs on a context of its own until then, so cancelled responders can still
-   send their replies. An SDK still stopping at the timeout is logged and left
-   running.
+   operations servers, then the comm service, then the KVS, then the tracer
+   provider, which exports the spans it still holds within five seconds. The
+   comm service runs on a context of its own until then, so cancelled
+   responders can still send their replies. An SDK still stopping at the
+   timeout is logged and left running.
 
 A second SIGTERM or SIGINT, or a second `Node.Stop` call, skips the rest of the
 drain and goes on with the teardown.

@@ -227,6 +227,14 @@ didn't sample is sampled by the ratio too. Any other `fsc.tracing.provider`
 value is rejected at startup. The default implementation is defined in the view
 SDK, but can be overridden in the same way as the metrics provider.
 
+A provider exports spans in batches, so the last spans before a shutdown are
+still buffered when the node stops. The view SDK's `Stop` shuts the provider
+down last, after the servers, the comm service and the KVS, which exports them
+within five seconds (see [Graceful shutdown](shutdown.md)). It does so for the
+base provider, named `base-tracer-provider` in the container, when that
+provider has a `Shutdown(context.Context) error` method, as the OpenTelemetry
+SDK's has.
+
 FSC provides also an enhanced implementation of the `tracing.Provider` that
 keeps metrics in the background for each span. For every span started, it
 records the count and the duration of the operation. To use it, override the

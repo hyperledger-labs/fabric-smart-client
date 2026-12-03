@@ -8,7 +8,9 @@ package sdk
 
 import (
 	"context"
+	"time"
 
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -53,9 +55,9 @@ var logger = logging.MustGetLogger()
 
 // SDK installs and runs the view platform: the view manager, P2P and comm services, the web,
 // gRPC and operations servers, and the KVS. Its Stop stops the servers, then the comm service,
-// then the KVS. Node.Stop drains it through the view manager, which it finds in the registry
-// as a node.Drainer, before any SDK stops, so that running views can finish; SDKs that wrap
-// this one need not pass the drain through.
+// then the KVS, then the tracer provider. Node.Stop drains it through the view manager, which
+// it finds in the registry as a node.Drainer, before any SDK stops, so that running views can
+// finish; SDKs that wrap this one need not pass the drain through.
 type SDK struct {
 	commondig.SDK
 
@@ -273,10 +275,11 @@ func (p *SDK) Start(ctx context.Context) error {
 		ConfigService    driver.ConfigService
 		Remote           RemoteConfig
 		ConnStates       *connstate.Metrics
-		MetricsProvider  metrics.Provider    `optional:"true"`
-		Backends         []Backend           `group:"view-remote-backends"`
-		Drain            drainState          `optional:"true"`
-		ReadinessGates   []web.ReadinessGate `group:"fsc-readiness-gates"`
+		MetricsProvider  metrics.Provider     `optional:"true"`
+		Backends         []Backend            `group:"view-remote-backends"`
+		Drain            drainState           `optional:"true"`
+		ReadinessGates   []web.ReadinessGate  `group:"fsc-readiness-gates"`
+		Tracer           trace.TracerProvider `name:"base-tracer-provider" optional:"true"`
 	},
 	) (err error) {
 		// A failure releases what a node that never serves would otherwise keep: the gRPC
@@ -338,6 +341,7 @@ func (p *SDK) Start(ctx context.Context) error {
 				logger.Info("kvs stopping...")
 				in.KVS.Stop()
 			}
+			shutdownTracer(in.Tracer)
 		}
 
 		return nil
@@ -345,15 +349,34 @@ func (p *SDK) Start(ctx context.Context) error {
 }
 
 // Stop stops the web, metrics, gRPC and operations servers, waiting within a bound for their
-// in-flight handlers, then the comm service, then the KVS, and then the SDK it wraps. The node
-// context passed to Start is cancelled by then, so view-API calls and responders still running
-// have been cancelled. It does nothing for an SDK that has not started.
+// in-flight handlers, then the comm service, then the KVS, then shuts the tracer provider
+// down, exporting the spans it still holds within tracerShutdownTimeout, and then the SDK it
+// wraps. The node context passed to Start is cancelled by then, so view-API calls and
+// responders still running have been cancelled. It does nothing for an SDK that has not started.
 func (p *SDK) Stop() error {
 	if p.stop != nil {
 		p.stop()
 		p.stop = nil
 	}
 	return p.SDK.Stop()
+}
+
+// tracerShutdownTimeout bounds how long Stop waits for the tracer provider to export the
+// spans it still holds.
+const tracerShutdownTimeout = 5 * time.Second
+
+// shutdownTracer shuts tp down, if it can be, so the spans it still buffers are exported.
+func shutdownTracer(tp trace.TracerProvider) {
+	s, ok := tp.(interface{ Shutdown(context.Context) error })
+	if !ok {
+		return
+	}
+	logger.Info("tracer provider stopping...")
+	ctx, cancel := context.WithTimeout(context.Background(), tracerShutdownTimeout)
+	defer cancel()
+	if err := s.Shutdown(ctx); err != nil {
+		logger.Warnf("failed shutting down the tracer provider: %v", err)
+	}
 }
 
 func (p *SDK) PostStart(ctx context.Context) error {

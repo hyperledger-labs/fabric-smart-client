@@ -16,6 +16,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/dig"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -284,4 +288,44 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop did not close the comm host")
 	}
+}
+
+// keptSpans is an in-memory exporter whose Shutdown keeps the spans, which the
+// tracetest one resets.
+type keptSpans struct{ *tracetest.InMemoryExporter }
+
+func (keptSpans) Shutdown(context.Context) error { return nil }
+
+// A span ended just before Stop is still in the batch processor's queue; Stop shuts the
+// tracer provider down, which exports it.
+func TestSDK_StopExportsBufferedSpans(t *testing.T) {
+	t.Parallel()
+	exporter := keptSpans{tracetest.NewInMemoryExporter()}
+	base := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter, sdktrace.WithBatchTimeout(time.Hour)))
+
+	c := NewContainer()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+	s := NewSDKFrom(commondig.NewBaseSDK(c, cfg), registry)
+	sess := &viewmock.Session{}
+	sess.ReceiveReturns(make(chan *viewapi.Message))
+	commMock := &p2pmock.CommLayer{}
+	commMock.MasterSessionReturns(sess, nil)
+	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	require.NoError(t, err)
+	wireSDKDeps(t, c, tp, commMock)
+	require.NoError(t, c.Container.Provide(func() trace.TracerProvider { return base }, dig.Name("base-tracer-provider")))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	require.NoError(t, s.Start(ctx))
+	_, span := base.Tracer("test").Start(context.Background(), "last-op")
+	span.End()
+	require.Empty(t, exporter.GetSpans(), "the span waits in the batch processor")
+
+	cancel()
+	require.NoError(t, s.Stop())
+	spans := exporter.GetSpans()
+	require.Len(t, spans, 1)
+	require.Equal(t, "last-op", spans[0].Name)
 }
