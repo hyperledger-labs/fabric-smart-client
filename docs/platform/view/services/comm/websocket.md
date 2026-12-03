@@ -23,6 +23,9 @@ the overhead of opening multiple connections between nodes.
 - **TLS 1.3 Only**: Both server and client TLS configurations pin
   `MinVersion`/`MaxVersion` to `tls.VersionTLS13`; handshakes offering TLS 1.2
   or lower are rejected.
+- **ECDSA or ML-DSA `fsc.identity` key**: the `PeerID` is derived from
+  `x509.MarshalPKIXPublicKey` of the certificate's public key, so an
+  ECDSA or an ML-DSA `fsc.identity` keypair both work as the mTLS identity.
 - **Dynamic Port Assignment**: The transport supports starting on a dynamic port
   (by setting the port to `0` in `listenAddress`). The actual assigned port is
   automatically retrieved and used for service discovery. The host accepts

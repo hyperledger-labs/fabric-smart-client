@@ -28,7 +28,7 @@ func newCryptoPrivKeyFromMSP(secretKeyPath string) (crypto.PrivKey, error) {
 	}
 	block, _ := pem.Decode(fileCont)
 	if block == nil {
-		return nil, errors.Errorf("failed decoding pem, block must be different from nil [% x]", fileCont)
+		return nil, errors.Errorf("failed decoding pem, block must be different from nil [%s]", secretKeyPath)
 	}
 
 	k, err := x509.ParsePKCS8PrivateKey(block.Bytes)
@@ -38,7 +38,7 @@ func newCryptoPrivKeyFromMSP(secretKeyPath string) (crypto.PrivKey, error) {
 
 	ecdsaKey, ok := k.(*ecdsa.PrivateKey)
 	if !ok {
-		return nil, errors.Errorf("unsupported private key type [%T], expected ECDSA", k)
+		return nil, errors.Errorf("unsupported private key type [%T]: the libp2p host needs an ECDSA fsc.identity key, use the websocket host for ML-DSA", k)
 	}
 	priv, _, err := crypto.ECDSAKeyPairFromKey(ecdsaKey)
 	if err != nil {

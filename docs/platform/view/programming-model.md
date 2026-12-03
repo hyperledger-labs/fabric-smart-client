@@ -687,11 +687,12 @@ signature by such an identity shows only that someone holds its key.
 
 The sig service cannot tell a known party from a made-up one.
 `sig.Service.GetVerifier` and `sig.Service.LookupVerifier` return a verifier for
-any identity a registered deserializer accepts, and the x509 deserializer of the
-view platform accepts any PEM-encoded ECDSA public key or certificate without
-checking it against a CA. A sender can generate a key, sign with it, and name
-that key as the co-signer. `fabric.SignerService` behaves the same for x509
-identities: it does not validate them against an MSP.
+any identity a registered deserializer accepts, and the x509 deserializer of
+the view platform accepts any PEM-encoded ECDSA or ML-DSA public key or
+certificate without checking it against a CA. A sender can generate a key,
+sign with it, and name that key as the co-signer. `fabric.SignerService`
+behaves the same for x509 identities: it does not validate them against an
+MSP.
 
 Before trusting a signature by an identity named in a message:
 

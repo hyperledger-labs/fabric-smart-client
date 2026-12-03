@@ -454,7 +454,7 @@ func TestNewX509SigningIdentity(t *testing.T) {
 	badPemBlock := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("bad-key-bytes")})
 	_ = os.WriteFile(badSkPath, badPemBlock, 0o644)
 	_, err = NewX509SigningIdentity(certPath, badSkPath)
-	require.ErrorContains(t, err, "failed parsing PKCS8")
+	require.ErrorContains(t, err, "failed parsing PKCS#8")
 }
 
 func TestLocalClient(t *testing.T) {

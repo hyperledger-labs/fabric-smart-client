@@ -248,6 +248,10 @@ func TestExpectedPeerID(t *testing.T) {
 	_, err = peerIDFromCertificate(nil)
 	require.ErrorContains(t, err, "nil certificate")
 
+	// A key type other than *ecdsa.PublicKey or *mldsa.PublicKey, such as
+	// Ed25519, is rejected: signature.NewVerifier does not support it
+	// either, so it must fail here rather than succeed and break later on
+	// the first signature.
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour)}

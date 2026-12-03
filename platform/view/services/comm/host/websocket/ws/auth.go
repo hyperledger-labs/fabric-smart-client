@@ -8,6 +8,7 @@ package ws
 
 import (
 	"crypto/ecdsa"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -112,20 +113,23 @@ func peerIDFromConnectionState(cs *tls.ConnectionState) (host.PeerID, error) {
 	return peerIDFromCertificate(cs.PeerCertificates[0])
 }
 
+// peerIDFromCertificate derives the PeerID cert's owner announces, for an
+// *ecdsa.PublicKey or a *mldsa.PublicKey. Any other key type is rejected.
 func peerIDFromCertificate(cert *x509.Certificate) (host.PeerID, error) {
 	if cert == nil {
 		return "", errors.New("nil certificate")
 	}
 
-	switch k := cert.PublicKey.(type) {
-	case *ecdsa.PublicKey:
-		marshaledPubKey, err := x509.MarshalPKIXPublicKey(k)
-		if err != nil {
-			return "", errors.Wrap(err, "failed to marshal public key")
-		}
-		h := sha256.Sum256(marshaledPubKey)
-		return base64.StdEncoding.EncodeToString(h[:]), nil
+	switch cert.PublicKey.(type) {
+	case *ecdsa.PublicKey, *mldsa.PublicKey:
 	default:
-		return "", errors.Errorf("unsupported public key type [%T]", cert.PublicKey)
+		return "", errors.Errorf("unsupported public key type [%T], expected *ecdsa.PublicKey or *mldsa.PublicKey", cert.PublicKey)
 	}
+
+	marshaledPubKey, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
+	if err != nil {
+		return "", errors.Wrap(err, "failed to marshal public key")
+	}
+	h := sha256.Sum256(marshaledPubKey)
+	return base64.StdEncoding.EncodeToString(h[:]), nil
 }

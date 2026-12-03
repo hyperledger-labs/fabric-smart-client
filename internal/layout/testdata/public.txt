@@ -22,6 +22,7 @@ platform/common/services/grpc
 platform/common/services/grpc/logging
 platform/common/services/grpc/tlsgen
 platform/common/services/identity
+platform/common/services/signature
 platform/common/services/tlsconfig
 platform/common/utils
 platform/common/utils/assert
