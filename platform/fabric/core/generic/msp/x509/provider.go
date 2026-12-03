@@ -8,13 +8,13 @@ package x509
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"fmt"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	mspdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/driver"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -44,6 +44,12 @@ func NewProviderWithBCCSPConfig(mspConfigPath, keyStorePath, mspID string, signe
 	p, err := buildProvider(mspConfigPath, keyStorePath, mspID, signerService, bccspConfig)
 	if err == nil {
 		return p, nil
+	}
+	if errors.Is(err, errPKCS11NoMLDSA) {
+		// A PKCS#11 BCCSP configured for an ML-DSA signer cert is a
+		// configuration error, not a reason to fall back to a non-signing
+		// identity: surface it instead of masking it below.
+		return nil, err
 	}
 
 	// load as verify only
@@ -106,13 +112,13 @@ func (p *Provider) EnrollmentID() string {
 	return p.enrollmentID
 }
 
-// DeserializeVerifier extracts an ECDSA public key from a serialized
-// identity and returns a Verifier for it. It does NOT validate the identity
-// against any MSP: there is no CA-chain validation, no expiration/CRL
-// check, and no check that the claimed Mspid is trusted. Any caller-supplied
-// bytes containing a well-formed msp.SerializedIdentity with a PEM-encoded
-// ECDSA public key will deserialize successfully, including a self-signed
-// or entirely fabricated identity.
+// DeserializeVerifier extracts an ECDSA or ML-DSA public key from a
+// serialized identity and returns a Verifier for it. It does NOT validate
+// the identity against any MSP: there is no CA-chain validation, no
+// expiration/CRL check, and no check that the claimed Mspid is trusted. Any
+// caller-supplied bytes containing a well-formed msp.SerializedIdentity with
+// a PEM-encoded ECDSA or ML-DSA public key will deserialize successfully,
+// including a self-signed or entirely fabricated identity.
 //
 // This method is only reached via the "verify only" fallback constructed in
 // NewProviderWithBCCSPConfig when full MSP loading fails, so its output
@@ -129,12 +135,12 @@ func (*Provider) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed parsing received public key")
 	}
-	publicKey, ok := genericPublicKey.(*ecdsa.PublicKey)
-	if !ok {
-		return nil, errors.New("expected *ecdsa.PublicKey")
+	verifier, err := signature.NewVerifier(genericPublicKey)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed creating verifier")
 	}
 
-	return NewVerifier(publicKey), nil
+	return verifier, nil
 }
 
 func (*Provider) DeserializeSigner(_ []byte) (driver.Signer, error) {
