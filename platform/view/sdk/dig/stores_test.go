@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
@@ -46,7 +47,7 @@ func TestStoreOpenersReachNestedSDK(t *testing.T) {
 	t.Parallel()
 
 	for _, want := range []error{nil, errors.New("open failed")} {
-		c := NewContainer()
+		c := dig.New()
 		var opened int
 		inner := commondig.NewBaseSDK(c, &mockConfigService{})
 		outer := &outerSDK{SDK: inner, opened: &opened, err: want}
@@ -108,7 +109,7 @@ func TestReadyzMigrating(t *testing.T) { //nolint:paralleltest // reads package-
 // storeOpeners calls every opener even if one fails, and joins their errors.
 func TestStoreOpenersReportEveryStore(t *testing.T) {
 	t.Parallel()
-	c := NewContainer()
+	c := dig.New()
 	calls := 0
 	for _, err := range []error{migrate.ErrPending, migrate.ErrSchemaTooNew} {
 		require.NoError(t, c.Provide(func() StoreOpenerEntry {

@@ -9,8 +9,9 @@ package sdk
 import (
 	"context"
 
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
@@ -25,7 +26,7 @@ import (
 // that uses the generic driver. Other drivers, such as fabricx, keep no local
 // vault. It opens every store even if one fails, and joins their errors with
 // viewsdk.ErrMemoryFallback if one of them uses the memory driver by fallback.
-func newStoreOpener(c commondig.Container) viewsdk.StoreOpenerEntry {
+func newStoreOpener(c *dig.Container) viewsdk.StoreOpenerEntry {
 	return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(context.Context) error {
 		errs := []error{
 			c.Invoke(func(driver.EndorseTxStore) {}),

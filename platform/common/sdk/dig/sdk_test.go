@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	godig "go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
@@ -23,10 +24,6 @@ var (
 	_ node.SDK = (*dig.BaseSDK)(nil)
 )
 
-type mockContainer struct {
-	dig.Container
-}
-
 type mockConfigService struct {
 	driver.ConfigService
 }
@@ -36,12 +33,12 @@ func TestBaseSDK(t *testing.T) {
 
 	testCases := []struct {
 		name       string
-		container  dig.Container
+		container  *godig.Container
 		configServ driver.ConfigService
 	}{
 		{
 			name:       "non-nil dependencies",
-			container:  &mockContainer{},
+			container:  godig.New(),
 			configServ: &mockConfigService{},
 		},
 		{

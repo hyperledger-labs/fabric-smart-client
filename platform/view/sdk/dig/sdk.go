@@ -65,13 +65,15 @@ type SDK struct {
 	stop func()
 }
 
-func NewSDKFromContainer(c commondig.Container, registry services.Registry) *SDK {
+// NewSDKFromContainer returns a view SDK that provides its services into c and reads its
+// configuration from the config.Provider in registry.
+func NewSDKFromContainer(c *dig.Container, registry services.Registry) *SDK {
 	configService := config.GetProvider(registry)
 	return NewSDKFrom(commondig.NewBaseSDK(c, configService), registry)
 }
 
 func NewSDK(registry services.Registry) *SDK {
-	return NewSDKFromContainer(NewContainer(), registry)
+	return NewSDKFromContainer(dig.New(), registry)
 }
 
 func NewSDKFrom(baseSDK commondig.SDK, registry services.Registry) *SDK {
@@ -381,6 +383,8 @@ func shutdownTracer(tp trace.TracerProvider) {
 }
 
 func (p *SDK) PostStart(ctx context.Context) error {
-	defer logger.Debugf("Services installed:\n%s", p.Container().Visualize())
+	if logger.IsEnabledFor(logging.DebugLevel) {
+		logger.Debugf("Services installed:\n%s", digutils.Visualize(p.Container()))
+	}
 	return p.SDK.PostStart(ctx)
 }

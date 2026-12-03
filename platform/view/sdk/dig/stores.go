@@ -13,7 +13,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -38,7 +37,7 @@ func (f StoreOpenerFunc) OpenStores(ctx context.Context) error { return f(ctx) }
 // storeOpeners is the node.StoreOpener registered in the node's registry. It
 // resolves the group when called, after every SDK has installed, calls every
 // entry, and joins their errors.
-type storeOpeners struct{ c commondig.Container }
+type storeOpeners struct{ c *dig.Container }
 
 func (s storeOpeners) OpenStores(ctx context.Context) error {
 	return s.c.Invoke(func(in struct {
@@ -69,7 +68,7 @@ var ErrMemoryFallback = errors.New("a store names no persistence and fsc.persist
 // newViewStoreOpener opens the view stores: the KVS, binding, signer info and
 // audit info stores. dig builds each store once, so resolving them is opening
 // them. Each is resolved on its own, so every failing store is reported.
-func newViewStoreOpener(c commondig.Container) StoreOpenerEntry {
+func newViewStoreOpener(c *dig.Container) StoreOpenerEntry {
 	return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error {
 		err := errors.Join(
 			c.Invoke(func(*kvs.KVS) {}),

@@ -20,10 +20,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
-type invoker interface {
-	Invoke(function any, opts ...dig.InvokeOption) error
-}
-
 func Visualize(c *dig.Container) string {
 	var w bytes.Buffer
 	if err := dig.Visualize(c, &w); err != nil {
@@ -35,7 +31,7 @@ func Visualize(c *dig.Container) string {
 // Register resolves T from c, building it and what it depends on if dig has not yet, and
 // adds it to the services.Registry that c provides, where views find it with GetService.
 // It fails, naming T, if c cannot build T or provides no registry.
-func Register[T any](c invoker) error {
+func Register[T any](c *dig.Container) error {
 	err := c.Invoke(func(registry services.Registry, service T) error {
 		return registry.RegisterService(service)
 	})

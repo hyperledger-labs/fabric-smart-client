@@ -99,7 +99,7 @@ func TestNewSDKFromContainer(t *testing.T) {
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	c := NewContainer()
+	c := dig.New()
 	s := NewSDKFromContainer(c, registry)
 	require.NotNil(t, s)
 	require.Equal(t, c, s.Container())
@@ -108,7 +108,7 @@ func TestNewSDKFromContainer(t *testing.T) {
 func TestNewSDKFrom_PanicOnDuplicate(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	// Pre-provide services.Registry to force a duplicate provision collision in NewSDKFrom
 	require.NoError(t, c.Provide(func() services.Registry { return nil }))
 
@@ -125,7 +125,7 @@ func TestNewSDKFrom_PanicOnDuplicate(t *testing.T) {
 func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	// Pre-provide *operations.Options so that p.Container().Provide(NewOperationsOptions) fails with duplicate provide
 	require.NoError(t, c.Provide(func() *operations.Options { return nil }))
 
@@ -143,7 +143,7 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 func TestSDK_Install_ParentError(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -159,7 +159,7 @@ func TestSDK_Install_ParentError(t *testing.T) {
 func TestSDK_Install_RegistrationError(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -174,7 +174,7 @@ func TestSDK_Install_RegistrationError(t *testing.T) {
 func TestSDK_Install_RemovedKeys(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, `
 fsc:
@@ -197,7 +197,7 @@ fsc:
 func TestSDK_Install_MissingWebAddress(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -214,7 +214,7 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -229,7 +229,7 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 func TestSDK_Start_ParentError(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -245,7 +245,7 @@ func TestSDK_Start_ParentError(t *testing.T) {
 func TestSDK_Start_MissingDependencies(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -299,7 +299,7 @@ type sdkDeps struct {
 	readinessGates []web.ReadinessGate
 }
 
-func wireSDKDeps(t *testing.T, c *baseContainer, tp TracerProviders, commMock p2p.CommLayer, deps ...sdkDeps) *fakeViewService {
+func wireSDKDeps(t *testing.T, c *dig.Container, tp TracerProviders, commMock p2p.CommLayer, deps ...sdkDeps) *fakeViewService {
 	t.Helper()
 	var d sdkDeps
 	if len(deps) > 0 {
@@ -349,7 +349,7 @@ func wireSDKDeps(t *testing.T, c *baseContainer, tp TracerProviders, commMock p2
 func TestSDK_Start_P2PFailure(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -372,7 +372,7 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 func TestSDK_Start_And_PostStart_Success(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, `
 fsc:
@@ -399,14 +399,14 @@ fsc:
 	require.NoError(t, s.Start(ctx))
 	assert.True(t, viewSvc.registered)
 
-	// PostStart calls Visualize() and delegates to parent
+	// PostStart delegates to the parent
 	require.NoError(t, s.PostStart(ctx))
 }
 
 func TestSDK_PostStart_ParentError(t *testing.T) {
 	t.Parallel()
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -450,7 +450,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c := NewContainer()
+			c := dig.New()
 			registry := view.NewServiceProvider()
 			cfg := providerFrom(t, "")
 			require.NoError(t, registry.RegisterService(cfg))
