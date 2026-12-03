@@ -15,6 +15,7 @@ package ledger
 //go:generate counterfeiter -o mock/transaction_manager.go -fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
 
 import (
+	"context"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -22,6 +23,8 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
@@ -89,6 +92,7 @@ func TestGetLedgerInfo(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
+			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -97,7 +101,7 @@ func TestGetLedgerInfo(t *testing.T) {
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
 			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
 
-			info, err := l.GetLedgerInfo()
+			info, err := l.GetLedgerInfo(t.Context())
 			if tt.wantErr {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tt.expectedError)
@@ -147,6 +151,7 @@ func TestGetTransactionByID(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
+			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -158,7 +163,7 @@ func TestGetTransactionByID(t *testing.T) {
 			mockPT := &mock.ProcessedTransaction{}
 			mockTM.NewProcessedTransactionReturns(mockPT, nil)
 
-			res, err := l.GetTransactionByID("tx1")
+			res, err := l.GetTransactionByID(t.Context(), "tx1")
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {
@@ -289,6 +294,7 @@ func TestGetTransactionByIDShadowed(t *testing.T) {
 					return inv
 				}
 				inv.WithSignerIdentityReturns(inv)
+				inv.WithContextReturns(inv)
 				switch {
 				case function == GetTransactionByID:
 					inv.QueryReturns(lookup, nil)
@@ -325,7 +331,7 @@ func TestGetTransactionByIDShadowed(t *testing.T) {
 				return res, nil
 			}
 
-			res, err := l.GetTransactionByID(txID)
+			res, err := l.GetTransactionByID(t.Context(), txID)
 			require.Equal(t, 1, mockCS.PickPeerCallCount(), "both queries go to the same peer")
 			wantQueries := int32(1)
 			if tt.code == peer.TxValidationCode_VALID {
@@ -433,6 +439,7 @@ func TestGetBlockNumberByTxID(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
+			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -441,7 +448,7 @@ func TestGetBlockNumberByTxID(t *testing.T) {
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
 			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
 
-			res, err := l.GetBlockNumberByTxID("tx1")
+			res, err := l.GetBlockNumberByTxID(t.Context(), "tx1")
 			if tt.wantErr {
 				require.Error(t, err)
 				if tt.errContains != "" {
@@ -500,6 +507,7 @@ func TestGetBlockByNumber(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
+			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -508,7 +516,7 @@ func TestGetBlockByNumber(t *testing.T) {
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
 			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
 
-			res, err := l.GetBlockByNumber(10)
+			res, err := l.GetBlockByNumber(t.Context(), 10)
 			if tt.wantErr {
 				require.Error(t, err)
 			} else {
@@ -702,10 +710,10 @@ func TestQueryChaincode_noPeerConfiguredForQuery(t *testing.T) {
 		name string
 		call func(l *Ledger) error
 	}{
-		{"GetLedgerInfo", func(l *Ledger) error { _, err := l.GetLedgerInfo(); return err }},
-		{"GetTransactionByID", func(l *Ledger) error { _, err := l.GetTransactionByID("tx1"); return err }},
-		{"GetBlockNumberByTxID", func(l *Ledger) error { _, err := l.GetBlockNumberByTxID("tx1"); return err }},
-		{"GetBlockByNumber", func(l *Ledger) error { _, err := l.GetBlockByNumber(1); return err }},
+		{"GetLedgerInfo", func(l *Ledger) error { _, err := l.GetLedgerInfo(t.Context()); return err }},
+		{"GetTransactionByID", func(l *Ledger) error { _, err := l.GetTransactionByID(t.Context(), "tx1"); return err }},
+		{"GetBlockNumberByTxID", func(l *Ledger) error { _, err := l.GetBlockNumberByTxID(t.Context(), "tx1"); return err }},
+		{"GetBlockByNumber", func(l *Ledger) error { _, err := l.GetBlockByNumber(t.Context(), 1); return err }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -716,6 +724,7 @@ func TestQueryChaincode_noPeerConfiguredForQuery(t *testing.T) {
 			mockInvocation := &mock.ChaincodeInvocation{}
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
+			mockInvocation.WithContextReturns(mockInvocation)
 			mockInvocation.QueryReturns([]byte("unused"), nil)
 
 			mockCC := &mock.Chaincode{}
@@ -728,6 +737,54 @@ func TestQueryChaincode_noPeerConfiguredForQuery(t *testing.T) {
 			require.ErrorContains(t, err, "no peer configured for query")
 			require.Equal(t, 0, mockInvocation.QueryCallCount(),
 				"must fail before invoking the chaincode")
+		})
+	}
+}
+
+// TestLedger_cancelledContext checks that every read runs its query under the
+// caller's context, so a cancelled context stops the read.
+func TestLedger_cancelledContext(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name string
+		call func(ctx context.Context, l *Ledger) error
+	}{
+		{"GetLedgerInfo", func(ctx context.Context, l *Ledger) error { _, err := l.GetLedgerInfo(ctx); return err }},
+		{"GetTransactionByID", func(ctx context.Context, l *Ledger) error { _, err := l.GetTransactionByID(ctx, "tx1"); return err }},
+		{"GetBlockNumberByTxID", func(ctx context.Context, l *Ledger) error { _, err := l.GetBlockNumberByTxID(ctx, "tx1"); return err }},
+		{"GetBlockByNumber", func(ctx context.Context, l *Ledger) error { _, err := l.GetBlockByNumber(ctx, 1); return err }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			l, mockCM, mockLM, mockCS, _ := setupTestLedger(t)
+
+			// The invocation fails as a real one does when the context set with
+			// WithContext has ended: with the gRPC status of the peer call.
+			mockInvocation := &mock.ChaincodeInvocation{}
+			var invocationCtx context.Context
+			mockInvocation.WithContextCalls(func(ctx context.Context) driver.ChaincodeInvocation {
+				invocationCtx = ctx
+				return mockInvocation
+			})
+			mockInvocation.QueryCalls(func() ([]byte, error) {
+				if invocationCtx == nil {
+					return nil, errors.New("query run without a context")
+				}
+				return nil, status.FromContextError(invocationCtx.Err()).Err()
+			})
+			mockInvocation.WithSignerIdentityReturns(mockInvocation)
+			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
+
+			mockCC := &mock.Chaincode{}
+			mockCC.NewInvocationReturns(mockInvocation)
+			mockCM.ChaincodeReturns(mockCC)
+			mockLM.DefaultIdentityReturns(view.Identity("alice"))
+			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			require.Equal(t, codes.Canceled, status.Code(tc.call(ctx, l)))
 		})
 	}
 }

@@ -156,7 +156,6 @@ func newChannelProviderHarness(t *testing.T) *channelProviderHarness {
 	mockGRPCProvider := &ledgermock.GRPCClientProvider{}
 	mockGRPCProvider.NotificationServiceClientReturns(&grpc.ClientConn{}, nil)
 	ledgerProvider := ledger.NewProvider(mockGRPCProvider, mockQSProvider)
-	ledgerProvider.Initialize(t.Context())
 
 	lmMock := &endorsermock.LocalMembership{}
 	lmMock.DefaultSigningIdentityReturns(&fakeSigningIdentity{})
@@ -230,8 +229,7 @@ func TestNewChannelProvider(t *testing.T) {
 			name: "ledger creation error",
 			customize: func(h *channelProviderHarness) {
 				mockGRPCProvider := &ledgermock.GRPCClientProvider{}
-				mockGRPCProvider.NotificationServiceClientReturns(&grpc.ClientConn{}, nil)
-				// Intentionally do not call Initialize on ledgerProvider so NewLedger fails
+				mockGRPCProvider.NotificationServiceClientReturns(nil, pkgerrors.New("no committer reachable"))
 				h.ledgerProvider = ledger.NewProvider(mockGRPCProvider, h.queryServiceProvider)
 			},
 			expectedErr: "failed creating ledger for channel [default-channel]",

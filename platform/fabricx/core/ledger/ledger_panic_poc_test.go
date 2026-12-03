@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package ledger_test
 
 import (
-	"context"
 	"testing"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -51,14 +50,14 @@ func TestGetBlockNumberByTxIDNilHeaderReturnsError(t *testing.T) {
 
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	l := ledger.New(fakeBlockClient, fakeQueryService, context.Background())
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	// A malicious/compromised committer returns a "successful" response
 	// carrying a Block with no Header at all.
 	fakeBlockClient.GetBlockByTxIDReturns(&cb.Block{}, nil)
 
 	require.NotPanics(t, func() {
-		_, err := l.GetBlockNumberByTxID("victim-tx")
+		_, err := l.GetBlockNumberByTxID(t.Context(), "victim-tx")
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "has no header")
 	})
@@ -74,7 +73,7 @@ func TestBlockProcessedTransactionShortTransactionsFilterReturnsError(t *testing
 
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	l := ledger.New(fakeBlockClient, fakeQueryService, context.Background())
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	// Two well-formed transaction envelopes in Data.Data, but only one status
 	// byte in the TRANSACTIONS_FILTER metadata entry.
@@ -93,7 +92,7 @@ func TestBlockProcessedTransactionShortTransactionsFilterReturnsError(t *testing
 		},
 	}, nil)
 
-	block, err := l.GetBlockByNumber(1)
+	block, err := l.GetBlockByNumber(t.Context(), 1)
 	require.NoError(t, err)
 
 	require.NotPanics(t, func() {

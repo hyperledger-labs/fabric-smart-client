@@ -68,7 +68,7 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 			continue
 		}
 
-		if err := RequireChannelKey(c.tx.Transaction); err != nil {
+		if err := RequireChannelKey(viewCtx.Context(), c.tx.Transaction); err != nil {
 			return nil, err
 		}
 		var txRaw []byte

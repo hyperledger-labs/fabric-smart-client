@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package endorser
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"sync"
@@ -18,13 +19,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
-// RequireChannelKey returns an error while the channel key of tx cannot be read.
+// RequireChannelKey returns an error while the channel key of tx cannot be read
+// under ctx.
 // A view calls it before it sends tx to another node: the bytes of tx carry the
 // key whenever it is readable, and a receiver of bytes without one builds the
 // transaction on its default network instead. Once read, the key is cached, so
 // the bytes produced afterwards carry it.
-func RequireChannelKey(tx *fabric.Transaction) error {
-	if _, err := tx.ChannelKey(); err != nil {
+func RequireChannelKey(ctx context.Context, tx *fabric.Transaction) error {
+	if _, err := tx.ChannelKey(ctx); err != nil {
 		return errors.WithMessagef(err, "cannot send tx [%s] of channel [%s] to another node", tx.ID(), tx.Channel())
 	}
 	return nil
@@ -47,7 +49,7 @@ var warnedLegacy sync.Map
 //
 // raw without a key comes from a node that does not send one; it is routed to the
 // default network and a warning is logged once per sender.
-func routeReceived(sp services.Provider, sender string, raw []byte) (string, *driver.ChannelKey, error) {
+func routeReceived(ctx context.Context, sp services.Provider, sender string, raw []byte) (string, *driver.ChannelKey, error) {
 	raw, err := protos.JSONFor(raw, "")
 	if err != nil {
 		return "", nil, errors.WithMessage(err, "failed decoding transaction")
@@ -64,7 +66,7 @@ func routeReceived(sp services.Provider, sender string, raw []byte) (string, *dr
 		}
 		return "", nil, nil
 	}
-	network, err := routeKey(sp, kb.Key)
+	network, err := routeKey(ctx, sp, kb.Key)
 	if err != nil {
 		return "", nil, err
 	}
@@ -75,8 +77,8 @@ func routeReceived(sp services.Provider, sender string, raw []byte) (string, *dr
 // matching key, preferring the default network when several do, as when one
 // network is configured under two names. Several matches none of which is the
 // default network is an error, and so is no match; a candidate channel whose key
-// cannot be read yet does not match, and the error says so. key must not be nil.
-func routeKey(sp services.Provider, key *driver.ChannelKey) (string, error) {
+// cannot be read under ctx does not match, and the error says so. key must not be nil.
+func routeKey(ctx context.Context, sp services.Provider, key *driver.ChannelKey) (string, error) {
 	nsp, err := fabric.GetNetworkServiceProvider(sp)
 	if err != nil {
 		return "", err
@@ -103,7 +105,7 @@ func routeKey(sp services.Provider, key *driver.ChannelKey) (string, error) {
 			unknown = errors.Join(unknown, errors.WithMessagef(err, "network [%s]", name))
 			continue
 		}
-		local, err := ch.ChannelKey()
+		local, err := ch.ChannelKey(ctx)
 		if err != nil {
 			unknown = errors.Join(unknown, errors.WithMessagef(err, "network [%s]: genesis hash unknown", name))
 			continue

@@ -83,7 +83,7 @@ func NewParallelCollectEndorsementsOnProposalView(tx *Transaction, parties ...vi
 
 func (c *parallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (any, error) {
 	// send Transaction to each party and wait for their responses
-	if err := RequireChannelKey(c.tx.Transaction); err != nil {
+	if err := RequireChannelKey(viewCtx.Context(), c.tx.Transaction); err != nil {
 		return nil, err
 	}
 	stateRaw, err := c.tx.Bytes()

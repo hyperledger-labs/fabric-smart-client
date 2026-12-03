@@ -962,7 +962,7 @@ func (c *Committer) commitUnknown(ctx context.Context, txID string, block, index
 		}
 	} else {
 		// fetch envelope and store it
-		envelopeRaw, err = c.fetchEnvelope(txID)
+		envelopeRaw, err = c.fetchEnvelope(ctx, txID)
 		if err != nil {
 			return errors.WithMessagef(err, "failed getting rwset for tx [%s]", txID)
 		}
@@ -999,8 +999,8 @@ func (c *Committer) commitStoredEnvelope(ctx context.Context, txID string, block
 	return c.commitBusyTx(ctx, txID, block, indexInBlock, nil)
 }
 
-func (c *Committer) fetchEnvelope(txID string) ([]byte, error) {
-	pt, err := c.Ledger.GetTransactionByID(txID)
+func (c *Committer) fetchEnvelope(ctx context.Context, txID string) ([]byte, error) {
+	pt, err := c.Ledger.GetTransactionByID(ctx, txID)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed fetching tx [%s]", txID)
 	}

@@ -127,12 +127,12 @@ func (t *Transaction) Channel() string {
 }
 
 // ChannelKey returns the key of the channel the transaction is bound to, or nil if
-// it is bound to none.
-func (t *Transaction) ChannelKey() (*driver.ChannelKey, error) {
+// it is bound to none. It reads the key under ctx; see driver.Channel.ChannelKey.
+func (t *Transaction) ChannelKey(ctx context.Context) (*driver.ChannelKey, error) {
 	if t.channel == nil {
 		return nil, nil
 	}
-	return t.channel.ChannelKey()
+	return t.channel.ChannelKey(ctx)
 }
 
 func (t *Transaction) Function() string {

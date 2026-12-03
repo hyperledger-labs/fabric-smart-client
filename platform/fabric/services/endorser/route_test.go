@@ -38,9 +38,9 @@ func TestRouteReceivedEnvelope(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := newReceiveFixture(t, []byte("bob"))
-			plainNet, plainKey, err := routeReceived(f.ctx, "", keyedRaw(t, key))
+			plainNet, plainKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, key))
 			require.NoError(t, err)
-			envNet, envKey, err := routeReceived(f.ctx, "", envelopeRaw(t, key))
+			envNet, envKey, err := routeReceived(t.Context(), f.ctx, "", envelopeRaw(t, key))
 			require.NoError(t, err)
 			require.Equal(t, plainNet, envNet)
 			require.Equal(t, plainKey, envKey)
@@ -50,7 +50,7 @@ func TestRouteReceivedEnvelope(t *testing.T) {
 	t.Run("unknown key", func(t *testing.T) {
 		t.Parallel()
 		f := newReceiveFixture(t, []byte("bob"))
-		_, _, err := routeReceived(f.ctx, "", envelopeRaw(t, &driver.ChannelKey{Platform: "generic", Channel: "ch1", GenesisHash: []byte("other")}))
+		_, _, err := routeReceived(t.Context(), f.ctx, "", envelopeRaw(t, &driver.ChannelKey{Platform: "generic", Channel: "ch1", GenesisHash: []byte("other")}))
 		require.ErrorContains(t, err, "no local network matches channel [ch1]")
 	})
 }

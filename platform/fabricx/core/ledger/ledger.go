@@ -15,7 +15,6 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/fabricutils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/finality"
@@ -23,9 +22,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 )
-
-// logger is the ledger package logger.
-var logger = logging.MustGetLogger()
 
 // ledger implements the driver.Ledger interface for FabricX.
 type ledger struct {
@@ -36,15 +32,13 @@ type ledger struct {
 	newClient func(skip string) (committerpb.SidecarServiceClient, string, error)
 	// queryService is the QueryService for querying transaction status.
 	queryService queryservice.QueryService
-	// baseCtx is the background context for RPC calls.
-	baseCtx context.Context
 }
 
 // New returns a new ledger instance that makes every call on client.
-func New(client committerpb.SidecarServiceClient, queryService queryservice.QueryService, baseCtx context.Context) *ledger {
+func New(client committerpb.SidecarServiceClient, queryService queryservice.QueryService) *ledger {
 	return NewWithClientFactory(func(string) (committerpb.SidecarServiceClient, string, error) {
 		return client, "", nil
-	}, queryService, baseCtx)
+	}, queryService)
 }
 
 // NewWithClientFactory returns a new ledger instance that takes its committer client from
@@ -52,11 +46,10 @@ func New(client committerpb.SidecarServiceClient, queryService queryservice.Quer
 // than the one it started with. When a call fails with codes.Unavailable, it takes a client
 // again with the failed endpoint as skip and retries the call once, so the ledger follows
 // the node to another committer of its organization.
-func NewWithClientFactory(newClient func(skip string) (committerpb.SidecarServiceClient, string, error), queryService queryservice.QueryService, baseCtx context.Context) *ledger {
+func NewWithClientFactory(newClient func(skip string) (committerpb.SidecarServiceClient, string, error), queryService queryservice.QueryService) *ledger {
 	return &ledger{
 		newClient:    newClient,
 		queryService: queryService,
-		baseCtx:      baseCtx,
 	}
 }
 
@@ -82,9 +75,9 @@ func call[T any](c *ledger, rpc func(committerpb.SidecarServiceClient) (T, error
 }
 
 // GetLedgerInfo returns information about the ledger, such as height and current block hash.
-func (c *ledger) GetLedgerInfo() (*driver.LedgerInfo, error) {
+func (c *ledger) GetLedgerInfo(ctx context.Context) (*driver.LedgerInfo, error) {
 	info, err := call(c, func(client committerpb.SidecarServiceClient) (*cb.BlockchainInfo, error) {
-		return client.GetBlockchainInfo(c.baseCtx, &emptypb.Empty{})
+		return client.GetBlockchainInfo(ctx, &emptypb.Empty{})
 	})
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get blockchain info")
@@ -105,9 +98,9 @@ func (c *ledger) GetLedgerInfo() (*driver.LedgerInfo, error) {
 // The committer indexes blocks into its block store independently of the finality it
 // reports, so this can still answer finality.TxNotFound for a transaction that is
 // already final; a caller that queries right after finality has to retry.
-func (c *ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, error) {
+func (c *ledger) GetTransactionByID(ctx context.Context, txID string) (driver.ProcessedTransaction, error) {
 	env, err := call(c, func(client committerpb.SidecarServiceClient) (*cb.Envelope, error) {
-		return client.GetTxByID(c.baseCtx, &committerpb.TxID{TxId: txID})
+		return client.GetTxByID(ctx, &committerpb.TxID{TxId: txID})
 	})
 	if status.Code(err) == codes.NotFound {
 		return nil, errors.Wrapf(finality.TxNotFound, "failed to get tx for txID [%s]: %s", txID, err)
@@ -116,7 +109,7 @@ func (c *ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, e
 		return nil, errors.Wrapf(err, "failed to get tx for txID [%s]", txID)
 	}
 
-	status, err := c.queryService.GetTransactionStatus(c.baseCtx, txID)
+	status, err := c.queryService.GetTransactionStatus(ctx, txID)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get transaction status for txID [%s]", txID)
 	}
@@ -140,9 +133,9 @@ func (c *ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, e
 }
 
 // GetBlockNumberByTxID returns the block number that contains the given transaction ID.
-func (c *ledger) GetBlockNumberByTxID(txID string) (uint64, error) {
+func (c *ledger) GetBlockNumberByTxID(ctx context.Context, txID string) (uint64, error) {
 	block, err := call(c, func(client committerpb.SidecarServiceClient) (*cb.Block, error) {
-		return client.GetBlockByTxID(c.baseCtx, &committerpb.TxID{TxId: txID})
+		return client.GetBlockByTxID(ctx, &committerpb.TxID{TxId: txID})
 	})
 	if err != nil {
 		return 0, errors.Wrapf(err, "failed to get block for txID [%s]", txID)
@@ -160,9 +153,9 @@ func (c *ledger) GetBlockNumberByTxID(txID string) (uint64, error) {
 }
 
 // GetBlockByNumber returns the block at the given block number.
-func (c *ledger) GetBlockByNumber(number uint64) (driver.Block, error) {
+func (c *ledger) GetBlockByNumber(ctx context.Context, number uint64) (driver.Block, error) {
 	block, err := call(c, func(client committerpb.SidecarServiceClient) (*cb.Block, error) {
-		return client.GetBlockByNumber(c.baseCtx, &committerpb.BlockNumber{Number: number})
+		return client.GetBlockByNumber(ctx, &committerpb.BlockNumber{Number: number})
 	})
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get block by number [%d]", number)

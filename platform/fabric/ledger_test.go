@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -56,28 +57,28 @@ type mockLedger struct {
 	mockLedgerErr  error
 }
 
-func (m *mockLedger) GetBlockNumberByTxID(_ string) (uint64, error) {
+func (m *mockLedger) GetBlockNumberByTxID(context.Context, string) (uint64, error) {
 	if m.mockBlockErr != nil {
 		return 0, m.mockBlockErr
 	}
 	return m.mockBlockNum, nil
 }
 
-func (m *mockLedger) GetTransactionByID(_ string) (driver.ProcessedTransaction, error) {
+func (m *mockLedger) GetTransactionByID(context.Context, string) (driver.ProcessedTransaction, error) {
 	if m.mockTxErr != nil {
 		return nil, m.mockTxErr
 	}
 	return m.mockTx, nil
 }
 
-func (m *mockLedger) GetBlockByNumber(_ uint64) (driver.Block, error) {
+func (m *mockLedger) GetBlockByNumber(context.Context, uint64) (driver.Block, error) {
 	if m.mockBlockErr != nil {
 		return nil, m.mockBlockErr
 	}
 	return m.mockBlock, nil
 }
 
-func (m *mockLedger) GetLedgerInfo() (*driver.LedgerInfo, error) {
+func (m *mockLedger) GetLedgerInfo(context.Context) (*driver.LedgerInfo, error) {
 	if m.mockLedgerErr != nil {
 		return nil, m.mockLedgerErr
 	}
@@ -103,12 +104,12 @@ func TestLedger(t *testing.T) {
 	ledger := &Ledger{l: ml}
 
 	// Test GetBlockNumberByTxID
-	num, err := ledger.GetBlockNumberByTxID("tx1")
+	num, err := ledger.GetBlockNumberByTxID(t.Context(), "tx1")
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), num)
 
 	// Test GetLedgerInfo
-	info, err := ledger.GetLedgerInfo()
+	info, err := ledger.GetLedgerInfo(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, info)
 	require.Equal(t, uint64(5), info.Height)
@@ -116,12 +117,12 @@ func TestLedger(t *testing.T) {
 
 	// Test GetLedgerInfo error
 	ml.mockLedgerErr = errors.New("ledger error")
-	_, err = ledger.GetLedgerInfo()
+	_, err = ledger.GetLedgerInfo(t.Context())
 	require.ErrorContains(t, err, "ledger error")
 
 	// Test GetTransactionByID
 	ml.mockLedgerErr = nil
-	pt, err := ledger.GetTransactionByID("tx1")
+	pt, err := ledger.GetTransactionByID(t.Context(), "tx1")
 	require.NoError(t, err)
 	require.Equal(t, "tx1", pt.TxID())
 	require.Equal(t, []byte("results1"), pt.Results())
@@ -129,18 +130,18 @@ func TestLedger(t *testing.T) {
 
 	// Test GetTransactionByID error
 	ml.mockTxErr = errors.New("tx not found")
-	_, err = ledger.GetTransactionByID("tx2")
+	_, err = ledger.GetTransactionByID(t.Context(), "tx2")
 	require.ErrorContains(t, err, "tx not found")
 
 	// Test GetBlockByNumber
 	ml.mockBlockErr = nil
-	b, err := ledger.GetBlockByNumber(1)
+	b, err := ledger.GetBlockByNumber(t.Context(), 1)
 	require.NoError(t, err)
 	require.Equal(t, []byte("data0"), b.DataAt(0))
 
 	// Test GetBlockByNumber error
 	ml.mockBlockErr = errors.New("block not found")
-	_, err = ledger.GetBlockByNumber(2)
+	_, err = ledger.GetBlockByNumber(t.Context(), 2)
 	require.ErrorContains(t, err, "block not found")
 
 	// Test non-zero validation code
@@ -150,7 +151,7 @@ func TestLedger(t *testing.T) {
 		results:        []byte("results3"),
 		validationCode: 1, // non-zero validation code
 	}
-	pt, err = ledger.GetTransactionByID("tx3")
+	pt, err = ledger.GetTransactionByID(t.Context(), "tx3")
 	require.NoError(t, err)
 	require.Equal(t, int32(1), pt.ValidationCode())
 }

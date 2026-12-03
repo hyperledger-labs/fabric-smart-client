@@ -66,9 +66,11 @@ type Channel struct {
 	key        *driver.ChannelKey
 	keyErr     error
 	keyRetryAt time.Time
+	// keyFetch is closed when the read in flight ends; keyCancel cancels it, and
+	// keyWaiters counts the callers waiting for it.
 	keyFetch   chan struct{}
-	// keyTimeout overrides channelKeyTimeout when set.
-	keyTimeout time.Duration
+	keyCancel  context.CancelFunc
+	keyWaiters int
 }
 
 func (c *Channel) Init() error {
@@ -82,80 +84,75 @@ func (c *Channel) Name() string {
 	return c.ChannelName
 }
 
-const (
-	// channelKeyTimeout bounds how long ChannelKey waits for block 0. The ledger
-	// API takes no context, so a read that outlives it keeps running and its
-	// result is still cached when it arrives.
-	channelKeyTimeout = 10 * time.Second
-	// channelKeyRetry is how long ChannelKey reports a failed or timed-out read
-	// before reading block 0 again, so repeated requests for an unreadable channel
-	// do not each query the ledger.
-	channelKeyRetry = 5 * time.Second
-)
+// channelKeyRetry is how long ChannelKey reports a failed read before reading
+// block 0 again, so repeated requests for an unreadable channel do not each query
+// the ledger.
+const channelKeyRetry = 5 * time.Second
 
 // ChannelKey returns a copy of the key of the channel, reading block 0 from
-// LedgerService on first use. Concurrent callers share one read. A read that fails
-// or takes longer than channelKeyTimeout makes ChannelKey fail; the failure is
-// reported to callers for channelKeyRetry before block 0 is read again.
-func (c *Channel) ChannelKey() (*driver.ChannelKey, error) {
-	c.keyMu.Lock()
-	switch {
-	case c.key != nil:
-		key := c.key
-		c.keyMu.Unlock()
-		return cloneKey(key), nil
-	case c.keyErr != nil && time.Now().Before(c.keyRetryAt):
-		err := c.keyErr
-		c.keyMu.Unlock()
-		return nil, err
-	}
-	if c.keyFetch == nil {
-		done := make(chan struct{})
-		c.keyFetch = done
-		go c.fetchKey(done)
-	}
-	done := c.keyFetch
-	timeout := c.keyTimeout
-	c.keyMu.Unlock()
-	if timeout == 0 {
-		timeout = channelKeyTimeout
-	}
-
-	select {
-	case <-done:
-	case <-time.After(timeout):
-		err := errors.Errorf("timed out reading block 0 of channel [%s]", c.ChannelName)
+// LedgerService on first use. Concurrent callers share one read, which carries the
+// values of the ctx of the caller that starts it; each caller waits until the read
+// ends or its own ctx does. The read is cancelled once every caller waiting for it
+// has given up, and the next caller reads again. A failed read is reported to
+// callers for channelKeyRetry before block 0 is read again.
+func (c *Channel) ChannelKey(ctx context.Context) (*driver.ChannelKey, error) {
+	for {
 		c.keyMu.Lock()
-		if c.key == nil {
-			c.keyErr, c.keyRetryAt = err, time.Now().Add(channelKeyRetry)
+		switch {
+		case c.key != nil:
+			key := c.key
+			c.keyMu.Unlock()
+			return cloneKey(key), nil
+		case c.keyErr != nil && time.Now().Before(c.keyRetryAt):
+			err := c.keyErr
+			c.keyMu.Unlock()
+			return nil, err
 		}
+		if c.keyFetch == nil {
+			readCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+			c.keyFetch, c.keyCancel, c.keyWaiters = make(chan struct{}), cancel, 0
+			go c.fetchKey(readCtx, c.keyFetch)
+		}
+		done := c.keyFetch
+		c.keyWaiters++
 		c.keyMu.Unlock()
-		return nil, err
+
+		select {
+		case <-done:
+			// Check the outcome again: a read cancelled because its callers gave up
+			// is not recorded, and this caller then starts another.
+		case <-ctx.Done():
+			c.keyMu.Lock()
+			if c.keyFetch == done {
+				if c.keyWaiters--; c.keyWaiters == 0 {
+					c.keyCancel()
+				}
+			}
+			c.keyMu.Unlock()
+			return nil, errors.Wrapf(ctx.Err(), "stopped waiting for block 0 of channel [%s]", c.ChannelName)
+		}
 	}
-	c.keyMu.Lock()
-	defer c.keyMu.Unlock()
-	if c.key != nil {
-		return cloneKey(c.key), nil
-	}
-	return nil, c.keyErr
 }
 
-// fetchKey reads block 0, records the key or the failure, and closes done.
-func (c *Channel) fetchKey(done chan struct{}) {
-	key, err := c.readKey()
+// fetchKey reads block 0 under ctx, records the key or the failure, and closes done.
+// A failure of a read whose ctx was cancelled is not recorded.
+func (c *Channel) fetchKey(ctx context.Context, done chan struct{}) {
+	key, err := c.readKey(ctx)
 	c.keyMu.Lock()
 	defer c.keyMu.Unlock()
-	if err != nil {
-		c.keyErr, c.keyRetryAt = err, time.Now().Add(channelKeyRetry)
-	} else {
+	switch {
+	case err == nil:
 		c.key, c.keyErr = key, nil
+	case ctx.Err() == nil:
+		c.keyErr, c.keyRetryAt = err, time.Now().Add(channelKeyRetry)
 	}
-	c.keyFetch = nil
+	c.keyCancel()
+	c.keyFetch, c.keyCancel = nil, nil
 	close(done)
 }
 
-func (c *Channel) readKey() (*driver.ChannelKey, error) {
-	b, err := c.LedgerService.GetBlockByNumber(0)
+func (c *Channel) readKey(ctx context.Context) (*driver.ChannelKey, error) {
+	b, err := c.LedgerService.GetBlockByNumber(ctx, 0)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed reading block 0 of channel [%s]", c.ChannelName)
 	}

@@ -119,7 +119,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 
-	info, err := l.GetLedgerInfo()
+	info, err := l.GetLedgerInfo(viewCtx.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 
 	// The block index lags finality -- see ledger.GetTransactionByID.
 	pt, err := utils.NewTypedRetryRunner[fdriver.ProcessedTransaction](30, 500*time.Millisecond, false).
-		Run(func() (fdriver.ProcessedTransaction, error) { return l.GetTransactionByID(tx.ID()) })
+		Run(func() (fdriver.ProcessedTransaction, error) { return l.GetTransactionByID(viewCtx.Context(), tx.ID()) })
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Errorf("tx [%s] is invalid", pt.TxID())
 	}
 
-	blockNum, err := l.GetBlockNumberByTxID(tx.ID())
+	blockNum, err := l.GetBlockNumberByTxID(viewCtx.Context(), tx.ID())
 	if err != nil {
 		return nil, err
 	}

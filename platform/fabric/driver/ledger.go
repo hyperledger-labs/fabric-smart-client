@@ -6,6 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package driver
 
+import "context"
+
 type LedgerInfo struct {
 	Height            uint64
 	CurrentBlockHash  []byte
@@ -35,17 +37,18 @@ type ProcessedTransaction interface {
 	Envelope() []byte
 }
 
-// Ledger gives access to the remote ledger
+// Ledger gives access to the remote ledger. Each method queries the network under
+// ctx and fails once ctx ends.
 type Ledger interface {
 	// GetLedgerInfo returns the ledger info
-	GetLedgerInfo() (*LedgerInfo, error)
+	GetLedgerInfo(ctx context.Context) (*LedgerInfo, error)
 
 	// GetTransactionByID retrieves a transaction by id
-	GetTransactionByID(txID string) (ProcessedTransaction, error)
+	GetTransactionByID(ctx context.Context, txID string) (ProcessedTransaction, error)
 
 	// GetBlockNumberByTxID returns the number of the block where the passed transaction appears
-	GetBlockNumberByTxID(txID string) (uint64, error)
+	GetBlockNumberByTxID(ctx context.Context, txID string) (uint64, error)
 
 	// GetBlockByNumber fetches a block by number
-	GetBlockByNumber(number uint64) (Block, error)
+	GetBlockByNumber(ctx context.Context, number uint64) (Block, error)
 }

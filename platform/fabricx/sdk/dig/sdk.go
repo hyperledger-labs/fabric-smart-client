@@ -90,16 +90,14 @@ func (p *SDK) Start(ctx context.Context) error {
 		return p.SDK.Start(ctx)
 	}
 
-	// Wire the finality Listener Manager Provider and Ledger Provider with the application's root context.
+	// Wire the finality Listener Manager Provider with the application's root context.
 	// This context is cancelled when the FSC application shuts down.
 	err := p.Container().Invoke(func(in struct {
 		dig.In
 		FinalityProvider *finality.Provider
-		LedgerProvider   *ledger.Provider
 	},
 	) error {
 		in.FinalityProvider.Initialize(ctx)
-		in.LedgerProvider.Initialize(ctx)
 		return nil
 	})
 	if err != nil {

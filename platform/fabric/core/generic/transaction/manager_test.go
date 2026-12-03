@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package transaction_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -161,7 +162,9 @@ type keyedTransaction struct {
 	err error
 }
 
-func (k *keyedTransaction) ChannelKey() (*driver.ChannelKey, error) { return k.key, k.err }
+func (k *keyedTransaction) ChannelKey(context.Context) (*driver.ChannelKey, error) {
+	return k.key, k.err
+}
 
 // Both encodings carry the transaction type and the key of its channel.
 func TestWrappedTransaction_Bytes(t *testing.T) {

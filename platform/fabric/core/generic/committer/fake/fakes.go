@@ -306,14 +306,14 @@ func (pt *ProcessedTransaction) Results() []byte {
 
 type Ledger struct {
 	fdriver.Ledger
-	GetByIDFn func(string) (fdriver.ProcessedTransaction, error)
+	GetByIDFn func(context.Context, string) (fdriver.ProcessedTransaction, error)
 }
 
-func (l *Ledger) GetTransactionByID(txID string) (fdriver.ProcessedTransaction, error) {
+func (l *Ledger) GetTransactionByID(ctx context.Context, txID string) (fdriver.ProcessedTransaction, error) {
 	if l.GetByIDFn == nil {
 		return nil, stderrors.New("missing test GetTransactionByID implementation")
 	}
-	return l.GetByIDFn(txID)
+	return l.GetByIDFn(ctx, txID)
 }
 
 type FabricFinality struct {
