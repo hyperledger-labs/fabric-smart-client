@@ -81,7 +81,7 @@ kind of statement.
    statement from his session and verifies her signature. Only then does he
    check that the text is the one he expects. He signs the pong statement for
    `hello alice, signed by bob` with his own identity and sends it back.
-3. alice reads the reply with `ReadMessageWithContext`, which gives up when the
+3. alice reads the reply with `ReadMessage`, which gives up when the
    caller cancels the view or after a minute. She resolves `RemotePKID` to
    bob's identity, rebuilds the pong statement, verifies his signature and then
    checks the text.

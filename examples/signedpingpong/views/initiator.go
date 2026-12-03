@@ -72,7 +72,7 @@ func (*AliceInitiator) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// Wait for bob's signed pong.
-	payload, err := commsession.ReadMessageWithContext(viewCtx.Context(), session, time.Minute)
+	payload, err := commsession.ReadMessage(viewCtx.Context(), session, time.Minute)
 	if err != nil {
 		return nil, errors.Wrap(err, "alice: failed reading bob's reply")
 	}

@@ -69,12 +69,12 @@ func (*mockContext) StartSpanFrom(ctx context.Context, _ string, _ ...trace.Span
 	return ctx, trace.SpanFromContext(ctx)
 }
 
-func TestReadMessageWithTimeoutClosedChannel(t *testing.T) {
+func TestReadMessageClosedChannel(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message)
 	close(ch)
 
-	_, err := ReadMessageWithTimeout(&mockSession{ch: ch}, 50*time.Millisecond)
+	_, err := ReadMessage(t.Context(), &mockSession{ch: ch}, 50*time.Millisecond)
 	require.EqualError(t, err, "session receive channel is closed")
 }
 
@@ -88,9 +88,9 @@ func TestReadFirstMessageClosedChannel(t *testing.T) {
 	require.EqualError(t, err, "session receive channel is closed")
 }
 
-func TestReadMessageWithTimeoutNilChannel(t *testing.T) {
+func TestReadMessageNilChannel(t *testing.T) {
 	t.Parallel()
-	_, err := ReadMessageWithTimeout(&mockSession{ch: nil}, 50*time.Millisecond)
+	_, err := ReadMessage(t.Context(), &mockSession{ch: nil}, 50*time.Millisecond)
 	require.EqualError(t, err, "session receive channel is nil")
 }
 
@@ -105,37 +105,37 @@ func TestReadFirstMessageOrPanicClosedChannel(t *testing.T) {
 	})
 }
 
-func TestReadMessageWithTimeoutSuccess(t *testing.T) {
+func TestReadMessageSuccess(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message, 1)
 	ch <- &view.Message{Payload: []byte("hello"), Status: view.OK}
-	payload, err := ReadMessageWithTimeout(&mockSession{ch: ch}, time.Second)
+	payload, err := ReadMessage(t.Context(), &mockSession{ch: ch}, time.Second)
 	require.NoError(t, err)
 	require.Equal(t, []byte("hello"), payload)
 }
 
-func TestReadMessageWithTimeoutError(t *testing.T) {
+func TestReadMessageError(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message, 1)
 	ch <- &view.Message{Payload: []byte("err"), Status: view.ERROR}
-	_, err := ReadMessageWithTimeout(&mockSession{ch: ch}, time.Second)
+	_, err := ReadMessage(t.Context(), &mockSession{ch: ch}, time.Second)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "received error from remote")
 }
 
-func TestReadMessageWithTimeoutNilMessage(t *testing.T) {
+func TestReadMessageNilMessage(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message, 1)
 	ch <- nil
-	_, err := ReadMessageWithTimeout(&mockSession{ch: ch}, time.Second)
+	_, err := ReadMessage(t.Context(), &mockSession{ch: ch}, time.Second)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "received message is nil")
 }
 
-func TestReadMessageWithTimeoutExpired(t *testing.T) {
+func TestReadMessageExpired(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message)
-	_, err := ReadMessageWithTimeout(&mockSession{ch: ch}, 50*time.Millisecond)
+	_, err := ReadMessage(t.Context(), &mockSession{ch: ch}, 50*time.Millisecond)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "time out reached")
 }
@@ -218,23 +218,23 @@ func TestReadFirstMessageOrPanicNilChannel(t *testing.T) {
 
 // A view waiting for a reply must end as soon as its caller cancels it, not when its own
 // timer fires, so that it closes its sessions and the responder on the other node ends too.
-func TestReadMessageWithContextReturnsWhenContextEnds(t *testing.T) {
+func TestReadMessageReturnsWhenContextEnds(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	start := time.Now()
-	_, err := ReadMessageWithContext(ctx, &mockSession{ch: make(chan *view.Message)}, time.Minute)
+	_, err := ReadMessage(ctx, &mockSession{ch: make(chan *view.Message)}, time.Minute)
 	require.ErrorIs(t, err, context.Canceled)
 	require.Less(t, time.Since(start), time.Second, "the read waited for its timer instead of the context")
 }
 
-func TestReadMessageWithContextReturnsDeadline(t *testing.T) {
+func TestReadMessageReturnsDeadline(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
 
-	_, err := ReadMessageWithContext(ctx, &mockSession{ch: make(chan *view.Message)}, time.Minute)
+	_, err := ReadMessage(ctx, &mockSession{ch: make(chan *view.Message)}, time.Minute)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
 

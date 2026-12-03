@@ -236,7 +236,7 @@ func (i *Initiator) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// Wait at most a minute for the reply, and stop at once if the view context ends.
-	reply, err := commsession.ReadMessageWithContext(viewCtx.Context(), session, time.Minute)
+	reply, err := commsession.ReadMessage(viewCtx.Context(), session, time.Minute)
 	if err != nil {
 		return nil, err
 	}
@@ -244,8 +244,8 @@ func (i *Initiator) Call(viewCtx view.Context) (any, error) {
 }
 ```
 
-`commsession` is `platform/view/services/comm/session`. `ReadMessageWithContext`
-returns an error reply from the responder as an error.
+`commsession` is `platform/view/services/comm/session`. `ReadMessage` returns an
+error reply from the responder as an error.
 
 For a more complete example with error handling, timeouts, and message
 validation, see the
@@ -610,7 +610,7 @@ case <-time.After(1 * time.Minute):
 }
 ```
 
-`commsession.ReadMessageWithContext(viewCtx.Context(), session, timeout)` from
+`commsession.ReadMessage(viewCtx.Context(), session, timeout)` from
 `platform/view/services/comm/session` does the same and returns the payload.
 `commsession.ReadFirstMessage` also stops when the view context ends.
 

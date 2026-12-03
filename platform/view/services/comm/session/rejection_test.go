@@ -67,7 +67,7 @@ func TestRefusal(t *testing.T) {
 
 	ch := make(chan *view.Message, 1)
 	ch <- &view.Message{Status: view.ERROR, Payload: payload}
-	_, err = ReadMessageWithTimeout(&mockSession{ch: ch}, time.Second)
+	_, err = ReadMessage(t.Context(), &mockSession{ch: ch}, time.Second)
 	require.ErrorIs(t, err, stale, "through a receive helper")
 
 	// Any other error is sent as its text and matches no refusal.
@@ -96,9 +96,9 @@ func TestReceiveHelpersReturnRejectionError(t *testing.T) {
 		require.EqualError(t, err, "received error from remote [unauthorized: refused]")
 	}
 
-	t.Run("ReadMessageWithTimeout", func(t *testing.T) {
+	t.Run("ReadMessage", func(t *testing.T) {
 		t.Parallel()
-		_, err := ReadMessageWithTimeout(rejection(), time.Second)
+		_, err := ReadMessage(t.Context(), rejection(), time.Second)
 		check(t, err)
 	})
 	t.Run("ReadFirstMessage", func(t *testing.T) {

@@ -38,7 +38,7 @@ func (v *VersionInitiator) Call(viewCtx view.Context) (any, error) {
 	if err := s.Send(viewCtx.Context(), []byte{byte(version)}); err != nil {
 		return nil, err
 	}
-	reply, err := session.ReadMessageWithTimeout(s, roundTimeout)
+	reply, err := session.ReadMessage(viewCtx.Context(), s, roundTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ type VersionResponder struct{}
 // Call implements view.View.
 func (*VersionResponder) Call(viewCtx view.Context) (any, error) {
 	s := viewCtx.Session()
-	if _, err := session.ReadMessageWithTimeout(s, roundTimeout); err != nil {
+	if _, err := session.ReadMessage(viewCtx.Context(), s, roundTimeout); err != nil {
 		return nil, err
 	}
 	version, err := view.SessionVersion(viewCtx.Context(), s, TestComponent)
