@@ -32,7 +32,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
-var update = flag.Bool("update", false, "rewrite testdata/public.txt, and drop the lines of testdata/layering-exceptions.txt that no longer hold")
+var update = flag.Bool("update", false, "rewrite testdata/public.txt and testdata/registered-services.txt, and drop the lines of testdata/layering-exceptions.txt that no longer hold")
 
 const (
 	publicFile     = "testdata/public.txt"
@@ -136,51 +136,18 @@ func moduleRoot(t *testing.T) (dir, modPath string) {
 }
 
 // scan reads every package of the module at root, whatever its build constraints, so the
-// result is the same on every platform. Nested modules, testdata and directories the go
-// command ignores are skipped, as are files marked //go:build ignore.
+// result is the same on every platform.
 func scan(t *testing.T) map[string]*pkgInfo {
 	t.Helper()
 	root, modPath := moduleRoot(t)
 	pkgs := map[string]*pkgInfo{}
-	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if p == root {
-				return nil
-			}
-			if name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
-				return filepath.SkipDir
-			}
-			if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(name, ".go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
-			return nil
-		}
-		f, err := parser.ParseFile(fset, p, nil, parser.ImportsOnly|parser.ParseComments)
-		if err != nil {
-			return err
-		}
-		if ignored(f.Comments) {
-			return nil
-		}
-		relDir, err := filepath.Rel(root, filepath.Dir(p))
-		if err != nil {
-			return err
-		}
-		rel := filepath.ToSlash(relDir)
+	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel string, f *ast.File, test bool) error {
 		info := pkgs[rel]
 		if info == nil {
 			info = &pkgInfo{imports: map[string]struct{}{}}
 			pkgs[rel] = info
 		}
-		if !strings.HasSuffix(name, "_test.go") {
+		if !test {
 			info.name = f.Name.Name
 		}
 		for _, imp := range f.Imports {
@@ -196,9 +163,51 @@ func scan(t *testing.T) map[string]*pkgInfo {
 		}
 		return nil
 	})
-	require.NoError(t, err)
 	require.NotEmpty(t, pkgs)
 	return pkgs
+}
+
+// walkGoFiles parses with mode every Go file of the module at root below dir and calls fn
+// with the module-relative directory of the file, the file, and whether it is a test file.
+// Nested modules, testdata and directories the go command ignores are skipped, as are files
+// marked //go:build ignore.
+func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel string, f *ast.File, test bool) error) {
+	t.Helper()
+	fset := token.NewFileSet()
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if p == dir {
+				return nil
+			}
+			if name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+				return filepath.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(name, ".go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, p, nil, mode|parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		if ignored(f.Comments) {
+			return nil
+		}
+		relDir, err := filepath.Rel(root, filepath.Dir(p))
+		if err != nil {
+			return err
+		}
+		return fn(filepath.ToSlash(relDir), f, strings.HasSuffix(name, "_test.go"))
+	})
+	require.NoError(t, err)
 }
 
 // ignored tells whether a file's build constraint is //go:build ignore, the marker of a file

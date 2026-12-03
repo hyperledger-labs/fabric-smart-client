@@ -128,6 +128,8 @@ func (p *SDK) Install() error {
 	// Optional: register services, new or from a parent SDK, so that views can get them.
 	return errors.Join(
 		digutils.Register[Service](p.Container()),
+		// A parent's service that the platform SDKs do not register: only views that
+		// add networks at runtime need it, to call AddNetwork.
 		digutils.Register[*core.FSNProvider](p.Container()),
 	)
 }

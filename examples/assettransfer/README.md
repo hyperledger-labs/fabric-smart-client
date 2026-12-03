@@ -20,7 +20,7 @@ on Chaguar.
 | The chaincode        | [`chaincode/`](chaincode/)                                                                                         |
 | Views that invoke it | [`ccviews/`](ccviews/)                                                                                             |
 | The view version     | [`views/`](views/), [`states/`](states/), [`client/`](client/)                                                     |
-| Networks and SDKs    | [`topology.go`](topology.go), [`sdk.go`](sdk.go)                                                                   |
+| Networks and SDKs    | [`topology.go`](topology.go)                                                                                       |
 | The specs            | [`chaincode_test.go`](chaincode_test.go), [`fabric_test.go`](fabric_test.go), [`fabricx_test.go`](fabricx_test.go) |
 
 ## The parties
@@ -208,8 +208,7 @@ answers the certification queries. On Chaguar the namespace is created with its
 policy alone, and certification trusts the committed value the committer
 returns (`state.TrustedReadCertifier`). The SDK differs too: the Chaguar
 nodes run the fabricx SDK (fabricx is FSC's platform for Chaguar), which
-registers that certifier, while `FabricSDK` in [`sdk.go`](sdk.go) wraps the
-Fabric SDK.
+registers that certifier, and the Fabric nodes run the Fabric SDK.
 
 A Chaguar node reads state from the committer, which returns only the committed
 value: a hash, for hash-hidden states. So each node stores the preimages of the

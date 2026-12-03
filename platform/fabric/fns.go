@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
@@ -172,8 +171,9 @@ func GetNetworkServiceProvider(sp services.Provider) (*NetworkServiceProvider, e
 	return provider, nil
 }
 
+// GetFabricNetworkNames returns the names of the networks this node is configured for.
 func GetFabricNetworkNames(sp services.Provider) ([]string, error) {
-	provider, err := core.GetFabricNetworkServiceProvider(sp)
+	provider, err := GetNetworkServiceProvider(sp)
 	if err != nil {
 		return nil, err
 	}
