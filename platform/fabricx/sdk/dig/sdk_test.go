@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/dig"
 
 	common "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
@@ -74,7 +75,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(sdk.NewContainer(), cfgProvider)
+	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -88,7 +89,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(sdk.NewContainer(), cfgProvider)
+	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
 	parentErr := errors.New("parent-install-failed")
 	s := NewFrom(&failingSDK{SDK: baseSDK, installErr: parentErr})
 	assert.True(t, s.FabricEnabled())
@@ -104,7 +105,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(sdk.NewContainer(), cfgProvider)
+	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -118,7 +119,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(sdk.NewContainer(), cfgProvider)
+	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.True(t, s.FabricEnabled())
 
@@ -136,7 +137,7 @@ fabric:
 
 	finalityProvider := finality.NewListenerManagerProvider(nil, nil, nil)
 
-	c := sdk.NewContainer()
+	c := dig.New()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
 
 	baseSDK := common.NewBaseSDK(c, cfgProvider)
@@ -156,7 +157,7 @@ fabric:
 
 	finalityProvider := finality.NewListenerManagerProvider(nil, nil, nil)
 
-	c := sdk.NewContainer()
+	c := dig.New()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
 
 	baseSDK := common.NewBaseSDK(c, cfgProvider)

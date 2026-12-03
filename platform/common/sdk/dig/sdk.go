@@ -15,33 +15,24 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 )
 
-type (
-	ProvideOption  any
-	InvokeOption   = dig.InvokeOption
-	DecorateOption = dig.DecorateOption
-)
-
-type Container interface {
-	Provide(constructor any, opts ...ProvideOption) error
-	Invoke(function any, opts ...InvokeOption) error
-	Decorate(decorator any, opts ...DecorateOption) error
-	Visualize() string
-}
-
 type SDK interface {
 	node.SDK
 	PostStart(ctx context.Context) error
 	Stop() error
-	Container() Container
+	// Container returns the dig container the SDK provides its services into. SDKs
+	// nested in each other share one container.
+	Container() *dig.Container
 	ConfigService() driver.ConfigService
 }
 
-func NewBaseSDK(c Container, cfg driver.ConfigService) *BaseSDK {
+// NewBaseSDK returns the SDK at the bottom of a stack of SDKs: it holds c and cfg and
+// its lifecycle methods do nothing.
+func NewBaseSDK(c *dig.Container, cfg driver.ConfigService) *BaseSDK {
 	return &BaseSDK{c: c, cfg: cfg}
 }
 
 type BaseSDK struct {
-	c   Container
+	c   *dig.Container
 	cfg driver.ConfigService
 }
 
@@ -51,7 +42,7 @@ func (*BaseSDK) Start(context.Context) error { return nil }
 
 func (s *BaseSDK) ConfigService() driver.ConfigService { return s.cfg }
 
-func (s *BaseSDK) Container() Container { return s.c }
+func (s *BaseSDK) Container() *dig.Container { return s.c }
 
 func (*BaseSDK) PostStart(context.Context) error { return nil }
 

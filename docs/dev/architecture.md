@@ -63,10 +63,11 @@ against the layering fails the test.
 
 ## The DI Install/Start pattern
 
-All services are registered and resolved through the DI container. `Install()`
-registers providers and **must call the parent SDK's `Install()`**; `Start()`
-calls the parent SDK's `Start()`, before or after its own work (see below), and
-resolves and starts services.
+All services are registered and resolved through the DI container, the
+`*dig.Container` that `Container()` returns; SDKs nested in each other share it.
+`Install()` registers providers and **must call the parent SDK's `Install()`**;
+`Start()` calls the parent SDK's `Start()`, before or after its own work (see
+below), and resolves and starts services.
 
 ```go
 func (p *SDK) Install() error {

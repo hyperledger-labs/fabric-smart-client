@@ -129,7 +129,7 @@ func (h *handlerServer) serve(t *testing.T, path string) *httptest.ResponseRecor
 // startSDK starts a view SDK with deps and returns it.
 func startSDK(t *testing.T, deps sdkDeps) *SDK {
 	t.Helper()
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -188,7 +188,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	kvsInst, err := newKVS(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
 	require.NoError(t, err)
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(p))
 	viewSDK := NewSDKFrom(commondig.NewBaseSDK(c, p), registry)
@@ -213,7 +213,7 @@ func TestSDK_StopOrder(t *testing.T) {
 
 func TestSDK_StopBeforeStart(t *testing.T) {
 	t.Parallel()
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -257,7 +257,7 @@ func (*closeHost) StreamHash(host.StreamInfo) host.StreamHash { return "" }
 func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	t.Parallel()
 	h := &closeHost{closed: make(chan struct{})}
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
@@ -303,7 +303,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	exporter := keptSpans{tracetest.NewInMemoryExporter()}
 	base := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter, sdktrace.WithBatchTimeout(time.Hour)))
 
-	c := NewContainer()
+	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
@@ -315,7 +315,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
 	require.NoError(t, err)
 	wireSDKDeps(t, c, tp, commMock)
-	require.NoError(t, c.Container.Provide(func() trace.TracerProvider { return base }, dig.Name("base-tracer-provider")))
+	require.NoError(t, c.Provide(func() trace.TracerProvider { return base }, dig.Name("base-tracer-provider")))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	require.NoError(t, s.Start(ctx))
