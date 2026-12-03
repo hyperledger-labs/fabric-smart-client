@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package ledger
 
 import (
+	"context"
+
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
@@ -50,8 +52,8 @@ func New(
 	}
 }
 
-func (c *Ledger) GetLedgerInfo() (*driver.LedgerInfo, error) {
-	raw, err := c.queryChaincode(GetChainInfo, nil)
+func (c *Ledger) GetLedgerInfo(ctx context.Context) (*driver.LedgerInfo, error) {
+	raw, err := c.queryChaincode(ctx, GetChainInfo, nil)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed querying chain info")
 	}
@@ -74,12 +76,12 @@ func (c *Ledger) GetLedgerInfo() (*driver.LedgerInfo, error) {
 // one (see committer.ShadowedEnvelopes), and otherwise the envelope qscc
 // returned. It asks the same peer for the block, and returns an error, not the
 // invalid envelope, when it cannot read the block.
-func (c *Ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, error) {
+func (c *Ledger) GetTransactionByID(ctx context.Context, txID string) (driver.ProcessedTransaction, error) {
 	peerConnConf, err := c.pickQueryPeer()
 	if err != nil {
 		return nil, err
 	}
-	raw, err := c.queryPeer(peerConnConf, GetTransactionByID, txID)
+	raw, err := c.queryPeer(ctx, peerConnConf, GetTransactionByID, txID)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +98,7 @@ func (c *Ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, e
 			return nil, ptErr
 		}
 	}
-	shadowing, err := c.shadowingTransaction(peerConnConf, txID)
+	shadowing, err := c.shadowingTransaction(ctx, peerConnConf, txID)
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +113,8 @@ func (c *Ledger) GetTransactionByID(txID string) (driver.ProcessedTransaction, e
 // rule of committer.ShadowedEnvelopes: only a valid endorser transaction
 // shadows. Only that block needs checking: Fabric flags an envelope carrying
 // txID in a later block DUPLICATE_TXID.
-func (c *Ledger) shadowingTransaction(peerConnConf *grpc.ConnectionConfig, txID string) (driver.ProcessedTransaction, error) {
-	raw, err := c.queryPeer(peerConnConf, GetBlockByTxID, txID)
+func (c *Ledger) shadowingTransaction(ctx context.Context, peerConnConf *grpc.ConnectionConfig, txID string) (driver.ProcessedTransaction, error) {
+	raw, err := c.queryPeer(ctx, peerConnConf, GetBlockByTxID, txID)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed fetching block of transaction [%s]", txID)
 	}
@@ -137,8 +139,8 @@ func (c *Ledger) shadowingTransaction(peerConnConf *grpc.ConnectionConfig, txID 
 	return nil, nil
 }
 
-func (c *Ledger) GetBlockNumberByTxID(txID string) (uint64, error) {
-	raw, err := c.queryChaincode(GetBlockByTxID, txID)
+func (c *Ledger) GetBlockNumberByTxID(ctx context.Context, txID string) (uint64, error) {
+	raw, err := c.queryChaincode(ctx, GetBlockByTxID, txID)
 	if err != nil {
 		return 0, err
 	}
@@ -158,8 +160,8 @@ func (c *Ledger) GetBlockNumberByTxID(txID string) (uint64, error) {
 }
 
 // GetBlockByNumber fetches a block by number
-func (c *Ledger) GetBlockByNumber(number uint64) (driver.Block, error) {
-	raw, err := c.queryChaincode(GetBlockByNumber, number)
+func (c *Ledger) GetBlockByNumber(ctx context.Context, number uint64) (driver.Block, error) {
+	raw, err := c.queryChaincode(ctx, GetBlockByNumber, number)
 	if err != nil {
 		return nil, err
 	}
@@ -170,12 +172,12 @@ func (c *Ledger) GetBlockByNumber(number uint64) (driver.Block, error) {
 	return &Block{Block: block, TransactionManager: c.TransactionManager}, nil
 }
 
-func (c *Ledger) queryChaincode(function string, param any) ([]byte, error) {
+func (c *Ledger) queryChaincode(ctx context.Context, function string, param any) ([]byte, error) {
 	peerConnConf, err := c.pickQueryPeer()
 	if err != nil {
 		return nil, err
 	}
-	return c.queryPeer(peerConnConf, function, param)
+	return c.queryPeer(ctx, peerConnConf, function, param)
 }
 
 func (c *Ledger) pickQueryPeer() (*grpc.ConnectionConfig, error) {
@@ -186,7 +188,9 @@ func (c *Ledger) pickQueryPeer() (*grpc.ConnectionConfig, error) {
 	return peerConnConf, nil
 }
 
-func (c *Ledger) queryPeer(peerConnConf *grpc.ConnectionConfig, function string, param any) ([]byte, error) {
+// queryPeer runs function of the query system chaincode on the peer of
+// peerConnConf under ctx.
+func (c *Ledger) queryPeer(ctx context.Context, peerConnConf *grpc.ConnectionConfig, function string, param any) ([]byte, error) {
 	params := []any{c.ChannelName}
 	if param != nil {
 		params = append(params, param)
@@ -195,6 +199,7 @@ func (c *Ledger) queryPeer(peerConnConf *grpc.ConnectionConfig, function string,
 		NewInvocation(function, params...).
 		WithSignerIdentity(c.LocalMembership.DefaultIdentity()).
 		WithEndorsersByConnConfig(peerConnConf).
+		WithContext(ctx).
 		Query()
 }
 

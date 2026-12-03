@@ -17,7 +17,6 @@ import (
 	common "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
@@ -136,22 +135,15 @@ fabric:
 	require.NoError(t, err)
 
 	finalityProvider := finality.NewListenerManagerProvider(nil, nil, nil)
-	ledgerProvider := ledger.NewProvider(nil, nil)
 
 	c := sdk.NewContainer()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
-	require.NoError(t, c.Provide(func() *ledger.Provider { return ledgerProvider }))
 
 	baseSDK := common.NewBaseSDK(c, cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.True(t, s.FabricEnabled())
 
 	require.NoError(t, s.Start(t.Context()))
-
-	// Verify that ledgerProvider was initialized with context
-	ctx, err := ledgerProvider.Context()
-	require.NoError(t, err)
-	require.Equal(t, t.Context(), ctx)
 }
 
 func TestSDK_Start_ParentError(t *testing.T) {
@@ -163,11 +155,9 @@ fabric:
 	require.NoError(t, err)
 
 	finalityProvider := finality.NewListenerManagerProvider(nil, nil, nil)
-	ledgerProvider := ledger.NewProvider(nil, nil)
 
 	c := sdk.NewContainer()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
-	require.NoError(t, c.Provide(func() *ledger.Provider { return ledgerProvider }))
 
 	baseSDK := common.NewBaseSDK(c, cfgProvider)
 	parentErr := errors.New("parent-start-failed")

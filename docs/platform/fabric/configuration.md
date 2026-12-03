@@ -27,11 +27,13 @@ send one; the receiver builds it on the default network and logs a warning once
 per sender.
 
 A node reads block 0 of a channel the first time it needs the key and keeps the
-key in memory. It waits at most 10 seconds for the read; after a failed or
-timed-out read it reports the failure for 5 seconds before it reads block 0
-again. A node does not send a transaction to another node while the key of its
-channel cannot be read, because the receiver would otherwise build it on its
-default network.
+key in memory. Views that need the key at the same time share one read; each
+waits until the read ends or its own context does, and the read is cancelled
+once none of them waits any longer. While a transaction is serialized, the node
+waits at most 10 seconds for the key. After a failed read the node reports the
+failure for 5 seconds before it reads block 0 again. A node does not send a
+transaction to another node while the key of its channel cannot be read, because
+the receiver would otherwise build it on its default network.
 
 ## Related documentation
 

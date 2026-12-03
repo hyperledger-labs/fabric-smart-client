@@ -248,6 +248,9 @@ func TestPostProcessTx(t *testing.T) {
 	require.NoError(t, c.postProcessTx(t.Context(), "tx5"))
 }
 
+// ctxKey marks a context in tests that check it is passed down.
+type ctxKey struct{}
+
 func TestFetchEnvelope(t *testing.T) {
 	t.Parallel()
 
@@ -255,12 +258,12 @@ func TestFetchEnvelope(t *testing.T) {
 		t.Parallel()
 		c := &Committer{
 			Ledger: &fake.Ledger{
-				GetByIDFn: func(string) (fdriver.ProcessedTransaction, error) {
+				GetByIDFn: func(context.Context, string) (fdriver.ProcessedTransaction, error) {
 					return nil, stderrors.New("ledger-down")
 				},
 			},
 		}
-		_, err := c.fetchEnvelope("tx6")
+		_, err := c.fetchEnvelope(t.Context(), "tx6")
 		require.ErrorContains(t, err, "failed fetching tx")
 	})
 
@@ -268,12 +271,12 @@ func TestFetchEnvelope(t *testing.T) {
 		t.Parallel()
 		c := &Committer{
 			Ledger: &fake.Ledger{
-				GetByIDFn: func(string) (fdriver.ProcessedTransaction, error) {
+				GetByIDFn: func(context.Context, string) (fdriver.ProcessedTransaction, error) {
 					return &fake.ProcessedTransaction{Valid: false, ValidationCodeValue: int32(peer.TxValidationCode_INVALID_OTHER_REASON)}, nil
 				},
 			},
 		}
-		_, err := c.fetchEnvelope("tx7")
+		_, err := c.fetchEnvelope(t.Context(), "tx7")
 		require.ErrorContains(t, err, "should have been valid")
 	})
 
@@ -282,12 +285,16 @@ func TestFetchEnvelope(t *testing.T) {
 		expected := []byte("env-raw")
 		c := &Committer{
 			Ledger: &fake.Ledger{
-				GetByIDFn: func(string) (fdriver.ProcessedTransaction, error) {
+				GetByIDFn: func(ctx context.Context, _ string) (fdriver.ProcessedTransaction, error) {
+					// The ledger read runs under the caller's context.
+					if ctx.Value(ctxKey{}) == nil {
+						return nil, stderrors.New("caller's context not passed down")
+					}
 					return &fake.ProcessedTransaction{Valid: true, EnvelopeBytes: expected}, nil
 				},
 			},
 		}
-		got, err := c.fetchEnvelope("tx8")
+		got, err := c.fetchEnvelope(context.WithValue(t.Context(), ctxKey{}, true), "tx8")
 		require.NoError(t, err)
 		require.Equal(t, expected, got)
 	})
@@ -612,7 +619,7 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 				ExistsFn: func(context.Context, string) bool { return false },
 			},
 			Ledger: &fake.Ledger{
-				GetByIDFn: func(string) (fdriver.ProcessedTransaction, error) {
+				GetByIDFn: func(context.Context, string) (fdriver.ProcessedTransaction, error) {
 					return nil, stderrors.New("ledger-failed")
 				},
 			},
@@ -1069,7 +1076,7 @@ func TestCommitTXAdditionalBranches(t *testing.T) {
 				ExistsFn: func(context.Context, string) bool { return false },
 			},
 			Ledger: &fake.Ledger{
-				GetByIDFn: func(string) (fdriver.ProcessedTransaction, error) {
+				GetByIDFn: func(context.Context, string) (fdriver.ProcessedTransaction, error) {
 					return nil, stderrors.New("ledger-down")
 				},
 			},

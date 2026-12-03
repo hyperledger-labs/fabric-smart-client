@@ -95,7 +95,7 @@ func TestCommitUnknownReturnsEnvelopeLookupError(t *testing.T) {
 		Vault:           &fake.Vault{},
 		EnvelopeService: transaction.NewEnvelopeService(store, "net", "ch"),
 		Ledger: &fake.Ledger{
-			GetByIDFn: func(string) (fdriver.ProcessedTransaction, error) {
+			GetByIDFn: func(context.Context, string) (fdriver.ProcessedTransaction, error) {
 				fetched.Store(true)
 				return nil, errors.New("unexpected ledger fetch")
 			},

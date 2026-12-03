@@ -15,8 +15,10 @@ import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
@@ -29,8 +31,7 @@ func TestLedger_GetLedgerInfo(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	expectedInfo := &cb.BlockchainInfo{
 		Height:            10,
@@ -39,7 +40,7 @@ func TestLedger_GetLedgerInfo(t *testing.T) {
 	}
 	fakeBlockClient.GetBlockchainInfoReturns(expectedInfo, nil)
 
-	info, err := l.GetLedgerInfo()
+	info, err := l.GetLedgerInfo(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, expectedInfo.Height, info.Height)
 	require.Equal(t, expectedInfo.CurrentBlockHash, info.CurrentBlockHash)
@@ -47,15 +48,17 @@ func TestLedger_GetLedgerInfo(t *testing.T) {
 
 	require.Equal(t, 1, fakeBlockClient.GetBlockchainInfoCallCount())
 	argCtx, _, _ := fakeBlockClient.GetBlockchainInfoArgsForCall(0)
-	require.Equal(t, ctx, argCtx)
+	require.Equal(t, t.Context(), argCtx)
 }
+
+// ctxKey marks the context a test passes to a read.
+type ctxKey struct{}
 
 func TestLedger_GetTransactionByID(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 
@@ -82,20 +85,24 @@ func TestLedger_GetTransactionByID(t *testing.T) {
 	expectedStatus := int32(committerpb.Status_COMMITTED)
 	fakeQueryService.GetTransactionStatusReturns(expectedStatus, nil)
 
-	pt, err := l.GetTransactionByID(txID)
+	ctx := context.WithValue(t.Context(), ctxKey{}, "caller")
+	pt, err := l.GetTransactionByID(ctx, txID)
 	require.NoError(t, err)
 	require.Equal(t, txID, pt.TxID())
 	require.Equal(t, expectedStatus, pt.ValidationCode())
 	require.True(t, pt.IsValid())
 	require.Equal(t, []byte("rwset-data"), pt.Results())
 
+	// Both calls run under the caller's context.
 	require.Equal(t, 1, fakeBlockClient.GetTxByIDCallCount())
-	_, argTxID, _ := fakeBlockClient.GetTxByIDArgsForCall(0)
+	argCtx, argTxID, _ := fakeBlockClient.GetTxByIDArgsForCall(0)
 	require.Equal(t, txID, argTxID.TxId)
+	require.Equal(t, ctx, argCtx)
 
 	require.Equal(t, 1, fakeQueryService.GetTransactionStatusCallCount())
-	_, argStatusQueryTxID := fakeQueryService.GetTransactionStatusArgsForCall(0)
+	argCtx, argStatusQueryTxID := fakeQueryService.GetTransactionStatusArgsForCall(0)
 	require.Equal(t, txID, argStatusQueryTxID)
+	require.Equal(t, ctx, argCtx)
 }
 
 // TestLedger_GetTransactionByID_NilPayloadHeaderDoesNotPanic covers a payload with no
@@ -107,8 +114,7 @@ func TestLedger_GetTransactionByID_NilPayloadHeaderDoesNotPanic(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 
@@ -122,7 +128,7 @@ func TestLedger_GetTransactionByID_NilPayloadHeaderDoesNotPanic(t *testing.T) {
 
 	var pt driver.ProcessedTransaction
 	require.NotPanics(t, func() {
-		pt, err = l.GetTransactionByID(txID)
+		pt, err = l.GetTransactionByID(t.Context(), txID)
 	})
 	require.NoError(t, err)
 	require.Equal(t, []byte("rwset-data"), pt.Results())
@@ -132,8 +138,7 @@ func TestLedger_GetBlockNumberByTxID(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 	expectedBlock := &cb.Block{
@@ -141,7 +146,7 @@ func TestLedger_GetBlockNumberByTxID(t *testing.T) {
 	}
 	fakeBlockClient.GetBlockByTxIDReturns(expectedBlock, nil)
 
-	blockNum, err := l.GetBlockNumberByTxID(txID)
+	blockNum, err := l.GetBlockNumberByTxID(t.Context(), txID)
 	require.NoError(t, err)
 	require.Equal(t, uint64(5), blockNum)
 
@@ -152,8 +157,7 @@ func TestLedger_GetBlockByNumber(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	blockNum := uint64(5)
 	expectedBlock := &cb.Block{
@@ -161,7 +165,7 @@ func TestLedger_GetBlockByNumber(t *testing.T) {
 	}
 	fakeBlockClient.GetBlockByNumberReturns(expectedBlock, nil)
 
-	block, err := l.GetBlockByNumber(blockNum)
+	block, err := l.GetBlockByNumber(t.Context(), blockNum)
 	require.NoError(t, err)
 	require.NotNil(t, block)
 
@@ -199,13 +203,12 @@ func TestLedger_GetLedgerInfo_Error(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	expectedErr := errors.New("blockchain info error")
 	fakeBlockClient.GetBlockchainInfoReturns(nil, expectedErr)
 
-	info, err := l.GetLedgerInfo()
+	info, err := l.GetLedgerInfo(t.Context())
 	require.Error(t, err)
 	require.Nil(t, info)
 	require.ErrorContains(t, err, "failed to get blockchain info")
@@ -242,9 +245,9 @@ func TestLedger_GetTransactionByID_ClassifiesGetTxByIDErrors(t *testing.T) {
 					return nil, "", errors.New("no committer reachable")
 				}
 			}
-			l := ledger.NewWithClientFactory(newClient, &mock.QueryService{}, context.Background())
+			l := ledger.NewWithClientFactory(newClient, &mock.QueryService{})
 
-			pt, err := l.GetTransactionByID("tx")
+			pt, err := l.GetTransactionByID(t.Context(), "tx")
 			require.Error(t, err)
 			require.Nil(t, pt)
 			require.ErrorContains(t, err, "failed to get tx for txID [tx]")
@@ -263,8 +266,7 @@ func TestLedger_GetTransactionByID_GetTransactionStatusError(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 
@@ -291,7 +293,7 @@ func TestLedger_GetTransactionByID_GetTransactionStatusError(t *testing.T) {
 	expectedErr := errors.New("status query error")
 	fakeQueryService.GetTransactionStatusReturns(0, expectedErr)
 
-	pt, err := l.GetTransactionByID(txID)
+	pt, err := l.GetTransactionByID(t.Context(), txID)
 	require.Error(t, err)
 	require.Nil(t, pt)
 	require.ErrorContains(t, err, "failed to get transaction status")
@@ -301,8 +303,7 @@ func TestLedger_GetTransactionByID_NoStatusReturned(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 
@@ -329,7 +330,7 @@ func TestLedger_GetTransactionByID_NoStatusReturned(t *testing.T) {
 	// Return error to simulate no status returned
 	fakeQueryService.GetTransactionStatusReturns(0, errors.New("no status returned for txID"))
 
-	pt, err := l.GetTransactionByID(txID)
+	pt, err := l.GetTransactionByID(t.Context(), txID)
 	require.Error(t, err)
 	require.Nil(t, pt)
 	require.ErrorContains(t, err, "no status returned for txID")
@@ -339,8 +340,7 @@ func TestLedger_GetTransactionByID_InvalidPayload(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 
@@ -350,7 +350,7 @@ func TestLedger_GetTransactionByID_InvalidPayload(t *testing.T) {
 
 	fakeQueryService.GetTransactionStatusReturns(int32(committerpb.Status_COMMITTED), nil)
 
-	pt, err := l.GetTransactionByID(txID)
+	pt, err := l.GetTransactionByID(t.Context(), txID)
 	require.Error(t, err)
 	require.Nil(t, pt)
 	require.ErrorContains(t, err, "failed to unpack results")
@@ -360,8 +360,7 @@ func TestLedger_GetTransactionByID_InvalidHeaderType(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 
@@ -387,7 +386,7 @@ func TestLedger_GetTransactionByID_InvalidHeaderType(t *testing.T) {
 
 	fakeQueryService.GetTransactionStatusReturns(int32(committerpb.Status_COMMITTED), nil)
 
-	pt, err := l.GetTransactionByID(txID)
+	pt, err := l.GetTransactionByID(t.Context(), txID)
 	require.Error(t, err)
 	require.Nil(t, pt)
 	require.ErrorContains(t, err, "only HeaderType_MESSAGE Transactions are supported")
@@ -397,14 +396,13 @@ func TestLedger_GetBlockNumberByTxID_Error(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	txID := "test-tx"
 	expectedErr := errors.New("block not found")
 	fakeBlockClient.GetBlockByTxIDReturns(nil, expectedErr)
 
-	blockNum, err := l.GetBlockNumberByTxID(txID)
+	blockNum, err := l.GetBlockNumberByTxID(t.Context(), txID)
 	require.Error(t, err)
 	require.Equal(t, uint64(0), blockNum)
 	require.ErrorContains(t, err, "failed to get block for txID")
@@ -414,14 +412,13 @@ func TestLedger_GetBlockByNumber_Error(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &mock.SidecarServiceClient{}
 	fakeQueryService := &mock.QueryService{}
-	ctx := context.Background()
-	l := ledger.New(fakeBlockClient, fakeQueryService, ctx)
+	l := ledger.New(fakeBlockClient, fakeQueryService)
 
 	blockNum := uint64(5)
 	expectedErr := errors.New("block not found")
 	fakeBlockClient.GetBlockByNumberReturns(nil, expectedErr)
 
-	block, err := l.GetBlockByNumber(blockNum)
+	block, err := l.GetBlockByNumber(t.Context(), blockNum)
 	require.Error(t, err)
 	require.Nil(t, block)
 	require.ErrorContains(t, err, "failed to get block by number")
@@ -576,9 +573,9 @@ func TestLedger_FailsOverWhenCommitterUnavailable(t *testing.T) {
 	c := &committers{a: &mock.SidecarServiceClient{}, b: &mock.SidecarServiceClient{}}
 	c.a.GetBlockByTxIDReturns(nil, status.Error(codes.Unavailable, "connection refused"))
 	c.b.GetBlockByTxIDReturns(&cb.Block{Header: &cb.BlockHeader{Number: 7}}, nil)
-	l := ledger.NewWithClientFactory(c.newClient, &mock.QueryService{}, context.Background())
+	l := ledger.NewWithClientFactory(c.newClient, &mock.QueryService{})
 
-	blockNum, err := l.GetBlockNumberByTxID("tx")
+	blockNum, err := l.GetBlockNumberByTxID(t.Context(), "tx")
 	require.NoError(t, err)
 	require.Equal(t, uint64(7), blockNum, "answered by the second committer")
 	require.Equal(t, []string{"", "a"}, c.skips, "the retry skips the committer that was unavailable")
@@ -590,9 +587,9 @@ func TestLedger_DoesNotRetryOtherErrors(t *testing.T) {
 	t.Parallel()
 	c := &committers{a: &mock.SidecarServiceClient{}, b: &mock.SidecarServiceClient{}}
 	c.a.GetBlockByNumberReturns(nil, status.Error(codes.NotFound, "no such block"))
-	l := ledger.NewWithClientFactory(c.newClient, &mock.QueryService{}, context.Background())
+	l := ledger.NewWithClientFactory(c.newClient, &mock.QueryService{})
 
-	_, err := l.GetBlockByNumber(3)
+	_, err := l.GetBlockByNumber(t.Context(), 3)
 	require.Error(t, err)
 	require.Equal(t, codes.NotFound, status.Code(errors.Unwrap(err)))
 	require.Equal(t, []string{""}, c.skips, "a committer that answered is not skipped")
@@ -605,9 +602,42 @@ func TestLedger_GivesUpWhenEveryCommitterIsUnavailable(t *testing.T) {
 	for _, m := range []*mock.SidecarServiceClient{c.a, c.b} {
 		m.GetBlockchainInfoReturns(nil, status.Error(codes.Unavailable, "connection refused"))
 	}
-	l := ledger.NewWithClientFactory(c.newClient, &mock.QueryService{}, context.Background())
+	l := ledger.NewWithClientFactory(c.newClient, &mock.QueryService{})
 
-	_, err := l.GetLedgerInfo()
+	_, err := l.GetLedgerInfo(t.Context())
 	require.Error(t, err)
 	require.Equal(t, []string{"", "a"}, c.skips, "one retry, then the error")
+}
+
+// TestLedger_CancelledContext checks that every read makes its committer calls
+// under the caller's context, so a cancelled context stops the read.
+func TestLedger_CancelledContext(t *testing.T) {
+	t.Parallel()
+	// The fake fails as a gRPC client does when the context of a call has ended:
+	// with a status error, not the context's error.
+	sc := &mock.SidecarServiceClient{}
+	sc.GetBlockchainInfoCalls(func(ctx context.Context, _ *emptypb.Empty, _ ...grpc.CallOption) (*cb.BlockchainInfo, error) {
+		return nil, status.FromContextError(ctx.Err()).Err()
+	})
+	sc.GetTxByIDCalls(func(ctx context.Context, _ *committerpb.TxID, _ ...grpc.CallOption) (*cb.Envelope, error) {
+		return nil, status.FromContextError(ctx.Err()).Err()
+	})
+	sc.GetBlockByTxIDCalls(func(ctx context.Context, _ *committerpb.TxID, _ ...grpc.CallOption) (*cb.Block, error) {
+		return nil, status.FromContextError(ctx.Err()).Err()
+	})
+	sc.GetBlockByNumberCalls(func(ctx context.Context, _ *committerpb.BlockNumber, _ ...grpc.CallOption) (*cb.Block, error) {
+		return nil, status.FromContextError(ctx.Err()).Err()
+	})
+	l := ledger.New(sc, &mock.QueryService{})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := l.GetLedgerInfo(ctx)
+	require.Equal(t, codes.Canceled, status.Code(err))
+	_, err = l.GetTransactionByID(ctx, "tx")
+	require.Equal(t, codes.Canceled, status.Code(err))
+	_, err = l.GetBlockNumberByTxID(ctx, "tx")
+	require.Equal(t, codes.Canceled, status.Code(err))
+	_, err = l.GetBlockByNumber(ctx, 1)
+	require.Equal(t, codes.Canceled, status.Code(err))
 }

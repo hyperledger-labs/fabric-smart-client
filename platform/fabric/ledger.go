@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
@@ -43,19 +45,20 @@ func (pt *ProcessedTransaction) ValidationCode() int32 {
 	return pt.pt.ValidationCode()
 }
 
-// Ledger models the ledger stored at a remote Fabric peer
+// Ledger models the ledger stored at a remote Fabric peer. Each method queries the
+// network under ctx and fails once ctx ends.
 type Ledger struct {
 	l driver.Ledger
 }
 
 // GetBlockNumberByTxID returns the number of the block where the passed transaction appears
-func (l *Ledger) GetBlockNumberByTxID(txID string) (uint64, error) {
-	return l.l.GetBlockNumberByTxID(txID)
+func (l *Ledger) GetBlockNumberByTxID(ctx context.Context, txID string) (uint64, error) {
+	return l.l.GetBlockNumberByTxID(ctx, txID)
 }
 
 // GetTransactionByID retrieves a transaction by id
-func (l *Ledger) GetTransactionByID(txID string) (*ProcessedTransaction, error) {
-	pt, err := l.l.GetTransactionByID(txID)
+func (l *Ledger) GetTransactionByID(ctx context.Context, txID string) (*ProcessedTransaction, error) {
+	pt, err := l.l.GetTransactionByID(ctx, txID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +66,8 @@ func (l *Ledger) GetTransactionByID(txID string) (*ProcessedTransaction, error) 
 }
 
 // GetBlockByNumber fetches a block by number
-func (l *Ledger) GetBlockByNumber(number uint64) (*Block, error) {
-	b, err := l.l.GetBlockByNumber(number)
+func (l *Ledger) GetBlockByNumber(ctx context.Context, number uint64) (*Block, error) {
+	b, err := l.l.GetBlockByNumber(ctx, number)
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +75,6 @@ func (l *Ledger) GetBlockByNumber(number uint64) (*Block, error) {
 }
 
 // GetLedgerInfo returns the height and the hashes of the last two blocks of the ledger
-func (l *Ledger) GetLedgerInfo() (*LedgerInfo, error) {
-	return l.l.GetLedgerInfo()
+func (l *Ledger) GetLedgerInfo(ctx context.Context) (*LedgerInfo, error) {
+	return l.l.GetLedgerInfo(ctx)
 }

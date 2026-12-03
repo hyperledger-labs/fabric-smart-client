@@ -66,7 +66,7 @@ func (*Ping) Call(viewCtx view.Context) (any, error) {
 		if err != nil {
 			return nil, errors.Wrapf(err, "network [%s]", name)
 		}
-		if _, err := channel.Ledger().GetLedgerInfo(); err != nil {
+		if _, err := channel.Ledger().GetLedgerInfo(viewCtx.Context()); err != nil {
 			return nil, errors.Wrapf(err, "network [%s]: querying the ledger", name)
 		}
 	}

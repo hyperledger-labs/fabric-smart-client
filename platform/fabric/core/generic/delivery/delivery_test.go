@@ -49,15 +49,16 @@ type mockLedger struct {
 	blockErr    error
 }
 
-func (*mockLedger) GetLedgerInfo() (*driver.LedgerInfo, error) { return nil, nil }
-func (*mockLedger) GetTransactionByID(_ string) (driver.ProcessedTransaction, error) {
+func (*mockLedger) GetLedgerInfo(context.Context) (*driver.LedgerInfo, error) { return nil, nil }
+func (*mockLedger) GetTransactionByID(context.Context, string) (driver.ProcessedTransaction, error) {
 	return nil, nil
 }
 
-func (m *mockLedger) GetBlockNumberByTxID(_ string) (uint64, error) {
+func (m *mockLedger) GetBlockNumberByTxID(context.Context, string) (uint64, error) {
 	return m.blockNumber, m.blockErr
 }
-func (*mockLedger) GetBlockByNumber(_ uint64) (driver.Block, error) { return nil, nil }
+
+func (*mockLedger) GetBlockByNumber(context.Context, uint64) (driver.Block, error) { return nil, nil }
 
 // --- Tests for random.go ---
 

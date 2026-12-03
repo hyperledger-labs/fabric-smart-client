@@ -9,6 +9,7 @@ package transaction
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
@@ -188,18 +189,25 @@ func (w *WrappedTransaction) wrap(raw []byte) ([]byte, error) {
 	return json.Marshal(&SerializedTransaction{Type: w.TransactionType, Raw: raw, Key: ChannelKeyOf(w.Transaction)})
 }
 
+// channelKeyOfTimeout bounds how long ChannelKeyOf waits for the key of a channel
+// whose block 0 has not been read yet.
+const channelKeyOfTimeout = 10 * time.Second
+
 // ChannelKeyOf returns the ChannelKey of the channel tx is bound to, or nil if tx
-// exposes none or its key cannot be read. Serialization does not fail for a missing
-// key: the bytes are also stored and hashed locally, and a receiver treats bytes
-// without a key as coming from a node that does not send one.
+// exposes none or its key cannot be read within channelKeyOfTimeout. Serialization
+// does not fail for a missing key: the bytes are also stored and hashed locally, and
+// a receiver treats bytes without a key as coming from a node that does not send one.
 func ChannelKeyOf(tx driver.Transaction) *driver.ChannelKey {
 	keyed, ok := tx.(interface {
-		ChannelKey() (*driver.ChannelKey, error)
+		ChannelKey(ctx context.Context) (*driver.ChannelKey, error)
 	})
 	if !ok {
 		return nil
 	}
-	key, err := keyed.ChannelKey()
+	// Serialization takes no context, so the read gets a bound of its own.
+	ctx, cancel := context.WithTimeout(context.Background(), channelKeyOfTimeout)
+	defer cancel()
+	key, err := keyed.ChannelKey(ctx)
 	if err != nil {
 		logger.Warnf("tx [%s]: serializing without a channel key: %v", tx.ID(), err)
 		return nil

@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
@@ -54,9 +56,9 @@ func (c *Channel) ConfigSequence() (uint64, error) {
 
 // ChannelKey returns the key that identifies this channel to other nodes: the
 // platform, the channel name and the header hash of block 0. It reads block 0 from
-// the ledger on the first call.
-func (c *Channel) ChannelKey() (*driver.ChannelKey, error) {
-	return c.ch.ChannelKey()
+// the ledger under ctx on the first call.
+func (c *Channel) ChannelKey(ctx context.Context) (*driver.ChannelKey, error) {
+	return c.ch.ChannelKey(ctx)
 }
 
 // ACLProvider returns the ACLProvider of the channel

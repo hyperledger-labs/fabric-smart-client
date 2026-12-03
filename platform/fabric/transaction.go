@@ -230,15 +230,15 @@ func (t *Transaction) Channel() string {
 // ChannelKey returns the key of the channel the transaction is bound to, the key
 // its bytes carry for another node. It returns nil, and no error, for a driver
 // transaction that has no channel key, and an error while the key of its channel
-// cannot be read.
-func (t *Transaction) ChannelKey() (*driver.ChannelKey, error) {
+// cannot be read under ctx.
+func (t *Transaction) ChannelKey(ctx context.Context) (*driver.ChannelKey, error) {
 	keyed, ok := t.tx.(interface {
-		ChannelKey() (*driver.ChannelKey, error)
+		ChannelKey(ctx context.Context) (*driver.ChannelKey, error)
 	})
 	if !ok {
 		return nil, nil
 	}
-	return keyed.ChannelKey()
+	return keyed.ChannelKey(ctx)
 }
 
 func (t *Transaction) Function() string {

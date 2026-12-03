@@ -1118,7 +1118,7 @@ type keyedTx struct {
 	err error
 }
 
-func (k *keyedTx) ChannelKey() (*driver.ChannelKey, error) { return nil, k.err }
+func (k *keyedTx) ChannelKey(context.Context) (*driver.ChannelKey, error) { return nil, k.err }
 
 // A transaction is not sent to another node while the key of its channel cannot
 // be read: its bytes would lack the key, and the receiver would build it on its

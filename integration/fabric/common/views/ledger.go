@@ -50,13 +50,14 @@ func (v *LedgerView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed getting channel [%s:%s]", v.Network, v.Channel)
 	}
+	ctx := viewCtx.Context()
 	l := ch.Ledger()
 	res := &LedgerResult{}
 
-	if res.BlockNumber, err = l.GetBlockNumberByTxID(v.TxID); err != nil {
+	if res.BlockNumber, err = l.GetBlockNumberByTxID(ctx, v.TxID); err != nil {
 		return nil, errors.WithMessagef(err, "failed getting the block number of [%s]", v.TxID)
 	}
-	pt, err := l.GetTransactionByID(v.TxID)
+	pt, err := l.GetTransactionByID(ctx, v.TxID)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed getting transaction [%s]", v.TxID)
 	}
@@ -64,13 +65,13 @@ func (v *LedgerView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Errorf("asked for transaction [%s], got [%s]", v.TxID, pt.TxID())
 	}
 	res.ValidationCode = pt.ValidationCode()
-	info, err := l.GetLedgerInfo()
+	info, err := l.GetLedgerInfo(ctx)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed getting ledger info")
 	}
 	res.LedgerHeight = info.Height
 
-	block, err := l.GetBlockByNumber(res.BlockNumber)
+	block, err := l.GetBlockByNumber(ctx, res.BlockNumber)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed getting block [%d]", res.BlockNumber)
 	}
@@ -85,7 +86,7 @@ func (v *LedgerView) Call(viewCtx view.Context) (any, error) {
 		}
 	}
 
-	if _, err := l.GetTransactionByID(v.UnknownTxID); err != nil {
+	if _, err := l.GetTransactionByID(ctx, v.UnknownTxID); err != nil {
 		res.UnknownTxErr = err.Error()
 	}
 	return res, nil

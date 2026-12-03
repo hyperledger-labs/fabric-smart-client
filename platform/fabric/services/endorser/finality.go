@@ -38,7 +38,7 @@ type finalityView struct {
 
 func (f *finalityView) Call(viewCtx view.Context) (any, error) {
 	if f.key != nil {
-		network, err := routeKey(viewCtx, f.key)
+		network, err := routeKey(viewCtx.Context(), viewCtx, f.key)
 		if err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -17,9 +18,9 @@ type Channel struct {
 	chaincodeManagerReturnsOnCall map[int]struct {
 		result1 driver.ChaincodeManager
 	}
-	ChannelKeyStub        func() (*driver.ChannelKey, error)
+	ChannelKeyStub        func(context.Context) (*driver.ChannelKey, error)
 	channelKeyMutex       sync.RWMutex
-	channelKeyArgsForCall []struct{}
+	channelKeyArgsForCall []ChannelChannelKeyArgs
 	channelKeyReturns     struct {
 		result1 *driver.ChannelKey
 		result2 error
@@ -141,6 +142,11 @@ type Channel struct {
 	invocationsMutex sync.RWMutex
 }
 
+// ChannelChannelKeyArgs holds the arguments of one call to ChannelKey.
+type ChannelChannelKeyArgs struct {
+	Arg1 context.Context
+}
+
 func (fake *Channel) ChaincodeManager() driver.ChaincodeManager {
 	fake.chaincodeManagerMutex.Lock()
 	ret, specificReturn := fake.chaincodeManagerReturnsOnCall[len(fake.chaincodeManagerArgsForCall)]
@@ -193,16 +199,16 @@ func (fake *Channel) ChaincodeManagerReturnsOnCall(i int, result1 driver.Chainco
 	}{result1}
 }
 
-func (fake *Channel) ChannelKey() (*driver.ChannelKey, error) {
+func (fake *Channel) ChannelKey(arg1 context.Context) (*driver.ChannelKey, error) {
 	fake.channelKeyMutex.Lock()
 	ret, specificReturn := fake.channelKeyReturnsOnCall[len(fake.channelKeyArgsForCall)]
-	fake.channelKeyArgsForCall = append(fake.channelKeyArgsForCall, struct{}{})
+	fake.channelKeyArgsForCall = append(fake.channelKeyArgsForCall, ChannelChannelKeyArgs{arg1})
 	stub := fake.ChannelKeyStub
 	fakeReturns := fake.channelKeyReturns
-	fake.recordInvocation("ChannelKey", []interface{}{})
+	fake.recordInvocation("ChannelKey", []interface{}{arg1})
 	fake.channelKeyMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -216,10 +222,25 @@ func (fake *Channel) ChannelKeyCallCount() int {
 	return len(fake.channelKeyArgsForCall)
 }
 
-func (fake *Channel) ChannelKeyCalls(stub func() (*driver.ChannelKey, error)) {
+func (fake *Channel) ChannelKeyCalls(stub func(context.Context) (*driver.ChannelKey, error)) {
 	fake.channelKeyMutex.Lock()
 	defer fake.channelKeyMutex.Unlock()
 	fake.ChannelKeyStub = stub
+}
+
+func (fake *Channel) ChannelKeyArgsForCall(i int) context.Context {
+	fake.channelKeyMutex.RLock()
+	defer fake.channelKeyMutex.RUnlock()
+	argsForCall := fake.channelKeyArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Channel) ChannelKeyArgs() []ChannelChannelKeyArgs {
+	fake.channelKeyMutex.RLock()
+	defer fake.channelKeyMutex.RUnlock()
+	args := make([]ChannelChannelKeyArgs, len(fake.channelKeyArgsForCall))
+	copy(args, fake.channelKeyArgsForCall)
+	return args
 }
 
 func (fake *Channel) ChannelKeyReturns(result1 *driver.ChannelKey, result2 error) {

@@ -57,7 +57,7 @@ func (t *Builder) receivedTransactionFromBytes(ctx context.Context, sender strin
 	if t.sp == nil {
 		return nil, errors.New("service provider must be set")
 	}
-	network, key, err := routeReceived(t.sp, sender, bytes)
+	network, key, err := routeReceived(ctx, t.sp, sender, bytes)
 	if err != nil {
 		return nil, err
 	}

@@ -668,7 +668,7 @@ func (d *Delivery) GetStartPosition(ctx context.Context) *ab.SeekPosition {
 
 	if len(lastTxID) != 0 && !strings.HasPrefix(lastTxID, committer.ConfigTXPrefix) {
 		// Retrieve block from Fabric
-		blockNumber, err := d.Ledger.GetBlockNumberByTxID(lastTxID)
+		blockNumber, err := d.Ledger.GetBlockNumberByTxID(ctx, lastTxID)
 		if err != nil {
 			d.levelf(logger.Warnf)("failed getting block number for transaction [%s], restart from genesis: error: %v", lastTxID, err)
 			return StartGenesis
