@@ -14,19 +14,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-// ReadMessageWithTimeout returns the payload of the next message on session, waiting at most d.
-// An error reply from the remote end is returned as RejectionError's error. It does not
-// observe a context; ReadMessageWithContext does, and a view should use it so that it ends
-// when its caller cancels.
-func ReadMessageWithTimeout(session Session, d time.Duration) ([]byte, error) {
-	return ReadMessageWithContext(context.Background(), session, d)
-}
-
-// ReadMessageWithContext is ReadMessageWithTimeout that also fails with ctx's error as soon
-// as ctx ends. A view passes its view context, so that a caller that cancels the view, or
-// whose deadline expires, ends a view waiting for a reply at once; the view then closes its
-// sessions, which ends the responder on the other node, instead of both waiting for d.
-func ReadMessageWithContext(ctx context.Context, session Session, d time.Duration) ([]byte, error) {
+// ReadMessage returns the payload of the next message on session, waiting at most d, and fails
+// with ctx's error as soon as ctx ends. An error reply from the remote end is returned as
+// RejectionError's error. A view passes its view context, so that a caller that cancels the
+// view, or whose deadline expires, ends a view waiting for a reply at once; the view then closes
+// its sessions, which ends the responder on the other node, instead of both waiting for d.
+func ReadMessage(ctx context.Context, session Session, d time.Duration) ([]byte, error) {
 	timeout := time.NewTimer(d)
 	defer timeout.Stop()
 

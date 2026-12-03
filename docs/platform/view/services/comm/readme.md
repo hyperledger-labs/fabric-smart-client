@@ -306,7 +306,7 @@ path:
   one a responder sends with `SendError`, wraps nothing; a responder view's
   refusal matches only that refusal (see
   [Refusals with a reason](#refusals-with-a-reason)). The receive helpers in
-  that package (`ReadMessageWithTimeout`, `ReadFirstMessage`,
+  that package (`ReadMessage`, `ReadFirstMessage`,
   `ReadFirstMessageOrPanic` and the JSON session's `Receive`) return these
   errors. The reason is what the remote node claims: a responder can send the
   same text with `SendError`, so treat it as a hint for retrying or reporting,
