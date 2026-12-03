@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/hyperledger/fabric-lib-go/bccsp/factory"
+	"github.com/hyperledger/fabric-lib-go/bccsp/utils"
 	m "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"github.com/stretchr/testify/require"
 
@@ -85,6 +86,77 @@ func TestMLDSACAWithECDSALeaf(t *testing.T) {
 	id, err := mspInst.DeserializeIdentity(serializedIdentity(t, testMLDSAMSP, pki.leafPEM))
 	require.NoError(t, err)
 	require.NoError(t, mspInst.Validate(id))
+}
+
+// TestECDSACAWithMLDSALeafSanitization pins the call site the reviewer
+// flagged: a certificate carrying an ML-DSA leaf key, issued by an
+// ECDSA CA, is itself ECDSA-signed (the CA signs it with its own key),
+// so isECDSASignedCert (cert.go) keys off the certificate's own
+// signature algorithm, never off the leaf key's algorithm. sanitizeCert
+// (mspimpl.go) must therefore still fix a high-S signature on such a
+// leaf; if the guard there is narrowed to also require
+// cert.PublicKeyAlgorithm != x509.MLDSA, this test fails.
+func TestECDSACAWithMLDSALeafSanitization(t *testing.T) {
+	t.Parallel()
+
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	caTemplate := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "ca", Organization: []string{testMLDSAMSP}},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature | x509.KeyUsageCRLSign,
+		SubjectKeyId:          []byte{1, 2, 3, 4},
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, caKey.Public(), caKey)
+	require.NoError(t, err)
+	caCert, err := x509.ParseCertificate(caDER)
+	require.NoError(t, err)
+	issuer := &testIssuer{cert: caCert, key: caKey}
+
+	mspInst, err := newBccspMsp(MSPv3_0, factory.GetDefault())
+	require.NoError(t, err)
+	conf := &m.FabricMSPConfig{
+		Name:      testMLDSAMSP,
+		RootCerts: [][]byte{pemCert(caDER)},
+		Admins:    [][]byte{newTestLeaf(t, issuer, newTestKey(t, testAlgECDSA), "admin")},
+	}
+	require.NoError(t, mspInst.Setup(toMSPConfig(t, conf)))
+
+	// Generate ML-DSA leaves signed by the ECDSA CA until one carries a
+	// high-S signature; ECDSA signing uses a random per-signature
+	// nonce, so this is expected to take only a couple of iterations.
+	// Bounded so a change in the signing code can't hang the test.
+	const maxAttempts = 64
+	var leafCert *x509.Certificate
+	for i := 0; i < maxAttempts && leafCert == nil; i++ {
+		block, _ := pem.Decode(newTestLeaf(t, issuer, newTestKey(t, testAlgMLDSA), "leaf"))
+		candidate, err := x509.ParseCertificate(block.Bytes)
+		require.NoError(t, err)
+		require.True(t, isECDSASignedCert(candidate))
+
+		_, s, err := utils.UnmarshalECDSASignature(candidate.Signature)
+		require.NoError(t, err)
+		lowS, err := utils.IsLowS(&caKey.PublicKey, s)
+		require.NoError(t, err)
+		if !lowS {
+			leafCert = candidate
+		}
+	}
+	require.NotNil(t, leafCert, "did not produce a high-S signature in %d attempts", maxAttempts)
+
+	sanitized, err := mspInst.(*bccspmsp).sanitizeCert(leafCert)
+	require.NoError(t, err)
+	require.NotEqual(t, leafCert.Signature, sanitized.Signature)
+
+	_, s, err := utils.UnmarshalECDSASignature(sanitized.Signature)
+	require.NoError(t, err)
+	lowS, err := utils.IsLowS(&caKey.PublicKey, s)
+	require.NoError(t, err)
+	require.True(t, lowS)
 }
 
 // TestMLDSARejectedPreV3 covers a pre-v3 MSP whose leaf identity is
