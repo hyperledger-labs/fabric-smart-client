@@ -3,9 +3,13 @@
 ## Supported versions
 
 The Fabric Smart Client is developed on `main` and shipped as tagged releases
-(see [Versioning](README.md#versioning)). There are no maintenance branches:
-fixes land on `main` and go out in the next release. Only the **latest release**
-receives security fixes, so please confirm a report against it before filing.
+(see [Versioning](README.md#versioning)). The **latest two minor releases** are
+supported. A security fix lands on `main` first and is backported to the release
+branch of each supported minor, so it ships in the next minor and in a patch
+release of each supported minor; see
+[How FSC is released](docs/dev/releasing.md#how-fsc-is-released). When a new
+minor ships, the oldest leaves support. Please confirm a report against the
+latest patch release of a supported minor before filing.
 
 ## Reporting a vulnerability
 
@@ -35,8 +39,8 @@ Please include as much of the following as you have:
 | Assessment — accepted, rejected, or needs more detail | in the private channel, after acknowledgement     |
 | Fix, release, and public advisory                     | coordinated with you before anything is published |
 
-Confirmed vulnerabilities are fixed on `main`, released in a tagged version, and
-published as a
+Confirmed vulnerabilities are fixed on `main`, backported to the supported
+minors, released in tagged versions, and published as a
 [GitHub Security Advisory](https://github.com/hyperledger-labs/fabric-smart-client/security/advisories),
 with a CVE where one applies. We credit reporters in the advisory unless you ask
 us not to, and nothing about the report is made public before the fix is
