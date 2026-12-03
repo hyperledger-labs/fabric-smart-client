@@ -751,7 +751,7 @@ func newIdemixChannel(t *testing.T, channelID string) (*Service, *idemix.Provide
 
 	sigService := sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t))
 
-	provider, err := idemix.NewProviderWithAnyPolicy(mspConf, kvss, sigService)
+	provider, err := idemix.NewProviderWithKVS(mspConf, kvss, sigService)
 	require.NoError(t, err)
 	return s, provider
 }
@@ -768,7 +768,7 @@ func TestService_IdemixIsValidRequiresCredential(t *testing.T) { //nolint:parall
 	require.True(t, isIdemix)
 
 	// A pseudonym of the provider's credential is valid and verifies.
-	x, _, err := provider.Identity(nil)
+	x, _, err := provider.Identity()
 	require.NoError(t, err)
 	signer, err := provider.DeserializeSigner(x)
 	require.NoError(t, err)
@@ -812,7 +812,7 @@ func TestService_CheckACL_IdemixSignedProposal(t *testing.T) { //nolint:parallel
 	const channelID = "idemix-test"
 	s, provider := newIdemixChannel(t, channelID)
 
-	identityBytes, _, err := provider.Identity(nil)
+	identityBytes, _, err := provider.Identity()
 	require.NoError(t, err)
 
 	signer, err := provider.DeserializeSigner(identityBytes)

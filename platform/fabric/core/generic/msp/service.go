@@ -283,7 +283,7 @@ func (s *service) GetIdentityInfoByIdentity(mspType string, id view.Identity) *f
 	// scan all msps in the worst case
 	for _, r := range s.msps {
 		if r.Type == mspType {
-			lid, _, err := r.GetIdentity(nil)
+			lid, _, err := r.GetIdentity()
 			if err != nil {
 				continue
 			}
@@ -306,20 +306,20 @@ func (s *service) GetIdentityByID(id string) (view.Identity, error) {
 	// Check indices first
 	r, ok := s.mspsByName[id]
 	if ok {
-		identity, _, err := r.GetIdentity(nil)
+		identity, _, err := r.GetIdentity()
 		return identity, err
 	}
 
 	r, ok = s.mspsByEnrollmentID[id]
 	if ok {
-		identity, _, err := r.GetIdentity(nil)
+		identity, _, err := r.GetIdentity()
 		return identity, err
 	}
 
 	// Scan
 	for _, r := range s.msps {
 		if r.Name == id || r.EnrollmentID == id {
-			identity, _, err := r.GetIdentity(nil)
+			identity, _, err := r.GetIdentity()
 			return identity, err
 		}
 	}
@@ -339,13 +339,13 @@ func (s *service) RegisterIdemixMSP(id, path, mspID string) error {
 	if err != nil {
 		return errors.Wrapf(err, "failed reading idemix msp configuration from [%s]", path)
 	}
-	provider, err := idemix.NewProviderWithAnyPolicy(conf, s.KVS, s.signerService)
+	provider, err := idemix.NewProviderWithKVS(conf, s.KVS, s.signerService)
 	if err != nil {
 		return errors.Wrapf(err, "failed instantiating idemix msp provider from [%s]", path)
 	}
 
 	s.deserializerManager.AddDeserializer(provider)
-	if err := s.AddMSP(id, IdemixMSP, provider.EnrollmentID(), idemix.NewIdentityCache(provider.Identity, s.cacheSize, nil, nil).Identity); err != nil {
+	if err := s.AddMSP(id, IdemixMSP, provider.EnrollmentID(), idemix.NewIdentityCache(provider.Identity, s.cacheSize, nil).Identity); err != nil {
 		return errors.Wrapf(err, "failed adding idemix msp [%s] to [%s]", id, path)
 	}
 	logger.Debugf("added IdemixMSP msp for id %s with cache of size %d", id+"@"+provider.EnrollmentID(), s.cacheSize)
@@ -394,7 +394,7 @@ func (s *service) Refresh() error {
 
 func (s *service) AddMSP(name, mspType, enrollmentID string, identityGetter fdriver.GetIdentityFunc) error {
 	if mspType == BccspMSP && s.binderService != nil {
-		id, _, err := identityGetter(nil)
+		id, _, err := identityGetter()
 		if err != nil {
 			return errors.Wrapf(err, "cannot get identity for [%s,%s,%s][%s]", name, mspType, enrollmentID, err)
 		}
@@ -410,7 +410,7 @@ func (s *service) AddMSP(name, mspType, enrollmentID string, identityGetter fdri
 		GetIdentity:  identityGetter,
 	}
 	if mspType == BccspMSP {
-		id, _, err := identityGetter(nil)
+		id, _, err := identityGetter()
 		if err != nil {
 			return errors.Wrapf(err, "cannot get identity for [%s,%s,%s][%s]", name, mspType, enrollmentID, err)
 		}

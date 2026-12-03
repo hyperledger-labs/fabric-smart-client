@@ -143,17 +143,11 @@ func TestIdentityInfo(t *testing.T) {
 	mockFNS.LocalMembershipReturns(mockLM)
 	lm := &LocalMembership{network: mockFNS}
 
-	// Identity options
-	opts, err := CompileIdentityOptions(WithIdemixEIDExtension(), WithAuditInfo([]byte("audit")))
-	require.NoError(t, err)
-	require.True(t, opts.IdemixEIDExtension)
-	require.Equal(t, []byte("audit"), opts.AuditInfo)
-
 	// GetIdentityInfoByLabel
 	mockIInfo := &driver.IdentityInfo{
 		ID:           "id1",
 		EnrollmentID: "eid1",
-		GetIdentity: func(_ *driver.IdentityOptions) (view.Identity, []byte, error) {
+		GetIdentity: func() (view.Identity, []byte, error) {
 			return view.Identity("ident"), []byte("audit"), nil
 		},
 	}
@@ -164,7 +158,7 @@ func TestIdentityInfo(t *testing.T) {
 	require.Equal(t, "id1", iInfo.ID)
 	require.Equal(t, "eid1", iInfo.EnrollmentID)
 
-	id, audit, err := iInfo.GetIdentity(WithIdemixEIDExtension())
+	id, audit, err := iInfo.GetIdentity()
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("ident"), id)
 	require.Equal(t, []byte("audit"), audit)
@@ -177,8 +171,8 @@ func TestIdentityInfo(t *testing.T) {
 	mockIInfo2 := &driver.IdentityInfo{
 		ID:           "id2",
 		EnrollmentID: "eid2",
-		GetIdentity: func(opts *driver.IdentityOptions) (view.Identity, []byte, error) {
-			return view.Identity("ident"), opts.AuditInfo, nil
+		GetIdentity: func() (view.Identity, []byte, error) {
+			return view.Identity("ident"), []byte("audit2"), nil
 		},
 	}
 	mockLM.GetIdentityInfoByIdentityReturns(mockIInfo2)
@@ -186,7 +180,7 @@ func TestIdentityInfo(t *testing.T) {
 	require.NotNil(t, iInfo2)
 	require.Equal(t, "id2", iInfo2.ID)
 
-	id2, audit2, err := iInfo2.GetIdentity(WithAuditInfo([]byte("audit2")))
+	id2, audit2, err := iInfo2.GetIdentity()
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("ident"), id2)
 	require.Equal(t, []byte("audit2"), audit2)

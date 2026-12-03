@@ -7,8 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package idemix_test
 
 import (
-	"encoding/json"
-	"strings"
 	"testing"
 
 	bccsp "github.com/IBM/idemix/bccsp/types"
@@ -22,7 +20,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/idemix"
 	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp"
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
@@ -38,15 +35,7 @@ func TestProvider(t *testing.T) { //nolint:paralleltest // idemix key import rac
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
 
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	p, err = idemix.NewProviderWithSigType(config, kvss, sigService, bccsp.Standard)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	p, err = idemix.NewProviderWithSigType(config, kvss, sigService, bccsp.EidNymRhNym)
+	p, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 }
@@ -72,68 +61,6 @@ func newKVS(t *testing.T) driver.KeyValueStore {
 	return s
 }
 
-func TestIdentityWithEidRhNymPolicy(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
-	require.NoError(t, err)
-
-	sigService := sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t))
-
-	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
-	require.NoError(t, err)
-
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err := p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.NotNil(t, audit)
-	info, err := p.Info(id, audit)
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(info, "MSP.Idemix: [alice]"))
-	require.True(t, strings.HasSuffix(info, "[idemix][idemixorg.example.com][ADMIN]"))
-
-	auditInfo, err := p.DeserializeAuditInfo(audit)
-	require.NoError(t, err)
-	require.NoError(t, auditInfo.Match(id))
-
-	signer, err := p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err := p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err := signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-
-	p, err = idemix.NewProviderWithAnyPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err = p.Identity(&fdriver.IdentityOptions{EIDExtension: true})
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.NotNil(t, audit)
-	info, err = p.Info(id, audit)
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(info, "MSP.Idemix: [alice]"))
-	require.True(t, strings.HasSuffix(info, "[idemix][idemixorg.example.com][ADMIN]"))
-
-	auditInfo, err = p.DeserializeAuditInfo(audit)
-	require.NoError(t, err)
-	require.NoError(t, auditInfo.Match(id))
-
-	signer, err = p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err = p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err = signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-}
-
 func TestIdentityStandard(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -143,11 +70,11 @@ func TestIdentityStandard(t *testing.T) { //nolint:paralleltest // idemix key im
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
 
-	p, err := idemix.NewProviderWithSigType(config, kvss, sigService, bccsp.Standard)
+	p, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
-	id, audit, err := p.Identity(nil)
+	id, audit, err := p.Identity()
 	require.NoError(t, err)
 	require.NotNil(t, id)
 	require.Nil(t, audit)
@@ -160,62 +87,6 @@ func TestIdentityStandard(t *testing.T) { //nolint:paralleltest // idemix key im
 	sigma, err := signer.Sign([]byte("hello world!!!"))
 	require.NoError(t, err)
 	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-
-	p, err = idemix.NewProviderWithAnyPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err = p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.Nil(t, audit)
-
-	signer, err = p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err = p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err = signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-}
-
-func TestAuditWithEidRhNymPolicy(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
-	require.NoError(t, err)
-	sigService := sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t))
-
-	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
-	require.NoError(t, err)
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	config, err = fabricmsp.GetLocalMspConfigWithType("./testdata/idemix2", nil, "idemix", "idemix")
-	require.NoError(t, err)
-	p2, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-	require.NotNil(t, p2)
-
-	id, audit, err := p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.NotNil(t, audit)
-	id2, audit2, err := p2.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id2)
-	require.NotNil(t, audit2)
-
-	auditInfo, err := p.DeserializeAuditInfo(audit)
-	require.NoError(t, err)
-	require.NoError(t, auditInfo.Match(id))
-	require.Error(t, auditInfo.Match(id2))
-
-	auditInfo, err = p2.DeserializeAuditInfo(audit)
-	require.NoError(t, err)
-	require.NoError(t, auditInfo.FromBytes(audit2))
-	require.NoError(t, auditInfo.Match(id2))
-	require.Error(t, auditInfo.Match(id))
 }
 
 func TestProvider_DeserializeSigner(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
@@ -226,20 +97,20 @@ func TestProvider_DeserializeSigner(t *testing.T) { //nolint:paralleltest // ide
 
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/sameissuer/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
+	p, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
 	config, err = fabricmsp.GetLocalMspConfigWithType("./testdata/sameissuer/idemix2", nil, "idemix", "idemix")
 	require.NoError(t, err)
-	p2, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
+	p2, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 	require.NotNil(t, p2)
 
-	id, _, err := p.Identity(nil)
+	id, _, err := p.Identity()
 	require.NoError(t, err)
 
-	id2, _, err := p2.Identity(nil)
+	id2, _, err := p2.Identity()
 	require.NoError(t, err)
 
 	// This must work
@@ -271,132 +142,6 @@ func TestProvider_DeserializeSigner(t *testing.T) { //nolint:paralleltest // ide
 	require.NoError(t, verifier.Verify(msg, sigma))
 }
 
-func TestIdentityFromFabricCA(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
-	require.NoError(t, err)
-	sigService := sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t))
-
-	config, err := idemix.GetLocalMspConfigWithType("./testdata/charlie.ExtraId2", "charlie.ExtraId2")
-	require.NoError(t, err)
-
-	p, err := idemix.NewProviderWithSigTypeAncCurve(config, kvss, sigService, bccsp.Standard, math.BN254)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err := p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.Nil(t, audit)
-
-	signer, err := p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err := p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err := signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-
-	p, err = idemix.NewProviderWithSigTypeAncCurve(config, kvss, sigService, bccsp.Standard, math.BN254)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err = p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.Nil(t, audit)
-
-	signer, err = p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err = p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err = signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-
-	p, err = idemix.NewProviderWithSigTypeAncCurve(config, kvss, sigService, idemix.Any, math.BN254)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err = p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.Nil(t, audit)
-
-	signer, err = p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err = p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err = signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-}
-
-func TestIdentityFromFabricCAWithEidRhNymPolicy(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
-	require.NoError(t, err)
-	sigService := sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t))
-
-	config, err := idemix.GetLocalMspConfigWithType("./testdata/charlie.ExtraId2", "charlie.ExtraId2")
-	require.NoError(t, err)
-
-	p, err := idemix.NewProviderWithSigTypeAncCurve(config, kvss, sigService, bccsp.EidNymRhNym, math.BN254)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	// get an identity with its own audit info from the provider
-	// id is in its serialized form
-	id, audit, err := p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.NotNil(t, audit)
-	info, err := p.Info(id, audit)
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(info, "MSP.Idemix: [charlie.ExtraId2]"))
-	require.True(t, strings.HasSuffix(info, "[charlie.ExtraId2][][MEMBER]"))
-
-	auditInfo, err := p.DeserializeAuditInfo(audit)
-	require.NoError(t, err)
-	require.NoError(t, auditInfo.Match(id))
-
-	signer, err := p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err := p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err := signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-
-	p, err = idemix.NewProviderWithAnyPolicyAndCurve(config, kvss, sigService, math.BN254)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-
-	id, audit, err = p.Identity(&fdriver.IdentityOptions{EIDExtension: true})
-	require.NoError(t, err)
-	require.NotNil(t, id)
-	require.NotNil(t, audit)
-	info, err = p.Info(id, audit)
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(info, "MSP.Idemix: [charlie.ExtraId2]"))
-	require.True(t, strings.HasSuffix(info, "[charlie.ExtraId2][][MEMBER]"))
-
-	auditInfo, err = p.DeserializeAuditInfo(audit)
-	require.NoError(t, err)
-	require.NoError(t, auditInfo.Match(id))
-
-	signer, err = p.DeserializeSigner(id)
-	require.NoError(t, err)
-	verifier, err = p.DeserializeVerifier(id)
-	require.NoError(t, err)
-
-	sigma, err = signer.Sign([]byte("hello world!!!"))
-	require.NoError(t, err)
-	require.NoError(t, verifier.Verify([]byte("hello world!!!"), sigma))
-}
-
 func TestProvider_IdentityManagerMethods(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -406,19 +151,14 @@ func TestProvider_IdentityManagerMethods(t *testing.T) { //nolint:paralleltest /
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
 
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
+	p, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
-	require.False(t, p.IsRemote())
 	require.NotEmpty(t, p.String())
 
-	id, _, err := p.Identity(nil)
+	id, _, err := p.Identity()
 	require.NoError(t, err)
-
-	sigID, err := p.DeserializeSigningIdentity(id)
-	require.NoError(t, err)
-	require.NotNil(t, sigID)
 
 	_, err = p.DeserializeVerifier(id)
 	require.NoError(t, err)
@@ -435,10 +175,10 @@ func TestProvider_DeserializeRefusesOtherMSPID(t *testing.T) { //nolint:parallel
 	require.NoError(t, err)
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
-	p, err := idemix.NewProviderWithAnyPolicy(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
+	p, err := idemix.NewProviderWithKVS(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
 	require.NoError(t, err)
 
-	id, _, err := p.Identity(nil)
+	id, _, err := p.Identity()
 	require.NoError(t, err)
 	_, err = p.DeserializeVerifier(id)
 	require.NoError(t, err)
@@ -472,9 +212,9 @@ func TestProvider_RejectsOtherRevocationKey(t *testing.T) { //nolint:paralleltes
 	config.Config, err = proto.MarshalV1(conf)
 	require.NoError(t, err)
 
-	p, err := idemix.NewProviderWithAnyPolicy(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
+	p, err := idemix.NewProviderWithKVS(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
 	require.NoError(t, err)
-	id, _, err := p.Identity(nil)
+	id, _, err := p.Identity()
 	require.NoError(t, err)
 	_, err = p.DeserializeVerifier(id)
 	require.ErrorContains(t, err, "revocation epoch public key: epochPKSig invalid")
@@ -490,18 +230,11 @@ func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key 
 	otherConfig, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix2", nil, "idemix", "idemix")
 	require.NoError(t, err)
 
-	t.Run("unsupported curve", func(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-		_, err := idemix.NewProviderWithAnyPolicyAndCurve(validConfig, kvss, sigService, math.CurveID(3))
-		require.ErrorContains(t, err, "unsupported curve ID")
-		_, err = idemix.NewProviderWithSigTypeAncCurve(validConfig, kvss, sigService, bccsp.Standard, math.CurveID(3))
-		require.ErrorContains(t, err, "unsupported curve ID")
-	})
-
-	t.Run("Any verifies best effort and signs standard", func(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-		p, err := idemix.NewProviderWithAnyPolicy(validConfig, kvss, sigService)
+	t.Run("verifies and signs standard", func(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
+		p, err := idemix.NewProviderWithKVS(validConfig, kvss, sigService)
 		require.NoError(t, err)
-		require.Equal(t, bccsp.BestEffort, p.VerType)
-		_, audit, err := p.Identity(nil)
+		require.Equal(t, bccsp.ExpectStandard, p.VerType)
+		_, audit, err := p.Identity()
 		require.NoError(t, err)
 		require.Nil(t, audit, "standard signatures carry no audit info")
 	})
@@ -525,7 +258,6 @@ func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key 
 	tests := []struct {
 		name    string
 		conf    *msp.MSPConfig
-		sigType bccsp.SignatureType
 		wantErr string
 	}{
 		{
@@ -575,17 +307,10 @@ func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key 
 			}),
 			wantErr: "credential is not cryptographically valid",
 		},
-		{
-			name:    "unknown signature type",
-			conf:    validConfig,
-			sigType: bccsp.SignatureType(99),
-			wantErr: "unknown verification type [99]",
-		},
 	}
 	for _, tc := range tests { //nolint:paralleltest // idemix key import races inside fabric-amcl
 		t.Run(tc.name, func(t *testing.T) {
-			// The zero sigType is bccsp.Standard.
-			p, err := idemix.NewProvider(tc.conf, sigService, tc.sigType, cryptoProvider)
+			p, err := idemix.NewProvider(tc.conf, sigService, cryptoProvider)
 			require.ErrorContains(t, err, tc.wantErr)
 			require.Nil(t, p)
 		})
@@ -610,50 +335,26 @@ func TestProvider_Remote(t *testing.T) { //nolint:paralleltest // idemix key imp
 	raw, err := proto.MarshalV1(remoteConf)
 	require.NoError(t, err)
 
-	pRemote, err := idemix.NewProvider(&msp.MSPConfig{Config: raw}, sigService, bccsp.Standard, cryptoProvider)
+	pRemote, err := idemix.NewProvider(&msp.MSPConfig{Config: raw}, sigService, cryptoProvider)
 	require.NoError(t, err)
-	require.True(t, pRemote.IsRemote())
 
-	_, _, err = pRemote.Identity(nil)
+	_, _, err = pRemote.Identity()
 	require.ErrorContains(t, err, "failed deriving nym")
 }
 
-func TestProvider_Identity_AuditInfoAndMockSigner(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
+func TestProvider_Identity_MockSigner(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	kvss, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
-	sigService := sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t))
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
-
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
-	require.NoError(t, err)
-
-	// Identity with invalid audit info
-	_, _, err = p.Identity(&fdriver.IdentityOptions{AuditInfo: []byte("garbage")})
-	require.ErrorContains(t, err, "failed deserializing audit info")
-
-	// Identity with valid audit info re-use
-	id1, audit1, err := p.Identity(nil)
-	require.NoError(t, err)
-	require.NotNil(t, id1)
-	require.NotNil(t, audit1)
-
-	id2, audit2, err := p.Identity(&fdriver.IdentityOptions{AuditInfo: audit1, EIDExtension: true})
-	require.NoError(t, err)
-	require.NotNil(t, id2)
-	require.NotNil(t, audit2)
-
-	ai1, err := p.DeserializeAuditInfo(audit1)
-	require.NoError(t, err)
-	require.NoError(t, ai1.Match(id2))
 
 	// Mock SignerService registration failure
 	mockSigService := &mock.SignerService{}
 	mockSigService.RegisterSignerReturns(errors.New("mock register failure"))
-	pWithMock, err := idemix.NewProviderWithSigType(config, kvss, mockSigService, bccsp.Standard)
+	pWithMock, err := idemix.NewProviderWithKVS(config, kvss, mockSigService)
 	require.NoError(t, err)
 
-	_, _, err = pWithMock.Identity(nil)
+	_, _, err = pWithMock.Identity()
 	require.ErrorContains(t, err, "mock register failure")
 }
 
@@ -664,17 +365,13 @@ func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // ide
 	config, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
 
-	p, err := idemix.NewProviderWithEidRhNymPolicy(config, kvss, sigService)
+	p, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 
-	validID, _, err := p.Identity(nil)
+	validID, _, err := p.Identity()
 	require.NoError(t, err)
 
 	for _, tc := range malformedIdentities(t, validID) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-		t.Run("DeserializeSigningIdentity rejects "+tc.name, func(t *testing.T) {
-			_, err := p.DeserializeSigningIdentity(tc.raw)
-			require.ErrorContains(t, err, tc.wantErr)
-		})
 		t.Run("DeserializeVerifier rejects "+tc.name, func(t *testing.T) {
 			_, err := p.DeserializeVerifier(tc.raw)
 			require.ErrorContains(t, err, tc.wantErr)
@@ -685,16 +382,7 @@ func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // ide
 	_, err = p.Info([]byte("garbage"), nil)
 	require.ErrorContains(t, err, "failed to unmarshal to msp.SerializedIdentity{}")
 
-	_, err = p.Info(validID, []byte("garbage"))
-	var syntaxErr *json.SyntaxError
-	require.ErrorAs(t, err, &syntaxErr)
-
-	_, auditDiff, err := p.Identity(nil)
-	require.NoError(t, err)
-	_, err = p.Info(validID, auditDiff)
-	require.ErrorContains(t, err, "eid nym does not match")
-
-	// DeserializeSigningIdentity with missing nym key in KVS
+	// DeserializeSigner with missing nym key in KVS
 	kvssSame1, err := kvs.New(newKVS(t), "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
 
@@ -707,17 +395,15 @@ func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // ide
 	sameConfig, err := fabricmsp.GetLocalMspConfigWithType("./testdata/sameissuer/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
 
-	pSame1, err := idemix.NewProviderWithAnyPolicy(sameConfig, kvssSame1, sigService)
+	pSame1, err := idemix.NewProviderWithKVS(sameConfig, kvssSame1, sigService)
 	require.NoError(t, err)
-	pSame2, err := idemix.NewProviderWithAnyPolicy(sameConfig, kvssSame2, sigService)
+	pSame2, err := idemix.NewProviderWithKVS(sameConfig, kvssSame2, sigService)
 	require.NoError(t, err)
 
-	idFrom2, _, err := pSame2.Identity(nil)
+	idFrom2, _, err := pSame2.Identity()
 	require.NoError(t, err)
 
 	// pSame2's identity has nym key stored in kvssSame2, not in kvssSame1 (pSame1's KVS)
-	_, err = pSame1.DeserializeSigningIdentity(idFrom2)
-	require.ErrorContains(t, err, "cannot find nym secret key")
 	_, err = pSame1.DeserializeSigner(idFrom2)
 	require.ErrorContains(t, err, "cannot find nym secret key")
 }

@@ -31,40 +31,16 @@ func CheckRole(bitmask int, role Role) bool {
 	return (bitmask & role.getValue()) == role.getValue()
 }
 
-// GetRoleMaskFromIdemixRoles Receive a list of roles to combine in a single bitmask
-func GetRoleMaskFromIdemixRoles(roles []Role) int {
-	mask := 0
-	for _, role := range roles {
-		mask |= role.getValue()
-	}
-	return mask
-}
-
-// GetRoleMaskFromIdemixRole return a bitmask for one role
-func GetRoleMaskFromIdemixRole(role Role) int {
-	return GetRoleMaskFromIdemixRoles([]Role{role})
-}
-
 // GetIdemixRoleFromMSPRole gets a MSP Role type and returns the integer value
 func GetIdemixRoleFromMSPRole(role *m.MSPRole) int {
-	return GetIdemixRoleFromMSPRoleType(role.GetRole())
-}
-
-// GetIdemixRoleFromMSPRoleType gets a MSP role type and returns the integer value
-func GetIdemixRoleFromMSPRoleType(rtype m.MSPRole_MSPRoleType) int {
-	return GetIdemixRoleFromMSPRoleValue(int(rtype))
-}
-
-// GetIdemixRoleFromMSPRoleValue Receives a MSP role value and returns the idemix equivalent
-func GetIdemixRoleFromMSPRoleValue(role int) int {
-	switch role {
-	case int(m.MSPRole_ADMIN):
+	switch role.GetRole() {
+	case m.MSPRole_ADMIN:
 		return ADMIN.getValue()
-	case int(m.MSPRole_CLIENT):
+	case m.MSPRole_CLIENT:
 		return CLIENT.getValue()
-	case int(m.MSPRole_MEMBER):
+	case m.MSPRole_MEMBER:
 		return MEMBER.getValue()
-	case int(m.MSPRole_PEER):
+	case m.MSPRole_PEER:
 		return PEER.getValue()
 	default:
 		return MEMBER.getValue()

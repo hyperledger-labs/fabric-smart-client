@@ -8,14 +8,12 @@ package idemix
 
 import (
 	"bytes"
-	"time"
 
 	bccsp "github.com/IBM/idemix/bccsp/types"
 	m "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp"
 )
 
@@ -53,33 +51,8 @@ func NewMSPIdentityWithVerType(idemix *Idemix, nymPublicKey bccsp.Key, role *m.M
 	return id, nil
 }
 
-func (*MSPIdentity) Anonymous() bool {
-	return true
-}
-
-func (*MSPIdentity) ExpiresAt() time.Time {
-	// Idemix MSP currently does not use expiration dates or revocation,
-	// so we return the zero time to indicate this.
-	return time.Time{}
-}
-
-func (id *MSPIdentity) GetIdentifier() *msp.IdentityIdentifier {
-	return id.ID
-}
-
 func (id *MSPIdentity) GetMSPIdentifier() string {
 	return id.Idemix.Name
-}
-
-func (id *MSPIdentity) GetOrganizationalUnits() []*msp.OUIdentifier {
-	// we use the (serialized) public key of this MSP as the CertifiersIdentifier
-	certifiersIdentifier, err := id.Idemix.IssuerPublicKey.Bytes()
-	if err != nil {
-		logger.Errorf("Failed to marshal ipk in GetOrganizationalUnits: %s", err.Error())
-		return nil
-	}
-
-	return []*msp.OUIdentifier{{CertifiersIdentifier: certifiersIdentifier, OrganizationalUnitIdentifier: id.OU.OrganizationalUnitIdentifier}}
 }
 
 func (id *MSPIdentity) Validate() error {
@@ -100,10 +73,6 @@ func (id *MSPIdentity) Verify(msg, sig []byte) error {
 		},
 	)
 	return err
-}
-
-func (*MSPIdentity) SatisfiesPrincipal(_ *m.MSPPrincipal) error {
-	return errors.New("not supported")
 }
 
 func (id *MSPIdentity) Serialize() ([]byte, error) {
@@ -147,13 +116,6 @@ func (id *MSPIdentity) Serialize() ([]byte, error) {
 
 func (id *MSPIdentity) verifyProof() error {
 	// Verify signature
-	var metadata *bccsp.IdemixSignerMetadata
-	if len(id.Idemix.NymEID) != 0 {
-		metadata = &bccsp.IdemixSignerMetadata{
-			EidNym: id.Idemix.NymEID,
-			RhNym:  id.Idemix.RhNym,
-		}
-	}
 
 	valid, err := id.Idemix.Csp.Verify(
 		id.Idemix.IssuerPublicKey,
@@ -172,7 +134,6 @@ func (id *MSPIdentity) verifyProof() error {
 			EidIndex:         EIDIndex,
 			Epoch:            id.Idemix.Epoch,
 			VerificationType: id.VerificationType,
-			Metadata:         metadata,
 		},
 	)
 	if err == nil && !valid {
@@ -206,8 +167,4 @@ func (id *MSPSigningIdentity) Sign(msg []byte) ([]byte, error) {
 		return nil, err
 	}
 	return sig, nil
-}
-
-func (id *MSPSigningIdentity) GetPublicVersion() driver.VerifyingIdentity {
-	return id.MSPIdentity
 }

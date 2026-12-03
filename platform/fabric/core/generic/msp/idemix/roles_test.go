@@ -25,21 +25,12 @@ func TestRoleGetValue(t *testing.T) {
 func TestCheckRole(t *testing.T) {
 	t.Parallel()
 
-	mask := GetRoleMaskFromIdemixRoles([]Role{ADMIN, PEER})
+	mask := int(ADMIN | PEER)
 
 	require.True(t, CheckRole(mask, ADMIN))
 	require.True(t, CheckRole(mask, PEER))
 	require.False(t, CheckRole(mask, MEMBER))
 	require.False(t, CheckRole(mask, CLIENT))
-}
-
-func TestGetRoleMaskFromIdemixRole(t *testing.T) {
-	t.Parallel()
-
-	require.Equal(t, 1, GetRoleMaskFromIdemixRole(MEMBER))
-	require.Equal(t, 2, GetRoleMaskFromIdemixRole(ADMIN))
-	require.Equal(t, 4, GetRoleMaskFromIdemixRole(CLIENT))
-	require.Equal(t, 8, GetRoleMaskFromIdemixRole(PEER))
 }
 
 func TestGetIdemixRoleFromMSPRole(t *testing.T) {
@@ -49,22 +40,13 @@ func TestGetIdemixRoleFromMSPRole(t *testing.T) {
 	require.Equal(t, ADMIN.getValue(), GetIdemixRoleFromMSPRole(role))
 }
 
-func TestGetIdemixRoleFromMSPRoleType(t *testing.T) {
+func TestGetIdemixRoleFromMSPRoleAll(t *testing.T) {
 	t.Parallel()
 
-	require.Equal(t, ADMIN.getValue(), GetIdemixRoleFromMSPRoleType(m.MSPRole_ADMIN))
-	require.Equal(t, CLIENT.getValue(), GetIdemixRoleFromMSPRoleType(m.MSPRole_CLIENT))
-	require.Equal(t, MEMBER.getValue(), GetIdemixRoleFromMSPRoleType(m.MSPRole_MEMBER))
-	require.Equal(t, PEER.getValue(), GetIdemixRoleFromMSPRoleType(m.MSPRole_PEER))
-}
-
-func TestGetIdemixRoleFromMSPRoleValue(t *testing.T) {
-	t.Parallel()
-
-	require.Equal(t, ADMIN.getValue(), GetIdemixRoleFromMSPRoleValue(int(m.MSPRole_ADMIN)))
-	require.Equal(t, CLIENT.getValue(), GetIdemixRoleFromMSPRoleValue(int(m.MSPRole_CLIENT)))
-	require.Equal(t, MEMBER.getValue(), GetIdemixRoleFromMSPRoleValue(int(m.MSPRole_MEMBER)))
-	require.Equal(t, PEER.getValue(), GetIdemixRoleFromMSPRoleValue(int(m.MSPRole_PEER)))
-	// Test default case
-	require.Equal(t, MEMBER.getValue(), GetIdemixRoleFromMSPRoleValue(999))
+	require.Equal(t, ADMIN.getValue(), GetIdemixRoleFromMSPRole(&m.MSPRole{Role: m.MSPRole_ADMIN}))
+	require.Equal(t, CLIENT.getValue(), GetIdemixRoleFromMSPRole(&m.MSPRole{Role: m.MSPRole_CLIENT}))
+	require.Equal(t, MEMBER.getValue(), GetIdemixRoleFromMSPRole(&m.MSPRole{Role: m.MSPRole_MEMBER}))
+	require.Equal(t, PEER.getValue(), GetIdemixRoleFromMSPRole(&m.MSPRole{Role: m.MSPRole_PEER}))
+	// default case
+	require.Equal(t, MEMBER.getValue(), GetIdemixRoleFromMSPRole(&m.MSPRole{Role: 999}))
 }
