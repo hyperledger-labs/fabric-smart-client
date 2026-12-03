@@ -270,7 +270,7 @@ alice's agreement to sell an asset she no longer owns. The run ends with
 On Chaguar, the target needs Docker and the Chaguar tools and images:
 
 ```bash
-make install-fabricx-tools pull-images-fabricx pull-images-database FAB_BINS=/absolute/path/to/fabric/bin
+make install-chaguar-tools pull-images-chaguar pull-images-database FAB_BINS=/absolute/path/to/fabric/bin
 make examples-assettransfer-fabricx FAB_BINS=/absolute/path/to/fabric/bin
 ```
 

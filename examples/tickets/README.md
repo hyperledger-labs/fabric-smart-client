@@ -23,7 +23,7 @@ Chaguar tools and images with `FAB_BINS` set. The
 the repository:
 
 ```bash
-make install-tools install-fabricx-tools pull-images-fabricx
+make install-tools install-chaguar-tools pull-images-chaguar
 export FAB_BINS=/path/to/fabric/bin
 make run-examples-tickets
 ```

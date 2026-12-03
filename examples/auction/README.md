@@ -271,7 +271,7 @@ The suite needs Docker, Go, and the Chaguar tools and images. From the
 repository root, install them once, passing an absolute `FAB_BINS`:
 
 ```bash
-make install-fabricx-tools pull-images-fabricx pull-images-database FAB_BINS=/absolute/path/to/fabric/bin
+make install-chaguar-tools pull-images-chaguar pull-images-database FAB_BINS=/absolute/path/to/fabric/bin
 ```
 
 Then run the suite:

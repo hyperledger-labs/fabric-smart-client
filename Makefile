@@ -9,8 +9,8 @@
 FABRIC_VERSION ?= 3.1.4
 FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
-FABRIC_X_TOOLS_VERSION ?= v1.0.4
-FABRIC_X_COMMITTER_VERSION ?= 1.0.8
+CHAGUAR_TOOLS_VERSION ?= v1.0.4
+CHAGUAR_COMMITTER_VERSION ?= 1.0.8
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
@@ -36,11 +36,11 @@ GOLANGCI_LINT_VERSION ?= v2.14.0
 # need to install fabric binaries outside of fsc tree for now (due to chaincode packaging issues)
 FABRIC_BINARY_BASE ?= $(PWD)/../fabric
 FAB_BINS ?= $(FABRIC_BINARY_BASE)/bin
-# The fabric-x tools ship a configtxgen and a cryptogen of their own. Installing
+# The Chaguar tools ship a configtxgen and a cryptogen of their own. Installing
 # them into $(FAB_BINS) would overwrite fabric's, so they get their own
 # subdirectory there and both toolchains can be installed at once. Keep in sync
 # with fxconfig.BinSubdir.
-FABRIC_X_BINS ?= $(FAB_BINS)/fabric-x
+CHAGUAR_BINS ?= $(FAB_BINS)/chaguar
 
 # Run `make help` to find the supported targets
 .DEFAULT_GOAL := help
@@ -77,10 +77,10 @@ install-fabric-bins: ## Install fabric binaries in $(FABRIC_BINARY_BASE)
 	  exit 1; \
 	}
 
-.PHONY: install-fabricx-tools
+.PHONY: install-chaguar-tools
 # The Chaguar tools module still declares the path github.com/hyperledger/fabric-x.
-install-fabricx-tools: ## Install the fabric-x tools in $(FABRIC_X_BINS)
-	@env GOBIN=$(FABRIC_X_BINS) go install $(addprefix github.com/hyperledger/fabric-x/tools/,$(addsuffix @$(FABRIC_X_TOOLS_VERSION),fxconfig configtxgen cryptogen))
+install-chaguar-tools: ## Install the Chaguar tools in $(CHAGUAR_BINS)
+	@env GOBIN=$(CHAGUAR_BINS) go install $(addprefix github.com/hyperledger/fabric-x/tools/,$(addsuffix @$(CHAGUAR_TOOLS_VERSION),fxconfig configtxgen cryptogen))
 
 .PHONY: install-softhsm
 install-softhsm: ## Install softhsm
@@ -120,8 +120,8 @@ generate-mocks: ## Delete all counterfeiter mock folders and regenerate them wit
 .PHONY: pull-images-fabric fabric-baseos fabric-ccenv
 pull-images-fabric: fabric-baseos fabric-ccenv ## Pull fabric images
 
-.PHONY: pull-images-fabricx fabric-x-committer-test-node
-pull-images-fabricx: fabric-x-committer-test-node ## Pull fabric-x images
+.PHONY: pull-images-chaguar chaguar-committer-test-node
+pull-images-chaguar: chaguar-committer-test-node ## Pull Chaguar images
 
 .PHONY: pull-images-monitoring explorer-db explorer prometheus grafana jaeger
 pull-images-monitoring: explorer-db explorer prometheus grafana jaeger ## Pull images for monitoring
@@ -140,8 +140,8 @@ fabric-ccenv:
 	docker pull ghcr.io/hyperledger/fabric-ccenv:$(FABRIC_TWO_DIGIT_VERSION)
 	docker tag ghcr.io/hyperledger/fabric-ccenv:$(FABRIC_TWO_DIGIT_VERSION) hyperledger/fabric-ccenv:latest
 
-fabric-x-committer-test-node:
-	docker pull ghcr.io/chaguar/committer-test-node:$(FABRIC_X_COMMITTER_VERSION)
+chaguar-committer-test-node:
+	docker pull ghcr.io/chaguar/committer-test-node:$(CHAGUAR_COMMITTER_VERSION)
 
 explorer-db:
 	docker pull ghcr.io/hyperledger-labs/explorer-db:$(EXPLORER_VERSION)
@@ -373,20 +373,20 @@ INTEGRATION_DIR_fabricx-faultrecovery-committer-failover = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-rotation = fabricx/faultrecovery
 # Relative to ./integration, where the rule changes directory first.
 INTEGRATION_DIR_examples-auction = ../examples/auction
-EXAMPLE_NETWORK_examples-auction = fabricx
+EXAMPLE_NETWORK_examples-auction = chaguar
 INTEGRATION_DIR_examples-tickets = ../examples/tickets
-EXAMPLE_NETWORK_examples-tickets = fabricx
+EXAMPLE_NETWORK_examples-tickets = chaguar
 INTEGRATION_DIR_examples-tlog = ../examples/tlog
-EXAMPLE_NETWORK_examples-tlog = fabricx
+EXAMPLE_NETWORK_examples-tlog = chaguar
 INTEGRATION_DIR_examples-evmiou = ../examples/evmiou
 EXAMPLE_NETWORK_examples-evmiou = evm
 INTEGRATION_DIR_examples-trading = ../examples/trading
-EXAMPLE_NETWORK_examples-trading = fabricx
+EXAMPLE_NETWORK_examples-trading = chaguar
 INTEGRATION_DIR_examples-chat = ../examples/chat
 INTEGRATION_DIR_examples-assettransfer = ../examples/assettransfer
 EXAMPLE_NETWORK_examples-assettransfer = fabric
 INTEGRATION_DIR_examples-assettransfer-fabricx = ../examples/assettransfer
-EXAMPLE_NETWORK_examples-assettransfer-fabricx = fabricx
+EXAMPLE_NETWORK_examples-assettransfer-fabricx = chaguar
 INTEGRATION_DIR_examples-signedpingpong = ../examples/signedpingpong
 
 # Per-target ginkgo flags. A suite split into several targets selects each
@@ -445,7 +445,7 @@ EXAMPLES = $(patsubst examples-%,%,$(filter examples-%,$(INTEGRATION_TARGETS)))
 $(addprefix examples-,$(EXAMPLES)): examples-%: integration-tests-examples-%
 
 # EXAMPLE_NETWORK_<target> names the network an example's suite runs on, so CI
-# knows what to install for it: fabric for Fabric, fabricx for Chaguar, evm
+# knows what to install for it: fabric for Fabric, chaguar for Chaguar, evm
 # for a Besu dev node, and nothing for a demo without a ledger.
 # `make print-example-network-<target>` prints it.
 .PHONY: print-example-network-%

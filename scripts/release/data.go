@@ -167,8 +167,8 @@ var (
 	tested = []struct{ key, pin, heading string }{
 		{"go", "", "Go"},
 		{"fabric", "FABRIC_VERSION", "Hyperledger Fabric"},
-		{"fabric_x_committer", "FABRIC_X_COMMITTER_VERSION", "Chaguar committer"},
-		{"fabric_x_tools", "FABRIC_X_TOOLS_VERSION", "Chaguar tools"},
+		{"fabric_x_committer", "CHAGUAR_COMMITTER_VERSION", "Chaguar committer"},
+		{"fabric_x_tools", "CHAGUAR_TOOLS_VERSION", "Chaguar tools"},
 		{"postgres", "POSTGRES_VERSION", "PostgreSQL"},
 	}
 )

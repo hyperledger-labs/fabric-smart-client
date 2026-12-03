@@ -212,8 +212,8 @@ func golden(t *testing.T, name string, got []byte) {
 const (
 	testGoMod    = "module github.com/hyperledger-labs/fabric-smart-client\n\ngo 1.27.3\n"
 	testMakefile = `FABRIC_VERSION ?= 3.1.4
-FABRIC_X_TOOLS_VERSION ?= v1.0.3
-FABRIC_X_COMMITTER_VERSION ?= 1.0.7
+CHAGUAR_TOOLS_VERSION ?= v1.0.3
+CHAGUAR_COMMITTER_VERSION ?= 1.0.7
 POSTGRES_VERSION ?= 16.2-alpine
 JAEGER_VERSION ?= 2.12.0
 GOLANGCI_LINT_VERSION ?= v2.14.0
