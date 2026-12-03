@@ -350,11 +350,11 @@ func TestDiscovery_NewDiscovery(t *testing.T) {
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 
-		_, err := d.GetEndorsers()
+		_, err := d.GetEndorsers(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, 1, fix.DiscoveryClient.SendCallCount())
 
-		_, err = d.GetEndorsers()
+		_, err = d.GetEndorsers(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, 1, fix.DiscoveryClient.SendCallCount())
 	})
@@ -371,17 +371,17 @@ func TestDiscovery_NewDiscovery(t *testing.T) {
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 
-		_, err := d.GetEndorsers()
+		_, err := d.GetEndorsers(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, 1, fix.DiscoveryClient.SendCallCount())
 
-		_, err = d.GetEndorsers()
+		_, err = d.GetEndorsers(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, 1, fix.DiscoveryClient.SendCallCount())
 
 		time.Sleep(50 * time.Millisecond)
 
-		_, err = d.GetEndorsers()
+		_, err = d.GetEndorsers(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, 2, fix.DiscoveryClient.SendCallCount())
 	})
@@ -397,7 +397,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		d.WithFilterByMSPIDs("Org1MSP")
 
-		peers, err := d.Call()
+		peers, err := d.Call(t.Context())
 		require.NoError(t, err)
 		require.Len(t, peers, 1)
 		require.Equal(t, "peer1.org1.example.com:7051", peers[0].Endpoint)
@@ -415,7 +415,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		d.WithImplicitCollections("Org1MSP")
 
-		peers, err := d.Call()
+		peers, err := d.Call(t.Context())
 		require.NoError(t, err)
 		require.Len(t, peers, 1)
 	})
@@ -428,7 +428,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 		d.WithForQuery()
 		d.WithFilterByMSPIDs("Org1MSP")
 
-		peers, err := d.Call()
+		peers, err := d.Call(t.Context())
 		require.NoError(t, err)
 		require.Len(t, peers, 1)
 	})
@@ -441,7 +441,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 		d.WithForQuery()
 		d.WithImplicitCollections("Org1MSP")
 
-		peers, err := d.Call()
+		peers, err := d.Call(t.Context())
 		require.NoError(t, err)
 		require.Len(t, peers, 1)
 	})
@@ -451,7 +451,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 		fix := setupDiscoveryTest(t)
 		fix.DiscoveryClient.SendReturns(nil, errors.New("send-error"))
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.Call()
+		_, err := d.Call(t.Context())
 		require.ErrorContains(t, err, "failed to get discovery response")
 	})
 
@@ -460,7 +460,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 		fix := setupDiscoveryTest(t)
 		fix.ChannelResponse.EndorsersReturns(nil, errors.New("endorsers-error"))
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.Call()
+		_, err := d.Call(t.Context())
 		require.ErrorContains(t, err, "failed getting endorsers")
 	})
 }
@@ -494,7 +494,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerWithVersion}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		version, err := d.ChaincodeVersion()
+		version, err := d.ChaincodeVersion(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, "1.0", version)
 	})
@@ -504,7 +504,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		fix := setupDiscoveryTest(t)
 		fix.DiscoveryClient.SendReturns(nil, errors.New("send-error"))
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.Error(t, err)
 	})
 
@@ -513,7 +513,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		fix := setupDiscoveryTest(t)
 		fix.ChannelResponse.EndorsersReturns(nil, errors.New("endorsers-error"))
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.Error(t, err)
 	})
 
@@ -522,7 +522,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		fix := setupDiscoveryTest(t)
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no endorsers found")
 	})
 
@@ -536,7 +536,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNoStateInfo}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no state info message found")
 	})
 
@@ -556,7 +556,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNilStateInfo}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no state info found")
 	})
 
@@ -578,7 +578,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNilProperties}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no properties found")
 	})
 
@@ -602,7 +602,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNoCC}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no chaincode info found")
 	})
 
@@ -631,7 +631,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerMismatchCC}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
-		_, err := d.ChaincodeVersion()
+		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "not found")
 	})
 }
@@ -655,7 +655,7 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 			},
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peer1}, nil)
-		avail, err := fix.Chaincode.IsAvailable()
+		avail, err := fix.Chaincode.IsAvailable(t.Context())
 		require.NoError(t, err)
 		require.True(t, avail)
 	})
@@ -664,7 +664,7 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
 		fix.ChannelResponse.EndorsersReturns(nil, errors.New("discovery-failed"))
-		avail, err := fix.Chaincode.IsAvailable()
+		avail, err := fix.Chaincode.IsAvailable(t.Context())
 		require.Error(t, err)
 		require.False(t, avail)
 	})
@@ -693,7 +693,7 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 			},
 		}
 		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerWithVersion}, nil)
-		version, err := fix.Chaincode.Version()
+		version, err := fix.Chaincode.Version(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, "2.0", version)
 	})
@@ -939,6 +939,81 @@ func TestInvoke_RetryWaitHonorsContext(t *testing.T) {
 			require.ErrorContains(t, err, "stopped retrying chaincode invocation")
 			require.ErrorContains(t, err, "no invoker specified", "the last attempt's error is kept")
 			require.Less(t, time.Since(start), 10*time.Second)
+		})
+	}
+}
+
+// TestInvoke_DiscoveryFollowsTheInvocationContext checks that discovery, which an
+// invocation without explicit endorsers runs first, is sent under the context set
+// with WithContext, bounded by the channel's discovery timeout.
+func TestInvoke_DiscoveryFollowsTheInvocationContext(t *testing.T) {
+	t.Parallel()
+
+	type key struct{}
+	calls := map[string]func(*chaincode.Invoke) error{
+		"Endorse": func(inv *chaincode.Invoke) error { _, err := inv.Endorse(); return err },
+		"Query":   func(inv *chaincode.Invoke) error { _, err := inv.Query(); return err },
+		"Submit":  func(inv *chaincode.Invoke) error { _, _, err := inv.Submit(); return err },
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fix := setupInvokeTest(t)
+			dc := &mock.DiscoveryClient{}
+			dc.SendReturns(nil, errors.New("discovery unavailable"))
+			pc, err := fix.Services.NewPeerClient(fscGrpc.ConnectionConfig{})
+			require.NoError(t, err)
+			pc.(*mock.PeerClient).DiscoveryClientReturns(dc, nil)
+
+			inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
+			inv.WithSignerIdentity(view.Identity("user1"))
+			inv.WithContext(context.WithValue(t.Context(), key{}, "invocation"))
+
+			require.ErrorContains(t, call(inv), "discovery unavailable")
+			require.Equal(t, 1, dc.SendCallCount())
+			ctx, _, _ := dc.SendArgsForCall(0)
+			require.Equal(t, "invocation", ctx.Value(key{}))
+			_, ok := ctx.Deadline()
+			require.True(t, ok, "the discovery timeout bounds the query")
+		})
+	}
+}
+
+// TestDiscovery_FollowsTheCallersContext checks that a direct discovery call, and
+// the chaincode methods built on it, send the discovery query under the caller's
+// context, bounded by the channel's discovery timeout.
+func TestDiscovery_FollowsTheCallersContext(t *testing.T) {
+	t.Parallel()
+
+	type key struct{}
+	calls := map[string]func(context.Context, *chaincode.Chaincode) error{
+		"Call": func(ctx context.Context, c *chaincode.Chaincode) error {
+			_, err := c.NewDiscover().Call(ctx)
+			return err
+		},
+		"IsAvailable": func(ctx context.Context, c *chaincode.Chaincode) error {
+			_, err := c.IsAvailable(ctx)
+			return err
+		},
+		"Version": func(ctx context.Context, c *chaincode.Chaincode) error {
+			_, err := c.Version(ctx)
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fix := setupDiscoveryTest(t)
+			fix.DiscoveryClient.SendReturns(nil, errors.New("discovery unavailable"))
+
+			err := call(context.WithValue(t.Context(), key{}, "caller"), fix.Chaincode)
+
+			require.ErrorContains(t, err, "discovery unavailable")
+			require.Equal(t, 1, fix.DiscoveryClient.SendCallCount())
+			ctx, _, _ := fix.DiscoveryClient.SendArgsForCall(0)
+			require.Equal(t, "caller", ctx.Value(key{}))
+			_, ok := ctx.Deadline()
+			require.True(t, ok, "the discovery timeout bounds the query")
 		})
 	}
 }

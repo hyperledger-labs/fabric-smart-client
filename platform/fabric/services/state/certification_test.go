@@ -494,7 +494,7 @@ func TestCertificationViewCall(t *testing.T) {
 
 type testDiscover struct{ peers []fdriver.DiscoveredPeer }
 
-func (d *testDiscover) Call() ([]fdriver.DiscoveredPeer, error)                { return d.peers, nil }
+func (d *testDiscover) Call(context.Context) ([]fdriver.DiscoveredPeer, error) { return d.peers, nil }
 func (d *testDiscover) WithFilterByMSPIDs(...string) fdriver.ChaincodeDiscover { return d }
 func (d *testDiscover) WithImplicitCollections(...string) fdriver.ChaincodeDiscover {
 	return d

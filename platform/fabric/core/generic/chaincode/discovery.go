@@ -53,15 +53,18 @@ func NewDiscovery(chaincode *Chaincode) *Discovery {
 	}
 }
 
-func (d *Discovery) Call() ([]driver.DiscoveredPeer, error) {
+// Call returns the discovered peers, or the endorsers unless WithForQuery was set. A query
+// sent to the discovery peer ends when ctx does, or when the channel's discovery timeout
+// expires, whichever is first; a cached response is returned without a query.
+func (d *Discovery) Call(ctx context.Context) ([]driver.DiscoveredPeer, error) {
 	if d.QueryForPeers {
-		return d.GetPeers()
+		return d.GetPeers(ctx)
 	}
-	return d.GetEndorsers()
+	return d.GetEndorsers(ctx)
 }
 
-func (d *Discovery) GetEndorsers() ([]driver.DiscoveredPeer, error) {
-	response, err := d.Response()
+func (d *Discovery) GetEndorsers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
+	response, err := d.Response(ctx)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to get discovery response")
 	}
@@ -94,8 +97,8 @@ func (d *Discovery) GetEndorsers() ([]driver.DiscoveredPeer, error) {
 	return d.toDiscoveredPeers(endorsers)
 }
 
-func (d *Discovery) GetPeers() ([]driver.DiscoveredPeer, error) {
-	response, err := d.Response()
+func (d *Discovery) GetPeers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
+	response, err := d.Response(ctx)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to get discovery response")
 	}
@@ -121,7 +124,7 @@ func (d *Discovery) GetPeers() ([]driver.DiscoveredPeer, error) {
 	return d.toDiscoveredPeers(peers)
 }
 
-func (d *Discovery) Response() (discovery.Response, error) {
+func (d *Discovery) Response(ctx context.Context) (discovery.Response, error) {
 	var sb strings.Builder
 	sb.WriteString(d.chaincode.NetworkID)
 	sb.WriteString(d.chaincode.ChannelID)
@@ -153,9 +156,9 @@ func (d *Discovery) Response() (discovery.Response, error) {
 	var response discovery.Response
 	var err error
 	if d.QueryForPeers {
-		response, err = d.queryPeers()
+		response, err = d.queryPeers(ctx)
 	} else {
-		response, err = d.queryEndorsers()
+		response, err = d.queryEndorsers(ctx)
 	}
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to send discovery request")
@@ -183,7 +186,7 @@ func (d *Discovery) WithImplicitCollections(mspIDs ...string) driver.ChaincodeDi
 	return d
 }
 
-func (d *Discovery) queryPeers() (discovery.Response, error) {
+func (d *Discovery) queryPeers(ctx context.Context) (discovery.Response, error) {
 	// New discovery request for:
 	// - peers and
 	// - config,
@@ -191,10 +194,10 @@ func (d *Discovery) queryPeers() (discovery.Response, error) {
 		&peer.ChaincodeCall{Name: d.chaincode.name},
 	)
 	req = req.AddConfigQuery()
-	return d.query(req)
+	return d.query(ctx, req)
 }
 
-func (d *Discovery) queryEndorsers() (discovery.Response, error) {
+func (d *Discovery) queryEndorsers(ctx context.Context) (discovery.Response, error) {
 	// New discovery request for:
 	// - endorsers and
 	// - config,
@@ -205,10 +208,10 @@ func (d *Discovery) queryEndorsers() (discovery.Response, error) {
 		return nil, errors.Wrap(err, "failed creating request")
 	}
 	req = req.AddConfigQuery()
-	return d.query(req)
+	return d.query(ctx, req)
 }
 
-func (d *Discovery) query(req *discovery.Request) (discovery.Response, error) {
+func (d *Discovery) query(ctx context.Context, req *discovery.Request) (discovery.Response, error) {
 	var peerClients []services.Client
 	defer func() {
 		for _, pCli := range peerClients {
@@ -239,7 +242,7 @@ func (d *Discovery) query(req *discovery.Request) (discovery.Response, error) {
 		ClientIdentity:    signerRaw,
 		ClientTlsCertHash: ClientTLSCertHash,
 	}
-	timeout, cancel := context.WithTimeout(context.Background(), d.chaincode.ChannelConfig.DiscoveryTimeout())
+	timeout, cancel := context.WithTimeout(ctx, d.chaincode.ChannelConfig.DiscoveryTimeout())
 	defer cancel()
 	cl, err := pc.DiscoveryClient()
 	if err != nil {
@@ -398,8 +401,8 @@ func (d *Discovery) validatePeer(mspManager driver.MSPManager, peer *discovery.P
 	return tlsRootCerts, nil
 }
 
-func (d *Discovery) ChaincodeVersion() (string, error) {
-	response, err := d.Response()
+func (d *Discovery) ChaincodeVersion(ctx context.Context) (string, error) {
+	response, err := d.Response(ctx)
 	if err != nil {
 		return "", errors.Wrapf(err, "unable to discover channel information for chaincode [%s] on channel [%s]", d.chaincode.name, d.chaincode.ChannelID)
 	}

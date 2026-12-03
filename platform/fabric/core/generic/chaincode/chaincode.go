@@ -133,8 +133,8 @@ func (c *Chaincode) NewDiscover() driver.ChaincodeDiscover {
 	return NewDiscovery(c)
 }
 
-func (c *Chaincode) IsAvailable() (bool, error) {
-	ids, err := c.NewDiscover().Call()
+func (c *Chaincode) IsAvailable(ctx context.Context) (bool, error) {
+	ids, err := c.NewDiscover().Call(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -143,6 +143,6 @@ func (c *Chaincode) IsAvailable() (bool, error) {
 
 // Version returns the version of this chaincode.
 // It uses discovery to extract this information from the endorsers
-func (c *Chaincode) Version() (string, error) {
-	return NewDiscovery(c).ChaincodeVersion()
+func (c *Chaincode) Version(ctx context.Context) (string, error) {
+	return NewDiscovery(c).ChaincodeVersion(ctx)
 }

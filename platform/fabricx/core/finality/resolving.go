@@ -21,10 +21,9 @@ import (
 //
 // A transaction the source does not yet know about must be reported as [fdriver.Unknown]
 // rather than as an error, so that callers can tell "not final yet" from "the source could
-// not be reached". An implementation is responsible for bounding its own calls: ctx is
-// passed on, but the production implementation -- the vault in
-// platform/fabricx/core/vault -- reaches a query service whose methods bound themselves
-// with their own requestTimeout and ignore ctx.
+// not be reached". An implementation ends its calls when ctx ends. The production
+// implementation, the vault in platform/fabricx/core/vault, passes ctx to the query
+// service, which also bounds each query by its own requestTimeout.
 type TxStatusResolver interface {
 	Statuses(ctx context.Context, txIDs ...driver.TxID) ([]driver.TxValidationStatus[fdriver.ValidationCode], error)
 }

@@ -48,12 +48,12 @@ func (t *Builder) NewTransaction(ctx context.Context, opts ...fabric.Transaction
 // Bytes without a key are decoded on the default network. It does not validate
 // data received from a peer; use ValidateReceived.
 func (t *Builder) NewTransactionFromBytes(bytes []byte) (*Transaction, error) {
-	return t.receivedTransactionFromBytes("", bytes)
+	return t.receivedTransactionFromBytes(context.Background(), "", bytes)
 }
 
-// receivedTransactionFromBytes is NewTransactionFromBytes for bytes received from
-// sender, which names the sender in the warning for bytes without a key.
-func (t *Builder) receivedTransactionFromBytes(sender string, bytes []byte) (*Transaction, error) {
+// receivedTransactionFromBytes is NewTransactionFromBytes under ctx for bytes
+// received from sender, which names the sender in the warning for bytes without a key.
+func (t *Builder) receivedTransactionFromBytes(ctx context.Context, sender string, bytes []byte) (*Transaction, error) {
 	if t.sp == nil {
 		return nil, errors.New("service provider must be set")
 	}
@@ -61,7 +61,7 @@ func (t *Builder) receivedTransactionFromBytes(sender string, bytes []byte) (*Tr
 	if err != nil {
 		return nil, err
 	}
-	tx, err := t.buildTransaction(context.Background(), nil, network, "", nil, bytes, false)
+	tx, err := t.buildTransaction(ctx, nil, network, "", nil, bytes, false)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []by
 	if err != nil {
 		return nil, nil, err
 	}
-	tx, err := txBuilder.receivedTransactionFromBytes(peer.String(), bytes)
+	tx, err := txBuilder.receivedTransactionFromBytes(viewCtx.Context(), peer.String(), bytes)
 	if err != nil {
 		return nil, nil, err
 	}

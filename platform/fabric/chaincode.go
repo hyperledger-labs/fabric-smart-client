@@ -75,14 +75,15 @@ func (c *Chaincode) Discover() *ChaincodeDiscover {
 	return &ChaincodeDiscover{ChaincodeDiscover: c.chaincode.NewDiscover()}
 }
 
-func (c *Chaincode) IsAvailable() (bool, error) {
-	return c.chaincode.IsAvailable()
+// IsAvailable reports whether discovery finds an endorser of this chaincode, under ctx.
+func (c *Chaincode) IsAvailable(ctx context.Context) (bool, error) {
+	return c.chaincode.IsAvailable(ctx)
 }
 
-// Version returns the version of this chaincode.
+// Version returns the version of this chaincode, found by discovery under ctx.
 // It returns an error if a failure happens during the computation.
-func (c *Chaincode) Version() (string, error) {
-	return c.chaincode.Version()
+func (c *Chaincode) Version(ctx context.Context) (string, error) {
+	return c.chaincode.Version(ctx)
 }
 
 // DiscoveredPeer contains the information of a discovered peer
@@ -102,9 +103,10 @@ type ChaincodeDiscover struct {
 	driver.ChaincodeDiscover
 }
 
-// Call invokes discovery service and returns the discovered peers
-func (i *ChaincodeDiscover) Call() ([]DiscoveredPeer, error) {
-	return i.ChaincodeDiscover.Call()
+// Call invokes the discovery service and returns the discovered peers. The query ends
+// when ctx does, or when the channel's discovery timeout expires, whichever is first.
+func (i *ChaincodeDiscover) Call(ctx context.Context) ([]DiscoveredPeer, error) {
+	return i.ChaincodeDiscover.Call(ctx)
 }
 
 func (i *ChaincodeDiscover) WithFilterByMSPIDs(mspIDs ...string) *ChaincodeDiscover {

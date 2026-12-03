@@ -2,15 +2,16 @@
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type Chaincode struct {
-	IsAvailableStub        func() (bool, error)
+	IsAvailableStub        func(context.Context) (bool, error)
 	isAvailableMutex       sync.RWMutex
-	isAvailableArgsForCall []struct{}
+	isAvailableArgsForCall []ChaincodeIsAvailableArgs
 	isAvailableReturns     struct {
 		result1 bool
 		result2 error
@@ -37,9 +38,9 @@ type Chaincode struct {
 	newInvocationReturnsOnCall map[int]struct {
 		result1 driver.ChaincodeInvocation
 	}
-	VersionStub        func() (string, error)
+	VersionStub        func(context.Context) (string, error)
 	versionMutex       sync.RWMutex
-	versionArgsForCall []struct{}
+	versionArgsForCall []ChaincodeVersionArgs
 	versionReturns     struct {
 		result1 string
 		result2 error
@@ -53,22 +54,32 @@ type Chaincode struct {
 	invocationsMutex sync.RWMutex
 }
 
+// ChaincodeIsAvailableArgs holds the arguments of one call to IsAvailable.
+type ChaincodeIsAvailableArgs struct {
+	Arg1 context.Context
+}
+
 // ChaincodeNewInvocationArgs holds the arguments of one call to NewInvocation.
 type ChaincodeNewInvocationArgs struct {
 	Arg1 string
 	Arg2 []any
 }
 
-func (fake *Chaincode) IsAvailable() (bool, error) {
+// ChaincodeVersionArgs holds the arguments of one call to Version.
+type ChaincodeVersionArgs struct {
+	Arg1 context.Context
+}
+
+func (fake *Chaincode) IsAvailable(arg1 context.Context) (bool, error) {
 	fake.isAvailableMutex.Lock()
 	ret, specificReturn := fake.isAvailableReturnsOnCall[len(fake.isAvailableArgsForCall)]
-	fake.isAvailableArgsForCall = append(fake.isAvailableArgsForCall, struct{}{})
+	fake.isAvailableArgsForCall = append(fake.isAvailableArgsForCall, ChaincodeIsAvailableArgs{arg1})
 	stub := fake.IsAvailableStub
 	fakeReturns := fake.isAvailableReturns
-	fake.recordInvocation("IsAvailable", []interface{}{})
+	fake.recordInvocation("IsAvailable", []interface{}{arg1})
 	fake.isAvailableMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -82,10 +93,25 @@ func (fake *Chaincode) IsAvailableCallCount() int {
 	return len(fake.isAvailableArgsForCall)
 }
 
-func (fake *Chaincode) IsAvailableCalls(stub func() (bool, error)) {
+func (fake *Chaincode) IsAvailableCalls(stub func(context.Context) (bool, error)) {
 	fake.isAvailableMutex.Lock()
 	defer fake.isAvailableMutex.Unlock()
 	fake.IsAvailableStub = stub
+}
+
+func (fake *Chaincode) IsAvailableArgsForCall(i int) context.Context {
+	fake.isAvailableMutex.RLock()
+	defer fake.isAvailableMutex.RUnlock()
+	argsForCall := fake.isAvailableArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Chaincode) IsAvailableArgs() []ChaincodeIsAvailableArgs {
+	fake.isAvailableMutex.RLock()
+	defer fake.isAvailableMutex.RUnlock()
+	args := make([]ChaincodeIsAvailableArgs, len(fake.isAvailableArgsForCall))
+	copy(args, fake.isAvailableArgsForCall)
+	return args
 }
 
 func (fake *Chaincode) IsAvailableReturns(result1 bool, result2 error) {
@@ -238,16 +264,16 @@ func (fake *Chaincode) NewInvocationReturnsOnCall(i int, result1 driver.Chaincod
 	}{result1}
 }
 
-func (fake *Chaincode) Version() (string, error) {
+func (fake *Chaincode) Version(arg1 context.Context) (string, error) {
 	fake.versionMutex.Lock()
 	ret, specificReturn := fake.versionReturnsOnCall[len(fake.versionArgsForCall)]
-	fake.versionArgsForCall = append(fake.versionArgsForCall, struct{}{})
+	fake.versionArgsForCall = append(fake.versionArgsForCall, ChaincodeVersionArgs{arg1})
 	stub := fake.VersionStub
 	fakeReturns := fake.versionReturns
-	fake.recordInvocation("Version", []interface{}{})
+	fake.recordInvocation("Version", []interface{}{arg1})
 	fake.versionMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -261,10 +287,25 @@ func (fake *Chaincode) VersionCallCount() int {
 	return len(fake.versionArgsForCall)
 }
 
-func (fake *Chaincode) VersionCalls(stub func() (string, error)) {
+func (fake *Chaincode) VersionCalls(stub func(context.Context) (string, error)) {
 	fake.versionMutex.Lock()
 	defer fake.versionMutex.Unlock()
 	fake.VersionStub = stub
+}
+
+func (fake *Chaincode) VersionArgsForCall(i int) context.Context {
+	fake.versionMutex.RLock()
+	defer fake.versionMutex.RUnlock()
+	argsForCall := fake.versionArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Chaincode) VersionArgs() []ChaincodeVersionArgs {
+	fake.versionMutex.RLock()
+	defer fake.versionMutex.RUnlock()
+	args := make([]ChaincodeVersionArgs, len(fake.versionArgsForCall))
+	copy(args, fake.versionArgsForCall)
+	return args
 }
 
 func (fake *Chaincode) VersionReturns(result1 string, result2 error) {
