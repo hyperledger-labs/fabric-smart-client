@@ -293,7 +293,7 @@ func (p *Provider) Info(raw, _ []byte) (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf("MSP.Idemix: [][%s][%s][%s][%s]", view.Identity(raw).UniqueID(), r.SerializedIdentity.Mspid, r.OU.OrganizationalUnitIdentifier, r.Role.Role.String()), nil
+	return fmt.Sprintf("MSP.Idemix: [%s][%s][%s][%s]", view.Identity(raw).UniqueID(), r.SerializedIdentity.Mspid, r.OU.OrganizationalUnitIdentifier, r.Role.Role.String()), nil
 }
 
 func (p *Provider) String() string {
