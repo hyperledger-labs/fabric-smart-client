@@ -35,6 +35,7 @@ import (
 	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/testpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/tlsgen"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature/signaturetest"
 )
 
 // Embedded certificates for testing
@@ -688,12 +689,11 @@ func TestNewSecureGRPCServer(t *testing.T) {
 		})
 	}
 
-	t.Run("CeilingCapsAtTLS12", func(t *testing.T) {
+	t.Run("CeilingDefaultsToTLS13", func(t *testing.T) {
 		t.Parallel()
 
 		// secureConfig above set neither MinVersion nor MaxVersion, so the listener's
-		// default ceiling is TLS 1.2, even though this client would happily negotiate
-		// higher.
+		// default ceiling is TLS 1.3.
 		conn, err := tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
 			MinVersion: tls.VersionTLS12,
@@ -702,14 +702,15 @@ func TestNewSecureGRPCServer(t *testing.T) {
 		require.NoError(t, err)
 		defer func() { _ = conn.Close() }()
 		require.NoError(t, conn.Handshake())
-		require.Equal(t, uint16(tls.VersionTLS12), conn.ConnectionState().Version)
+		require.Equal(t, uint16(tls.VersionTLS13), conn.ConnectionState().Version)
 	})
 }
 
-// TestNewGRPCServerVersionRange pins the two rules server.go applies before building a
-// listener's TLS config: MaxVersion falls back through MinVersion (not straight to the
-// package default) so an explicit floor alone cannot invert the range, and the combined
-// range is validated at startup rather than left to fail every handshake later.
+// TestNewGRPCServerVersionRange pins the rules server.go applies before building a
+// listener's TLS config: an explicit MaxVersion wins, an unconfigured one defaults
+// straight to TLS 1.3 rather than falling back through MinVersion, the combined range is
+// validated at startup rather than left to fail every handshake later, and a listener
+// serving an ML-DSA certificate refuses to start below a TLS 1.3 ceiling.
 func TestNewGRPCServerVersionRange(t *testing.T) {
 	t.Parallel()
 
@@ -733,6 +734,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		go func() { _ = srv.Start() }()
 		t.Cleanup(srv.Stop)
 
+		// MinVersion raised to the package's default ceiling must not make
+		// validateVersionRange see an inverted range.
 		conn, err := tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
 			MinVersion: tls.VersionTLS13,
@@ -759,7 +762,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		require.ErrorContains(t, err, "minVersion")
 	})
 
-	t.Run("an unconfigured range resolves to TLS 1.2 exactly", func(t *testing.T) {
+	t.Run("an unconfigured range resolves to TLS 1.2–1.3", func(t *testing.T) {
 		t.Parallel()
 		lis := createListener(t)
 		testAddress := lis.Addr().String()
@@ -777,24 +780,123 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		go func() { _ = srv.Start() }()
 		t.Cleanup(srv.Stop)
 
+		// A default client (no MinVersion/MaxVersion set) negotiates the highest
+		// version both ends support, 1.3 on both the client's side and the
+		// listener's.
+		conn, err := tls.Dial("tcp", testAddress, &tls.Config{RootCAs: certPool})
+		require.NoError(t, err)
+		defer func() { _ = conn.Close() }()
+		require.NoError(t, conn.Handshake())
+		require.Equal(t, uint16(tls.VersionTLS13), conn.ConnectionState().Version)
+	})
+
+	t.Run("a TLS 1.2-only client still connects", func(t *testing.T) {
+		t.Parallel()
+		lis := createListener(t)
+		testAddress := lis.Addr().String()
+
+		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
+			SecOpts: commongrpc.SecureOptions{
+				UseTLS:      true,
+				Certificate: []byte(selfSignedCertPEM),
+				Key:         []byte(selfSignedKeyPEM),
+			},
+		})
+		require.NoError(t, err)
+		go func() { _ = srv.Start() }()
+		t.Cleanup(srv.Stop)
+
 		conn, err := tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
-			MinVersion: tls.VersionTLS12,
-			MaxVersion: tls.VersionTLS13,
+			MaxVersion: tls.VersionTLS12,
 		})
-		require.NoError(t, err, "a client willing to negotiate up to 1.3 must still land on 1.2")
+		require.NoError(t, err)
 		defer func() { _ = conn.Close() }()
 		require.NoError(t, conn.Handshake())
 		require.Equal(t, uint16(tls.VersionTLS12), conn.ConnectionState().Version)
+	})
+
+	t.Run("an explicit maxVersion rejects a TLS-1.3-only client", func(t *testing.T) {
+		t.Parallel()
+		lis := createListener(t)
+		testAddress := lis.Addr().String()
 
 		// Prove the ceiling is enforced, not just that both sides happened to prefer
-		// 1.2: a client that will only speak 1.3 must be refused outright.
+		// 1.2: an ordinary ECDSA listener capped at 1.2 must refuse a client that will
+		// only speak 1.3.
+		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
+			SecOpts: commongrpc.SecureOptions{
+				UseTLS:      true,
+				Certificate: []byte(selfSignedCertPEM),
+				Key:         []byte(selfSignedKeyPEM),
+				MaxVersion:  tls.VersionTLS12,
+			},
+		})
+		require.NoError(t, err)
+		go func() { _ = srv.Start() }()
+		t.Cleanup(srv.Stop)
+
 		_, err = tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
 			MinVersion: tls.VersionTLS13,
 			MaxVersion: tls.VersionTLS13,
 		})
 		require.Error(t, err, "a TLS-1.3-only client must be rejected by a listener capped at 1.2")
+	})
+
+	t.Run("serves an ML-DSA certificate", func(t *testing.T) {
+		t.Parallel()
+		lis := createListener(t)
+		testAddress := lis.Addr().String()
+
+		certPEM, keyPEM := signaturetest.NewKeyPair(t, signaturetest.MLDSA65)
+		cert, err := tls.X509KeyPair(certPEM, keyPEM)
+		require.NoError(t, err)
+
+		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
+			SecOpts: commongrpc.SecureOptions{
+				UseTLS:      true,
+				Certificate: certPEM,
+				Key:         keyPEM,
+			},
+		})
+		require.NoError(t, err)
+		go func() { _ = srv.Start() }()
+		t.Cleanup(srv.Stop)
+
+		// signaturetest's self-signed certificate carries no SAN and no validity window
+		// (see signaturetest.NewKeyPair), so the client pins it by its raw bytes instead of
+		// building a chain through RootCAs the way a CA-issued deployment cert would.
+		conn, err := tls.Dial("tcp", testAddress, &tls.Config{
+			InsecureSkipVerify: true, //nolint:gosec // pinned below via VerifyConnection
+			VerifyConnection: func(cs tls.ConnectionState) error {
+				if len(cs.PeerCertificates) > 0 && bytes.Equal(cs.PeerCertificates[0].Raw, cert.Leaf.Raw) {
+					return nil
+				}
+				return errors.New("unexpected peer certificate")
+			},
+		})
+		require.NoError(t, err)
+		defer func() { _ = conn.Close() }()
+		require.NoError(t, conn.Handshake())
+		require.Equal(t, x509.MLDSA, conn.ConnectionState().PeerCertificates[0].PublicKeyAlgorithm)
+	})
+
+	t.Run("rejects an ML-DSA certificate under a TLS 1.2 ceiling", func(t *testing.T) {
+		t.Parallel()
+		lis := createListener(t)
+
+		certPEM, keyPEM := signaturetest.NewKeyPair(t, signaturetest.MLDSA65)
+
+		_, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
+			SecOpts: commongrpc.SecureOptions{
+				UseTLS:      true,
+				Certificate: certPEM,
+				Key:         keyPEM,
+				MaxVersion:  tls.VersionTLS12,
+			},
+		})
+		require.ErrorContains(t, err, "TLS 1.3")
 	})
 
 	t.Run("an explicit maxVersion still wins over minVersion", func(t *testing.T) {
@@ -857,6 +959,12 @@ func TestVerifyCertificateCallback(t *testing.T) {
 		tlsCfg := &tls.Config{
 			Certificates: []tls.Certificate{cert},
 			RootCAs:      x509.NewCertPool(),
+			// Under TLS 1.3, the server verifies the client's certificate after the
+			// client has already sent its Finished message, so Dial returns success
+			// and the rejection alert only surfaces on the connection's first use.
+			// Pin to 1.2, where the rejection is synchronous, to keep testing
+			// VerifyCertificate rather than TLS 1.3's handshake timing.
+			MaxVersion: tls.VersionTLS12,
 		}
 		tlsCfg.RootCAs.AppendCertsFromPEM(ca.CertBytes())
 
@@ -1353,9 +1461,13 @@ func TestCipherSuites(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
+			// CipherSuites only constrains TLS 1.2; a TLS 1.3 peer negotiates its own
+			// fixed set regardless (see DefaultTLSCipherSuites), so pin the version to
+			// keep this a cipher-suite test rather than a version-negotiation one.
 			tlsConfig := &tls.Config{
 				RootCAs:      certPool,
 				CipherSuites: test.clientCiphers,
+				MaxVersion:   tls.VersionTLS12,
 			}
 			_, err := tls.Dial("tcp", testAddress, tlsConfig)
 			if test.success {

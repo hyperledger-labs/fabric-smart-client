@@ -23,6 +23,8 @@ party the node opens sessions to needs a `P2P` address.
   connections instead of one that neither can secure.
 - **Security**: Supports Noise and TLS security handshakes.
 - **Identity**: Peer IDs are derived from the node's cryptographic public key.
+- **Key type**: the host needs an ECDSA `fsc.identity` key; an ML-DSA key
+  fails at startup with an error naming the websocket host instead.
 - **Logging**: libp2p's lines go through FSC logging under the logger name
   `libp2p`; see
   [libp2p log lines](../logging.md#libp2p-log-lines).
@@ -71,7 +73,9 @@ handler:
 In libp2p mode, the `PeerID` is the primary identifier.
 
 - **TLS Identity**: The transport uses the node's main identity key (configured
-  via `fsc.identity.key.file`) for the security handshake.
+  via `fsc.identity.key.file`) for the security handshake. The key must be
+  ECDSA; `GetNewHost` fails at startup for any other key type, including
+  ML-DSA.
 - **Handshake**: libp2p performs its own security handshake (Noise or TLS).
 - **Identity Binding**: The `PeerID` used by libp2p is cryptographically linked
   to the public key used during the handshake. The Comm layer uses

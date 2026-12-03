@@ -91,14 +91,20 @@ func NewGRPCServerFromListener(listener net.Listener, serverConfig ServerConfig)
 		if len(secureConfig.CipherSuites) == 0 {
 			secureConfig.CipherSuites = DefaultTLSCipherSuites
 		}
-		// The listener's default is 1.2 for BOTH bounds -- what serverCreds has always
-		// pinned -- so an unconfigured listener negotiates exactly what it does today.
-		// MaxVersion falls back through MinVersion before the package default: an explicit
-		// floor with no configured ceiling must still produce a valid (non-inverted) range.
+		// The listener's default ceiling is TLS 1.3, matching the dialled default in
+		// tlsconfig.go's SecureOptions.TLSConfig: an explicit MaxVersion wins, and an
+		// unconfigured one defaults independently of MinVersion, so a floor-only override
+		// keeps the 1.3 ceiling instead of capping itself at that floor.
 		minVersion := cmp.Or(secureConfig.MinVersion, uint16(tls.VersionTLS12))
-		maxVersion := cmp.Or(secureConfig.MaxVersion, secureConfig.MinVersion, uint16(tls.VersionTLS12))
+		maxVersion := cmp.Or(secureConfig.MaxVersion, uint16(tls.VersionTLS13))
 		if err := validateVersionRange(minVersion, maxVersion); err != nil {
 			return nil, err
+		}
+
+		// Go's crypto/tls negotiates an ML-DSA certificate only over TLS 1.3; below that
+		// ceiling every handshake using it would fail, so refuse to start instead.
+		if leafCert, _ := certs.GetCertificate(nil); leafCert.Leaf.PublicKeyAlgorithm == x509.MLDSA && maxVersion < tls.VersionTLS13 {
+			return nil, errors.New("an ML-DSA certificate needs TLS 1.3, raise maxVersion to 772")
 		}
 
 		grpcServer.tls = NewTLSConfig(&tls.Config{

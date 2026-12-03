@@ -128,7 +128,7 @@ See
 ## Identity management
 
 - An identity is a container for lower-level identity types: X509, ECDSA,
-  Idemix.
+  ML-DSA, Idemix.
 - FSC nodes can act as Fabric endorsers when given the proper key material.
 - Identity providers are registered via DI.
 - HSM key material is supported through PKCS#11 (`github.com/miekg/pkcs11`).

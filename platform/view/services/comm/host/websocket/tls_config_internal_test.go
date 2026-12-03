@@ -222,6 +222,10 @@ func TestPublicKeyID(t *testing.T) {
 	want := sha256.Sum256(raw)
 	require.Equal(t, want[:], id)
 
+	// A key type other than []byte, *ecdsa.PublicKey or *mldsa.PublicKey,
+	// such as Ed25519, is rejected: signature.NewVerifier does not support
+	// it either, so it must fail here rather than succeed and break later
+	// on the first signature.
 	pub, _, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	_, err = PKIDSynthesizer{}.PublicKeyID(pub)

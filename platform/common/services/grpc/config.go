@@ -196,10 +196,11 @@ type SecureOptions struct {
 	// grpc/server.go's NewGRPCServerFromListener).
 	MinVersion uint16
 	// MaxVersion is the highest TLS version to negotiate. Zero means tls.VersionTLS13 for
-	// a dialled connection (via [SecureOptions.TLSConfig]). For a listener,
-	// grpc/server.go's NewGRPCServerFromListener falls back first to MinVersion (so a
-	// listener with only a floor set gets that floor as its ceiling too) and only then to
-	// tls.VersionTLS12.
+	// both a dialled connection (via [SecureOptions.TLSConfig]) and a listener (via the
+	// explicit fallback in grpc/server.go's NewGRPCServerFromListener); MinVersion has no
+	// bearing on this default, so a floor set alone does not lower the ceiling. A listener
+	// whose certificate is ML-DSA refuses to start below tls.VersionTLS13: Go's crypto/tls
+	// negotiates ML-DSA only over TLS 1.3.
 	MaxVersion uint16
 	// TimeShift makes TLS handshakes time sampling shift to the past by a given duration
 	TimeShift time.Duration

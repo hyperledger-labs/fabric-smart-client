@@ -59,6 +59,11 @@ fsc:
     # Selects the key-management driver. file is the default and the only built-in driver;
     # an unknown value is rejected with an error.
     type: file
+    # cert.file and key.file hold a PEM certificate and a PEM PKCS#8 private
+    # key, either both ECDSA or both ML-DSA (FIPS 204); the key decides which
+    # scheme the node signs with, and a mismatched cert/key pair is rejected
+    # at startup. A remote peer on an FSC release that predates ML-DSA
+    # support cannot deserialize or verify an ML-DSA identity.
     cert:
       file: /path/to/cert.pem
     key:
@@ -87,14 +92,11 @@ fsc:
     # with clientRootCAs in the same three states; see fsc.web below.
     clientAuthRequired: false
     # The TLS version range to negotiate, as crypto/tls version numbers: 771 = TLS 1.2,
-    # 772 = TLS 1.3. Both are inherited from the parent tls block when absent. fsc.grpc's
-    # listener defaults to 771/771; other listeners (fsc.web, fsc.metrics) and every dialled
-    # connection default to 771/772. The values below are fsc.grpc's own default, shown for
-    # completeness -- copying maxVersion: 771 into a real config also caps fsc.web and
-    # fsc.metrics at TLS 1.2, since both inherit from this block and otherwise default to
-    # 772.
+    # 772 = TLS 1.3. Both are inherited from the parent tls block when absent, and every
+    # listener (fsc.grpc, fsc.web, fsc.metrics) and every dialled connection defaults to
+    # 771/772. The values below are that default, shown for completeness.
     minVersion: 771
-    maxVersion: 771
+    maxVersion: 772
     # How often each of those listeners re-reads its cert and key files, as a duration such
     # as 30s. The websocket P2P listener (fsc.p2p.opts.websocket.tls) does not reload and does
     # not accept this key.
