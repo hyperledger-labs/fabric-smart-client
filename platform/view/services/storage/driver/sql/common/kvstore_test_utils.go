@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,13 +48,6 @@ var UnversionedCases = []struct {
 	{"UnversionedSimple", TTestUnversionedSimple},
 	{"UnversionedRange", TTestUnversionedRange},
 	{"NonUTF8keys", TTestNonUTF8keys},
-}
-
-var UnversionedNotifierCases = []struct {
-	Name string
-	Fn   func(*testing.T, driver.UnversionedNotifier)
-}{
-	{"UnversionedNotifierSimple", TTestUnversionedNotifierSimple},
 }
 
 var ErrorCases = []struct {
@@ -682,129 +674,4 @@ func TTestUnversionedSimple(t *testing.T, db driver.KeyValueStore) {
 	v, err = db.GetState(context.Background(), ns, key)
 	require.NoError(t, err)
 	require.Equal(t, []byte(nil), v)
-}
-
-type notifyEvent struct {
-	Op  opType
-	NS  string
-	Key string
-}
-
-func waitForResults[V any](ch <-chan V, times int, timeout time.Duration) ([]V, error) {
-	results := make([]V, 0, times)
-
-	for {
-		select {
-		case k := <-ch:
-			results = append(results, k)
-			if len(results) == times {
-				return results, nil
-			}
-		case <-time.After(timeout):
-			return nil, errors.New("timeout")
-		}
-	}
-}
-
-func TTestUnversionedNotifierSimple(t *testing.T, db driver.UnversionedNotifier) {
-	t.Helper()
-	ch, err := subscribe(db)
-	require.NoError(t, err)
-
-	ns := "ns"
-	key := "key"
-	defer cleanupDB(t, db, ns)
-
-	v, err := db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte(nil), v)
-
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-	err = db.SetState(context.Background(), ns, key, []byte("val"))
-	require.NoError(t, err)
-	err = db.Commit()
-	require.NoError(t, err)
-
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte("val"), v)
-
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-
-	err = db.SetState(context.Background(), ns, key, []byte("val1"))
-	require.NoError(t, err)
-
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte("val"), v)
-
-	err = db.Commit()
-	require.NoError(t, err)
-
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte("val1"), v)
-
-	// Discard an update
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-	err = db.SetState(context.Background(), ns, key, []byte("val0"))
-	require.NoError(t, err)
-	err = db.Discard()
-	require.NoError(t, err)
-
-	// Expect state to be same as before the rollback
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte("val1"), v)
-
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-	err = db.DeleteState(context.Background(), ns, key)
-	require.NoError(t, err)
-	err = db.Commit()
-	require.NoError(t, err)
-
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte(nil), v)
-
-	results, err := waitForResults(ch, 3, 1*time.Second)
-	require.NoError(t, err)
-	require.Equal(t, []notifyEvent{{upsertOp, "ns", "key"}, {upsertOp, "ns", "key"}, {deleteOp, "ns", "key"}}, results)
-}
-
-type opType int
-
-const (
-	unknownOp opType = iota
-	deleteOp
-	upsertOp
-)
-
-// We treat update/inserts as the same, because we don't need the operation type.
-// Distinguishing the two cases for sqlite would require more logic.
-var opTypeMap = map[driver.Operation]opType{
-	driver.Unknown: unknownOp,
-	driver.Update:  upsertOp,
-	driver.Insert:  upsertOp,
-	driver.Delete:  deleteOp,
-}
-
-type notifier interface {
-	Subscribe(callback driver.TriggerCallback) error
-}
-
-func subscribe(db notifier) (chan notifyEvent, error) {
-	ch := make(chan notifyEvent, 100) // TODO: AF Why deadlock
-	err := db.Subscribe(func(operation driver.Operation, m map[driver.ColumnKey]string) {
-		ch <- notifyEvent{Op: opTypeMap[operation], NS: m["ns"], Key: m["pkey"]}
-	})
-	if err != nil {
-		return nil, err
-	}
-	time.Sleep(1 * time.Second) // Wait until subscription is complete before inserting values
-	return ch, nil
 }

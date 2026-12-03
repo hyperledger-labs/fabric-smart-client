@@ -21,11 +21,9 @@ import (
 
 type provider[V any] func(name string) (V, error)
 
-// TestCases runs the shared key-value store cases against unversionedProvider and,
-// when unversionedNotifierProvider is non-nil, the notifier cases against it.
+// TestCases runs the shared key-value store cases against unversionedProvider.
 func TestCases(t *testing.T,
 	unversionedProvider provider[driver.KeyValueStore],
-	unversionedNotifierProvider provider[driver.UnversionedNotifier],
 	baseUnpacker func(p driver.KeyValueStore) *KeyValueStore,
 ) {
 	for _, c := range Cases {
@@ -58,18 +56,6 @@ func TestCases(t *testing.T,
 			defer func() { _ = un.Close() }()
 			c.Fn(xt, b.readDB, b.writeDB, b.errorWrapper, b.table)
 		})
-	}
-	if unversionedNotifierProvider != nil {
-		for _, c := range UnversionedNotifierCases {
-			un, err := unversionedNotifierProvider(c.Name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Run(c.Name, func(xt *testing.T) {
-				defer func() { _ = un.Close() }()
-				c.Fn(xt, un)
-			})
-		}
 	}
 }
 

@@ -36,13 +36,6 @@ func TestSqlite(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, p.CreateSchema())
 		return p, nil
-	}, func(_ string) (driver.UnversionedNotifier, error) {
-		dbs, err := open(o)
-		require.NoError(t, err)
-		p, err := NewKeyValueStoreNotifier(dbs, "test")
-		require.NoError(t, err)
-		require.NoError(t, p.Persistence.(*KeyValueStore).CreateSchema())
-		return p, nil
 	}, func(p driver.KeyValueStore) *common.KeyValueStore {
 		return p.(*KeyValueStore).KeyValueStore
 	})

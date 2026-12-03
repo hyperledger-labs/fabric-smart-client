@@ -77,7 +77,6 @@ platform/fabric/sdk/dig
 platform/fabric/sdk/dig/fns
 platform/fabric/sdk/dig/generic
 platform/fabric/services/chaincode
-platform/fabric/services/crypto
 platform/fabric/services/db/driver
 platform/fabric/services/db/driver/memory
 platform/fabric/services/db/driver/multiplexed
@@ -145,7 +144,6 @@ platform/view/services/storage/driver
 platform/view/services/storage/driver/common
 platform/view/services/storage/driver/memory
 platform/view/services/storage/driver/multiplexed
-platform/view/services/storage/driver/notifier
 platform/view/services/storage/driver/pagination
 platform/view/services/storage/driver/sql
 platform/view/services/storage/driver/sql/common

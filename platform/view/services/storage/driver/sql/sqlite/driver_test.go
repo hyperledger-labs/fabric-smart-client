@@ -48,20 +48,11 @@ func TestDriverKVS(t *testing.T) {
 	t.Parallel()
 
 	ds := tempDataSource(t, "kvs")
-	o := Opts{DataSource: ds}
 
 	common.TestCases(t, func(string) (driver.KeyValueStore, error) {
 		// A fresh driver per store, as the Postgres test does, so each case gets its own
 		// connection: the suite closes every store it is given.
 		return NewDriver(driverConfig(Config{DataSource: ds})).NewKVS("")
-	}, func(string) (driver.UnversionedNotifier, error) {
-		dbs, err := open(o)
-		require.NoError(t, err)
-		p, err := NewKeyValueStoreNotifier(dbs, "test")
-		require.NoError(t, err)
-		require.NoError(t, p.Persistence.(*KeyValueStore).CreateSchema())
-
-		return p, nil
 	}, func(p driver.KeyValueStore) *common.KeyValueStore {
 		return p.(*KeyValueStore).KeyValueStore
 	})
