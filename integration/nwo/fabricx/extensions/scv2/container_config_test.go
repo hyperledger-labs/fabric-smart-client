@@ -63,12 +63,12 @@ func TestContainerEnvVars(t *testing.T) {
 		},
 		{
 			name:      "non-empty value adds a new var",
-			overrides: map[string]string{"SC_ORDERER_BLOCK_TIMEOUT": "1s"},
+			overrides: map[string]string{"SC_ORDERER_PREPARE_IN_PLACE": "true"},
 			check: func(t *testing.T, result []string) {
 				t.Helper()
 
 				require.Len(t, result, defaultCount+1)
-				require.Contains(t, result, "SC_ORDERER_BLOCK_TIMEOUT=1s")
+				require.Contains(t, result, "SC_ORDERER_PREPARE_IN_PLACE=true")
 			},
 		},
 	}
@@ -81,6 +81,30 @@ func TestContainerEnvVars(t *testing.T) {
 			tc.check(t, containerEnvVars(cfg))
 		})
 	}
+}
+
+// TestContainerEnvVarsOrderer checks the mock orderer settings nwo sets through the
+// environment rather than through its configuration file.
+func TestContainerEnvVarsOrderer(t *testing.T) {
+	t.Parallel()
+
+	env := containerEnvVars(containerConfig{ChannelName: "ch"})
+	for _, want := range []string{
+		"SC_ORDERER_BLOCK_SIZE=1",
+		"SC_ORDERER_BLOCK_TIMEOUT=30s",
+		"SC_ORDERER_OUT_BLOCK_CAPACITY=100000",
+		"SC_ORDERER_PAYLOAD_CACHE_SIZE=1024",
+		"SC_ORDERER_SEND_GENESIS_BLOCK=true",
+		"SC_ORDERER_GENESIS_BLOCK_PATH=/root/artifacts/config-block.pb.bin",
+		"SC_ORDERER_LOGGING_FORMAT=" + ordererLogFormat,
+		"SC_ORDERER_SERVER_TLS_MODE=none",
+	} {
+		require.Contains(t, env, want)
+	}
+
+	tls := containerEnvVars(containerConfig{ChannelName: "ch", TLSEnabled: true, OrdererTLSDir: "/tls", CertsBundle: "/ca.pem"})
+	require.Contains(t, tls, "SC_ORDERER_SERVER_TLS_MODE=mtls")
+	require.NotContains(t, tls, "SC_ORDERER_SERVER_TLS_MODE=none")
 }
 
 func TestContainerImage(t *testing.T) {

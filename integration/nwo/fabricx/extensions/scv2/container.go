@@ -153,11 +153,8 @@ func (e *Extension) launchContainers() {
 	// genesis block
 	configBlockPath := e.network.OutputBlockPath(e.channel.Name)
 
-	// mock orderer config
-	// Temporary fix - committer v1.0.0-alpha.1 has a bug https://github.com/hyperledger/fabric-x-committer/issues/567
-	// that prevents us from setting the mock orderer msp via environment variables. For that reason we create a mock
-	// orderer config file and load it into the container.
-	// This can be removed and replaced with proper configuration via env vars once the issue #567 is fixed.
+	// The consenters and the empty artifacts path cannot come from the orderer's environment,
+	// see generateMockOrdererConfigFile.
 	mockOrdererConfigPath := filepath.Clean(filepath.Join(e.network.Context.RootDir(), e.network.Prefix, "mock-orderer.yaml"))
 	gomega.Expect(generateMockOrdererConfigFile(mockOrdererConfigPath, ordererConsenters(e.network))).NotTo(gomega.HaveOccurred())
 

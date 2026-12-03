@@ -7,8 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 package scv2
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,6 +22,7 @@ import (
 )
 
 type mockOrdererConfig struct {
+	ArtifactsPath          *string `yaml:"artifacts-path"`
 	ConsenterMSPIdentities []struct {
 		MSPID  string `yaml:"msp-id"`
 		MSPDir string `yaml:"msp-dir"`
@@ -66,6 +69,12 @@ func TestGenerateMockOrdererConfigFile(t *testing.T) {
 
 	var conf mockOrdererConfig
 	require.NoError(t, yaml.Unmarshal(raw, &conf), "generated mock-orderer.yaml is not valid yaml:\n%s", raw)
+	var keys map[string]any
+	require.NoError(t, yaml.Unmarshal(raw, &keys))
+	require.ElementsMatch(t, []string{"artifacts-path", "consenter-msp-identities"}, slices.Collect(maps.Keys(keys)),
+		"the file holds only what the orderer's environment cannot carry")
+	require.NotNil(t, conf.ArtifactsPath, "artifacts-path must be set, to empty, to replace the image's")
+	require.Empty(t, *conf.ArtifactsPath)
 
 	require.Equal(t, []struct {
 		MSPID  string `yaml:"msp-id"`
