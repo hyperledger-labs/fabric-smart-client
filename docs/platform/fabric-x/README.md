@@ -7,6 +7,13 @@ The **Fabric Smart Client (FSC)** includes support for
 [`platform/fabricx`](../../../platform/fabricx). The platform's Go packages,
 driver, configuration and integration test targets are named `fabricx`.
 
+A node names the platform `fabricx` on the wire too: in the `platform` field
+of the transaction envelopes and finality requests it sends and stores, and as
+the component of its preamble. It reads `chaguar` in those places as an alias
+of `fabricx`, so that it works next to nodes of a later release that write
+`chaguar`. The `platform/fabricx/protos` package registers the alias with
+`protos.RegisterPlatformAlias` and `preamble.RegisterComponentAlias`.
+
 The Chaguar platform driver builds on the existing Fabric platform
 implementation and replaces only the components necessary for Chaguar-specific
 functionality, such as the transaction processing component.

@@ -108,7 +108,7 @@ func (n *NetworkStreamSession) Version(ctx context.Context, component string) (u
 	if err != nil {
 		return 0, false, err
 	}
-	v, stated := versions[component]
+	v, stated := preamble.StatedVersion(versions, component)
 	switch {
 	case !stated:
 		// The initiator runs a release without this component, or without negotiation.
