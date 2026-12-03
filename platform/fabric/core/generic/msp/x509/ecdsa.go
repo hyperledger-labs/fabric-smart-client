@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -128,12 +129,12 @@ func NewIdentityFromBytes(raw []byte) (view.Identity, driver.Verifier, error) {
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed parsing received public key")
 	}
-	publicKey, ok := genericPublicKey.(*ecdsa.PublicKey)
-	if !ok {
-		return nil, nil, errors.New("expected *ecdsa.PublicKey")
+	verifier, err := signature.NewVerifier(genericPublicKey)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "failed creating verifier")
 	}
 
-	return raw, &ecdsaVerifier{pk: publicKey}, nil
+	return raw, verifier, nil
 }
 
 // PemEncodeKey takes a Go key and converts it to bytes

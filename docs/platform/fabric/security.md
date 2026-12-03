@@ -148,10 +148,10 @@ otherwise choose the MSPs that verify it.
 - An x509 identity, a `SerializedIdentity` whose `IdBytes` hold a PEM
   certificate, is verified with the signature service and never needs the
   channel. It deserializes to a verifier for its public key if that key is an
-  ECDSA key; any other key gives `no verifier`. It is not checked against any
-  MSP, so a verified proof shows that the sender holds the key for X, not that X
-  belongs to an MSP. Anything that needs membership must check it separately.
-  The same holds for bytes that are not a `SerializedIdentity`.
+  ECDSA or ML-DSA key; any other key gives `no verifier`. It is not checked
+  against any MSP, so a verified proof shows that the sender holds the key for
+  X, not that X belongs to an MSP. Anything that needs membership must check
+  it separately. The same holds for bytes that are not a `SerializedIdentity`.
 - Any other `SerializedIdentity` needs the channel, to tell whether X's MSP is
   idemix. If it is an idemix MSP of the channel, X must be valid on the channel,
   which checks its credential against the issuer the channel configures for that

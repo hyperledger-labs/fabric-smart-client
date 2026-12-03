@@ -32,9 +32,24 @@ const (
 	SignCerts = "signcerts"
 )
 
+// errPKCS11NoMLDSA is the sentinel cause of the error GetSigningIdentity
+// returns when asked to load an ML-DSA signer cert under a PKCS#11 BCCSP.
+// NewProviderWithBCCSPConfig checks for it with errors.Is to bypass its
+// verify-only fallback: the refusal is a configuration error, not a reason
+// to downgrade to a non-signing identity.
+var errPKCS11NoMLDSA = errors.New("PKCS#11 has no ML-DSA support")
+
 // GetSigningIdentity retrieves a signing identity from the passed arguments.
-// If keyStorePath is empty, then it is assumed that the key is at mspConfigPath/keystore
+// If keyStorePath is empty, then it is assumed that the key is at mspConfigPath/keystore.
+// PKCS#11 has no ML-DSA support, so this refuses an ML-DSA signer cert under
+// a PKCS#11 BCCSP before any provider is built.
 func GetSigningIdentity(mspConfigPath, keyStorePath, mspID string, bccspConfig *config.BCCSP) (driver.SigningIdentity, error) {
+	if bccspConfig != nil && bccspConfig.Default == "PKCS11" {
+		if err := refusePKCS11MLDSA(mspConfigPath, mspID); err != nil {
+			return nil, err
+		}
+	}
+
 	mspInstance, err := LoadLocalMSPAt(mspConfigPath, keyStorePath, mspID, BCCSPType, bccspConfig)
 	if err != nil {
 		return nil, err
@@ -106,6 +121,28 @@ func LoadVerifyingMSPAt(dir, id, mspType string) (msp.MSP, error) {
 		return nil, errors.WithMessagef(err, "failed to setup the new BCCSPMSP instance at [%s]", dir)
 	}
 	return thisMSP, nil
+}
+
+// refusePKCS11MLDSA returns an error if the MSP's signer certificate at dir
+// holds an ML-DSA public key, since the PKCS#11 BCCSP cannot import or use
+// one.
+func refusePKCS11MLDSA(dir, mspID string) error {
+	certPEM, err := LoadLocalMSPSignerCert(dir)
+	if err != nil {
+		return err
+	}
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return errors.New("bytes are not PEM encoded")
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return errors.WithMessage(err, "pem bytes are not cert encoded ")
+	}
+	if cert.PublicKeyAlgorithm == x509.MLDSA {
+		return errors.Wrapf(errPKCS11NoMLDSA, "ML-DSA key for [%s] needs the SW BCCSP", mspID)
+	}
+	return nil
 }
 
 func LoadLocalMSPSignerCert(dir string) ([]byte, error) {

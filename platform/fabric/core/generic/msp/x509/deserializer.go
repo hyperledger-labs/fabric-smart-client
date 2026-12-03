@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package x509
 
 import (
-	"crypto/ecdsa"
 	"fmt"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
@@ -15,6 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -30,12 +30,12 @@ func (*Deserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed parsing received public key")
 	}
-	publicKey, ok := genericPublicKey.(*ecdsa.PublicKey)
-	if !ok {
-		return nil, errors.New("expected *ecdsa.PublicKey")
+	verifier, err := signature.NewVerifier(genericPublicKey)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed creating verifier")
 	}
 
-	return NewVerifier(publicKey), nil
+	return verifier, nil
 }
 
 func (*Deserializer) DeserializeSigner(_ []byte) (driver.Signer, error) {

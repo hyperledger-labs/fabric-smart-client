@@ -8,6 +8,7 @@ package msp
 
 import (
 	"bytes"
+	"crypto/mldsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -242,9 +243,13 @@ func (msp *bccspmsp) getSigningIdentityFromConf(sidInfo *m.SigningIdentityInfo) 
 		if pemKey == nil {
 			return nil, errors.Errorf("%s: wrong PEM encoding", sidInfo.PrivateSigner.KeyIdentifier)
 		}
-		privKey, err = msp.bccsp.KeyImport(pemKey.Bytes, &bccsp.ECDSAPrivateKeyImportOpts{Temporary: true})
+		var importOpts bccsp.KeyImportOpts = &bccsp.ECDSAPrivateKeyImportOpts{Temporary: true}
+		if isMLDSAPrivateKey(pemKey.Bytes) {
+			importOpts = &bccsp.MLDSAPrivateKeyImportOpts{Temporary: true}
+		}
+		privKey, err = msp.bccsp.KeyImport(pemKey.Bytes, importOpts)
 		if err != nil {
-			return nil, errors.WithMessage(err, "getIdentityFromBytes error: Failed to import EC private key")
+			return nil, errors.WithMessage(err, "getIdentityFromBytes error: Failed to import private key")
 		}
 	}
 
@@ -435,6 +440,16 @@ func (msp *bccspmsp) deserializeIdentityInternal(serializedIdentity []byte) (Ide
 	}
 
 	return newIdentity(cert, pub, msp)
+}
+
+// isMLDSAPrivateKey reports whether der is a PKCS#8 ML-DSA private key.
+func isMLDSAPrivateKey(der []byte) bool {
+	key, err := x509.ParsePKCS8PrivateKey(der)
+	if err != nil {
+		return false
+	}
+	_, ok := key.(*mldsa.PrivateKey)
+	return ok
 }
 
 // SatisfiesPrincipal returns nil if the identity matches the principal or an error otherwise
