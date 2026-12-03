@@ -10,6 +10,7 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/asn1"
@@ -23,10 +24,20 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
+// Key algorithms accepted by GeneratePrivateKey. ECDSA is also the default,
+// selected by passing "".
+const (
+	ECDSA   = "ecdsa"
+	MLDSA44 = "mldsa44"
+	MLDSA65 = "mldsa65"
+	MLDSA87 = "mldsa87"
+)
+
 // LoadPrivateKey loads a private key from a file in keystorePath.  It looks
-// for a file ending in "_sk" and expects a PEM-encoded PKCS8 EC private key.
-func LoadPrivateKey(keystorePath string) (*ecdsa.PrivateKey, error) {
-	var priv *ecdsa.PrivateKey
+// for a file ending in "_sk" and expects a PEM-encoded PKCS8 EC or ML-DSA
+// private key.
+func LoadPrivateKey(keystorePath string) (crypto.Signer, error) {
+	var signer crypto.Signer
 
 	walkFunc := func(path string, _ os.FileInfo, _ error) error {
 		if !strings.HasSuffix(path, "_sk") {
@@ -38,7 +49,7 @@ func LoadPrivateKey(keystorePath string) (*ecdsa.PrivateKey, error) {
 			return err
 		}
 
-		priv, err = parsePrivateKeyPEM(rawKey)
+		signer, err = parsePrivateKeyPEM(rawKey)
 		if err != nil {
 			return errors.WithMessage(err, path)
 		}
@@ -51,10 +62,10 @@ func LoadPrivateKey(keystorePath string) (*ecdsa.PrivateKey, error) {
 		return nil, err
 	}
 
-	return priv, err
+	return signer, err
 }
 
-func parsePrivateKeyPEM(rawKey []byte) (*ecdsa.PrivateKey, error) {
+func parsePrivateKeyPEM(rawKey []byte) (crypto.Signer, error) {
 	block, _ := pem.Decode(rawKey)
 	if block == nil {
 		return nil, errors.New("bytes are not PEM encoded")
@@ -65,22 +76,34 @@ func parsePrivateKeyPEM(rawKey []byte) (*ecdsa.PrivateKey, error) {
 		return nil, errors.WithMessage(err, "pem bytes are not PKCS8 encoded ")
 	}
 
-	priv, ok := key.(*ecdsa.PrivateKey)
-	if !ok {
-		return nil, errors.New("pem bytes do not contain an EC private key")
-	}
-	return priv, nil
+	return signerFromPrivateKey(key)
 }
 
-// GeneratePrivateKey creates an EC private key using a P-256 curve and stores
-// it in keystorePath.
-func GeneratePrivateKey(keystorePath string) (*ecdsa.PrivateKey, error) {
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+// signerFromPrivateKey wraps a parsed PKCS8 private key in the crypto.Signer
+// this package returns from GeneratePrivateKey and LoadPrivateKey: an
+// ECDSASigner for an EC key, to keep Fabric's Low-S normalization, or the
+// *mldsa.PrivateKey itself, which already implements crypto.Signer.
+func signerFromPrivateKey(key crypto.PrivateKey) (crypto.Signer, error) {
+	switch priv := key.(type) {
+	case *ecdsa.PrivateKey:
+		return &ECDSASigner{PrivateKey: priv}, nil
+	case *mldsa.PrivateKey:
+		return priv, nil
+	default:
+		return nil, errors.New("pem bytes do not contain an EC or ML-DSA private key")
+	}
+}
+
+// GeneratePrivateKey creates a private key and stores it in keystorePath.
+// alg selects the key algorithm: ECDSA (P-256 curve), MLDSA44, MLDSA65, or
+// MLDSA87; "" means ECDSA.
+func GeneratePrivateKey(keystorePath, alg string) (crypto.Signer, error) {
+	raw, err := generateRawPrivateKey(alg)
 	if err != nil {
-		return nil, errors.WithMessage(err, "failed to generate private key")
+		return nil, err
 	}
 
-	pkcs8Encoded, err := x509.MarshalPKCS8PrivateKey(priv)
+	pkcs8Encoded, err := x509.MarshalPKCS8PrivateKey(raw)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to marshal private key")
 	}
@@ -96,7 +119,42 @@ func GeneratePrivateKey(keystorePath string) (*ecdsa.PrivateKey, error) {
 		return nil, errors.WithMessagef(err, "failed to save private key to file %s", keyFile)
 	}
 
-	return priv, err
+	return signerFromPrivateKey(raw)
+}
+
+// ValidateAlgorithm reports an error if alg is not "" (which selects ECDSA)
+// and not one of ECDSA, MLDSA44, MLDSA65, MLDSA87.
+func ValidateAlgorithm(alg string) error {
+	switch alg {
+	case "", ECDSA, MLDSA44, MLDSA65, MLDSA87:
+		return nil
+	default:
+		return errors.Errorf("unsupported key algorithm %q, must be one of: %q, %q, %q, %q", alg, ECDSA, MLDSA44, MLDSA65, MLDSA87)
+	}
+}
+
+// generateRawPrivateKey generates a fresh private key for alg.
+func generateRawPrivateKey(alg string) (crypto.PrivateKey, error) {
+	var (
+		priv crypto.PrivateKey
+		err  error
+	)
+	switch alg {
+	case "", ECDSA:
+		priv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	case MLDSA44:
+		priv, err = mldsa.GenerateKey(mldsa.MLDSA44())
+	case MLDSA65:
+		priv, err = mldsa.GenerateKey(mldsa.MLDSA65())
+	case MLDSA87:
+		priv, err = mldsa.GenerateKey(mldsa.MLDSA87())
+	default:
+		return nil, ValidateAlgorithm(alg)
+	}
+	if err != nil {
+		return nil, errors.WithMessage(err, "failed to generate private key")
+	}
+	return priv, nil
 }
 
 // ECDSASigner implements the crypto.Signer interface for ECDSA keys.  The

@@ -34,6 +34,9 @@ PeerOrgs:{{ range .PeerOrgs }}
 
   Specs:{{ range $w.PeersInOrg .Name }}
   - Hostname: {{ .Name }}
+    {{- if .Options.PublicKeyAlgorithm }}
+    PublicKeyAlgorithm: {{ .Options.PublicKeyAlgorithm }}
+    {{- end }}
     SANS:
 {{- range $w.GetReplicas . }}
     - {{ $w.PeerHost . }}

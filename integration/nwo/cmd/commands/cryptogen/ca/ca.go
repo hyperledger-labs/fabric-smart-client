@@ -78,10 +78,12 @@ func NewCA(
 		return nil, err
 	}
 
-	priv, err := csp.GeneratePrivateKey(baseDir)
+	signer, err := csp.GeneratePrivateKey(baseDir, csp.ECDSA)
 	if err != nil {
 		return nil, err
 	}
+	// GeneratePrivateKey(_, csp.ECDSA) always returns an *csp.ECDSASigner.
+	priv := signer.(*csp.ECDSASigner).PrivateKey
 
 	template := x509Template()
 	// this is a CA
@@ -118,10 +120,8 @@ func NewCA(
 		return nil, err
 	}
 	ca = &CA{
-		Name: name,
-		Signer: &csp.ECDSASigner{
-			PrivateKey: priv,
-		},
+		Name:               name,
+		Signer:             signer,
 		SignCert:           x509Cert,
 		Country:            country,
 		Province:           province,
@@ -144,7 +144,7 @@ func LoadCA(baseDir string) (*CA, error) {
 	}
 
 	// Load private key
-	priv, err := csp.LoadPrivateKey(baseDir)
+	signer, err := csp.LoadPrivateKey(baseDir)
 	if err != nil {
 		return nil, err
 	}
@@ -157,10 +157,8 @@ func LoadCA(baseDir string) (*CA, error) {
 
 	// setup ca
 	ca = &CA{
-		Name: x509Cert.Subject.CommonName,
-		Signer: &csp.ECDSASigner{
-			PrivateKey: priv,
-		},
+		Name:     x509Cert.Subject.CommonName,
+		Signer:   signer,
 		SignCert: x509Cert,
 	}
 	if len(x509Cert.Subject.Country) > 0 {
@@ -186,8 +184,10 @@ func LoadCA(baseDir string) (*CA, error) {
 }
 
 // SignCertificate creates a signed certificate based on a built-in template
-// and saves it in baseDir/name
-func (ca *CA) SignCertificate(baseDir, name string, orgUnits, alternateNames []string, pub *ecdsa.PublicKey, ku x509.KeyUsage, eku []x509.ExtKeyUsage, nodeType int) (*x509.Certificate, error) {
+// and saves it in baseDir/name. pub is the public key of the certificate
+// being signed; it need not be ECDSA, since the CA's own signing key signs
+// certificates for any key algorithm.
+func (ca *CA) SignCertificate(baseDir, name string, orgUnits, alternateNames []string, pub crypto.PublicKey, ku x509.KeyUsage, eku []x509.ExtKeyUsage, nodeType int) (*x509.Certificate, error) {
 	template := x509Template()
 	template.KeyUsage = ku
 	template.ExtKeyUsage = eku
@@ -335,13 +335,15 @@ func x509Template() x509.Certificate {
 	return x509
 }
 
-// generate a signed X509 certificate using ECDSA
+// genCertificateECDSA generates a signed X509 certificate using an ECDSA
+// signer (the CA stays ECDSA); pub is the public key of the certificate
+// being signed and need not be ECDSA.
 func genCertificateECDSA(
 	baseDir,
 	name string,
 	template,
 	parent *x509.Certificate,
-	pub *ecdsa.PublicKey,
+	pub crypto.PublicKey,
 	priv any,
 ) (*x509.Certificate, error) {
 	// create the x509 public cert

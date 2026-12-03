@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package msp
 
 import (
-	"crypto/ecdsa"
+	"crypto"
 	"crypto/x509"
 	"encoding/pem"
 	"os"
@@ -43,7 +43,15 @@ var nodeOUMap = map[int]string{
 	ORDERER: ORDEREROU,
 }
 
-func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA, nodeType int, nodeOUs, hsm bool, pk *ecdsa.PublicKey) error {
+// GenerateLocalMSP generates a local MSP identity in baseDir. alg selects
+// the signing key algorithm (see csp.GeneratePrivateKey); the TLS key is
+// always ECDSA. An ML-DSA alg with hsm is an error: the PKCS#11 path stays
+// ECDSA.
+func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA, nodeType int, nodeOUs, hsm bool, pk crypto.PublicKey, alg string) error {
+	if hsm && alg != "" && alg != csp.ECDSA {
+		return errors.Errorf("ML-DSA key algorithm %q is not supported with HSM", alg)
+	}
+
 	// create folder structure
 	mspDir := filepath.Join(baseDir, "msp")
 	tlsDir := filepath.Join(baseDir, "tls")
@@ -72,11 +80,11 @@ func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA,
 		} else {
 			// get keystore path
 			keystore := filepath.Join(mspDir, "keystore")
-			priv, err := csp.GeneratePrivateKey(keystore)
+			signer, err := csp.GeneratePrivateKey(keystore, alg)
 			if err != nil {
 				return err
 			}
-			pk = &priv.PublicKey
+			pk = signer.Public()
 		}
 	}
 
@@ -143,14 +151,14 @@ func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA,
 		Generate the TLS artifacts in the TLS folder
 	*/
 
-	// generate private key
-	tlsPrivKey, err := csp.GeneratePrivateKey(tlsDir)
+	// generate private key; the TLS key is always ECDSA
+	tlsSigner, err := csp.GeneratePrivateKey(tlsDir, csp.ECDSA)
 	if err != nil {
 		return err
 	}
 
 	// generate X509 certificate using TLS CA
-	_, err = tlsCA.SignCertificate(tlsDir, name, nil, sans, &tlsPrivKey.PublicKey, x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{
+	_, err = tlsCA.SignCertificate(tlsDir, name, nil, sans, tlsSigner.Public(), x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment, []x509.ExtKeyUsage{
 		x509.ExtKeyUsageServerAuth,
 		x509.ExtKeyUsageClientAuth,
 	}, 0)
@@ -232,11 +240,11 @@ func GenerateVerifyingMSP(
 	if err != nil {
 		return errors.WithMessage(err, "failed to create keystore directory")
 	}
-	priv, err := csp.GeneratePrivateKey(ksDir)
+	signer, err := csp.GeneratePrivateKey(ksDir, csp.ECDSA)
 	if err != nil {
 		return err
 	}
-	_, err = signCA.SignCertificate(filepath.Join(baseDir, "admincerts"), signCA.Name, nil, nil, &priv.PublicKey, x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
+	_, err = signCA.SignCertificate(filepath.Join(baseDir, "admincerts"), signCA.Name, nil, nil, signer.Public(), x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
 	if err != nil {
 		return err
 	}

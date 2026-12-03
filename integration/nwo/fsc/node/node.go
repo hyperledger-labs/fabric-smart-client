@@ -207,6 +207,17 @@ func (o *Options) LoadBalancer() bool {
 	return lb
 }
 
+// PublicKeyAlgorithmKey is the Options key fsc.WithPublicKeyAlgorithm stores the node's
+// identity key algorithm under.
+const PublicKeyAlgorithmKey = "PublicKeyAlgorithm"
+
+// PublicKeyAlgorithm returns the signing-key algorithm fsc.WithPublicKeyAlgorithm set for the
+// node's identity, or "" when none is set, in which case cryptogen defaults it to ECDSA.
+func (o *Options) PublicKeyAlgorithm() string {
+	alg, _ := o.Mapping[PublicKeyAlgorithmKey].(string)
+	return alg
+}
+
 func (o *Options) Aliases() []string {
 	boxed := o.Mapping["Aliases"]
 	if boxed == nil {

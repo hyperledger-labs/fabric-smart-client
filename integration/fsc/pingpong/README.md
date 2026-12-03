@@ -325,6 +325,8 @@ FSC provides an `Integration Test Infrastructure` that allows the developer to:
 
 To run the test, run `make integration-tests-fsc-pingpong` from the repository
 root. The target uses `ginkgo`, which `make install-tools` installs.
+The suite also runs a ping pong between an initiator with an ML-DSA identity
+(`MLDSATopology`) and an ECDSA responder over websocket.
 
 Let us go step by step.
 

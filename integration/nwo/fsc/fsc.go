@@ -96,6 +96,16 @@ func WithOrganization(name string) nwonode.Option {
 	}
 }
 
+// WithPublicKeyAlgorithm sets the signing-key algorithm of the node's identity
+// (fsc.identity.cert.file/key.file, and the key its WebSocket transport presents for mutual
+// TLS): ecdsa, mldsa44, mldsa65 or mldsa87. The default is ecdsa.
+func WithPublicKeyAlgorithm(alg string) nwonode.Option {
+	return func(o *nwonode.Options) error {
+		o.Put(nwonode.PublicKeyAlgorithmKey, alg)
+		return nil
+	}
+}
+
 func WithAlias(alias string) nwonode.Option {
 	return func(o *nwonode.Options) error {
 		o.AddAlias(alias)

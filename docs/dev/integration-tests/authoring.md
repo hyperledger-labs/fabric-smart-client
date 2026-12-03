@@ -213,6 +213,16 @@ the node served then, and a client built from a mismatched pair on disk cannot
 load it, so build each client for the check with the pair the node is expected
 to serve.
 
+### Choosing a node's identity key algorithm
+
+The node option `fsc.WithPublicKeyAlgorithm(alg)` sets the signing-key
+algorithm cryptogen generates for the node's identity
+(`fsc.identity.cert.file`/`key.file`), the same key its WebSocket transport
+presents for mutual TLS. `alg` is `ecdsa`, `mldsa44`, `mldsa65` or `mldsa87`;
+leaving it unset defaults to `ecdsa`. The Fabric and Chaguar platforms have no
+equivalent knob, so a node's Fabric or Chaguar identity stays ECDSA regardless
+of this setting.
+
 ### Choosing a p2p comm type
 
 New suites use `fsc.WebSocket`. Add a `fsc.LibP2P` variant only when the suite
