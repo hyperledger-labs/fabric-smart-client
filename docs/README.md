@@ -21,6 +21,7 @@ To write your first FSC application:
 
 - [Overview and architecture](core-concepts.md)
 - [Shared node configuration](configuration.md)
+- [Signature schemes and post-quantum cryptography](cryptography.md)
 
 ## Platforms
 

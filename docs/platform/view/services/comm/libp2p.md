@@ -24,7 +24,8 @@ party the node opens sessions to needs a `P2P` address.
 - **Security**: Supports Noise and TLS security handshakes.
 - **Identity**: Peer IDs are derived from the node's cryptographic public key.
 - **Key type**: the host needs an ECDSA `fsc.identity` key; an ML-DSA key
-  fails at startup with an error naming the websocket host instead.
+  fails at startup with an error naming the websocket host instead. See
+  [Signature schemes and post-quantum cryptography](../../../../cryptography.md).
 - **Logging**: libp2p's lines go through FSC logging under the logger name
   `libp2p`; see
   [libp2p log lines](../logging.md#libp2p-log-lines).
