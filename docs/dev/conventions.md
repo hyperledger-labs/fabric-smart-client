@@ -48,6 +48,65 @@ then be added later without a break, since code outside FSC can only embed it.
 An interface that exists to be implemented, such as a driver interface, gets a
 new method through a new interface.
 
+## Contexts
+
+A function takes a `context.Context` when any of these holds:
+
+- it does I/O, or calls something that does, even if only sometimes, such as on
+  a first call that fills a cache;
+- it can block or wait, on a peer, a channel, a lock held across I/O, or a
+  timer;
+- it calls something that takes a context;
+- it is a method of a driver or extension interface whose implementations can
+  reasonably do I/O, even when FSC's own implementation does none.
+
+It takes none when it is a getter, a builder option, pure computation, or a
+constructor that does no I/O. Nor does a function take one only in case it
+needs one later: when every caller already has a context, an optional interface
+can add it then (see [Exported interfaces](#exported-interfaces)).
+
+The shape:
+
+- **First, named `ctx`.** The context is the first parameter. A caller never
+  passes `nil`, and a function never replaces the context it was given with
+  `context.Background()` or `context.TODO()`.
+- **A parameter, never an option.** Not a functional option, and not a field of
+  an options struct.
+- **One function.** There is no `Foo` and `FooWithContext` pair; `Foo` takes
+  the context.
+- **Its own timeout applies on top.** A timeout the function sets itself is
+  derived from the caller's context, with `context.WithTimeout(ctx, d)`, so the
+  earlier of the two deadlines wins.
+- **Siblings alike.** When one method of a type or interface takes a context,
+  the sibling methods that could do I/O take one too, so a caller need not know
+  which of them do.
+- **Not stored.** A struct never keeps the context of a request. A component
+  may keep the context of its own lifetime, which it gets when it starts and
+  which is cancelled when it stops.
+- **Detached on purpose.** Work that must outlive its caller, such as a reply
+  sent after the caller was cancelled or a rollback after a failed statement,
+  runs on `context.WithoutCancel(ctx)`. It keeps the context's values, such as
+  the trace span, and drops its cancellation and deadline.
+- **Carried across a queue.** A message handed to another goroutine through a
+  queue or a channel may carry the context of the request that produced it, so
+  that the consumer works under that request's deadline and trace.
+
+```go
+// The shape:
+func (s *Store) Get(ctx context.Context, key string) ([]byte, error)
+
+// Not this:
+func (s *Store) Get(key string) ([]byte, error)
+func (s *Store) GetWithContext(ctx context.Context, key string) ([]byte, error)
+```
+
+A `Stop` that waits, for goroutines, in-flight requests or a flush, takes a
+context, and its deadline bounds the wait.
+
+The `contextcheck` linter in `make lint` reports a function that calls
+something taking a context without passing its own on. Where the detachment is
+deliberate, the `//nolint:contextcheck` comment says why.
+
 ## Logging & monitoring
 
 - Structured logging via `pkg/logging`. Framework code (`internal/`, `node/`,
