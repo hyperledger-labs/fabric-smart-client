@@ -650,8 +650,8 @@ fabric:
         # Options; BCCSP is the only key
         opts:
           BCCSP:
-            # Can be SW or PKCS11. PKCS11 cannot hold an ML-DSA key: an
-            # ML-DSA MSP identity under PKCS11 fails at startup.
+            # Can be SW or PKCS11. The PKCS11 BCCSP does not support ML-DSA:
+            # an ML-DSA MSP identity under PKCS11 fails at startup.
             Default: SW
             # Define the properties for a software based X509 system as opposed to a HSM based system
             # Only needs to be defined if the BCCSP Default is set to SW
@@ -1164,11 +1164,13 @@ CORE_FSC_VIEW_REMOTE_CLIENTS=/etc/fsc/alice.pem,/etc/fsc/bob.pem
 
 In order to use a hardware HSM for x.509 identities, you have to build the
 application with `CGO_ENABLED=1 go build -tags pkcs11` and configure the PKCS11
-settings as described above. PKCS11 cannot hold an ML-DSA key, so an MSP
-identity signing with ML-DSA fails at startup under a PKCS11 BCCSP; use the
-SW BCCSP for it instead. Under SW, the MSP folder (`path` above) must also
-use NodeOUs or have ECDSA admin certificates: FSC loads the local MSP at
-version 1.0, which rejects an ML-DSA admin certificate.
+settings as described above. The PKCS11 BCCSP does not support ML-DSA, so an
+MSP identity signing with ML-DSA fails at startup under a PKCS11 BCCSP; use the
+SW BCCSP for it instead. Under SW, the MSP folder (`path` above) must also use
+NodeOUs or have ECDSA admin certificates: FSC loads the local MSP at version
+1.0, which rejects an ML-DSA admin certificate. See
+[Signature schemes and post-quantum cryptography](cryptography.md) for where
+ML-DSA is supported.
 
 ## Persistence: sqlite/postgres
 
