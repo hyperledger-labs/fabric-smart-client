@@ -27,24 +27,39 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-func TestNilServiceProvider(t *testing.T) {
+func TestNilDependencies(t *testing.T) {
 	t.Parallel()
 
-	for name, build := range map[string]func() (*Transaction, error){
-		"newWithOptions": func() (*Transaction, error) {
+	for name, c := range map[string]struct {
+		build func() (*Transaction, error)
+		err   string
+	}{
+		"newWithOptions": {func() (*Transaction, error) {
 			return newWithOptions(context.Background(), nil)
-		},
-		"NewTransactionWith": func() (*Transaction, error) {
+		}, "service provider must be set"},
+		"NewTransactionWith": {func() (*Transaction, error) {
 			return NewTransactionWith(context.Background(), nil, "", "", nil)
-		},
-		"NewTransactionFromEnvelopeBytes": func() (*Transaction, error) {
+		}, "service provider must be set"},
+		"NewTransactionFromEnvelopeBytes": {func() (*Transaction, error) {
 			return NewTransactionFromEnvelopeBytes(context.Background(), nil, []byte("raw"))
-		},
+		}, "service provider must be set"},
+		"NewTransaction": {func() (*Transaction, error) {
+			return NewTransaction(nil)
+		}, "view context must be set"},
+		"NewTransactionFromBytes": {func() (*Transaction, error) {
+			return NewTransactionFromBytes(nil, []byte("raw"))
+		}, "view context must be set"},
+		"NewTransactionFromPeer": {func() (*Transaction, error) {
+			return NewTransactionFromPeer(nil, []byte("peer"), []byte("raw"))
+		}, "view context must be set"},
+		"NewTransactionWithSigner": {func() (*Transaction, error) {
+			return NewTransactionWithSigner(nil, "", "", nil)
+		}, "view context must be set"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			tx, err := build()
-			require.EqualError(t, err, "service provider must be set")
+			tx, err := c.build()
+			require.EqualError(t, err, c.err)
 			require.Nil(t, tx)
 		})
 	}

@@ -18,6 +18,9 @@ import (
 
 var logger = logging.MustGetLogger()
 
+// errNoViewContext is returned by the functions that take a view context when it is nil.
+var errNoViewContext = errors.New("view context must be set")
+
 // newWithOptions creates a transaction on the default network from opts.
 func newWithOptions(ctx context.Context, sp services.Provider, opts ...fabric.TransactionOption) (*Transaction, error) {
 	fabricOptions, err := fabric.CompileTransactionOptions(opts...)
@@ -111,6 +114,9 @@ func buildFromOptions(ctx context.Context, sp services.Provider, network string,
 // TransactionManager().ComputeTxID derives from the nonce, creator and channel
 // (ValidateReceived), so tests use the option to forge one.
 func NewTransaction(viewCtx view.Context, opts ...fabric.TransactionOption) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
+	}
 	tx, err := newWithOptions(viewCtx.Context(), viewCtx, opts...)
 	if err != nil {
 		return nil, err
@@ -122,6 +128,9 @@ func NewTransaction(viewCtx view.Context, opts ...fabric.TransactionOption) (*Tr
 // NewTransactionFromBytes decodes a transaction received from the caller of the
 // session of viewCtx; see NewTransactionFromPeer.
 func NewTransactionFromBytes(viewCtx view.Context, bytes []byte) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
+	}
 	return NewTransactionFromPeer(viewCtx, sessionCaller(viewCtx), bytes)
 }
 
@@ -132,6 +141,9 @@ func NewTransactionFromBytes(viewCtx view.Context, bytes []byte) (*Transaction, 
 // failure that wraps ErrInvalidTransaction is reported to security.Rejections
 // under peer.
 func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []byte) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
+	}
 	tx, err := receivedTransactionFromBytes(viewCtx.Context(), viewCtx, peer.String(), bytes)
 	if err != nil {
 		return nil, err
@@ -148,6 +160,9 @@ func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []by
 // creator id under the context of viewCtx, and closes it if the view fails. An
 // empty network or channel, or a nil id, selects the default one.
 func NewTransactionWithSigner(viewCtx view.Context, network, channel string, id view.Identity) (*Transaction, error) {
+	if viewCtx == nil {
+		return nil, errNoViewContext
+	}
 	tx, err := buildTransaction(viewCtx.Context(), viewCtx, id, network, channel, nil, false)
 	if err != nil {
 		return nil, err
