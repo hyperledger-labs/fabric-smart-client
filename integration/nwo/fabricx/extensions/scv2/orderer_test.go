@@ -8,8 +8,6 @@ package scv2
 
 import (
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -22,7 +20,6 @@ import (
 )
 
 type mockOrdererConfig struct {
-	ArtifactsPath          *string `yaml:"artifacts-path"`
 	ConsenterMSPIdentities []struct {
 		MSPID  string `yaml:"msp-id"`
 		MSPDir string `yaml:"msp-dir"`
@@ -56,25 +53,17 @@ func newOrdererNetwork(t *testing.T) *fabricx_network.Network {
 	)
 }
 
-func TestGenerateMockOrdererConfigFile(t *testing.T) {
+func TestOrdererYAML(t *testing.T) {
 	t.Parallel()
 
-	n := newOrdererNetwork(t)
-
-	configPath := filepath.Join(t.TempDir(), "mock-orderer.yaml")
-	require.NoError(t, generateMockOrdererConfigFile(configPath, ordererConsenters(n)))
-
-	raw, err := os.ReadFile(configPath)
-	require.NoError(t, err)
+	raw := []byte(ordererYAML(ordererConsenters(newOrdererNetwork(t))))
 
 	var conf mockOrdererConfig
-	require.NoError(t, yaml.Unmarshal(raw, &conf), "generated mock-orderer.yaml is not valid yaml:\n%s", raw)
+	require.NoError(t, yaml.Unmarshal(raw, &conf), "SC_ORDERER_YAML is not valid yaml:\n%s", raw)
 	var keys map[string]any
 	require.NoError(t, yaml.Unmarshal(raw, &keys))
-	require.ElementsMatch(t, []string{"artifacts-path", "consenter-msp-identities"}, slices.Collect(maps.Keys(keys)),
-		"the file holds only what the orderer's environment cannot carry")
-	require.NotNil(t, conf.ArtifactsPath, "artifacts-path must be set, to empty, to replace the image's")
-	require.Empty(t, *conf.ArtifactsPath)
+	require.ElementsMatch(t, []string{"consenter-msp-identities"}, slices.Collect(maps.Keys(keys)),
+		"SC_ORDERER_YAML holds only what the SC_ORDERER_* variables cannot carry")
 
 	require.Equal(t, []struct {
 		MSPID  string `yaml:"msp-id"`

@@ -48,21 +48,32 @@ such as a second one in an organization:
 | `WithEnv(key, value string)` | the topology's                  | Override or add an environment variable of this committer's container.                              |
 
 Default environment variables set by the test framework; `SC_ORDERER_*` is read
-by the orderer container, the rest by the committer containers:
+by the orderer container, the rest by the committer containers. The orderer
+takes its whole configuration from these variables: `SC_ORDERER_YAML` replaces
+the image's `mock-orderer.yaml` and carries the list of consenters, which a
+single variable cannot set item by item. Without `SC_ORDERER_GENESIS_BLOCK_PATH`
+the orderer starts from a default config block instead of the channel's, and
+without `SC_ORDERER_SEND_GENESIS_BLOCK` it does not deliver block 0.
 
-| Variable                                   | Default value            |
-| ------------------------------------------ | ------------------------ |
-| `SC_SIDECAR_LOGGING_LOGSPEC`               | `info:grpc=error`        |
-| `SC_QUERY_LOGGING_LOGSPEC`                 | `info:grpc=error`        |
-| `SC_COORDINATOR_LOGGING_LOGSPEC`           | `info:grpc=error`        |
-| `SC_ORDERER_LOGGING_LOGSPEC`               | `info:grpc=error`        |
-| `SC_VC_LOGGING_LOGSPEC`                    | `info:grpc=error`        |
-| `SC_VERIFIER_LOGGING_LOGSPEC`              | `info:grpc=error`        |
-| `SC_ORDERER_BLOCK_SIZE`                    | `1`                      |
-| `SC_SIDECAR_ORDERER_SIGNED_ENVELOPES`      | `true`                   |
-| `SC_SIDECAR_SERVER_MAX_CONCURRENT_STREAMS` | `0`                      |
-| `SC_QUERY_SERVER_MAX_CONCURRENT_STREAMS`   | `0`                      |
-| Endpoints and MSP dirs                     | _(derived from network)_ |
+| Variable                                   | Default value                         |
+| ------------------------------------------ | ------------------------------------- |
+| `SC_SIDECAR_LOGGING_LOGSPEC`               | `info:grpc=error`                     |
+| `SC_QUERY_LOGGING_LOGSPEC`                 | `info:grpc=error`                     |
+| `SC_COORDINATOR_LOGGING_LOGSPEC`           | `info:grpc=error`                     |
+| `SC_ORDERER_LOGGING_LOGSPEC`               | `info:grpc=error`                     |
+| `SC_VC_LOGGING_LOGSPEC`                    | `info:grpc=error`                     |
+| `SC_VERIFIER_LOGGING_LOGSPEC`              | `info:grpc=error`                     |
+| `SC_ORDERER_LOGGING_FORMAT`                | _(nwo's own line format)_             |
+| `SC_ORDERER_BLOCK_SIZE`                    | `1`                                   |
+| `SC_ORDERER_BLOCK_TIMEOUT`                 | `30s`                                 |
+| `SC_ORDERER_OUT_BLOCK_CAPACITY`            | `100000`                              |
+| `SC_ORDERER_SEND_GENESIS_BLOCK`            | `true`                                |
+| `SC_ORDERER_GENESIS_BLOCK_PATH`            | `/root/artifacts/config-block.pb.bin` |
+| `SC_ORDERER_YAML`                          | _(the consenter of each orderer)_     |
+| `SC_SIDECAR_ORDERER_SIGNED_ENVELOPES`      | `true`                                |
+| `SC_SIDECAR_SERVER_MAX_CONCURRENT_STREAMS` | `0`                                   |
+| `SC_QUERY_SERVER_MAX_CONCURRENT_STREAMS`   | `0`                                   |
+| Endpoints and MSP dirs                     | _(derived from network)_              |
 
 ### Example
 

@@ -8,7 +8,6 @@ package scv2
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
@@ -35,22 +34,17 @@ func ordererConsenters(n *network.Network) []consenter {
 	return consenters
 }
 
-// generateMockOrdererConfigFile writes the part of the mock orderer's configuration that its
-// environment cannot carry; every other setting comes from SC_ORDERER_* variables (see
-// containerEnvVars). The file replaces the image's own mock-orderer.yaml, for two reasons:
-//   - consenter-msp-identities lists one consenter per orderer of the topology. An
-//     SC_ORDERER_* variable sets at most one item of a list, and nwo's orderers share one
-//     organization, so the orderer cannot find them under an artifacts path either: it takes
-//     one consenter per organization from there.
-//   - artifacts-path must be empty, since a non-empty one overrides both genesis-block-path
-//     and consenter-msp-identities. The image's file sets it, and the orderer ignores an
-//     empty SC_ORDERER_ARTIFACTS_PATH.
-func generateMockOrdererConfigFile(configPath string, consenters []consenter) error {
-	var configContent strings.Builder
-	configContent.WriteString("artifacts-path: \"\"\nconsenter-msp-identities:\n")
+// ordererYAML returns the mock orderer's configuration that is not a scalar: one entry of
+// consenter-msp-identities per orderer of the topology. An SC_ORDERER_* variable sets at most
+// one item of a list, so nwo passes it in SC_ORDERER_YAML, which replaces the image's
+// mock-orderer.yaml; every other setting comes from the SC_ORDERER_* variables of
+// containerEnvVars.
+func ordererYAML(consenters []consenter) string {
+	var b strings.Builder
+	b.WriteString("consenter-msp-identities:\n")
 	for _, c := range consenters {
-		fmt.Fprintf(&configContent, "  - msp-id: %s\n    msp-dir: %s\n", c.MSPID, c.MSPDir)
+		fmt.Fprintf(&b, "  - msp-id: %s\n    msp-dir: %s\n", c.MSPID, c.MSPDir)
 	}
 
-	return os.WriteFile(configPath, []byte(configContent.String()), 0o600)
+	return b.String()
 }

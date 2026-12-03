@@ -83,8 +83,8 @@ func TestContainerEnvVars(t *testing.T) {
 	}
 }
 
-// TestContainerEnvVarsOrderer checks the mock orderer settings nwo sets through the
-// environment rather than through its configuration file.
+// TestContainerEnvVarsOrderer checks the settings nwo gives the mock orderer, all through
+// its environment.
 func TestContainerEnvVarsOrderer(t *testing.T) {
 	t.Parallel()
 
@@ -93,18 +93,21 @@ func TestContainerEnvVarsOrderer(t *testing.T) {
 		"SC_ORDERER_BLOCK_SIZE=1",
 		"SC_ORDERER_BLOCK_TIMEOUT=30s",
 		"SC_ORDERER_OUT_BLOCK_CAPACITY=100000",
-		"SC_ORDERER_PAYLOAD_CACHE_SIZE=1024",
 		"SC_ORDERER_SEND_GENESIS_BLOCK=true",
-		"SC_ORDERER_GENESIS_BLOCK_PATH=/root/artifacts/config-block.pb.bin",
+		"SC_ORDERER_GENESIS_BLOCK_PATH=" + containerGenesisBlockPath,
 		"SC_ORDERER_LOGGING_FORMAT=" + ordererLogFormat,
-		"SC_ORDERER_SERVER_TLS_MODE=none",
 	} {
 		require.Contains(t, env, want)
 	}
+	for _, entry := range env {
+		require.NotContains(t, entry, "SC_ORDERER_YAML=", "only the orderer's container gets SC_ORDERER_YAML")
+	}
 
-	tls := containerEnvVars(containerConfig{ChannelName: "ch", TLSEnabled: true, OrdererTLSDir: "/tls", CertsBundle: "/ca.pem"})
-	require.Contains(t, tls, "SC_ORDERER_SERVER_TLS_MODE=mtls")
-	require.NotContains(t, tls, "SC_ORDERER_SERVER_TLS_MODE=none")
+	const yaml = "consenter-msp-identities: []\n"
+	require.Contains(t, containerEnvVars(containerConfig{OrdererYAML: yaml}), "SC_ORDERER_YAML="+yaml)
+	require.Contains(t,
+		containerEnvVars(containerConfig{OrdererYAML: yaml, EnvVarOverrides: map[string]string{"SC_ORDERER_YAML": "x: 1"}}),
+		"SC_ORDERER_YAML=x: 1", "WithOrdererEnv overrides SC_ORDERER_YAML")
 }
 
 func TestContainerImage(t *testing.T) {
