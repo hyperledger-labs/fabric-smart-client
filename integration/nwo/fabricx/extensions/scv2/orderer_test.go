@@ -7,8 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package scv2
 
 import (
-	"os"
-	"path/filepath"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -53,19 +53,17 @@ func newOrdererNetwork(t *testing.T) *fabricx_network.Network {
 	)
 }
 
-func TestGenerateMockOrdererConfigFile(t *testing.T) {
+func TestOrdererYAML(t *testing.T) {
 	t.Parallel()
 
-	n := newOrdererNetwork(t)
-
-	configPath := filepath.Join(t.TempDir(), "mock-orderer.yaml")
-	require.NoError(t, generateMockOrdererConfigFile(configPath, ordererConsenters(n)))
-
-	raw, err := os.ReadFile(configPath)
-	require.NoError(t, err)
+	raw := []byte(ordererYAML(ordererConsenters(newOrdererNetwork(t))))
 
 	var conf mockOrdererConfig
-	require.NoError(t, yaml.Unmarshal(raw, &conf), "generated mock-orderer.yaml is not valid yaml:\n%s", raw)
+	require.NoError(t, yaml.Unmarshal(raw, &conf), "SC_ORDERER_YAML is not valid yaml:\n%s", raw)
+	var keys map[string]any
+	require.NoError(t, yaml.Unmarshal(raw, &keys))
+	require.ElementsMatch(t, []string{"consenter-msp-identities"}, slices.Collect(maps.Keys(keys)),
+		"SC_ORDERER_YAML holds only what the SC_ORDERER_* variables cannot carry")
 
 	require.Equal(t, []struct {
 		MSPID  string `yaml:"msp-id"`

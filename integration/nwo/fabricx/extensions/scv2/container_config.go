@@ -27,8 +27,10 @@ type containerConfig struct {
 	CertsBundle           string
 	SidecarTLSDir         string
 	OrdererTLSDir         string
-	Image                 string
-	EnvVarOverrides       map[string]string
+	// OrdererYAML is the value of SC_ORDERER_YAML, see ordererYAML; empty leaves it unset.
+	OrdererYAML     string
+	Image           string
+	EnvVarOverrides map[string]string
 }
 
 func containerImage(cfg containerConfig) string {
@@ -47,6 +49,12 @@ func containerCmd(cfg containerConfig, ops ...string) []string {
 	return cmd
 }
 
+// containerGenesisBlockPath is where the containers find the config block of the channel.
+const containerGenesisBlockPath = "/root/artifacts/config-block.pb.bin"
+
+// ordererLogFormat is the log line format of the mock orderer.
+const ordererLogFormat = "%{color}%{time:2006-01-02 15:04:05.000 MST} [%{module}] %{shortfunc} -> %{level:.4s}%{color:reset} %{message}"
+
 func containerEnvVars(cfg containerConfig) []string {
 	env := map[string]string{
 		"SC_SIDECAR_LOGGING_LOGSPEC":               "info:grpc=error",
@@ -61,16 +69,27 @@ func containerEnvVars(cfg containerConfig) []string {
 		"SC_QUERY_LOGGING_LOGSPEC":                 "info:grpc=error",
 		"SC_COORDINATOR_LOGGING_LOGSPEC":           "info:grpc=error",
 		"SC_ORDERER_LOGGING_LOGSPEC":               "info:grpc=error",
+		"SC_ORDERER_LOGGING_FORMAT":                ordererLogFormat,
 		"SC_ORDERER_BLOCK_SIZE":                    "1",
-		"SC_ORDERER_SERVER_ENDPOINT":               cfg.OrdererServerEndpoint,
-		"SC_VC_LOGGING_LOGSPEC":                    "info:grpc=error",
-		"SC_VERIFIER_LOGGING_LOGSPEC":              "info:grpc=error",
+		"SC_ORDERER_BLOCK_TIMEOUT":                 "30s",
+		// How many blocks the mock orderer keeps for delivery. It is large so that a committer
+		// that is down while another keeps consuming still finds its blocks when it restarts:
+		// the mock orderer drops the oldest blocks once it holds that many.
+		"SC_ORDERER_OUT_BLOCK_CAPACITY": "100000",
+		"SC_ORDERER_SEND_GENESIS_BLOCK": "true",
+		"SC_ORDERER_GENESIS_BLOCK_PATH": containerGenesisBlockPath,
+		"SC_ORDERER_SERVER_ENDPOINT":    cfg.OrdererServerEndpoint,
+		"SC_VC_LOGGING_LOGSPEC":         "info:grpc=error",
+		"SC_VERIFIER_LOGGING_LOGSPEC":   "info:grpc=error",
 	}
 	if cfg.TLSEnabled {
 		addTLSEnvGroup(env, "SC_SIDECAR_SERVER", cfg.SidecarTLSDir, cfg.CertsBundle)
 		addTLSEnvGroup(env, "SC_SIDECAR_ORDERER", cfg.SidecarTLSDir, cfg.CertsBundle)
 		addTLSEnvGroup(env, "SC_QUERY_SERVER", cfg.SidecarTLSDir, cfg.CertsBundle)
 		addTLSEnvGroup(env, "SC_ORDERER_SERVER", cfg.OrdererTLSDir, cfg.CertsBundle)
+	}
+	if cfg.OrdererYAML != "" {
+		env["SC_ORDERER_YAML"] = cfg.OrdererYAML
 	}
 
 	// Apply overrides: empty string removes the default; non-empty overrides or adds.

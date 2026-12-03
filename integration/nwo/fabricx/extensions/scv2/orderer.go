@@ -8,7 +8,6 @@ package scv2
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
@@ -35,43 +34,17 @@ func ordererConsenters(n *network.Network) []consenter {
 	return consenters
 }
 
-// generateMockOrdererConfigFile creates a mock orderer configuration. out-block-capacity is
-// how many blocks the mock orderer keeps for delivery; it is large so a committer that is
-// down while another keeps consuming still finds its blocks when it restarts, since the mock
-// orderer drops the oldest blocks once it holds that many.
-// NOTE: This is a simplified mock configuration. The consenter-msp-identities
-// are hardcoded and must match the actual network topology.
-func generateMockOrdererConfigFile(configPath string, consenters []consenter) error {
-	var configContent strings.Builder
-	configContent.WriteString(`
-logging:
-  logSpec: info:grpc=error
-  format: >-
-    %{color}%{time:2006-01-02 15:04:05.000 MST} [%{module}] %{shortfunc}
-    -> %{level:.4s}%{color:reset} %{message}
-server:
-  endpoint: :7050
-  tls:
-    mode: none
-    cert-path: /some/server.crt
-    key-path: /some/server.key
-    ca-cert-paths:
-      - /some/CA-cert.pem
-block-size: 1024
-block-timeout: 30s
-out-block-capacity: 100000
-payload-cache-size: 1024
-send-genesis-block: true
-artifacts-path:
-
-# note that genesis-block-path and consenter-msp-identities cannot be set via env var,
-# as they must be set via the config yaml in order to override via env vars
-genesis-block-path: /root/artifacts/config-block.pb.bin
-consenter-msp-identities:
-`)
+// ordererYAML returns the mock orderer's configuration that is not a scalar: one entry of
+// consenter-msp-identities per orderer of the topology. An SC_ORDERER_* variable sets at most
+// one item of a list, so nwo passes it in SC_ORDERER_YAML, which replaces the image's
+// mock-orderer.yaml; every other setting comes from the SC_ORDERER_* variables of
+// containerEnvVars.
+func ordererYAML(consenters []consenter) string {
+	var b strings.Builder
+	b.WriteString("consenter-msp-identities:\n")
 	for _, c := range consenters {
-		fmt.Fprintf(&configContent, "  - msp-id: %s\n    msp-dir: %s\n", c.MSPID, c.MSPDir)
+		fmt.Fprintf(&b, "  - msp-id: %s\n    msp-dir: %s\n", c.MSPID, c.MSPDir)
 	}
 
-	return os.WriteFile(configPath, []byte(configContent.String()), 0o600)
+	return b.String()
 }

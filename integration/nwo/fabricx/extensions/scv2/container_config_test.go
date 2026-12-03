@@ -63,12 +63,12 @@ func TestContainerEnvVars(t *testing.T) {
 		},
 		{
 			name:      "non-empty value adds a new var",
-			overrides: map[string]string{"SC_ORDERER_BLOCK_TIMEOUT": "1s"},
+			overrides: map[string]string{"SC_ORDERER_PREPARE_IN_PLACE": "true"},
 			check: func(t *testing.T, result []string) {
 				t.Helper()
 
 				require.Len(t, result, defaultCount+1)
-				require.Contains(t, result, "SC_ORDERER_BLOCK_TIMEOUT=1s")
+				require.Contains(t, result, "SC_ORDERER_PREPARE_IN_PLACE=true")
 			},
 		},
 	}
@@ -81,6 +81,33 @@ func TestContainerEnvVars(t *testing.T) {
 			tc.check(t, containerEnvVars(cfg))
 		})
 	}
+}
+
+// TestContainerEnvVarsOrderer checks the settings nwo gives the mock orderer, all through
+// its environment.
+func TestContainerEnvVarsOrderer(t *testing.T) {
+	t.Parallel()
+
+	env := containerEnvVars(containerConfig{ChannelName: "ch"})
+	for _, want := range []string{
+		"SC_ORDERER_BLOCK_SIZE=1",
+		"SC_ORDERER_BLOCK_TIMEOUT=30s",
+		"SC_ORDERER_OUT_BLOCK_CAPACITY=100000",
+		"SC_ORDERER_SEND_GENESIS_BLOCK=true",
+		"SC_ORDERER_GENESIS_BLOCK_PATH=" + containerGenesisBlockPath,
+		"SC_ORDERER_LOGGING_FORMAT=" + ordererLogFormat,
+	} {
+		require.Contains(t, env, want)
+	}
+	for _, entry := range env {
+		require.NotContains(t, entry, "SC_ORDERER_YAML=", "only the orderer's container gets SC_ORDERER_YAML")
+	}
+
+	const yaml = "consenter-msp-identities: []\n"
+	require.Contains(t, containerEnvVars(containerConfig{OrdererYAML: yaml}), "SC_ORDERER_YAML="+yaml)
+	require.Contains(t,
+		containerEnvVars(containerConfig{OrdererYAML: yaml, EnvVarOverrides: map[string]string{"SC_ORDERER_YAML": "x: 1"}}),
+		"SC_ORDERER_YAML=x: 1", "WithOrdererEnv overrides SC_ORDERER_YAML")
 }
 
 func TestContainerImage(t *testing.T) {

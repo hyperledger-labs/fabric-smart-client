@@ -178,7 +178,9 @@ func (t *Topology) WithCommitterEnv(key, value string) *Topology {
 }
 
 // WithOrdererEnv sets or overrides a single env var of the mock orderer container, such as
-// SC_ORDERER_BLOCK_SIZE. Pass an empty value to remove a default var.
+// SC_ORDERER_BLOCK_SIZE. Pass an empty value to remove a default var. SC_ORDERER_YAML carries
+// the orderer's consenters, and without SC_ORDERER_GENESIS_BLOCK_PATH the orderer starts from
+// a default config block instead of the channel's.
 func (t *Topology) WithOrdererEnv(key, value string) *Topology {
 	if t.OrdererEnvVars == nil {
 		t.OrdererEnvVars = map[string]string{}

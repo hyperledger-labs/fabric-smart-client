@@ -153,16 +153,8 @@ func (e *Extension) launchContainers() {
 	// genesis block
 	configBlockPath := e.network.OutputBlockPath(e.channel.Name)
 
-	// mock orderer config
-	// Temporary fix - committer v1.0.0-alpha.1 has a bug https://github.com/hyperledger/fabric-x-committer/issues/567
-	// that prevents us from setting the mock orderer msp via environment variables. For that reason we create a mock
-	// orderer config file and load it into the container.
-	// This can be removed and replaced with proper configuration via env vars once the issue #567 is fixed.
-	mockOrdererConfigPath := filepath.Clean(filepath.Join(e.network.Context.RootDir(), e.network.Prefix, "mock-orderer.yaml"))
-	gomega.Expect(generateMockOrdererConfigFile(mockOrdererConfigPath, ordererConsenters(e.network))).NotTo(gomega.HaveOccurred())
-
 	crypto := mount.Mount{Type: mount.TypeBind, Source: rootCrypto(e.network), Target: "/root/artifacts/crypto"}
-	block := mount.Mount{Type: mount.TypeBind, Source: configBlockPath, Target: "/root/artifacts/config-block.pb.bin", ReadOnly: true}
+	block := mount.Mount{Type: mount.TypeBind, Source: configBlockPath, Target: containerGenesisBlockPath, ReadOnly: true}
 
 	// The mock orderer runs in a container of its own, so that a committer can be stopped
 	// while the orderer keeps the blocks every other committer reads, and so that each
@@ -174,9 +166,10 @@ func (e *Extension) launchContainers() {
 	// its env from the topology's orderer env rather than from the committer's.
 	ordererCfg := e.committers[0].containerConfig()
 	ordererCfg.EnvVarOverrides = e.ordererEnvVars
+	ordererCfg.OrdererYAML = ordererYAML(ordererConsenters(e.network))
 	e.runContainer(e.ordererContainerName(), []string{fabricx_network.OrdererHost}, ordererCfg, []string{"orderer"},
 		[]int{orderingServicePort},
-		[]mount.Mount{crypto, block, {Type: mount.TypeBind, Source: mockOrdererConfigPath, Target: "/root/config/mock-orderer.yaml", ReadOnly: true}},
+		[]mount.Mount{crypto, block},
 	)
 
 	// Each committer runs in a container of its own, with its own database.
