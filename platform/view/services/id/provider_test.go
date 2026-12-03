@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver/file"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -53,7 +52,7 @@ func TestLoad(t *testing.T) {
 	cp.TranslatePathReturnsOnCall(0, "./testdata/client/client.pem")
 	sigService := &mock.SigService{}
 
-	idProvider, err := id.NewProvider(cp, sigService, nil, &kms.KMS{Driver: &file.Driver{}})
+	idProvider, err := id.NewProvider(cp, sigService, nil, &file.Driver{})
 	require.NoError(t, err, "failed loading identities")
 
 	raw, err := id.LoadIdentity("./testdata/default/signcerts/default.pem")
@@ -76,7 +75,7 @@ func TestLoadClientIdentitiesFailsOnBadCert(t *testing.T) {
 	cp.GetStringSliceReturns([]string{"./testdata/client/missing.pem"})
 	cp.TranslatePathReturns("./testdata/client/missing.pem")
 
-	_, err := id.NewProvider(cp, &mock.SigService{}, nil, &kms.KMS{Driver: &file.Driver{}})
+	_, err := id.NewProvider(cp, &mock.SigService{}, nil, &file.Driver{})
 	require.ErrorContains(t, err, "missing.pem")
 	require.Equal(t, "fsc.view.remote.clients", cp.GetStringSliceArgsForCall(0))
 }
@@ -92,7 +91,7 @@ func TestNewProviderFailurePaths(t *testing.T) {
 		cp.GetStringSliceReturns([]string{})
 		sigService := &mock.SigService{}
 
-		_, err := id.NewProvider(cp, sigService, nil, &kms.KMS{Driver: &file.Driver{}})
+		_, err := id.NewProvider(cp, sigService, nil, &file.Driver{})
 		require.ErrorContains(t, err, "failed loading identities")
 		require.ErrorContains(t, err, "failed loading default identity")
 	})
@@ -106,7 +105,7 @@ func TestNewProviderFailurePaths(t *testing.T) {
 		sigService := &mock.SigService{}
 		sigService.RegisterSignerReturns(errors.New("register-failed"))
 
-		_, err := id.NewProvider(cp, sigService, nil, &kms.KMS{Driver: &file.Driver{}})
+		_, err := id.NewProvider(cp, sigService, nil, &file.Driver{})
 		require.ErrorContains(t, err, "failed loading identities")
 		require.ErrorContains(t, err, "failed registering default identity signer")
 	})
@@ -124,7 +123,7 @@ func TestProviderIdentity(t *testing.T) {
 		sigService := &mock.SigService{}
 		endpoint := &fakeEndpointService{identity: view.Identity([]byte("alice-id"))}
 
-		idProvider, err := id.NewProvider(cp, sigService, endpoint, &kms.KMS{Driver: &file.Driver{}})
+		idProvider, err := id.NewProvider(cp, sigService, endpoint, &file.Driver{})
 		require.NoError(t, err)
 
 		got := idProvider.Identity("alice")
@@ -141,7 +140,7 @@ func TestProviderIdentity(t *testing.T) {
 		sigService := &mock.SigService{}
 		endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
 
-		idProvider, err := id.NewProvider(cp, sigService, endpoint, &kms.KMS{Driver: &file.Driver{}})
+		idProvider, err := id.NewProvider(cp, sigService, endpoint, &file.Driver{})
 		require.NoError(t, err)
 
 		got := idProvider.Identity("bob")
@@ -156,7 +155,7 @@ func TestProviderIdentity_UnknownLabelLogsAtDebug(t *testing.T) { //nolint:paral
 	cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cp.GetStringSliceReturns([]string{})
 	endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
-	idProvider, err := id.NewProvider(cp, &mock.SigService{}, endpoint, &kms.KMS{Driver: &file.Driver{}})
+	idProvider, err := id.NewProvider(cp, &mock.SigService{}, endpoint, &file.Driver{})
 	require.NoError(t, err)
 	logs := id.RecordLogs(t)
 

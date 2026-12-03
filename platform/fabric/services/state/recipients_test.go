@@ -24,7 +24,6 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms"
 	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -175,7 +174,7 @@ func newRecipientsEnv(t *testing.T, session *mockSession, nsp *fabric.NetworkSer
 	require.NoError(t, err)
 	_, err = es.AddResolver("other", "", "", nil, nil, otherNodeID)
 	require.NoError(t, err)
-	idp, err := id.NewProvider(nopConfig{}, nopSigService{}, es, &kms.KMS{Driver: testKMS{}})
+	idp, err := id.NewProvider(nopConfig{}, nopSigService{}, es, testKMS{})
 	require.NoError(t, err)
 	rc := &rejectionCounter{counts: map[string]float64{}}
 	rejections := security.NewRejections(rc)
