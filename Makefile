@@ -196,7 +196,11 @@ EXAMPLES_UNIT_PACKAGES = $$(go -C examples list ./... | grep -Ev '/examples(/[^/
 EXTENSION_MODULES = platform/view/services/comm/host/libp2p
 GO_PACKAGES_SDK = $$(go list ./... | grep '/sdk/dig$$')
 GO_TEST_PARAMS ?= -race -cover
-TEST_PKGS ?= $(GO_PACKAGES)
+# go test starts packages in argument order. Listing the slowest first keeps one of them
+# from running alone at the end while the other slots idle. go test skips a package's
+# second match.
+SLOW_TEST_PKGS = ./scripts/release ./platform/fabric/services/db/driver/sql/sqlite ./platform/view/services/comm/host/websocket/ws ./platform/view/services/comm/host/websocket
+TEST_PKGS ?= $(SLOW_TEST_PKGS) $(GO_PACKAGES)
 # The packages of TEST_PKGS with a test file that mentions Postgres. --run '(Postgres)'
 # selects tests by top-level name, and test names live in _test.go files, so this set
 # covers every package where the filter matches; unit-tests-postgres compiles only these.

@@ -482,9 +482,26 @@ func storeGobMetadata(t *testing.T, c VaultContract, ns cdriver.Namespace, kv ma
 	require.NoError(t, c.Store.Store(ctx, cdriver.TxWrites{Writes: writes, MetaWrites: metaWrites}))
 	tx, err := c.DB.BeginTx(ctx, nil)
 	require.NoError(t, err)
-	// val identifies the row in either dialect; pkey is TEXT on SQLite and BYTEA on Postgres.
+	// val identifies the row in either dialect. Its pkey is scanned into any so that it keeps
+	// the driver's type (TEXT on SQLite, BYTEA on Postgres), and each update then uses the
+	// primary key instead of scanning the table for val.
+	pkeys := map[string]any{}
+	func() {
+		rows, err := tx.QueryContext(ctx, "SELECT pkey, val FROM "+c.Table+" WHERE ns = $1", ns) //nolint:gosec // test table name
+		require.NoError(t, err)
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var pkey any
+			var val []byte
+			require.NoError(t, rows.Scan(&pkey, &val))
+			pkeys[string(val)] = pkey
+		}
+		require.NoError(t, rows.Err())
+	}()
 	for k, m := range kv {
-		_, err := tx.ExecContext(ctx, "UPDATE "+c.Table+" SET metadata = $1 WHERE val = $2", gobMetadata(t, m), []byte(ns+"/"+k)) //nolint:gosec // test table name
+		pkey, ok := pkeys[ns+"/"+k]
+		require.True(t, ok, "row of %q", k)
+		_, err := tx.ExecContext(ctx, "UPDATE "+c.Table+" SET metadata = $1 WHERE ns = $2 AND pkey = $3", gobMetadata(t, m), ns, pkey) //nolint:gosec // test table name
 		require.NoError(t, err)
 	}
 	require.NoError(t, tx.Commit())
