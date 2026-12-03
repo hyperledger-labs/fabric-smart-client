@@ -5,6 +5,11 @@ a change adds, wires or replaces a service:
 
 - Register it in the platform's `sdk/dig/sdk.go`, and keep the call to the
   parent `p.SDK.Install()` in `Install()`.
+- Treat a `digutils.Register` call in a platform SDK as API: views rely on it.
+  After adding or removing one, run `go test ./internal/layout -update` and
+  update the list in
+  [The DI Install/Start pattern](../dev/architecture.md#the-di-installstart-pattern).
+  In an application SDK, register only what one of its views looks up.
 - Build a service whose constructor dials another system in `Start()` and
   register it before calling the parent `p.SDK.Start()`; never resolve it in
   `Install()`, where `digutils.Register` runs the constructor.

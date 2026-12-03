@@ -13,6 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 )
 
 func Topology(replicationOpts *integration.ReplicationOptions) []api.Topology {
@@ -71,8 +72,8 @@ func Topology(replicationOpts *integration.ReplicationOptions) []api.Topology {
 		RegisterViewFactory("status", &views.StatusFactory{}).
 		RegisterResponder(&views.Approve{}, &views.Endorse{})
 
-	// Add app-specific SDK to FSC Nodes
-	fscTopology.AddSDK(&SDK{})
+	// The views need nothing beyond what the Fabric SDK registers.
+	fscTopology.AddSDK(&fabricsdk.SDK{})
 
 	return []api.Topology{f1Topology, f2Topology, fscTopology}
 }

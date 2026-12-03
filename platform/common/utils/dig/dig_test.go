@@ -80,6 +80,9 @@ func TestRegisterReturnsHelpfulError(t *testing.T) {
 	err := Register[sampleService](container)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed registering type utils.sampleService")
+
+	// An interface type is named too, although its zero value is nil.
+	require.ErrorContains(t, Register[services.Registry](dig.New()), "failed registering type services.Registry")
 }
 
 func TestIdentity(t *testing.T) {

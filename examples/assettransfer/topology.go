@@ -77,7 +77,7 @@ func FabricTopology(replicationOpts *integration.ReplicationOptions) []api.Topol
 
 	fscTopology := fsc.NewTopology()
 	addViewNodes(fscTopology, replicationOpts)
-	fscTopology.AddSDK(&FabricSDK{})
+	fscTopology.AddSDK(&fabricsdk.SDK{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

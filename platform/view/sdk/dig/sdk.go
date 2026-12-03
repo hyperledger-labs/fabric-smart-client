@@ -235,6 +235,7 @@ func (p *SDK) Install() error {
 		digutils.Register[*config.Provider](p.Container()),
 		digutils.Register[*endpoint.Service](p.Container()),
 		digutils.Register[*id.Provider](p.Container()),
+		digutils.Register[*kvs.KVS](p.Container()),
 		digutils.Register[*security.Rejections](p.Container()),
 		digutils.Register[*sig.Service](p.Container()),
 		digutils.Register[tracing.Provider](p.Container()),

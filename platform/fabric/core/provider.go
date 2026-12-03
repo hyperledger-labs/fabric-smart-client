@@ -217,7 +217,8 @@ func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error
 }
 
 // GetFabricNetworkServiceProvider retrieves the driver.FabricNetworkServiceProvider registered
-// with the given services.Provider.
+// with the given services.Provider. The platform SDKs register none: it fails unless an
+// application SDK registers *FSNProvider. Use fabric.GetNetworkServiceProvider otherwise.
 func GetFabricNetworkServiceProvider(sp services.Provider) (driver.FabricNetworkServiceProvider, error) {
 	s, err := sp.GetService(fabricNetworkServiceType)
 	if err != nil {

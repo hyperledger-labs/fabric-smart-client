@@ -12,7 +12,7 @@ package utils
 import (
 	"bytes"
 	"fmt"
-	"runtime/debug"
+	"reflect"
 
 	"go.uber.org/dig"
 
@@ -32,14 +32,15 @@ func Visualize(c *dig.Container) string {
 	return (&w).String()
 }
 
+// Register resolves T from c, building it and what it depends on if dig has not yet, and
+// adds it to the services.Registry that c provides, where views find it with GetService.
+// It fails, naming T, if c cannot build T or provides no registry.
 func Register[T any](c invoker) error {
-	// Temporary workaround for services that are imported still using the registry
 	err := c.Invoke(func(registry services.Registry, service T) error {
 		return registry.RegisterService(service)
 	})
 	if err != nil {
-		debug.PrintStack()
-		return errors.Wrapf(err, "failed registering type %T", *new(T))
+		return errors.Wrapf(err, "failed registering type %s", reflect.TypeFor[T]())
 	}
 	return nil
 }
@@ -52,6 +53,10 @@ func ProvideAll(c *dig.Container, constructors ...any) error {
 	return errors.Join(errs...)
 }
 
+// Identity returns a constructor that returns its argument. Provided with dig.As, it makes a
+// T that the container already provides available as the interfaces T implements:
+//
+//	c.Provide(Identity[*Service](), dig.As(new(Interface)))
 func Identity[T any]() func(T) T {
 	return func(t T) T {
 		return t

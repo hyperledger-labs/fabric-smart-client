@@ -96,6 +96,26 @@ func (p *SDK) Start(ctx context.Context) error {
   depends on it, or `digutils.Register[T]`, which adds the service to the
   registry that views read with `GetService`.
 
+**The services views can rely on.** Views get services from their context, which
+looks them up in the registry. The platform SDKs register these, and a view may
+rely on them on any node that runs the SDK:
+
+- view SDK: `*comm.Service`, `*config.Provider`, `*endpoint.Service`,
+  `*id.Provider`, `*kvs.KVS`, `*security.Rejections`, `*sig.Service`,
+  `tracing.Provider`, `*view.Manager`, `*view.Registry`.
+- Fabric SDK: `*fabric.NetworkServiceProvider`, `state.VaultService`.
+- Chaguar SDK: `finality.ListenerManagerProvider`, `queryservice.Provider`,
+  `*ledger.Provider`, `state.Certifier`.
+
+The Fabric SDK wraps the view SDK and the Chaguar SDK wraps the Fabric SDK, so
+each also registers the services listed before it. An application SDK
+registers only the services its own views need. `TestRegisteredServices` in
+`internal/layout` compares every `digutils.Register` call under `platform/`
+with
+[`internal/layout/testdata/registered-services.txt`](../../internal/layout/testdata/registered-services.txt),
+so adding or dropping a registration shows in review. Regenerate the file with
+`go test ./internal/layout -update`.
+
 **A service that connects at start.** Some services can only be built by
 talking to another system: they dial a node, read a remote configuration or
 check a chain ID. Do not resolve such a service in `Install`, where

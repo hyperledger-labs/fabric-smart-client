@@ -15,12 +15,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk/dig"
 )
 
 // Topology returns a Chaguar network where the auction house (Org1) is the only
 // endorser of the auction namespace, and one FSC node per bidder (Org2).
-func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
+func Topology(commType fsc.P2PCommunicationType) []api.Topology {
 	fabricTopology := nwofabricx.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
@@ -56,7 +56,7 @@ func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
 			RegisterViewFactory("query", &views.QueryAuctionViewFactory{})
 	}
 
-	fscTopology.AddSDK(sdk)
+	fscTopology.AddSDK(&fabricx.SDK{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

@@ -35,7 +35,7 @@ type TestSuite struct {
 
 func NewTestSuite(commType nwofsc.P2PCommunicationType) *TestSuite {
 	return &TestSuite{integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(examples.AuctionPort.StartPortForNode(), "", auction.Topology(&auction.SDK{}, commType)...)
+		ii, err := integration.New(examples.AuctionPort.StartPortForNode(), "", auction.Topology(commType)...)
 		if err != nil {
 			return nil, err
 		}
