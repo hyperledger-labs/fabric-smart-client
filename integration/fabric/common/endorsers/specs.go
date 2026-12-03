@@ -83,7 +83,7 @@ func Specs(s *integration.TestSuite) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 			defer cancel()
-			_, err := s.II.Client(Endorsers[0]).CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: held.TxID}))
+			_, err := s.II.Client(Endorsers[0]).CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: held.TxID}))
 			waited <- err
 		}()
 		gomega.Eventually(func() float64 {
@@ -194,7 +194,7 @@ func endorse(ii *integration.Infrastructure, value int, endorsers []views.Endors
 	sub := submission{Value: value, Started: time.Now()}
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	raw, err := ii.Client("alice").CallViewWithContext(ctx, "endorseAny", common.JSONMarshall(&views.EndorseAny{
+	raw, err := ii.Client("alice").CallView(ctx, "endorseAny", common.JSONMarshall(&views.EndorseAny{
 		Value:          value,
 		Endorsers:      endorsers,
 		AttemptTimeout: AttemptTimeout,
@@ -213,7 +213,7 @@ func endorse(ii *integration.Infrastructure, value int, endorsers []views.Endors
 func order(ii *integration.Infrastructure, sub *submission) error {
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	_, err := ii.Client("alice").CallViewWithContext(ctx, "order", common.JSONMarshall(&fviews.Order{Tx: sub.Tx}))
+	_, err := ii.Client("alice").CallView(ctx, "order", common.JSONMarshall(&fviews.Order{Tx: sub.Tx}))
 	return err
 }
 

@@ -76,17 +76,15 @@ func NewHTTPViewClient(confDir string, tracerProvider tracing.Provider) (*viewcl
 	return viewclient.NewClient(&viewclient.Config{ConnectionConfig: cc, Transport: viewclient.TransportHTTP}, signer, tracerProvider)
 }
 
-// CallView calls view fid on input in through the view service.
-func (c *WebClient) CallView(fid string, in []byte) (any, error) { return c.view.CallView(fid, in) }
-
-// CallViewWithContext calls view fid on input in through the view service, bounded by ctx.
-func (c *WebClient) CallViewWithContext(ctx context.Context, fid string, in []byte) (any, error) {
-	return c.view.CallViewWithContext(ctx, fid, in)
+// CallView calls view fid on input in through the view service, bounded by ctx.
+func (c *WebClient) CallView(ctx context.Context, fid string, in []byte) (any, error) {
+	return c.view.CallView(ctx, fid, in)
 }
 
-// StreamCallView calls view fid on input in and returns a stream to communicate with it.
-func (c *WebClient) StreamCallView(fid string, in []byte) (*viewclient.Stream, error) {
-	return c.view.StreamCallView(fid, in)
+// StreamCallView calls view fid on input in and returns a stream to communicate with it;
+// ctx bounds the whole stream.
+func (c *WebClient) StreamCallView(ctx context.Context, fid string, in []byte) (*viewclient.Stream, error) {
+	return c.view.StreamCallView(ctx, fid, in)
 }
 
 // Metrics returns the metric families the node exposes on its operations endpoint.

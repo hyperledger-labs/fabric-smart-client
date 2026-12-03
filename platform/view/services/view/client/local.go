@@ -9,6 +9,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"sync"
 
 	"go.opentelemetry.io/otel/trace"
 
@@ -22,26 +23,28 @@ const (
 	fidLabel tracing.LabelName = "fid"
 )
 
-// LocalClient is a client that calls views locally.
+// LocalClient calls the views of the node it runs in, without the view service.
 type LocalClient struct {
 	serviceLocator services.Provider
+	mu             sync.Mutex
 	tracer         trace.Tracer
 }
 
-// NewLocalClient returns a new instance of the local client.
+// NewLocalClient returns a LocalClient for the node whose services registry provides.
 func NewLocalClient(registry services.Provider) *LocalClient {
 	return &LocalClient{
 		serviceLocator: registry,
 	}
 }
 
-// CallView calls the given view locally with the given input.
-func (n *LocalClient) CallView(fid string, in []byte) (any, error) {
+// CallView runs view fid with input in the node and returns its result, marshalled to JSON
+// unless the view returns bytes. The view runs under ctx.
+func (n *LocalClient) CallView(ctx context.Context, fid string, in []byte) (any, error) {
 	tracer, err := n.getTracer()
 	if err != nil {
 		return nil, err
 	}
-	ctx, span := tracer.Start(context.Background(), "CallView",
+	ctx, span := tracer.Start(ctx, "CallView",
 		trace.WithSpanKind(trace.SpanKindClient),
 		tracing.WithAttributes(tracing.String(fidLabel, fid)))
 	defer span.End()
@@ -71,7 +74,11 @@ func (n *LocalClient) CallView(fid string, in []byte) (any, error) {
 	return raw, nil
 }
 
+// getTracer returns the tracer of the node's tracing provider, looking the provider up
+// until a lookup succeeds.
 func (n *LocalClient) getTracer() (trace.Tracer, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	if n.tracer == nil {
 		tracingProvider, err := tracing.GetProvider(n.serviceLocator)
 		if err != nil {

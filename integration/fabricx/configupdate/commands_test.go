@@ -34,7 +34,7 @@ func InitApprover(ii *integration.Infrastructure, approver string) {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel()
 
-	_, err := ii.Client(approver).CallViewWithContext(ctx, "init", nil)
+	_, err := ii.Client(approver).CallView(ctx, "init", nil)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "the [%s] init view failed", approver)
 }
 
@@ -44,7 +44,7 @@ func CreateIOU(ii *integration.Infrastructure, amount uint, approver string) str
 	ctx, cancel := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel()
 
-	res, err := ii.Client("borrower").CallViewWithContext(ctx, "create",
+	res, err := ii.Client("borrower").CallView(ctx, "create",
 		common.JSONMarshall(&views.Create{
 			Amount:   amount,
 			Lender:   ii.Identity("lender"),
@@ -67,7 +67,7 @@ func CheckState(ii *integration.Infrastructure, party, iouStateID string, expect
 	ctx, cancel := context.WithTimeout(context.Background(), defaultViewTimeout)
 	defer cancel()
 
-	res, err := ii.Client(party).CallViewWithContext(ctx, "query",
+	res, err := ii.Client(party).CallView(ctx, "query",
 		common.JSONMarshall(&views.Query{LinearID: iouStateID}))
 	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "the [%s] query view failed", party)
 	gomega.Expect(common.JSONUnmarshalInt(res)).To(gomega.BeEquivalentTo(expected))

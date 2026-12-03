@@ -55,7 +55,7 @@ var _ = Describe("EVM IOU", Ordered, func() {
 	})
 
 	It("refuses an update that raises the amount", func() {
-		_, err := s.II.Client("borrower").CallView("update", common.JSONMarshall(&views.UpdateIOUView{
+		_, err := s.II.Client("borrower").CallView(context.Background(), "update", common.JSONMarshall(&views.UpdateIOUView{
 			ID: id, Amount: 20, Lender: "lender", Approver: "approver1",
 		}))
 		Expect(err).To(HaveOccurred())
@@ -63,7 +63,7 @@ var _ = Describe("EVM IOU", Ordered, func() {
 	})
 
 	It("refuses a create whose lender FSC signature doesn't match", func() {
-		_, err := s.II.Client("borrower").CallView("createWithForgedLenderSignature",
+		_, err := s.II.Client("borrower").CallView(context.Background(), "createWithForgedLenderSignature",
 			common.JSONMarshall(&views.ForgedLenderSignatureCreateIOUView{
 				Amount: 10, Lender: "lender", Approver: "approver1",
 			}))

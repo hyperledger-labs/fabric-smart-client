@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package mixedversion_test
 
 import (
+	"context"
 	"os"
 	"time"
 
@@ -51,7 +52,7 @@ var _ = Describe("A release without version negotiation", Label(fsc.WebSocket), 
 
 			It("is refused with no common version", func() {
 				start := time.Now()
-				_, err := s.II.Client("initiator").CallView("init", nil)
+				_, err := s.II.Client("initiator").CallView(context.Background(), "init", nil)
 				Expect(err).To(MatchError(ContainSubstring(tc.refusal)))
 				Expect(time.Since(start)).To(BeNumerically("<", refusalTimeout), "the session was not refused at once")
 			})

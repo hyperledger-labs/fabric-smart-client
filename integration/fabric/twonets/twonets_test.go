@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package twonets_test
 
 import (
+	"context"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -48,7 +49,7 @@ func NewTestSuite(nodeOpts *integration.ReplicationOptions) *TestSuite {
 }
 
 func (s *TestSuite) TestSucceeded() {
-	res, err := s.II.Client("alice").CallView("ping", nil)
+	res, err := s.II.Client("alice").CallView(context.Background(), "ping", nil)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 

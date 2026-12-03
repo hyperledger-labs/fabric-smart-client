@@ -26,11 +26,8 @@ type ViewClient struct {
 	Client      protos.ViewServiceClient
 }
 
-func (vc *ViewClient) CallView(fid string, input []byte) (any, error) {
-	return vc.CallViewWithContext(context.TODO(), fid, input)
-}
-
-func (vc *ViewClient) CallViewWithContext(ctx context.Context, fid string, input []byte) (any, error) {
+// CallView calls view fid with input through the view service, bounded by ctx.
+func (vc *ViewClient) CallView(ctx context.Context, fid string, input []byte) (any, error) {
 	c := &protos.Command{Payload: &protos.Command_CallView{CallView: &protos.CallView{Fid: fid, Input: input}}}
 
 	sc, err := vc.CreateSignedCommand(c)

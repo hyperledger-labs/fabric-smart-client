@@ -183,7 +183,7 @@ var _ = Describe("Fault Recovery with Fabric-x", Ordered, ContinueOnFailure, Lab
 			// settled Unknown once the notification service's listenerTTL (2 min) passes.
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
-			_, err := s.II.Client("bob").CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
+			_, err := s.II.Client("bob").CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
 			final <- err
 		}()
 		// Bob's query connection goes Reconnecting once a query fails against the stopped
@@ -333,7 +333,7 @@ func expectStreamedFinality(ii *integration.Infrastructure) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
-			_, err := ii.Client(r).CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
+			_, err := ii.Client(r).CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
 			final <- result{r, err}
 		}()
 	}
@@ -379,7 +379,7 @@ var _ = Describe("Fault Recovery with Fabric-x and two committers in one organiz
 				// the notification service's listenerTTL (2 min).
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 				defer cancel()
-				_, err := s.II.Client("bob").CallViewWithContext(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
+				_, err := s.II.Client("bob").CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: tx.TxID}))
 				finals[i] <- err
 			}()
 		}

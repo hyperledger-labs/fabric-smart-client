@@ -65,13 +65,14 @@ The return value is application-defined. The runtime passes it back to the
 caller: local execution, and `CallView` through the view service, over gRPC and
 HTTP alike.
 
-The gRPC client sends `CallView`, `CallViewWithContext`, and `StreamCallView`
-once and never retries them, because views are not idempotent and a retry could
-run the same business process twice. If the client cannot connect to the node,
-the call fails before the request is sent and the view does not run. If the call
-fails after the request is sent, for example with `codes.Unavailable` or
-`codes.DeadlineExceeded`, the outcome is unknown: the view may have run fully or
-partially. The caller decides whether running it again is safe.
+The view client sends `CallView` and `StreamCallView` once and never retries
+them, because views are not idempotent and a retry could run the same business
+process twice. Both take a context first, which bounds the call, or the whole
+stream. If the client cannot connect to the node, the call fails before the
+request is sent and the view does not run. If the call fails after the request
+is sent, for example with `codes.Unavailable` or `codes.DeadlineExceeded`, or
+because its context ended, the outcome is unknown: the view may have run fully
+or partially. The caller decides whether running it again is safe.
 
 ## Context
 

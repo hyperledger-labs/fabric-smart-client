@@ -93,7 +93,7 @@ func runGPRCImpl(b *testing.B, srvOptions []ServerOption, clientOptions []Client
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
-			resp, err := cli.CallViewWithContext(b.Context(), "fid", nil)
+			resp, err := cli.CallView(b.Context(), "fid", nil)
 			require.NoError(b, err)
 			require.NotNil(b, resp)
 		}

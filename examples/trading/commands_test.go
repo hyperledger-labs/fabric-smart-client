@@ -27,7 +27,7 @@ var producers = []string{"mine", "forest", "refinery", "mill"}
 func call(ii *integration.Infrastructure, node, fid string, in any) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
 	defer cancel()
-	res, err := ii.Client(node).CallViewWithContext(ctx, fid, common.JSONMarshall(in))
+	res, err := ii.Client(node).CallView(ctx, fid, common.JSONMarshall(in))
 	if err != nil {
 		return nil, err
 	}

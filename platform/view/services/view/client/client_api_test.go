@@ -37,13 +37,13 @@ func TestNewClient_Returns_Error_For_Missing_Connection_Config(t *testing.T) {
 	require.Contains(t, err.Error(), "missing fsc peer connection config")
 }
 
-func TestCallViewWithContext_Returns_Error_When_Response_Is_Missing(t *testing.T) {
+func TestCallView_Returns_Error_When_Response_Is_Missing(t *testing.T) {
 	t.Parallel()
 
 	// A response that answers the command but carries no CallViewResponse.
 	c := newTestClient(&fakeProtosVSC{answer: &protos.CommandResponse{}})
 
-	result, err := c.CallViewWithContext(context.Background(), "myView", []byte("payload"))
+	result, err := c.CallView(context.Background(), "myView", []byte("payload"))
 
 	require.ErrorContains(t, err, "expected call view response")
 	require.Nil(t, result)
@@ -56,7 +56,7 @@ func TestCallViewRejectsResponseToAnotherCommand(t *testing.T) {
 	c := newTestClient(nil)
 	c.Transport = transport
 
-	_, err := c.CallView("v", nil)
+	_, err := c.CallView(t.Context(), "v", nil)
 
 	require.ErrorContains(t, err, "response does not answer the command sent")
 	require.True(t, transport.closed, "the transport is released")

@@ -115,13 +115,18 @@ func newHTTPTransport(cc *commongrpc.ConnectionConfig) (*httpTransport, error) {
 }
 
 // Open returns t itself: the HTTP client pools connections, so there is nothing to release.
-func (t *httpTransport) Open() (protos.ViewServiceClient, io.Closer, error) {
+// Every request t sends is bounded by the context of its call.
+func (t *httpTransport) Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, status.FromContextError(err).Err()
+	}
 	return t, io.NopCloser(nil), nil
 }
 
 func (t *httpTransport) Certificate() *tls.Certificate { return t.cert }
 
-// ProcessCommand posts sc to the view service. A 503 answer (a draining or busy node) becomes a gRPC
+// ProcessCommand posts sc to the view service. A call whose ctx ends fails with the gRPC
+// status of ctx, as a gRPC call does. A 503 answer (a draining or busy node) becomes a gRPC
 // Unavailable status and a 409 answer (a view the node's shutdown cancelled) an Aborted one,
 // as the gRPC transport would report them.
 func (t *httpTransport) ProcessCommand(ctx context.Context, sc *protos.SignedCommand, _ ...grpc.CallOption) (*protos.SignedCommandResponse, error) {
@@ -136,6 +141,9 @@ func (t *httpTransport) ProcessCommand(ctx context.Context, sc *protos.SignedCom
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := t.client.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, status.FromContextError(ctx.Err()).Err()
+		}
 		return nil, errors.Wrapf(err, "failed calling [%s]", req.URL)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -167,9 +175,14 @@ func (t *httpTransport) ProcessCommand(ctx context.Context, sc *protos.SignedCom
 func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (protos.ViewService_StreamCommandClient, error) {
 	conn, err := webclient.OpenWSClientConnContextWithLimit(ctx, t.wsURL+protos.StreamCommandHTTPPath, t.tlsConfig, int64(t.maxRecvMsgSize))
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, status.FromContextError(ctx.Err()).Err()
+		}
 		return nil, errors.Wrap(err, "failed opening view service stream")
 	}
-	return &wsCommandClient{conn: conn, ctx: ctx}, nil
+	// ctx bounds the stream, as it does a gRPC stream: once it ends, the connection closes.
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	return &wsCommandClient{conn: conn, ctx: ctx, stop: stop}, nil
 }
 
 // wsCommandClient is a protos.ViewService_StreamCommandClient over a WebSocket. Headers and
@@ -177,9 +190,22 @@ func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption)
 type wsCommandClient struct {
 	conn *websocket.Conn
 	ctx  context.Context
+	// stop stops closing conn when ctx ends.
+	stop func() bool
 }
 
-func (c *wsCommandClient) Send(m *protos.SignedCommand) error { return wsproto.Write(c.conn, m) }
+func (c *wsCommandClient) Send(m *protos.SignedCommand) error {
+	return c.ctxErr(wsproto.Write(c.conn, m))
+}
+
+// ctxErr returns err, or the gRPC status of the stream's context once that has ended, as
+// a gRPC stream reports it.
+func (c *wsCommandClient) ctxErr(err error) error {
+	if err != nil && c.ctx.Err() != nil {
+		return status.FromContextError(c.ctx.Err()).Err()
+	}
+	return err
+}
 
 func (c *wsCommandClient) Recv() (*protos.SignedCommandResponse, error) {
 	m := &protos.SignedCommandResponse{}
@@ -196,7 +222,7 @@ func (c *wsCommandClient) read(m proto.Message) error {
 	err := wsproto.Read(c.conn, m)
 	var ce *websocket.CloseError
 	if !stderrors.As(err, &ce) {
-		return err
+		return c.ctxErr(err)
 	}
 	switch {
 	case ce.Code == websocket.CloseTryAgainLater:
@@ -212,7 +238,7 @@ func (c *wsCommandClient) SendMsg(m any) error {
 	if !ok {
 		return errors.Errorf("cannot send [%T]: not a protobuf message", m)
 	}
-	return wsproto.Write(c.conn, pm)
+	return c.ctxErr(wsproto.Write(c.conn, pm))
 }
 
 func (c *wsCommandClient) RecvMsg(m any) error {
@@ -230,6 +256,7 @@ func (c *wsCommandClient) Context() context.Context   { return c.ctx }
 // CloseSend ends the stream in both directions: it sends a close frame and closes the
 // connection. The client calls it only once it has received the final response.
 func (c *wsCommandClient) CloseSend() error {
+	c.stop()
 	_ = c.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 	return c.conn.Close()
 }

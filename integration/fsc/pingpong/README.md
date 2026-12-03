@@ -542,7 +542,7 @@ func NewTestSuite(commType fsc.P2PCommunicationType, generate bool, nodeOpts *in
 func (s *TestSuite) TestPingPong(clients ...string) {
 	for _, clientName := range clients {
 		// Initiate a view and check the output
-		res, err := s.II.Client(clientName).CallView("init", nil)
+		res, err := s.II.Client(clientName).CallView(context.Background(), "init", nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 	}

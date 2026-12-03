@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package signedpingpong_test
 
 import (
+	"context"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -32,7 +34,7 @@ var _ = Describe("EndToEnd", func() {
 		AfterEach(s.TearDown)
 
 		It("signs and verifies messages with the identities of the session's PKIDs", func() {
-			res, err := s.II.Client("alice").CallView("signedInit", nil)
+			res, err := s.II.Client("alice").CallView(context.Background(), "signedInit", nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(common.JSONUnmarshalString(res)).To(BeEquivalentTo("OK"))
 		})

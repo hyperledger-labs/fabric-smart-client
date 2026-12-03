@@ -84,35 +84,21 @@ func NewClient(config *Config, signer SigningIdentity, tracerProvider tracing.Pr
 	}, nil
 }
 
-// CallView calls the given view with the given input.
+// CallView calls view fid with input and returns its result. ctx bounds the call; once it
+// ends, CallView returns its error. The gRPC transport is the exception while it dials:
+// its connection timeout alone bounds the dial.
 //
 // The client sends the call once and never retries it, because views are not
 // idempotent. If the client cannot connect to the node, the call fails before
 // the request is sent and the view does not run. If the call fails after the
-// request is sent, for example when the connection drops or a deadline expires,
+// request is sent, for example when the connection drops or ctx ends,
 // the view may have run fully or partially, and the caller decides whether
 // running it again is safe.
-func (s *Client) CallView(fid string, input []byte) (any, error) {
-	return s.CallViewWithContext(context.Background(), fid, input)
-}
-
-// CallViewWithContext calls the given view with the given input and go context.
-//
-// The client sends the call once and never retries it, because views are not
-// idempotent. If the client cannot connect to the node, the call fails before
-// the request is sent and the view does not run. If the call fails after the
-// request is sent, for example when the connection drops or a deadline expires,
-// the view may have run fully or partially, and the caller decides whether
-// running it again is safe.
-func (s *Client) CallViewWithContext(ctx context.Context, fid string, input []byte) (any, error) {
+func (s *Client) CallView(ctx context.Context, fid string, input []byte) (any, error) {
 	logger.Debugf("Calling view [%s] on input [%s]", fid, string(input))
-	payload := &protos.Command_CallView{CallView: &protos.CallView{
-		Fid:   fid,
-		Input: input,
-	}}
-	sc, err := s.CreateSignedCommand(payload, s.SigningIdentity)
+	sc, err := s.callViewCommand(fid, input)
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed creating signed command for [%s,%s]", fid, string(input))
+		return nil, err
 	}
 
 	ctx, span := s.tracer.Start(ctx, "ViewInvocation", tracing.WithAttributes(tracing.String("fid", fid)), trace.WithSpanKind(trace.SpanKindInternal))
@@ -128,26 +114,19 @@ func (s *Client) CallViewWithContext(ctx context.Context, fid string, input []by
 	return commandResp.GetCallViewResponse().GetResult(), nil
 }
 
-// StreamCallView calls the given view with the given input and returns a stream to communicate with it.
+// StreamCallView calls view fid with input and returns a stream to communicate with it.
+// ctx bounds the whole stream, not only its opening: once ctx ends, every Send, Recv and
+// Result of the stream fails, so keep ctx alive until Result returns.
 //
-// The client sends the call once and never retries it, because views are not
-// idempotent. If the client cannot connect to the node, the call fails before
-// the request is sent and the view does not run. If the call fails after the
-// request is sent, for example when the connection drops or a deadline expires,
-// the view may have run fully or partially, and the caller decides whether
-// running it again is safe.
-func (s *Client) StreamCallView(fid string, input []byte) (*Stream, error) {
+// The client sends the call once and never retries it, as CallView does.
+func (s *Client) StreamCallView(ctx context.Context, fid string, input []byte) (*Stream, error) {
 	logger.Debugf("Streaming view call [%s] on input [%s]", fid, string(input))
-	payload := &protos.Command_CallView{CallView: &protos.CallView{
-		Fid:   fid,
-		Input: input,
-	}}
-	sc, err := s.CreateSignedCommand(payload, s.SigningIdentity)
+	sc, err := s.callViewCommand(fid, input)
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed creating signed command for [%s,%s]", fid, string(input))
+		return nil, err
 	}
 
-	closer, scc, err := s.streamCommand(context.Background(), sc)
+	closer, scc, err := s.streamCommand(ctx, sc)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed stream command for [%s,%s]", fid, string(input))
 	}
@@ -155,9 +134,19 @@ func (s *Client) StreamCallView(fid string, input []byte) (*Stream, error) {
 	return &Stream{scc: scc, closer: closer, sc: sc}, nil
 }
 
+// callViewCommand returns the signed command that calls view fid with input.
+func (s *Client) callViewCommand(fid string, input []byte) (*protos.SignedCommand, error) {
+	payload := &protos.Command_CallView{CallView: &protos.CallView{Fid: fid, Input: input}}
+	sc, err := s.CreateSignedCommand(payload, s.SigningIdentity)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed creating signed command for [%s,%s]", fid, string(input))
+	}
+	return sc, nil
+}
+
 // processCommand sends sc and returns the decoded response, which must answer sc.
 func (s *Client) processCommand(ctx context.Context, sc *protos.SignedCommand) (*protos.CommandResponse, error) {
-	svc, closer, err := s.Transport.Open()
+	svc, closer, err := s.Transport.Open(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating view client")
 	}
@@ -192,7 +181,7 @@ func decodeResponse(sc *protos.SignedCommand, scr *protos.SignedCommandResponse)
 // streamCommand opens a stream and sends sc on it. The returned closer releases the
 // transport once the stream is done.
 func (s *Client) streamCommand(ctx context.Context, sc *protos.SignedCommand) (io.Closer, protos.ViewService_StreamCommandClient, error) {
-	svc, closer, err := s.Transport.Open()
+	svc, closer, err := s.Transport.Open(ctx)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed creating view client")
 	}

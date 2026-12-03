@@ -134,7 +134,7 @@ func ConfigSequenceOn(g gomega.Gomega, ii *integration.Infrastructure, node stri
 	ctx, cancel := context.WithTimeout(context.Background(), configSeqViewTimeout)
 	defer cancel()
 
-	res, err := ii.Client(node).CallViewWithContext(ctx, "configseq", nil)
+	res, err := ii.Client(node).CallView(ctx, "configseq", nil)
 	g.Expect(err).NotTo(gomega.HaveOccurred())
 	return nwocommon.JSONUnmarshalInt(res)
 }
