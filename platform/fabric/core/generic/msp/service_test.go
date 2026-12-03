@@ -51,7 +51,7 @@ func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix 
 	require.Equal(t, "apple", ii.ID)
 	require.Equal(t, "alice", ii.EnrollmentID)
 
-	id, info, err := ii.GetIdentity(nil)
+	id, info, err := ii.GetIdentity()
 	require.NoError(t, err)
 	require.NotNil(t, id)
 	require.Nil(t, info)
@@ -99,7 +99,7 @@ func TestRegisterX509LocalMSP(t *testing.T) {
 	require.NotNil(t, ii)
 	require.Equal(t, "apple", ii.ID)
 	require.Equal(t, "auditor.org1.example.com", ii.EnrollmentID)
-	id, info, err := ii.GetIdentity(nil)
+	id, info, err := ii.GetIdentity()
 	require.NoError(t, err)
 	require.NotNil(t, id)
 	require.NotNil(t, info)
@@ -303,7 +303,7 @@ func TestService_GetIdentityByID(t *testing.T) {
 	mspService, _, binderService, _ := setup(t)
 	id := view.Identity("id1")
 
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
@@ -344,7 +344,7 @@ func TestService_Identity(t *testing.T) {
 	t.Parallel()
 	mspService, _, _, _ := setup(t)
 	id := view.Identity("id1")
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
@@ -368,7 +368,7 @@ func TestService_GetIdentityInfoByIdentity_BCCSP(t *testing.T) {
 	mspService, _, _, _ := setup(t)
 	id := view.Identity("id1")
 
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
@@ -392,7 +392,7 @@ func TestService_AddMSPRegistersLocalIdentity(t *testing.T) {
 	mspService, _, binderService, _ := setup(t)
 	id := view.Identity("id1")
 
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
@@ -407,7 +407,7 @@ func TestService_GetIdentityInfoByIdentity_Idemix(t *testing.T) {
 	t.Parallel()
 	mspService, _, _, _ := setup(t)
 	idemixID := view.Identity("idemix_id")
-	require.NoError(t, mspService.AddMSP("orange", msp.IdemixMSP, "enrollment2", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP("orange", msp.IdemixMSP, "enrollment2", func() (view.Identity, []byte, error) {
 		return idemixID, nil, nil
 	}))
 
@@ -434,7 +434,7 @@ func TestService_AnonymousIdentity(t *testing.T) {
 
 		initialCount := binderService.BindCallCount()
 
-		require.NoError(t, mspService.AddMSP("idemix", msp.IdemixMSP, "idemix_enrollment", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+		require.NoError(t, mspService.AddMSP("idemix", msp.IdemixMSP, "idemix_enrollment", func() (view.Identity, []byte, error) {
 			return idemixID, nil, nil
 		}))
 
@@ -460,7 +460,7 @@ func TestService_AnonymousIdentity(t *testing.T) {
 		idemixID := view.Identity("idemix_id")
 		binderService.BindReturns(errors.New("bind failed"))
 
-		require.NoError(t, mspService.AddMSP("idemix", msp.IdemixMSP, "idemix_enrollment", func(_ *fdriver.IdentityOptions) (view.Identity, []byte, error) {
+		require.NoError(t, mspService.AddMSP("idemix", msp.IdemixMSP, "idemix_enrollment", func() (view.Identity, []byte, error) {
 			return idemixID, nil, nil
 		}))
 

@@ -12,11 +12,10 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-type IdentityCacheBackendFunc func(opts *driver.IdentityOptions) (view.Identity, []byte, error)
+type IdentityCacheBackendFunc func() (view.Identity, []byte, error)
 
 type identityCacheEntry struct {
 	Identity view.Identity
@@ -33,7 +32,6 @@ type IdentityCache struct {
 	once   sync.Once
 	backed IdentityCacheBackendFunc
 	cache  chan identityCacheEntry
-	opts   *driver.IdentityOptions
 	// Max wait time for cached identity
 	cacheTimeout time.Duration
 	// cancel stops the background provisioning, and done is closed when it has returned.
@@ -45,7 +43,7 @@ type IdentityCache struct {
 
 // NewIdentityCache returns a cache that keeps up to size identities from backed ready in
 // advance. size must not be negative; zero disables caching.
-func NewIdentityCache(backed IdentityCacheBackendFunc, size int, opts *driver.IdentityOptions, cacheOpts *IdentityCacheOptions) *IdentityCache {
+func NewIdentityCache(backed IdentityCacheBackendFunc, size int, cacheOpts *IdentityCacheOptions) *IdentityCache {
 	cacheTimeout := 1 * time.Second // default timeout
 	if cacheOpts != nil && cacheOpts.CacheTimeout > 0 {
 		cacheTimeout = cacheOpts.CacheTimeout
@@ -54,7 +52,6 @@ func NewIdentityCache(backed IdentityCacheBackendFunc, size int, opts *driver.Id
 	ci := &IdentityCache{
 		backed:       backed,
 		cache:        make(chan identityCacheEntry, size),
-		opts:         opts,
 		cacheTimeout: cacheTimeout,
 	}
 
@@ -82,12 +79,11 @@ func (c *IdentityCache) CacheSize() int {
 	return len(c.cache)
 }
 
-// Identity returns an identity for opts. Only a request without options is served from the
-// cache; the first such request starts the background provisioning. A zero-sized cache is
-// never filled, so it serves every request from the backend directly.
-func (c *IdentityCache) Identity(opts *driver.IdentityOptions) (view.Identity, []byte, error) {
-	if opts != nil || cap(c.cache) == 0 {
-		return c.fetchIdentityFromBackend(opts)
+// Identity returns an identity. The first call starts the background provisioning. A
+// zero-sized cache is never filled, so it serves every request from the backend directly.
+func (c *IdentityCache) Identity() (view.Identity, []byte, error) {
+	if cap(c.cache) == 0 {
+		return c.fetchIdentityFromBackend()
 	}
 
 	c.once.Do(func() {
@@ -99,10 +95,10 @@ func (c *IdentityCache) Identity(opts *driver.IdentityOptions) (view.Identity, [
 
 	logger.Debugf("fetching identity from cache...")
 
-	return c.fetchIdentityFromCache(opts)
+	return c.fetchIdentityFromCache()
 }
 
-func (c *IdentityCache) fetchIdentityFromCache(opts *driver.IdentityOptions) (view.Identity, []byte, error) {
+func (c *IdentityCache) fetchIdentityFromCache() (view.Identity, []byte, error) {
 	var identity view.Identity
 	var audit []byte
 
@@ -124,7 +120,7 @@ func (c *IdentityCache) fetchIdentityFromCache(opts *driver.IdentityOptions) (vi
 		logger.Debugf("fetching identity from cache [%s][%d] took %v", identity, len(audit), logging.Since(start))
 
 	case <-timeout.C:
-		id, a, err := c.backed(opts)
+		id, a, err := c.backed()
 		if err != nil {
 			return nil, nil, err
 		}
@@ -137,9 +133,9 @@ func (c *IdentityCache) fetchIdentityFromCache(opts *driver.IdentityOptions) (vi
 	return identity, audit, nil
 }
 
-func (c *IdentityCache) fetchIdentityFromBackend(opts *driver.IdentityOptions) (view.Identity, []byte, error) {
+func (c *IdentityCache) fetchIdentityFromBackend() (view.Identity, []byte, error) {
 	logger.Debugf("fetching identity from backend")
-	id, audit, err := c.backed(opts)
+	id, audit, err := c.backed()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -152,7 +148,7 @@ func (c *IdentityCache) provisionIdentities(ctx context.Context) {
 	defer close(c.done)
 	count := 0
 	for {
-		id, audit, err := c.backed(c.opts)
+		id, audit, err := c.backed()
 		if err != nil {
 			logger.Errorf("failed to provision identity [%s]", err)
 			select {

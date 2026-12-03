@@ -172,7 +172,7 @@ func TestProvider_Identity_FullFlow(t *testing.T) {
 	p, err := NewProvider("./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
-	id, auditInfo, err := p.Identity(nil)
+	id, auditInfo, err := p.Identity()
 	require.NoError(t, err)
 	require.NotEmpty(t, id)
 	require.NotEmpty(t, auditInfo)

@@ -49,7 +49,7 @@ func idemixProvider(t *testing.T, dir, mspID string) *idemix.Provider {
 	require.NoError(t, err)
 	conf, err := fabricmsp.GetLocalMspConfigWithType(dir, nil, mspID, "idemix")
 	require.NoError(t, err)
-	provider, err := idemix.NewProviderWithAnyPolicy(conf, kvss, sig.NewService(sig.NewMultiplexDeserializer(), auditInfo, signerInfo))
+	provider, err := idemix.NewProviderWithKVS(conf, kvss, sig.NewService(sig.NewMultiplexDeserializer(), auditInfo, signerInfo))
 	require.NoError(t, err)
 	return provider
 }
@@ -83,7 +83,7 @@ func stripSigner(raw []byte) ([]byte, error) {
 // provider, proven with provider's credential.
 func idemixRequest(t *testing.T, provider *idemix.Provider) (view.Identity, *view.Message) {
 	t.Helper()
-	x, _, err := provider.Identity(nil)
+	x, _, err := provider.Identity()
 	require.NoError(t, err)
 	signer, err := provider.DeserializeSigner(x)
 	require.NoError(t, err)
@@ -154,7 +154,7 @@ func TestRespondExchange_IdemixRelabelledMSPRefused(t *testing.T) { //nolint:par
 	require.NoError(t, err)
 	sigService := sig.NewService(local, auditInfo, signerInfo)
 
-	nym, _, err := provider.Identity(nil)
+	nym, _, err := provider.Identity()
 	require.NoError(t, err)
 	signer, err := provider.DeserializeSigner(nym)
 	require.NoError(t, err)
@@ -236,7 +236,7 @@ func TestRespondExchange_IdemixWithoutCredential(t *testing.T) { //nolint:parall
 func TestRecipientProof_Idemix(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	provider := idemixProvider(t, issuer1, "idemix")
 
-	x, _, err := provider.Identity(nil)
+	x, _, err := provider.Identity()
 	require.NoError(t, err)
 	signer, err := provider.DeserializeSigner(x)
 	require.NoError(t, err)

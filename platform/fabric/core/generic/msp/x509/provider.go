@@ -91,7 +91,7 @@ func (p *Provider) IsRemote() bool {
 	return p.sID == nil
 }
 
-func (p *Provider) Identity(_ *driver.IdentityOptions) (view.Identity, []byte, error) {
+func (p *Provider) Identity() (view.Identity, []byte, error) {
 	revocationHandle, err := GetRevocationHandle(p.id)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed getting revocation handle")

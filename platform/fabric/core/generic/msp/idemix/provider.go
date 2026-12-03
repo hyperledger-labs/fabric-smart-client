@@ -9,7 +9,6 @@ package idemix
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	bccsp "github.com/IBM/idemix/bccsp/types"
 	idemixmsp "github.com/IBM/idemix/msp"
@@ -30,10 +29,6 @@ var logger = logging.MustGetLogger()
 const (
 	EIDIndex = 2
 	RHIndex  = 3
-)
-
-const (
-	Any bccsp.SignatureType = 100
 )
 
 type KVS interface {
@@ -59,44 +54,18 @@ type Provider struct {
 	userKey       bccsp.Key
 	conf          *config.IdemixMSPConfig
 	SignerService mspdriver.SignerService
-
-	sigType bccsp.SignatureType
-	verType bccsp.VerificationType
 }
 
-func NewProviderWithEidRhNymPolicy(conf1 *m.MSPConfig, kvs KVS, sp mspdriver.SignerService) (*Provider, error) {
-	return NewProviderWithSigType(conf1, kvs, sp, bccsp.EidNymRhNym)
-}
-
-func NewProviderWithAnyPolicy(conf1 *m.MSPConfig, kvs KVS, sp mspdriver.SignerService) (*Provider, error) {
-	return NewProviderWithSigType(conf1, kvs, sp, Any)
-}
-
-func NewProviderWithAnyPolicyAndCurve(conf1 *m.MSPConfig, kvs KVS, sp mspdriver.SignerService, curveID math.CurveID) (*Provider, error) {
-	cryptoProvider, err := NewKSVBCCSP(&kvsAdapter{kvs}, curveID, false)
-	if err != nil {
-		return nil, err
-	}
-	return NewProvider(conf1, sp, Any, cryptoProvider)
-}
-
-func NewProviderWithSigType(conf1 *m.MSPConfig, kvs KVS, sp mspdriver.SignerService, sigType bccsp.SignatureType) (*Provider, error) {
+// NewProviderWithKVS returns a provider whose crypto keys are stored in kvs.
+func NewProviderWithKVS(conf1 *m.MSPConfig, kvs KVS, sp mspdriver.SignerService) (*Provider, error) {
 	cryptoProvider, err := NewKSVBCCSP(&kvsAdapter{kvs}, math.FP256BN_AMCL, false)
 	if err != nil {
 		return nil, err
 	}
-	return NewProvider(conf1, sp, sigType, cryptoProvider)
+	return NewProvider(conf1, sp, cryptoProvider)
 }
 
-func NewProviderWithSigTypeAncCurve(conf1 *m.MSPConfig, kvs KVS, sp mspdriver.SignerService, sigType bccsp.SignatureType, curveID math.CurveID) (*Provider, error) {
-	cryptoProvider, err := NewKSVBCCSP(&kvsAdapter{kvs}, curveID, false)
-	if err != nil {
-		return nil, err
-	}
-	return NewProvider(conf1, sp, sigType, cryptoProvider)
-}
-
-func NewProvider(conf1 *m.MSPConfig, signerService mspdriver.SignerService, sigType bccsp.SignatureType, cryptoProvider bccsp.BCCSP) (*Provider, error) {
+func NewProvider(conf1 *m.MSPConfig, signerService mspdriver.SignerService, cryptoProvider bccsp.BCCSP) (*Provider, error) {
 	logger.Debugf("Setting up Idemix-based MSP instance")
 
 	if conf1 == nil {
@@ -182,21 +151,6 @@ func NewProvider(conf1 *m.MSPConfig, signerService mspdriver.SignerService, sigT
 		logger.Debugf("the signer does not contain full key material [cred=%d,sk=%d]", len(conf.Signer.Cred), len(conf.Signer.Sk))
 	}
 
-	var verType bccsp.VerificationType
-	switch sigType {
-	case bccsp.Standard:
-		verType = bccsp.ExpectStandard
-	case bccsp.EidNymRhNym:
-		verType = bccsp.ExpectEidNymRhNym
-	case Any:
-		verType = bccsp.BestEffort
-	default:
-		return nil, errors.Errorf("unknown verification type [%d]", sigType)
-	}
-	if verType == bccsp.BestEffort {
-		sigType = bccsp.Standard
-	}
-
 	return &Provider{
 		Idemix: &Idemix{
 			Name:            conf.Name,
@@ -204,17 +158,15 @@ func NewProvider(conf1 *m.MSPConfig, signerService mspdriver.SignerService, sigT
 			IssuerPublicKey: issuerPublicKey,
 			RevocationPK:    RevocationPublicKey,
 			Epoch:           0,
-			VerType:         verType,
+			VerType:         bccsp.ExpectStandard,
 		},
 		userKey:       userKey,
 		conf:          &conf,
 		SignerService: signerService,
-		sigType:       sigType,
-		verType:       verType,
 	}, nil
 }
 
-func (p *Provider) Identity(opts *driver.IdentityOptions) (view.Identity, []byte, error) {
+func (p *Provider) Identity() (view.Identity, []byte, error) {
 	// Derive NymPublicKey
 	nymKey, err := p.Csp.KeyDeriv(
 		p.userKey,
@@ -246,26 +198,6 @@ func (p *Provider) Identity(opts *driver.IdentityOptions) (view.Identity, []byte
 	}
 
 	enrollmentID := p.conf.Signer.EnrollmentId
-	rh := p.conf.Signer.RevocationHandle
-	sigType := p.sigType
-	var signerMetadata *bccsp.IdemixSignerMetadata
-	if opts != nil {
-		if opts.EIDExtension {
-			sigType = bccsp.EidNymRhNym
-		}
-		if len(opts.AuditInfo) != 0 {
-			ai, err := p.DeserializeAuditInfo(opts.AuditInfo)
-			if err != nil {
-				return nil, nil, err
-			}
-
-			signerMetadata = &bccsp.IdemixSignerMetadata{
-				EidNymAuditData: ai.EidNymAuditData,
-				RhNymAuditData:  ai.RhNymAuditData,
-			}
-		}
-	}
-
 	// Create the cryptographic evidence that this identity is valid
 	sigOpts := &bccsp.IdemixSignerOpts{
 		Credential: p.conf.Signer.Cred,
@@ -280,8 +212,7 @@ func (p *Provider) Identity(opts *driver.IdentityOptions) (view.Identity, []byte
 		RhIndex:  RHIndex,
 		EidIndex: EIDIndex,
 		CRI:      p.conf.Signer.CredentialRevocationInformation,
-		SigType:  sigType,
-		Metadata: signerMetadata,
+		SigType:  bccsp.Standard,
 	}
 	proof, err := p.Csp.Sign(
 		p.userKey,
@@ -293,7 +224,7 @@ func (p *Provider) Identity(opts *driver.IdentityOptions) (view.Identity, []byte
 	}
 
 	// Set up default signer
-	id, err := NewMSPIdentityWithVerType(p.Idemix, NymPublicKey, role, ou, proof, p.verType)
+	id, err := NewMSPIdentityWithVerType(p.Idemix, NymPublicKey, role, ou, proof, p.VerType)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -315,36 +246,7 @@ func (p *Provider) Identity(opts *driver.IdentityOptions) (view.Identity, []byte
 		}
 	}
 
-	var infoRaw []byte
-	switch sigType {
-	case bccsp.Standard:
-		infoRaw = nil
-	case bccsp.EidNymRhNym:
-		auditInfo := &AuditInfo{
-			Csp:             p.Csp,
-			IssuerPublicKey: p.IssuerPublicKey,
-			EidNymAuditData: sigOpts.Metadata.EidNymAuditData,
-			RhNymAuditData:  sigOpts.Metadata.RhNymAuditData,
-			Attributes: [][]byte{
-				[]byte(p.conf.Signer.OrganizationalUnitIdentifier),
-				[]byte(strconv.Itoa(GetIdemixRoleFromMSPRole(role))),
-				[]byte(enrollmentID),
-				[]byte(rh),
-			},
-		}
-		logger.Debugf("new idemix identity generated with [%s:%s]", enrollmentID, logging.SHA256Base64([]byte(rh)))
-		infoRaw, err = auditInfo.Bytes()
-		if err != nil {
-			return nil, nil, err
-		}
-	default:
-		return nil, nil, errors.Errorf("unsupported signing type [%d]", sigType)
-	}
-	return raw, infoRaw, nil
-}
-
-func (p *Provider) IsRemote() bool {
-	return p.userKey == nil
+	return raw, nil, nil
 }
 
 func (p *Provider) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
@@ -385,28 +287,13 @@ func (p *Provider) DeserializeSigner(raw []byte) (driver.Signer, error) {
 	return si, nil
 }
 
-func (p *Provider) Info(raw, auditInfo []byte) (string, error) {
+func (p *Provider) Info(raw, _ []byte) (string, error) {
 	r, err := p.Deserialize(raw, true)
 	if err != nil {
 		return "", err
 	}
 
-	eid := ""
-	if len(auditInfo) != 0 {
-		ai := &AuditInfo{
-			Csp:             p.Csp,
-			IssuerPublicKey: p.IssuerPublicKey,
-		}
-		if err := ai.FromBytes(auditInfo); err != nil {
-			return "", err
-		}
-		if err := ai.Match(raw); err != nil {
-			return "", err
-		}
-		eid = ai.EnrollmentID()
-	}
-
-	return fmt.Sprintf("MSP.Idemix: [%s][%s][%s][%s][%s]", eid, view.Identity(raw).UniqueID(), r.SerializedIdentity.Mspid, r.OU.OrganizationalUnitIdentifier, r.Role.Role.String()), nil
+	return fmt.Sprintf("MSP.Idemix: [%s][%s][%s][%s]", view.Identity(raw).UniqueID(), r.SerializedIdentity.Mspid, r.OU.OrganizationalUnitIdentifier, r.Role.Role.String()), nil
 }
 
 func (p *Provider) String() string {
@@ -415,64 +302,4 @@ func (p *Provider) String() string {
 
 func (p *Provider) EnrollmentID() string {
 	return p.conf.Signer.EnrollmentId
-}
-
-func (p *Provider) DeserializeSigningIdentity(raw []byte) (driver.SigningIdentity, error) {
-	si := &m.SerializedIdentity{}
-	err := proto.Unmarshal(raw, si)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to unmarshal to msp.SerializedIdentity{}")
-	}
-
-	serialized := new(m.SerializedIdemixIdentity)
-	err = proto.Unmarshal(si.IdBytes, serialized)
-	if err != nil {
-		return nil, errors.Wrap(err, "could not deserialize a SerializedIdemixIdentity")
-	}
-	if serialized.NymX == nil || serialized.NymY == nil {
-		return nil, errors.New("unable to deserialize idemix identity: pseudonym is invalid")
-	}
-
-	// Import NymPublicKey
-	var rawNymPublicKey []byte
-	rawNymPublicKey = append(rawNymPublicKey, serialized.NymX...)
-	rawNymPublicKey = append(rawNymPublicKey, serialized.NymY...)
-	NymPublicKey, err := p.Csp.KeyImport(
-		rawNymPublicKey,
-		&bccsp.IdemixNymPublicKeyImportOpts{Temporary: true},
-	)
-	if err != nil {
-		return nil, errors.WithMessage(err, "failed to import nym public key")
-	}
-
-	// OU
-	ou := &m.OrganizationUnit{}
-	err = proto.Unmarshal(serialized.Ou, ou)
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot deserialize the OU of the identity")
-	}
-
-	// Role
-	role := &m.MSPRole{}
-	err = proto.Unmarshal(serialized.Role, role)
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot deserialize the role of the identity")
-	}
-
-	id, _ := NewMSPIdentityWithVerType(p.Idemix, NymPublicKey, role, ou, serialized.Proof, p.verType)
-	if err := id.Validate(); err != nil {
-		return nil, errors.Wrap(err, "cannot deserialize, invalid identity")
-	}
-	nymKey, err := p.Csp.GetKey(NymPublicKey.SKI())
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot find nym secret key")
-	}
-
-	return &MSPSigningIdentity{
-		MSPIdentity:  id,
-		Cred:         p.conf.Signer.Cred,
-		UserKey:      p.userKey,
-		NymKey:       nymKey,
-		EnrollmentId: p.conf.Signer.EnrollmentId,
-	}, nil
 }

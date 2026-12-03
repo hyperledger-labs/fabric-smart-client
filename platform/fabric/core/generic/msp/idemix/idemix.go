@@ -10,7 +10,6 @@ import (
 	bccsp "github.com/IBM/idemix/bccsp/types"
 	m "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 )
@@ -31,21 +30,13 @@ type Idemix struct {
 	RevocationPK    bccsp.Key
 	Epoch           int
 	VerType         bccsp.VerificationType
-	NymEID          []byte
-	RhNym           []byte
 }
 
 // Deserialize deserializes raw, a SerializedIdentity, into an identity of this
-// issuer; see DeserializeAgainstNymEID.
+// issuer. If c has a Name, the identity's MSP ID must equal it, so a pseudonym
+// of this issuer cannot claim another MSP. With checkValidity, the identity's
+// credential is verified against the issuer.
 func (c *Idemix) Deserialize(raw []byte, checkValidity bool) (*Identity, error) {
-	return c.DeserializeAgainstNymEID(raw, checkValidity, nil)
-}
-
-// DeserializeAgainstNymEID deserializes raw, a SerializedIdentity, into an
-// identity of this issuer. If c has a Name, the identity's MSP ID must equal
-// it, so a pseudonym of this issuer cannot claim another MSP. With
-// checkValidity, the identity's credential is verified against the issuer.
-func (c *Idemix) DeserializeAgainstNymEID(raw []byte, checkValidity bool, nymEID []byte) (*Identity, error) {
 	si := &m.SerializedIdentity{}
 	err := proto.Unmarshal(raw, si)
 	if err != nil {
@@ -90,22 +81,8 @@ func (c *Idemix) DeserializeAgainstNymEID(raw []byte, checkValidity bool, nymEID
 		return nil, errors.Wrap(err, "cannot deserialize the role of the identity")
 	}
 
-	idemix := c
-	if len(nymEID) != 0 {
-		idemix = &Idemix{
-			Name:            c.Name,
-			Ipk:             c.Ipk,
-			Csp:             c.Csp,
-			IssuerPublicKey: c.IssuerPublicKey,
-			RevocationPK:    c.RevocationPK,
-			Epoch:           c.Epoch,
-			VerType:         c.VerType,
-			NymEID:          nymEID,
-		}
-	}
-
 	id, err := NewMSPIdentityWithVerType(
-		idemix,
+		c,
 		NymPublicKey,
 		role,
 		ou,
@@ -128,16 +105,6 @@ func (c *Idemix) DeserializeAgainstNymEID(raw []byte, checkValidity bool, nymEID
 		OU:                 ou,
 		Role:               role,
 	}, nil
-}
-
-func (c *Idemix) DeserializeAuditInfo(raw []byte) (*AuditInfo, error) {
-	ai, err := DeserializeAuditInfo(raw)
-	if err != nil {
-		return nil, errors.Wrapf(err, "failed deserializing audit info [%s]", logging.SHA256Base64(raw))
-	}
-	ai.Csp = c.Csp
-	ai.IssuerPublicKey = c.IssuerPublicKey
-	return ai, nil
 }
 
 type NymSignatureVerifier struct {

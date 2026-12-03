@@ -62,7 +62,7 @@ func (*IdentityLoader) Load(manager driver.Manager, c config.MSP) error {
 	}
 
 	// set default
-	defaultIdentity, _, err := provider.Identity(nil)
+	defaultIdentity, _, err := provider.Identity()
 	if err != nil {
 		return errors.WithMessagef(err, "failed to get default identity for [%s]", c.MSPID)
 	}
