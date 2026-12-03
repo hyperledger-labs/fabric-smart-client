@@ -9,15 +9,14 @@ package metadata
 import (
 	"fmt"
 	"runtime"
-
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/metadata"
 )
 
 const ProgramName = "cryptogen"
 
+// CommitSHA and Version are the commit and version that [GetVersionInfo] reports.
 var (
-	CommitSHA = metadata.CommitSHA
-	Version   = metadata.Version
+	CommitSHA = "development build"
+	Version   = "latest"
 )
 
 func GetVersionInfo() string {

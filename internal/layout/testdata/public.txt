@@ -107,7 +107,6 @@ platform/fabricx/protos
 platform/fabricx/sdk/dig
 platform/view/sdk/dig
 platform/view/sdk/dig/support/endpoint
-platform/view/sdk/metadata
 platform/view/services
 platform/view/services/comm
 platform/view/services/comm/host
