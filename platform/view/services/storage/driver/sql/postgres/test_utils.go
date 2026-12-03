@@ -278,6 +278,11 @@ func StartPostgres(ctx context.Context, c *ContainerConfig, logger Logger) (func
 			Interval: time.Second,
 			Timeout:  defaultTimeout,
 			Retries:  10,
+			// Failed checks during initdb must not count: on a loaded runner initdb
+			// can outlast Retries*Interval and mark the container unhealthy even
+			// though Postgres comes up a moment later. StartPeriod covers that
+			// window; waitUntilHealth still bounds the wait with defaultTimeout.
+			StartPeriod: defaultTimeout,
 		},
 	}
 
