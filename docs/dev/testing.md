@@ -24,7 +24,7 @@ Scope every run to what you changed:
 make unit-tests                                             # all unit tests except root-module Postgres tests
 make unit-tests-root                                        # only the root module
 go test -run TestMyTest ./platform/view/...                  # one test
-TEST_PKGS=./pkg/utils/... make unit-tests-root   # one package tree
+TEST_PKGS=./pkg/utils/... make unit-tests-root              # one package tree
 ```
 
 > [!TIP]

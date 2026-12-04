@@ -7,10 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 // Package deferred holds a value that is supplied after the service owning it
 // has been constructed, and keeps readers from seeing it before it exists.
 //
-// The pull-shaped counterpart is [lazy.Holder], which computes its value on
-// demand from a provider. Reach for this one when the value is pushed in from
-// outside — a configuration block that arrives later, a context handed over at
-// startup — and for lazy.Holder when the owner can produce it itself.
+// The pull-shaped counterpart is lazy.Holder of pkg/utils/lazy, which
+// computes its value on demand from a provider. Reach for this one when the
+// value is pushed in from outside, such as a configuration block that arrives
+// later or a context handed over at startup, and for lazy.Holder when the owner
+// can produce it itself.
 package deferred
 
 import (

@@ -11,28 +11,6 @@ import (
 	"time"
 )
 
-// LinearBucketTimeRange creates a bucket set for a histogram
-// that has uniform intervals between the values, e.g. 0, 1, 2, 3, 4, ...
-func LinearBucketTimeRange(start, end time.Duration, buckets int) []float64 {
-	bs := make([]float64, 0, buckets+1)
-	step := (end.Seconds() - start.Seconds()) / float64(buckets)
-	for v := start.Seconds(); v <= end.Seconds(); v += step {
-		bs = append(bs, v)
-	}
-	return bs
-}
-
-// LinearBucketRange creates a bucket set for a histogram
-// that has uniform intervals between the values, e.g. 0, 1, 2, 3, 4, ...
-func LinearBucketRange(start, end int64, buckets int) []float64 {
-	bs := make([]float64, 0, buckets+1)
-	step := float64(end-start) / float64(buckets)
-	for v := float64(start); v <= float64(end); v += step {
-		bs = append(bs, v)
-	}
-	return bs
-}
-
 const (
 	precision = float64(time.Millisecond)
 	sigDigits = 6 // Number of significant digits for rounding bucket values
