@@ -38,12 +38,14 @@ func SessionTwoParties(t *testing.T, network ...networkNode) {
 	session01, err := network[0].NewResponderSession(
 		"session_id", "context_id", network[1].Address(), []byte(network[1].ID()), nil, nil)
 	require.NoError(t, err)
+	defer session01.Close()
 	conn01, err := NewConn(ctx, 0, session01)
 	require.NoError(t, err)
 
 	session10, err := network[1].NewResponderSession(
 		"session_id", "context_id", network[0].Address(), []byte(network[0].ID()), nil, nil)
 	require.NoError(t, err)
+	defer session10.Close()
 	conn10, err := NewConn(ctx, 1, session10)
 	require.NoError(t, err)
 

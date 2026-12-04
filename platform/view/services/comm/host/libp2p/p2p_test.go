@@ -100,8 +100,10 @@ func TestSimultaneousDial(t *testing.T) {
 
 	sa, err := a.NewResponderSession("s", "c", b.Address, []byte(b.ID), nil, nil)
 	require.NoError(t, err)
+	defer sa.Close()
 	sb, err := b.NewResponderSession("s", "c", a.Address, []byte(a.ID), nil, nil)
 	require.NoError(t, err)
+	defer sb.Close()
 	errs := make(chan error, 2)
 	go func() { errs <- sa.Send(ctx, []byte("a")) }()
 	go func() { errs <- sb.Send(ctx, []byte("b")) }()
@@ -137,6 +139,7 @@ func TestReplyAfterConnectionClosed(t *testing.T) {
 	require.NoError(t, err)
 	s, err := a.NewSession("", "", z.Address, []byte(z.ID))
 	require.NoError(t, err)
+	defer s.Close()
 	require.NoError(t, s.Send(ctx, []byte("ping")))
 	msg := <-master.Receive()
 
@@ -151,6 +154,7 @@ func TestReplyAfterConnectionClosed(t *testing.T) {
 
 	r, err := z.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil)
 	require.NoError(t, err)
+	defer r.Close()
 	require.NoError(t, r.Send(ctx, []byte("pong")))
 	select {
 	case m := <-s.Receive():
@@ -211,6 +215,7 @@ func TestSessionClosedWhenPeerDies(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	alice, bob := setupTwoNodes(t)
+	defer alice.Stop()
 
 	alice.Start(ctx)
 	bob.Start(ctx)
