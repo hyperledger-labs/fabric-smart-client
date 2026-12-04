@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -648,4 +649,33 @@ func TestVaultMetadataStepKeepsConcurrentWrite(t *testing.T, c VaultContract) {
 		}
 	}
 	require.Equal(t, []int{2, 1}, []int{proto, other})
+}
+
+// TestVaultStoreManyWrites stores one transaction with more writes than either
+// backend accepts parameters in one statement (32766 on SQLite, 65535 on
+// Postgres, five per write), and reads back its status and every write.
+func TestVaultStoreManyWrites(t *testing.T, store cdriver.VaultStore) {
+	t.Helper()
+	ctx := t.Context()
+
+	const n = 65535/5 + 1
+	kv := make(map[cdriver.PKey]cdriver.VaultValue, n)
+	for i := range n {
+		kv[fmt.Sprintf("k%06d", i)] = cdriver.VaultValue{Raw: []byte("v"), Version: []byte("1")}
+	}
+	require.NoError(t, store.Store(ctx, cdriver.TxWrites{TxID: "tx1", Writes: cdriver.Writes{"ns": kv}}))
+
+	st, err := store.GetTxStatus(ctx, "tx1")
+	require.NoError(t, err)
+	require.Equal(t, cdriver.Valid, st.Code)
+
+	it, err := store.GetStateRange(ctx, "ns", "", "")
+	require.NoError(t, err)
+	reads, err := iterators.ReadAllPointers(it)
+	require.NoError(t, err)
+	require.Len(t, reads, n)
+	for _, r := range reads {
+		got := cdriver.VaultValue{Raw: r.Raw, Version: r.Version}
+		require.Equal(t, kv[r.Key], got, "state of [%s]", r.Key)
+	}
 }

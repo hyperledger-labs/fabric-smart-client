@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"modernc.org/sqlite"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -75,6 +76,29 @@ func TestWrapErrorLeavesUnmappedCodes(t *testing.T) {
 
 	// The context a caller added is kept.
 	assert.ErrorContains(t, (&ErrorMapper{}).WrapError(errors.Wrap(err, "failed writing state")), "failed writing state")
+}
+
+// TestWrapErrorWarnsForUnmappedCodesButSQLiteError checks that an unmapped code
+// logs a warning, except SQLITE_ERROR, which never gets a sentinel. It swaps
+// the package logger, so it does not run in parallel.
+func TestWrapErrorWarnsForUnmappedCodesButSQLiteError(t *testing.T) { //nolint:paralleltest // swaps the package logger
+	l, r := logging.NewTestLogger(t)
+	old := logger
+	logger = l
+	t.Cleanup(func() { logger = old })
+
+	db := openTestDB(t)
+	_, err := db.Exec("NOT VALID SQL")
+	require.Error(t, err)
+	require.Equal(t, err, (&ErrorMapper{}).WrapError(err))
+	require.Empty(t, r.Messages())
+
+	_, err = db.Exec("CREATE TABLE t (id INTEGER NOT NULL)")
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO t (id) VALUES (NULL)") // SQLITE_CONSTRAINT_NOTNULL, unmapped
+	require.Error(t, err)
+	require.Equal(t, err, (&ErrorMapper{}).WrapError(err))
+	require.Equal(t, []string{"unmapped sqlite error with code [1299]"}, r.Messages())
 }
 
 // TestWrapErrorMapsBusySnapshot checks SQLITE_BUSY_SNAPSHOT (517) maps to

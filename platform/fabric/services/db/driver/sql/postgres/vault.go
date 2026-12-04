@@ -52,13 +52,15 @@ func buildVaultStore(readDB, writeDB *sql.DB, tables fsqlcommon.VaultTables, tim
 func encodeKey(k driver.PKey) any { return []byte(k) }
 
 // Store marks the transactions of txs busy, upserts the writes of those not
-// already Valid, and marks them all valid, in one database transaction. Storing
-// the same transactions again finds them Valid and leaves the rows as they are;
-// this makes a retry safe after a connection lost during COMMIT, when the outcome
-// is unknown. The query timeout bounds the transaction as a whole, COMMIT
-// included; when it expires, the error wraps context.DeadlineExceeded, also
-// when pgx reports the connection it closed. Database errors are mapped by
-// postgres.ErrorMapper.
+// already Valid, and marks them all valid, in one database transaction. The
+// writes go in statements of a bounded number of rows (see
+// fsqlcommon.VaultStore.WriteStates), so their number is not limited by the
+// Postgres protocol's parameter limit. Storing the same transactions again
+// finds them Valid and leaves the rows as they are; this makes a retry safe
+// after a connection lost during COMMIT, when the outcome is unknown. The query
+// timeout bounds the transaction as a whole, COMMIT included; when it expires,
+// the error wraps context.DeadlineExceeded, also when pgx reports the
+// connection it closed. Database errors are mapped by postgres.ErrorMapper.
 func (db *VaultStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
 	return (&postgres.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
 }
@@ -100,15 +102,8 @@ func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err e
 		return err
 	}
 
-	if len(writes) > 0 || len(metaWrites) > 0 {
-		query, params, err := db.UpsertStates(writes, metaWrites)
-		if err != nil {
-			return errors.Wrap(err, "failed building upsert states query")
-		}
-		logger.Debug(query, len(params), params)
-		if _, err := tx.ExecContext(ctx, query, params...); err != nil {
-			return errors.Wrap(err, "failed writing state")
-		}
+	if err := db.WriteStates(ctx, tx, writes, metaWrites); err != nil {
+		return err
 	}
 	if len(txIDs) > 0 {
 		query, params, err := db.SetStatusesValid(txIDs)
