@@ -9,6 +9,7 @@ package postgres
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -173,25 +174,30 @@ func gaugeValue(mf *dto.MetricFamily, name, value string) float64 {
 
 func TestDBMonitor_BusyPoolStaysConnected(t *testing.T) {
 	t.Parallel()
-	db, m, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	db.SetMaxOpenConns(1)
-	m.ExpectPing()
+	synctest.Test(t, func(t *testing.T) {
+		db, m, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+		db.SetMaxOpenConns(1)
+		m.ExpectPing()
 
-	tr, rec, pool, p := newTestMetrics()
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() { monitorDB(ctx, db, testLabel, 10*time.Millisecond, tr, p); close(done) }()
-	require.Eventually(t, func() bool { return len(rec.States(testLabel)) == 1 }, 5*time.Second, time.Millisecond)
+		tr, rec, pool, p := newTestMetrics()
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { monitorDB(ctx, db, testLabel, 10*time.Millisecond, tr, p); close(done) }()
+		synctest.Wait()
+		require.Len(t, rec.States(testLabel), 1)
 
-	// Hold the only connection; without the skip, the next ping would time out.
-	conn, err := db.Conn(t.Context())
-	require.NoError(t, err)
-	n := pool["in_use"].SetCallCount()
-	require.Eventually(t, func() bool { return pool["in_use"].SetCallCount() > n+3 }, 5*time.Second, time.Millisecond)
-	require.NoError(t, conn.Close())
-	cancel()
-	<-done
-	assert.Equal(t, []connstate.State{connstate.Connected, connstate.Disconnected}, rec.States(testLabel))
+		// Hold the only connection; without the skip, the next ping would time out.
+		conn, err := db.Conn(t.Context())
+		require.NoError(t, err)
+		n := pool["in_use"].SetCallCount()
+		time.Sleep(45 * time.Millisecond)
+		synctest.Wait()
+		require.Greater(t, pool["in_use"].SetCallCount(), n+3)
+		require.NoError(t, conn.Close())
+		cancel()
+		<-done
+		assert.Equal(t, []connstate.State{connstate.Connected, connstate.Disconnected}, rec.States(testLabel))
+	})
 }
