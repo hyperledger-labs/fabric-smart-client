@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package network
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,24 +20,22 @@ import (
 )
 
 const (
-	// ArmaRouterPortName, ArmaAssemblerPortName and ArmaBatcherPortName are the ports
-	// of a party's three other roles. The consenter has no name of its own because it
-	// listens on the orderer's Listen port: every Arma node validates the bootstrap
-	// block when it starts, and that check requires the party's ConsenterMapping
-	// entry, which carries that port, to match the party's consenter in the shared
-	// configuration.
-	ArmaRouterPortName    api.PortName = "ArmaRouter"
+	// ArmaAssemblerPortName and ArmaBatcherPortName are the ports of the two roles an
+	// orderer has no port for. The router takes the orderer's Listen port, which is the
+	// address OrdererEndpoints publishes and so the one FSC and the committers reach,
+	// and the consenter takes its Cluster port, which is already reserved and is where
+	// the BFT consenter mapping puts it too.
 	ArmaAssemblerPortName api.PortName = "ArmaAssembler"
 	ArmaBatcherPortName   api.PortName = "ArmaBatcher"
 
 	// armaSharedConfigFile is the name armageddon gives the binary it writes into the
 	// output directory.
-	armaSharedConfigFile = "shared_config.bin"
+	armaSharedConfigFile = "shared_config.binpb"
 )
 
 // armaPortNames are the ports reserved for every party on top of the orderer's own.
 func armaPortNames() []api.PortName {
-	return []api.PortName{ArmaRouterPortName, ArmaAssemblerPortName, ArmaBatcherPortName}
+	return []api.PortName{ArmaAssemblerPortName, ArmaBatcherPortName}
 }
 
 // ArmaDir holds the Arma ordering service's shared configuration and the binary
@@ -51,9 +50,9 @@ func (n *Network) ArmaSharedConfigPath() string {
 	return filepath.Join(n.ArmaDir(), armaSharedConfigFile)
 }
 
-// ReserveArmaPorts gives every party's router, assembler and batcher a port, on top of
-// the ports the orderer already has. It runs after the orderers' own ports are
-// reserved, because it adds to that map.
+// ReserveArmaPorts gives every party's assembler and batcher a port, on top of the
+// ports the orderer already has. It runs after the orderers' own ports are reserved,
+// because it adds to that map.
 func (n *Network) ReserveArmaPorts() {
 	for _, o := range n.Orderers {
 		ports := n.Context.PortsByOrdererID(n.Prefix, o.ID())
@@ -86,8 +85,8 @@ func (n *Network) ArmaParties() []arma.Party {
 			TLSCACerts:    []string{n.OrgOrdererTLSCACertificatePath(org)},
 			SignCert:      n.OrdererSignCert(o),
 			TLSCert:       filepath.Join(n.OrdererLocalTLSDir(o), "server.crt"),
-			ConsenterPort: int(n.OrdererPort(o, fabric_network.ListenPort)),
-			RouterPort:    int(n.OrdererPort(o, ArmaRouterPortName)),
+			RouterPort:    int(n.OrdererPort(o, fabric_network.ListenPort)),
+			ConsenterPort: int(n.OrdererPort(o, fabric_network.ClusterPort)),
 			AssemblerPort: int(n.OrdererPort(o, ArmaAssemblerPortName)),
 			BatcherPort:   int(n.OrdererPort(o, ArmaBatcherPortName)),
 		})
@@ -109,11 +108,14 @@ func (n *Network) GenerateArmaSharedConfig() {
 	yamlPath := filepath.Join(n.ArmaDir(), "shared_config.yaml")
 	gomega.Expect(os.WriteFile(yamlPath, raw, 0o644)).To(gomega.Succeed())
 
-	// armageddon lives in the orderer image rather than among the fabric-x tools, so it
+	// armageddon ships in the orderer image rather than among the Chaguar tools, so it
 	// runs in a container of its own. The configuration names the certificates by their
-	// path on this machine, so the network's directory is mounted where it expects it.
+	// path on this machine, so the network's directory is mounted where it expects it,
+	// and the container runs as this user, or what it writes there would belong to root
+	// and the test could not clean up after itself.
 	root := n.Context.RootDir()
 	out, err := exec.Command("docker", "run", "--rm",
+		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		"-v", root+":"+root,
 		"--entrypoint", "armageddon",
 		n.ArmaImage,

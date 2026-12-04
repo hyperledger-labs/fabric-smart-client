@@ -8,9 +8,9 @@ SPDX-License-Identifier: Apache-2.0
 package arma
 
 import (
-	"fmt"
-
 	"go.yaml.in/yaml/v3"
+
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
 // shardID is the shard every batcher serves. run_all.sh in the test node image starts
@@ -67,41 +67,121 @@ type batcher struct {
 	TLSCert  string `yaml:"TLSCert"`
 }
 
+// The role keys are the ones the orderer's own types declare, not the ones the sample
+// configuration in the image shows: the sample still carries the names from before the
+// shared configuration changed shape, and a name the orderer does not know reads as an
+// empty value rather than as an error.
 type party struct {
 	PartyID    int       `yaml:"PartyID"`
 	CACerts    []string  `yaml:"CACerts"`
 	TLSCACerts []string  `yaml:"TLSCACerts"`
-	Consenter  endpoint  `yaml:"Consenter"`
-	Router     endpoint  `yaml:"Router"`
-	Assembler  endpoint  `yaml:"Assembler"`
-	Batchers   []batcher `yaml:"Batchers"`
+	Consenter  endpoint  `yaml:"ConsenterConfig"`
+	Router     endpoint  `yaml:"RouterConfig"`
+	Assembler  endpoint  `yaml:"AssemblerConfig"`
+	Batchers   []batcher `yaml:"BatchersConfig"`
 }
 
-type sharedConfig struct {
-	Parties  []party  `yaml:"Parties"`
-	Batching batching `yaml:"Batching"`
+type smartBFT struct {
+	RequestBatchMaxInterval   string `yaml:"RequestBatchMaxInterval"`
+	RequestForwardTimeout     string `yaml:"RequestForwardTimeout"`
+	RequestComplainTimeout    string `yaml:"RequestComplainTimeout"`
+	RequestAutoRemoveTimeout  string `yaml:"RequestAutoRemoveTimeout"`
+	ViewChangeResendInterval  string `yaml:"ViewChangeResendInterval"`
+	ViewChangeTimeout         string `yaml:"ViewChangeTimeout"`
+	LeaderHeartbeatTimeout    string `yaml:"LeaderHeartbeatTimeout"`
+	CollectTimeout            string `yaml:"CollectTimeout"`
+	IncomingMessageBufferSize int    `yaml:"IncomingMessageBufferSize"`
+	RequestPoolSize           int    `yaml:"RequestPoolSize"`
+	LeaderHeartbeatCount      int    `yaml:"LeaderHeartbeatCount"`
+}
+
+type consensus struct {
+	SmartBFT smartBFT `yaml:"SmartBFT"`
+}
+
+type batchTimeouts struct {
+	BatchCreationTimeout  string `yaml:"BatchCreationTimeout"`
+	FirstStrikeThreshold  string `yaml:"FirstStrikeThreshold"`
+	SecondStrikeThreshold string `yaml:"SecondStrikeThreshold"`
+	AutoRemoveTimeout     string `yaml:"AutoRemoveTimeout"`
+}
+
+type batchSize struct {
+	MaxMessageCount   int `yaml:"MaxMessageCount"`
+	AbsoluteMaxBytes  int `yaml:"AbsoluteMaxBytes"`
+	PreferredMaxBytes int `yaml:"PreferredMaxBytes"`
 }
 
 type batching struct {
-	MaxPartyID int `yaml:"MaxPartyID"`
+	BatchTimeouts   batchTimeouts `yaml:"BatchTimeouts"`
+	BatchSize       batchSize     `yaml:"BatchSize"`
+	RequestMaxBytes int           `yaml:"RequestMaxBytes"`
+}
+
+type sharedConfig struct {
+	Parties    []party   `yaml:"Parties"`
+	Consensus  consensus `yaml:"Consensus"`
+	Batching   batching  `yaml:"Batching"`
+	MaxPartyID int       `yaml:"MaxPartyID"`
+}
+
+// The consensus and batching parameters of the release's own sample configuration.
+//
+// They are spelled out rather than left to the orderer, which applies no defaults when
+// it loads the configuration: a field left out arrives as zero, and a zero batch
+// timeout or request size is rejected when a node validates the bootstrap block. The
+// sample writes PreferredMaxBytes as "2 MB", which is not a number the orderer can
+// read, so it is written here as the byte count it means.
+func defaultConsensus() consensus {
+	return consensus{SmartBFT: smartBFT{
+		RequestBatchMaxInterval:   "200ms",
+		RequestForwardTimeout:     "5s",
+		RequestComplainTimeout:    "20s",
+		RequestAutoRemoveTimeout:  "3m0s",
+		ViewChangeResendInterval:  "5s",
+		ViewChangeTimeout:         "20s",
+		LeaderHeartbeatTimeout:    "1m0s",
+		CollectTimeout:            "1s",
+		IncomingMessageBufferSize: 200,
+		RequestPoolSize:           100000,
+		LeaderHeartbeatCount:      10,
+	}}
+}
+
+func defaultBatching() batching {
+	return batching{
+		BatchTimeouts: batchTimeouts{
+			BatchCreationTimeout:  "500ms",
+			FirstStrikeThreshold:  "10s",
+			SecondStrikeThreshold: "10s",
+			AutoRemoveTimeout:     "10s",
+		},
+		BatchSize: batchSize{
+			MaxMessageCount:   10000,
+			AbsoluteMaxBytes:  10485760,
+			PreferredMaxBytes: 2 * 1024 * 1024,
+		},
+		RequestMaxBytes: 1048576,
+	}
 }
 
 // SharedConfigYAML renders the shared configuration of parties, the file armageddon
 // createSharedConfigProto turns into the binary that configtxgen puts in the config
-// block. Everything it leaves out keeps the defaults of the Arma release in use, so a
-// new tunable does not have to be mirrored here to pick up its default.
+// block.
 func SharedConfigYAML(parties []Party) ([]byte, error) {
 	if len(parties) == 0 {
-		return nil, fmt.Errorf("an Arma network needs at least one party")
+		return nil, errors.New("an Arma network needs at least one party")
 	}
 
 	cfg := sharedConfig{
-		Parties:  make([]party, 0, len(parties)),
-		Batching: batching{MaxPartyID: len(parties)},
+		Parties:    make([]party, 0, len(parties)),
+		Consensus:  defaultConsensus(),
+		Batching:   defaultBatching(),
+		MaxPartyID: len(parties),
 	}
 	for _, p := range parties {
 		if p.ID < 1 {
-			return nil, fmt.Errorf("party ids count from one, got %d", p.ID)
+			return nil, errors.Errorf("party ids count from one, got %d", p.ID)
 		}
 		at := func(port int) endpoint {
 			return endpoint{Host: p.Host, Port: port, SignCert: p.SignCert, TLSCert: p.TLSCert}
