@@ -58,7 +58,7 @@ var logger = logging.MustGetLogger()
 // SDK installs and runs the view platform: the view manager, P2P and comm services, the web,
 // gRPC and operations servers, and the KVS. Its Stop stops the servers, then the comm service,
 // then the KVS, then the tracer provider. Node.Stop drains it through the view manager, which
-// it finds in the registry as a node.Drainer, before any SDK stops, so that running views can
+// it finds in the registry as a driver.Drainer, before any SDK stops, so that running views can
 // finish; SDKs that wrap this one need not pass the drain through.
 type SDK struct {
 	fscsdk.SDK

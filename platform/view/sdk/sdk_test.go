@@ -13,16 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 	godig "go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
-// Compile-time checks ensuring BaseSDK satisfies fscsdk.SDK and node.SDK.
-var (
-	_ fscsdk.SDK = (*fscsdk.BaseSDK)(nil)
-	_ node.SDK   = (*fscsdk.BaseSDK)(nil)
-)
+// BaseSDK satisfies fscsdk.SDK.
+var _ fscsdk.SDK = (*fscsdk.BaseSDK)(nil)
 
 type mockConfigService struct {
 	driver.ConfigService

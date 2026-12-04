@@ -13,12 +13,14 @@ import (
 
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type SDK interface {
-	node.SDK
+	// Install installs the SDK without starting it.
+	Install() error
+	// Start starts what the SDK serves.
+	Start(ctx context.Context) error
 	PostStart(ctx context.Context) error
 	Stop() error
 	// Container returns the dig container the SDK provides its services into. SDKs

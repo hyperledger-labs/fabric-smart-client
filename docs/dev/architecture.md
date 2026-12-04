@@ -159,7 +159,7 @@ done must cope without it.
 SDK, in install order. `Node.Stop` reverses that
 ([shutdown.md](../platform/view/services/shutdown.md)):
 
-1. It calls `Drain(ctx)` on the `node.Drainer` in the node's registry, bounded
+1. It calls `Drain(ctx)` on the `driver.Drainer` (`platform/view/driver`) in the node's registry, bounded
    by `fsc.shutdown.drainTimeout`. The view SDK registers the view manager,
    which refuses new work and waits for running views.
 2. It cancels the `ctx` passed to `Start`.

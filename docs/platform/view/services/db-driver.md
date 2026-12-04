@@ -253,7 +253,7 @@ To add schema steps to a store of your own, see
 ### Reaching stores from `node migrate`
 
 `node migrate` installs every SDK without starting it and calls the
-`node.StoreOpener` that the view SDK registers. That opener calls every entry of
+`driver.StoreOpener` (`platform/view/driver`) that the view SDK registers. That opener calls every entry of
 the dig value group `fsc-store-openers`. The view SDK provides an entry for its
 stores and the Fabric SDK one for the endorse tx, metadata and envelope stores
 and the vault of every channel configured for a network on the generic driver.
