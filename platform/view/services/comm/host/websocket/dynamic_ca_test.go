@@ -380,7 +380,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	require.NoError(t, err)
 	first := receive(master)
 	require.Equal(t, "added", first.ContextID)
-	bobSession, err := bob.NewResponderSession(first.SessionID, first.ContextID, "", first.FromPKID, nil, nil)
+	bobSession, err := bob.NewResponderSession(first.SessionID, first.ContextID, first.FromEndpoint, first.FromPKID, nil, nil)
 	require.NoError(t, err)
 
 	removed, err := es.RemoveResolver(view.Identity(aliceCert))

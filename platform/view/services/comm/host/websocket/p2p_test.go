@@ -101,12 +101,12 @@ func TestMTLSCallerIdentityBinding(t *testing.T) {
 	require.NotNil(t, msg)
 	require.Equal(t, []byte("ping"), msg.Payload)
 
-	responder, err := node.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, view.Identity(msg.FromPKID), nil)
+	responder, err := node.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, view.Identity(msg.FromPKID), nil)
 	require.NoError(t, err)
 	require.True(t, responder.Info().Caller.Equal(view.Identity(msg.FromPKID)))
 
 	maliciousCaller := view.Identity([]byte("malicious-caller"))
-	_, err = node.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, maliciousCaller, nil)
+	_, err = node.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, maliciousCaller, nil)
 	require.Error(t, err)
 	require.True(t, responder.Info().Caller.Equal(view.Identity(msg.FromPKID)))
 
@@ -472,7 +472,7 @@ func TestSessionInfoSecurityGuarantees(t *testing.T) {
 	msg := <-masterSession.Receive()
 	require.NotNil(t, msg)
 
-	responder, err := bobNode.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, view.Identity(msg.FromPKID), nil)
+	responder, err := bobNode.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, view.Identity(msg.FromPKID), nil)
 	require.NoError(t, err)
 
 	info := responder.Info()
