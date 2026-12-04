@@ -9,8 +9,8 @@ package fabric
 import (
 	"context"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // FinalityListener is the interface that must be implemented to receive transaction status notifications

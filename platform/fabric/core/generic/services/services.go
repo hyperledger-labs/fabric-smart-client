@@ -8,8 +8,8 @@ package services
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 var logger = logging.MustGetLogger()

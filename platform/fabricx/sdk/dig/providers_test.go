@@ -17,7 +17,6 @@ import (
 	"google.golang.org/grpc"
 
 	pkgerrors "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	config "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	identity "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -28,11 +27,13 @@ import (
 	finality "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
 	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
 	ledgermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	events "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	metrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	disabled "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	kvs "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
@@ -96,8 +97,8 @@ func TestNewDriver(t *testing.T) {
 		EndpointService identity.EndpointService
 		IDProvider      identity.ViewIdentityProvider
 		KVS             *kvs.KVS
-		SignerInfoStore driver.SignerInfoStore
-		AuditInfoStore  driver.AuditInfoStore
+		SignerInfoStore dbdriver.SignerInfoStore
+		AuditInfoStore  dbdriver.AuditInfoStore
 		ChannelProvider ChannelProvider
 		IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
 	}{

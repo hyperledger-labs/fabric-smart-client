@@ -37,6 +37,10 @@ Every line carries the name of the logger that wrote it. FSC's names are `fsc.`
 followed by the package path with dots for slashes: the package
 `platform/view/services/comm` logs as `fsc.platform.view.services.comm`. Some
 packages add a suffix, so one package can have several loggers below its name.
+A package under `internal/view`, `internal/fabric` or `internal/fabricx` logs as
+if it were under `platform/`:
+`internal/fabric/core/generic/committer` logs as
+`fsc.platform.fabric.core.generic.committer`.
 
 A node also has these names:
 

@@ -22,8 +22,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/pagination"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
@@ -83,7 +84,7 @@ type VaultStore struct {
 	Timeout common.QueryTimeout
 }
 
-func (db *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID, isolationLevel driver.IsolationLevel) (driver.LockedVaultReader, error) {
+func (db *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID, isolationLevel dbdriver.IsolationLevel) (driver.LockedVaultReader, error) {
 	logger.DebugfContext(ctx, "acquire tx id lock for [%s]", txID)
 
 	// Ignore conflicts in case replicas create the same entry when receiving the envelope
@@ -103,7 +104,7 @@ func (db *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID
 	}), nil
 }
 
-func (db *VaultStore) buildTxLockVaultReader(ctx context.Context, isolationLevel driver.IsolationLevel) (*vaultReader, releaseFunc, error) {
+func (db *VaultStore) buildTxLockVaultReader(ctx context.Context, isolationLevel dbdriver.IsolationLevel) (*vaultReader, releaseFunc, error) {
 	il, err := db.il.Map(isolationLevel)
 	if err != nil {
 		return nil, nil, err
@@ -494,7 +495,7 @@ func (db *txVaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID
 	return db.vr.GetTxStatuses(ctx, txIDs...)
 }
 
-func (db *txVaultReader) GetAllTxStatuses(ctx context.Context, p driver.Pagination) (*driver.PageIterator[*driver.TxStatus], error) {
+func (db *txVaultReader) GetAllTxStatuses(ctx context.Context, p vdriver.Pagination) (*vdriver.PageIterator[*driver.TxStatus], error) {
 	if err := db.setVaultReader(); err != nil {
 		return nil, err
 	}
@@ -645,7 +646,7 @@ func (db *vaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID) 
 	return db.queryStatus(ctx, sqlbuild.In("tx_id", txIDs...), pagination.None())
 }
 
-func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p driver.Pagination) (*driver.PageIterator[*driver.TxStatus], error) {
+func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p vdriver.Pagination) (*vdriver.PageIterator[*driver.TxStatus], error) {
 	if p == nil {
 		return nil, errors.Errorf("invalid input pagination: %+v", p)
 	}
@@ -659,7 +660,7 @@ func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p driver.Pagination
 
 // queryStatus runs a SELECT on the status table filtered by the optional
 // where condition, applies pagination, and returns an iterator over the results.
-func (db *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition, p driver.Pagination) (driver.TxStatusIterator, error) {
+func (db *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition, p vdriver.Pagination) (driver.TxStatusIterator, error) {
 	pag := pagination.Paging(p)
 	query, params := sqlbuild.New().
 		WriteString("SELECT tx_id, code, message FROM "+db.tables.StatusTable).

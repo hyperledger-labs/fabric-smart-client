@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // build renders a SELECT the way a store does, so the assertions are on the
@@ -105,7 +105,7 @@ func TestPagingKeysetInt(t *testing.T) {
 func TestPagingKeysetConcreteElementType(t *testing.T) {
 	t.Parallel()
 
-	k, err := Keyset[string, driver.TxStatus](0, 5, "tx_id", func(s driver.TxStatus) string { return s.TxID })
+	k, err := Keyset[string, txRecord](0, 5, "tx_id", func(s txRecord) string { return s.TxID })
 	require.NoError(t, err)
 
 	sql, _ := build(t, k)
@@ -154,7 +154,7 @@ func TestKeysetRejectsEmptyColumnName(t *testing.T) {
 	_, err := KeysetWithField[string](0, 5, "", "TxID")
 	require.Error(t, err)
 
-	_, err = Keyset[string, driver.TxStatus](0, 5, "", func(s driver.TxStatus) string { return s.TxID })
+	_, err = Keyset[string, txRecord](0, 5, "", func(s txRecord) string { return s.TxID })
 	require.Error(t, err)
 
 	_, err = KeysetWithId[string, keysetID](0, 5, "")
@@ -205,3 +205,6 @@ func TestOffsetFromRawRejectsNegativeValues(t *testing.T) {
 		require.Error(t, err, raw)
 	}
 }
+
+// txRecord is a row keyed by transaction ID, as the vault stores transaction statuses.
+type txRecord struct{ TxID string }

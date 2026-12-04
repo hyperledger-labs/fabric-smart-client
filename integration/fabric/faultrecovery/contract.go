@@ -17,8 +17,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -58,7 +58,7 @@ var contractProbeSteps = []migrate.Step{
 // and at start, so that the node records itself in the openers table and runs the
 // probe's pending steps like every FSC store.
 type ContractProbeSDK struct {
-	dig.SDK
+	fscsdk.SDK
 }
 
 // NewContractProbeSDK returns a ContractProbeSDK on top of a fresh Fabric SDK for

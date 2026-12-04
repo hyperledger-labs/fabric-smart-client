@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	utils "github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -30,7 +30,7 @@ type PostStart interface {
 }
 
 // stopper is implemented by an SDK that releases what it started, such as every
-// commondig.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
+// fscsdk.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
 // order, after the node context is cancelled.
 type stopper interface {
 	Stop() error

@@ -18,7 +18,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -27,7 +27,7 @@ import (
 // outerSDK stands for an application SDK that wraps the view SDK, as
 // fabricsdk.NewFrom(viewsdk.NewSDK(...)) does, and provides a store opener.
 type outerSDK struct {
-	commondig.SDK
+	fscsdk.SDK
 	opened *int
 	err    error
 }
@@ -49,7 +49,7 @@ func TestStoreOpenersReachNestedSDK(t *testing.T) {
 	for _, want := range []error{nil, errors.New("open failed")} {
 		c := dig.New()
 		var opened int
-		inner := commondig.NewBaseSDK(c, &mockConfigService{})
+		inner := fscsdk.NewBaseSDK(c, &mockConfigService{})
 		outer := &outerSDK{SDK: inner, opened: &opened, err: want}
 		require.NoError(t, outer.Install())
 

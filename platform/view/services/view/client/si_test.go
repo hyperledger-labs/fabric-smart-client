@@ -16,7 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
 )
 
 func TestNewX509SigningIdentityMLDSA(t *testing.T) {

@@ -31,9 +31,9 @@ import (
 	libp2psupport "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/support/libp2p"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
-	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
@@ -338,7 +338,7 @@ func newNodeWithACL(conf string, acl viewACL) *node.Node {
 
 // aclSDK stands for an application SDK that adds a policy checker to the view API.
 type aclSDK struct {
-	commondig.SDK
+	fscsdk.SDK
 	acl viewACL
 }
 
@@ -592,7 +592,7 @@ type tlsNode struct {
 
 // withPair makes cc trust pair's certificate and present pair, as nwo's clients do with the
 // node's own pair.
-func withPair(cc *commongrpc.ConnectionConfig, pair fsc.TLSPair) *commongrpc.ConnectionConfig {
+func withPair(cc *viewgrpc.ConnectionConfig, pair fsc.TLSPair) *viewgrpc.ConnectionConfig {
 	cc.TLS.ServerRootCAs = [][]byte{pair.Cert}
 	cc.TLS.Certificate, cc.TLS.Key = pair.Cert, pair.Key
 	return cc

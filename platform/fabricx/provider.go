@@ -8,7 +8,6 @@ package fabricx
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	gdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
@@ -18,6 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
@@ -41,8 +41,8 @@ func NewProvider(
 	idProvider identity.ViewIdentityProvider,
 	identityLoaders []identity.NamedIdentityLoader,
 	kvss *kvs.KVS,
-	signerKVS driver.SignerInfoStore,
-	auditInfoKVS driver.AuditInfoStore,
+	signerKVS dbdriver.SignerInfoStore,
+	auditInfoKVS dbdriver.AuditInfoStore,
 ) *Provider {
 	return &Provider{
 		p: gdriver.NewProvider(

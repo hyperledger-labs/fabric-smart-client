@@ -14,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fabricdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	fabricdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/memory"
 	viewdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	commondriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"

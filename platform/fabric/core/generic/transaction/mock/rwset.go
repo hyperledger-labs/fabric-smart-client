@@ -8,12 +8,12 @@ package mock
 import (
 	"sync"
 
-	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 type RWSet struct {
-	AddReadAtStub        func(drivera.Namespace, string, drivera.RawVersion) error
+	AddReadAtStub        func(ledger.Namespace, string, ledger.RawVersion) error
 	addReadAtMutex       sync.RWMutex
 	addReadAtArgsForCall []RWSetAddReadAtArgs
 	addReadAtReturns     struct {
@@ -22,7 +22,7 @@ type RWSet struct {
 	addReadAtReturnsOnCall map[int]struct {
 		result1 error
 	}
-	AppendRWSetStub        func([]byte, ...drivera.Namespace) error
+	AppendRWSetStub        func([]byte, ...ledger.Namespace) error
 	appendRWSetMutex       sync.RWMutex
 	appendRWSetArgsForCall []RWSetAppendRWSetArgs
 	appendRWSetReturns     struct {
@@ -42,7 +42,7 @@ type RWSet struct {
 		result1 []byte
 		result2 error
 	}
-	ClearStub        func(drivera.Namespace) error
+	ClearStub        func(ledger.Namespace) error
 	clearMutex       sync.RWMutex
 	clearArgsForCall []RWSetClearArgs
 	clearReturns     struct {
@@ -51,7 +51,7 @@ type RWSet struct {
 	clearReturnsOnCall map[int]struct {
 		result1 error
 	}
-	DeleteStateStub        func(drivera.Namespace, drivera.PKey) error
+	DeleteStateStub        func(ledger.Namespace, ledger.PKey) error
 	deleteStateMutex       sync.RWMutex
 	deleteStateArgsForCall []RWSetDeleteStateArgs
 	deleteStateReturns     struct {
@@ -63,7 +63,7 @@ type RWSet struct {
 	DoneStub          func()
 	doneMutex         sync.RWMutex
 	doneArgsForCall   []struct{}
-	EqualsStub        func(any, ...drivera.Namespace) error
+	EqualsStub        func(any, ...ledger.Namespace) error
 	equalsMutex       sync.RWMutex
 	equalsArgsForCall []RWSetEqualsArgs
 	equalsReturns     struct {
@@ -72,85 +72,85 @@ type RWSet struct {
 	equalsReturnsOnCall map[int]struct {
 		result1 error
 	}
-	GetDirectStateStub        func(drivera.Namespace, drivera.PKey) (drivera.RawValue, error)
+	GetDirectStateStub        func(ledger.Namespace, ledger.PKey) (ledger.RawValue, error)
 	getDirectStateMutex       sync.RWMutex
 	getDirectStateArgsForCall []RWSetGetDirectStateArgs
 	getDirectStateReturns     struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}
 	getDirectStateReturnsOnCall map[int]struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}
-	GetReadAtStub        func(drivera.Namespace, int) (drivera.PKey, drivera.RawValue, error)
+	GetReadAtStub        func(ledger.Namespace, int) (ledger.PKey, ledger.RawValue, error)
 	getReadAtMutex       sync.RWMutex
 	getReadAtArgsForCall []RWSetGetReadAtArgs
 	getReadAtReturns     struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}
 	getReadAtReturnsOnCall map[int]struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}
-	GetReadKeyAtStub        func(drivera.Namespace, int) (drivera.PKey, error)
+	GetReadKeyAtStub        func(ledger.Namespace, int) (ledger.PKey, error)
 	getReadKeyAtMutex       sync.RWMutex
 	getReadKeyAtArgsForCall []RWSetGetReadKeyAtArgs
 	getReadKeyAtReturns     struct {
-		result1 drivera.PKey
+		result1 ledger.PKey
 		result2 error
 	}
 	getReadKeyAtReturnsOnCall map[int]struct {
-		result1 drivera.PKey
+		result1 ledger.PKey
 		result2 error
 	}
-	GetReadVersionStub        func(drivera.Namespace, drivera.PKey) (drivera.RawVersion, error)
+	GetReadVersionStub        func(ledger.Namespace, ledger.PKey) (ledger.RawVersion, error)
 	getReadVersionMutex       sync.RWMutex
 	getReadVersionArgsForCall []RWSetGetReadVersionArgs
 	getReadVersionReturns     struct {
-		result1 drivera.RawVersion
+		result1 ledger.RawVersion
 		result2 error
 	}
 	getReadVersionReturnsOnCall map[int]struct {
-		result1 drivera.RawVersion
+		result1 ledger.RawVersion
 		result2 error
 	}
-	GetStateStub        func(drivera.Namespace, drivera.PKey, ...drivera.GetStateOpt) (drivera.RawValue, error)
+	GetStateStub        func(ledger.Namespace, ledger.PKey, ...ledger.GetStateOpt) (ledger.RawValue, error)
 	getStateMutex       sync.RWMutex
 	getStateArgsForCall []RWSetGetStateArgs
 	getStateReturns     struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}
 	getStateReturnsOnCall map[int]struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}
-	GetStateMetadataStub        func(drivera.Namespace, drivera.PKey, ...drivera.GetStateOpt) (drivera.Metadata, error)
+	GetStateMetadataStub        func(ledger.Namespace, ledger.PKey, ...ledger.GetStateOpt) (ledger.Metadata, error)
 	getStateMetadataMutex       sync.RWMutex
 	getStateMetadataArgsForCall []RWSetGetStateMetadataArgs
 	getStateMetadataReturns     struct {
-		result1 drivera.Metadata
+		result1 ledger.Metadata
 		result2 error
 	}
 	getStateMetadataReturnsOnCall map[int]struct {
-		result1 drivera.Metadata
+		result1 ledger.Metadata
 		result2 error
 	}
-	GetWriteAtStub        func(drivera.Namespace, int) (drivera.PKey, drivera.RawValue, error)
+	GetWriteAtStub        func(ledger.Namespace, int) (ledger.PKey, ledger.RawValue, error)
 	getWriteAtMutex       sync.RWMutex
 	getWriteAtArgsForCall []RWSetGetWriteAtArgs
 	getWriteAtReturns     struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}
 	getWriteAtReturnsOnCall map[int]struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}
 	IsClosedStub        func() bool
@@ -171,16 +171,16 @@ type RWSet struct {
 	isValidReturnsOnCall map[int]struct {
 		result1 error
 	}
-	NamespacesStub        func() []drivera.Namespace
+	NamespacesStub        func() []ledger.Namespace
 	namespacesMutex       sync.RWMutex
 	namespacesArgsForCall []struct{}
 	namespacesReturns     struct {
-		result1 []drivera.Namespace
+		result1 []ledger.Namespace
 	}
 	namespacesReturnsOnCall map[int]struct {
-		result1 []drivera.Namespace
+		result1 []ledger.Namespace
 	}
-	NumReadsStub        func(drivera.Namespace) int
+	NumReadsStub        func(ledger.Namespace) int
 	numReadsMutex       sync.RWMutex
 	numReadsArgsForCall []RWSetNumReadsArgs
 	numReadsReturns     struct {
@@ -189,7 +189,7 @@ type RWSet struct {
 	numReadsReturnsOnCall map[int]struct {
 		result1 int
 	}
-	NumWritesStub        func(drivera.Namespace) int
+	NumWritesStub        func(ledger.Namespace) int
 	numWritesMutex       sync.RWMutex
 	numWritesArgsForCall []RWSetNumWritesArgs
 	numWritesReturns     struct {
@@ -198,7 +198,7 @@ type RWSet struct {
 	numWritesReturnsOnCall map[int]struct {
 		result1 int
 	}
-	SetStateStub        func(drivera.Namespace, drivera.PKey, drivera.RawValue) error
+	SetStateStub        func(ledger.Namespace, ledger.PKey, ledger.RawValue) error
 	setStateMutex       sync.RWMutex
 	setStateArgsForCall []RWSetSetStateArgs
 	setStateReturns     struct {
@@ -207,7 +207,7 @@ type RWSet struct {
 	setStateReturnsOnCall map[int]struct {
 		result1 error
 	}
-	SetStateMetadataStub        func(drivera.Namespace, drivera.PKey, drivera.Metadata) error
+	SetStateMetadataStub        func(ledger.Namespace, ledger.PKey, ledger.Metadata) error
 	setStateMetadataMutex       sync.RWMutex
 	setStateMetadataArgsForCall []RWSetSetStateMetadataArgs
 	setStateMetadataReturns     struct {
@@ -223,106 +223,106 @@ type RWSet struct {
 
 // RWSetAddReadAtArgs holds the arguments of one call to AddReadAt.
 type RWSetAddReadAtArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 	Arg2 string
-	Arg3 drivera.RawVersion
+	Arg3 ledger.RawVersion
 }
 
 // RWSetAppendRWSetArgs holds the arguments of one call to AppendRWSet.
 type RWSetAppendRWSetArgs struct {
 	Arg1 []byte
-	Arg2 []drivera.Namespace
+	Arg2 []ledger.Namespace
 }
 
 // RWSetClearArgs holds the arguments of one call to Clear.
 type RWSetClearArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 }
 
 // RWSetDeleteStateArgs holds the arguments of one call to DeleteState.
 type RWSetDeleteStateArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
 }
 
 // RWSetEqualsArgs holds the arguments of one call to Equals.
 type RWSetEqualsArgs struct {
 	Arg1 any
-	Arg2 []drivera.Namespace
+	Arg2 []ledger.Namespace
 }
 
 // RWSetGetDirectStateArgs holds the arguments of one call to GetDirectState.
 type RWSetGetDirectStateArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
 }
 
 // RWSetGetReadAtArgs holds the arguments of one call to GetReadAt.
 type RWSetGetReadAtArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 	Arg2 int
 }
 
 // RWSetGetReadKeyAtArgs holds the arguments of one call to GetReadKeyAt.
 type RWSetGetReadKeyAtArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 	Arg2 int
 }
 
 // RWSetGetReadVersionArgs holds the arguments of one call to GetReadVersion.
 type RWSetGetReadVersionArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
 }
 
 // RWSetGetStateArgs holds the arguments of one call to GetState.
 type RWSetGetStateArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
-	Arg3 []drivera.GetStateOpt
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
+	Arg3 []ledger.GetStateOpt
 }
 
 // RWSetGetStateMetadataArgs holds the arguments of one call to GetStateMetadata.
 type RWSetGetStateMetadataArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
-	Arg3 []drivera.GetStateOpt
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
+	Arg3 []ledger.GetStateOpt
 }
 
 // RWSetGetWriteAtArgs holds the arguments of one call to GetWriteAt.
 type RWSetGetWriteAtArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 	Arg2 int
 }
 
 // RWSetNumReadsArgs holds the arguments of one call to NumReads.
 type RWSetNumReadsArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 }
 
 // RWSetNumWritesArgs holds the arguments of one call to NumWrites.
 type RWSetNumWritesArgs struct {
-	Arg1 drivera.Namespace
+	Arg1 ledger.Namespace
 }
 
 // RWSetSetStateArgs holds the arguments of one call to SetState.
 type RWSetSetStateArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
-	Arg3 drivera.RawValue
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
+	Arg3 ledger.RawValue
 }
 
 // RWSetSetStateMetadataArgs holds the arguments of one call to SetStateMetadata.
 type RWSetSetStateMetadataArgs struct {
-	Arg1 drivera.Namespace
-	Arg2 drivera.PKey
-	Arg3 drivera.Metadata
+	Arg1 ledger.Namespace
+	Arg2 ledger.PKey
+	Arg3 ledger.Metadata
 }
 
-func (fake *RWSet) AddReadAt(arg1 drivera.Namespace, arg2 string, arg3 drivera.RawVersion) error {
-	var arg3Copy drivera.RawVersion
+func (fake *RWSet) AddReadAt(arg1 ledger.Namespace, arg2 string, arg3 ledger.RawVersion) error {
+	var arg3Copy ledger.RawVersion
 	if arg3 != nil {
-		arg3Copy = make(drivera.RawVersion, len(arg3))
+		arg3Copy = make(ledger.RawVersion, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.addReadAtMutex.Lock()
@@ -347,13 +347,13 @@ func (fake *RWSet) AddReadAtCallCount() int {
 	return len(fake.addReadAtArgsForCall)
 }
 
-func (fake *RWSet) AddReadAtCalls(stub func(drivera.Namespace, string, drivera.RawVersion) error) {
+func (fake *RWSet) AddReadAtCalls(stub func(ledger.Namespace, string, ledger.RawVersion) error) {
 	fake.addReadAtMutex.Lock()
 	defer fake.addReadAtMutex.Unlock()
 	fake.AddReadAtStub = stub
 }
 
-func (fake *RWSet) AddReadAtArgsForCall(i int) (drivera.Namespace, string, drivera.RawVersion) {
+func (fake *RWSet) AddReadAtArgsForCall(i int) (ledger.Namespace, string, ledger.RawVersion) {
 	fake.addReadAtMutex.RLock()
 	defer fake.addReadAtMutex.RUnlock()
 	argsForCall := fake.addReadAtArgsForCall[i]
@@ -391,15 +391,15 @@ func (fake *RWSet) AddReadAtReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) AppendRWSet(arg1 []byte, arg2 ...drivera.Namespace) error {
+func (fake *RWSet) AppendRWSet(arg1 []byte, arg2 ...ledger.Namespace) error {
 	var arg1Copy []byte
 	if arg1 != nil {
 		arg1Copy = make([]byte, len(arg1))
 		copy(arg1Copy, arg1)
 	}
-	var arg2Copy []drivera.Namespace
+	var arg2Copy []ledger.Namespace
 	if arg2 != nil {
-		arg2Copy = make([]drivera.Namespace, len(arg2))
+		arg2Copy = make([]ledger.Namespace, len(arg2))
 		copy(arg2Copy, arg2)
 	}
 	fake.appendRWSetMutex.Lock()
@@ -424,13 +424,13 @@ func (fake *RWSet) AppendRWSetCallCount() int {
 	return len(fake.appendRWSetArgsForCall)
 }
 
-func (fake *RWSet) AppendRWSetCalls(stub func([]byte, ...drivera.Namespace) error) {
+func (fake *RWSet) AppendRWSetCalls(stub func([]byte, ...ledger.Namespace) error) {
 	fake.appendRWSetMutex.Lock()
 	defer fake.appendRWSetMutex.Unlock()
 	fake.AppendRWSetStub = stub
 }
 
-func (fake *RWSet) AppendRWSetArgsForCall(i int) ([]byte, []drivera.Namespace) {
+func (fake *RWSet) AppendRWSetArgsForCall(i int) ([]byte, []ledger.Namespace) {
 	fake.appendRWSetMutex.RLock()
 	defer fake.appendRWSetMutex.RUnlock()
 	argsForCall := fake.appendRWSetArgsForCall[i]
@@ -523,7 +523,7 @@ func (fake *RWSet) BytesReturnsOnCall(i int, result1 []byte, result2 error) {
 	}{result1, result2}
 }
 
-func (fake *RWSet) Clear(arg1 drivera.Namespace) error {
+func (fake *RWSet) Clear(arg1 ledger.Namespace) error {
 	fake.clearMutex.Lock()
 	ret, specificReturn := fake.clearReturnsOnCall[len(fake.clearArgsForCall)]
 	fake.clearArgsForCall = append(fake.clearArgsForCall, RWSetClearArgs{arg1})
@@ -546,13 +546,13 @@ func (fake *RWSet) ClearCallCount() int {
 	return len(fake.clearArgsForCall)
 }
 
-func (fake *RWSet) ClearCalls(stub func(drivera.Namespace) error) {
+func (fake *RWSet) ClearCalls(stub func(ledger.Namespace) error) {
 	fake.clearMutex.Lock()
 	defer fake.clearMutex.Unlock()
 	fake.ClearStub = stub
 }
 
-func (fake *RWSet) ClearArgsForCall(i int) drivera.Namespace {
+func (fake *RWSet) ClearArgsForCall(i int) ledger.Namespace {
 	fake.clearMutex.RLock()
 	defer fake.clearMutex.RUnlock()
 	argsForCall := fake.clearArgsForCall[i]
@@ -590,7 +590,7 @@ func (fake *RWSet) ClearReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) DeleteState(arg1 drivera.Namespace, arg2 drivera.PKey) error {
+func (fake *RWSet) DeleteState(arg1 ledger.Namespace, arg2 ledger.PKey) error {
 	fake.deleteStateMutex.Lock()
 	ret, specificReturn := fake.deleteStateReturnsOnCall[len(fake.deleteStateArgsForCall)]
 	fake.deleteStateArgsForCall = append(fake.deleteStateArgsForCall, RWSetDeleteStateArgs{arg1, arg2})
@@ -613,13 +613,13 @@ func (fake *RWSet) DeleteStateCallCount() int {
 	return len(fake.deleteStateArgsForCall)
 }
 
-func (fake *RWSet) DeleteStateCalls(stub func(drivera.Namespace, drivera.PKey) error) {
+func (fake *RWSet) DeleteStateCalls(stub func(ledger.Namespace, ledger.PKey) error) {
 	fake.deleteStateMutex.Lock()
 	defer fake.deleteStateMutex.Unlock()
 	fake.DeleteStateStub = stub
 }
 
-func (fake *RWSet) DeleteStateArgsForCall(i int) (drivera.Namespace, drivera.PKey) {
+func (fake *RWSet) DeleteStateArgsForCall(i int) (ledger.Namespace, ledger.PKey) {
 	fake.deleteStateMutex.RLock()
 	defer fake.deleteStateMutex.RUnlock()
 	argsForCall := fake.deleteStateArgsForCall[i]
@@ -680,10 +680,10 @@ func (fake *RWSet) DoneCalls(stub func()) {
 	fake.DoneStub = stub
 }
 
-func (fake *RWSet) Equals(arg1 any, arg2 ...drivera.Namespace) error {
-	var arg2Copy []drivera.Namespace
+func (fake *RWSet) Equals(arg1 any, arg2 ...ledger.Namespace) error {
+	var arg2Copy []ledger.Namespace
 	if arg2 != nil {
-		arg2Copy = make([]drivera.Namespace, len(arg2))
+		arg2Copy = make([]ledger.Namespace, len(arg2))
 		copy(arg2Copy, arg2)
 	}
 	fake.equalsMutex.Lock()
@@ -708,13 +708,13 @@ func (fake *RWSet) EqualsCallCount() int {
 	return len(fake.equalsArgsForCall)
 }
 
-func (fake *RWSet) EqualsCalls(stub func(any, ...drivera.Namespace) error) {
+func (fake *RWSet) EqualsCalls(stub func(any, ...ledger.Namespace) error) {
 	fake.equalsMutex.Lock()
 	defer fake.equalsMutex.Unlock()
 	fake.EqualsStub = stub
 }
 
-func (fake *RWSet) EqualsArgsForCall(i int) (any, []drivera.Namespace) {
+func (fake *RWSet) EqualsArgsForCall(i int) (any, []ledger.Namespace) {
 	fake.equalsMutex.RLock()
 	defer fake.equalsMutex.RUnlock()
 	argsForCall := fake.equalsArgsForCall[i]
@@ -752,7 +752,7 @@ func (fake *RWSet) EqualsReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) GetDirectState(arg1 drivera.Namespace, arg2 drivera.PKey) (drivera.RawValue, error) {
+func (fake *RWSet) GetDirectState(arg1 ledger.Namespace, arg2 ledger.PKey) (ledger.RawValue, error) {
 	fake.getDirectStateMutex.Lock()
 	ret, specificReturn := fake.getDirectStateReturnsOnCall[len(fake.getDirectStateArgsForCall)]
 	fake.getDirectStateArgsForCall = append(fake.getDirectStateArgsForCall, RWSetGetDirectStateArgs{arg1, arg2})
@@ -775,13 +775,13 @@ func (fake *RWSet) GetDirectStateCallCount() int {
 	return len(fake.getDirectStateArgsForCall)
 }
 
-func (fake *RWSet) GetDirectStateCalls(stub func(drivera.Namespace, drivera.PKey) (drivera.RawValue, error)) {
+func (fake *RWSet) GetDirectStateCalls(stub func(ledger.Namespace, ledger.PKey) (ledger.RawValue, error)) {
 	fake.getDirectStateMutex.Lock()
 	defer fake.getDirectStateMutex.Unlock()
 	fake.GetDirectStateStub = stub
 }
 
-func (fake *RWSet) GetDirectStateArgsForCall(i int) (drivera.Namespace, drivera.PKey) {
+func (fake *RWSet) GetDirectStateArgsForCall(i int) (ledger.Namespace, ledger.PKey) {
 	fake.getDirectStateMutex.RLock()
 	defer fake.getDirectStateMutex.RUnlock()
 	argsForCall := fake.getDirectStateArgsForCall[i]
@@ -796,33 +796,33 @@ func (fake *RWSet) GetDirectStateArgs() []RWSetGetDirectStateArgs {
 	return args
 }
 
-func (fake *RWSet) GetDirectStateReturns(result1 drivera.RawValue, result2 error) {
+func (fake *RWSet) GetDirectStateReturns(result1 ledger.RawValue, result2 error) {
 	fake.getDirectStateMutex.Lock()
 	defer fake.getDirectStateMutex.Unlock()
 	fake.GetDirectStateStub = nil
 	fake.getDirectStateReturns = struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetDirectStateReturnsOnCall(i int, result1 drivera.RawValue, result2 error) {
+func (fake *RWSet) GetDirectStateReturnsOnCall(i int, result1 ledger.RawValue, result2 error) {
 	fake.getDirectStateMutex.Lock()
 	defer fake.getDirectStateMutex.Unlock()
 	fake.GetDirectStateStub = nil
 	if fake.getDirectStateReturnsOnCall == nil {
 		fake.getDirectStateReturnsOnCall = make(map[int]struct {
-			result1 drivera.RawValue
+			result1 ledger.RawValue
 			result2 error
 		})
 	}
 	fake.getDirectStateReturnsOnCall[i] = struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetReadAt(arg1 drivera.Namespace, arg2 int) (drivera.PKey, drivera.RawValue, error) {
+func (fake *RWSet) GetReadAt(arg1 ledger.Namespace, arg2 int) (ledger.PKey, ledger.RawValue, error) {
 	fake.getReadAtMutex.Lock()
 	ret, specificReturn := fake.getReadAtReturnsOnCall[len(fake.getReadAtArgsForCall)]
 	fake.getReadAtArgsForCall = append(fake.getReadAtArgsForCall, RWSetGetReadAtArgs{arg1, arg2})
@@ -845,13 +845,13 @@ func (fake *RWSet) GetReadAtCallCount() int {
 	return len(fake.getReadAtArgsForCall)
 }
 
-func (fake *RWSet) GetReadAtCalls(stub func(drivera.Namespace, int) (drivera.PKey, drivera.RawValue, error)) {
+func (fake *RWSet) GetReadAtCalls(stub func(ledger.Namespace, int) (ledger.PKey, ledger.RawValue, error)) {
 	fake.getReadAtMutex.Lock()
 	defer fake.getReadAtMutex.Unlock()
 	fake.GetReadAtStub = stub
 }
 
-func (fake *RWSet) GetReadAtArgsForCall(i int) (drivera.Namespace, int) {
+func (fake *RWSet) GetReadAtArgsForCall(i int) (ledger.Namespace, int) {
 	fake.getReadAtMutex.RLock()
 	defer fake.getReadAtMutex.RUnlock()
 	argsForCall := fake.getReadAtArgsForCall[i]
@@ -866,36 +866,36 @@ func (fake *RWSet) GetReadAtArgs() []RWSetGetReadAtArgs {
 	return args
 }
 
-func (fake *RWSet) GetReadAtReturns(result1 drivera.PKey, result2 drivera.RawValue, result3 error) {
+func (fake *RWSet) GetReadAtReturns(result1 ledger.PKey, result2 ledger.RawValue, result3 error) {
 	fake.getReadAtMutex.Lock()
 	defer fake.getReadAtMutex.Unlock()
 	fake.GetReadAtStub = nil
 	fake.getReadAtReturns = struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}{result1, result2, result3}
 }
 
-func (fake *RWSet) GetReadAtReturnsOnCall(i int, result1 drivera.PKey, result2 drivera.RawValue, result3 error) {
+func (fake *RWSet) GetReadAtReturnsOnCall(i int, result1 ledger.PKey, result2 ledger.RawValue, result3 error) {
 	fake.getReadAtMutex.Lock()
 	defer fake.getReadAtMutex.Unlock()
 	fake.GetReadAtStub = nil
 	if fake.getReadAtReturnsOnCall == nil {
 		fake.getReadAtReturnsOnCall = make(map[int]struct {
-			result1 drivera.PKey
-			result2 drivera.RawValue
+			result1 ledger.PKey
+			result2 ledger.RawValue
 			result3 error
 		})
 	}
 	fake.getReadAtReturnsOnCall[i] = struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}{result1, result2, result3}
 }
 
-func (fake *RWSet) GetReadKeyAt(arg1 drivera.Namespace, arg2 int) (drivera.PKey, error) {
+func (fake *RWSet) GetReadKeyAt(arg1 ledger.Namespace, arg2 int) (ledger.PKey, error) {
 	fake.getReadKeyAtMutex.Lock()
 	ret, specificReturn := fake.getReadKeyAtReturnsOnCall[len(fake.getReadKeyAtArgsForCall)]
 	fake.getReadKeyAtArgsForCall = append(fake.getReadKeyAtArgsForCall, RWSetGetReadKeyAtArgs{arg1, arg2})
@@ -918,13 +918,13 @@ func (fake *RWSet) GetReadKeyAtCallCount() int {
 	return len(fake.getReadKeyAtArgsForCall)
 }
 
-func (fake *RWSet) GetReadKeyAtCalls(stub func(drivera.Namespace, int) (drivera.PKey, error)) {
+func (fake *RWSet) GetReadKeyAtCalls(stub func(ledger.Namespace, int) (ledger.PKey, error)) {
 	fake.getReadKeyAtMutex.Lock()
 	defer fake.getReadKeyAtMutex.Unlock()
 	fake.GetReadKeyAtStub = stub
 }
 
-func (fake *RWSet) GetReadKeyAtArgsForCall(i int) (drivera.Namespace, int) {
+func (fake *RWSet) GetReadKeyAtArgsForCall(i int) (ledger.Namespace, int) {
 	fake.getReadKeyAtMutex.RLock()
 	defer fake.getReadKeyAtMutex.RUnlock()
 	argsForCall := fake.getReadKeyAtArgsForCall[i]
@@ -939,33 +939,33 @@ func (fake *RWSet) GetReadKeyAtArgs() []RWSetGetReadKeyAtArgs {
 	return args
 }
 
-func (fake *RWSet) GetReadKeyAtReturns(result1 drivera.PKey, result2 error) {
+func (fake *RWSet) GetReadKeyAtReturns(result1 ledger.PKey, result2 error) {
 	fake.getReadKeyAtMutex.Lock()
 	defer fake.getReadKeyAtMutex.Unlock()
 	fake.GetReadKeyAtStub = nil
 	fake.getReadKeyAtReturns = struct {
-		result1 drivera.PKey
+		result1 ledger.PKey
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetReadKeyAtReturnsOnCall(i int, result1 drivera.PKey, result2 error) {
+func (fake *RWSet) GetReadKeyAtReturnsOnCall(i int, result1 ledger.PKey, result2 error) {
 	fake.getReadKeyAtMutex.Lock()
 	defer fake.getReadKeyAtMutex.Unlock()
 	fake.GetReadKeyAtStub = nil
 	if fake.getReadKeyAtReturnsOnCall == nil {
 		fake.getReadKeyAtReturnsOnCall = make(map[int]struct {
-			result1 drivera.PKey
+			result1 ledger.PKey
 			result2 error
 		})
 	}
 	fake.getReadKeyAtReturnsOnCall[i] = struct {
-		result1 drivera.PKey
+		result1 ledger.PKey
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetReadVersion(arg1 drivera.Namespace, arg2 drivera.PKey) (drivera.RawVersion, error) {
+func (fake *RWSet) GetReadVersion(arg1 ledger.Namespace, arg2 ledger.PKey) (ledger.RawVersion, error) {
 	fake.getReadVersionMutex.Lock()
 	ret, specificReturn := fake.getReadVersionReturnsOnCall[len(fake.getReadVersionArgsForCall)]
 	fake.getReadVersionArgsForCall = append(fake.getReadVersionArgsForCall, RWSetGetReadVersionArgs{arg1, arg2})
@@ -988,13 +988,13 @@ func (fake *RWSet) GetReadVersionCallCount() int {
 	return len(fake.getReadVersionArgsForCall)
 }
 
-func (fake *RWSet) GetReadVersionCalls(stub func(drivera.Namespace, drivera.PKey) (drivera.RawVersion, error)) {
+func (fake *RWSet) GetReadVersionCalls(stub func(ledger.Namespace, ledger.PKey) (ledger.RawVersion, error)) {
 	fake.getReadVersionMutex.Lock()
 	defer fake.getReadVersionMutex.Unlock()
 	fake.GetReadVersionStub = stub
 }
 
-func (fake *RWSet) GetReadVersionArgsForCall(i int) (drivera.Namespace, drivera.PKey) {
+func (fake *RWSet) GetReadVersionArgsForCall(i int) (ledger.Namespace, ledger.PKey) {
 	fake.getReadVersionMutex.RLock()
 	defer fake.getReadVersionMutex.RUnlock()
 	argsForCall := fake.getReadVersionArgsForCall[i]
@@ -1009,36 +1009,36 @@ func (fake *RWSet) GetReadVersionArgs() []RWSetGetReadVersionArgs {
 	return args
 }
 
-func (fake *RWSet) GetReadVersionReturns(result1 drivera.RawVersion, result2 error) {
+func (fake *RWSet) GetReadVersionReturns(result1 ledger.RawVersion, result2 error) {
 	fake.getReadVersionMutex.Lock()
 	defer fake.getReadVersionMutex.Unlock()
 	fake.GetReadVersionStub = nil
 	fake.getReadVersionReturns = struct {
-		result1 drivera.RawVersion
+		result1 ledger.RawVersion
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetReadVersionReturnsOnCall(i int, result1 drivera.RawVersion, result2 error) {
+func (fake *RWSet) GetReadVersionReturnsOnCall(i int, result1 ledger.RawVersion, result2 error) {
 	fake.getReadVersionMutex.Lock()
 	defer fake.getReadVersionMutex.Unlock()
 	fake.GetReadVersionStub = nil
 	if fake.getReadVersionReturnsOnCall == nil {
 		fake.getReadVersionReturnsOnCall = make(map[int]struct {
-			result1 drivera.RawVersion
+			result1 ledger.RawVersion
 			result2 error
 		})
 	}
 	fake.getReadVersionReturnsOnCall[i] = struct {
-		result1 drivera.RawVersion
+		result1 ledger.RawVersion
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetState(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 ...drivera.GetStateOpt) (drivera.RawValue, error) {
-	var arg3Copy []drivera.GetStateOpt
+func (fake *RWSet) GetState(arg1 ledger.Namespace, arg2 ledger.PKey, arg3 ...ledger.GetStateOpt) (ledger.RawValue, error) {
+	var arg3Copy []ledger.GetStateOpt
 	if arg3 != nil {
-		arg3Copy = make([]drivera.GetStateOpt, len(arg3))
+		arg3Copy = make([]ledger.GetStateOpt, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.getStateMutex.Lock()
@@ -1063,13 +1063,13 @@ func (fake *RWSet) GetStateCallCount() int {
 	return len(fake.getStateArgsForCall)
 }
 
-func (fake *RWSet) GetStateCalls(stub func(drivera.Namespace, drivera.PKey, ...drivera.GetStateOpt) (drivera.RawValue, error)) {
+func (fake *RWSet) GetStateCalls(stub func(ledger.Namespace, ledger.PKey, ...ledger.GetStateOpt) (ledger.RawValue, error)) {
 	fake.getStateMutex.Lock()
 	defer fake.getStateMutex.Unlock()
 	fake.GetStateStub = stub
 }
 
-func (fake *RWSet) GetStateArgsForCall(i int) (drivera.Namespace, drivera.PKey, []drivera.GetStateOpt) {
+func (fake *RWSet) GetStateArgsForCall(i int) (ledger.Namespace, ledger.PKey, []ledger.GetStateOpt) {
 	fake.getStateMutex.RLock()
 	defer fake.getStateMutex.RUnlock()
 	argsForCall := fake.getStateArgsForCall[i]
@@ -1084,36 +1084,36 @@ func (fake *RWSet) GetStateArgs() []RWSetGetStateArgs {
 	return args
 }
 
-func (fake *RWSet) GetStateReturns(result1 drivera.RawValue, result2 error) {
+func (fake *RWSet) GetStateReturns(result1 ledger.RawValue, result2 error) {
 	fake.getStateMutex.Lock()
 	defer fake.getStateMutex.Unlock()
 	fake.GetStateStub = nil
 	fake.getStateReturns = struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetStateReturnsOnCall(i int, result1 drivera.RawValue, result2 error) {
+func (fake *RWSet) GetStateReturnsOnCall(i int, result1 ledger.RawValue, result2 error) {
 	fake.getStateMutex.Lock()
 	defer fake.getStateMutex.Unlock()
 	fake.GetStateStub = nil
 	if fake.getStateReturnsOnCall == nil {
 		fake.getStateReturnsOnCall = make(map[int]struct {
-			result1 drivera.RawValue
+			result1 ledger.RawValue
 			result2 error
 		})
 	}
 	fake.getStateReturnsOnCall[i] = struct {
-		result1 drivera.RawValue
+		result1 ledger.RawValue
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetStateMetadata(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 ...drivera.GetStateOpt) (drivera.Metadata, error) {
-	var arg3Copy []drivera.GetStateOpt
+func (fake *RWSet) GetStateMetadata(arg1 ledger.Namespace, arg2 ledger.PKey, arg3 ...ledger.GetStateOpt) (ledger.Metadata, error) {
+	var arg3Copy []ledger.GetStateOpt
 	if arg3 != nil {
-		arg3Copy = make([]drivera.GetStateOpt, len(arg3))
+		arg3Copy = make([]ledger.GetStateOpt, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.getStateMetadataMutex.Lock()
@@ -1138,13 +1138,13 @@ func (fake *RWSet) GetStateMetadataCallCount() int {
 	return len(fake.getStateMetadataArgsForCall)
 }
 
-func (fake *RWSet) GetStateMetadataCalls(stub func(drivera.Namespace, drivera.PKey, ...drivera.GetStateOpt) (drivera.Metadata, error)) {
+func (fake *RWSet) GetStateMetadataCalls(stub func(ledger.Namespace, ledger.PKey, ...ledger.GetStateOpt) (ledger.Metadata, error)) {
 	fake.getStateMetadataMutex.Lock()
 	defer fake.getStateMetadataMutex.Unlock()
 	fake.GetStateMetadataStub = stub
 }
 
-func (fake *RWSet) GetStateMetadataArgsForCall(i int) (drivera.Namespace, drivera.PKey, []drivera.GetStateOpt) {
+func (fake *RWSet) GetStateMetadataArgsForCall(i int) (ledger.Namespace, ledger.PKey, []ledger.GetStateOpt) {
 	fake.getStateMetadataMutex.RLock()
 	defer fake.getStateMetadataMutex.RUnlock()
 	argsForCall := fake.getStateMetadataArgsForCall[i]
@@ -1159,33 +1159,33 @@ func (fake *RWSet) GetStateMetadataArgs() []RWSetGetStateMetadataArgs {
 	return args
 }
 
-func (fake *RWSet) GetStateMetadataReturns(result1 drivera.Metadata, result2 error) {
+func (fake *RWSet) GetStateMetadataReturns(result1 ledger.Metadata, result2 error) {
 	fake.getStateMetadataMutex.Lock()
 	defer fake.getStateMetadataMutex.Unlock()
 	fake.GetStateMetadataStub = nil
 	fake.getStateMetadataReturns = struct {
-		result1 drivera.Metadata
+		result1 ledger.Metadata
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetStateMetadataReturnsOnCall(i int, result1 drivera.Metadata, result2 error) {
+func (fake *RWSet) GetStateMetadataReturnsOnCall(i int, result1 ledger.Metadata, result2 error) {
 	fake.getStateMetadataMutex.Lock()
 	defer fake.getStateMetadataMutex.Unlock()
 	fake.GetStateMetadataStub = nil
 	if fake.getStateMetadataReturnsOnCall == nil {
 		fake.getStateMetadataReturnsOnCall = make(map[int]struct {
-			result1 drivera.Metadata
+			result1 ledger.Metadata
 			result2 error
 		})
 	}
 	fake.getStateMetadataReturnsOnCall[i] = struct {
-		result1 drivera.Metadata
+		result1 ledger.Metadata
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetWriteAt(arg1 drivera.Namespace, arg2 int) (drivera.PKey, drivera.RawValue, error) {
+func (fake *RWSet) GetWriteAt(arg1 ledger.Namespace, arg2 int) (ledger.PKey, ledger.RawValue, error) {
 	fake.getWriteAtMutex.Lock()
 	ret, specificReturn := fake.getWriteAtReturnsOnCall[len(fake.getWriteAtArgsForCall)]
 	fake.getWriteAtArgsForCall = append(fake.getWriteAtArgsForCall, RWSetGetWriteAtArgs{arg1, arg2})
@@ -1208,13 +1208,13 @@ func (fake *RWSet) GetWriteAtCallCount() int {
 	return len(fake.getWriteAtArgsForCall)
 }
 
-func (fake *RWSet) GetWriteAtCalls(stub func(drivera.Namespace, int) (drivera.PKey, drivera.RawValue, error)) {
+func (fake *RWSet) GetWriteAtCalls(stub func(ledger.Namespace, int) (ledger.PKey, ledger.RawValue, error)) {
 	fake.getWriteAtMutex.Lock()
 	defer fake.getWriteAtMutex.Unlock()
 	fake.GetWriteAtStub = stub
 }
 
-func (fake *RWSet) GetWriteAtArgsForCall(i int) (drivera.Namespace, int) {
+func (fake *RWSet) GetWriteAtArgsForCall(i int) (ledger.Namespace, int) {
 	fake.getWriteAtMutex.RLock()
 	defer fake.getWriteAtMutex.RUnlock()
 	argsForCall := fake.getWriteAtArgsForCall[i]
@@ -1229,31 +1229,31 @@ func (fake *RWSet) GetWriteAtArgs() []RWSetGetWriteAtArgs {
 	return args
 }
 
-func (fake *RWSet) GetWriteAtReturns(result1 drivera.PKey, result2 drivera.RawValue, result3 error) {
+func (fake *RWSet) GetWriteAtReturns(result1 ledger.PKey, result2 ledger.RawValue, result3 error) {
 	fake.getWriteAtMutex.Lock()
 	defer fake.getWriteAtMutex.Unlock()
 	fake.GetWriteAtStub = nil
 	fake.getWriteAtReturns = struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}{result1, result2, result3}
 }
 
-func (fake *RWSet) GetWriteAtReturnsOnCall(i int, result1 drivera.PKey, result2 drivera.RawValue, result3 error) {
+func (fake *RWSet) GetWriteAtReturnsOnCall(i int, result1 ledger.PKey, result2 ledger.RawValue, result3 error) {
 	fake.getWriteAtMutex.Lock()
 	defer fake.getWriteAtMutex.Unlock()
 	fake.GetWriteAtStub = nil
 	if fake.getWriteAtReturnsOnCall == nil {
 		fake.getWriteAtReturnsOnCall = make(map[int]struct {
-			result1 drivera.PKey
-			result2 drivera.RawValue
+			result1 ledger.PKey
+			result2 ledger.RawValue
 			result3 error
 		})
 	}
 	fake.getWriteAtReturnsOnCall[i] = struct {
-		result1 drivera.PKey
-		result2 drivera.RawValue
+		result1 ledger.PKey
+		result2 ledger.RawValue
 		result3 error
 	}{result1, result2, result3}
 }
@@ -1362,7 +1362,7 @@ func (fake *RWSet) IsValidReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) Namespaces() []drivera.Namespace {
+func (fake *RWSet) Namespaces() []ledger.Namespace {
 	fake.namespacesMutex.Lock()
 	ret, specificReturn := fake.namespacesReturnsOnCall[len(fake.namespacesArgsForCall)]
 	fake.namespacesArgsForCall = append(fake.namespacesArgsForCall, struct{}{})
@@ -1385,36 +1385,36 @@ func (fake *RWSet) NamespacesCallCount() int {
 	return len(fake.namespacesArgsForCall)
 }
 
-func (fake *RWSet) NamespacesCalls(stub func() []drivera.Namespace) {
+func (fake *RWSet) NamespacesCalls(stub func() []ledger.Namespace) {
 	fake.namespacesMutex.Lock()
 	defer fake.namespacesMutex.Unlock()
 	fake.NamespacesStub = stub
 }
 
-func (fake *RWSet) NamespacesReturns(result1 []drivera.Namespace) {
+func (fake *RWSet) NamespacesReturns(result1 []ledger.Namespace) {
 	fake.namespacesMutex.Lock()
 	defer fake.namespacesMutex.Unlock()
 	fake.NamespacesStub = nil
 	fake.namespacesReturns = struct {
-		result1 []drivera.Namespace
+		result1 []ledger.Namespace
 	}{result1}
 }
 
-func (fake *RWSet) NamespacesReturnsOnCall(i int, result1 []drivera.Namespace) {
+func (fake *RWSet) NamespacesReturnsOnCall(i int, result1 []ledger.Namespace) {
 	fake.namespacesMutex.Lock()
 	defer fake.namespacesMutex.Unlock()
 	fake.NamespacesStub = nil
 	if fake.namespacesReturnsOnCall == nil {
 		fake.namespacesReturnsOnCall = make(map[int]struct {
-			result1 []drivera.Namespace
+			result1 []ledger.Namespace
 		})
 	}
 	fake.namespacesReturnsOnCall[i] = struct {
-		result1 []drivera.Namespace
+		result1 []ledger.Namespace
 	}{result1}
 }
 
-func (fake *RWSet) NumReads(arg1 drivera.Namespace) int {
+func (fake *RWSet) NumReads(arg1 ledger.Namespace) int {
 	fake.numReadsMutex.Lock()
 	ret, specificReturn := fake.numReadsReturnsOnCall[len(fake.numReadsArgsForCall)]
 	fake.numReadsArgsForCall = append(fake.numReadsArgsForCall, RWSetNumReadsArgs{arg1})
@@ -1437,13 +1437,13 @@ func (fake *RWSet) NumReadsCallCount() int {
 	return len(fake.numReadsArgsForCall)
 }
 
-func (fake *RWSet) NumReadsCalls(stub func(drivera.Namespace) int) {
+func (fake *RWSet) NumReadsCalls(stub func(ledger.Namespace) int) {
 	fake.numReadsMutex.Lock()
 	defer fake.numReadsMutex.Unlock()
 	fake.NumReadsStub = stub
 }
 
-func (fake *RWSet) NumReadsArgsForCall(i int) drivera.Namespace {
+func (fake *RWSet) NumReadsArgsForCall(i int) ledger.Namespace {
 	fake.numReadsMutex.RLock()
 	defer fake.numReadsMutex.RUnlock()
 	argsForCall := fake.numReadsArgsForCall[i]
@@ -1481,7 +1481,7 @@ func (fake *RWSet) NumReadsReturnsOnCall(i int, result1 int) {
 	}{result1}
 }
 
-func (fake *RWSet) NumWrites(arg1 drivera.Namespace) int {
+func (fake *RWSet) NumWrites(arg1 ledger.Namespace) int {
 	fake.numWritesMutex.Lock()
 	ret, specificReturn := fake.numWritesReturnsOnCall[len(fake.numWritesArgsForCall)]
 	fake.numWritesArgsForCall = append(fake.numWritesArgsForCall, RWSetNumWritesArgs{arg1})
@@ -1504,13 +1504,13 @@ func (fake *RWSet) NumWritesCallCount() int {
 	return len(fake.numWritesArgsForCall)
 }
 
-func (fake *RWSet) NumWritesCalls(stub func(drivera.Namespace) int) {
+func (fake *RWSet) NumWritesCalls(stub func(ledger.Namespace) int) {
 	fake.numWritesMutex.Lock()
 	defer fake.numWritesMutex.Unlock()
 	fake.NumWritesStub = stub
 }
 
-func (fake *RWSet) NumWritesArgsForCall(i int) drivera.Namespace {
+func (fake *RWSet) NumWritesArgsForCall(i int) ledger.Namespace {
 	fake.numWritesMutex.RLock()
 	defer fake.numWritesMutex.RUnlock()
 	argsForCall := fake.numWritesArgsForCall[i]
@@ -1548,10 +1548,10 @@ func (fake *RWSet) NumWritesReturnsOnCall(i int, result1 int) {
 	}{result1}
 }
 
-func (fake *RWSet) SetState(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 drivera.RawValue) error {
-	var arg3Copy drivera.RawValue
+func (fake *RWSet) SetState(arg1 ledger.Namespace, arg2 ledger.PKey, arg3 ledger.RawValue) error {
+	var arg3Copy ledger.RawValue
 	if arg3 != nil {
-		arg3Copy = make(drivera.RawValue, len(arg3))
+		arg3Copy = make(ledger.RawValue, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.setStateMutex.Lock()
@@ -1576,13 +1576,13 @@ func (fake *RWSet) SetStateCallCount() int {
 	return len(fake.setStateArgsForCall)
 }
 
-func (fake *RWSet) SetStateCalls(stub func(drivera.Namespace, drivera.PKey, drivera.RawValue) error) {
+func (fake *RWSet) SetStateCalls(stub func(ledger.Namespace, ledger.PKey, ledger.RawValue) error) {
 	fake.setStateMutex.Lock()
 	defer fake.setStateMutex.Unlock()
 	fake.SetStateStub = stub
 }
 
-func (fake *RWSet) SetStateArgsForCall(i int) (drivera.Namespace, drivera.PKey, drivera.RawValue) {
+func (fake *RWSet) SetStateArgsForCall(i int) (ledger.Namespace, ledger.PKey, ledger.RawValue) {
 	fake.setStateMutex.RLock()
 	defer fake.setStateMutex.RUnlock()
 	argsForCall := fake.setStateArgsForCall[i]
@@ -1620,7 +1620,7 @@ func (fake *RWSet) SetStateReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) SetStateMetadata(arg1 drivera.Namespace, arg2 drivera.PKey, arg3 drivera.Metadata) error {
+func (fake *RWSet) SetStateMetadata(arg1 ledger.Namespace, arg2 ledger.PKey, arg3 ledger.Metadata) error {
 	fake.setStateMetadataMutex.Lock()
 	ret, specificReturn := fake.setStateMetadataReturnsOnCall[len(fake.setStateMetadataArgsForCall)]
 	fake.setStateMetadataArgsForCall = append(fake.setStateMetadataArgsForCall, RWSetSetStateMetadataArgs{arg1, arg2, arg3})
@@ -1643,13 +1643,13 @@ func (fake *RWSet) SetStateMetadataCallCount() int {
 	return len(fake.setStateMetadataArgsForCall)
 }
 
-func (fake *RWSet) SetStateMetadataCalls(stub func(drivera.Namespace, drivera.PKey, drivera.Metadata) error) {
+func (fake *RWSet) SetStateMetadataCalls(stub func(ledger.Namespace, ledger.PKey, ledger.Metadata) error) {
 	fake.setStateMetadataMutex.Lock()
 	defer fake.setStateMetadataMutex.Unlock()
 	fake.SetStateMetadataStub = stub
 }
 
-func (fake *RWSet) SetStateMetadataArgsForCall(i int) (drivera.Namespace, drivera.PKey, drivera.Metadata) {
+func (fake *RWSet) SetStateMetadataArgsForCall(i int) (ledger.Namespace, ledger.PKey, ledger.Metadata) {
 	fake.setStateMetadataMutex.RLock()
 	defer fake.setStateMetadataMutex.RUnlock()
 	argsForCall := fake.setStateMetadataArgsForCall[i]

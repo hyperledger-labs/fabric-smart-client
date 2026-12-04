@@ -19,7 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
@@ -210,7 +209,7 @@ type testStruct struct {
 
 // readResult is a single (item, error) pair returned by resultIterator.Next.
 type readResult struct {
-	item *driver.UnversionedRead
+	item *dbdriver.UnversionedRead
 	err  error
 }
 
@@ -222,7 +221,7 @@ type resultIterator struct {
 	closed  bool
 }
 
-func (r *resultIterator) Next() (*driver.UnversionedRead, error) {
+func (r *resultIterator) Next() (*dbdriver.UnversionedRead, error) {
 	r.nexts++
 	if r.nexts > len(r.results) {
 		return nil, nil
@@ -472,7 +471,7 @@ func TestKVS_Get_CacheBehavior(t *testing.T) {
 	t.Run("GetExisting does not cache empty values", func(t *testing.T) {
 		t.Parallel()
 		mockStore := &mock.KeyValueStore{}
-		mockStore.GetStateSetIteratorReturns(iterators.Slice([]*driver.UnversionedRead{
+		mockStore.GetStateSetIteratorReturns(iterators.Slice([]*dbdriver.UnversionedRead{
 			{Key: "key1", Raw: []byte{}},
 		}), nil)
 
@@ -547,7 +546,7 @@ func TestKVS_Exists(t *testing.T) {
 			name: "key exists",
 			id:   "existing_key",
 			setupMock: func(m *mock.KeyValueStore) {
-				items := []*driver.UnversionedRead{
+				items := []*dbdriver.UnversionedRead{
 					{Key: "existing_key", Raw: []byte(`{"name":"test","value":1}`)},
 				}
 				m.GetStateSetIteratorReturns(iterators.Slice(items), nil)
@@ -558,7 +557,7 @@ func TestKVS_Exists(t *testing.T) {
 			name: "key does not exist",
 			id:   "nonexistent_key",
 			setupMock: func(m *mock.KeyValueStore) {
-				m.GetStateSetIteratorReturns(iterators.Slice([]*driver.UnversionedRead{}), nil)
+				m.GetStateSetIteratorReturns(iterators.Slice([]*dbdriver.UnversionedRead{}), nil)
 			},
 			expected: false,
 		},
@@ -566,7 +565,7 @@ func TestKVS_Exists(t *testing.T) {
 			name: "key exists with empty value",
 			id:   "empty_key",
 			setupMock: func(m *mock.KeyValueStore) {
-				items := []*driver.UnversionedRead{
+				items := []*dbdriver.UnversionedRead{
 					{Key: "empty_key", Raw: []byte{}},
 				}
 				m.GetStateSetIteratorReturns(iterators.Slice(items), nil)
@@ -602,7 +601,7 @@ func TestKVS_GetExisting(t *testing.T) {
 			name: "all keys exist",
 			ids:  []string{"key1", "key2", "key3"},
 			setupMock: func(m *mock.KeyValueStore) {
-				items := []*driver.UnversionedRead{
+				items := []*dbdriver.UnversionedRead{
 					{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "key2", Raw: []byte(`{"name":"test2","value":2}`)},
 					{Key: "key3", Raw: []byte(`{"name":"test3","value":3}`)},
@@ -615,7 +614,7 @@ func TestKVS_GetExisting(t *testing.T) {
 			name: "some keys exist",
 			ids:  []string{"key1", "key2", "key3"},
 			setupMock: func(m *mock.KeyValueStore) {
-				items := []*driver.UnversionedRead{
+				items := []*dbdriver.UnversionedRead{
 					{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "key3", Raw: []byte(`{"name":"test3","value":3}`)},
 				}
@@ -627,7 +626,7 @@ func TestKVS_GetExisting(t *testing.T) {
 			name: "no keys exist",
 			ids:  []string{"key1", "key2"},
 			setupMock: func(m *mock.KeyValueStore) {
-				m.GetStateSetIteratorReturns(iterators.Slice([]*driver.UnversionedRead{}), nil)
+				m.GetStateSetIteratorReturns(iterators.Slice([]*dbdriver.UnversionedRead{}), nil)
 			},
 			expected: []string{},
 		},
@@ -635,7 +634,7 @@ func TestKVS_GetExisting(t *testing.T) {
 			name: "empty value should not be included",
 			ids:  []string{"key1", "key2"},
 			setupMock: func(m *mock.KeyValueStore) {
-				items := []*driver.UnversionedRead{
+				items := []*dbdriver.UnversionedRead{
 					{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "key2", Raw: []byte{}},
 				}
@@ -672,7 +671,7 @@ func TestKVS_GetExisting_Iterator(t *testing.T) {
 	}{
 		{
 			name:        "no error",
-			results:     []readResult{{item: &driver.UnversionedRead{Key: "key1", Raw: []byte("v1")}}},
+			results:     []readResult{{item: &dbdriver.UnversionedRead{Key: "key1", Raw: []byte("v1")}}},
 			expected:    []string{"key1"},
 			wantNexts:   2,
 			wantRefetch: []string{"key2"},
@@ -687,8 +686,8 @@ func TestKVS_GetExisting_Iterator(t *testing.T) {
 		{
 			name: "non-nil item with error",
 			results: []readResult{
-				{item: &driver.UnversionedRead{Key: "key1", Raw: []byte("v1")}, err: errScan},
-				{item: &driver.UnversionedRead{Key: "key2", Raw: []byte("v2")}},
+				{item: &dbdriver.UnversionedRead{Key: "key1", Raw: []byte("v1")}, err: errScan},
+				{item: &dbdriver.UnversionedRead{Key: "key2", Raw: []byte("v2")}},
 			},
 			expected:    []string{},
 			wantNexts:   1,
@@ -697,9 +696,9 @@ func TestKVS_GetExisting_Iterator(t *testing.T) {
 		{
 			name: "error after some items",
 			results: []readResult{
-				{item: &driver.UnversionedRead{Key: "key1", Raw: []byte("v1")}},
+				{item: &dbdriver.UnversionedRead{Key: "key1", Raw: []byte("v1")}},
 				{err: errScan},
-				{item: &driver.UnversionedRead{Key: "key2", Raw: []byte("v2")}},
+				{item: &dbdriver.UnversionedRead{Key: "key2", Raw: []byte("v2")}},
 			},
 			expected:    []string{"key1"},
 			wantNexts:   2,
@@ -745,7 +744,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 			prefix: "prefix",
 			attrs:  []string{"attr1", "attr2"},
 			setupMock: func(m *mock.KeyValueStore) {
-				items := []*driver.UnversionedRead{
+				items := []*dbdriver.UnversionedRead{
 					{Key: "prefix\x00attr1\x00attr2\x00key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "prefix\x00attr1\x00attr2\x00key2", Raw: []byte(`{"name":"test2","value":2}`)},
 				}
@@ -768,7 +767,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 			prefix: "prefix",
 			attrs:  []string{},
 			setupMock: func(m *mock.KeyValueStore) {
-				m.GetStateRangeScanIteratorReturns(iterators.Slice([]*driver.UnversionedRead{}), nil)
+				m.GetStateRangeScanIteratorReturns(iterators.Slice([]*dbdriver.UnversionedRead{}), nil)
 			},
 			wantErr: false,
 		},
@@ -806,7 +805,7 @@ func TestKVS_Iterator(t *testing.T) {
 	t.Run("iterate through results", func(t *testing.T) {
 		t.Parallel()
 		mockStore := &mock.KeyValueStore{}
-		items := []*driver.UnversionedRead{
+		items := []*dbdriver.UnversionedRead{
 			{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 			{Key: "key2", Raw: []byte(`{"name":"test2","value":2}`)},
 			{Key: "key3", Raw: []byte(`{"name":"test3","value":3}`)},
@@ -837,7 +836,7 @@ func TestKVS_Iterator(t *testing.T) {
 	t.Run("close iterator", func(t *testing.T) {
 		t.Parallel()
 		mockStore := &mock.KeyValueStore{}
-		items := []*driver.UnversionedRead{
+		items := []*dbdriver.UnversionedRead{
 			{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 		}
 		mockStore.GetStateRangeScanIteratorReturns(iterators.Slice(items), nil)
@@ -884,17 +883,17 @@ func TestKVS_Iterator_Errors(t *testing.T) {
 		{
 			name: "non-nil item with error",
 			results: []readResult{
-				{item: &driver.UnversionedRead{Key: "key1", Raw: []byte(`"v1"`)}, err: errScan},
-				{item: &driver.UnversionedRead{Key: "key2", Raw: []byte(`"v2"`)}},
+				{item: &dbdriver.UnversionedRead{Key: "key1", Raw: []byte(`"v1"`)}, err: errScan},
+				{item: &dbdriver.UnversionedRead{Key: "key2", Raw: []byte(`"v2"`)}},
 			},
 			wantNexts: 1,
 		},
 		{
 			name: "error after some items",
 			results: []readResult{
-				{item: &driver.UnversionedRead{Key: "key1", Raw: []byte(`"v1"`)}},
+				{item: &dbdriver.UnversionedRead{Key: "key1", Raw: []byte(`"v1"`)}},
 				{err: errScan},
-				{item: &driver.UnversionedRead{Key: "key2", Raw: []byte(`"v2"`)}},
+				{item: &dbdriver.UnversionedRead{Key: "key2", Raw: []byte(`"v2"`)}},
 			},
 			wantKeys:  []string{"key1"},
 			wantNexts: 2,
@@ -925,7 +924,7 @@ func TestKVS_Iterator_Errors(t *testing.T) {
 
 	t.Run("Next without a current item", func(t *testing.T) {
 		t.Parallel()
-		iter, _ := newIter(t, readResult{item: &driver.UnversionedRead{Key: "key1", Raw: []byte(`"v1"`)}})
+		iter, _ := newIter(t, readResult{item: &dbdriver.UnversionedRead{Key: "key1", Raw: []byte(`"v1"`)}})
 		var v string
 
 		_, err := iter.Next(&v)

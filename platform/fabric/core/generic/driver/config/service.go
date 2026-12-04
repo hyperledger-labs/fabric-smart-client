@@ -8,10 +8,10 @@ package config
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // provider is the default Provider implementation. It keeps a reference to the shared
@@ -23,7 +23,7 @@ type provider struct {
 }
 
 // ConfigService is the per-network configuration surface exposed by the generic Fabric driver:
-// the common driver.ConfigService plus MSP- and resolver-related accessors.
+// the view driver.ConfigService plus MSP- and resolver-related accessors.
 type ConfigService interface {
 	fdriver.ConfigService
 	Resolvers() ([]config.Resolver, error)

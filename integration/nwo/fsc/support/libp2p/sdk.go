@@ -11,8 +11,8 @@ package libp2p
 import (
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	common "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
@@ -27,7 +27,7 @@ import (
 // SDK wraps another SDK and makes its nodes use the libp2p host when fsc.p2p.type is libp2p, and
 // the default host provider otherwise.
 type SDK struct {
-	common.SDK
+	fscsdk.SDK
 }
 
 // NewSDK returns an SDK that wraps the view SDK.
@@ -36,7 +36,7 @@ func NewSDK(registry services.Registry) *SDK {
 }
 
 // NewFrom returns an SDK that wraps sdk.
-func NewFrom(sdk common.SDK) *SDK {
+func NewFrom(sdk fscsdk.SDK) *SDK {
 	return &SDK{SDK: sdk}
 }
 

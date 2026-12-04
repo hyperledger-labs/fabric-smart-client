@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/chain"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	dig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
@@ -111,7 +111,7 @@ func GetService(sp services.Provider) (*Service, error) {
 // SDK wires the EVM IOU demo into an FSC node, on top of the plain view platform (this demo talks
 // to EVM directly over JSON-RPC, not through Fabric or Fabric-X).
 type SDK struct {
-	dig.SDK
+	fscsdk.SDK
 
 	registry services.Registry
 }
