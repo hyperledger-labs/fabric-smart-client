@@ -105,48 +105,25 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := newBase(t, dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-	assert.False(t, s.FabricEnabled())
-
+	s := NewFrom(newBase(t, dig.New(), cfgProvider))
+	require.NoError(t, s.Install())
 	require.NoError(t, s.Start(t.Context()))
 }
 
-func TestSDK_Start_MissingDependencies(t *testing.T) {
+func TestModule_Start_MissingDependencies(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-`))
-	require.NoError(t, err)
-	baseSDK := newBase(t, dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-	assert.True(t, s.FabricEnabled())
-
-	err = s.Start(t.Context())
+	err := (&Module{enabled: true}).Start(t.Context(), dig.New())
 	require.ErrorContains(t, err, "missing")
 }
 
-func TestSDK_Start_Success(t *testing.T) {
+func TestModule_Start_Success(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-`))
-	require.NoError(t, err)
-
-	finalityProvider := finality.NewListenerManagerProvider(nil, nil, nil)
-
 	c := dig.New()
-	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
-
-	baseSDK := newBase(t, c, cfgProvider)
-	s := NewFrom(baseSDK)
-	assert.True(t, s.FabricEnabled())
-
-	require.NoError(t, s.Start(t.Context()))
+	require.NoError(t, c.Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
+	require.NoError(t, (&Module{enabled: true}).Start(t.Context(), c))
 }
 
+// The module starts before the SDK it wraps, and a failure of that SDK's Start is returned.
 func TestSDK_Start_ParentError(t *testing.T) {
 	t.Parallel()
 	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
@@ -154,19 +131,11 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-
-	finalityProvider := finality.NewListenerManagerProvider(nil, nil, nil)
-
 	c := dig.New()
-	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
-
-	baseSDK := newBase(t, c, cfgProvider)
+	require.NoError(t, c.Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
 	parentErr := errors.New("parent-start-failed")
-	s := NewFrom(&failingSDK{SDK: baseSDK, startErr: parentErr})
-	assert.True(t, s.FabricEnabled())
-
-	err = s.Start(t.Context())
-	require.ErrorIs(t, err, parentErr)
+	s := fscsdk.Wrap(&failingSDK{SDK: newBase(t, c, cfgProvider), startErr: parentErr}, &Module{enabled: true})
+	require.ErrorIs(t, s.Start(t.Context()), parentErr)
 }
 
 // newBase returns the base SDK of a node whose registry holds cfg.
