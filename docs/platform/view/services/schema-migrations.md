@@ -2,7 +2,8 @@
 
 Every FSC store records its schema version in `<prefix>_schema_versions` (see
 [Database layout](database-layout.md#schema-versions-table)) and runs its
-pending schema steps when it is opened. This page is for operators;
+pending schema steps when it is opened. This page is for operators, including
+those whose DBA applies schema changes with a separate tool;
 [Database drivers](db-driver.md#schema-versions) describes the mechanism, and
 [Rolling upgrades](../../../upgrade/rolling-upgrade.md) the order of an upgrade
 across nodes.
@@ -121,6 +122,65 @@ Run the last block after `node migrate` has created `fsc_schema_versions` and
 
 Whoever can write the versions table decides which steps a node skips, so keep
 write access to it with the migration role.
+
+## Reviewing migrations with a schema-change tool
+
+Where a DBA reviews every schema change and applies it with a tool such as
+Liquibase or Flyway, let the tool manage the application's tables and
+`node migrate` manage FSC's. FSC publishes no SQL for its steps, and some steps
+run Go code: step 1 of the vault and the KVS reads the catalog before it
+converts an older layout, and the [contract steps](#contract-steps) rewrite rows
+they decode in Go. A node trusts its store's row in the versions table, so a
+schema applied by other means that differs from the steps fails only when a
+query reaches the difference.
+
+To review a migration:
+
+1. Run `node migrate --check` with the new binary (see
+   [Before rolling out a new binary](#before-rolling-out-a-new-binary)). It
+   lists the steps that `node migrate` would run, by store and name. A
+   [contract step](#contract-steps) and the steps after it are not in that list
+   while the step waits; `node version --json` lists every step of every store,
+   with a `contract` flag.
+2. To see the statements, rehearse on a copy of the production database. As a
+   role allowed to set `log_statement`, a superuser on plain Postgres, have the
+   server log what the migration role changes in the sessions it opens from now
+   on:
+
+   ```sql
+   ALTER ROLE fsc_migrate SET log_statement = 'mod';
+   ```
+
+   Then run `node migrate` against the copy as that role. To include the
+   contract steps, also run `node migrate --contract` with a
+   `--forget-opener <fsc.id>` for each node in `<prefix>_schema_openers`: the
+   copy holds the opener rows of the production nodes, which still run the old
+   binary, and forgetting them is safe only on a copy. The server log holds
+   every DDL statement and every `INSERT`, `UPDATE` and `DELETE` of the run,
+   including those the steps run from Go and the upserts into
+   `<prefix>_schema_versions`. A statement with parameters is logged with
+   placeholders, and the `DETAIL` line after it holds the values. A contract
+   step logs one `UPDATE` per row it rewrites, with production data as values,
+   so protect the log like the database. `mod` leaves out queries and
+   `LOCK TABLE`; set `all` to also see the locks a step takes. Each step ends
+   with its upsert into the versions table, so the log's timestamps show how
+   long each step took. Afterwards, run
+   `ALTER ROLE fsc_migrate RESET log_statement`.
+3. Once approved, run `node migrate` against production as the migration role,
+   with the node's `core.yaml` and key material, as a pipeline step of its own
+   next to Liquibase or Flyway, before the nodes switch to the new binary. Run
+   `node migrate --contract` only once every replica runs it, as
+   [Contract steps](#contract-steps) describes.
+
+Keep the tool off FSC's tables:
+
+- Exclude every object FSC creates when diffing a database or generating a
+  changelog: the tables and sequences whose names start with a persistence's
+  table prefix, and the vault's `tx_id_<table>` indexes.
+- Do not run a command that drops every object in a schema, such as Flyway's
+  `clean` or Liquibase's `drop-all`, on a schema that holds FSC tables.
+- Do not write `<prefix>_schema_versions` from the tool; see
+  [Database roles on Postgres](#database-roles-on-postgres).
 
 ## When a node refuses to start
 
