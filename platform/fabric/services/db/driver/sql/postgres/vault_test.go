@@ -19,6 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
+	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -54,6 +55,13 @@ func newPostgresVaultStoreWithParams(tb testing.TB, params string) *VaultStore {
 	tb.Cleanup(func() { _ = store.Close() })
 
 	return store
+}
+
+// TestPostgresVaultStoreManyWrites covers Store with more writes than the
+// Postgres protocol binds parameters in one statement.
+func TestPostgresVaultStoreManyWrites(t *testing.T) {
+	t.Parallel()
+	fsqlcommon.TestVaultStoreManyWrites(t, newPostgresVaultStore(t))
 }
 
 // TestPostgresVaultStore covers Store: the statuses it marks busy then valid,

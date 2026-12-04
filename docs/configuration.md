@@ -1483,10 +1483,11 @@ startup with an error naming the key and the persistence.
 - A query that returns rows keeps the deadline until its iterator is closed, so
   reading the rows counts too. A caller that keeps an iterator open longer gets
   an error wrapping `context.DeadlineExceeded` from it.
-- A write transaction gets one deadline for its whole life: the vault's batch
-  commit, which stores every transaction of a batch at once, and the binding
-  store's replace. Choose the value with the largest batch in mind. On SQLite
-  the final `COMMIT` is not bounded.
+- A write transaction gets one deadline for its whole life: the vault's
+  commit of a transaction, which writes its states in statements of at most 200
+  rows, and the binding store's replace. Choose the value with the transaction
+  that writes the most keys in mind. On SQLite the final `COMMIT` is not
+  bounded.
 - These transactions have no deadline, only their statements have: the read
   transaction an endorsement holds from building its read-write set until it is
   done, and a KVS update between `BeginUpdate` and `Commit`. Their begin and

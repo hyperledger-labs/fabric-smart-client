@@ -44,7 +44,12 @@ func (*ErrorMapper) WrapError(err error) error {
 	mappedErr := sentinelFor(sqliteErr.Code())
 	if mappedErr == nil {
 		// A different event than err: the code needs a case in sentinelFor.
-		logger.Warnf("unmapped sqlite error with code [%d]", sqliteErr.Code())
+		// SQLITE_ERROR is SQLite's generic code for any failing SQL, such as a
+		// syntax error or too many parameters, so it never gets a sentinel and
+		// a warning would only repeat err.
+		if sqliteErr.Code()&0xff != sqlite3.SQLITE_ERROR {
+			logger.Warnf("unmapped sqlite error with code [%d]", sqliteErr.Code())
+		}
 		return err
 	}
 	return errors.Wrapf(mappedErr, "%s", err)

@@ -12,7 +12,6 @@ import (
 	"fmt"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
@@ -52,7 +51,9 @@ func encodeKey(k driver.PKey) any { return k }
 
 // Store marks the transactions of txs busy, upserts the writes of those not
 // already Valid, and marks them all valid, in one database transaction bounded
-// as a whole by the store's query timeout. Database errors are mapped by
+// as a whole by the store's query timeout. The writes go in statements of a
+// bounded number of rows (see common.VaultStore.WriteStates), so their number
+// is not limited by SQLite's parameter limit. Database errors are mapped by
 // sqlite.ErrorMapper.
 func (db *VaultStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
 	if len(txs) == 0 {
@@ -98,15 +99,8 @@ func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err e
 		return err
 	}
 
-	if len(writes) > 0 || len(metaWrites) > 0 {
-		query, params, err := db.UpsertStates(writes, metaWrites)
-		if err != nil {
-			return errors.Wrap(err, "failed building upsert states query")
-		}
-		logger.Debug(query, logging.Keys(writes))
-		if _, err := tx.ExecContext(ctx, query, params...); err != nil {
-			return errors.Wrap(err, "failed writing state")
-		}
+	if err := db.WriteStates(ctx, tx, writes, metaWrites); err != nil {
+		return err
 	}
 
 	if len(txIDs) > 0 {

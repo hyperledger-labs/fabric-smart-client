@@ -15,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
@@ -37,6 +38,13 @@ func TestVaultStoreRangeIsSorted(t *testing.T) {
 	it, err := store.GetStateRange(ctx, "ns", "k1", "k3")
 	require.NoError(t, err)
 	require.Equal(t, []driver.PKey{"k1", "k111", "k2"}, rangeKeys(t, it))
+}
+
+// Store commits a transaction with more writes than SQLite binds parameters in
+// one statement.
+func TestVaultStoreManyWrites(t *testing.T) {
+	t.Parallel()
+	common.TestVaultStoreManyWrites(t, openSQLiteVault(t, "file:"+filepath.Join(t.TempDir(), "vault.db"), false))
 }
 
 func openSQLiteVault(t *testing.T, dataSource string, skipCreate bool) *VaultStore {

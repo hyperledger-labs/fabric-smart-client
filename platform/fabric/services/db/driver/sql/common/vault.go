@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"encoding/gob"
 	"maps"
+	"slices"
 	"sync"
 	"unicode/utf8"
 
@@ -214,6 +215,10 @@ func (db *VaultStore) keepValid(b *sqlbuild.Builder) {
 	b.WriteString(" WHERE " + db.tables.StatusTable + ".code <> ").WriteParam(driver.Valid)
 }
 
+// UpsertStates builds one INSERT ... ON CONFLICT DO UPDATE statement that writes
+// writes and metaWrites to the state table, five parameters per row. It returns
+// ErrNoValues if there is nothing to write. A statement with more rows than the
+// database binds parameters for fails; WriteStates has no such limit.
 func (db *VaultStore) UpsertStates(writes driver.Writes, metaWrites driver.MetaWrites) (string, []any, error) {
 	states, err := db.convertStateRows(writes, metaWrites)
 	if err != nil {
@@ -222,13 +227,42 @@ func (db *VaultStore) UpsertStates(writes driver.Writes, metaWrites driver.MetaW
 	if len(states) == 0 {
 		return "", nil, sqlbuild.ErrNoValues
 	}
+	query, params := db.upsertStatesQuery(states)
+	return query, params, nil
+}
 
-	query, params := sqlbuild.New().
+// maxRowsPerUpsert bounds the rows of one upsert statement, well below the
+// parameters SQLite (32766) and Postgres (65535) bind in one statement. The
+// "Query timeout" section of docs/configuration.md states it.
+const maxRowsPerUpsert = 200
+
+// WriteStates upserts writes and metaWrites into the state table inside tx, in
+// statements of at most maxRowsPerUpsert rows, so a transaction with any number
+// of writes fits the database's parameter limit. Nothing to write is not an
+// error.
+func (db *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes driver.Writes, metaWrites driver.MetaWrites) error {
+	states, err := db.convertStateRows(writes, metaWrites)
+	if err != nil {
+		return errors.Wrap(err, "failed building upsert states query")
+	}
+	for rows := range slices.Chunk(states, maxRowsPerUpsert) {
+		query, params := db.upsertStatesQuery(rows)
+		logger.DebugfContext(ctx, "upserting %d rows into [%s]", len(rows), db.tables.StateTable)
+		if _, err := tx.ExecContext(ctx, query, params...); err != nil {
+			return errors.Wrap(err, "failed writing state")
+		}
+	}
+	return nil
+}
+
+// upsertStatesQuery builds the upsert statement for rows, which must not repeat
+// an (ns, pkey).
+func (db *VaultStore) upsertStatesQuery(rows []sqlbuild.Tuple) (string, []any) {
+	return sqlbuild.New().
 		WriteString("INSERT INTO " + db.tables.StateTable + " (ns,pkey,val,kversion,metadata) VALUES ").
-		WriteTuples(states).
+		WriteTuples(rows).
 		WriteString(" ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata").
 		Build()
-	return query, params, nil
 }
 
 // TxIDs returns the IDs of txs in order, leaving out the writes that belong to
