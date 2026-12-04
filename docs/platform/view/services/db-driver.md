@@ -284,8 +284,8 @@ migrate when the node opens them, or refuse to open under
 ### Reporting store schemas
 
 `node version --json` lists the schema steps of the stores in
-`migrate.Schemas()`. An SDK registers its stores when it is built, before any
-SDK installs, so the command needs no configuration: the view SDK registers
+`migrate.Schemas()`. An SDK package registers its stores from its `init`, before
+any SDK installs, so the command needs no configuration: the view SDK registers
 `sql.Schemas` of `platform/view/services/storage/driver/sql`, the Fabric SDK
 that of `platform/fabric/services/db/driver/sql`. Each list builds its stores on
 an empty `RWDB` with the default table names, and `TestSteps` checks it against

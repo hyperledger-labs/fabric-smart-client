@@ -50,6 +50,7 @@ func (Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	return c.Decorate(CustomHostProvider)
 }
 
+// CustomHostProvider extends the default host provider with libp2p support.
 func CustomHostProvider(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, tracerProvider tracing.Provider) (host.GeneratorProvider, error) {
 	p2pCommType := strings.ToLower(config.GetString("fsc.p2p.type"))
 	switch p2pCommType {
