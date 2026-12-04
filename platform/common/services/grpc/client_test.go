@@ -9,10 +9,10 @@ package grpc_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"os"
-	"path/filepath"
+	"encoding/pem"
 	"sync"
 	"testing"
 	"time"
@@ -28,7 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/testpb"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/tlsgen"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp/tlsgen"
 )
 
 const testTimeout = 1 * time.Second // conservative
@@ -45,7 +45,7 @@ func (*echoServer) EchoCall(_ context.Context,
 
 func TestNewGRPCClient_GoodConfig(t *testing.T) {
 	t.Parallel()
-	testCerts := loadCerts(t)
+	testCerts := newTestCerts(t)
 
 	config := commongrpc.ClientConfig{}
 	client, err := commongrpc.NewGRPCClient(config)
@@ -92,7 +92,7 @@ func TestNewGRPCClient_GoodConfig(t *testing.T) {
 
 func TestNewGRPCClient_BadConfig(t *testing.T) {
 	t.Parallel()
-	testCerts := loadCerts(t)
+	testCerts := newTestCerts(t)
 
 	// bad root cert
 	config := commongrpc.ClientConfig{
@@ -155,7 +155,7 @@ func TestNewGRPCClient_BadConfig(t *testing.T) {
 
 func TestNewConnection(t *testing.T) {
 	t.Parallel()
-	testCerts := loadCerts(t)
+	testCerts := newTestCerts(t)
 
 	l := createListener(t)
 	badAddress := l.Addr().String()
@@ -434,7 +434,7 @@ func TestNewConnection_TimeoutReportsDeadline(t *testing.T) {
 // here on Linux CI while passing on macOS.
 func TestClientPresentsKeypairOnlyForMutualTLS(t *testing.T) {
 	t.Parallel()
-	testCerts := loadCerts(t)
+	testCerts := newTestCerts(t)
 	dial := func(requireClientCert bool) *commongrpc.Client {
 		c, err := commongrpc.NewGRPCClient(commongrpc.ClientConfig{
 			SecOpts: commongrpc.SecureOptions{
@@ -516,7 +516,7 @@ func TestNewConnection_TLSCertificateSANMismatch(t *testing.T) {
 
 func TestSetServerRootCAs(t *testing.T) {
 	t.Parallel()
-	testCerts := loadCerts(t)
+	testCerts := newTestCerts(t)
 
 	config := commongrpc.ClientConfig{
 		SecOpts: commongrpc.SecureOptions{
@@ -764,6 +764,8 @@ func TestCreateGRPCClientCarriesMessageSize(t *testing.T) {
 	require.ErrorContains(t, err, "received message larger than max")
 }
 
+// testCerts is a CA with one client and one server certificate it signed.
+// certPEM and keyPEM are the client's, in PEM.
 type testCerts struct {
 	caPEM      []byte
 	certPEM    []byte
@@ -772,23 +774,33 @@ type testCerts struct {
 	serverCert tls.Certificate
 }
 
-func loadCerts(t *testing.T) testCerts {
+func newTestCerts(t *testing.T) testCerts {
 	t.Helper()
 
-	var certs testCerts
-	var err error
-	certs.caPEM, err = os.ReadFile(filepath.Join("testdata", "certs", "Org1-cert.pem"))
-	require.NoError(t, err, "unexpected error reading root cert for test")
-	certs.certPEM, err = os.ReadFile(filepath.Join("testdata", "certs", "Org1-client1-cert.pem"))
-	require.NoError(t, err, "unexpected error reading cert for test")
-	certs.keyPEM, err = os.ReadFile(filepath.Join("testdata", "certs", "Org1-client1-key.pem"))
-	require.NoError(t, err, "unexpected error reading key for test")
-	certs.clientCert, err = tls.X509KeyPair(certs.certPEM, certs.keyPEM)
-	require.NoError(t, err, "unexpected error loading certificate for test")
-	certs.serverCert, err = tls.LoadX509KeyPair(
-		filepath.Join("testdata", "certs", "Org1-server1-cert.pem"),
-		filepath.Join("testdata", "certs", "Org1-server1-key.pem"),
-	)
+	ca, err := tlsgen.NewCA()
+	require.NoError(t, err)
+	client, err := ca.NewClientCertKeyPair()
+	require.NoError(t, err)
+	server, err := ca.NewServerCertKeyPair("localhost", "127.0.0.1")
+	require.NoError(t, err)
+
+	// tlsgen issues server certificates for ten years. macOS rejects a TLS server
+	// certificate valid longer than 825 days before it checks trust, so re-sign this
+	// one for a year: otherwise TestNewConnection's "no server roots" case would fail
+	// for the lifetime and no longer show that the client rejects an unknown CA.
+	caBlock, _ := pem.Decode(ca.CertBytes())
+	caCert, err := x509.ParseCertificate(caBlock.Bytes)
+	require.NoError(t, err)
+	template := *server.TLSCert
+	template.NotAfter = time.Now().Add(365 * 24 * time.Hour)
+	serverDER, err := x509.CreateCertificate(rand.Reader, &template, caCert, server.Public(), ca.Signer())
+	require.NoError(t, err)
+	serverPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: serverDER})
+
+	certs := testCerts{caPEM: ca.CertBytes(), certPEM: client.Cert, keyPEM: client.Key}
+	certs.clientCert, err = tls.X509KeyPair(client.Cert, client.Key)
+	require.NoError(t, err)
+	certs.serverCert, err = tls.X509KeyPair(serverPEM, server.Key)
 	require.NoError(t, err)
 
 	return certs

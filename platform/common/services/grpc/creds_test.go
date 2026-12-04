@@ -10,8 +10,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"net"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -25,17 +23,13 @@ import (
 func TestCreds(t *testing.T) {
 	t.Parallel()
 
-	caPEM, err := os.ReadFile(filepath.Join("testdata", "certs", "Org1-cert.pem"))
-	require.NoError(t, err, "failed to read root certificate")
+	org := testOrgs[0]
 	certPool := x509.NewCertPool()
-	ok := certPool.AppendCertsFromPEM(caPEM)
+	ok := certPool.AppendCertsFromPEM(org.rootCA)
 	if !ok {
 		t.Fatalf("failed to create certPool")
 	}
-	cert, err := tls.LoadX509KeyPair(
-		filepath.Join("testdata", "certs", "Org1-server1-cert.pem"),
-		filepath.Join("testdata", "certs", "Org1-server1-key.pem"),
-	)
+	cert, err := tls.X509KeyPair(org.serverCerts[0].certPEM, org.serverCerts[0].keyPEM)
 	require.NoError(t, err, "failed to load TLS certificate")
 
 	tlsConfig := &tls.Config{
@@ -121,8 +115,7 @@ func TestConfig(t *testing.T) {
 func TestAddRootCA(t *testing.T) {
 	t.Parallel()
 
-	caPEM, err := os.ReadFile(filepath.Join("testdata", "certs", "Org1-cert.pem"))
-	require.NoError(t, err, "failed to read root certificate")
+	caPEM := testOrgs[0].rootCA
 
 	cert := &x509.Certificate{
 		EmailAddresses: []string{"test@foobar.com"},
