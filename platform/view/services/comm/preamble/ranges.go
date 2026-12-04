@@ -37,7 +37,9 @@ type Component struct {
 // newer than the peer's release, so both are taken to speak the first version.
 var DefaultRange = Range{Min: 1, Max: 1}
 
-// FSCComponents are the components FSC owns, at the ranges this release supports.
+// FSCComponents are the components FSC owns, at the ranges this release supports. The
+// component fabricx belongs to the Chaguar platform, and is also read as chaguar (see
+// RegisterComponentAlias).
 var FSCComponents = []Component{
 	{Name: "view", Range: Range{1, 1}},
 	{Name: "fabric", Range: Range{2, 2}},
@@ -158,16 +160,21 @@ func StatedVersion(versions map[string]uint32, name string) (uint32, bool) {
 var (
 	// aliasMu guards aliases.
 	aliasMu sync.RWMutex
-	// aliases holds the alias of each component that has one, by component name.
-	aliases = map[string]string{}
+	// aliases holds the alias of each component that has one, by component name. The Chaguar
+	// platform's component is published as fabricx and read as chaguar too, the name a later
+	// release publishes. The alias is built in, not registered by the Chaguar platform, because
+	// every binary publishes the component, with or without the platform, and an initiator
+	// sends nothing to a peer whose range for one of its components it cannot read.
+	aliases = map[string]string{"fabricx": "chaguar"}
 )
 
 // RegisterComponentAlias makes alias another name of the component name: a peer that lists or
 // states alias, and not name, is read as listing or stating name. It lets a component's name
 // change across releases while nodes of both run side by side; this binary keeps publishing and
-// stating name. The owner of the component registers it, before the node starts. It panics if
-// alias is invalid (see SetComponents) or equals name, name already has an alias, or alias is
-// already one: two parts of a binary claiming one name is a programming error.
+// stating name. The owner of the component registers it, before the node starts; the alias
+// chaguar of fabricx is built in. It panics if alias is invalid (see SetComponents) or equals
+// name, name already has an alias, or alias is already one: two parts of a binary claiming one
+// name is a programming error.
 func RegisterComponentAlias(alias, name string) {
 	if !componentName.MatchString(alias) || len(alias) > MaxStringSize || alias == name {
 		panic("invalid alias [" + alias + "] of component [" + name + "]")

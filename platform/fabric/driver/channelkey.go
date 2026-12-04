@@ -17,7 +17,7 @@ import "bytes"
 // separate networks cannot share it.
 type ChannelKey struct {
 	// Platform is the driver name of the network, for example "generic" for
-	// Fabric or "fabricx" for Fabric-x.
+	// Fabric; another platform uses the driver name it registers.
 	Platform string `json:"platform"`
 	// Channel is the channel name.
 	Channel string `json:"channel"`

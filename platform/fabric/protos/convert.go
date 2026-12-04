@@ -105,7 +105,9 @@ func TransactionFormatOf(platform string) (TransactionFormat, bool) {
 var aliases = map[string]string{}
 
 // RegisterPlatformAlias makes alias another name of the platform whose driver is named platform:
-// an envelope or a finality request that names alias is read as one that names platform. It lets
+// an envelope, a finality request or the channel key of a JSON transaction that names alias is
+// read as one that names platform, and a network whose configured driver is alias uses the driver
+// platform, with a deprecation warning. It lets
 // a platform's driver name change across releases while nodes of both run side by side; what a
 // node writes keeps its own driver name. A platform registers its alias next to its transaction
 // format. It panics if alias is empty, equals platform, or is already an alias: two parts of a
@@ -351,7 +353,7 @@ func EnvelopeFromJSONFor(raw []byte, want string) ([]byte, error) {
 		if probe.Key.Platform == "" {
 			return nil, errors.New("channel key names no platform")
 		}
-		platform = probe.Key.Platform
+		platform = CanonicalPlatform(probe.Key.Platform)
 	case want == "":
 		return nil, ErrNoChannelKey
 	}

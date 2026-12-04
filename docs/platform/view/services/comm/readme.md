@@ -202,8 +202,10 @@ each other's sessions, whichever opens them.
   a second name, so that a component can be renamed across releases. A peer
   that lists or states `alias` and not `name` counts as listing or stating
   `name`; the node itself keeps publishing and stating `name`. A component has
-  at most one alias, and an alias registered twice panics. The Chaguar platform
-  registers `chaguar` as the alias of `fabricx`.
+  at most one alias, and an alias registered twice panics. The alias `chaguar`
+  of `fabricx`, the component of the Chaguar platform, is built in: every
+  binary publishes `fabricx`, with or without the platform, and an initiator
+  that cannot read a peer's range for one of its components sends nothing.
 - **Choosing**: an initiator session (one this node opened with `NewSession` or
   `NewSessionWithID`) chooses, per local component, the highest version in both
   ranges, from the preamble of the stream its first message goes on, and states

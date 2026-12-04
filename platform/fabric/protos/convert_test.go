@@ -551,3 +551,14 @@ func TestSameTransactionJSON(t *testing.T) {
 	require.True(t, protos.SameTransactionJSON([]byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[""]}`), []byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[""]}`)))
 	require.False(t, protos.SameTransactionJSON([]byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[""]}`), []byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[null]}`)), "an empty parameter is not a null one")
 }
+
+// JSON whose channel key names its platform by an alias converts to an envelope of the platform.
+func TestJSONWithPlatformAlias(t *testing.T) {
+	t.Parallel()
+	keyed := []byte(`{"TTxID":"tx","TChannel":"channel","Key":{"platform":"testalias","channel":"channel","genesisHash":"Zw=="}}`)
+	raw, err := protos.EnvelopeFromJSONFor(keyed, testFlat)
+	require.NoError(t, err)
+	env := &protos.TransactionEnvelope{}
+	require.NoError(t, proto.Unmarshal(raw, env))
+	require.Equal(t, testFlat, env.GetPlatform())
+}

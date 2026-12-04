@@ -66,6 +66,7 @@ func routeReceived(ctx context.Context, sp services.Provider, sender string, raw
 		}
 		return "", nil, nil
 	}
+	kb.Key.Platform = protos.CanonicalPlatform(kb.Key.Platform)
 	network, err := routeKey(ctx, sp, kb.Key)
 	if err != nil {
 		return "", nil, err

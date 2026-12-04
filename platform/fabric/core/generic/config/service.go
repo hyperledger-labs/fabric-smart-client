@@ -20,6 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	sdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
@@ -95,6 +96,7 @@ func NewService(configService Configuration, name string, defaultConfig bool) (*
 	if len(driver) == 0 {
 		driver = GenericDriver
 	}
+	driver = protos.CanonicalPlatform(driver)
 	if err := checkSizes(configService, prefix); err != nil {
 		return nil, err
 	}
@@ -173,7 +175,8 @@ func (s *Service) NetworkClientTLS() grpc.SecureOptions {
 	return s.networkTLS
 }
 
-// DriverName returns the selected driver name. When not set in the
+// DriverName returns the selected driver name, with a configured alias of a platform (see
+// protos.RegisterPlatformAlias) replaced by the platform's driver name. When not set in the
 // configuration, NewService initializes it to GenericDriver.
 func (s *Service) DriverName() string {
 	return s.driver

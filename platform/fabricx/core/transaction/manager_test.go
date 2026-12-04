@@ -22,6 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
+	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -207,7 +208,7 @@ func endorsedFabricxTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 	require.NoError(t, tx.EndorseWithSigner(creator, &mock.Signer{}))
 	jsonRaw, err := tx.Bytes()
 	require.NoError(t, err)
-	envRaw, err = protos.EnvelopeFromJSONFor(jsonRaw, "fabricx")
+	envRaw, err = protos.EnvelopeFromJSONFor(jsonRaw, xprotos.Platform)
 	require.NoError(t, err)
 	m = NewManager(nil)
 	m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
@@ -247,7 +248,7 @@ func TestNewTransactionFromBytesRejectsOtherPlatform(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = m.NewTransactionFromBytes(t.Context(), "channel1", other)
-	require.ErrorContains(t, err, "transaction for platform [generic] on a [fabricx] network")
+	require.ErrorContains(t, err, "transaction for platform [generic] on a [chaguar] network")
 }
 
 // A keyless Fabric envelope, which a node routes to its default network, is refused by a
@@ -261,7 +262,7 @@ func TestNewTransactionFromBytesRejectsKeylessFabricEnvelope(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = m.NewTransactionFromBytes(t.Context(), "channel1", env)
-	require.ErrorContains(t, err, "transaction for platform [generic] on a [fabricx] network")
+	require.ErrorContains(t, err, "transaction for platform [generic] on a [chaguar] network")
 }
 
 func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {

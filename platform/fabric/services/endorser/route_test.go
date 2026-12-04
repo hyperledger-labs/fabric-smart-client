@@ -70,3 +70,17 @@ func TestNewTransactionFromBytes_ManagerReceivesEnvelope(t *testing.T) {
 	_, _, got := f.tm.NewTransactionFromBytesArgsForCall(0)
 	require.Equal(t, env, got)
 }
+
+// JSON whose channel key names the platform by an alias routes as one that names the platform,
+// and the key returned names the platform.
+func TestRouteReceivedPlatformAlias(t *testing.T) {
+	t.Parallel()
+	f := newReceiveFixture(t, []byte("bob"))
+	aliased := &driver.ChannelKey{Platform: "generic-alias", Channel: net2Key.Channel, GenesisHash: net2Key.GenesisHash}
+	wantNet, wantKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, net2Key))
+	require.NoError(t, err)
+	gotNet, gotKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, aliased))
+	require.NoError(t, err)
+	require.Equal(t, wantNet, gotNet)
+	require.Equal(t, wantKey, gotKey)
+}

@@ -17,6 +17,7 @@ import (
 	nwocontext "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/context"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	fabricx_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
+	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 )
 
 type mockOrdererConfig struct {
@@ -35,7 +36,7 @@ func newOrdererNetwork(t *testing.T) *fabricx_network.Network {
 	topo := &topology.Topology{
 		TopologyName: "default",
 		TopologyType: "fabricx",
-		Driver:       "fabricx",
+		Driver:       xprotos.Platform,
 		Organizations: []*topology.Organization{{
 			ID:     "OrdererOrg",
 			Name:   "OrdererOrg",
