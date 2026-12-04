@@ -76,29 +76,37 @@ func newTestMetrics() (*connstate.Tracker, *connstatetest.Recorder, map[string]*
 	return m.Tracker("", "", connstate.ComponentDatabase, testLabel), rec, pool, p
 }
 
-// runMonitor runs monitorDB until all expected pings happened and at least minStates
-// states were recorded, then cancels it and waits for it to return.
+// runMonitor runs monitorDB in a synctest bubble, one interval at a time on the fake
+// clock, until all expected pings happened and at least minStates states were
+// recorded, then cancels it and waits for it to return.
 func runMonitor(t *testing.T, interval time.Duration, minStates int, setup func(sqlmock.Sqlmock)) (*connstatetest.Recorder, map[string]*mock.Gauge) {
 	t.Helper()
-	db, m, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	setup(m)
-
 	tr, rec, pool, p := newTestMetrics()
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() { monitorDB(ctx, db, testLabel, interval, tr, p); close(done) }()
+	synctest.Test(t, func(t *testing.T) {
+		db, m, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+		setup(m)
 
-	require.Eventually(t, func() bool {
-		return m.ExpectationsWereMet() == nil && len(rec.States(testLabel)) >= minStates
-	}, 5*time.Second, 5*time.Millisecond)
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("monitorDB did not return after cancel")
-	}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { monitorDB(ctx, db, testLabel, interval, tr, p); close(done) }()
+
+		synctest.Wait()
+		for i := 0; m.ExpectationsWereMet() != nil || len(rec.States(testLabel)) < minStates; i++ {
+			require.Less(t, i, 100, "monitorDB did not reach the expected state, got %v", rec.States(testLabel))
+			time.Sleep(interval)
+			synctest.Wait()
+		}
+		cancel()
+		// The ticker keeps the fake clock moving, so a monitor that ignores ctx would
+		// never deadlock the bubble; bound the wait instead.
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("monitorDB did not return after cancel")
+		}
+	})
 	return rec, pool
 }
 
@@ -110,12 +118,7 @@ func TestDBMonitor_PingFailureReportsReconnecting(t *testing.T) {
 		m.ExpectPing()
 	})
 
-	// Further pings after the expectations are met fail too (sqlmock has none left),
-	// so only the prefix is deterministic.
-	got := rec.States(testLabel)
-	require.GreaterOrEqual(t, len(got), 4)
-	assert.Equal(t, []connstate.State{connstate.Connected, connstate.Reconnecting, connstate.Connected}, got[:3])
-	assert.Equal(t, connstate.Disconnected, got[len(got)-1])
+	assert.Equal(t, []connstate.State{connstate.Connected, connstate.Reconnecting, connstate.Connected, connstate.Disconnected}, rec.States(testLabel))
 	for _, name := range []string{"open_connections", "in_use", "idle", "wait_count", "wait_duration_seconds"} {
 		require.Contains(t, pool, name)
 		assert.Equal(t, []string{"data_source", testLabel}, pool[name].WithArgsForCall(0), name)
@@ -192,12 +195,17 @@ func TestDBMonitor_BusyPoolStaysConnected(t *testing.T) {
 		conn, err := db.Conn(t.Context())
 		require.NoError(t, err)
 		n := pool["in_use"].SetCallCount()
+		// The fake clock crosses the ticks at 10, 20, 30 and 40ms, and each one still
+		// exports the pool gauges.
 		time.Sleep(45 * time.Millisecond)
-		synctest.Wait()
-		require.Greater(t, pool["in_use"].SetCallCount(), n+3)
+		require.Equal(t, n+4, pool["in_use"].SetCallCount())
 		require.NoError(t, conn.Close())
 		cancel()
-		<-done
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("monitorDB did not return after cancel")
+		}
 		assert.Equal(t, []connstate.State{connstate.Connected, connstate.Disconnected}, rec.States(testLabel))
 	})
 }
