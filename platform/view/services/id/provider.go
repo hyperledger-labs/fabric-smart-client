@@ -20,7 +20,7 @@ import (
 
 var logger = logging.MustGetLogger()
 
-//go:generate counterfeiter -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
 
 type ConfigProvider interface {
 	GetPath(s string) string
@@ -28,7 +28,7 @@ type ConfigProvider interface {
 	TranslatePath(path string) string
 }
 
-//go:generate counterfeiter -o mock/sig_service.go -fake-name SigService . SigService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sig_service.go -fake-name SigService . SigService
 
 type SigService interface {
 	RegisterSigner(ctx context.Context, identity view.Identity, signer driver.Signer, verifier driver.Verifier) error

@@ -7,6 +7,38 @@
 - **Shared utilities** → `pkg/utils/` or `platform/common/`
 - **Network orchestration** → `integration/nwo/`
 
+## License headers
+
+Every Go file starts with a license header that ends with the SPDX line
+`SPDX-License-Identifier: Apache-2.0`. For example:
+
+```go
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+```
+
+The SPDX line is required and is the last line of the header; `goheader`
+rejects text after it. Copyright lines above it are optional, and their
+wording is up to the author: the author of a new file adds the copyright line
+their organization asks for, if any, and a file with several copyright holders
+has one line for each. A file derived from other work, such as Hyperledger
+Fabric, keeps its original copyright line, year included.
+
+Generated files carry the header too. counterfeiter prepends
+`scripts/mock-header.txt`, which holds the SPDX line and no copyright line, to
+every mock through its `-header` flag (see [Mocks](mocks.md#declaring-a-mock)).
+protoc copies the comment above a `.proto` file's `syntax` line into the
+generated Go code, so every `.proto` file starts with the same header.
+
+`make checks` enforces the header in hand-written and generated files:
+golangci-lint's `goheader` checks that the header comment of a hand-written Go
+file carries the SPDX line, and `make license-headers` fails on any Go or
+`.proto` file that git does not ignore, generated or not, that has no SPDX line
+anywhere in it. CI runs `make license-headers` on every pull request.
+
 ## Error handling
 
 Use `github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors`. Do

@@ -12,7 +12,7 @@ import (
 
 // SessionFactory is used to create new communication sessions.
 //
-//go:generate counterfeiter -o mock/session_factory.go -fake-name SessionFactory . SessionFactory
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/session_factory.go -fake-name SessionFactory . SessionFactory
 type SessionFactory interface {
 	// NewSessionWithID returns a new session for the given arguments.
 	NewSessionWithID(sessionID, contextID, endpoint string, pkid []byte) (view.Session, error)

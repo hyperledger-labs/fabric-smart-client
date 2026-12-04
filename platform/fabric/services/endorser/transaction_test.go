@@ -21,29 +21,29 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-//go:generate counterfeiter -o mock/binding_store.go -fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.BindingStore
-//go:generate counterfeiter -o mock/channel.go -fake-name Channel github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Channel
-//go:generate counterfeiter -o mock/channel_membership.go -fake-name ChannelMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChannelMembership
-//go:generate counterfeiter -o mock/config_service.go -fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ConfigService
-//go:generate counterfeiter -o mock/context.go -fake-name Context github.com/hyperledger-labs/fabric-smart-client/platform/view/view.Context
-//go:generate counterfeiter -o mock/envelope.go -fake-name Envelope github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Envelope
-//go:generate counterfeiter -o mock/finality.go -fake-name Finality github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Finality
-//go:generate counterfeiter -o mock/fns.go -fake-name FabricNetworkService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.FabricNetworkService
-//go:generate counterfeiter -o mock/fns_provider.go -fake-name FabricNetworkServiceProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.FabricNetworkServiceProvider
-//go:generate counterfeiter -o mock/identity_provider.go -fake-name IdentityProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.IdentityProvider
-//go:generate counterfeiter -o mock/local_membership.go -fake-name LocalMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.LocalMembership
-//go:generate counterfeiter -o mock/ordering.go -fake-name Ordering github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Ordering
-//go:generate counterfeiter -o mock/proposal.go -fake-name Proposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Proposal
-//go:generate counterfeiter -o mock/proposal_response.go -fake-name ProposalResponse github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ProposalResponse
-//go:generate counterfeiter -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/services.Provider
-//go:generate counterfeiter -o mock/rwset.go -fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet
-//go:generate counterfeiter -o mock/session.go -fake-name Session github.com/hyperledger-labs/fabric-smart-client/platform/view/view.Session
-//go:generate counterfeiter -o mock/signed_proposal.go -fake-name SignedProposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.SignedProposal
-//go:generate counterfeiter -o mock/transaction.go -fake-name Transaction github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Transaction
-//go:generate counterfeiter -o mock/transaction_manager.go -fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
-//go:generate counterfeiter -o mock/transaction_service.go -fake-name EndorserTransactionService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.EndorserTransactionService
-//go:generate counterfeiter -o mock/vault.go -fake-name Vault github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Vault
-//go:generate counterfeiter -o mock/verifier.go -fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.Verifier
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/binding_store.go -fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.BindingStore
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/channel.go -fake-name Channel github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Channel
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/channel_membership.go -fake-name ChannelMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChannelMembership
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_service.go -fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ConfigService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/context.go -fake-name Context github.com/hyperledger-labs/fabric-smart-client/platform/view/view.Context
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/envelope.go -fake-name Envelope github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Envelope
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/finality.go -fake-name Finality github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Finality
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/fns.go -fake-name FabricNetworkService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.FabricNetworkService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/fns_provider.go -fake-name FabricNetworkServiceProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.FabricNetworkServiceProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/identity_provider.go -fake-name IdentityProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.IdentityProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/local_membership.go -fake-name LocalMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.LocalMembership
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/ordering.go -fake-name Ordering github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Ordering
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/proposal.go -fake-name Proposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Proposal
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/proposal_response.go -fake-name ProposalResponse github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ProposalResponse
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/services.Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/rwset.go -fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/session.go -fake-name Session github.com/hyperledger-labs/fabric-smart-client/platform/view/view.Session
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signed_proposal.go -fake-name SignedProposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.SignedProposal
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/transaction.go -fake-name Transaction github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Transaction
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/transaction_manager.go -fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/transaction_service.go -fake-name EndorserTransactionService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.EndorserTransactionService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/vault.go -fake-name Vault github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Vault
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/verifier.go -fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/common/driver.Verifier
 
 func TestTransaction(t *testing.T) {
 	t.Parallel()

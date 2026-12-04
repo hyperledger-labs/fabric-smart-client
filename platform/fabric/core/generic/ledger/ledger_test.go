@@ -6,13 +6,13 @@ SPDX-License-Identifier: Apache-2.0
 
 package ledger
 
-//go:generate counterfeiter -o mock/chaincode.go -fake-name Chaincode github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Chaincode
-//go:generate counterfeiter -o mock/chaincode_invocation.go -fake-name ChaincodeInvocation github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChaincodeInvocation
-//go:generate counterfeiter -o mock/chaincode_manager.go -fake-name ChaincodeManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChaincodeManager
-//go:generate counterfeiter -o mock/local_membership.go -fake-name LocalMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.LocalMembership
-//go:generate counterfeiter -o mock/config_service.go -fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ConfigService
-//go:generate counterfeiter -o mock/processed_transaction.go -fake-name ProcessedTransaction github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ProcessedTransaction
-//go:generate counterfeiter -o mock/transaction_manager.go -fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/chaincode.go -fake-name Chaincode github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Chaincode
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/chaincode_invocation.go -fake-name ChaincodeInvocation github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChaincodeInvocation
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/chaincode_manager.go -fake-name ChaincodeManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChaincodeManager
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/local_membership.go -fake-name LocalMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.LocalMembership
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/config_service.go -fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ConfigService
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/processed_transaction.go -fake-name ProcessedTransaction github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ProcessedTransaction
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/transaction_manager.go -fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
 
 import (
 	"context"

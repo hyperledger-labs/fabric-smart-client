@@ -25,17 +25,29 @@ interface is consumed — either the production `.go` file or the `_test.go` fil
 for that package:
 
 ```go
-//go:generate counterfeiter -o mock/signer.go --fake-name Signer github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Signer
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signer.go --fake-name Signer github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Signer
 ```
 
-Generated files always land in a sibling `mock/` directory and carry a
-`package mock` declaration. The `--fake-name` flag sets the struct name inside
-the generated file.
+Generated files land in a sibling `mock/` directory and carry a `package mock`
+declaration. The one exception is the HTTP handler fake of the web middleware,
+generated into `platform/view/services/web/server/middleware/fakes/`; moving it
+to `mock/` is tracked in
+[issue 2879](https://github.com/hyperledger-labs/fabric-smart-client/issues/2879).
+The `--fake-name` flag sets the struct name inside the generated file.
+
+The `-header` flag prepends `scripts/mock-header.txt`, the SPDX license header,
+to the generated file, so a mock carries a license header like every other Go
+file (see [License headers](conventions.md#license-headers)). counterfeiter
+resolves the path from the directory of the file that holds the directive, so
+the number of `../` steps is the depth of that directory below the repository
+root: a directive in a file four directories below the root, such as one in
+`platform/fabric/services/state/`, uses `../../../../`, as in the examples
+above and below.
 
 To mock a local (same-package) interface, use `.` as the package path:
 
 ```go
-//go:generate counterfeiter -o mock/query_service.go --fake-name QueryService . QueryService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService . QueryService
 ```
 
 ### Generating mocks

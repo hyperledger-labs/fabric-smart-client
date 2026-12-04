@@ -31,7 +31,7 @@ import (
 )
 
 // To re-generate the mock/ run "go generate" directive
-//go:generate counterfeiter -o mock/query_service_client.go github.com/Chaguar/common/api/committerpb.QueryServiceClient
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/query_service_client.go github.com/Chaguar/common/api/committerpb.QueryServiceClient
 
 func setupTest(tb testing.TB) (*queryservice.RemoteQueryService, *mock.FakeQueryServiceClient) {
 	tb.Helper()

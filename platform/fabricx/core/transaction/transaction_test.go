@@ -38,10 +38,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
-//go:generate counterfeiter -o mock/rwset.go --fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet
-//go:generate counterfeiter -o mock/vault.go --fake-name Vault github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Vault
-//go:generate counterfeiter -o mock/metadata_service.go --fake-name MetadataService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.MetadataService
-//go:generate counterfeiter -o mock/channel.go --fake-name Channel github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Channel
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/rwset.go --fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/vault.go --fake-name Vault github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Vault
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/metadata_service.go --fake-name MetadataService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.MetadataService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/channel.go --fake-name Channel github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Channel
 
 func TestTransactionGetters(t *testing.T) {
 	t.Parallel()

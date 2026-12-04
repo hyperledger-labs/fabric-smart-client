@@ -49,8 +49,8 @@ func namespaceEndorsementWithIdentity(identity *msppb.Identity, sig string) *app
 	}
 }
 
-//go:generate counterfeiter -o mock/verifier_provider.go --fake-name VerifierProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.VerifierProvider
-//go:generate counterfeiter -o mock/verifier.go --fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Verifier
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/verifier_provider.go --fake-name VerifierProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.VerifierProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/verifier.go --fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Verifier
 
 // TestNewProposalResponseFromResponse verifies that wrapping a protobuf proposal
 // response preserves the underlying pointer.

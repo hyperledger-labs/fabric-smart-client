@@ -18,7 +18,7 @@ import (
 // ServiceConfigProvider provides gRPC configuration for a given network. Satisfied by
 // *Provider.
 //
-//go:generate counterfeiter -o mock/service_config_provider.go --fake-name ServiceConfigProvider . ServiceConfigProvider
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/service_config_provider.go --fake-name ServiceConfigProvider . ServiceConfigProvider
 type ServiceConfigProvider interface {
 	// NotificationServiceConfig returns the configuration for the notification service for the specified network.
 	NotificationServiceConfig(network string) (*Config, error)

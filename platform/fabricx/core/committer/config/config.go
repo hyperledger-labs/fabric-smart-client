@@ -125,7 +125,7 @@ func (c *Config) normalizeKeepAlive() {
 // by a Fabric network's config service, which is why it can resolve TLS: the accessors below
 // are exactly tlsconfig.Source plus UnmarshalKey.
 //
-//go:generate counterfeiter -o mock/service_backend.go --fake-name ServiceBackend . ServiceBackend
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/service_backend.go --fake-name ServiceBackend . ServiceBackend
 type ServiceBackend interface {
 	// UnmarshalKey takes a single key and unmarshal it into a struct.
 	UnmarshalKey(key string, rawVal any) error

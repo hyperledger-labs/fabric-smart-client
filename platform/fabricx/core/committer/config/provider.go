@@ -10,8 +10,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 )
 
-//go:generate counterfeiter -o mock/fabric_config_provider.go --fake-name FabricConfigProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.Provider
-//go:generate counterfeiter -o mock/fabric_config_service.go --fake-name FabricConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.ConfigService
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/fabric_config_provider.go --fake-name FabricConfigProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.Provider
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/fabric_config_service.go --fake-name FabricConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.ConfigService
 
 // Provider provides gRPC configuration for a given network.
 type Provider struct {

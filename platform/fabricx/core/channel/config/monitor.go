@@ -25,7 +25,7 @@ var logger = logging.MustGetLogger()
 
 // QueryService defines the interface for querying configuration transactions
 //
-//go:generate counterfeiter -o mock/query_service.go -fake-name QueryService . QueryService
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/query_service.go -fake-name QueryService . QueryService
 type QueryService interface {
 	// GetConfigTransaction retrieves the latest configuration transaction for the channel
 	GetConfigTransaction(ctx context.Context) (*queryservice.ConfigTransactionInfo, error)
@@ -33,7 +33,7 @@ type QueryService interface {
 
 // MembershipService defines the interface for updating channel membership
 //
-//go:generate counterfeiter -o mock/membership_service.go -fake-name MembershipService . MembershipService
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/membership_service.go -fake-name MembershipService . MembershipService
 type MembershipService interface {
 	// Update updates the membership service with a new configuration envelope
 	Update(env *cb.Envelope) error
@@ -44,7 +44,7 @@ type MembershipService interface {
 
 // OrderingService defines the interface for updating ordering service configuration
 //
-//go:generate counterfeiter -o mock/ordering_service.go -fake-name OrderingService . OrderingService
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/ordering_service.go -fake-name OrderingService . OrderingService
 type OrderingService interface {
 	// Configure updates the ordering service with new consensus type and orderer endpoints
 	Configure(consensusType string, orderers []*grpc.ConnectionConfig) error

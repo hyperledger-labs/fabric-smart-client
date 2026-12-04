@@ -11,7 +11,7 @@ built with `make`. `CLAUDE.md` is a symlink to this file.
 ## Essential commands
 
 ```bash
-make checks         # golangci-lint + `go fix` in every module; apply fixes with `make go-fix-apply`
+make checks         # golangci-lint + `go fix` in every module, docs links, SPDX license lines; apply fixes with `make go-fix-apply`
 make docs-lint      # markdownlint on every tracked .md (Docker, not in make checks); make docs-lint-fix applies safe fixes
 make lint           # golangci-lint (use make lint-auto-fix to autofix)
 make tidy           # go mod tidy across all modules
@@ -116,8 +116,13 @@ it before writing any documentation. The rules that matter most:
 - **DI**: register in the platform's `sdk/dig/sdk.go` (e.g.
   `platform/view/sdk/dig/sdk.go`); `Install()` must call the parent
   `p.SDK.Install()`.
-- **Mocks**: `counterfeiter` via `make generate-mocks` (see
+- **Mocks**: `counterfeiter` via `make generate-mocks`; every
+  `//go:generate counterfeiter` directive passes
+  `-header <relative path>/scripts/mock-header.txt` (see
   [`docs/dev/mocks.md`](docs/dev/mocks.md)).
+- **License headers**: every Go and `.proto` file ends its header comment with
+  `SPDX-License-Identifier: Apache-2.0`; copyright lines above it are optional
+  (see [`docs/dev/conventions.md`](docs/dev/conventions.md#license-headers)).
 - **Git**: run `make checks` before committing; sign off every commit
   (`git commit -s`, DCO); rebase, don't merge. Fixups during review, then
   autosquash: a PR merges as one commit whose message describes the PR. See

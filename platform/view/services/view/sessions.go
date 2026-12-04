@@ -20,7 +20,7 @@ import (
 
 // Session encapsulates a communication channel to an endpoint.
 //
-//go:generate counterfeiter -o mock/session.go -fake-name Session . Session
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/session.go -fake-name Session . Session
 type Session = view.Session
 
 // Sessions is responsible for managing a set of sessions.

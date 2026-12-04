@@ -50,7 +50,7 @@ type UnversionedValue = driver.UnversionedValue
 
 type QueryExecutor = driver.QueryExecutor
 
-//go:generate counterfeiter -o mock/error_wrapper.go -fake-name SQLErrorWrapper . SQLErrorWrapper
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/error_wrapper.go -fake-name SQLErrorWrapper . SQLErrorWrapper
 
 // SQLErrorWrapper wraps driver-specific SQL errors into the common errors defined in this package.
 type SQLErrorWrapper interface {

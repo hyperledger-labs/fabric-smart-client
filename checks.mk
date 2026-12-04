@@ -1,5 +1,23 @@
 .PHONY: checks
-checks: lint go-fix docs-links ## Run all code checks (lint + go fix + docs links)
+checks: lint go-fix docs-links license-headers ## Run all code checks (lint + go fix + docs links + license headers)
+
+#########################
+# License headers
+#########################
+
+# goheader checks the header of hand-written Go files but, like every linter,
+# skips generated ones. This check covers every Go and .proto file git does not
+# ignore, tracked or not yet added, mocks and protobuf code included, and
+# requires an SPDX line anywhere in the file; the placement is goheader's job
+# (see docs/dev/conventions.md#license-headers).
+.PHONY: license-headers
+license-headers: ## Check that every Go and .proto file git does not ignore has an SPDX license line
+	@echo "Checking license headers..."
+	@missing=$$(git grep --untracked -L 'SPDX-License-Identifier: Apache-2.0' -- '*.go' '*.proto'); \
+	if [ -n "$$missing" ]; then \
+		echo "$$missing"; \
+		echo "these files have no SPDX license line (docs/dev/conventions.md#license-headers)"; exit 1; \
+	fi
 
 #########################
 # Docs links

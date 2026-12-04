@@ -30,8 +30,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs/mock"
 )
 
-//go:generate counterfeiter -o mock/key_value_store.go -fake-name KeyValueStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.KeyValueStore
-//go:generate counterfeiter -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/key_value_store.go -fake-name KeyValueStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.KeyValueStore
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
 
 type stuff struct {
 	S string `json:"s"`

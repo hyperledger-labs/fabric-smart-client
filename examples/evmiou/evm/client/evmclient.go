@@ -13,7 +13,7 @@ import (
 	"math/big"
 )
 
-//go:generate counterfeiter -o mock/evmclient.go -fake-name EVMClient . EVMClient
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/evmclient.go -fake-name EVMClient . EVMClient
 
 // Block tags for state-reading calls. They live here, in the package every other one depends on, so
 // there is a single source of truth: every caller must read at the same tag, or they would validate
