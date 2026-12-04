@@ -16,12 +16,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	tmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 

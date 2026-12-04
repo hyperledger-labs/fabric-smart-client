@@ -16,9 +16,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
@@ -70,7 +70,7 @@ func NewListenerManagerProvider(grpcClientProvider GRPCClientProvider, configPro
 // The root context for the listening goroutines is not available when the
 // Provider is built; the SDK supplies it during startup, via Initialize. Until
 // then NewManager reports fabric driver.ErrNotInitialized — the one in
-// platform/fabric/driver, not the platform/common/driver this file imports as
+// platform/fabric/driver, not the platform/view/driver this file imports as
 // driver.
 type Provider struct {
 	newNotificationManager func(network string, gcp GRPCClientProvider, cfg config.Config) (*notificationListenerManager, error)

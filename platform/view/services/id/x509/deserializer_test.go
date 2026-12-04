@@ -13,8 +13,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
 )
 
 func TestDeserializeVerifierMLDSA(t *testing.T) {

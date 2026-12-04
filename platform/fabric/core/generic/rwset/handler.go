@@ -11,8 +11,8 @@ import (
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/vault"
 	gvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
@@ -53,10 +53,10 @@ func NewEndorserTransactionReader(network string) *endorserTransactionReader {
 	}
 }
 
-func (h *endorserTransactionReader) Read(payl *common.Payload, chdr *common.ChannelHeader) (vault.ReadWriteSet, error) {
+func (h *endorserTransactionReader) Read(payl *common.Payload, chdr *common.ChannelHeader) (driver.ReadWriteSet, error) {
 	upe, err := UnpackEnvelopeFromPayloadAndCHHeader(h.network, payl, chdr)
 	if err != nil {
-		return vault.ReadWriteSet{}, errors.Wrapf(err, "failed unpacking envelope [%s]", chdr.TxId)
+		return driver.ReadWriteSet{}, errors.Wrapf(err, "failed unpacking envelope [%s]", chdr.TxId)
 	}
 
 	logger.Debugf("retrieve rws [%s,%s]", h.network, chdr.TxId)

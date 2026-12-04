@@ -15,7 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // mockVaultStore implements driver.VaultStore with only GetTxStatus, Store, SetStatuses active.
@@ -88,11 +90,11 @@ func (*mockVaultStore) GetTxStatuses(_ context.Context, _ ...driver.TxID) (drive
 	return nil, nil
 }
 
-func (*mockVaultStore) GetAllTxStatuses(_ context.Context, _ driver.Pagination) (*driver.PageIterator[*driver.TxStatus], error) {
+func (*mockVaultStore) GetAllTxStatuses(_ context.Context, _ vdriver.Pagination) (*vdriver.PageIterator[*driver.TxStatus], error) {
 	return nil, nil
 }
 
-func (*mockVaultStore) NewTxLockVaultReader(_ context.Context, _ driver.TxID, _ driver.IsolationLevel) (driver.LockedVaultReader, error) {
+func (*mockVaultStore) NewTxLockVaultReader(_ context.Context, _ driver.TxID, _ dbdriver.IsolationLevel) (driver.LockedVaultReader, error) {
 	return nil, nil
 }
 

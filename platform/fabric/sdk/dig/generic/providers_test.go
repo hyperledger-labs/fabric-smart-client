@@ -15,18 +15,20 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/dig"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -118,7 +120,7 @@ func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.D
 	t.Helper()
 	return NewMultiplexedDriver(struct {
 		dig.In
-		Config  cdriver.ConfigService
+		Config  vdriver.ConfigService
 		Drivers []fdbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 	}{
 		Config: cfg,
@@ -200,8 +202,8 @@ func TestNewDriver(t *testing.T) {
 		EndpointService identity.EndpointService
 		IDProvider      identity.ViewIdentityProvider
 		KVS             *kvs.KVS
-		AuditInfoKVS    cdriver.AuditInfoStore
-		SignerKVS       cdriver.SignerInfoStore
+		AuditInfoKVS    dbdriver.AuditInfoStore
+		SignerKVS       dbdriver.SignerInfoStore
 		TracerProvider  tracing.Provider
 		ChannelProvider generic.ChannelProvider        `name:"generic-channel-provider"`
 		IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
@@ -239,24 +241,26 @@ func TestNewChannelProvider(t *testing.T) {
 
 	channelProvider := NewChannelProvider(struct {
 		dig.In
-		ConfigProvider  config.Provider
-		EnvelopeKVS     driver.EnvelopeStore
-		MetadataKVS     driver.MetadataStore
-		EndorseTxKVS    driver.EndorseTxStore
-		Publisher       events.Publisher
-		TracerProvider  tracing.Provider
-		Drivers         multiplexed.Driver
-		MetricsProvider metrics.Provider
-		ConnState       *connstate.Metrics
-		Rejections      *security.Rejections `optional:"true"`
+		ConfigProvider   config.Provider
+		EnvelopeKVS      driver.EnvelopeStore
+		MetadataKVS      driver.MetadataStore
+		EndorseTxKVS     driver.EndorseTxStore
+		Publisher        events.Publisher
+		TracerProvider   tracing.Provider
+		Drivers          multiplexed.Driver
+		MetricsProvider  metrics.Provider
+		ConnState        *connstate.Metrics
+		Rejections       *security.Rejections          `optional:"true"`
+		HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
 	}{
-		ConfigProvider:  configProvider,
-		EnvelopeKVS:     envelopeStore,
-		MetadataKVS:     metadataStore,
-		EndorseTxKVS:    endorseTxStore,
-		TracerProvider:  &noop.TracerProvider{},
-		Drivers:         d,
-		MetricsProvider: &disabled.Provider{},
+		ConfigProvider:   configProvider,
+		EnvelopeKVS:      envelopeStore,
+		MetadataKVS:      metadataStore,
+		EndorseTxKVS:     endorseTxStore,
+		TracerProvider:   &noop.TracerProvider{},
+		Drivers:          d,
+		MetricsProvider:  &disabled.Provider{},
+		HandlerProviders: []RWSetPayloadHandlerProvider{NewEndorserTransactionHandlerProvider().RWSetPayloadHandlerProvider},
 	})
 	require.NotNil(t, channelProvider)
 
@@ -287,6 +291,10 @@ func TestNewChannelProvider(t *testing.T) {
 	require.NotNil(t, ch.Committer())
 	require.NotNil(t, ch.Delivery())
 	require.NotNil(t, ch.RWSetLoader())
+	// The channel's loader already has the handler of the group.
+	require.ErrorContains(t,
+		ch.RWSetLoader().AddHandlerProvider(common.HeaderType_ENDORSER_TRANSACTION, rwset.NewEndorserTransactionHandler),
+		"already defined")
 }
 
 // TestNewChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
@@ -314,16 +322,17 @@ func TestNewChannelProvider_InvalidOrdering(t *testing.T) {
 
 	channelProvider := NewChannelProvider(struct {
 		dig.In
-		ConfigProvider  config.Provider
-		EnvelopeKVS     driver.EnvelopeStore
-		MetadataKVS     driver.MetadataStore
-		EndorseTxKVS    driver.EndorseTxStore
-		Publisher       events.Publisher
-		TracerProvider  tracing.Provider
-		Drivers         multiplexed.Driver
-		MetricsProvider metrics.Provider
-		ConnState       *connstate.Metrics
-		Rejections      *security.Rejections `optional:"true"`
+		ConfigProvider   config.Provider
+		EnvelopeKVS      driver.EnvelopeStore
+		MetadataKVS      driver.MetadataStore
+		EndorseTxKVS     driver.EndorseTxStore
+		Publisher        events.Publisher
+		TracerProvider   tracing.Provider
+		Drivers          multiplexed.Driver
+		MetricsProvider  metrics.Provider
+		ConnState        *connstate.Metrics
+		Rejections       *security.Rejections          `optional:"true"`
+		HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
 	}{
 		ConfigProvider:  configProvider,
 		EnvelopeKVS:     envelopeStore,

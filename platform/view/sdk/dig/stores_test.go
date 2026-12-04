@@ -18,42 +18,31 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
 
-// outerSDK stands for an application SDK that wraps the view SDK, as
-// fabricsdk.NewFrom(viewsdk.NewSDK(...)) does, and provides a store opener.
-type outerSDK struct {
-	commondig.SDK
-	opened *int
-	err    error
-}
-
-func (s *outerSDK) Install() error {
-	if err := s.Container().Provide(func() StoreOpenerEntry {
-		return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error { *s.opened++; return s.err })}
-	}); err != nil {
-		return err
-	}
-	return s.SDK.Install()
-}
-
-// storeOpeners calls an opener that an SDK wrapping the view SDK provides, and
-// returns its error.
-func TestStoreOpenersReachNestedSDK(t *testing.T) {
+// The view module's Init registers a store opener that calls every entry of the group,
+// including one a wrapping SDK provided before installing the view SDK, and returns its error.
+func TestStoreOpenerReachesEntriesProvidedBeforeInstall(t *testing.T) {
 	t.Parallel()
 
 	for _, want := range []error{nil, errors.New("open failed")} {
 		c := dig.New()
+		r := mockRegistry(t)
+		fscsdk.NewBase(c, r)
 		var opened int
-		inner := commondig.NewBaseSDK(c, &mockConfigService{})
-		outer := &outerSDK{SDK: inner, opened: &opened, err: want}
-		require.NoError(t, outer.Install())
+		require.NoError(t, c.Provide(func() StoreOpenerEntry {
+			return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error { opened++; return want })}
+		}))
+		require.NoError(t, c.Invoke(registerStoreOpeners))
 
-		err := storeOpeners{c: c}.OpenStores(t.Context())
+		s, err := r.GetService(new(vdriver.StoreOpener))
+		require.NoError(t, err)
+		err = s.(vdriver.StoreOpener).OpenStores(t.Context())
 		if want == nil {
 			require.NoError(t, err)
 		} else {
@@ -116,8 +105,21 @@ func TestStoreOpenersReportEveryStore(t *testing.T) {
 			return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error { calls++; return err })}
 		}))
 	}
-	err := storeOpeners{c: c}.OpenStores(t.Context())
+	err := storeOpenersIn(t, c).OpenStores(t.Context())
 	require.Equal(t, 2, calls)
 	require.ErrorIs(t, err, migrate.ErrPending)
 	require.ErrorIs(t, err, migrate.ErrSchemaTooNew)
+}
+
+// storeOpenersIn returns the entries of the group in c.
+func storeOpenersIn(t *testing.T, c *dig.Container) (s storeOpeners) {
+	t.Helper()
+	require.NoError(t, c.Invoke(func(in struct {
+		dig.In
+		Openers []vdriver.StoreOpener `group:"fsc-store-openers"`
+	},
+	) {
+		s = in.Openers
+	}))
+	return s
 }

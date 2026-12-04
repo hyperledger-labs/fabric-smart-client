@@ -111,11 +111,12 @@ it before writing any documentation. The rules that matter most:
   (`errors.New/Errorf/Wrap/Wrapf/WithMessage/WithMessagef/Join`); do not build
   or wrap errors with `fmt.Errorf`.
 - **Logging**: `pkg/logging`.
-- **New code**: platform code → `platform/<name>/`; shared → `pkg/utils/` or
-  `platform/common/`.
-- **DI**: register in the platform's `sdk/dig/sdk.go` (e.g.
-  `platform/view/sdk/dig/sdk.go`); `Install()` must call the parent
-  `p.SDK.Install()`.
+- **New code**: platform code → `platform/<name>/`; libraries that import no
+  platform code → `pkg/`; implementation that is not API → `internal/`. A new
+  public package is a line in `internal/layout/testdata/public.txt`.
+- **DI**: each platform is a `driver.Module` in its `sdk/dig/sdk.go` (e.g.
+  `platform/view/sdk/dig/sdk.go`): provide in `Install`, register in `Init`;
+  `sdk.Wrap` and `sdk.Compose` run the phases.
 - **Mocks**: `counterfeiter` via `make generate-mocks`; every
   `//go:generate counterfeiter` directive passes
   `-header <relative path>/scripts/mock-header.txt` (see

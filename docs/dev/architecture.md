@@ -31,7 +31,6 @@ The root module is split into layers, lowest first:
 | Layer     | Directories                                    |
 | --------- | ---------------------------------------------- |
 | `pkg`     | `pkg/`, and `internal/` except the rows below  |
-| `common`  | `platform/common/`, `internal/common/`         |
 | `view`    | `platform/view/`, `internal/view/`             |
 | `fabric`  | `platform/fabric/`, `internal/fabric/`         |
 | `fabricx` | `platform/fabricx/`, `internal/fabricx/`       |
@@ -61,33 +60,60 @@ It rewrites `public.txt`, so the change to the API shows in review, and drops
 the exceptions that no longer hold. It never adds an exception: a new import
 against the layering fails the test.
 
-## The DI Install/Start pattern
+## Modules and the SDK
 
 All services are registered and resolved through the DI container, the
-`*dig.Container` that `Container()` returns; SDKs nested in each other share it.
-`Install()` registers providers and **must call the parent SDK's `Install()`**;
-`Start()` calls the parent SDK's `Start()`, before or after its own work (see
-below), and resolves and starts services.
+`*dig.Container` that every module of a node shares. Each platform is a
+`driver.Module` (`platform/view/driver`): it implements `Install` and any of
+the phase interfaces `Initializer`, `Starter`, `PostStarter` and `Stopper`.
+`sdk.Compose` (`platform/view/sdk`) builds the SDK a node installs from a flat
+list of modules, the module the others build on first:
 
 ```go
-func (p *SDK) Install() error {
+n.InstallSDK(sdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &my.Module{}))
+```
+
+`sdk.Wrap(parent, m)` puts one module on top of an existing SDK; the
+`NewSDK(registry)` and `NewFrom(parent)` constructors of the platform SDKs are
+one-liners over `Compose` and `Wrap`. The SDK runs the phases in this order:
+
+| Phase | Allowed | Order |
+| --- | --- | --- |
+| `Install(c, cfg)` | `Provide`, `Decorate`; never `Invoke` | top-down |
+| `Init(c)` | `Invoke`: build services, open stores, load identities, fill the registry; no listening, no connections, no goroutines that outlive the call | bottom-up |
+| `Start(ctx, c)` | listen, connect, start goroutines | top-down |
+| `PostStart(ctx, c)` | after every `Start` | bottom-up |
+| `Stop()` | stop the module's own components | top-down |
+
+Every module installs before any initializes, so a decoration is in place
+before anything is built. `Install` takes the configuration because modules
+choose their providers by it: the Fabric and Chaguar modules provide nothing
+when `fabric.enabled` is off.
+
+```go
+type Module struct{}
+
+func (Module) Install(c *dig.Container, _ driver.ConfigService) error {
     return errors.Join(
-        p.Container().Provide(NewService),
-        p.Container().Provide(NewDriver, dig.Group("drivers")),
-        p.Container().Provide(NewProvider, dig.As(new(Interface))),
-        p.SDK.Install(), // always call the parent
+        c.Provide(NewService),
+        c.Provide(NewDriver, dig.Group("drivers")),
+        c.Provide(NewProvider, dig.As(new(Interface))),
     )
 }
 
-func (p *SDK) Start(ctx context.Context) error {
-    if err := p.SDK.Start(ctx); err != nil { // always call the parent
-        return err
-    }
-    return p.Container().Invoke(func(svc *Service) error {
-        return svc.Start(ctx)
-    })
+func (Module) Init(c *dig.Container) error {
+    return viewsdk.Register[*Service](c)
+}
+
+func (Module) Start(ctx context.Context, c *dig.Container) error {
+    return c.Invoke(func(svc *Service) error { return svc.Start(ctx) })
 }
 ```
+
+A hand-written SDK that embeds another `sdk.SDK` and forwards each method is
+still supported. It reaches the container and the configuration through
+`Container()` and `ConfigService()`, provides before calling the embedded
+SDK's `Install`, and invokes after it.
 
 - Use `dig.In` structs to inject multiple dependencies; `dig.Group(...)` for
   collections (e.g. storage drivers register into the `db-drivers` group).
@@ -108,8 +134,9 @@ rely on them on any node that runs the SDK:
 - Chaguar SDK: `finality.ListenerManagerProvider`, `queryservice.Provider`,
   `*ledger.Provider`, `state.Certifier`.
 
-The Fabric SDK wraps the view SDK and the Chaguar SDK wraps the Fabric SDK, so
-each also registers the services listed before it. An application SDK
+The Fabric module builds on the view module and the Chaguar module on the
+Fabric module, so a node with the Chaguar SDK also has the services listed
+before it. An application SDK
 registers only the services its own views need. `TestRegisteredServices` in
 `internal/layout` compares every `digutils.Register` call under `platform/`
 with
@@ -119,60 +146,60 @@ so adding or dropping a registration shows in review. Regenerate the file with
 
 **A service that connects at start.** Some services can only be built by
 talking to another system: they dial a node, read a remote configuration or
-check a chain ID. Do not resolve such a service in `Install`, where
-`digutils.Register` would run its constructor. Build it in `Start` and register
-it before calling the `Start` of the SDK it wraps, the view SDK directly or
-through the Fabric or Chaguar SDK:
+check a chain ID. Do not resolve such a service in `Install` or `Init`. Build
+it in the module's `Start` and register it there:
 
 ```go
-func (p *SDK) Start(ctx context.Context) error {
-    var cfg Config
-    if err := p.ConfigService().UnmarshalKey("mysvc", &cfg); err != nil {
-        return err
-    }
-    svc, err := NewService(ctx, cfg) // dials the external system
-    if err != nil {
-        return err // the node does not start
-    }
-    if err := p.registry.RegisterService(svc); err != nil {
-        return err
-    }
-    return p.SDK.Start(ctx)
+func (m *Module) Start(ctx context.Context, c *dig.Container) error {
+    return c.Invoke(func(cfg driver.ConfigService, r services.Registry) error {
+        var sc Config
+        if err := cfg.UnmarshalKey("mysvc", &sc); err != nil {
+            return err
+        }
+        svc, err := NewService(ctx, sc) // dials the external system
+        if err != nil {
+            return err // the node does not start
+        }
+        return r.RegisterService(svc)
+    })
 }
 ```
 
-The order matters because the view SDK's `Start` starts the comm layer and the
-servers: a responder or a view-API call can run before the parent's `Start`
-returns, and a service registered after that is missing for it. An SDK
-installed next to the view SDK, instead of wrapping it, starts after the servers
-are up and cannot close this window. The EVM IOU example
-(`examples/evmiou/iou/sdk.go`) follows this pattern.
+Modules start top-down, so this runs before the view module's `Start`, which
+starts the comm layer and the servers: a responder or a view-API call cannot
+run before the service is registered. A hand-written SDK registers it before
+calling the embedded SDK's `Start`, as the EVM IOU example
+(`examples/evmiou/iou/sdk.go`) does. An SDK installed next to the view SDK,
+instead of on top of it, starts after the servers are up and cannot close this
+window.
 
-Work that needs the parent's services built, such as looking up a Fabric
-network, goes after the parent's `Start`. Work that needs the networks running
-goes in `PostStart`, after the parent's `PostStart`, because the Fabric SDK
-starts delivery and the committer there. A view that runs before that work is
+Work that needs the services of the modules below, such as looking up a
+Fabric network, goes in `Init` or later: every module has installed by then.
+Work that needs the networks running goes in `PostStart`, because the Fabric
+module starts delivery and the committer in its `PostStart`, which runs before
+the `PostStart` of the modules above it. A view that runs before that work is
 done must cope without it.
 
 ## Lifecycle and shutdown
 
 `node.Node` runs `Install`, then `Start(ctx)`, then `PostStart(ctx)` on every
-SDK, in install order. `Node.Stop` reverses that
+SDK, in install order; each SDK runs its modules' phases in the order above.
+`Node.Stop` reverses that
 ([shutdown.md](../platform/view/services/shutdown.md)):
 
-1. It calls `Drain(ctx)` on the `node.Drainer` in the node's registry, bounded
-   by `fsc.shutdown.drainTimeout`. The view SDK registers the view manager,
+1. It calls `Drain(ctx)` on the `driver.Drainer` (`platform/view/driver`) in
+   the node's registry, bounded by `fsc.shutdown.drainTimeout`. The view
+   module registers the view manager,
    which refuses new work and waits for running views.
 2. It cancels the `ctx` passed to `Start`.
 3. It calls `Stop()` on every SDK in reverse install order, bounded by
    `fsc.shutdown.teardownTimeout`.
 
-So an SDK that wraps another stops its own components in `Stop()` and then calls
-the wrapped SDK's `Stop()`: what it uses (the KVS, comm, the servers of the view
-SDK) is still running while it stops. Do not tear down in a `ctx.Done()`
-goroutine: nothing orders it against the other SDKs. The drain needs nothing
-from an SDK; `Drain` is not part of `commondig.SDK`, so wrappers need not pass
-it through.
+Modules stop top-down, so what a module uses (the KVS, comm, the servers of the
+view module) is still running while it stops. Do not tear down in a
+`ctx.Done()` goroutine: nothing orders it against the other modules. The drain
+needs nothing from a module; `Drain` is not part of `sdk.SDK`, so hand-written
+SDKs need not pass it through.
 
 ## Listeners and view transports
 
@@ -183,13 +210,13 @@ remote view API disabled no backend is mounted.
 
 **Replacing a listener.** The `fsc.grpc` and `fsc.web` listeners are the
 `GRPCServer` and `WebServer` interfaces, built by a `GRPCServerConstructor` and
-a `WebServerConstructor`. Decorate the constructor in a child SDK's `Install`,
-after calling the parent. The decorator returns a constructor, not a server, so
-the built-in listener is never built and never binds a port, and the SDK still
-calls the replacement only when the listener is enabled:
+a `WebServerConstructor`. Decorate the constructor in a module's `Install`.
+The decorator returns a constructor, not a server, so the built-in listener is
+never built and never binds a port, and the view module still calls the
+replacement only when the listener is enabled:
 
 ```go
-p.Container().Decorate(func(viewsdk.GRPCServerConstructor) viewsdk.GRPCServerConstructor {
+c.Decorate(func(viewsdk.GRPCServerConstructor) viewsdk.GRPCServerConstructor {
     return mygrpc.New // func(driver.ConfigService) (viewsdk.GRPCServer, error)
 })
 ```
@@ -225,18 +252,18 @@ needs and returns an error if a prerequisite, such as its listener, is missing.
 **Restricting who calls which view.** Every command on the remote view API
 passes the `server.PolicyChecker` the view SDK provides: the built-in signature
 and client check, then every checker in the `fsc-view-policy-checkers` dig
-group. Provide one from a child SDK's `Install`; a refusal wraps
+group. Provide one from a module's `Install`; a refusal wraps
 `view.ErrDenied`. Details and an ACL example:
 [View Service](../platform/view/services/view-service.md#remote-view-api-access-control).
 
 ```go
-p.Container().Provide(func() viewsdk.PolicyCheckerEntry { return viewsdk.PolicyCheckerEntry{Checker: myACL} })
+c.Provide(func() viewsdk.PolicyCheckerEntry { return viewsdk.PolicyCheckerEntry{Checker: myACL} })
 ```
 
 **Reporting application readiness.** `GET /readyz` answers 503 while a gate in
 the `fsc-readiness-gates` dig group is not ready, with the gate's reason in the
 body. The node's own gates, `draining`, `migrating` and `grpc server stopped`,
-come first, and connection state comes after. A child SDK provides a gate from
+come first, and connection state comes after. A module provides a gate from
 its `Install` for startup work of its own, such as loading parameters or
 rebuilding a store. `NotReady` runs on every probe and must not block.
 `/healthz` and the gRPC health service ignore these gates.

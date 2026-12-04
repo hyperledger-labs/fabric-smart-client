@@ -13,7 +13,7 @@ selects the scheme. ECDSA is the default, and ML-DSA is supported next to it in
 all three parameter sets: ML-DSA-44, ML-DSA-65 and ML-DSA-87.
 
 Every signature FSC makes or checks goes through BCCSP, the software provider of
-`fabric-lib-go` v1.1.6, by way of `platform/common/services/signature`.
+`fabric-lib-go` v1.1.6, by way of `internal/view/services/signature`.
 
 - ECDSA signatures are DER encoded, low-S, and computed over SHA-256 for every
   curve.

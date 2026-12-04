@@ -18,7 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/pagination"
@@ -32,7 +32,7 @@ var errIsoMap = errors.New("unsupported isolation level")
 // fails before it reaches BeginTx.
 type failingIsoMapper struct{}
 
-func (failingIsoMapper) Map(driver.IsolationLevel) (dbsql.IsolationLevel, error) {
+func (failingIsoMapper) Map(dbdriver.IsolationLevel) (dbsql.IsolationLevel, error) {
 	return dbsql.LevelDefault, errIsoMap
 }
 
@@ -46,7 +46,7 @@ func newVaultMockWithIso(t *testing.T, il sqlcommon.IsolationLevelMapper) (*fsql
 // defaultIsoMapper maps every isolation level to the default one.
 type defaultIsoMapper struct{}
 
-func (defaultIsoMapper) Map(driver.IsolationLevel) (dbsql.IsolationLevel, error) {
+func (defaultIsoMapper) Map(dbdriver.IsolationLevel) (dbsql.IsolationLevel, error) {
 	return dbsql.LevelDefault, nil
 }
 
@@ -118,7 +118,7 @@ func TestTxVaultReader_LazyOpenFailurePropagates(t *testing.T) {
 			store, mockDB := newVaultMockWithIso(t, failingIsoMapper{})
 			expectTxLock(mockDB, "tx1")
 
-			reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", driver.LevelDefault)
+			reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
 			require.NoError(t, err)
 
 			require.ErrorIs(t, call(reader), errIsoMap)
@@ -147,7 +147,7 @@ func TestTxVaultReader_OpensOnce(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"tx_id", "code", "message"}))
 	mockDB.ExpectCommit()
 
-	reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", driver.LevelDefault)
+	reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
 	require.NoError(t, err)
 
 	status, err := reader.GetTxStatus(context.Background(), "tx1")
@@ -257,7 +257,7 @@ func TestTxVaultReader_DelegatesAfterOpen(t *testing.T) {
 				WillReturnRows(sqlmock.NewRows(tc.cols))
 			mockDB.ExpectCommit()
 
-			reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", driver.LevelDefault)
+			reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
 			require.NoError(t, err)
 
 			require.NoError(t, tc.run(reader))
@@ -274,7 +274,7 @@ func TestTxVaultReader_BeginFails(t *testing.T) {
 	beginErr := errors.New("cannot begin")
 	mockDB.ExpectBegin().WillReturnError(beginErr)
 
-	reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", driver.LevelDefault)
+	reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
 	require.NoError(t, err)
 
 	_, err = reader.GetLast(context.Background())
@@ -289,7 +289,7 @@ func TestTxVaultReader_DoneWithoutOpening(t *testing.T) {
 	store, mockDB := newVaultMockT(t)
 	expectTxLock(mockDB, "tx1")
 
-	reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", driver.LevelDefault)
+	reader, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
 	require.NoError(t, err)
 	require.NoError(t, reader.Done())
 	require.NoError(t, mockDB.ExpectationsWereMet())

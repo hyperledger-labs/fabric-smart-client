@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
@@ -31,7 +31,7 @@ func idKey(k driver.PKey) any { return k }
 // force that reader open.
 type isoMapper struct{}
 
-func (isoMapper) Map(driver.IsolationLevel) (dbsql.IsolationLevel, error) {
+func (isoMapper) Map(dbdriver.IsolationLevel) (dbsql.IsolationLevel, error) {
 	return dbsql.LevelDefault, nil
 }
 
@@ -59,7 +59,7 @@ func TestVaultSQL_NewTxLockVaultReader(t *testing.T) {
 		WithArgs("tx1", int64(driver.Busy)).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	_, err := store.NewTxLockVaultReader(context.Background(), "tx1", driver.LevelDefault)
+	_, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
 	require.NoError(t, err)
 	require.NoError(t, mockDB.ExpectationsWereMet())
 }

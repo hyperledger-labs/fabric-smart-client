@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	utils "github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -30,19 +30,10 @@ type PostStart interface {
 }
 
 // stopper is implemented by an SDK that releases what it started, such as every
-// commondig.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
+// fscsdk.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
 // order, after the node context is cancelled.
 type stopper interface {
 	Stop() error
-}
-
-// Drainer is a service, registered in the node's registry, that lets running work finish
-// before the node stops; the view SDK registers the view manager. Node.Stop calls Drain on the
-// first Drainer the registry returns before it cancels the node context. Drain makes the node
-// refuse new work and returns once running work has finished. When ctx is done first, it
-// returns promptly, even if some work ignores cancellation.
-type Drainer interface {
-	Drain(ctx context.Context) error
 }
 
 const (
@@ -233,17 +224,10 @@ func (n *Node) Start(ctx context.Context) (err error) {
 	return nil
 }
 
-// StoreOpener opens every store an SDK uses, so that opening them prepares their
-// schema. The view SDK registers one in the node's registry that calls every
-// entry of the dig value group "fsc-store-openers"; an SDK provides an entry with
-// a dig.Out struct whose field has the tag `group:"fsc-store-openers"`. OpenStores
-// returns the first store that fails to open.
-type StoreOpener interface {
-	OpenStores(ctx context.Context) error
-}
-
 // Migrate installs every SDK without starting it, so no server, P2P or delivery
-// starts, and opens every store through the StoreOpener in the registry. With
+// starts: an SDK's Install provides, decorates and then initializes its modules,
+// which builds their services and fills the registry, and no module's Start runs.
+// It then opens every store through the driver.StoreOpener in the registry. With
 // checkOnly it runs no schema step and fails if a store has steps pending;
 // otherwise it runs the pending steps. opts, such as migrate.WithContract and
 // migrate.WithForgetOpeners, apply to every store opened during the call.
@@ -288,14 +272,14 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 			break
 		}
 	}
-	s, err := n.registry.GetService(new(StoreOpener))
+	s, err := n.registry.GetService(new(driver.StoreOpener))
 	if err != nil {
 		if installErr != nil {
 			return installErr
 		}
 		return errors.WithMessage(err, "no store opener registered; install the view SDK")
 	}
-	opener, ok := s.(StoreOpener)
+	opener, ok := s.(driver.StoreOpener)
 	if !ok {
 		return errors.Errorf("unexpected store opener type [%T]", s)
 	}
@@ -303,7 +287,7 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 }
 
 // Stop shuts the node down and returns once it has stopped:
-//  1. it drains: the Drainer in the registry refuses new work and waits for running views, for
+//  1. it drains: the driver.Drainer in the registry refuses new work and waits for running views, for
 //     at most fsc.shutdown.drainTimeout;
 //  2. it cancels the node context passed to Start;
 //  3. it calls Stop on every SDK that has a Stop() error method, in reverse install order,
@@ -348,16 +332,16 @@ func (n *Node) Stop() {
 	logger.Infof("node stopped in %s", time.Since(start))
 }
 
-// drain runs the Drainer registered in the registry, if any. The Drainer logs its own progress.
+// drain runs the driver.Drainer registered in the registry, if any. The Drainer logs its own progress.
 func (n *Node) drain(ctx context.Context) {
 	if n.registry == nil {
 		return
 	}
-	s, err := n.registry.GetService(new(Drainer))
+	s, err := n.registry.GetService(new(driver.Drainer))
 	if err != nil {
 		return
 	}
-	d, ok := s.(Drainer)
+	d, ok := s.(driver.Drainer)
 	if !ok {
 		return
 	}

@@ -17,8 +17,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -58,7 +58,7 @@ var contractProbeSteps = []migrate.Step{
 // and at start, so that the node records itself in the openers table and runs the
 // probe's pending steps like every FSC store.
 type ContractProbeSDK struct {
-	dig.SDK
+	fscsdk.SDK
 }
 
 // NewContractProbeSDK returns a ContractProbeSDK on top of a fresh Fabric SDK for
@@ -67,17 +67,19 @@ func NewContractProbeSDK(registry services.Registry) *ContractProbeSDK {
 	return &ContractProbeSDK{SDK: sdk.NewSDK(registry)}
 }
 
-// Install installs the Fabric SDK and registers the probe with the store openers that
-// `node migrate` calls.
+// Install registers the probe with the store openers that `node migrate` calls, then
+// installs the Fabric SDK. The entry goes in first: the view SDK collects the store openers
+// when it installs.
 func (p *ContractProbeSDK) Install() error {
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
-	return p.Container().Provide(func() viewsdk.StoreOpenerEntry {
+	err := p.Container().Provide(func() viewsdk.StoreOpenerEntry {
 		return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(context.Context) error {
 			return p.Container().Invoke(openContractProbe)
 		})}
 	})
+	if err != nil {
+		return err
+	}
+	return p.SDK.Install()
 }
 
 // Start starts the Fabric SDK and opens the probe.

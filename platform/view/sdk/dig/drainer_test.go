@@ -11,20 +11,20 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/p2p"
 )
 
-// The view manager is the node.Drainer Node.Stop finds in the registry.
+// The view manager is the vdriver.Drainer Node.Stop finds in the registry.
 func TestViewManagerIsRegisteredDrainer(t *testing.T) {
 	t.Parallel()
-	var _ node.Drainer = (*view.Manager)(nil)
+	var _ vdriver.Drainer = (*view.Manager)(nil)
 	registry := view.NewServiceProvider()
 	m := &view.Manager{}
 	require.NoError(t, registry.RegisterService(m))
-	d, err := registry.GetService(new(node.Drainer))
+	d, err := registry.GetService(new(vdriver.Drainer))
 	require.NoError(t, err)
 	require.Same(t, m, d)
 }

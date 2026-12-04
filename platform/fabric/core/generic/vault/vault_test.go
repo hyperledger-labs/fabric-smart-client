@@ -13,19 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 )
 
 type artifactsProvider struct {
-	removeNils func([]driver.VaultRead) []driver.VaultRead
+	removeNils func([]ledger.VaultRead) []ledger.VaultRead
 }
 
-func (p *artifactsProvider) RemoveNils(items []driver.VaultRead) []driver.VaultRead {
+func (p *artifactsProvider) RemoveNils(items []ledger.VaultRead) []ledger.VaultRead {
 	return p.removeNils(items)
 }
 
@@ -44,7 +44,7 @@ func (*artifactsProvider) NewMarshaller() vault.Marshaller {
 func TestMemory(t *testing.T) {
 	t.Parallel()
 	ap := &artifactsProvider{
-		removeNils: func(items []driver.VaultRead) []driver.VaultRead { return items },
+		removeNils: func(items []ledger.VaultRead) []ledger.VaultRead { return items },
 	}
 	for _, c := range vault.SingleDBCases {
 		ddb, err := fvault.OpenMemoryVault(c.Name)
@@ -72,8 +72,8 @@ func TestMemory(t *testing.T) {
 func TestSqlite(t *testing.T) {
 	t.Parallel()
 	ap := &artifactsProvider{
-		removeNils: func(items []driver.VaultRead) []driver.VaultRead {
-			return slices.DeleteFunc(items, func(e driver.VaultRead) bool { return e.Raw == nil }) //nolint:govet
+		removeNils: func(items []ledger.VaultRead) []ledger.VaultRead {
+			return slices.DeleteFunc(items, func(e ledger.VaultRead) bool { return e.Raw == nil }) //nolint:govet
 		},
 	}
 	for _, c := range vault.SingleDBCases {
@@ -102,8 +102,8 @@ func TestSqlite(t *testing.T) {
 func TestPostgres(t *testing.T) {
 	t.Parallel()
 	ap := &artifactsProvider{
-		removeNils: func(items []driver.VaultRead) []driver.VaultRead {
-			return slices.DeleteFunc(items, func(e driver.VaultRead) bool { return e.Raw == nil }) //nolint:govet
+		removeNils: func(items []ledger.VaultRead) []ledger.VaultRead {
+			return slices.DeleteFunc(items, func(e ledger.VaultRead) bool { return e.Raw == nil }) //nolint:govet
 		},
 	}
 	for _, c := range vault.SingleDBCases {

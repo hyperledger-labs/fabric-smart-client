@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // TestIsolationLevelsMap checks every level pgx supports maps to its sql equivalent,
@@ -22,13 +22,13 @@ import (
 func TestIsolationLevelsMap(t *testing.T) {
 	t.Parallel()
 
-	supported := map[cdriver.IsolationLevel]sql.IsolationLevel{
-		cdriver.LevelDefault:         sql.LevelDefault,
-		cdriver.LevelReadUncommitted: sql.LevelReadUncommitted,
-		cdriver.LevelReadCommitted:   sql.LevelReadCommitted,
-		cdriver.LevelRepeatableRead:  sql.LevelRepeatableRead,
-		cdriver.LevelSnapshot:        sql.LevelSnapshot,
-		cdriver.LevelSerializable:    sql.LevelSerializable,
+	supported := map[driver.IsolationLevel]sql.IsolationLevel{
+		driver.LevelDefault:         sql.LevelDefault,
+		driver.LevelReadUncommitted: sql.LevelReadUncommitted,
+		driver.LevelReadCommitted:   sql.LevelReadCommitted,
+		driver.LevelRepeatableRead:  sql.LevelRepeatableRead,
+		driver.LevelSnapshot:        sql.LevelSnapshot,
+		driver.LevelSerializable:    sql.LevelSerializable,
 	}
 	require.Len(t, IsolationLevels, len(supported))
 	for level, want := range supported {
@@ -37,7 +37,7 @@ func TestIsolationLevelsMap(t *testing.T) {
 		assert.Equal(t, want, il)
 	}
 
-	for _, level := range []cdriver.IsolationLevel{cdriver.LevelWriteCommitted, cdriver.LevelLinearizable, 99} {
+	for _, level := range []driver.IsolationLevel{driver.LevelWriteCommitted, driver.LevelLinearizable, 99} {
 		_, err := IsolationLevels.Map(level)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), fmt.Sprintf("[%d]", level), "the requested level is reported")

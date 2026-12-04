@@ -11,11 +11,9 @@ import (
 
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/committer"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	fcommitter "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
@@ -30,6 +28,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/vault"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
@@ -40,13 +40,14 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// SDK wires the Fabric platform's dig providers on top of a base commondig.SDK (typically the view
-// SDK) and drives the lifecycle of the resulting *core.FSNProvider.
+// A binary that links the Fabric module reports its stores, as `version --json` does, without
+// installing any SDK.
+func init() { migrate.RegisterSchemas("fabric", fabricsql.Schemas) }
+
+// SDK is the Fabric platform's SDK: the Fabric Module on top of the SDK it is built from,
+// typically the view SDK.
 type SDK struct {
-	commondig.SDK
-	fnsProvider *core.FSNProvider
-	// started is set once PostStart has started fnsProvider, which Stop then stops.
-	started bool
+	fscsdk.SDK
 }
 
 // NewSDK builds a Fabric SDK on top of a fresh view SDK for the given services.Registry.
@@ -54,10 +55,9 @@ func NewSDK(registry services.Registry) *SDK {
 	return NewFrom(viewsdk.NewSDK(registry))
 }
 
-// NewFrom builds a Fabric SDK on top of an already-constructed base commondig.SDK.
-func NewFrom(sdk commondig.SDK) *SDK {
-	migrate.RegisterSchemas("fabric", fabricsql.Schemas)
-	return &SDK{SDK: sdk}
+// NewFrom builds a Fabric SDK on top of an already-constructed fscsdk.SDK.
+func NewFrom(parent fscsdk.SDK) *SDK {
+	return &SDK{SDK: fscsdk.Wrap(parent, &Module{})}
 }
 
 // FabricEnabled reports whether the `fabric.enabled` configuration key is set.
@@ -65,107 +65,107 @@ func (p *SDK) FabricEnabled() bool {
 	return p.ConfigService().GetBool("fabric.enabled")
 }
 
-// Install registers every dig provider needed by the Fabric platform on top of the base SDK.
-// It is a no-op (delegating straight to the base SDK) if `fabric.enabled` is not set.
-func (p *SDK) Install() error {
-	if !p.FabricEnabled() {
-		return p.SDK.Install()
+// Module wires the Fabric platform's dig providers and drives the lifecycle of the resulting
+// *core.FSNProvider. With `fabric.enabled` off it provides nothing and every phase does
+// nothing.
+type Module struct {
+	enabled bool
+	// fnsProvider is the provider Start resolved; running is set once PostStart started it,
+	// and Stop stops and clears it.
+	fnsProvider, running *core.FSNProvider
+}
+
+var (
+	_ vdriver.Initializer = (*Module)(nil)
+	_ vdriver.Starter     = (*Module)(nil)
+	_ vdriver.PostStarter = (*Module)(nil)
+	_ vdriver.Stopper     = (*Module)(nil)
+)
+
+// Install provides every constructor of the Fabric platform if `fabric.enabled` is set.
+func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
+	m.enabled = cfg.GetBool("fabric.enabled")
+	if !m.enabled {
+		return nil
 	}
 	err := errors.Join(
 		// Re-provide the already-registered *viewconfig.Provider singleton under the
 		// core.DynamicConfigService interface, so that config.NewCore, config.NewProvider and
 		// fns.NewProvider can depend on the narrower interface instead of the concrete type.
-		p.Container().Provide(digutils.Identity[*viewconfig.Provider](), dig.As(new(core.DynamicConfigService))),
-		p.Container().Provide(config.NewCore),
-		p.Container().Provide(config.NewProvider),
-		p.Container().Provide(committer.NewFinalityListenerManagerProvider[driver.ValidationCode], dig.As(new(driver.ListenerManagerProvider))),
-		p.Container().Provide(generic.NewDriver, dig.Group("fabric-platform-drivers")),
-		p.Container().Provide(generic.NewChannelProvider, dig.Name("generic-channel-provider")),
-		p.Container().Provide(fns.NewProvider),
-		p.Container().Provide(digutils.Identity[*core.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
-		p.Container().Provide(digutils.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
-		p.Container().Provide(digutils.Identity[*id.Provider](), dig.As(new(identity.ViewIdentityProvider))),
-		p.Container().Provide(fabric.NewNetworkServiceProvider),
-		p.Container().Provide(vault.NewService, dig.As(new(state.VaultService))),
-		p.Container().Provide(generic.NewEndorserTransactionHandlerProvider),
+		c.Provide(viewsdk.Identity[*viewconfig.Provider](), dig.As(new(core.DynamicConfigService))),
+		c.Provide(config.NewCore),
+		c.Provide(config.NewProvider),
+		c.Provide(committer.NewFinalityListenerManagerProvider[driver.ValidationCode], dig.As(new(driver.ListenerManagerProvider))),
+		c.Provide(generic.NewDriver, dig.Group("fabric-platform-drivers")),
+		c.Provide(generic.NewChannelProvider, dig.Name("generic-channel-provider")),
+		c.Provide(fns.NewProvider),
+		c.Provide(viewsdk.Identity[*core.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
+		c.Provide(viewsdk.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
+		c.Provide(viewsdk.Identity[*id.Provider](), dig.As(new(identity.ViewIdentityProvider))),
+		c.Provide(fabric.NewNetworkServiceProvider),
+		c.Provide(vault.NewService, dig.As(new(state.VaultService))),
+		c.Provide(generic.NewEndorserTransactionHandlerProvider),
 
-		p.Container().Provide(fcommitter.NewSerialDependencyResolver, dig.As(new(fcommitter.DependencyResolver))),
-		p.Container().Provide(postgres.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		p.Container().Provide(sqlite.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		p.Container().Provide(mem.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		p.Container().Provide(generic.NewMultiplexedDriver),
-		p.Container().Provide(generic.NewMetadataStore),
-		p.Container().Provide(generic.NewEnvelopeStore),
-		p.Container().Provide(generic.NewEndorseTxStore),
-		p.Container().Provide(func() viewsdk.StoreOpenerEntry { return newStoreOpener(p.Container()) }),
+		c.Provide(fcommitter.NewSerialDependencyResolver, dig.As(new(fcommitter.DependencyResolver))),
+		c.Provide(postgres.NewNamedDriver, dig.Group("fabric-db-drivers")),
+		c.Provide(sqlite.NewNamedDriver, dig.Group("fabric-db-drivers")),
+		c.Provide(mem.NewNamedDriver, dig.Group("fabric-db-drivers")),
+		c.Provide(generic.NewMultiplexedDriver),
+		c.Provide(generic.NewMetadataStore),
+		c.Provide(generic.NewEnvelopeStore),
+		c.Provide(generic.NewEndorseTxStore),
+		c.Provide(func() viewsdk.StoreOpenerEntry { return newStoreOpener(c) }),
 	)
-	if err != nil {
-		return err
-	}
-
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
-
-	// Backward compatibility with SP
-	return errors.Join(
-		digutils.Register[*fabric.NetworkServiceProvider](p.Container()), // GetFabricNetworkService is used by many components
-		digutils.Register[state.VaultService](p.Container()),             // state.GetVaultService is used by views
-	)
+	return err
 }
 
-func (p *SDK) Start(ctx context.Context) error {
-	if err := p.SDK.Start(ctx); err != nil {
-		return err
-	}
-	if !p.FabricEnabled() {
+// Init registers the services that views look up in the registry.
+func (m *Module) Init(c *dig.Container) error {
+	if !m.enabled {
 		return nil
 	}
-
-	if err := p.Container().Invoke(registerProcessorsForDrivers); err != nil {
-		return err
-	}
-	if err := p.Container().Invoke(registerRWSetLoaderHandlerProviders); err != nil {
-		return err
-	}
-	if err := p.Container().Invoke(func(fnsProvider *core.FSNProvider) { p.fnsProvider = fnsProvider }); err != nil {
-		return err
-	}
-	return nil
+	return errors.Join(
+		viewsdk.Register[*fabric.NetworkServiceProvider](c), // GetFabricNetworkService is used by many components
+		viewsdk.Register[state.VaultService](c),             // state.GetVaultService is used by views
+	)
 }
 
-func (p *SDK) PostStart(ctx context.Context) error {
-	if err := p.SDK.PostStart(ctx); err != nil {
+// Start sets the default processor of the networks known at startup.
+func (m *Module) Start(_ context.Context, c *dig.Container) error {
+	if !m.enabled {
+		return nil
+	}
+	if err := c.Invoke(registerProcessorsForDrivers); err != nil {
 		return err
 	}
+	return c.Invoke(func(fnsProvider *core.FSNProvider) { m.fnsProvider = fnsProvider })
+}
 
-	if !p.FabricEnabled() {
+// PostStart starts the Fabric networks, and with them delivery and the committer.
+func (m *Module) PostStart(ctx context.Context, _ *dig.Container) error {
+	if !m.enabled {
 		logger.Infof("Fabric platform not enabled, skipping start")
-		return p.SDK.PostStart(ctx)
+		return nil
 	}
-	if p.fnsProvider == nil {
+	if m.fnsProvider == nil {
 		return errors.New("no fabric network provider found")
 	}
-
-	if err := p.fnsProvider.Start(ctx); err != nil {
+	if err := m.fnsProvider.Start(ctx); err != nil {
 		return errors.Wrap(err, "failed starting fabric network service provider")
 	}
-	p.started = true
-
+	m.running = m.fnsProvider
 	return nil
 }
 
-// Stop stops the Fabric networks, and with them delivery and the committer, and then the SDK it
-// wraps, so that the KVS and the other services of the view SDK outlive them.
-func (p *SDK) Stop() error {
-	var err error
-	if p.started {
-		p.started = false
-		if err = p.fnsProvider.Stop(); err != nil {
-			err = errors.WithMessage(err, "failed stopping fabric network service provider")
-		}
+// Stop stops the Fabric networks, and with them delivery and the committer. Modules stop
+// top-down, so the KVS and the other services of the view module outlive them.
+func (m *Module) Stop() error {
+	if m.running == nil {
+		return nil
 	}
-	return errors.Join(err, p.SDK.Stop())
+	p := m.running
+	m.running = nil
+	return errors.WithMessage(p.Stop(), "failed stopping fabric network service provider")
 }
 
 func registerProcessorsForDrivers(in struct {
@@ -211,33 +211,5 @@ func registerProcessorsForDrivers(in struct {
 		}
 	}
 
-	return nil
-}
-
-func registerRWSetLoaderHandlerProviders(in struct {
-	dig.In
-	FSNProvider      *core.FSNProvider
-	CoreConfig       *core.Config
-	HandlerProviders []generic.RWSetPayloadHandlerProvider `group:"handler-providers"`
-},
-) error {
-	for _, network := range in.CoreConfig.Names() {
-		fsn, err := in.FSNProvider.FabricNetworkService(network)
-		if err != nil {
-			return errors.Wrapf(err, "could not find network service for %s", network)
-		}
-		for _, channelName := range fsn.ConfigService().ChannelIDs() {
-			ch, err := fsn.Channel(channelName)
-			if err != nil {
-				return errors.Wrapf(err, "could not find channel %s for network %s", channelName, network)
-			}
-			loader := ch.RWSetLoader()
-			for _, handlerProvider := range in.HandlerProviders {
-				if err := loader.AddHandlerProvider(handlerProvider.Type, handlerProvider.New); err != nil {
-					return errors.Wrapf(err, "failed to add handler to channel %s", channelName)
-				}
-			}
-		}
-	}
 	return nil
 }

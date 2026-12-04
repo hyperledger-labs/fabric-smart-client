@@ -7,17 +7,18 @@ SPDX-License-Identifier: Apache-2.0
 package driver
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-type NamedDriver = driver.NamedDriver[Driver]
+type NamedDriver = vdriver.NamedDriver[Driver]
 
-type EndorseTxStore = driver.EndorseTxStore[string]
+type EndorseTxStore = dbdriver.EndorseTxStore[string]
 
-type MetadataStore = driver.MetadataStore[string, []byte]
+type MetadataStore = dbdriver.MetadataStore[string, []byte]
 
-type EnvelopeStore = driver.EnvelopeStore[string]
+type EnvelopeStore = dbdriver.EnvelopeStore[string]
 
 type VaultStore = driver.VaultStore
 

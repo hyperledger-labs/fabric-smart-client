@@ -9,7 +9,6 @@ package driver
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
@@ -18,6 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
@@ -41,8 +41,8 @@ func NewProvider(
 	channelProvider generic.ChannelProvider,
 	idProvider identity.ViewIdentityProvider,
 	identityLoaders []identity.NamedIdentityLoader,
-	signerKVS driver.SignerInfoStore,
-	auditInfoKVS driver.AuditInfoStore,
+	signerKVS dbdriver.SignerInfoStore,
+	auditInfoKVS dbdriver.AuditInfoStore,
 	kvss *kvs.KVS,
 ) *Provider {
 	deserializerManager := sig.NewMultiplexDeserializer()

@@ -10,17 +10,17 @@ import (
 	"database/sql"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var IsolationLevels = isolationLevelMapper{
-	driver.LevelDefault:      sql.LevelDefault,
-	driver.LevelSerializable: sql.LevelSerializable,
+	dbdriver.LevelDefault:      sql.LevelDefault,
+	dbdriver.LevelSerializable: sql.LevelSerializable,
 }
 
-type isolationLevelMapper map[driver.IsolationLevel]sql.IsolationLevel
+type isolationLevelMapper map[dbdriver.IsolationLevel]sql.IsolationLevel
 
-func (m isolationLevelMapper) Map(level driver.IsolationLevel) (sql.IsolationLevel, error) {
+func (m isolationLevelMapper) Map(level dbdriver.IsolationLevel) (sql.IsolationLevel, error) {
 	il, ok := m[level]
 	if !ok {
 		return 0, errors.Errorf("isolation level [%d] not defined for sqlite", level)

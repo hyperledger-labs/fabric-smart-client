@@ -64,16 +64,14 @@ can be configured in the `core.yaml`:
   `fsc.metrics.provider` is `prometheus`, including when the key is unset
 - `prometheus.Provider`: Used when `fsc.metrics.provider = prometheus`
 
-The default implementation of the metric provider is defined in `view.SDK` and
-can be overridden by any parent SDK as follows:
+The default implementation of the metric provider is defined in the view
+module and can be overridden by any module on top of it as follows:
 
 ```go
-func (p *SDK) Install() error {
-	...
-	p.Container().Decorate(func(_ metrics.Provider, dep1 Dep1, dep2 Dep2) metrics.Provider {
+func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
+	return c.Decorate(func(_ metrics.Provider, dep1 Dep1, dep2 Dep2) metrics.Provider {
 		return ...
 	})
-	...
 }
 ```
 
@@ -152,7 +150,7 @@ func (p *SDK) Install() error {
 	...
 	p.Container().Provide(NewMetrics)
 	...
-	digutils.Register[NewService1](p.Container())
+	viewsdk.Register[NewService1](p.Container())
 	...
 }
 ```

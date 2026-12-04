@@ -226,3 +226,12 @@ func TestLoggerTestDouble(t *testing.T) {
 	require.Equal(t, []string{"recorded 1"}, rec.Messages())
 	assert.Contains(t, rec.Entries()[0], "TestLoggerTestDouble", "the line reports the test as its caller")
 }
+
+// A package moved from platform/ to internal/ keeps its logger name, so logging.spec
+// entries written for it still match.
+func TestInternalPackageKeepsLoggerName(t *testing.T) { //nolint:paralleltest // reads the shared global replacer registry
+	require.Equal(t, "fsc.platform.fabric.core.generic.vault",
+		loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault", getReplacers()))
+	// Other internal/ trees have no platform/ counterpart.
+	require.Equal(t, "fsc.internal.utils.cache", loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache", getReplacers()))
+}

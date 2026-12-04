@@ -17,7 +17,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -109,10 +108,10 @@ func (r *Resolver) GetIdentity() (view.Identity, error) {
 	return r.ID, nil
 }
 
-// BindingStore is an alias for cdriver.BindingStore
+// BindingStore is an alias for driver.BindingStore, so that the package mocks it locally.
 //
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/binding_store.go -fake-name BindingStore . BindingStore
-type BindingStore = cdriver.BindingStore
+type BindingStore = driver.BindingStore
 
 // Service manages endpoint resolution, identity binding, and PKI extraction
 // for the view service layer.
@@ -123,7 +122,7 @@ type Service struct {
 	// no resolver.
 	resolversMap   map[string]*Resolver
 	resolversMutex sync.RWMutex
-	bindingKVS     cdriver.BindingStore
+	bindingKVS     driver.BindingStore
 
 	rejectionsCounter atomic.Pointer[security.Rejections]
 
