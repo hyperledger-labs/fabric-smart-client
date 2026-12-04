@@ -10,6 +10,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset"
+
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
@@ -240,24 +242,26 @@ func TestNewChannelProvider(t *testing.T) {
 
 	channelProvider := NewChannelProvider(struct {
 		dig.In
-		ConfigProvider  config.Provider
-		EnvelopeKVS     driver.EnvelopeStore
-		MetadataKVS     driver.MetadataStore
-		EndorseTxKVS    driver.EndorseTxStore
-		Publisher       events.Publisher
-		TracerProvider  tracing.Provider
-		Drivers         multiplexed.Driver
-		MetricsProvider metrics.Provider
-		ConnState       *connstate.Metrics
-		Rejections      *security.Rejections `optional:"true"`
+		ConfigProvider   config.Provider
+		EnvelopeKVS      driver.EnvelopeStore
+		MetadataKVS      driver.MetadataStore
+		EndorseTxKVS     driver.EndorseTxStore
+		Publisher        events.Publisher
+		TracerProvider   tracing.Provider
+		Drivers          multiplexed.Driver
+		MetricsProvider  metrics.Provider
+		ConnState        *connstate.Metrics
+		Rejections       *security.Rejections          `optional:"true"`
+		HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
 	}{
-		ConfigProvider:  configProvider,
-		EnvelopeKVS:     envelopeStore,
-		MetadataKVS:     metadataStore,
-		EndorseTxKVS:    endorseTxStore,
-		TracerProvider:  &noop.TracerProvider{},
-		Drivers:         d,
-		MetricsProvider: &disabled.Provider{},
+		ConfigProvider:   configProvider,
+		EnvelopeKVS:      envelopeStore,
+		MetadataKVS:      metadataStore,
+		EndorseTxKVS:     endorseTxStore,
+		TracerProvider:   &noop.TracerProvider{},
+		Drivers:          d,
+		MetricsProvider:  &disabled.Provider{},
+		HandlerProviders: []RWSetPayloadHandlerProvider{NewEndorserTransactionHandlerProvider().RWSetPayloadHandlerProvider},
 	})
 	require.NotNil(t, channelProvider)
 
@@ -288,6 +292,10 @@ func TestNewChannelProvider(t *testing.T) {
 	require.NotNil(t, ch.Committer())
 	require.NotNil(t, ch.Delivery())
 	require.NotNil(t, ch.RWSetLoader())
+	// The channel's loader already has the handler of the group.
+	require.ErrorContains(t,
+		ch.RWSetLoader().AddHandlerProvider(common.HeaderType_ENDORSER_TRANSACTION, rwset.NewEndorserTransactionHandler),
+		"already defined")
 }
 
 // TestNewChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
@@ -315,16 +323,17 @@ func TestNewChannelProvider_InvalidOrdering(t *testing.T) {
 
 	channelProvider := NewChannelProvider(struct {
 		dig.In
-		ConfigProvider  config.Provider
-		EnvelopeKVS     driver.EnvelopeStore
-		MetadataKVS     driver.MetadataStore
-		EndorseTxKVS    driver.EndorseTxStore
-		Publisher       events.Publisher
-		TracerProvider  tracing.Provider
-		Drivers         multiplexed.Driver
-		MetricsProvider metrics.Provider
-		ConnState       *connstate.Metrics
-		Rejections      *security.Rejections `optional:"true"`
+		ConfigProvider   config.Provider
+		EnvelopeKVS      driver.EnvelopeStore
+		MetadataKVS      driver.MetadataStore
+		EndorseTxKVS     driver.EndorseTxStore
+		Publisher        events.Publisher
+		TracerProvider   tracing.Provider
+		Drivers          multiplexed.Driver
+		MetricsProvider  metrics.Provider
+		ConnState        *connstate.Metrics
+		Rejections       *security.Rejections          `optional:"true"`
+		HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
 	}{
 		ConfigProvider:  configProvider,
 		EnvelopeKVS:     envelopeStore,

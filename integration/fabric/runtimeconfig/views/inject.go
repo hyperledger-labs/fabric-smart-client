@@ -10,12 +10,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -60,21 +57,16 @@ func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
 		"failed setting default RWSet processor for network [%s]", v.Network,
 	)
 
-	// (b) and (c): for every channel of the newly added network, register the endorser
-	// transaction RWSet handler provider and start the committer and delivery services, exactly
-	// as the Fabric SDK does for networks configured at startup (see
-	// platform/fabric/sdk/dig/sdk.go's registerRWSetLoaderHandlerProviders and
-	// platform/fabric/core.FSNProvider.Start). The network was added after the node's lifecycle
-	// context was created, so a detached context is used for the committer/delivery goroutines.
+	// (b) for every channel of the newly added network, start the committer and delivery
+	// services, as platform/fabric/core.FSNProvider.Start does for networks configured at
+	// startup. Opening the channel adds the RWSet handler providers to its loader. The network
+	// was added after the node's lifecycle context was created, so a detached context is used
+	// for the committer/delivery goroutines.
 	ctx := context.Background()
 	for _, channelName := range driverFNS.ConfigService().ChannelIDs() {
 		ch, err := driverFNS.Channel(channelName)
 		assert.NoError(err, "failed getting channel [%s] for network [%s]", channelName, v.Network)
 
-		assert.NoError(
-			ch.RWSetLoader().AddHandlerProvider(common.HeaderType_ENDORSER_TRANSACTION, rwset.NewEndorserTransactionHandler),
-			"failed adding rwset handler provider for channel [%s]", channelName,
-		)
 		assert.NoError(ch.Committer().Start(ctx), "failed starting committer for channel [%s]", channelName)
 		assert.NoError(ch.Delivery().Start(ctx), "failed starting delivery for channel [%s]", channelName)
 	}

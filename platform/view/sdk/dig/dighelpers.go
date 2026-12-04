@@ -55,8 +55,3 @@ func Identity[T any]() func(T) T {
 		return t
 	}
 }
-
-type HandlerProvider[K comparable, C any] struct {
-	Type K
-	New  C
-}

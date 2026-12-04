@@ -33,7 +33,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/metadata"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -55,7 +54,13 @@ func NewEndorserTransactionHandlerProvider() ChannelHandlerProviderResult {
 	}
 }
 
-type RWSetPayloadHandlerProvider = digutils.HandlerProvider[common.HeaderType, func(network, channel string, v driver.RWSetInspector) driver.RWSetPayloadHandler]
+// RWSetPayloadHandlerProvider is an entry of the dig value group "handler-providers": the
+// generic channel provider adds New, for payloads of header type Type, to the RWSet loader of
+// every channel it opens.
+type RWSetPayloadHandlerProvider struct {
+	Type common.HeaderType
+	New  func(network, channel string, v driver.RWSetInspector) driver.RWSetPayloadHandler
+}
 
 func NewDriver(in struct {
 	dig.In
@@ -92,16 +97,17 @@ func NewDriver(in struct {
 
 func NewChannelProvider(in struct {
 	dig.In
-	ConfigProvider  config.Provider
-	EnvelopeKVS     driver.EnvelopeStore
-	MetadataKVS     driver.MetadataStore
-	EndorseTxKVS    driver.EndorseTxStore
-	Publisher       events.Publisher
-	TracerProvider  tracing.Provider
-	Drivers         multiplexed.Driver
-	MetricsProvider metrics.Provider
-	ConnState       *connstate.Metrics
-	Rejections      *security.Rejections `optional:"true"`
+	ConfigProvider   config.Provider
+	EnvelopeKVS      driver.EnvelopeStore
+	MetadataKVS      driver.MetadataStore
+	EndorseTxKVS     driver.EndorseTxStore
+	Publisher        events.Publisher
+	TracerProvider   tracing.Provider
+	Drivers          multiplexed.Driver
+	MetricsProvider  metrics.Provider
+	ConnState        *connstate.Metrics
+	Rejections       *security.Rejections          `optional:"true"`
+	HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
 },
 ) generic.ChannelProvider {
 	flmProvider := ccommitter.NewFinalityListenerManagerProvider[driver.ValidationCode](in.TracerProvider)
@@ -137,14 +143,20 @@ func NewChannelProvider(in struct {
 			transactionService driver.EndorserTransactionService,
 			vault driver.RWSetInspector,
 		) (driver.RWSetLoader, error) {
-			return rwset.NewLoader(
+			loader := rwset.NewLoader(
 				nw.Name(),
 				channel,
 				envelopeService,
 				transactionService,
 				nw.TransactionManager(),
 				vault,
-			), nil
+			)
+			for _, h := range in.HandlerProviders {
+				if err := loader.AddHandlerProvider(h.Type, h.New); err != nil {
+					return nil, errors.Wrapf(err, "failed adding the handler of header type [%s] to channel [%s]", h.Type, channel)
+				}
+			}
+			return loader, nil
 		},
 		func(
 			nw driver.FabricNetworkService,
