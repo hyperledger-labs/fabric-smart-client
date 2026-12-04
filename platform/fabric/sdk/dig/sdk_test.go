@@ -237,23 +237,6 @@ func (*fakeProcessorManager) AddChannelProcessor(string, string, driver.Processo
 
 func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
 
-// fakeConfigService is a minimal implementation of driver.ConfigService that only provides ChannelIDs.
-type fakeConfigService struct {
-	driver.ConfigService
-	channelIDs []string
-}
-
-func (f *fakeConfigService) ChannelIDs() []string { return f.channelIDs }
-
-// fakeDriverForFSN implements driver.Driver to inject a pre-built FNS into FSNProvider.
-type fakeDriverForFSN struct {
-	fns driver.FabricNetworkService
-}
-
-func (f *fakeDriverForFSN) New(string, bool) (driver.FabricNetworkService, error) {
-	return f.fns, nil
-}
-
 // ---------------------------------------------------------------------------
 // registerProcessorsForDrivers tests
 // ---------------------------------------------------------------------------

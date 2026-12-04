@@ -40,6 +40,10 @@ import (
 
 var logger = logging.MustGetLogger()
 
+// A binary that links the Fabric module reports its stores, as `version --json` does, without
+// installing any SDK.
+func init() { migrate.RegisterSchemas("fabric", fabricsql.Schemas) }
+
 // SDK is the Fabric platform's SDK: the Fabric Module on top of the SDK it is built from,
 // typically the view SDK.
 type SDK struct {
@@ -84,7 +88,6 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 	if !m.enabled {
 		return nil
 	}
-	migrate.RegisterSchemas("fabric", fabricsql.Schemas)
 	err := errors.Join(
 		// Re-provide the already-registered *viewconfig.Provider singleton under the
 		// core.DynamicConfigService interface, so that config.NewCore, config.NewProvider and

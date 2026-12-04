@@ -55,6 +55,10 @@ import (
 
 var logger = logging.MustGetLogger()
 
+// A binary that links the view module reports its stores, as `version --json` does, without
+// installing any SDK.
+func init() { migrate.RegisterSchemas("view", viewsql.Schemas) }
+
 // SDK is the view platform's SDK: the view Module on top of the SDK it is built from.
 type SDK struct {
 	fscsdk.SDK
@@ -89,7 +93,6 @@ var (
 
 // Install provides the view platform's constructors.
 func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
-	migrate.RegisterSchemas("view", viewsql.Schemas)
 	err := errors.Join(
 		c.Provide(
 			Identity[*config.Provider](),

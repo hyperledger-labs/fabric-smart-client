@@ -49,7 +49,10 @@ func NewBase(c *dig.Container, r services.Registry) SDK {
 	if err != nil {
 		panic(errors.WithMessage(err, "no configuration in the registry"))
 	}
-	cfg := s.(driver.ConfigService)
+	cfg, ok := s.(driver.ConfigService)
+	if !ok {
+		panic(errors.Errorf("unexpected configuration type [%T]", s))
+	}
 	err = errors.Join(
 		c.Provide(func() services.Registry { return r }),
 		c.Provide(func() services.Provider { return r }),
