@@ -52,6 +52,13 @@ func CommitterFailoverTopology(dbPrefix string) []api.Topology {
 	return []api.Topology{fabricTopology, faultrecovery.FSCTopology(dbPrefix, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})}
 }
 
+// ArmaTopology returns the network of Topology ordered by an Arma ordering service of
+// four parties, run in a container of its own, rather than by the mock service the
+// committer container provides.
+func ArmaTopology(dbPrefix string) []api.Topology {
+	return []api.Topology{chaguarTopology().WithArmaOrderer(), faultrecovery.FSCTopology(dbPrefix, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})}
+}
+
 // Org2Committer is the committer of Org2, which bob and charlie use; alice uses Org1's.
 var Org2Committer = nwochaguar.CommitterName("Org2")
 

@@ -41,6 +41,9 @@ const (
 	// rotation labels the spec that rotates a node's identity, which changes the network for
 	// good and runs in a target of its own.
 	rotation = "rotation"
+
+	// The specs that order through an Arma ordering service rather than the mock one.
+	arma = "arma"
 )
 
 var (
@@ -426,4 +429,17 @@ var _ = Describe("Fault Recovery with Chaguar after an identity rotation", Order
 	})
 	ffaultrecovery.ShareNetwork(s)
 	ffaultrecovery.RotationSpecs(s)
+})
+
+// The specs that order through a real Arma ordering service. They share a network of
+// their own, because it orders through a container the other networks do not run.
+var _ = Describe("Fault Recovery with Chaguar and the Arma orderer", Ordered, ContinueOnFailure, Label(fsc.WebSocket, arma), func() {
+	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
+		return newInfrastructure(faultrecovery.ArmaTopology(dbPrefix)...)
+	})
+	ffaultrecovery.ShareNetwork(s)
+
+	It("commits a transaction ordered by Arma", func() {
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+	})
 })

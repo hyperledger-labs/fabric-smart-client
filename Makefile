@@ -348,6 +348,8 @@ INTEGRATION_TARGETS += chaguar-faultrecovery-crash
 INTEGRATION_TARGETS += chaguar-faultrecovery-committer-failover
 # Its identity rotation spec runs in a target of its own, as on Fabric.
 INTEGRATION_TARGETS += chaguar-faultrecovery-rotation
+# Its specs on a network ordered by Arma run in a target of their own.
+INTEGRATION_TARGETS += chaguar-faultrecovery-arma
 
 ## examples section: the demos of the examples module, see examples/README.md
 INTEGRATION_TARGETS += examples-auction
@@ -392,6 +394,7 @@ INTEGRATION_DIR_chaguar-faultrecovery-replication = chaguar/faultrecovery
 INTEGRATION_DIR_chaguar-faultrecovery-partition = chaguar/faultrecovery
 INTEGRATION_DIR_chaguar-faultrecovery-crash = chaguar/faultrecovery
 INTEGRATION_DIR_chaguar-faultrecovery-committer-failover = chaguar/faultrecovery
+INTEGRATION_DIR_chaguar-faultrecovery-arma = chaguar/faultrecovery
 INTEGRATION_DIR_chaguar-faultrecovery-rotation = chaguar/faultrecovery
 # Relative to ./integration, where the rule changes directory first.
 INTEGRATION_DIR_examples-auction = ../examples/auction
@@ -424,11 +427,12 @@ INTEGRATION_FLAGS_fabric-faultrecovery-partition       = --label-filter=partitio
 INTEGRATION_FLAGS_fabric-faultrecovery-bft             = --label-filter=bft
 INTEGRATION_FLAGS_fabric-faultrecovery-crash           = --label-filter=crash
 INTEGRATION_FLAGS_fabric-faultrecovery-rotation        = --label-filter=rotation
-INTEGRATION_FLAGS_chaguar-faultrecovery                    = --label-filter='!replication && !partition && !crash && !committer-failover && !rotation'
+INTEGRATION_FLAGS_chaguar-faultrecovery                    = --label-filter='!replication && !partition && !crash && !committer-failover && !rotation && !arma'
 INTEGRATION_FLAGS_chaguar-faultrecovery-replication        = --label-filter=replication
 INTEGRATION_FLAGS_chaguar-faultrecovery-partition          = --label-filter=partition
 INTEGRATION_FLAGS_chaguar-faultrecovery-crash              = --label-filter=crash
 INTEGRATION_FLAGS_chaguar-faultrecovery-committer-failover = --label-filter=committer-failover
+INTEGRATION_FLAGS_chaguar-faultrecovery-arma               = --label-filter=arma
 INTEGRATION_FLAGS_chaguar-faultrecovery-rotation           = --label-filter=rotation
 # The keep-running spec only runs from `make run-examples-tickets`.
 INTEGRATION_FLAGS_examples-tickets = --label-filter='!keep-running'
