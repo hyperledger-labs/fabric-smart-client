@@ -288,7 +288,7 @@ func serveEcho(b *testing.B, n *node) {
 				if !ok {
 					return
 				}
-				s, err := n.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, nil, nil) //nolint:contextcheck // the session API takes no context; stream cleanup inside it is independent of this loop
+				s, err := n.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil) //nolint:contextcheck // the session API takes no context; stream cleanup inside it is independent of this loop
 				if err != nil {
 					b.Error(err)
 					continue

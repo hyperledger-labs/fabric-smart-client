@@ -173,7 +173,7 @@ func TestSessionChurn_NoLostReplies(t *testing.T) {
 	require.NoError(t, err)
 	go func() {
 		for msg := range master.Receive() {
-			s, err := z.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, nil, nil) //nolint:contextcheck // NewResponderSession takes no context, as in comm.SessionsMultipleMessagesTestRound
+			s, err := z.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil) //nolint:contextcheck // NewResponderSession takes no context, as in comm.SessionsMultipleMessagesTestRound
 			if err != nil {
 				continue
 			}

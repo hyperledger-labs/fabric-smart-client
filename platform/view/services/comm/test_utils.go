@@ -114,7 +114,7 @@ func SessionsTestRound(t *testing.T, initiator, responder *HostNode) {
 	msg := <-masterSessionMsgs
 	require.Equal(t, []byte("ciao"), msg.Payload)
 
-	session, err := responder.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, nil, nil)
+	session, err := responder.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil)
 	require.NoError(t, err)
 	require.NotNil(t, session)
 
@@ -270,7 +270,7 @@ func SessionsMultipleMessagesTestRound(t *testing.T, initiator, responder *HostN
 				assert.Equal(t, messagesToReceive[0], payload)
 
 				// Create dedicated session to receive the rest
-				s, err := responder.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, nil, nil)
+				s, err := responder.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil)
 				assert.NoError(t, err)
 				assert.NotNil(t, s)
 

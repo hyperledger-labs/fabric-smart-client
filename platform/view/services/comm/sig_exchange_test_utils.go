@@ -170,7 +170,7 @@ func SignedSessionExchangeTestRound(t *testing.T, alice, bob *SignedExchangePart
 		t.Fatal("bob: timeout waiting for alice's first message")
 	}
 
-	responder, err := bob.Node.NewResponderSession(first.SessionID, first.ContextID, "", first.FromPKID, view.Identity(first.FromPKID), first)
+	responder, err := bob.Node.NewResponderSession(first.SessionID, first.ContextID, first.FromEndpoint, first.FromPKID, view.Identity(first.FromPKID), first)
 	require.NoError(t, err)
 	require.NotNil(t, responder)
 	defer responder.Close()

@@ -121,7 +121,10 @@ func runInitiator(t *testing.T, ctx context.Context, initiator, targetNode *Host
 
 // RunResponder answers every session opened on node's master session until ctx
 // is done. It returns without blocking; the returned wait blocks until the
-// accept loop has exited and every session it accepted has been answered.
+// accept loop has exited and every session it accepted has been answered. It
+// creates each responder session from the first message's endpoint, as
+// Service.NewResponderSession does, so the replies go back on the stream the
+// initiator opened.
 func RunResponder(t *testing.T, ctx context.Context, node *HostNode) (wait func()) {
 	t.Helper()
 	masterSession, err := node.MasterSession()
@@ -155,7 +158,7 @@ func respondToSession(t *testing.T, ctx context.Context, node *HostNode, msg *vi
 		return
 	}
 
-	s, err := node.NewResponderSession(msg.SessionID, msg.ContextID, "", msg.FromPKID, nil, nil)
+	s, err := node.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil)
 	if err != nil {
 		t.Errorf("Responder [%s]: failed to create session: %v", msg.SessionID, err)
 		return
