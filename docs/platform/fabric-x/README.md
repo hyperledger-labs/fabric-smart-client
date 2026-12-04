@@ -4,15 +4,21 @@
 
 The **Fabric Smart Client (FSC)** includes support for
 [Chaguar](https://github.com/Chaguar/chaguar), available under
-[`platform/fabricx`](../../../platform/fabricx). The platform's Go packages,
-driver, configuration and integration test targets are named `fabricx`.
+[`platform/fabricx`](../../../platform/fabricx). The platform's Go packages
+and integration test targets are named `fabricx`.
 
-A node names the platform `fabricx` on the wire too: in the `platform` field
-of the transaction envelopes and finality requests it sends and stores, and as
-the component of its preamble. It reads `chaguar` in those places as an alias
-of `fabricx`, so that it works next to nodes of a later release that write
-`chaguar`. The `platform/fabricx/protos` package registers the alias with
-`protos.RegisterPlatformAlias` and `preamble.RegisterComponentAlias`.
+The driver is named `chaguar`: a network selects it with `driver: chaguar` in
+`core.yaml`, and `DriverName()` and `driver.ChannelKey.Platform` say `chaguar`.
+`driver: fabricx` selects it too, as a deprecated alias, and the node logs one
+warning per network that names it.
+
+A node writes `chaguar` in the `platform` field of the transaction envelopes
+and finality requests it sends and stores. It reads `fabricx`, the name v0.31
+nodes write and older stores hold, as `chaguar`; the `platform/fabricx/protos`
+package registers the alias with `protos.RegisterPlatformAlias`. The component
+of the platform in the comm preamble is named `fabricx`, and every node reads
+`chaguar` there too, so that it works next to nodes of a later release that
+publish `chaguar`.
 
 The Chaguar platform driver builds on the existing Fabric platform
 implementation and replaces only the components necessary for Chaguar-specific

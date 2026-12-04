@@ -619,7 +619,8 @@ fabric:
   enabled: true
   mynetwork: # unique name of the fabric network configuration
     # it is the driver to use to provide the implementations of the Fabric API (client-side)
-    # `generic` supports Fabric 2.x
+    # `generic` supports Fabric 2.x, `chaguar` supports Chaguar; `fabricx`, a
+    # deprecated alias of `chaguar`, logs a warning
     driver: generic
     # defines whether this is the default fabric network: the network a view builds a
     # transaction on when it names none. A transaction received from another node is

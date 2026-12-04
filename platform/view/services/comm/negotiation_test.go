@@ -174,6 +174,22 @@ func TestInitiatorNegotiates(t *testing.T) {
 	})
 }
 
+// A peer that lists the Chaguar component as chaguar, the name a later release publishes, gets
+// the messages of a binary without the Chaguar platform: the alias is built in.
+func TestChaguarComponentNegotiates(t *testing.T) {
+	t.Parallel()
+	s, h := newInitiatorSession(t, peerWith(
+		&preamble.ComponentRange{Component: "view", Min: 1, Max: 1},
+		&preamble.ComponentRange{Component: "fabric", Min: 2, Max: 2},
+		&preamble.ComponentRange{Component: "chaguar", Min: 2, Max: 2},
+	))
+	s.SetProtocol("pingpong/ping")
+	require.NoError(t, s.Send(t.Context(), []byte("x")))
+	packets := h.packets(t)
+	require.Len(t, packets, 1)
+	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2}, statedVersions(t, packets[0]))
+}
+
 // fabricAlias is a name a peer may use for the fabric component.
 const fabricAlias = "fabric-alias"
 

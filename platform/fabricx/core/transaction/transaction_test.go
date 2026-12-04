@@ -35,6 +35,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
+	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -2113,7 +2114,7 @@ func TestFabricxSetFromBytes_ResponseMustNameProposalTxID(t *testing.T) {
 
 func TestTransactionBytesCarryChannelKey(t *testing.T) {
 	t.Parallel()
-	key := &driver.ChannelKey{Platform: "fabricx", Channel: "ch1", GenesisHash: []byte("genesis")}
+	key := &driver.ChannelKey{Platform: xprotos.Platform, Channel: "ch1", GenesisHash: []byte("genesis")}
 	ch := &mock.Channel{}
 	ch.ChannelKeyReturns(key, nil)
 	tx := &Transaction{TTxID: "tx1", channel: ch}

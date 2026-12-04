@@ -23,8 +23,7 @@ import (
 
 // newStoreOpener opens the Fabric stores: the endorse tx, metadata and
 // envelope stores, and the vault of every channel configured for a network
-// that uses the generic driver. Other drivers, such as fabricx, keep no local
-// vault. It opens every store even if one fails, and joins their errors with
+// that uses the generic driver. Other drivers keep no local vault. It opens every store even if one fails, and joins their errors with
 // viewsdk.ErrMemoryFallback if one of them uses the memory driver by fallback.
 func newStoreOpener(c *dig.Container) viewsdk.StoreOpenerEntry {
 	return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(context.Context) error {

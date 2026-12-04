@@ -27,11 +27,12 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Transaction is a Fabric-x transaction as it is assembled, endorsed and passed between nodes.
-// It is the payload of a fsc.fabric.v1.TransactionEnvelope whose platform is "fabricx".
+// Transaction is a Chaguar transaction as it is assembled, endorsed and passed between nodes.
+// It is the payload of a fsc.fabric.v1.TransactionEnvelope whose platform is "chaguar", or
+// "fabricx", the name v0.31 nodes write.
 type Transaction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// base holds the fields Fabric-x transactions share with Fabric ones.
+	// base holds the fields Chaguar transactions share with Fabric ones.
 	Base          *protos.Transaction `protobuf:"bytes,1,opt,name=base,proto3" json:"base,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -14,6 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	fabric_topology "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
+	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 )
 
 const (
@@ -218,7 +219,7 @@ func NewTopologyWithName(name string) *Topology {
 
 	// set fabricx specific settings
 	topo.TopologyType = PlatformName
-	topo.Driver = PlatformName
+	topo.Driver = xprotos.Platform
 
 	topo.Orderers = []*fabric_topology.Orderer{
 		{Name: "orderer1", Organization: "OrdererOrg", Id: 1},

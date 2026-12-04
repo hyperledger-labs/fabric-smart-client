@@ -19,6 +19,7 @@ import (
 	cfg "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	sdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -766,3 +767,21 @@ func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltes
 	require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 	assert.NotContains(t, err.Error(), "SECRET")
 }
+
+// DriverName returns the platform a configured alias names, and any other driver as configured.
+func TestNewService_driverAlias(t *testing.T) {
+	t.Parallel()
+	for configured, want := range map[string]string{testDriverAlias: "generic", "generic": "generic", "": "generic", "other": "other"} {
+		m := &mock.Configuration{}
+		m.IsSetReturnsOnCall(0, true)
+		m.GetStringReturnsOnCall(0, configured)
+		svc, err := cfg.NewService(m, "mynet", false)
+		require.NoError(t, err, configured)
+		require.Equal(t, want, svc.DriverName(), configured)
+	}
+}
+
+// testDriverAlias is another name of the driver generic.
+const testDriverAlias = "generic-old"
+
+func init() { protos.RegisterPlatformAlias(testDriverAlias, "generic") }

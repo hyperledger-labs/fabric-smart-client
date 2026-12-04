@@ -19,6 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	commondriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
@@ -55,7 +56,8 @@ type FSNConfig struct {
 	// Default marks this network as the default one. At most one network may set this to true.
 	Default bool `yaml:"default,omitempty"`
 	// Driver is the name of the driver.Driver that should be used to instantiate this network.
-	// If empty, every registered driver is tried in turn.
+	// If empty, every registered driver is tried in turn. A configured alias of a platform
+	// (see protos.RegisterPlatformAlias) is read as the platform's driver name.
 	Driver string `yaml:"driver,omitempty"`
 }
 
@@ -128,6 +130,7 @@ func loadNetworks(configProvider ConfigProvider) (map[string]*FSNConfig, []strin
 			return nil, nil, "", errors.Wrapf(err, "invalid fabric network [%s]", name)
 		}
 
+		fsnConfig.Driver = canonicalDriver(name, fsnConfig.Driver)
 		names = append(names, name)
 		configurations[name] = &fsnConfig
 		logger.Debugf("found fabric network [%s], driver [%s]", name, fsnConfig.Driver)
@@ -382,4 +385,22 @@ func validateChannels(configProvider ConfigProvider, network string) error {
 	}
 
 	return nil
+}
+
+// warnedDriverAlias records the networks already warned about a deprecated driver name, so
+// that each is warned once however often the configuration is read.
+// ponytail: grows with the number of network names, which are few.
+var warnedDriverAlias sync.Map
+
+// canonicalDriver returns the driver name configured for network, with an alias of a platform
+// replaced by the platform's driver name. It warns once per network that the alias is
+// deprecated.
+func canonicalDriver(network, configured string) string {
+	canonical := protos.CanonicalPlatform(configured)
+	if canonical != configured {
+		if _, warned := warnedDriverAlias.LoadOrStore(network, struct{}{}); !warned {
+			logger.Warnf("fabric network [%s]: driver [%s] is deprecated, it is an alias of [%s]; set driver: %s", network, configured, canonical, canonical)
+		}
+	}
+	return canonical
 }

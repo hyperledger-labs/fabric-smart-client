@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	// DriverName is the name of the fabricx driver; its transactions use the format
-	// registered under this name.
+	// DriverName is the name of the Chaguar driver; its transactions use the format
+	// registered under this name. A network configured with driver "fabricx", its
+	// deprecated alias, uses this driver too.
 	DriverName = protos.Platform
 )
 

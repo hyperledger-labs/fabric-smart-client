@@ -7,13 +7,16 @@ SPDX-License-Identifier: Apache-2.0
 package core
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
@@ -490,4 +493,59 @@ func TestFSNProvider_Drivers(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(p, []NamedDriver{{Name: "generic", Driver: d}}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]driver.Driver{"generic": NamedDriver{Name: "generic", Driver: d}}, provider.Drivers())
+}
+
+// testDriverAlias is another name of the driver generic.
+const testDriverAlias = "generic-old"
+
+func init() { protos.RegisterPlatformAlias(testDriverAlias, "generic") }
+
+// A network configured with an alias of a driver gets the driver, and the node warns once.
+func TestNewConfig_DriverAlias(t *testing.T) { //nolint:paralleltest // swaps the package logger
+	rec := recordLogs(t)
+	warnedDriverAlias.Delete("old")
+	t.Cleanup(func() { warnedDriverAlias.Delete("old") })
+	p := newTestProvider(t, `
+fabric:
+  enabled: true
+  old:
+    default: true
+    driver: generic-old
+  new:
+    driver: generic
+`)
+	for range 2 {
+		cfg, err := NewConfig(p)
+		require.NoError(t, err)
+		for _, name := range []string{"old", "new"} {
+			c, err := cfg.Config(name)
+			require.NoError(t, err)
+			assert.Equal(t, "generic", c.Driver, name)
+		}
+	}
+	provider, err := NewFabricNetworkServiceProvider(p, []NamedDriver{{Name: "generic", Driver: &fakeDriver{}}}, nil)
+	require.NoError(t, err)
+	_, err = provider.FabricNetworkService("old")
+	require.NoError(t, err)
+
+	var warnings []string
+	for _, m := range rec.Messages() {
+		if strings.Contains(m, "deprecated") {
+			warnings = append(warnings, m)
+		}
+	}
+	require.Len(t, warnings, 1)
+	assert.Contains(t, warnings[0], "[old]")
+	assert.Contains(t, warnings[0], "[generic-old]")
+	assert.Contains(t, warnings[0], "[generic]")
+}
+
+// recordLogs replaces the package logger for the rest of the test and returns what it records.
+func recordLogs(t *testing.T) *logging.Recorder {
+	t.Helper()
+	l, rec := logging.NewTestLogger(t)
+	old := logger
+	logger = l
+	t.Cleanup(func() { logger = old })
+	return rec
 }

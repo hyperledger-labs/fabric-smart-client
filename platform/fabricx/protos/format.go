@@ -4,17 +4,18 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package protos holds the protobuf messages of Fabric-x transactions (package fsc.fabricx.v1)
-// and the Fabric-x transaction format, which its init function registers with
-// fabric/protos.RegisterTransactionFormat under the driver name "fabricx". A Fabric-x
-// transaction is exchanged and stored as a fabric/protos.TransactionEnvelope whose payload is
-// a Transaction. Importing the package, as the Fabric-x transaction core does, makes the
-// format available to every conversion in the process.
+// Package protos holds the protobuf messages of Chaguar transactions (package fsc.fabricx.v1)
+// and the Chaguar transaction format, which its init function registers with
+// fabric/protos.RegisterTransactionFormat under the driver name "chaguar" (Platform). A Chaguar
+// transaction is exchanged and stored as a fabric/protos.TransactionEnvelope whose payload is a
+// Transaction. Importing the package, as the Chaguar transaction core does, makes the format
+// available to every conversion in the process.
 //
-// The init function also registers "chaguar", the name a later release writes, as an alias of
-// "fabricx" for envelopes and finality requests (fabric/protos.RegisterPlatformAlias) and for
-// the preamble component (preamble.RegisterComponentAlias), so that this release reads what a
-// node of the later release sends. This release itself still writes "fabricx".
+// The init function also registers "fabricx", the name v0.31 nodes write and older stored
+// envelopes carry, as an alias of "chaguar" (fabric/protos.RegisterPlatformAlias), so that
+// envelopes and finality requests naming either decode on a Chaguar network. The preamble
+// component of the platform is named "fabricx" and read as "chaguar" too; the preamble package
+// holds both names.
 package protos
 
 import (
@@ -25,25 +26,20 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	fprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 )
 
-// Platform is the driver name of Fabric-x networks, as driver.ChannelKey.Platform holds it.
-const Platform = "fabricx"
-
-// chaguar is the name of the platform and of its preamble component that a later release writes.
-const chaguar = "chaguar"
+// Platform is the driver name of Chaguar networks, as driver.ChannelKey.Platform holds it.
+const Platform = "chaguar"
 
 func init() {
 	fprotos.RegisterTransactionFormat(Platform, fprotos.TransactionFormat{
 		ToPayload: toPayload,
 		ToJSON:    toJSON,
 	})
-	fprotos.RegisterPlatformAlias(chaguar, Platform)
-	preamble.RegisterComponentAlias(chaguar, Platform)
+	fprotos.RegisterPlatformAlias("fabricx", Platform)
 }
 
-// txJSON has the JSON field names of a Fabric-x Transaction: the fields it shares with Fabric
+// txJSON has the JSON field names of a Chaguar Transaction: the fields it shares with Fabric
 // and the Key it carries at its top level.
 type txJSON struct {
 	fprotos.TxJSON
@@ -53,7 +49,7 @@ type txJSON struct {
 // deterministic marshals payloads, which are stored and compared.
 var deterministic = proto.MarshalOptions{Deterministic: true}
 
-// toPayload decodes raw, the JSON of a Fabric-x Transaction, strictly, and returns it as a
+// toPayload decodes raw, the JSON of a Chaguar Transaction, strictly, and returns it as a
 // marshaled Transaction with the key it carries.
 func toPayload(raw []byte) ([]byte, *driver.ChannelKey, error) {
 	var tx txJSON
@@ -71,7 +67,7 @@ func toPayload(raw []byte) ([]byte, *driver.ChannelKey, error) {
 	return payload, tx.Key, nil
 }
 
-// toJSON returns the JSON of the Fabric-x Transaction env carries, with a key only when env has
+// toJSON returns the JSON of the Chaguar Transaction env carries, with a key only when env has
 // a genesis hash. It fails as fprotos.TxJSONFromMessage does, including on a channel that
 // differs from the signed proposal's, and on a payload without a base transaction.
 func toJSON(env *fprotos.TransactionEnvelope) ([]byte, error) {
