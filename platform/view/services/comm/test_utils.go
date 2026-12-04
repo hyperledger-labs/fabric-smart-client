@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package comm
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -74,9 +75,14 @@ func P2PLayerTestRound(t *testing.T, initiator, responder *HostNode) {
 	responder.Stop()
 }
 
+// SessionsTestRound opens one session from initiator to responder and checks
+// both directions of the exchange: the first message arrives on the master
+// session, the reply and a 1 MiB payload on the dedicated sessions. It is the
+// round that carries a large payload through the node, session and host.
 func SessionsTestRound(t *testing.T, initiator, responder *HostNode) {
 	t.Helper()
 	ctx := t.Context()
+	large := bytes.Repeat([]byte("x"), 1024*1024)
 	initiator.Start(ctx)
 	responder.Start(ctx)
 
@@ -94,7 +100,7 @@ func SessionsTestRound(t *testing.T, initiator, responder *HostNode) {
 		msg := <-sessionMsgs
 		assert.Equal(t, []byte("ciaoback"), msg.Payload)
 
-		err = session.Send(ctx, []byte("ciao on session"))
+		err = session.Send(ctx, large)
 		assert.NoError(t, err) //nolint:testifylint // runs inside wg.Go; require.FailNow is unsafe outside the test goroutine
 
 		session.Close()
@@ -116,7 +122,8 @@ func SessionsTestRound(t *testing.T, initiator, responder *HostNode) {
 
 	sessionMsgs := session.Receive()
 	msg = <-sessionMsgs
-	require.Equal(t, []byte("ciao on session"), msg.Payload)
+	require.NotNil(t, msg)
+	require.True(t, bytes.Equal(large, msg.Payload), "large payload mismatch: got %d bytes", len(msg.Payload))
 
 	session.Close()
 
@@ -167,6 +174,10 @@ func SessionsForMPCTestRound(t *testing.T, initiator, responder *HostNode) {
 	responder.Stop()
 }
 
+// SessionsMultipleMessagesTestRound opens 100 sessions from initiator to
+// responder concurrently and checks that every session delivers all of
+// messages() in order. The payloads are small: the round tests concurrent
+// sessions on one connection; SessionsTestRound covers the large payload.
 func SessionsMultipleMessagesTestRound(t *testing.T, initiator, responder *HostNode) {
 	t.Helper()
 	numSessions := 100
@@ -189,8 +200,9 @@ func SessionsMultipleMessagesTestRound(t *testing.T, initiator, responder *HostN
 			contextID := fmt.Sprintf("ctx-%d", sessionIndex)
 
 			s, err := initiator.NewSession(caller, contextID, responder.Address, []byte(responder.ID))
-			assert.NoError(t, err)
-			assert.NotNil(t, s)
+			if !assert.NoError(t, err) {
+				return
+			}
 
 			// Send first message to trigger master session on responder
 			messagesToSend := messages(s.Info().ID)
@@ -297,21 +309,14 @@ func SessionsMultipleMessagesTestRound(t *testing.T, initiator, responder *HostN
 	responder.Stop()
 }
 
-func messages(sessionIndex string) [][]byte {
-	l := 1
-	res := make([][]byte, 0, l*5)
-	counter := 0
-	for range l {
-		res = append(res, fmt.Appendf(nil, "msg-%d-short-%s", counter, sessionIndex))
-		counter++
-		res = append(res, []byte(fmt.Sprintf("msg-%d-medium-%s-", counter, sessionIndex)+strings.Repeat("a", 1024)))
-		counter++
-		res = append(res, []byte(fmt.Sprintf("msg-%d-large-%s-", counter, sessionIndex)+strings.Repeat("b", 100*1024)))
-		counter++
-		res = append(res, []byte(fmt.Sprintf("msg-%d-xlarge-%s-", counter, sessionIndex)+strings.Repeat("c", 1000*1024)))
-		counter++
-		res = append(res, fmt.Appendf(nil, "msg-%d-end-%s", counter, sessionIndex))
-		counter++
+// messages returns what the initiator of a session round sends on the session
+// with ID sessionID: a short first message, which opens the responder's
+// session, a 1 KiB message and a short last one. Each embeds sessionID, so a
+// message delivered on the wrong session fails the comparison.
+func messages(sessionID string) [][]byte {
+	return [][]byte{
+		fmt.Appendf(nil, "msg-0-short-%s", sessionID),
+		[]byte(fmt.Sprintf("msg-1-medium-%s-", sessionID) + strings.Repeat("a", 1024)),
+		fmt.Appendf(nil, "msg-2-end-%s", sessionID),
 	}
-	return res
 }
