@@ -62,7 +62,8 @@ func TestSharedConfigYAML(t *testing.T) {
 
 			off := i * 100
 			for role, want := range map[string]int{
-				"Router": 6022 + off, "Assembler": 6023 + off, "Consenter": 6025 + off,
+				"RouterConfig": 6022 + off, "AssemblerConfig": 6023 + off,
+				"ConsenterConfig": 6025 + off,
 			} {
 				entry, ok := p[role].(map[string]any)
 				require.True(t, ok, "party %d has no %s", i+1, role)
@@ -78,7 +79,7 @@ func TestSharedConfigYAML(t *testing.T) {
 
 		for i, raw := range parties {
 			p, _ := raw.(map[string]any)
-			batchers, ok := p["Batchers"].([]any)
+			batchers, ok := p["BatchersConfig"].([]any)
 			require.True(t, ok)
 			require.Len(t, batchers, 1, "party %d", i+1)
 
@@ -94,18 +95,42 @@ func TestSharedConfigYAML(t *testing.T) {
 		parties, _ := parse(t, testParties(2))["Parties"].([]any)
 		p, _ := parties[0].(map[string]any)
 
-		for _, role := range []string{"Router", "Assembler", "Consenter"} {
+		for _, role := range []string{"RouterConfig", "AssemblerConfig", "ConsenterConfig"} {
 			entry, _ := p[role].(map[string]any)
 			require.Equal(t, "/crypto/orderer1/cert.pem", entry["SignCert"], role)
 			require.Equal(t, "/crypto/orderer1/server.crt", entry["TLSCert"], role)
 		}
 	})
 
-	t.Run("MaxPartyID is the highest party", func(t *testing.T) {
+	t.Run("MaxPartyID is a key of its own, not one of the batching options", func(t *testing.T) {
 		t.Parallel()
-		b, ok := parse(t, testParties(4))["Batching"].(map[string]any)
+		got := parse(t, testParties(4))
+		require.Equal(t, 4, got["MaxPartyID"])
+	})
+
+	t.Run("the consensus and batching sections carry values", func(t *testing.T) {
+		// The orderer applies no defaults when it loads the configuration, and rejects
+		// a zero batch timeout or request size when it validates the bootstrap block.
+		t.Parallel()
+		got := parse(t, testParties(4))
+
+		bft, ok := got["Consensus"].(map[string]any)
 		require.True(t, ok)
-		require.Equal(t, 4, b["MaxPartyID"])
+		smartbft, ok := bft["SmartBFT"].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "5s", smartbft["RequestForwardTimeout"])
+
+		batching, ok := got["Batching"].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, 1048576, batching["RequestMaxBytes"])
+
+		timeouts, ok := batching["BatchTimeouts"].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "500ms", timeouts["BatchCreationTimeout"])
+
+		size, ok := batching["BatchSize"].(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, 2*1024*1024, size["PreferredMaxBytes"], "a byte count, not the sample's \"2 MB\"")
 	})
 
 	t.Run("a network without parties is refused", func(t *testing.T) {

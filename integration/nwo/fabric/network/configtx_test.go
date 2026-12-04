@@ -239,7 +239,7 @@ func TestConfigTxArmaPerPartyConsenters(t *testing.T) { //nolint:paralleltest //
 	for i, c := range profile.Orderer.ConsenterMapping {
 		require.Equal(t, i+1, c.ID)
 		require.Equal(t, testOrdererHost(i), c.Host, "each consenter must carry its own party's host")
-		require.Equal(t, int(testListenPort(i)), c.Port, "each consenter must carry its own party's port")
+		require.Equal(t, int(testClusterPort(i)), c.Port, "a consenter sits on its own party's cluster port, leaving Listen to the router")
 		require.Contains(t, c.Identity, fmt.Sprintf("orderer%d.example.com-cert.pem", i+1))
 	}
 }

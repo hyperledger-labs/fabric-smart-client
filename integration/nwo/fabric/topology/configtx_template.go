@@ -112,7 +112,13 @@ Organizations:{{ range .PeerOrgs }}
       Rule: OR('{{.MSPID}}.admin')
   {{- end }}
   OrdererEndpoints:{{ range $w.OrderersInOrg .Name }}
-  {{- if eq $w.Consensus.Type "arma" }}
+  {{- if $w.Consensus.ArmaSharedConfig }}
+  {{- /* An Arma party is reached at two addresses: a client broadcasts to its router
+         and pulls blocks from its assembler. The ports match the shared configuration,
+         which is why the consenter is not on the Listen port the router takes. */}}
+  - id={{ .Id }},broadcast,{{ $w.OrdererAddress . "Listen" }}
+  - id={{ .Id }},deliver,{{ $w.OrdererAddress . "ArmaAssembler" }}
+  {{- else if eq $w.Consensus.Type "arma" }}
   - {{ $w.OrdererAddress (index $.Orderers 0) "Listen" }}
   {{- else }}
   - {{ $w.OrdererAddress . "Listen" }}
@@ -212,7 +218,7 @@ Profiles:{{ range .Profiles }}
       {{- if and $arma (not $w.Consensus.ArmaSharedConfig) }}{{ $endpoint = index $.Orderers 0 }}{{ end }}
       - ID: {{ .Id }}
         Host: {{ $w.OrdererHost $endpoint }}
-        Port: {{ if $arma }}{{ $w.OrdererPort $endpoint "Listen" }}{{ else }}{{ $w.OrdererPort $endpoint "Cluster" }}{{ end }}
+        Port: {{ if and $arma (not $w.Consensus.ArmaSharedConfig) }}{{ $w.OrdererPort $endpoint "Listen" }}{{ else }}{{ $w.OrdererPort $endpoint "Cluster" }}{{ end }}
         MSPID: {{ ($w.Organization .Organization).MSPID }}
         ClientTLSCert: {{ $w.OrdererLocalCryptoDir $endpoint "tls" }}/server.crt
         ServerTLSCert: {{ $w.OrdererLocalCryptoDir $endpoint "tls" }}/server.crt
