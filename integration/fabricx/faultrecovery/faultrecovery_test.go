@@ -39,6 +39,9 @@ const (
 	// rotation labels the spec that rotates a node's identity, which changes the network for
 	// good and runs in a target of its own.
 	rotation = "rotation"
+
+	// The specs that order through an Arma ordering service rather than the mock one.
+	arma = "arma"
 )
 
 var (
@@ -424,4 +427,17 @@ var _ = Describe("Fault Recovery with Fabric-x after an identity rotation", Orde
 	})
 	faultrecovery.ShareNetwork(s)
 	faultrecovery.RotationSpecs(s)
+})
+
+// The specs that order through a real Arma ordering service. They share a network of
+// their own, because it orders through a container the other networks do not run.
+var _ = Describe("Fault Recovery with Fabric-x and the Arma orderer", Ordered, ContinueOnFailure, Label(fsc.WebSocket, arma), func() {
+	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
+		return newInfrastructure(fxfaultrecovery.ArmaTopology(dbPrefix)...)
+	})
+	faultrecovery.ShareNetwork(s)
+
+	It("commits a transaction ordered by Arma", func() {
+		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+	})
 })

@@ -11,6 +11,7 @@ FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
 CHAGUAR_TOOLS_VERSION ?= v1.0.4
 CHAGUAR_COMMITTER_VERSION ?= 1.0.8
+CHAGUAR_ORDERER_VERSION ?= 1.0.12
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
@@ -120,8 +121,8 @@ generate-mocks: ## Delete all counterfeiter mock folders and regenerate them wit
 .PHONY: pull-images-fabric fabric-baseos fabric-ccenv
 pull-images-fabric: fabric-baseos fabric-ccenv ## Pull fabric images
 
-.PHONY: pull-images-chaguar chaguar-committer-test-node
-pull-images-chaguar: chaguar-committer-test-node ## Pull Chaguar images
+.PHONY: pull-images-chaguar chaguar-committer-test-node chaguar-orderer-test-node
+pull-images-chaguar: chaguar-committer-test-node chaguar-orderer-test-node ## Pull Chaguar images
 
 .PHONY: pull-images-monitoring explorer-db explorer prometheus grafana jaeger
 pull-images-monitoring: explorer-db explorer prometheus grafana jaeger ## Pull images for monitoring
@@ -142,6 +143,9 @@ fabric-ccenv:
 
 chaguar-committer-test-node:
 	docker pull ghcr.io/chaguar/committer-test-node:$(CHAGUAR_COMMITTER_VERSION)
+
+chaguar-orderer-test-node:
+	docker pull ghcr.io/chaguar/orderer-test-node:$(CHAGUAR_ORDERER_VERSION)
 
 explorer-db:
 	docker pull ghcr.io/hyperledger-labs/explorer-db:$(EXPLORER_VERSION)
@@ -335,6 +339,8 @@ INTEGRATION_TARGETS += fabricx-faultrecovery-crash
 INTEGRATION_TARGETS += fabricx-faultrecovery-committer-failover
 # Its identity rotation spec runs in a target of its own, as on Fabric.
 INTEGRATION_TARGETS += fabricx-faultrecovery-rotation
+# Its specs on a network ordered by Arma run in a target of their own.
+INTEGRATION_TARGETS += fabricx-faultrecovery-arma
 
 ## examples section: the demos of the examples module, see examples/README.md
 INTEGRATION_TARGETS += examples-auction
@@ -379,6 +385,7 @@ INTEGRATION_DIR_fabricx-faultrecovery-replication = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-partition = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-crash = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-committer-failover = fabricx/faultrecovery
+INTEGRATION_DIR_fabricx-faultrecovery-arma = fabricx/faultrecovery
 INTEGRATION_DIR_fabricx-faultrecovery-rotation = fabricx/faultrecovery
 # Relative to ./integration, where the rule changes directory first.
 INTEGRATION_DIR_examples-auction = ../examples/auction
@@ -411,11 +418,12 @@ INTEGRATION_FLAGS_fabric-faultrecovery-partition       = --label-filter=partitio
 INTEGRATION_FLAGS_fabric-faultrecovery-bft             = --label-filter=bft
 INTEGRATION_FLAGS_fabric-faultrecovery-crash           = --label-filter=crash
 INTEGRATION_FLAGS_fabric-faultrecovery-rotation        = --label-filter=rotation
-INTEGRATION_FLAGS_fabricx-faultrecovery                    = --label-filter='!replication && !partition && !crash && !committer-failover && !rotation'
+INTEGRATION_FLAGS_fabricx-faultrecovery                    = --label-filter='!replication && !partition && !crash && !committer-failover && !rotation && !arma'
 INTEGRATION_FLAGS_fabricx-faultrecovery-replication        = --label-filter=replication
 INTEGRATION_FLAGS_fabricx-faultrecovery-partition          = --label-filter=partition
 INTEGRATION_FLAGS_fabricx-faultrecovery-crash              = --label-filter=crash
 INTEGRATION_FLAGS_fabricx-faultrecovery-committer-failover = --label-filter=committer-failover
+INTEGRATION_FLAGS_fabricx-faultrecovery-arma                = --label-filter=arma
 INTEGRATION_FLAGS_fabricx-faultrecovery-rotation           = --label-filter=rotation
 # The keep-running spec only runs from `make run-examples-tickets`.
 INTEGRATION_FLAGS_examples-tickets = --label-filter='!keep-running'

@@ -112,7 +112,13 @@ Organizations:{{ range .PeerOrgs }}
       Rule: OR('{{.MSPID}}.admin')
   {{- end }}
   OrdererEndpoints:{{ range $w.OrderersInOrg .Name }}
-  {{- if eq $w.Consensus.Type "arma" }}
+  {{- if $w.Consensus.ArmaSharedConfig }}
+  {{- /* An Arma party is reached at two addresses: a client broadcasts to its router
+         and pulls blocks from its assembler. The ports match the shared configuration,
+         which is why the consenter is not on the Listen port the router takes. */}}
+  - id={{ .Id }},broadcast,{{ $w.OrdererAddress . "Listen" }}
+  - id={{ .Id }},deliver,{{ $w.OrdererAddress . "ArmaAssembler" }}
+  {{- else if eq $w.Consensus.Type "arma" }}
   - {{ $w.OrdererAddress (index $.Orderers 0) "Listen" }}
   {{- else }}
   - {{ $w.OrdererAddress . "Listen" }}
@@ -199,19 +205,29 @@ Profiles:{{ range .Profiles }}
       ConsenterMapping:{{ range .Orderers }}{{ with $w.Orderer . }}
       {{- $arma := eq $w.Consensus.Type "arma" }}
       {{- $endpoint := . }}
-      {{- /* arma runs against the fabric-x committer container, which binds a single
-             ordering endpoint. Every logical consenter therefore shares the address
-             and TLS material of the network's first orderer -- the one the container
-             binds -- while keeping its own id and signing identity. */}}
-      {{- if $arma }}{{ $endpoint = index $.Orderers 0 }}{{ end }}
+      {{- /* An arma network that orders through the fabric-x committer container has a
+             single ordering endpoint, the one the container binds, so every logical
+             consenter shares the address and TLS material of the network's first
+             orderer while keeping its own id and signing identity.
+
+             An Arma orderer is different: each party runs its own consenter, and every
+             node validates the bootstrap block against the shared configuration at
+             startup, which requires each ConsenterMapping entry to match its own
+             party's consenter. Those networks therefore keep one endpoint per orderer.
+             ArmaSharedConfig tells them apart, as only an Arma network has one. */}}
+      {{- if and $arma (not $w.Consensus.ArmaSharedConfig) }}{{ $endpoint = index $.Orderers 0 }}{{ end }}
       - ID: {{ .Id }}
         Host: {{ $w.OrdererHost $endpoint }}
-        Port: {{ if $arma }}{{ $w.OrdererPort $endpoint "Listen" }}{{ else }}{{ $w.OrdererPort $endpoint "Cluster" }}{{ end }}
+        Port: {{ if and $arma (not $w.Consensus.ArmaSharedConfig) }}{{ $w.OrdererPort $endpoint "Listen" }}{{ else }}{{ $w.OrdererPort $endpoint "Cluster" }}{{ end }}
         MSPID: {{ ($w.Organization .Organization).MSPID }}
         ClientTLSCert: {{ $w.OrdererLocalCryptoDir $endpoint "tls" }}/server.crt
         ServerTLSCert: {{ $w.OrdererLocalCryptoDir $endpoint "tls" }}/server.crt
         Identity: {{ $w.OrdererSignCert . }}
         {{- end }}{{- end }}
+      {{- end }}
+      {{- with $w.Consensus.ArmaSharedConfig }}
+      Arma:
+        Path: {{ . }}
       {{- end }}
       Organizations:{{ range $w.OrgsForOrderers .Orderers }}
       - *{{ .MSPID }}
