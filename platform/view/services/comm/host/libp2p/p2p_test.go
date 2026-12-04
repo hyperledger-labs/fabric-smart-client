@@ -211,6 +211,7 @@ func TestSessionClosedWhenPeerDies(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	alice, bob := setupTwoNodes(t)
+	defer alice.Stop()
 
 	alice.Start(ctx)
 	bob.Start(ctx)

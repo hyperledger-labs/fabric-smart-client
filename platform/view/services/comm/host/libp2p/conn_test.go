@@ -24,5 +24,7 @@ func (n node) Address() string { return n.HostNode.Address }
 func TestSessionTwoParties(t *testing.T) {
 	t.Parallel()
 	a, b := setupTwoNodes(t)
+	defer a.Stop()
+	defer b.Stop()
 	io.SessionTwoParties(t, node{a}, node{b})
 }
