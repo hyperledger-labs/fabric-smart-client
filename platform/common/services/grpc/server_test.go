@@ -11,12 +11,9 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"fmt"
 	"io"
 	"log"
 	"net"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -34,31 +31,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/testpb"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp/tlsgen"
 )
 
-// Embedded certificates for testing
-// The self-signed cert expires in 2028
-var selfSignedKeyPEM = `-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIMLemLh3+uDzww1pvqP6Xj2Z0Kc6yqf3RxyfTBNwRuuyoAoGCCqGSM49
-AwEHoUQDQgAEDB3l94vM7EqKr2L/vhqU5IsEub0rviqCAaWGiVAPp3orb/LJqFLS
-yo/k60rhUiir6iD4S4pb5TEb2ouWylQI3A==
------END EC PRIVATE KEY-----
-`
-
-var selfSignedCertPEM = `-----BEGIN CERTIFICATE-----
-MIIBdDCCARqgAwIBAgIRAKCiW5r6W32jGUn+l9BORMAwCgYIKoZIzj0EAwIwEjEQ
-MA4GA1UEChMHQWNtZSBDbzAeFw0xODA4MjExMDI1MzJaFw0yODA4MTgxMDI1MzJa
-MBIxEDAOBgNVBAoTB0FjbWUgQ28wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQM
-HeX3i8zsSoqvYv++GpTkiwS5vSu+KoIBpYaJUA+neitv8smoUtLKj+TrSuFSKKvq
-IPhLilvlMRvai5bKVAjco1EwTzAOBgNVHQ8BAf8EBAMCBaAwEwYDVR0lBAwwCgYI
-KwYBBQUHAwEwDAYDVR0TAQH/BAIwADAaBgNVHREEEzARgglsb2NhbGhvc3SHBH8A
-AAEwCgYIKoZIzj0EAwIDSAAwRQIgOaYc3pdGf2j0uXRyvdBJq2PlK9FkgvsUjXOT
-bQ9fWRkCIQCr1FiRRzapgtrnttDn3O2fhLlbrw67kClzY8pIIN42Qw==
------END CERTIFICATE-----
-`
-
+// badPEM is a truncated certificate: the PEM block decodes, its DER does not.
 var badPEM = `-----BEGIN CERTIFICATE-----
 MIICRDCCAemgAwIBAgIJALwW//dz2ZBvMAoGCCqGSM49BAMCMH4xCzAJBgNVBAYT
 AlVTMRMwEQYDVQQIDApDYWxpZm9ybmlhMRYwFAYDVQQHDA1TYW4gRnJhbmNpc2Nv
@@ -70,17 +47,27 @@ VQQLDAtIeXBlcmxlZGdlcjESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0C
 -----END CERTIFICATE-----
 `
 
-var testOrgs = []testOrg{}
+// testOrgs holds numOrgs organizations, generated when the test binary starts so
+// that no key material is committed and nothing in the repository can expire.
+var testOrgs []testOrg
+
+// serverCertPEM and serverKeyPEM are a server certificate for localhost and
+// 127.0.0.1. Tests that run a single TLS server trust the certificate itself as root.
+var serverCertPEM, serverKeyPEM []byte
 
 func init() {
-	// load up crypto material for test orgs
-	for i := 1; i <= numOrgs; i++ {
-		testOrg, err := loadOrg(i)
+	for range numOrgs {
+		ca, err := tlsgen.NewCA()
 		if err != nil {
-			log.Fatalf("Failed to load test organizations due to error: %s", err.Error())
+			log.Fatalf("failed to create test CA: %s", err)
 		}
-		testOrgs = append(testOrgs, testOrg)
+		org, err := newOrg(ca, numChildOrgs)
+		if err != nil {
+			log.Fatalf("failed to generate test organizations: %s", err)
+		}
+		testOrgs = append(testOrgs, org)
 	}
+	serverCertPEM, serverKeyPEM = testOrgs[0].serverCerts[0].certPEM, testOrgs[0].serverCerts[0].keyPEM
 }
 
 // test servers to be registered with the GRPCServer
@@ -186,20 +173,6 @@ const (
 	numServerCerts = 2
 )
 
-// string for cert filenames
-var (
-	orgCACert       = filepath.Join("testdata", "certs", "Org%d-cert.pem")
-	orgServerKey    = filepath.Join("testdata", "certs", "Org%d-server%d-key.pem")
-	orgServerCert   = filepath.Join("testdata", "certs", "Org%d-server%d-cert.pem")
-	orgClientKey    = filepath.Join("testdata", "certs", "Org%d-client%d-key.pem")
-	orgClientCert   = filepath.Join("testdata", "certs", "Org%d-client%d-cert.pem")
-	childCACert     = filepath.Join("testdata", "certs", "Org%d-child%d-cert.pem")
-	childServerKey  = filepath.Join("testdata", "certs", "Org%d-child%d-server%d-key.pem")
-	childServerCert = filepath.Join("testdata", "certs", "Org%d-child%d-server%d-cert.pem")
-	childClientKey  = filepath.Join("testdata", "certs", "Org%d-child%d-client%d-key.pem")
-	childClientCert = filepath.Join("testdata", "certs", "Org%d-child%d-client%d-cert.pem")
-)
-
 type testServer struct {
 	config commongrpc.ServerConfig
 }
@@ -279,109 +252,40 @@ func createCertPool(rootCAs [][]byte) (*x509.CertPool, error) {
 	return certPool, nil
 }
 
-// utility function to load crypto material for organizations
-func loadOrg(parent int) (testOrg, error) {
-	org := testOrg{}
-	// load the CA
-	caPEM, err := os.ReadFile(fmt.Sprintf(orgCACert, parent))
-	if err != nil {
-		return org, err
-	}
-
-	// loop through and load servers
-	serverCerts := []serverCert{}
-	for i := 1; i <= numServerCerts; i++ {
-		keyPEM, err := os.ReadFile(fmt.Sprintf(orgServerKey, parent, i))
-		if err != nil {
-			return org, err
-		}
-		certPEM, err := os.ReadFile(fmt.Sprintf(orgServerCert, parent, i))
-		if err != nil {
-			return org, err
-		}
-		serverCerts = append(serverCerts, serverCert{keyPEM, certPEM})
-	}
-
-	// loop through and load clients
-	clientCerts := []tls.Certificate{}
-	for j := 1; j <= numServerCerts; j++ {
-		clientCert, err := loadTLSKeyPairFromFile(fmt.Sprintf(orgClientKey, parent, j),
-			fmt.Sprintf(orgClientCert, parent, j))
-		if err != nil {
-			return org, err
-		}
-		clientCerts = append(clientCerts, clientCert)
-	}
-
-	// loop through and load child orgs
-	childOrgs := []testOrg{}
-	for k := 1; k <= numChildOrgs; k++ {
-		childOrg, err := loadChildOrg(parent, k)
-		if err != nil {
-			return org, err
-		}
-		childOrgs = append(childOrgs, childOrg)
-	}
-
-	return testOrg{caPEM, serverCerts, clientCerts, childOrgs}, nil
-}
-
-// utility function to load crypto material for child organizations
-func loadChildOrg(parent, child int) (testOrg, error) {
-	// load the CA
-	caPEM, err := os.ReadFile(fmt.Sprintf(childCACert, parent, child))
-	if err != nil {
-		return testOrg{}, err
-	}
-
-	// loop through and load servers
-	serverCerts := []serverCert{}
-	for i := 1; i <= numServerCerts; i++ {
-		keyPEM, err := os.ReadFile(fmt.Sprintf(childServerKey, parent, child, i))
+// newOrg returns an organization rooted at ca with numServerCerts server and
+// client certificates, and numChildren child organizations rooted at
+// intermediate CAs that ca signs.
+func newOrg(ca tlsgen.CA, numChildren int) (testOrg, error) {
+	org := testOrg{rootCA: ca.CertBytes()}
+	for range numServerCerts {
+		server, err := ca.NewServerCertKeyPair("localhost", "127.0.0.1")
 		if err != nil {
 			return testOrg{}, err
 		}
-		certPEM, err := os.ReadFile(fmt.Sprintf(childServerCert, parent, child, i))
+		org.serverCerts = append(org.serverCerts, serverCert{keyPEM: server.Key, certPEM: server.Cert})
+
+		client, err := ca.NewClientCertKeyPair()
 		if err != nil {
 			return testOrg{}, err
 		}
-		serverCerts = append(serverCerts, serverCert{keyPEM, certPEM})
-	}
-
-	// loop through and load clients
-	clientCerts := []tls.Certificate{}
-	for j := 1; j <= numServerCerts; j++ {
-		clientCert, err := loadTLSKeyPairFromFile(
-			fmt.Sprintf(childClientKey, parent, child, j),
-			fmt.Sprintf(childClientCert, parent, child, j),
-		)
+		clientCert, err := tls.X509KeyPair(client.Cert, client.Key)
 		if err != nil {
 			return testOrg{}, err
 		}
-		clientCerts = append(clientCerts, clientCert)
+		org.clientCerts = append(org.clientCerts, clientCert)
 	}
-
-	return testOrg{caPEM, serverCerts, clientCerts, []testOrg{}}, nil
-}
-
-// loadTLSKeyPairFromFile creates a tls.Certificate from PEM-encoded key and cert files
-func loadTLSKeyPairFromFile(keyFile, certFile string) (tls.Certificate, error) {
-	certPEMBlock, err := os.ReadFile(certFile)
-	if err != nil {
-		return tls.Certificate{}, err
+	for range numChildren {
+		childCA, err := ca.NewIntermediateCA()
+		if err != nil {
+			return testOrg{}, err
+		}
+		child, err := newOrg(childCA, 0)
+		if err != nil {
+			return testOrg{}, err
+		}
+		org.childOrgs = append(org.childOrgs, child)
 	}
-
-	keyPEMBlock, err := os.ReadFile(keyFile)
-	if err != nil {
-		return tls.Certificate{}, err
-	}
-
-	cert, err := tls.X509KeyPair(certPEMBlock, keyPEMBlock)
-	if err != nil {
-		return tls.Certificate{}, err
-	}
-
-	return cert, nil
+	return org, nil
 }
 
 func TestNewGRPCServerInvalidParameters(t *testing.T) {
@@ -508,7 +412,7 @@ func TestNewGRPCServerInvalidParameters(t *testing.T) {
 			HealthCheckEnabled: true,
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
+				Certificate: serverCertPEM,
 				Key:         []byte{},
 			},
 		},
@@ -523,7 +427,7 @@ func TestNewGRPCServerInvalidParameters(t *testing.T) {
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
 				Certificate: []byte{},
-				Key:         []byte(selfSignedKeyPEM),
+				Key:         serverKeyPEM,
 			},
 		},
 	)
@@ -535,8 +439,8 @@ func TestNewGRPCServerInvalidParameters(t *testing.T) {
 			HealthCheckEnabled: true,
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:            true,
-				Certificate:       []byte(selfSignedCertPEM),
-				Key:               []byte(selfSignedKeyPEM),
+				Certificate:       serverCertPEM,
+				Key:               serverKeyPEM,
 				RequireClientCert: true,
 			},
 		},
@@ -632,8 +536,8 @@ func TestNewSecureGRPCServer(t *testing.T) {
 		HealthCheckEnabled: true,
 		SecOpts: commongrpc.SecureOptions{
 			UseTLS:      true,
-			Certificate: []byte(selfSignedCertPEM),
-			Key:         []byte(selfSignedKeyPEM),
+			Certificate: serverCertPEM,
+			Key:         serverKeyPEM,
 		},
 	},
 	)
@@ -645,7 +549,7 @@ func TestNewSecureGRPCServer(t *testing.T) {
 	assert.True(t, srv.TLSEnabled())
 	assert.False(t, srv.MutualTLSRequired())
 
-	cert, err := tls.X509KeyPair([]byte(selfSignedCertPEM), []byte(selfSignedKeyPEM))
+	cert, err := tls.X509KeyPair(serverCertPEM, serverKeyPEM)
 	require.NoError(t, err)
 	require.Equal(t, srv.ServerCertificate(), cert)
 
@@ -658,7 +562,7 @@ func TestNewSecureGRPCServer(t *testing.T) {
 
 	// create the client credentials
 	certPool := x509.NewCertPool()
-	if !certPool.AppendCertsFromPEM([]byte(selfSignedCertPEM)) {
+	if !certPool.AppendCertsFromPEM(serverCertPEM) {
 		t.Fatal("Failed to append certificate to client credentials")
 	}
 	creds := credentials.NewClientTLSFromCert(certPool, "")
@@ -715,7 +619,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 	t.Parallel()
 
 	certPool := x509.NewCertPool()
-	require.True(t, certPool.AppendCertsFromPEM([]byte(selfSignedCertPEM)))
+	require.True(t, certPool.AppendCertsFromPEM(serverCertPEM))
 
 	t.Run("minVersion alone does not invert the range", func(t *testing.T) {
 		t.Parallel()
@@ -725,8 +629,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
-				Key:         []byte(selfSignedKeyPEM),
+				Certificate: serverCertPEM,
+				Key:         serverKeyPEM,
 				MinVersion:  tls.VersionTLS13,
 			},
 		})
@@ -754,8 +658,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		_, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
-				Key:         []byte(selfSignedKeyPEM),
+				Certificate: serverCertPEM,
+				Key:         serverKeyPEM,
 				MinVersion:  tls.VersionTLS10,
 			},
 		})
@@ -772,8 +676,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
-				Key:         []byte(selfSignedKeyPEM),
+				Certificate: serverCertPEM,
+				Key:         serverKeyPEM,
 			},
 		})
 		require.NoError(t, err)
@@ -798,8 +702,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
-				Key:         []byte(selfSignedKeyPEM),
+				Certificate: serverCertPEM,
+				Key:         serverKeyPEM,
 			},
 		})
 		require.NoError(t, err)
@@ -827,8 +731,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
-				Key:         []byte(selfSignedKeyPEM),
+				Certificate: serverCertPEM,
+				Key:         serverKeyPEM,
 				MaxVersion:  tls.VersionTLS12,
 			},
 		})
@@ -907,8 +811,8 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		srv, err := commongrpc.NewGRPCServerFromListener(lis, commongrpc.ServerConfig{
 			SecOpts: commongrpc.SecureOptions{
 				UseTLS:      true,
-				Certificate: []byte(selfSignedCertPEM),
-				Key:         []byte(selfSignedKeyPEM),
+				Certificate: serverCertPEM,
+				Key:         serverKeyPEM,
 				MinVersion:  tls.VersionTLS12,
 				MaxVersion:  tls.VersionTLS13,
 			},
@@ -1003,21 +907,14 @@ func TestVerifyCertificateCallback(t *testing.T) {
 	})
 }
 
-// prior tests used self-signed certificates loaded by the GRPCServer and the test client
-// here we'll use certificates signed by certificate authorities
+// TestNewSecureGRPCServer and TestNewGRPCServerVersionRange trust the server certificate
+// itself; here the client also trusts the certificate authority that signed it
 func TestWithSignedRootCertificates(t *testing.T) {
 	t.Parallel()
 
-	// use Org1 testdata
-	fileBase := "Org1"
-	certPEMBlock, err := os.ReadFile(filepath.Join("testdata", "certs", fileBase+"-server1-cert.pem"))
-	require.NoError(t, err, "failed to load test certificates")
-
-	keyPEMBlock, err := os.ReadFile(filepath.Join("testdata", "certs", fileBase+"-server1-key.pem"))
-	require.NoError(t, err, "failed to load test certificates: %v")
-
-	caPEMBlock, err := os.ReadFile(filepath.Join("testdata", "certs", fileBase+"-cert.pem"))
-	require.NoError(t, err, "failed to load test certificates")
+	org := testOrgs[0]
+	certPEMBlock, keyPEMBlock := org.serverCerts[0].certPEM, org.serverCerts[0].keyPEM
+	caPEMBlock := org.rootCA
 
 	// create our listener
 	lis := createListener(t)
@@ -1066,16 +963,9 @@ func TestWithSignedRootCertificates(t *testing.T) {
 func TestWithSignedIntermediateCertificates(t *testing.T) {
 	t.Parallel()
 
-	// use Org1 testdata
-	fileBase := "Org1"
-	certPEMBlock, err := os.ReadFile(filepath.Join("testdata", "certs", fileBase+"-child1-server1-cert.pem"))
-	require.NoError(t, err)
-
-	keyPEMBlock, err := os.ReadFile(filepath.Join("testdata", "certs", fileBase+"-child1-server1-key.pem"))
-	require.NoError(t, err)
-
-	intermediatePEMBlock, err := os.ReadFile(filepath.Join("testdata", "certs", fileBase+"-child1-cert.pem"))
-	require.NoError(t, err, "Failed to load test certificates")
+	child := testOrgs[0].childOrgs[0]
+	certPEMBlock, keyPEMBlock := child.serverCerts[0].certPEM, child.serverCerts[0].keyPEM
+	intermediatePEMBlock := child.rootCA
 
 	// create our listener
 	lis := createListener(t)
@@ -1310,29 +1200,20 @@ func TestSetClientRootCAs(t *testing.T) {
 func TestUpdateTLSCert(t *testing.T) {
 	t.Parallel()
 
-	readFile := func(path string) []byte {
-		fName := filepath.Join("testdata", "dynamic_cert_update", path)
-		data, err := os.ReadFile(fName)
-		if err != nil {
-			panic(errors.Errorf("Failed reading %s: %v", fName, err))
-		}
-		return data
-	}
-	loadBytes := func(prefix string) (key, cert, caCert []byte) {
-		cert = readFile(filepath.Join(prefix, "server.crt"))
-		key = readFile(filepath.Join(prefix, "server.key"))
-		caCert = readFile("ca.crt")
-		return key, cert, caCert
-	}
-
-	key, cert, caCert := loadBytes("notlocalhost")
+	ca, err := tlsgen.NewCA()
+	require.NoError(t, err)
+	// notLocalhost carries no IP SAN, so a client dialing 127.0.0.1 rejects it.
+	notLocalhost, err := ca.NewServerCertKeyPair("notlocalhost")
+	require.NoError(t, err)
+	localhost, err := ca.NewServerCertKeyPair("localhost", "127.0.0.1")
+	require.NoError(t, err)
 
 	cfg := commongrpc.ServerConfig{
 		HealthCheckEnabled: true,
 		SecOpts: commongrpc.SecureOptions{
 			UseTLS:      true,
-			Key:         key,
-			Certificate: cert,
+			Key:         notLocalhost.Key,
+			Certificate: notLocalhost.Cert,
 		},
 	}
 
@@ -1348,7 +1229,7 @@ func TestUpdateTLSCert(t *testing.T) {
 	t.Cleanup(srv.Stop)
 
 	certPool := x509.NewCertPool()
-	certPool.AppendCertsFromPEM(caCert)
+	certPool.AppendCertsFromPEM(ca.CertBytes())
 
 	probeServer := func() error {
 		_, err = invokeEmptyCall(
@@ -1364,18 +1245,14 @@ func TestUpdateTLSCert(t *testing.T) {
 	require.Contains(t, err.Error(), "transport: authentication handshake failed: tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because it doesn't contain any IP SANs")
 
 	// new TLS certificate has a SAN of "127.0.0.1" so it should succeed
-	certPath := filepath.Join("testdata", "dynamic_cert_update", "localhost", "server.crt")
-	keyPath := filepath.Join("testdata", "dynamic_cert_update", "localhost", "server.key")
-	tlsCert, err := tls.LoadX509KeyPair(certPath, keyPath)
+	tlsCert, err := tls.X509KeyPair(localhost.Cert, localhost.Key)
 	require.NoError(t, err)
 	srv.SetServerCertificate(tlsCert)
 	err = probeServer()
 	require.NoError(t, err)
 
 	// revert back to the old certificate, should fail.
-	certPath = filepath.Join("testdata", "dynamic_cert_update", "notlocalhost", "server.crt")
-	keyPath = filepath.Join("testdata", "dynamic_cert_update", "notlocalhost", "server.key")
-	tlsCert, err = tls.LoadX509KeyPair(certPath, keyPath)
+	tlsCert, err = tls.X509KeyPair(notLocalhost.Cert, notLocalhost.Key)
 	require.NoError(t, err)
 	srv.SetServerCertificate(tlsCert)
 
@@ -1411,13 +1288,9 @@ func TestCipherSuites(t *testing.T) {
 		tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,
 		tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,
 	}
-	certPEM, err := os.ReadFile(filepath.Join("testdata", "certs", "Org1-server1-cert.pem"))
-	require.NoError(t, err)
-	keyPEM, err := os.ReadFile(filepath.Join("testdata", "certs", "Org1-server1-key.pem"))
-	require.NoError(t, err)
-	caPEM, err := os.ReadFile(filepath.Join("testdata", "certs", "Org1-cert.pem"))
-	require.NoError(t, err)
-	certPool, err := createCertPool([][]byte{caPEM})
+	org := testOrgs[0]
+	certPEM, keyPEM := org.serverCerts[0].certPEM, org.serverCerts[0].keyPEM
+	certPool, err := createCertPool([][]byte{org.rootCA})
 	require.NoError(t, err)
 
 	serverConfig := commongrpc.ServerConfig{
