@@ -21,7 +21,7 @@ import (
 
 // SessionsNodesTestRound opens numSessionsPerNode sessions from initiator to
 // each of nodes, running the per-node sequences in parallel, and fails unless
-// every session completes its full message exchange.
+// every session exchanges all of messages() before the round's 60 s deadline.
 func SessionsNodesTestRound(t *testing.T, initiator *HostNode, nodes []*HostNode, numSessionsPerNode int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
@@ -57,12 +57,14 @@ func SessionsNodesTestRound(t *testing.T, initiator *HostNode, nodes []*HostNode
 }
 
 // runInitiator opens numSessionsPerNode sessions to targetNode one after the
-// other and returns how many of them completed the exchange.
+// other and returns how many of them completed the exchange. Its errors name
+// the session index and the target node.
 func runInitiator(t *testing.T, ctx context.Context, initiator, targetNode *HostNode, numSessionsPerNode int) int {
 	t.Helper()
 	for i := range numSessionsPerNode {
 		select {
 		case <-ctx.Done():
+			t.Errorf("Sender: deadline reached before session %d to %s", i, targetNode.ID)
 			return i
 		default:
 		}
@@ -72,30 +74,31 @@ func runInitiator(t *testing.T, ctx context.Context, initiator, targetNode *Host
 
 		s, err := initiator.NewSession(caller, contextID, targetNode.Address, []byte(targetNode.ID))
 		if err != nil {
-			t.Errorf("Sender: failed to create session to %s: %v", targetNode.ID, err)
+			t.Errorf("Sender: failed to create session %d to %s: %v", i, targetNode.ID, err)
 			return i
 		}
+		sender := fmt.Sprintf("Sender [%s, session %d to %s]", s.Info().ID, i, targetNode.ID)
 		messagesToSend := messages(s.Info().ID)
 		err = s.Send(ctx, messagesToSend[0])
 		if err != nil {
-			t.Errorf("Sender [%s]: failed to send first message: %v", s.Info().ID, err)
+			t.Errorf("%s: failed to send first message: %v", sender, err)
 			return i
 		}
 
 		select {
 		case msg := <-s.Receive():
 			if msg == nil || string(msg.Payload) != "READY" {
-				t.Errorf("Sender [%s]: expected READY, got %v", s.Info().ID, msg)
+				t.Errorf("%s: expected READY, got %v", sender, msg)
 				return i
 			}
 		case <-ctx.Done():
-			t.Errorf("Sender [%s]: Timeout waiting for READY signal", s.Info().ID)
+			t.Errorf("%s: Timeout waiting for READY signal", sender)
 			return i
 		}
 
 		for j := 1; j < len(messagesToSend); j++ {
 			if err := s.Send(ctx, messagesToSend[j]); err != nil {
-				t.Errorf("Sender [%s]: failed to send message %d: %v", s.Info().ID, j, err)
+				t.Errorf("%s: failed to send message %d: %v", sender, j, err)
 				return i
 			}
 		}
@@ -103,11 +106,11 @@ func runInitiator(t *testing.T, ctx context.Context, initiator, targetNode *Host
 		select {
 		case msg := <-s.Receive():
 			if msg == nil || string(msg.Payload) != "FINAL_ACK" {
-				t.Errorf("Sender [%s]: expected FINAL_ACK, got %v", s.Info().ID, msg)
+				t.Errorf("%s: expected FINAL_ACK, got %v", sender, msg)
 				return i
 			}
 		case <-ctx.Done():
-			t.Errorf("Sender [%s]: Timeout waiting for FINAL_ACK", s.Info().ID)
+			t.Errorf("%s: Timeout waiting for FINAL_ACK", sender)
 			return i
 		}
 
