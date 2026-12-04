@@ -65,7 +65,7 @@ func DryRunWiring[S fscsdk.SDK](decorator func(sdk fscsdk.SDK) S, opts ...Opt) e
 	if err := provider.RegisterService(config); err != nil {
 		return err
 	}
-	viewSDK := NewSDKFrom(fscsdk.NewBaseSDK(dig.New(dig.DryRun(true)), config), provider)
+	viewSDK := NewFrom(fscsdk.NewBase(dig.New(dig.DryRun(true)), provider))
 	sdk := decorator(viewSDK)
 	if err := sdk.Install(); err != nil {
 		return err

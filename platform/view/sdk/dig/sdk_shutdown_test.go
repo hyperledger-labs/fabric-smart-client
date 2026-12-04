@@ -133,7 +133,7 @@ func startSDK(t *testing.T, deps sdkDeps) *SDK {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -191,7 +191,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	c := dig.New()
 	registry := view.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(p))
-	viewSDK := NewSDKFrom(fscsdk.NewBaseSDK(c, p), registry)
+	viewSDK := NewFrom(fscsdk.NewBase(c, registry))
 	outer := &networkSDK{SDK: viewSDK, kvs: kvsInst}
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -217,7 +217,7 @@ func TestSDK_StopBeforeStart(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	require.NoError(t, NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry).Stop())
+	require.NoError(t, NewFrom(fscsdk.NewBase(c, registry)).Stop())
 }
 
 func TestDrainGate(t *testing.T) {
@@ -263,7 +263,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}
@@ -307,7 +307,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}

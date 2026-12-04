@@ -60,7 +60,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := newBase(t, dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -76,7 +76,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := newBase(t, dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.True(t, s.FabricEnabled())
 
@@ -91,7 +91,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := newBase(t, dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
@@ -126,7 +126,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	wrapped := &stopRecorder{SDK: fscsdk.NewBaseSDK(dig.New(), cfgProvider), err: errors.New("wrapped failed")}
+	wrapped := &stopRecorder{SDK: newBase(t, dig.New(), cfgProvider), err: errors.New("wrapped failed")}
 	s := NewFrom(wrapped)
 
 	require.ErrorIs(t, s.Stop(), wrapped.err)
@@ -142,7 +142,7 @@ fabric:
     driver: non-existent-driver
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := newBase(t, dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
@@ -684,4 +684,12 @@ fabric:
 		},
 	})
 	require.ErrorContains(t, err, "failed to add handler to channel mychannel")
+}
+
+// newBase returns the base SDK of a node whose registry holds cfg.
+func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) fscsdk.SDK {
+	t.Helper()
+	r := view.NewServiceProvider()
+	require.NoError(t, r.RegisterService(cfg))
+	return fscsdk.NewBase(c, r)
 }
