@@ -225,7 +225,9 @@ func (n *Node) Start(ctx context.Context) (err error) {
 }
 
 // Migrate installs every SDK without starting it, so no server, P2P or delivery
-// starts, and opens every store through the driver.StoreOpener in the registry. With
+// starts: an SDK's Install provides, decorates and then initializes its modules,
+// which builds their services and fills the registry, and no module's Start runs.
+// It then opens every store through the driver.StoreOpener in the registry. With
 // checkOnly it runs no schema step and fails if a store has steps pending;
 // otherwise it runs the pending steps. opts, such as migrate.WithContract and
 // migrate.WithForgetOpeners, apply to every store opened during the call.

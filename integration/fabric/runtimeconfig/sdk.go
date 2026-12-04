@@ -7,30 +7,31 @@ SPDX-License-Identifier: Apache-2.0
 package runtimeconfig
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
+// SDK is the Fabric SDK with Module on top.
 type SDK struct {
-	fscsdk.SDK
+	sdk.SDK
 }
 
 func NewSDK(registry services.Registry) *SDK {
-	return &SDK{SDK: sdk.NewSDK(registry)}
+	return &SDK{SDK: sdk.Wrap(fabricsdk.NewSDK(registry), Module{})}
 }
 
-func (p *SDK) Install() error {
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
+// Module registers the *core.FSNProvider, which the injection view needs to call AddNetwork,
+// instead of the driver.FabricNetworkServiceProvider interface the Fabric module registers.
+type Module struct{}
 
-	return errors.Join(
-		// The injection view needs the concrete *core.FSNProvider (to call AddNetwork), not just
-		// the driver.FabricNetworkServiceProvider interface it's registered as in the Fabric SDK.
-		digutils.Register[*core.FSNProvider](p.Container()),
-	)
+func (Module) Install(*dig.Container, driver.ConfigService) error { return nil }
+
+func (Module) Init(c *dig.Container) error {
+	return viewsdk.Register[*core.FSNProvider](c)
 }

@@ -253,17 +253,19 @@ To add schema steps to a store of your own, see
 ### Reaching stores from `node migrate`
 
 `node migrate` installs every SDK without starting it and calls the
-`driver.StoreOpener` (`platform/view/driver`) that the view SDK registers. That opener calls every entry of
-the dig value group `fsc-store-openers`. The view SDK provides an entry for its
-stores and the Fabric SDK one for the endorse tx, metadata and envelope stores
-and the vault of every channel configured for a network on the generic driver.
-An application SDK whose stores should be migrated by the command provides an
-entry during `Install`:
+`driver.StoreOpener` (`platform/view/driver`) that the view SDK registers. That
+opener calls every entry of the dig value group `fsc-store-openers`. The view
+SDK provides an entry for its stores and the Fabric SDK one for the endorse tx,
+metadata and envelope stores and the vault of every channel configured for a
+network on the generic driver. An application module whose stores should be
+migrated by the command provides an entry in `Install`; a hand-written SDK
+provides it before calling the `Install` of the SDK it embeds, because the view
+module collects the group when it initializes:
 
 ```go
-p.Container().Provide(func() viewsdk.StoreOpenerEntry {
+c.Provide(func() viewsdk.StoreOpenerEntry {
 	return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(ctx context.Context) error {
-		return p.Container().Invoke(func(*OrderStore) {})
+		return c.Invoke(func(*OrderStore) {})
 	})}
 })
 ```
