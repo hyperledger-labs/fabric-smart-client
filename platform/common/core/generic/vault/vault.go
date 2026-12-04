@@ -16,10 +16,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/runner"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -144,7 +145,7 @@ func (db *Vault[V]) UnmapInterceptor(txID driver.TxID) (TxInterceptor, error) {
 }
 
 func (db *Vault[V]) unmapInterceptors(txIDs ...driver.TxID) (map[driver.TxID]TxInterceptor, error) {
-	result, notFound := collections.SubMap(db.interceptors, txIDs...)
+	result, notFound := maps.SubMap(db.interceptors, txIDs...)
 
 	if len(notFound) > 0 {
 		return nil, errors.Errorf("read-write set for txids [%v] could not be found", notFound)
@@ -186,7 +187,7 @@ func (db *Vault[V]) commitTXs(txs []txCommitIndex) []error {
 	interceptors, err := db.unmapInterceptors(txIDs...)
 	db.interceptorsLock.Unlock()
 	if err != nil {
-		return collections.Repeat(errors.Wrapf(err, "failed to unmap interceptor for [%v]", txIDs), len(txs))
+		return slices.Repeat(errors.Wrapf(err, "failed to unmap interceptor for [%v]", txIDs), len(txs))
 	}
 
 	inputs := make([]commitInput, len(txs))
@@ -199,10 +200,10 @@ func (db *Vault[V]) commitTXs(txs []txCommitIndex) []error {
 	// connection) are retried by the committer, within its retry budget.
 	if err := db.commitRWs(ctx, inputs...); err != nil {
 		db.vaultStore.Invalidate(txIDs...)
-		return collections.Repeat(err, len(txs))
+		return slices.Repeat(err, len(txs))
 	}
 	db.metrics.CommitDuration.Observe(time.Since(start).Seconds() / float64(len(txs)))
-	return collections.Repeat[error](nil, len(txs))
+	return slices.Repeat[error](nil, len(txs))
 }
 
 func (db *Vault[V]) commitRWs(ctx context.Context, inputs ...commitInput) error {

@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/cache"
 )
 
 // benchTxIDs returns a fixed pool of transaction IDs, so the benchmark loops

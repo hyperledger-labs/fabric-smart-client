@@ -22,7 +22,6 @@ platform/common/services/grpc/mock -> platform/view/services/metrics
 platform/common/services/tlsconfig -> platform/fabric/core/msp/tlsgen
 platform/common/services/tlsconfig -> platform/view/services/config
 platform/common/services/tlsconfig -> platform/view/services/id
-platform/common/utils/assert -> platform/view/view
 platform/common/utils/dig -> platform/view/services
 platform/common/utils/dig -> platform/view/services/mock
 platform/view/sdk/dig -> node

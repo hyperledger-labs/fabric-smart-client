@@ -11,7 +11,6 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -72,33 +71,33 @@ func NewMetrics(p tracing.Provider, m metrics.Provider, network, channel string)
 		NotifyStatusDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "notify_status",
 			Help:    "Histogram for the duration of notifyStatus",
-			Buckets: utils.ExponentialBucketTimeRange(0, 1*time.Second, 10),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 1*time.Second, 10),
 		}),
 		NotifyFinalityDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "notify_finality",
 			Help:    "Histogram for the duration of notifyFinality",
-			Buckets: utils.ExponentialBucketTimeRange(0, 1*time.Second, 10),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 1*time.Second, 10),
 		}),
 		PostFinalityDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "post_finality",
 			Help:    "Histogram for the duration of postFinality",
-			Buckets: utils.ExponentialBucketTimeRange(0, 1*time.Second, 10),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 1*time.Second, 10),
 		}),
 		HandlerDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:       "handler",
 			Help:       "Histogram for the duration of the committer handler",
 			LabelNames: []string{"status"},
-			Buckets:    utils.ExponentialBucketTimeRange(0, 1*time.Second, 10),
+			Buckets:    metrics.ExponentialBucketTimeRange(0, 1*time.Second, 10),
 		}),
 		BlockCommitDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "block_commit",
 			Help:    "Histogram for the duration of the block commit",
-			Buckets: utils.ExponentialBucketTimeRange(0, 5*time.Second, 15),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 5*time.Second, 15),
 		}),
 		EventQueueDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "event_queue",
 			Help:    "Histogram for the duration of the event queue",
-			Buckets: utils.ExponentialBucketTimeRange(0, 1*time.Second, 10),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 1*time.Second, 10),
 		}),
 		EventQueueLength: m.NewGauge(metrics.GaugeOpts{
 			Name: "event_queue_length",

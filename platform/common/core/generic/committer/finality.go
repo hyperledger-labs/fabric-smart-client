@@ -12,8 +12,8 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -44,7 +44,7 @@ type FinalityManager[V comparable] struct {
 	logger            Logger
 	eventQueue        chan driver.FinalityEvent[V]
 	vault             Vault[V]
-	postStatuses      collections.Set[V]
+	postStatuses      sets.Set[V]
 	tracer            trace.Tracer
 	eventQueueWorkers int
 }
@@ -55,7 +55,7 @@ func NewFinalityManager[V comparable](listenerManager driver.ListenerManager[V],
 		logger:            logger,
 		eventQueue:        make(chan driver.FinalityEvent[V], defaultEventQueueSize),
 		vault:             vault,
-		postStatuses:      collections.NewSet(statuses...),
+		postStatuses:      sets.New(statuses...),
 		tracer:            tracerProvider.Tracer("finality_manager", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
 		eventQueueWorkers: eventQueueWorkers,
 	}

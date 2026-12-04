@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
 )
@@ -87,7 +87,7 @@ func verifyResult(b *testing.B, vault *Vault[ValidationCode]) {
 	b.Helper()
 	stateItr, err := vault.vaultStore.GetAllStates(b.Context(), namespace)
 	require.NoError(b, err)
-	states, err := collections.ReadAll(stateItr)
+	states, err := iterators.ReadAllValues(stateItr)
 	require.NoError(b, err)
 	require.Len(b, states, b.N*rwSetSize, "all states are stored")
 }

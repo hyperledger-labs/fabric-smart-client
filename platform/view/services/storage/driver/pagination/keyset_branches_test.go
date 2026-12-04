@@ -12,9 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -142,7 +141,7 @@ func TestNewPageWithNonKeysetPagination(t *testing.T) {
 
 			items := []*record{{Id: "a"}, {Id: "b"}}
 
-			page, err := NewPage(collections.NewSliceIterator(items), p)
+			page, err := NewPage(iterators.Slice(items), p)
 
 			require.NoError(t, err)
 			require.NotNil(t, page)

@@ -12,9 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/common"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -79,7 +78,7 @@ func recreateStateTable(t *testing.T, store *VaultStore, primaryKey string) {
 
 func rangeKeys(t *testing.T, it iterators.Iterator[*driver.VaultRead]) []driver.PKey {
 	t.Helper()
-	reads, err := collections.ReadAll(it)
+	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	keys := make([]driver.PKey, len(reads))
 	for i, r := range reads {

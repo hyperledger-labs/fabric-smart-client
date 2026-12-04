@@ -17,9 +17,10 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -110,7 +111,7 @@ func (*marshaller) Append(destination *ReadWriteSet, raw []byte, nss ...string) 
 		return errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")
 	}
 
-	namespaces := collections.NewSet(nss...)
+	namespaces := sets.New(nss...)
 
 	// readset
 	for ns, reads := range source.Reads {
@@ -445,7 +446,7 @@ func TestCommitTX_StoreFailureLeavesNoWrites(t *testing.T) {
 
 	itr, err := ddb.GetAllStates(ctx, ns)
 	require.NoError(t, err)
-	states, err := collections.ReadAll(itr)
+	states, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Empty(t, states, "a failed commit leaves no writes")
 

@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/pagination"
 )
 
@@ -144,7 +144,7 @@ func readPage(t *testing.T, store driver.VaultStore, pag driver.Pagination) ([]s
 	t.Helper()
 	p, err := store.GetAllTxStatuses(context.Background(), pag)
 	require.NoError(t, err)
-	statuses, err := collections.ReadAll(p.Items)
+	statuses, err := iterators.ReadAllValues(p.Items)
 	require.NoError(t, err)
 	txIDs := make([]string, len(statuses))
 	for i, s := range statuses {
@@ -359,7 +359,7 @@ func testVaultStore(t *testing.T, store driver.VaultStore) {
 
 	itr, err := store.GetTxStatuses(context.Background(), "txid3", "txid10")
 	require.NoError(t, err)
-	txStatuses, err := collections.ReadAll(itr)
+	txStatuses, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 
 	// Build lookup
@@ -380,13 +380,13 @@ func testVaultStore(t *testing.T, store driver.VaultStore) {
 
 	itr, err = store.GetTxStatuses(context.Background(), "boh")
 	require.NoError(t, err)
-	txStatuses, err = collections.ReadAll(itr)
+	txStatuses, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Empty(t, txStatuses)
 
 	itr, err = store.GetTxStatuses(context.Background(), "txid1025", "txid999", "txid21")
 	require.NoError(t, err)
-	txStatuses, err = collections.ReadAll(itr)
+	txStatuses, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	txids = make([]driver.TxID, len(txStatuses))
 	for i, txStatus := range txStatuses {

@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 )
 
@@ -64,7 +64,7 @@ func TestPostgresKVSReordersPrimaryKey(t *testing.T) {
 	require.Equal(t, []byte("b1"), got)
 	it, err := store.GetStateRangeScanIterator(ctx, "ns-a", "k1", "k3")
 	require.NoError(t, err)
-	reads, err := collections.ReadAll(it)
+	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	require.Equal(t, []string{"k1", "k2"}, []string{reads[0].Key, reads[1].Key})
 }

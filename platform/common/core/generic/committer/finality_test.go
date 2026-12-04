@@ -16,9 +16,9 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 )
 
 type MockVault struct {
@@ -97,7 +97,7 @@ func TestFinalityManager_RunStatusListener(t *testing.T) {
 	vault := &MockVault{}
 	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
 	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
-	manager.postStatuses = collections.NewSet(1)
+	manager.postStatuses = sets.New(1)
 
 	// no listeners
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)

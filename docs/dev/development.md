@@ -215,7 +215,7 @@ To keep the feedback loop fast while working on a single package, scope the
 root-module run with `TEST_PKGS`:
 
 ```bash
-TEST_PKGS=./platform/common/utils/... make unit-tests-root
+TEST_PKGS=./pkg/utils/... make unit-tests-root
 TEST_PKGS=./platform/common/utils/dig go test -race -cover ./platform/common/utils/dig
 ```
 

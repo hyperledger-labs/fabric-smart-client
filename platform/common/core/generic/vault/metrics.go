@@ -9,7 +9,6 @@ package vault
 import (
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -23,12 +22,12 @@ func NewMetrics(m metrics.Provider) *Metrics {
 		CommitDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "commit",
 			Help:    "Histogram for the duration of commit",
-			Buckets: utils.ExponentialBucketTimeRange(0, 5*time.Second, 15),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 5*time.Second, 15),
 		}),
 		BatchedCommitDuration: m.NewHistogram(metrics.HistogramOpts{
 			Name:    "batched_commit",
 			Help:    "Histogram for the duration of commit with the batching overhead",
-			Buckets: utils.ExponentialBucketTimeRange(0, 5*time.Second, 15),
+			Buckets: metrics.ExponentialBucketTimeRange(0, 5*time.Second, 15),
 		}),
 	}
 }

@@ -24,7 +24,7 @@ Scope every run to what you changed:
 make unit-tests                                             # all unit tests except root-module Postgres tests
 make unit-tests-root                                        # only the root module
 go test -run TestMyTest ./platform/view/...                  # one test
-TEST_PKGS=./platform/common/utils/... make unit-tests-root   # one package tree
+TEST_PKGS=./pkg/utils/... make unit-tests-root              # one package tree
 ```
 
 > [!TIP]
@@ -140,9 +140,8 @@ all. Check the callers, not just the signature.
 Do not rely on generic names either way —
 `platform/fabric/services/state/helpers.go` is production code despite the name.
 
-When a file mixes production code with a single test helper —
-`platform/common/utils/assert/retry.go` (`EventuallyWithRetry`) — it stays in
-the report, because excluding it would drop shipped code too. Prefer splitting
+When a file mixes production code with a single test helper, it stays in the
+report, because excluding it would drop shipped code too. Prefer splitting
 such a helper out into a `*_test_utils.go` file, as `pkg/logging` does with
 `logging_test_utils.go`.
 

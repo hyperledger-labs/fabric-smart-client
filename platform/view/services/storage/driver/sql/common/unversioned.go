@@ -13,10 +13,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -107,7 +107,7 @@ func (db *KeyValueStore) GetState(ctx context.Context, namespace cdriver.Namespa
 
 func (db *KeyValueStore) GetStateSetIterator(ctx context.Context, ns cdriver.Namespace, keys ...cdriver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
 	if len(keys) == 0 {
-		return collections.NewEmptyIterator[*driver.UnversionedRead](), nil
+		return iterators.Empty[*driver.UnversionedRead](), nil
 	}
 	query, params := sqlbuild.New().
 		WriteString("SELECT pkey, val FROM " + db.table).
@@ -149,7 +149,7 @@ func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransactio
 	}
 
 	if len(namespace) == 0 {
-		return collections.RepeatValue(keys, errors.New("ns or key is empty"))
+		return maps.RepeatValue(keys, errors.New("ns or key is empty"))
 	}
 	query, params := sqlbuild.New().
 		WriteString("DELETE FROM " + db.table).
@@ -205,10 +205,10 @@ func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, 
 
 	errs := make(map[cdriver.PKey]error)
 	if len(deleted) > 0 {
-		collections.CopyMap(errs, db.DeleteStatesWithTx(ctx, tx, ns, deleted...))
+		maps.Copy(errs, db.DeleteStatesWithTx(ctx, tx, ns, deleted...))
 	}
 	if len(upserted) > 0 {
-		collections.CopyMap(errs, db.upsertStatesWithTx(ctx, tx, ns, upserted))
+		maps.Copy(errs, db.upsertStatesWithTx(ctx, tx, ns, upserted))
 	}
 	return errs
 }
@@ -228,7 +228,7 @@ func (db *KeyValueStore) upsertStatesWithTx(ctx context.Context, tx dbTransactio
 	ctx, cancel := db.timeout.Context(ctx)
 	defer cancel()
 	if _, execErr := tx.ExecContext(ctx, query, params...); execErr != nil {
-		return collections.RepeatValue(collections.Keys(vals), errors.Wrap(db.errorWrapper.WrapError(execErr), "could not upsert"))
+		return maps.RepeatValue(maps.Keys(vals), errors.Wrap(db.errorWrapper.WrapError(execErr), "could not upsert"))
 	}
 	return nil
 }

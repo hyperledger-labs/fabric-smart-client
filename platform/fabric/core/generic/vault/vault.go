@@ -13,11 +13,11 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset/kvrwset"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/ledger/kvledger/rwsetutil"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
@@ -76,7 +76,7 @@ func (p *populator) Populate(rwsetBytes []byte, namespaces ...driver.Namespace) 
 	}
 
 	rws := vault.EmptyRWSet()
-	namespaceSet := collections.NewSet(namespaces...)
+	namespaceSet := sets.New(namespaces...)
 	for _, nsrws := range rwsIn.NsRwSets {
 		ns := nsrws.NameSpace
 
@@ -167,7 +167,7 @@ func (m *marshaller) Append(destination *vault.ReadWriteSet, raw []byte, nss ...
 		return errors.Wrap(err, "provided invalid read-write set bytes, TxRwSetFromProtoMsg failed")
 	}
 
-	namespaces := collections.NewSet(nss...)
+	namespaces := sets.New(nss...)
 	for _, nsrws := range source.NsRwSets {
 		ns := nsrws.NameSpace
 		if len(nss) != 0 && !namespaces.Contains(ns) {

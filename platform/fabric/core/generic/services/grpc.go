@@ -13,8 +13,8 @@ import (
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	googlegrpc "google.golang.org/grpc"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/discovery"
 )
 

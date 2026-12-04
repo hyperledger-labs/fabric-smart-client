@@ -17,10 +17,10 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/collections"
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 )
 
@@ -232,7 +232,7 @@ func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProv
 
 	itr, err := qe.GetStateRange(context.Background(), ns, "", "")
 	require.NoError(t, err)
-	res, err := collections.ReadAll(itr)
+	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 4)
 	require.Equal(t, []driver.VaultRead{
@@ -244,7 +244,7 @@ func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProv
 
 	itr, err = ddb.GetStateRange(context.Background(), ns, "k1", "k3")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 3)
 	require.Equal(t, []driver.VaultRead{
@@ -255,7 +255,7 @@ func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProv
 
 	itr, err = ddb.GetStates(context.Background(), ns, "k1", "k2", "k111")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	require.Len(t, res, 3)
 	require.ElementsMatch(t, []driver.VaultRead{
@@ -266,7 +266,7 @@ func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProv
 
 	itr, err = ddb.GetStates(context.Background(), ns, "k1", "k5")
 	require.NoError(t, err)
-	res, err = collections.ReadAll(itr)
+	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	expected := vp.RemoveNils([]driver.VaultRead{
 		{Key: "k1", Raw: []byte("k1_value"), Version: versionBlockTxNumToBytes(35, 3)},
@@ -473,7 +473,7 @@ func TTestKeyEncoding(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsProvide
 	require.NoError(t, err)
 	it, err := ddb.GetStateRange(ctx, ns, start, end)
 	require.NoError(t, err)
-	reads, err := collections.ReadAll(it)
+	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
 	got := make([]driver.PKey, len(reads))
 	for i, r := range reads {
@@ -1181,13 +1181,13 @@ func compare(t *testing.T, ns string, db1, db2 fdbdriver.VaultStore) {
 	// we expect the underlying databases to be identical
 	itr, err := db1.GetAllStates(context.Background(), ns)
 	require.NoError(t, err)
-	res1, err := collections.ReadAll(itr)
+	res1, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	slices.SortFunc(res1, byKey) //nolint:govet
 
 	itr, err = db2.GetAllStates(context.Background(), ns)
 	require.NoError(t, err)
-	res2, err := collections.ReadAll(itr)
+	res2, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 	slices.SortFunc(res2, byKey) //nolint:govet
 

@@ -7,8 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package driver
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/deferred"
 )
 
 // ErrNotImplemented signals that a function is not implemented
@@ -54,8 +54,7 @@ var ErrTransactionInvalid = errors.New("transaction invalid")
 // ErrConfigRejected instead, so that a caller acting on this one is never told
 // to retry something that retrying cannot fix.
 //
-// This is deferred.ErrNotLoaded, named here for the Fabric contract that
-// documents it. The two are the same value, so errors.Is matches either.
+// FSC's internal configuration holder returns this same value.
 var ErrNotInitialized = deferred.ErrNotLoaded
 
 // ErrConfigRejected signals that a service cannot answer because the only
@@ -71,6 +70,5 @@ var ErrNotInitialized = deferred.ErrNotLoaded
 // The error returned by the update that was refused is wrapped, so the reason
 // travels with the sentinel.
 //
-// This is deferred.ErrRejected, named here for the Fabric contract that
-// documents it. The two are the same value, so errors.Is matches either.
+// FSC's internal configuration holder returns this same value.
 var ErrConfigRejected = deferred.ErrRejected
