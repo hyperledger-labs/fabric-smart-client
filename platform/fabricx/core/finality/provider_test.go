@@ -8,7 +8,6 @@ package finality
 
 import (
 	"context"
-	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -23,10 +22,9 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality/mock"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
-
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_provider.go --fake-name ServicesProvider github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Provider
 
 const (
 	managerTimeout = 2 * time.Second
@@ -422,7 +420,7 @@ func TestProvider_NewManager(t *testing.T) {
 
 		// Launch multiple concurrent requests for same manager
 		const numGoroutines = 10
-		managers := make([]ListenerManager, numGoroutines)
+		managers := make([]finalityapi.ListenerManager, numGoroutines)
 		var wg sync.WaitGroup
 
 		for i := range numGoroutines {
@@ -528,87 +526,6 @@ func TestProvider_NewManager(t *testing.T) {
 		_, exists := provider.managers["network1:channel1"]
 		provider.managersMu.Unlock()
 		require.False(t, exists, "failed manager must not be stored")
-	})
-}
-
-func TestGetListenerManager(t *testing.T) {
-	t.Parallel()
-	t.Run("Returns_Manager_From_Service_Provider", func(t *testing.T) {
-		t.Parallel()
-
-		mockSP := &mock.ServicesProvider{}
-
-		mockGRPC := &mockGRPCClientProvider{}
-		provider := NewListenerManagerProvider(mockGRPC, nil, nil)
-		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
-			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
-				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
-					<-ctx.Done()
-					return nil, ctx.Err()
-				}
-			}), nil
-		}
-
-		ctx := t.Context()
-		provider.Initialize(ctx)
-
-		mockSP.GetServiceStub = func(_ any) (any, error) {
-			return provider, nil
-		}
-
-		manager, err := GetListenerManager(mockSP, "network1", "channel1")
-
-		require.NoError(t, err, "GetListenerManager should succeed")
-		require.NotNil(t, manager, "Manager should not be nil")
-
-		// Verify GetService was called with correct type
-		require.Equal(t, 1, mockSP.GetServiceCallCount())
-		serviceType := mockSP.GetServiceArgsForCall(0)
-		require.Equal(t, reflect.TypeFor[*ListenerManagerProvider](), serviceType)
-	})
-
-	t.Run("Returns_Error_When_Service_Not_Found", func(t *testing.T) {
-		t.Parallel()
-
-		mockSP := &mock.ServicesProvider{}
-		expectedErr := errors.New("service not found")
-
-		mockSP.GetServiceStub = func(_ any) (any, error) {
-			return nil, expectedErr
-		}
-
-		manager, err := GetListenerManager(mockSP, "network1", "channel1")
-
-		require.Error(t, err, "Should return error when service not found")
-		require.Nil(t, manager, "Manager should be nil on error")
-		require.Contains(t, err.Error(), "could not find provider")
-	})
-
-	t.Run("Returns_Error_When_NewManager_Fails", func(t *testing.T) {
-		t.Parallel()
-
-		mockSP := &mock.ServicesProvider{}
-
-		mockGRPC := &mockGRPCClientProvider{}
-		provider := NewListenerManagerProvider(mockGRPC, nil, nil)
-		expectedErr := errors.New("creation failed")
-
-		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
-			return nil, expectedErr
-		}
-
-		ctx := t.Context()
-		provider.Initialize(ctx)
-
-		mockSP.GetServiceStub = func(_ any) (any, error) {
-			return provider, nil
-		}
-
-		manager, err := GetListenerManager(mockSP, "network1", "channel1")
-
-		require.Error(t, err, "Should return error from NewManager")
-		require.Nil(t, manager)
-		require.Equal(t, expectedErr, err)
 	})
 }
 

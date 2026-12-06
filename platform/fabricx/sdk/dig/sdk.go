@@ -15,9 +15,10 @@ import (
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
@@ -77,7 +78,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		)),
 		c.Provide(ledger.NewProvider),
 		c.Provide(finality.NewListenerManagerProvider),
-		c.Provide(digutils.Identity[*finality.Provider](), dig.As(new(finality.ListenerManagerProvider))),
+		c.Provide(digutils.Identity[*finality.Provider](), dig.As(new(finalityapi.ListenerManagerProvider))),
 		c.Provide(queryservice.NewProvider, dig.As(new(queryservice.Provider))),
 		// On FabricX the committer QueryService serves authoritative reads, so state
 		// inputs are certified by trusting the vault's committed read rather than by
@@ -95,7 +96,7 @@ func (m *Module) Init(c *dig.Container) error {
 	}
 	// Backward compatibility with SP
 	return errors.Join(
-		digutils.Register[finality.ListenerManagerProvider](c),
+		digutils.Register[finalityapi.ListenerManagerProvider](c),
 		digutils.Register[queryservice.Provider](c),
 		digutils.Register[*ledger.Provider](c),
 		digutils.Register[state.Certifier](c),

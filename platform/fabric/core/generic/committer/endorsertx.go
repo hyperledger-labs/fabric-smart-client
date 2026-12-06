@@ -17,8 +17,6 @@ import (
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-type ValidationFlags []uint8
-
 func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*FinalityEvent, error) {
 	logger.DebugfContext(ctx, "[%s] EndorserClient transaction received: %s", c.ChannelConfig.ID(), tx.TxID)
 	fabricValidationCode, event, err := MapFinalityEvent(ctx, block, tx.TxNum, tx.TxID)
@@ -41,7 +39,7 @@ func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common
 			return nil, errors.Wrapf(err, "failed committing transaction [%s]", event.TxID)
 		}
 		// in this case, we will discard the transaction
-		event.ValidationCode = convertValidationCode(int32(pb.TxValidationCode_INVALID_OTHER_REASON))
+		event.ValidationCode = driver.Invalid
 		event.ValidationMessage = err.Error()
 	}
 
@@ -57,13 +55,13 @@ func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum dr
 		return 0, nil, errors.New("block metadata lacks transaction filter")
 	}
 
-	validationFlags := ValidationFlags(block.Metadata[common.BlockMetadataIndex_TRANSACTIONS_FILTER])
+	validationFlags := driver.ValidationFlags(block.Metadata[common.BlockMetadataIndex_TRANSACTIONS_FILTER])
 	if txNum >= uint64(len(validationFlags)) {
 		return 0, nil, errors.Errorf("transaction number [%d] out of range for validation flags of length [%d]", txNum, len(validationFlags))
 	}
 
 	fabricValidationCode := validationFlags[txNum]
-	validationCode, validationMessage := MapValidationCode(int32(fabricValidationCode))
+	validationCode, validationMessage := driver.MapValidationCode(int32(fabricValidationCode))
 	event := &FinalityEvent{
 		Ctx:               ctx,
 		TxID:              txID,
@@ -71,10 +69,6 @@ func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum dr
 		ValidationMessage: validationMessage,
 	}
 	return fabricValidationCode, event, nil
-}
-
-func MapValidationCode(code int32) (int, string) {
-	return convertValidationCode(code), pb.TxValidationCode_name[code]
 }
 
 // GetChaincodeEvents reads the chaincode events and notifies the listeners registered to the specific chaincode.
@@ -180,13 +174,4 @@ func (c *Committer) DiscardEndorserTransaction(ctx context.Context, txID string,
 		c.logger.Errorf("failed discarding tx [%s] in state db: %s", txID, err)
 	}
 	return nil
-}
-
-func convertValidationCode(vc int32) driver.ValidationCode {
-	switch pb.TxValidationCode(vc) {
-	case pb.TxValidationCode_VALID:
-		return driver.Valid
-	default:
-		return driver.Invalid
-	}
 }

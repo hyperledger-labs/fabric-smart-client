@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package events
+package delivery
 
 import (
 	"context"
@@ -50,7 +50,7 @@ func TestListenerManager_StopsOnContextCancel(t *testing.T) { //nolint:parallelt
 
 	ctx, cancel := context.WithCancel(context.Background())
 	del := &blockingDelivery{started: make(chan struct{})}
-	cfg := DeliveryListenerManagerConfig{ListenerTimeout: time.Hour}
+	cfg := ListenerManagerConfig{ListenerTimeout: time.Hour}
 
 	_, err := NewListenerManager[testEvent](ctx, logging.MustGetLogger(), cfg, del, nopQuery{}, &noop.Tracer{}, testMapper{})
 	require.NoError(t, err)

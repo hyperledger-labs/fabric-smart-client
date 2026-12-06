@@ -96,21 +96,6 @@ func TestMapFinalityEvent(t *testing.T) {
 	})
 }
 
-func TestMapValidationCodeAndConvertValidationCode(t *testing.T) {
-	t.Parallel()
-
-	validCode, validMsg := MapValidationCode(int32(peer.TxValidationCode_VALID))
-	require.Equal(t, fdriver.Valid, validCode)
-	require.Equal(t, peer.TxValidationCode_name[int32(peer.TxValidationCode_VALID)], validMsg)
-
-	invalidCode, invalidMsg := MapValidationCode(int32(peer.TxValidationCode_INVALID_OTHER_REASON))
-	require.Equal(t, fdriver.Invalid, invalidCode)
-	require.Equal(t, peer.TxValidationCode_name[int32(peer.TxValidationCode_INVALID_OTHER_REASON)], invalidMsg)
-
-	require.Equal(t, fdriver.Valid, convertValidationCode(int32(peer.TxValidationCode_VALID)))
-	require.Equal(t, fdriver.Invalid, convertValidationCode(int32(peer.TxValidationCode_INVALID_ENDORSER_TRANSACTION)))
-}
-
 func TestGetChaincodeEventsReturnsReadError(t *testing.T) {
 	t.Parallel()
 

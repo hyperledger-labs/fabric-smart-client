@@ -18,9 +18,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/finality/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/delivery"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -70,7 +70,7 @@ func TestDeliveryFLM(t *testing.T) {
 	t.Run("txInfo_ID", func(t *testing.T) {
 		t.Parallel()
 		info := txInfo{txID: "tx1"}
-		require.Equal(t, events.EventID("tx1"), info.ID())
+		require.Equal(t, delivery.EventID("tx1"), info.ID())
 	})
 }
 
@@ -78,12 +78,12 @@ type mockListenerManager struct {
 	mock.Mock
 }
 
-func (m *mockListenerManager) AddEventListener(txID string, e events.ListenerEntry[txInfo]) error {
+func (m *mockListenerManager) AddEventListener(txID string, e delivery.ListenerEntry[txInfo]) error {
 	args := m.Called(txID, e)
 	return args.Error(0)
 }
 
-func (m *mockListenerManager) RemoveEventListener(txID string, e events.ListenerEntry[txInfo]) error {
+func (m *mockListenerManager) RemoveEventListener(txID string, e delivery.ListenerEntry[txInfo]) error {
 	args := m.Called(txID, e)
 	return args.Error(0)
 }
@@ -102,7 +102,7 @@ func TestNewDeliveryFLM(t *testing.T) {
 	ptr := reflect.NewAt(f.Type(), f.Addr().UnsafePointer()).Elem()
 	ptr.Set(reflect.ValueOf(mockChannelDriver))
 
-	config := events.DeliveryListenerManagerConfig{}
+	config := delivery.ListenerManagerConfig{}
 	flm, err := NewDeliveryFLM(context.Background(), logger, config, "test-network", fCh)
 	if err == nil {
 		require.NotNil(t, flm)

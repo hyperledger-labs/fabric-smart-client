@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
@@ -32,6 +33,21 @@ var ValidationCodeProvider = driver.NewValidationCodeProvider(map[ValidationCode
 	Busy:    driver.Busy,
 	Unknown: driver.Unknown,
 })
+
+// ValidationFlags is the per-transaction validation code vector carried in a block's
+// TRANSACTIONS_FILTER metadata entry, one Fabric TxValidationCode per transaction in
+// block.Data.Data.
+type ValidationFlags []uint8
+
+// MapValidationCode maps a Fabric TxValidationCode to a [ValidationCode], [Valid] for VALID
+// and [Invalid] for any other code, and returns the code's Fabric name, or "" for a code
+// Fabric does not define.
+func MapValidationCode(code int32) (ValidationCode, string) {
+	if pb.TxValidationCode(code) == pb.TxValidationCode_VALID {
+		return Valid, pb.TxValidationCode_name[code]
+	}
+	return Invalid, pb.TxValidationCode_name[code]
+}
 
 // StatusName returns a human-readable name for code.
 func StatusName(code ValidationCode) string {

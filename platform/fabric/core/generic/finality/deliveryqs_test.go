@@ -19,9 +19,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/finality/fake"
 	fabricdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -54,7 +54,7 @@ func TestDeliveryScanQueryByID(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		evicted := map[driver.TxID][]events.ListenerEntry[txInfo]{
+		evicted := map[driver.TxID][]delivery.ListenerEntry[txInfo]{
 			"tx1": nil,
 		}
 
@@ -93,7 +93,7 @@ func TestDeliveryScanQueryByID(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		evicted := map[driver.TxID][]events.ListenerEntry[txInfo]{
+		evicted := map[driver.TxID][]delivery.ListenerEntry[txInfo]{
 			"tx1": nil,
 		}
 
@@ -128,7 +128,7 @@ func TestDeliveryScanQueryByID(t *testing.T) {
 		q, _, mockD, _ := setup()
 		ctx := context.Background()
 
-		evicted := map[driver.TxID][]events.ListenerEntry[txInfo]{
+		evicted := map[driver.TxID][]delivery.ListenerEntry[txInfo]{
 			"tx1": nil,
 		}
 
@@ -150,7 +150,7 @@ func TestDeliveryScanQueryByID(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
-		evicted := map[driver.TxID][]events.ListenerEntry[txInfo]{
+		evicted := map[driver.TxID][]delivery.ListenerEntry[txInfo]{
 			"tx1": nil,
 			"tx2": nil,
 		}

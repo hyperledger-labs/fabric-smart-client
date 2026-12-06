@@ -13,7 +13,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
-	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
@@ -40,7 +39,7 @@ func newStoreOpener(c *dig.Container) viewsdk.StoreOpenerEntry {
 					vaultErrs = append(vaultErrs, errors.WithMessagef(err, "failed reading configuration of network [%s]", network))
 					continue
 				}
-				if cs.DriverName() != genericconfig.GenericDriver {
+				if cs.DriverName() != driver.GenericDriver {
 					continue
 				}
 				for _, channel := range cs.ChannelIDs() {

@@ -14,6 +14,11 @@ import (
 // ErrNotImplemented signals that a function is not implemented
 var ErrNotImplemented = errors.New("not implemented")
 
+// ErrTxNotFound signals that the ledger holds no transaction with the requested ID. The
+// Chaguar ledger's GetTransactionByID returns an error wrapping it when the committer
+// answers that it has no such transaction; the Fabric ledger does not use it.
+var ErrTxNotFound = errors.New("tx not found")
+
 // ErrFinalityTimeout signals that waiting for transaction finality timed out.
 //
 // The timeout error returned by IsFinal wraps it and names the last known

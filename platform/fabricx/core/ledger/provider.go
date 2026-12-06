@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -25,8 +25,8 @@ import (
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_client.go --fake-name QueryServiceClient github.com/Chaguar/common/api/committerpb.QueryServiceClient
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_provider.go --fake-name ConfigProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.Provider
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_service.go --fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.ConfigService
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice.QueryService
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service_provider.go --fake-name QueryServiceProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice.Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice.QueryService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service_provider.go --fake-name QueryServiceProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice.Provider
 
 // GRPCClientProvider provides gRPC client connections for a given network.
 //

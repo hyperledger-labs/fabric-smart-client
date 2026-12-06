@@ -24,14 +24,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
 
 // To re-generate the mock/ run "go generate" directive
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/query_service_client.go github.com/Chaguar/common/api/committerpb.QueryServiceClient
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service_client.go github.com/Chaguar/common/api/committerpb.QueryServiceClient
 
 func setupTest(tb testing.TB) (*queryservice.RemoteQueryService, *mock.FakeQueryServiceClient) {
 	tb.Helper()

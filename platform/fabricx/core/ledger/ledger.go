@@ -17,10 +17,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/fabricutils"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
 // ledger implements the driver.Ledger interface for FabricX.
@@ -91,19 +90,19 @@ func (c *ledger) GetLedgerInfo(ctx context.Context) (*driver.LedgerInfo, error) 
 
 // GetTransactionByID returns the processed transaction for the given transaction ID.
 //
-// It returns finality.TxNotFound only when the committer answers codes.NotFound. Any
+// It returns driver.ErrTxNotFound only when the committer answers codes.NotFound. Any
 // other failure, such as an unavailable committer or a timeout, is returned wrapped, so
 // status.Code recovers its gRPC code.
 //
 // The committer indexes blocks into its block store independently of the finality it
-// reports, so this can still answer finality.TxNotFound for a transaction that is
+// reports, so this can still answer driver.ErrTxNotFound for a transaction that is
 // already final; a caller that queries right after finality has to retry.
 func (c *ledger) GetTransactionByID(ctx context.Context, txID string) (driver.ProcessedTransaction, error) {
 	env, err := call(c, func(client committerpb.SidecarServiceClient) (*cb.Envelope, error) {
 		return client.GetTxByID(ctx, &committerpb.TxID{TxId: txID})
 	})
 	if status.Code(err) == codes.NotFound {
-		return nil, errors.Wrapf(finality.TxNotFound, "failed to get tx for txID [%s]: %s", txID, err)
+		return nil, errors.Wrapf(driver.ErrTxNotFound, "failed to get tx for txID [%s]: %s", txID, err)
 	}
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get tx for txID [%s]", txID)

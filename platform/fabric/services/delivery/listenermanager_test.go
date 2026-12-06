@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package events
+package delivery
 
 import (
 	"context"
@@ -186,7 +186,7 @@ func TestNewListenerManagerStartsDeliveryAndRegistersListenersCache(t *testing.T
 	manager, err := NewListenerManager[testEvent](
 		context.Background(),
 		testLogger(t),
-		DeliveryListenerManagerConfig{
+		ListenerManagerConfig{
 			ListenerTimeout: testListenerTimeout,
 		},
 		delivery,

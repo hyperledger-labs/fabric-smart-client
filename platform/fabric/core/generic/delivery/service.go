@@ -21,11 +21,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-// ValidationFlags is the per-transaction validation code vector carried in a
-// block's TRANSACTIONS_FILTER metadata entry, one entry per transaction in
-// block.Data.Data.
-type ValidationFlags []uint8
-
 // validationCodeAt safely returns the validation code for the transaction at
 // index i in block. block.Data.Data and the TRANSACTIONS_FILTER metadata
 // entry are populated independently by whoever produced the block, so a
@@ -36,7 +31,7 @@ func validationCodeAt(block *common.Block, i int) (uint8, error) {
 	if block.Metadata == nil || len(block.Metadata.Metadata) <= int(common.BlockMetadataIndex_TRANSACTIONS_FILTER) {
 		return 0, errors.Errorf("block [%d] metadata lacks transaction filter", block.GetHeader().GetNumber())
 	}
-	flags := ValidationFlags(block.Metadata.Metadata[common.BlockMetadataIndex_TRANSACTIONS_FILTER])
+	flags := driver.ValidationFlags(block.Metadata.Metadata[common.BlockMetadataIndex_TRANSACTIONS_FILTER])
 	if i < 0 || i >= len(flags) {
 		return 0, errors.Errorf("transaction index [%d] out of range for validation flags of length [%d] in block [%d]", i, len(flags), block.GetHeader().GetNumber())
 	}

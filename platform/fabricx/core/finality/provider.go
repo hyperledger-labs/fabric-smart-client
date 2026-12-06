@@ -8,7 +8,6 @@ package finality
 
 import (
 	"context"
-	"reflect"
 	"sync"
 
 	"github.com/Chaguar/common/api/committerpb"
@@ -16,8 +15,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
@@ -27,20 +26,6 @@ type GRPCClientProvider interface {
 	// NotificationServiceClient returns a gRPC client connection for the specified network,
 	// avoiding the endpoint whose target is skip if another one is configured.
 	NotificationServiceClient(network, skip string) (*grpc.ClientConn, error)
-}
-
-// ListenerManager defines the interface for managing finality listeners for transactions.
-// It allows for dynamic registration and de-registration of callbacks (listeners)
-// that are triggered when a specific transaction is finalized.
-type ListenerManager interface {
-	AddFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error
-	RemoveFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error
-}
-
-// ListenerManagerProvider defines the interface for creating new ListenerManager instances
-// for specific network and channel combinations.
-type ListenerManagerProvider interface {
-	NewManager(network, channel string) (ListenerManager, error)
 }
 
 // ServiceConfigProvider provides gRPC configuration for a given network.
@@ -58,7 +43,7 @@ func NewListenerManagerProvider(grpcClientProvider GRPCClientProvider, configPro
 		grpcClientProvider:     grpcClientProvider,
 		configProvider:         configProvider,
 		connState:              connState,
-		managers:               make(map[string]ListenerManager),
+		managers:               make(map[string]finalityapi.ListenerManager),
 		newNotificationManager: newNotificationManagerWithGRPC,
 		baseCtx:                deferred.NewHolder[context.Context]("finality listener manager provider base context"),
 	}
@@ -76,7 +61,7 @@ type Provider struct {
 	configProvider         ServiceConfigProvider
 	grpcClientProvider     GRPCClientProvider
 	connState              *connstate.Metrics
-	managers               map[string]ListenerManager // map: "network:channel" -> ListenerManager instance
+	managers               map[string]finalityapi.ListenerManager // map: "network:channel" -> ListenerManager instance
 	managersMu             sync.Mutex
 
 	// baseCtx holds the root context for all ListenerManager goroutines,
@@ -134,7 +119,7 @@ func (p *Provider) Initialize(ctx context.Context) {
 // (singleton per network/channel).
 // A new manager is served in the background until the base context ends, reconnecting
 // its notification stream whenever it fails; see notificationListenerManager.run.
-func (p *Provider) NewManager(network, channel string) (ListenerManager, error) {
+func (p *Provider) NewManager(network, channel string) (finalityapi.ListenerManager, error) {
 	// Resolved once here and passed to the listening goroutine below, so that
 	// the manager registered in this call and the context its goroutine runs on
 	// come from the same read.
@@ -231,26 +216,4 @@ func newNotificationManagerWithGRPC(network string, grpcClientProvider GRPCClien
 	}
 
 	return nlm, nil
-}
-
-// GetListenerManager fetches the ListenerManager for the specified network and channel
-// from the view service provider. It relies on the service provider to locate
-// the registered ListenerManagerProvider and then delegates the creation/retrieval.
-//
-// This is the bare notification-stream manager: it can only report on a transaction the
-// committer has not reported on yet, and answers Unknown for one it has (see
-// [ResolvingListenerManager]). Applications should register through the channel's
-// committer instead -- ch.Committer().AddFinalityListener -- which is the same manager
-// wrapped so that an already-final transaction is resolved from the query service. Use
-// this function when you specifically want the unwrapped manager.
-func GetListenerManager(sp driver.Provider, network, channel string) (ListenerManager, error) {
-	lmp, err := sp.GetService(reflect.TypeFor[*ListenerManagerProvider]())
-	if err != nil {
-		return nil, errors.Wrap(err, "could not find provider")
-	}
-	provider, ok := lmp.(ListenerManagerProvider)
-	if !ok {
-		return nil, errors.Errorf("unexpected provider type [%T]", lmp)
-	}
-	return provider.NewManager(network, channel)
 }

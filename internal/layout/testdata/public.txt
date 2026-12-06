@@ -31,7 +31,6 @@ platform/fabric/core/generic/driver
 platform/fabric/core/generic/driver/config
 platform/fabric/core/generic/driver/identity
 platform/fabric/core/generic/endpoint
-platform/fabric/core/generic/events
 platform/fabric/core/generic/fabricutils
 platform/fabric/core/generic/finality
 platform/fabric/core/generic/id
@@ -69,6 +68,7 @@ platform/fabric/services/db/driver/sql
 platform/fabric/services/db/driver/sql/common
 platform/fabric/services/db/driver/sql/postgres
 platform/fabric/services/db/driver/sql/sqlite
+platform/fabric/services/delivery
 platform/fabric/services/endorser
 platform/fabric/services/state
 platform/fabric/services/state/vault
@@ -80,7 +80,6 @@ platform/fabricx
 platform/fabricx/core/channel
 platform/fabricx/core/channel/config
 platform/fabricx/core/committer/config
-platform/fabricx/core/committer/queryservice
 platform/fabricx/core/finality
 platform/fabricx/core/ledger
 platform/fabricx/core/membership
@@ -89,6 +88,8 @@ platform/fabricx/core/transaction/rwset
 platform/fabricx/core/vault
 platform/fabricx/protos
 platform/fabricx/sdk/dig
+platform/fabricx/services/finality
+platform/fabricx/services/queryservice
 platform/view/driver
 platform/view/sdk
 platform/view/sdk/dig

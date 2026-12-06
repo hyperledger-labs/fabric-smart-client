@@ -14,6 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 )
 
 // TxStatusResolver reports the current validation status of transactions from an
@@ -35,13 +36,13 @@ type TxStatusResolver interface {
 // path's Unknown as a reason to ask again rather than as a verdict closes it for a
 // listener that was subscribed before the answer arrived.
 
-// ResolvingListenerManager is a [ListenerManager] that also answers for transactions whose
+// ResolvingListenerManager is a [finalityapi.ListenerManager] that also answers for transactions whose
 // status the committer has already reported. It is safe for concurrent use.
 //
 // Like the wrapped manager, it identifies a subscription by comparing listeners with ==,
 // so a listener must be of a comparable type -- a pointer, in practice.
 type ResolvingListenerManager struct {
-	inner    ListenerManager
+	inner    finalityapi.ListenerManager
 	resolver TxStatusResolver
 
 	// proxies maps each live subscription to the proxy registered for it, so that
@@ -69,7 +70,7 @@ type proxyKey struct {
 // resolver's message, without waiting for the committer's timeout. The provider shares
 // one such manager per channel, so this applies to every listener registered on it, also
 // to those registered on inner directly.
-func NewResolvingListenerManager(inner ListenerManager, resolver TxStatusResolver) *ResolvingListenerManager {
+func NewResolvingListenerManager(inner finalityapi.ListenerManager, resolver TxStatusResolver) *ResolvingListenerManager {
 	if nlm, ok := inner.(*notificationListenerManager); ok {
 		nlm.resolver.Store(&resolver)
 	}
@@ -80,7 +81,7 @@ func NewResolvingListenerManager(inner ListenerManager, resolver TxStatusResolve
 	}
 }
 
-// AddFinalityListener implements [ListenerManager]. If the transaction is already final,
+// AddFinalityListener implements [finalityapi.ListenerManager]. If the transaction is already final,
 // listener is invoked with that status on a separate goroutine after this call returns,
 // and nothing is subscribed; otherwise listener is registered with the wrapped manager.
 //
@@ -92,7 +93,7 @@ func NewResolvingListenerManager(inner ListenerManager, resolver TxStatusResolve
 // rejects the registration. A resolver that cannot be reached is not an error: the
 // registration falls back to the wrapped manager.
 //
-// The status query runs before this call returns, and [ListenerManager] has no ctx to
+// The status query runs before this call returns, and [finalityapi.ListenerManager] has no ctx to
 // bound it with, so a slow resolver delays every registration by its own timeout.
 func (m *ResolvingListenerManager) AddFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error {
 	// Same message as the inner manager and the generic committer, so the same API call
@@ -137,7 +138,7 @@ func (m *ResolvingListenerManager) AddFinalityListener(txID driver.TxID, listene
 	return nil
 }
 
-// RemoveFinalityListener implements [ListenerManager]. Removing a listener that never
+// RemoveFinalityListener implements [finalityapi.ListenerManager]. Removing a listener that never
 // subscribed -- because it was settled at registration -- or one that has already been
 // delivered to, succeeds without touching the wrapped manager.
 func (m *ResolvingListenerManager) RemoveFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error {
