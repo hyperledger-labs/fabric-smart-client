@@ -142,11 +142,12 @@ presents one.
 
 ## SDK authors
 
-`node.Node` drains through the `node.Drainer` it finds in the node's registry;
-the view SDK registers the view manager, which implements it. An SDK does not
-need to implement or pass on anything for the drain. To release what it started,
-an SDK implements `Stop() error` (part of `sdk.SDK` in `platform/view/sdk`) and
-calls the `Stop` of the SDK it wraps last, so that what it uses outlives it.
+`node.Node` drains through the `driver.Drainer` (`platform/view/driver`) it
+finds in the node's registry; the view module registers the view manager, which
+implements it. A module does not need to implement or pass on anything for the
+drain. To release what it started, a module implements `driver.Stopper`.
+Modules stop top-down, so what a module uses outlives it. A hand-written SDK
+calls the `Stop` of the SDK it embeds last.
 
 An SDK can hold `GET /readyz` at 503 with a readiness gate of its own
 (`viewsdk.ReadinessGateEntry`). Such a gate never hides `draining`: the drain

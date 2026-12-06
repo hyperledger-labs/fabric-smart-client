@@ -11,46 +11,52 @@ import (
 
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
-// StoreOpenerEntry provides a node.StoreOpener into the dig value group
-// "fsc-store-openers", whose entries `node migrate` calls. An SDK provides one
-// during Install; SDKs nested in each other share one container, so every entry
-// is reached.
+// StoreOpenerEntry provides a vdriver.StoreOpener into the dig value group
+// "fsc-store-openers", whose entries `node migrate` calls. A module provides one in
+// Install; a hand-written SDK provides one before calling the Install of the SDK it
+// wraps. The view module collects the group in Init, so an entry provided later is
+// not reached.
 type StoreOpenerEntry struct {
 	dig.Out
-	Opener node.StoreOpener `group:"fsc-store-openers"`
+	Opener vdriver.StoreOpener `group:"fsc-store-openers"`
 }
 
-// StoreOpenerFunc adapts a function to a node.StoreOpener.
+// StoreOpenerFunc adapts a function to a vdriver.StoreOpener.
 type StoreOpenerFunc func(ctx context.Context) error
 
 // OpenStores calls f.
 func (f StoreOpenerFunc) OpenStores(ctx context.Context) error { return f(ctx) }
 
-// storeOpeners is the node.StoreOpener registered in the node's registry. It
-// resolves the group when called, after every SDK has installed, calls every
-// entry, and joins their errors.
-type storeOpeners struct{ c *dig.Container }
+// storeOpeners is the vdriver.StoreOpener registered in the node's registry. It calls every
+// entry of the group and joins their errors.
+type storeOpeners []vdriver.StoreOpener
 
 func (s storeOpeners) OpenStores(ctx context.Context) error {
-	return s.c.Invoke(func(in struct {
-		dig.In
-		Openers []node.StoreOpener `group:"fsc-store-openers"`
-	},
-	) error {
-		var errs []error
-		for _, o := range in.Openers {
-			errs = append(errs, o.OpenStores(ctx))
-		}
-		return errors.Join(errs...)
-	})
+	var errs []error
+	for _, o := range s {
+		errs = append(errs, o.OpenStores(ctx))
+	}
+	return errors.Join(errs...)
+}
+
+// registerStoreOpeners registers the entries of the group "fsc-store-openers" in the registry
+// as one storeOpeners. The view module's Init calls it, once every module has installed.
+func registerStoreOpeners(in struct {
+	dig.In
+	Registry services.Registry
+	Openers  []vdriver.StoreOpener `group:"fsc-store-openers"`
+},
+) error {
+	return in.Registry.RegisterService(storeOpeners(in.Openers))
 }
 
 // migratingGate reports the node not ready with reason "migrating" while a store

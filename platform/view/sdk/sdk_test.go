@@ -7,64 +7,144 @@ SPDX-License-Identifier: Apache-2.0
 package sdk_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	godig "go.uber.org/dig"
+	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
-// Compile-time checks ensuring BaseSDK satisfies fscsdk.SDK and node.SDK.
-var (
-	_ fscsdk.SDK = (*fscsdk.BaseSDK)(nil)
-	_ node.SDK   = (*fscsdk.BaseSDK)(nil)
-)
+type configService struct{ driver.ConfigService }
 
-type mockConfigService struct {
-	driver.ConfigService
+// newRegistry returns a registry holding a configuration, as a node's registry does.
+func newRegistry(t *testing.T) *view.ServiceProvider {
+	t.Helper()
+	r := view.NewServiceProvider()
+	require.NoError(t, r.RegisterService(&configService{}))
+	return r
 }
 
-func TestBaseSDK(t *testing.T) {
+// installer is a module that implements only Install.
+type installer struct {
+	name string
+	log  *[]string
+}
+
+func (m *installer) Install(*dig.Container, driver.ConfigService) error {
+	*m.log = append(*m.log, m.name+".Install")
+	return nil
+}
+
+// initializer is a module that implements Install and Init.
+type initializer struct{ installer }
+
+func (m *initializer) Init(*dig.Container) error {
+	*m.log = append(*m.log, m.name+".Init")
+	return nil
+}
+
+// fullModule is a module that implements every phase; it returns err from the phase failIn.
+type fullModule struct {
+	initializer
+	failIn string
+	err    error
+}
+
+func (m *fullModule) record(phase string) error {
+	*m.log = append(*m.log, m.name+"."+phase)
+	if phase == m.failIn {
+		return m.err
+	}
+	return nil
+}
+
+func (m *fullModule) Start(context.Context, *dig.Container) error     { return m.record("Start") }
+func (m *fullModule) PostStart(context.Context, *dig.Container) error { return m.record("PostStart") }
+func (m *fullModule) Stop() error                                     { return m.record("Stop") }
+
+var (
+	_ driver.Initializer = (*fullModule)(nil)
+	_ driver.Starter     = (*fullModule)(nil)
+	_ driver.PostStarter = (*fullModule)(nil)
+	_ driver.Stopper     = (*fullModule)(nil)
+)
+
+func newFull(name string, log *[]string) *fullModule {
+	return &fullModule{initializer: initializer{installer{name: name, log: log}}}
+}
+
+func runAll(t *testing.T, s sdk.SDK) {
+	t.Helper()
+	require.NoError(t, s.Install())
+	require.NoError(t, s.Start(t.Context()))
+	require.NoError(t, s.PostStart(t.Context()))
+	require.NoError(t, s.Stop())
+}
+
+// Compose and the equivalent chain of Wrap run every phase in the same order: every Install
+// before any Init, Init and PostStart bottom-up, Start and Stop top-down. A module is skipped
+// in the phases it does not implement.
+func TestWrapAndComposeRunPhasesInOrder(t *testing.T) {
 	t.Parallel()
-
-	testCases := []struct {
-		name       string
-		container  *godig.Container
-		configServ driver.ConfigService
-	}{
-		{
-			name:       "non-nil dependencies",
-			container:  godig.New(),
-			configServ: &mockConfigService{},
-		},
-		{
-			name:       "nil dependencies",
-			container:  nil,
-			configServ: nil,
-		},
+	want := []string{
+		"c.Install", "b.Install", "a.Install", "a.Init", "b.Init", "c.Init",
+		"c.Start", "a.Start", "a.PostStart", "c.PostStart", "c.Stop", "a.Stop",
 	}
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
+	var flat []string
+	runAll(t, sdk.Compose(newRegistry(t),
+		newFull("a", &flat), &initializer{installer{"b", &flat}}, newFull("c", &flat)))
+	require.Equal(t, want, flat)
 
-			sdk := fscsdk.NewBaseSDK(tc.container, tc.configServ)
-			require.NotNil(t, sdk)
+	var chained []string
+	base := sdk.NewBase(dig.New(), newRegistry(t))
+	runAll(t, sdk.Wrap(sdk.Wrap(sdk.Wrap(base,
+		newFull("a", &chained)), &initializer{installer{"b", &chained}}), newFull("c", &chained)))
+	require.Equal(t, want, chained)
+}
 
-			// Accessor methods
-			assert.Equal(t, tc.container, sdk.Container())
-			assert.Equal(t, tc.configServ, sdk.ConfigService())
+func TestWrapStopsAtFirstError(t *testing.T) {
+	t.Parallel()
+	var log []string
+	b := newFull("b", &log)
+	b.failIn, b.err = "Start", errors.New("b failed")
+	s := sdk.Compose(newRegistry(t), newFull("a", &log), b)
 
-			// Lifecycle methods
-			ctx := t.Context()
-			assert.NoError(t, sdk.Install())
-			assert.NoError(t, sdk.Start(ctx))
-			assert.NoError(t, sdk.PostStart(ctx))
-			assert.NoError(t, sdk.Stop())
-		})
-	}
+	require.NoError(t, s.Install())
+	require.ErrorIs(t, s.Start(t.Context()), b.err)
+	require.NotContains(t, log, "a.Start")
+}
+
+func TestWrapStopJoinsErrors(t *testing.T) {
+	t.Parallel()
+	var log []string
+	a, b, c := newFull("a", &log), newFull("b", &log), newFull("c", &log)
+	a.failIn, a.err = "Stop", errors.New("a failed")
+	c.failIn, c.err = "Stop", errors.New("c failed")
+
+	err := sdk.Compose(newRegistry(t), a, b, c).Stop()
+	require.ErrorIs(t, err, a.err)
+	require.ErrorIs(t, err, c.err)
+	require.Equal(t, []string{"c.Stop", "b.Stop", "a.Stop"}, log)
+}
+
+// The base takes its configuration from the registry, whatever its type, and provides the
+// registry into the container.
+func TestNewBase(t *testing.T) {
+	t.Parallel()
+	r := newRegistry(t)
+	c := dig.New()
+	s := sdk.NewBase(c, r)
+
+	require.Same(t, c, s.Container())
+	cfg, err := r.GetService(new(driver.ConfigService))
+	require.NoError(t, err)
+	require.Same(t, cfg, s.ConfigService())
+	require.NoError(t, c.Invoke(func(got services.Registry) { require.Same(t, r, got) }))
 }

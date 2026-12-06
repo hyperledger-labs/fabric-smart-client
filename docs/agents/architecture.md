@@ -3,18 +3,18 @@
 Read [Architecture and Dependency Injection](../dev/architecture.md) first. When
 a change adds, wires or replaces a service:
 
-- Register it in the platform's `sdk/dig/sdk.go`, and keep the call to the
-  parent `p.SDK.Install()` in `Install()`.
+- Wire it in the platform module's `sdk/dig/sdk.go`: provide and decorate in
+  `Install`, which never invokes; invoke and register in `Init`.
 - Treat a `digutils.Register` call in a platform SDK as API: views rely on it.
   After adding or removing one, run `go test ./internal/layout -update` and
   update the list in
-  [The DI Install/Start pattern](../dev/architecture.md#the-di-installstart-pattern).
+  [Modules and the SDK](../dev/architecture.md#modules-and-the-sdk).
   In an application SDK, register only what one of its views looks up.
-- Build a service whose constructor dials another system in `Start()` and
-  register it before calling the parent `p.SDK.Start()`; never resolve it in
-  `Install()`, where `digutils.Register` runs the constructor.
-- In `Stop()`, stop the SDK's own components first, then call the wrapped SDK's
-  `Stop()`. Never tear down in a goroutine waiting on `ctx.Done()`.
+- Build a service whose constructor dials another system in the module's
+  `Start` and register it there; never resolve it in `Install` or `Init`.
+- In `Stop`, stop only the module's own components; `sdk.Wrap` stops the
+  modules below afterwards. Never tear down in a goroutine waiting on
+  `ctx.Done()`.
 - Replace a listener by decorating its constructor, never the built server, so a
   disabled listener is never built.
 - Keep backend constructors free of side effects: the SDK constructs every

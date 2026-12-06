@@ -11,16 +11,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
-	rwsetmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig/generic"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
@@ -60,7 +57,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := newBase(t, dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -69,42 +66,62 @@ fabric:
 	require.NoError(t, s.PostStart(t.Context()))
 }
 
-func TestSDK_PostStart_NoFNSProvider(t *testing.T) {
+func TestModule_PostStart_NoFNSProvider(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-`))
-	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-	assert.True(t, s.FabricEnabled())
-
-	err = s.PostStart(t.Context())
-	require.ErrorContains(t, err, "no fabric network provider found")
+	m := &Module{enabled: true}
+	require.ErrorContains(t, m.PostStart(t.Context(), dig.New()), "no fabric network provider found")
 }
 
-func TestSDK_PostStart_Success(t *testing.T) {
+func TestModule_PostStart_Success(t *testing.T) {
 	t.Parallel()
 	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
 	require.NoError(t, err)
-	s.fnsProvider = fnsProvider
+	m := &Module{enabled: true, fnsProvider: fnsProvider}
 
+	require.NoError(t, m.PostStart(t.Context(), dig.New()))
+	require.Same(t, fnsProvider, m.running)
+
+	// Stop stops fnsProvider once.
+	require.NoError(t, m.Stop())
+	require.Nil(t, m.running)
+	require.NoError(t, m.Stop())
+}
+
+// postStartCounter is a wrapped SDK that counts its PostStart calls.
+type postStartCounter struct {
+	fscsdk.SDK
+	n int
+}
+
+func (c *postStartCounter) PostStart(context.Context) error { c.n++; return nil }
+
+// With Fabric disabled, PostStart runs the wrapped SDK's PostStart once.
+func TestSDK_PostStart_FabricDisabled_ForwardsOnce(t *testing.T) {
+	t.Parallel()
+	cfg, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
+	require.NoError(t, err)
+	parent := &postStartCounter{SDK: newBase(t, dig.New(), cfg)}
+	s := NewFrom(parent)
+	require.NoError(t, s.Install())
 	require.NoError(t, s.PostStart(t.Context()))
-	require.True(t, s.started)
+	require.Equal(t, 1, parent.n)
+}
 
-	// Stop stops fnsProvider, once, then the wrapped SDK.
-	require.NoError(t, s.Stop())
-	require.False(t, s.started)
-	require.NoError(t, s.Stop())
+// With Fabric disabled, Install provides nothing, so the view SDK's store openers do not
+// open the Fabric stores.
+func TestSDK_Install_FabricDisabled_ProvidesNothing(t *testing.T) {
+	t.Parallel()
+	cfg, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
+	require.NoError(t, err)
+	c := dig.New()
+	require.NoError(t, NewFrom(newBase(t, c, cfg)).Install())
+	require.Error(t, c.Invoke(func(*core.FSNProvider) {}))
+	require.Error(t, c.Invoke(func(sdk.StoreOpenerEntry) {}))
 }
 
 // stopRecorder is a wrapped SDK that records its Stop.
@@ -126,14 +143,14 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	wrapped := &stopRecorder{SDK: fscsdk.NewBaseSDK(dig.New(), cfgProvider), err: errors.New("wrapped failed")}
+	wrapped := &stopRecorder{SDK: newBase(t, dig.New(), cfgProvider), err: errors.New("wrapped failed")}
 	s := NewFrom(wrapped)
 
 	require.ErrorIs(t, s.Stop(), wrapped.err)
 	require.True(t, wrapped.stopped, "an SDK that never started still stops the SDK it wraps")
 }
 
-func TestSDK_PostStart_StartError(t *testing.T) {
+func TestModule_PostStart_StartError(t *testing.T) {
 	t.Parallel()
 	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
 fabric:
@@ -142,15 +159,12 @@ fabric:
     driver: non-existent-driver
 `))
 	require.NoError(t, err)
-	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
 	require.NoError(t, err)
-	s.fnsProvider = fnsProvider
+	m := &Module{enabled: true, fnsProvider: fnsProvider}
 
-	err = s.PostStart(t.Context())
-	require.ErrorContains(t, err, "failed starting fabric network service provider")
+	require.ErrorContains(t, m.PostStart(t.Context(), dig.New()), "failed starting fabric network service provider")
+	require.Nil(t, m.running)
 }
 
 // configWithNetwork builds a *core.Config that has a network named "testnet" with driver "generic".
@@ -222,23 +236,6 @@ func (*fakeProcessorManager) AddChannelProcessor(string, string, driver.Processo
 }
 
 func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
-
-// fakeConfigService is a minimal implementation of driver.ConfigService that only provides ChannelIDs.
-type fakeConfigService struct {
-	driver.ConfigService
-	channelIDs []string
-}
-
-func (f *fakeConfigService) ChannelIDs() []string { return f.channelIDs }
-
-// fakeDriverForFSN implements driver.Driver to inject a pre-built FNS into FSNProvider.
-type fakeDriverForFSN struct {
-	fns driver.FabricNetworkService
-}
-
-func (f *fakeDriverForFSN) New(string, bool) (driver.FabricNetworkService, error) {
-	return f.fns, nil
-}
 
 // ---------------------------------------------------------------------------
 // registerProcessorsForDrivers tests
@@ -503,185 +500,10 @@ func TestRegisterProcessorsForDrivers_MultiNetwork_SkipNonMatching(t *testing.T)
 // registerRWSetLoaderHandlerProviders tests
 // ---------------------------------------------------------------------------
 
-// TestRegisterRWSetLoaderHandlerProviders_NoOpOnEmptyConfig exercises registerRWSetLoaderHandlerProviders
-// directly to confirm it no-ops cleanly when no networks are configured.
-func TestRegisterRWSetLoaderHandlerProviders_NoOpOnEmptyConfig(t *testing.T) {
-	t.Parallel()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-
-	err = registerRWSetLoaderHandlerProviders(struct {
-		dig.In
-		FSNProvider      *core.FSNProvider
-		CoreConfig       *core.Config
-		HandlerProviders []generic.RWSetPayloadHandlerProvider `group:"handler-providers"`
-	}{
-		CoreConfig: cfg,
-	})
-	require.NoError(t, err)
-}
-
-// TestRegisterRWSetLoaderHandlerProviders_WithNetwork exercises the happy path where the handler
-// providers are registered for each channel of each configured network. It creates a real
-// FSNProvider with a mock FNS injected, and verifies AddHandlerProvider is called.
-func TestRegisterRWSetLoaderHandlerProviders_WithNetwork(t *testing.T) {
-	t.Parallel()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  testnet:
-    default: true
-    driver: generic
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-
-	loader := &rwsetmock.RWSetLoader{}
-
-	channelMock := &endorsermock.Channel{}
-	channelMock.RWSetLoaderReturns(loader)
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.ConfigServiceReturns(&fakeConfigService{channelIDs: []string{"mychannel"}})
-	fnsMock.ChannelReturns(channelMock, nil)
-
-	fakeDriver := &fakeDriverForFSN{fns: fnsMock}
-	fnsProvider, err := core.NewFabricNetworkServiceProvider(
-		p,
-		[]core.NamedDriver{{Name: "generic", Driver: fakeDriver}},
-		nil,
-	)
-	require.NoError(t, err)
-
-	err = registerRWSetLoaderHandlerProviders(struct {
-		dig.In
-		FSNProvider      *core.FSNProvider
-		CoreConfig       *core.Config
-		HandlerProviders []generic.RWSetPayloadHandlerProvider `group:"handler-providers"`
-	}{
-		FSNProvider: fnsProvider,
-		CoreConfig:  cfg,
-		HandlerProviders: []generic.RWSetPayloadHandlerProvider{
-			{Type: common.HeaderType_ENDORSER_TRANSACTION},
-		},
-	})
-	require.NoError(t, err)
-	require.Equal(t, 1, loader.AddHandlerProviderCallCount(), "AddHandlerProvider must have been called once")
-}
-
-func TestRegisterRWSetLoaderHandlerProviders_FNSError(t *testing.T) {
-	t.Parallel()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  testnet:
-    default: true
-    driver: unknown-driver
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-
-	fnsProvider, err := core.NewFabricNetworkServiceProvider(p, nil, nil)
-	require.NoError(t, err)
-
-	err = registerRWSetLoaderHandlerProviders(struct {
-		dig.In
-		FSNProvider      *core.FSNProvider
-		CoreConfig       *core.Config
-		HandlerProviders []generic.RWSetPayloadHandlerProvider `group:"handler-providers"`
-	}{
-		FSNProvider: fnsProvider,
-		CoreConfig:  cfg,
-	})
-	require.ErrorContains(t, err, "could not find network service for testnet")
-}
-
-func TestRegisterRWSetLoaderHandlerProviders_ChannelError(t *testing.T) {
-	t.Parallel()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  testnet:
-    default: true
-    driver: generic
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.ConfigServiceReturns(&fakeConfigService{channelIDs: []string{"error-chan"}})
-	fnsMock.ChannelReturns(nil, errors.New("channel-not-found"))
-
-	fakeDriver := &fakeDriverForFSN{fns: fnsMock}
-	fnsProvider, err := core.NewFabricNetworkServiceProvider(
-		p,
-		[]core.NamedDriver{{Name: "generic", Driver: fakeDriver}},
-		nil,
-	)
-	require.NoError(t, err)
-
-	err = registerRWSetLoaderHandlerProviders(struct {
-		dig.In
-		FSNProvider      *core.FSNProvider
-		CoreConfig       *core.Config
-		HandlerProviders []generic.RWSetPayloadHandlerProvider `group:"handler-providers"`
-	}{
-		FSNProvider: fnsProvider,
-		CoreConfig:  cfg,
-	})
-	require.ErrorContains(t, err, "could not find channel error-chan for network testnet")
-}
-
-func TestRegisterRWSetLoaderHandlerProviders_AddHandlerError(t *testing.T) {
-	t.Parallel()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  testnet:
-    default: true
-    driver: generic
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-
-	loader := &rwsetmock.RWSetLoader{}
-	loader.AddHandlerProviderReturns(errors.New("add-handler-failed"))
-
-	channelMock := &endorsermock.Channel{}
-	channelMock.RWSetLoaderReturns(loader)
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.ConfigServiceReturns(&fakeConfigService{channelIDs: []string{"mychannel"}})
-	fnsMock.ChannelReturns(channelMock, nil)
-
-	fakeDriver := &fakeDriverForFSN{fns: fnsMock}
-	fnsProvider, err := core.NewFabricNetworkServiceProvider(
-		p,
-		[]core.NamedDriver{{Name: "generic", Driver: fakeDriver}},
-		nil,
-	)
-	require.NoError(t, err)
-
-	err = registerRWSetLoaderHandlerProviders(struct {
-		dig.In
-		FSNProvider      *core.FSNProvider
-		CoreConfig       *core.Config
-		HandlerProviders []generic.RWSetPayloadHandlerProvider `group:"handler-providers"`
-	}{
-		FSNProvider: fnsProvider,
-		CoreConfig:  cfg,
-		HandlerProviders: []generic.RWSetPayloadHandlerProvider{
-			{Type: common.HeaderType_ENDORSER_TRANSACTION},
-		},
-	})
-	require.ErrorContains(t, err, "failed to add handler to channel mychannel")
+// newBase returns the base SDK of a node whose registry holds cfg.
+func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) fscsdk.SDK {
+	t.Helper()
+	r := view.NewServiceProvider()
+	require.NoError(t, r.RegisterService(cfg))
+	return fscsdk.NewBase(c, r)
 }

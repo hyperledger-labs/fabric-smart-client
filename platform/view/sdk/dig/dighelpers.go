@@ -27,7 +27,8 @@ func Visualize(c *dig.Container) string {
 
 // Register resolves T from c, building it and what it depends on if dig has not yet, and
 // adds it to the services.Registry that c provides, where views find it with GetService.
-// It fails, naming T, if c cannot build T or provides no registry.
+// It fails, naming T, if c cannot build T or provides no registry. Call it from a module's
+// Init, once every module has installed.
 func Register[T any](c *dig.Container) error {
 	err := c.Invoke(func(registry services.Registry, service T) error {
 		return registry.RegisterService(service)
@@ -54,9 +55,4 @@ func Identity[T any]() func(T) T {
 	return func(t T) T {
 		return t
 	}
-}
-
-type HandlerProvider[K comparable, C any] struct {
-	Type K
-	New  C
 }

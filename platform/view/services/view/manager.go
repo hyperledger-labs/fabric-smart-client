@@ -545,7 +545,7 @@ func (cm *Manager) Draining() bool {
 // ErrCancelledByShutdown, waits at most one more second for them when ctx timed out, and returns
 // ctx's error, so
 // a view that ignores cancellation cannot hold shutdown. Contexts that are registered but no
-// longer run a view, such as one from InitiateContext its caller never deleted, do not hold it. Drain implements node.Drainer and
+// longer run a view, such as one from InitiateContext its caller never deleted, do not hold it. Drain implements driver.Drainer of platform/view/driver and
 // is called once per node lifetime.
 func (cm *Manager) Drain(ctx context.Context) error {
 	cm.drainMu.Lock()

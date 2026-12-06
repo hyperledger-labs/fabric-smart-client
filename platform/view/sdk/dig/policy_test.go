@@ -94,7 +94,7 @@ func TestNewPolicyChecker(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c := dig.New()
-			require.NoError(t, tc.sdk(fscsdk.NewBaseSDK(c, &mockConfigService{})).Install())
+			require.NoError(t, tc.sdk(fscsdk.NewBase(c, mockRegistry(t))).Install())
 			require.NoError(t, c.Provide(func() *server.AccessControlChecker { return ac }))
 			require.NoError(t, c.Provide(newPolicyChecker))
 

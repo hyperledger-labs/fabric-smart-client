@@ -67,17 +67,19 @@ func NewContractProbeSDK(registry services.Registry) *ContractProbeSDK {
 	return &ContractProbeSDK{SDK: sdk.NewSDK(registry)}
 }
 
-// Install installs the Fabric SDK and registers the probe with the store openers that
-// `node migrate` calls.
+// Install registers the probe with the store openers that `node migrate` calls, then
+// installs the Fabric SDK. The entry goes in first: the view SDK collects the store openers
+// when it installs.
 func (p *ContractProbeSDK) Install() error {
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
-	return p.Container().Provide(func() viewsdk.StoreOpenerEntry {
+	err := p.Container().Provide(func() viewsdk.StoreOpenerEntry {
 		return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(context.Context) error {
 			return p.Container().Invoke(openContractProbe)
 		})}
 	})
+	if err != nil {
+		return err
+	}
+	return p.SDK.Install()
 }
 
 // Start starts the Fabric SDK and opens the probe.
