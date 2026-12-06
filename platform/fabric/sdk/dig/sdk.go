@@ -11,11 +11,9 @@ import (
 
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/core/generic/committer"
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	fcommitter "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
@@ -30,6 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/vault"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
@@ -40,10 +39,10 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// SDK wires the Fabric platform's dig providers on top of a base commondig.SDK (typically the view
+// SDK wires the Fabric platform's dig providers on top of a base fscsdk.SDK (typically the view
 // SDK) and drives the lifecycle of the resulting *core.FSNProvider.
 type SDK struct {
-	commondig.SDK
+	fscsdk.SDK
 	fnsProvider *core.FSNProvider
 	// started is set once PostStart has started fnsProvider, which Stop then stops.
 	started bool
@@ -54,8 +53,8 @@ func NewSDK(registry services.Registry) *SDK {
 	return NewFrom(viewsdk.NewSDK(registry))
 }
 
-// NewFrom builds a Fabric SDK on top of an already-constructed base commondig.SDK.
-func NewFrom(sdk commondig.SDK) *SDK {
+// NewFrom builds a Fabric SDK on top of an already-constructed base fscsdk.SDK.
+func NewFrom(sdk fscsdk.SDK) *SDK {
 	migrate.RegisterSchemas("fabric", fabricsql.Schemas)
 	return &SDK{SDK: sdk}
 }
@@ -75,16 +74,16 @@ func (p *SDK) Install() error {
 		// Re-provide the already-registered *viewconfig.Provider singleton under the
 		// core.DynamicConfigService interface, so that config.NewCore, config.NewProvider and
 		// fns.NewProvider can depend on the narrower interface instead of the concrete type.
-		p.Container().Provide(digutils.Identity[*viewconfig.Provider](), dig.As(new(core.DynamicConfigService))),
+		p.Container().Provide(viewsdk.Identity[*viewconfig.Provider](), dig.As(new(core.DynamicConfigService))),
 		p.Container().Provide(config.NewCore),
 		p.Container().Provide(config.NewProvider),
 		p.Container().Provide(committer.NewFinalityListenerManagerProvider[driver.ValidationCode], dig.As(new(driver.ListenerManagerProvider))),
 		p.Container().Provide(generic.NewDriver, dig.Group("fabric-platform-drivers")),
 		p.Container().Provide(generic.NewChannelProvider, dig.Name("generic-channel-provider")),
 		p.Container().Provide(fns.NewProvider),
-		p.Container().Provide(digutils.Identity[*core.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
-		p.Container().Provide(digutils.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
-		p.Container().Provide(digutils.Identity[*id.Provider](), dig.As(new(identity.ViewIdentityProvider))),
+		p.Container().Provide(viewsdk.Identity[*core.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
+		p.Container().Provide(viewsdk.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
+		p.Container().Provide(viewsdk.Identity[*id.Provider](), dig.As(new(identity.ViewIdentityProvider))),
 		p.Container().Provide(fabric.NewNetworkServiceProvider),
 		p.Container().Provide(vault.NewService, dig.As(new(state.VaultService))),
 		p.Container().Provide(generic.NewEndorserTransactionHandlerProvider),
@@ -109,8 +108,8 @@ func (p *SDK) Install() error {
 
 	// Backward compatibility with SP
 	return errors.Join(
-		digutils.Register[*fabric.NetworkServiceProvider](p.Container()), // GetFabricNetworkService is used by many components
-		digutils.Register[state.VaultService](p.Container()),             // state.GetVaultService is used by views
+		viewsdk.Register[*fabric.NetworkServiceProvider](p.Container()), // GetFabricNetworkService is used by many components
+		viewsdk.Register[state.VaultService](p.Container()),             // state.GetVaultService is used by views
 	)
 }
 

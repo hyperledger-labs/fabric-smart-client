@@ -7,8 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package finality
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type committerListenerManager struct {

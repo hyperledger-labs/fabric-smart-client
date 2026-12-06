@@ -31,8 +31,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	commondriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
@@ -432,9 +432,9 @@ func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 	// The write value came from the tx's own write set (FromIntermediate), for (ns, origKey).
 	require.Equal(t, 1, fakeRWSet.GetStateCallCount())
 	gotNs, gotKey, gotOpts := fakeRWSet.GetStateArgsForCall(0)
-	require.Equal(t, commondriver.Namespace("asset_transfer"), gotNs)
+	require.Equal(t, ledger.Namespace("asset_transfer"), gotNs)
 	require.Equal(t, origKey, gotKey)
-	require.Equal(t, []commondriver.GetStateOpt{commondriver.FromIntermediate}, gotOpts)
+	require.Equal(t, []ledger.GetStateOpt{ledger.FromIntermediate}, gotOpts)
 }
 
 func TestStoreTransientNoFieldMappingsIsNoop(t *testing.T) {
@@ -796,7 +796,7 @@ func TestTransactionDoneRawGetRWSetAndClose(t *testing.T) {
 		t.Parallel()
 		fakeRWSet := &mock.RWSet{}
 		fakeRWSet.BytesReturns([]byte("rwset-bytes"), nil)
-		fakeRWSet.NamespacesReturns([]commondriver.Namespace{"ns1"})
+		fakeRWSet.NamespacesReturns([]ledger.Namespace{"ns1"})
 
 		tx := &Transaction{TTxID: "tx1", rwSetHandle: fakeRWSet}
 		err := tx.Done()
@@ -875,7 +875,7 @@ func TestTransactionBytesNoTransient(t *testing.T) {
 
 	fakeRWSet := &mock.RWSet{}
 	fakeRWSet.BytesReturns([]byte("rwset-bytes"), nil)
-	fakeRWSet.NamespacesReturns([]commondriver.Namespace{"ns1"})
+	fakeRWSet.NamespacesReturns([]ledger.Namespace{"ns1"})
 
 	tx := &Transaction{TTxID: "tx1", TTransient: driver.TransientMap{"secret": []byte("value")}, rwSetHandle: fakeRWSet}
 	raw, err := tx.BytesNoTransient()

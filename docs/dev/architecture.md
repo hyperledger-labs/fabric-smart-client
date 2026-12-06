@@ -31,7 +31,6 @@ The root module is split into layers, lowest first:
 | Layer     | Directories                                    |
 | --------- | ---------------------------------------------- |
 | `pkg`     | `pkg/`, and `internal/` except the rows below  |
-| `common`  | `platform/common/`, `internal/common/`         |
 | `view`    | `platform/view/`, `internal/view/`             |
 | `fabric`  | `platform/fabric/`, `internal/fabric/`         |
 | `fabricx` | `platform/fabricx/`, `internal/fabricx/`       |
@@ -171,8 +170,8 @@ So an SDK that wraps another stops its own components in `Stop()` and then calls
 the wrapped SDK's `Stop()`: what it uses (the KVS, comm, the servers of the view
 SDK) is still running while it stops. Do not tear down in a `ctx.Done()`
 goroutine: nothing orders it against the other SDKs. The drain needs nothing
-from an SDK; `Drain` is not part of `commondig.SDK`, so wrappers need not pass
-it through.
+from an SDK; `Drain` is not part of `sdk.SDK` (`platform/view/sdk`), so wrappers
+need not pass it through.
 
 ## Listeners and view transports
 

@@ -482,7 +482,7 @@ returns.
 If the node requires client certificates (`clientAuthRequired`), also set
 `Certificate`, `Key` and `RequireClientCert` in `grpc.SecureOptions`.
 
-`grpc` is `platform/common/services/grpc` and `tracing` is
+`grpc` is `platform/view/services/grpc` and `tracing` is
 `platform/view/services/tracing`.
 [View service over HTTP](services/view-service-http.md) describes the HTTP
 transport of the same client, and `fsccli view` calls a view from the shell (see

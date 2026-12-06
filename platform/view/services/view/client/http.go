@@ -28,7 +28,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 	webclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/client"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/wsproto"
@@ -65,7 +65,7 @@ type HTTPClient struct {
 
 // NewHTTPClient returns an HTTPClient for the listener cc describes. It returns an error when
 // mutual TLS is required without a keypair, or when the TLS material does not load.
-func NewHTTPClient(cc *commongrpc.ConnectionConfig) (*HTTPClient, error) {
+func NewHTTPClient(cc *viewgrpc.ConnectionConfig) (*HTTPClient, error) {
 	opts := cc.TLS
 	if opts.RequireClientCert && (len(opts.Certificate) == 0 || len(opts.Key) == 0) {
 		return nil, errors.New("both Key and Certificate are required when using mutual TLS")
@@ -77,7 +77,7 @@ func NewHTTPClient(cc *commongrpc.ConnectionConfig) (*HTTPClient, error) {
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed building client TLS")
 	}
-	timeout := cmp.Or(cc.ConnectionTimeout, commongrpc.DefaultConnectionTimeout)
+	timeout := cmp.Or(cc.ConnectionTimeout, viewgrpc.DefaultConnectionTimeout)
 	c := &HTTPClient{
 		Client: &http.Client{Transport: otelhttp.NewTransport(&http.Transport{
 			TLSClientConfig: tlsConfig,
@@ -98,7 +98,7 @@ func NewHTTPClient(cc *commongrpc.ConnectionConfig) (*HTTPClient, error) {
 	return c, nil
 }
 
-func newHTTPTransport(cc *commongrpc.ConnectionConfig) (*httpTransport, error) {
+func newHTTPTransport(cc *viewgrpc.ConnectionConfig) (*httpTransport, error) {
 	// The same client rules as the gRPC transport, so both present the same certificate.
 	c, err := NewHTTPClient(cc)
 	if err != nil {

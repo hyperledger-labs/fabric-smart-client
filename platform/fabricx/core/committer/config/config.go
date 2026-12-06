@@ -10,9 +10,9 @@ import (
 	"crypto/tls"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 // DefaultRequestTimeout is the default timeout for gRPC requests.
@@ -33,7 +33,7 @@ const DefaultHandlerWorkers = 16
 
 // DefaultHandlerQueueSize is how many pending OnStatus invocations may be buffered while
 // every worker is busy; it matches the generic committer's event queue
-// (platform/common/core/generic/committer/finality.go). One response can carry far more
+// (internal/fabric/core/generic/committer/finality.go). One response can carry far more
 // transactions than there are workers, and without a buffer the surplus would wait for a
 // sweep even with healthy listeners.
 const DefaultHandlerQueueSize = 1000

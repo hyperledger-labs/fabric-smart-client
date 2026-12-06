@@ -12,27 +12,27 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	common "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // SDK extends the fabric SDK with fabricX.
 type SDK struct {
-	common.SDK
+	fscsdk.SDK
 }
 
 func NewSDK(registry services.Registry) *SDK {
 	return NewFrom(fabric.NewSDK(registry))
 }
 
-func NewFrom(sdk common.SDK) *SDK {
+func NewFrom(sdk fscsdk.SDK) *SDK {
 	return &SDK{SDK: sdk}
 }
 

@@ -90,10 +90,10 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/common/utils/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
@@ -109,7 +109,7 @@ func (*service) Do() error { return nil }
 func newService() Service { return &service{} }
 
 type SDK struct {
-	dig.SDK
+	sdk.SDK
 }
 
 func NewSDK(registry services.Registry) *SDK {
@@ -127,10 +127,10 @@ func (p *SDK) Install() error {
 	}
 	// Optional: register services, new or from a parent SDK, so that views can get them.
 	return errors.Join(
-		digutils.Register[Service](p.Container()),
+		viewsdk.Register[Service](p.Container()),
 		// A parent's service that the platform SDKs do not register: only views that
 		// add networks at runtime need it, to call AddNetwork.
-		digutils.Register[*core.FSNProvider](p.Container()),
+		viewsdk.Register[*core.FSNProvider](p.Container()),
 	)
 }
 

@@ -23,7 +23,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -133,7 +133,7 @@ func startSDK(t *testing.T, deps sdkDeps) *SDK {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewSDKFrom(commondig.NewBaseSDK(c, cfg), registry)
+	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
 
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -169,7 +169,7 @@ func TestSDK_DrainSetsHealthNotServingAndGate(t *testing.T) {
 // networkSDK wraps the view SDK as the Fabric SDK does: its Stop stops a network provider,
 // which writes to the KVS, and then the SDK it wraps.
 type networkSDK struct {
-	commondig.SDK
+	fscsdk.SDK
 	kvs      *kvs.KVS
 	writeErr error
 }
@@ -191,7 +191,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	c := dig.New()
 	registry := view.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(p))
-	viewSDK := NewSDKFrom(commondig.NewBaseSDK(c, p), registry)
+	viewSDK := NewSDKFrom(fscsdk.NewBaseSDK(c, p), registry)
 	outer := &networkSDK{SDK: viewSDK, kvs: kvsInst}
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -217,7 +217,7 @@ func TestSDK_StopBeforeStart(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	require.NoError(t, NewSDKFrom(commondig.NewBaseSDK(c, cfg), registry).Stop())
+	require.NoError(t, NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry).Stop())
 }
 
 func TestDrainGate(t *testing.T) {
@@ -263,7 +263,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewSDKFrom(commondig.NewBaseSDK(c, cfg), registry)
+	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}
@@ -307,7 +307,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewSDKFrom(commondig.NewBaseSDK(c, cfg), registry)
+	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}

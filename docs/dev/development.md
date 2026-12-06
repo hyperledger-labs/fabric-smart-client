@@ -219,7 +219,7 @@ root-module run with `TEST_PKGS`:
 
 ```bash
 TEST_PKGS=./pkg/utils/... make unit-tests-root
-TEST_PKGS=./platform/common/utils/dig go test -race -cover ./platform/common/utils/dig
+TEST_PKGS=./platform/view/sdk/dig go test -race -cover ./platform/view/sdk/dig
 ```
 
 For coverage analysis, `COVERAGE=1` makes any unit-test target leave a filtered
@@ -430,7 +430,7 @@ When you are improving unit-test coverage for one package, it is often easier to
 generate coverage for just that package first:
 
 ```bash
-go test -race -coverprofile=cov.out ./platform/common/utils/dig
+go test -race -coverprofile=cov.out ./platform/view/sdk/dig
 go tool cover -func=cov.out
 ```
 

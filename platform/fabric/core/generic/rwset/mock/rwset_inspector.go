@@ -9,12 +9,12 @@ import (
 	"context"
 	"sync"
 
-	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 type RWSetInspector struct {
-	InspectRWSetStub        func(context.Context, []byte, ...drivera.Namespace) (driver.RWSet, error)
+	InspectRWSetStub        func(context.Context, []byte, ...ledger.Namespace) (driver.RWSet, error)
 	inspectRWSetMutex       sync.RWMutex
 	inspectRWSetArgsForCall []RWSetInspectorInspectRWSetArgs
 	inspectRWSetReturns     struct {
@@ -25,7 +25,7 @@ type RWSetInspector struct {
 		result1 driver.RWSet
 		result2 error
 	}
-	NewRWSetFromBytesStub        func(context.Context, drivera.TxID, []byte) (driver.RWSet, error)
+	NewRWSetFromBytesStub        func(context.Context, ledger.TxID, []byte) (driver.RWSet, error)
 	newRWSetFromBytesMutex       sync.RWMutex
 	newRWSetFromBytesArgsForCall []RWSetInspectorNewRWSetFromBytesArgs
 	newRWSetFromBytesReturns     struct {
@@ -45,25 +45,25 @@ type RWSetInspector struct {
 type RWSetInspectorInspectRWSetArgs struct {
 	Arg1 context.Context
 	Arg2 []byte
-	Arg3 []drivera.Namespace
+	Arg3 []ledger.Namespace
 }
 
 // RWSetInspectorNewRWSetFromBytesArgs holds the arguments of one call to NewRWSetFromBytes.
 type RWSetInspectorNewRWSetFromBytesArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.TxID
+	Arg2 ledger.TxID
 	Arg3 []byte
 }
 
-func (fake *RWSetInspector) InspectRWSet(arg1 context.Context, arg2 []byte, arg3 ...drivera.Namespace) (driver.RWSet, error) {
+func (fake *RWSetInspector) InspectRWSet(arg1 context.Context, arg2 []byte, arg3 ...ledger.Namespace) (driver.RWSet, error) {
 	var arg2Copy []byte
 	if arg2 != nil {
 		arg2Copy = make([]byte, len(arg2))
 		copy(arg2Copy, arg2)
 	}
-	var arg3Copy []drivera.Namespace
+	var arg3Copy []ledger.Namespace
 	if arg3 != nil {
-		arg3Copy = make([]drivera.Namespace, len(arg3))
+		arg3Copy = make([]ledger.Namespace, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.inspectRWSetMutex.Lock()
@@ -88,13 +88,13 @@ func (fake *RWSetInspector) InspectRWSetCallCount() int {
 	return len(fake.inspectRWSetArgsForCall)
 }
 
-func (fake *RWSetInspector) InspectRWSetCalls(stub func(context.Context, []byte, ...drivera.Namespace) (driver.RWSet, error)) {
+func (fake *RWSetInspector) InspectRWSetCalls(stub func(context.Context, []byte, ...ledger.Namespace) (driver.RWSet, error)) {
 	fake.inspectRWSetMutex.Lock()
 	defer fake.inspectRWSetMutex.Unlock()
 	fake.InspectRWSetStub = stub
 }
 
-func (fake *RWSetInspector) InspectRWSetArgsForCall(i int) (context.Context, []byte, []drivera.Namespace) {
+func (fake *RWSetInspector) InspectRWSetArgsForCall(i int) (context.Context, []byte, []ledger.Namespace) {
 	fake.inspectRWSetMutex.RLock()
 	defer fake.inspectRWSetMutex.RUnlock()
 	argsForCall := fake.inspectRWSetArgsForCall[i]
@@ -135,7 +135,7 @@ func (fake *RWSetInspector) InspectRWSetReturnsOnCall(i int, result1 driver.RWSe
 	}{result1, result2}
 }
 
-func (fake *RWSetInspector) NewRWSetFromBytes(arg1 context.Context, arg2 drivera.TxID, arg3 []byte) (driver.RWSet, error) {
+func (fake *RWSetInspector) NewRWSetFromBytes(arg1 context.Context, arg2 ledger.TxID, arg3 []byte) (driver.RWSet, error) {
 	var arg3Copy []byte
 	if arg3 != nil {
 		arg3Copy = make([]byte, len(arg3))
@@ -163,13 +163,13 @@ func (fake *RWSetInspector) NewRWSetFromBytesCallCount() int {
 	return len(fake.newRWSetFromBytesArgsForCall)
 }
 
-func (fake *RWSetInspector) NewRWSetFromBytesCalls(stub func(context.Context, drivera.TxID, []byte) (driver.RWSet, error)) {
+func (fake *RWSetInspector) NewRWSetFromBytesCalls(stub func(context.Context, ledger.TxID, []byte) (driver.RWSet, error)) {
 	fake.newRWSetFromBytesMutex.Lock()
 	defer fake.newRWSetFromBytesMutex.Unlock()
 	fake.NewRWSetFromBytesStub = stub
 }
 
-func (fake *RWSetInspector) NewRWSetFromBytesArgsForCall(i int) (context.Context, drivera.TxID, []byte) {
+func (fake *RWSetInspector) NewRWSetFromBytesArgsForCall(i int) (context.Context, ledger.TxID, []byte) {
 	fake.newRWSetFromBytesMutex.RLock()
 	defer fake.newRWSetFromBytesMutex.RUnlock()
 	argsForCall := fake.newRWSetFromBytesArgsForCall[i]

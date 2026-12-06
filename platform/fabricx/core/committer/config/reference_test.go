@@ -9,7 +9,7 @@ package config_test
 import (
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
 )
 

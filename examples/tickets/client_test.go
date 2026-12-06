@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwoclient "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/client"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
 )
 

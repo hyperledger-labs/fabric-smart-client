@@ -9,7 +9,8 @@ package driver
 import (
 	"fmt"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type Key struct {
@@ -23,13 +24,13 @@ func (k Key) UniqueKey() string {
 }
 
 type MetadataStore interface {
-	driver.MetadataStore[Key, TransientMap]
+	dbdriver.MetadataStore[Key, TransientMap]
 }
 
 type EnvelopeStore interface {
-	driver.EnvelopeStore[Key]
+	dbdriver.EnvelopeStore[Key]
 }
 
 type EndorseTxStore interface {
-	driver.EndorseTxStore[Key]
+	dbdriver.EndorseTxStore[Key]
 }

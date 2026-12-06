@@ -9,8 +9,8 @@ package file
 import (
 	"os"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"

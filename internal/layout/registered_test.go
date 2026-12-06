@@ -29,22 +29,23 @@ const registeredHeader = `# The services the platform SDKs add to the service re
 `
 
 // registerPkg is the module-relative path of the package that defines Register.
-const registerPkg = "platform/common/utils/dig"
+const registerPkg = "platform/view/sdk/dig"
 
 // registeredServices returns one "<package> <type>" line per digutils.Register[T] call in
 // the non-test files under platform/, sorted and without duplicates. It finds calls written
-// as <name>.Register[T], where name is the file's name for the package; a dot import, a call
-// from inside that package, or a generic wrapper that passes its own type parameter is not
-// found.
+// as <name>.Register[T], where name is the file's name for the package, and the calls
+// written as Register[T] inside that package; a dot import or a generic wrapper that passes
+// its own type parameter is not found.
 func registeredServices(t *testing.T) []string {
 	t.Helper()
 	root, modPath := moduleRoot(t)
-	def, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, registerPkg, "dig.go"), nil, parser.PackageClauseOnly)
+	def, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, registerPkg, "dighelpers.go"), nil, parser.PackageClauseOnly)
 	require.NoError(t, err)
 	var lines []string
 	walkGoFiles(t, root, filepath.Join(root, "platform"), 0, func(rel string, f *ast.File, test bool) error {
+		inDef := rel == registerPkg
 		name := importName(f, modPath+"/"+registerPkg, def.Name.Name)
-		if test || name == "" {
+		if test || (name == "" && !inDef) {
 			return nil
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -52,12 +53,15 @@ func registeredServices(t *testing.T) []string {
 			if !ok {
 				return true
 			}
-			sel, ok := idx.X.(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "Register" {
-				return true
-			}
-			if x, ok := sel.X.(*ast.Ident); ok && x.Name == name {
-				lines = append(lines, rel+" "+types.ExprString(idx.Index))
+			switch x := idx.X.(type) {
+			case *ast.SelectorExpr:
+				if pkg, ok := x.X.(*ast.Ident); ok && x.Sel.Name == "Register" && pkg.Name == name {
+					lines = append(lines, rel+" "+types.ExprString(idx.Index))
+				}
+			case *ast.Ident:
+				if inDef && x.Name == "Register" {
+					lines = append(lines, rel+" "+types.ExprString(idx.Index))
+				}
 			}
 			return true
 		})

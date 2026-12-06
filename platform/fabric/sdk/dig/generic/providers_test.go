@@ -15,18 +15,19 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/dig"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -118,7 +119,7 @@ func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.D
 	t.Helper()
 	return NewMultiplexedDriver(struct {
 		dig.In
-		Config  cdriver.ConfigService
+		Config  vdriver.ConfigService
 		Drivers []fdbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 	}{
 		Config: cfg,
@@ -200,8 +201,8 @@ func TestNewDriver(t *testing.T) {
 		EndpointService identity.EndpointService
 		IDProvider      identity.ViewIdentityProvider
 		KVS             *kvs.KVS
-		AuditInfoKVS    cdriver.AuditInfoStore
-		SignerKVS       cdriver.SignerInfoStore
+		AuditInfoKVS    dbdriver.AuditInfoStore
+		SignerKVS       dbdriver.SignerInfoStore
 		TracerProvider  tracing.Provider
 		ChannelProvider generic.ChannelProvider        `name:"generic-channel-provider"`
 		IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`

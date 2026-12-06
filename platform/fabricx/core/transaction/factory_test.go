@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 func TestNewFactory(t *testing.T) {

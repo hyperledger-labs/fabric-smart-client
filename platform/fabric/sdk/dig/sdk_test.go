@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	commondig "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	rwsetmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig/generic"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
@@ -60,7 +60,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := commondig.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -76,7 +76,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := commondig.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.True(t, s.FabricEnabled())
 
@@ -91,7 +91,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := commondig.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
@@ -109,7 +109,7 @@ fabric:
 
 // stopRecorder is a wrapped SDK that records its Stop.
 type stopRecorder struct {
-	commondig.SDK
+	fscsdk.SDK
 	stopped bool
 	err     error
 }
@@ -126,7 +126,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	wrapped := &stopRecorder{SDK: commondig.NewBaseSDK(dig.New(), cfgProvider), err: errors.New("wrapped failed")}
+	wrapped := &stopRecorder{SDK: fscsdk.NewBaseSDK(dig.New(), cfgProvider), err: errors.New("wrapped failed")}
 	s := NewFrom(wrapped)
 
 	require.ErrorIs(t, s.Stop(), wrapped.err)
@@ -142,7 +142,7 @@ fabric:
     driver: non-existent-driver
 `))
 	require.NoError(t, err)
-	baseSDK := commondig.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)

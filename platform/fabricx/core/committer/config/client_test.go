@@ -21,11 +21,11 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config/mock"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 func TestClientProvider_QueryServiceClient(t *testing.T) {
@@ -36,7 +36,7 @@ func TestClientProvider_QueryServiceClient(t *testing.T) {
 		addr := startTestServer(t)
 		fakeConfigProvider := &mock.ServiceConfigProvider{}
 		fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-			return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{Address: addr}}}, nil
+			return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{Address: addr}}}, nil
 		}
 
 		cp := config.NewClientProvider(fakeConfigProvider)
@@ -61,7 +61,7 @@ func TestClientProvider_QueryServiceClient(t *testing.T) {
 		t.Parallel()
 		fakeConfigProvider := &mock.ServiceConfigProvider{}
 		fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-			return &config.Config{Endpoints: []commongrpc.ConnectionConfig{}}, nil
+			return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{}}, nil
 		}
 
 		cp := config.NewClientProvider(fakeConfigProvider)
@@ -73,7 +73,7 @@ func TestClientProvider_QueryServiceClient(t *testing.T) {
 		t.Parallel()
 		fakeConfigProvider := &mock.ServiceConfigProvider{}
 		fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-			return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{Address: ""}}}, nil
+			return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{Address: ""}}}, nil
 		}
 
 		cp := config.NewClientProvider(fakeConfigProvider)
@@ -88,7 +88,7 @@ func TestClientProvider_SkipsFailingEndpoint(t *testing.T) {
 	fakeConfigProvider := &mock.ServiceConfigProvider{}
 	fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
 		// Nothing listens on port 1, so the first endpoint is unreachable.
-		return &config.Config{Endpoints: []commongrpc.ConnectionConfig{
+		return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{
 			{Address: "127.0.0.1:1"}, {Address: addr},
 		}}, nil
 	}
@@ -122,9 +122,9 @@ func TestClientProvider_SkipsNamedEndpoint(t *testing.T) {
 			t.Parallel()
 			fakeConfigProvider := &mock.ServiceConfigProvider{}
 			fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-				var endpoints []commongrpc.ConnectionConfig
+				var endpoints []viewgrpc.ConnectionConfig
 				for _, addr := range tt.endpoints {
-					endpoints = append(endpoints, commongrpc.ConnectionConfig{Address: addr})
+					endpoints = append(endpoints, viewgrpc.ConnectionConfig{Address: addr})
 				}
 				return &config.Config{Endpoints: endpoints}, nil
 			}
@@ -141,7 +141,7 @@ func TestClientProvider_AllFailingFallsBackToFirst(t *testing.T) {
 	fakeConfigProvider := &mock.ServiceConfigProvider{}
 	fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
 		// Nothing listens on port 1 and 2, so the first endpoint is unreachable.
-		return &config.Config{Endpoints: []commongrpc.ConnectionConfig{
+		return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{
 			{Address: "127.0.0.1:1"}, {Address: "127.0.0.1:2"},
 		}}, nil
 	}
@@ -159,7 +159,7 @@ func TestClientProvider_NotificationServiceClient(t *testing.T) {
 	addr := startTestServer(t)
 	fakeConfigProvider := &mock.ServiceConfigProvider{}
 	fakeConfigProvider.NotificationServiceConfigStub = func(string) (*config.Config, error) {
-		return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{Address: addr}}}, nil
+		return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{Address: addr}}}, nil
 	}
 
 	cp := config.NewClientProvider(fakeConfigProvider)
@@ -178,7 +178,7 @@ func TestClientProvider_CachesPerNetwork(t *testing.T) {
 	addr := startTestServer(t)
 	fakeConfigProvider := &mock.ServiceConfigProvider{}
 	fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-		return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{Address: addr}}}, nil
+		return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{Address: addr}}}, nil
 	}
 
 	cp := config.NewClientProvider(fakeConfigProvider)
@@ -215,9 +215,9 @@ func TestClientProvider_TLS13(t *testing.T) {
 
 	fakeConfigProvider := &mock.ServiceConfigProvider{}
 	fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-		return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{
+		return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{
 			Address: addr,
-			TLS: commongrpc.SecureOptions{
+			TLS: viewgrpc.SecureOptions{
 				UseTLS:        true,
 				ServerRootCAs: [][]byte{authority.CertBytes()},
 				MinVersion:    tls.VersionTLS13,
@@ -291,10 +291,10 @@ func TestClientProvider_KeepAliveDetectsSilentCut(t *testing.T) {
 	const pingInterval = 10 * time.Second
 	for _, tt := range []struct {
 		name      string
-		keepAlive *commongrpc.ClientKeepAliveConfig
+		keepAlive *viewgrpc.ClientKeepAliveConfig
 		dropped   bool
 	}{
-		{name: "keepalive", keepAlive: &commongrpc.ClientKeepAliveConfig{Time: pingInterval, Timeout: time.Second, PermitWithoutStream: true}, dropped: true},
+		{name: "keepalive", keepAlive: &viewgrpc.ClientKeepAliveConfig{Time: pingInterval, Timeout: time.Second, PermitWithoutStream: true}, dropped: true},
 		{name: "no keepalive", dropped: false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -303,7 +303,7 @@ func TestClientProvider_KeepAliveDetectsSilentCut(t *testing.T) {
 			link := newSilentLink(t, addr)
 			fakeConfigProvider := &mock.ServiceConfigProvider{}
 			fakeConfigProvider.QueryServiceConfigStub = func(string) (*config.Config, error) {
-				return &config.Config{Endpoints: []commongrpc.ConnectionConfig{{Address: link.addr()}}, KeepAlive: tt.keepAlive}, nil
+				return &config.Config{Endpoints: []viewgrpc.ConnectionConfig{{Address: link.addr()}}, KeepAlive: tt.keepAlive}, nil
 			}
 
 			cc, err := config.NewClientProvider(fakeConfigProvider).QueryServiceClient("test-network", "")

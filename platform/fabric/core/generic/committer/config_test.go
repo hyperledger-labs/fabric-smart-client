@@ -18,11 +18,12 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/common/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -468,8 +469,8 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 					return fdriver.Unknown, "", nil
 				},
 				QE: &fake.QueryExecutor{
-					GetStateFn: func(context.Context, cdriver.Namespace, cdriver.PKey) (*cdriver.VaultRead, error) {
-						return &cdriver.VaultRead{Raw: envRaw}, nil
+					GetStateFn: func(context.Context, cdriver.Namespace, cdriver.PKey) (*ledger.VaultRead, error) {
+						return &ledger.VaultRead{Raw: envRaw}, nil
 					},
 				},
 			},

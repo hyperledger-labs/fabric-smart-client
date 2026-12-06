@@ -1,7 +1,7 @@
 # gRPC benchmarks
 
 This package exercises the gRPC server implementation in
-`platform/common/services/grpc`.
+`platform/view/services/grpc`.
 
 It contains a gRPC client/server benchmark designed to measure throughput (TPS)
 and tail latency (p99). The benchmark supports multiple workloads ranging from

@@ -32,7 +32,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	commongrpc "github.com/hyperledger-labs/fabric-smart-client/platform/common/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
@@ -44,7 +44,7 @@ func TestConfigJSON(t *testing.T) {
 	t.Parallel()
 	cfg := Config{
 		ID: "test-id",
-		ConnectionConfig: &commongrpc.ConnectionConfig{
+		ConnectionConfig: &viewgrpc.ConnectionConfig{
 			Address: "localhost:1234",
 		},
 	}
@@ -73,7 +73,7 @@ func TestNewClient(t *testing.T) {
 	t.Parallel()
 	tp := noop.NewTracerProvider()
 	cfg := &Config{
-		ConnectionConfig: &commongrpc.ConnectionConfig{
+		ConnectionConfig: &viewgrpc.ConnectionConfig{
 			Address: "localhost:1234",
 		},
 	}

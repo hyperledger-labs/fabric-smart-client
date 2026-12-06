@@ -15,16 +15,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	common "github.com/hyperledger-labs/fabric-smart-client/platform/common/sdk/dig"
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
+	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 type failingSDK struct {
-	common.SDK
+	fscsdk.SDK
 	installErr error
 	startErr   error
 }
@@ -45,12 +45,12 @@ func (f *failingSDK) Start(ctx context.Context) error {
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdk.DryRunWiring(func(sdk common.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdk.DryRunWiring(func(sdk fscsdk.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdk.DryRunWiring(func(sdk common.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", false)))
+	require.NoError(t, sdk.DryRunWiring(func(sdk fscsdk.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", false)))
 }
 
 func TestNewSDK(t *testing.T) {
@@ -75,7 +75,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -89,7 +89,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	parentErr := errors.New("parent-install-failed")
 	s := NewFrom(&failingSDK{SDK: baseSDK, installErr: parentErr})
 	assert.True(t, s.FabricEnabled())
@@ -105,7 +105,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.False(t, s.FabricEnabled())
 
@@ -119,7 +119,7 @@ fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := common.NewBaseSDK(dig.New(), cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(dig.New(), cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.True(t, s.FabricEnabled())
 
@@ -140,7 +140,7 @@ fabric:
 	c := dig.New()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
 
-	baseSDK := common.NewBaseSDK(c, cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(c, cfgProvider)
 	s := NewFrom(baseSDK)
 	assert.True(t, s.FabricEnabled())
 
@@ -160,7 +160,7 @@ fabric:
 	c := dig.New()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finalityProvider }))
 
-	baseSDK := common.NewBaseSDK(c, cfgProvider)
+	baseSDK := fscsdk.NewBaseSDK(c, cfgProvider)
 	parentErr := errors.New("parent-start-failed")
 	s := NewFrom(&failingSDK{SDK: baseSDK, startErr: parentErr})
 	assert.True(t, s.FabricEnabled())
