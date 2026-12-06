@@ -84,7 +84,7 @@ type FinalityViewFactory struct{}
 //
 // A proto request with a channel genesis hash carries a channel key; Call
 // resolves the key into the local network at run time with routeKey, since the
-// factory itself is not given a services.Provider to resolve it with. A request
+// factory itself is not given a driver.Provider to resolve it with. A request
 // with an empty genesis hash has no key, so the view runs on the default
 // network.
 func (*FinalityViewFactory) NewView(in []byte) (view.View, error) {

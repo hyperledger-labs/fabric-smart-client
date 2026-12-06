@@ -9,7 +9,6 @@ package views
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -30,7 +29,7 @@ func (*BobResponder) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed reading alice's message")
 	}
-	msg, err := utils.UnmarshalSignedMessage(payload)
+	msg, err := unmarshalSignedMessage(payload)
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed unmarshalling alice's message")
 	}
@@ -71,7 +70,7 @@ func (*BobResponder) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed signing")
 	}
-	raw, err := utils.MarshalSignedMessage([]byte(bobMsg), signature)
+	raw, err := marshalSignedMessage([]byte(bobMsg), signature)
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed marshalling reply")
 	}

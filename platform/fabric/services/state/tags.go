@@ -17,7 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 )
 
 // byteSliceType is []byte. Assignability to it is the precondition for hashing a
@@ -263,10 +262,10 @@ func fieldMappingKey(ns, key string) (string, error) {
 }
 
 func mappingKey(objectType, ns, key string) (string, error) {
-	prefix, attrs, err := rwset.SplitCompositeKey(key)
+	prefix, attrs, err := fabric.SplitCompositeKey(key)
 	if err != nil {
 		return "", err
 	}
 	elems := append([]string{ns, prefix}, attrs...)
-	return rwset.CreateCompositeKey(objectType, elems)
+	return fabric.CreateCompositeKey(objectType, elems)
 }

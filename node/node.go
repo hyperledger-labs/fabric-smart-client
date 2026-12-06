@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	utils "github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
@@ -71,7 +70,7 @@ func shutdownTimeout(c configService, key string) time.Duration {
 // Node is a struct that allows the developer to compose sequentially multiple SDKs.
 // The struct offers also a service locator that the SDKs can use to register services.
 type Node struct {
-	registry utils.Registry
+	registry driver.Registry
 	config   configService
 	id       string
 	sdks     []SDK

@@ -12,7 +12,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -22,7 +22,7 @@ var logger = logging.MustGetLogger()
 var errNoViewContext = errors.New("view context must be set")
 
 // newWithOptions creates a transaction on the default network from opts.
-func newWithOptions(ctx context.Context, sp services.Provider, opts ...fabric.TransactionOption) (*Transaction, error) {
+func newWithOptions(ctx context.Context, sp driver.Provider, opts ...fabric.TransactionOption) (*Transaction, error) {
 	fabricOptions, err := fabric.CompileTransactionOptions(opts...)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to compile options")
@@ -34,7 +34,7 @@ func newWithOptions(ctx context.Context, sp services.Provider, opts ...fabric.Tr
 // network whose channel matches the ChannelKey in bytes; see routeReceived.
 // Bytes without a key are decoded on the default network, and sender names the
 // sender in the warning logged for them. It does not validate the transaction.
-func receivedTransactionFromBytes(ctx context.Context, sp services.Provider, sender string, bytes []byte) (*Transaction, error) {
+func receivedTransactionFromBytes(ctx context.Context, sp driver.Provider, sender string, bytes []byte) (*Transaction, error) {
 	network, key, err := routeReceived(ctx, sp, sender, bytes)
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func receivedTransactionFromBytes(ctx context.Context, sp services.Provider, sen
 
 // buildTransaction creates an endorser transaction with creator on channel of
 // network, or decodes it from raw, an envelope if envelope is set, when raw is set.
-func buildTransaction(ctx context.Context, sp services.Provider, creator []byte, network, channel string, raw []byte, envelope bool) (*Transaction, error) {
+func buildTransaction(ctx context.Context, sp driver.Provider, creator []byte, network, channel string, raw []byte, envelope bool) (*Transaction, error) {
 	return buildFromOptions(ctx, sp, network, raw, envelope, &fabric.TransactionOptions{
 		Creator:         creator,
 		Channel:         channel,
@@ -63,7 +63,7 @@ func buildTransaction(ctx context.Context, sp services.Provider, creator []byte,
 
 // buildFromOptions creates a transaction on network from o, or decodes it from raw
 // when raw is set. ctx takes precedence over o.Ctx.
-func buildFromOptions(ctx context.Context, sp services.Provider, network string, raw []byte, envelope bool, o *fabric.TransactionOptions) (*Transaction, error) {
+func buildFromOptions(ctx context.Context, sp driver.Provider, network string, raw []byte, envelope bool, o *fabric.TransactionOptions) (*Transaction, error) {
 	creator := o.Creator
 	logger.Debugf("NewTransaction [%s,%s,%s]", creator.UniqueID(), o.Channel, logging.SHA256Base64(raw))
 	defer logger.Debugf("NewTransaction...done.")
@@ -173,19 +173,19 @@ func NewTransactionWithSigner(viewCtx view.Context, network, channel string, id 
 
 // NewTransactionWith is NewTransactionWithSigner outside a view: it uses ctx and
 // sp, and the caller closes the transaction.
-func NewTransactionWith(ctx context.Context, sp services.Provider, network, channel string, id view.Identity) (*Transaction, error) {
+func NewTransactionWith(ctx context.Context, sp driver.Provider, network, channel string, id view.Identity) (*Transaction, error) {
 	return buildTransaction(ctx, sp, id, network, channel, nil, false)
 }
 
 // NewTransactionFromEnvelopeBytes decodes an endorser transaction envelope on the
 // default network; see NewTransactionFromEnvelopeBytesOn.
-func NewTransactionFromEnvelopeBytes(ctx context.Context, sp services.Provider, bytes []byte) (*Transaction, error) {
+func NewTransactionFromEnvelopeBytes(ctx context.Context, sp driver.Provider, bytes []byte) (*Transaction, error) {
 	return NewTransactionFromEnvelopeBytesOn(ctx, sp, "", bytes)
 }
 
 // NewTransactionFromEnvelopeBytesOn decodes an endorser transaction envelope on the
 // local network named network, the default network if it is empty. An envelope
 // carries no channel key, so the caller names the network it belongs to.
-func NewTransactionFromEnvelopeBytesOn(ctx context.Context, sp services.Provider, network string, bytes []byte) (*Transaction, error) {
+func NewTransactionFromEnvelopeBytesOn(ctx context.Context, sp driver.Provider, network string, bytes []byte) (*Transaction, error) {
 	return buildTransaction(ctx, sp, nil, network, "", bytes, true)
 }

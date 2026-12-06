@@ -7,10 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -43,11 +46,13 @@ func (*ForgedLenderSignatureCreateIOUViewFactory) NewView(in []byte) (view.View,
 // forgeSignature signs digest with a freshly generated ECDSA key, unrelated to the lender's real
 // FSC identity.
 func forgeSignature(digest [32]byte) ([]byte, error) {
-	_, signer, _, err := ecdsa.NewSigner()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed generating a forged key")
 	}
-	sig, err := signer.Sign(digest[:])
+	// Hashed once more, as an FSC signer does with the message it signs.
+	sum := sha256.Sum256(digest[:])
+	sig, err := ecdsa.SignASN1(rand.Reader, key, sum[:])
 	if err != nil {
 		return nil, errors.Wrap(err, "failed signing with the forged key")
 	}

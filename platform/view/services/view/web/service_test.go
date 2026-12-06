@@ -23,10 +23,10 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/wsproto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/wsproto"
 )
 
 // echoService answers every command with a response naming the command's hash, records the

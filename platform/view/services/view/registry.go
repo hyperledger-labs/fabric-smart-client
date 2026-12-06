@@ -14,7 +14,7 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -365,7 +365,7 @@ func GetName(f view.View) string {
 
 // GetRegistry returns an instance of the view registry from the service provider.
 // It panics if no instance is found.
-func GetRegistry(sp services.Provider) *Registry {
+func GetRegistry(sp driver.Provider) *Registry {
 	s, err := sp.GetService(reflect.TypeFor[*Registry]())
 	if err != nil {
 		panic(err)

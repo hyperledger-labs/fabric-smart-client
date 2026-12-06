@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -109,7 +109,7 @@ var fallback = NewRejections(nil)
 
 // GetRejections returns the Rejections registered in sp, or a shared instance
 // that discards its counts when none is registered, so callers can always report.
-func GetRejections(sp services.Provider) *Rejections {
+func GetRejections(sp driver.Provider) *Rejections {
 	if s, err := sp.GetService(reflect.TypeFor[*Rejections]()); err == nil {
 		if r, ok := s.(*Rejections); ok {
 			return r

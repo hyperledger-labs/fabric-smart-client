@@ -10,7 +10,7 @@ import (
 	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 )
 
 func IDHasPrefixFilter(prefix string) func(k ID) bool {
@@ -28,7 +28,7 @@ func InputHasIDPrefixFilter(prefix string) func(i *input) bool {
 type ID string
 
 func (k ID) HasPrefix(prefix string) bool {
-	p, attrs, err := rwset.SplitCompositeKey(string(k))
+	p, attrs, err := fabric.SplitCompositeKey(string(k))
 	if err != nil {
 		return false
 	}

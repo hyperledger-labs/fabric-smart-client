@@ -294,7 +294,7 @@ missing from the list. An application SDK whose stores should be reported
 registers them in its constructor:
 
 ```go
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	migrate.RegisterSchemas("orders", func() []migrate.Schema {
 		return []migrate.Schema{
 			migrate.NewSchema("orders", migrate.Postgres, func() (migrate.Versioned, error) {

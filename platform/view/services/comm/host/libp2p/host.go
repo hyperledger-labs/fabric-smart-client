@@ -27,7 +27,6 @@ import (
 	fscutils "github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/utils"
 )
 
 var logger = logging.MustGetLogger()
@@ -177,7 +176,7 @@ func (h *host) NewStream(ctx context.Context, info commhost.StreamInfo) (commhos
 
 			ps.ClearAddrs(ID)
 			var err error
-			addr, err = utils.AddressToEndpoint(info.RemotePeerAddress)
+			addr, err = addressToEndpoint(info.RemotePeerAddress)
 			if err != nil {
 				return nil, errors.WithMessagef(err, "failed to parse endpoint's address [%s]", info.RemotePeerAddress)
 			}

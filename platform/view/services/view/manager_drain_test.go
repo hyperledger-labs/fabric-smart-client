@@ -16,8 +16,8 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	servicesmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	grpcmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
-	servicesmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"

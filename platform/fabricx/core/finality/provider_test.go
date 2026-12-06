@@ -26,7 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_provider.go --fake-name ServicesProvider github.com/hyperledger-labs/fabric-smart-client/platform/view/services.Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_provider.go --fake-name ServicesProvider github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Provider
 
 const (
 	managerTimeout = 2 * time.Second

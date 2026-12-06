@@ -151,7 +151,7 @@ it in the module's `Start` and register it there:
 
 ```go
 func (m *Module) Start(ctx context.Context, c *dig.Container) error {
-    return c.Invoke(func(cfg driver.ConfigService, r services.Registry) error {
+    return c.Invoke(func(cfg driver.ConfigService, r driver.Registry) error {
         var sc Config
         if err := cfg.UnmarshalKey("mysvc", &sc); err != nil {
             return err

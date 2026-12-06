@@ -14,7 +14,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
@@ -63,7 +62,7 @@ func (*AliceInitiator) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "alice: failed signing")
 	}
 
-	raw, err := utils.MarshalSignedMessage([]byte(aliceMsg), signature)
+	raw, err := marshalSignedMessage([]byte(aliceMsg), signature)
 	if err != nil {
 		return nil, errors.Wrap(err, "alice: failed marshalling signed message")
 	}
@@ -76,7 +75,7 @@ func (*AliceInitiator) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "alice: failed reading bob's reply")
 	}
-	msgOut, err := utils.UnmarshalSignedMessage(payload)
+	msgOut, err := unmarshalSignedMessage(payload)
 	if err != nil {
 		return nil, errors.Wrap(err, "alice: failed unmarshalling reply")
 	}

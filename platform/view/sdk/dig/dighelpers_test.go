@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 type sampleService struct {
@@ -61,7 +61,7 @@ func TestRegister(t *testing.T) {
 
 	registry := &mock.ServiceRegistry{}
 	container := dig.New()
-	require.NoError(t, container.Provide(func() services.Registry {
+	require.NoError(t, container.Provide(func() driver.Registry {
 		return registry
 	}))
 	require.NoError(t, container.Provide(func() sampleService {
@@ -82,7 +82,7 @@ func TestRegisterReturnsHelpfulError(t *testing.T) {
 	require.ErrorContains(t, err, "failed registering type sdk.sampleService")
 
 	// An interface type is named too, although its zero value is nil.
-	require.ErrorContains(t, Register[services.Registry](dig.New()), "failed registering type services.Registry")
+	require.ErrorContains(t, Register[driver.Registry](dig.New()), "failed registering type driver.Registry")
 }
 
 func TestIdentity(t *testing.T) {

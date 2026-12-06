@@ -12,7 +12,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
 
@@ -159,7 +159,7 @@ func (nsp *NetworkServiceProvider) FabricNetworkService(id string) (*NetworkServ
 	return ns, nil
 }
 
-func GetNetworkServiceProvider(sp services.Provider) (*NetworkServiceProvider, error) {
+func GetNetworkServiceProvider(sp vdriver.Provider) (*NetworkServiceProvider, error) {
 	s, err := sp.GetService(networkServiceProviderType)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed getting fabric network service provider")
@@ -172,7 +172,7 @@ func GetNetworkServiceProvider(sp services.Provider) (*NetworkServiceProvider, e
 }
 
 // GetFabricNetworkNames returns the names of the networks this node is configured for.
-func GetFabricNetworkNames(sp services.Provider) ([]string, error) {
+func GetFabricNetworkNames(sp vdriver.Provider) ([]string, error) {
 	provider, err := GetNetworkServiceProvider(sp)
 	if err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func GetFabricNetworkNames(sp services.Provider) ([]string, error) {
 }
 
 // GetFabricNetworkService returns the Fabric Network Service for the passed id, nil if not found
-func GetFabricNetworkService(sp services.Provider, id string) (*NetworkService, error) {
+func GetFabricNetworkService(sp vdriver.Provider, id string) (*NetworkService, error) {
 	provider, err := GetNetworkServiceProvider(sp)
 	if err != nil {
 		return nil, err
@@ -194,12 +194,12 @@ func GetFabricNetworkService(sp services.Provider, id string) (*NetworkService, 
 }
 
 // GetDefaultFNS returns the default Fabric Network Service
-func GetDefaultFNS(sp services.Provider) (*NetworkService, error) {
+func GetDefaultFNS(sp vdriver.Provider) (*NetworkService, error) {
 	return GetFabricNetworkService(sp, "")
 }
 
 // GetDefaultChannel returns the default channel of the default fns
-func GetDefaultChannel(sp services.Provider) (*NetworkService, *Channel, error) {
+func GetDefaultChannel(sp vdriver.Provider) (*NetworkService, *Channel, error) {
 	network, err := GetDefaultFNS(sp)
 	if err != nil {
 		return nil, nil, err
@@ -212,7 +212,7 @@ func GetDefaultChannel(sp services.Provider) (*NetworkService, *Channel, error) 
 }
 
 // GetChannel returns the requested channel for the passed network
-func GetChannel(sp services.Provider, network, channel string) (*NetworkService, *Channel, error) {
+func GetChannel(sp vdriver.Provider, network, channel string) (*NetworkService, *Channel, error) {
 	fns, err := GetFabricNetworkService(sp, network)
 	if err != nil {
 		return nil, nil, err

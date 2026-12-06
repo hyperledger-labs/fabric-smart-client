@@ -11,10 +11,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-func GetVaultService(ctx services.Provider) (VaultService, error) {
+func GetVaultService(ctx driver.Provider) (VaultService, error) {
 	s, err := ctx.GetService(reflect.TypeFor[*VaultService]())
 	if err != nil {
 		return nil, err
@@ -26,7 +26,7 @@ func GetVaultService(ctx services.Provider) (VaultService, error) {
 	return vs, nil
 }
 
-func GetVault(ctx services.Provider) (Vault, error) {
+func GetVault(ctx driver.Provider) (Vault, error) {
 	vs, err := GetVaultService(ctx)
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func GetVault(ctx services.Provider) (Vault, error) {
 	return ws, nil
 }
 
-func GetVaultForChannel(ctx services.Provider, channel string) (Vault, error) {
+func GetVaultForChannel(ctx driver.Provider, channel string) (Vault, error) {
 	vs, err := GetVaultService(ctx)
 	if err != nil {
 		return nil, err

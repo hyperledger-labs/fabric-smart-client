@@ -64,8 +64,8 @@ comes after its length, so two different statements never give the same
 bytes. The leading `0x00` keeps the bytes from reading as a protobuf message,
 the format of most other things a key may sign.
 
-Only the text and the signature travel, wrapped in a `SignedMessage` by
-`MarshalSignedMessage` from `platform/view/services/comm/utils`. The receiver
+Only the text and the signature travel, wrapped in a `signedMessage` by
+`marshalSignedMessage` in `views/message.go`. The receiver
 rebuilds the rest of the statement from its own session, never from the
 message: a sender cannot claim another session or another receiver. FSC's
 recipient proofs in `platform/fabric/services/state/proof.go` sign the same

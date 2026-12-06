@@ -13,7 +13,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/auction/states"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	fxvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -65,7 +64,7 @@ func (f *ForgedBidView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed encoding the forged mapping")
 	}
-	key, err := rwset.CreateCompositeKey("field_mapping", []string{Namespace, auction.ID})
+	key, err := fabric.CreateCompositeKey("field_mapping", []string{Namespace, auction.ID})
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building the mapping key")
 	}

@@ -27,7 +27,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events/simple"
 )
@@ -85,7 +85,7 @@ func NewProvider(confPath string) (*Provider, error) {
 
 // GetProvider returns an instance of the config service.
 // It panics, if no instance is found.
-func GetProvider(sp services.Provider) *Provider {
+func GetProvider(sp driver.Provider) *Provider {
 	s, err := sp.GetService(reflect.TypeFor[*Provider]())
 	if err != nil {
 		panic(err)

@@ -13,7 +13,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -60,7 +59,7 @@ func NewProvider(configProvider ConfigProvider, sigService SigService, endpointS
 	return p, nil
 }
 
-func GetProvider(sp services.Provider) (*Provider, error) {
+func GetProvider(sp driver.Provider) (*Provider, error) {
 	s, err := sp.GetService(reflect.TypeFor[*Provider]())
 	if err != nil {
 		return nil, err

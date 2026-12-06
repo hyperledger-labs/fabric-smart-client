@@ -21,7 +21,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	digendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig/support/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/provider"
@@ -65,7 +64,7 @@ type SDK struct {
 }
 
 // NewSDK returns the view SDK of a node whose registry is registry.
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return &SDK{SDK: fscsdk.Compose(registry, &Module{})}
 }
 
@@ -226,7 +225,7 @@ func (*Module) Init(c *dig.Container) error {
 		return err
 	}
 
-	// Register services in services.Registry
+	// Register services in driver.Registry
 	err := errors.Join(
 		c.Invoke(registerStoreOpeners),
 		Register[*comm.Service](c),

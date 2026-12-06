@@ -21,7 +21,6 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // SDK is the Chaguar platform's SDK: the Chaguar Module on top of the SDK it is built from,
@@ -30,8 +29,8 @@ type SDK struct {
 	fscsdk.SDK
 }
 
-// NewSDK builds a Chaguar SDK on top of a fresh Fabric SDK for the given services.Registry.
-func NewSDK(registry services.Registry) *SDK {
+// NewSDK builds a Chaguar SDK on top of a fresh Fabric SDK for the given driver.Registry.
+func NewSDK(registry vdriver.Registry) *SDK {
 	return NewFrom(fabric.NewSDK(registry))
 }
 

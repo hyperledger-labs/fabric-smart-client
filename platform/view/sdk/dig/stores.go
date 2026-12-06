@@ -13,7 +13,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -52,7 +51,7 @@ func (s storeOpeners) OpenStores(ctx context.Context) error {
 // as one storeOpeners. The view module's Init calls it, once every module has installed.
 func registerStoreOpeners(in struct {
 	dig.In
-	Registry services.Registry
+	Registry vdriver.Registry
 	Openers  []vdriver.StoreOpener `group:"fsc-store-openers"`
 },
 ) error {

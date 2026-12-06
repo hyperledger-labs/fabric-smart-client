@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -57,7 +57,7 @@ type IdentityProvider interface {
 
 // contextFactory is an implementation of the ContextFactory interface.
 type contextFactory struct {
-	serviceProvider      services.Provider
+	serviceProvider      driver.Provider
 	sessionFactory       SessionFactory
 	endpointService      EndpointService
 	identityProvider     IdentityProvider
@@ -69,7 +69,7 @@ type contextFactory struct {
 
 // NewContextFactory returns a new instance of the context factory.
 func NewContextFactory(
-	serviceProvider services.Provider,
+	serviceProvider driver.Provider,
 	sessionFactory SessionFactory,
 	endpointService EndpointService,
 	identityProvider IdentityProvider,
@@ -139,7 +139,7 @@ func (c *contextFactory) NewForResponder(
 type Context struct {
 	mu             sync.RWMutex
 	ctx            context.Context
-	sp             services.Provider
+	sp             driver.Provider
 	localSP        *ServiceProvider
 	id             string
 	session        view.Session
@@ -161,7 +161,7 @@ type Context struct {
 func NewContextForInitiator(
 	contextID string,
 	ctx context.Context,
-	sp services.Provider,
+	sp driver.Provider,
 	sessionFactory SessionFactory,
 	resolver EndpointService,
 	idProvider IdentityProvider,
@@ -200,7 +200,7 @@ func NewContextForInitiator(
 // NewContext returns a new Context.
 func NewContext(
 	ctx context.Context,
-	sp services.Provider,
+	sp driver.Provider,
 	contextID string,
 	sessionFactory SessionFactory,
 	resolver EndpointService,

@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package services
+package driver
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/provider.go -fake-name ServiceProvider . Provider
 

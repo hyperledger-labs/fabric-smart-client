@@ -20,9 +20,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/chain"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // Service is what the IOU demo's views use to sign and submit transactions against the deployed
@@ -95,7 +95,7 @@ func (s *Service) Domain() eip712.Domain {
 }
 
 // GetService returns the Service registered with sp, the way a view looks it up.
-func GetService(sp services.Provider) (*Service, error) {
+func GetService(sp driver.Provider) (*Service, error) {
 	s, err := sp.GetService(reflect.TypeFor[*Service]())
 	if err != nil {
 		return nil, err
@@ -113,11 +113,11 @@ func GetService(sp services.Provider) (*Service, error) {
 type SDK struct {
 	fscsdk.SDK
 
-	registry services.Registry
+	registry driver.Registry
 }
 
 // NewSDK returns an SDK for registry, wrapping the view platform's own SDK.
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return &SDK{SDK: viewsdk.NewSDK(registry), registry: registry}
 }
 

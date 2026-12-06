@@ -18,7 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -133,7 +133,7 @@ func NewManager(
 }
 
 // GetManager returns an instance of *Manager, if available, an error otherwise.
-func GetManager(sp services.Provider) (*Manager, error) {
+func GetManager(sp driver.Provider) (*Manager, error) {
 	s, err := sp.GetService(reflect.TypeFor[*Manager]())
 	if err != nil {
 		return nil, err

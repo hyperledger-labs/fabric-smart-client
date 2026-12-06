@@ -16,11 +16,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/grpc_client_provider.go --fake-name GRPCClientProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger.GRPCClientProvider
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_provider.go --fake-name ServicesProvider github.com/hyperledger-labs/fabric-smart-client/platform/view/services.Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_provider.go --fake-name ServicesProvider github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Provider
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sidecar_service_client.go --fake-name SidecarServiceClient github.com/Chaguar/common/api/committerpb.SidecarServiceClient
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_client.go --fake-name QueryServiceClient github.com/Chaguar/common/api/committerpb.QueryServiceClient
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_provider.go --fake-name ConfigProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config.Provider
@@ -91,7 +91,7 @@ func (p *Provider) buildLedger(network string) (driver.Ledger, error) {
 }
 
 // GetLedgerProvider fetches the Provider for the specified network and channel
-func GetLedgerProvider(sp services.Provider) (*Provider, error) {
+func GetLedgerProvider(sp vdriver.Provider) (*Provider, error) {
 	lp, err := sp.GetService(reflect.TypeFor[*Provider]())
 	if err != nil {
 		return nil, errors.Wrap(err, "could not find ledger provider")

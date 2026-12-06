@@ -35,7 +35,7 @@ import (
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/ordering.go -fake-name Ordering github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Ordering
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/proposal.go -fake-name Proposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Proposal
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/proposal_response.go -fake-name ProposalResponse github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ProposalResponse
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/services.Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Provider
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/rwset.go -fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/session.go -fake-name Session github.com/hyperledger-labs/fabric-smart-client/platform/view/view.Session
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signed_proposal.go -fake-name SignedProposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.SignedProposal

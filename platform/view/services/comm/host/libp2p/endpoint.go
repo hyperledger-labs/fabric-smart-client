@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package utils
+package libp2p
 
 import (
 	"fmt"
@@ -14,7 +14,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
-func AddressToEndpoint(endpoint string) (string, error) {
+// addressToEndpoint converts a host:port address into a libp2p TCP multiaddress, resolving the
+// host to its first IP address, or keeping it as is when it does not resolve.
+func addressToEndpoint(endpoint string) (string, error) {
 	s := strings.Split(endpoint, ":")
 	if len(s) > 2 {
 		if host := strings.Join(s[:len(s)-1], ":"); host == "[::1]" {

@@ -18,9 +18,9 @@ import (
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
@@ -63,7 +63,7 @@ type ContractProbeSDK struct {
 
 // NewContractProbeSDK returns a ContractProbeSDK on top of a fresh Fabric SDK for
 // registry. nwo calls it from the generated main of each FSC node in the topology.
-func NewContractProbeSDK(registry services.Registry) *ContractProbeSDK {
+func NewContractProbeSDK(registry vdriver.Registry) *ContractProbeSDK {
 	return &ContractProbeSDK{SDK: sdk.NewSDK(registry)}
 }
 

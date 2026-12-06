@@ -15,7 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // Reads go straight to the ledger, through Chaguar's query service. It reads a
@@ -24,7 +23,7 @@ import (
 
 // readStates returns the committed values of keys; a key that does not exist
 // is missing from the result.
-func readStates(ctx context.Context, sp services.Provider, keys ...string) (map[string][]byte, error) {
+func readStates(ctx context.Context, sp driver.Provider, keys ...string) (map[string][]byte, error) {
 	fns, ch, err := fabric.GetDefaultChannel(sp)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the default channel")
@@ -47,7 +46,7 @@ func readStates(ctx context.Context, sp services.Provider, keys ...string) (map[
 }
 
 // ListEvents returns every event, in the order the promoter created them.
-func ListEvents(ctx context.Context, sp services.Provider) ([]*states.Event, error) {
+func ListEvents(ctx context.Context, sp driver.Provider) ([]*states.Event, error) {
 	res, err := readStates(ctx, sp, states.EventsKey)
 	if err != nil {
 		return nil, err
@@ -83,7 +82,7 @@ func ListEvents(ctx context.Context, sp services.Provider) ([]*states.Event, err
 
 // GetEvent returns the event and its seats: seats[i] is seat i+1, nil while it
 // is free.
-func GetEvent(ctx context.Context, sp services.Provider, id string) (*states.Event, []*states.Seat, error) {
+func GetEvent(ctx context.Context, sp driver.Provider, id string) (*states.Event, []*states.Seat, error) {
 	res, err := readStates(ctx, sp, states.EventKey(id))
 	if err != nil {
 		return nil, nil, err
@@ -105,7 +104,7 @@ func GetEvent(ctx context.Context, sp services.Provider, id string) (*states.Eve
 
 // Seats returns the seats of every event, by event ID, in one batched read:
 // seats[id][i] is seat i+1 of event id, nil while it is free.
-func Seats(ctx context.Context, sp services.Provider, events ...*states.Event) (map[string][]*states.Seat, error) {
+func Seats(ctx context.Context, sp driver.Provider, events ...*states.Event) (map[string][]*states.Seat, error) {
 	var keys []string
 	for _, e := range events {
 		for n := 1; n <= e.Seats; n++ {
