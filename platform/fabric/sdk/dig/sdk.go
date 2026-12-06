@@ -165,6 +165,8 @@ func (m *Module) Stop() error {
 	return errors.WithMessage(p.Stop(), "failed stopping fabric network service provider")
 }
 
+// registerProcessorsForDrivers sets the default state processor of every configured Fabric
+// network whose driver is installed, built on that network.
 func registerProcessorsForDrivers(in struct {
 	dig.In
 	CoreConfig             *core.Config
@@ -177,34 +179,28 @@ func registerProcessorsForDrivers(in struct {
 		return nil
 	}
 
+	drivers := make(map[string]struct{}, len(in.Drivers))
 	for _, d := range in.Drivers {
-		logger.Infof("trying to install for driver: %s", d.Name)
-		c, err := in.CoreConfig.Config(in.CoreConfig.DefaultName())
+		drivers[d.Name] = struct{}{}
+	}
+
+	for _, name := range in.CoreConfig.Names() {
+		c, err := in.CoreConfig.Config(name)
 		if err != nil {
-			return errors.Wrap(err, "failed getting config for default fabric network")
+			return errors.Wrapf(err, "failed getting config for fabric network [%s]", name)
 		}
-		if c.Driver != d.Name {
-			logger.Infof("Skipping registration of default network, because its driver is %s. We are registering %s", c.Driver, d.Name)
+		if _, ok := drivers[c.Driver]; !ok {
+			logger.Infof("skipping state processor registration for fabric network [%s]: driver [%s] is not installed", name, c.Driver)
 			continue
 		}
-		defaultFns, err := in.NetworkServiceProvider.FabricNetworkService("")
+		fns, err := in.NetworkServiceProvider.FabricNetworkService(name)
 		if err != nil {
-			return errors.Wrap(err, "could not find default FNS")
+			return errors.Wrapf(err, "could not find FNS [%s]", name)
 		}
-		for _, name := range in.CoreConfig.Names() {
-			c, err := in.CoreConfig.Config(name)
-			if err != nil || c.Driver != d.Name {
-				logger.Infof("Skipping registration because network driver [%s] is not the selected driver [%s]", c.Driver, d)
-				continue
-			}
-			logger.Infof("did not skip: %s", c.Driver)
-			fns, err := in.NetworkServiceProvider.FabricNetworkService(name)
-			if err != nil {
-				return errors.Wrapf(err, "could not find FNS [%s]", name)
-			}
-			if err := fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(defaultFns)); err != nil {
-				return errors.Wrapf(err, "failed setting state processor for fabric network [%s]", name)
-			}
+		// The processor looks up channels and transaction metadata on the network it is
+		// built on, so each network gets one built on itself.
+		if err := fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)); err != nil {
+			return errors.Wrapf(err, "failed setting state processor for fabric network [%s]", name)
 		}
 	}
 

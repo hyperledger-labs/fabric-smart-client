@@ -353,13 +353,13 @@ func TestRegisterProcessorsForDrivers_NoDrivers(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestRegisterProcessorsForDrivers_DefaultFNSError(t *testing.T) {
+func TestRegisterProcessorsForDrivers_FNSError(t *testing.T) {
 	t.Parallel()
 	cfg := configWithNetwork(t)
 
 	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
 	fnspMock.FabricNetworkServiceStub = func(_ string) (driver.FabricNetworkService, error) {
-		return nil, errors.New("default-fns-error")
+		return nil, errors.New("fns-error")
 	}
 	fnspMock.DefaultNameReturns("testnet")
 	fnspMock.NamesReturns([]string{"testnet"})
@@ -376,7 +376,7 @@ func TestRegisterProcessorsForDrivers_DefaultFNSError(t *testing.T) {
 		NetworkServiceProvider: nsp,
 		Drivers:                []core.NamedDriver{{Name: "generic"}},
 	})
-	require.ErrorContains(t, err, "could not find default FNS")
+	require.ErrorContains(t, err, "could not find FNS [testnet]")
 }
 
 // configWithTwoGenericNetworks builds a *core.Config with two networks both using generic driver.
@@ -494,6 +494,86 @@ func TestRegisterProcessorsForDrivers_MultiNetwork_SkipNonMatching(t *testing.T)
 	})
 	require.NoError(t, err)
 	assert.NotNil(t, pm.defaultProcessor)
+}
+
+// processTx is a transaction on a channel, handed to a state processor.
+type processTx struct{ channel string }
+
+func (*processTx) Network() string                           { return "" }
+func (tx *processTx) Channel() string                        { return tx.channel }
+func (*processTx) ID() string                                { return "tx" }
+func (*processTx) FunctionAndParameters() (string, []string) { return "", nil }
+
+// netWithProcessor is a fake Fabric network whose channel lookups fail, so the state processor
+// set on it records which network it asks.
+type netWithProcessor struct {
+	fns *endorsermock.FabricNetworkService
+	pm  *fakeProcessorManager
+}
+
+func newNetWithProcessor(name string) *netWithProcessor {
+	n := &netWithProcessor{fns: &endorsermock.FabricNetworkService{}, pm: &fakeProcessorManager{}}
+	n.fns.NameReturns(name)
+	n.fns.ProcessorManagerReturns(n.pm)
+	n.fns.ChannelReturns(nil, errors.New("no channel"))
+	return n
+}
+
+func registerOn(t *testing.T, cfg *core.Config, nets map[string]*netWithProcessor, drivers ...string) error {
+	t.Helper()
+	fnsp := &endorsermock.FabricNetworkServiceProvider{}
+	fnsp.FabricNetworkServiceStub = func(id string) (driver.FabricNetworkService, error) {
+		if id == "" {
+			id = cfg.DefaultName()
+		}
+		if n, ok := nets[id]; ok {
+			return n.fns, nil
+		}
+		return nil, errors.New("unknown network")
+	}
+	named := make([]core.NamedDriver, len(drivers))
+	for i, d := range drivers {
+		named[i] = core.NamedDriver{Name: d}
+	}
+	return registerProcessorsForDrivers(struct {
+		dig.In
+		CoreConfig             *core.Config
+		NetworkServiceProvider *fabric.NetworkServiceProvider
+		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
+	}{
+		CoreConfig:             cfg,
+		NetworkServiceProvider: fabric.NewNetworkServiceProvider(fnsp, nil),
+		Drivers:                named,
+	})
+}
+
+// The default processor of each network looks up channels on that network, not on the default one.
+func TestRegisterProcessorsForDrivers_EachNetworkOnItsOwnFNS(t *testing.T) {
+	t.Parallel()
+	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1"), "net2": newNetWithProcessor("net2")}
+	require.NoError(t, registerOn(t, configWithTwoGenericNetworks(t), nets, "generic"))
+
+	for name, n := range nets {
+		require.NotNil(t, n.pm.defaultProcessor, name)
+		err := n.pm.defaultProcessor.Process(nil, &processTx{channel: "ch-" + name}, nil, "ns")
+		require.ErrorContains(t, err, "failed getting channel [ch-"+name+"]", name)
+		require.Equal(t, 1, n.fns.ChannelCallCount(), "the processor of %s asks %s", name, name)
+		require.Equal(t, "ch-"+name, n.fns.ChannelArgsForCall(0))
+	}
+}
+
+// A network gets a default processor when its driver is installed, whatever the driver of the
+// default network.
+func TestRegisterProcessorsForDrivers_NetworkWithOtherDriverThanDefault(t *testing.T) {
+	t.Parallel()
+	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1"), "net2": newNetWithProcessor("net2")}
+	require.NoError(t, registerOn(t, configWithMultipleNetworks(t), nets, "other"))
+
+	require.Nil(t, nets["net1"].pm.defaultProcessor, "net1 uses the generic driver, which is not installed")
+	require.NotNil(t, nets["net2"].pm.defaultProcessor)
+	require.Error(t, nets["net2"].pm.defaultProcessor.Process(nil, &processTx{channel: "ch"}, nil, "ns"))
+	require.Equal(t, 1, nets["net2"].fns.ChannelCallCount())
+	require.Zero(t, nets["net1"].fns.ChannelCallCount())
 }
 
 // ---------------------------------------------------------------------------
