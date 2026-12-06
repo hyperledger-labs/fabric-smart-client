@@ -55,106 +55,96 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// SDK installs and runs the view platform: the view manager, P2P and comm services, the web,
-// gRPC and operations servers, and the KVS. Its Stop stops the servers, then the comm service,
-// then the KVS, then the tracer provider. Node.Stop drains it through the view manager, which
-// it finds in the registry as a node.Drainer, before any SDK stops, so that running views can
-// finish; SDKs that wrap this one need not pass the drain through.
+// A binary that links the view module reports its stores, as `version --json` does, without
+// installing any SDK.
+func init() { migrate.RegisterSchemas("view", viewsql.Schemas) }
+
+// SDK is the view platform's SDK: the view Module on top of the SDK it is built from.
 type SDK struct {
 	fscsdk.SDK
+}
 
+// NewSDK returns the view SDK of a node whose registry is registry.
+func NewSDK(registry services.Registry) *SDK {
+	return &SDK{SDK: fscsdk.Compose(registry, &Module{})}
+}
+
+// NewFrom returns the view SDK on top of parent, usually fscsdk.NewBase.
+func NewFrom(parent fscsdk.SDK) *SDK {
+	return &SDK{SDK: fscsdk.Wrap(parent, &Module{})}
+}
+
+// Module installs and runs the view platform: the view manager, P2P and comm services, the
+// web, gRPC and operations servers, and the KVS. Its Stop stops the servers, then the comm
+// service, then the KVS, then the tracer provider. Node.Stop drains it through the view
+// manager, which it finds in the registry as a driver.Drainer, before any module stops, so
+// that running views can finish.
+type Module struct {
 	// stop stops what Start started; nil before Start succeeded.
 	stop func()
 }
 
-// NewSDKFromContainer returns a view SDK that provides its services into c and reads its
-// configuration from the config.Provider in registry.
-func NewSDKFromContainer(c *dig.Container, registry services.Registry) *SDK {
-	configService := config.GetProvider(registry)
-	return NewSDKFrom(fscsdk.NewBaseSDK(c, configService), registry)
-}
+var (
+	_ driver.Initializer = (*Module)(nil)
+	_ driver.Starter     = (*Module)(nil)
+	_ driver.PostStarter = (*Module)(nil)
+	_ driver.Stopper     = (*Module)(nil)
+)
 
-func NewSDK(registry services.Registry) *SDK {
-	return NewSDKFromContainer(dig.New(), registry)
-}
-
-func NewSDKFrom(baseSDK fscsdk.SDK, registry services.Registry) *SDK {
-	migrate.RegisterSchemas("view", viewsql.Schemas)
-	sdk := &SDK{SDK: baseSDK}
+// Install provides the view platform's constructors.
+func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	err := errors.Join(
-		sdk.Container().Provide(func() services.Registry { return registry }),
-		sdk.Container().Provide(
-			Identity[services.Registry](),
-			dig.As(new(services.Provider), new(services.Registry)),
-		),
-		sdk.Container().Provide(func() *config.Provider { return config.GetProvider(registry) }),
-		sdk.Container().Provide(
+		c.Provide(
 			Identity[*config.Provider](),
-			dig.As(new(driver.ConfigService), new(id.ConfigProvider), new(digendpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
+			dig.As(new(id.ConfigProvider), new(digendpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
 		),
-	)
-	if err != nil {
-		panic(err)
-	}
-	return sdk
-}
 
-func (p *SDK) Install() error {
-	// Check the listener configuration before Start constructs the servers: NewGRPCServer
-	// binds its listener during construction, and a configuration that does not mean what
-	// it says must fail with nothing listening, with the check's own error rather than a
-	// dependency-injection chain around it.
-	if err := p.Container().Invoke(CheckTLSConfig); err != nil {
-		return err
-	}
-
-	err := errors.Join(
 		// Events
-		p.Container().Provide(simple.NewEventBus, dig.As(new(events.EventSystem), new(events.Publisher), new(events.Subscriber))),
+		c.Provide(simple.NewEventBus, dig.As(new(events.EventSystem), new(events.Publisher), new(events.Subscriber))),
 
 		// Storage service
-		p.Container().Provide(postgres.NewDbProviderWithMetrics),
-		p.Container().Provide(postgres.NewNamedDriver, dig.Group("db-drivers")),
-		p.Container().Provide(sqlite.NewDbProvider),
-		p.Container().Provide(sqlite.NewNamedDriver, dig.Group("db-drivers")),
-		p.Container().Provide(mem.NewNamedDriver, dig.Group("db-drivers")),
-		p.Container().Provide(newMultiplexedDriver),
-		p.Container().Provide(newKVS),
-		p.Container().Provide(binding.NewDefaultStore),
-		p.Container().Provide(signerinfo.NewDefaultStore),
-		p.Container().Provide(auditinfo.NewDefaultStore),
-		p.Container().Provide(func() StoreOpenerEntry { return newViewStoreOpener(p.Container()) }),
+		c.Provide(postgres.NewDbProviderWithMetrics),
+		c.Provide(postgres.NewNamedDriver, dig.Group("db-drivers")),
+		c.Provide(sqlite.NewDbProvider),
+		c.Provide(sqlite.NewNamedDriver, dig.Group("db-drivers")),
+		c.Provide(mem.NewNamedDriver, dig.Group("db-drivers")),
+		c.Provide(newMultiplexedDriver),
+		c.Provide(newKVS),
+		c.Provide(binding.NewDefaultStore),
+		c.Provide(signerinfo.NewDefaultStore),
+		c.Provide(auditinfo.NewDefaultStore),
+		c.Provide(func() StoreOpenerEntry { return newViewStoreOpener(c) }),
 
 		// Endpoint Service
-		p.Container().Provide(endpoint.NewService),
-		p.Container().Provide(
+		c.Provide(endpoint.NewService),
+		c.Provide(
 			Identity[*endpoint.Service](),
 			dig.As(new(comm.EndpointService), new(id.EndpointService), new(digendpoint.Backend), new(view.EndpointService), new(p2p.EndpointService)),
 		),
-		p.Container().Provide(digendpoint.NewResolversLoader),
+		c.Provide(digendpoint.NewResolversLoader),
 
 		// Identity Service
-		p.Container().Provide(id.NewProvider),
-		p.Container().Provide(newKMSDriver),
-		p.Container().Provide(file.NewDriver, dig.Group("kms-drivers")),
-		p.Container().Provide(
+		c.Provide(id.NewProvider),
+		c.Provide(newKMSDriver),
+		c.Provide(file.NewDriver, dig.Group("kms-drivers")),
+		c.Provide(
 			Identity[*id.Provider](),
 			dig.As(new(digendpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(view.IdentityProvider), new(p2p.IdentityProvider)),
 		),
 
 		// View Manager
-		p.Container().Provide(view.NewRegistry),
-		p.Container().Provide(view.NewMetrics),
-		p.Container().Provide(view.NewContextFactory),
-		p.Container().Provide(view.NewManager),
-		p.Container().Provide(view.NewDefaultRunner),
-		p.Container().Provide(
+		c.Provide(view.NewRegistry),
+		c.Provide(view.NewMetrics),
+		c.Provide(view.NewContextFactory),
+		c.Provide(view.NewManager),
+		c.Provide(view.NewDefaultRunner),
+		c.Provide(
 			Identity[*view.Manager](),
 			dig.As(new(viewgrpcserver.ViewManager), new(p2p.ViewManager), new(drainState), new(p2p.DrainState)),
 		),
-		p.Container().Provide(p2p.NewDefaultRunner),
+		c.Provide(p2p.NewDefaultRunner),
 		// A closure, because dig does not fill variadic parameters such as NewService's options.
-		p.Container().Provide(func(
+		c.Provide(func(
 			viewManager p2p.ViewManager,
 			identityProvider p2p.IdentityProvider,
 			commLayer p2p.CommLayer,
@@ -169,8 +159,8 @@ func (p *SDK) Install() error {
 		}),
 
 		// Comm service
-		p.Container().Provide(provider.NewHostProvider),
-		p.Container().Provide(func(
+		c.Provide(provider.NewHostProvider),
+		c.Provide(func(
 			hostProvider host.GeneratorProvider,
 			endpointService *endpoint.Service,
 			configService driver.ConfigService,
@@ -178,95 +168,97 @@ func (p *SDK) Install() error {
 		) (*comm.Service, error) {
 			return comm.NewService(hostProvider, endpointService, configService, metricsProvider)
 		}),
-		p.Container().Provide(Identity[*comm.Service](), dig.As(new(p2p.CommLayer), new(view.SessionFactory))),
+		c.Provide(Identity[*comm.Service](), dig.As(new(p2p.CommLayer), new(view.SessionFactory))),
 
 		// Sig Service
-		p.Container().Provide(sig.NewDeserializer),
-		p.Container().Provide(sig.NewService),
-		p.Container().Provide(
+		c.Provide(sig.NewDeserializer),
+		c.Provide(sig.NewService),
+		c.Provide(
 			Identity[*sig.Service](),
 			dig.As(new(view.LocalIdentityChecker), new(viewgrpcserver.VerifierProvider), new(viewgrpcserver.SignerProvider), new(id.SigService)),
 		),
 
 		// Tracing
-		p.Container().Provide(NewOperationsLogger),
-		p.Container().Provide(Identity[operations.OperationsLogger](), dig.As(new(operations.Logger))),
-		p.Container().Provide(NewOperationsOptions),
-		p.Container().Provide(operations.NewOperationSystem),
-		p.Container().Provide(newTracerProvider),
+		c.Provide(NewOperationsLogger),
+		c.Provide(Identity[operations.OperationsLogger](), dig.As(new(operations.Logger))),
+		c.Provide(NewOperationsOptions),
+		c.Provide(operations.NewOperationSystem),
+		c.Provide(newTracerProvider),
 		// Metrics
-		p.Container().Provide(func(o *operations.Options) metrics.Provider {
+		c.Provide(func(o *operations.Options) metrics.Provider {
 			return operations.NewMetricsProvider(o.Metrics)
 		}),
-		p.Container().Provide(viewgrpcserver.NewMetrics),
-		p.Container().Provide(connstate.NewMetrics),
-		p.Container().Provide(security.NewRejections),
+		c.Provide(viewgrpcserver.NewMetrics),
+		c.Provide(connstate.NewMetrics),
+		c.Provide(security.NewRejections),
 
 		// Listeners. A developer replaces one by decorating its constructor; the SDK calls the
 		// constructor only when the listener is enabled.
-		p.Container().Provide(func() WebServerConstructor { return NewWebServer }),
-		p.Container().Provide(func() GRPCServerConstructor { return NewGRPCServer }),
-		p.Container().Provide(enabledWebServer),
-		p.Container().Provide(enabledGRPCServer),
-		p.Container().Provide(NewOperationsServer),
+		c.Provide(func() WebServerConstructor { return NewWebServer }),
+		c.Provide(func() GRPCServerConstructor { return NewGRPCServer }),
+		c.Provide(enabledWebServer),
+		c.Provide(enabledGRPCServer),
+		c.Provide(NewOperationsServer),
 		// The operations endpoints are served on their own listener when fsc.metrics.address
 		// is set, and on the web listener otherwise.
-		p.Container().Provide(func(ops OperationsServer) operations.Server { return ops }, dig.As(new(operations.Server))),
+		c.Provide(func(ops OperationsServer) operations.Server { return ops }, dig.As(new(operations.Server))),
 
 		// GRPC server
-		p.Container().Provide(viewgrpcserver.NewResponseMarshaler, dig.As(new(viewgrpcserver.Marshaller))),
-		p.Container().Provide(viewgrpcserver.NewAccessControlChecker),
-		p.Container().Provide(newPolicyChecker),
-		p.Container().Provide(LoadRemoteConfig),
-		p.Container().Provide(NewViewServiceServer, dig.As(new(viewgrpcserver.Service))),
+		c.Provide(viewgrpcserver.NewResponseMarshaler, dig.As(new(viewgrpcserver.Marshaller))),
+		c.Provide(viewgrpcserver.NewAccessControlChecker),
+		c.Provide(newPolicyChecker),
+		c.Provide(LoadRemoteConfig),
+		c.Provide(NewViewServiceServer, dig.As(new(viewgrpcserver.Service))),
 		// Transports of the remote view API, mounted by Start as fsc.view.remote.backends lists.
-		p.Container().Provide(newGRPCBackend, dig.Group(BackendsGroup)),
-		p.Container().Provide(newWebBackend, dig.Group(BackendsGroup)),
+		c.Provide(newGRPCBackend, dig.Group(BackendsGroup)),
+		c.Provide(newWebBackend, dig.Group(BackendsGroup)),
 	)
-	if err != nil {
-		return err
-	}
+	return err
+}
 
-	// Call the parent
-	if err := p.SDK.Install(); err != nil {
+// Init checks the listener configuration and registers the view services in the registry.
+func (*Module) Init(c *dig.Container) error {
+	// Check the listener configuration before Start constructs the servers: NewGRPCServer
+	// binds its listener during construction, and a configuration that does not mean what
+	// it says must fail with nothing listening, with the check's own error rather than a
+	// dependency-injection chain around it.
+	if err := c.Invoke(CheckTLSConfig); err != nil {
 		return err
 	}
 
 	// Register services in services.Registry
-	err = errors.Join(
-		p.Container().Invoke(func(r services.Registry) error { return r.RegisterService(storeOpeners{c: p.Container()}) }),
-		Register[*comm.Service](p.Container()),
-		Register[*config.Provider](p.Container()),
-		Register[*endpoint.Service](p.Container()),
-		Register[*id.Provider](p.Container()),
-		Register[*kvs.KVS](p.Container()),
-		Register[*security.Rejections](p.Container()),
-		Register[*sig.Service](p.Container()),
-		Register[tracing.Provider](p.Container()),
-		Register[*view.Manager](p.Container()),
-		Register[*view.Registry](p.Container()),
+	err := errors.Join(
+		c.Invoke(registerStoreOpeners),
+		Register[*comm.Service](c),
+		Register[*config.Provider](c),
+		Register[*endpoint.Service](c),
+		Register[*id.Provider](c),
+		Register[*kvs.KVS](c),
+		Register[*security.Rejections](c),
+		Register[*sig.Service](c),
+		Register[tracing.Provider](c),
+		Register[*view.Manager](c),
+		Register[*view.Registry](c),
 	)
 	if err != nil {
 		return err
 	}
 
 	// Bind and BindProven report refused and conflicting bindings to the node's rejections counter.
-	if err := p.Container().Invoke(func(s *endpoint.Service, rj *security.Rejections) { s.SetRejections(rj) }); err != nil {
+	if err := c.Invoke(func(s *endpoint.Service, rj *security.Rejections) { s.SetRejections(rj) }); err != nil {
 		return err
 	}
 
 	// Load endpoint service's resolvers
-	if err := p.Container().Invoke(func(resolverService *digendpoint.ResolversLoader) error { return resolverService.LoadResolvers() }); err != nil {
+	if err := c.Invoke(func(resolverService *digendpoint.ResolversLoader) error { return resolverService.LoadResolvers() }); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (p *SDK) Start(ctx context.Context) error {
-	if err := p.SDK.Start(ctx); err != nil {
-		return err
-	}
-	return p.Container().Invoke(func(in struct {
+// Start starts the comm service, the P2P service and the servers.
+func (m *Module) Start(ctx context.Context, c *dig.Container) error {
+	return c.Invoke(func(in struct {
 		dig.In
 		GRPCServer       GRPCServer
 		ViewManager      viewgrpcserver.ViewManager
@@ -337,7 +329,7 @@ func (p *SDK) Start(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		p.stop = func() { //nolint:contextcheck // Stop runs after the node context is cancelled, so it has none to pass
+		m.stop = func() { //nolint:contextcheck // Stop runs after the node context is cancelled, so it has none to pass
 			stopServers()
 			logger.Info("comm service stopping...")
 			stopComm()
@@ -355,15 +347,15 @@ func (p *SDK) Start(ctx context.Context) error {
 
 // Stop stops the web, metrics, gRPC and operations servers, waiting within a bound for their
 // in-flight handlers, then the comm service, then the KVS, then shuts the tracer provider
-// down, exporting the spans it still holds within tracerShutdownTimeout, and then the SDK it
-// wraps. The node context passed to Start is cancelled by then, so view-API calls and
-// responders still running have been cancelled. It does nothing for an SDK that has not started.
-func (p *SDK) Stop() error {
-	if p.stop != nil {
-		p.stop()
-		p.stop = nil
+// down, exporting the spans it still holds within tracerShutdownTimeout. The node context
+// passed to Start is cancelled by then, so view-API calls and responders still running have
+// been cancelled. It does nothing for a module that has not started.
+func (m *Module) Stop() error {
+	if m.stop != nil {
+		m.stop()
+		m.stop = nil
 	}
-	return p.SDK.Stop()
+	return nil
 }
 
 // tracerShutdownTimeout bounds how long Stop waits for the tracer provider to export the
@@ -384,9 +376,10 @@ func shutdownTracer(tp trace.TracerProvider) {
 	}
 }
 
-func (p *SDK) PostStart(ctx context.Context) error {
+// PostStart logs the installed services at debug level.
+func (*Module) PostStart(_ context.Context, c *dig.Container) error {
 	if logger.IsEnabledFor(logging.DebugLevel) {
-		logger.Debugf("Services installed:\n%s", Visualize(p.Container()))
+		logger.Debugf("Services installed:\n%s", Visualize(c))
 	}
-	return p.SDK.PostStart(ctx)
+	return nil
 }

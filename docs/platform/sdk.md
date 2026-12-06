@@ -80,8 +80,8 @@ Hence, by defining a new SDK, we achieve the following goals:
 - Registering new or existing services to the Service Provider to make them
   available to the views
 
-A general structure for a new SDK, based on
-`integration/fabric/runtimeconfig/sdk.go`, is:
+A new SDK is a module (`driver.Module` of `platform/view/driver`) on top of the
+SDK it builds on. The structure, based on `integration/fabric/runtimeconfig/sdk.go`:
 
 ```go
 package myapp
@@ -89,9 +89,12 @@ package myapp
 import (
 	"context"
 
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
@@ -108,47 +111,43 @@ func (*service) Do() error { return nil }
 
 func newService() Service { return &service{} }
 
+// SDK is the Fabric SDK with Module on top. nwo generates a node's main from this
+// type and its NewSDK function.
 type SDK struct {
 	sdk.SDK
 }
 
 func NewSDK(registry services.Registry) *SDK {
-	return &SDK{SDK: fabricsdk.NewSDK(registry)}
+	return &SDK{SDK: sdk.Wrap(fabricsdk.NewSDK(registry), &Module{})}
 }
 
-func (p *SDK) Install() error {
-	// Optional: provide the services of myapp.
-	if err := p.Container().Provide(newService); err != nil {
-		return err
-	}
-	// Install the services of the parent SDKs.
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
-	// Optional: register services, new or from a parent SDK, so that views can get them.
+type Module struct{}
+
+// Install provides the services of myapp, and decorates those of the modules below to
+// change their behavior. It never invokes.
+func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
+	return c.Provide(newService)
+}
+
+// Optional: Init registers services, new or from a module below, so that views can get them.
+func (*Module) Init(c *dig.Container) error {
 	return errors.Join(
-		viewsdk.Register[Service](p.Container()),
-		// A parent's service that the platform SDKs do not register: only views that
+		viewsdk.Register[Service](c),
+		// A service of the Fabric module that it does not register: only views that
 		// add networks at runtime need it, to call AddNetwork.
-		viewsdk.Register[*core.FSNProvider](p.Container()),
+		viewsdk.Register[*core.FSNProvider](c),
 	)
 }
 
-// Optional: extend Start.
-func (p *SDK) Start(ctx context.Context) error {
-	if err := p.SDK.Start(ctx); err != nil {
-		return err
-	}
-	// Further logic, such as registering handlers or drivers, or calling init views.
+// Optional: Start runs before the Start of the modules below, so before the view
+// module opens its listeners. Listen, connect or start goroutines here.
+func (*Module) Start(ctx context.Context, c *dig.Container) error {
 	return nil
 }
 
-// Optional: extend PostStart.
-func (p *SDK) PostStart(ctx context.Context) error {
-	if err := p.SDK.PostStart(ctx); err != nil {
-		return err
-	}
-	// Further logic, such as starting services or listeners.
+// Optional: PostStart runs after every module has started and after the PostStart of
+// the modules below, such as the Fabric module's, which starts delivery.
+func (*Module) PostStart(ctx context.Context, c *dig.Container) error {
 	return nil
 }
 ```
@@ -178,9 +177,12 @@ func GetService(sp services.Provider) (Service, error) {
 }
 ```
 
-Note that multiple SDKs can also be combined and used as a base. The order in
-which the SDKs are installed is not relevant to dependency injection, but it may
-be important for the logic of `Start` and `PostStart`.
+`sdk.Compose(registry, mods...)` builds an SDK from a flat list of modules, the
+module the others build on first, such as
+`sdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{})`.
+Modules install top-down and initialize bottom-up, start top-down and
+post-start bottom-up, and stop top-down; [Modules and the
+SDK](../dev/architecture.md#modules-and-the-sdk) has the rules for each phase.
 
 For further supported functionality and details on dependency injection, consult
 the [`dig` documentation](https://github.com/uber-go/dig).

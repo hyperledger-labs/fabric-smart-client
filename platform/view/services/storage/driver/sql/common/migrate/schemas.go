@@ -37,8 +37,9 @@ var (
 	schemas   = map[string]func() []Schema{}
 )
 
-// RegisterSchemas makes the schemas that list returns part of Schemas. An SDK calls it when it is
-// built, so that a binary reports the stores of the SDKs it links even before any SDK installs.
+// RegisterSchemas makes the schemas that list returns part of Schemas. An SDK package calls it
+// from its init, so that a binary reports the stores of the SDKs it links even before any SDK
+// installs.
 // Registering under a name again replaces the earlier list, so an SDK built twice registers once.
 func RegisterSchemas(name string, list func() []Schema) {
 	schemasMu.Lock()

@@ -17,7 +17,6 @@ import (
 	"go.uber.org/dig"
 
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -40,7 +39,6 @@ import (
 type failingSDK struct {
 	fscsdk.SDK
 	installErr   error
-	startErr     error
 	postStartErr error
 }
 
@@ -51,18 +49,19 @@ func (f *failingSDK) Install() error {
 	return f.SDK.Install()
 }
 
-func (f *failingSDK) Start(ctx context.Context) error {
-	if f.startErr != nil {
-		return f.startErr
-	}
-	return f.SDK.Start(ctx)
-}
-
 func (f *failingSDK) PostStart(ctx context.Context) error {
 	if f.postStartErr != nil {
 		return f.postStartErr
 	}
 	return f.SDK.PostStart(ctx)
+}
+
+// mockRegistry returns a registry holding a mockConfigService.
+func mockRegistry(t *testing.T) *view.ServiceProvider {
+	t.Helper()
+	r := view.NewServiceProvider()
+	require.NoError(t, r.RegisterService(&mockConfigService{bools: map[string]bool{}, strings: map[string]string{}}))
+	return r
 }
 
 func TestWiring(t *testing.T) {
@@ -91,36 +90,6 @@ func TestNewSDK(t *testing.T) {
 	require.NotNil(t, s.Container())
 }
 
-func TestNewSDKFromContainer(t *testing.T) {
-	t.Parallel()
-
-	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
-	require.NoError(t, registry.RegisterService(cfg))
-
-	c := dig.New()
-	s := NewSDKFromContainer(c, registry)
-	require.NotNil(t, s)
-	require.Equal(t, c, s.Container())
-}
-
-func TestNewSDKFrom_PanicOnDuplicate(t *testing.T) {
-	t.Parallel()
-
-	c := dig.New()
-	// Pre-provide services.Registry to force a duplicate provision collision in NewSDKFrom
-	require.NoError(t, c.Provide(func() services.Registry { return nil }))
-
-	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
-	require.NoError(t, registry.RegisterService(cfg))
-
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	require.Panics(t, func() {
-		NewSDKFrom(baseSDK, registry)
-	})
-}
-
 func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
 
@@ -132,8 +101,7 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(baseSDK, registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	err := s.Install()
 	require.Error(t, err)
@@ -148,8 +116,7 @@ func TestSDK_Install_ParentError(t *testing.T) {
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-install-failed")
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(&failingSDK{SDK: baseSDK, installErr: parentErr}, registry)
+	s := NewFrom(&failingSDK{SDK: fscsdk.NewBase(c, registry), installErr: parentErr})
 
 	err := s.Install()
 	require.ErrorIs(t, err, parentErr)
@@ -163,8 +130,7 @@ func TestSDK_Install_RegistrationError(t *testing.T) {
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(baseSDK, registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	err := s.Install()
 	require.ErrorContains(t, err, "failed registering type")
@@ -183,8 +149,7 @@ fsc:
 `)
 	require.NoError(t, registry.RegisterService(cfg))
 
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(baseSDK, registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	err := s.Install()
 	require.ErrorContains(t, err, "configuration key [fsc.metrics.prometheus.tls] has been removed")
@@ -201,7 +166,7 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	err := s.Install()
 	require.ErrorContains(t, err, "fsc.web.address is not set")
@@ -218,27 +183,11 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	err := s.Install()
 	require.ErrorContains(t, err, "fsc.web.tls listener never requests a client certificate")
 	require.NotContains(t, err.Error(), "could not build arguments")
-}
-
-func TestSDK_Start_ParentError(t *testing.T) {
-	t.Parallel()
-
-	c := dig.New()
-	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
-	require.NoError(t, registry.RegisterService(cfg))
-
-	parentErr := errors.New("parent-start-failed")
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(&failingSDK{SDK: baseSDK, startErr: parentErr}, registry)
-
-	err := s.Start(t.Context())
-	require.ErrorIs(t, err, parentErr)
 }
 
 func TestSDK_Start_MissingDependencies(t *testing.T) {
@@ -249,8 +198,7 @@ func TestSDK_Start_MissingDependencies(t *testing.T) {
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(baseSDK, registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	// Invoke in Start requires GRPCServer, ViewManager, etc., which have not been installed
 	err := s.Start(t.Context())
@@ -353,8 +301,7 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(baseSDK, registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	commLayerErr := errors.New("p2p-master-session-failure")
 	commMock := &p2pmock.CommLayer{}
@@ -380,8 +327,7 @@ fsc:
 `)
 	require.NoError(t, registry.RegisterService(cfg))
 
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(baseSDK, registry)
+	s := NewFrom(fscsdk.NewBase(c, registry))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -411,8 +357,7 @@ func TestSDK_PostStart_ParentError(t *testing.T) {
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-poststart-failed")
-	baseSDK := fscsdk.NewBaseSDK(c, cfg)
-	s := NewSDKFrom(&failingSDK{SDK: baseSDK, postStartErr: parentErr}, registry)
+	s := NewFrom(&failingSDK{SDK: fscsdk.NewBase(c, registry), postStartErr: parentErr})
 
 	err := s.PostStart(t.Context())
 	require.ErrorIs(t, err, parentErr)
@@ -453,7 +398,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 			registry := view.NewServiceProvider()
 			cfg := providerFrom(t, "")
 			require.NoError(t, registry.RegisterService(cfg))
-			s := NewSDKFrom(fscsdk.NewBaseSDK(c, cfg), registry)
+			s := NewFrom(fscsdk.NewBase(c, registry))
 
 			commMock := &p2pmock.CommLayer{}
 			if tc.p2pErr != nil {
