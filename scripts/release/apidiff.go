@@ -36,9 +36,10 @@ var generatedRe = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
 
 // apiDiff fails when the Go API of the released modules at rev head in dir is incompatible
 // with their API at release base: exactly what `apidiff -m -incompatible` reports, in either
-// pass of apiPasses, without the generated test doubles (see testDouble). Both trees come
-// from git, so files a checkout does not track take no part. The error lists each change,
-// grouped by module, with the passes that found it.
+// pass of apiPasses, without internal packages (apidiff skips them), test helpers and
+// generated test doubles (see testHelper and testDouble). Both trees come from git, so files
+// a checkout does not track take no part. The error lists each change, grouped by module,
+// with the passes that found it.
 func apiDiff(dir string, base semver, head string) error {
 	tmp, err := os.MkdirTemp("", "apidiff")
 	if err != nil {
@@ -91,7 +92,7 @@ func apiDiff(dir string, base semver, head string) error {
 					continue // the heading
 				}
 				pkg := filepath.Join(m, filepath.FromSlash(strings.TrimPrefix(changedPackage(c, modPath), modPath)))
-				if testDouble(filepath.Join(headTree, pkg)) || testDouble(filepath.Join(baseTree, pkg)) {
+				if testHelper(pkg) || testDouble(filepath.Join(headTree, pkg)) || testDouble(filepath.Join(baseTree, pkg)) {
 					continue
 				}
 				if passes[c] == nil {
@@ -110,8 +111,9 @@ func apiDiff(dir string, base semver, head string) error {
 		n += len(changes)
 	}
 	if n > 0 {
-		return errors.Errorf("%s has %d incompatible API changes since %s; a patch keeps the API "+
-			"(docs/dev/releasing.md, The Go API of a patch):\n%s", head, n, base, report.String())
+		return errors.Errorf("%s has %d incompatible API changes since %s; a patch keeps the API, and so "+
+			"does main from v1.0.0 on (docs/dev/releasing.md, The Go API of a patch, The Go API from "+
+			"v1.0.0 on):\n%s", head, n, base, report.String())
 	}
 	return nil
 }
@@ -182,6 +184,16 @@ func changedPackage(change, modPath string) string {
 		rel = rel[:slash+1+dot]
 	}
 	return modPath + "/" + rel
+}
+
+// testHelper tells whether the package at path pkg is a test helper, which is importable but
+// outside the compatibility promise: its last path element is testing, testpb, or its
+// parent's name followed by "test", as connstate/connstatetest. internal/layout applies the
+// same rule when it lists the public packages.
+func testHelper(pkg string) bool {
+	pkg = filepath.ToSlash(pkg)
+	base := path.Base(pkg)
+	return base == "testing" || base == "testpb" || base == path.Base(path.Dir(pkg))+"test"
 }
 
 // testDouble tells whether dir holds a generated test double: its name is mock, mocks, fake

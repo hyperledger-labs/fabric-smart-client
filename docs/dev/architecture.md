@@ -60,6 +60,13 @@ It rewrites `public.txt`, so the change to the API shows in review, and drops
 the exceptions that no longer hold. It never adds an exception: a new import
 against the layering fails the test.
 
+A binary links exactly one FSC major version. Logging, metrics, tracing and the
+protobuf registry are process-wide, and two major versions would register the
+same protobuf names twice. Nodes of different versions agree on the wire through
+the [stream preamble](../platform/view/services/comm/readme.md#stream-preamble),
+where each component announces the range of versions it speaks, independent of
+the module version.
+
 ## Modules and the SDK
 
 All services are registered and resolved through the DI container, the

@@ -8,7 +8,9 @@ package fsc
 
 import "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 
-// Templates can be used to provide custom templates to GenerateConfigTree.
+// Templates can be used to provide custom templates to GenerateConfigTree. A custom Node
+// template imports FSC packages below {{ FSC }}, the FSC module path, as node.DefaultTemplate
+// does.
 type Templates struct {
 	Node   string `yaml:"node,omitempty"`
 	Core   string `yaml:"core,omitempty"`

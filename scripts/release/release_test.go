@@ -538,6 +538,10 @@ func TestAPIDiff(t *testing.T) {
 		"a/mock/i_test.go":  "package mock\n",
 		"internal/x/x.go":   "package x\n\nfunc X() {}\n",
 		"a/mock/README.txt": "not Go\n",
+		"a/atest/h.go":      "package atest\n\nfunc H() {}\n",
+		"a/testing/h.go":    "package testing\n\nfunc H() {}\n",
+		"a/testpb/h.go":     "package testpb\n\nfunc H() {}\n",
+		"a/latest/l.go":     "package latest\n\nfunc L() {}\n",
 	}
 	for _, tc := range []struct {
 		name   string
@@ -552,6 +556,13 @@ func TestAPIDiff(t *testing.T) {
 		}},
 		{name: "a changed generated mock", change: map[string]string{"a/mock/i.go": gen + "package mock\n\ntype J struct{}\n"}},
 		{name: "a changed internal package", change: map[string]string{"internal/x/x.go": "package x\n"}},
+		{name: "changed test helpers", change: map[string]string{
+			"a/atest/h.go": "package atest\n", "a/testing/h.go": "package testing\n", "a/testpb/h.go": "package testpb\n",
+		}},
+		{
+			name: "a changed package whose name ends in test", change: map[string]string{"a/latest/l.go": "package latest\n"},
+			want: []string{"example.com/m:", "- ./a/latest.L: removed (default, pkcs11)"},
+		},
 		{name: "a changed tools module", change: map[string]string{"tools/tools.go": "package tools\n"}},
 		{
 			name: "a removed function", change: map[string]string{"gone/gone.go": "package gone\n"},

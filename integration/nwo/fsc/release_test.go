@@ -9,13 +9,37 @@ package fsc
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/initiator"
 )
+
+// TestTemplatesTakeTheModulePath checks that both node templates import FSC
+// packages from the module path they are rendered with, so a /v2 tree generates
+// /v2 imports, and that the current tree renders with its own module path.
+func TestTemplatesTakeTheModulePath(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, fscModule, treeModule())
+
+	n := nwonode.NewNode("test")
+	n.RegisterViewFactory("initiator", &initiator.Factory{})
+	replica := nwonode.NewReplica(&nwonode.Peer{Name: "test", Organization: "fsc", Node: n}, "test.0")
+	p := &Platform{}
+	for _, text := range []string{nwonode.DefaultTemplate, nwonode.TemplateWithoutCLI} {
+		var out strings.Builder
+		require.NoError(t, p.renderMain(&out, replica, text, "example.com/fsc/v2"))
+		assert.Contains(t, out.String(), `fscnode "example.com/fsc/v2/node"`)
+		assert.Contains(t, out.String(), `viewregistry "example.com/fsc/v2/platform/view/services/view"`)
+		// The views keep their own import paths; only the template's imports move.
+		assert.NotContains(t, out.String(), `"`+fscModule+`/node`)
+		assert.NotContains(t, out.String(), `"`+fscModule+`/platform/`)
+	}
+}
 
 // TestReleaseGoMod checks that a release build pins every FSC module the
 // generated main depends on, by version and by checkout directory.

@@ -12,15 +12,25 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
+	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
-// fscModule is the root module of FSC. The integration module and the two
-// submodules it requires are paths below it.
+// fscModule is the root module of the FSC releases buildAtRelease builds, and
+// the module path their generated mains import FSC packages from. The
+// integration module and the two submodules it requires are paths below it.
 const fscModule = "github.com/hyperledger-labs/fabric-smart-client"
+
+// treeModule returns the module path of the FSC root module this harness is
+// built against, major-version suffix included: the module path the generated
+// mains of the current tree import FSC packages from.
+func treeModule() string {
+	return strings.TrimSuffix(reflect.TypeFor[fscnode.Node]().PkgPath(), "/node")
+}
 
 // releaseModules are the FSC modules a node's generated main depends on, as
 // subdirectories of fscModule; "" is the root module. A release build pins
@@ -56,7 +66,7 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 		return "", err
 	}
 	var src bytes.Buffer
-	if err := p.renderMain(&src, node, text); err != nil {
+	if err := p.renderMain(&src, node, text, fscModule); err != nil {
 		return "", err
 	}
 	targets, err := releaseTargets(release)
