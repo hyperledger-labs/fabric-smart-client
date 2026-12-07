@@ -92,9 +92,9 @@ func (b *Builder) WriteParam(v Param) *Builder {
 }
 
 // WriteTuples appends the VALUES rows of an INSERT as ($1,$2),($3,$4), or
-// (?,?),(?,?), with no spaces around the separators. It panics when rows is empty: there is no SQL
-// for a VALUES clause with no rows, so callers reject that with [ErrNoValues]
-// before they start building.
+// (?,?),(?,?), with no spaces around the separators. It panics when rows is
+// empty: there is no SQL for a VALUES clause with no rows, so callers reject
+// that with [ErrNoValues] before they start building.
 func (b *Builder) WriteTuples(rows []Tuple) *Builder {
 	if len(rows) == 0 {
 		panic("sqlbuild: WriteTuples called with no rows; callers must reject this with ErrNoValues")

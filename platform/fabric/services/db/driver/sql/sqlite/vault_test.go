@@ -46,6 +46,16 @@ func TestVaultStoreManyWrites(t *testing.T) {
 	common.TestVaultStoreManyWrites(t, openSQLiteVault(t, "file:"+filepath.Join(t.TempDir(), "vault.db"), false))
 }
 
+// The SQLite vault writes ? placeholders, which SQLite binds in time linear in
+// their number; with $N a large transaction commits several times slower.
+func TestVaultStoreWritesQuestionPlaceholders(t *testing.T) {
+	t.Parallel()
+	store := openSQLiteVault(t, "file:"+filepath.Join(t.TempDir(), "vault.db"), false)
+	query, _, err := store.SetStatusesBusy([]driver.TxID{"tx1", "tx2"})
+	require.NoError(t, err)
+	require.Contains(t, query, "VALUES (?,?),(?,?)")
+}
+
 func openSQLiteVault(tb testing.TB, dataSource string, skipCreate bool) *VaultStore {
 	tb.Helper()
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{

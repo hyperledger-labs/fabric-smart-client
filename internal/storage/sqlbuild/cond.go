@@ -31,16 +31,16 @@ func (c cmp) WriteTo(b *Builder) {
 	b.WriteString(c.col).WriteString(c.op).WriteParam(c.val)
 }
 
-// Eq renders "col = $n".
+// Eq renders "col = " and the builder's next placeholder.
 func Eq(col string, val Param) Condition { return cmp{col: col, op: " = ", val: val} }
 
-// Gt renders "col > $n".
+// Gt renders "col > " and the builder's next placeholder.
 func Gt(col string, val Param) Condition { return cmp{col: col, op: " > ", val: val} }
 
-// Gte renders "col >= $n".
+// Gte renders "col >= " and the builder's next placeholder.
 func Gte(col string, val Param) Condition { return cmp{col: col, op: " >= ", val: val} }
 
-// Lt renders "col < $n".
+// Lt renders "col < " and the builder's next placeholder.
 func Lt(col string, val Param) Condition { return cmp{col: col, op: " < ", val: val} }
 
 // in is a set membership test.
@@ -49,9 +49,9 @@ type in struct {
 	vals []Param
 }
 
-// In renders "col IN ($n,…)". A single value still renders as IN ($n) rather
-// than "col = $n"; callers that want the equality form call [Eq]. With no values
-// it renders the always-false "(1=0)", so an empty key set matches no rows.
+// In renders "col IN (…)" with one placeholder per value, also for a single
+// value; callers that want the equality form call [Eq]. With no values it
+// renders the always-false "(1=0)", so an empty key set matches no rows.
 func In[V any](col string, vals ...V) Condition {
 	params := make([]Param, len(vals))
 	for i, v := range vals {
