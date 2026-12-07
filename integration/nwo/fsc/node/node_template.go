@@ -7,7 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package node
 
 // DefaultTemplate is the main of a node: it installs the node's SDKs and registers its
-// factories and responders in the setup function of cli.Execute.
+// factories and responders in the setup function of cli.Execute. It imports FSC packages
+// below {{ FSC }}, the module path of the FSC root module the node is built against.
 const DefaultTemplate = `/*
 Copyright IBM Corp. All Rights Reserved.
 
@@ -17,10 +18,10 @@ SPDX-License-Identifier: Apache-2.0
 package main
 
 import (
-	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
-	fsccli "github.com/hyperledger-labs/fabric-smart-client/node/cli"
+	fscnode "{{ FSC }}/node"
+	fsccli "{{ FSC }}/node/cli"
 
-	{{ if InstallView }}viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"{{ end }}
+	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/view"{{ end }}
 	{{- range .Imports }}
 	{{ Alias . }} "{{ . }}"{{ end }}
 )
@@ -59,9 +60,9 @@ SPDX-License-Identifier: Apache-2.0
 package main
 
 import (
-	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
+	fscnode "{{ FSC }}/node"
 
-	{{ if InstallView }}viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"{{ end }}
+	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/view"{{ end }}
 	{{- range .Imports }}
 	{{ Alias . }} "{{ . }}"{{ end }}
 )

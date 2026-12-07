@@ -1,14 +1,18 @@
 name: API check
 
-# Fails a PR into a release branch release-X.Y, a backport or a release PR, whose Go
-# API is incompatible with the latest release of the line, the highest tag vX.Y.Z:
-# a patch breaks no code built against the previous release of its minor
-# (`scripts/release apidiff`). Comparing with the tag, not the branch, keeps a
-# series of PRs that are each compatible from breaking the API together. See
-# docs/dev/releasing.md, Cutting a patch release.
+# Fails a PR whose Go API is incompatible with a release (`scripts/release apidiff`):
+# - into a release branch release-X.Y, a backport or a release PR: the latest release
+#   of the line, the highest tag vX.Y.Z, since a patch breaks no code built against
+#   the previous release of its minor;
+# - into main: the latest release of main's major version N, read from the root go.mod,
+#   the highest tag vN.Y.Z. Before v1.0.0, or before the first release of a new major
+#   version, there is none and the check passes.
+# Comparing with the tag, not the branch, keeps a series of PRs that are each
+# compatible from breaking the API together. See docs/dev/releasing.md, The Go API of
+# a patch and The Go API from v1.0.0 on.
 on:
   pull_request:
-    branches: ['release-*']
+    branches: ['release-*', 'main']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -26,20 +30,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # the tags
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
-        with:
-          go-version-file: "go.mod"
-          cache-dependency-path: "**/*.sum"
-      - name: Check the Go API against the latest release of the line
+      - name: Find the release to compare with
+        id: base
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          line=${BASE_REF#release-}
-          base=$(git tag --list "v$line.*" --sort=v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | tail -n1 || true)
-          [[ -n "$base" ]] || { echo "::error::no release tag v$line.*"; exit 1; }
-          if ! go run ./scripts/release apidiff --base "$base" > "$RUNNER_TEMP/apidiff.txt" 2>&1; then
-            cat "$RUNNER_TEMP/apidiff.txt"
-            { echo "## Go API check against $base"; echo; echo '```text'; cat "$RUNNER_TEMP/apidiff.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$BASE_REF" == main ]]; then
+            major=$(sed -nE 's#^module .*/v([0-9]+)$#\1#p' go.mod)
+            pattern="v${major:-1}"
+          else
+            pattern="v${BASE_REF#release-}"
+          fi
+          base=$(git tag --list "$pattern.*" --sort=v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | tail -n1 || true)
+          if [[ -z "$base" && "$BASE_REF" != main ]]; then
+            echo "::error::no release tag $pattern.*"
             exit 1
           fi
-          echo "The Go API is compatible with $base."
+          [[ -n "$base" ]] || echo "No release tag $pattern.* yet: main has no API to keep."
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0
+        if: steps.base.outputs.base != ''
+        with:
+          go-version-file: "go.mod"
+          cache-dependency-path: "**/*.sum"
+      - name: Check the Go API against the release
+        if: steps.base.outputs.base != ''
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          if ! go run ./scripts/release apidiff --base "$BASE" > "$RUNNER_TEMP/apidiff.txt" 2>&1; then
+            cat "$RUNNER_TEMP/apidiff.txt"
+            { echo "## Go API check against $BASE"; echo; echo '```text'; cat "$RUNNER_TEMP/apidiff.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "The Go API is compatible with $BASE."

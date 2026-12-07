@@ -77,12 +77,14 @@ documentation short, precise, and behavior-focused.
 ## Exported interfaces
 
 Adding a method to an exported interface breaks code outside FSC that
-implements it, so a patch cannot do it (see
-[The Go API of a patch](releasing.md#the-go-api-of-a-patch)). An interface that
-applications call but must not implement gets an unexported method: methods can
-then be added later without a break, since code outside FSC can only embed it.
-An interface that exists to be implemented, such as a driver interface, gets a
-new method through a new interface.
+implements it, so a patch cannot do it, and from v1.0.0 on no release of the
+same major version can (see
+[The Go API of a patch](releasing.md#the-go-api-of-a-patch) and
+[The Go API from v1.0.0 on](releasing.md#the-go-api-from-v100-on)). An interface
+that applications call but must not implement gets an unexported method: methods
+can then be added later without a break, since code outside FSC can only embed
+it. An interface that exists to be implemented, such as a driver interface, gets
+a new method through a new interface.
 
 ## Contexts
 

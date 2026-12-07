@@ -263,18 +263,21 @@ outside FSC from compiling. It runs:
 - on every PR into `release-*`, backports and release PRs included, as the
   `API check` workflow, against the highest `vX.Y.*` tag of the branch;
 - in `make release-prepare` and `make release-publish` of a patch, against the
-  previous release.
+  previous release;
+- on every PR into `main`, as the same workflow, from v1.0.0 on; see
+  [The Go API from v1.0.0 on](#the-go-api-from-v100-on).
 
 It refuses a removed or renamed exported identifier, a changed signature, a
 removed package, and a method added to an exported interface, since code outside
 FSC may implement it. It allows every addition, such as a new function, struct
 field or package. It checks the default build and the build with
 `-tags pkcs11`, and reads both trees from git, so untracked files take no part.
-It skips `internal/` packages and generated test doubles: a directory named
-`mock`, `mocks`, `fake` or `fakes` whose Go files are all generated. A
-dependency update alone passes, since `apidiff` compares the types of other
-modules by name only. Behavior changes are not checked; the review of the
-backport covers them.
+It skips `internal/` packages, test helpers (a package named `testing` or
+`testpb`, or after its parent followed by `test`, as `connstate/connstatetest`)
+and generated test doubles: a directory named `mock`, `mocks`, `fake` or `fakes`
+whose Go files are all generated. A dependency update alone passes, since
+`apidiff` compares the types of other modules by name only. Behavior changes are
+not checked; the review covers them.
 
 There is no override. A fix that needs a patch is made compatible, for example
 with a new function next to the old one instead of a changed signature, or a
@@ -286,6 +289,49 @@ go run ./scripts/release apidiff --base v0.30.1 --head HEAD
 ```
 
 `release-0.29` predates the check and releases its patches without it.
+
+### The Go API from v1.0.0 on
+
+From v1.0.0 on, no release of a major version breaks code built against an
+earlier release of that major version. The promise covers every released
+module, the `integration` module and its nwo harness included;
+`internal/layout/testdata/public.txt` lists the public packages of the root
+module (see [Module layout](architecture.md#module-layout)). It does not cover
+`internal/` packages, test helpers, or generated mocks and fakes, which are
+regenerated whenever their interface changes.
+
+So the `API check` workflow also runs on every PR into `main`. It reads the
+major version `N` from the `module` line of the root `go.mod` (no suffix is 1)
+and compares with the highest `vN.Y.Z` tag. Before v1.0.0, and before the first
+release of a new major version, there is no such tag and the check passes. A
+change that would break the API on `main` adds the new API next to the old one
+and marks the old one with a `// Deprecated: use X instead.` comment; the next
+major version removes it. When v1.0.0 is released, a repository admin makes
+`API check` a required status check on `main`.
+
+### Starting a new major version
+
+Go puts the major version at the end of the module path, so the root module of
+v2 is `github.com/hyperledger-labs/fabric-smart-client/v2` and the integration
+module is `github.com/hyperledger-labs/fabric-smart-client/integration/v2`. The
+released modules share one version, so all of them move together.
+
+1. On `main`, in one PR: add `/v2` to the `module` line of every released
+   module, rewrite every import of those modules, and run `make tidy` and
+   `make checks`. The nwo node templates take the module path from the build.
+   The mixed-version builds in
+   `integration/nwo/fsc/release.go` name the module path of the releases they
+   build (`fscModule`); it changes once those releases are of the new major
+   version.
+2. Remove what is marked `Deprecated`, and record each removal in the upgrade
+   guide of the new major version.
+
+The supported minors of the previous major version take backports on their
+release branches, as in [Backports](#backports). Protobuf package names do not
+change with the major version: a wire change is a new message or field plus a
+new version range in the
+[stream preamble](../platform/view/services/comm/readme.md#stream-preamble), so
+nodes of different major versions keep talking to each other.
 
 ## Backports
 
