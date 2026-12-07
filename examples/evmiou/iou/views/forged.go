@@ -10,13 +10,13 @@ import (
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // ForgedLenderSignatureCreateIOUView exists for the suite only. It runs CreateIOUView, but forwards
-// the real lender identity to the approver with a lender FSC signature made by a freshly generated
-// key. The approver must refuse it with "invalid lender FSC signature".
+// the real lender identity to the approver with the borrower's own FSC signature as the lender's:
+// a valid signature by a known FSC peer, but not the lender. The approver must refuse it with
+// "invalid lender FSC signature".
 type ForgedLenderSignatureCreateIOUView struct {
 	CreateIOUView
 }
@@ -38,19 +38,4 @@ func (*ForgedLenderSignatureCreateIOUViewFactory) NewView(in []byte) (view.View,
 	}
 
 	return v, nil
-}
-
-// forgeSignature signs digest with a freshly generated ECDSA key, unrelated to the lender's real
-// FSC identity.
-func forgeSignature(digest [32]byte) ([]byte, error) {
-	_, signer, _, err := ecdsa.NewSigner()
-	if err != nil {
-		return nil, errors.Wrap(err, "failed generating a forged key")
-	}
-	sig, err := signer.Sign(digest[:])
-	if err != nil {
-		return nil, errors.Wrap(err, "failed signing with the forged key")
-	}
-
-	return sig, nil
 }

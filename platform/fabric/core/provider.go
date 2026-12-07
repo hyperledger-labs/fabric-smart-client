@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var (
@@ -217,9 +217,9 @@ func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error
 }
 
 // GetFabricNetworkServiceProvider retrieves the driver.FabricNetworkServiceProvider registered
-// with the given services.Provider. The platform SDKs register none: it fails unless an
+// with the given driver.Provider. The platform SDKs register none: it fails unless an
 // application SDK registers *FSNProvider. Use fabric.GetNetworkServiceProvider otherwise.
-func GetFabricNetworkServiceProvider(sp services.Provider) (driver.FabricNetworkServiceProvider, error) {
+func GetFabricNetworkServiceProvider(sp vdriver.Provider) (driver.FabricNetworkServiceProvider, error) {
 	s, err := sp.GetService(fabricNetworkServiceType)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting fabric network service provider")

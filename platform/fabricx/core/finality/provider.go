@@ -19,7 +19,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -244,7 +243,7 @@ func newNotificationManagerWithGRPC(network string, grpcClientProvider GRPCClien
 // committer instead -- ch.Committer().AddFinalityListener -- which is the same manager
 // wrapped so that an already-final transaction is resolved from the query service. Use
 // this function when you specifically want the unwrapped manager.
-func GetListenerManager(sp services.Provider, network, channel string) (ListenerManager, error) {
+func GetListenerManager(sp driver.Provider, network, channel string) (ListenerManager, error) {
 	lmp, err := sp.GetService(reflect.TypeFor[*ListenerManagerProvider]())
 	if err != nil {
 		return nil, errors.Wrap(err, "could not find provider")

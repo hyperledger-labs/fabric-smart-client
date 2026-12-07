@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // RequireChannelKey returns an error while the channel key of tx cannot be read
@@ -49,7 +49,7 @@ var warnedLegacy sync.Map
 //
 // raw without a key comes from a node that does not send one; it is routed to the
 // default network and a warning is logged once per sender.
-func routeReceived(ctx context.Context, sp services.Provider, sender string, raw []byte) (string, *driver.ChannelKey, error) {
+func routeReceived(ctx context.Context, sp vdriver.Provider, sender string, raw []byte) (string, *driver.ChannelKey, error) {
 	raw, err := protos.JSONFor(raw, "")
 	if err != nil {
 		return "", nil, errors.WithMessage(err, "failed decoding transaction")
@@ -79,7 +79,7 @@ func routeReceived(ctx context.Context, sp services.Provider, sender string, raw
 // network is configured under two names. Several matches none of which is the
 // default network is an error, and so is no match; a candidate channel whose key
 // cannot be read under ctx does not match, and the error says so. key must not be nil.
-func routeKey(ctx context.Context, sp services.Provider, key *driver.ChannelKey) (string, error) {
+func routeKey(ctx context.Context, sp vdriver.Provider, key *driver.ChannelKey) (string, error) {
 	nsp, err := fabric.GetNetworkServiceProvider(sp)
 	if err != nil {
 		return "", err

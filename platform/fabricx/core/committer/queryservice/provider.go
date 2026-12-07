@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -113,7 +113,7 @@ func (r *RemoteQueryServiceProvider) Get(network, channel string) (QueryService,
 	return NewRemoteQueryService(config, newClient, newConn), nil
 }
 
-func GetQueryService(sp services.Provider, network, channel string) (QueryService, error) {
+func GetQueryService(sp vdriver.Provider, network, channel string) (QueryService, error) {
 	qsp, err := sp.GetService(reflect.TypeFor[*Provider]())
 	if err != nil {
 		return nil, errors.Wrap(err, "could not find provider")

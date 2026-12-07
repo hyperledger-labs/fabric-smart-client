@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
@@ -25,13 +25,13 @@ const (
 
 // LocalClient calls the views of the node it runs in, without the view service.
 type LocalClient struct {
-	serviceLocator services.Provider
+	serviceLocator driver.Provider
 	mu             sync.Mutex
 	tracer         trace.Tracer
 }
 
 // NewLocalClient returns a LocalClient for the node whose services registry provides.
-func NewLocalClient(registry services.Provider) *LocalClient {
+func NewLocalClient(registry driver.Provider) *LocalClient {
 	return &LocalClient{
 		serviceLocator: registry,
 	}

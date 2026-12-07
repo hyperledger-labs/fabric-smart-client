@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p"
@@ -32,7 +31,7 @@ type SDK struct {
 }
 
 // NewSDK returns the libp2p module on top of the view SDK.
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return NewFrom(viewsdk.NewSDK(registry))
 }
 

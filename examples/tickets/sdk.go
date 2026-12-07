@@ -14,9 +14,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
@@ -28,7 +28,7 @@ type SDK struct {
 }
 
 // NewSDK returns the ticket demo's SDK on top of a fresh fabricx SDK.
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return NewFrom(fabricx.NewSDK(registry))
 }
 
@@ -48,7 +48,7 @@ func (p *SDK) Install() error {
 	if err := p.SDK.Install(); err != nil {
 		return err
 	}
-	return p.Container().Invoke(func(ws viewsdk.WebServer, registry services.Registry, mgr *view.Manager, cfg *config.Provider) error {
+	return p.Container().Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr *view.Manager, cfg *config.Provider) error {
 		clients, err := readCerts(cfg.GetPath(ClientsKey))
 		if err != nil {
 			return errors.WithMessagef(err, "failed reading [%s]", ClientsKey)

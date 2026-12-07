@@ -11,14 +11,14 @@ package iou
 
 import (
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 type SDK struct {
 	fscsdk.SDK
 }
 
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return &SDK{SDK: sdk.NewSDK(registry)}
 }

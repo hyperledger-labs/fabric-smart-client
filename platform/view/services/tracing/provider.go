@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace/embedded"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -70,9 +70,9 @@ func (p *tracerProvider) Tracer(name string, options ...trace.TracerOption) trac
 // This wrapper is needed in order to be able to fetch the provider using the SP from the Node
 var providerType = reflect.TypeFor[*Provider]()
 
-// GetProvider returns the Provider from the passed services.Provider.
+// GetProvider returns the Provider from the passed driver.Provider.
 // It returns an error if Provider does not exit.
-func GetProvider(sp services.Provider) (Provider, error) {
+func GetProvider(sp driver.Provider) (Provider, error) {
 	s, err := sp.GetService(providerType)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting provider")

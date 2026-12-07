@@ -11,9 +11,9 @@ import (
 	"crypto/tls"
 	"net/url"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/client"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/client"
 )
 
 // ReadPreamble dials the websocket P2P endpoint of peerID at address, checks that the server's

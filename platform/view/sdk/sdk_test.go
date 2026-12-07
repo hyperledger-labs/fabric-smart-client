@@ -16,7 +16,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
@@ -146,5 +145,5 @@ func TestNewBase(t *testing.T) {
 	cfg, err := r.GetService(new(driver.ConfigService))
 	require.NoError(t, err)
 	require.Same(t, cfg, s.ConfigService())
-	require.NoError(t, c.Invoke(func(got services.Registry) { require.Same(t, r, got) }))
+	require.NoError(t, c.Invoke(func(got driver.Registry) { require.Same(t, r, got) }))
 }

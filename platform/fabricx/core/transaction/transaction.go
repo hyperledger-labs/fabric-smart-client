@@ -25,10 +25,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -583,12 +583,12 @@ func (t *Transaction) persistFieldMappings() error {
 		return nil
 	}
 	for tkey, blob := range t.TTransient {
-		objectType, attrs, err := rwset.SplitCompositeKey(tkey)
+		objectType, attrs, err := fabric.SplitCompositeKey(tkey)
 		if err != nil || objectType != "field_mapping" || len(attrs) < 2 {
 			continue
 		}
 		ns := attrs[0]
-		key, err := rwset.CreateCompositeKey(attrs[1], attrs[2:])
+		key, err := fabric.CreateCompositeKey(attrs[1], attrs[2:])
 		if err != nil {
 			continue
 		}

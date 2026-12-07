@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -29,7 +28,7 @@ type localMembership interface {
 }
 
 type vault struct {
-	sp              services.Provider
+	sp              driver.Provider
 	network         string
 	channel         string
 	vaultStore      storage
@@ -89,11 +88,11 @@ func (f *vault) GetStateCertification(ctx context.Context, namespace driver.Name
 }
 
 type service struct {
-	sp   services.Provider
+	sp   driver.Provider
 	fnsp *fabric.NetworkServiceProvider
 }
 
-func NewService(sp services.Provider, fnsp *fabric.NetworkServiceProvider) *service {
+func NewService(sp driver.Provider, fnsp *fabric.NetworkServiceProvider) *service {
 	return &service{sp: sp, fnsp: fnsp}
 }
 

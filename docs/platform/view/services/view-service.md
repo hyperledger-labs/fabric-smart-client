@@ -451,7 +451,7 @@ All view executions are wrapped in panic recovery:
 
 ### Global services
 
-The context has access to global services via `services.Provider`:
+The context has access to global services via `driver.Provider`:
 
 - Registered at the application level
 - Shared across all contexts

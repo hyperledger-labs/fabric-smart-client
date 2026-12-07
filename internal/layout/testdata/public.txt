@@ -70,7 +70,6 @@ platform/fabric/services/db/driver/sql/common
 platform/fabric/services/db/driver/sql/postgres
 platform/fabric/services/db/driver/sql/sqlite
 platform/fabric/services/endorser
-platform/fabric/services/rwset
 platform/fabric/services/state
 platform/fabric/services/state/vault
 platform/fabric/services/storage/endorsetx
@@ -94,7 +93,6 @@ platform/view/driver
 platform/view/sdk
 platform/view/sdk/dig
 platform/view/sdk/dig/support/endpoint
-platform/view/services
 platform/view/services/comm
 platform/view/services/comm/host
 platform/view/services/comm/host/websocket
@@ -105,17 +103,14 @@ platform/view/services/comm/io/streamio
 platform/view/services/comm/preamble
 platform/view/services/comm/provider
 platform/view/services/comm/session
-platform/view/services/comm/utils
 platform/view/services/config
 platform/view/services/endpoint
 platform/view/services/events
 platform/view/services/events/simple
 platform/view/services/grpc
 platform/view/services/id
-platform/view/services/id/ecdsa
 platform/view/services/id/kms/driver
 platform/view/services/id/kms/driver/file
-platform/view/services/id/x509
 platform/view/services/metrics
 platform/view/services/metrics/connstate
 platform/view/services/metrics/disabled
@@ -136,7 +131,6 @@ platform/view/services/storage/driver/sql/common
 platform/view/services/storage/driver/sql/common/migrate
 platform/view/services/storage/driver/sql/postgres
 platform/view/services/storage/driver/sql/sqlite
-platform/view/services/storage/keys
 platform/view/services/storage/kvs
 platform/view/services/storage/signerinfo
 platform/view/services/tracing
@@ -147,8 +141,6 @@ platform/view/services/view/grpc/server
 platform/view/services/view/grpc/server/protos
 platform/view/services/view/p2p
 platform/view/services/view/web
-platform/view/services/web/client
 platform/view/services/web/server
 platform/view/services/web/server/middleware
-platform/view/services/web/wsproto
 platform/view/view

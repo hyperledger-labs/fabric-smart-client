@@ -16,10 +16,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	oldecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
-	oldecdsa "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/ecdsa"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/x509"
 )
 
 func parseCert(tb testing.TB, certPEM []byte) *stdx509.Certificate {
@@ -36,7 +36,7 @@ func parseCert(tb testing.TB, certPEM []byte) *stdx509.Certificate {
 // TestECDSACompatibility checks that signature.NewSigner and
 // signature.NewVerifier (internal/view/services/signature) stay
 // byte-compatible with the pre-existing ECDSA signer and verifier in
-// platform/view/services/id/ecdsa and platform/view/services/id/x509.
+// internal/view/services/id/ecdsa and internal/view/services/id/x509.
 func TestECDSACompatibility(t *testing.T) {
 	t.Parallel()
 

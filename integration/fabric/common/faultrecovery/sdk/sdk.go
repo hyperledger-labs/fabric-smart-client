@@ -15,8 +15,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // SDK is the Fabric SDK with the default channel's committer set to process
@@ -36,7 +36,7 @@ type SDK struct {
 
 // NewSDK returns an SDK on top of a fresh Fabric SDK for registry. nwo calls it from
 // the generated main of each FSC node in the topology.
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return &SDK{SDK: fabricsdk.NewSDK(registry)}
 }
 

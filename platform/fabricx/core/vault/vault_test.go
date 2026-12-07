@@ -22,9 +22,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
 )
@@ -61,9 +61,9 @@ func TestVaultX_GetStateMetadataServesStoreOnMiss(t *testing.T) {
 
 	committed := []byte("committed-on-ledger-value")
 	digest := sha256.Sum256(committed)
-	origKey, err := rwset.CreateCompositeKey("S", []string{"1234"})
+	origKey, err := fabric.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
-	fmKey, err := rwset.CreateCompositeKey("field_mapping", []string{"asset_transfer", "S", "1234"})
+	fmKey, err := fabric.CreateCompositeKey("field_mapping", []string{"asset_transfer", "S", "1234"})
 	require.NoError(t, err)
 	stored := fdriver.TransientMap{fmKey: []byte(`{"_root_":"cHJlaW1hZ2U="}`)}
 

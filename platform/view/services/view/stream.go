@@ -10,7 +10,7 @@ import (
 	"reflect"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/stream.go -fake-name Stream . Stream
@@ -25,7 +25,7 @@ type Stream interface {
 
 // GetStream returns the stream from the service provider.
 // It panics if no stream is found.
-func GetStream(sp services.Provider) Stream {
+func GetStream(sp driver.Provider) Stream {
 	scsBoxed, err := GetStreamIfExists(sp)
 	if err != nil {
 		panic(err)
@@ -34,7 +34,7 @@ func GetStream(sp services.Provider) Stream {
 }
 
 // GetStreamIfExists returns the stream from the service provider if it exists.
-func GetStreamIfExists(sp services.Provider) (Stream, error) {
+func GetStreamIfExists(sp driver.Provider) (Stream, error) {
 	scsBoxed, err := sp.GetService(reflect.TypeFor[*Stream]())
 	if err != nil {
 		return nil, err

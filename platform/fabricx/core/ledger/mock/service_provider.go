@@ -8,7 +8,7 @@ package mock
 import (
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type ServicesProvider struct {
@@ -134,4 +134,4 @@ func (fake *ServicesProvider) recordInvocation(key string, args []interface{}) {
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ services.Provider = new(ServicesProvider)
+var _ driver.Provider = new(ServicesProvider)

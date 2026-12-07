@@ -8,6 +8,7 @@ package comm
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"testing"
 	"time"
@@ -16,9 +17,30 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
+
+// signedMessage is the wire format of a payload signed with the secret key of the
+// sender's comm key pair. The sender's identity is not part of it: the receiver
+// learns who the counterparty is only from the transport-authenticated
+// SessionInfo.RemotePKID, which it resolves to a full identity through the
+// endpoint service.
+type signedMessage struct {
+	Payload   []byte `json:"payload"`
+	Signature []byte `json:"signature"`
+}
+
+func marshalSignedMessage(payload, signature []byte) ([]byte, error) {
+	return json.Marshal(&signedMessage{Payload: payload, Signature: signature})
+}
+
+func unmarshalSignedMessage(raw []byte) (*signedMessage, error) {
+	msg := &signedMessage{}
+	if err := json.Unmarshal(raw, msg); err != nil {
+		return nil, err
+	}
+	return msg, nil
+}
 
 // SignedExchangeParty bundles a comm node together with the sig- and
 // endpoint-service backed hooks needed to sign outgoing messages and to verify
@@ -52,7 +74,7 @@ type SignedExchangeParty struct {
 // the first failed check. It performs no test assertions itself so that it is
 // safe to call from any goroutine, including ones started with wg.Go where
 // require.* (which calls runtime.Goexit) must not be used.
-func (p *SignedExchangeParty) verifyFromSession(info view.SessionInfo, msg *utils.SignedMessage) (view.Identity, error) {
+func (p *SignedExchangeParty) verifyFromSession(info view.SessionInfo, msg *signedMessage) (view.Identity, error) {
 	if len(info.RemotePKID) == 0 {
 		return nil, errors.Errorf("[%s] session info carries no RemotePKID", p.Name)
 	}
@@ -124,7 +146,7 @@ func SignedSessionExchangeTestRound(t *testing.T, alice, bob *SignedExchangePart
 			return
 		}
 		assert.NotEmpty(t, session.Info().LocalPKID, "alice session carries no LocalPKID")
-		raw, err := utils.MarshalSignedMessage([]byte(aliceMsg), sig)
+		raw, err := marshalSignedMessage([]byte(aliceMsg), sig)
 		if !assert.NoError(t, err, "alice failed to marshal signed message") {
 			return
 		}
@@ -138,7 +160,7 @@ func SignedSessionExchangeTestRound(t *testing.T, alice, bob *SignedExchangePart
 			if !assert.NotNil(t, rcv, "alice received nil reply") {
 				return
 			}
-			msg, err := utils.UnmarshalSignedMessage(rcv.Payload)
+			msg, err := unmarshalSignedMessage(rcv.Payload)
 			if !assert.NoError(t, err, "alice failed to decode reply") { //nolint:testifylint // runs inside wg.Go; require.FailNow is unsafe outside the test goroutine
 				return
 			}
@@ -178,7 +200,7 @@ func SignedSessionExchangeTestRound(t *testing.T, alice, bob *SignedExchangePart
 	// The first message is delivered both on the master session and, since we
 	// passed it to NewResponderSession, on the responder session. We already
 	// have it from the master session, so verify it directly.
-	msg, err := utils.UnmarshalSignedMessage(first.Payload)
+	msg, err := unmarshalSignedMessage(first.Payload)
 	require.NoError(t, err, "bob failed to decode alice's message")
 	require.Equal(t, aliceMsg, string(msg.Payload))
 
@@ -191,7 +213,7 @@ func SignedSessionExchangeTestRound(t *testing.T, alice, bob *SignedExchangePart
 	require.NotEmpty(t, responder.Info().LocalPKID, "bob session carries no LocalPKID")
 	bobSig, err := bob.Sign(responder.Info().LocalPKID, []byte(bobMsg))
 	require.NoError(t, err, "bob failed to sign")
-	bobRaw, err := utils.MarshalSignedMessage([]byte(bobMsg), bobSig)
+	bobRaw, err := marshalSignedMessage([]byte(bobMsg), bobSig)
 	require.NoError(t, err, "bob failed to marshal signed message")
 	require.NoError(t, responder.Send(ctx, bobRaw))
 

@@ -15,7 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -84,12 +83,12 @@ func GetCertification(tx TxTransientStore, id string) ([]byte, error) {
 }
 
 func certificationKey(key string) (string, error) {
-	prefix, attrs, err := rwset.SplitCompositeKey(key)
+	prefix, attrs, err := fabric.SplitCompositeKey(key)
 	if err != nil {
 		return "", err
 	}
 	elems := append([]string{prefix}, attrs...)
-	return rwset.CreateCompositeKey(Certification, elems)
+	return fabric.CreateCompositeKey(Certification, elems)
 }
 
 // Certifier verifies and (on the default path) produces certification for input

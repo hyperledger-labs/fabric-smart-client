@@ -26,12 +26,12 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	webclient "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/client"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/wsproto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
-	webclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/wsproto"
 )
 
 // idleConnTimeout is how long an idle pooled connection to the view service is kept.

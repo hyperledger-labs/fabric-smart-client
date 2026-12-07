@@ -31,7 +31,6 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
@@ -50,8 +49,8 @@ type SDK struct {
 	fscsdk.SDK
 }
 
-// NewSDK builds a Fabric SDK on top of a fresh view SDK for the given services.Registry.
-func NewSDK(registry services.Registry) *SDK {
+// NewSDK builds a Fabric SDK on top of a fresh view SDK for the given driver.Registry.
+func NewSDK(registry vdriver.Registry) *SDK {
 	return NewFrom(viewsdk.NewSDK(registry))
 }
 

@@ -15,7 +15,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
@@ -41,10 +40,10 @@ type SDK interface {
 }
 
 // NewBase returns the SDK at the bottom of a stack of modules. It provides into c the
-// registry r, as services.Registry and services.Provider, its configuration, the
+// registry r, as driver.Registry and driver.Provider, its configuration, the
 // driver.ConfigService registered in r, and the *config.Provider registered in r. Its lifecycle methods do nothing.
 // It panics if r holds no configuration.
-func NewBase(c *dig.Container, r services.Registry) SDK {
+func NewBase(c *dig.Container, r driver.Registry) SDK {
 	s, err := r.GetService(new(driver.ConfigService))
 	if err != nil {
 		panic(errors.WithMessage(err, "no configuration in the registry"))
@@ -54,8 +53,8 @@ func NewBase(c *dig.Container, r services.Registry) SDK {
 		panic(errors.Errorf("unexpected configuration type [%T]", s))
 	}
 	err = errors.Join(
-		c.Provide(func() services.Registry { return r }),
-		c.Provide(func() services.Provider { return r }),
+		c.Provide(func() driver.Registry { return r }),
+		c.Provide(func() driver.Provider { return r }),
 		c.Provide(func() driver.ConfigService { return cfg }),
 		c.Provide(func() *config.Provider { return config.GetProvider(r) }),
 	)
@@ -91,7 +90,7 @@ func Wrap(parent SDK, m driver.Module) SDK {
 
 // Compose returns the SDK of mods on a new container, the first module at the bottom:
 // Compose(r, a, b) is Wrap(Wrap(NewBase(dig.New(), r), a), b).
-func Compose(r services.Registry, mods ...driver.Module) SDK {
+func Compose(r driver.Registry, mods ...driver.Module) SDK {
 	s := NewBase(dig.New(), r)
 	for _, m := range mods {
 		s = Wrap(s, m)

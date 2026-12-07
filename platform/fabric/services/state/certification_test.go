@@ -20,7 +20,6 @@ import (
 	tmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -105,7 +104,7 @@ func TestTrustedReadCertifier_WholeState_OK(t *testing.T) {
 	t.Parallel()
 	root := []byte(`{"asset_id":"1234","price":10}`)
 	h := sha256.Sum256(root)
-	key, err := rwset.CreateCompositeKey("S", []string{"1234"})
+	key, err := fabric.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, h[:], map[string][]byte{"_root_": root})
 	require.NoError(t, (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key))
@@ -115,7 +114,7 @@ func TestTrustedReadCertifier_WholeState_Tampered(t *testing.T) {
 	t.Parallel()
 	root := []byte(`{"asset_id":"1234"}`)
 	wrong := sha256.Sum256([]byte("different"))
-	key, err := rwset.CreateCompositeKey("S", []string{"1234"})
+	key, err := fabric.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, wrong[:], map[string][]byte{"_root_": root})
 	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key)
@@ -126,7 +125,7 @@ func TestTrustedReadCertifier_WholeState_Tampered(t *testing.T) {
 func TestTrustedReadCertifier_FieldLevel_OK(t *testing.T) {
 	t.Parallel()
 	committed := []byte(`{"assetID":"1234","privateProperties":"hash"}`)
-	key, err := rwset.CreateCompositeKey("A", []string{"1234"})
+	key, err := fabric.CreateCompositeKey("A", []string{"1234"})
 	require.NoError(t, err)
 	// No _root_ mapping: field-level hiding; Verify only confirms the state is committed.
 	n := newCertifierNamespace(t, "asset_transfer", key, committed, nil)
@@ -135,7 +134,7 @@ func TestTrustedReadCertifier_FieldLevel_OK(t *testing.T) {
 
 func TestTrustedReadCertifier_MissingCommitted(t *testing.T) {
 	t.Parallel()
-	key, err := rwset.CreateCompositeKey("A", []string{"1234"})
+	key, err := fabric.CreateCompositeKey("A", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, nil, nil)
 	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key)
@@ -205,7 +204,7 @@ func TestCertificationPayloadFunctions(t *testing.T) {
 func TestCertificationKey(t *testing.T) {
 	t.Parallel()
 
-	composite, err := rwset.CreateCompositeKey("asset", []string{"owner", "id1"})
+	composite, err := fabric.CreateCompositeKey("asset", []string{"owner", "id1"})
 	require.NoError(t, err)
 
 	key, err := certificationKey(composite)
@@ -310,7 +309,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 		t.Parallel()
 		tx, rws, driverTx := newTestStateTransaction("assetns")
 		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
-		key, err := rwset.CreateCompositeKey("asset", []string{"1"})
+		key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 		require.NoError(t, err)
 		require.NoError(t, rws.AddReadAt("assetns", key, nil))
 
@@ -328,7 +327,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 				return nil, errors.New("service missing")
 			},
 		}
-		key, err := rwset.CreateCompositeKey("asset", []string{"1"})
+		key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 		require.NoError(t, err)
 		require.NoError(t, rws.AddReadAt("assetns", key, nil))
 		require.NoError(t, SetCertification(tx, key, []byte("fake-envelope")))

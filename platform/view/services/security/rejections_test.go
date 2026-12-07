@@ -126,7 +126,7 @@ func TestGetRejections_ReturnsRegistered(t *testing.T) {
 	require.Same(t, r, GetRejections(sp))
 }
 
-// provider is a services.Provider over a map; services/view imports this package
+// provider is a driver.Provider over a map; services/view imports this package
 // through the endpoint service, so its provider cannot be used here.
 type provider struct{ services map[reflect.Type]any }
 

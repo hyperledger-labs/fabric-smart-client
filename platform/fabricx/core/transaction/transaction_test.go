@@ -31,9 +31,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -391,9 +391,9 @@ func TestAppendProposalResponseDriverWrapper(t *testing.T) {
 func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 	t.Parallel()
 
-	origKey, err := rwset.CreateCompositeKey("S", []string{"1234"})
+	origKey, err := fabric.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
-	fmKey, err := rwset.CreateCompositeKey("field_mapping", []string{"asset_transfer", "S", "1234"})
+	fmKey, err := fabric.CreateCompositeKey("field_mapping", []string{"asset_transfer", "S", "1234"})
 	require.NoError(t, err)
 	blob := []byte(`{"_root_":"cHJlaW1hZ2U="}`)
 	writeVal := []byte("on-ledger-hash-bytes")
@@ -1981,7 +1981,7 @@ func TestTransactionBytesPropagatesRWSetError(t *testing.T) {
 func TestStoreTransientErrors(t *testing.T) {
 	t.Parallel()
 
-	fmKey, err := rwset.CreateCompositeKey("field_mapping", []string{"ns", "S", "1234"})
+	fmKey, err := fabric.CreateCompositeKey("field_mapping", []string{"ns", "S", "1234"})
 	require.NoError(t, err)
 
 	newTx := func(mds *mock.MetadataService, rws *mock.RWSet) *Transaction {

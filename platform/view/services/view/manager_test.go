@@ -16,8 +16,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	servicesmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -32,7 +32,7 @@ func TestMain(m *testing.M) {
 
 func TestManager(t *testing.T) {
 	t.Parallel()
-	sp := &servicesmock.ServiceProvider{}
+	sp := &drivermock.ServiceProvider{}
 	sf := &mock.SessionFactory{}
 	es := &mock.EndpointService{}
 	ip := &mock.IdentityProvider{}
@@ -133,7 +133,7 @@ func TestManager(t *testing.T) {
 
 func TestManagerRegistry(t *testing.T) {
 	t.Parallel()
-	sp := &servicesmock.ServiceProvider{}
+	sp := &drivermock.ServiceProvider{}
 	sf := &mock.SessionFactory{}
 	es := &mock.EndpointService{}
 	ip := &mock.IdentityProvider{}
@@ -171,7 +171,7 @@ func newResponderManager() (*view.Manager, *mock.SessionFactory) {
 	ip.DefaultIdentityReturns(viewapi.Identity("me"))
 	registry := view.NewRegistry()
 	metrics := view.NewMetrics(&disabled.Provider{})
-	cf := view.NewContextFactory(&servicesmock.ServiceProvider{}, sf, &mock.EndpointService{}, ip, registry, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
+	cf := view.NewContextFactory(&drivermock.ServiceProvider{}, sf, &mock.EndpointService{}, ip, registry, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
 	return view.NewManager(ip, registry, metrics, cf, view.NewDefaultRunner()), sf
 }
 

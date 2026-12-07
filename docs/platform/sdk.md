@@ -97,7 +97,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // Service is a service of myapp that its views use.
@@ -117,7 +116,7 @@ type SDK struct {
 	sdk.SDK
 }
 
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return &SDK{SDK: sdk.Wrap(fabricsdk.NewSDK(registry), &Module{})}
 }
 
@@ -164,7 +163,7 @@ func (*MyView) Call(viewCtx view.Context) (any, error) {
 }
 
 // GetService returns the Service registered by the SDK.
-func GetService(sp services.Provider) (Service, error) {
+func GetService(sp driver.Provider) (Service, error) {
 	s, err := sp.GetService(reflect.TypeFor[Service]())
 	if err != nil {
 		return nil, err

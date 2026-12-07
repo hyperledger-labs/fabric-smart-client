@@ -16,8 +16,8 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	grpcmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
-	servicesmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
@@ -132,7 +132,7 @@ func TestManagerDrain_SetsGauge(t *testing.T) {
 
 	ip := &mock.IdentityProvider{}
 	registry := view.NewRegistry()
-	cf := view.NewContextFactory(&servicesmock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, registry, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
+	cf := view.NewContextFactory(&drivermock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, registry, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
 	m := view.NewManager(ip, registry, metrics, cf, view.NewDefaultRunner())
 
 	require.NoError(t, m.Drain(t.Context()))

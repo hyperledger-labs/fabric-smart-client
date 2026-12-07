@@ -18,8 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/rwset"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -1036,7 +1035,7 @@ func (*mockDriverChannel) Close() error                                         
 func TestRWSetProcessorProcessKnownTransaction(t *testing.T) { //nolint:paralleltest // swaps the package logger
 	logs := recordLogs(t)
 	rws := newTestRWSet()
-	key, err := rwset.CreateCompositeKey("asset", []string{"1"})
+	key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 	require.NoError(t, err)
 	require.NoError(t, rws.SetState("assetns", key, []byte("value")))
 
@@ -1067,7 +1066,7 @@ func TestRWSetProcessorProcessUnknownTransaction(t *testing.T) {
 	t.Parallel()
 
 	rws := newTestRWSet()
-	key, err := rwset.CreateCompositeKey("asset", []string{"1"})
+	key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 	require.NoError(t, err)
 	require.NoError(t, rws.SetState("assetns", key, []byte("value")))
 
@@ -1083,7 +1082,7 @@ func TestRWSetProcessorProcessUnknownTransaction(t *testing.T) {
 	require.NoError(t, err)
 }
 
-var _ services.Provider = &mockServiceProvider{}
+var _ driver.Provider = &mockServiceProvider{}
 
 // testTxEnvelope is the envelope a sender sends for testTxRaw.
 func testTxEnvelope(t *testing.T) []byte {

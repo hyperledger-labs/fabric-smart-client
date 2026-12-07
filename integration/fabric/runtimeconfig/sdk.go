@@ -14,7 +14,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services"
 )
 
 // SDK is the Fabric SDK with Module on top.
@@ -22,7 +21,7 @@ type SDK struct {
 	sdk.SDK
 }
 
-func NewSDK(registry services.Registry) *SDK {
+func NewSDK(registry driver.Registry) *SDK {
 	return &SDK{SDK: sdk.Wrap(fabricsdk.NewSDK(registry), Module{})}
 }
 

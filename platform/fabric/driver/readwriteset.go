@@ -10,11 +10,11 @@ import (
 	"bytes"
 	"sort"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/keys"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/keys"
 )
 
 type ReadWriteSet struct {
