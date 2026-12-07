@@ -267,6 +267,23 @@ group. Provide one from a module's `Install`; a refusal wraps
 c.Provide(func() viewsdk.PolicyCheckerEntry { return viewsdk.PolicyCheckerEntry{Checker: myACL} })
 ```
 
+**Adding a P2P host.** The comm service talks to other nodes through the host
+that `fsc.p2p.type` names, compared case-insensitively. The host providers are
+`HostProviderEntry` values of the `fsc-host-providers` dig group
+(`viewsdk.HostProvidersGroup`); the view module provides the `websocket` one.
+A module adds a type by providing an entry in its `Install`; only the
+constructor of the configured type runs. Install fails on an `fsc.p2p.type` no
+entry has, and on two entries of one type:
+
+```go
+c.Provide(func() viewsdk.HostProviderEntry {
+	return viewsdk.HostProviderEntry{Provider: viewsdk.HostProvider{Type: "nats", New: newNATSHost}}
+})
+```
+
+nwo's libp2p support SDK (`integration/nwo/fsc/support/libp2p`) adds the
+`libp2p` host this way.
+
 **Reporting application readiness.** `GET /readyz` answers 503 while a gate in
 the `fsc-readiness-gates` dig group is not ready, with the gate's reason in the
 body. The node's own gates, `draining`, `migrating` and `grpc server stopped`,
