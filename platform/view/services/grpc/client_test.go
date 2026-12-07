@@ -354,7 +354,7 @@ func TestNewConnection(t *testing.T) {
 			if test.clientAddress != "" {
 				address = test.clientAddress
 			}
-			conn, err := client.NewConnection(address)
+			conn, err := client.NewConnection(t.Context(), address)
 			if test.success {
 				require.NoError(t, err)
 				require.NotNil(t, conn)
@@ -377,7 +377,7 @@ func TestNewConnection_FailsFastWhenNothingListens(t *testing.T) {
 	client, err := viewgrpc.NewGRPCClient(viewgrpc.ClientConfig{Timeout: time.Minute})
 	require.NoError(t, err)
 	start := time.Now()
-	_, err = client.NewConnection(address)
+	_, err = client.NewConnection(t.Context(), address)
 	require.ErrorContains(t, err, "connection attempt failed")
 	require.Less(t, time.Since(start), 30*time.Second, "must not wait for Timeout")
 }
@@ -390,7 +390,7 @@ func TestNewConnection_FailsFastWhenNameDoesNotResolve(t *testing.T) {
 	client, err := viewgrpc.NewGRPCClient(viewgrpc.ClientConfig{Timeout: time.Minute})
 	require.NoError(t, err)
 	start := time.Now()
-	_, err = client.NewConnection("peer0.org1.invalid:7051")
+	_, err = client.NewConnection(t.Context(), "peer0.org1.invalid:7051")
 	require.ErrorContains(t, err, "connection attempt failed")
 	require.Less(t, time.Since(start), 30*time.Second, "must not wait for Timeout")
 }
@@ -406,12 +406,29 @@ func TestNewConnection_AsyncConnectsAtOnce(t *testing.T) {
 
 	async, err := viewgrpc.NewGRPCClient(viewgrpc.ClientConfig{Timeout: time.Minute, AsyncConnect: true})
 	require.NoError(t, err)
-	conn, err := async.NewConnection(address)
+	conn, err := async.NewConnection(t.Context(), address)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	require.Equal(t, address, conn.Target(), "the target is the address, which callers use as the endpoint's name")
 	require.Eventually(t, func() bool { return conn.GetState() != connectivity.Idle }, 10*time.Second, 10*time.Millisecond,
 		"an asynchronous connection starts connecting without waiting for an RPC")
+}
+
+// TestNewConnection_ContextEndsWait checks that a cancelled context ends a blocking
+// connection's wait for readiness before Timeout passes.
+func TestNewConnection_ContextEndsWait(t *testing.T) {
+	t.Parallel()
+	// A listener that never accepts, so the connection attempt hangs.
+	l := createListener(t)
+
+	client, err := viewgrpc.NewGRPCClient(viewgrpc.ClientConfig{Timeout: time.Minute})
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	start := time.Now()
+	_, err = client.NewConnection(ctx, l.Addr().String())
+	require.ErrorIs(t, err, context.Canceled)
+	require.Less(t, time.Since(start), 30*time.Second, "must not wait for Timeout")
 }
 
 // TestNewConnection_TimeoutReportsDeadline checks that a connection that is still not
@@ -423,7 +440,7 @@ func TestNewConnection_TimeoutReportsDeadline(t *testing.T) {
 
 	client, err := viewgrpc.NewGRPCClient(viewgrpc.ClientConfig{Timeout: 200 * time.Millisecond})
 	require.NoError(t, err)
-	_, err = client.NewConnection(l.Addr().String())
+	_, err = client.NewConnection(t.Context(), l.Addr().String())
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
 
@@ -497,7 +514,7 @@ func TestNewConnection_TLSCertificateSANMismatch(t *testing.T) {
 	address := lis.Addr().String()
 
 	// This should fail with a certificate error, not a timeout
-	conn, err := client.NewConnection(address)
+	conn, err := client.NewConnection(t.Context(), address)
 
 	// Assert that we get an error
 	require.Error(t, err)
@@ -543,7 +560,7 @@ func TestSetServerRootCAs(t *testing.T) {
 
 	// initial config should work
 	t.Log("running initial good config")
-	conn, err := client.NewConnection(address)
+	conn, err := client.NewConnection(t.Context(), address)
 	require.NoError(t, err)
 	require.NotNil(t, conn)
 	if conn != nil {
@@ -555,7 +572,7 @@ func TestSetServerRootCAs(t *testing.T) {
 	err = client.SetServerRootCAs([][]byte{})
 	require.NoError(t, err)
 	// now connection should fail
-	_, err = client.NewConnection(address)
+	_, err = client.NewConnection(t.Context(), address)
 	require.Error(t, err)
 
 	// good root cert
@@ -563,7 +580,7 @@ func TestSetServerRootCAs(t *testing.T) {
 	err = client.SetServerRootCAs([][]byte{testCerts.caPEM})
 	require.NoError(t, err)
 	// now connection should succeed again
-	conn, err = client.NewConnection(address)
+	conn, err = client.NewConnection(t.Context(), address)
 	require.NoError(t, err)
 	require.NotNil(t, conn)
 	if conn != nil {
@@ -640,7 +657,7 @@ func TestSetMessageSize(t *testing.T) {
 			if test.maxSendSize > 0 {
 				client.SetMaxSendMsgSize(test.maxSendSize)
 			}
-			conn, err := client.NewConnection(address)
+			conn, err := client.NewConnection(t.Context(), address)
 			require.NoError(t, err)
 			t.Cleanup(func() {
 				_ = conn.Close
@@ -714,7 +731,7 @@ func TestClientConfigMessageSize(t *testing.T) {
 
 			client, err := viewgrpc.NewGRPCClient(test.config)
 			require.NoError(t, err)
-			conn, err := client.NewConnection(address)
+			conn, err := client.NewConnection(t.Context(), address)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = conn.Close() })
 
@@ -754,7 +771,7 @@ func TestCreateGRPCClientCarriesMessageSize(t *testing.T) {
 		MaxRecvMsgSize:    1,
 	})
 	require.NoError(t, err)
-	conn, err := client.NewConnection(address)
+	conn, err := client.NewConnection(t.Context(), address)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 
@@ -849,7 +866,7 @@ func TestDynamicClientTLSLoading(t *testing.T) {
 		_ = server.Start()
 	})
 
-	conn, err := client.NewConnection(server.Address())
+	conn, err := client.NewConnection(t.Context(), server.Address())
 	require.NoError(t, err)
 	require.NotNil(t, conn)
 

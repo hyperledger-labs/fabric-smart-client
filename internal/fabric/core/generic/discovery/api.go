@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package discovery
 
 import (
+	"context"
+
 	"github.com/hyperledger/fabric-protos-go-apiv2/discovery"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"google.golang.org/grpc"
@@ -21,8 +23,8 @@ var ErrNotFound = errors.New("not found")
 // or nil and error on failure
 type Signer func(msg []byte) ([]byte, error)
 
-// Dialer connects to the server
-type Dialer func() (*grpc.ClientConn, error)
+// Dialer connects to the server, waiting for the connection no longer than ctx allows
+type Dialer func(ctx context.Context) (*grpc.ClientConn, error)
 
 // Response aggregates several responses from the discovery service
 type Response interface {

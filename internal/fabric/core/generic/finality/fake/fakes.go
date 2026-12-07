@@ -136,7 +136,7 @@ type PeerClient struct {
 	mock.Mock
 }
 
-func (m *PeerClient) DeliverClient() (pb.DeliverClient, error) {
+func (m *PeerClient) DeliverClient(context.Context) (pb.DeliverClient, error) {
 	args := m.Called()
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -144,7 +144,7 @@ func (m *PeerClient) DeliverClient() (pb.DeliverClient, error) {
 	return args.Get(0).(pb.DeliverClient), args.Error(1)
 }
 
-func (*PeerClient) EndorserClient() (pb.EndorserClient, error) {
+func (*PeerClient) EndorserClient(context.Context) (pb.EndorserClient, error) {
 	return nil, nil
 }
 

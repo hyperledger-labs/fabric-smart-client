@@ -81,16 +81,16 @@ func NewClientWrapper(pc *GRPCClient) *ClientWrapper {
 	return &ClientWrapper{client: NewLazyGRPCClient(pc)}
 }
 
-func (c *ClientWrapper) EndorserClient() (peer.EndorserClient, error) {
-	cl, err := c.client.EndorserClient()
+func (c *ClientWrapper) EndorserClient(ctx context.Context) (peer.EndorserClient, error) {
+	cl, err := c.client.EndorserClient(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return &StatefulClient{EndorserClient: cl, onErr: c.client.Reset}, nil
 }
 
-func (c *ClientWrapper) DeliverClient() (peer.DeliverClient, error) {
-	cl, err := c.client.DeliverClient()
+func (c *ClientWrapper) DeliverClient(ctx context.Context) (peer.DeliverClient, error) {
+	cl, err := c.client.DeliverClient(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +105,8 @@ func (c *ClientWrapper) DiscoveryClient() (DiscoveryClient, error) {
 	return &StatefulClient{DC: dc, onErr: c.client.Reset}, nil
 }
 
-func (c *ClientWrapper) OrdererClient() (ab.AtomicBroadcastClient, error) {
-	return c.client.OrdererClient()
+func (c *ClientWrapper) OrdererClient(ctx context.Context) (ab.AtomicBroadcastClient, error) {
+	return c.client.OrdererClient(ctx)
 }
 
 func (c *ClientWrapper) Certificate() tls.Certificate {

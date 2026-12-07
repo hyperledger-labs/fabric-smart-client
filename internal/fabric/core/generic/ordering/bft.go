@@ -216,7 +216,7 @@ func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionC
 
 	select {
 	case <-state.slots:
-		return o.createConnectionWithSlot(to, state) //nolint:contextcheck // pooled connection: its stream must use a connection-scoped context, not this request's (see comment in createConnection)
+		return o.createConnectionWithSlot(ctx, to, state)
 	default:
 	}
 
@@ -224,14 +224,14 @@ func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionC
 	case connection := <-state.pool:
 		return connection, nil
 	case <-state.slots:
-		return o.createConnectionWithSlot(to, state) //nolint:contextcheck // same as above: pooled connection outlives this request
+		return o.createConnectionWithSlot(ctx, to, state)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 }
 
-func (o *BFTBroadcaster) createConnectionWithSlot(to *grpc.ConnectionConfig, state *bftOrdererState) (*Connection, error) {
-	connection, err := o.createConnection(to)
+func (o *BFTBroadcaster) createConnectionWithSlot(ctx context.Context, to *grpc.ConnectionConfig, state *bftOrdererState) (*Connection, error) {
+	connection, err := o.createConnection(ctx, to)
 	if err != nil {
 		o.releaseSlot(state)
 		return nil, err
@@ -239,13 +239,14 @@ func (o *BFTBroadcaster) createConnectionWithSlot(to *grpc.ConnectionConfig, sta
 	return connection, nil
 }
 
-func (o *BFTBroadcaster) createConnection(to *grpc.ConnectionConfig) (*Connection, error) {
+// createConnection dials to under ctx. The connection outlives ctx.
+func (o *BFTBroadcaster) createConnection(ctx context.Context, to *grpc.ConnectionConfig) (*Connection, error) {
 	client, err := o.ClientFactory.NewOrdererClient(*to)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating orderer client for %s", to.Address)
 	}
 
-	oClient, err := client.OrdererClient()
+	oClient, err := client.OrdererClient(ctx)
 	if err != nil {
 		client.Close()
 		rpcStatus, _ := status.FromError(err)
@@ -256,7 +257,7 @@ func (o *BFTBroadcaster) createConnection(to *grpc.ConnectionConfig) (*Connectio
 	// context instead of the current request context. SendAndRecv cancels this
 	// context when a request times out so a blocked Recv cannot wedge the process.
 	streamCtx, cancel := context.WithCancel(context.Background())
-	stream, err := oClient.Broadcast(streamCtx)
+	stream, err := oClient.Broadcast(streamCtx) //nolint:contextcheck // documented above: the stream is shared by pooled sends
 	if err != nil {
 		cancel()
 		client.Close()

@@ -68,7 +68,7 @@ type fakeCFTClient struct {
 	closed              bool
 }
 
-func (f *fakeCFTClient) OrdererClient() (ab.AtomicBroadcastClient, error) {
+func (f *fakeCFTClient) OrdererClient(context.Context) (ab.AtomicBroadcastClient, error) {
 	if f.shouldFailStream {
 		if f.streamError != nil {
 			return nil, f.streamError

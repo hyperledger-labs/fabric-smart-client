@@ -101,17 +101,19 @@ type fakeResettableClient struct {
 	closes    int
 }
 
-func (f *fakeResettableClient) EndorserClient() (peer.EndorserClient, error) {
+func (f *fakeResettableClient) EndorserClient(context.Context) (peer.EndorserClient, error) {
 	return f.endorser, f.err
 }
 
-func (f *fakeResettableClient) DeliverClient() (peer.DeliverClient, error) { return f.deliver, f.err }
+func (f *fakeResettableClient) DeliverClient(context.Context) (peer.DeliverClient, error) {
+	return f.deliver, f.err
+}
 
 func (f *fakeResettableClient) DiscoveryClient() (DiscoveryClient, error) {
 	return f.discovery, f.err
 }
 
-func (f *fakeResettableClient) OrdererClient() (ab.AtomicBroadcastClient, error) {
+func (f *fakeResettableClient) OrdererClient(context.Context) (ab.AtomicBroadcastClient, error) {
 	return f.orderer, f.err
 }
 
@@ -240,7 +242,7 @@ func TestClientWrapper(t *testing.T) {
 		}
 		w := &ClientWrapper{client: fake}
 
-		ec, err := w.EndorserClient()
+		ec, err := w.EndorserClient(t.Context())
 		require.NoError(t, err)
 		require.IsType(t, &StatefulClient{}, ec)
 		_, err = ec.ProcessProposal(context.Background(), &peer.SignedProposal{})
@@ -254,7 +256,7 @@ func TestClientWrapper(t *testing.T) {
 		require.ErrorIs(t, err, errRPC)
 		require.Equal(t, 2, fake.resets)
 
-		del, err := w.DeliverClient()
+		del, err := w.DeliverClient(t.Context())
 		require.NoError(t, err)
 		require.IsType(t, &StatefulClient{}, del)
 		require.Same(t, fake.deliver, del.(*StatefulClient).DeliverClient)
@@ -264,16 +266,16 @@ func TestClientWrapper(t *testing.T) {
 		t.Parallel()
 		w := &ClientWrapper{client: &fakeResettableClient{err: errRPC}}
 
-		ec, err := w.EndorserClient()
+		ec, err := w.EndorserClient(t.Context())
 		require.ErrorIs(t, err, errRPC)
 		require.Nil(t, ec)
-		dc, err := w.DeliverClient()
+		dc, err := w.DeliverClient(t.Context())
 		require.ErrorIs(t, err, errRPC)
 		require.Nil(t, dc)
 		disc, err := w.DiscoveryClient()
 		require.ErrorIs(t, err, errRPC)
 		require.Nil(t, disc)
-		oc, err := w.OrdererClient()
+		oc, err := w.OrdererClient(t.Context())
 		require.ErrorIs(t, err, errRPC)
 		require.Nil(t, oc)
 	})
@@ -287,7 +289,7 @@ func TestClientWrapper(t *testing.T) {
 		}
 		w := &ClientWrapper{client: fake}
 
-		oc, err := w.OrdererClient()
+		oc, err := w.OrdererClient(t.Context())
 		require.NoError(t, err)
 		require.Same(t, fake.orderer, oc)
 		require.Equal(t, fake.cert, w.Certificate())

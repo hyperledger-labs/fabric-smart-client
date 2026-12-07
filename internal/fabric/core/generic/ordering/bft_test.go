@@ -75,8 +75,10 @@ func (fakeServices) NewOrdererClient(grpc.ConnectionConfig) (Client, error) { re
 
 type fakeClient struct{ Client }
 
-func (fakeClient) OrdererClient() (ab.AtomicBroadcastClient, error) { return fakeAB{}, nil }
-func (fakeClient) Close()                                           {}
+func (fakeClient) OrdererClient(context.Context) (ab.AtomicBroadcastClient, error) {
+	return fakeAB{}, nil
+}
+func (fakeClient) Close() {}
 
 type fakeAB struct{}
 
@@ -704,7 +706,7 @@ func TestBFTBroadcaster_CreateConnection(t *testing.T) {
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: 4}, fakeServices{}, newTestMetrics())
 		to := &grpc.ConnectionConfig{Address: "orderer-1"}
 
-		conn, err := b.createConnection(to)
+		conn, err := b.createConnection(t.Context(), to)
 		require.NoError(t, err)
 		require.NotNil(t, conn)
 		require.Equal(t, "orderer-1", conn.Address)
@@ -811,7 +813,7 @@ func TestBFTBroadcaster_ReleaseConnection(t *testing.T) {
 
 		// Fill the pool by creating connections and releasing them
 		for range poolSize {
-			conn, err := b.createConnection(to)
+			conn, err := b.createConnection(t.Context(), to)
 			require.NoError(t, err)
 			// Take a slot first
 			<-state.slots
@@ -822,7 +824,7 @@ func TestBFTBroadcaster_ReleaseConnection(t *testing.T) {
 		slotsBeforeRelease := len(state.slots)
 
 		// Try to release one more - should be discarded because pool is full
-		conn, err := b.createConnection(to)
+		conn, err := b.createConnection(t.Context(), to)
 		require.NoError(t, err)
 		b.releaseConnection(conn, to)
 

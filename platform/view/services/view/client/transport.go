@@ -46,13 +46,13 @@ type grpcTransport struct {
 	client  *grpc.Client
 }
 
-// Open dials the node. A ctx that ends while the dial waits for the connection does not
-// cut the wait short: the dial is bounded by the connection timeout alone.
+// Open dials the node. The dial waits for the connection until ctx ends or the connection
+// timeout passes, whichever comes first.
 func (t *grpcTransport) Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, status.FromContextError(err).Err()
 	}
-	conn, err := t.client.NewConnection(t.address) //nolint:contextcheck // NewConnection takes no context; its connection timeout bounds the dial
+	conn, err := t.client.NewConnection(ctx, t.address)
 	if err != nil {
 		if conn != nil {
 			_ = conn.Close()

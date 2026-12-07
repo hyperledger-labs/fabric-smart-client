@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package config
 
 import (
+	"context"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 
@@ -107,7 +109,7 @@ func dial(loadCfg func(string) (*Config, error)) func(string) ([]*grpc.ClientCon
 				continue
 			}
 
-			conn, err := client.NewConnection(endpoint.Address)
+			conn, err := client.NewConnection(context.Background(), endpoint.Address)
 			if err != nil {
 				errs = append(errs, err)
 				continue

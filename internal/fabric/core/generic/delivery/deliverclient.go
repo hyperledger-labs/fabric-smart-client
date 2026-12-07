@@ -81,7 +81,7 @@ func NewDeliverClient(client services.PeerClient) (DeliverClient, error) {
 
 // NewDeliver creates a DeliverStream client
 func (d *deliverClient) NewDeliver(ctx context.Context, opts ...grpc.CallOption) (DeliverStream, error) {
-	dc, err := d.client.DeliverClient()
+	dc, err := d.client.DeliverClient(ctx)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed to create deliver client for peer %s", d.client.Address())
 	}
@@ -95,7 +95,7 @@ func (d *deliverClient) NewDeliver(ctx context.Context, opts ...grpc.CallOption)
 
 // NewDeliverFiltered creates a DeliverFiltered client
 func (d *deliverClient) NewDeliverFiltered(ctx context.Context, opts ...grpc.CallOption) (DeliverFiltered, error) {
-	dc, err := d.client.DeliverClient()
+	dc, err := d.client.DeliverClient(ctx)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed to create deliver client for peer %s", d.client.Address())
 	}
