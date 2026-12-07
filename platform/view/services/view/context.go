@@ -17,7 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
@@ -304,11 +303,11 @@ func (c *Context) GetSession(caller view.View, party view.Identity, boundToViews
 	// when the ctx goes out of scope
 
 	// is there already a session?
-	s, targetIdentity := c.sessions.GetFirstOpen(viewID, lazy.NewIterator(
+	s, targetIdentity := c.sessions.GetFirstOpen(viewID,
 		func() (view.Identity, error) { return party, nil },
 		func() (view.Identity, error) { return c.resolve(party) },
 		func() (view.Identity, error) { return c.resolve(c.idProvider.Identity(string(party))) },
-	))
+	)
 
 	// a session is available, return it
 	if s != nil {

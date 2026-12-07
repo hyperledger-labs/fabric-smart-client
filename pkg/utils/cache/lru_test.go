@@ -8,6 +8,7 @@ package cache_test
 
 import (
 	"fmt"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 )
 
 func TestLRUSimple(t *testing.T) {

@@ -129,56 +129,6 @@ func TestReadFirstNonPositiveLimitReadsNothing(t *testing.T) {
 	}
 }
 
-func TestCopy(t *testing.T) {
-	t.Parallel()
-
-	original := ptrs(1, 2, 3)
-	copied, err := iterators.Copy(iterators.Slice(original))
-	require.NoError(t, err)
-
-	got, err := iterators.ReadAllValues(copied)
-	require.NoError(t, err)
-	require.Equal(t, []int{1, 2, 3}, got)
-}
-
-// TestCopyIsIndependent checks the copy is backed by its own data rather than by
-// the source: Copy drains and closes what it reads, so returning the source
-// itself would hand back an exhausted iterator.
-func TestCopyIsIndependent(t *testing.T) {
-	t.Parallel()
-
-	source := iterators.Slice(ptrs(1, 2))
-	copied, err := iterators.Copy[int](source)
-	require.NoError(t, err)
-
-	drained, err := iterators.ReadAllValues[int](source)
-	require.NoError(t, err)
-	require.Empty(t, drained, "Copy consumed the source")
-
-	got, err := iterators.ReadAllValues(copied)
-	require.NoError(t, err)
-	require.Equal(t, []int{1, 2}, got, "the copy still yields every element")
-}
-
-func TestCopyEmpty(t *testing.T) {
-	t.Parallel()
-
-	copied, err := iterators.Copy(iterators.Slice([]*int{}))
-	require.NoError(t, err)
-
-	got, err := iterators.ReadAllValues(copied)
-	require.NoError(t, err)
-	require.Empty(t, got)
-}
-
-func TestCopyError(t *testing.T) {
-	t.Parallel()
-
-	copied, err := iterators.Copy[int](newFailing(ptrs(1), 0))
-	require.ErrorIs(t, err, errAt)
-	require.Nil(t, copied)
-}
-
 func TestGetUnique(t *testing.T) {
 	t.Parallel()
 
@@ -210,31 +160,6 @@ func TestGetUniqueError(t *testing.T) {
 
 	_, err := iterators.GetUnique[*int](newFailing(ptrs(1), 0))
 	require.ErrorIs(t, err, errAt)
-}
-
-func TestGetFirst(t *testing.T) {
-	t.Parallel()
-
-	got, err := iterators.GetFirst(iterators.Slice([]string{"first", "second"}))
-	require.NoError(t, err)
-	require.Equal(t, "first", got)
-}
-
-func TestGetFirstEmpty(t *testing.T) {
-	t.Parallel()
-
-	got, err := iterators.GetFirst(iterators.Slice([]string{}))
-	require.NoError(t, err)
-	require.Empty(t, got)
-}
-
-func TestGetFirstClosesIterator(t *testing.T) {
-	t.Parallel()
-
-	rec := newCloseRecorder([]int{1, 2})
-	_, err := iterators.GetFirst[int](rec)
-	require.NoError(t, err)
-	require.True(t, rec.closed)
 }
 
 func TestForEach(t *testing.T) {
@@ -293,66 +218,57 @@ func TestForEachIteratorError(t *testing.T) {
 	require.True(t, it.closed)
 }
 
-func TestReduceValue(t *testing.T) {
-	t.Parallel()
-
-	sum, err := iterators.ReduceValue(iterators.Slice(ptrs(1, 2, 3, 4)), 0,
-		func(acc int, v *int) (int, error) { return acc + *v, nil })
-	require.NoError(t, err)
-	require.Equal(t, 10, sum)
+// sumReducer adds the elements to initial, and fails on the element failOn
+// when failOn is not zero.
+type sumReducer struct {
+	initial, failOn int
 }
 
-func TestReduceValueEmptyReturnsInitial(t *testing.T) {
-	t.Parallel()
+var errReduce = errors.New("cannot reduce")
 
-	sum, err := iterators.ReduceValue(iterators.Slice([]*int{}), 99,
-		func(acc int, v *int) (int, error) { return acc + *v, nil })
-	require.NoError(t, err)
-	require.Equal(t, 99, sum, "an empty iterator yields the initial value untouched")
-}
+func (r sumReducer) Produce() int { return r.initial }
 
-// TestReduceValueReduceErrorReturnsZero pins the contract that a reduce failure
-// discards the accumulator rather than returning it partially built.
-func TestReduceValueReduceErrorReturnsZero(t *testing.T) {
-	t.Parallel()
-
-	reduceErr := errors.New("cannot reduce")
-	sum, err := iterators.ReduceValue(iterators.Slice(ptrs(1, 2, 3)), 100,
-		func(acc int, v *int) (int, error) {
-			if *v == 2 {
-				return 0, reduceErr
-			}
-			return acc + *v, nil
-		})
-	require.ErrorIs(t, err, reduceErr)
-	require.Zero(t, sum, "the partially accumulated value is discarded on error")
-}
-
-func TestReduceValueIteratorError(t *testing.T) {
-	t.Parallel()
-
-	it := newFailing(ptrs(1, 2), 1)
-	sum, err := iterators.ReduceValue[int, int](it, 5,
-		func(acc int, v *int) (int, error) { return acc + *v, nil })
-	require.ErrorIs(t, err, errAt)
-	require.Zero(t, sum)
-	require.True(t, it.closed)
+func (r sumReducer) Reduce(acc int, v *int) (int, error) {
+	if r.failOn != 0 && *v == r.failOn {
+		return 0, errReduce
+	}
+	return acc + *v, nil
 }
 
 func TestReduce(t *testing.T) {
 	t.Parallel()
 
-	reducer := iterators.NewReducer[*int](0, func(acc int, v *int) (int, error) { return acc + *v, nil })
-	sum, err := iterators.Reduce(iterators.Slice(ptrs(2, 3, 5)), reducer)
+	sum, err := iterators.Reduce[int, int](iterators.Slice(ptrs(1, 2, 3, 4)), sumReducer{})
 	require.NoError(t, err)
 	require.Equal(t, 10, sum)
 }
 
-func TestReduceError(t *testing.T) {
+func TestReduceEmptyReturnsProduce(t *testing.T) {
 	t.Parallel()
 
-	reduceErr := errors.New("reducer failed")
-	reducer := iterators.NewReducer[*int](0, func(int, *int) (int, error) { return 0, reduceErr })
-	_, err := iterators.Reduce(iterators.Slice(ptrs(1)), reducer)
-	require.ErrorIs(t, err, reduceErr)
+	sum, err := iterators.Reduce[int, int](iterators.Slice([]*int{}), sumReducer{initial: 99})
+	require.NoError(t, err)
+	require.Equal(t, 99, sum, "an empty iterator yields the produced value untouched")
+}
+
+// TestReduceErrorReturnsZero pins the contract that a reduce failure discards
+// the accumulator rather than returning it partially built.
+func TestReduceErrorReturnsZero(t *testing.T) {
+	t.Parallel()
+
+	it := newInfallible(ptrs(1, 2, 3))
+	sum, err := iterators.Reduce[int, int](it, sumReducer{initial: 100, failOn: 2})
+	require.ErrorIs(t, err, errReduce)
+	require.Zero(t, sum, "the partially accumulated value is discarded on error")
+	require.True(t, it.closed)
+}
+
+func TestReduceIteratorError(t *testing.T) {
+	t.Parallel()
+
+	it := newFailing(ptrs(1, 2), 1)
+	sum, err := iterators.Reduce[int, int](it, sumReducer{initial: 5})
+	require.ErrorIs(t, err, errAt)
+	require.Zero(t, sum)
+	require.True(t, it.closed)
 }

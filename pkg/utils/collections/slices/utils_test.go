@@ -28,12 +28,6 @@ func TestRemove(t *testing.T) {
 	require.Nil(t, items)
 }
 
-func TestDifference(t *testing.T) {
-	t.Parallel()
-
-	require.ElementsMatch(t, []string{"alice", "carol"}, Difference([]string{"alice", "bob", "carol"}, []string{"bob"}))
-}
-
 func TestIntersection(t *testing.T) {
 	t.Parallel()
 
@@ -44,15 +38,4 @@ func TestRepeat(t *testing.T) {
 	t.Parallel()
 
 	require.Equal(t, []int{7, 7, 7}, Repeat(7, 3))
-}
-
-func TestSortedSliceAddDeduplicates(t *testing.T) {
-	t.Parallel()
-
-	sorted := SortedSlice[int]{1, 3}
-	sorted.Add(2)
-	sorted.Add(3) // ensure de-duplication
-	sorted.Add(3) // ensure de-duplication
-
-	require.Equal(t, SortedSlice[int]{1, 2, 3}, sorted)
 }

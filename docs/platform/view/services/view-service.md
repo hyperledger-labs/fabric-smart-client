@@ -166,8 +166,9 @@ The `Sessions` component manages communication sessions within a context:
 
 - `Put(viewID, party, session)`: Caches a session
 - `Get(viewID, party)`: Retrieves a cached session
-- `GetFirstOpen(viewID, parties)`: Finds the first open session from a list of
-  party identities
+- `GetFirstOpen(viewID, parties...)`: Finds the first session from a list of
+  party resolvers, calling each only if the earlier parties had none; a closed
+  session is removed and reported as missing
 - `Reset()`: Clears all sessions
 
 ## View lifecycle
