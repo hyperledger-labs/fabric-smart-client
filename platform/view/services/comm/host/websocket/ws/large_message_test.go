@@ -25,8 +25,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
-// TestOversizedMessageRejection verifies that messages exceeding defaultMaxDelimitedPayloadSize (10MB)
-// are rejected by the delimitedReader.
+// TestOversizedMessageRejection verifies that the sender refuses a message exceeding
+// defaultMaxDelimitedPayloadSize (10 MiB): the stream's delimitedReader accumulator checks the size.
 func TestOversizedMessageRejection(t *testing.T) {
 	t.Parallel()
 	testSetup(t)
@@ -55,7 +55,7 @@ func TestOversizedMessageRejection(t *testing.T) {
 	clientStream, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
 	require.NoError(t, err)
 
-	// Attempt to send 11MB (exceeds defaultMaxDelimitedPayloadSize = 10MB)
+	// Attempt to send 11 MiB (exceeds defaultMaxDelimitedPayloadSize = 10 MiB)
 	oversizedPayload := make([]byte, 11*1024*1024)
 
 	// Write should fail because it uses the accumulator which checks the size
@@ -73,9 +73,9 @@ func TestMultipleMessagesOrderAndContent(t *testing.T) {
 
 	messagesToSend := [][]byte{
 		[]byte("short"),
-		[]byte(strings.Repeat("a", 1024)),        // 1KB
-		[]byte(strings.Repeat("b", 1024*1024)),   // 1MB
-		[]byte(strings.Repeat("c", 5*1024*1024)), // 5MB
+		[]byte(strings.Repeat("a", 1024)),        // 1 KiB
+		[]byte(strings.Repeat("b", 1024*1024)),   // 1 MiB
+		[]byte(strings.Repeat("c", 5*1024*1024)), // 5 MiB
 		[]byte("end"),
 	}
 
