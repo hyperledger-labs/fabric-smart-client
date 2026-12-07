@@ -15,7 +15,7 @@ import (
 
 var logger = logging.MustGetLogger()
 
-//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o fakes/http_handler.go -fake-name HTTPHandler net/http.Handler
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/http_handler.go -fake-name HTTPHandler net/http.Handler
 
 type Middleware func(http.Handler) http.Handler
 

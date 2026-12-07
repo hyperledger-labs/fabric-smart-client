@@ -29,11 +29,8 @@ for that package:
 ```
 
 Generated files land in a sibling `mock/` directory and carry a `package mock`
-declaration. The one exception is the HTTP handler fake of the web middleware,
-generated into `platform/view/services/web/server/middleware/fakes/`; moving it
-to `mock/` is tracked in
-[issue 2879](https://github.com/hyperledger-labs/fabric-smart-client/issues/2879).
-The `--fake-name` flag sets the struct name inside the generated file.
+declaration. The `--fake-name` flag sets the struct name inside the generated
+file.
 
 The `-header` flag prepends `scripts/mock-header.txt`, the SPDX license header,
 to the generated file, so a mock carries a license header like every other Go
