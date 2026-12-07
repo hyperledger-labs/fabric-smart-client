@@ -266,9 +266,9 @@ fscTopology.AddSDKWithExtensions(&SDK{}, &libp2psupport.SDK{})
 ```
 
 The field decides the transport: nwo writes it to each node's `fsc.p2p.type` and
-generates the endpoints for it. `libp2psupport.SDK` only makes the libp2p host
-available; it picks the host from `fsc.p2p.type` and uses the default WebSocket
-host otherwise, so the same topology serves both comm types.
+generates the endpoints for it. `libp2psupport.SDK` only adds the libp2p host;
+the view SDK picks the host that `fsc.p2p.type` names, so the same topology
+serves both comm types.
 
 A suite that runs one comm type writes the `Describe` once, as
 `Describe("My Life Cycle", Label(fsc.WebSocket), func() { /* ... */ })`. Label

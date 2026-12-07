@@ -127,7 +127,11 @@ func TestSDK_Install_RegistrationError(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := providerFrom(t, `
+fsc:
+  p2p:
+    type: websocket
+`)
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewFrom(fscsdk.NewBase(c, registry))

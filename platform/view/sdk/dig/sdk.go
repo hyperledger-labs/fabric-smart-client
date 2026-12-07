@@ -23,7 +23,6 @@ import (
 	digendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig/support/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/provider"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
@@ -158,7 +157,8 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		}),
 
 		// Comm service
-		c.Provide(provider.NewHostProvider),
+		c.Provide(websocketHost),
+		c.Provide(newHostProvider),
 		c.Provide(func(
 			hostProvider host.GeneratorProvider,
 			endpointService *endpoint.Service,
@@ -222,6 +222,9 @@ func (*Module) Init(c *dig.Container) error {
 	// it says must fail with nothing listening, with the check's own error rather than a
 	// dependency-injection chain around it.
 	if err := c.Invoke(CheckTLSConfig); err != nil {
+		return err
+	}
+	if err := c.Invoke(checkHostProvider); err != nil {
 		return err
 	}
 

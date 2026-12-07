@@ -181,10 +181,11 @@ fsc:
 
   # ------------------- P2P Configuration -------------------------
   p2p:
-    # Type of p2p communication. Currently supported: websocket, libp2p.
-    # There is no default -- an unset or unrecognised type is rejected at
-    # startup. websocket is the primary implementation; libp2p is optional and
-    # lives in its own Go module.
+    # Type of p2p communication, compared case-insensitively: websocket, or a
+    # type an SDK adds with a host provider (see "Adding a P2P host" in
+    # docs/dev/architecture.md), such as libp2p, which lives in its own Go
+    # module. There is no default -- an unset or unknown type fails the SDK's
+    # Install. websocket is the primary implementation.
     type: websocket
     # listen address see https://github.com/libp2p/specs/blob/master/addressing/README.md
     # for information on the format

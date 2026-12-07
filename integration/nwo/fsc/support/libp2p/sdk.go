@@ -9,8 +9,6 @@ SPDX-License-Identifier: Apache-2.0
 package libp2p
 
 import (
-	"strings"
-
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -19,7 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/provider"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
@@ -40,26 +37,24 @@ func NewFrom(parent fscsdk.SDK) *SDK {
 	return &SDK{SDK: fscsdk.Wrap(parent, Module{})}
 }
 
-// Module makes a node use the libp2p host when fsc.p2p.type is libp2p, and the default host
-// provider otherwise.
+// Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p.
 type Module struct{}
 
-// Install decorates the host provider with CustomHostProvider.
+// Install provides the libp2p host into the view SDK's host providers.
 func (Module) Install(c *dig.Container, _ driver.ConfigService) error {
-	return c.Decorate(CustomHostProvider)
+	return c.Provide(HostProvider)
 }
 
-// CustomHostProvider extends the default host provider with libp2p support.
-func CustomHostProvider(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, tracerProvider tracing.Provider) (host.GeneratorProvider, error) {
-	p2pCommType := strings.ToLower(config.GetString("fsc.p2p.type"))
-	switch p2pCommType {
-	case libp2p.P2PCommunicationType:
-		if err := endpointService.AddPublicKeyExtractor(&comm.PKExtractor{}); err != nil {
-			return nil, err
-		}
-		endpointService.SetPublicKeyIDSynthesizer(&libp2p.PKIDSynthesizer{})
-		return libp2p.NewHostGeneratorProvider(libp2p.NewConfig(config), metricsProvider), nil
-	default:
-		return provider.NewHostProvider(config, endpointService, metricsProvider, tracerProvider)
-	}
+// HostProvider is the view SDK's host provider entry of the libp2p host.
+func HostProvider() viewsdk.HostProviderEntry {
+	return viewsdk.HostProviderEntry{Provider: viewsdk.HostProvider{
+		Type: libp2p.P2PCommunicationType,
+		New: func(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, _ tracing.Provider) (host.GeneratorProvider, error) {
+			if err := endpointService.AddPublicKeyExtractor(&comm.PKExtractor{}); err != nil {
+				return nil, err
+			}
+			endpointService.SetPublicKeyIDSynthesizer(&libp2p.PKIDSynthesizer{})
+			return libp2p.NewHostGeneratorProvider(libp2p.NewConfig(config), metricsProvider), nil
+		},
+	}}
 }
