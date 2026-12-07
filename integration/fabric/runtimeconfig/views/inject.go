@@ -51,7 +51,7 @@ func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
 	assert.NoError(err, "failed getting fabric network service [%s]", v.Network)
 
 	// (a) install the default RWSet processor, as the Fabric SDK does at startup for networks
-	// known at boot time (see platform/fabric/sdk/dig/sdk.go's registerProcessorsForDrivers).
+	// known at boot time (see platform/fabric/sdk/dig/sdk.go's registerDefaultProcessors).
 	assert.NoError(
 		fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)),
 		"failed setting default RWSet processor for network [%s]", v.Network,

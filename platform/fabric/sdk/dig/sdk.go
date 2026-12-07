@@ -132,7 +132,7 @@ func (m *Module) Start(_ context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil
 	}
-	if err := c.Invoke(registerProcessorsForDrivers); err != nil {
+	if err := c.Invoke(registerDefaultProcessors); err != nil {
 		return err
 	}
 	return c.Invoke(func(fnsProvider *core.FSNProvider) { m.fnsProvider = fnsProvider })
@@ -165,34 +165,15 @@ func (m *Module) Stop() error {
 	return errors.WithMessage(p.Stop(), "failed stopping fabric network service provider")
 }
 
-// registerProcessorsForDrivers sets the default state processor of every configured Fabric
-// network whose driver is installed, built on that network.
-func registerProcessorsForDrivers(in struct {
+// registerDefaultProcessors sets the default state processor of every configured Fabric
+// network, built on that network.
+func registerDefaultProcessors(in struct {
 	dig.In
 	CoreConfig             *core.Config
 	NetworkServiceProvider *fabric.NetworkServiceProvider
-	Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
 },
 ) error {
-	if len(in.CoreConfig.Names()) == 0 {
-		logger.Infof("no fabric networks configured at startup, skipping processor registration")
-		return nil
-	}
-
-	drivers := make(map[string]struct{}, len(in.Drivers))
-	for _, d := range in.Drivers {
-		drivers[d.Name] = struct{}{}
-	}
-
 	for _, name := range in.CoreConfig.Names() {
-		c, err := in.CoreConfig.Config(name)
-		if err != nil {
-			return errors.Wrapf(err, "failed getting config for fabric network [%s]", name)
-		}
-		if _, ok := drivers[c.Driver]; !ok {
-			logger.Infof("skipping state processor registration for fabric network [%s]: driver [%s] is not installed", name, c.Driver)
-			continue
-		}
 		fns, err := in.NetworkServiceProvider.FabricNetworkService(name)
 		if err != nil {
 			return errors.Wrapf(err, "could not find FNS [%s]", name)
@@ -203,6 +184,5 @@ func registerProcessorsForDrivers(in struct {
 			return errors.Wrapf(err, "failed setting state processor for fabric network [%s]", name)
 		}
 	}
-
 	return nil
 }
