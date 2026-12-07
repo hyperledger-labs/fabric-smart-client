@@ -184,24 +184,6 @@ fabric:
 	return cfg
 }
 
-// configWithMultipleNetworks builds a *core.Config with two networks with different drivers.
-func configWithMultipleNetworks(t *testing.T) *core.Config {
-	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  net1:
-    default: true
-    driver: generic
-  net2:
-    driver: other
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-	return cfg
-}
-
 // emptyConfig builds a *core.Config with no Fabric networks.
 func emptyConfig(t *testing.T) *core.Config {
 	t.Helper()
@@ -237,148 +219,6 @@ func (*fakeProcessorManager) AddChannelProcessor(string, string, driver.Processo
 
 func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
 
-// ---------------------------------------------------------------------------
-// registerProcessorsForDrivers tests
-// ---------------------------------------------------------------------------
-
-// TestRegisterProcessorsForDrivers_NoOpOnEmptyConfig exercises registerProcessorsForDrivers
-// directly (bypassing dig.DryRun, which never runs constructor bodies) to confirm it no-ops
-// cleanly when the node started with zero Fabric networks configured (e.g. networks are only
-// added later, at runtime, via core.FSNProvider.AddNetwork).
-func TestRegisterProcessorsForDrivers_NoOpOnEmptyConfig(t *testing.T) {
-	t.Parallel()
-	cfg := emptyConfig(t)
-	require.Empty(t, cfg.Names())
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig: cfg,
-	})
-	require.NoError(t, err)
-}
-
-// TestRegisterProcessorsForDrivers_WithNetwork exercises the happy path where the processor
-// registration loops execute for a configured network. It uses a counterfeiter mock for the
-// FNS provider and verifies that SetDefaultProcessor is called.
-func TestRegisterProcessorsForDrivers_WithNetwork(t *testing.T) {
-	t.Parallel()
-	cfg := configWithNetwork(t)
-
-	pm := &fakeProcessorManager{}
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.NameReturns("testnet")
-	fnsMock.ProcessorManagerReturns(pm)
-
-	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
-	fnspMock.FabricNetworkServiceStub = func(_ string) (driver.FabricNetworkService, error) {
-		return fnsMock, nil
-	}
-	fnspMock.DefaultNameReturns("testnet")
-	fnspMock.NamesReturns([]string{"testnet"})
-
-	nsp := fabric.NewNetworkServiceProvider(fnspMock, nil)
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: nsp,
-		Drivers:                []core.NamedDriver{{Name: "generic"}},
-	})
-	require.NoError(t, err)
-	require.NotNil(t, pm.defaultProcessor, "SetDefaultProcessor must have been called")
-}
-
-// TestRegisterProcessorsForDrivers_DriverMismatch exercises the loop over drivers when a driver
-// does not match the default network's configured driver. The mismatching driver must be skipped
-// via 'continue' so that any subsequent matching driver in the list is still processed.
-func TestRegisterProcessorsForDrivers_DriverMismatch(t *testing.T) {
-	t.Parallel()
-	cfg := configWithNetwork(t)
-
-	pm := &fakeProcessorManager{}
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.NameReturns("testnet")
-	fnsMock.ProcessorManagerReturns(pm)
-
-	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
-	fnspMock.FabricNetworkServiceStub = func(_ string) (driver.FabricNetworkService, error) {
-		return fnsMock, nil
-	}
-	fnspMock.DefaultNameReturns("testnet")
-	fnspMock.NamesReturns([]string{"testnet"})
-
-	nsp := fabric.NewNetworkServiceProvider(fnspMock, nil)
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: nsp,
-		Drivers: []core.NamedDriver{
-			{Name: "some-other-driver"},
-			{Name: "generic"},
-		},
-	})
-	require.NoError(t, err)
-	require.NotNil(t, pm.defaultProcessor, "subsequent matching driver must be registered even if prior driver mismatched")
-}
-
-// TestRegisterProcessorsForDrivers_NoDrivers exercises the case with no drivers at all.
-func TestRegisterProcessorsForDrivers_NoDrivers(t *testing.T) {
-	t.Parallel()
-	cfg := configWithNetwork(t)
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig: cfg,
-		Drivers:    []core.NamedDriver{},
-	})
-	require.NoError(t, err)
-}
-
-func TestRegisterProcessorsForDrivers_DefaultFNSError(t *testing.T) {
-	t.Parallel()
-	cfg := configWithNetwork(t)
-
-	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
-	fnspMock.FabricNetworkServiceStub = func(_ string) (driver.FabricNetworkService, error) {
-		return nil, errors.New("default-fns-error")
-	}
-	fnspMock.DefaultNameReturns("testnet")
-	fnspMock.NamesReturns([]string{"testnet"})
-
-	nsp := fabric.NewNetworkServiceProvider(fnspMock, nil)
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: nsp,
-		Drivers:                []core.NamedDriver{{Name: "generic"}},
-	})
-	require.ErrorContains(t, err, "could not find default FNS")
-}
-
 // configWithTwoGenericNetworks builds a *core.Config with two networks both using generic driver.
 func configWithTwoGenericNetworks(t *testing.T) *core.Config {
 	t.Helper()
@@ -397,103 +237,129 @@ fabric:
 	return cfg
 }
 
-func TestRegisterProcessorsForDrivers_NetworkFNSError(t *testing.T) {
-	t.Parallel()
-	cfg := configWithTwoGenericNetworks(t)
+// ---------------------------------------------------------------------------
+// registerDefaultProcessors tests
+// ---------------------------------------------------------------------------
 
-	pm := &fakeProcessorManager{}
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.NameReturns("net1")
-	fnsMock.ProcessorManagerReturns(pm)
+// processTx is a transaction on a channel, handed to a state processor.
+type processTx struct{ channel string }
 
-	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
-	fnspMock.FabricNetworkServiceStub = func(id string) (driver.FabricNetworkService, error) {
-		if id == "" || id == "net1" {
-			return fnsMock, nil
+func (*processTx) Network() string                           { return "" }
+func (tx *processTx) Channel() string                        { return tx.channel }
+func (*processTx) ID() string                                { return "tx" }
+func (*processTx) FunctionAndParameters() (string, []string) { return "", nil }
+
+// netWithProcessor is a fake Fabric network whose channel lookups fail and are recorded, so a
+// test can tell which network a state processor asks.
+type netWithProcessor struct {
+	fns *endorsermock.FabricNetworkService
+	pm  *fakeProcessorManager
+}
+
+func newNetWithProcessor(name string) *netWithProcessor {
+	n := &netWithProcessor{fns: &endorsermock.FabricNetworkService{}, pm: &fakeProcessorManager{}}
+	n.fns.NameReturns(name)
+	n.fns.ProcessorManagerReturns(n.pm)
+	n.fns.ChannelReturns(nil, errors.New("no channel"))
+	return n
+}
+
+// requireOwnProcessor asserts that the network has a default processor and that the processor
+// looks up channels on that network.
+func requireOwnProcessor(t *testing.T, name string, n *netWithProcessor) {
+	t.Helper()
+	require.NotNil(t, n.pm.defaultProcessor, name)
+	err := n.pm.defaultProcessor.Process(nil, &processTx{channel: "ch-" + name}, nil, "ns")
+	require.ErrorContains(t, err, "failed getting channel [ch-"+name+"]", name)
+	require.Equal(t, 1, n.fns.ChannelCallCount(), "the processor of %s asks %s", name, name)
+	require.Equal(t, "ch-"+name, n.fns.ChannelArgsForCall(0))
+}
+
+// registerOn runs registerDefaultProcessors on cfg; nets are the networks the provider knows.
+func registerOn(t *testing.T, cfg *core.Config, nets map[string]*netWithProcessor) error {
+	t.Helper()
+	fnsp := &endorsermock.FabricNetworkServiceProvider{}
+	fnsp.FabricNetworkServiceStub = func(id string) (driver.FabricNetworkService, error) {
+		if id == "" {
+			id = cfg.DefaultName()
 		}
-		return nil, errors.New("network-fns-error")
+		if n, ok := nets[id]; ok {
+			return n.fns, nil
+		}
+		return nil, errors.New("unknown network")
 	}
-	fnspMock.DefaultNameReturns("net1")
-	fnspMock.NamesReturns([]string{"net1", "net2"})
-
-	nsp := fabric.NewNetworkServiceProvider(fnspMock, nil)
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: nsp,
-		Drivers:                []core.NamedDriver{{Name: "generic"}},
-	})
-	require.ErrorContains(t, err, "could not find FNS [net2]")
+	return registerDefaultProcessors(cfg, fabric.NewNetworkServiceProvider(fnsp, nil))
 }
 
-func TestRegisterProcessorsForDrivers_SetDefaultProcessorError(t *testing.T) {
+// A node that starts with no Fabric networks, and adds them at runtime, registers nothing.
+func TestRegisterDefaultProcessors_NoNetworks(t *testing.T) {
 	t.Parallel()
-	cfg := configWithNetwork(t)
-
-	pm := &fakeProcessorManager{err: errors.New("set-processor-error")}
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.NameReturns("testnet")
-	fnsMock.ProcessorManagerReturns(pm)
-
-	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
-	fnspMock.FabricNetworkServiceStub = func(_ string) (driver.FabricNetworkService, error) {
-		return fnsMock, nil
-	}
-	fnspMock.DefaultNameReturns("testnet")
-	fnspMock.NamesReturns([]string{"testnet"})
-
-	nsp := fabric.NewNetworkServiceProvider(fnspMock, nil)
-
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: nsp,
-		Drivers:                []core.NamedDriver{{Name: "generic"}},
-	})
-	require.ErrorContains(t, err, "failed setting state processor for fabric network [testnet]")
+	require.NoError(t, registerOn(t, emptyConfig(t), nil))
 }
 
-func TestRegisterProcessorsForDrivers_MultiNetwork_SkipNonMatching(t *testing.T) {
+// The default processor of each network looks up channels on that network, not on the default
+// one, whatever the network's driver: the same as the default network's, another one, or none.
+func TestRegisterDefaultProcessors_EachNetworkOnItsOwnFNS(t *testing.T) {
 	t.Parallel()
-	cfg := configWithMultipleNetworks(t)
+	for name, yaml := range map[string]string{
+		"same driver": `
+fabric:
+  enabled: true
+  net1:
+    default: true
+    driver: generic
+  net2:
+    driver: generic
+`,
+		"other driver": `
+fabric:
+  enabled: true
+  net1:
+    default: true
+    driver: generic
+  net2:
+    driver: other
+`,
+		"no driver": `
+fabric:
+  enabled: true
+  net1:
+    default: true
+  net2: {}
+`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(yaml))
+			require.NoError(t, err)
+			cfg, err := core.NewConfig(p)
+			require.NoError(t, err)
+			require.ElementsMatch(t, []string{"net1", "net2"}, cfg.Names())
 
-	pm := &fakeProcessorManager{}
-
-	fnsMock := &endorsermock.FabricNetworkService{}
-	fnsMock.NameReturns("net1")
-	fnsMock.ProcessorManagerReturns(pm)
-
-	fnspMock := &endorsermock.FabricNetworkServiceProvider{}
-	fnspMock.FabricNetworkServiceStub = func(_ string) (driver.FabricNetworkService, error) {
-		return fnsMock, nil
+			nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1"), "net2": newNetWithProcessor("net2")}
+			require.NoError(t, registerOn(t, cfg, nets))
+			for net, n := range nets {
+				requireOwnProcessor(t, net, n)
+			}
+		})
 	}
-	fnspMock.DefaultNameReturns("net1")
-	fnspMock.NamesReturns([]string{"net1", "net2"})
+}
 
-	nsp := fabric.NewNetworkServiceProvider(fnspMock, nil)
+// A network whose FNS cannot be built fails the registration, and names that network.
+func TestRegisterDefaultProcessors_FNSError(t *testing.T) {
+	t.Parallel()
+	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1")}
+	err := registerOn(t, configWithTwoGenericNetworks(t), nets)
+	require.ErrorContains(t, err, "failed getting fabric network [net2]")
+}
 
-	err := registerProcessorsForDrivers(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-		Drivers                []core.NamedDriver `group:"fabric-platform-drivers"`
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: nsp,
-		Drivers:                []core.NamedDriver{{Name: "generic"}},
-	})
-	require.NoError(t, err)
-	assert.NotNil(t, pm.defaultProcessor)
+// A failing SetDefaultProcessor fails the registration and names the network.
+func TestRegisterDefaultProcessors_SetDefaultProcessorError(t *testing.T) {
+	t.Parallel()
+	n := newNetWithProcessor("testnet")
+	n.pm.err = errors.New("set-processor-error")
+	err := registerOn(t, configWithNetwork(t), map[string]*netWithProcessor{"testnet": n})
+	require.ErrorContains(t, err, "failed setting state processor for fabric network [testnet]: set-processor-error")
 }
 
 // ---------------------------------------------------------------------------
