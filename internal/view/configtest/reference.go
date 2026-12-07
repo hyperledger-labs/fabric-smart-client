@@ -4,8 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package configtest checks the reference configuration in docs/configuration.md against the
-// code that reads it. It is imported only by tests.
+// Package configtest builds node configurations for tests ([ProviderFrom]) and checks the
+// reference configuration in docs/configuration.md against the code that reads it. It is
+// imported only by tests.
 //
 // UnmarshalKey ignores keys that no struct field matches, so a misspelled, misplaced or no
 // longer read key in a node's configuration falls back to its default without an error.

@@ -61,7 +61,10 @@ These prefixes are a good start when you look into one part of a node:
 | Prefix                                       | What it covers                       |
 | -------------------------------------------- | ------------------------------------ |
 | `fsc.node`                                   | node start and stop                  |
-| `fsc.platform.view.sdk`                      | the gRPC, web and operations servers |
+| `fsc.platform.view.sdk`                      | starting and stopping the servers    |
+| `fsc.platform.view.services.grpc.server`     | the gRPC server                      |
+| `fsc.platform.view.services.web.server`      | the web server                       |
+| `fsc.platform.view.services.metrics`         | the operations endpoints and metrics |
 | `fsc.platform.view.services.comm`            | sessions and messages between nodes  |
 | `fsc.platform.view.services.view`            | views                                |
 | `fsc.platform.view.services.storage`         | databases                            |

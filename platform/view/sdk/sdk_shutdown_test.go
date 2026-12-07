@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -131,7 +132,7 @@ func startSDK(t *testing.T, deps sdkDeps) *SDK {
 	t.Helper()
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	s := NewFrom(NewBase(c, registry))
 
@@ -184,8 +185,8 @@ func (n *networkSDK) Stop() error {
 // KVS only in its own Stop, which the wrapper calls last.
 func TestSDK_StopOrder(t *testing.T) {
 	t.Parallel()
-	p := providerFrom(t, "")
-	kvsInst, err := newKVS(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
+	p := configtest.ProviderFrom(t, "")
+	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
 	require.NoError(t, err)
 
 	c := dig.New()
@@ -215,7 +216,7 @@ func TestSDK_StopBeforeStart(t *testing.T) {
 	t.Parallel()
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	require.NoError(t, NewFrom(NewBase(c, registry)).Stop())
 }
@@ -259,7 +260,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	h := &closeHost{closed: make(chan struct{})}
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
 	require.NoError(t, registry.RegisterService(cfg))
@@ -305,7 +306,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	s := NewFrom(NewBase(c, registry))
 	sess := &viewmock.Session{}

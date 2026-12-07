@@ -108,7 +108,7 @@ func TestNewDriver(t *testing.T) {
 	require.NotNil(t, d.Driver)
 }
 
-func TestNewRWSetLoader(t *testing.T) {
+func TestRWSetLoader(t *testing.T) {
 	t.Parallel()
 
 	fnsMock := &endorsermock.FabricNetworkService{}
@@ -116,7 +116,7 @@ func TestNewRWSetLoader(t *testing.T) {
 	tmMock := &endorsermock.TransactionManager{}
 	fnsMock.TransactionManagerReturns(tmMock)
 
-	loader := NewRWSetLoader("testchannel", fnsMock, nil, nil, nil)
+	loader := newRWSetLoader("testchannel", fnsMock, nil, nil, nil)
 	require.NotNil(t, loader)
 
 	// The fabricx loader ignores handler providers, so repeated registration succeeds.

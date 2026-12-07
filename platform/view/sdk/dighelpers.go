@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-func Visualize(c *dig.Container) string {
+func visualize(c *dig.Container) string {
 	var w bytes.Buffer
 	if err := dig.Visualize(c, &w); err != nil {
 		return fmt.Sprintf("could not visualize: [%v]", err)
@@ -37,14 +37,6 @@ func Register[T any](c *dig.Container) error {
 		return errors.Wrapf(err, "failed registering type %s", reflect.TypeFor[T]())
 	}
 	return nil
-}
-
-func ProvideAll(c *dig.Container, constructors ...any) error {
-	errs := make([]error, len(constructors))
-	for i, constructor := range constructors {
-		errs[i] = c.Provide(constructor)
-	}
-	return errors.Join(errs...)
 }
 
 // Identity returns a constructor that returns its argument. Provided with dig.As, it makes a

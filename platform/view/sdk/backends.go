@@ -67,7 +67,7 @@ type webBackend struct {
 func newWebBackend(server WebServer, c driver.ConfigService) Backend {
 	return &webBackend{
 		server:  server,
-		timeout: RemoteViewTimeout(c),
+		timeout: viewgrpcserver.RemoteViewTimeout(c),
 		maxRecv: cmp.Or(c.GetInt(WebMaxRecvMsgSizeKey), protos.DefaultHTTPMaxRecvMsgSize),
 	}
 }
@@ -85,7 +85,7 @@ func (b *webBackend) Mount(svc viewgrpcserver.Service) error {
 // mountBackends mounts the backends cfg lists on svc, in list order. It mounts nothing when
 // the remote view API is disabled. Two backends with the same name, or a listed name no
 // backend has, fail before anything is mounted.
-func mountBackends(cfg RemoteConfig, backends []Backend, svc viewgrpcserver.Service) error {
+func mountBackends(cfg viewgrpcserver.RemoteConfig, backends []Backend, svc viewgrpcserver.Service) error {
 	if !cfg.Enabled {
 		return nil
 	}
@@ -100,7 +100,7 @@ func mountBackends(cfg RemoteConfig, backends []Backend, svc viewgrpcserver.Serv
 	for i, name := range cfg.Backends {
 		b, ok := byName[name]
 		if !ok {
-			return errors.Errorf("[%s] lists [%s], but no backend of that name is installed", RemoteBackendsKey, name)
+			return errors.Errorf("[%s] lists [%s], but no backend of that name is installed", viewgrpcserver.RemoteBackendsKey, name)
 		}
 		listed[i] = b
 	}

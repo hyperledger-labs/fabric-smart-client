@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/testpb"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
@@ -34,8 +35,8 @@ type inFlightHandler struct {
 
 func newInFlightHandler(t *testing.T) *inFlightHandler {
 	t.Helper()
-	p := providerFrom(t, "")
-	kvsInst, err := newKVS(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
+	p := configtest.ProviderFrom(t, "")
+	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
 	require.NoError(t, err)
 	return &inFlightHandler{kvs: kvsInst, entered: make(chan struct{}), release: make(chan struct{}), err: make(chan error, 1)}
 }
@@ -71,7 +72,7 @@ func TestServe_KVSOutlivesInFlightWebRequest(t *testing.T) { //nolint:parallelte
 		h.handle(r.Context())
 	}), false)
 
-	stop, err := startServe(nil, ws, OperationsServer{}, nil, &grpcStoppedGate{})
+	stop, err := startServe(nil, ws, operationsServer{}, nil, &grpcStoppedGate{})
 	require.NoError(t, err)
 	go func() {
 		resp, err := http.Get("http://" + ws.Addr() + "/slow")
@@ -104,7 +105,7 @@ func TestServe_KVSOutlivesInFlightGRPCCall(t *testing.T) { //nolint:paralleltest
 	require.NoError(t, err)
 	testpb.RegisterEmptyServiceServer(gs.Server(), inFlightEmptyService{inFlightHandler: h})
 
-	stop, err := startServe(gs, newFakeServer(), OperationsServer{}, nil, &grpcStoppedGate{})
+	stop, err := startServe(gs, newFakeServer(), operationsServer{}, nil, &grpcStoppedGate{})
 	require.NoError(t, err)
 	cc, err := grpc.NewClient(gs.Address(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)

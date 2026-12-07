@@ -17,24 +17,23 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-func newTracerProvider(metricsProvider metrics.Provider, configService vdriver.ConfigService) (TracerProviders, error) {
+func newTracerProvider(metricsProvider metrics.Provider, configService vdriver.ConfigService) (tracerProviders, error) {
 	base, err := tracing.NewProviderFromConfigService(configService)
 	if err != nil {
-		return TracerProviders{}, err
+		return tracerProviders{}, err
 	}
 	backed := tracing.NewProviderWithBackingProvider(base, metricsProvider)
-	return TracerProviders{
+	return tracerProviders{
 		Base:    base,
 		Backed:  backed,
 		Default: backed,
 	}, nil
 }
 
-type TracerProviders struct {
+type tracerProviders struct {
 	dig.Out
 
 	// Base explicitly requires no bound metrics provider
@@ -54,19 +53,6 @@ func newMultiplexedDriver(in struct {
 },
 ) multiplexed.Driver {
 	return multiplexed.NewDriver(in.Config, in.Drivers...)
-}
-
-func newKVS(config vdriver.ConfigService, driver multiplexed.Driver) (*kvs.KVS, error) {
-	size, err := kvs.CacheSizeFromConfig(config)
-	if err != nil {
-		return nil, err
-	}
-
-	store, err := kvs.NewKeyValueStore(config, driver)
-	if err != nil {
-		return nil, err
-	}
-	return kvs.New(store, "_default", size)
 }
 
 func newKMSDriver(in struct {

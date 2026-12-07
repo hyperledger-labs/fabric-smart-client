@@ -102,7 +102,7 @@ func newChannelProvider(in struct {
 			return in.LedgerProvider.NewLedger(nw.Name(), channelName)
 		},
 		func(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault fdriver.RWSetInspector) (fdriver.RWSetLoader, error) {
-			return NewRWSetLoader(channel, nw, envelopeService, transactionService, vault), nil
+			return newRWSetLoader(channel, nw, envelopeService, transactionService, vault), nil
 		},
 		// delivery service constructor
 		func(
@@ -144,6 +144,6 @@ func newChannelProvider(in struct {
 	)
 }
 
-func NewRWSetLoader(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault fdriver.RWSetInspector) fdriver.RWSetLoader {
+func newRWSetLoader(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault fdriver.RWSetInspector) fdriver.RWSetLoader {
 	return rwset.NewLoader(nw.Name(), channel, envelopeService, transactionService, nw.TransactionManager(), vault)
 }
