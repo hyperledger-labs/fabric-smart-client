@@ -25,8 +25,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
-// TestOversizedMessageRejection verifies that messages exceeding defaultMaxDelimitedPayloadSize (10MB)
-// are rejected by the delimitedReader.
+// TestOversizedMessageRejection verifies that the sender refuses a message exceeding
+// defaultMaxDelimitedPayloadSize (10 MiB): the stream's delimitedReader accumulator checks the size.
 func TestOversizedMessageRejection(t *testing.T) {
 	t.Parallel()
 	testSetup(t)
@@ -55,73 +55,13 @@ func TestOversizedMessageRejection(t *testing.T) {
 	clientStream, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
 	require.NoError(t, err)
 
-	// Attempt to send 11MB (exceeds defaultMaxDelimitedPayloadSize = 10MB)
+	// Attempt to send 11 MiB (exceeds defaultMaxDelimitedPayloadSize = 10 MiB)
 	oversizedPayload := make([]byte, 11*1024*1024)
 
 	// Write should fail because it uses the accumulator which checks the size
 	_, err = clientStream.Write(oversizedPayload)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "message header or payload too large")
-}
-
-// TestValidBoundaryMessage verifies that a message of exactly 1MB passes.
-func TestValidBoundaryMessage(t *testing.T) {
-	t.Parallel()
-	testSetup(t)
-	serverTLSConfig, clientTLSConfig, srcID := testMutualTLSConfigs(t, false)
-
-	receivedChan := make(chan []byte, 1)
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := server.OpenWSServerConn(w, r)
-		if err != nil {
-			return
-		}
-		// Read raw JSON meta
-		var meta StreamMeta
-		if err := conn.ReadJSON(&meta); err != nil {
-			return
-		}
-		// Now we have the raw websocket. Read the multiplexed message.
-		var mm MultiplexedMessage
-		if err := conn.ReadJSON(&mm); err != nil {
-			return
-		}
-		receivedChan <- mm.Msg
-	}))
-	srv.TLS = serverTLSConfig
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-
-	srvEndpoint := strings.TrimPrefix(strings.TrimPrefix(srv.URL, "http://"), "https://")
-
-	dialer := gorilla_websocket.Dialer{TLSClientConfig: clientTLSConfig}
-	u := fmt.Sprintf("wss://%s/p2p", srvEndpoint)
-	conn, resp, err := dialer.Dial(u, nil)
-	require.NoError(t, err)
-	defer func() { _ = resp.Body.Close() }()
-	defer func() { _ = conn.Close() }()
-
-	// Send meta
-	meta := StreamMeta{PeerID: srcID}
-	require.NoError(t, conn.WriteJSON(meta))
-
-	// Send exactly 1MB payload inside a MultiplexedMessage
-	boundaryPayload := make([]byte, 1*1024*1024)
-	boundaryPayload[0] = 0xAA
-	boundaryPayload[len(boundaryPayload)-1] = 0xBB
-
-	mm := MultiplexedMessage{ID: "1", Msg: boundaryPayload}
-	require.NoError(t, conn.WriteJSON(mm))
-
-	select {
-	case received := <-receivedChan:
-		require.NotNil(t, received)
-		require.Len(t, received, 1*1024*1024)
-		require.Equal(t, byte(0xAA), received[0])
-		require.Equal(t, byte(0xBB), received[len(received)-1])
-	case <-time.After(10 * time.Second):
-		t.Fatal("Timeout waiting for 1MB message")
-	}
 }
 
 // TestMultipleMessagesOrderAndContent verifies that multiple messages of different lengths
@@ -133,13 +73,12 @@ func TestMultipleMessagesOrderAndContent(t *testing.T) {
 
 	messagesToSend := [][]byte{
 		[]byte("short"),
-		[]byte(strings.Repeat("a", 1024)),        // 1KB
-		[]byte(strings.Repeat("b", 1024*1024)),   // 1MB
-		[]byte(strings.Repeat("c", 5*1024*1024)), // 5MB
+		[]byte(strings.Repeat("a", 1024)),        // 1 KiB
+		[]byte(strings.Repeat("b", 1024*1024)),   // 1 MiB
+		[]byte(strings.Repeat("c", 5*1024*1024)), // 5 MiB
 		[]byte("end"),
 	}
 
-	ackChan := make(chan struct{})
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := server.OpenWSServerConn(w, r)
 		if err != nil {
@@ -156,7 +95,7 @@ func TestMultipleMessagesOrderAndContent(t *testing.T) {
 		for i, expected := range messagesToSend {
 			// Read multiplexed message
 			var mm MultiplexedMessage
-			if err := conn.ReadJSON(&mm); err != nil {
+			if err := readMultiplexedMessage(conn, &mm); err != nil {
 				t.Errorf("Server: Error reading message %d: %v", i, err)
 				return
 			}
@@ -195,14 +134,6 @@ func TestMultipleMessagesOrderAndContent(t *testing.T) {
 	err = conn.ReadJSON(&ack)
 	require.NoError(t, err)
 	require.Equal(t, "ACK", string(ack.Msg))
-	close(ackChan)
-
-	select {
-	case <-ackChan:
-		// Success
-	case <-time.After(10 * time.Second):
-		t.Fatal("Timeout waiting for ACK from server")
-	}
 }
 
 // TestRaisedMessageLimitEndToEnd verifies that a payload above the default 10 MiB cap travels

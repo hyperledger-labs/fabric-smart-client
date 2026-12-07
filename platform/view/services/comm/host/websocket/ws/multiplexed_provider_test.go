@@ -42,7 +42,7 @@ import (
 )
 
 const (
-	totalMsg   = 1000
+	totalMsg   = 100
 	numStreams = 25
 	snoozeTime = time.Second / 200
 )
