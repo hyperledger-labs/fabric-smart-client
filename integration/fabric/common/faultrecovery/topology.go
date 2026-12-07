@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // FSCTopology returns the FSC nodes alice (Org1, initiator), bob and charlie (Org2,
@@ -61,9 +61,9 @@ func RotationFSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
 func newFSCTopology(sdk node.SDK, dbPrefix string, replicas map[string]int, opts map[string][]fscnode.Option) *fsc.Topology {
 	db := &integration.ReplicationOptions{
 		ReplicationFactors: replicas,
-		SQLConfigs: map[string]*postgres.ContainerConfig{
-			"alice": postgres.DefaultConfig(postgres.WithDBName(DBName(dbPrefix, "alice"))),
-			"bob":   postgres.DefaultConfig(postgres.WithDBName(DBName(dbPrefix, "bob"))),
+		SQLConfigs: map[string]*postgrestest.ContainerConfig{
+			"alice": postgrestest.DefaultConfig(postgrestest.WithDBName(DBName(dbPrefix, "alice"))),
+			"bob":   postgrestest.DefaultConfig(postgrestest.WithDBName(DBName(dbPrefix, "bob"))),
 		},
 		NodeOptions: opts,
 	}

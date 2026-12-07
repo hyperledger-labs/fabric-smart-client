@@ -21,6 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
@@ -48,7 +49,7 @@ func (s *flakyStore) Store(ctx context.Context, txs ...cdriver.TxWrites) error {
 func TestCommitConfigRetriesATransientVaultFailure(t *testing.T) {
 	t.Parallel()
 
-	store, err := fvault.OpenMemoryVault(t.Name())
+	store, err := vaulttest.OpenMemoryVault(t.Name())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	v := vault.NewVault(fvault.NewCachedVault(&flakyStore{VaultStore: store}, 0), &disabled.Provider{}, noop.NewTracerProvider())
@@ -155,7 +156,7 @@ func (s *flakyStatusStore) SetStatuses(ctx context.Context, code cdriver.TxStatu
 func TestDiscardEndorserTransactionRetriesATransientVaultFailure(t *testing.T) {
 	t.Parallel()
 
-	store, err := fvault.OpenMemoryVault(t.Name())
+	store, err := vaulttest.OpenMemoryVault(t.Name())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	v := vault.NewVault(fvault.NewCachedVault(&flakyStatusStore{VaultStore: store}, 0), &disabled.Provider{}, noop.NewTracerProvider())

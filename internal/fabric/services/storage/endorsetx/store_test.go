@@ -15,6 +15,7 @@ import (
 
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 )
 
@@ -117,7 +118,7 @@ func TestEndorseTxPropagatesErrors(t *testing.T) {
 
 func TestNewStoreMemory(t *testing.T) {
 	t.Parallel()
-	cp := multiplexed.MockTypeConfig(mem.Persistence, struct{}{})
+	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
 	store, err := NewStore[testKey](cp, d)
 	require.NoError(t, err)

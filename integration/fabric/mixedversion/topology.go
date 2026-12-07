@@ -17,7 +17,7 @@ import (
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // Topology returns a Fabric network with Org1 and Org2, and the FSC nodes approver
@@ -43,13 +43,13 @@ func newTopology(replicatedApprover bool) []api.Topology {
 
 	db := &integration.ReplicationOptions{
 		ReplicationFactors: map[string]int{"alice": 2},
-		SQLConfigs: map[string]*postgres.ContainerConfig{
-			"alice": postgres.DefaultConfig(postgres.WithDBName("mixedversion-alice")),
+		SQLConfigs: map[string]*postgrestest.ContainerConfig{
+			"alice": postgrestest.DefaultConfig(postgrestest.WithDBName("mixedversion-alice")),
 		},
 	}
 	if replicatedApprover {
 		db.ReplicationFactors["approver"] = 2
-		db.SQLConfigs["approver"] = postgres.DefaultConfig(postgres.WithDBName("mixedversion-approver"))
+		db.SQLConfigs["approver"] = postgrestest.DefaultConfig(postgrestest.WithDBName("mixedversion-approver"))
 		db.NodeOptions = map[string][]fscnode.Option{"approver": {fsc.WithLoadBalancer()}}
 	}
 

@@ -19,6 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -58,7 +59,7 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 		t.Run(tc.opens+"/"+tc.code.String(), func(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
-			store, err := fvault.OpenSqliteVault("node", t.TempDir())
+			store, err := vaulttest.OpenSqliteVault("node", t.TempDir())
 			require.NoError(t, err)
 			defer func() { _ = store.Close() }()
 			v := vault.NewVault(fvault.NewCachedVault(store, 0), &disabled.Provider{}, noop.NewTracerProvider())

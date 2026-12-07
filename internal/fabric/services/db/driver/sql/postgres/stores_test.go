@@ -15,6 +15,7 @@ import (
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // TestKeyDataStoresPostgres runs common.TestKeyDataStore for each key-data store
@@ -24,7 +25,7 @@ import (
 func TestKeyDataStoresPostgres(t *testing.T) {
 	t.Parallel()
 
-	pgConnStr := postgres.NewTestDB(t)
+	pgConnStr := postgrestest.NewTestDB(t)
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: pgConnStr}))
 	dbProvider := postgres.NewDbProvider()
@@ -64,7 +65,7 @@ func TestKeyDataStoresPostgres(t *testing.T) {
 // Contract runs it.
 func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 	t.Helper()
-	ds := postgres.NewTestDB(t)
+	ds := postgrestest.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
 	rw, err := dbp.Get(postgres.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
@@ -110,7 +111,7 @@ func TestEndorseTxWritesAfterContractPostgres(t *testing.T) {
 // so that its required contract step is pending until the returned Contract runs it.
 func openVaultContract(t *testing.T) common.VaultContract {
 	t.Helper()
-	ds := postgres.NewTestDB(t)
+	ds := postgrestest.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
 	rw, err := dbp.Get(postgres.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)

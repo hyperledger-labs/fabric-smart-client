@@ -58,13 +58,19 @@ awk '
   #
   # Helpers imported by other packages cannot live in _test.go files, so
   # conformance suites, benchmark bodies and node harnesses sit in plain .go
-  # files named *test_utils*.go. They are test scaffolding, not shipped code, so
-  # -- like the mocks and fakes above -- they stay out of the denominator.
-  #
-  # Naming is the whole mechanism: call a new shared helper *_test_utils.go and
-  # it is filtered. A helper that is named otherwise is counted as production
-  # code, so keep the convention when adding one.
+  # files: in a test-helper package, or in a *test_utils*.go file of the package
+  # they help test. They are test scaffolding, not shipped code, so -- like the
+  # mocks and fakes above -- they stay out of the denominator. A helper that
+  # follows neither convention is counted as production code.
   /[^\/]*test_utils[^\/]*\.go:/ { next }
+
+  # Exclude test-helper packages, by the rule of internal/layout (testHelper):
+  # the package directory is testing or testpb, or its parent name followed by
+  # "test", as in postgres/postgrestest. A directory such as latest/ is kept.
+  {
+    n = split(substr($0, 1, index($0, ".go:")), p, "/")
+    if (p[n-1] == "testing" || p[n-1] == "testpb" || (n > 2 && p[n-1] == p[n-2] "test")) next
+  }
 
   # Keep everything else
   { print }

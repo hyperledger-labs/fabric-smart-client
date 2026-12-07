@@ -25,9 +25,10 @@ work.
   `require.Eventually` or sleeps.
 - A fake command on `PATH` that a caller writes to reads all of its stdin
   before it exits; see [Fake commands](../dev/testing.md#fake-commands).
-- A new Postgres unit test gets its database from `postgres.NewTestDB(tb)`, and
-  its package's `TestMain` calls `postgres.RunTests`; it calls `StartPostgres`
-  only when it needs a server of its own
+- A new Postgres unit test gets its database from
+  `postgrestest.NewTestDB(tb)`, and its package's `TestMain` calls
+  `postgrestest.RunTests`; it calls `StartPostgres` only when it needs a server
+  of its own
   ([Postgres tests](../dev/testing.md#postgres-tests)).
 - Never commit `FIt`, `FDescribe` or `XIt`.
 - Regenerate mocks with `make generate-mocks`; never edit generated mocks or

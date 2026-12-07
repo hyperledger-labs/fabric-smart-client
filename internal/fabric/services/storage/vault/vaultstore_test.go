@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package vault
+package vault_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
@@ -221,7 +222,7 @@ func testPagination(t *testing.T, store driver.VaultStore) {
 // opens its tables under a name no other test uses.
 func TestPaginationStoreMem(t *testing.T) {
 	t.Parallel()
-	db, err := OpenMemoryVault("paginationdb")
+	db, err := vaulttest.OpenMemoryVault("paginationdb")
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -233,7 +234,7 @@ func TestPaginationStoreMem(t *testing.T) {
 
 func TestPaginationStoreSqlite(t *testing.T) {
 	t.Parallel()
-	db, err := OpenSqliteVault("testdb", t.TempDir())
+	db, err := vaulttest.OpenSqliteVault("testdb", t.TempDir())
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -245,14 +246,14 @@ func TestPaginationStoreSqlite(t *testing.T) {
 
 func TestPaginationStoreSPostgres(t *testing.T) {
 	t.Parallel()
-	db := OpenTestPostgresVault(t)
+	db := vaulttest.OpenTestPostgresVault(t)
 
 	testPagination(t, db)
 }
 
 func TestVaultStoreMem(t *testing.T) {
 	t.Parallel()
-	db, err := OpenMemoryVault("vaultstoredb")
+	db, err := vaulttest.OpenMemoryVault("vaultstoredb")
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -266,7 +267,7 @@ func TestVaultStoreMem(t *testing.T) {
 
 func TestVaultStoreSqlite(t *testing.T) {
 	t.Parallel()
-	db, err := OpenSqliteVault("testdb", t.TempDir())
+	db, err := vaulttest.OpenSqliteVault("testdb", t.TempDir())
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -280,7 +281,7 @@ func TestVaultStoreSqlite(t *testing.T) {
 
 func TestVaultStorePostgres(t *testing.T) {
 	t.Parallel()
-	db := OpenTestPostgresVault(t)
+	db := vaulttest.OpenTestPostgresVault(t)
 
 	testVaultStore(t, db)
 	testOneMore(t, db)

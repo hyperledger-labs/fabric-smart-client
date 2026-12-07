@@ -27,7 +27,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // store is a Versioned test store whose steps each create one table.
@@ -89,7 +89,7 @@ func sqliteBackend(t *testing.T) backend {
 
 func postgresBackend(t *testing.T) backend {
 	t.Helper()
-	dsn := postgres.NewTestDB(t)
+	dsn := postgrestest.NewTestDB(t)
 	return backend{dialect: migrate.Postgres, dsn: dsn, open: func(t *testing.T) *sql.DB {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)

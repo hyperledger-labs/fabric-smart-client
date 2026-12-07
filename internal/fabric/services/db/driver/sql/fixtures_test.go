@@ -33,6 +33,7 @@ import (
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -353,7 +354,7 @@ func TestPostgresFixtures(t *testing.T) {
 			fixture := map[string]*pgTable{}
 			require.NoError(t, json.Unmarshal(readFixture(t, dir, "fsc.postgres.json"), &fixture))
 
-			terminate, ds, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
+			terminate, ds, err := postgrestest.StartPostgres(t.Context(), postgrestest.ConfigFromEnv(), nil)
 			require.NoError(t, err)
 			t.Cleanup(terminate)
 			dbp := postgres.NewDbProvider()

@@ -168,7 +168,7 @@ func Tables(ii *integration.Infrastructure, replica string, name driver.Persiste
 // Connections returns how many TCP connections other than its own the Postgres database of
 // the persistence name of the FSC node replica holds, and how many of them use TLS. It skips
 // connections over the container's Unix socket, such as the pg_isready healthcheck that
-// postgres.StartPostgres runs every second.
+// postgrestest.StartPostgres runs every second.
 func Connections(ii *integration.Infrastructure, replica string, name driver.PersistenceName) (total, tls int) {
 	db := openPostgres(ii, replica, name)
 	defer func() { _ = db.Close() }()

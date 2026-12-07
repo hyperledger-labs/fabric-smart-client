@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -47,7 +48,7 @@ func TestMemory(t *testing.T) {
 		removeNils: func(items []ledger.VaultRead) []ledger.VaultRead { return items },
 	}
 	for _, c := range vault.SingleDBCases {
-		ddb, err := fvault.OpenMemoryVault(c.Name)
+		ddb, err := vaulttest.OpenMemoryVault(c.Name)
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			defer func() { _ = ddb.Close() }()
@@ -56,9 +57,9 @@ func TestMemory(t *testing.T) {
 	}
 
 	for _, c := range vault.DoubleDBCases {
-		db1, err := fvault.OpenMemoryVault(c.Name)
+		db1, err := vaulttest.OpenMemoryVault(c.Name)
 		require.NoError(t, err)
-		db2, err := fvault.OpenMemoryVault(c.Name)
+		db2, err := vaulttest.OpenMemoryVault(c.Name)
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			xt.Parallel()
@@ -77,7 +78,7 @@ func TestSqlite(t *testing.T) {
 		},
 	}
 	for _, c := range vault.SingleDBCases {
-		ddb, err := fvault.OpenSqliteVault("node1", t.TempDir())
+		ddb, err := vaulttest.OpenSqliteVault("node1", t.TempDir())
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			defer func() { _ = ddb.Close() }()
@@ -86,9 +87,9 @@ func TestSqlite(t *testing.T) {
 	}
 
 	for _, c := range vault.DoubleDBCases {
-		db1, err := fvault.OpenSqliteVault("node1", t.TempDir())
+		db1, err := vaulttest.OpenSqliteVault("node1", t.TempDir())
 		require.NoError(t, err)
-		db2, err := fvault.OpenSqliteVault("node2", t.TempDir())
+		db2, err := vaulttest.OpenSqliteVault("node2", t.TempDir())
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			xt.Parallel()
@@ -108,14 +109,14 @@ func TestPostgres(t *testing.T) {
 	}
 	for _, c := range vault.SingleDBCases {
 		t.Run(c.Name, func(xt *testing.T) {
-			c.Fn(xt, fvault.OpenTestPostgresVault(xt), ap)
+			c.Fn(xt, vaulttest.OpenTestPostgresVault(xt), ap)
 		})
 	}
 
 	for _, c := range vault.DoubleDBCases {
 		t.Run(c.Name, func(xt *testing.T) {
 			xt.Parallel()
-			c.Fn(xt, fvault.OpenTestPostgresVault(xt), fvault.OpenTestPostgresVault(xt), ap)
+			c.Fn(xt, vaulttest.OpenTestPostgresVault(xt), vaulttest.OpenTestPostgresVault(xt), ap)
 		})
 	}
 }

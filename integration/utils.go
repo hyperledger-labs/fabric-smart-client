@@ -14,7 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 var NoReplication = &ReplicationOptions{}
@@ -24,7 +24,7 @@ var NoReplication = &ReplicationOptions{}
 type ReplicationOptions struct {
 	ReplicationFactors map[string]int
 	// SQLConfigs puts the default persistence of a node on Postgres; nodes not listed use SQLite.
-	SQLConfigs map[string]*postgres.ContainerConfig
+	SQLConfigs map[string]*postgrestest.ContainerConfig
 	// NodeOptions are applied after the persistence options, so they can refine them, for
 	// example with fabric.WithTablePrefix.
 	NodeOptions map[string][]node.Option

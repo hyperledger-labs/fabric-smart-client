@@ -21,6 +21,7 @@ import (
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // pgCatalog describes the columns, constraints and indexes of every table whose
@@ -63,7 +64,7 @@ func pgCatalog(t *testing.T, db *sql.DB, prefix string) string {
 func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	t.Parallel()
 
-	pgConnStr := postgres.NewTestDB(t)
+	pgConnStr := postgrestest.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
 
 	// Prefix "mig": every store opened through the drivers, which migrate it.

@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 )
 
@@ -27,7 +27,7 @@ const (
 )
 
 func BenchmarkPostgresVault(b *testing.B) {
-	ddb, terminate, err := vault.OpenPostgresVault("common-sdk-node1")
+	ddb, terminate, err := vaulttest.OpenPostgresVault("common-sdk-node1")
 	require.NoError(b, err)
 	require.NotNil(b, ddb)
 	defer terminate()
@@ -36,7 +36,7 @@ func BenchmarkPostgresVault(b *testing.B) {
 }
 
 func BenchmarkMemoryVault(b *testing.B) {
-	ddb, err := vault.OpenMemoryVault()
+	ddb, err := vaulttest.OpenMemoryVault()
 	require.NoError(b, err)
 	require.NotNil(b, ddb)
 
@@ -44,7 +44,7 @@ func BenchmarkMemoryVault(b *testing.B) {
 }
 
 func BenchmarkSqliteVault(b *testing.B) {
-	ddb, err := vault.OpenSqliteVault("node1", b.TempDir())
+	ddb, err := vaulttest.OpenSqliteVault("node1", b.TempDir())
 	require.NoError(b, err)
 	require.NotNil(b, ddb)
 

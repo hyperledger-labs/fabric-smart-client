@@ -30,6 +30,7 @@ import (
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -90,7 +91,7 @@ func main() {
 	}
 	fail(db.Close())
 
-	terminate, ds, err := postgres.StartPostgres(ctx, postgres.ConfigFromEnv(), nil)
+	terminate, ds, err := postgrestest.StartPostgres(ctx, postgrestest.ConfigFromEnv(), nil)
 	fail(err)
 	defer terminate()
 	pcp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: ds}))

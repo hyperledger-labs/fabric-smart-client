@@ -19,7 +19,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // The helpers below drive Postgres through the docker CLI, which the integration
@@ -90,10 +90,10 @@ func Promote(standby string) {
 }
 
 // DataSource returns the data source nwo configured for node's default persistence.
-func DataSource(ii *integration.Infrastructure, node string) *postgres.ContainerConfig {
+func DataSource(ii *integration.Infrastructure, node string) *postgrestest.ContainerConfig {
 	opts := Replica(ii, node).Options.GetPostgresPersistences()["default"]
 	gomega.Expect(opts).NotTo(gomega.BeNil(), "FSC node [%s] has no Postgres default persistence", node)
-	c, err := postgres.ConfigFromDataSource(opts.DataSource)
+	c, err := postgrestest.ConfigFromDataSource(opts.DataSource)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	return c
 }

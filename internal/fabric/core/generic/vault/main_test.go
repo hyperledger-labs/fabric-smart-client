@@ -10,7 +10,7 @@ import (
 	"os"
 	"testing"
 
-	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 )
 
-func TestMain(m *testing.M) { os.Exit(fvault.RunTests(m)) }
+func TestMain(m *testing.M) { os.Exit(vaulttest.RunTests(m)) }
