@@ -231,25 +231,13 @@ func TestPostgres(t *testing.T) { //nolint:tparallel
 
 	for _, c := range append(SingleDBCases, ReadCommittedDBCases...) { //nolint:paralleltest
 		t.Run(c.Name, func(xt *testing.T) {
-			ddb, terminate, err := fvault.OpenPostgresVault("common-sdk-node1")
-			require.NoError(t, err)
-			defer func() { _ = ddb.Close() }()
-			defer terminate()
-			c.Fn(xt, ddb, artifactProvider)
+			c.Fn(xt, fvault.OpenTestPostgresVault(xt), artifactProvider)
 		})
 	}
 
 	for _, c := range DoubleDBCases { //nolint:paralleltest
 		t.Run(c.Name, func(xt *testing.T) {
-			db1, terminate1, err := fvault.OpenPostgresVault("common-sdk-node1")
-			require.NoError(t, err)
-			db2, terminate2, err := fvault.OpenPostgresVault("common-sdk-node2")
-			require.NoError(t, err)
-			defer func() { _ = db1.Close() }()
-			defer func() { _ = db2.Close() }()
-			defer terminate1()
-			defer terminate2()
-			c.Fn(xt, db1, db2, artifactProvider)
+			c.Fn(xt, fvault.OpenTestPostgresVault(xt), fvault.OpenTestPostgresVault(xt), artifactProvider)
 		})
 	}
 }

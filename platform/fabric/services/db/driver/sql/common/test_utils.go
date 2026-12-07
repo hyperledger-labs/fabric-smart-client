@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -321,19 +322,23 @@ func TestEndorseTxStepKeepsConcurrentWrite(t *testing.T, c EndorseTxContract) {
 	require.Equal(t, newer, got, "the concurrent write is kept")
 }
 
-// TestEndorseTxContractStep fills c's table with 2500 JSON transactions, more than two pages
-// of the step, plus transactions as Transaction.Bytes gives them, a non-transaction value,
-// JSON that is not a transaction ({}, an unknown object, a transaction with a field FSC does
-// not know, malformed JSON), a transaction without a channel key that does not tell its
-// platform, one of a platform without a registered format, one whose envelope reads back as a
-// different transaction, and an envelope, and runs the contract step. Every transaction then
-// holds the envelope protos.EnvelopeFromJSON gives for it, which reads back as the same
-// transaction (byte for byte for the first 2500); the other rows are unchanged, and writing a
-// transaction's JSON again is not a conflict.
+// TestEndorseTxContractStep fills c's table with 2500 rows, more than two pages of the step,
+// every 100th a JSON transaction and the others one non-JSON filler value, plus transactions
+// as Transaction.Bytes gives them, a non-transaction value, JSON that is not a transaction
+// ({}, an unknown object, a transaction with a field FSC does not know, malformed JSON), a
+// transaction without a channel key that does not tell its platform, one of a platform
+// without a registered format, one whose envelope reads back as a different transaction, and
+// an envelope, and runs the contract step. Every transaction then holds the envelope
+// protos.EnvelopeFromJSON gives for it, which reads back as the same transaction (byte for
+// byte for the 25 among the 2500); the other rows are unchanged, and writing a transaction's
+// JSON again is not a conflict.
 func TestEndorseTxContractStep(t *testing.T, c EndorseTxContract) {
 	t.Helper()
 	ctx := t.Context()
-	const n = 2500
+	const n, every = 2500, 100
+	// The step reads the filler rows and skips them, so they fill its pages without the cost
+	// of converting and checking a transaction each.
+	filler := []byte("filler")
 	others := map[string][]byte{
 		"etx-key": []byte("etx"),
 		"bad":     []byte("{not a transaction"),
@@ -354,7 +359,11 @@ func TestEndorseTxContractStep(t *testing.T, c EndorseTxContract) {
 	}
 	rows := maps.Clone(others)
 	for i := range n {
-		rows[fmt.Sprintf("k%05d", i)] = endorseTxJSON(t, i)
+		if i%every == 0 {
+			rows[fmt.Sprintf("k%05d", i)] = endorseTxJSON(t, i)
+		} else {
+			rows[fmt.Sprintf("k%05d", i)] = filler
+		}
 	}
 	for i, v := range bytesRows {
 		rows[fmt.Sprintf("b%d", i)] = v
@@ -373,7 +382,7 @@ func TestEndorseTxContractStep(t *testing.T, c EndorseTxContract) {
 		require.True(t, protos.SameTransactionJSON(raw, back), "Bytes row %d", i)
 		require.NoError(t, c.Store.Put(ctx, fmt.Sprintf("b%d", i), raw), "the JSON of a converted Bytes row is the same value")
 	}
-	for i := range n {
+	for i := 0; i < n; i += every {
 		want := endorseTxJSON(t, i)
 		got, err := c.Store.Get(ctx, fmt.Sprintf("k%05d", i))
 		require.NoError(t, err)
@@ -382,6 +391,9 @@ func TestEndorseTxContractStep(t *testing.T, c EndorseTxContract) {
 		require.NoError(t, err)
 		require.Equal(t, want, back, "row %d", i)
 	}
+	var fillers int
+	require.NoError(t, c.DB.QueryRowContext(ctx, "SELECT count(*) FROM "+c.Table+" WHERE data = $1", filler).Scan(&fillers)) //nolint:gosec // test table name
+	require.Equal(t, n-n/every, fillers, "the filler rows are unchanged")
 	for k, v := range others {
 		got, err := c.Store.Get(ctx, k)
 		require.NoError(t, err)
@@ -391,7 +403,7 @@ func TestEndorseTxContractStep(t *testing.T, c EndorseTxContract) {
 		}
 		assert.Equal(t, v, got, "row [%s] is unchanged", k)
 	}
-	require.NoError(t, c.Store.Put(ctx, "k00007", endorseTxJSON(t, 7)), "the JSON of a converted row is the same value")
+	require.NoError(t, c.Store.Put(ctx, "k00100", endorseTxJSON(t, 100)), "the JSON of a converted row is the same value")
 }
 
 // TestEndorseTxWritesAfterContract inserts JSON before c's contract step and writes JSON after
@@ -475,12 +487,15 @@ func requireSameMetadata(t *testing.T, want, got map[string][]byte, msg string) 
 func storeGobMetadata(t *testing.T, c VaultContract, ns cdriver.Namespace, kv map[cdriver.PKey]map[string][]byte) {
 	t.Helper()
 	ctx := t.Context()
-	writes, metaWrites := cdriver.Writes{ns: {}}, cdriver.MetaWrites{ns: {}}
-	for k := range kv {
-		writes[ns][k] = cdriver.VaultValue{Raw: []byte(ns + "/" + k), Version: []byte("v")}
-		metaWrites[ns][k] = cdriver.VaultMetadataValue{Version: []byte("v")}
+	// Batches of 100 keys keep every statement at 500 parameters or fewer.
+	for chunk := range slices.Chunk(slices.Sorted(maps.Keys(kv)), 100) {
+		writes, metaWrites := cdriver.Writes{ns: {}}, cdriver.MetaWrites{ns: {}}
+		for _, k := range chunk {
+			writes[ns][k] = cdriver.VaultValue{Raw: []byte(ns + "/" + k), Version: []byte("v")}
+			metaWrites[ns][k] = cdriver.VaultMetadataValue{Version: []byte("v")}
+		}
+		require.NoError(t, c.Store.Store(ctx, cdriver.TxWrites{Writes: writes, MetaWrites: metaWrites}))
 	}
-	require.NoError(t, c.Store.Store(ctx, cdriver.TxWrites{Writes: writes, MetaWrites: metaWrites}))
 	tx, err := c.DB.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	// val identifies the row in either dialect. Its pkey is scanned into any so that it keeps

@@ -17,7 +17,7 @@ import (
 )
 
 func BenchmarkReadExistingPostgres(b *testing.B) {
-	pgConnStr := setupDB(b)
+	pgConnStr := setupServer(b)
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
@@ -30,7 +30,7 @@ func BenchmarkReadExistingPostgres(b *testing.B) {
 }
 
 func BenchmarkReadNonExistingPostgres(b *testing.B) {
-	pgConnStr := setupDB(b)
+	pgConnStr := setupServer(b)
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
@@ -43,7 +43,7 @@ func BenchmarkReadNonExistingPostgres(b *testing.B) {
 }
 
 func BenchmarkWriteOnePostgres(b *testing.B) {
-	pgConnStr := setupDB(b)
+	pgConnStr := setupServer(b)
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
@@ -56,7 +56,7 @@ func BenchmarkWriteOnePostgres(b *testing.B) {
 }
 
 func BenchmarkWriteManyPostgres(b *testing.B) {
-	pgConnStr := setupDB(b)
+	pgConnStr := setupServer(b)
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
@@ -69,7 +69,7 @@ func BenchmarkWriteManyPostgres(b *testing.B) {
 }
 
 func BenchmarkWriteManyPostgresWithIdle(b *testing.B) {
-	pgConnStr := setupDB(b)
+	pgConnStr := setupServer(b)
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
