@@ -54,7 +54,7 @@ func NewKeyValueStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*Key
 func buildKeyValueStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *KeyValueStore {
 	var wrapper driver.SQLErrorWrapper = &ErrorMapper{}
 	return &KeyValueStore{
-		KeyValueStore: sqlcommon.NewKeyValueStore(writeDB, readDB, table, wrapper, timeout),
+		KeyValueStore: sqlcommon.NewKeyValueStore(writeDB, readDB, table, wrapper, timeout, sqlcommon.QuestionPlaceholder),
 		readDB:        readDB,
 		writeDB:       writeDB,
 		table:         table,

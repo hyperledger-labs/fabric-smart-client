@@ -38,7 +38,7 @@ func TestPut_MapsConnectionLoss(t *testing.T) {
 		},
 		"PutSigner": {
 			put: func(ctx context.Context, db *sql.DB) error {
-				return common.NewSignerInfoStore(db, db, "t", mapper, 0).PutSigner(ctx, view.Identity("signer"))
+				return common.NewSignerInfoStore(db, db, "t", mapper, 0, common.DollarPlaceholder).PutSigner(ctx, view.Identity("signer"))
 			},
 		},
 		"PutAuditInfo": {
@@ -54,7 +54,7 @@ func TestPut_MapsConnectionLoss(t *testing.T) {
 				m.ExpectQuery("SELECT").WillReturnRows(sqlmock.NewRows([]string{"long_term_id"}))
 			},
 			put: func(ctx context.Context, db *sql.DB) error {
-				return common.NewBindingStore(db, db, "t", mapper, 0).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
+				return common.NewBindingStore(db, db, "t", mapper, 0, common.DollarPlaceholder).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
 			},
 		},
 	} {

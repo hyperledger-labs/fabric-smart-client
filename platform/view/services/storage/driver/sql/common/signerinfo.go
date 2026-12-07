@@ -19,15 +19,17 @@ import (
 )
 
 // NewSignerInfoStore returns a signer-info store over table, reading through
-// readDB and writing through writeDB. Its queries use $N placeholders, which
-// both SQLite and Postgres accept. timeout bounds each statement.
-func NewSignerInfoStore(writeDB WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout QueryTimeout) *SignerInfoStore {
+// readDB and writing through writeDB. Its queries write their parameters in
+// style placeholder, which the database must bind. timeout bounds each
+// statement.
+func NewSignerInfoStore(writeDB WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout QueryTimeout, placeholder Placeholder) *SignerInfoStore {
 	return &SignerInfoStore{
 		table:        table,
 		errorWrapper: errorWrapper,
 		readDB:       readDB,
 		writeDB:      writeDB,
 		timeout:      timeout,
+		placeholder:  placeholder,
 	}
 }
 
@@ -37,6 +39,7 @@ type SignerInfoStore struct {
 	readDB       *sql.DB
 	writeDB      WriteDB
 	timeout      QueryTimeout
+	placeholder  Placeholder
 }
 
 func (db *SignerInfoStore) FilterExistingSigners(ctx context.Context, ids ...view.Identity) ([]view.Identity, error) {
@@ -48,7 +51,7 @@ func (db *SignerInfoStore) FilterExistingSigners(ctx context.Context, ids ...vie
 		inverseMap[idHash] = id
 	}
 
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT id FROM " + db.table).
 		WriteWhere(sqlbuild.In("id", idHashes...)).
 		Build()
@@ -77,7 +80,7 @@ func (db *SignerInfoStore) FilterExistingSigners(ctx context.Context, ids ...vie
 }
 
 func (db *SignerInfoStore) PutSigner(ctx context.Context, id view.Identity) error {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.table + " (id) VALUES ").
 		WriteTuples([]sqlbuild.Tuple{{id.UniqueID()}}).
 		Build()

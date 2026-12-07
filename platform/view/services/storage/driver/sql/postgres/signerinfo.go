@@ -22,5 +22,5 @@ func NewSignerInfoStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*S
 }
 
 func buildSignerInfoStore(readDB, writeDB *sql.DB, table string, timeout sqlcommon.QueryTimeout) *SignerInfoStore {
-	return &SignerInfoStore{SignerInfoStore: sqlcommon.NewSignerInfoStore(writeDB, readDB, table, &ErrorMapper{}, timeout)}
+	return &SignerInfoStore{SignerInfoStore: sqlcommon.NewSignerInfoStore(writeDB, readDB, table, &ErrorMapper{}, timeout, sqlcommon.DollarPlaceholder)}
 }

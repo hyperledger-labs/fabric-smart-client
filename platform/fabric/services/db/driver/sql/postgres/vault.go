@@ -40,7 +40,7 @@ func NewVaultStore(dbs *drivercommon.RWDB, tables fsqlcommon.TableNames) (*Vault
 // buildVaultStore is the internal constructor.
 func buildVaultStore(readDB, writeDB *sql.DB, tables fsqlcommon.VaultTables, timeout common.QueryTimeout) *VaultStore {
 	return &VaultStore{
-		VaultStore: fsqlcommon.NewVaultStore(writeDB, readDB, tables, &postgres.ErrorMapper{}, encodeKey, postgres.IsolationLevels, timeout),
+		VaultStore: fsqlcommon.NewVaultStore(writeDB, readDB, tables, &postgres.ErrorMapper{}, encodeKey, postgres.IsolationLevels, timeout, common.DollarPlaceholder),
 		tables:     tables,
 		writeDB:    writeDB,
 	}
