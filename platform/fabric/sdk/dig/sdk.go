@@ -167,16 +167,11 @@ func (m *Module) Stop() error {
 
 // registerDefaultProcessors sets the default state processor of every configured Fabric
 // network, built on that network.
-func registerDefaultProcessors(in struct {
-	dig.In
-	CoreConfig             *core.Config
-	NetworkServiceProvider *fabric.NetworkServiceProvider
-},
-) error {
-	for _, name := range in.CoreConfig.Names() {
-		fns, err := in.NetworkServiceProvider.FabricNetworkService(name)
+func registerDefaultProcessors(cfg *core.Config, nsp *fabric.NetworkServiceProvider) error {
+	for _, name := range cfg.Names() {
+		fns, err := nsp.FabricNetworkService(name)
 		if err != nil {
-			return errors.Wrapf(err, "could not find FNS [%s]", name)
+			return errors.Wrapf(err, "failed getting fabric network [%s]", name)
 		}
 		// The processor looks up channels and transaction metadata on the network it is
 		// built on, so each network gets one built on itself.

@@ -249,8 +249,8 @@ func (tx *processTx) Channel() string                        { return tx.channel
 func (*processTx) ID() string                                { return "tx" }
 func (*processTx) FunctionAndParameters() (string, []string) { return "", nil }
 
-// netWithProcessor is a fake Fabric network whose channel lookups fail, so the state processor
-// set on it records which network it asks.
+// netWithProcessor is a fake Fabric network whose channel lookups fail and are recorded, so a
+// test can tell which network a state processor asks.
 type netWithProcessor struct {
 	fns *endorsermock.FabricNetworkService
 	pm  *fakeProcessorManager
@@ -288,14 +288,7 @@ func registerOn(t *testing.T, cfg *core.Config, nets map[string]*netWithProcesso
 		}
 		return nil, errors.New("unknown network")
 	}
-	return registerDefaultProcessors(struct {
-		dig.In
-		CoreConfig             *core.Config
-		NetworkServiceProvider *fabric.NetworkServiceProvider
-	}{
-		CoreConfig:             cfg,
-		NetworkServiceProvider: fabric.NewNetworkServiceProvider(fnsp, nil),
-	})
+	return registerDefaultProcessors(cfg, fabric.NewNetworkServiceProvider(fnsp, nil))
 }
 
 // A node that starts with no Fabric networks, and adds them at runtime, registers nothing.
@@ -309,13 +302,35 @@ func TestRegisterDefaultProcessors_NoNetworks(t *testing.T) {
 func TestRegisterDefaultProcessors_EachNetworkOnItsOwnFNS(t *testing.T) {
 	t.Parallel()
 	for name, yaml := range map[string]string{
-		"same driver":  "net1:\n    default: true\n    driver: generic\n  net2:\n    driver: generic\n",
-		"other driver": "net1:\n    default: true\n    driver: generic\n  net2:\n    driver: other\n",
-		"no driver":    "net1:\n    default: true\n  net2: {}\n",
+		"same driver": `
+fabric:
+  enabled: true
+  net1:
+    default: true
+    driver: generic
+  net2:
+    driver: generic
+`,
+		"other driver": `
+fabric:
+  enabled: true
+  net1:
+    default: true
+    driver: generic
+  net2:
+    driver: other
+`,
+		"no driver": `
+fabric:
+  enabled: true
+  net1:
+    default: true
+  net2: {}
+`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: true\n  " + yaml))
+			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(yaml))
 			require.NoError(t, err)
 			cfg, err := core.NewConfig(p)
 			require.NoError(t, err)
@@ -335,9 +350,10 @@ func TestRegisterDefaultProcessors_FNSError(t *testing.T) {
 	t.Parallel()
 	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1")}
 	err := registerOn(t, configWithTwoGenericNetworks(t), nets)
-	require.ErrorContains(t, err, "could not find FNS [net2]")
+	require.ErrorContains(t, err, "failed getting fabric network [net2]")
 }
 
+// A failing SetDefaultProcessor fails the registration and names the network.
 func TestRegisterDefaultProcessors_SetDefaultProcessorError(t *testing.T) {
 	t.Parallel()
 	n := newNetWithProcessor("testnet")
