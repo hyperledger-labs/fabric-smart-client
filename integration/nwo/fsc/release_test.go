@@ -106,3 +106,30 @@ func TestNodeTemplateAt(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "custom", got)
 }
+
+// A release that still has the SDKs in platform/<p>/sdk/dig builds a main that imports them
+// there; a release with platform/<p>/sdk keeps the imports of the current tree.
+func TestSDKImportsAt(t *testing.T) {
+	t.Parallel()
+	src := []byte(`import (
+	sdk "` + fscModule + `/platform/view/sdk"
+	sdk1 "` + fscModule + `/platform/fabric/sdk"
+	views "` + fscModule + `/integration/fabric/mixedversion/views"
+)`)
+	old, current := t.TempDir(), t.TempDir()
+	for _, p := range []string{"view", "fabric", "fabricx"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(old, "platform", p, "sdk", "dig"), 0o755))
+		require.NoError(t, os.MkdirAll(filepath.Join(current, "platform", p, "sdk"), 0o755))
+	}
+
+	got, err := sdkImportsAt(old, src)
+	require.NoError(t, err)
+	assert.Equal(t, strings.NewReplacer(
+		"/platform/view/sdk\"", "/platform/view/sdk/dig\"",
+		"/platform/fabric/sdk\"", "/platform/fabric/sdk/dig\"",
+	).Replace(string(src)), string(got))
+
+	got, err = sdkImportsAt(current, src)
+	require.NoError(t, err)
+	assert.Equal(t, string(src), string(got))
+}

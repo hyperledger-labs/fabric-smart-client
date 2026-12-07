@@ -22,6 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	digendpoint "github.com/hyperledger-labs/fabric-smart-client/internal/view/sdk/dig/support/endpoint"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
@@ -29,7 +30,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // The node's own MSP, loaded by the MSP service at startup.

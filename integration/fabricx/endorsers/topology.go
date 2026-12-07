@@ -14,7 +14,7 @@ import (
 	fviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
-	fabricxsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk/dig"
+	fabricxsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 )
 
 // Topology returns Fabric-x with Org1 and Org2, the namespace endorsed by any one member of

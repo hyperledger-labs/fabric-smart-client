@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package state
 
-import "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 
 type Identities []view.Identity
 

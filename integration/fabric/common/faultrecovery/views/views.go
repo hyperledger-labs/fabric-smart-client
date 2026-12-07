@@ -18,8 +18,8 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // Namespace is the namespace the suites deploy and write to. Its endorsement policy

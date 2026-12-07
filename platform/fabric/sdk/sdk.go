@@ -4,6 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package sdk is the Fabric platform's SDK: [Module] wires the Fabric services, and [SDK]
+// wraps it around the SDK it builds on, typically the view SDK.
 package sdk
 
 import (
@@ -28,8 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
@@ -45,7 +46,7 @@ func init() { migrate.RegisterSchemas("fabric", fabricsql.Schemas) }
 // SDK is the Fabric platform's SDK: the Fabric Module on top of the SDK it is built from,
 // typically the view SDK.
 type SDK struct {
-	fscsdk.SDK
+	vdriver.SDK
 }
 
 // NewSDK builds a Fabric SDK on top of a fresh view SDK for the given driver.Registry.
@@ -53,9 +54,9 @@ func NewSDK(registry vdriver.Registry) *SDK {
 	return NewFrom(viewsdk.NewSDK(registry))
 }
 
-// NewFrom builds a Fabric SDK on top of an already-constructed fscsdk.SDK.
-func NewFrom(parent fscsdk.SDK) *SDK {
-	return &SDK{SDK: fscsdk.Wrap(parent, &Module{})}
+// NewFrom builds a Fabric SDK on top of an already-constructed vdriver.SDK.
+func NewFrom(parent vdriver.SDK) *SDK {
+	return &SDK{SDK: viewsdk.Wrap(parent, &Module{})}
 }
 
 // FabricEnabled reports whether the `fabric.enabled` configuration key is set.

@@ -7,7 +7,7 @@ FSC's exported benchmark infrastructure from an external repository.
 
 Your view must satisfy two interfaces from FSC:
 
-- [`view.View`](../../../platform/view/view/view.go) : the view logic itself
+- [`view.View`](../../../platform/view/view.go) : the view logic itself
 - [`viewregistry.Factory`](../../../platform/view/services/view/registry.go) :
   creates new instances of your view
 

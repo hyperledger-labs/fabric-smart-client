@@ -15,10 +15,10 @@ import (
 	"go.uber.org/goleak"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 func TestSessionDeadlockDueToSlowReceiver(t *testing.T) { //nolint:paralleltest

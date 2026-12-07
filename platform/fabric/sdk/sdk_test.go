@@ -19,8 +19,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
@@ -94,7 +94,7 @@ fabric:
 
 // postStartCounter is a wrapped SDK that counts its PostStart calls.
 type postStartCounter struct {
-	fscsdk.SDK
+	vdriver.SDK
 	n int
 }
 
@@ -126,7 +126,7 @@ func TestSDK_Install_FabricDisabled_ProvidesNothing(t *testing.T) {
 
 // stopRecorder is a wrapped SDK that records its Stop.
 type stopRecorder struct {
-	fscsdk.SDK
+	vdriver.SDK
 	stopped bool
 	err     error
 }
@@ -367,9 +367,9 @@ func TestRegisterDefaultProcessors_SetDefaultProcessorError(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // newBase returns the base SDK of a node whose registry holds cfg.
-func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) fscsdk.SDK {
+func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) vdriver.SDK {
 	t.Helper()
 	r := view.NewServiceProvider()
 	require.NoError(t, r.RegisterService(cfg))
-	return fscsdk.NewBase(c, r)
+	return sdk.NewBase(c, r)
 }

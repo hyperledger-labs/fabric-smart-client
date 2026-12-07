@@ -27,7 +27,7 @@ functionality, such as the transaction processing component.
 ## Application node
 
 To use the Chaguar platform within an FSC application node, you need to install
-the Chaguar [SDK](../../../platform/fabricx/sdk/dig/sdk.go):
+the Chaguar [SDK](../../../platform/fabricx/sdk/sdk.go):
 
 ```go
 import (
@@ -35,7 +35,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk/dig"
+	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 

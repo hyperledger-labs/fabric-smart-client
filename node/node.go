@@ -29,7 +29,7 @@ type PostStart interface {
 }
 
 // stopper is implemented by an SDK that releases what it started, such as every
-// fscsdk.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
+// driver.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
 // order, after the node context is cancelled.
 type stopper interface {
 	Stop() error

@@ -16,7 +16,7 @@ import (
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type testRWSet struct {

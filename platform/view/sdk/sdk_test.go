@@ -1,149 +1,433 @@
 /*
-Copyright IBM Corp. All Rights Reserved.
+Copyright IBM Corp All Rights Reserved.
 
 SPDX-License-Identifier: Apache-2.0
 */
 
-package sdk_test
+package sdk
 
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
+	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
+	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
+	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
-type configService struct{ driver.ConfigService }
+type failingSDK struct {
+	driver.SDK
+	installErr   error
+	postStartErr error
+}
 
-// newRegistry returns a registry holding a configuration, as a node's registry does.
-func newRegistry(t *testing.T) *view.ServiceProvider {
+func (f *failingSDK) Install() error {
+	if f.installErr != nil {
+		return f.installErr
+	}
+	return f.SDK.Install()
+}
+
+func (f *failingSDK) PostStart(ctx context.Context) error {
+	if f.postStartErr != nil {
+		return f.postStartErr
+	}
+	return f.SDK.PostStart(ctx)
+}
+
+// mockRegistry returns a registry holding a mockConfigService.
+func mockRegistry(t *testing.T) *view.ServiceProvider {
 	t.Helper()
 	r := view.NewServiceProvider()
-	require.NoError(t, r.RegisterService(&configService{}))
+	require.NoError(t, r.RegisterService(&mockConfigService{bools: map[string]bool{}, strings: map[string]string{}}))
 	return r
 }
 
-// installer is a module that implements only Install.
-type installer struct {
-	name string
-	log  *[]string
-}
-
-func (m *installer) Install(*dig.Container, driver.ConfigService) error {
-	*m.log = append(*m.log, m.name+".Install")
-	return nil
-}
-
-// initializer is a module that implements Install and Init.
-type initializer struct{ installer }
-
-func (m *initializer) Init(*dig.Container) error {
-	*m.log = append(*m.log, m.name+".Init")
-	return nil
-}
-
-// fullModule is a module that implements every phase; it returns err from the phase failIn.
-type fullModule struct {
-	initializer
-	failIn string
-	err    error
-}
-
-func (m *fullModule) record(phase string) error {
-	*m.log = append(*m.log, m.name+"."+phase)
-	if phase == m.failIn {
-		return m.err
-	}
-	return nil
-}
-
-func (m *fullModule) Start(context.Context, *dig.Container) error     { return m.record("Start") }
-func (m *fullModule) PostStart(context.Context, *dig.Container) error { return m.record("PostStart") }
-func (m *fullModule) Stop() error                                     { return m.record("Stop") }
-
-var (
-	_ driver.Initializer = (*fullModule)(nil)
-	_ driver.Starter     = (*fullModule)(nil)
-	_ driver.PostStarter = (*fullModule)(nil)
-	_ driver.Stopper     = (*fullModule)(nil)
-)
-
-func newFull(name string, log *[]string) *fullModule {
-	return &fullModule{initializer: initializer{installer{name: name, log: log}}}
-}
-
-func runAll(t *testing.T, s sdk.SDK) {
-	t.Helper()
-	require.NoError(t, s.Install())
-	require.NoError(t, s.Start(t.Context()))
-	require.NoError(t, s.PostStart(t.Context()))
-	require.NoError(t, s.Stop())
-}
-
-// Compose and the equivalent chain of Wrap run every phase in the same order: every Install
-// before any Init, Init and PostStart bottom-up, Start and Stop top-down. A module is skipped
-// in the phases it does not implement.
-func TestWrapAndComposeRunPhasesInOrder(t *testing.T) {
+func TestWiring(t *testing.T) {
 	t.Parallel()
-	want := []string{
-		"c.Install", "b.Install", "a.Install", "a.Init", "b.Init", "c.Init",
-		"c.Start", "a.Start", "a.PostStart", "c.PostStart", "c.Stop", "a.Stop",
-	}
-
-	var flat []string
-	runAll(t, sdk.Compose(newRegistry(t),
-		newFull("a", &flat), &initializer{installer{"b", &flat}}, newFull("c", &flat)))
-	require.Equal(t, want, flat)
-
-	var chained []string
-	base := sdk.NewBase(dig.New(), newRegistry(t))
-	runAll(t, sdk.Wrap(sdk.Wrap(sdk.Wrap(base,
-		newFull("a", &chained)), &initializer{installer{"b", &chained}}), newFull("c", &chained)))
-	require.Equal(t, want, chained)
+	require.NoError(t, DryRunWiring(Identity[driver.SDK]()))
 }
 
-func TestWrapStopsAtFirstError(t *testing.T) {
+func TestWiring_WithOptions(t *testing.T) {
 	t.Parallel()
-	var log []string
-	b := newFull("b", &log)
-	b.failIn, b.err = "Start", errors.New("b failed")
-	s := sdk.Compose(newRegistry(t), newFull("a", &log), b)
-
-	require.NoError(t, s.Install())
-	require.ErrorIs(t, s.Start(t.Context()), b.err)
-	require.NotContains(t, log, "a.Start")
+	require.NoError(t, DryRunWiring(
+		Identity[driver.SDK](),
+		WithBool("test.bool", true),
+		WithString("test.string", "foo"),
+	))
 }
 
-func TestWrapStopJoinsErrors(t *testing.T) {
+func TestNewSDK(t *testing.T) {
 	t.Parallel()
-	var log []string
-	a, b, c := newFull("a", &log), newFull("b", &log), newFull("c", &log)
-	a.failIn, a.err = "Stop", errors.New("a failed")
-	c.failIn, c.err = "Stop", errors.New("c failed")
 
-	err := sdk.Compose(newRegistry(t), a, b, c).Stop()
-	require.ErrorIs(t, err, a.err)
-	require.ErrorIs(t, err, c.err)
-	require.Equal(t, []string{"c.Stop", "b.Stop", "a.Stop"}, log)
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewSDK(registry)
+	require.NotNil(t, s)
+	require.NotNil(t, s.Container())
 }
 
-// The base takes its configuration from the registry, whatever its type, and provides the
-// registry into the container.
-func TestNewBase(t *testing.T) {
+func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
-	r := newRegistry(t)
+
 	c := dig.New()
-	s := sdk.NewBase(c, r)
+	// Pre-provide *operations.Options so that p.Container().Provide(NewOperationsOptions) fails with duplicate provide
+	require.NoError(t, c.Provide(func() *operations.Options { return nil }))
 
-	require.Same(t, c, s.Container())
-	cfg, err := r.GetService(new(driver.ConfigService))
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	err := s.Install()
+	require.Error(t, err)
+}
+
+func TestSDK_Install_ParentError(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	parentErr := errors.New("parent-install-failed")
+	s := NewFrom(&failingSDK{SDK: NewBase(c, registry), installErr: parentErr})
+
+	err := s.Install()
+	require.ErrorIs(t, err, parentErr)
+}
+
+func TestSDK_Install_RegistrationError(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, `
+fsc:
+  p2p:
+    type: websocket
+`)
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	err := s.Install()
+	require.ErrorContains(t, err, "failed registering type")
+}
+
+func TestSDK_Install_RemovedKeys(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, `
+fsc:
+  metrics:
+    prometheus:
+      tls: true
+`)
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	err := s.Install()
+	require.ErrorContains(t, err, "configuration key [fsc.metrics.prometheus.tls] has been removed")
+	require.NotContains(t, err.Error(), "could not build arguments")
+}
+
+// The check runs before Start constructs the servers, so the node fails with nothing
+// listening and with the check's own error.
+func TestSDK_Install_MissingWebAddress(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	err := s.Install()
+	require.ErrorContains(t, err, "fsc.web.address is not set")
+	require.NotContains(t, err.Error(), "could not build arguments")
+}
+
+// The check runs before registration builds the operations options, so the error is the
+// check's own rather than wrapped in the dependency-injection chain.
+func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	err := s.Install()
+	require.ErrorContains(t, err, "fsc.web.tls listener never requests a client certificate")
+	require.NotContains(t, err.Error(), "could not build arguments")
+}
+
+func TestSDK_Start_MissingDependencies(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	// Invoke in Start requires GRPCServer, ViewManager, etc., which have not been installed
+	err := s.Start(t.Context())
+	require.Error(t, err)
+}
+
+type fakeP2PViewManager struct{}
+
+func (*fakeP2PViewManager) ResponderForCaller(string, string) (viewapi.View, viewapi.Identity, view.ResponderAuthorizer, error) {
+	return nil, nil, nil, nil
+}
+
+func (*fakeP2PViewManager) NewResponderContext(context.Context, string, viewapi.Session, viewapi.Identity, viewapi.Identity) (viewapi.Context, func(), error) {
+	return nil, nil, nil
+}
+
+type fakeViewService struct {
+	protos.UnimplementedViewServiceServer
+	registered bool
+}
+
+func (f *fakeViewService) RegisterProcessor(reflect.Type, viewgrpcserver.Processor) {
+	f.registered = true
+}
+
+func (*fakeViewService) RegisterStreamer(reflect.Type, viewgrpcserver.Streamer) {}
+
+type fakeHostProvider struct{}
+
+func (*fakeHostProvider) GetNewHost() (host.P2PHost, error) {
+	return nil, errors.New("cannot get host")
+}
+
+// sdkDeps overrides what wireSDKDeps provides; the zero value is no gRPC listener, the
+// remote view API disabled and no backends.
+type sdkDeps struct {
+	grpcServer GRPCServer
+	remote     RemoteConfig
+	backends   []Backend
+	kvs        *kvs.KVS
+	drain      drainState
+	webServer  WebServer
+	comm       *comm.Service
+	// readinessGates are provided as ReadinessGateEntry values, as an SDK does from its Install.
+	readinessGates []web.ReadinessGate
+}
+
+func wireSDKDeps(t *testing.T, c *dig.Container, tp TracerProviders, commMock p2p.CommLayer, deps ...sdkDeps) *fakeViewService {
+	t.Helper()
+	var d sdkDeps
+	if len(deps) > 0 {
+		d = deps[0]
+	}
+
+	p2pSvc := p2p.NewService(&fakeP2PViewManager{}, &fakeIdentityProvider{}, commMock, nil, nil, nil)
+	commSvc := d.comm
+	if commSvc == nil {
+		commSvc = &comm.Service{HostProvider: &fakeHostProvider{}}
+	}
+	viewSvc := &fakeViewService{}
+
+	require.NoError(t, errors.Join(
+		c.Provide(func() GRPCServer { return d.grpcServer }),
+		c.Provide(func() viewgrpcserver.ViewManager { return &fakeViewManager{} }),
+		c.Provide(func() *p2p.Service { return p2pSvc }),
+		c.Provide(func() viewgrpcserver.Service { return viewSvc }),
+		c.Provide(func() *comm.Service { return commSvc }),
+		c.Provide(func() WebServer {
+			if d.webServer != nil {
+				return d.webServer
+			}
+			return newFakeServer()
+		}),
+		c.Provide(func() OperationsServer { return OperationsServer{} }),
+		c.Provide(func() *operations.System { return nil }),
+		c.Provide(func() *kvs.KVS { return d.kvs }),
+		c.Provide(func() tracing.Provider { return tp.Default }),
+		c.Provide(func() viewgrpcserver.IdentityProvider { return &fakeIdentityProvider{} }),
+		c.Provide(func() RemoteConfig { return d.remote }),
+		c.Provide(func() *connstate.Metrics { return connstate.NewMetrics(&disabled.Provider{}) }),
+	))
+	for _, b := range d.backends {
+		require.NoError(t, c.Provide(func() Backend { return b }, dig.Group(BackendsGroup)))
+	}
+	if d.drain != nil {
+		require.NoError(t, c.Provide(func() drainState { return d.drain }))
+	}
+	for _, g := range d.readinessGates {
+		require.NoError(t, c.Provide(func() ReadinessGateEntry { return ReadinessGateEntry{Gate: g} }))
+	}
+
+	return viewSvc
+}
+
+func TestSDK_Start_P2PFailure(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	commLayerErr := errors.New("p2p-master-session-failure")
+	commMock := &p2pmock.CommLayer{}
+	commMock.MasterSessionReturns(nil, commLayerErr)
+	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
 	require.NoError(t, err)
-	require.Same(t, cfg, s.ConfigService())
-	require.NoError(t, c.Invoke(func(got driver.Registry) { require.Same(t, r, got) }))
+
+	wireSDKDeps(t, c, tp, commMock)
+
+	err = s.Start(t.Context())
+	require.ErrorContains(t, err, "failed getting master session")
+}
+
+func TestSDK_Start_And_PostStart_Success(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, `
+fsc:
+  grpc:
+    enabled: false
+`)
+	require.NoError(t, registry.RegisterService(cfg))
+
+	s := NewFrom(NewBase(c, registry))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	sess := &viewmock.Session{}
+	sess.ReceiveReturns(make(chan *viewapi.Message))
+	commMock := &p2pmock.CommLayer{}
+	commMock.MasterSessionReturns(sess, nil)
+	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	require.NoError(t, err)
+
+	viewSvc := wireSDKDeps(t, c, tp, commMock)
+
+	require.NoError(t, s.Start(ctx))
+	assert.True(t, viewSvc.registered)
+
+	// PostStart delegates to the parent
+	require.NoError(t, s.PostStart(ctx))
+}
+
+func TestSDK_PostStart_ParentError(t *testing.T) {
+	t.Parallel()
+
+	c := dig.New()
+	registry := view.NewServiceProvider()
+	cfg := providerFrom(t, "")
+	require.NoError(t, registry.RegisterService(cfg))
+
+	parentErr := errors.New("parent-poststart-failed")
+	s := NewFrom(&failingSDK{SDK: NewBase(c, registry), postStartErr: parentErr})
+
+	err := s.PostStart(t.Context())
+	require.ErrorIs(t, err, parentErr)
+}
+
+// A Start that fails after the gRPC listener was built stops it and the KVS, so a node that
+// never serves keeps neither its address nor its files.
+func TestSDK_Start_FailureReleasesResources(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		deps    sdkDeps
+		p2pErr  error
+		wantErr string
+	}{
+		{
+			name: "backend mount fails",
+			deps: sdkDeps{
+				remote:   RemoteConfig{Enabled: true, Backends: []string{"grpc", "broken"}},
+				backends: []Backend{&fakeBackend{name: "broken", err: errors.New("no route")}},
+			},
+			wantErr: "failed mounting backend [broken]",
+		},
+		{
+			name:    "p2p fails",
+			p2pErr:  errors.New("p2p-master-session-failure"),
+			wantErr: "failed getting master session",
+		},
+		{
+			name:    "web server fails to start",
+			deps:    sdkDeps{webServer: &fakeServer{startErr: errors.New("address already in use")}},
+			wantErr: "failed starting web server",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := dig.New()
+			registry := view.NewServiceProvider()
+			cfg := providerFrom(t, "")
+			require.NoError(t, registry.RegisterService(cfg))
+			s := NewFrom(NewBase(c, registry))
+
+			commMock := &p2pmock.CommLayer{}
+			if tc.p2pErr != nil {
+				commMock.MasterSessionReturns(nil, tc.p2pErr)
+			} else {
+				sess := &viewmock.Session{}
+				sess.ReceiveReturns(make(chan *viewapi.Message))
+				commMock.MasterSessionReturns(sess, nil)
+			}
+			tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+			require.NoError(t, err)
+
+			gs := &fakeGRPCServer{}
+			tc.deps.grpcServer = gs
+			kvsInst, err := newKVS(cfg, newMuxDriver(cfg, mem.NewNamedDriver(sqlite.NewDbProvider())))
+			require.NoError(t, err)
+			tc.deps.kvs = kvsInst
+			if tc.deps.backends != nil {
+				tc.deps.backends = append(tc.deps.backends, newGRPCBackend(gs))
+			}
+			wireSDKDeps(t, c, tp, commMock, tc.deps)
+
+			require.ErrorContains(t, s.Start(t.Context()), tc.wantErr)
+			require.Positive(t, gs.stopped, "the gRPC listener is stopped")
+			require.Error(t, kvsInst.Put(context.Background(), "k", "v"), "the KVS is closed")
+		})
+	}
 }

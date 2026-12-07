@@ -15,9 +15,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // named returns an authorizer, a func and so not comparable, whose error is name.

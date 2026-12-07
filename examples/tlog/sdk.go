@@ -9,16 +9,15 @@ package tlog
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk/dig"
+	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // SDK is the fabricx SDK plus the services the tlog views look up: the state
 // vault and the node's LogService.
 type SDK struct {
-	fscsdk.SDK
+	driver.SDK
 }
 
 // NewSDK returns the tlog SDK on top of a fresh fabricx SDK.

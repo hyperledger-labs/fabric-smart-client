@@ -19,7 +19,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // mustEndorserAndIdentity generates a real self-signed certificate for mspID

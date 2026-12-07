@@ -25,11 +25,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/endorsetx"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // ecdsaSigner signs with a P-256 key. ECDSA signatures are randomized, so two

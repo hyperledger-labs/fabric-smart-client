@@ -18,9 +18,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/chain"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // CreateIOUView is the borrower's view that creates an IOU of Amount owed to the FSC node named

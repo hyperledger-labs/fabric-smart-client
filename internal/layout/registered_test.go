@@ -22,16 +22,16 @@ import (
 const registeredFile = "testdata/registered-services.txt"
 
 const registeredHeader = `# The services the platform SDKs add to the service registry with
-# digutils.Register[T], as "<package> <type>", the type as the call writes it.
+# sdk.Register[T], as "<package> <type>", the type as the call writes it.
 # Views look these up through their context, so the list is part of the API:
 # dropping a line breaks every view that gets that service.
 # Regenerate with: go test ./internal/layout -update
 `
 
 // registerPkg is the module-relative path of the package that defines Register.
-const registerPkg = "platform/view/sdk/dig"
+const registerPkg = "platform/view/sdk"
 
-// registeredServices returns one "<package> <type>" line per digutils.Register[T] call in
+// registeredServices returns one "<package> <type>" line per sdk.Register[T] call in
 // the non-test files under platform/, sorted and without duplicates. It finds calls written
 // as <name>.Register[T], where name is the file's name for the package, and the calls
 // written as Register[T] inside that package; a dot import or a generic wrapper that passes

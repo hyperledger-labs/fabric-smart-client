@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package view
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // SessionFactory is used to create new communication sessions.

@@ -49,7 +49,10 @@ var releaseModules = []string{
 // tag such as v0.28.0 or a commit, or the absolute path of a checkout of the
 // repository. The main package is the one nwo generates for this test, from the
 // node template of release (see nodeTemplateAt), so every package it imports, the
-// views and SDKs the topology registers among them, must exist at release.
+// views and SDKs the topology registers among them, must exist at release. The
+// platform SDKs are the exception: a release that has them in platform/<p>/sdk/dig,
+// as every release before v0.32 does, gets its main importing them there (see
+// sdkImportsAt).
 //
 // The replicas of a node share its generated main and its binary, in a directory
 // next to the main, one per release. Every call rebuilds it, because nwo
@@ -69,6 +72,10 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 	if err := p.renderMain(&src, node, text, fscModule); err != nil {
 		return "", err
 	}
+	main, err := sdkImportsAt(release, src.Bytes())
+	if err != nil {
+		return "", err
+	}
 	targets, err := releaseTargets(release)
 	if err != nil {
 		return "", err
@@ -76,7 +83,7 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), src.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), main, 0o644); err != nil {
 		return "", err
 	}
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(releaseGoMod(targets)), 0o644); err != nil {
@@ -87,6 +94,27 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 		return "", errors.Wrapf(err, "failed to build [%s] at FSC release [%s]", node.Name, release)
 	}
 	return bin, nil
+}
+
+// sdkImportsAt returns src, a main rendered for fscModule, with the import of each
+// platform SDK, platform/<p>/sdk, rewritten to platform/<p>/sdk/dig if release has
+// that package.
+func sdkImportsAt(release string, src []byte) ([]byte, error) {
+	for _, p := range []string{"view", "fabric", "fabricx"} {
+		pkg := "platform/" + p + "/sdk"
+		imp := []byte(`"` + modulePath(pkg) + `"`)
+		if !bytes.Contains(src, imp) {
+			continue
+		}
+		ok, err := moduleHasPackage(release, "", pkg+"/dig")
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			src = bytes.ReplaceAll(src, imp, []byte(`"`+modulePath(pkg+"/dig")+`"`))
+		}
+	}
+	return src, nil
 }
 
 // releaseTargets returns, for each of releaseModules, what the release build

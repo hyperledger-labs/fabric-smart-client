@@ -16,15 +16,15 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
-	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 type failingSDK struct {
-	fscsdk.SDK
+	driver.SDK
 	installErr error
 	startErr   error
 }
@@ -45,12 +45,12 @@ func (f *failingSDK) Start(ctx context.Context) error {
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdk.DryRunWiring(func(sdk fscsdk.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdk.DryRunWiring(func(sdk driver.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdk.DryRunWiring(func(sdk fscsdk.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", false)))
+	require.NoError(t, sdk.DryRunWiring(func(sdk driver.SDK) *SDK { return NewFrom(fabric.NewFrom(sdk)) }, sdk.WithBool("fabric.enabled", false)))
 }
 
 func TestNewSDK(t *testing.T) {
@@ -134,14 +134,14 @@ fabric:
 	c := dig.New()
 	require.NoError(t, c.Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
 	parentErr := errors.New("parent-start-failed")
-	s := fscsdk.Wrap(&failingSDK{SDK: newBase(t, c, cfgProvider), startErr: parentErr}, &Module{enabled: true})
+	s := sdk.Wrap(&failingSDK{SDK: newBase(t, c, cfgProvider), startErr: parentErr}, &Module{enabled: true})
 	require.ErrorIs(t, s.Start(t.Context()), parentErr)
 }
 
 // newBase returns the base SDK of a node whose registry holds cfg.
-func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) fscsdk.SDK {
+func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) driver.SDK {
 	t.Helper()
 	r := view.NewServiceProvider()
 	require.NoError(t, r.RegisterService(cfg))
-	return fscsdk.NewBase(c, r)
+	return sdk.NewBase(c, r)
 }

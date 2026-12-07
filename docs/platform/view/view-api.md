@@ -5,7 +5,7 @@ View platform. It is the set of contracts application code implements and
 consumes when defining protocols, opening sessions, composing nested views, and
 interacting with node services.
 
-The public contracts are defined in the `platform/view/view` package. The
+The public contracts are defined in the `platform/view` package. The
 runtime implementation, factory registration, and responder dispatching live in
 `platform/view/services/view`.
 
@@ -37,7 +37,7 @@ The typical lifecycle is:
 
 Two packages are relevant when writing and exposing views:
 
-- `platform/view/view`: Public contracts for view code.
+- `platform/view`: Public contracts for view code.
 - `platform/view/services/view`: Runtime implementation, factory registration,
   and responder registration.
 
@@ -365,7 +365,7 @@ indefinitely.
 
 Incoming messages are represented as:
 
-[`view.Message`](../../../platform/view/view/session.go) carries the payload in
+[`view.Message`](../../../platform/view/session.go) carries the payload in
 `Payload`, the outcome in `Status`, and the metadata listed below.
 
 The `Status` field uses the constants:
@@ -442,7 +442,7 @@ binding it to authenticated peers.
 
 ## Factories and registration
 
-The public `platform/view/view` package defines the contracts a view implements.
+The public `platform/view` package defines the contracts a view implements.
 Exposing those views through a node uses the runtime package
 `platform/view/services/view`.
 

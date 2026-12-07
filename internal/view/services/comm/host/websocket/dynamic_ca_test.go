@@ -25,11 +25,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/routing"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/ws"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type mockEndpointService struct {

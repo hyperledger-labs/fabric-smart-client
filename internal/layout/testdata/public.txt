@@ -19,19 +19,19 @@ platform/fabric
 platform/fabric/driver
 platform/fabric/driver/ledger
 platform/fabric/protos
-platform/fabric/sdk/dig
+platform/fabric/sdk
 platform/fabric/services/chaincode
 platform/fabric/services/delivery
 platform/fabric/services/endorser
 platform/fabric/services/state
 platform/fabricx
 platform/fabricx/protos
-platform/fabricx/sdk/dig
+platform/fabricx/sdk
 platform/fabricx/services/finality
 platform/fabricx/services/queryservice
+platform/view
 platform/view/driver
 platform/view/sdk
-platform/view/sdk/dig
 platform/view/services/comm/host
 platform/view/services/comm/preamble
 platform/view/services/comm/session
@@ -63,4 +63,3 @@ platform/view/services/view/client
 platform/view/services/view/grpc/server
 platform/view/services/view/grpc/server/protos
 platform/view/services/web/server
-platform/view/view

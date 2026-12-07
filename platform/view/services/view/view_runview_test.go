@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/goleak"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewpkg "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // TestRunView_CancelStopsAsyncRun asserts that cancelling the context passed

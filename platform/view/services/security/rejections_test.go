@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	fscview "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	fscview "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // fakeProvider records the counter options and the per-label-set counts.

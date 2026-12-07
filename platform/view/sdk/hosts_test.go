@@ -13,7 +13,6 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -33,7 +32,7 @@ func installWithHost(t *testing.T, p2pType string, entries ...HostProviderEntry)
 	for _, e := range entries {
 		require.NoError(t, c.Provide(func() HostProviderEntry { return e }))
 	}
-	return c, NewFrom(fscsdk.NewBase(c, registry)).Install()
+	return c, NewFrom(NewBase(c, registry)).Install()
 }
 
 func fakeEntry(p2pType string, p host.GeneratorProvider) HostProviderEntry {

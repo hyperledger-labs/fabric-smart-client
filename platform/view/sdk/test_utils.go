@@ -12,7 +12,7 @@ import (
 
 	"go.uber.org/dig"
 
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
@@ -52,7 +52,7 @@ func WithString(key, value string) Opt {
 
 // DryRunWiring instantiates an SDK and dry runs its lifecycle to detect possible problems with dependency injection,
 // i.e. missing dependencies, duplicate provisions, cyclic dependencies
-func DryRunWiring[S fscsdk.SDK](decorator func(sdk fscsdk.SDK) S, opts ...Opt) error {
+func DryRunWiring[S driver.SDK](decorator func(sdk driver.SDK) S, opts ...Opt) error {
 	config := &mockConfigService{
 		strings: make(map[string]string),
 		bools:   make(map[string]bool),
@@ -65,7 +65,7 @@ func DryRunWiring[S fscsdk.SDK](decorator func(sdk fscsdk.SDK) S, opts ...Opt) e
 	if err := provider.RegisterService(config); err != nil {
 		return err
 	}
-	viewSDK := NewFrom(fscsdk.NewBase(dig.New(dig.DryRun(true)), provider))
+	viewSDK := NewFrom(NewBase(dig.New(dig.DryRun(true)), provider))
 	sdk := decorator(viewSDK)
 	if err := sdk.Install(); err != nil {
 		return err

@@ -9,11 +9,11 @@ platform/
 └── fabricx/   # Chaguar integration (same structure as fabric/)
 ```
 
-Each platform has an `sdk/dig/sdk.go` that wires services with
+Each platform has an `sdk/sdk.go` that wires services with
 [uber/dig](https://github.com/uber-go/dig). SDKs compose hierarchically:
 
 ```text
-BaseSDK → ViewSDK → FabricSDK → FabricXSDK → Application SDK
+NewBase → ViewSDK → FabricSDK → FabricXSDK → Application SDK
 ```
 
 A platform depends on the platforms below it, never on those built on it: no
@@ -92,7 +92,7 @@ the phase interfaces `Initializer`, `Starter`, `PostStarter` and `Stopper`.
 list of modules, the module the others build on first:
 
 ```go
-n.InstallSDK(sdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &my.Module{}))
+n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &my.Module{}))
 ```
 
 `sdk.Wrap(parent, m)` puts one module on top of an existing SDK; the
@@ -132,7 +132,7 @@ func (Module) Start(ctx context.Context, c *dig.Container) error {
 }
 ```
 
-A hand-written SDK that embeds another `sdk.SDK` and forwards each method is
+A hand-written SDK that embeds another `driver.SDK` and forwards each method is
 still supported. It reaches the container and the configuration through
 `Container()` and `ConfigService()`, provides before calling the embedded
 SDK's `Install`, and invokes after it.
@@ -220,12 +220,12 @@ SDK, in install order; each SDK runs its modules' phases in the order above.
 Modules stop top-down, so what a module uses (the KVS, comm, the servers of the
 view module) is still running while it stops. Do not tear down in a
 `ctx.Done()` goroutine: nothing orders it against the other modules. The drain
-needs nothing from a module; `Drain` is not part of `sdk.SDK`, so hand-written
+needs nothing from a module; `Drain` is not part of `driver.SDK`, so hand-written
 SDKs need not pass it through.
 
 ## Listeners and view transports
 
-The view SDK (`platform/view/sdk/dig`) owns the `fsc.grpc.enabled`,
+The view SDK (`platform/view/sdk`) owns the `fsc.grpc.enabled`,
 `fsc.web.enabled` and `fsc.view.remote.enabled` flags: a disabled listener's
 constructor is never called, whatever implementation is installed, and with the
 remote view API disabled no backend is mounted.

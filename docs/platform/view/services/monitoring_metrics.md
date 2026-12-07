@@ -93,7 +93,7 @@ Explicit overrides are used in the following places:
 - `platform/view/services/metrics/connstate/connstate.go` registers the
   `fsc_connection_*` families
 - `platform/view/services/view/metrics.go` registers `fsc_shutdown_draining`
-- `platform/view/sdk/dig/servers.go` registers `fsc_tls_cert_not_after`
+- `platform/view/sdk/servers.go` registers `fsc_tls_cert_not_after`
 - `platform/view/services/storage/driver/sql/postgres/dbmetrics.go` registers
   the `fsc_database_*` families
 
