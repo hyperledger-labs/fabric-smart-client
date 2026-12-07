@@ -198,6 +198,23 @@ func TestRaisedMessageLimitEndToEnd(t *testing.T) {
 		stream, _ := open(t, 0, limit)
 		require.Error(t, sendMsg(stream, payload))
 	})
+
+	// A payload of exactly the receive limit passes the connection's read limit, which
+	// wireReadLimit sizes for it. The limit is small so the test stays cheap.
+	t.Run("a payload of the receive limit arrives", func(t *testing.T) {
+		t.Parallel()
+		const small = 64 * 1024
+		exact := make([]byte, small)
+		exact[0], exact[len(exact)-1] = 0xAA, 0xBB
+		stream, received := open(t, small, small)
+		require.NoError(t, sendMsg(stream, exact))
+		select {
+		case got := <-received:
+			require.Equal(t, exact, got)
+		case <-time.After(30 * time.Second):
+			t.Fatal("timeout waiting for the payload of the receive limit")
+		}
+	})
 }
 
 // TestMultiplexedMessageWireCompatibility verifies that readMultiplexedMessage decodes frames
