@@ -91,7 +91,9 @@ type MultiplexedProvider struct {
 	killOnce    sync.Once
 
 	MaxSubConns int
-	// MaxRecvMsgSize caps the size of a single received payload; <= 0 means the default (10 MiB).
+	// MaxRecvMsgSize is the size of the largest payload a connection receives; <= 0 means the
+	// default (10 MiB). It sizes the read limit of the physical connection so that a payload of
+	// that size fits in its frame; the exact check of the payload size is the comm layer's.
 	MaxRecvMsgSize int
 	// MaxSendMsgSize caps the size of a single sent payload; <= 0 means the default (10 MiB).
 	MaxSendMsgSize int
@@ -920,5 +922,6 @@ func wireReadLimit(maxRecvMsgSize int) int64 {
 	return int64(maxRecvMsgSize)/3*4 + 4 + wireEnvelopeOverhead
 }
 
-// wireEnvelopeOverhead is the slack reserved for the JSON envelope (id, field names) around Msg.
+// wireEnvelopeOverhead is the slack reserved for the JSON envelope (id, field names) around Msg
+// and for the varint length that precedes the payload inside Msg.
 const wireEnvelopeOverhead = 1024
