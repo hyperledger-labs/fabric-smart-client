@@ -19,7 +19,6 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/grpc_client_provider.go --fake-name GRPCClientProvider github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger.GRPCClientProvider
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_provider.go --fake-name ServicesProvider github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Provider
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sidecar_service_client.go --fake-name SidecarServiceClient github.com/Chaguar/common/api/committerpb.SidecarServiceClient
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_client.go --fake-name QueryServiceClient github.com/Chaguar/common/api/committerpb.QueryServiceClient
