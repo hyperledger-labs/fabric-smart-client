@@ -184,24 +184,6 @@ fabric:
 	return cfg
 }
 
-// configWithMultipleNetworks builds a *core.Config with two networks with different drivers.
-func configWithMultipleNetworks(t *testing.T) *core.Config {
-	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  net1:
-    default: true
-    driver: generic
-  net2:
-    driver: other
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-	return cfg
-}
-
 // emptyConfig builds a *core.Config with no Fabric networks.
 func emptyConfig(t *testing.T) *core.Config {
 	t.Helper()
@@ -322,49 +304,30 @@ func TestRegisterDefaultProcessors_NoNetworks(t *testing.T) {
 	require.NoError(t, registerOn(t, emptyConfig(t), nil))
 }
 
-// The default processor of each network looks up channels on that network, not on the default one.
+// The default processor of each network looks up channels on that network, not on the default
+// one, whatever the network's driver: the same as the default network's, another one, or none.
 func TestRegisterDefaultProcessors_EachNetworkOnItsOwnFNS(t *testing.T) {
 	t.Parallel()
-	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1"), "net2": newNetWithProcessor("net2")}
-	require.NoError(t, registerOn(t, configWithTwoGenericNetworks(t), nets))
+	for name, yaml := range map[string]string{
+		"same driver":  "net1:\n    default: true\n    driver: generic\n  net2:\n    driver: generic\n",
+		"other driver": "net1:\n    default: true\n    driver: generic\n  net2:\n    driver: other\n",
+		"no driver":    "net1:\n    default: true\n  net2: {}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: true\n  " + yaml))
+			require.NoError(t, err)
+			cfg, err := core.NewConfig(p)
+			require.NoError(t, err)
+			require.ElementsMatch(t, []string{"net1", "net2"}, cfg.Names())
 
-	for name, n := range nets {
-		requireOwnProcessor(t, name, n)
+			nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1"), "net2": newNetWithProcessor("net2")}
+			require.NoError(t, registerOn(t, cfg, nets))
+			for net, n := range nets {
+				requireOwnProcessor(t, net, n)
+			}
+		})
 	}
-}
-
-// A network gets a default processor whatever its driver, including when it differs from the
-// driver of the default network.
-func TestRegisterDefaultProcessors_NetworkWithOtherDriverThanDefault(t *testing.T) {
-	t.Parallel()
-	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1"), "net2": newNetWithProcessor("net2")}
-	require.NoError(t, registerOn(t, configWithMultipleNetworks(t), nets))
-
-	for name, n := range nets {
-		requireOwnProcessor(t, name, n)
-	}
-}
-
-// A network that names no driver, and is built by whichever driver accepts it, gets a default
-// processor.
-func TestRegisterDefaultProcessors_NetworkWithoutDriver(t *testing.T) {
-	t.Parallel()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-  net1:
-    default: true
-`))
-	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
-	require.NoError(t, err)
-	c, err := cfg.Config("net1")
-	require.NoError(t, err)
-	require.Empty(t, c.Driver)
-
-	nets := map[string]*netWithProcessor{"net1": newNetWithProcessor("net1")}
-	require.NoError(t, registerOn(t, cfg, nets))
-	requireOwnProcessor(t, "net1", nets["net1"])
 }
 
 // A network whose FNS cannot be built fails the registration, and names that network.
