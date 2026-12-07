@@ -403,7 +403,7 @@ Primary implementation: `platform/view/services/metrics/connstate/connstate.go`,
 updated in `platform/fabric/core/generic/delivery/delivery.go`,
 `platform/fabric/core/generic/ordering/`,
 `platform/fabricx/core/finality/nlm.go`,
-`platform/fabricx/core/committer/queryservice/query.go` and
+`platform/fabricx/services/queryservice/query.go` and
 `platform/view/services/storage/driver/sql/postgres/dbmetrics.go`.
 
 ### Database pool

@@ -6,7 +6,7 @@
 platform/fabric/sdk/dig *fabric.NetworkServiceProvider
 platform/fabric/sdk/dig state.VaultService
 platform/fabricx/sdk/dig *ledger.Provider
-platform/fabricx/sdk/dig finality.ListenerManagerProvider
+platform/fabricx/sdk/dig finalityapi.ListenerManagerProvider
 platform/fabricx/sdk/dig queryservice.Provider
 platform/fabricx/sdk/dig state.Certifier
 platform/view/sdk/dig *comm.Service

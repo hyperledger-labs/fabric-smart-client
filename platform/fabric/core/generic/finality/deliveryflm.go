@@ -16,16 +16,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/fabricutils"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-type ListenerManager[T events.EventInfo] interface {
-	AddEventListener(txID string, e events.ListenerEntry[T]) error
-	RemoveEventListener(txID string, e events.ListenerEntry[T]) error
+type ListenerManager[T delivery.EventInfo] interface {
+	AddEventListener(txID string, e delivery.ListenerEntry[T]) error
+	RemoveEventListener(txID string, e delivery.ListenerEntry[T]) error
 }
 
 type txInfo struct {
@@ -34,7 +34,7 @@ type txInfo struct {
 	message string
 }
 
-func (i txInfo) ID() events.EventID {
+func (i txInfo) ID() delivery.EventID {
 	return i.txID
 }
 
@@ -50,16 +50,16 @@ func (e *deliveryListenerEntry) OnStatus(ctx context.Context, info txInfo) {
 	e.l.OnStatus(ctx, info.txID, info.status, info.message)
 }
 
-func (e *deliveryListenerEntry) Equals(other events.ListenerEntry[txInfo]) bool {
+func (e *deliveryListenerEntry) Equals(other delivery.ListenerEntry[txInfo]) bool {
 	o, ok := other.(*deliveryListenerEntry)
 	return ok && o.l == e.l
 }
 
-func NewDeliveryFLM(ctx context.Context, logger logging.Logger, config events.DeliveryListenerManagerConfig, network string, ch *fabric.Channel) (*deliveryListenerManager, error) {
+func NewDeliveryFLM(ctx context.Context, logger logging.Logger, config delivery.ListenerManagerConfig, network string, ch *fabric.Channel) (*deliveryListenerManager, error) {
 	mapper := &txInfoMapper{logger: logger, network: network}
-	delivery := ch.Delivery()
-	queryService := &DeliveryScanQueryByID[txInfo]{Logger: logger, Delivery: delivery, Mapper: mapper}
-	flm, err := events.NewListenerManager[txInfo](ctx, logger, config, delivery, queryService, &noop.Tracer{}, mapper)
+	chDelivery := ch.Delivery()
+	queryService := &DeliveryScanQueryByID[txInfo]{Logger: logger, Delivery: chDelivery, Mapper: mapper}
+	flm, err := delivery.NewListenerManager[txInfo](ctx, logger, config, chDelivery, queryService, &noop.Tracer{}, mapper)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func (m *txInfoMapper) MapTxData(ctx context.Context, tx []byte, block *common.B
 }
 
 func (*txInfoMapper) MapProcessedTx(tx *fabric.ProcessedTransaction) ([]txInfo, error) {
-	status, message := committer.MapValidationCode(tx.ValidationCode())
+	status, message := fdriver.MapValidationCode(tx.ValidationCode())
 	return []txInfo{{
 		txID:    tx.TxID(),
 		status:  status,

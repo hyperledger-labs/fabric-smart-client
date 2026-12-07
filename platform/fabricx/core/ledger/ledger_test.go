@@ -20,7 +20,6 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
@@ -215,7 +214,7 @@ func TestLedger_GetLedgerInfo_Error(t *testing.T) {
 }
 
 // TestLedger_GetTransactionByID_ClassifiesGetTxByIDErrors checks that only a committer
-// answering NotFound yields finality.TxNotFound; an outage keeps its gRPC code.
+// answering NotFound yields driver.ErrTxNotFound; an outage keeps its gRPC code.
 func TestLedger_GetTransactionByID_ClassifiesGetTxByIDErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -254,7 +253,7 @@ func TestLedger_GetTransactionByID_ClassifiesGetTxByIDErrors(t *testing.T) {
 			if tt.contains != "" {
 				require.ErrorContains(t, err, tt.contains)
 			}
-			require.Equal(t, tt.notFound, errors.Is(err, finality.TxNotFound))
+			require.Equal(t, tt.notFound, errors.Is(err, driver.ErrTxNotFound))
 			if tt.code != codes.OK {
 				require.Equal(t, tt.code, status.Code(err))
 			}

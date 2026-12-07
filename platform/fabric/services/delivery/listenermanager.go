@@ -4,7 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package events
+// Package delivery provides listener managers that scan the blocks a channel's delivery
+// service streams and notify the listeners registered for a transaction ID.
+package delivery
 
 import (
 	"context"
@@ -58,7 +60,7 @@ type Delivery interface {
 	ScanBlock(background context.Context, callback fabric.BlockCallback) error
 }
 
-type DeliveryListenerManagerConfig struct {
+type ListenerManagerConfig struct {
 	MapperParallelism       int
 	BlockProcessParallelism int
 	ListenerTimeout         time.Duration
@@ -86,7 +88,7 @@ type ListenerManager[T EventInfo] struct {
 func NewListenerManager[T EventInfo](
 	ctx context.Context,
 	logger logging.Logger,
-	config DeliveryListenerManagerConfig,
+	config ListenerManagerConfig,
 	delivery Delivery,
 	queryService QueryByIDService[T],
 	tracer trace.Tracer,
@@ -98,7 +100,7 @@ func NewListenerManager[T EventInfo](
 func NewSequentialListenerManager[T EventInfo](
 	ctx context.Context,
 	logger logging.Logger,
-	config DeliveryListenerManagerConfig,
+	config ListenerManagerConfig,
 	delivery Delivery,
 	queryService QueryByIDService[T],
 	tracer trace.Tracer,
@@ -110,7 +112,7 @@ func NewSequentialListenerManager[T EventInfo](
 func buildListenerManager[T EventInfo](
 	ctx context.Context,
 	logger logging.Logger,
-	config DeliveryListenerManagerConfig,
+	config ListenerManagerConfig,
 	delivery Delivery,
 	queryService QueryByIDService[T],
 	tracer trace.Tracer,

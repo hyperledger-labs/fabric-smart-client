@@ -18,9 +18,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	qsmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice/mock"
 	txmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
+	qsmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice/mock"
 )
 
 const (

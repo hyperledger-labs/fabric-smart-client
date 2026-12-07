@@ -15,7 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
-	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/delivery"
 	gdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
@@ -78,7 +77,7 @@ func NewDriver(in struct {
 },
 ) core.NamedDriver {
 	d := core.NamedDriver{
-		Name: genericconfig.GenericDriver,
+		Name: driver.GenericDriver,
 		Driver: gdriver.NewProvider(
 			in.ConfigProvider,
 			in.MetricsProvider,

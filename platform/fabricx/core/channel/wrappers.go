@@ -19,8 +19,8 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
@@ -57,9 +57,9 @@ type MembershipConstructor func(channelName string) fdriver.MembershipService
 
 const armaConsensusType = "arma"
 
-// finalityServiceAdapter adapts finality.ListenerManager to implement driver.Finality
+// finalityServiceAdapter adapts finalityapi.ListenerManager to implement driver.Finality
 type finalityServiceAdapter struct {
-	manager finality.ListenerManager
+	manager finalityapi.ListenerManager
 }
 
 // IsFinal implements driver.Finality: it registers a finality listener for txID

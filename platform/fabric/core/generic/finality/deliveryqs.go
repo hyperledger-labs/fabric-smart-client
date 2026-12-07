@@ -14,20 +14,17 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-//nolint:revive // error-naming: renaming this exported error var to the ErrFoo form is an API break; see follow-up
-var TxNotFound = errors.New("tx not found")
-
-type DeliveryScanQueryByID[T events.EventInfo] struct {
+type DeliveryScanQueryByID[T delivery.EventInfo] struct {
 	Logger   logging.Logger
 	Delivery *fabric.Delivery
-	Mapper   events.EventInfoMapper[T]
+	Mapper   delivery.EventInfoMapper[T]
 }
 
-func (q *DeliveryScanQueryByID[T]) QueryByID(ctx context.Context, lastBlock driver.BlockNum, evicted map[driver.TxID][]events.ListenerEntry[T]) (<-chan []T, error) {
+func (q *DeliveryScanQueryByID[T]) QueryByID(ctx context.Context, lastBlock driver.BlockNum, evicted map[driver.TxID][]delivery.ListenerEntry[T]) (<-chan []T, error) {
 	txIDs := maps.Keys(evicted)
 	results := sets.New(txIDs...)
 	ch := make(chan []T, len(txIDs))

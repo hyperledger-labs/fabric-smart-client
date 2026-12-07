@@ -16,7 +16,6 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
-	genericconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/rwset"
@@ -211,7 +210,7 @@ func TestNewDriver(t *testing.T) {
 		MetricsProvider: &disabled.Provider{},
 	})
 
-	require.Equal(t, genericconfig.GenericDriver, d.Name)
+	require.Equal(t, driver.GenericDriver, d.Name)
 	require.NotNil(t, d.Driver)
 }
 

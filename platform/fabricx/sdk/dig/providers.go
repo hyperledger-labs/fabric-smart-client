@@ -21,12 +21,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -77,7 +77,7 @@ func NewChannelProvider(in struct {
 	TracerProvider          trace.TracerProvider
 	MetricsProvider         metrics.Provider
 	QueryServiceProvider    queryservice.Provider
-	ListenerManagerProvider finality.ListenerManagerProvider
+	ListenerManagerProvider finalityapi.ListenerManagerProvider
 	IdentityLoaders         []identity.NamedIdentityLoader `group:"identity-loaders"`
 	EndpointService         identity.EndpointService
 	IDProvider              identity.ViewIdentityProvider

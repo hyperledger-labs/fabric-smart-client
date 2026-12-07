@@ -23,10 +23,10 @@ import (
 	multiplexed "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
-	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
-	finality "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
 	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
 	ledgermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger/mock"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	events "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
@@ -56,7 +56,7 @@ type fakeListenerManagerProvider struct {
 	err error
 }
 
-func (f *fakeListenerManagerProvider) NewManager(string, string) (finality.ListenerManager, error) {
+func (f *fakeListenerManagerProvider) NewManager(string, string) (finalityapi.ListenerManager, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -132,7 +132,7 @@ type channelProviderHarness struct {
 	configProvider          config.Provider
 	ledgerProvider          *ledger.Provider
 	queryServiceProvider    *ledgermock.QueryServiceProvider
-	listenerManagerProvider finality.ListenerManagerProvider
+	listenerManagerProvider finalityapi.ListenerManagerProvider
 	fnsMock                 *endorsermock.FabricNetworkService
 }
 
@@ -189,7 +189,7 @@ func (h *channelProviderHarness) buildChannelProvider() ChannelProvider {
 		TracerProvider          trace.TracerProvider
 		MetricsProvider         metrics.Provider
 		QueryServiceProvider    queryservice.Provider
-		ListenerManagerProvider finality.ListenerManagerProvider
+		ListenerManagerProvider finalityapi.ListenerManagerProvider
 		IdentityLoaders         []identity.NamedIdentityLoader `group:"identity-loaders"`
 		EndpointService         identity.EndpointService
 		IDProvider              identity.ViewIdentityProvider

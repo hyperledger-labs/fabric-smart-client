@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
-	fcommitter "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -105,7 +104,6 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(vault.NewService, dig.As(new(state.VaultService))),
 		c.Provide(generic.NewEndorserTransactionHandlerProvider),
 
-		c.Provide(fcommitter.NewSerialDependencyResolver, dig.As(new(fcommitter.DependencyResolver))),
 		c.Provide(postgres.NewNamedDriver, dig.Group("fabric-db-drivers")),
 		c.Provide(sqlite.NewNamedDriver, dig.Group("fabric-db-drivers")),
 		c.Provide(mem.NewNamedDriver, dig.Group("fabric-db-drivers")),

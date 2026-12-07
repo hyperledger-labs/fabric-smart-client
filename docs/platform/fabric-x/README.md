@@ -173,8 +173,9 @@ The committer's manager is the notification-stream manager wrapped in a
 subscribing. That is what makes registering for an _already final_ transaction
 report its status instead of `Unknown`: the notification stream reports each
 transaction once, so a subscription created after that point would never be
-answered. `finality.GetListenerManager(sp, network, channel)` returns the
-unwrapped manager and does not do this.
+answered. `GetListenerManager(sp, network, channel)` of
+`platform/fabricx/services/finality` returns the unwrapped manager and does not
+do this.
 
 > [!WARNING]
 > `OnStatus` implementations MUST observe `ctx.Done()` and return
@@ -201,7 +202,7 @@ unwrapped manager and does not do this.
   connection attempt fails, and once a new stream has re-requested them; the
   attempts are spaced by the jittered backoff above. The manager is shared per
   channel, so this holds for every listener on it, including those registered
-  through `finality.GetListenerManager`. A transaction the query service reports
+  through `GetListenerManager`. A transaction the query service reports
   as committed or invalid is settled with that status, and with the query
   service's message if it gives one, without waiting for `requestTimeout`, even
   while the stream is still down. A stream that stops delivering without failing
@@ -265,10 +266,11 @@ committer goes down it moves to another without a restart:
 A call made while every committer is down fails with the error of the last
 attempt.
 
-`GetTransactionByID` returns `finality.TxNotFound` only when the committer
-answers that it has no such transaction. Any other failure, such as every
-committer being down or a timeout, is returned as a failed query; when the
-committer answered, `status.Code` recovers its gRPC code.
+`GetTransactionByID` returns an error wrapping `driver.ErrTxNotFound` of
+`platform/fabric/driver` only when the committer answers that it has no such
+transaction. Any other failure, such as every committer being down or a timeout,
+is returned as a failed query; when the committer answered, `status.Code`
+recovers its gRPC code.
 
 ## Integration tests
 

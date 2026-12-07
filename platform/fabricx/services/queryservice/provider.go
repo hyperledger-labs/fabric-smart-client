@@ -4,6 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package queryservice provides access to the query service of the Chaguar committer:
+// reads of committed state, transaction statuses, the configuration transaction and the
+// namespace policies.
 package queryservice
 
 import (
@@ -24,7 +27,7 @@ import (
 
 // GRPCClientProvider provides gRPC client connections for a given network.
 //
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/grpc_client_provider.go --fake-name GRPCClientProvider . GRPCClientProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/grpc_client_provider.go --fake-name GRPCClientProvider . GRPCClientProvider
 type GRPCClientProvider interface {
 	// QueryServiceClient returns a gRPC client connection for the specified network,
 	// avoiding the endpoint whose target is skip if another one is configured. An empty skip
@@ -43,7 +46,7 @@ type ConfigTransactionInfo struct {
 // whichever ends first. A query whose endpoint is unavailable is retried once on another
 // endpoint, if one is configured.
 //
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService . QueryService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService . QueryService
 type QueryService interface {
 	// GetState returns the committed value of key in ns, or nil if key does not exist.
 	GetState(ctx context.Context, ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error)
@@ -65,7 +68,7 @@ type QueryService interface {
 
 // ServiceConfigProvider provides gRPC configuration for a given network.
 //
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/service_config_provider.go --fake-name ServiceConfigProvider . ServiceConfigProvider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_config_provider.go --fake-name ServiceConfigProvider . ServiceConfigProvider
 type ServiceConfigProvider interface {
 	// QueryServiceConfig returns the configuration for the query service for the specified network.
 	QueryServiceConfig(network string) (*config.Config, error)

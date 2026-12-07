@@ -11,7 +11,10 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset"
+	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset/kvrwset"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
@@ -154,4 +157,29 @@ func TestLedger(t *testing.T) {
 	pt, err = ledger.GetTransactionByID(t.Context(), "tx3")
 	require.NoError(t, err)
 	require.Equal(t, int32(1), pt.ValidationCode())
+}
+
+func TestProcessedTransactionReadWriteSet(t *testing.T) {
+	t.Parallel()
+
+	kv, err := proto.Marshal(&kvrwset.KVRWSet{
+		Reads:  []*kvrwset.KVRead{{Key: "r", Version: &kvrwset.Version{BlockNum: 3, TxNum: 1}}},
+		Writes: []*kvrwset.KVWrite{{Key: "k", Value: []byte("v")}},
+	})
+	require.NoError(t, err)
+	results, err := proto.Marshal(&rwset.TxReadWriteSet{
+		DataModel: rwset.TxReadWriteSet_KV,
+		NsRwset:   []*rwset.NsReadWriteSet{{Namespace: "ns", Rwset: kv}},
+	})
+	require.NoError(t, err)
+
+	pt := &ProcessedTransaction{pt: &mockLedgerProcessedTx{results: results}}
+	rws, err := pt.ReadWriteSet()
+	require.NoError(t, err)
+	require.Equal(t, []byte("v"), rws.WriteSet.Get("ns", "k"))
+	require.Contains(t, rws.Reads["ns"], "r")
+
+	pt = &ProcessedTransaction{pt: &mockLedgerProcessedTx{results: []byte("not a read-write set")}}
+	_, err = pt.ReadWriteSet()
+	require.Error(t, err)
 }

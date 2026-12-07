@@ -94,7 +94,7 @@ func TestNewService_defaultsAndOrderers(t *testing.T) {
 	svc, err := cfg.NewService(m, "mynet", false)
 	require.NoError(t, err)
 	require.Equal(t, "mynet", svc.NetworkName())
-	require.Equal(t, cfg.GenericDriver, svc.DriverName())
+	require.Equal(t, driver.GenericDriver, svc.DriverName())
 	require.Len(t, svc.Orderers(), 1)
 	// The network block is empty in this mock, so the endpoint resolves to TLS off rather
 	// than to a translated path.

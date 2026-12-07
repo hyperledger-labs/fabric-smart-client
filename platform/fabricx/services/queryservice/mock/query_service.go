@@ -11,7 +11,7 @@ import (
 
 	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
 type QueryService struct {

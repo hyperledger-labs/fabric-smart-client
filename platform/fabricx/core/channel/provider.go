@@ -16,8 +16,9 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
 var logger = logging.MustGetLogger()
@@ -36,7 +37,7 @@ type provider struct {
 	newMembership           MembershipConstructor
 	useFilteredDelivery     bool
 	queryServiceProvider    queryservice.Provider
-	listenerManagerProvider finality.ListenerManagerProvider
+	listenerManagerProvider finalityapi.ListenerManagerProvider
 }
 
 func NewProvider(
@@ -53,7 +54,7 @@ func NewProvider(
 	newMembership MembershipConstructor,
 	useFilteredDelivery bool,
 	queryServiceProvider queryservice.Provider,
-	listenerManagerProvider finality.ListenerManagerProvider,
+	listenerManagerProvider finalityapi.ListenerManagerProvider,
 ) *provider {
 	return &provider{
 		configProvider:          configProvider,

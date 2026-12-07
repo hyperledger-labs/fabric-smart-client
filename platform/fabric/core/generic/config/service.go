@@ -34,8 +34,6 @@ const (
 	defaultConnectionTimeout          = 10 * time.Second
 
 	endpointCooldown = 30 * time.Second
-
-	GenericDriver = "generic"
 )
 
 var logger = logging.MustGetLogger()
@@ -92,11 +90,11 @@ func NewService(configService Configuration, name string, defaultConfig bool) (*
 	if len(prefix) == 0 && !defaultConfig {
 		return nil, errors.Errorf("configuration for [%s] not found", name)
 	}
-	driver := configService.GetString(fmt.Sprintf("fabric.%sdriver", prefix))
-	if len(driver) == 0 {
-		driver = GenericDriver
+	driverName := configService.GetString(fmt.Sprintf("fabric.%sdriver", prefix))
+	if len(driverName) == 0 {
+		driverName = driver.GenericDriver
 	}
-	driver = protos.CanonicalPlatform(driver)
+	driverName = protos.CanonicalPlatform(driverName)
 	if err := checkSizes(configService, prefix); err != nil {
 		return nil, err
 	}
@@ -144,7 +142,7 @@ func NewService(configService Configuration, name string, defaultConfig bool) (*
 		Configuration:      configService,
 		networkTLS:         networkTLS,
 		name:               name,
-		driver:             driver,
+		driver:             driverName,
 		prefix:             prefix,
 		configuredOrderers: len(orderers),
 		orderers:           orderers,
@@ -177,7 +175,7 @@ func (s *Service) NetworkClientTLS() grpc.SecureOptions {
 
 // DriverName returns the selected driver name, with a configured alias of a platform (see
 // protos.RegisterPlatformAlias) replaced by the platform's driver name. When not set in the
-// configuration, NewService initializes it to GenericDriver.
+// configuration, NewService initializes it to driver.GenericDriver.
 func (s *Service) DriverName() string {
 	return s.driver
 }
