@@ -232,6 +232,9 @@ func TestLoggerTestDouble(t *testing.T) {
 func TestInternalPackageKeepsLoggerName(t *testing.T) { //nolint:paralleltest // reads the shared global replacer registry
 	require.Equal(t, "fsc.platform.fabric.core.generic.vault",
 		loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault", getReplacers()))
+	// The generic vault and committer under base/ log as the Fabric packages they serve.
+	require.Equal(t, "fsc.platform.fabric.core.generic.committer",
+		loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer", getReplacers()))
 	// Other internal/ trees have no platform/ counterpart.
 	require.Equal(t, "fsc.internal.utils.cache", loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache", getReplacers()))
 }

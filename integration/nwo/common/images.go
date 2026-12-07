@@ -10,7 +10,7 @@ import (
 	"encoding/base32"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 )
 
 // UniqueName generates base-32 encoded UUIDs for container names.

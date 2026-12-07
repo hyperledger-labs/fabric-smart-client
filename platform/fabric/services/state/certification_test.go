@@ -16,8 +16,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	tmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	tmock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/transaction/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"

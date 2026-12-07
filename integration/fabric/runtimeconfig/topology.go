@@ -33,7 +33,7 @@ func Topology(opts *Opts) []api.Topology {
 	// The generated Fabric network configuration and crypto material are not baked into the FSC
 	// nodes' core.yaml: each FSC node only gets `fabric:\n  enabled: true` at boot, and the full
 	// configuration is injected into every FSC node at runtime by the "inject" view (see
-	// commands.InjectAll), demonstrating platform/fabric/core.FSNProvider.AddNetwork.
+	// commands.InjectAll), demonstrating internal/fabric/core.FSNProvider.AddNetwork.
 	fabricTopology := fabric.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2", "Org3")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")

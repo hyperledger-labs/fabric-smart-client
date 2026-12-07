@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
 	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"

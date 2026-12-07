@@ -17,7 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
@@ -115,7 +114,7 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 		case m, ok := <-ch:
 			timeout.Stop()
 			if !ok {
-				return nil, &textError{msg: fmt.Sprintf("session to party %s closed", party), err: comm.ErrSessionClosed}
+				return nil, &textError{msg: fmt.Sprintf("session to party %s closed", party), err: session.ErrClosed}
 			}
 			msg = m
 		case <-viewCtx.Context().Done():
@@ -228,7 +227,7 @@ func (c *collectEndorsementsView) SetVerifierProviders(p []fabric.VerifierProvid
 //   - session.ErrRejected and the rejection's sentinel, such as session.ErrDraining,
 //     session.ErrBusy or session.ErrUnknownView, when the party rejected the session;
 //   - a refusal from session.NewRefusal when the party's responder failed with it;
-//   - comm.ErrSessionClosed when the session closed before the party answered;
+//   - session.ErrClosed when the session closed before the party answered;
 //   - context.DeadlineExceeded when the party did not answer within the minute, and the
 //     context's error when the view's context ended first;
 //   - the send's error, such as a dial error, when tx could not be sent.

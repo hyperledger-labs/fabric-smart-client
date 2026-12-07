@@ -15,8 +15,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/web"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/web"
 )
 
 // statusStream is a view service whose StreamCommand ends with err.

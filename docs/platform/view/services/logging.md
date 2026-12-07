@@ -35,12 +35,16 @@ logger, or the default, to Warn hides it.
 
 Every line carries the name of the logger that wrote it. FSC's names are `fsc.`
 followed by the package path with dots for slashes: the package
-`platform/view/services/comm` logs as `fsc.platform.view.services.comm`. Some
-packages add a suffix, so one package can have several loggers below its name.
+`platform/view/services/endpoint` logs as
+`fsc.platform.view.services.endpoint`. Some packages add a suffix, so one
+package can have several loggers below its name.
 A package under `internal/view`, `internal/fabric` or `internal/fabricx` logs as
 if it were under `platform/`:
 `internal/fabric/core/generic/committer` logs as
-`fsc.platform.fabric.core.generic.committer`.
+`fsc.platform.fabric.core.generic.committer`. The generic vault and committer
+under `internal/fabric/core/generic/base` log under the names of the Fabric
+packages they serve: `internal/fabric/core/generic/base/committer` logs as
+`fsc.platform.fabric.core.generic.committer` too.
 
 A node also has these names:
 

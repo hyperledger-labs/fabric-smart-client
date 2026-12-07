@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -58,7 +58,7 @@ func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
 	)
 
 	// (b) for every channel of the newly added network, start the committer and delivery
-	// services, as platform/fabric/core.FSNProvider.Start does for networks configured at
+	// services, as internal/fabric/core.FSNProvider.Start does for networks configured at
 	// startup. Opening the channel adds the RWSet handler providers to its loader. The network
 	// was added after the node's lifecycle context was created, so a detached context is used
 	// for the committer/delivery goroutines.

@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/pkcs11"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 )
 
 // NewCmd returns the Cobra Command for the HSM related utilities

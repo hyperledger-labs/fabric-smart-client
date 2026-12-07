@@ -19,7 +19,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
@@ -122,7 +121,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 func classifyRefusal(err error) error {
 	switch {
 	case errors.Is(err, session.ErrBusy), errors.Is(err, session.ErrDraining),
-		errors.Is(err, comm.ErrSessionClosed), errors.Is(err, context.DeadlineExceeded),
+		errors.Is(err, session.ErrClosed), errors.Is(err, context.DeadlineExceeded),
 		errors.Is(err, context.Canceled),
 		// The endorser's wrap of a local send failure: the sale never reached the promoter.
 		strings.Contains(err.Error(), "failed sending transaction content"):

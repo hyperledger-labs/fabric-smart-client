@@ -207,7 +207,7 @@ conflict.
 
 An endorsed transaction holds this node's proposal responses, whose signatures
 differ on every signing. `ets.StoreTransaction`
-(`platform/fabric/core/generic/transaction/services.go`) therefore treats two
+(`internal/fabric/core/generic/transaction/services.go`) therefore treats two
 records as the same when they carry the same signed proposal and all their
 proposal responses carry the same payload, which holds the proposal hash and the
 results. A record can have more responses than the stored one, as when the node

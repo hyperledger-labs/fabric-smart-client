@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/chaincode/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode/mock"
 )
 
 func TestConfigService(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
@@ -76,7 +76,7 @@ func TestEventsView(t *testing.T) {
 		_, err := v.Call(mockCtx)
 		require.NoError(t, err)
 
-		ccEvent := &committer.ChaincodeEvent{EventName: "test-event"}
+		ccEvent := &driver.ChaincodeEvent{EventName: "test-event"}
 
 		require.Eventually(t, func() bool {
 			return sub.listener != nil

@@ -199,7 +199,7 @@ GO_TEST_PARAMS ?= -race -cover
 # go test starts packages in argument order. Listing the slowest first keeps one of them
 # from running alone at the end while the other slots idle. go test skips a package's
 # second match.
-SLOW_TEST_PKGS = ./scripts/release ./platform/fabric/services/db/driver/sql/sqlite ./platform/view/services/comm/host/websocket/ws ./platform/view/services/comm/host/websocket
+SLOW_TEST_PKGS = ./scripts/release ./internal/fabric/services/db/driver/sql/sqlite ./internal/view/services/comm/host/websocket/ws ./internal/view/services/comm/host/websocket
 TEST_PKGS ?= $(SLOW_TEST_PKGS) $(GO_PACKAGES)
 # The packages of TEST_PKGS with a test file that mentions Postgres. --run '(Postgres)'
 # selects tests by top-level name, and test names live in _test.go files, so this set

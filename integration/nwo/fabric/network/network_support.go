@@ -1557,7 +1557,7 @@ func (n *Network) GenerateCoreConfig(p *topology.Peer) {
 // DefaultFSCFabricExtensionTemplate, regardless of Topology.MinimalFSCFabricConfig. It is the
 // same content GenerateCoreConfig would bake into the peer's core.yaml were minimal mode
 // disabled, exposed here so it can instead be injected into an already-running FSC node at
-// runtime (see platform/fabric/core.FSNProvider.AddNetwork) when the node was started with
+// runtime (see internal/fabric/core.FSNProvider.AddNetwork) when the node was started with
 // MinimalFSCFabricConfig enabled.
 func (n *Network) RenderFSCFabricExtension(p *topology.Peer) (string, error) {
 	var refPeers []*topology.Peer

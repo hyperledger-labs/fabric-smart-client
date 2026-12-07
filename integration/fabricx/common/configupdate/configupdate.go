@@ -8,7 +8,7 @@ SPDX-License-Identifier: Apache-2.0
 // network, so that a test can observe how FSC nodes react to a configuration that changes
 // while they are up. The Fabric-x suites that change the channel configuration share it.
 //
-// The FSC-side path under test is platform/fabricx/core/channel/config: a
+// The FSC-side path under test is internal/fabricx/core/channel/config: a
 // ChannelConfigMonitor polls the committer's query service for the latest configuration
 // transaction and, on seeing a new one, hands the envelope to membership.Service.Update
 // and reconfigures the ordering service from the new Orderer group.

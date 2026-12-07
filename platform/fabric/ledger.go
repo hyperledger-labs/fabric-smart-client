@@ -9,7 +9,7 @@ package fabric
 import (
 	"context"
 
-	gvault "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/vault"
+	gvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 

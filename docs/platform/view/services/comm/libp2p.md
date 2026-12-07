@@ -157,7 +157,7 @@ fsc:
 | Host Implementation | `platform/view/services/comm/host/libp2p/host.go`     |
 | Stream Wrapper      | `platform/view/services/comm/host/libp2p/stream.go`   |
 | Configuration       | `platform/view/services/comm/host/libp2p/provider.go` |
-| Protobuf Reader     | `platform/view/services/comm/io/reader.go`            |
+| Protobuf Reader     | `internal/view/services/comm/io/reader.go`            |
 | Metrics             | `platform/view/services/comm/host/libp2p/metrics.go`  |
 
 ## Code walkthrough

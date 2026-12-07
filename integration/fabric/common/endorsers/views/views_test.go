@@ -18,7 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -74,7 +73,7 @@ func TestReason(t *testing.T) {
 		// A node's rejection, as the collect view returns it: the text is the reply.
 		reply("draining: node is draining"):                         Draining,
 		reply("busy: too many concurrent responders for this peer"): Busy,
-		errors.Wrap(comm.ErrSessionClosed, "collecting"):            SessionClosed,
+		errors.Wrap(session.ErrClosed, "collecting"):                SessionClosed,
 		errors.Wrap(context.DeadlineExceeded, "collecting"):         Deadline,
 		dial(os.ErrDeadlineExceeded):                                Deadline,
 		dial(syscall.ECONNREFUSED):                                  Refused,

@@ -11,20 +11,21 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/delivery"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/delivery"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/channel"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/membership"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/transaction/rwset"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/fns"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/channel"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/membership"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/rwset"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
@@ -34,7 +35,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
-func NewDriver(in struct {
+func newDriver(in struct {
 	dig.In
 	ConfigProvider  config.Provider
 	MetricsProvider metrics.Provider
@@ -50,7 +51,7 @@ func NewDriver(in struct {
 ) core.NamedDriver {
 	d := core.NamedDriver{
 		Name: fabricx.DriverName,
-		Driver: fabricx.NewProvider(
+		Driver: fns.NewProvider(
 			in.ConfigProvider,
 			in.MetricsProvider,
 			in.ConnState,
@@ -68,7 +69,7 @@ func NewDriver(in struct {
 
 type ChannelProvider generic.ChannelProvider
 
-func NewChannelProvider(in struct {
+func newChannelProvider(in struct {
 	dig.In
 	ConfigProvider          config.Provider
 	KVS                     *kvs.KVS

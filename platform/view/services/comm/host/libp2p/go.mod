@@ -5,6 +5,7 @@ go 1.27.4
 replace github.com/hyperledger-labs/fabric-smart-client => ../../../../../../
 
 require (
+	github.com/google/uuid v1.6.0
 	github.com/hyperledger-labs/fabric-smart-client v0.0.0-00010101000000-000000000000
 	github.com/hyperledger/fabric-lib-go v1.1.6
 	github.com/libp2p/go-libp2p v0.52.0
@@ -36,7 +37,6 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/google/pprof v0.0.0-20260604005048-7023385849c0 // indirect
-	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/huin/goupnp v1.3.1 // indirect

@@ -11,12 +11,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // Event models a chaincode event
-type Event = committer.ChaincodeEvent
+type Event = driver.ChaincodeEvent
 
 // EventCallback is used to parse the received events. It takes in input the generated event and
 // return a boolean and an error. If the boolean is true, no more events are passed to this callback function.
@@ -107,7 +107,7 @@ func (r *ListenToEventsView) RegisterChaincodeEvents(viewCtx view.Context) error
 			case <-ctx.Done():
 				originErr := ctx.Err()
 				logger.Debugf("context done with err [%s]", originErr)
-				_, err = r.CallBack(&committer.ChaincodeEvent{
+				_, err = r.CallBack(&driver.ChaincodeEvent{
 					Err: errors.Wrap(originErr, "context done"),
 				})
 				if err != nil {
@@ -117,7 +117,7 @@ func (r *ListenToEventsView) RegisterChaincodeEvents(viewCtx view.Context) error
 			case <-viewCtx.Context().Done():
 				originErr := viewCtx.Context().Err()
 				logger.Debugf("view context done with err [%s]", originErr)
-				_, err = r.CallBack(&committer.ChaincodeEvent{
+				_, err = r.CallBack(&driver.ChaincodeEvent{
 					Err: errors.Wrap(originErr, "view context done"),
 				})
 				if err != nil {

@@ -15,7 +15,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/buildinfo"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/buildinfo"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 

@@ -16,15 +16,15 @@ import (
 	"go.uber.org/dig"
 	"google.golang.org/grpc"
 
+	config "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
+	identity "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
+	multiplexed "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	ledger "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
+	ledgermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger/mock"
 	pkgerrors "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	config "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/config"
-	identity "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/driver/identity"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	multiplexed "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/multiplexed"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
-	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
-	ledgermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger/mock"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -89,7 +89,7 @@ fabric:
 func TestNewDriver(t *testing.T) {
 	t.Parallel()
 
-	d := NewDriver(struct {
+	d := newDriver(struct {
 		dig.In
 		ConfigProvider  config.Provider
 		MetricsProvider metrics.Provider
@@ -180,7 +180,7 @@ func newChannelProviderHarness(t *testing.T) *channelProviderHarness {
 }
 
 func (h *channelProviderHarness) buildChannelProvider() ChannelProvider {
-	return NewChannelProvider(struct {
+	return newChannelProvider(struct {
 		dig.In
 		ConfigProvider          config.Provider
 		KVS                     *kvs.KVS

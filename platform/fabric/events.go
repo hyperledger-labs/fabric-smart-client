@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
 
@@ -31,12 +31,12 @@ const (
 // This implementation prioritizes system responsiveness over guaranteed delivery;
 // consumers should tolerate occasional event loss.
 type EventListener struct {
-	eventCh       chan *committer.ChaincodeEvent // this is our main event channel
+	eventCh       chan *driver.ChaincodeEvent // this is our main event channel
 	subscriber    events.Subscriber
 	chaincodeName string
 
 	subscribeOnce sync.Once
-	middleCh      chan *committer.ChaincodeEvent
+	middleCh      chan *driver.ChaincodeEvent
 	closing       chan struct{}
 	closed        chan struct{}
 
@@ -48,8 +48,8 @@ func newEventListener(subscriber events.Subscriber, chaincodeName string) *Event
 	return &EventListener{
 		chaincodeName: chaincodeName,
 		subscriber:    subscriber,
-		eventCh:       make(chan *committer.ChaincodeEvent, defaultBufferLen),
-		middleCh:      make(chan *committer.ChaincodeEvent),
+		eventCh:       make(chan *driver.ChaincodeEvent, defaultBufferLen),
+		middleCh:      make(chan *driver.ChaincodeEvent),
 		closing:       make(chan struct{}),
 		closed:        make(chan struct{}),
 		recvTimeout:   defaultRecvTimeout,
@@ -57,13 +57,13 @@ func newEventListener(subscriber events.Subscriber, chaincodeName string) *Event
 }
 
 // ChaincodeEvents returns a channel from which chaincode events emitted by transaction functions in the specified chaincode can be read.
-func (e *EventListener) ChaincodeEvents() <-chan *committer.ChaincodeEvent {
+func (e *EventListener) ChaincodeEvents() <-chan *driver.ChaincodeEvent {
 	e.subscribeOnce.Do(func() {
 		// when a consumer first time calls ChaincodeEvents, we set up the event subscription for the chaincode name
 		// and start this goroutine for graceful closing
 		go func() {
 			// our shutdown helper function
-			exit := func(v *committer.ChaincodeEvent, needSend bool) {
+			exit := func(v *driver.ChaincodeEvent, needSend bool) {
 				close(e.closed)
 				e.subscriber.Unsubscribe(e.chaincodeName, e)
 				if needSend {
@@ -114,7 +114,7 @@ func (e *EventListener) OnReceive(event events.Event) {
 		return
 	}
 
-	chaincodeEvent, ok := event.Message().(*committer.ChaincodeEvent)
+	chaincodeEvent, ok := event.Message().(*driver.ChaincodeEvent)
 	if !ok {
 		return
 	}

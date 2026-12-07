@@ -92,7 +92,6 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
@@ -130,12 +129,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 
 // Optional: Init registers services, new or from a module below, so that views can get them.
 func (*Module) Init(c *dig.Container) error {
-	return errors.Join(
-		viewsdk.Register[Service](c),
-		// A service of the Fabric module that it does not register: only views that
-		// add networks at runtime need it, to call AddNetwork.
-		viewsdk.Register[*core.FSNProvider](c),
-	)
+	return viewsdk.Register[Service](c)
 }
 
 // Optional: Start runs before the Start of the modules below, so before the view

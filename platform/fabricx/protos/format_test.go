@@ -22,11 +22,11 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/transaction"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	fprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 )
 

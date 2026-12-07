@@ -441,8 +441,8 @@ func TestCheck(t *testing.T) {
 // does not report it, so its steps would be missing from the release data.
 // stepsDirs hold the golden steps files, <dialect>-<store>.steps, of every FSC store.
 var stepsDirs = []string{
-	"platform/view/services/storage/driver/sql/testdata/steps",
-	"platform/fabric/services/db/driver/sql/testdata/steps",
+	"internal/view/services/storage/driver/sql/testdata/steps",
+	"internal/fabric/services/db/driver/sql/testdata/steps",
 }
 
 func TestRefnodeReportsEveryGoldenStore(t *testing.T) {

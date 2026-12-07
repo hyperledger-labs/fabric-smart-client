@@ -20,8 +20,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/ca"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/csp"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/msp"
-	fabricx509 "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/x509"
-	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp"
+	fabricx509 "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
+	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
 )
 
 const (

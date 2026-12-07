@@ -40,7 +40,7 @@ REPO_URL=${RELEASE_REPO_URL:-github\.com[:/]${REPO}(\.git)?$}
 MAIN_URL=${RELEASE_MAIN_URL:-https://github.com/${MAIN_REPO}.git}
 RELEASES=docs/upgrade/releases
 MERGIFY=.mergify.yml
-FIXTURES=platform/fabric/services/db/driver/sql/testdata
+FIXTURES=internal/fabric/services/db/driver/sql/testdata
 SEMVER='^v[0-9]+\.[0-9]+\.[0-9]+$'
 
 die() { echo "release: $*" >&2; exit 1; }
@@ -223,7 +223,7 @@ prepare() {
         say "storage fixtures"
         make pull-images-database >/dev/null
         "$FIXTURES/generate.sh" --local "$version"
-        go test -count=1 -run Fixtures ./platform/fabric/services/db/driver/sql/
+        go test -count=1 -run Fixtures ./internal/fabric/services/db/driver/sql/
         git add "$FIXTURES/$version"
     fi
     echo

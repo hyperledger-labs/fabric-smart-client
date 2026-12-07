@@ -18,10 +18,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/buildinfo"
-	fabricsql "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/db/driver/sql"
+	fabricsql "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/buildinfo"
+	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
-	viewsql "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
 
@@ -87,8 +87,8 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 
 	want := map[string]string{}
 	for _, dir := range []string{
-		"../../platform/view/services/storage/driver/sql/testdata/steps",
-		"../../platform/fabric/services/db/driver/sql/testdata/steps",
+		"../../internal/view/services/storage/driver/sql/testdata/steps",
+		"../../internal/fabric/services/db/driver/sql/testdata/steps",
 	} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.steps"))
 		require.NoError(t, err)

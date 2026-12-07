@@ -10,6 +10,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/libp2p/go-libp2p"
 	"github.com/libp2p/go-libp2p/core/crypto"
 	libp2phost "github.com/libp2p/go-libp2p/core/host"
@@ -24,7 +25,6 @@ import (
 	"github.com/multiformats/go-multiaddr"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	fscutils "github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 )
@@ -114,14 +114,14 @@ func (h *host) PeerID() commhost.PeerID {
 func (h *host) Start(newStreamCallback func(stream commhost.P2PStream)) error {
 	handler := func(s network.Stream) {
 		logger.Debugf("libp2p: received new incoming stream from peer [%s] on [%s]", s.Conn().RemotePeer().String(), s.Protocol())
-		uuid := fscutils.GenerateUUID()
+		id := uuid.NewString()
 		st := &stream{
 			Stream: s,
 			info: commhost.StreamInfo{
 				RemotePeerID:      s.Conn().RemotePeer().String(),
 				RemotePeerAddress: s.Conn().RemoteMultiaddr().String(),
-				ContextID:         uuid,
-				SessionID:         uuid,
+				ContextID:         id,
+				SessionID:         id,
 			},
 		}
 		if err := h.openPreamble(context.Background(), st); err != nil {

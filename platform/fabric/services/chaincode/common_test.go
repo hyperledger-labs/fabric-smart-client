@@ -9,8 +9,8 @@ package chaincode_test
 import (
 	"testing"
 
+	ledgermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ledger/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	ledgermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/ledger/mock"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
