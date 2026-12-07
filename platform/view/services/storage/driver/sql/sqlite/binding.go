@@ -28,7 +28,7 @@ func NewBindingStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*Bind
 func buildBindingStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *BindingStore {
 	errorWrapper := &ErrorMapper{}
 	return &BindingStore{
-		BindingStore: sqlcommon.NewBindingStore(readDB, writeDB, table, errorWrapper, timeout),
+		BindingStore: sqlcommon.NewBindingStore(readDB, writeDB, table, errorWrapper, timeout, sqlcommon.QuestionPlaceholder),
 		table:        table,
 		writeDB:      writeDB,
 		errorWrapper: errorWrapper,

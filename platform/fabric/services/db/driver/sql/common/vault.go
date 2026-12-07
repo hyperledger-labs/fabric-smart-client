@@ -45,12 +45,12 @@ type VaultTables struct {
 // contain U+0000, so the column type must accept it.
 type KeyEncoder func(driver.PKey) any
 
-// NewVaultStore creates a VaultStore. All read and write queries use $N
-// placeholders, which both SQLite and Postgres accept. encodeKey converts each
-// state key before it is bound to a query; stored keys are scanned back into
-// strings unchanged. timeout bounds each statement; a backend's Store applies it
-// to its whole write transaction.
-func NewVaultStore(writeDB common.WriteDB, readDB *sql.DB, tables VaultTables, errorWrapper dbdriver.SQLErrorWrapper, encodeKey KeyEncoder, il common.IsolationLevelMapper, timeout common.QueryTimeout) *VaultStore {
+// NewVaultStore creates a VaultStore. Its read and write queries write their
+// parameters in style placeholder, which the database must bind. encodeKey
+// converts each state key before it is bound to a query; stored keys are scanned
+// back into strings unchanged. timeout bounds each statement; a backend's Store
+// applies it to its whole write transaction.
+func NewVaultStore(writeDB common.WriteDB, readDB *sql.DB, tables VaultTables, errorWrapper dbdriver.SQLErrorWrapper, encodeKey KeyEncoder, il common.IsolationLevelMapper, timeout common.QueryTimeout, placeholder common.Placeholder) *VaultStore {
 	return &VaultStore{
 		vaultReader: &vaultReader{
 			readDB:       readDB,
@@ -58,6 +58,7 @@ func NewVaultStore(writeDB common.WriteDB, readDB *sql.DB, tables VaultTables, e
 			tables:       tables,
 			errorWrapper: errorWrapper,
 			timeout:      timeout,
+			placeholder:  placeholder,
 		},
 		tables:       tables,
 		errorWrapper: errorWrapper,
@@ -88,7 +89,7 @@ func (db *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID
 	logger.DebugfContext(ctx, "acquire tx id lock for [%s]", txID)
 
 	// Ignore conflicts in case replicas create the same entry when receiving the envelope
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.tables.StatusTable + " (tx_id,code) VALUES ").
 		WriteTuples([]sqlbuild.Tuple{{txID, driver.Busy}}).
 		WriteString(" ON CONFLICT DO NOTHING").
@@ -124,6 +125,7 @@ func (db *VaultStore) buildTxLockVaultReader(ctx context.Context, isolationLevel
 		tables:       db.tables,
 		errorWrapper: db.errorWrapper,
 		timeout:      db.Timeout,
+		placeholder:  db.placeholder,
 	}, tx.Commit, nil
 }
 
@@ -145,6 +147,7 @@ func (db *VaultStore) buildGlobalLockVaultReader() (*vaultReader, releaseFunc, e
 		tables:       db.tables,
 		errorWrapper: db.errorWrapper,
 		timeout:      db.Timeout,
+		placeholder:  db.placeholder,
 	}, release, nil
 }
 
@@ -162,7 +165,7 @@ func (db *VaultStore) SetStatuses(ctx context.Context, code driver.TxStatusCode,
 		rows[i] = sqlbuild.Tuple{txID, code, message}
 	}
 
-	b := sqlbuild.New().
+	b := newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.tables.StatusTable + " (tx_id,code,message) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code, message = EXCLUDED.message")
@@ -200,7 +203,7 @@ func (db *VaultStore) SetStatusesBusy(txIDs []driver.TxID) (string, []any, error
 		rows[i] = sqlbuild.Tuple{txID, driver.Busy}
 	}
 
-	b := sqlbuild.New().
+	b := newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.tables.StatusTable + " (tx_id,code) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code")
@@ -258,7 +261,7 @@ func (db *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes driver
 // upsertStatesQuery builds the upsert statement for rows, which must not repeat
 // an (ns, pkey).
 func (db *VaultStore) upsertStatesQuery(rows []sqlbuild.Tuple) (string, []any) {
-	return sqlbuild.New().
+	return newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.tables.StateTable + " (ns,pkey,val,kversion,metadata) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata").
@@ -317,7 +320,7 @@ func (db *VaultStore) validTxIDs(ctx context.Context, tx *sql.Tx, txIDs []driver
 		return valid, nil
 	}
 
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT tx_id FROM " + db.tables.StatusTable).
 		WriteWhere(sqlbuild.And(sqlbuild.In("tx_id", txIDs...), sqlbuild.Eq("code", driver.Valid))).
 		Build()
@@ -344,7 +347,7 @@ func (db *VaultStore) validTxIDs(ctx context.Context, tx *sql.Tx, txIDs []driver
 // local discard does not keep the discard reason. It returns the SQL query string
 // and the corresponding argument slice ready for execution.
 func (db *VaultStore) SetStatusesValid(txIDs []driver.TxID) (string, []any, error) {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("UPDATE " + db.tables.StatusTable + " SET message = '', code = ").
 		WriteParam(driver.Valid).
 		WriteWhere(sqlbuild.In("tx_id", txIDs...)).
@@ -515,6 +518,7 @@ type vaultReader struct {
 	tables       VaultTables
 	errorWrapper dbdriver.SQLErrorWrapper
 	timeout      common.QueryTimeout
+	placeholder  common.Placeholder
 }
 
 // queryRows runs query on readDB and returns an iterator over its rows decoded by
@@ -550,7 +554,7 @@ func (db *vaultReader) GetStates(ctx context.Context, namespace driver.Namespace
 }
 
 func (db *vaultReader) GetStateRange(ctx context.Context, namespace driver.Namespace, startKey, endKey driver.PKey) (driver.TxStateIterator, error) {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT pkey, kversion, val FROM " + db.tables.StateTable).
 		WriteWhere(sqlbuild.And(sqlbuild.Eq("ns", namespace), betweenKeys("pkey", startKey, endKey, db.encodeKey))).
 		WriteString(" ORDER BY pkey ASC").
@@ -582,7 +586,7 @@ func betweenKeys(col string, start, end driver.PKey, encode KeyEncoder) sqlbuild
 // queryState runs a SELECT on the state table filtered by where and returns
 // an iterator over the matching rows.
 func (db *vaultReader) queryState(ctx context.Context, where sqlbuild.Condition) (driver.TxStateIterator, error) {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT pkey, kversion, val FROM " + db.tables.StateTable).
 		WriteWhere(where).
 		Build()
@@ -592,7 +596,7 @@ func (db *vaultReader) queryState(ctx context.Context, where sqlbuild.Condition)
 }
 
 func (db *vaultReader) GetStateMetadata(ctx context.Context, namespace driver.Namespace, key driver.PKey) (driver.Metadata, driver.RawVersion, error) {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT metadata, kversion FROM " + db.tables.StateTable).
 		WriteWhere(sqlbuild.And(sqlbuild.Eq("ns", namespace), sqlbuild.Eq("pkey", db.encodeKey(key)))).
 		Build()
@@ -662,7 +666,7 @@ func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p vdriver.Paginatio
 // where condition, applies pagination, and returns an iterator over the results.
 func (db *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition, p vdriver.Pagination) (driver.TxStatusIterator, error) {
 	pag := pagination.Paging(p)
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT tx_id, code, message FROM "+db.tables.StatusTable).
 		WriteWhere(where, pag.Where).
 		WritePaging(pag).
@@ -839,4 +843,12 @@ func readMetadataPage(ctx context.Context, q migrate.Execer, query string, args 
 		page = append(page, r)
 	}
 	return page, rows.Err()
+}
+
+// newBuilder returns an empty statement builder that writes placeholders in style p.
+func newBuilder(p common.Placeholder) *sqlbuild.Builder {
+	if p == common.QuestionPlaceholder {
+		return sqlbuild.NewWith(sqlbuild.Question)
+	}
+	return sqlbuild.New()
 }

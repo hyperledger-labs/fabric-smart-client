@@ -46,15 +46,15 @@ func TestVaultStoreManyWrites(t *testing.T) {
 	common.TestVaultStoreManyWrites(t, openSQLiteVault(t, "file:"+filepath.Join(t.TempDir(), "vault.db"), false))
 }
 
-func openSQLiteVault(t *testing.T, dataSource string, skipCreate bool) *VaultStore {
-	t.Helper()
+func openSQLiteVault(tb testing.TB, dataSource string, skipCreate bool) *VaultStore {
+	tb.Helper()
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{
 		DataSource:      dataSource,
 		SkipCreateTable: skipCreate,
 	}))
 	store, err := NewPersistenceWithOpts(cp, sqlite.NewDbProvider(), "", NewVaultStore)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = store.Close() })
+	require.NoError(tb, err)
+	tb.Cleanup(func() { _ = store.Close() })
 	return store
 }
 

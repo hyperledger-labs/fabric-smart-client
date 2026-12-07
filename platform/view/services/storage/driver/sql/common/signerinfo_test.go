@@ -171,7 +171,7 @@ func TestPutSigner_UniqueViolation(t *testing.T) {
 
 func mockSignerInfoStore(db *sql.DB, isdummyUniqueErrorWrapper bool) *common.SignerInfoStore {
 	if isdummyUniqueErrorWrapper {
-		return common.NewSignerInfoStore(db, db, "signer_info", &dummyUniqueErrorWrapper{}, 0)
+		return common.NewSignerInfoStore(db, db, "signer_info", &dummyUniqueErrorWrapper{}, 0, common.DollarPlaceholder)
 	}
-	return common.NewSignerInfoStore(db, db, "signer_info", passthroughErrorWrapper(), 0)
+	return common.NewSignerInfoStore(db, db, "signer_info", passthroughErrorWrapper(), 0, common.DollarPlaceholder)
 }

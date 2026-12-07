@@ -22,15 +22,17 @@ import (
 const BindingStoreMaxEphemerals = 1000
 
 // NewBindingStore returns an identity binding store over table, reading through
-// readDB and writing through writeDB. Its queries use $N placeholders, which
-// both SQLite and Postgres accept. timeout bounds each statement.
-func NewBindingStore(readDB *sql.DB, writeDB WriteDB, table string, errorWrapper driver.SQLErrorWrapper, timeout QueryTimeout) *BindingStore {
+// readDB and writing through writeDB. Its queries write their parameters in
+// style placeholder, which the database must bind. timeout bounds each
+// statement.
+func NewBindingStore(readDB *sql.DB, writeDB WriteDB, table string, errorWrapper driver.SQLErrorWrapper, timeout QueryTimeout, placeholder Placeholder) *BindingStore {
 	return &BindingStore{
 		table:        table,
 		errorWrapper: errorWrapper,
 		readDB:       readDB,
 		writeDB:      writeDB,
 		timeout:      timeout,
+		placeholder:  placeholder,
 	}
 }
 
@@ -40,10 +42,11 @@ type BindingStore struct {
 	readDB       *sql.DB
 	writeDB      WriteDB
 	timeout      QueryTimeout
+	placeholder  Placeholder
 }
 
 func (db *BindingStore) GetLongTerm(ctx context.Context, ephemeral view.Identity) (view.Identity, error) {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT long_term_id FROM " + db.table).
 		WriteWhere(sqlbuild.Eq("ephemeral_hash", ephemeral.UniqueID())).
 		Build()
@@ -60,7 +63,7 @@ func (db *BindingStore) GetLongTerm(ctx context.Context, ephemeral view.Identity
 }
 
 func (db *BindingStore) HaveSameBinding(ctx context.Context, this, that view.Identity) (bool, error) {
-	query, params := sqlbuild.New().
+	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT long_term_id FROM " + db.table).
 		WriteWhere(sqlbuild.In("ephemeral_hash", this.UniqueID(), that.UniqueID())).
 		Build()
@@ -152,7 +155,7 @@ func (db *BindingStore) PutBindings(ctx context.Context, longTerm view.Identity,
 		rows = append(rows, sqlbuild.Tuple{eph.UniqueID(), longTerm})
 	}
 
-	query, args := sqlbuild.New().
+	query, args := newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.table + " (ephemeral_hash, long_term_id) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT DO NOTHING;").
@@ -205,7 +208,7 @@ func (db *BindingStore) ReplaceBinding(ctx context.Context, longTerm, ephemeral 
 		{sqlbuild.Tuple{longTerm.UniqueID(), longTerm}, " ON CONFLICT DO NOTHING;"},
 		{sqlbuild.Tuple{ephemeral.UniqueID(), longTerm}, " ON CONFLICT (ephemeral_hash) DO UPDATE SET long_term_id = EXCLUDED.long_term_id;"},
 	} {
-		query, args := sqlbuild.New().
+		query, args := newBuilder(db.placeholder).
 			WriteString("INSERT INTO " + db.table + " (ephemeral_hash, long_term_id) VALUES ").
 			WriteTuples([]sqlbuild.Tuple{stmt.row}).
 			WriteString(stmt.conflict).

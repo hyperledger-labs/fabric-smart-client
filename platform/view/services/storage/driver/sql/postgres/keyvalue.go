@@ -49,7 +49,7 @@ func buildKeyValueStore(readDB, writeDB *sql.DB, table string, timeout sqlcommon
 	errorWrapper := &ErrorMapper{}
 
 	return &KeyValueStore{
-		KeyValueStore: sqlcommon.NewKeyValueStore(writeDB, readDB, table, errorWrapper, timeout),
+		KeyValueStore: sqlcommon.NewKeyValueStore(writeDB, readDB, table, errorWrapper, timeout, sqlcommon.DollarPlaceholder),
 		writeDB:       writeDB,
 		table:         table,
 	}

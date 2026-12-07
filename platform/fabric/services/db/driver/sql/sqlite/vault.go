@@ -38,7 +38,7 @@ func NewVaultStore(dbs *drivercommon.RWDB, tables common.TableNames) (*VaultStor
 
 func buildVaultStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, tables common.VaultTables, timeout sqlcommon.QueryTimeout) *VaultStore {
 	return &VaultStore{
-		VaultStore: common.NewVaultStore(writeDB, readDB, tables, &sqlite.ErrorMapper{}, encodeKey, sqlite.IsolationLevels, timeout),
+		VaultStore: common.NewVaultStore(writeDB, readDB, tables, &sqlite.ErrorMapper{}, encodeKey, sqlite.IsolationLevels, timeout, sqlcommon.QuestionPlaceholder),
 		tables:     tables,
 		readDB:     readDB,
 		writeDB:    writeDB,
