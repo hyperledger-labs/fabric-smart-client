@@ -67,8 +67,14 @@ func TestHostProviderUnknownTypeFailsInstall(t *testing.T) {
 	require.ErrorContains(t, err, "websocket")
 }
 
+// Two entries of one type fail Install, also when fsc.p2p.type names another type.
 func TestHostProviderDuplicateTypeFailsInstall(t *testing.T) {
 	t.Parallel()
-	_, err := installWithHost(t, "fakenet", fakeEntry("fakenet", &stubHostProvider{}), fakeEntry("FAKENET", &stubHostProvider{}))
-	require.ErrorContains(t, err, "two host providers for fsc.p2p.type [fakenet]")
+	for _, p2pType := range []string{"fakenet", "websocket"} {
+		t.Run(p2pType, func(t *testing.T) {
+			t.Parallel()
+			_, err := installWithHost(t, p2pType, fakeEntry("fakenet", &stubHostProvider{}), fakeEntry("FAKENET", &stubHostProvider{}))
+			require.ErrorContains(t, err, "two host providers for fsc.p2p.type [fakenet]")
+		})
+	}
 }

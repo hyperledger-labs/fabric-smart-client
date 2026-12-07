@@ -38,8 +38,8 @@ type HostProvider struct {
 
 // HostProviderEntry provides a HostProvider into the group HostProvidersGroup. A module
 // provides one in Install to add a host type; the view module provides the entry of the
-// websocket host. Two entries of the same type fail the SDK's Install, and so does an
-// fsc.p2p.type no entry has.
+// websocket host. Two entries of the same type fail the SDK's Install, whatever
+// fsc.p2p.type names, and so does an fsc.p2p.type no entry has.
 type HostProviderEntry struct {
 	dig.Out
 	Provider HostProvider `group:"fsc-host-providers"`
@@ -66,16 +66,17 @@ func selectHostProvider(in hostProviders) (HostProvider, error) {
 	want := strings.ToLower(in.Config.GetString("fsc.p2p.type"))
 	var found *HostProvider
 	var types []string
+	seen := make(map[string]bool, len(in.Providers))
 	for i, p := range in.Providers {
 		t := strings.ToLower(p.Type)
+		if seen[t] {
+			return HostProvider{}, errors.Errorf("two host providers for fsc.p2p.type [%s]", t)
+		}
+		seen[t] = true
 		types = append(types, t)
-		if t != want {
-			continue
+		if t == want {
+			found = &in.Providers[i]
 		}
-		if found != nil {
-			return HostProvider{}, errors.Errorf("two host providers for fsc.p2p.type [%s]", want)
-		}
-		found = &in.Providers[i]
 	}
 	if found == nil {
 		return HostProvider{}, errors.Errorf("unknown fsc.p2p.type [%s], expected one of %v", want, types)
