@@ -253,7 +253,7 @@ func ConfigFromDataSource(s string) (*ContainerConfig, error) {
 // A test that only needs empty tables uses [NewTestDB] instead, which gives it a database of
 // its own on a container its package shares. StartPostgres is for a test that needs a server
 // of its own: one bound to files or certificates, started late or on a chosen port, stopped,
-// restarted or reconfigured, and for the fixtures and the benchmarks.
+// restarted or reconfigured, and for the fixtures.
 func StartPostgres(ctx context.Context, c *ContainerConfig, logger Logger) (func(), string, error) {
 	if c == nil {
 		return nil, "", errors.New("container config is nil")

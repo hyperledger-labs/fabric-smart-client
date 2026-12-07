@@ -189,9 +189,8 @@ server is shared, so:
 A test that needs a server of its own calls `postgres.StartPostgres`: one that
 binds certificates or scripts into the container (`TestPostgresWithTLS`), starts
 the server late or on a chosen port (`TestOpen_WaitsForDatabasePostgres`),
-stops, restarts or reconfigures it, and the fixtures tests and the benchmarks.
-A test binary that is killed leaves its container behind; remove it with
-`docker rm -f`.
+stops, restarts or reconfigures it, and the fixtures tests. A test binary that
+is killed or panics leaves its container behind; remove it with `docker rm -f`.
 
 ## Fuzzing
 

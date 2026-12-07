@@ -27,20 +27,6 @@ func setupDB(tb testing.TB) string {
 	return NewTestDB(tb)
 }
 
-// setupServer starts a Postgres container of its own, for the benchmarks, and removes it
-// when tb finishes.
-func setupServer(tb testing.TB) string {
-	tb.Helper()
-
-	terminate, pgConnStr, err := StartPostgres(tb.Context(), ConfigFromEnv(), nil)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	tb.Cleanup(terminate)
-
-	return pgConnStr
-}
-
 func TestPostgres(t *testing.T) {
 	t.Parallel()
 	pgConnStr := setupDB(t)

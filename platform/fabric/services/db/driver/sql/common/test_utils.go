@@ -487,7 +487,7 @@ func requireSameMetadata(t *testing.T, want, got map[string][]byte, msg string) 
 func storeGobMetadata(t *testing.T, c VaultContract, ns cdriver.Namespace, kv map[cdriver.PKey]map[string][]byte) {
 	t.Helper()
 	ctx := t.Context()
-	// Batches of 100 keys keep every statement at 500 parameters or fewer.
+	// Store calls of 100 keys each run fewer, smaller statements than one call of 2500.
 	for chunk := range slices.Chunk(slices.Sorted(maps.Keys(kv)), 100) {
 		writes, metaWrites := cdriver.Writes{ns: {}}, cdriver.MetaWrites{ns: {}}
 		for _, k := range chunk {
