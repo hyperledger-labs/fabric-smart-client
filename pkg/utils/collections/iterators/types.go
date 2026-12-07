@@ -35,15 +35,11 @@ type Reducer[V any, S any] interface {
 	Reduce(S, V) (S, error)
 }
 
-// ReduceFunc merges one element into the accumulated result, for use with
-// ReduceValue.
-type ReduceFunc[V any, S any] func(S, V) (S, error)
-
 // Predicate reports whether an element satisfies some condition, for use with
-// Filter and DuplicatesBy.
+// [Filter].
 type Predicate[V any] func(V) bool
 
-// Transformer derives a B from an A, for use with Map and Flatten. It may
-// fail, since the derivation often involves parsing or another fallible
+// Transformer derives a B from an A, for use with [Map] and [FlattenValues].
+// It may fail, since the derivation often involves parsing or another fallible
 // operation.
 type Transformer[A any, B any] func(A) (B, error)

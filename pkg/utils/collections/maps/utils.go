@@ -4,22 +4,15 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package maps provides generic helpers for copying and inverting maps,
-// extracting keys and values, and selecting entries by key or searching by value.
+// Package maps provides generic helpers for inverting maps, extracting keys
+// and values, selecting entries by key, and building a map with one value for
+// many keys.
 package maps
 
 import (
 	"maps"
 	"slices"
 )
-
-// Copy copies the elements of the second map to the first
-func Copy[K comparable, V any](to, from map[K]V) {
-	if from == nil {
-		return
-	}
-	maps.Copy(to, from)
-}
 
 // Inverse creates a map by inversing the keys with the values to enable searching a key by the value
 func Inverse[K, V comparable](in map[K]V) map[V]K {
@@ -40,16 +33,6 @@ func Values[K comparable, V any](m map[K]V) []V {
 // even for an empty or nil map.
 func Keys[K comparable, V any](m map[K]V) []K {
 	return slices.AppendSeq(make([]K, 0, len(m)), maps.Keys(m))
-}
-
-// ContainsValue scans the comparable values of a map for the input value
-func ContainsValue[K, V comparable](haystack map[K]V, needle V) bool {
-	for _, v := range haystack {
-		if v == needle {
-			return true
-		}
-	}
-	return false
 }
 
 // SubMap returns a new map that contains only the key-values of the input map that correspond to the input keys

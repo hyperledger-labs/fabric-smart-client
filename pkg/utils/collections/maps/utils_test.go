@@ -12,37 +12,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCopyOverwritesExistingKeys(t *testing.T) {
-	t.Parallel()
-
-	target := map[string]int{"existing": 1}
-	Copy(target, map[string]int{"existing": 2, "new": 3})
-	require.Equal(t, map[string]int{"existing": 2, "new": 3}, target)
-}
-
-func TestCopyIgnoresNilSource(t *testing.T) {
-	t.Parallel()
-
-	target := map[string]int{"existing": 1}
-	Copy(target, nil)
-	require.Equal(t, map[string]int{"existing": 1}, target)
-}
-
 func TestInverse(t *testing.T) {
 	t.Parallel()
 
 	input := map[string]int{"alice": 1, "bob": 2}
 
 	require.Equal(t, map[int]string{1: "alice", 2: "bob"}, Inverse(input))
-}
-
-func TestContainsValue(t *testing.T) {
-	t.Parallel()
-
-	input := map[string]int{"alice": 1, "bob": 2}
-
-	require.True(t, ContainsValue(input, 2))
-	require.False(t, ContainsValue(input, 3))
 }
 
 func TestKeys(t *testing.T) {

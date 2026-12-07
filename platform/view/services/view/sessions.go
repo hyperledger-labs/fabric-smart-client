@@ -7,14 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 package view
 
 import (
-	"io"
 	"maps"
 	"slices"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -52,11 +49,17 @@ func (s *Sessions) Get(viewID string, party view.Identity) view.Session {
 	return session
 }
 
-// GetFirstOpen returns the first open session for the given view ID and list of parties.
-func (s *Sessions) GetFirstOpen(viewID string, parties iterators.Iterator[view.Identity]) (view.Session, view.Identity) {
-	defer parties.Close()
+// GetFirstOpen calls the party resolvers in order and returns the session
+// registered for viewID with the first resolved party that has one, and that
+// party. A resolver runs only if no earlier party had a session, and one that
+// fails is skipped. If that session is closed, it is removed and
+// GetFirstOpen returns a nil session with that party. If no party has a
+// session, it returns a nil session with the last party resolved, or nil if
+// none resolved.
+func (s *Sessions) GetFirstOpen(viewID string, parties ...func() (view.Identity, error)) (view.Session, view.Identity) {
 	var targetID view.Identity
-	for party, err := parties.Next(); !errors.Is(err, io.EOF); party, err = parties.Next() {
+	for _, resolve := range parties {
+		party, err := resolve()
 		if err != nil {
 			continue
 		}

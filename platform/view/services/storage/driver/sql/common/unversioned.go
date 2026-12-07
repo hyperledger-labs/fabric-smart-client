@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	stdmaps "maps"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -207,10 +208,10 @@ func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, 
 
 	errs := make(map[cdriver.PKey]error)
 	if len(deleted) > 0 {
-		maps.Copy(errs, db.DeleteStatesWithTx(ctx, tx, ns, deleted...))
+		stdmaps.Copy(errs, db.DeleteStatesWithTx(ctx, tx, ns, deleted...))
 	}
 	if len(upserted) > 0 {
-		maps.Copy(errs, db.upsertStatesWithTx(ctx, tx, ns, upserted))
+		stdmaps.Copy(errs, db.upsertStatesWithTx(ctx, tx, ns, upserted))
 	}
 	return errs
 }

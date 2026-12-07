@@ -22,8 +22,9 @@ type Pagination interface {
 	Serialize() ([]byte, error)
 }
 
-// PageIterator is an iterator with support for pagination
-type PageIterator[R comparable] struct {
+// PageIterator holds the items of one page and the [Pagination] that
+// describes it, from which the previous and next pages are reached.
+type PageIterator[R any] struct {
 	Items      iterators.Iterator[R]
 	Pagination Pagination
 }

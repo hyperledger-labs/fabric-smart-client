@@ -9,6 +9,7 @@ package cache_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,7 +20,6 @@ import (
 	"go.uber.org/goleak"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 )
 
 const (

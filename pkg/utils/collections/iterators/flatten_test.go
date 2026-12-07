@@ -15,64 +15,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
-// flattenedPointers and flattenedValues are near-duplicate implementations that
-// can drift apart, so the cases that apply to both are declared once here and run
-// against each variant.
-//
-// The two differ only in what they yield: Flatten passes the element type through
-// (so a []*int group yields *int), while FlattenValues yields a pointer to each
-// element (a []int group yields *int). Both are driven below over groups of int,
-// which is the shape that lets one table cover them.
-type flattenVariant struct {
-	name string
-	// flattenInts builds an iterator over the given groups, yielding one *int per
-	// element, whatever the underlying representation.
-	flattenInts func(groups [][]int) iterators.Iterator[*int]
-	// flattenFailing does the same over a source that fails at failAt.
-	flattenFailing func(groups [][]int, failAt int) iterators.Iterator[*int]
-	// flattenBadTransformer returns an iterator whose transformer always fails.
-	flattenBadTransformer func(groups [][]int, err error) iterators.Iterator[*int]
-}
-
-var flattenVariants = []flattenVariant{
-	{
-		name: "FlattenValues",
-		flattenInts: func(groups [][]int) iterators.Iterator[*int] {
-			return iterators.FlattenValues(iterators.Slice(groups),
-				func(g []int) ([]int, error) { return g, nil })
-		},
-		flattenFailing: func(groups [][]int, failAt int) iterators.Iterator[*int] {
-			return iterators.FlattenValues(newFailing(groups, failAt),
-				func(g []int) ([]int, error) { return g, nil })
-		},
-		flattenBadTransformer: func(groups [][]int, err error) iterators.Iterator[*int] {
-			return iterators.FlattenValues(iterators.Slice(groups),
-				func([]int) ([]int, error) { return nil, err })
-		},
-	},
-	{
-		name: "Flatten",
-		flattenInts: func(groups [][]int) iterators.Iterator[*int] {
-			return iterators.Flatten(iterators.Slice(toPointerGroups(groups)),
-				func(g []*int) ([]*int, error) { return g, nil })
-		},
-		flattenFailing: func(groups [][]int, failAt int) iterators.Iterator[*int] {
-			return iterators.Flatten(newFailing(toPointerGroups(groups), failAt),
-				func(g []*int) ([]*int, error) { return g, nil })
-		},
-		flattenBadTransformer: func(groups [][]int, err error) iterators.Iterator[*int] {
-			return iterators.Flatten(iterators.Slice(toPointerGroups(groups)),
-				func([]*int) ([]*int, error) { return nil, err })
-		},
-	},
-}
-
-func toPointerGroups(groups [][]int) [][]*int {
-	out := make([][]*int, 0, len(groups))
-	for _, g := range groups {
-		out = append(out, ptrs(g...))
-	}
-	return out
+// flattenInts flattens groups with FlattenValues, yielding one *int per element.
+func flattenInts(groups [][]int) iterators.Iterator[*int] {
+	return iterators.FlattenValues(iterators.Slice(groups), func(g []int) ([]int, error) { return g, nil })
 }
 
 // drainPointers reads a flattened iterator to exhaustion. Exhaustion is signalled
@@ -90,80 +35,74 @@ func drainPointers(tb testing.TB, it iterators.Iterator[*int]) []int {
 	}
 }
 
-func TestFlattenBothVariants(t *testing.T) {
+func TestFlattenValues(t *testing.T) {
 	t.Parallel()
 
-	for _, v := range flattenVariants {
-		t.Run(v.name, func(t *testing.T) {
-			t.Parallel()
+	t.Run("several groups", func(t *testing.T) {
+		t.Parallel()
+		it := flattenInts([][]int{{1, 2}, {3}, {4, 5, 6}})
+		require.Equal(t, []int{1, 2, 3, 4, 5, 6}, drainPointers(t, it))
+	})
 
-			t.Run("several groups", func(t *testing.T) {
-				t.Parallel()
-				it := v.flattenInts([][]int{{1, 2}, {3}, {4, 5, 6}})
-				require.Equal(t, []int{1, 2, 3, 4, 5, 6}, drainPointers(t, it))
-			})
+	t.Run("single group", func(t *testing.T) {
+		t.Parallel()
+		require.Equal(t, []int{42}, drainPointers(t, flattenInts([][]int{{42}})))
+	})
 
-			t.Run("single group", func(t *testing.T) {
-				t.Parallel()
-				require.Equal(t, []int{42}, drainPointers(t, v.flattenInts([][]int{{42}})))
-			})
+	t.Run("single element groups", func(t *testing.T) {
+		t.Parallel()
+		it := flattenInts([][]int{{1}, {2}, {3}})
+		require.Equal(t, []int{1, 2, 3}, drainPointers(t, it))
+	})
 
-			t.Run("single element groups", func(t *testing.T) {
-				t.Parallel()
-				it := v.flattenInts([][]int{{1}, {2}, {3}})
-				require.Equal(t, []int{1, 2, 3}, drainPointers(t, it))
-			})
+	t.Run("empty outer", func(t *testing.T) {
+		t.Parallel()
+		require.Empty(t, drainPointers(t, flattenInts([][]int{})))
+	})
 
-			t.Run("empty outer", func(t *testing.T) {
-				t.Parallel()
-				require.Empty(t, drainPointers(t, v.flattenInts([][]int{})))
-			})
+	// Pins the restriction documented on FlattenValues: an empty group is
+	// indistinguishable from exhaustion, so the trailing group is never
+	// observed. If Next() is ever changed to loop on the empty case, invert
+	// this to expect {1, 2, 3} and update the godoc with it.
+	t.Run("stops at empty inner group", func(t *testing.T) {
+		t.Parallel()
+		it := flattenInts([][]int{{1, 2}, {}, {3}})
+		require.Equal(t, []int{1, 2}, drainPointers(t, it),
+			"an empty inner group ends iteration")
+	})
 
-			// Pins the restriction documented on Flatten and FlattenValues: an empty
-			// group is indistinguishable from exhaustion, so the trailing group is
-			// never observed. If Next() is ever changed to loop on the empty case,
-			// invert this to expect {1, 2, 3} and update the godoc with it.
-			t.Run("stops at empty inner group", func(t *testing.T) {
-				t.Parallel()
-				it := v.flattenInts([][]int{{1, 2}, {}, {3}})
-				require.Equal(t, []int{1, 2}, drainPointers(t, it),
-					"an empty inner group ends iteration")
-			})
+	t.Run("leading empty group yields nothing", func(t *testing.T) {
+		t.Parallel()
+		require.Empty(t, drainPointers(t, flattenInts([][]int{{}, {1}})))
+	})
 
-			t.Run("leading empty group yields nothing", func(t *testing.T) {
-				t.Parallel()
-				require.Empty(t, drainPointers(t, v.flattenInts([][]int{{}, {1}})))
-			})
+	t.Run("underlying error", func(t *testing.T) {
+		t.Parallel()
+		_, err := iterators.FlattenValues(newFailing([][]int{{1}}, 0), func(g []int) ([]int, error) { return g, nil }).Next()
+		require.ErrorIs(t, err, errAt)
+		require.ErrorContains(t, err, "failed fetching")
+	})
 
-			t.Run("underlying error", func(t *testing.T) {
-				t.Parallel()
-				_, err := v.flattenFailing([][]int{{1}}, 0).Next()
-				require.ErrorIs(t, err, errAt)
-				require.ErrorContains(t, err, "failed fetching")
-			})
+	t.Run("transformer error", func(t *testing.T) {
+		t.Parallel()
+		transformErr := errors.New("cannot transform")
+		_, err := iterators.FlattenValues(iterators.Slice([][]int{{1}}), func([]int) ([]int, error) { return nil, transformErr }).Next()
+		require.ErrorIs(t, err, transformErr)
+		require.ErrorContains(t, err, "failed transforming")
+	})
 
-			t.Run("transformer error", func(t *testing.T) {
-				t.Parallel()
-				transformErr := errors.New("cannot transform")
-				_, err := v.flattenBadTransformer([][]int{{1}}, transformErr).Next()
-				require.ErrorIs(t, err, transformErr)
-				require.ErrorContains(t, err, "failed transforming")
-			})
-
-			// Next() past the end must stay stable rather than panic or report an
-			// index error.
-			t.Run("next after exhaustion is stable", func(t *testing.T) {
-				t.Parallel()
-				it := v.flattenInts([][]int{{1}})
-				require.Equal(t, []int{1}, drainPointers(t, it))
-				for range 3 {
-					item, err := it.Next()
-					require.NoError(t, err)
-					require.Nil(t, item)
-				}
-			})
-		})
-	}
+	// Next() past the end must stay stable rather than panic or report an
+	// index error.
+	t.Run("next after exhaustion is stable", func(t *testing.T) {
+		t.Parallel()
+		it := flattenInts([][]int{{1}})
+		require.Equal(t, []int{1}, drainPointers(t, it))
+		for range 3 {
+			item, err := it.Next()
+			require.NoError(t, err)
+			require.Nil(t, item)
+		}
+	})
 }
 
 // TestFlattenValuesTransformerErrorMidStream checks the error surfaces only once
@@ -197,8 +136,7 @@ func TestFlattenValuesTransformerErrorMidStream(t *testing.T) {
 	require.ErrorIs(t, err, transformErr)
 }
 
-// TestFlattenValuesClosePropagates covers the embedded Iterator's Close, which is
-// shared by both variants.
+// TestFlattenValuesClosePropagates covers the embedded Iterator's Close.
 func TestFlattenValuesClosePropagates(t *testing.T) {
 	t.Parallel()
 
