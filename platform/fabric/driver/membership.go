@@ -15,7 +15,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
-type GetIdentityFunc func() (view.Identity, []byte, error)
+// GetIdentityFunc returns an identity and its audit information. An idemix
+// getter can wait for a pseudonym and register its signer, so it takes the
+// caller's context.
+type GetIdentityFunc func(ctx context.Context) (view.Identity, []byte, error)
 
 type IdentityInfo struct {
 	ID           string
@@ -25,15 +28,15 @@ type IdentityInfo struct {
 
 type LocalMembership interface {
 	DefaultIdentity() view.Identity
-	AnonymousIdentity() (view.Identity, error)
+	AnonymousIdentity(ctx context.Context) (view.Identity, error)
 	IsMe(ctx context.Context, id view.Identity) bool
 	DefaultSigningIdentity() SigningIdentity
-	RegisterX509MSP(id, path, mspID string) error
-	RegisterIdemixMSP(id, path, mspID string) error
-	GetIdentityByID(id string) (view.Identity, error)
+	RegisterX509MSP(ctx context.Context, id, path, mspID string) error
+	RegisterIdemixMSP(ctx context.Context, id, path, mspID string) error
+	GetIdentityByID(ctx context.Context, id string) (view.Identity, error)
 	GetIdentityInfoByLabel(mspType, label string) *IdentityInfo
-	GetIdentityInfoByIdentity(mspType string, id view.Identity) *IdentityInfo
-	Refresh() error
+	GetIdentityInfoByIdentity(ctx context.Context, mspType string, id view.Identity) *IdentityInfo
+	Refresh(ctx context.Context) error
 }
 
 type MSPIdentity interface {

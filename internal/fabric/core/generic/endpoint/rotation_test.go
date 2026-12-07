@@ -112,8 +112,8 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
 	mspService := msp.NewLocalMSPManager(fabricConfig, kvss, nil, es, own, sig.NewMultiplexDeserializer(), 100)
-	require.NoError(t, mspService.RegisterX509MSP("default", ownMSPPath, "Org1MSP"))
-	ownMSP, _, err := mspService.GetIdentityInfoByLabel(msp.BccspMSP, "default").GetIdentity()
+	require.NoError(t, mspService.RegisterX509MSP(t.Context(), "default", ownMSPPath, "Org1MSP"))
+	ownMSP, _, err := mspService.GetIdentityInfoByLabel(msp.BccspMSP, "default").GetIdentity(t.Context())
 	require.NoError(t, err)
 
 	alice, err := id.LoadIdentity(aliceCert)

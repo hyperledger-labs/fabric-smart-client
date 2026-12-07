@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package x509
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 
@@ -27,7 +28,7 @@ var logger = logging.MustGetLogger()
 
 type IdentityLoader struct{}
 
-func (*IdentityLoader) Load(manager driver.Manager, c config.MSP) error {
+func (*IdentityLoader) Load(ctx context.Context, manager driver.Manager, c config.MSP) error {
 	var bccspOpts *config.BCCSP
 	if c.Opts != nil {
 		logger.Debugf("Options [%v]", c.Opts)
@@ -44,11 +45,11 @@ func (*IdentityLoader) Load(manager driver.Manager, c config.MSP) error {
 
 	// Try without "msp"
 	rootPath := filepath.Join(manager.Config().TranslatePath(c.Path)) //nolint:gocritic // single-arg Join is intentional here to normalize the translated path (e.g. drop a trailing separator); filepath.Clean would differ from Join on an empty c.Path.
-	provider, err := NewProviderWithBCCSPConfig(rootPath, "", c.MSPID, manager.SignerService(), bccspOpts)
+	provider, err := NewProviderWithBCCSPConfig(ctx, rootPath, "", c.MSPID, manager.SignerService(), bccspOpts)
 	if err != nil {
 		logger.Warnf("failed reading bccsp msp configuration from [%s]: [%s]", rootPath, err)
 		// Try with "msp"
-		provider, err = NewProviderWithBCCSPConfig(filepath.Join(rootPath, "msp"), "", c.MSPID, manager.SignerService(), bccspOpts)
+		provider, err = NewProviderWithBCCSPConfig(ctx, filepath.Join(rootPath, "msp"), "", c.MSPID, manager.SignerService(), bccspOpts)
 		if err != nil {
 			return errors.WithMessagef(err, "failed to load BCCSP MSP configuration [%s] from [%s and %s]",
 				c.ID, rootPath, filepath.Join(rootPath, "msp"),
@@ -57,12 +58,12 @@ func (*IdentityLoader) Load(manager driver.Manager, c config.MSP) error {
 	}
 
 	manager.AddDeserializer(provider)
-	if err := manager.AddMSP(c.ID, c.MSPType, provider.EnrollmentID(), provider.Identity); err != nil {
+	if err := manager.AddMSP(ctx, c.ID, c.MSPType, provider.EnrollmentID(), provider.Identity); err != nil {
 		return errors.WithMessagef(err, "failed adding MSP [%s]", c.ID)
 	}
 
 	// set default
-	defaultIdentity, _, err := provider.Identity()
+	defaultIdentity, _, err := provider.Identity(ctx)
 	if err != nil {
 		return errors.WithMessagef(err, "failed to get default identity for [%s]", c.MSPID)
 	}
@@ -79,7 +80,7 @@ type FolderIdentityLoader struct {
 	*IdentityLoader
 }
 
-func (f *FolderIdentityLoader) Load(manager driver.Manager, c config.MSP) error {
+func (f *FolderIdentityLoader) Load(ctx context.Context, manager driver.Manager, c config.MSP) error {
 	entries, err := os.ReadDir(manager.Config().TranslatePath(c.Path))
 	if err != nil {
 		return errors.Wrapf(err, "failed reading from [%s]", manager.Config().TranslatePath(c.Path))
@@ -90,7 +91,7 @@ func (f *FolderIdentityLoader) Load(manager driver.Manager, c config.MSP) error 
 		}
 		id := entry.Name()
 
-		if err := f.IdentityLoader.Load(manager, config.MSP{
+		if err := f.IdentityLoader.Load(ctx, manager, config.MSP{
 			ID:      id,
 			MSPType: MSPType,
 			MSPID:   id,

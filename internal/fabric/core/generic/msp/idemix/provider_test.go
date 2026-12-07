@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package idemix_test
 
 import (
+	"context"
 	"testing"
 
 	bccsp "github.com/IBM/idemix/bccsp/types"
@@ -74,7 +75,7 @@ func TestIdentityStandard(t *testing.T) { //nolint:paralleltest // idemix key im
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
-	id, audit, err := p.Identity()
+	id, audit, err := p.Identity(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, id)
 	require.Nil(t, audit)
@@ -107,10 +108,10 @@ func TestProvider_DeserializeSigner(t *testing.T) { //nolint:paralleltest // ide
 	require.NoError(t, err)
 	require.NotNil(t, p2)
 
-	id, _, err := p.Identity()
+	id, _, err := p.Identity(t.Context())
 	require.NoError(t, err)
 
-	id2, _, err := p2.Identity()
+	id2, _, err := p2.Identity(t.Context())
 	require.NoError(t, err)
 
 	// This must work
@@ -157,7 +158,7 @@ func TestProvider_IdentityManagerMethods(t *testing.T) { //nolint:paralleltest /
 
 	require.NotEmpty(t, p.String())
 
-	id, _, err := p.Identity()
+	id, _, err := p.Identity(t.Context())
 	require.NoError(t, err)
 
 	_, err = p.DeserializeVerifier(id)
@@ -178,7 +179,7 @@ func TestProvider_DeserializeRefusesOtherMSPID(t *testing.T) { //nolint:parallel
 	p, err := idemix.NewProviderWithKVS(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
 	require.NoError(t, err)
 
-	id, _, err := p.Identity()
+	id, _, err := p.Identity(t.Context())
 	require.NoError(t, err)
 	_, err = p.DeserializeVerifier(id)
 	require.NoError(t, err)
@@ -214,7 +215,7 @@ func TestProvider_RejectsOtherRevocationKey(t *testing.T) { //nolint:paralleltes
 
 	p, err := idemix.NewProviderWithKVS(config, kvss, sig.NewService(sig.NewMultiplexDeserializer(), newAuditInfo(t), newSignerInfo(t)))
 	require.NoError(t, err)
-	id, _, err := p.Identity()
+	id, _, err := p.Identity(t.Context())
 	require.NoError(t, err)
 	_, err = p.DeserializeVerifier(id)
 	require.ErrorContains(t, err, "revocation epoch public key: epochPKSig invalid")
@@ -234,7 +235,7 @@ func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key 
 		p, err := idemix.NewProviderWithKVS(validConfig, kvss, sigService)
 		require.NoError(t, err)
 		require.Equal(t, bccsp.ExpectStandard, p.VerType)
-		_, audit, err := p.Identity()
+		_, audit, err := p.Identity(t.Context())
 		require.NoError(t, err)
 		require.Nil(t, audit, "standard signatures carry no audit info")
 	})
@@ -338,7 +339,7 @@ func TestProvider_Remote(t *testing.T) { //nolint:paralleltest // idemix key imp
 	pRemote, err := idemix.NewProvider(&msp.MSPConfig{Config: raw}, sigService, cryptoProvider)
 	require.NoError(t, err)
 
-	_, _, err = pRemote.Identity()
+	_, _, err = pRemote.Identity(t.Context())
 	require.ErrorContains(t, err, "failed deriving nym")
 }
 
@@ -354,8 +355,12 @@ func TestProvider_Identity_MockSigner(t *testing.T) { //nolint:paralleltest // i
 	pWithMock, err := idemix.NewProviderWithKVS(config, kvss, mockSigService)
 	require.NoError(t, err)
 
-	_, _, err = pWithMock.Identity()
+	type key struct{}
+	ctx := context.WithValue(t.Context(), key{}, "caller")
+	_, _, err = pWithMock.Identity(ctx)
 	require.ErrorContains(t, err, "mock register failure")
+	registerCtx, _, _, _ := mockSigService.RegisterSignerArgsForCall(0)
+	require.Equal(t, "caller", registerCtx.Value(key{}), "the signer is registered under the caller's context")
 }
 
 func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
@@ -368,7 +373,7 @@ func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // ide
 	p, err := idemix.NewProviderWithKVS(config, kvss, sigService)
 	require.NoError(t, err)
 
-	validID, _, err := p.Identity()
+	validID, _, err := p.Identity(t.Context())
 	require.NoError(t, err)
 
 	for _, tc := range malformedIdentities(t, validID) { //nolint:paralleltest // idemix key import races inside fabric-amcl
@@ -400,7 +405,7 @@ func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // ide
 	pSame2, err := idemix.NewProviderWithKVS(sameConfig, kvssSame2, sigService)
 	require.NoError(t, err)
 
-	idFrom2, _, err := pSame2.Identity()
+	idFrom2, _, err := pSame2.Identity(t.Context())
 	require.NoError(t, err)
 
 	// pSame2's identity has nym key stored in kvssSame2, not in kvssSame1 (pSame1's KVS)

@@ -14,7 +14,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type GetIdentityFunc func() (view.Identity, []byte, error)
+// GetIdentityFunc returns an identity and its audit information under the
+// caller's context.
+type GetIdentityFunc func(ctx context.Context) (view.Identity, []byte, error)
 
 type IdentityInfo struct {
 	ID           string
@@ -31,12 +33,12 @@ type LocalMembership struct {
 	network driver.FabricNetworkService
 }
 
-func (s *LocalMembership) RegisterIdemixMSP(id, path, mspID string) error {
-	return s.network.LocalMembership().RegisterIdemixMSP(id, path, mspID)
+func (s *LocalMembership) RegisterIdemixMSP(ctx context.Context, id, path, mspID string) error {
+	return s.network.LocalMembership().RegisterIdemixMSP(ctx, id, path, mspID)
 }
 
-func (s *LocalMembership) RegisterX509MSP(id, path, mspID string) error {
-	return s.network.LocalMembership().RegisterX509MSP(id, path, mspID)
+func (s *LocalMembership) RegisterX509MSP(ctx context.Context, id, path, mspID string) error {
+	return s.network.LocalMembership().RegisterX509MSP(ctx, id, path, mspID)
 }
 
 func (s *LocalMembership) DefaultSigningIdentity() SigningIdentity {
@@ -51,12 +53,12 @@ func (s *LocalMembership) IsMe(ctx context.Context, id view.Identity) bool {
 	return s.network.LocalMembership().IsMe(ctx, id)
 }
 
-func (s *LocalMembership) AnonymousIdentity() (view.Identity, error) {
-	return s.network.LocalMembership().AnonymousIdentity()
+func (s *LocalMembership) AnonymousIdentity(ctx context.Context) (view.Identity, error) {
+	return s.network.LocalMembership().AnonymousIdentity(ctx)
 }
 
-func (s *LocalMembership) GetIdentityByID(id string) (view.Identity, error) {
-	return s.network.LocalMembership().GetIdentityByID(id)
+func (s *LocalMembership) GetIdentityByID(ctx context.Context, id string) (view.Identity, error) {
+	return s.network.LocalMembership().GetIdentityByID(ctx, id)
 }
 
 func (s *LocalMembership) GetIdentityInfoByLabel(mspType, label string) *IdentityInfo {
@@ -71,8 +73,8 @@ func (s *LocalMembership) GetIdentityInfoByLabel(mspType, label string) *Identit
 	}
 }
 
-func (s *LocalMembership) GetIdentityInfoByIdentity(mspType string, id view.Identity) *IdentityInfo {
-	iInfo := s.network.LocalMembership().GetIdentityInfoByIdentity(mspType, id)
+func (s *LocalMembership) GetIdentityInfoByIdentity(ctx context.Context, mspType string, id view.Identity) *IdentityInfo {
+	iInfo := s.network.LocalMembership().GetIdentityInfoByIdentity(ctx, mspType, id)
 	if iInfo == nil {
 		return nil
 	}
@@ -83,8 +85,8 @@ func (s *LocalMembership) GetIdentityInfoByIdentity(mspType string, id view.Iden
 	}
 }
 
-func (s *LocalMembership) Refresh() error {
-	return s.network.LocalMembership().Refresh()
+func (s *LocalMembership) Refresh(ctx context.Context) error {
+	return s.network.LocalMembership().Refresh(ctx)
 }
 
 // Verifier is an interface which wraps the Verify method.

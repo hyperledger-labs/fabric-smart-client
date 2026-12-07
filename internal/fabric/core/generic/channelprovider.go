@@ -168,13 +168,6 @@ func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string
 
 	channelMembershipService := p.newMembership(channelName)
 
-	// The chaincode manager gets the waiting view, so that discovery can
-	// validate the peers it is told about during the window before the first
-	// configuration block arrives instead of failing for its duration. The
-	// committer keeps the plain service: it is what installs the configuration,
-	// and must never wait on it.
-	chaincodeMSPProvider := chaincode.MSPProvider(channelMembershipService.WithConfigWait(channelConfig.DiscoveryTimeout()))
-
 	// Committers
 	rwSetLoaderService, err := p.newRWSetLoader(
 		channelName,
@@ -204,7 +197,7 @@ func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string
 		nw.SignerService(),
 		nw.OrderingService(),
 		nil,
-		chaincodeMSPProvider,
+		channelMembershipService,
 	)
 
 	ledgerService, err := p.newLedger(

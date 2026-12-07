@@ -25,14 +25,14 @@ import (
 
 func TestProvider_IsRemote(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 	require.False(t, p.IsRemote())
 }
 
 func TestProvider_DeserializeVerifier(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	certPEM, err := os.ReadFile(filepath.Join("testdata", "msp", "signcerts", "auditor.org1.example.com-cert.pem"))
@@ -46,7 +46,7 @@ func TestProvider_DeserializeVerifier(t *testing.T) {
 
 func TestProvider_DeserializeVerifier_Invalid(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	_, err = p.DeserializeVerifier([]byte("garbage"))
@@ -55,7 +55,7 @@ func TestProvider_DeserializeVerifier_Invalid(t *testing.T) {
 
 func TestProvider_DeserializeSigner(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	_, err = p.DeserializeSigner(nil)
@@ -65,7 +65,7 @@ func TestProvider_DeserializeSigner(t *testing.T) {
 
 func TestProvider_Info(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	certPEM, err := os.ReadFile(filepath.Join("testdata", "msp", "signcerts", "auditor.org1.example.com-cert.pem"))
@@ -80,7 +80,7 @@ func TestProvider_Info(t *testing.T) {
 
 func TestProvider_Info_Invalid(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	_, err = p.Info([]byte("garbage"), nil)
@@ -89,14 +89,14 @@ func TestProvider_Info_Invalid(t *testing.T) {
 
 func TestProvider_String(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 	require.Contains(t, p.String(), "X509 Provider for EID")
 }
 
 func TestProvider_SerializedIdentity(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	sID, err := p.SerializedIdentity()
@@ -106,13 +106,13 @@ func TestProvider_SerializedIdentity(t *testing.T) {
 
 func TestProvider_InvalidPath(t *testing.T) {
 	t.Parallel()
-	_, err := NewProvider("/nonexistent/path", "", "mspid", nil)
+	_, err := NewProvider(t.Context(), "/nonexistent/path", "", "mspid", nil)
 	require.Error(t, err)
 }
 
 func TestProvider_DeserializeVerifier_BadKey(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	badKey := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: []byte("bad")})
@@ -126,7 +126,7 @@ func TestProvider_DeserializeVerifier_BadKey(t *testing.T) {
 
 func TestProvider_Info_BadCert(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	badCert := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("bad")})
@@ -161,7 +161,7 @@ func TestNewProviderWithBCCSPConfig_VerifyOnly(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(mspDir, "admincerts", "admin.pem"), srcSignCert, 0o644))
 
 	// No keystore → should fall through to verify-only
-	p, err := NewProviderWithBCCSPConfig(mspDir, "", "testmsp", nil, nil)
+	p, err := NewProviderWithBCCSPConfig(t.Context(), mspDir, "", "testmsp", nil, nil)
 	require.NoError(t, err)
 	require.True(t, p.IsRemote())
 	require.NotEmpty(t, p.EnrollmentID())
@@ -169,10 +169,10 @@ func TestNewProviderWithBCCSPConfig_VerifyOnly(t *testing.T) {
 
 func TestProvider_Identity_FullFlow(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
-	id, auditInfo, err := p.Identity()
+	id, auditInfo, err := p.Identity(t.Context())
 	require.NoError(t, err)
 	require.NotEmpty(t, id)
 	require.NotEmpty(t, auditInfo)
@@ -185,7 +185,7 @@ func TestProvider_Identity_FullFlow(t *testing.T) {
 
 func TestProvider_DeserializeVerifier_NonECDSA(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
 
 	// Create RSA key and serialize it
@@ -206,7 +206,7 @@ func TestProvider_DeserializeVerifier_NonECDSA(t *testing.T) {
 func TestNewProviderWithBCCSPConfig_SWExplicit(t *testing.T) {
 	t.Parallel()
 	conf := &config.BCCSP{Default: "SW"}
-	p, err := NewProviderWithBCCSPConfig("./testdata/msp", "", "apple", nil, conf)
+	p, err := NewProviderWithBCCSPConfig(t.Context(), "./testdata/msp", "", "apple", nil, conf)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 	require.False(t, p.IsRemote())
@@ -215,7 +215,7 @@ func TestNewProviderWithBCCSPConfig_SWExplicit(t *testing.T) {
 func TestProvider_RegisterSigner(t *testing.T) {
 	t.Parallel()
 	mSignerSvc := &mspdrivermock.SignerService{}
-	p, err := NewProvider("./testdata/msp", "", "apple", mSignerSvc)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", mSignerSvc)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 
@@ -234,7 +234,7 @@ func TestProvider_RegisterSigner_Error(t *testing.T) {
 	mSignerSvc.RegisterSignerReturns(fmt.Errorf("registration failed"))
 
 	// Use an invalid path to ensure the fallback to verify-only also fails
-	_, err := NewProvider("/nonexistent", "", "apple", mSignerSvc)
+	_, err := NewProvider(t.Context(), "/nonexistent", "", "apple", mSignerSvc)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "failed to load msp identity")
 }
@@ -245,7 +245,7 @@ func TestProvider_RegisterSigner_Fallback(t *testing.T) {
 	mSignerSvc.RegisterSignerReturns(fmt.Errorf("registration failed"))
 
 	// Use a valid path. Registration fails, so it should fall back to verify-only
-	p, err := NewProvider("./testdata/msp", "", "apple", mSignerSvc)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", mSignerSvc)
 	require.NoError(t, err)
 	require.NotNil(t, p)
 	require.True(t, p.IsRemote())

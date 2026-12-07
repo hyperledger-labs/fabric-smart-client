@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode"
@@ -33,6 +34,15 @@ type MSPProvider struct {
 		result1 [][]byte
 		result2 error
 	}
+	WaitForConfigStub        func(context.Context) error
+	waitForConfigMutex       sync.RWMutex
+	waitForConfigArgsForCall []MSPProviderWaitForConfigArgs
+	waitForConfigReturns     struct {
+		result1 error
+	}
+	waitForConfigReturnsOnCall map[int]struct {
+		result1 error
+	}
 	invocations      map[string][][]interface{}
 	callOrder        []string
 	invocationsMutex sync.RWMutex
@@ -41,6 +51,11 @@ type MSPProvider struct {
 // MSPProviderTLSRootCertsByMSPIDArgs holds the arguments of one call to TLSRootCertsByMSPID.
 type MSPProviderTLSRootCertsByMSPIDArgs struct {
 	Arg1 string
+}
+
+// MSPProviderWaitForConfigArgs holds the arguments of one call to WaitForConfig.
+type MSPProviderWaitForConfigArgs struct {
+	Arg1 context.Context
 }
 
 func (fake *MSPProvider) MSPManager() driver.MSPManager {
@@ -163,6 +178,73 @@ func (fake *MSPProvider) TLSRootCertsByMSPIDReturnsOnCall(i int, result1 [][]byt
 		result1 [][]byte
 		result2 error
 	}{result1, result2}
+}
+
+func (fake *MSPProvider) WaitForConfig(arg1 context.Context) error {
+	fake.waitForConfigMutex.Lock()
+	ret, specificReturn := fake.waitForConfigReturnsOnCall[len(fake.waitForConfigArgsForCall)]
+	fake.waitForConfigArgsForCall = append(fake.waitForConfigArgsForCall, MSPProviderWaitForConfigArgs{arg1})
+	stub := fake.WaitForConfigStub
+	fakeReturns := fake.waitForConfigReturns
+	fake.recordInvocation("WaitForConfig", []interface{}{arg1})
+	fake.waitForConfigMutex.Unlock()
+	if stub != nil {
+		return stub(arg1)
+	}
+	if specificReturn {
+		return ret.result1
+	}
+	return fakeReturns.result1
+}
+
+func (fake *MSPProvider) WaitForConfigCallCount() int {
+	fake.waitForConfigMutex.RLock()
+	defer fake.waitForConfigMutex.RUnlock()
+	return len(fake.waitForConfigArgsForCall)
+}
+
+func (fake *MSPProvider) WaitForConfigCalls(stub func(context.Context) error) {
+	fake.waitForConfigMutex.Lock()
+	defer fake.waitForConfigMutex.Unlock()
+	fake.WaitForConfigStub = stub
+}
+
+func (fake *MSPProvider) WaitForConfigArgsForCall(i int) context.Context {
+	fake.waitForConfigMutex.RLock()
+	defer fake.waitForConfigMutex.RUnlock()
+	argsForCall := fake.waitForConfigArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *MSPProvider) WaitForConfigArgs() []MSPProviderWaitForConfigArgs {
+	fake.waitForConfigMutex.RLock()
+	defer fake.waitForConfigMutex.RUnlock()
+	args := make([]MSPProviderWaitForConfigArgs, len(fake.waitForConfigArgsForCall))
+	copy(args, fake.waitForConfigArgsForCall)
+	return args
+}
+
+func (fake *MSPProvider) WaitForConfigReturns(result1 error) {
+	fake.waitForConfigMutex.Lock()
+	defer fake.waitForConfigMutex.Unlock()
+	fake.WaitForConfigStub = nil
+	fake.waitForConfigReturns = struct {
+		result1 error
+	}{result1}
+}
+
+func (fake *MSPProvider) WaitForConfigReturnsOnCall(i int, result1 error) {
+	fake.waitForConfigMutex.Lock()
+	defer fake.waitForConfigMutex.Unlock()
+	fake.WaitForConfigStub = nil
+	if fake.waitForConfigReturnsOnCall == nil {
+		fake.waitForConfigReturnsOnCall = make(map[int]struct {
+			result1 error
+		})
+	}
+	fake.waitForConfigReturnsOnCall[i] = struct {
+		result1 error
+	}{result1}
 }
 
 func (fake *MSPProvider) Invocations() map[string][][]interface{} {

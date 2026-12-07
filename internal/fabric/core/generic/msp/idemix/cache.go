@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type IdentityCacheBackendFunc func() (view.Identity, []byte, error)
+type IdentityCacheBackendFunc func(ctx context.Context) (view.Identity, []byte, error)
 
 type identityCacheEntry struct {
 	Identity view.Identity
@@ -81,12 +81,16 @@ func (c *IdentityCache) CacheSize() int {
 
 // Identity returns an identity. The first call starts the background provisioning. A
 // zero-sized cache is never filled, so it serves every request from the backend directly.
-func (c *IdentityCache) Identity() (view.Identity, []byte, error) {
+// A request the cache cannot serve within its timeout goes to the backend under ctx, and
+// the wait ends early, with ctx's error, if ctx ends.
+func (c *IdentityCache) Identity(ctx context.Context) (view.Identity, []byte, error) {
 	if cap(c.cache) == 0 {
-		return c.fetchIdentityFromBackend()
+		return c.fetchIdentityFromBackend(ctx)
 	}
 
-	c.once.Do(func() {
+	c.once.Do(func() { //nolint:contextcheck // provisioning outlives this request; Close ends it
+		// Provisioning outlives the request that starts it and serves every later one,
+		// so it runs under its own context, which Close cancels.
 		var backgroundCtx context.Context
 		backgroundCtx, c.cancel = context.WithCancel(context.Background())
 		c.done = make(chan struct{})
@@ -95,10 +99,10 @@ func (c *IdentityCache) Identity() (view.Identity, []byte, error) {
 
 	logger.Debugf("fetching identity from cache...")
 
-	return c.fetchIdentityFromCache()
+	return c.fetchIdentityFromCache(ctx)
 }
 
-func (c *IdentityCache) fetchIdentityFromCache() (view.Identity, []byte, error) {
+func (c *IdentityCache) fetchIdentityFromCache(ctx context.Context) (view.Identity, []byte, error) {
 	var identity view.Identity
 	var audit []byte
 
@@ -119,8 +123,11 @@ func (c *IdentityCache) fetchIdentityFromCache() (view.Identity, []byte, error) 
 
 		logger.Debugf("fetching identity from cache [%s][%d] took %v", identity, len(audit), logging.Since(start))
 
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+
 	case <-timeout.C:
-		id, a, err := c.backed()
+		id, a, err := c.backed(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -133,9 +140,9 @@ func (c *IdentityCache) fetchIdentityFromCache() (view.Identity, []byte, error) 
 	return identity, audit, nil
 }
 
-func (c *IdentityCache) fetchIdentityFromBackend() (view.Identity, []byte, error) {
+func (c *IdentityCache) fetchIdentityFromBackend(ctx context.Context) (view.Identity, []byte, error) {
 	logger.Debugf("fetching identity from backend")
-	id, audit, err := c.backed()
+	id, audit, err := c.backed(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -148,7 +155,7 @@ func (c *IdentityCache) provisionIdentities(ctx context.Context) {
 	defer close(c.done)
 	count := 0
 	for {
-		id, audit, err := c.backed()
+		id, audit, err := c.backed(ctx)
 		if err != nil {
 			logger.Errorf("failed to provision identity [%s]", err)
 			select {

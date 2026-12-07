@@ -57,7 +57,7 @@ func NewAnonymousTransaction(viewCtx view.Context) (*Transaction, error) {
 	if err != nil {
 		return nil, err
 	}
-	anonIdentity, err := fns.LocalMembership().AnonymousIdentity()
+	anonIdentity, err := fns.LocalMembership().AnonymousIdentity(viewCtx.Context())
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed getting anonymous identity")
 	}

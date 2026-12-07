@@ -216,20 +216,20 @@ func (s *service) DefaultIdentity() view.Identity {
 	return d.id
 }
 
-func (s *service) AnonymousIdentity() (view.Identity, error) {
-	id, err := s.Identity("idemix")
+func (s *service) AnonymousIdentity(ctx context.Context) (view.Identity, error) {
+	id, err := s.Identity(ctx, "idemix")
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to get default anonymous identity labelled `idemix`")
 	}
 	// a pseudonym is new on every call, so it is bound, not registered in memory
-	if err := s.binderService.Bind(context.Background(), s.defaultViewIdentity, id); err != nil {
+	if err := s.binderService.Bind(ctx, s.defaultViewIdentity, id); err != nil {
 		return nil, errors.WithMessagef(err, "failed to bind identity [%s] to default [%s]", id, s.defaultViewIdentity)
 	}
 	return id, nil
 }
 
-func (s *service) Identity(label string) (view.Identity, error) {
-	id, err := s.GetIdentityByID(label)
+func (s *service) Identity(ctx context.Context, label string) (view.Identity, error) {
+	id, err := s.GetIdentityByID(ctx, label)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed to get identity [%s]", label)
 	}
@@ -264,7 +264,7 @@ func (s *service) GetIdentityInfoByLabel(mspType, label string) *fdriver.Identit
 	}
 }
 
-func (s *service) GetIdentityInfoByIdentity(mspType string, id view.Identity) *fdriver.IdentityInfo {
+func (s *service) GetIdentityInfoByIdentity(ctx context.Context, mspType string, id view.Identity) *fdriver.IdentityInfo {
 	s.mspsMutex.RLock()
 	defer s.mspsMutex.RUnlock()
 
@@ -283,7 +283,7 @@ func (s *service) GetIdentityInfoByIdentity(mspType string, id view.Identity) *f
 	// scan all msps in the worst case
 	for _, r := range s.msps {
 		if r.Type == mspType {
-			lid, _, err := r.GetIdentity()
+			lid, _, err := r.GetIdentity(ctx)
 			if err != nil {
 				continue
 			}
@@ -299,27 +299,27 @@ func (s *service) GetIdentityInfoByIdentity(mspType string, id view.Identity) *f
 	return nil
 }
 
-func (s *service) GetIdentityByID(id string) (view.Identity, error) {
+func (s *service) GetIdentityByID(ctx context.Context, id string) (view.Identity, error) {
 	s.mspsMutex.RLock()
 	defer s.mspsMutex.RUnlock()
 
 	// Check indices first
 	r, ok := s.mspsByName[id]
 	if ok {
-		identity, _, err := r.GetIdentity()
+		identity, _, err := r.GetIdentity(ctx)
 		return identity, err
 	}
 
 	r, ok = s.mspsByEnrollmentID[id]
 	if ok {
-		identity, _, err := r.GetIdentity()
+		identity, _, err := r.GetIdentity(ctx)
 		return identity, err
 	}
 
 	// Scan
 	for _, r := range s.msps {
 		if r.Name == id || r.EnrollmentID == id {
-			identity, _, err := r.GetIdentity()
+			identity, _, err := r.GetIdentity(ctx)
 			return identity, err
 		}
 	}
@@ -331,7 +331,7 @@ func (s *service) GetIdentityByID(id string) (view.Identity, error) {
 	return identity, nil
 }
 
-func (s *service) RegisterIdemixMSP(id, path, mspID string) error {
+func (s *service) RegisterIdemixMSP(ctx context.Context, id, path, mspID string) error {
 	s.mspsMutex.Lock()
 	defer s.mspsMutex.Unlock()
 
@@ -345,24 +345,24 @@ func (s *service) RegisterIdemixMSP(id, path, mspID string) error {
 	}
 
 	s.deserializerManager.AddDeserializer(provider)
-	if err := s.AddMSP(id, IdemixMSP, provider.EnrollmentID(), idemix.NewIdentityCache(provider.Identity, s.cacheSize, nil).Identity); err != nil {
+	if err := s.AddMSP(ctx, id, IdemixMSP, provider.EnrollmentID(), idemix.NewIdentityCache(provider.Identity, s.cacheSize, nil).Identity); err != nil {
 		return errors.Wrapf(err, "failed adding idemix msp [%s] to [%s]", id, path)
 	}
 	logger.Debugf("added IdemixMSP msp for id %s with cache of size %d", id+"@"+provider.EnrollmentID(), s.cacheSize)
 	return nil
 }
 
-func (s *service) RegisterX509MSP(id, path, mspID string) error {
+func (s *service) RegisterX509MSP(ctx context.Context, id, path, mspID string) error {
 	s.mspsMutex.Lock()
 	defer s.mspsMutex.Unlock()
 
-	provider, err := x509.NewProvider(path, "", mspID, s.signerService)
+	provider, err := x509.NewProvider(ctx, path, "", mspID, s.signerService)
 	if err != nil {
 		return errors.Wrapf(err, "failed instantiating idemix msp provider from [%s]", path)
 	}
 
 	s.deserializerManager.AddDeserializer(provider)
-	if err := s.AddMSP(id, BccspMSP, provider.EnrollmentID(), provider.Identity); err != nil {
+	if err := s.AddMSP(ctx, id, BccspMSP, provider.EnrollmentID(), provider.Identity); err != nil {
 		return errors.Wrapf(err, "failed adding bccsp msp [%s] to [%s]", id, path)
 	}
 
@@ -377,7 +377,7 @@ func (s *service) RegisterX509MSP(id, path, mspID string) error {
 // MSP would leave the service signing as an MSP it no longer knows about, and
 // would also hide the reason the reload produced nothing, since the holder only
 // records a refusal while nothing is held.
-func (s *service) Refresh() error {
+func (s *service) Refresh(ctx context.Context) error {
 	s.mspsMutex.Lock()
 	defer s.mspsMutex.Unlock()
 
@@ -389,16 +389,16 @@ func (s *service) Refresh() error {
 	s.mspsByName = map[string]*driver.MSP{}
 	s.defaults.Reset()
 
-	return s.loadLocalMSPs()
+	return s.loadLocalMSPs(ctx)
 }
 
-func (s *service) AddMSP(name, mspType, enrollmentID string, identityGetter fdriver.GetIdentityFunc) error {
+func (s *service) AddMSP(ctx context.Context, name, mspType, enrollmentID string, identityGetter fdriver.GetIdentityFunc) error {
 	if mspType == BccspMSP && s.binderService != nil {
-		id, _, err := identityGetter()
+		id, _, err := identityGetter(ctx)
 		if err != nil {
 			return errors.Wrapf(err, "cannot get identity for [%s,%s,%s][%s]", name, mspType, enrollmentID, err)
 		}
-		if err := s.binderService.AddLocalIdentities(context.Background(), s.defaultViewIdentity, id); err != nil {
+		if err := s.binderService.AddLocalIdentities(ctx, s.defaultViewIdentity, id); err != nil {
 			return errors.Wrapf(err, "cannot register identity for [%s,%s,%s][%s]", name, mspType, enrollmentID, err)
 		}
 	}
@@ -410,7 +410,7 @@ func (s *service) AddMSP(name, mspType, enrollmentID string, identityGetter fdri
 		GetIdentity:  identityGetter,
 	}
 	if mspType == BccspMSP {
-		id, _, err := identityGetter()
+		id, _, err := identityGetter(ctx)
 		if err != nil {
 			return errors.Wrapf(err, "cannot get identity for [%s,%s,%s][%s]", name, mspType, enrollmentID, err)
 		}
@@ -435,11 +435,11 @@ func (s *service) PutIdentityLoader(idType string, loader driver.IdentityLoader)
 	s.identityLoaders[idType] = loader
 }
 
-func (s *service) Load() error {
+func (s *service) Load(ctx context.Context) error {
 	s.mspsMutex.Lock()
 	defer s.mspsMutex.Unlock()
 
-	if err := s.loadLocalMSPs(); err != nil {
+	if err := s.loadLocalMSPs(ctx); err != nil {
 		return err
 	}
 	return nil
@@ -456,7 +456,7 @@ func (s *service) Msps() []string {
 	return res
 }
 
-func (s *service) loadLocalMSPs() error {
+func (s *service) loadLocalMSPs(ctx context.Context) error {
 	configs, err := s.config.MSPs()
 	if err != nil {
 		return errors.WithMessage(err, "failed loading local MSP configs")
@@ -485,7 +485,7 @@ func (s *service) loadLocalMSPs() error {
 			logger.Warnf("msp type [%s] not recognized, skipping", config.MSPType)
 			continue
 		}
-		if err := loader.Load(s, config); err != nil {
+		if err := loader.Load(ctx, s, config); err != nil {
 			return errors.WithMessagef(err, "failed to load msp [%s:%s] at [%s]", config.ID, config.MSPType, config.Path)
 		}
 	}

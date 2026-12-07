@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package msp
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -41,7 +42,9 @@ func (*testConfig) TranslatePath(p string) string { return p }
 // loaderFunc turns a function into a driver.IdentityLoader.
 type loaderFunc func(manager driver.Manager, c config.MSP) error
 
-func (f loaderFunc) Load(manager driver.Manager, c config.MSP) error { return f(manager, c) }
+func (f loaderFunc) Load(_ context.Context, manager driver.Manager, c config.MSP) error {
+	return f(manager, c)
+}
 
 func newInternalTestService(t *testing.T, defaultMSP string) *service {
 	t.Helper()
@@ -272,7 +275,7 @@ func TestRefreshWithoutAUsableDefaultIdentityFails(t *testing.T) {
 		return nil
 	}))
 
-	require.NoError(t, s.Load())
+	require.NoError(t, s.Load(t.Context()))
 	require.Equal(t, identity, s.DefaultIdentity())
 
 	// The MSP is still configured, but this time it has no usable identity.
@@ -281,6 +284,6 @@ func TestRefreshWithoutAUsableDefaultIdentityFails(t *testing.T) {
 		return nil
 	}))
 
-	require.Error(t, s.Refresh(), "a reload that cannot establish a default identity must fail")
+	require.Error(t, s.Refresh(t.Context()), "a reload that cannot establish a default identity must fail")
 	require.Nil(t, s.DefaultIdentity(), "the stale identity must not survive the reload")
 }

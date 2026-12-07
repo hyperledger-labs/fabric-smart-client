@@ -14,9 +14,9 @@ import (
 
 func TestDeserializer(t *testing.T) {
 	t.Parallel()
-	p, err := NewProvider("./testdata/msp", "", "apple", nil)
+	p, err := NewProvider(t.Context(), "./testdata/msp", "", "apple", nil)
 	require.NoError(t, err)
-	id, auditInfo, err := p.Identity()
+	id, auditInfo, err := p.Identity(t.Context())
 	require.NoError(t, err)
 	eID := p.EnrollmentID()
 	ai := &AuditInfo{}

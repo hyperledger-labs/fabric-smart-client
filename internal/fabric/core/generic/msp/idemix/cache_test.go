@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package idemix
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -23,20 +24,20 @@ func TestIdentityCache(t *testing.T) {
 	t.Parallel()
 
 	var counter atomic.Int32
-	c := NewIdentityCache(func() (view.Identity, []byte, error) {
+	c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 		counter.Add(1)
 		return []byte("hello world"), []byte("audit"), nil
 	}, 100, nil)
 	defer c.Close()
 
 	// fetch from cache (100 generated + 1 that cannot enter the queue) + 2 for the subsequent calls
-	id, audit, err := c.Identity()
+	id, audit, err := c.Identity(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, view.Identity([]byte("hello world")), id)
 	require.Equal(t, []byte("audit"), audit)
 
 	// fetch from cache
-	id, audit, err = c.Identity()
+	id, audit, err = c.Identity(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, view.Identity([]byte("hello world")), id)
 	require.Equal(t, []byte("audit"), audit)
@@ -54,13 +55,13 @@ func TestIdentityCacheClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var counter atomic.Int32
-		c := NewIdentityCache(func() (view.Identity, []byte, error) {
+		c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 			counter.Add(1)
 			return []byte("hello world"), []byte("audit"), nil
 		}, 10, nil)
 
 		// Trigger cache initialization
-		id, audit, err := c.Identity()
+		id, audit, err := c.Identity(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, view.Identity([]byte("hello world")), id)
 		require.Equal(t, []byte("audit"), audit)
@@ -77,7 +78,7 @@ func TestIdentityCacheClose(t *testing.T) {
 
 		// Exhaust all cached identities
 		for range initialCacheSize {
-			id, audit, err = c.Identity()
+			id, audit, err = c.Identity(t.Context())
 			require.NoError(t, err)
 			require.Equal(t, view.Identity([]byte("hello world")), id)
 			require.Equal(t, []byte("audit"), audit)
@@ -90,7 +91,7 @@ func TestIdentityCacheClose(t *testing.T) {
 		require.Equal(t, initialCounter, counter.Load(), "no new identities should be generated after close")
 
 		// With the cache empty, Identity waits out the cache timeout and asks the backend.
-		id, audit, err = c.Identity()
+		id, audit, err = c.Identity(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, view.Identity([]byte("hello world")), id)
 		require.Equal(t, []byte("audit"), audit)
@@ -104,14 +105,14 @@ func TestIdentityCacheClose(t *testing.T) {
 func TestIdentityCacheDisabled(t *testing.T) {
 	t.Parallel()
 	var counter atomic.Int32
-	c := NewIdentityCache(func() (view.Identity, []byte, error) {
+	c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 		counter.Add(1)
 		return []byte("hello world"), []byte("audit"), nil
 	}, 0, &IdentityCacheOptions{CacheTimeout: time.Minute})
 	defer c.Close()
 
 	start := time.Now()
-	id, audit, err := c.Identity()
+	id, audit, err := c.Identity(t.Context())
 	require.NoError(t, err)
 	require.Less(t, time.Since(start), 10*time.Second)
 	require.Equal(t, view.Identity([]byte("hello world")), id)
@@ -139,7 +140,7 @@ func TestIdentityCacheCloseWaitsForProvisioning(t *testing.T) {
 				close(release)
 			}
 		})
-		c := NewIdentityCache(func() (view.Identity, []byte, error) {
+		c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 			// The first call fills the one-slot cache; the second is held.
 			calls++
 			if calls == 2 {
@@ -150,7 +151,7 @@ func TestIdentityCacheCloseWaitsForProvisioning(t *testing.T) {
 		}, 1, &IdentityCacheOptions{CacheTimeout: time.Minute})
 
 		// Starts provisioning and takes the cached identity, freeing the slot.
-		_, _, err := c.Identity()
+		_, _, err := c.Identity(t.Context())
 		require.NoError(t, err)
 		<-held
 
@@ -168,7 +169,7 @@ func TestIdentityCacheCloseWaitsForProvisioning(t *testing.T) {
 
 		// Drain what the goroutine cached before it was held, then let the held call finish.
 		for c.CacheSize() > 0 {
-			_, _, err := c.Identity()
+			_, _, err := c.Identity(t.Context())
 			require.NoError(t, err)
 		}
 		close(release)
@@ -187,13 +188,13 @@ func TestIdentityCacheCloseWaitsForProvisioning(t *testing.T) {
 func TestIdentityCacheCloseIdempotent(t *testing.T) {
 	t.Parallel()
 
-	never := NewIdentityCache(func() (view.Identity, []byte, error) {
+	never := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 		return []byte("id"), nil, nil
 	}, 1, nil)
 	never.Close()
 	never.Close()
 
-	c := NewIdentityCache(func() (view.Identity, []byte, error) {
+	c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 		return []byte("id"), nil, nil
 	}, 1, &IdentityCacheOptions{CacheTimeout: time.Millisecond})
 	// The goroutines send their errors back, so require runs on the test's own goroutine.
@@ -202,7 +203,7 @@ func TestIdentityCacheCloseIdempotent(t *testing.T) {
 	var wg sync.WaitGroup
 	for range n {
 		wg.Go(func() {
-			_, _, err := c.Identity()
+			_, _, err := c.Identity(t.Context())
 			errs <- err
 		})
 		wg.Go(c.Close)
@@ -220,13 +221,13 @@ func TestIdentityCacheCloseIdempotent(t *testing.T) {
 func TestIdentityCacheBackendError(t *testing.T) {
 	t.Parallel()
 	backendErr := errors.New("backend failure")
-	backend := func() (view.Identity, []byte, error) {
+	backend := func(context.Context) (view.Identity, []byte, error) {
 		return nil, nil, backendErr
 	}
 
 	disabled := NewIdentityCache(backend, 0, nil)
 	defer disabled.Close()
-	_, _, err := disabled.Identity()
+	_, _, err := disabled.Identity(t.Context())
 	require.ErrorIs(t, err, backendErr)
 }
 
@@ -238,12 +239,12 @@ func TestIdentityCacheTimeoutBackendErrorAndCloseDuringBackoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		backendErr := errors.New("backend failure")
 		var calls atomic.Int32
-		c := NewIdentityCache(func() (view.Identity, []byte, error) {
+		c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 			calls.Add(1)
 			return nil, nil, backendErr
 		}, 1, &IdentityCacheOptions{CacheTimeout: 10 * time.Millisecond})
 
-		_, _, err := c.Identity()
+		_, _, err := c.Identity(t.Context())
 		require.ErrorIs(t, err, backendErr)
 
 		// One call from the provisioning goroutine, one from the timeout fallback; the
@@ -264,7 +265,7 @@ func TestIdentityCacheProvisionRetriesAfterFailure(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var calls atomic.Int32
-		c := NewIdentityCache(func() (view.Identity, []byte, error) {
+		c := NewIdentityCache(func(context.Context) (view.Identity, []byte, error) {
 			if calls.Add(1) == 1 {
 				return nil, nil, errors.New("transient failure")
 			}
@@ -273,7 +274,7 @@ func TestIdentityCacheProvisionRetriesAfterFailure(t *testing.T) {
 		defer c.Close()
 
 		start := time.Now()
-		id, audit, err := c.Identity()
+		id, audit, err := c.Identity(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, view.Identity("hello world"), id)
 		require.Equal(t, []byte("audit"), audit)
@@ -281,4 +282,36 @@ func TestIdentityCacheProvisionRetriesAfterFailure(t *testing.T) {
 		require.Equal(t, time.Second, time.Since(start))
 		require.GreaterOrEqual(t, calls.Load(), int32(2))
 	})
+}
+
+// A cancelled caller stops waiting for a cached identity instead of waiting out
+// the cache timeout, and a zero-sized cache hands the caller's context to the
+// backend.
+func TestIdentityCacheHonoursContext(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		never := make(chan struct{})
+		c := NewIdentityCache(func(ctx context.Context) (view.Identity, []byte, error) {
+			select {
+			case <-never:
+			case <-ctx.Done():
+			}
+			return nil, nil, ctx.Err()
+		}, 1, &IdentityCacheOptions{CacheTimeout: time.Hour})
+		defer c.Close()
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		_, _, err := c.Identity(ctx)
+		require.ErrorIs(t, err, context.Canceled)
+	})
+
+	type key struct{}
+	ctx := context.WithValue(t.Context(), key{}, "caller")
+	disabled := NewIdentityCache(func(ctx context.Context) (view.Identity, []byte, error) {
+		require.Equal(t, "caller", ctx.Value(key{}))
+		return []byte("id"), nil, nil
+	}, 0, nil)
+	_, _, err := disabled.Identity(ctx)
+	require.NoError(t, err)
 }

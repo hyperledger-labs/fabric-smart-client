@@ -477,7 +477,7 @@ func (t *testLocalMembership) DefaultIdentity() view.Identity {
 	return t.defaultIdentity
 }
 
-func (t *testLocalMembership) AnonymousIdentity() (view.Identity, error) {
+func (t *testLocalMembership) AnonymousIdentity(context.Context) (view.Identity, error) {
 	return t.defaultIdentity, nil
 }
 
@@ -489,15 +489,15 @@ func (*testLocalMembership) DefaultSigningIdentity() fdriver.SigningIdentity {
 	return nil
 }
 
-func (*testLocalMembership) RegisterX509MSP(string, string, string) error {
+func (*testLocalMembership) RegisterX509MSP(context.Context, string, string, string) error {
 	return nil
 }
 
-func (*testLocalMembership) RegisterIdemixMSP(string, string, string) error {
+func (*testLocalMembership) RegisterIdemixMSP(context.Context, string, string, string) error {
 	return nil
 }
 
-func (t *testLocalMembership) GetIdentityByID(id string) (view.Identity, error) {
+func (t *testLocalMembership) GetIdentityByID(_ context.Context, id string) (view.Identity, error) {
 	if t.byLabel != nil {
 		if v, ok := t.byLabel[id]; ok {
 			return v, nil
@@ -510,11 +510,11 @@ func (*testLocalMembership) GetIdentityInfoByLabel(string, string) *fdriver.Iden
 	return nil
 }
 
-func (*testLocalMembership) GetIdentityInfoByIdentity(string, view.Identity) *fdriver.IdentityInfo {
+func (*testLocalMembership) GetIdentityInfoByIdentity(context.Context, string, view.Identity) *fdriver.IdentityInfo {
 	return nil
 }
 
-func (*testLocalMembership) Refresh() error {
+func (*testLocalMembership) Refresh(context.Context) error {
 	return nil
 }
 

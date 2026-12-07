@@ -61,7 +61,7 @@ type DeserializerManager interface {
 //go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/manager.go -fake-name Manager . Manager
 type Manager interface {
 	AddDeserializer(deserializer Deserializer)
-	AddMSP(name, mspType, enrollmentID string, idGetter driver.GetIdentityFunc) error
+	AddMSP(ctx context.Context, name, mspType, enrollmentID string, idGetter driver.GetIdentityFunc) error
 	Config() Config
 	DefaultMSP() string
 	SignerService() SignerService
@@ -70,7 +70,7 @@ type Manager interface {
 }
 
 type IdentityLoader interface {
-	Load(manager Manager, config config.MSP) error
+	Load(ctx context.Context, manager Manager, config config.MSP) error
 }
 
 // Identity refers to the creator of a tx;
