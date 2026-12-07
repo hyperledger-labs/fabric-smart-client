@@ -10,17 +10,16 @@ import (
 	"context"
 
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 type RWSet struct {
-	cdriver.RWSet
-	NamespacesList []cdriver.Namespace
+	fdriver.RWSet
+	NamespacesList []fdriver.Namespace
 	DoneCalls      int
 }
 
-func (f *RWSet) Namespaces() []cdriver.Namespace {
-	return append([]cdriver.Namespace(nil), f.NamespacesList...)
+func (f *RWSet) Namespaces() []fdriver.Namespace {
+	return append([]fdriver.Namespace(nil), f.NamespacesList...)
 }
 
 func (f *RWSet) Done() {

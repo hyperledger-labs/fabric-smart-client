@@ -2,7 +2,9 @@
 
 ## Code organization
 
-- **Platform-specific code** → `platform/<platform-name>/`
+- **Platform-specific code** → `platform/<platform-name>/`, in the package kind
+  [What goes in which package](architecture.md#what-goes-in-which-package)
+  names: the platform package, `driver/`, `services/<name>/` or `sdk/`
 - **Integration tests** → `integration/<platform-name>/<test-name>/`
 - **Libraries that import no platform code** → `pkg/` (for example
   `pkg/utils/`)

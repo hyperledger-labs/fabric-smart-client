@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package committer
 
 import (
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type AggregatedTransactionFilter struct {

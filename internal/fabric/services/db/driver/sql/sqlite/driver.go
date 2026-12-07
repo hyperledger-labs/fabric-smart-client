@@ -13,7 +13,7 @@ import (
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
@@ -58,7 +58,7 @@ func (d *Driver) NewEnvelope(name driver.PersistenceName, params ...string) (fdb
 	return NewPersistenceWithOpts(d.cp, d.dbProvider, name, NewEnvelopeStore, params...)
 }
 
-func (d *Driver) NewVault(name driver.PersistenceName, params ...string) (cdriver.VaultStore, error) {
+func (d *Driver) NewVault(name driver.PersistenceName, params ...string) (fdriver.VaultStore, error) {
 	return NewPersistenceWithOpts(d.cp, d.dbProvider, name, NewVaultStore, params...)
 }
 

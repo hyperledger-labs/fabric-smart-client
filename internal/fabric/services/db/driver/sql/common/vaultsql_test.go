@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	vcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
@@ -57,7 +57,7 @@ func TestVaultSQL_NewTxLockVaultReader(t *testing.T) {
 
 	mockDB.
 		ExpectExec("INSERT INTO status (tx_id,code) VALUES ($1,$2) ON CONFLICT DO NOTHING").
-		WithArgs("tx1", int64(driver.Busy)).
+		WithArgs("tx1", int64(driver.TxStatusBusy)).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	_, err := store.NewTxLockVaultReader(context.Background(), "tx1", dbdriver.LevelDefault)
@@ -72,10 +72,10 @@ func TestVaultSQL_SetStatuses(t *testing.T) {
 	mockDB.
 		ExpectExec("INSERT INTO status (tx_id,code,message) VALUES ($1,$2,$3),($4,$5,$6) "+
 			"ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code, message = EXCLUDED.message").
-		WithArgs("tx1", int64(driver.Valid), "msg", "tx2", int64(driver.Valid), "msg").
+		WithArgs("tx1", int64(driver.TxStatusValid), "msg", "tx2", int64(driver.TxStatusValid), "msg").
 		WillReturnResult(sqlmock.NewResult(1, 2))
 
-	require.NoError(t, store.SetStatuses(context.Background(), driver.Valid, "msg", "tx1", "tx2"))
+	require.NoError(t, store.SetStatuses(context.Background(), driver.TxStatusValid, "msg", "tx1", "tx2"))
 	require.NoError(t, mockDB.ExpectationsWereMet())
 }
 
@@ -91,7 +91,7 @@ func TestVaultSQL_SetStatuses_WrapsError(t *testing.T) {
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(dbdriver.ErrConnectionLost, err.Error()) }
 	store := common.NewVaultStore(db, db, vaultTables, wrapper, idKey, isoMapper{}, 0, vcommon.DollarPlaceholder)
 
-	err = store.SetStatuses(context.Background(), driver.Invalid, "msg", "tx1")
+	err = store.SetStatuses(context.Background(), driver.TxStatusInvalid, "msg", "tx1")
 	require.ErrorIs(t, err, dbdriver.ErrConnectionLost)
 }
 
@@ -103,7 +103,7 @@ func TestVaultSQL_SetStatusesBusy(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "INSERT INTO status (tx_id,code) VALUES ($1,$2),($3,$4) "+
 		"ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code WHERE status.code <> $5", query)
-	require.Equal(t, []any{"tx1", driver.Busy, "tx2", driver.Busy, driver.Valid}, args)
+	require.Equal(t, []any{"tx1", driver.TxStatusBusy, "tx2", driver.TxStatusBusy, driver.TxStatusValid}, args)
 }
 
 func TestVaultSQL_UpsertStates(t *testing.T) {
@@ -111,10 +111,10 @@ func TestVaultSQL_UpsertStates(t *testing.T) {
 	store, _ := newVaultMock(t)
 
 	// exactly one write, so map iteration order cannot make this flaky
-	writes := driver.Writes{
+	writes := driver.VaultWrites{
 		"ns": {"k1": driver.VaultValue{Raw: []byte("v"), Version: []byte("1")}},
 	}
-	query, args, err := store.UpsertStates(writes, driver.MetaWrites{})
+	query, args, err := store.UpsertStates(writes, driver.VaultMetaWrites{})
 	require.NoError(t, err)
 	require.Equal(t, "INSERT INTO state (ns,pkey,val,kversion,metadata) VALUES ($1,$2,$3,$4,$5) "+
 		"ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata", query)
@@ -128,12 +128,12 @@ func TestVaultSQL_SetStatusesValid(t *testing.T) {
 	query, args, err := store.SetStatusesValid([]driver.TxID{"tx1", "tx2"})
 	require.NoError(t, err)
 	require.Equal(t, "UPDATE status SET message = '', code = $1 WHERE tx_id IN ($2,$3)", query)
-	require.Equal(t, []any{driver.Valid, "tx1", "tx2"}, args)
+	require.Equal(t, []any{driver.TxStatusValid, "tx1", "tx2"}, args)
 
 	query, args, err = store.SetStatusesValid([]driver.TxID{"tx1"})
 	require.NoError(t, err)
 	require.Equal(t, "UPDATE status SET message = '', code = $1 WHERE tx_id IN ($2)", query)
-	require.Equal(t, []any{driver.Valid, "tx1"}, args)
+	require.Equal(t, []any{driver.TxStatusValid, "tx1"}, args)
 }
 
 func TestVaultSQL_QueryState(t *testing.T) {
@@ -243,7 +243,7 @@ func TestVaultSQL_QueryStatus(t *testing.T) {
 		{
 			name:  "GetLast",
 			query: "SELECT tx_id, code, message FROM status WHERE pos=(SELECT max(pos) FROM status WHERE code!=$1)",
-			args:  []sqldriver.Value{int64(driver.Busy)},
+			args:  []sqldriver.Value{int64(driver.TxStatusBusy)},
 			run: func(store *common.VaultStore) error {
 				_, err := store.GetLast(context.Background())
 				return err

@@ -24,13 +24,12 @@ import (
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 type VaultConstructor = func(
 	channelName string,
 	configService driver.ConfigService,
-	vaultStore cdriver.VaultStore,
+	vaultStore driver.VaultStore,
 ) (*vault.Vault, error)
 
 type LedgerConstructor func(
@@ -279,7 +278,7 @@ func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string
 }
 
 type vaultDeliveryWrapper struct {
-	vaultStore cdriver.VaultStore
+	vaultStore driver.VaultStore
 }
 
 func (f *vaultDeliveryWrapper) GetLastTxID(ctx context.Context) (string, error) {

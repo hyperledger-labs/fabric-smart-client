@@ -8,24 +8,16 @@ package driver
 
 import (
 	"context"
-
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-)
-
-type (
-	BlockNum = driver.BlockNum
-	TxID     = driver.TxID
-	TxNum    = driver.TxNum
 )
 
 type Vault interface {
-	driver.Vault[ValidationCode]
+	BaseVault
 
 	// InspectRWSet returns an ephemeral RWSet for this ledger whose content is unmarshalled
 	// from the passed bytes.
 	// If namespaces is not empty, the returned RWSet will be filtered by the passed namespaces
-	InspectRWSet(ctx context.Context, rwset []byte, namespaces ...driver.Namespace) (RWSet, error)
-	RWSExists(ctx context.Context, id driver.TxID) bool
-	Match(ctx context.Context, id driver.TxID, results []byte) error
+	InspectRWSet(ctx context.Context, rwset []byte, namespaces ...Namespace) (RWSet, error)
+	RWSExists(ctx context.Context, id TxID) bool
+	Match(ctx context.Context, id TxID, results []byte) error
 	Close() error
 }

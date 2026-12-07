@@ -25,8 +25,8 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // mockListenerManager records AddFinalityListener and RemoveFinalityListener calls safely across goroutines.
@@ -48,14 +48,14 @@ type removeFinalityListenerCall struct {
 	listener fdriver.FinalityListener
 }
 
-func (m *mockListenerManager) AddFinalityListener(txID cdriver.TxID, listener fdriver.FinalityListener) error {
+func (m *mockListenerManager) AddFinalityListener(txID driver.TxID, listener fdriver.FinalityListener) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.addCalls = append(m.addCalls, addFinalityListenerCall{txID: txID, listener: listener})
 	return m.addErr
 }
 
-func (m *mockListenerManager) RemoveFinalityListener(txID cdriver.TxID, listener fdriver.FinalityListener) error {
+func (m *mockListenerManager) RemoveFinalityListener(txID driver.TxID, listener fdriver.FinalityListener) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.removeCalls = append(m.removeCalls, removeFinalityListenerCall{txID: txID, listener: listener})

@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 // byteSliceType is []byte. Assignability to it is the precondition for hashing a

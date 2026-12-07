@@ -41,10 +41,7 @@ package can have several loggers below its name.
 A package under `internal/view`, `internal/fabric` or `internal/fabricx` logs as
 if it were under `platform/`:
 `internal/fabric/core/generic/committer` logs as
-`fsc.platform.fabric.core.generic.committer`. The generic vault and committer
-under `internal/fabric/core/generic/base` log under the names of the Fabric
-packages they serve: `internal/fabric/core/generic/base/committer` logs as
-`fsc.platform.fabric.core.generic.committer` too.
+`fsc.platform.fabric.core.generic.committer`.
 
 A node also has these names:
 

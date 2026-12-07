@@ -14,8 +14,7 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
@@ -106,11 +105,11 @@ func (c *ChannelConfig) FinalityEventQueueWorkers() int {
 }
 
 type Publisher struct {
-	Events     []events.Event
-	PublishedC chan events.Event
+	Events     []driver.Event
+	PublishedC chan driver.Event
 }
 
-func (p *Publisher) Publish(event events.Event) {
+func (p *Publisher) Publish(event driver.Event) {
 	p.Events = append(p.Events, event)
 	if p.PublishedC != nil {
 		p.PublishedC <- event
@@ -119,58 +118,58 @@ func (p *Publisher) Publish(event events.Event) {
 
 type Vault struct {
 	fdriver.Vault
-	StatusFn       func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error)
-	SetDiscardedFn func(context.Context, cdriver.TxID, string) error
-	DiscardTxFn    func(context.Context, cdriver.TxID, string) error
-	CommitTxFn     func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error
-	NewRWSetFn     func(context.Context, cdriver.TxID) (fdriver.RWSet, error)
-	RWSExistsFn    func(context.Context, cdriver.TxID) bool
-	MatchFn        func(context.Context, cdriver.TxID, []byte) error
+	StatusFn       func(context.Context, fdriver.TxID) (fdriver.ValidationCode, string, error)
+	SetDiscardedFn func(context.Context, fdriver.TxID, string) error
+	DiscardTxFn    func(context.Context, fdriver.TxID, string) error
+	CommitTxFn     func(context.Context, fdriver.TxID, fdriver.BlockNum, fdriver.TxNum) error
+	NewRWSetFn     func(context.Context, fdriver.TxID) (fdriver.RWSet, error)
+	RWSExistsFn    func(context.Context, fdriver.TxID) bool
+	MatchFn        func(context.Context, fdriver.TxID, []byte) error
 }
 
-func (v *Vault) Status(ctx context.Context, txID cdriver.TxID) (fdriver.ValidationCode, string, error) {
+func (v *Vault) Status(ctx context.Context, txID fdriver.TxID) (fdriver.ValidationCode, string, error) {
 	if v.StatusFn == nil {
 		return fdriver.Unknown, "", nil
 	}
 	return v.StatusFn(ctx, txID)
 }
 
-func (v *Vault) SetDiscarded(ctx context.Context, txID cdriver.TxID, message string) error {
+func (v *Vault) SetDiscarded(ctx context.Context, txID fdriver.TxID, message string) error {
 	if v.SetDiscardedFn == nil {
 		return nil
 	}
 	return v.SetDiscardedFn(ctx, txID, message)
 }
 
-func (v *Vault) DiscardTx(ctx context.Context, txID cdriver.TxID, message string) error {
+func (v *Vault) DiscardTx(ctx context.Context, txID fdriver.TxID, message string) error {
 	if v.DiscardTxFn == nil {
 		return nil
 	}
 	return v.DiscardTxFn(ctx, txID, message)
 }
 
-func (v *Vault) CommitTX(ctx context.Context, txID cdriver.TxID, block cdriver.BlockNum, index cdriver.TxNum) error {
+func (v *Vault) CommitTX(ctx context.Context, txID fdriver.TxID, block fdriver.BlockNum, index fdriver.TxNum) error {
 	if v.CommitTxFn == nil {
 		return nil
 	}
 	return v.CommitTxFn(ctx, txID, block, index)
 }
 
-func (v *Vault) NewRWSet(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, error) {
+func (v *Vault) NewRWSet(ctx context.Context, txID fdriver.TxID) (fdriver.RWSet, error) {
 	if v.NewRWSetFn == nil {
 		return &RWSet{}, nil
 	}
 	return v.NewRWSetFn(ctx, txID)
 }
 
-func (v *Vault) RWSExists(ctx context.Context, id cdriver.TxID) bool {
+func (v *Vault) RWSExists(ctx context.Context, id fdriver.TxID) bool {
 	if v.RWSExistsFn == nil {
 		return false
 	}
 	return v.RWSExistsFn(ctx, id)
 }
 
-func (v *Vault) Match(ctx context.Context, id cdriver.TxID, results []byte) error {
+func (v *Vault) Match(ctx context.Context, id fdriver.TxID, results []byte) error {
 	if v.MatchFn == nil {
 		return nil
 	}
@@ -207,21 +206,21 @@ func (s *EnvelopeService) LoadEnvelope(ctx context.Context, txid string) ([]byte
 
 type RWSet struct {
 	fdriver.RWSet
-	NamespacesList []cdriver.Namespace
-	ReadKeys       map[cdriver.Namespace][]string
+	NamespacesList []fdriver.Namespace
+	ReadKeys       map[fdriver.Namespace][]string
 	DoneCount      int
-	SetStateFn     func(cdriver.Namespace, cdriver.PKey, cdriver.RawValue) error
+	SetStateFn     func(fdriver.Namespace, fdriver.PKey, fdriver.RawValue) error
 }
 
-func (r *RWSet) Namespaces() []cdriver.Namespace {
+func (r *RWSet) Namespaces() []fdriver.Namespace {
 	return r.NamespacesList
 }
 
-func (r *RWSet) NumReads(ns cdriver.Namespace) int {
+func (r *RWSet) NumReads(ns fdriver.Namespace) int {
 	return len(r.ReadKeys[ns])
 }
 
-func (r *RWSet) GetReadKeyAt(ns cdriver.Namespace, i int) (cdriver.PKey, error) {
+func (r *RWSet) GetReadKeyAt(ns fdriver.Namespace, i int) (fdriver.PKey, error) {
 	keys := r.ReadKeys[ns]
 	if i < 0 || i >= len(keys) {
 		return "", stderrors.New("read index out of range")
@@ -233,7 +232,7 @@ func (r *RWSet) Done() {
 	r.DoneCount++
 }
 
-func (r *RWSet) SetState(namespace cdriver.Namespace, key cdriver.PKey, value cdriver.RawValue) error {
+func (r *RWSet) SetState(namespace fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
 	if r.SetStateFn == nil {
 		return nil
 	}
@@ -242,26 +241,26 @@ func (r *RWSet) SetState(namespace cdriver.Namespace, key cdriver.PKey, value cd
 
 type RWSetLoader struct {
 	fdriver.RWSetLoader
-	GetFromEnvelopeFn func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error)
-	GetFromETxFn      func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error)
-	InspectFromEnvFn  func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error)
+	GetFromEnvelopeFn func(context.Context, fdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error)
+	GetFromETxFn      func(context.Context, fdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error)
+	InspectFromEnvFn  func(context.Context, fdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error)
 }
 
-func (l *RWSetLoader) GetRWSetFromEvn(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+func (l *RWSetLoader) GetRWSetFromEvn(ctx context.Context, txID fdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 	if l.GetFromEnvelopeFn == nil {
 		return &RWSet{}, nil, nil
 	}
 	return l.GetFromEnvelopeFn(ctx, txID)
 }
 
-func (l *RWSetLoader) GetRWSetFromETx(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+func (l *RWSetLoader) GetRWSetFromETx(ctx context.Context, txID fdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 	if l.GetFromETxFn == nil {
 		return &RWSet{}, nil, nil
 	}
 	return l.GetFromETxFn(ctx, txID)
 }
 
-func (l *RWSetLoader) GetInspectingRWSetFromEvn(ctx context.Context, id cdriver.TxID, envelopeRaw []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+func (l *RWSetLoader) GetInspectingRWSetFromEvn(ctx context.Context, id fdriver.TxID, envelopeRaw []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 	if l.InspectFromEnvFn == nil {
 		return &RWSet{}, nil, nil
 	}
@@ -270,10 +269,10 @@ func (l *RWSetLoader) GetInspectingRWSetFromEvn(ctx context.Context, id cdriver.
 
 type ProcessorManager struct {
 	fdriver.ProcessorManager
-	ProcessByIDFn func(context.Context, string, cdriver.TxID) error
+	ProcessByIDFn func(context.Context, string, fdriver.TxID) error
 }
 
-func (m *ProcessorManager) ProcessByID(ctx context.Context, channel string, txid cdriver.TxID) error {
+func (m *ProcessorManager) ProcessByID(ctx context.Context, channel string, txid fdriver.TxID) error {
 	if m.ProcessByIDFn == nil {
 		return nil
 	}
@@ -381,56 +380,56 @@ type Filter struct {
 	Err         error
 }
 
-func (f *Filter) Accept(cdriver.TxID, []byte) (bool, error) {
+func (f *Filter) Accept(fdriver.TxID, []byte) (bool, error) {
 	return f.AcceptValue, f.Err
 }
 
 type FinalityListener struct{}
 
-func (*FinalityListener) OnStatus(context.Context, cdriver.TxID, fdriver.ValidationCode, string) {
+func (*FinalityListener) OnStatus(context.Context, fdriver.TxID, fdriver.ValidationCode, string) {
 }
 
 type ListenerManager struct {
-	AddedTx   cdriver.TxID
-	RemovedTx cdriver.TxID
+	AddedTx   fdriver.TxID
+	RemovedTx fdriver.TxID
 }
 
-func (m *ListenerManager) AddListener(txID cdriver.TxID, _ cdriver.FinalityListener[fdriver.ValidationCode]) error {
+func (m *ListenerManager) AddListener(txID fdriver.TxID, _ fdriver.FinalityListener) error {
 	m.AddedTx = txID
 	return nil
 }
 
-func (m *ListenerManager) RemoveListener(txID cdriver.TxID, _ cdriver.FinalityListener[fdriver.ValidationCode]) {
+func (m *ListenerManager) RemoveListener(txID fdriver.TxID, _ fdriver.FinalityListener) {
 	m.RemovedTx = txID
 }
 
-func (*ListenerManager) InvokeListeners(cdriver.FinalityEvent[fdriver.ValidationCode]) {}
+func (*ListenerManager) InvokeListeners(fdriver.FinalityEvent) {}
 
-func (*ListenerManager) TxIDs() []cdriver.TxID { return nil }
+func (*ListenerManager) TxIDs() []fdriver.TxID { return nil }
 
 type QueryExecutor struct {
-	cdriver.QueryExecutor
+	fdriver.QueryExecutor
 	DoneErr         error
-	GetStateFn      func(context.Context, cdriver.Namespace, cdriver.PKey) (*cdriver.VaultRead, error)
-	GetStateMDFn    func(context.Context, cdriver.Namespace, cdriver.PKey) (cdriver.Metadata, cdriver.RawVersion, error)
-	GetStateRangeFn func(context.Context, cdriver.Namespace, cdriver.PKey, cdriver.PKey) (cdriver.VersionedResultsIterator, error)
+	GetStateFn      func(context.Context, fdriver.Namespace, fdriver.PKey) (*fdriver.VaultRead, error)
+	GetStateMDFn    func(context.Context, fdriver.Namespace, fdriver.PKey) (fdriver.Metadata, fdriver.RawVersion, error)
+	GetStateRangeFn func(context.Context, fdriver.Namespace, fdriver.PKey, fdriver.PKey) (fdriver.VersionedResultsIterator, error)
 }
 
-func (q *QueryExecutor) GetState(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (*cdriver.VaultRead, error) {
+func (q *QueryExecutor) GetState(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey) (*fdriver.VaultRead, error) {
 	if q.GetStateFn == nil {
 		return nil, nil
 	}
 	return q.GetStateFn(ctx, namespace, key)
 }
 
-func (q *QueryExecutor) GetStateMetadata(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (cdriver.Metadata, cdriver.RawVersion, error) {
+func (q *QueryExecutor) GetStateMetadata(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey) (fdriver.Metadata, fdriver.RawVersion, error) {
 	if q.GetStateMDFn == nil {
 		return nil, nil, nil
 	}
 	return q.GetStateMDFn(ctx, namespace, key)
 }
 
-func (q *QueryExecutor) GetStateRange(ctx context.Context, namespace cdriver.Namespace, startKey, endKey cdriver.PKey) (cdriver.VersionedResultsIterator, error) {
+func (q *QueryExecutor) GetStateRange(ctx context.Context, namespace fdriver.Namespace, startKey, endKey fdriver.PKey) (fdriver.VersionedResultsIterator, error) {
 	if q.GetStateRangeFn == nil {
 		return nil, nil
 	}
@@ -491,15 +490,15 @@ type VaultWithQueryErr struct {
 	Err error
 }
 
-func (v *VaultWithQueryErr) NewQueryExecutor(context.Context) (cdriver.QueryExecutor, error) {
+func (v *VaultWithQueryErr) NewQueryExecutor(context.Context) (fdriver.QueryExecutor, error) {
 	return nil, v.Err
 }
 
 type VaultWithQuery struct {
 	Vault
-	QE cdriver.QueryExecutor
+	QE fdriver.QueryExecutor
 }
 
-func (v *VaultWithQuery) NewQueryExecutor(context.Context) (cdriver.QueryExecutor, error) {
+func (v *VaultWithQuery) NewQueryExecutor(context.Context) (fdriver.QueryExecutor, error) {
 	return v.QE, nil
 }

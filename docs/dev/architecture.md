@@ -24,6 +24,49 @@ transaction formats are an example: `platform/fabric/protos` defines the
 registers the Chaguar format with `RegisterTransactionFormat` in an `init`
 function.
 
+### What goes in which package
+
+Each package of a platform, apart from its protobuf packages (`protos/`), is
+one of four kinds, and its path says which:
+
+- **The platform package**, `platform/<platform>`, is the API an application
+  programs against: views, sessions, contexts and identities in
+  `platform/view`; networks, channels, vaults and transactions in
+  `platform/fabric`.
+- **The driver package**, `platform/<platform>/driver`, holds the platform's
+  contracts: the interfaces and plain data types between the platform and what
+  plugs into it, and between platforms, plus small helpers on those types. It
+  holds no service and no node state. `platform/view/driver` holds the
+  configuration, signer, service registry, event, KMS, module and SDK
+  contracts and the `NamedDriver` and `PersistenceType` that store drivers are
+  selected by;
+  `platform/fabric/driver` holds the Fabric contracts and the ledger contracts
+  that Fabric and Chaguar share. A subsystem with pluggable implementations of
+  its own keeps its contracts next to them in `services/<name>/driver`, as
+  storage does in `platform/view/services/storage/driver`, which also holds
+  the key, value and transaction types that stores are keyed by.
+- **A service**, `platform/<platform>/services/<name>`, is a component with
+  node-lifetime state that the SDK builds once per node and that others look
+  up: configuration, endpoints, signers, identities, the view manager. Its
+  package holds the service's public API: its type or interface, its
+  configuration, a `GetX(sp)` accessor, and a constructor if applications build
+  it. An implementation applications never use is in
+  `internal/<platform>/services/<name>`. Something stateless is not a service:
+  a new contract goes to the driver package, a new helper to `pkg/` or
+  `internal/`. A few stateless libraries are still public under `services/`,
+  such as `platform/view/services/grpc`, `comm/preamble` and
+  `metrics/disabled`.
+- **The SDK package**, `platform/<platform>/sdk`, is wiring only: the SDK type
+  and its lifecycle, its dig registrations, and the entry types of extension
+  points. The contract every SDK implements, `driver.SDK`, is in
+  `platform/view/driver`. A constructor or configuration parser lives with the
+  service it builds.
+
+A driver package contains no mocks. A mock of a contract that the tests of
+several packages share lives in the test-helper package `driver/mock`, such as
+`platform/view/driver/mock`; a mock only one package's tests use is generated
+in that package's `mock/` directory.
+
 ## Module layout
 
 The root module is split into layers, lowest first:

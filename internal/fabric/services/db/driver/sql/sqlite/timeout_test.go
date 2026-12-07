@@ -15,7 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
@@ -46,7 +46,7 @@ func holdWriteLock(t *testing.T, path, table string) {
 	require.NoError(t, err)
 }
 
-var timeoutWrites = driver.Writes{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}
+var timeoutWrites = driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}
 
 // A batch commit that waits for a lock held elsewhere ends at the query timeout,
 // even when the caller's context has no deadline and busy_timeout is longer.
@@ -83,7 +83,7 @@ func TestVaultStoreQueryTimeoutIterator(t *testing.T) {
 	store := openTimeoutVault(t, "file:"+filepath.Join(t.TempDir(), "v.db"))
 	ctx := t.Context()
 	for _, k := range []driver.PKey{"k1", "k2", "k3"} {
-		require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.Writes{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
+		require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
 	}
 
 	it, err := store.GetStateRange(ctx, "ns", "", "")

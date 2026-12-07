@@ -20,8 +20,8 @@ import (
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // A node that endorsed a transaction and restarted before it was ordered keeps
@@ -59,7 +59,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 	}
 	// Stands in for decoding the block envelope into the vault.
 	c.RWSetLoaderService = &fake.RWSetLoader{
-		GetFromEnvelopeFn: func(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+		GetFromEnvelopeFn: func(ctx context.Context, txID driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 			rws, err := c.Vault.NewRWSet(ctx, txID)
 			if err != nil {
 				return nil, nil, err

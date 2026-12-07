@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 type Vault struct {
@@ -23,7 +22,7 @@ type Vault struct {
 	closeReturnsOnCall map[int]struct {
 		result1 error
 	}
-	CommitTXStub        func(context.Context, ledger.TxID, ledger.BlockNum, ledger.TxNum) error
+	CommitTXStub        func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error
 	commitTXMutex       sync.RWMutex
 	commitTXArgsForCall []VaultCommitTXArgs
 	commitTXReturns     struct {
@@ -32,7 +31,7 @@ type Vault struct {
 	commitTXReturnsOnCall map[int]struct {
 		result1 error
 	}
-	DiscardTxStub        func(context.Context, ledger.TxID, string) error
+	DiscardTxStub        func(context.Context, driver.TxID, string) error
 	discardTxMutex       sync.RWMutex
 	discardTxArgsForCall []VaultDiscardTxArgs
 	discardTxReturns     struct {
@@ -41,7 +40,7 @@ type Vault struct {
 	discardTxReturnsOnCall map[int]struct {
 		result1 error
 	}
-	InspectRWSetStub        func(context.Context, []byte, ...ledger.Namespace) (driver.RWSet, error)
+	InspectRWSetStub        func(context.Context, []byte, ...driver.Namespace) (driver.RWSet, error)
 	inspectRWSetMutex       sync.RWMutex
 	inspectRWSetArgsForCall []VaultInspectRWSetArgs
 	inspectRWSetReturns     struct {
@@ -52,7 +51,7 @@ type Vault struct {
 		result1 driver.RWSet
 		result2 error
 	}
-	MatchStub        func(context.Context, ledger.TxID, []byte) error
+	MatchStub        func(context.Context, driver.TxID, []byte) error
 	matchMutex       sync.RWMutex
 	matchArgsForCall []VaultMatchArgs
 	matchReturns     struct {
@@ -61,40 +60,40 @@ type Vault struct {
 	matchReturnsOnCall map[int]struct {
 		result1 error
 	}
-	NewQueryExecutorStub        func(context.Context) (ledger.QueryExecutor, error)
+	NewQueryExecutorStub        func(context.Context) (driver.QueryExecutor, error)
 	newQueryExecutorMutex       sync.RWMutex
 	newQueryExecutorArgsForCall []VaultNewQueryExecutorArgs
 	newQueryExecutorReturns     struct {
-		result1 ledger.QueryExecutor
+		result1 driver.QueryExecutor
 		result2 error
 	}
 	newQueryExecutorReturnsOnCall map[int]struct {
-		result1 ledger.QueryExecutor
+		result1 driver.QueryExecutor
 		result2 error
 	}
-	NewRWSetStub        func(context.Context, ledger.TxID) (ledger.RWSet, error)
+	NewRWSetStub        func(context.Context, driver.TxID) (driver.RWSet, error)
 	newRWSetMutex       sync.RWMutex
 	newRWSetArgsForCall []VaultNewRWSetArgs
 	newRWSetReturns     struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}
 	newRWSetReturnsOnCall map[int]struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}
-	NewRWSetFromBytesStub        func(context.Context, ledger.TxID, []byte) (ledger.RWSet, error)
+	NewRWSetFromBytesStub        func(context.Context, driver.TxID, []byte) (driver.RWSet, error)
 	newRWSetFromBytesMutex       sync.RWMutex
 	newRWSetFromBytesArgsForCall []VaultNewRWSetFromBytesArgs
 	newRWSetFromBytesReturns     struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}
 	newRWSetFromBytesReturnsOnCall map[int]struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}
-	RWSExistsStub        func(context.Context, ledger.TxID) bool
+	RWSExistsStub        func(context.Context, driver.TxID) bool
 	rWSExistsMutex       sync.RWMutex
 	rWSExistsArgsForCall []VaultRWSExistsArgs
 	rWSExistsReturns     struct {
@@ -103,7 +102,7 @@ type Vault struct {
 	rWSExistsReturnsOnCall map[int]struct {
 		result1 bool
 	}
-	SetDiscardedStub        func(context.Context, ledger.TxID, string) error
+	SetDiscardedStub        func(context.Context, driver.TxID, string) error
 	setDiscardedMutex       sync.RWMutex
 	setDiscardedArgsForCall []VaultSetDiscardedArgs
 	setDiscardedReturns     struct {
@@ -112,7 +111,7 @@ type Vault struct {
 	setDiscardedReturnsOnCall map[int]struct {
 		result1 error
 	}
-	StatusStub        func(context.Context, ledger.TxID) (driver.ValidationCode, string, error)
+	StatusStub        func(context.Context, driver.TxID) (driver.ValidationCode, string, error)
 	statusMutex       sync.RWMutex
 	statusArgsForCall []VaultStatusArgs
 	statusReturns     struct {
@@ -125,15 +124,15 @@ type Vault struct {
 		result2 string
 		result3 error
 	}
-	StatusesStub        func(context.Context, ...ledger.TxID) ([]ledger.TxValidationStatus[driver.ValidationCode], error)
+	StatusesStub        func(context.Context, ...driver.TxID) ([]driver.TxValidationStatus, error)
 	statusesMutex       sync.RWMutex
 	statusesArgsForCall []VaultStatusesArgs
 	statusesReturns     struct {
-		result1 []ledger.TxValidationStatus[driver.ValidationCode]
+		result1 []driver.TxValidationStatus
 		result2 error
 	}
 	statusesReturnsOnCall map[int]struct {
-		result1 []ledger.TxValidationStatus[driver.ValidationCode]
+		result1 []driver.TxValidationStatus
 		result2 error
 	}
 	invocations      map[string][][]interface{}
@@ -144,15 +143,15 @@ type Vault struct {
 // VaultCommitTXArgs holds the arguments of one call to CommitTX.
 type VaultCommitTXArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
-	Arg3 ledger.BlockNum
-	Arg4 ledger.TxNum
+	Arg2 driver.TxID
+	Arg3 driver.BlockNum
+	Arg4 driver.TxNum
 }
 
 // VaultDiscardTxArgs holds the arguments of one call to DiscardTx.
 type VaultDiscardTxArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 	Arg3 string
 }
 
@@ -160,13 +159,13 @@ type VaultDiscardTxArgs struct {
 type VaultInspectRWSetArgs struct {
 	Arg1 context.Context
 	Arg2 []byte
-	Arg3 []ledger.Namespace
+	Arg3 []driver.Namespace
 }
 
 // VaultMatchArgs holds the arguments of one call to Match.
 type VaultMatchArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 	Arg3 []byte
 }
 
@@ -178,39 +177,39 @@ type VaultNewQueryExecutorArgs struct {
 // VaultNewRWSetArgs holds the arguments of one call to NewRWSet.
 type VaultNewRWSetArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 }
 
 // VaultNewRWSetFromBytesArgs holds the arguments of one call to NewRWSetFromBytes.
 type VaultNewRWSetFromBytesArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 	Arg3 []byte
 }
 
 // VaultRWSExistsArgs holds the arguments of one call to RWSExists.
 type VaultRWSExistsArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 }
 
 // VaultSetDiscardedArgs holds the arguments of one call to SetDiscarded.
 type VaultSetDiscardedArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 	Arg3 string
 }
 
 // VaultStatusArgs holds the arguments of one call to Status.
 type VaultStatusArgs struct {
 	Arg1 context.Context
-	Arg2 ledger.TxID
+	Arg2 driver.TxID
 }
 
 // VaultStatusesArgs holds the arguments of one call to Statuses.
 type VaultStatusesArgs struct {
 	Arg1 context.Context
-	Arg2 []ledger.TxID
+	Arg2 []driver.TxID
 }
 
 func (fake *Vault) Close() error {
@@ -265,7 +264,7 @@ func (fake *Vault) CloseReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Vault) CommitTX(arg1 context.Context, arg2 ledger.TxID, arg3 ledger.BlockNum, arg4 ledger.TxNum) error {
+func (fake *Vault) CommitTX(arg1 context.Context, arg2 driver.TxID, arg3 driver.BlockNum, arg4 driver.TxNum) error {
 	fake.commitTXMutex.Lock()
 	ret, specificReturn := fake.commitTXReturnsOnCall[len(fake.commitTXArgsForCall)]
 	fake.commitTXArgsForCall = append(fake.commitTXArgsForCall, VaultCommitTXArgs{arg1, arg2, arg3, arg4})
@@ -288,13 +287,13 @@ func (fake *Vault) CommitTXCallCount() int {
 	return len(fake.commitTXArgsForCall)
 }
 
-func (fake *Vault) CommitTXCalls(stub func(context.Context, ledger.TxID, ledger.BlockNum, ledger.TxNum) error) {
+func (fake *Vault) CommitTXCalls(stub func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error) {
 	fake.commitTXMutex.Lock()
 	defer fake.commitTXMutex.Unlock()
 	fake.CommitTXStub = stub
 }
 
-func (fake *Vault) CommitTXArgsForCall(i int) (context.Context, ledger.TxID, ledger.BlockNum, ledger.TxNum) {
+func (fake *Vault) CommitTXArgsForCall(i int) (context.Context, driver.TxID, driver.BlockNum, driver.TxNum) {
 	fake.commitTXMutex.RLock()
 	defer fake.commitTXMutex.RUnlock()
 	argsForCall := fake.commitTXArgsForCall[i]
@@ -332,7 +331,7 @@ func (fake *Vault) CommitTXReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Vault) DiscardTx(arg1 context.Context, arg2 ledger.TxID, arg3 string) error {
+func (fake *Vault) DiscardTx(arg1 context.Context, arg2 driver.TxID, arg3 string) error {
 	fake.discardTxMutex.Lock()
 	ret, specificReturn := fake.discardTxReturnsOnCall[len(fake.discardTxArgsForCall)]
 	fake.discardTxArgsForCall = append(fake.discardTxArgsForCall, VaultDiscardTxArgs{arg1, arg2, arg3})
@@ -355,13 +354,13 @@ func (fake *Vault) DiscardTxCallCount() int {
 	return len(fake.discardTxArgsForCall)
 }
 
-func (fake *Vault) DiscardTxCalls(stub func(context.Context, ledger.TxID, string) error) {
+func (fake *Vault) DiscardTxCalls(stub func(context.Context, driver.TxID, string) error) {
 	fake.discardTxMutex.Lock()
 	defer fake.discardTxMutex.Unlock()
 	fake.DiscardTxStub = stub
 }
 
-func (fake *Vault) DiscardTxArgsForCall(i int) (context.Context, ledger.TxID, string) {
+func (fake *Vault) DiscardTxArgsForCall(i int) (context.Context, driver.TxID, string) {
 	fake.discardTxMutex.RLock()
 	defer fake.discardTxMutex.RUnlock()
 	argsForCall := fake.discardTxArgsForCall[i]
@@ -399,15 +398,15 @@ func (fake *Vault) DiscardTxReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Vault) InspectRWSet(arg1 context.Context, arg2 []byte, arg3 ...ledger.Namespace) (driver.RWSet, error) {
+func (fake *Vault) InspectRWSet(arg1 context.Context, arg2 []byte, arg3 ...driver.Namespace) (driver.RWSet, error) {
 	var arg2Copy []byte
 	if arg2 != nil {
 		arg2Copy = make([]byte, len(arg2))
 		copy(arg2Copy, arg2)
 	}
-	var arg3Copy []ledger.Namespace
+	var arg3Copy []driver.Namespace
 	if arg3 != nil {
-		arg3Copy = make([]ledger.Namespace, len(arg3))
+		arg3Copy = make([]driver.Namespace, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.inspectRWSetMutex.Lock()
@@ -432,13 +431,13 @@ func (fake *Vault) InspectRWSetCallCount() int {
 	return len(fake.inspectRWSetArgsForCall)
 }
 
-func (fake *Vault) InspectRWSetCalls(stub func(context.Context, []byte, ...ledger.Namespace) (driver.RWSet, error)) {
+func (fake *Vault) InspectRWSetCalls(stub func(context.Context, []byte, ...driver.Namespace) (driver.RWSet, error)) {
 	fake.inspectRWSetMutex.Lock()
 	defer fake.inspectRWSetMutex.Unlock()
 	fake.InspectRWSetStub = stub
 }
 
-func (fake *Vault) InspectRWSetArgsForCall(i int) (context.Context, []byte, []ledger.Namespace) {
+func (fake *Vault) InspectRWSetArgsForCall(i int) (context.Context, []byte, []driver.Namespace) {
 	fake.inspectRWSetMutex.RLock()
 	defer fake.inspectRWSetMutex.RUnlock()
 	argsForCall := fake.inspectRWSetArgsForCall[i]
@@ -479,7 +478,7 @@ func (fake *Vault) InspectRWSetReturnsOnCall(i int, result1 driver.RWSet, result
 	}{result1, result2}
 }
 
-func (fake *Vault) Match(arg1 context.Context, arg2 ledger.TxID, arg3 []byte) error {
+func (fake *Vault) Match(arg1 context.Context, arg2 driver.TxID, arg3 []byte) error {
 	var arg3Copy []byte
 	if arg3 != nil {
 		arg3Copy = make([]byte, len(arg3))
@@ -507,13 +506,13 @@ func (fake *Vault) MatchCallCount() int {
 	return len(fake.matchArgsForCall)
 }
 
-func (fake *Vault) MatchCalls(stub func(context.Context, ledger.TxID, []byte) error) {
+func (fake *Vault) MatchCalls(stub func(context.Context, driver.TxID, []byte) error) {
 	fake.matchMutex.Lock()
 	defer fake.matchMutex.Unlock()
 	fake.MatchStub = stub
 }
 
-func (fake *Vault) MatchArgsForCall(i int) (context.Context, ledger.TxID, []byte) {
+func (fake *Vault) MatchArgsForCall(i int) (context.Context, driver.TxID, []byte) {
 	fake.matchMutex.RLock()
 	defer fake.matchMutex.RUnlock()
 	argsForCall := fake.matchArgsForCall[i]
@@ -551,7 +550,7 @@ func (fake *Vault) MatchReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Vault) NewQueryExecutor(arg1 context.Context) (ledger.QueryExecutor, error) {
+func (fake *Vault) NewQueryExecutor(arg1 context.Context) (driver.QueryExecutor, error) {
 	fake.newQueryExecutorMutex.Lock()
 	ret, specificReturn := fake.newQueryExecutorReturnsOnCall[len(fake.newQueryExecutorArgsForCall)]
 	fake.newQueryExecutorArgsForCall = append(fake.newQueryExecutorArgsForCall, VaultNewQueryExecutorArgs{arg1})
@@ -574,7 +573,7 @@ func (fake *Vault) NewQueryExecutorCallCount() int {
 	return len(fake.newQueryExecutorArgsForCall)
 }
 
-func (fake *Vault) NewQueryExecutorCalls(stub func(context.Context) (ledger.QueryExecutor, error)) {
+func (fake *Vault) NewQueryExecutorCalls(stub func(context.Context) (driver.QueryExecutor, error)) {
 	fake.newQueryExecutorMutex.Lock()
 	defer fake.newQueryExecutorMutex.Unlock()
 	fake.NewQueryExecutorStub = stub
@@ -595,33 +594,33 @@ func (fake *Vault) NewQueryExecutorArgs() []VaultNewQueryExecutorArgs {
 	return args
 }
 
-func (fake *Vault) NewQueryExecutorReturns(result1 ledger.QueryExecutor, result2 error) {
+func (fake *Vault) NewQueryExecutorReturns(result1 driver.QueryExecutor, result2 error) {
 	fake.newQueryExecutorMutex.Lock()
 	defer fake.newQueryExecutorMutex.Unlock()
 	fake.NewQueryExecutorStub = nil
 	fake.newQueryExecutorReturns = struct {
-		result1 ledger.QueryExecutor
+		result1 driver.QueryExecutor
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) NewQueryExecutorReturnsOnCall(i int, result1 ledger.QueryExecutor, result2 error) {
+func (fake *Vault) NewQueryExecutorReturnsOnCall(i int, result1 driver.QueryExecutor, result2 error) {
 	fake.newQueryExecutorMutex.Lock()
 	defer fake.newQueryExecutorMutex.Unlock()
 	fake.NewQueryExecutorStub = nil
 	if fake.newQueryExecutorReturnsOnCall == nil {
 		fake.newQueryExecutorReturnsOnCall = make(map[int]struct {
-			result1 ledger.QueryExecutor
+			result1 driver.QueryExecutor
 			result2 error
 		})
 	}
 	fake.newQueryExecutorReturnsOnCall[i] = struct {
-		result1 ledger.QueryExecutor
+		result1 driver.QueryExecutor
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) NewRWSet(arg1 context.Context, arg2 ledger.TxID) (ledger.RWSet, error) {
+func (fake *Vault) NewRWSet(arg1 context.Context, arg2 driver.TxID) (driver.RWSet, error) {
 	fake.newRWSetMutex.Lock()
 	ret, specificReturn := fake.newRWSetReturnsOnCall[len(fake.newRWSetArgsForCall)]
 	fake.newRWSetArgsForCall = append(fake.newRWSetArgsForCall, VaultNewRWSetArgs{arg1, arg2})
@@ -644,13 +643,13 @@ func (fake *Vault) NewRWSetCallCount() int {
 	return len(fake.newRWSetArgsForCall)
 }
 
-func (fake *Vault) NewRWSetCalls(stub func(context.Context, ledger.TxID) (ledger.RWSet, error)) {
+func (fake *Vault) NewRWSetCalls(stub func(context.Context, driver.TxID) (driver.RWSet, error)) {
 	fake.newRWSetMutex.Lock()
 	defer fake.newRWSetMutex.Unlock()
 	fake.NewRWSetStub = stub
 }
 
-func (fake *Vault) NewRWSetArgsForCall(i int) (context.Context, ledger.TxID) {
+func (fake *Vault) NewRWSetArgsForCall(i int) (context.Context, driver.TxID) {
 	fake.newRWSetMutex.RLock()
 	defer fake.newRWSetMutex.RUnlock()
 	argsForCall := fake.newRWSetArgsForCall[i]
@@ -665,33 +664,33 @@ func (fake *Vault) NewRWSetArgs() []VaultNewRWSetArgs {
 	return args
 }
 
-func (fake *Vault) NewRWSetReturns(result1 ledger.RWSet, result2 error) {
+func (fake *Vault) NewRWSetReturns(result1 driver.RWSet, result2 error) {
 	fake.newRWSetMutex.Lock()
 	defer fake.newRWSetMutex.Unlock()
 	fake.NewRWSetStub = nil
 	fake.newRWSetReturns = struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) NewRWSetReturnsOnCall(i int, result1 ledger.RWSet, result2 error) {
+func (fake *Vault) NewRWSetReturnsOnCall(i int, result1 driver.RWSet, result2 error) {
 	fake.newRWSetMutex.Lock()
 	defer fake.newRWSetMutex.Unlock()
 	fake.NewRWSetStub = nil
 	if fake.newRWSetReturnsOnCall == nil {
 		fake.newRWSetReturnsOnCall = make(map[int]struct {
-			result1 ledger.RWSet
+			result1 driver.RWSet
 			result2 error
 		})
 	}
 	fake.newRWSetReturnsOnCall[i] = struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) NewRWSetFromBytes(arg1 context.Context, arg2 ledger.TxID, arg3 []byte) (ledger.RWSet, error) {
+func (fake *Vault) NewRWSetFromBytes(arg1 context.Context, arg2 driver.TxID, arg3 []byte) (driver.RWSet, error) {
 	var arg3Copy []byte
 	if arg3 != nil {
 		arg3Copy = make([]byte, len(arg3))
@@ -719,13 +718,13 @@ func (fake *Vault) NewRWSetFromBytesCallCount() int {
 	return len(fake.newRWSetFromBytesArgsForCall)
 }
 
-func (fake *Vault) NewRWSetFromBytesCalls(stub func(context.Context, ledger.TxID, []byte) (ledger.RWSet, error)) {
+func (fake *Vault) NewRWSetFromBytesCalls(stub func(context.Context, driver.TxID, []byte) (driver.RWSet, error)) {
 	fake.newRWSetFromBytesMutex.Lock()
 	defer fake.newRWSetFromBytesMutex.Unlock()
 	fake.NewRWSetFromBytesStub = stub
 }
 
-func (fake *Vault) NewRWSetFromBytesArgsForCall(i int) (context.Context, ledger.TxID, []byte) {
+func (fake *Vault) NewRWSetFromBytesArgsForCall(i int) (context.Context, driver.TxID, []byte) {
 	fake.newRWSetFromBytesMutex.RLock()
 	defer fake.newRWSetFromBytesMutex.RUnlock()
 	argsForCall := fake.newRWSetFromBytesArgsForCall[i]
@@ -740,33 +739,33 @@ func (fake *Vault) NewRWSetFromBytesArgs() []VaultNewRWSetFromBytesArgs {
 	return args
 }
 
-func (fake *Vault) NewRWSetFromBytesReturns(result1 ledger.RWSet, result2 error) {
+func (fake *Vault) NewRWSetFromBytesReturns(result1 driver.RWSet, result2 error) {
 	fake.newRWSetFromBytesMutex.Lock()
 	defer fake.newRWSetFromBytesMutex.Unlock()
 	fake.NewRWSetFromBytesStub = nil
 	fake.newRWSetFromBytesReturns = struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) NewRWSetFromBytesReturnsOnCall(i int, result1 ledger.RWSet, result2 error) {
+func (fake *Vault) NewRWSetFromBytesReturnsOnCall(i int, result1 driver.RWSet, result2 error) {
 	fake.newRWSetFromBytesMutex.Lock()
 	defer fake.newRWSetFromBytesMutex.Unlock()
 	fake.NewRWSetFromBytesStub = nil
 	if fake.newRWSetFromBytesReturnsOnCall == nil {
 		fake.newRWSetFromBytesReturnsOnCall = make(map[int]struct {
-			result1 ledger.RWSet
+			result1 driver.RWSet
 			result2 error
 		})
 	}
 	fake.newRWSetFromBytesReturnsOnCall[i] = struct {
-		result1 ledger.RWSet
+		result1 driver.RWSet
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) RWSExists(arg1 context.Context, arg2 ledger.TxID) bool {
+func (fake *Vault) RWSExists(arg1 context.Context, arg2 driver.TxID) bool {
 	fake.rWSExistsMutex.Lock()
 	ret, specificReturn := fake.rWSExistsReturnsOnCall[len(fake.rWSExistsArgsForCall)]
 	fake.rWSExistsArgsForCall = append(fake.rWSExistsArgsForCall, VaultRWSExistsArgs{arg1, arg2})
@@ -789,13 +788,13 @@ func (fake *Vault) RWSExistsCallCount() int {
 	return len(fake.rWSExistsArgsForCall)
 }
 
-func (fake *Vault) RWSExistsCalls(stub func(context.Context, ledger.TxID) bool) {
+func (fake *Vault) RWSExistsCalls(stub func(context.Context, driver.TxID) bool) {
 	fake.rWSExistsMutex.Lock()
 	defer fake.rWSExistsMutex.Unlock()
 	fake.RWSExistsStub = stub
 }
 
-func (fake *Vault) RWSExistsArgsForCall(i int) (context.Context, ledger.TxID) {
+func (fake *Vault) RWSExistsArgsForCall(i int) (context.Context, driver.TxID) {
 	fake.rWSExistsMutex.RLock()
 	defer fake.rWSExistsMutex.RUnlock()
 	argsForCall := fake.rWSExistsArgsForCall[i]
@@ -833,7 +832,7 @@ func (fake *Vault) RWSExistsReturnsOnCall(i int, result1 bool) {
 	}{result1}
 }
 
-func (fake *Vault) SetDiscarded(arg1 context.Context, arg2 ledger.TxID, arg3 string) error {
+func (fake *Vault) SetDiscarded(arg1 context.Context, arg2 driver.TxID, arg3 string) error {
 	fake.setDiscardedMutex.Lock()
 	ret, specificReturn := fake.setDiscardedReturnsOnCall[len(fake.setDiscardedArgsForCall)]
 	fake.setDiscardedArgsForCall = append(fake.setDiscardedArgsForCall, VaultSetDiscardedArgs{arg1, arg2, arg3})
@@ -856,13 +855,13 @@ func (fake *Vault) SetDiscardedCallCount() int {
 	return len(fake.setDiscardedArgsForCall)
 }
 
-func (fake *Vault) SetDiscardedCalls(stub func(context.Context, ledger.TxID, string) error) {
+func (fake *Vault) SetDiscardedCalls(stub func(context.Context, driver.TxID, string) error) {
 	fake.setDiscardedMutex.Lock()
 	defer fake.setDiscardedMutex.Unlock()
 	fake.SetDiscardedStub = stub
 }
 
-func (fake *Vault) SetDiscardedArgsForCall(i int) (context.Context, ledger.TxID, string) {
+func (fake *Vault) SetDiscardedArgsForCall(i int) (context.Context, driver.TxID, string) {
 	fake.setDiscardedMutex.RLock()
 	defer fake.setDiscardedMutex.RUnlock()
 	argsForCall := fake.setDiscardedArgsForCall[i]
@@ -900,7 +899,7 @@ func (fake *Vault) SetDiscardedReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Vault) Status(arg1 context.Context, arg2 ledger.TxID) (driver.ValidationCode, string, error) {
+func (fake *Vault) Status(arg1 context.Context, arg2 driver.TxID) (driver.ValidationCode, string, error) {
 	fake.statusMutex.Lock()
 	ret, specificReturn := fake.statusReturnsOnCall[len(fake.statusArgsForCall)]
 	fake.statusArgsForCall = append(fake.statusArgsForCall, VaultStatusArgs{arg1, arg2})
@@ -923,13 +922,13 @@ func (fake *Vault) StatusCallCount() int {
 	return len(fake.statusArgsForCall)
 }
 
-func (fake *Vault) StatusCalls(stub func(context.Context, ledger.TxID) (driver.ValidationCode, string, error)) {
+func (fake *Vault) StatusCalls(stub func(context.Context, driver.TxID) (driver.ValidationCode, string, error)) {
 	fake.statusMutex.Lock()
 	defer fake.statusMutex.Unlock()
 	fake.StatusStub = stub
 }
 
-func (fake *Vault) StatusArgsForCall(i int) (context.Context, ledger.TxID) {
+func (fake *Vault) StatusArgsForCall(i int) (context.Context, driver.TxID) {
 	fake.statusMutex.RLock()
 	defer fake.statusMutex.RUnlock()
 	argsForCall := fake.statusArgsForCall[i]
@@ -973,10 +972,10 @@ func (fake *Vault) StatusReturnsOnCall(i int, result1 driver.ValidationCode, res
 	}{result1, result2, result3}
 }
 
-func (fake *Vault) Statuses(arg1 context.Context, arg2 ...ledger.TxID) ([]ledger.TxValidationStatus[driver.ValidationCode], error) {
-	var arg2Copy []ledger.TxID
+func (fake *Vault) Statuses(arg1 context.Context, arg2 ...driver.TxID) ([]driver.TxValidationStatus, error) {
+	var arg2Copy []driver.TxID
 	if arg2 != nil {
-		arg2Copy = make([]ledger.TxID, len(arg2))
+		arg2Copy = make([]driver.TxID, len(arg2))
 		copy(arg2Copy, arg2)
 	}
 	fake.statusesMutex.Lock()
@@ -1001,13 +1000,13 @@ func (fake *Vault) StatusesCallCount() int {
 	return len(fake.statusesArgsForCall)
 }
 
-func (fake *Vault) StatusesCalls(stub func(context.Context, ...ledger.TxID) ([]ledger.TxValidationStatus[driver.ValidationCode], error)) {
+func (fake *Vault) StatusesCalls(stub func(context.Context, ...driver.TxID) ([]driver.TxValidationStatus, error)) {
 	fake.statusesMutex.Lock()
 	defer fake.statusesMutex.Unlock()
 	fake.StatusesStub = stub
 }
 
-func (fake *Vault) StatusesArgsForCall(i int) (context.Context, []ledger.TxID) {
+func (fake *Vault) StatusesArgsForCall(i int) (context.Context, []driver.TxID) {
 	fake.statusesMutex.RLock()
 	defer fake.statusesMutex.RUnlock()
 	argsForCall := fake.statusesArgsForCall[i]
@@ -1022,28 +1021,28 @@ func (fake *Vault) StatusesArgs() []VaultStatusesArgs {
 	return args
 }
 
-func (fake *Vault) StatusesReturns(result1 []ledger.TxValidationStatus[driver.ValidationCode], result2 error) {
+func (fake *Vault) StatusesReturns(result1 []driver.TxValidationStatus, result2 error) {
 	fake.statusesMutex.Lock()
 	defer fake.statusesMutex.Unlock()
 	fake.StatusesStub = nil
 	fake.statusesReturns = struct {
-		result1 []ledger.TxValidationStatus[driver.ValidationCode]
+		result1 []driver.TxValidationStatus
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Vault) StatusesReturnsOnCall(i int, result1 []ledger.TxValidationStatus[driver.ValidationCode], result2 error) {
+func (fake *Vault) StatusesReturnsOnCall(i int, result1 []driver.TxValidationStatus, result2 error) {
 	fake.statusesMutex.Lock()
 	defer fake.statusesMutex.Unlock()
 	fake.StatusesStub = nil
 	if fake.statusesReturnsOnCall == nil {
 		fake.statusesReturnsOnCall = make(map[int]struct {
-			result1 []ledger.TxValidationStatus[driver.ValidationCode]
+			result1 []driver.TxValidationStatus
 			result2 error
 		})
 	}
 	fake.statusesReturnsOnCall[i] = struct {
-		result1 []ledger.TxValidationStatus[driver.ValidationCode]
+		result1 []driver.TxValidationStatus
 		result2 error
 	}{result1, result2}
 }

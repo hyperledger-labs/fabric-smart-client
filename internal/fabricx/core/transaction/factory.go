@@ -12,7 +12,7 @@ import (
 	ftransaction "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type Factory struct {
@@ -27,7 +27,7 @@ func NewFactory(fns driver.FabricNetworkService) *Factory {
 // empty) and creator. An empty txID is derived from nonce and creator as Manager.ComputeTxID
 // does, unless creator is empty too, as for a transaction that then takes its txID from
 // the bytes it is decoded from.
-func (e *Factory) NewTransaction(ctx context.Context, channelName string, nonce, creator []byte, txID cdriver.TxID, _ []byte) (driver.Transaction, error) {
+func (e *Factory) NewTransaction(ctx context.Context, channelName string, nonce, creator []byte, txID dbdriver.TxID, _ []byte) (driver.Transaction, error) {
 	ch, err := e.fns.Channel(channelName)
 	if err != nil {
 		return nil, err

@@ -28,7 +28,7 @@ import (
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
@@ -170,7 +170,7 @@ func checkRows(t *testing.T, s fixtureStores) {
 	}
 	status, err := s.vault.GetTxStatus(ctx, "tx1")
 	require.NoError(t, err)
-	assert.Equal(t, driver.Valid, status.Code)
+	assert.Equal(t, driver.TxStatusValid, status.Code)
 }
 
 // runContract runs the steps of the endorse-tx store and the vault with WithContract, as

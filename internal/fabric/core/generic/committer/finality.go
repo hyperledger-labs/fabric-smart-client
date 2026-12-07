@@ -13,7 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -31,29 +31,29 @@ type Logger interface {
 	Errorf(template string, args ...any)
 }
 
-type Vault[V comparable] interface {
-	Statuses(ctx context.Context, ids ...driver.TxID) ([]driver.TxValidationStatus[V], error)
+type Vault interface {
+	Statuses(ctx context.Context, ids ...fdriver.TxID) ([]fdriver.TxValidationStatus, error)
 }
 
 // FinalityManager manages events for the commit pipeline.
 // It consists of a central queue of events.
 // The queue is fed by multiple sources.
 // A single thread reads from this queue and invokes the listeners in a blocking way
-type FinalityManager[V comparable] struct {
-	listenerManager   driver.ListenerManager[V]
+type FinalityManager struct {
+	listenerManager   fdriver.ListenerManager
 	logger            Logger
-	eventQueue        chan driver.FinalityEvent[V]
-	vault             Vault[V]
-	postStatuses      sets.Set[V]
+	eventQueue        chan fdriver.FinalityEvent
+	vault             Vault
+	postStatuses      sets.Set[fdriver.ValidationCode]
 	tracer            trace.Tracer
 	eventQueueWorkers int
 }
 
-func NewFinalityManager[V comparable](listenerManager driver.ListenerManager[V], logger Logger, vault Vault[V], tracerProvider tracing.Provider, eventQueueWorkers int, statuses ...V) *FinalityManager[V] {
-	return &FinalityManager[V]{
+func NewFinalityManager(listenerManager fdriver.ListenerManager, logger Logger, vault Vault, tracerProvider tracing.Provider, eventQueueWorkers int, statuses ...fdriver.ValidationCode) *FinalityManager {
+	return &FinalityManager{
 		listenerManager:   listenerManager,
 		logger:            logger,
-		eventQueue:        make(chan driver.FinalityEvent[V], defaultEventQueueSize),
+		eventQueue:        make(chan fdriver.FinalityEvent, defaultEventQueueSize),
 		vault:             vault,
 		postStatuses:      sets.New(statuses...),
 		tracer:            tracerProvider.Tracer("finality_manager", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
@@ -61,26 +61,26 @@ func NewFinalityManager[V comparable](listenerManager driver.ListenerManager[V],
 	}
 }
 
-func (c *FinalityManager[V]) AddListener(txID driver.TxID, toAdd driver.FinalityListener[V]) error {
+func (c *FinalityManager) AddListener(txID fdriver.TxID, toAdd fdriver.FinalityListener) error {
 	return c.listenerManager.AddListener(txID, toAdd)
 }
 
-func (c *FinalityManager[V]) RemoveListener(txID driver.TxID, toRemove driver.FinalityListener[V]) {
+func (c *FinalityManager) RemoveListener(txID fdriver.TxID, toRemove fdriver.FinalityListener) {
 	c.listenerManager.RemoveListener(txID, toRemove)
 }
 
-func (c *FinalityManager[V]) Post(event driver.FinalityEvent[V]) {
+func (c *FinalityManager) Post(event fdriver.FinalityEvent) {
 	c.eventQueue <- event
 }
 
-func (c *FinalityManager[V]) Run(ctx context.Context) {
+func (c *FinalityManager) Run(ctx context.Context) {
 	for i := 0; i < c.eventQueueWorkers; i++ {
 		go c.runEventQueue(ctx)
 	}
 	go c.runStatusListener(ctx)
 }
 
-func (c *FinalityManager[V]) runEventQueue(ctx context.Context) {
+func (c *FinalityManager) runEventQueue(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -91,7 +91,7 @@ func (c *FinalityManager[V]) runEventQueue(ctx context.Context) {
 	}
 }
 
-func (c *FinalityManager[V]) runStatusListener(ctx context.Context) {
+func (c *FinalityManager) runStatusListener(ctx context.Context) {
 	ticker := time.NewTicker(checkVaultFrequency)
 	defer ticker.Stop()
 	for {
@@ -120,7 +120,7 @@ func (c *FinalityManager[V]) runStatusListener(ctx context.Context) {
 				// check txID status, if it is valid or invalid, post an event
 				if c.postStatuses.Contains(status.ValidationCode) {
 					// post the event
-					c.Post(driver.FinalityEvent[V]{
+					c.Post(fdriver.FinalityEvent{
 						Ctx:               newCtx,
 						TxID:              status.TxID,
 						ValidationCode:    status.ValidationCode,

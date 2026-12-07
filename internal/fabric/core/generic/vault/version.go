@@ -11,7 +11,7 @@ import (
 	"encoding/binary"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 var zeroVersion = []byte{0, 0, 0, 0, 0, 0, 0, 0}

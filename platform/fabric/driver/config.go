@@ -9,7 +9,6 @@ package driver
 import (
 	"time"
 
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -33,10 +32,6 @@ const (
 type ChaincodeConfig interface {
 	ID() string
 }
-
-type ListenerManagerProvider driver.ListenerManagerProvider[ValidationCode]
-
-type ListenerManager driver.ListenerManager[ValidationCode]
 
 type ChannelConfigProvider interface {
 	GetChannelConfig(network, channel string) (ChannelConfig, error)

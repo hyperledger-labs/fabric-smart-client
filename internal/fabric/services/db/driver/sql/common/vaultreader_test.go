@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
@@ -61,7 +61,7 @@ func newVaultMockT(t *testing.T) (*fsqlcommon.VaultStore, sqlmock.Sqlmock) {
 func expectTxLock(mockDB sqlmock.Sqlmock, txID string) {
 	mockDB.
 		ExpectExec("INSERT INTO status (tx_id,code) VALUES ($1,$2) ON CONFLICT DO NOTHING").
-		WithArgs(txID, int64(driver.Busy)).
+		WithArgs(txID, int64(driver.TxStatusBusy)).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 }
 
@@ -140,7 +140,7 @@ func TestTxVaultReader_OpensOnce(t *testing.T) {
 		ExpectQuery("SELECT tx_id, code, message FROM status WHERE tx_id = $1").
 		WithArgs("tx1").
 		WillReturnRows(sqlmock.NewRows([]string{"tx_id", "code", "message"}).
-			AddRow("tx1", int64(driver.Valid), "ok"))
+			AddRow("tx1", int64(driver.TxStatusValid), "ok"))
 	mockDB.
 		ExpectQuery("SELECT tx_id, code, message FROM status WHERE tx_id = $1").
 		WithArgs("tx2").
@@ -393,9 +393,9 @@ func TestUpsertStates_Delete(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	_, args, err := store.UpsertStates(driver.Writes{
+	_, args, err := store.UpsertStates(driver.VaultWrites{
 		"ns": {"k1": driver.VaultValue{Raw: nil, Version: []byte("1")}},
-	}, driver.MetaWrites{})
+	}, driver.VaultMetaWrites{})
 	require.NoError(t, err)
 	require.Equal(t, []any{"ns", "k1", []byte(nil), driver.RawVersion(nil), []byte{}}, args)
 }
@@ -406,7 +406,7 @@ func TestUpsertStates_MetaOnly(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	query, args, err := store.UpsertStates(driver.Writes{}, driver.MetaWrites{
+	query, args, err := store.UpsertStates(driver.VaultWrites{}, driver.VaultMetaWrites{
 		"ns": {"k1": driver.VaultMetadataValue{
 			Metadata: map[string][]byte{"m": []byte("v")},
 			Version:  []byte("1"),
@@ -431,9 +431,9 @@ func TestUpsertStates_VersionMismatch(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	_, args, err := store.UpsertStates(driver.Writes{
+	_, args, err := store.UpsertStates(driver.VaultWrites{
 		"ns": {"k1": driver.VaultValue{Raw: []byte("v"), Version: []byte("1")}},
-	}, driver.MetaWrites{
+	}, driver.VaultMetaWrites{
 		"ns": {"k1": driver.VaultMetadataValue{
 			Metadata: map[string][]byte{"m": []byte("v")},
 			Version:  []byte("2"),
@@ -447,7 +447,7 @@ func TestUpsertStates_NoValues(t *testing.T) {
 	t.Parallel()
 	store, _ := newVaultMockT(t)
 
-	_, _, err := store.UpsertStates(driver.Writes{}, driver.MetaWrites{})
+	_, _, err := store.UpsertStates(driver.VaultWrites{}, driver.VaultMetaWrites{})
 	require.Error(t, err)
 }
 

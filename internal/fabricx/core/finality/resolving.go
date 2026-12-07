@@ -13,7 +13,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 )
 
@@ -26,7 +25,7 @@ import (
 // implementation, the vault in internal/fabricx/core/vault, passes ctx to the query
 // service, which also bounds each query by its own requestTimeout.
 type TxStatusResolver interface {
-	Statuses(ctx context.Context, txIDs ...driver.TxID) ([]driver.TxValidationStatus[fdriver.ValidationCode], error)
+	Statuses(ctx context.Context, txIDs ...fdriver.TxID) ([]fdriver.TxValidationStatus, error)
 }
 
 // Why this exists: the committer's notification stream reports a transaction once, so a
@@ -58,7 +57,7 @@ type ResolvingListenerManager struct {
 // proxyKey identifies one subscription: the same listener may be registered for more
 // than one transaction, and each of those has its own proxy.
 type proxyKey struct {
-	txID     driver.TxID
+	txID     fdriver.TxID
 	listener fabric.FinalityListener
 }
 
@@ -95,7 +94,7 @@ func NewResolvingListenerManager(inner finalityapi.ListenerManager, resolver TxS
 //
 // The status query runs before this call returns, and [finalityapi.ListenerManager] has no ctx to
 // bound it with, so a slow resolver delays every registration by its own timeout.
-func (m *ResolvingListenerManager) AddFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error {
+func (m *ResolvingListenerManager) AddFinalityListener(txID fdriver.TxID, listener fabric.FinalityListener) error {
 	// Same message as the inner manager and the generic committer, so the same API call
 	// behaves the same way on every driver.
 	if len(txID) == 0 {
@@ -141,7 +140,7 @@ func (m *ResolvingListenerManager) AddFinalityListener(txID driver.TxID, listene
 // RemoveFinalityListener implements [finalityapi.ListenerManager]. Removing a listener that never
 // subscribed -- because it was settled at registration -- or one that has already been
 // delivered to, succeeds without touching the wrapped manager.
-func (m *ResolvingListenerManager) RemoveFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error {
+func (m *ResolvingListenerManager) RemoveFinalityListener(txID fdriver.TxID, listener fabric.FinalityListener) error {
 	key := proxyKey{txID: txID, listener: listener}
 
 	m.mu.Lock()
@@ -159,7 +158,7 @@ func (m *ResolvingListenerManager) RemoveFinalityListener(txID driver.TxID, list
 // both when the transaction is not final yet and when the resolver could not be reached:
 // each means "subscribe and wait", so a transient query failure degrades to the
 // notification path rather than failing a registration.
-func (m *ResolvingListenerManager) resolve(ctx context.Context, txID driver.TxID) (fdriver.ValidationCode, string, bool) {
+func (m *ResolvingListenerManager) resolve(ctx context.Context, txID fdriver.TxID) (fdriver.ValidationCode, string, bool) {
 	statuses, err := m.resolver.Statuses(ctx, txID)
 	if err != nil {
 		logger.Debugf("could not resolve status for txID=%s, falling back to notifications: %v", txID, err)
@@ -196,7 +195,7 @@ type proxyListener struct {
 // its teardown deadline meaningful. The cost is one query per listener instead of one
 // batched query, and that a slow resolver is reported against this callback rather than
 // against the listener behind it (see handlerTimeout in nlm.go).
-func (p *proxyListener) OnStatus(ctx context.Context, txID driver.TxID, vc fdriver.ValidationCode, message string) {
+func (p *proxyListener) OnStatus(ctx context.Context, txID fdriver.TxID, vc fdriver.ValidationCode, message string) {
 	// The wrapped manager removes an entry as it settles it, so this subscription is
 	// already gone. Dropping the bookkeeping here rather than leaving it to
 	// RemoveFinalityListener is what keeps a caller that registers, is called back once

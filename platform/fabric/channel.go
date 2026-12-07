@@ -10,18 +10,18 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Channel struct {
-	subscriber events.Subscriber
+	subscriber vdriver.Subscriber
 	fns        driver.FabricNetworkService
 	ch         driver.Channel
 	committer  *Committer
 }
 
 func NewChannel(
-	subscriber events.Subscriber,
+	subscriber vdriver.Subscriber,
 	fns driver.FabricNetworkService,
 	ch driver.Channel,
 ) *Channel {

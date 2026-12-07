@@ -28,7 +28,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -592,7 +591,7 @@ func (t *Transaction) persistFieldMappings() error {
 		if err != nil {
 			continue
 		}
-		writeVal, err := t.rwSetHandle.GetState(ns, key, cdriver.FromIntermediate)
+		writeVal, err := t.rwSetHandle.GetState(ns, key, driver.FromIntermediate)
 		if err != nil || len(writeVal) == 0 {
 			logger.Warnf("no write value for field-mapping [%s:%s]; skipping persist", ns, key)
 			continue

@@ -14,7 +14,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/sdk/dig/fns"
@@ -94,7 +94,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(viewsdk.Identity[*viewconfig.Provider](), dig.As(new(core.DynamicConfigService))),
 		c.Provide(config.NewCore),
 		c.Provide(config.NewProvider),
-		c.Provide(committer.NewFinalityListenerManagerProvider[driver.ValidationCode], dig.As(new(driver.ListenerManagerProvider))),
+		c.Provide(committer.NewFinalityListenerManagerProvider, dig.As(new(driver.ListenerManagerProvider))),
 		c.Provide(generic.NewDriver, dig.Group("fabric-platform-drivers")),
 		c.Provide(generic.NewChannelProvider, dig.Name("generic-channel-provider")),
 		c.Provide(fns.NewProvider),

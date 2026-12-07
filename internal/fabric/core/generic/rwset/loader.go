@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type Loader struct {
@@ -56,7 +56,7 @@ func (c *Loader) AddHandlerProvider(headerType common.HeaderType, handlerProvide
 	return nil
 }
 
-func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID cdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
+func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID dbdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	logger.DebugfContext(ctx, "Get RWSet from evn")
 	defer logger.DebugfContext(ctx, "Got RWSet from evn")
 
@@ -97,7 +97,7 @@ func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID cdriver.TxID) (driver
 	return nil, nil, errors.Errorf("header type not supported, provided type %d", chdr.Type)
 }
 
-func (c *Loader) GetRWSetFromETx(ctx context.Context, txID cdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
+func (c *Loader) GetRWSetFromETx(ctx context.Context, txID dbdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	logger.DebugfContext(ctx, "Get RWSet from etx")
 	defer logger.DebugfContext(ctx, "Got RWSet from etx")
 
@@ -120,7 +120,7 @@ func (c *Loader) GetRWSetFromETx(ctx context.Context, txID cdriver.TxID) (driver
 	return rws, tx, nil
 }
 
-func (c *Loader) GetInspectingRWSetFromEvn(ctx context.Context, txID cdriver.TxID, envelopeRaw []byte) (driver.RWSet, driver.ProcessTransaction, error) {
+func (c *Loader) GetInspectingRWSetFromEvn(ctx context.Context, txID dbdriver.TxID, envelopeRaw []byte) (driver.RWSet, driver.ProcessTransaction, error) {
 	logger.DebugfContext(ctx, "unmarshal envelope [%s,%s]", c.Channel, txID)
 	env := &common.Envelope{}
 	err := proto.Unmarshal(envelopeRaw, env)

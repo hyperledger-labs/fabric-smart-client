@@ -8,7 +8,7 @@ package pagination
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // NewPage creates a new page where the id is a string

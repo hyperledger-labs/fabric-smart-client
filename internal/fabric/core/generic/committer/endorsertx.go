@@ -14,7 +14,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*FinalityEvent, error) {
@@ -72,7 +72,7 @@ func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum dr
 }
 
 // GetChaincodeEvents reads the chaincode events and notifies the listeners registered to the specific chaincode.
-func (c *Committer) GetChaincodeEvents(env *common.Envelope, blockNum cdriver.BlockNum) error {
+func (c *Committer) GetChaincodeEvents(env *common.Envelope, blockNum dbdriver.BlockNum) error {
 	chaincodeEvent, err := readChaincodeEvent(env, blockNum)
 	if err != nil {
 		return errors.Wrap(err, "error reading chaincode event")
@@ -103,7 +103,7 @@ func (c *Committer) GetChaincodeEvents(env *common.Envelope, blockNum cdriver.Bl
 // with [ErrDiscardTX] again and stays Invalid. Like a Busy transaction, it is
 // committed without the namespace and transaction filters applied to
 // transactions this node does not track.
-func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, blockNum cdriver.BlockNum, indexInBlock uint64, env *common.Envelope, event *FinalityEvent) (bool, error) {
+func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, blockNum dbdriver.BlockNum, indexInBlock uint64, env *common.Envelope, event *FinalityEvent) (bool, error) {
 	logger.DebugfContext(ctx, "transaction [%s] in block [%d] is valid for fabric, commit!", txID, blockNum)
 
 	event.Block = blockNum
@@ -148,7 +148,7 @@ func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, 
 // the same block is still VALID. A stored invalid envelope would be the one the
 // honest envelope is matched against, and the honest transaction would be
 // discarded. The envelope argument is unused.
-func (c *Committer) DiscardEndorserTransaction(ctx context.Context, txID string, blockNum cdriver.BlockNum, _ []byte, event *FinalityEvent) error {
+func (c *Committer) DiscardEndorserTransaction(ctx context.Context, txID string, blockNum dbdriver.BlockNum, _ []byte, event *FinalityEvent) error {
 	logger.DebugfContext(ctx, "transaction [%s] in block [%d] is not valid for fabric [%s], discard!", txID, blockNum, event.ValidationCode)
 
 	vc, _, err := c.Status(ctx, txID)

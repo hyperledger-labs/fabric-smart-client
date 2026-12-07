@@ -12,15 +12,16 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type storage interface {
-	NewQueryExecutor(ctx context.Context) (ledger.QueryExecutor, error)
+	NewQueryExecutor(ctx context.Context) (fdriver.QueryExecutor, error)
 }
 
 type localMembership interface {
@@ -35,7 +36,7 @@ type vault struct {
 	localMembership localMembership
 }
 
-func (f *vault) GetState(ctx context.Context, namespace driver.Namespace, id driver.PKey, out any) error {
+func (f *vault) GetState(ctx context.Context, namespace dbdriver.Namespace, id dbdriver.PKey, out any) error {
 	qe, err := f.vaultStore.NewQueryExecutor(ctx)
 	if err != nil {
 		return err
@@ -58,7 +59,7 @@ func (f *vault) GetState(ctx context.Context, namespace driver.Namespace, id dri
 	return nil
 }
 
-func (f *vault) GetStateCertification(ctx context.Context, namespace driver.Namespace, key driver.PKey) ([]byte, error) {
+func (f *vault) GetStateCertification(ctx context.Context, namespace dbdriver.Namespace, key dbdriver.PKey) ([]byte, error) {
 	tx, err := endorser.NewTransactionWith(ctx, f.sp, f.network, f.channel, f.localMembership.DefaultIdentity())
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating transaction [%s:%s]", namespace, key)

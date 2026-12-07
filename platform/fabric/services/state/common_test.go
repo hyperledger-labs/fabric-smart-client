@@ -13,20 +13,19 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type testRWSet struct {
-	state    map[cdriver.Namespace]map[cdriver.PKey]cdriver.RawValue
-	metadata map[cdriver.Namespace]map[cdriver.PKey]cdriver.Metadata
+	state    map[fdriver.Namespace]map[fdriver.PKey]fdriver.RawValue
+	metadata map[fdriver.Namespace]map[fdriver.PKey]fdriver.Metadata
 	// committedMetadata is the metadata in the vault; metadata is what the
 	// transaction writes.
-	committedMetadata map[cdriver.Namespace]map[cdriver.PKey]cdriver.Metadata
-	reads             map[cdriver.Namespace][]testRead
-	writes            map[cdriver.Namespace][]testWrite
+	committedMetadata map[fdriver.Namespace]map[fdriver.PKey]fdriver.Metadata
+	reads             map[fdriver.Namespace][]testRead
+	writes            map[fdriver.Namespace][]testWrite
 
 	getStateErr         error
 	getStateMetadataErr error
@@ -38,22 +37,22 @@ type testRWSet struct {
 }
 
 type testRead struct {
-	key     cdriver.PKey
-	value   cdriver.RawValue
-	version cdriver.RawVersion
+	key     fdriver.PKey
+	value   fdriver.RawValue
+	version fdriver.RawVersion
 }
 
 type testWrite struct {
-	key   cdriver.PKey
-	value cdriver.RawValue
+	key   fdriver.PKey
+	value fdriver.RawValue
 }
 
 func newTestRWSet() *testRWSet {
 	return &testRWSet{
-		state:    map[cdriver.Namespace]map[cdriver.PKey]cdriver.RawValue{},
-		metadata: map[cdriver.Namespace]map[cdriver.PKey]cdriver.Metadata{},
-		reads:    map[cdriver.Namespace][]testRead{},
-		writes:   map[cdriver.Namespace][]testWrite{},
+		state:    map[fdriver.Namespace]map[fdriver.PKey]fdriver.RawValue{},
+		metadata: map[fdriver.Namespace]map[fdriver.PKey]fdriver.Metadata{},
+		reads:    map[fdriver.Namespace][]testRead{},
+		writes:   map[fdriver.Namespace][]testWrite{},
 	}
 }
 
@@ -65,7 +64,7 @@ func (*testRWSet) IsClosed() bool {
 	return false
 }
 
-func (t *testRWSet) Clear(ns cdriver.Namespace) error {
+func (t *testRWSet) Clear(ns fdriver.Namespace) error {
 	delete(t.state, ns)
 	delete(t.metadata, ns)
 	delete(t.reads, ns)
@@ -73,7 +72,7 @@ func (t *testRWSet) Clear(ns cdriver.Namespace) error {
 	return nil
 }
 
-func (t *testRWSet) AddReadAt(ns cdriver.Namespace, key string, version cdriver.RawVersion) error {
+func (t *testRWSet) AddReadAt(ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
 	v, _ := t.GetState(ns, key)
 	r := testRead{key: key, value: cloneRaw(v), version: version}
 	// Like the vault's read set, a key is read once and keeps its position.
@@ -87,12 +86,12 @@ func (t *testRWSet) AddReadAt(ns cdriver.Namespace, key string, version cdriver.
 	return nil
 }
 
-func (t *testRWSet) SetState(ns cdriver.Namespace, key cdriver.PKey, value cdriver.RawValue) error {
+func (t *testRWSet) SetState(ns fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
 	if t.setStateErr != nil {
 		return t.setStateErr
 	}
 	if _, ok := t.state[ns]; !ok {
-		t.state[ns] = map[cdriver.PKey]cdriver.RawValue{}
+		t.state[ns] = map[fdriver.PKey]fdriver.RawValue{}
 	}
 	t.state[ns][key] = cloneRaw(value)
 	// Like the vault's write set, a key is written once and keeps its position.
@@ -106,7 +105,7 @@ func (t *testRWSet) SetState(ns cdriver.Namespace, key cdriver.PKey, value cdriv
 	return nil
 }
 
-func (t *testRWSet) GetState(ns cdriver.Namespace, key cdriver.PKey, _ ...cdriver.GetStateOpt) (cdriver.RawValue, error) {
+func (t *testRWSet) GetState(ns fdriver.Namespace, key fdriver.PKey, _ ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
 	if t.getStateErr != nil {
 		return nil, t.getStateErr
 	}
@@ -116,45 +115,45 @@ func (t *testRWSet) GetState(ns cdriver.Namespace, key cdriver.PKey, _ ...cdrive
 	return cloneRaw(t.state[ns][key]), nil
 }
 
-func (t *testRWSet) GetDirectState(ns cdriver.Namespace, key cdriver.PKey) (cdriver.RawValue, error) {
+func (t *testRWSet) GetDirectState(ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
 	return t.GetState(ns, key)
 }
 
-func (t *testRWSet) DeleteState(ns cdriver.Namespace, key cdriver.PKey) error {
+func (t *testRWSet) DeleteState(ns fdriver.Namespace, key fdriver.PKey) error {
 	return t.SetState(ns, key, nil)
 }
 
-func (t *testRWSet) GetStateMetadata(ns cdriver.Namespace, key cdriver.PKey, opts ...cdriver.GetStateOpt) (cdriver.Metadata, error) {
+func (t *testRWSet) GetStateMetadata(ns fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
 	if t.getStateMetadataErr != nil {
 		return nil, t.getStateMetadataErr
 	}
 	// Without an option, both, unlike the vault: the tests that predate
 	// committedMetadata read back what they set.
-	from := cdriver.FromBoth
+	from := fdriver.FromBoth
 	if len(opts) == 1 {
 		from = opts[0]
 	}
-	if meta, ok := t.metadata[ns][key]; ok && from != cdriver.FromStorage {
+	if meta, ok := t.metadata[ns][key]; ok && from != fdriver.FromStorage {
 		return cloneMetadata(meta), nil
 	}
-	if from == cdriver.FromIntermediate {
+	if from == fdriver.FromIntermediate {
 		return nil, nil
 	}
 	return cloneMetadata(t.committedMetadata[ns][key]), nil
 }
 
-func (t *testRWSet) SetStateMetadata(ns cdriver.Namespace, key cdriver.PKey, metadata cdriver.Metadata) error {
+func (t *testRWSet) SetStateMetadata(ns fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
 	if t.setStateMetadataErr != nil {
 		return t.setStateMetadataErr
 	}
 	if _, ok := t.metadata[ns]; !ok {
-		t.metadata[ns] = map[cdriver.PKey]cdriver.Metadata{}
+		t.metadata[ns] = map[fdriver.PKey]fdriver.Metadata{}
 	}
 	t.metadata[ns][key] = cloneMetadata(metadata)
 	return nil
 }
 
-func (t *testRWSet) GetReadKeyAt(ns cdriver.Namespace, i int) (cdriver.PKey, error) {
+func (t *testRWSet) GetReadKeyAt(ns fdriver.Namespace, i int) (fdriver.PKey, error) {
 	if t.getReadKeyAtErr != nil {
 		return "", t.getReadKeyAtErr
 	}
@@ -164,7 +163,7 @@ func (t *testRWSet) GetReadKeyAt(ns cdriver.Namespace, i int) (cdriver.PKey, err
 	return t.reads[ns][i].key, nil
 }
 
-func (t *testRWSet) GetReadVersion(ns cdriver.Namespace, key cdriver.PKey) (cdriver.RawVersion, error) {
+func (t *testRWSet) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawVersion, error) {
 	for _, r := range t.reads[ns] {
 		if r.key == key {
 			return r.version, nil
@@ -173,7 +172,7 @@ func (t *testRWSet) GetReadVersion(ns cdriver.Namespace, key cdriver.PKey) (cdri
 	return nil, fmt.Errorf("no read of key %s", key)
 }
 
-func (t *testRWSet) GetReadAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdriver.RawValue, error) {
+func (t *testRWSet) GetReadAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
 	if t.getReadAtErr != nil {
 		return "", nil, t.getReadAtErr
 	}
@@ -184,7 +183,7 @@ func (t *testRWSet) GetReadAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdrive
 	return r.key, cloneRaw(r.value), nil
 }
 
-func (t *testRWSet) GetWriteAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdriver.RawValue, error) {
+func (t *testRWSet) GetWriteAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
 	if t.getWriteAtErr != nil {
 		return "", nil, t.getWriteAtErr
 	}
@@ -195,16 +194,16 @@ func (t *testRWSet) GetWriteAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdriv
 	return w.key, cloneRaw(w.value), nil
 }
 
-func (t *testRWSet) NumReads(ns cdriver.Namespace) int {
+func (t *testRWSet) NumReads(ns fdriver.Namespace) int {
 	return len(t.reads[ns])
 }
 
-func (t *testRWSet) NumWrites(ns cdriver.Namespace) int {
+func (t *testRWSet) NumWrites(ns fdriver.Namespace) int {
 	return len(t.writes[ns])
 }
 
-func (t *testRWSet) Namespaces() []cdriver.Namespace {
-	set := map[cdriver.Namespace]struct{}{}
+func (t *testRWSet) Namespaces() []fdriver.Namespace {
+	set := map[fdriver.Namespace]struct{}{}
 	for ns := range t.state {
 		set[ns] = struct{}{}
 	}
@@ -214,7 +213,7 @@ func (t *testRWSet) Namespaces() []cdriver.Namespace {
 	for ns := range t.writes {
 		set[ns] = struct{}{}
 	}
-	namespaces := make([]cdriver.Namespace, 0, len(set))
+	namespaces := make([]fdriver.Namespace, 0, len(set))
 	for ns := range set {
 		namespaces = append(namespaces, ns)
 	}
@@ -222,7 +221,7 @@ func (t *testRWSet) Namespaces() []cdriver.Namespace {
 	return namespaces
 }
 
-func (*testRWSet) AppendRWSet(_ []byte, _ ...cdriver.Namespace) error {
+func (*testRWSet) AppendRWSet(_ []byte, _ ...fdriver.Namespace) error {
 	return nil
 }
 
@@ -232,7 +231,7 @@ func (*testRWSet) Bytes() ([]byte, error) {
 
 func (*testRWSet) Done() {}
 
-func (*testRWSet) Equals(_ any, _ ...cdriver.Namespace) error {
+func (*testRWSet) Equals(_ any, _ ...fdriver.Namespace) error {
 	return nil
 }
 
@@ -402,11 +401,11 @@ func cloneRawSlices(in [][]byte) [][]byte {
 	return out
 }
 
-func cloneMetadata(in cdriver.Metadata) cdriver.Metadata {
+func cloneMetadata(in fdriver.Metadata) fdriver.Metadata {
 	if in == nil {
 		return nil
 	}
-	out := cdriver.Metadata{}
+	out := fdriver.Metadata{}
 	for k, v := range in {
 		out[k] = cloneRaw(v)
 	}

@@ -17,7 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -57,7 +56,7 @@ func NewKeyValueStore(writeDB WriteDB, readDB *sql.DB, table string, errorWrappe
 	}
 }
 
-func hasKeysCondition(ns cdriver.Namespace, keys ...cdriver.PKey) sqlbuild.Condition {
+func hasKeysCondition(ns driver.Namespace, keys ...driver.PKey) sqlbuild.Condition {
 	if len(keys) == 1 {
 		return sqlbuild.And(sqlbuild.Eq("ns", ns), sqlbuild.Eq("pkey", []byte(keys[0])))
 	}
@@ -68,7 +67,7 @@ func hasKeysCondition(ns cdriver.Namespace, keys ...cdriver.PKey) sqlbuild.Condi
 	return sqlbuild.And(sqlbuild.Eq("ns", ns), sqlbuild.In("pkey", pkeys...))
 }
 
-func (db *KeyValueStore) GetStateRangeScanIterator(ctx context.Context, ns cdriver.Namespace, startKey, endKey cdriver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
+func (db *KeyValueStore) GetStateRangeScanIterator(ctx context.Context, ns driver.Namespace, startKey, endKey driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
 	conds := []sqlbuild.Condition{sqlbuild.Eq("ns", ns)}
 	if len(startKey) != 0 {
 		conds = append(conds, sqlbuild.Gte("pkey", []byte(startKey)))
@@ -98,7 +97,7 @@ func (db *KeyValueStore) queryReads(ctx context.Context, query string, params ..
 	return NewWrappedIteratorWithCancel(rows, func(r *driver.UnversionedRead) error { return rows.Scan(&r.Key, &r.Raw) }, db.errorWrapper, cancel), nil
 }
 
-func (db *KeyValueStore) GetState(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (driver.UnversionedValue, error) {
+func (db *KeyValueStore) GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey) (driver.UnversionedValue, error) {
 	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT val FROM " + db.table).
 		WriteWhere(hasKeysCondition(namespace, key)).
@@ -108,7 +107,7 @@ func (db *KeyValueStore) GetState(ctx context.Context, namespace cdriver.Namespa
 	return QueryUniqueContext[driver.UnversionedValue](ctx, db.readDB, query, params...)
 }
 
-func (db *KeyValueStore) GetStateSetIterator(ctx context.Context, ns cdriver.Namespace, keys ...cdriver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
+func (db *KeyValueStore) GetStateSetIterator(ctx context.Context, ns driver.Namespace, keys ...driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
 	if len(keys) == 0 {
 		return iterators.Empty[*driver.UnversionedRead](), nil
 	}
@@ -130,22 +129,22 @@ func (db *KeyValueStore) Close() error {
 	return nil
 }
 
-func (db *KeyValueStore) DeleteState(ctx context.Context, ns cdriver.Namespace, key cdriver.PKey) error {
+func (db *KeyValueStore) DeleteState(ctx context.Context, ns driver.Namespace, key driver.PKey) error {
 	return db.DeleteStateWithTx(ctx, db.Txn, ns, key)
 }
 
-func (db *KeyValueStore) DeleteStateWithTx(ctx context.Context, tx dbTransaction, ns cdriver.Namespace, key cdriver.PKey) error {
+func (db *KeyValueStore) DeleteStateWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, key driver.PKey) error {
 	if errs := db.DeleteStatesWithTx(ctx, tx, ns, key); errs != nil {
 		return errs[key]
 	}
 	return nil
 }
 
-func (db *KeyValueStore) DeleteStates(ctx context.Context, namespace cdriver.Namespace, keys ...cdriver.PKey) map[cdriver.PKey]error {
+func (db *KeyValueStore) DeleteStates(ctx context.Context, namespace driver.Namespace, keys ...driver.PKey) map[driver.PKey]error {
 	return db.DeleteStatesWithTx(ctx, db.Txn, namespace, keys...)
 }
 
-func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransaction, namespace cdriver.Namespace, keys ...cdriver.PKey) map[cdriver.PKey]error {
+func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransaction, namespace driver.Namespace, keys ...driver.PKey) map[driver.PKey]error {
 	if db.IsTxnNil() {
 		logger.Debug("no ongoing transaction. Using db")
 		tx = db.writeDB
@@ -164,7 +163,7 @@ func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransactio
 	defer cancel()
 	_, execErr := tx.ExecContext(ctx, query, params...)
 	if execErr != nil {
-		errs := make(map[cdriver.PKey]error)
+		errs := make(map[driver.PKey]error)
 		for _, key := range keys {
 			errs[key] = errors.Wrapf(db.errorWrapper.WrapError(execErr), "could not deleteOp val for key [%s]", key)
 		}
@@ -173,29 +172,29 @@ func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransactio
 	return nil
 }
 
-func (db *KeyValueStore) SetState(ctx context.Context, ns cdriver.Namespace, pkey cdriver.PKey, value driver.UnversionedValue) error {
+func (db *KeyValueStore) SetState(ctx context.Context, ns driver.Namespace, pkey driver.PKey, value driver.UnversionedValue) error {
 	return db.SetStateWithTx(ctx, db.Txn, ns, pkey, value)
 }
 
-func (db *KeyValueStore) SetStates(ctx context.Context, ns cdriver.Namespace, kvs map[cdriver.PKey]driver.UnversionedValue) map[cdriver.PKey]error {
+func (db *KeyValueStore) SetStates(ctx context.Context, ns driver.Namespace, kvs map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
 	return db.SetStatesWithTx(ctx, db.Txn, ns, kvs)
 }
 
-func (db *KeyValueStore) SetStateWithTx(ctx context.Context, tx dbTransaction, ns cdriver.Namespace, pkey cdriver.PKey, value driver.UnversionedValue) error {
-	if errs := db.SetStatesWithTx(ctx, tx, ns, map[cdriver.PKey]driver.UnversionedValue{pkey: value}); errs != nil {
+func (db *KeyValueStore) SetStateWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, pkey driver.PKey, value driver.UnversionedValue) error {
+	if errs := db.SetStatesWithTx(ctx, tx, ns, map[driver.PKey]driver.UnversionedValue{pkey: value}); errs != nil {
 		return errs[pkey]
 	}
 	return nil
 }
 
-func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, ns cdriver.Namespace, kvs map[cdriver.PKey]driver.UnversionedValue) map[cdriver.PKey]error {
+func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, kvs map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
 	if db.IsTxnNil() {
 		logger.Debug("No ongoing transaction. Using db")
 		tx = db.writeDB
 	}
 
-	upserted := make(map[cdriver.PKey]driver.UnversionedValue, len(kvs))
-	deleted := make([]cdriver.PKey, 0, len(kvs))
+	upserted := make(map[driver.PKey]driver.UnversionedValue, len(kvs))
+	deleted := make([]driver.PKey, 0, len(kvs))
 	for pkey, val := range kvs {
 		if len(val) == 0 {
 			logger.DebugfContext(ctx, "set key [%s:%s] to nil value, will be deleted instead", ns, pkey)
@@ -206,7 +205,7 @@ func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, 
 		}
 	}
 
-	errs := make(map[cdriver.PKey]error)
+	errs := make(map[driver.PKey]error)
 	if len(deleted) > 0 {
 		stdmaps.Copy(errs, db.DeleteStatesWithTx(ctx, tx, ns, deleted...))
 	}
@@ -216,7 +215,7 @@ func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, 
 	return errs
 }
 
-func (db *KeyValueStore) upsertStatesWithTx(ctx context.Context, tx dbTransaction, ns cdriver.Namespace, vals map[cdriver.PKey]driver.UnversionedValue) map[cdriver.PKey]error {
+func (db *KeyValueStore) upsertStatesWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, vals map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
 	rows := make([]sqlbuild.Tuple, 0, len(vals))
 	for pkey, val := range vals {
 		rows = append(rows, sqlbuild.Tuple{ns, []byte(pkey), val})

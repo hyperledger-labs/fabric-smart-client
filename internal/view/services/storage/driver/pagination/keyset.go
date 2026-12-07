@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -134,7 +133,7 @@ func (*keyset[I, V]) zeroElement() I {
 	return nilElement[I]()
 }
 
-func (p *keyset[I, V]) GoToOffset(offset int) (driver.Pagination, error) {
+func (p *keyset[I, V]) GoToOffset(offset int) (dbdriver.Pagination, error) {
 	if offset < 0 {
 		return nil, errors.Errorf("offset must be greater than zero. pageSize: %d", p.PageSize)
 	}
@@ -158,23 +157,23 @@ func (p *keyset[I, V]) GoToOffset(offset int) (driver.Pagination, error) {
 	}, nil
 }
 
-func (p *keyset[I, V]) GoToPage(pageNum int) (driver.Pagination, error) {
+func (p *keyset[I, V]) GoToPage(pageNum int) (dbdriver.Pagination, error) {
 	return p.GoToOffset(pageNum * p.PageSize)
 }
 
-func (p *keyset[I, V]) GoForward(numOfpages int) (driver.Pagination, error) {
+func (p *keyset[I, V]) GoForward(numOfpages int) (dbdriver.Pagination, error) {
 	return p.GoToOffset(p.Offset + (numOfpages * p.PageSize))
 }
 
-func (p *keyset[I, V]) GoBack(numOfpages int) (driver.Pagination, error) {
+func (p *keyset[I, V]) GoBack(numOfpages int) (dbdriver.Pagination, error) {
 	return p.GoForward(-1 * numOfpages)
 }
 
-func (p *keyset[I, V]) Prev() (driver.Pagination, error) { return p.GoBack(1) }
+func (p *keyset[I, V]) Prev() (dbdriver.Pagination, error) { return p.GoBack(1) }
 
-func (p *keyset[I, V]) Next() (driver.Pagination, error) { return p.GoForward(1) }
+func (p *keyset[I, V]) Next() (dbdriver.Pagination, error) { return p.GoForward(1) }
 
-func (p *keyset[I, V]) Equal(other driver.Pagination) bool {
+func (p *keyset[I, V]) Equal(other dbdriver.Pagination) bool {
 	otherKeyset, ok := other.(*keyset[I, V])
 	if !ok {
 		return false

@@ -83,7 +83,7 @@ func runBenchmarkSetStateCommit(b *testing.B, ddb driver.VaultStore) {
 	verifyResult(b, vault)
 }
 
-func verifyResult(b *testing.B, vault *Vault[ValidationCode]) {
+func verifyResult(b *testing.B, vault *Vault) {
 	b.Helper()
 	stateItr, err := vault.vaultStore.GetAllStates(b.Context(), namespace)
 	require.NoError(b, err)
@@ -92,7 +92,7 @@ func verifyResult(b *testing.B, vault *Vault[ValidationCode]) {
 	require.Len(b, states, b.N*rwSetSize, "all states are stored")
 }
 
-func newRWSet(vault *Vault[ValidationCode], commitIndex *txCommitIndex) error {
+func newRWSet(vault *Vault, commitIndex *txCommitIndex) error {
 	rws, err := vault.NewRWSet(commitIndex.ctx, commitIndex.txID)
 	if err != nil {
 		return err
@@ -108,7 +108,7 @@ func newRWSet(vault *Vault[ValidationCode], commitIndex *txCommitIndex) error {
 	return nil
 }
 
-func runCommitter(b *testing.B, txs chan *txCommitIndex, vault *Vault[ValidationCode]) *sync.WaitGroup {
+func runCommitter(b *testing.B, txs chan *txCommitIndex, vault *Vault) *sync.WaitGroup {
 	b.Helper()
 	wg := &sync.WaitGroup{}
 	wg.Go(func() {

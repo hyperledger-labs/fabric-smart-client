@@ -12,13 +12,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 var (
-	_ events.Subscriber = (*EventBus)(nil)
-	_ events.Publisher  = (*EventBus)(nil)
+	_ driver.Subscriber = (*EventBus)(nil)
+	_ driver.Publisher  = (*EventBus)(nil)
 )
 
 func TestNewEventBus(t *testing.T) {

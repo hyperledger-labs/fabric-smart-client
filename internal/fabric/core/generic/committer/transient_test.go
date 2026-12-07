@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	commoncommitter "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
@@ -24,7 +23,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -32,11 +30,11 @@ import (
 // flakyStore fails the first Store call with a lost connection, as a database
 // restart in the middle of a commit would, and passes every later call through.
 type flakyStore struct {
-	cdriver.VaultStore
+	fdriver.VaultStore
 	failed atomic.Bool
 }
 
-func (s *flakyStore) Store(ctx context.Context, txs ...cdriver.TxWrites) error {
+func (s *flakyStore) Store(ctx context.Context, txs ...fdriver.TxWrites) error {
 	if s.failed.CompareAndSwap(false, true) {
 		return errors.Wrap(dbdriver.ErrConnectionLost, "connection reset by peer")
 	}
@@ -60,7 +58,7 @@ func TestCommitConfigRetriesATransientVaultFailure(t *testing.T) {
 		ChannelConfig:     &fake.ChannelConfig{IDValue: "ch"},
 		MembershipService: &fake.MembershipService{},
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+			ProcessByIDFn: func(context.Context, string, fdriver.TxID) error { return nil },
 		},
 	}
 	env := configEnvelope(1)
@@ -118,17 +116,17 @@ func TestCommitUnknownReturnsTransientFilterError(t *testing.T) {
 	c := &Committer{
 		logger: logger,
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, fdriver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Unknown, "", errors.Wrap(dbdriver.ErrConnectionLost, "connection refused")
 			},
 		},
 		EnvelopeService: &fake.EnvelopeService{},
 		RWSetLoaderService: &fake.RWSetLoader{
-			InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			InspectFromEnvFn: func(context.Context, fdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return &fake.RWSet{}, nil, nil
 			},
 		},
-		TransactionFilters: commoncommitter.NewAggregatedTransactionFilter(),
+		TransactionFilters: NewAggregatedTransactionFilter(),
 	}
 
 	err := c.commitUnknown(t.Context(), "tx1", 1, 0, &common.Envelope{})
@@ -139,11 +137,11 @@ func TestCommitUnknownReturnsTransientFilterError(t *testing.T) {
 // flakyStatusStore fails the first SetStatuses call with a lost connection and
 // passes every later call through.
 type flakyStatusStore struct {
-	cdriver.VaultStore
+	fdriver.VaultStore
 	failed atomic.Bool
 }
 
-func (s *flakyStatusStore) SetStatuses(ctx context.Context, code cdriver.TxStatusCode, message string, txIDs ...cdriver.TxID) error {
+func (s *flakyStatusStore) SetStatuses(ctx context.Context, code fdriver.TxStatusCode, message string, txIDs ...fdriver.TxID) error {
 	if s.failed.CompareAndSwap(false, true) {
 		return errors.Wrap(dbdriver.ErrConnectionLost, "connection reset by peer")
 	}
@@ -193,11 +191,11 @@ func TestDiscardEndorserTransactionLogsADeterministicFailure(t *testing.T) {
 	c := &Committer{
 		logger: logger,
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, fdriver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Busy, "", nil
 			},
-			RWSExistsFn: func(context.Context, cdriver.TxID) bool { return true },
-			DiscardTxFn: func(context.Context, cdriver.TxID, string) error {
+			RWSExistsFn: func(context.Context, fdriver.TxID) bool { return true },
+			DiscardTxFn: func(context.Context, fdriver.TxID, string) error {
 				return errors.New("a deterministic vault failure")
 			},
 		},

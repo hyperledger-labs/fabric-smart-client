@@ -18,7 +18,7 @@ import (
 	rwsetfake "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset/fake"
 	rwsetmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 func TestRequestID(t *testing.T) {
@@ -94,7 +94,7 @@ func TestProcessorManagerProcessByID(t *testing.T) {
 
 	t.Run("custom and default processors are used", func(t *testing.T) {
 		t.Parallel()
-		rws := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns-custom", "ns-default"}}
+		rws := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns-custom", "ns-default"}}
 		tx := &rwsetfake.ProcessTransaction{IDValue: "tx1", NetworkValue: "network", ChannelValue: "ch1", Function: "invoke", Args: []string{"a"}}
 		custom := &rwsetmock.Processor{}
 		defaultP := &rwsetmock.Processor{}
@@ -124,7 +124,7 @@ func TestProcessorManagerProcessByID(t *testing.T) {
 
 	t.Run("etx path and processor error", func(t *testing.T) {
 		t.Parallel()
-		rws := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}}
+		rws := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}}
 		tx := &rwsetfake.ProcessTransaction{IDValue: "tx1", NetworkValue: "network", ChannelValue: "ch1"}
 		loader := &rwsetmock.RWSetLoader{}
 		loader.GetRWSetFromETxReturns(rws, tx, nil)
@@ -160,7 +160,7 @@ func TestProcessorManagerConcurrentRegistrationAndDispatch(t *testing.T) {
 	// registries, not the fixture's counter.
 	loader := &rwsetmock.RWSetLoader{}
 	loader.GetRWSetFromEvnCalls(func(context.Context, string) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
-		return &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}},
+		return &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}},
 			&rwsetfake.ProcessTransaction{IDValue: "tx1", ChannelValue: "ch1"},
 			nil
 	})
@@ -192,7 +192,7 @@ func TestProcessorManagerConcurrentRegistrationAndDispatch(t *testing.T) {
 func TestProcessorManagerProcessMayRegister(t *testing.T) {
 	t.Parallel()
 
-	rws := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}}
+	rws := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}}
 	tx := &rwsetfake.ProcessTransaction{IDValue: "tx1", ChannelValue: "ch1"}
 	loader := &rwsetmock.RWSetLoader{}
 	loader.GetRWSetFromEvnReturns(rws, tx, nil)

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 const (
@@ -32,7 +32,7 @@ const (
 // consumers should tolerate occasional event loss.
 type EventListener struct {
 	eventCh       chan *driver.ChaincodeEvent // this is our main event channel
-	subscriber    events.Subscriber
+	subscriber    vdriver.Subscriber
 	chaincodeName string
 
 	subscribeOnce sync.Once
@@ -44,7 +44,7 @@ type EventListener struct {
 }
 
 // newEventListener create a `EventListener` with `defaultBufferLen` and `defaultRecvTimeout`.
-func newEventListener(subscriber events.Subscriber, chaincodeName string) *EventListener {
+func newEventListener(subscriber vdriver.Subscriber, chaincodeName string) *EventListener {
 	return &EventListener{
 		chaincodeName: chaincodeName,
 		subscriber:    subscriber,
@@ -109,7 +109,7 @@ func (e *EventListener) CloseChaincodeEvents() {
 
 // OnReceive pushes events to the listener.
 // The event is dropped, if it cannot be delivered to the event channel before the recvTimeout is fired.
-func (e *EventListener) OnReceive(event events.Event) {
+func (e *EventListener) OnReceive(event vdriver.Event) {
 	if event == nil {
 		return
 	}

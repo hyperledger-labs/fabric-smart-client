@@ -15,13 +15,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // ListenerManager registers and removes the listeners that are notified when a
 // transaction is final.
 type ListenerManager interface {
-	AddFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error
-	RemoveFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error
+	AddFinalityListener(txID dbdriver.TxID, listener fabric.FinalityListener) error
+	RemoveFinalityListener(txID dbdriver.TxID, listener fabric.FinalityListener) error
 }
 
 // ListenerManagerProvider returns the ListenerManager of a network and channel. The

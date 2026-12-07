@@ -33,7 +33,7 @@ const DefaultHandlerWorkers = 16
 
 // DefaultHandlerQueueSize is how many pending OnStatus invocations may be buffered while
 // every worker is busy; it matches the generic committer's event queue
-// (internal/fabric/core/generic/base/committer/finality.go). One response can carry far more
+// (internal/fabric/core/generic/committer/finality.go). One response can carry far more
 // transactions than there are workers, and without a buffer the surplus would wait for a
 // sweep even with healthy listeners.
 const DefaultHandlerQueueSize = 1000

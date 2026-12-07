@@ -34,7 +34,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -432,9 +431,9 @@ func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 	// The write value came from the tx's own write set (FromIntermediate), for (ns, origKey).
 	require.Equal(t, 1, fakeRWSet.GetStateCallCount())
 	gotNs, gotKey, gotOpts := fakeRWSet.GetStateArgsForCall(0)
-	require.Equal(t, ledger.Namespace("asset_transfer"), gotNs)
+	require.Equal(t, driver.Namespace("asset_transfer"), gotNs)
 	require.Equal(t, origKey, gotKey)
-	require.Equal(t, []ledger.GetStateOpt{ledger.FromIntermediate}, gotOpts)
+	require.Equal(t, []driver.GetStateOpt{driver.FromIntermediate}, gotOpts)
 }
 
 func TestStoreTransientNoFieldMappingsIsNoop(t *testing.T) {
@@ -796,7 +795,7 @@ func TestTransactionDoneRawGetRWSetAndClose(t *testing.T) {
 		t.Parallel()
 		fakeRWSet := &mock.RWSet{}
 		fakeRWSet.BytesReturns([]byte("rwset-bytes"), nil)
-		fakeRWSet.NamespacesReturns([]ledger.Namespace{"ns1"})
+		fakeRWSet.NamespacesReturns([]driver.Namespace{"ns1"})
 
 		tx := &Transaction{TTxID: "tx1", rwSetHandle: fakeRWSet}
 		err := tx.Done()
@@ -875,7 +874,7 @@ func TestTransactionBytesNoTransient(t *testing.T) {
 
 	fakeRWSet := &mock.RWSet{}
 	fakeRWSet.BytesReturns([]byte("rwset-bytes"), nil)
-	fakeRWSet.NamespacesReturns([]ledger.Namespace{"ns1"})
+	fakeRWSet.NamespacesReturns([]driver.Namespace{"ns1"})
 
 	tx := &Transaction{TTxID: "tx1", TTransient: driver.TransientMap{"secret": []byte("value")}, rwSetHandle: fakeRWSet}
 	raw, err := tx.BytesNoTransient()

@@ -14,7 +14,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
@@ -208,7 +207,7 @@ func (a *AuditView) Call(viewCtx view.Context) (any, error) {
 
 // committedValue returns the value the ledger holds under key, a bid's key: the
 // bid's commitment, or nil if there is none.
-func committedValue(viewCtx view.Context, qe ledger.QueryExecutor, key string) ([]byte, error) {
+func committedValue(viewCtx view.Context, qe fdriver.QueryExecutor, key string) ([]byte, error) {
 	read, err := qe.GetState(viewCtx.Context(), Namespace, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading a bid's commitment")

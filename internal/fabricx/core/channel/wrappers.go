@@ -18,7 +18,6 @@ import (
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/channel/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
@@ -27,7 +26,7 @@ import (
 type VaultConstructor = func(
 	channelName string,
 	configService fdriver.ConfigService,
-	vaultStore cdriver.VaultStore,
+	vaultStore fdriver.VaultStore,
 ) (fdriver.Vault, error)
 
 type LedgerConstructor func(
@@ -226,7 +225,7 @@ func (*committerService) Start(_ context.Context) error {
 	return nil
 }
 
-func (*committerService) ProcessNamespace(_ ...cdriver.Namespace) error {
+func (*committerService) ProcessNamespace(_ ...fdriver.Namespace) error {
 	return nil
 }
 
@@ -234,7 +233,7 @@ func (*committerService) AddTransactionFilter(_ fdriver.TransactionFilter) error
 	return nil
 }
 
-func (*committerService) Status(_ context.Context, _ cdriver.TxID) (fdriver.ValidationCode, string, error) {
+func (*committerService) Status(_ context.Context, _ fdriver.TxID) (fdriver.ValidationCode, string, error) {
 	return 0, "", nil
 }
 
@@ -256,11 +255,11 @@ func (n *committerService) RemoveFinalityListener(txID string, listener fdriver.
 	return nil
 }
 
-func (*committerService) DiscardTx(_ context.Context, _ cdriver.TxID, _ string) error {
+func (*committerService) DiscardTx(_ context.Context, _ fdriver.TxID, _ string) error {
 	return nil
 }
 
-func (*committerService) CommitTX(_ context.Context, _ cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum, _ *common.Envelope) error {
+func (*committerService) CommitTX(_ context.Context, _ fdriver.TxID, _ fdriver.BlockNum, _ fdriver.TxNum, _ *common.Envelope) error {
 	return nil
 }
 

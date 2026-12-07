@@ -16,8 +16,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type vc int
@@ -34,13 +34,13 @@ const (
 // testPagination writes: the query each page renders to and the TxIDs it
 // returns, in any order.
 type matrixItem struct {
-	pagination   vdriver.Pagination
+	pagination   dbdriver.Pagination
 	pages        [][]string
 	sqlForward   []string
 	argsForward  [][]sqlbuild.Param
 	sqlBackward  []string
 	argsBackward [][]sqlbuild.Param
-	deserialize  func([]byte) (vdriver.Pagination, error)
+	deserialize  func([]byte) (dbdriver.Pagination, error)
 }
 
 func paginationMatrix(t *testing.T) []matrixItem {
@@ -54,7 +54,7 @@ func paginationMatrix(t *testing.T) []matrixItem {
 	return []matrixItem{
 		{
 			pagination: pagination.None(),
-			deserialize: func(data []byte) (vdriver.Pagination, error) {
+			deserialize: func(data []byte) (dbdriver.Pagination, error) {
 				return pagination.NoneFromRaw(data)
 			},
 			sqlForward: []string{
@@ -71,7 +71,7 @@ func paginationMatrix(t *testing.T) []matrixItem {
 		},
 		{
 			pagination: offset,
-			deserialize: func(data []byte) (vdriver.Pagination, error) {
+			deserialize: func(data []byte) (dbdriver.Pagination, error) {
 				return pagination.OffsetFromRaw(data)
 			},
 			sqlForward: []string{
@@ -91,7 +91,7 @@ func paginationMatrix(t *testing.T) []matrixItem {
 		},
 		{
 			pagination: keyset,
-			deserialize: func(data []byte) (vdriver.Pagination, error) {
+			deserialize: func(data []byte) (dbdriver.Pagination, error) {
 				return pagination.KeysetFromRaw[string](data, "TxID")
 			},
 			sqlForward: []string{
@@ -131,7 +131,7 @@ func paginationMatrix(t *testing.T) []matrixItem {
 // renderPaginated builds the query the store would build for this pagination.
 // The vault store does not expose its SQL, so this mirrors the shape produced
 // by vaultReader.queryStatus and asserts on it directly.
-func renderPaginated(pag vdriver.Pagination) (string, []sqlbuild.Param) {
+func renderPaginated(pag dbdriver.Pagination) (string, []sqlbuild.Param) {
 	p := pagination.Paging(pag)
 	return sqlbuild.New().
 		WriteString("SELECT * FROM test").
@@ -142,7 +142,7 @@ func renderPaginated(pag vdriver.Pagination) (string, []sqlbuild.Param) {
 
 // readPage returns the TxIDs of one page of GetAllTxStatuses along with the
 // pagination the store hands back for it.
-func readPage(t *testing.T, store driver.VaultStore, pag vdriver.Pagination) ([]string, vdriver.Pagination) {
+func readPage(t *testing.T, store driver.VaultStore, pag dbdriver.Pagination) ([]string, dbdriver.Pagination) {
 	t.Helper()
 	p, err := store.GetAllTxStatuses(context.Background(), pag)
 	require.NoError(t, err)

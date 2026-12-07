@@ -22,11 +22,9 @@ import (
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -68,20 +66,20 @@ fabric:
 }
 
 type fakeVaultReader struct {
-	cdriver.LockedVaultReader
+	driver.LockedVaultReader
 }
 
 func (*fakeVaultReader) Done() error { return nil }
 
 type fakeVaultStore struct {
-	cdriver.VaultStore
+	driver.VaultStore
 }
 
-func (*fakeVaultStore) NewGlobalLockVaultReader(context.Context) (cdriver.LockedVaultReader, error) {
+func (*fakeVaultStore) NewGlobalLockVaultReader(context.Context) (driver.LockedVaultReader, error) {
 	return &fakeVaultReader{}, nil
 }
 
-func (*fakeVaultStore) GetTxStatus(context.Context, cdriver.TxID) (*cdriver.TxStatus, error) {
+func (*fakeVaultStore) GetTxStatus(context.Context, driver.TxID) (*driver.TxStatus, error) {
 	return nil, nil
 }
 
@@ -91,7 +89,7 @@ type fakeDBDriver struct {
 	endorseTxStore fdbdriver.EndorseTxStore
 	metadataStore  fdbdriver.MetadataStore
 	envelopeStore  fdbdriver.EnvelopeStore
-	vaultStore     cdriver.VaultStore
+	vaultStore     driver.VaultStore
 }
 
 func (f *fakeDBDriver) NewEndorseTx(dbdriver.PersistenceName, ...string) (fdbdriver.EndorseTxStore, error) {
@@ -106,7 +104,7 @@ func (f *fakeDBDriver) NewEnvelope(dbdriver.PersistenceName, ...string) (fdbdriv
 	return f.envelopeStore, nil
 }
 
-func (f *fakeDBDriver) NewVault(dbdriver.PersistenceName, ...string) (cdriver.VaultStore, error) {
+func (f *fakeDBDriver) NewVault(dbdriver.PersistenceName, ...string) (driver.VaultStore, error) {
 	if f.vaultStore != nil {
 		return f.vaultStore, nil
 	}
@@ -244,7 +242,7 @@ func TestNewChannelProvider(t *testing.T) {
 		EnvelopeKVS      driver.EnvelopeStore
 		MetadataKVS      driver.MetadataStore
 		EndorseTxKVS     driver.EndorseTxStore
-		Publisher        events.Publisher
+		Publisher        vdriver.Publisher
 		TracerProvider   tracing.Provider
 		Drivers          multiplexed.Driver
 		MetricsProvider  metrics.Provider
@@ -325,7 +323,7 @@ func TestNewChannelProvider_InvalidOrdering(t *testing.T) {
 		EnvelopeKVS      driver.EnvelopeStore
 		MetadataKVS      driver.MetadataStore
 		EndorseTxKVS     driver.EndorseTxStore
-		Publisher        events.Publisher
+		Publisher        vdriver.Publisher
 		TracerProvider   tracing.Provider
 		Drivers          multiplexed.Driver
 		MetricsProvider  metrics.Provider

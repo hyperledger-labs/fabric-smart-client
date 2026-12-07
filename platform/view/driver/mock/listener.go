@@ -8,11 +8,11 @@ package mock
 import (
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Listener struct {
-	OnReceiveStub        func(events.Event)
+	OnReceiveStub        func(driver.Event)
 	onReceiveMutex       sync.RWMutex
 	onReceiveArgsForCall []ListenerOnReceiveArgs
 	invocations          map[string][][]interface{}
@@ -22,10 +22,10 @@ type Listener struct {
 
 // ListenerOnReceiveArgs holds the arguments of one call to OnReceive.
 type ListenerOnReceiveArgs struct {
-	Arg1 events.Event
+	Arg1 driver.Event
 }
 
-func (fake *Listener) OnReceive(arg1 events.Event) {
+func (fake *Listener) OnReceive(arg1 driver.Event) {
 	fake.onReceiveMutex.Lock()
 	fake.onReceiveArgsForCall = append(fake.onReceiveArgsForCall, ListenerOnReceiveArgs{arg1})
 	stub := fake.OnReceiveStub
@@ -42,13 +42,13 @@ func (fake *Listener) OnReceiveCallCount() int {
 	return len(fake.onReceiveArgsForCall)
 }
 
-func (fake *Listener) OnReceiveCalls(stub func(events.Event)) {
+func (fake *Listener) OnReceiveCalls(stub func(driver.Event)) {
 	fake.onReceiveMutex.Lock()
 	defer fake.onReceiveMutex.Unlock()
 	fake.OnReceiveStub = stub
 }
 
-func (fake *Listener) OnReceiveArgsForCall(i int) events.Event {
+func (fake *Listener) OnReceiveArgsForCall(i int) driver.Event {
 	fake.onReceiveMutex.RLock()
 	defer fake.onReceiveMutex.RUnlock()
 	argsForCall := fake.onReceiveArgsForCall[i]
@@ -94,4 +94,4 @@ func (fake *Listener) recordInvocation(key string, args []interface{}) {
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ events.Listener = new(Listener)
+var _ driver.Listener = new(Listener)

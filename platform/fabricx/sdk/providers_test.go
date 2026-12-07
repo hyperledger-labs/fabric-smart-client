@@ -29,7 +29,6 @@ import (
 	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	events "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	metrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	disabled "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -44,11 +43,11 @@ func (*fakeSigningIdentity) Sign([]byte) ([]byte, error) { return []byte("fake-s
 
 type fakeListenerManager struct{}
 
-func (*fakeListenerManager) AddFinalityListener(driver.TxID, fdriver.FinalityListener) error {
+func (*fakeListenerManager) AddFinalityListener(dbdriver.TxID, fdriver.FinalityListener) error {
 	return nil
 }
 
-func (*fakeListenerManager) RemoveFinalityListener(driver.TxID, fdriver.FinalityListener) error {
+func (*fakeListenerManager) RemoveFinalityListener(dbdriver.TxID, fdriver.FinalityListener) error {
 	return nil
 }
 
@@ -65,7 +64,7 @@ func (f *fakeListenerManagerProvider) NewManager(string, string) (finalityapi.Li
 
 type eventsPublisher struct{}
 
-func (eventsPublisher) Publish(events.Event) {}
+func (eventsPublisher) Publish(driver.Event) {}
 
 func fabricEnabledConfigWithNetwork(t *testing.T) *viewconfig.Provider {
 	t.Helper()
@@ -185,7 +184,7 @@ func (h *channelProviderHarness) buildChannelProvider() ChannelProvider {
 		ConfigProvider          config.Provider
 		KVS                     *kvs.KVS
 		LedgerProvider          *ledger.Provider
-		Publisher               events.Publisher
+		Publisher               driver.Publisher
 		TracerProvider          trace.TracerProvider
 		MetricsProvider         metrics.Provider
 		QueryServiceProvider    queryservice.Provider

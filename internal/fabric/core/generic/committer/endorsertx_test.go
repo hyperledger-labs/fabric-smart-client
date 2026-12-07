@@ -19,7 +19,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -139,7 +138,7 @@ func TestCommitEndorserTransaction(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -151,15 +150,15 @@ func TestCommitEndorserTransaction(t *testing.T) {
 
 	t.Run("locally invalid is committed", func(t *testing.T) {
 		t.Parallel()
-		var committed cdriver.TxID
+		var committed dbdriver.TxID
 		c := &Committer{
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch"},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
-				CommitTxFn: func(_ context.Context, txID cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum) error {
+				CommitTxFn: func(_ context.Context, txID dbdriver.TxID, _ dbdriver.BlockNum, _ dbdriver.TxNum) error {
 					committed = txID
 					return nil
 				},
@@ -177,7 +176,7 @@ func TestCommitEndorserTransaction(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", stderrors.New("status-failed")
 				},
 			},
@@ -209,7 +208,7 @@ func TestHandleEndorserTransaction(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-endorser"},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -236,7 +235,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -252,7 +251,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
 			},
@@ -272,10 +271,10 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 			logger:            logger,
 			ProcessNamespaces: []string{"tracked-ns"},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
-				SetDiscardedFn: func(context.Context, cdriver.TxID, string) error {
+				SetDiscardedFn: func(context.Context, dbdriver.TxID, string) error {
 					setDiscarded = true
 					return nil
 				},
@@ -287,7 +286,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				InspectFromEnvFn: func(context.Context, dbdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					t.Error("the envelope of an invalid transaction must not be parsed")
 					return nil, nil, stderrors.New("inspect-failed")
 				},
@@ -304,7 +303,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", stderrors.New("status-failed")
 				},
 			},
@@ -328,11 +327,11 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				IDValue: "ch-endorser-discard",
 			},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool { return false },
-				MatchFn: func(context.Context, cdriver.TxID, []byte) error {
+				RWSExistsFn: func(context.Context, dbdriver.TxID) bool { return false },
+				MatchFn: func(context.Context, dbdriver.TxID, []byte) error {
 					return stderrors.New("mismatch")
 				},
 			},
@@ -340,7 +339,7 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				ExistsFn: func(context.Context, string) bool { return true },
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				GetFromEnvelopeFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return &fake.RWSet{}, nil, nil
 				},
 			},
@@ -372,13 +371,13 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-endorser-replay"},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return status, "", nil
 				},
-				MatchFn: func(context.Context, cdriver.TxID, []byte) error {
+				MatchFn: func(context.Context, dbdriver.TxID, []byte) error {
 					return stderrors.New("mismatch")
 				},
-				SetDiscardedFn: func(context.Context, cdriver.TxID, string) error {
+				SetDiscardedFn: func(context.Context, dbdriver.TxID, string) error {
 					status = fdriver.Invalid
 					return nil
 				},
@@ -413,15 +412,15 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				IDValue: "ch-endorser-commit-fail",
 			},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+				CommitTxFn: func(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error {
 					return stderrors.New("vault-commit-failed")
 				},
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 		}
 
@@ -442,13 +441,13 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				IDValue: "ch-endorser-events-fail",
 			},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error { return nil },
+				CommitTxFn: func(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error { return nil },
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 			TransactionManager: &fake.TransactionManager{
 				NewProcessedFromPayloadFn: func([]byte) (fdriver.ProcessedTransaction, int32, error) {
@@ -476,13 +475,13 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				IDValue: "ch-endorser-ok",
 			},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error { return nil },
+				CommitTxFn: func(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error { return nil },
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 			TransactionManager: &fake.TransactionManager{
 				NewProcessedFromPayloadFn: func([]byte) (fdriver.ProcessedTransaction, int32, error) {

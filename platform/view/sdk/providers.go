@@ -14,7 +14,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
@@ -73,9 +72,9 @@ func newKVS(config vdriver.ConfigService, driver multiplexed.Driver) (*kvs.KVS, 
 func newKMSDriver(in struct {
 	dig.In
 	Config  vdriver.ConfigService
-	Drivers []driver.NamedDriver `group:"kms-drivers"`
+	Drivers []vdriver.NamedKMSDriver `group:"kms-drivers"`
 },
-) (driver.Driver, error) {
+) (vdriver.KMSDriver, error) {
 	driverName := cmp.Or(in.Config.GetString("fsc.identity.type"), "file")
 	for _, d := range in.Drivers {
 		if string(d.Name) == driverName {

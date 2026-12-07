@@ -22,7 +22,6 @@ import (
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
@@ -47,7 +46,7 @@ func TestNewProvider(t *testing.T) {
 		qsProv := &mockQueryServiceProvider{}
 		lmProv := &mockListenerManagerProvider{}
 
-		vaultCtor := func(string, fdriver.ConfigService, cdriver.VaultStore) (fdriver.Vault, error) { return nil, nil }
+		vaultCtor := func(string, fdriver.ConfigService, fdriver.VaultStore) (fdriver.Vault, error) { return nil, nil }
 		ledgerCtor := LedgerConstructor(func(string, fdriver.FabricNetworkService, fdriver.ChaincodeManager) (fdriver.Ledger, error) {
 			return nil, nil
 		})
@@ -110,7 +109,7 @@ type stubVault struct {
 	closeErr error
 }
 
-func (*stubVault) Statuses(_ context.Context, _ ...cdriver.TxID) ([]cdriver.TxValidationStatus[fdriver.ValidationCode], error) {
+func (*stubVault) Statuses(_ context.Context, _ ...fdriver.TxID) ([]fdriver.TxValidationStatus, error) {
 	return nil, nil
 }
 
@@ -196,7 +195,7 @@ func defaultTestProvider(
 ) *provider {
 	return NewProvider(
 		nil, nil, nil, nil, multiplexed.Driver{},
-		func(string, fdriver.ConfigService, cdriver.VaultStore) (fdriver.Vault, error) {
+		func(string, fdriver.ConfigService, fdriver.VaultStore) (fdriver.Vault, error) {
 			return v, nil
 		},
 		nil,
@@ -224,7 +223,7 @@ func TestNewChannel_FailingVault(t *testing.T) {
 	t.Parallel()
 
 	p := defaultTestProvider(&stubVault{}, &stubDelivery{}, &qsmock.QueryService{}, &mockListenerManager{})
-	p.newVault = func(string, fdriver.ConfigService, cdriver.VaultStore) (fdriver.Vault, error) {
+	p.newVault = func(string, fdriver.ConfigService, fdriver.VaultStore) (fdriver.Vault, error) {
 		return nil, assert.AnError
 	}
 

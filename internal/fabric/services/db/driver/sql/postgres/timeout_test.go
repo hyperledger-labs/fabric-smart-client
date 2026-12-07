@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
@@ -34,7 +34,7 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	store, err := NewPersistenceWithOpts(cp, postgres.NewDbProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
-	writes := driver.Writes{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}
+	writes := driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}
 
 	// Two idle connections (MaxIdleConns defaults to 2), one for the lock and one
 	// for the commit, so the commit does not spend its query timeout connecting and
@@ -64,7 +64,7 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	// miss the 200ms of one attempt, so it is tried again until it succeeds.
 	require.NoError(t, lock.Rollback())
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		assert.NoError(c, store.Store(context.Background(), driver.TxWrites{TxID: "tx2", Writes: driver.Writes{"ns": {"k2": {Raw: []byte("v"), Version: []byte("1")}}}}))
+		assert.NoError(c, store.Store(context.Background(), driver.TxWrites{TxID: "tx2", Writes: driver.VaultWrites{"ns": {"k2": {Raw: []byte("v"), Version: []byte("1")}}}}))
 	}, 10*time.Second, 50*time.Millisecond)
 }
 
@@ -80,6 +80,6 @@ func TestPostgresVaultStoreLockTimeoutIsBusy(t *testing.T) {
 	_, err = lock.ExecContext(t.Context(), "LOCK TABLE "+store.tables.StateTable+" IN ACCESS EXCLUSIVE MODE")
 	require.NoError(t, err)
 
-	err = store.Store(t.Context(), driver.TxWrites{TxID: "tx", Writes: driver.Writes{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
+	err = store.Store(t.Context(), driver.TxWrites{TxID: "tx", Writes: driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
 	require.ErrorIs(t, err, dbdriver.SqlBusy)
 }

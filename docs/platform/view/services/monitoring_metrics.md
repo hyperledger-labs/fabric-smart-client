@@ -76,9 +76,7 @@ Most FSC packages do not hard-code the namespace or subsystem. Instead, the
 Prometheus provider derives them automatically from the calling package path.
 A package under `internal/view`, `internal/fabric` or `internal/fabricx` counts
 as if it were under `platform/`, so moving a package there keeps its metric
-names. The generic vault and committer under `internal/fabric/core/generic/base`
-take the names of the Fabric packages they serve (`fsc_fabric_core_generic`).
-For example:
+names. For example:
 
 - package `platform/view/services/view`
 - namespace `fsc_view_services`
@@ -603,8 +601,8 @@ Operational notes:
   in the batch.
 - `batched_commit` records the end-to-end duration of the outer `CommitTX` call.
 
-Primary implementation: `internal/fabric/core/generic/base/vault/metrics.go`, updated
-in `internal/fabric/core/generic/base/vault/vault.go`.
+Primary implementation: `internal/fabric/core/generic/vault/metrics.go`, updated
+in `internal/fabric/core/generic/vault/vault.go`.
 
 ## Trace-derived metrics
 
@@ -679,9 +677,9 @@ Primary implementation:
 
 Primary implementation:
 
-- `internal/fabric/core/generic/base/vault/vault.go`
-- `internal/fabric/core/generic/base/committer/listenermgr.go`
-- `internal/fabric/core/generic/base/committer/finality.go`
+- `internal/fabric/core/generic/vault/vault.go`
+- `internal/fabric/core/generic/committer/listenermgr.go`
+- `internal/fabric/core/generic/committer/finality.go`
 
 ## Label reference
 

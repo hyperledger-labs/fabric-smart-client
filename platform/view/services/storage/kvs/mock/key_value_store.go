@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -42,7 +41,7 @@ type KeyValueStore struct {
 	commitReturnsOnCall map[int]struct {
 		result1 error
 	}
-	DeleteStateStub        func(context.Context, drivera.Namespace, drivera.PKey) error
+	DeleteStateStub        func(context.Context, driver.Namespace, driver.PKey) error
 	deleteStateMutex       sync.RWMutex
 	deleteStateArgsForCall []KeyValueStoreDeleteStateArgs
 	deleteStateReturns     struct {
@@ -51,14 +50,14 @@ type KeyValueStore struct {
 	deleteStateReturnsOnCall map[int]struct {
 		result1 error
 	}
-	DeleteStatesStub        func(context.Context, drivera.Namespace, ...drivera.PKey) map[drivera.PKey]error
+	DeleteStatesStub        func(context.Context, driver.Namespace, ...driver.PKey) map[driver.PKey]error
 	deleteStatesMutex       sync.RWMutex
 	deleteStatesArgsForCall []KeyValueStoreDeleteStatesArgs
 	deleteStatesReturns     struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}
 	deleteStatesReturnsOnCall map[int]struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}
 	DiscardStub        func() error
 	discardMutex       sync.RWMutex
@@ -69,7 +68,7 @@ type KeyValueStore struct {
 	discardReturnsOnCall map[int]struct {
 		result1 error
 	}
-	GetStateStub        func(context.Context, drivera.Namespace, drivera.PKey) (driver.UnversionedValue, error)
+	GetStateStub        func(context.Context, driver.Namespace, driver.PKey) (driver.UnversionedValue, error)
 	getStateMutex       sync.RWMutex
 	getStateArgsForCall []KeyValueStoreGetStateArgs
 	getStateReturns     struct {
@@ -80,7 +79,7 @@ type KeyValueStore struct {
 		result1 driver.UnversionedValue
 		result2 error
 	}
-	GetStateRangeScanIteratorStub        func(context.Context, drivera.Namespace, drivera.PKey, drivera.PKey) (iterators.Iterator[*driver.UnversionedRead], error)
+	GetStateRangeScanIteratorStub        func(context.Context, driver.Namespace, driver.PKey, driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error)
 	getStateRangeScanIteratorMutex       sync.RWMutex
 	getStateRangeScanIteratorArgsForCall []KeyValueStoreGetStateRangeScanIteratorArgs
 	getStateRangeScanIteratorReturns     struct {
@@ -91,7 +90,7 @@ type KeyValueStore struct {
 		result1 iterators.Iterator[*driver.UnversionedRead]
 		result2 error
 	}
-	GetStateSetIteratorStub        func(context.Context, drivera.Namespace, ...drivera.PKey) (iterators.Iterator[*driver.UnversionedRead], error)
+	GetStateSetIteratorStub        func(context.Context, driver.Namespace, ...driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error)
 	getStateSetIteratorMutex       sync.RWMutex
 	getStateSetIteratorArgsForCall []KeyValueStoreGetStateSetIteratorArgs
 	getStateSetIteratorReturns     struct {
@@ -102,7 +101,7 @@ type KeyValueStore struct {
 		result1 iterators.Iterator[*driver.UnversionedRead]
 		result2 error
 	}
-	SetStateStub        func(context.Context, drivera.Namespace, drivera.PKey, driver.UnversionedValue) error
+	SetStateStub        func(context.Context, driver.Namespace, driver.PKey, driver.UnversionedValue) error
 	setStateMutex       sync.RWMutex
 	setStateArgsForCall []KeyValueStoreSetStateArgs
 	setStateReturns     struct {
@@ -111,14 +110,14 @@ type KeyValueStore struct {
 	setStateReturnsOnCall map[int]struct {
 		result1 error
 	}
-	SetStatesStub        func(context.Context, drivera.Namespace, map[drivera.PKey]driver.UnversionedValue) map[drivera.PKey]error
+	SetStatesStub        func(context.Context, driver.Namespace, map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error
 	setStatesMutex       sync.RWMutex
 	setStatesArgsForCall []KeyValueStoreSetStatesArgs
 	setStatesReturns     struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}
 	setStatesReturnsOnCall map[int]struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}
 	StatsStub        func() any
 	statsMutex       sync.RWMutex
@@ -137,52 +136,52 @@ type KeyValueStore struct {
 // KeyValueStoreDeleteStateArgs holds the arguments of one call to DeleteState.
 type KeyValueStoreDeleteStateArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 drivera.PKey
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
 }
 
 // KeyValueStoreDeleteStatesArgs holds the arguments of one call to DeleteStates.
 type KeyValueStoreDeleteStatesArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 []drivera.PKey
+	Arg2 driver.Namespace
+	Arg3 []driver.PKey
 }
 
 // KeyValueStoreGetStateArgs holds the arguments of one call to GetState.
 type KeyValueStoreGetStateArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 drivera.PKey
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
 }
 
 // KeyValueStoreGetStateRangeScanIteratorArgs holds the arguments of one call to GetStateRangeScanIterator.
 type KeyValueStoreGetStateRangeScanIteratorArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 drivera.PKey
-	Arg4 drivera.PKey
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
+	Arg4 driver.PKey
 }
 
 // KeyValueStoreGetStateSetIteratorArgs holds the arguments of one call to GetStateSetIterator.
 type KeyValueStoreGetStateSetIteratorArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 []drivera.PKey
+	Arg2 driver.Namespace
+	Arg3 []driver.PKey
 }
 
 // KeyValueStoreSetStateArgs holds the arguments of one call to SetState.
 type KeyValueStoreSetStateArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 drivera.PKey
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
 	Arg4 driver.UnversionedValue
 }
 
 // KeyValueStoreSetStatesArgs holds the arguments of one call to SetStates.
 type KeyValueStoreSetStatesArgs struct {
 	Arg1 context.Context
-	Arg2 drivera.Namespace
-	Arg3 map[drivera.PKey]driver.UnversionedValue
+	Arg2 driver.Namespace
+	Arg3 map[driver.PKey]driver.UnversionedValue
 }
 
 func (fake *KeyValueStore) BeginUpdate() error {
@@ -341,7 +340,7 @@ func (fake *KeyValueStore) CommitReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *KeyValueStore) DeleteState(arg1 context.Context, arg2 drivera.Namespace, arg3 drivera.PKey) error {
+func (fake *KeyValueStore) DeleteState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey) error {
 	fake.deleteStateMutex.Lock()
 	ret, specificReturn := fake.deleteStateReturnsOnCall[len(fake.deleteStateArgsForCall)]
 	fake.deleteStateArgsForCall = append(fake.deleteStateArgsForCall, KeyValueStoreDeleteStateArgs{arg1, arg2, arg3})
@@ -364,13 +363,13 @@ func (fake *KeyValueStore) DeleteStateCallCount() int {
 	return len(fake.deleteStateArgsForCall)
 }
 
-func (fake *KeyValueStore) DeleteStateCalls(stub func(context.Context, drivera.Namespace, drivera.PKey) error) {
+func (fake *KeyValueStore) DeleteStateCalls(stub func(context.Context, driver.Namespace, driver.PKey) error) {
 	fake.deleteStateMutex.Lock()
 	defer fake.deleteStateMutex.Unlock()
 	fake.DeleteStateStub = stub
 }
 
-func (fake *KeyValueStore) DeleteStateArgsForCall(i int) (context.Context, drivera.Namespace, drivera.PKey) {
+func (fake *KeyValueStore) DeleteStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey) {
 	fake.deleteStateMutex.RLock()
 	defer fake.deleteStateMutex.RUnlock()
 	argsForCall := fake.deleteStateArgsForCall[i]
@@ -408,10 +407,10 @@ func (fake *KeyValueStore) DeleteStateReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *KeyValueStore) DeleteStates(arg1 context.Context, arg2 drivera.Namespace, arg3 ...drivera.PKey) map[drivera.PKey]error {
-	var arg3Copy []drivera.PKey
+func (fake *KeyValueStore) DeleteStates(arg1 context.Context, arg2 driver.Namespace, arg3 ...driver.PKey) map[driver.PKey]error {
+	var arg3Copy []driver.PKey
 	if arg3 != nil {
-		arg3Copy = make([]drivera.PKey, len(arg3))
+		arg3Copy = make([]driver.PKey, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.deleteStatesMutex.Lock()
@@ -436,13 +435,13 @@ func (fake *KeyValueStore) DeleteStatesCallCount() int {
 	return len(fake.deleteStatesArgsForCall)
 }
 
-func (fake *KeyValueStore) DeleteStatesCalls(stub func(context.Context, drivera.Namespace, ...drivera.PKey) map[drivera.PKey]error) {
+func (fake *KeyValueStore) DeleteStatesCalls(stub func(context.Context, driver.Namespace, ...driver.PKey) map[driver.PKey]error) {
 	fake.deleteStatesMutex.Lock()
 	defer fake.deleteStatesMutex.Unlock()
 	fake.DeleteStatesStub = stub
 }
 
-func (fake *KeyValueStore) DeleteStatesArgsForCall(i int) (context.Context, drivera.Namespace, []drivera.PKey) {
+func (fake *KeyValueStore) DeleteStatesArgsForCall(i int) (context.Context, driver.Namespace, []driver.PKey) {
 	fake.deleteStatesMutex.RLock()
 	defer fake.deleteStatesMutex.RUnlock()
 	argsForCall := fake.deleteStatesArgsForCall[i]
@@ -457,26 +456,26 @@ func (fake *KeyValueStore) DeleteStatesArgs() []KeyValueStoreDeleteStatesArgs {
 	return args
 }
 
-func (fake *KeyValueStore) DeleteStatesReturns(result1 map[drivera.PKey]error) {
+func (fake *KeyValueStore) DeleteStatesReturns(result1 map[driver.PKey]error) {
 	fake.deleteStatesMutex.Lock()
 	defer fake.deleteStatesMutex.Unlock()
 	fake.DeleteStatesStub = nil
 	fake.deleteStatesReturns = struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}{result1}
 }
 
-func (fake *KeyValueStore) DeleteStatesReturnsOnCall(i int, result1 map[drivera.PKey]error) {
+func (fake *KeyValueStore) DeleteStatesReturnsOnCall(i int, result1 map[driver.PKey]error) {
 	fake.deleteStatesMutex.Lock()
 	defer fake.deleteStatesMutex.Unlock()
 	fake.DeleteStatesStub = nil
 	if fake.deleteStatesReturnsOnCall == nil {
 		fake.deleteStatesReturnsOnCall = make(map[int]struct {
-			result1 map[drivera.PKey]error
+			result1 map[driver.PKey]error
 		})
 	}
 	fake.deleteStatesReturnsOnCall[i] = struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}{result1}
 }
 
@@ -532,7 +531,7 @@ func (fake *KeyValueStore) DiscardReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *KeyValueStore) GetState(arg1 context.Context, arg2 drivera.Namespace, arg3 drivera.PKey) (driver.UnversionedValue, error) {
+func (fake *KeyValueStore) GetState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey) (driver.UnversionedValue, error) {
 	fake.getStateMutex.Lock()
 	ret, specificReturn := fake.getStateReturnsOnCall[len(fake.getStateArgsForCall)]
 	fake.getStateArgsForCall = append(fake.getStateArgsForCall, KeyValueStoreGetStateArgs{arg1, arg2, arg3})
@@ -555,13 +554,13 @@ func (fake *KeyValueStore) GetStateCallCount() int {
 	return len(fake.getStateArgsForCall)
 }
 
-func (fake *KeyValueStore) GetStateCalls(stub func(context.Context, drivera.Namespace, drivera.PKey) (driver.UnversionedValue, error)) {
+func (fake *KeyValueStore) GetStateCalls(stub func(context.Context, driver.Namespace, driver.PKey) (driver.UnversionedValue, error)) {
 	fake.getStateMutex.Lock()
 	defer fake.getStateMutex.Unlock()
 	fake.GetStateStub = stub
 }
 
-func (fake *KeyValueStore) GetStateArgsForCall(i int) (context.Context, drivera.Namespace, drivera.PKey) {
+func (fake *KeyValueStore) GetStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey) {
 	fake.getStateMutex.RLock()
 	defer fake.getStateMutex.RUnlock()
 	argsForCall := fake.getStateArgsForCall[i]
@@ -602,7 +601,7 @@ func (fake *KeyValueStore) GetStateReturnsOnCall(i int, result1 driver.Unversion
 	}{result1, result2}
 }
 
-func (fake *KeyValueStore) GetStateRangeScanIterator(arg1 context.Context, arg2 drivera.Namespace, arg3 drivera.PKey, arg4 drivera.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
+func (fake *KeyValueStore) GetStateRangeScanIterator(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey, arg4 driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
 	fake.getStateRangeScanIteratorMutex.Lock()
 	ret, specificReturn := fake.getStateRangeScanIteratorReturnsOnCall[len(fake.getStateRangeScanIteratorArgsForCall)]
 	fake.getStateRangeScanIteratorArgsForCall = append(fake.getStateRangeScanIteratorArgsForCall, KeyValueStoreGetStateRangeScanIteratorArgs{arg1, arg2, arg3, arg4})
@@ -625,13 +624,13 @@ func (fake *KeyValueStore) GetStateRangeScanIteratorCallCount() int {
 	return len(fake.getStateRangeScanIteratorArgsForCall)
 }
 
-func (fake *KeyValueStore) GetStateRangeScanIteratorCalls(stub func(context.Context, drivera.Namespace, drivera.PKey, drivera.PKey) (iterators.Iterator[*driver.UnversionedRead], error)) {
+func (fake *KeyValueStore) GetStateRangeScanIteratorCalls(stub func(context.Context, driver.Namespace, driver.PKey, driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error)) {
 	fake.getStateRangeScanIteratorMutex.Lock()
 	defer fake.getStateRangeScanIteratorMutex.Unlock()
 	fake.GetStateRangeScanIteratorStub = stub
 }
 
-func (fake *KeyValueStore) GetStateRangeScanIteratorArgsForCall(i int) (context.Context, drivera.Namespace, drivera.PKey, drivera.PKey) {
+func (fake *KeyValueStore) GetStateRangeScanIteratorArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey, driver.PKey) {
 	fake.getStateRangeScanIteratorMutex.RLock()
 	defer fake.getStateRangeScanIteratorMutex.RUnlock()
 	argsForCall := fake.getStateRangeScanIteratorArgsForCall[i]
@@ -672,10 +671,10 @@ func (fake *KeyValueStore) GetStateRangeScanIteratorReturnsOnCall(i int, result1
 	}{result1, result2}
 }
 
-func (fake *KeyValueStore) GetStateSetIterator(arg1 context.Context, arg2 drivera.Namespace, arg3 ...drivera.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
-	var arg3Copy []drivera.PKey
+func (fake *KeyValueStore) GetStateSetIterator(arg1 context.Context, arg2 driver.Namespace, arg3 ...driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
+	var arg3Copy []driver.PKey
 	if arg3 != nil {
-		arg3Copy = make([]drivera.PKey, len(arg3))
+		arg3Copy = make([]driver.PKey, len(arg3))
 		copy(arg3Copy, arg3)
 	}
 	fake.getStateSetIteratorMutex.Lock()
@@ -700,13 +699,13 @@ func (fake *KeyValueStore) GetStateSetIteratorCallCount() int {
 	return len(fake.getStateSetIteratorArgsForCall)
 }
 
-func (fake *KeyValueStore) GetStateSetIteratorCalls(stub func(context.Context, drivera.Namespace, ...drivera.PKey) (iterators.Iterator[*driver.UnversionedRead], error)) {
+func (fake *KeyValueStore) GetStateSetIteratorCalls(stub func(context.Context, driver.Namespace, ...driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error)) {
 	fake.getStateSetIteratorMutex.Lock()
 	defer fake.getStateSetIteratorMutex.Unlock()
 	fake.GetStateSetIteratorStub = stub
 }
 
-func (fake *KeyValueStore) GetStateSetIteratorArgsForCall(i int) (context.Context, drivera.Namespace, []drivera.PKey) {
+func (fake *KeyValueStore) GetStateSetIteratorArgsForCall(i int) (context.Context, driver.Namespace, []driver.PKey) {
 	fake.getStateSetIteratorMutex.RLock()
 	defer fake.getStateSetIteratorMutex.RUnlock()
 	argsForCall := fake.getStateSetIteratorArgsForCall[i]
@@ -747,7 +746,7 @@ func (fake *KeyValueStore) GetStateSetIteratorReturnsOnCall(i int, result1 itera
 	}{result1, result2}
 }
 
-func (fake *KeyValueStore) SetState(arg1 context.Context, arg2 drivera.Namespace, arg3 drivera.PKey, arg4 driver.UnversionedValue) error {
+func (fake *KeyValueStore) SetState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey, arg4 driver.UnversionedValue) error {
 	var arg4Copy driver.UnversionedValue
 	if arg4 != nil {
 		arg4Copy = make(driver.UnversionedValue, len(arg4))
@@ -775,13 +774,13 @@ func (fake *KeyValueStore) SetStateCallCount() int {
 	return len(fake.setStateArgsForCall)
 }
 
-func (fake *KeyValueStore) SetStateCalls(stub func(context.Context, drivera.Namespace, drivera.PKey, driver.UnversionedValue) error) {
+func (fake *KeyValueStore) SetStateCalls(stub func(context.Context, driver.Namespace, driver.PKey, driver.UnversionedValue) error) {
 	fake.setStateMutex.Lock()
 	defer fake.setStateMutex.Unlock()
 	fake.SetStateStub = stub
 }
 
-func (fake *KeyValueStore) SetStateArgsForCall(i int) (context.Context, drivera.Namespace, drivera.PKey, driver.UnversionedValue) {
+func (fake *KeyValueStore) SetStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey, driver.UnversionedValue) {
 	fake.setStateMutex.RLock()
 	defer fake.setStateMutex.RUnlock()
 	argsForCall := fake.setStateArgsForCall[i]
@@ -819,7 +818,7 @@ func (fake *KeyValueStore) SetStateReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *KeyValueStore) SetStates(arg1 context.Context, arg2 drivera.Namespace, arg3 map[drivera.PKey]driver.UnversionedValue) map[drivera.PKey]error {
+func (fake *KeyValueStore) SetStates(arg1 context.Context, arg2 driver.Namespace, arg3 map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
 	fake.setStatesMutex.Lock()
 	ret, specificReturn := fake.setStatesReturnsOnCall[len(fake.setStatesArgsForCall)]
 	fake.setStatesArgsForCall = append(fake.setStatesArgsForCall, KeyValueStoreSetStatesArgs{arg1, arg2, arg3})
@@ -842,13 +841,13 @@ func (fake *KeyValueStore) SetStatesCallCount() int {
 	return len(fake.setStatesArgsForCall)
 }
 
-func (fake *KeyValueStore) SetStatesCalls(stub func(context.Context, drivera.Namespace, map[drivera.PKey]driver.UnversionedValue) map[drivera.PKey]error) {
+func (fake *KeyValueStore) SetStatesCalls(stub func(context.Context, driver.Namespace, map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error) {
 	fake.setStatesMutex.Lock()
 	defer fake.setStatesMutex.Unlock()
 	fake.SetStatesStub = stub
 }
 
-func (fake *KeyValueStore) SetStatesArgsForCall(i int) (context.Context, drivera.Namespace, map[drivera.PKey]driver.UnversionedValue) {
+func (fake *KeyValueStore) SetStatesArgsForCall(i int) (context.Context, driver.Namespace, map[driver.PKey]driver.UnversionedValue) {
 	fake.setStatesMutex.RLock()
 	defer fake.setStatesMutex.RUnlock()
 	argsForCall := fake.setStatesArgsForCall[i]
@@ -863,26 +862,26 @@ func (fake *KeyValueStore) SetStatesArgs() []KeyValueStoreSetStatesArgs {
 	return args
 }
 
-func (fake *KeyValueStore) SetStatesReturns(result1 map[drivera.PKey]error) {
+func (fake *KeyValueStore) SetStatesReturns(result1 map[driver.PKey]error) {
 	fake.setStatesMutex.Lock()
 	defer fake.setStatesMutex.Unlock()
 	fake.SetStatesStub = nil
 	fake.setStatesReturns = struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}{result1}
 }
 
-func (fake *KeyValueStore) SetStatesReturnsOnCall(i int, result1 map[drivera.PKey]error) {
+func (fake *KeyValueStore) SetStatesReturnsOnCall(i int, result1 map[driver.PKey]error) {
 	fake.setStatesMutex.Lock()
 	defer fake.setStatesMutex.Unlock()
 	fake.SetStatesStub = nil
 	if fake.setStatesReturnsOnCall == nil {
 		fake.setStatesReturnsOnCall = make(map[int]struct {
-			result1 map[drivera.PKey]error
+			result1 map[driver.PKey]error
 		})
 	}
 	fake.setStatesReturnsOnCall[i] = struct {
-		result1 map[drivera.PKey]error
+		result1 map[driver.PKey]error
 	}{result1}
 }
 

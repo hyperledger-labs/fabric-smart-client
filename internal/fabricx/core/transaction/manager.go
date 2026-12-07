@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type Manager struct {
@@ -77,7 +77,7 @@ func (m *Manager) transactionFactory(transactionType driver.TransactionType) (dr
 	return txFactory, nil
 }
 
-func (m *Manager) NewTransaction(ctx context.Context, transactionType driver.TransactionType, creator view.Identity, nonce []byte, txID cdriver.TxID, channel string, rawRequest []byte) (driver.Transaction, error) {
+func (m *Manager) NewTransaction(ctx context.Context, transactionType driver.TransactionType, creator view.Identity, nonce []byte, txID dbdriver.TxID, channel string, rawRequest []byte) (driver.Transaction, error) {
 	txFactory, err := m.transactionFactory(transactionType)
 	if err != nil {
 		return nil, err

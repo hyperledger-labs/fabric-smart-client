@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
@@ -162,7 +161,7 @@ func (*BidResponderView) Call(viewCtx view.Context) (any, error) {
 // reads the auction from its own vault through qe, checks that the bid read
 // the auction at that same version, and checks the bid against the hash written
 // on the ledger.
-func validateBid(ctx context.Context, qe ledger.QueryExecutor, tx *state.Transaction) (*states.Bid, error) {
+func validateBid(ctx context.Context, qe driver.QueryExecutor, tx *state.Transaction) (*states.Bid, error) {
 	namespaces, err := tx.Namespaces()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the namespaces")

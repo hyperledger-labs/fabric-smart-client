@@ -14,7 +14,6 @@ import (
 	"go.uber.org/dig"
 
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
@@ -33,11 +32,11 @@ func newMuxDriver(p vdriver.ConfigService, drivers ...dbdriver.NamedDriver) mult
 	})
 }
 
-func newKMSDriverFrom(p vdriver.ConfigService, drivers ...kmsdriver.NamedDriver) (kmsdriver.Driver, error) {
+func newKMSDriverFrom(p vdriver.ConfigService, drivers ...vdriver.NamedKMSDriver) (vdriver.KMSDriver, error) {
 	return newKMSDriver(struct {
 		dig.In
 		Config  vdriver.ConfigService
-		Drivers []kmsdriver.NamedDriver `group:"kms-drivers"`
+		Drivers []vdriver.NamedKMSDriver `group:"kms-drivers"`
 	}{
 		Config:  p,
 		Drivers: drivers,
@@ -45,7 +44,7 @@ func newKMSDriverFrom(p vdriver.ConfigService, drivers ...kmsdriver.NamedDriver)
 }
 
 type fakeKMSDriver struct {
-	kmsdriver.Driver
+	vdriver.KMSDriver
 }
 
 func TestNewTracerProvider(t *testing.T) {
@@ -129,7 +128,7 @@ func TestNewKMSDriver(t *testing.T) {
 		t.Parallel()
 		p := providerFrom(t, "")
 		mockDriver := &fakeKMSDriver{}
-		d, err := newKMSDriverFrom(p, kmsdriver.NamedDriver{Name: "file", Driver: mockDriver})
+		d, err := newKMSDriverFrom(p, vdriver.NamedKMSDriver{Name: "file", Driver: mockDriver})
 		require.NoError(t, err)
 		require.NotNil(t, d)
 		assert.Equal(t, mockDriver, d)
@@ -144,8 +143,8 @@ fsc:
 `)
 		mockDriver := &fakeKMSDriver{}
 		d, err := newKMSDriverFrom(p,
-			kmsdriver.NamedDriver{Name: "file", Driver: &fakeKMSDriver{}},
-			kmsdriver.NamedDriver{Name: "vault", Driver: mockDriver},
+			vdriver.NamedKMSDriver{Name: "file", Driver: &fakeKMSDriver{}},
+			vdriver.NamedKMSDriver{Name: "vault", Driver: mockDriver},
 		)
 		require.NoError(t, err)
 		require.NotNil(t, d)
@@ -159,7 +158,7 @@ fsc:
   identity:
     type: hsm
 `)
-		_, err := newKMSDriverFrom(p, kmsdriver.NamedDriver{Name: "file", Driver: &fakeKMSDriver{}})
+		_, err := newKMSDriverFrom(p, vdriver.NamedKMSDriver{Name: "file", Driver: &fakeKMSDriver{}})
 		require.EqualError(t, err, "unknown fsc.identity.type [hsm]")
 	})
 }

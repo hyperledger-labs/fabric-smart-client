@@ -15,15 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
-	commonvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
+	commonvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 // newTestRWSet returns an empty RWSet for tx1 backed by qs and mds.
-func newTestRWSet(t *testing.T, qs *mockQueryService, mds fdriver.MetadataService) driver.RWSet {
+func newTestRWSet(t *testing.T, qs *mockQueryService, mds fdriver.MetadataService) fdriver.RWSet {
 	t.Helper()
 	rws, err := vault.NewVault(qs, mds).NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
@@ -95,17 +94,17 @@ func TestRWSet_IsValid(t *testing.T) {
 func TestRWSet_PinFailureLeavesRWSetUnchanged(t *testing.T) {
 	t.Parallel()
 
-	ops := map[string]func(rws driver.RWSet) error{
-		"AddReadAt": func(rws driver.RWSet) error { return rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)) },
-		"SetState":  func(rws driver.RWSet) error { return rws.SetState("ns1", "key1", []byte("val")) },
-		"DeleteState": func(rws driver.RWSet) error {
+	ops := map[string]func(rws fdriver.RWSet) error{
+		"AddReadAt": func(rws fdriver.RWSet) error { return rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)) },
+		"SetState":  func(rws fdriver.RWSet) error { return rws.SetState("ns1", "key1", []byte("val")) },
+		"DeleteState": func(rws fdriver.RWSet) error {
 			return rws.DeleteState("ns1", "key1")
 		},
-		"SetStateMetadata": func(rws driver.RWSet) error {
-			return rws.SetStateMetadata("ns1", "key1", driver.Metadata{"m": []byte("v")})
+		"SetStateMetadata": func(rws fdriver.RWSet) error {
+			return rws.SetStateMetadata("ns1", "key1", fdriver.Metadata{"m": []byte("v")})
 		},
 		// The key lookup succeeds; only the _meta lookup that follows it fails.
-		"GetState": func(rws driver.RWSet) error {
+		"GetState": func(rws fdriver.RWSet) error {
 			_, err := rws.GetState("ns1", "key1")
 			return err
 		},
@@ -136,7 +135,7 @@ func TestRWSet_GetState(t *testing.T) {
 		qs.setState("ns1", "key1", []byte("val1"), 1)
 		rws := newTestRWSet(t, qs, nil)
 
-		val, err := rws.GetState("ns1", "key1", driver.FromIntermediate)
+		val, err := rws.GetState("ns1", "key1", fdriver.FromIntermediate)
 		require.NoError(t, err)
 		require.Nil(t, val)
 		require.Equal(t, 0, rws.NumReads("ns1"))
@@ -305,9 +304,9 @@ func TestRWSet_GetStateMetadataFallback(t *testing.T) {
 		name  string
 		setup func(qs *mockQueryService, mds *mockMDS)
 		nilMD bool
-		opt   driver.GetStateOpt // zero value FromStorage takes the fallback path like FromBoth
+		opt   fdriver.GetStateOpt // zero value FromStorage takes the fallback path like FromBoth
 	}{
-		{name: "FromIntermediate", opt: driver.FromIntermediate, setup: func(qs *mockQueryService, mds *mockMDS) {
+		{name: "FromIntermediate", opt: fdriver.FromIntermediate, setup: func(qs *mockQueryService, mds *mockMDS) {
 			qs.setState("ns1", "key1", committed, 1)
 			mds.fieldMappings = map[string]fdriver.TransientMap{string(digest[:]): {"fm": []byte("x")}}
 		}},
@@ -361,23 +360,23 @@ func TestRWSet_NamespacesFromReadsAndMetaWrites(t *testing.T) {
 
 	reads := newTestRWSet(t, qs, nil)
 	require.NoError(t, reads.AddReadAt("ns1", "key1", vault.MarshalVersion(1)))
-	require.Equal(t, []driver.Namespace{"ns1"}, reads.Namespaces())
+	require.Equal(t, []fdriver.Namespace{"ns1"}, reads.Namespaces())
 
 	metaWrites := newTestRWSet(t, qs, nil)
-	require.NoError(t, metaWrites.SetStateMetadata("ns2", "key1", driver.Metadata{"m": []byte("v")}))
-	require.Equal(t, []driver.Namespace{"ns2"}, metaWrites.Namespaces())
+	require.NoError(t, metaWrites.SetStateMetadata("ns2", "key1", fdriver.Metadata{"m": []byte("v")}))
+	require.Equal(t, []fdriver.Namespace{"ns2"}, metaWrites.Namespaces())
 }
 
 func TestRWSet_Equals(t *testing.T) {
 	t.Parallel()
 	qs := newMockQueryService()
 
-	build := func(t *testing.T, mutate func(rws driver.RWSet)) driver.RWSet {
+	build := func(t *testing.T, mutate func(rws fdriver.RWSet)) fdriver.RWSet {
 		t.Helper()
 		rws := newTestRWSet(t, qs, nil)
 		require.NoError(t, rws.AddReadAt("ns1", "r", vault.MarshalVersion(1)))
 		require.NoError(t, rws.SetState("ns1", "w", []byte("v")))
-		require.NoError(t, rws.SetStateMetadata("ns1", "m", driver.Metadata{"k": []byte("v")}))
+		require.NoError(t, rws.SetStateMetadata("ns1", "m", fdriver.Metadata{"k": []byte("v")}))
 		require.NoError(t, rws.SetState("ns2", "w", []byte("v")))
 		if mutate != nil {
 			mutate(rws)
@@ -404,15 +403,15 @@ func TestRWSet_Equals(t *testing.T) {
 		require.NoError(t, b.Equals(a))
 	})
 
-	diffs := map[string]func(rws driver.RWSet){
-		"reads": func(rws driver.RWSet) {
+	diffs := map[string]func(rws fdriver.RWSet){
+		"reads": func(rws fdriver.RWSet) {
 			_ = rws.AddReadAt("ns1", "r", vault.MarshalVersion(2))
 		},
-		"writes": func(rws driver.RWSet) {
+		"writes": func(rws fdriver.RWSet) {
 			_ = rws.SetState("ns1", "w", []byte("other"))
 		},
-		"meta writes": func(rws driver.RWSet) {
-			_ = rws.SetStateMetadata("ns1", "m", driver.Metadata{"k": []byte("other")})
+		"meta writes": func(rws fdriver.RWSet) {
+			_ = rws.SetStateMetadata("ns1", "m", fdriver.Metadata{"k": []byte("other")})
 		},
 	}
 	for name, mutate := range diffs {
@@ -434,7 +433,7 @@ func TestRWSet_Equals(t *testing.T) {
 		qsB.setState("_meta", "ns1", nil, 2)
 		a := newTestRWSet(t, qs, nil)
 		b := newTestRWSet(t, qsB, nil)
-		for _, rws := range []driver.RWSet{a, b} {
+		for _, rws := range []fdriver.RWSet{a, b} {
 			require.NoError(t, rws.SetState("ns1", "k", []byte("v")))
 			require.NoError(t, rws.SetState("ns2", "k", []byte("v")))
 		}
@@ -511,15 +510,15 @@ func TestRWSet_RejectsInvalidNamespace(t *testing.T) {
 func TestRWSet_BytesRejectsNilNamespaceVersion(t *testing.T) {
 	t.Parallel()
 
-	ops := map[string]func(rws driver.RWSet) error{
-		"write":     func(rws driver.RWSet) error { return rws.SetState("ns1", "key1", []byte("val1")) },
-		"read only": func(rws driver.RWSet) error { return rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)) },
+	ops := map[string]func(rws fdriver.RWSet) error{
+		"write":     func(rws fdriver.RWSet) error { return rws.SetState("ns1", "key1", []byte("val1")) },
+		"read only": func(rws fdriver.RWSet) error { return rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)) },
 	}
 	for name, op := range ops {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			qs := newMockQueryService()
-			qs.states["_meta"] = map[driver.PKey]driver.VaultValue{"ns1": {}}
+			qs.states["_meta"] = map[fdriver.PKey]fdriver.VaultValue{"ns1": {}}
 			rws := newTestRWSet(t, qs, nil)
 			require.NoError(t, op(rws))
 

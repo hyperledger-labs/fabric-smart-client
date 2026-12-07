@@ -17,42 +17,42 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-type finalityListenerManagerProvider[V comparable] struct {
+type finalityListenerManagerProvider struct {
 	logger Logger
 	tracer trace.Tracer
 }
 
-func NewFinalityListenerManagerProvider[V comparable](tracerProvider tracing.Provider) *finalityListenerManagerProvider[V] {
-	return &finalityListenerManagerProvider[V]{
+func NewFinalityListenerManagerProvider(tracerProvider tracing.Provider) *finalityListenerManagerProvider {
+	return &finalityListenerManagerProvider{
 		logger: logging.MustGetLogger(),
 		tracer: tracerProvider.Tracer("finality_listener_manager", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
 	}
 }
 
-func (p *finalityListenerManagerProvider[V]) NewManager() driver.ListenerManager[V] {
-	return newFinalityListenerManager[V](p.logger, p.tracer)
+func (p *finalityListenerManagerProvider) NewManager() fdriver.ListenerManager {
+	return newFinalityListenerManager(p.logger, p.tracer)
 }
 
-type finalityListenerManager[V comparable] struct {
+type finalityListenerManager struct {
 	mutex         sync.RWMutex
 	logger        Logger
 	tracer        trace.Tracer
-	txIDListeners map[driver.TxID][]driver.FinalityListener[V]
+	txIDListeners map[fdriver.TxID][]fdriver.FinalityListener
 }
 
-func newFinalityListenerManager[V comparable](logger Logger, tracer trace.Tracer) *finalityListenerManager[V] {
-	return &finalityListenerManager[V]{
+func newFinalityListenerManager(logger Logger, tracer trace.Tracer) *finalityListenerManager {
+	return &finalityListenerManager{
 		logger:        logger,
 		tracer:        tracer,
-		txIDListeners: make(map[driver.TxID][]driver.FinalityListener[V]),
+		txIDListeners: make(map[fdriver.TxID][]fdriver.FinalityListener),
 	}
 }
 
-func (c *finalityListenerManager[V]) AddListener(txID driver.TxID, toAdd driver.FinalityListener[V]) error {
+func (c *finalityListenerManager) AddListener(txID fdriver.TxID, toAdd fdriver.FinalityListener) error {
 	if len(txID) == 0 {
 		return errors.New("tx id must be not empty")
 	}
@@ -61,14 +61,14 @@ func (c *finalityListenerManager[V]) AddListener(txID driver.TxID, toAdd driver.
 
 	ls, ok := c.txIDListeners[txID]
 	if !ok {
-		ls = []driver.FinalityListener[V]{}
+		ls = []fdriver.FinalityListener{}
 	}
 	c.txIDListeners[txID] = append(ls, toAdd)
 
 	return nil
 }
 
-func (c *finalityListenerManager[V]) RemoveListener(txID driver.TxID, toRemove driver.FinalityListener[V]) {
+func (c *finalityListenerManager) RemoveListener(txID fdriver.TxID, toRemove fdriver.FinalityListener) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
@@ -80,7 +80,7 @@ func (c *finalityListenerManager[V]) RemoveListener(txID driver.TxID, toRemove d
 	}
 }
 
-func (c *finalityListenerManager[V]) InvokeListeners(event driver.FinalityEvent[V]) {
+func (c *finalityListenerManager) InvokeListeners(event fdriver.FinalityEvent) {
 	newCtx, span := c.tracer.Start(event.Ctx, "dispatch")
 	defer span.End()
 	listeners := c.cloneListeners(event.TxID)
@@ -92,7 +92,7 @@ func (c *finalityListenerManager[V]) InvokeListeners(event driver.FinalityEvent[
 	}
 }
 
-func (c *finalityListenerManager[V]) invokeListener(ctx context.Context, l driver.FinalityListener[V], txID driver.TxID, status V, statusMessage string) {
+func (c *finalityListenerManager) invokeListener(ctx context.Context, l fdriver.FinalityListener, txID fdriver.TxID, status fdriver.ValidationCode, statusMessage string) {
 	defer func() {
 		if r := recover(); r != nil {
 			c.logger.Errorf("caught panic while running dispatching event [%s:%d:%s]: [%s][%s]", txID, status, statusMessage, r, debug.Stack())
@@ -101,19 +101,19 @@ func (c *finalityListenerManager[V]) invokeListener(ctx context.Context, l drive
 	l.OnStatus(ctx, txID, status, statusMessage)
 }
 
-func (c *finalityListenerManager[V]) cloneListeners(txID driver.TxID) []driver.FinalityListener[V] {
+func (c *finalityListenerManager) cloneListeners(txID fdriver.TxID) []fdriver.FinalityListener {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
 	txListeners := c.txIDListeners[txID]
-	clone := make([]driver.FinalityListener[V], len(txListeners))
+	clone := make([]fdriver.FinalityListener, len(txListeners))
 	copy(clone, txListeners)
 	delete(c.txIDListeners, txID)
 
 	return clone
 }
 
-func (c *finalityListenerManager[V]) TxIDs() []driver.TxID {
+func (c *finalityListenerManager) TxIDs() []fdriver.TxID {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
 	return maps.Keys(c.txIDListeners)
