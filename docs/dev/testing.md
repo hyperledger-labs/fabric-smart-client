@@ -53,6 +53,26 @@ serially instead and says which state with `//nolint:paralleltest // <state>`.
 Placed on the line above the `func`, the directive also covers that test's
 subtests.
 
+### Random test order
+
+The `make` unit-test targets run the tests of each package in random order
+(`GO_TEST_SHUFFLE=-shuffle=on`), so a test that passes only because an earlier
+test left some state behind fails. The packages still run in the order the
+target lists them. A test sets up the state it needs instead of relying on the
+tests before it.
+
+The log of a package that fails starts with the seed of its order, as in
+`-test.shuffle 1733461820415826000`. Replay that order with the same seed:
+
+```bash
+GO_TEST_SHUFFLE=-shuffle=1733461820415826000 TEST_PKGS=./pkg/utils/... make unit-tests-root
+go test -shuffle=1733461820415826000 -run TestMyTest ./pkg/utils/...
+```
+
+`GO_TEST_SHUFFLE=` runs the tests in source order. `go test` caches no result
+of a shuffled run, so set it empty when you rerun the unit tests locally and
+want unchanged packages to come from the cache.
+
 ### Goroutines that outlive the call
 
 When the code under test leaves goroutines running after it returns, as the BFT

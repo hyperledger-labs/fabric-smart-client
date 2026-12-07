@@ -212,6 +212,12 @@ POSTGRES_TEST_PKGS = $$(go list -f '{{.ImportPath}} {{.Dir}}' $(TEST_PKGS) | whi
 # Kept separate from GO_TEST_PARAMS because CI overrides GO_TEST_PARAMS wholesale.
 GO_COVERPKG ?= -coverpkg=./...
 
+# Run the tests of each package in random order, so that a test relying on state an
+# earlier test left behind fails. go test prints the seed it used (-test.shuffle N);
+# GO_TEST_SHUFFLE=-shuffle=N replays that order and GO_TEST_SHUFFLE= turns it off. Kept
+# separate from GO_TEST_PARAMS for the same reason as GO_COVERPKG.
+GO_TEST_SHUFFLE ?= -shuffle=on
+
 # COVERAGE=1 leaves a filtered profile in COVERAGE_PROFILE, which has to be
 # absolute: `go test -C` resolves it inside the module it tested. -count=1
 # because a cached result replays its summary line but writes no profile data.
@@ -231,24 +237,24 @@ unit-tests: ## Run unit tests in every module
 
 .PHONY: unit-tests-root
 unit-tests-root: ## Run unit tests of the root module
-	@env $(UNIT_TEST_ENV) go test $(GO_TEST_PARAMS) $(GO_COVERPKG) $(COVER_FLAGS) --skip '(Postgres)' $(TEST_PKGS)
+	@env $(UNIT_TEST_ENV) go test $(GO_TEST_PARAMS) $(GO_TEST_SHUFFLE) $(GO_COVERPKG) $(COVER_FLAGS) --skip '(Postgres)' $(TEST_PKGS)
 	@$(FILTER_COVERAGE)
 
 .PHONY: unit-tests-integration
 unit-tests-integration: ## Run unit tests of the integration module (nwo harness, shared helpers, Chaguar topologies)
-	@env $(UNIT_TEST_ENV) go test -C integration $(GO_TEST_PARAMS) $(COVER_FLAGS) $(INTEGRATION_UNIT_PACKAGES)
+	@env $(UNIT_TEST_ENV) go test -C integration $(GO_TEST_PARAMS) $(GO_TEST_SHUFFLE) $(COVER_FLAGS) $(INTEGRATION_UNIT_PACKAGES)
 	@$(FILTER_COVERAGE)
 
 .PHONY: unit-tests-examples
 unit-tests-examples: ## Run unit tests of the examples module (FSC demos with their own go.mod)
-	@env $(UNIT_TEST_ENV) go test -C examples $(GO_TEST_PARAMS) $(COVER_FLAGS) $(EXAMPLES_UNIT_PACKAGES)
+	@env $(UNIT_TEST_ENV) go test -C examples $(GO_TEST_PARAMS) $(GO_TEST_SHUFFLE) $(COVER_FLAGS) $(EXAMPLES_UNIT_PACKAGES)
 	@$(FILTER_COVERAGE)
 
 .PHONY: unit-tests-extensions
 unit-tests-extensions: ## Run unit tests of the extension modules (optional drivers with their own go.mod)
 	@rc=0; raw=$$(mktemp -d); \
 	for m in $(EXTENSION_MODULES); do \
-		env $(UNIT_TEST_ENV) go test -C $$m $(GO_TEST_PARAMS) $(GO_COVERPKG) \
+		env $(UNIT_TEST_ENV) go test -C $$m $(GO_TEST_PARAMS) $(GO_TEST_SHUFFLE) $(GO_COVERPKG) \
 			$(if $(COVERAGE),-count=1 -coverprofile=$$raw/$$(echo $$m | tr / _)) ./... || rc=1; \
 	done; \
 	if [ -n "$(COVERAGE)" ] && [ $$rc -eq 0 ]; then \
@@ -258,12 +264,12 @@ unit-tests-extensions: ## Run unit tests of the extension modules (optional driv
 
 .PHONY: unit-tests-postgres
 unit-tests-postgres: ## Run unit tests for postgres (requires the images from pull-images-database)
-	@env $(UNIT_TEST_ENV) go test $(GO_TEST_PARAMS) $(GO_COVERPKG) $(COVER_FLAGS) --run '(Postgres)' $(POSTGRES_TEST_PKGS)
+	@env $(UNIT_TEST_ENV) go test $(GO_TEST_PARAMS) $(GO_TEST_SHUFFLE) $(GO_COVERPKG) $(COVER_FLAGS) --run '(Postgres)' $(POSTGRES_TEST_PKGS)
 	@$(FILTER_COVERAGE)
 
 .PHONY: unit-tests-sdk
 unit-tests-sdk: ## Run sdk wiring tests
-	@env $(UNIT_TEST_ENV) go test $(GO_TEST_PARAMS) --run "(TestWiring)" $(GO_PACKAGES_SDK)
+	@env $(UNIT_TEST_ENV) go test $(GO_TEST_PARAMS) $(GO_TEST_SHUFFLE) --run "(TestWiring)" $(GO_PACKAGES_SDK)
 
 .PHONY: coverage-local
 coverage-local: ## Run unit tests and show filtered coverage
