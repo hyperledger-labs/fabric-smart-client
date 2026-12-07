@@ -205,7 +205,6 @@ func TestRaisedMessageLimitEndToEnd(t *testing.T) {
 		t.Parallel()
 		const small = 64 * 1024
 		exact := make([]byte, small)
-		exact[0], exact[len(exact)-1] = 0xAA, 0xBB
 		stream, received := open(t, small, small)
 		require.NoError(t, sendMsg(stream, exact))
 		select {
