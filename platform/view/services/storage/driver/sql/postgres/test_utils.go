@@ -283,6 +283,9 @@ func StartPostgres(ctx context.Context, c *ContainerConfig, logger Logger) (func
 			// though Postgres comes up a moment later. StartPeriod covers that
 			// window; waitUntilHealth still bounds the wait with defaultTimeout.
 			StartPeriod: defaultTimeout,
+			// During StartPeriod Docker probes every StartInterval (default 5s).
+			// Probe sooner so a ready container is not held for that floor.
+			StartInterval: 250 * time.Millisecond,
 		},
 	}
 
