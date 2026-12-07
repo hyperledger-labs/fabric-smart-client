@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware/fakes"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware/mock"
 )
 
 func TestRequireCert(t *testing.T) {
@@ -26,7 +26,7 @@ func TestRequireCert(t *testing.T) {
 	// how often the next handler ran.
 	serve := func(t *testing.T, setTLS func(r *http.Request)) (status, calls int) {
 		t.Helper()
-		handler := &fakes.HTTPHandler{}
+		handler := &mock.HTTPHandler{}
 		req := httptest.NewRequest(http.MethodGet, "https:///", nil)
 		setTLS(req)
 		resp := httptest.NewRecorder()

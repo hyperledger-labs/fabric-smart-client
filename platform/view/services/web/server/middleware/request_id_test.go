@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware/fakes"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server/middleware/mock"
 )
 
 func TestWithRequestID(t *testing.T) {
@@ -25,7 +25,7 @@ func TestWithRequestID(t *testing.T) {
 	// next handler saw and the recorded response.
 	serve := func(t *testing.T, receivedID string) (*http.Request, *httptest.ResponseRecorder) {
 		t.Helper()
-		handler := &fakes.HTTPHandler{}
+		handler := &mock.HTTPHandler{}
 		chain := middleware.WithRequestID(
 			middleware.GenerateIDFunc(func() string { return "generated-id" }),
 		)(handler)
