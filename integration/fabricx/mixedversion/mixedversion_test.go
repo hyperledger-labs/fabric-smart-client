@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package mixedversion_test
 
 import (
-	"context"
 	"os"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -16,27 +15,26 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabricx/mixedversion"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 )
 
 // previousRelease is the FSC release the specs run some nodes at: a module version, such
-// as v0.30.0, or the absolute path of a checkout. The Makefile sets it to the latest
+// as v0.31.0, or the absolute path of a checkout. The Makefile sets it to the latest
 // release tag.
 var previousRelease = os.Getenv("FSC_PREVIOUS_RELEASE")
 
-// requirePreviousRelease checks that the previous release has the Chaguar IOU topology's
-// views and SDK, because the nodes of that release run its copy of them. A release that lacks
-// them fails every spec, rather than with a build error once a node starts, and never passes
+// requirePreviousRelease checks that the previous release ships this suite. An older release
+// lacks views or the SDK that its nodes run, or derives txIDs that the current tree refuses
+// (see "Chaguar transaction IDs" in docs/upgrade/v0.30-to-v0.31.md). Such a release fails
+// every spec, rather than once a node starts or a transaction is refused, and never passes
 // as skipped.
 func requirePreviousRelease() {
 	Expect(previousRelease).NotTo(BeEmpty(), "set FSC_PREVIOUS_RELEASE")
-	ok, err := fsc.ReleaseHasPackage(previousRelease, "fabricx/common/iou")
+	ok, err := fsc.ReleaseHasPackage(previousRelease, "fabricx/mixedversion")
 	Expect(err).NotTo(HaveOccurred())
-	Expect(ok).To(BeTrue(), "FSC release "+previousRelease+" lacks the Chaguar IOU views")
+	Expect(ok).To(BeTrue(), "FSC release "+previousRelease+" predates the Chaguar mixed-version suite")
 }
 
 // newSuite returns a suite on the Chaguar IOU network whose nodes in previous run the previous
@@ -78,23 +76,6 @@ var _ = Describe("Mixed versions", Label(fsc.WebSocket), func() {
 
 		It("get endorsements from approvers on the current tree", func() {
 			initApprovers(s.II)
-
-			// A release older than v0.31, which ships this suite, derives the txID of a
-			// transaction an X.509 identity creates in a way the approvers of the current
-			// tree refuse (see "Chaguar transaction IDs" in docs/upgrade/v0.30-to-v0.31.md).
-			// Delete this branch once v0.31 is the oldest previous release.
-			current, err := fsc.ReleaseHasPackage(previousRelease, "fabricx/mixedversion")
-			Expect(err).NotTo(HaveOccurred())
-			if !current {
-				_, err := s.II.Client("borrower").CallView(context.Background(), "create", common.JSONMarshall(&views.Create{
-					Amount:   10,
-					Lender:   s.II.Identity("lender"),
-					Approver: s.II.Identity("approver1"),
-				}))
-				Expect(err).To(MatchError(ContainSubstring("txID is not derived from nonce and creator")))
-				return
-			}
-
 			createAndUpdate(s.II)
 			expectPeer(s.II, "approver1", "borrower")
 		})
