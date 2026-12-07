@@ -9,7 +9,6 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -21,14 +20,11 @@ import (
 // recordingWriteDB records the statements run through ExecContext.
 type recordingWriteDB struct {
 	common.WriteDB
-	mu      sync.Mutex
 	queries []string
 }
 
 func (r *recordingWriteDB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	r.mu.Lock()
 	r.queries = append(r.queries, query)
-	r.mu.Unlock()
 	return r.WriteDB.ExecContext(ctx, query, args...)
 }
 

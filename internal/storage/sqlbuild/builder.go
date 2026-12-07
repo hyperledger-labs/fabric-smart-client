@@ -53,7 +53,7 @@ type Tuple = []Param
 var ErrNoValues = errors.New("insert statements must have at least one set of values or select clause")
 
 // Builder accumulates a SQL statement and its positional parameters.
-// The zero value is not usable; call [New].
+// The zero value is not usable; call [New] or [NewWith].
 type Builder struct {
 	sb          strings.Builder
 	params      []Param
