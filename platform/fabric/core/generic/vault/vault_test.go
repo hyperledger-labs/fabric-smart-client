@@ -107,27 +107,15 @@ func TestPostgres(t *testing.T) {
 		},
 	}
 	for _, c := range vault.SingleDBCases {
-		ddb, terminate, err := fvault.OpenPostgresVault("fabric-sdk-node1")
-		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
-			defer func() { _ = ddb.Close() }()
-			defer terminate()
-			c.Fn(xt, ddb, ap)
+			c.Fn(xt, fvault.OpenTestPostgresVault(xt), ap)
 		})
 	}
 
 	for _, c := range vault.DoubleDBCases {
-		db1, terminate1, err := fvault.OpenPostgresVault("fabric-sdk-node1")
-		require.NoError(t, err)
-		db2, terminate2, err := fvault.OpenPostgresVault("fabric-sdk-node2")
-		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			xt.Parallel()
-			defer func() { _ = db1.Close() }()
-			defer func() { _ = db2.Close() }()
-			defer terminate1()
-			defer terminate2()
-			c.Fn(xt, db1, db2, ap)
+			c.Fn(xt, fvault.OpenTestPostgresVault(xt), fvault.OpenTestPostgresVault(xt), ap)
 		})
 	}
 }

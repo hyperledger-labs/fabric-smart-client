@@ -17,6 +17,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -246,6 +249,11 @@ func ConfigFromDataSource(s string) (*ContainerConfig, error) {
 // StartPostgres spawns a Postgres container with the given ContainerConfig and Logger.
 // It returns a function to terminate and cleanup the spawned Postgres container, a datasource string that
 // allows to connect to the database. If an error occurs, the closeF is nil and the datasource string is empty.
+//
+// A test that only needs empty tables uses [NewTestDB] instead, which gives it a database of
+// its own on a container its package shares. StartPostgres is for a test that needs a server
+// of its own: one bound to files or certificates, started late or on a chosen port, stopped,
+// restarted or reconfigured, and for the fixtures.
 func StartPostgres(ctx context.Context, c *ContainerConfig, logger Logger) (func(), string, error) {
 	if c == nil {
 		return nil, "", errors.New("container config is nil")
@@ -480,4 +488,102 @@ func getPostgresPort(ctx context.Context, cli dcli.APIClient, containerID string
 
 func getEnv(key, fallback string) string {
 	return cmp.Or(os.Getenv(key), fallback)
+}
+
+// shared is the Postgres container of a test package, which NewTestDB starts on its first
+// call and RunTests removes after the package's tests.
+var shared struct {
+	mu        sync.Mutex
+	running   bool // RunTests is running the package's tests
+	started   bool
+	err       error
+	terminate func()
+	server    *DbConfig
+	admin     *sql.DB
+}
+
+var testDBs atomic.Uint64
+
+// RunTests runs m and then removes the Postgres container that [NewTestDB] started, if it
+// started one, and returns m's exit code. A package whose tests call NewTestDB calls it from
+// its TestMain:
+//
+//	func TestMain(m *testing.M) { os.Exit(postgres.RunTests(m)) }
+func RunTests(m *testing.M) int {
+	shared.mu.Lock()
+	shared.running = true
+	shared.mu.Unlock()
+
+	code := m.Run()
+
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+	if shared.admin != nil {
+		_ = shared.admin.Close()
+	}
+	if shared.terminate != nil {
+		shared.terminate()
+	}
+	return code
+}
+
+// NewTestDB returns the data source of a new, empty database on the package's shared
+// Postgres container, configured by [ConfigFromEnv], and drops the database when tb finishes.
+// The first call starts the container; it fails tb when the package's TestMain does not run
+// its tests through [RunTests], which removes the container.
+//
+// Tables, schema_versions and advisory locks are separate per database. Roles are not: a test
+// that creates one gives it a name no other test of the package uses, and a query on
+// pg_stat_activity filters on datname = current_database().
+func NewTestDB(tb testing.TB) string {
+	tb.Helper()
+	server, admin := sharedServer(tb)
+	name := fmt.Sprintf("test_%d", testDBs.Add(1))
+	if _, err := admin.ExecContext(tb.Context(), "CREATE DATABASE "+name); err != nil {
+		tb.Fatalf("creating test database [%s]: %v", name, err)
+	}
+	tb.Cleanup(func() {
+		//nolint:contextcheck // tb's context is done when its cleanups run
+		if _, err := admin.ExecContext(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+			tb.Errorf("dropping test database [%s]: %v", name, err)
+		}
+	})
+	db := *server
+	db.DBName = name
+	return db.DataSource()
+}
+
+// sharedServer returns the configuration of the package's shared container and a connection
+// to its default database, starting the container on the first call.
+func sharedServer(tb testing.TB) (*DbConfig, *sql.DB) {
+	tb.Helper()
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+	if !shared.running {
+		tb.Fatal("postgres.NewTestDB needs the package's TestMain to run its tests with postgres.RunTests")
+	}
+	if !shared.started {
+		shared.started = true
+		shared.err = startShared()
+	}
+	if shared.err != nil {
+		tb.Fatalf("starting the shared Postgres container: %v", shared.err)
+	}
+	return shared.server, shared.admin
+}
+
+func startShared() error {
+	c := ConfigFromEnv()
+	// The container outlives the test that starts it, so its start takes no test's context.
+	terminate, ds, err := StartPostgres(context.Background(), c, nil)
+	if err != nil {
+		return err
+	}
+	admin, err := sql.Open("pgx", ds)
+	if err != nil {
+		terminate()
+		return errors.Wrap(err, "opening the shared container's default database")
+	}
+	shared.terminate, shared.server, shared.admin = terminate, c.DbConfig, admin
+	return nil
 }

@@ -89,9 +89,7 @@ func sqliteBackend(t *testing.T) backend {
 
 func postgresBackend(t *testing.T) backend {
 	t.Helper()
-	terminate, dsn, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	dsn := postgres.NewTestDB(t)
 	return backend{dialect: migrate.Postgres, dsn: dsn, open: func(t *testing.T) *sql.DB {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)

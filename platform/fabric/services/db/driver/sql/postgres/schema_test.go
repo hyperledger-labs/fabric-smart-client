@@ -63,9 +63,7 @@ func pgCatalog(t *testing.T, db *sql.DB, prefix string) string {
 func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	t.Parallel()
 
-	terminate, pgConnStr, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	pgConnStr := postgres.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
 
 	// Prefix "mig": every store opened through the drivers, which migrate it.

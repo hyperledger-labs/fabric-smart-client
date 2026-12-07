@@ -28,9 +28,7 @@ import (
 func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	t.Parallel()
 
-	terminate, dsn, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	dsn := postgres.NewTestDB(t)
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: dsn, QueryTimeout: 200 * time.Millisecond}))
 	store, err := NewPersistenceWithOpts(cp, postgres.NewDbProvider(), "", NewVaultStore)
 	require.NoError(t, err)

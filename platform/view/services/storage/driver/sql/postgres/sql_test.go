@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package postgres
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,18 +18,13 @@ import (
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 )
 
-// setupDB starts a postgres container in a go test environment.
-// It registers the termination function of the container with testing.Cleanup.
+func TestMain(m *testing.M) { os.Exit(RunTests(m)) }
+
+// setupDB returns the data source of a new, empty database on the package's shared
+// Postgres container, dropped when tb finishes.
 func setupDB(tb testing.TB) string {
 	tb.Helper()
-
-	terminate, pgConnStr, err := StartPostgres(tb.Context(), ConfigFromEnv(), nil)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	tb.Cleanup(terminate)
-
-	return pgConnStr
+	return NewTestDB(tb)
 }
 
 func TestPostgres(t *testing.T) {

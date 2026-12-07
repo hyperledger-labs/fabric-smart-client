@@ -43,9 +43,7 @@ func newPostgresVaultStore(tb testing.TB) *VaultStore {
 func newPostgresVaultStoreWithParams(tb testing.TB, params string) *VaultStore {
 	tb.Helper()
 
-	terminate, pgConnStr, err := postgres.StartPostgres(tb.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(tb, err)
-	tb.Cleanup(terminate)
+	pgConnStr := postgres.NewTestDB(tb)
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{
 		DataSource: pgConnStr + " " + params,

@@ -159,6 +159,39 @@ and [Releasing](releasing.md). Never edit a fixture by hand. The
 temporary directory and opens it through `FSC_FIXTURE_DIR`, so a change to
 `generate.go` must keep building against that release.
 
+### Postgres tests
+
+A Postgres unit test carries `Postgres` in its name: `make unit-tests` skips
+those tests, and `make unit-tests-postgres` runs only them. A test that needs
+empty tables gets a database of its own with `postgres.NewTestDB(tb)` of
+`platform/view/services/storage/driver/sql/postgres`, which returns its data
+source and drops the database when the test finishes. The databases share one
+container per test package, which the first `NewTestDB` call starts, so a
+package whose tests never call it starts none. The package's `TestMain` runs its
+tests through `RunTests`, which removes the container after them; `NewTestDB`
+fails a test whose package does not:
+
+```go
+func TestMain(m *testing.M) { os.Exit(postgres.RunTests(m)) }
+```
+
+`OpenTestPostgresVault(tb)` of `platform/fabric/services/storage/vault` opens a
+vault store on such a database, and that package's `RunTests` does the same for
+its callers.
+
+Tables, `schema_versions` and advisory locks are separate per database, but the
+server is shared, so:
+
+- give a role a test creates a name no other test of the package uses, since
+  roles belong to the server;
+- filter a query on `pg_stat_activity` on `datname = current_database()`.
+
+A test that needs a server of its own calls `postgres.StartPostgres`: one that
+binds certificates or scripts into the container (`TestPostgresWithTLS`), starts
+the server late or on a chosen port (`TestOpen_WaitsForDatabasePostgres`),
+stops, restarts or reconfigures it, and the fixtures tests. A test binary that
+is killed or panics leaves its container behind; remove it with `docker rm -f`.
+
 ## Fuzzing
 
 Go's native fuzzing mutates test inputs to find panics and other unrecovered

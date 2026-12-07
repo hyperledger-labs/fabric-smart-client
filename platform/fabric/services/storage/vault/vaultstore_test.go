@@ -245,10 +245,7 @@ func TestPaginationStoreSqlite(t *testing.T) {
 
 func TestPaginationStoreSPostgres(t *testing.T) {
 	t.Parallel()
-	db, terminate, err := OpenPostgresVault("testdb")
-	require.NoError(t, err)
-	require.NotNil(t, db)
-	t.Cleanup(terminate)
+	db := OpenTestPostgresVault(t)
 
 	testPagination(t, db)
 }
@@ -283,10 +280,7 @@ func TestVaultStoreSqlite(t *testing.T) {
 
 func TestVaultStorePostgres(t *testing.T) {
 	t.Parallel()
-	db, terminate, err := OpenPostgresVault("testdb")
-	require.NoError(t, err)
-	require.NotNil(t, db)
-	t.Cleanup(terminate)
+	db := OpenTestPostgresVault(t)
 
 	testVaultStore(t, db)
 	testOneMore(t, db)

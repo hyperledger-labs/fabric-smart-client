@@ -24,9 +24,7 @@ import (
 func TestKeyDataStoresPostgres(t *testing.T) {
 	t.Parallel()
 
-	terminate, pgConnStr, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	pgConnStr := postgres.NewTestDB(t)
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: pgConnStr}))
 	dbProvider := postgres.NewDbProvider()
@@ -66,11 +64,9 @@ func TestKeyDataStoresPostgres(t *testing.T) {
 // Contract runs it.
 func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 	t.Helper()
-	terminate, ds, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	ds := postgres.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
-	rw, err := dbp.Get(postgres.Opts{DataSource: ds})
+	rw, err := dbp.Get(postgres.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
 	tables, err := common.GetTableNames("")
 	require.NoError(t, err)
@@ -114,11 +110,9 @@ func TestEndorseTxWritesAfterContractPostgres(t *testing.T) {
 // so that its required contract step is pending until the returned Contract runs it.
 func openVaultContract(t *testing.T) common.VaultContract {
 	t.Helper()
-	terminate, ds, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	ds := postgres.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
-	rw, err := dbp.Get(postgres.Opts{DataSource: ds})
+	rw, err := dbp.Get(postgres.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
 	tables, err := common.GetTableNames("")
 	require.NoError(t, err)

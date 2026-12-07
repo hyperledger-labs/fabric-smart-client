@@ -181,9 +181,7 @@ func TestSQLiteKVS(t *testing.T) {
 func TestPostgresKVS(t *testing.T) {
 	t.Parallel()
 	t.Log("starting postgres")
-	terminate, pgConnStr, err := postgres.StartPostgres(t.Context(), postgres.ConfigFromEnv(), nil)
-	require.NoError(t, err)
-	t.Cleanup(terminate)
+	pgConnStr := postgres.NewTestDB(t)
 	t.Log("postgres ready")
 
 	cp := multiplexed.MockTypeConfig(postgres.Persistence, postgres.Config{
