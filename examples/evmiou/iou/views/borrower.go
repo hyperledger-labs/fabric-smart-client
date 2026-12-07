@@ -37,8 +37,8 @@ func (v *CreateIOUView) Call(viewCtx view.Context) (any, error) {
 }
 
 // create runs the borrower's side of a create. With forgeLenderSig set, it forwards the real
-// lender identity to the approver with a lender FSC signature by a freshly generated key instead
-// of the lender's own; only ForgedLenderSignatureCreateIOUView sets it.
+// lender identity to the approver with the borrower's own FSC signature as the lender's; only
+// ForgedLenderSignatureCreateIOUView sets it.
 func (v *CreateIOUView) create(viewCtx view.Context, forgeLenderSig bool) (any, error) {
 	svc, err := iou.GetService(viewCtx)
 	if err != nil {
@@ -99,9 +99,7 @@ func (v *CreateIOUView) create(viewCtx view.Context, forgeLenderSig bool) (any, 
 	}
 	lenderFSCSig := e.FSCSig
 	if forgeLenderSig {
-		if lenderFSCSig, err = forgeSignature(digest); err != nil {
-			return nil, err
-		}
+		lenderFSCSig = borrowerFSCSig
 	}
 	if err := as.Send(viewCtx.Context(), &ApprovalRequest{
 		Create:         &c,

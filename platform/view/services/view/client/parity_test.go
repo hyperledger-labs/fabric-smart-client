@@ -33,7 +33,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	servicesmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
+	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
@@ -160,7 +160,7 @@ func newNode(t *testing.T, serverTLS grpc.SecureOptions) *node {
 	ip.DefaultIdentityReturns(nodeID.cert)
 	registry := view.NewRegistry()
 	metrics := view.NewMetrics(&disabled.Provider{})
-	cf := view.NewContextFactory(&servicesmock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, registry, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
+	cf := view.NewContextFactory(&drivermock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, registry, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
 	manager := view.NewManager(ip, registry, metrics, cf, view.NewDefaultRunner())
 	require.NoError(t, manager.RegisterFactory("echo", factory(func(in []byte) viewapi.View { return echoView{in: in} })))
 	require.NoError(t, manager.RegisterFactory("fail", factory(func([]byte) viewapi.View { return failView{} })))
