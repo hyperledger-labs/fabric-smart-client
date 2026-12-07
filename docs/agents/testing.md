@@ -15,6 +15,9 @@ work.
   `//nolint:paralleltest // <state>` naming the process-wide state it touches. A
   package whose tests you made parallel passes
   `go test -race -count=3 -shuffle=on`.
+- A test that fails only in some orders gets fixed to set up its own state;
+  never pass `GO_TEST_SHUFFLE=` to make a run green
+  ([Random test order](../dev/testing.md#random-test-order)).
 - `require` only on the test's own goroutine; elsewhere `assert`, or send the
   error back.
 - Code that leaves goroutines running after it returns is tested in a
