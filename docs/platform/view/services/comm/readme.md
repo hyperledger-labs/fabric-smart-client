@@ -252,7 +252,7 @@ each other's sessions, whichever opens them.
 
 A first message, one that reaches the master session, either starts a responder
 view or is answered with an error the initiator did not ask for. The view P2P
-service (`platform/view/services/view/p2p`) sends every such error through one
+service (`internal/view/services/view/p2p`) sends every such error through one
 path:
 
 - **Reasons and payload**: The payload is `<reason>: <detail>`.

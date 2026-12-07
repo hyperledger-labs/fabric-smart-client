@@ -9,8 +9,8 @@ package libp2p
 import (
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/io"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/io"
 )
 
 // node is a comm node as io.SessionTwoParties sees it.

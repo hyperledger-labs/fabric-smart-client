@@ -27,8 +27,8 @@ finished:
 - A configuration key added, renamed or removed is updated in
   `docs/configuration.md` and in the reference test of the component that reads
   it, in the same commit; run that test (`TestReferenceConfiguration` in
-  `platform/view/services/config`, `platform/fabric/core/generic/config` or
-  `platform/fabricx/core/committer/config`).
+  `platform/view/services/config`, `internal/fabric/core/generic/config` or
+  `internal/fabricx/core/committer/config`).
 - A schema change is a new `migrate.Step`; a released step is never edited,
   reordered or removed.
 - A new step that rewrites or deletes rows of a table that grows without bound

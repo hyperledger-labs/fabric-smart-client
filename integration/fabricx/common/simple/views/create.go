@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -83,7 +83,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 
 	// Through the committer, not finality.GetListenerManager: only the committer's
 	// manager answers for a transaction the committer has already reported on. See
-	// platform/fabricx/core/finality.ResolvingListenerManager.
+	// internal/fabricx/core/finality.ResolvingListenerManager.
 	lm := ch.Committer()
 
 	logger.Infof("Setup finality listener for txID=%v", tx.ID())

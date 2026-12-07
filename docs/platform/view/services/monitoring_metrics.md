@@ -74,6 +74,10 @@ The full metric name is assembled from:
 
 Most FSC packages do not hard-code the namespace or subsystem. Instead, the
 Prometheus provider derives them automatically from the calling package path.
+A package under `internal/view`, `internal/fabric` or `internal/fabricx` counts
+as if it were under `platform/`, so moving a package there keeps its metric
+names. The generic vault and committer under `internal/fabric/core/generic/base`
+take the names of the Fabric packages they serve (`fsc_fabric_core_generic`).
 For example:
 
 - package `platform/view/services/view`
@@ -84,7 +88,7 @@ For example:
 
 Explicit overrides are used in the following places:
 
-- `platform/fabric/core/generic/metrics/metrics.go` registers
+- `internal/fabric/core/generic/metrics/metrics.go` registers
   `fsc_fabric_core_generic_ordering_ordered_transactions`
 - `platform/view/services/metrics/connstate/connstate.go` registers the
   `fsc_connection_*` families
@@ -220,9 +224,9 @@ Operational notes:
   - the session's queue is full, which also closes the session unless it is the
     master session
 
-Primary implementation: `platform/view/services/comm/metrics.go`, with updates
-in `platform/view/services/comm/master.go` and
-`platform/view/services/comm/p2p.go`.
+Primary implementation: `internal/view/services/comm/metrics.go`, with updates
+in `internal/view/services/comm/master.go` and
+`internal/view/services/comm/p2p.go`.
 
 ### P2P service
 
@@ -246,7 +250,7 @@ Operational notes:
   backend it depends on; the cause of an error or timeout is logged at debug
   level, a panic at error level with its stack.
 
-Primary implementation: `platform/view/services/view/p2p/service.go`.
+Primary implementation: `internal/view/services/view/p2p/service.go`.
 
 ### libp2p transport
 
@@ -281,8 +285,8 @@ Operational notes:
   connection state.
 
 Primary implementation:
-`platform/view/services/comm/host/websocket/ws/metrics.go`, updated by
-`platform/view/services/comm/host/websocket/ws/multiplexed_provider.go`.
+`internal/view/services/comm/host/websocket/ws/metrics.go`, updated by
+`internal/view/services/comm/host/websocket/ws/multiplexed_provider.go`.
 
 ### View service
 
@@ -400,10 +404,10 @@ Operational notes:
   [configuration](../../../configuration.md).
 
 Primary implementation: `platform/view/services/metrics/connstate/connstate.go`,
-updated in `platform/fabric/core/generic/delivery/delivery.go`,
-`platform/fabric/core/generic/ordering/`,
-`platform/fabricx/core/finality/nlm.go`,
-`platform/fabricx/services/queryservice/query.go` and
+updated in `internal/fabric/core/generic/delivery/delivery.go`,
+`internal/fabric/core/generic/ordering/`,
+`internal/fabricx/core/finality/nlm.go`,
+`internal/fabricx/core/committer/queryservice/query.go` and
 `platform/view/services/storage/driver/sql/postgres/dbmetrics.go`.
 
 ### Database pool
@@ -440,9 +444,9 @@ The CFT broadcaster increments this counter after the orderer returns
 `Status_SUCCESS`. The BFT broadcaster increments it once per envelope, after
 enough orderers return `Status_SUCCESS` to meet the threshold.
 
-Primary implementation: `platform/fabric/core/generic/metrics/metrics.go`,
-updated in `platform/fabric/core/generic/ordering/cft.go` and
-`platform/fabric/core/generic/ordering/bft.go`.
+Primary implementation: `internal/fabric/core/generic/metrics/metrics.go`,
+updated in `internal/fabric/core/generic/ordering/cft.go` and
+`internal/fabric/core/generic/ordering/bft.go`.
 
 ### Fabric committer
 
@@ -505,8 +509,8 @@ Operational notes:
   would increment one series and an operator would learn only that something
   stopped.
 
-Primary implementation: `platform/fabric/core/generic/committer/metrics.go`,
-updated in `platform/fabric/core/generic/committer/committer.go`.
+Primary implementation: `internal/fabric/core/generic/committer/metrics.go`,
+updated in `internal/fabric/core/generic/committer/committer.go`.
 
 ### Security
 
@@ -581,10 +585,10 @@ Operational notes:
 Primary implementation: `platform/view/services/security/rejections.go`, updated
 from `platform/fabric/services/endorser/validate.go`,
 `platform/fabric/services/endorser/endorsement.go`,
-`platform/fabric/core/generic/committer/committer.go`,
+`internal/fabric/core/generic/committer/committer.go`,
 `platform/view/services/endpoint/service.go`,
 `platform/fabric/services/state/recipients.go` and
-`platform/view/services/view/p2p/service.go`.
+`internal/view/services/view/p2p/service.go`.
 
 ### Vault
 
@@ -599,8 +603,8 @@ Operational notes:
   in the batch.
 - `batched_commit` records the end-to-end duration of the outer `CommitTX` call.
 
-Primary implementation: `internal/fabric/core/generic/vault/metrics.go`, updated
-in `internal/fabric/core/generic/vault/vault.go`.
+Primary implementation: `internal/fabric/core/generic/base/vault/metrics.go`, updated
+in `internal/fabric/core/generic/base/vault/vault.go`.
 
 ## Trace-derived metrics
 
@@ -642,7 +646,7 @@ Primary implementation:
 | `fsc_view_services_comm_host_websocket_ws_multiplexed_ws` | `context_id` | WebSocket multiplexer tracer for inbound view invocation handling. |
 
 Primary implementation:
-`platform/view/services/comm/host/websocket/ws/multiplexed_provider.go`.
+`internal/view/services/comm/host/websocket/ws/multiplexed_provider.go`.
 
 ### Fabric tracers
 
@@ -661,9 +665,9 @@ The delivery tracer uses the label `type`, with the values:
 
 Primary implementation:
 
-- `platform/fabric/core/generic/delivery/delivery.go`
-- `platform/fabric/core/generic/committer/metrics.go`
-- `platform/fabric/core/generic/committer/committer.go`
+- `internal/fabric/core/generic/delivery/delivery.go`
+- `internal/fabric/core/generic/committer/metrics.go`
+- `internal/fabric/core/generic/committer/committer.go`
 
 ### Common tracers
 
@@ -675,9 +679,9 @@ Primary implementation:
 
 Primary implementation:
 
-- `internal/fabric/core/generic/vault/vault.go`
-- `internal/fabric/core/generic/committer/listenermgr.go`
-- `internal/fabric/core/generic/committer/finality.go`
+- `internal/fabric/core/generic/base/vault/vault.go`
+- `internal/fabric/core/generic/base/committer/listenermgr.go`
+- `internal/fabric/core/generic/base/committer/finality.go`
 
 ## Label reference
 

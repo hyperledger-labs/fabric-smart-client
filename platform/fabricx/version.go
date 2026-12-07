@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package fabricx
 
-import "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/vault"
+import "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 
 // MarshalVersion encodes the version of a Chaguar key, as the committer's query service
 // returns it and a read-write set records it: a protobuf varint.

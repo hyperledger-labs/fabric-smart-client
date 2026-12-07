@@ -205,7 +205,7 @@ func (f *releaseFixture) logged() string {
 	return string(b)
 }
 
-const fixturesDir = "platform/fabric/services/db/driver/sql/testdata"
+const fixturesDir = "internal/fabric/services/db/driver/sql/testdata"
 
 // targets returns the target_commitish of every generate-notes call in log, in order.
 func targets(log string) []string {

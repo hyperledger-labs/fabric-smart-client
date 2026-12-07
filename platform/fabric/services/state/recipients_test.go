@@ -18,8 +18,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"

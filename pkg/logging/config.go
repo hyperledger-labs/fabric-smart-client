@@ -105,6 +105,8 @@ var (
 		"github.com.hyperledger-labs.fabric-smart-client.internal.view.":    "fsc.platform.view.",
 		"github.com.hyperledger-labs.fabric-smart-client.internal.fabric.":  "fsc.platform.fabric.",
 		"github.com.hyperledger-labs.fabric-smart-client.internal.fabricx.": "fsc.platform.fabricx.",
+		// The generic vault and committer log as the Fabric packages they serve.
+		"github.com.hyperledger-labs.fabric-smart-client.internal.fabric.core.generic.base.": "fsc.platform.fabric.core.generic.",
 	}
 )
 

@@ -19,13 +19,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
@@ -1004,7 +1003,7 @@ func TestCollectEndorsementsView_ErrorTypes(t *testing.T) {
 		f := newCollectFixture(t)
 		close(f.msgCh)
 		_, err := f.view.Call(f.ctx)
-		require.ErrorIs(t, err, comm.ErrSessionClosed)
+		require.ErrorIs(t, err, session.ErrClosed)
 		require.Regexp(t, "^session to party .+ closed$", err.Error())
 	})
 

@@ -28,7 +28,7 @@ type Opts struct {
 // It reuses the IOU views and SDK verbatim: the flow itself is not what is under test,
 // it is the load-bearing assertion. If the FSC nodes mishandle the CONFIG block that
 // arrives mid-test — losing their view of the channel's MSPs, or dropping the ordering
-// endpoints that platform/fabric/core/generic/committer.applyConfigUpdates re-reads —
+// endpoints that internal/fabric/core/generic/committer.applyConfigUpdates re-reads —
 // the next IOU transaction cannot be endorsed, ordered or finalised, and fails.
 //
 // Monitoring and tracing are deliberately left out: they add container startup cost and

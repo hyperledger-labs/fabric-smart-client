@@ -15,10 +15,10 @@ import (
 	m "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/idemix"
+	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/msp/idemix"
-	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/msp"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
@@ -28,11 +28,11 @@ import (
 )
 
 // Idemix test MSPs with distinct issuers, under
-// platform/fabric/core/generic/msp/idemix/testdata (compare their
+// internal/fabric/core/generic/msp/idemix/testdata (compare their
 // IssuerPublicKey files).
 const (
-	issuer1 = "../../core/generic/msp/idemix/testdata/idemix"
-	issuer2 = "../../core/generic/msp/idemix/testdata/sameissuer/idemix"
+	issuer1 = "../../../../internal/fabric/core/generic/msp/idemix/testdata/idemix"
+	issuer2 = "../../../../internal/fabric/core/generic/msp/idemix/testdata/sameissuer/idemix"
 )
 
 // idemixProvider returns an idemix MSP with the credential in dir, named mspID.

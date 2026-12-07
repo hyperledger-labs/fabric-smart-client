@@ -60,6 +60,21 @@ It rewrites `public.txt`, so the change to the API shows in review, and drops
 the exceptions that no longer hold. It never adds an exception: a new import
 against the layering fails the test.
 
+Go applies its `internal` rule to import paths, not to modules: any package
+whose path starts with `github.com/hyperledger-labs/fabric-smart-client/` may
+import the root module's `internal/` packages. The `integration` and `examples`
+modules do. Two more tests in `internal/layout` keep `internal/` out of what
+applications see:
+
+- `TestPublicAPIExposesNoInternalType` fails when an exported identifier of a
+  public package names an internal type in its signature, its fields or a type
+  it embeds. An application could receive such a value but not name its type.
+- `TestReleasedModulesImportNoInternal` fails when the libp2p host or the
+  chaincode query module imports a root `internal/` package. Both are released
+  and imported by applications, and an internal package carries no
+  compatibility promise, so such an import breaks as soon as the application
+  pins a different root version.
+
 A binary links exactly one FSC major version. Logging, metrics, tracing and the
 protobuf registry are process-wide, and two major versions would register the
 same protobuf names twice. Nodes of different versions agree on the wire through

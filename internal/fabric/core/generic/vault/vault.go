@@ -7,338 +7,216 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
-	"bytes"
 	"context"
-	"sync"
-	"time"
 
-	"go.opentelemetry.io/otel/trace"
+	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset"
+	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset/kvrwset"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ledger/kvledger/rwsetutil"
+	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/runner"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-type Logger = logging.Logger
+type Vault = vault.Vault[fdriver.ValidationCode]
 
-// ErrRWSetOpen is wrapped by the error of a call that finds the read-write set
-// of its transaction still open: opening another set for the transaction, or
-// committing, discarding or matching it. The set stays open from the call that
-// opened it until [driver.RWSet.Done], so the call can succeed once the view
-// holding the set closes it.
-var ErrRWSetOpen = errors.New("read-write set is open")
-
-type TxInterceptor interface {
-	driver.RWSet
-	RWs() *ReadWriteSet
-	Reopen(qe VersionedQueryExecutor) error
+// NewVault returns a new instance of Vault
+func NewVault(vaultStore fvault.CachedVaultStore, metricsProvider metrics.Provider, tracerProvider tracing.Provider) *Vault {
+	return vault.New[fdriver.ValidationCode](
+		logging.MustGetLogger(),
+		vaultStore,
+		fdriver.ValidationCodeProvider,
+		newInterceptor,
+		NewPopulator(),
+		metricsProvider,
+		tracerProvider,
+		&vault.BlockTxIndexVersionBuilder{},
+	)
 }
 
-type Populator interface {
-	Populate(rwsetBytes []byte, namespaces ...driver.Namespace) (ReadWriteSet, error)
+func newInterceptor(logger vault.Logger, ctx context.Context, rwSet fdriver.ReadWriteSet, qe vault.VersionedQueryExecutor, vaultStore vault.TxStatusStore, txID string) vault.TxInterceptor {
+	return vault.NewInterceptor[fdriver.ValidationCode](
+		logger,
+		ctx,
+		rwSet,
+		qe,
+		vaultStore,
+		txID,
+		fdriver.ValidationCodeProvider,
+		&marshaller{},
+		&vault.BlockTxIndexVersionComparator{},
+	)
 }
 
-type Marshaller interface {
-	Marshal(txID string, rws *ReadWriteSet) ([]byte, error)
-	Append(destination *ReadWriteSet, raw []byte, nss ...string) error
+type populator struct {
+	versionMarshaller vault.BlockTxIndexVersionMarshaller
 }
 
-type TxStatusStore interface {
-	GetTxStatus(ctx context.Context, txID driver.TxID) (*driver.TxStatus, error)
+func NewPopulator() *populator {
+	return &populator{}
 }
 
-type NewInterceptorFunc[V driver.ValidationCode] func(logger Logger, ctx context.Context, rwSet ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid driver.TxID) TxInterceptor
-
-type txCommitIndex struct {
-	ctx         context.Context
-	txID        driver.TxID
-	block       driver.BlockNum
-	indexInBloc driver.TxNum
-}
-
-type commitInput struct {
-	txCommitIndex
-	rws *ReadWriteSet
-}
-
-// Vault models a key-value Store that can be modified by committing rwsets
-type Vault[V driver.ValidationCode] struct {
-	logger           Logger
-	interceptorsLock sync.RWMutex
-	interceptors     map[driver.TxID]TxInterceptor
-
-	vcProvider driver.ValidationCodeProvider[V]
-
-	newInterceptor NewInterceptorFunc[V]
-	populator      Populator
-	metrics        *Metrics
-
-	commitBatcher runner.BatchRunner[txCommitIndex]
-	rwMapper      *rwSetMapper
-	vaultStore    vault.CachedVaultStore
-	tracer        trace.Tracer
-}
-
-// New returns a new instance of Vault
-func New[V driver.ValidationCode](
-	logger Logger,
-	vaultStore vault.CachedVaultStore,
-	vcProvider driver.ValidationCodeProvider[V],
-	newInterceptor NewInterceptorFunc[V],
-	populator Populator,
-	metricsProvider metrics.Provider,
-	tracerProvider tracing.Provider,
-	versionBuilder VersionBuilder,
-) *Vault[V] {
-	v := &Vault[V]{
-		logger:         logger,
-		interceptors:   make(map[driver.TxID]TxInterceptor),
-		vcProvider:     vcProvider,
-		newInterceptor: newInterceptor,
-		populator:      populator,
-		metrics:        NewMetrics(metricsProvider),
-		rwMapper:       &rwSetMapper{vb: versionBuilder, logger: logger},
-		vaultStore:     vaultStore,
-		tracer:         tracerProvider.Tracer("vault", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
+func (p *populator) Populate(rwsetBytes []byte, namespaces ...driver.Namespace) (fdriver.ReadWriteSet, error) {
+	txRWSet := &rwset.TxReadWriteSet{}
+	err := proto.Unmarshal(rwsetBytes, txRWSet)
+	if err != nil {
+		return fdriver.ReadWriteSet{}, errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")
 	}
-	v.commitBatcher = runner.NewSerialRunner(v.commitTXs)
-	return v
-}
 
-func (db *Vault[V]) NewQueryExecutor(ctx context.Context) (driver.QueryExecutor, error) {
-	return db.vaultStore.NewGlobalLockVaultReader(ctx)
-}
-
-func (db *Vault[V]) Status(ctx context.Context, txID driver.TxID) (V, string, error) {
-	tx, err := db.vaultStore.GetTxStatus(ctx, txID)
-	if err != nil || tx == nil {
-		return db.vcProvider.FromInt32(driver.Unknown), "", err
+	rwsIn, err := rwsetutil.TxRwSetFromProtoMsg(txRWSet)
+	if err != nil {
+		return fdriver.ReadWriteSet{}, errors.Wrap(err, "provided invalid read-write set bytes, TxRwSetFromProtoMsg failed")
 	}
-	return db.vcProvider.FromInt32(tx.Code), tx.Message, nil
-}
 
-func (db *Vault[V]) DiscardTx(ctx context.Context, txID driver.TxID, message string) error {
-	db.interceptorsLock.Lock()
-	defer db.interceptorsLock.Unlock()
+	rws := fdriver.EmptyRWSet()
+	namespaceSet := sets.New(namespaces...)
+	for _, nsrws := range rwsIn.NsRwSets {
+		ns := nsrws.NameSpace
 
-	if _, err := db.UnmapInterceptor(txID); err != nil {
-		return err
+		// skip if not in the list of namespaces
+		if !namespaceSet.Empty() && !namespaceSet.Contains(ns) {
+			continue
+		}
+
+		for _, read := range nsrws.KvRwSet.Reads {
+			bn := driver.BlockNum(0)
+			txn := driver.TxNum(0)
+			if read.Version != nil {
+				bn = read.Version.BlockNum
+				txn = read.Version.TxNum
+			}
+			rws.ReadSet.Add(ns, read.Key, p.versionMarshaller.ToBytes(bn, txn))
+		}
+
+		for _, write := range nsrws.KvRwSet.Writes {
+			if err := rws.WriteSet.Add(ns, write.Key, write.Value); err != nil {
+				return fdriver.ReadWriteSet{}, err
+			}
+		}
+
+		for _, metaWrite := range nsrws.KvRwSet.MetadataWrites {
+			metadata := map[string][]byte{}
+			for _, entry := range metaWrite.Entries {
+				metadata[entry.Name] = append([]byte(nil), entry.Value...)
+			}
+
+			if err := rws.MetaWriteSet.Add(ns, metaWrite.Key, metadata); err != nil {
+				return fdriver.ReadWriteSet{}, err
+			}
+		}
 	}
-	return db.vaultStore.SetStatuses(ctx, driver.Invalid, message, txID)
+
+	return rws, nil
 }
 
-func (db *Vault[V]) UnmapInterceptor(txID driver.TxID) (TxInterceptor, error) {
-	m, err := db.unmapInterceptors(txID)
+type marshaller struct {
+	versionMarshaller vault.BlockTxIndexVersionMarshaller
+}
+
+func (m *marshaller) Marshal(_ string, rws *fdriver.ReadWriteSet) ([]byte, error) {
+	rwsb := rwsetutil.NewRWSetBuilder()
+
+	for ns, keyMap := range rws.Reads {
+		for key, v := range keyMap {
+			block, txNum, err := m.versionMarshaller.FromBytes(v)
+			if err != nil {
+				return nil, errors.Wrapf(err, "failed to extract block version from bytes [%v]", v)
+			}
+			if block != 0 || txNum != 0 {
+				rwsb.AddToReadSet(ns, key, rwsetutil.NewVersion(&kvrwset.Version{BlockNum: block, TxNum: txNum}))
+			} else {
+				rwsb.AddToReadSet(ns, key, nil)
+			}
+		}
+	}
+	for ns, keyMap := range rws.Writes {
+		for key, v := range keyMap {
+			rwsb.AddToWriteSet(ns, key, v)
+		}
+	}
+	for ns, keyMap := range rws.MetaWrites {
+		for key, v := range keyMap {
+			rwsb.AddToMetadataWriteSet(ns, key, v)
+		}
+	}
+
+	simRes, err := rwsb.GetTxSimulationResults()
 	if err != nil {
 		return nil, err
 	}
-	return m[txID], nil
+
+	return proto.Marshal(simRes.PubSimulationResults)
 }
 
-func (db *Vault[V]) unmapInterceptors(txIDs ...driver.TxID) (map[driver.TxID]TxInterceptor, error) {
-	result, notFound := maps.SubMap(db.interceptors, txIDs...)
-
-	if len(notFound) > 0 {
-		return nil, errors.Errorf("read-write set for txids [%v] could not be found", notFound)
+func (m *marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, nss ...string) error {
+	txRWSet := &rwset.TxReadWriteSet{}
+	err := proto.Unmarshal(raw, txRWSet)
+	if err != nil {
+		return errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")
 	}
 
-	for txID, i := range result {
-		if !i.IsClosed() {
-			return nil, errors.Wrapf(ErrRWSetOpen, "attempted to retrieve read-write set for %s when done has not been called", txID)
+	source, err := rwsetutil.TxRwSetFromProtoMsg(txRWSet)
+	if err != nil {
+		return errors.Wrap(err, "provided invalid read-write set bytes, TxRwSetFromProtoMsg failed")
+	}
+
+	namespaces := sets.New(nss...)
+	for _, nsrws := range source.NsRwSets {
+		ns := nsrws.NameSpace
+		if len(nss) != 0 && !namespaces.Contains(ns) {
+			continue
 		}
-		delete(db.interceptors, txID)
-	}
 
-	return result, nil
-}
-
-func (db *Vault[V]) CommitTX(ctx context.Context, txID driver.TxID, block driver.BlockNum, indexInBloc driver.TxNum) error {
-	start := time.Now()
-	err := db.commitBatcher.Run(txCommitIndex{
-		ctx:         ctx,
-		txID:        txID,
-		block:       block,
-		indexInBloc: indexInBloc,
-	})
-	db.metrics.BatchedCommitDuration.Observe(time.Since(start).Seconds())
-	return err
-}
-
-func (db *Vault[V]) commitTXs(txs []txCommitIndex) []error {
-	ctx, span := db.tracer.Start(context.Background(), "batch_commit_txs")
-	defer span.End()
-	db.logger.Debugf("Commit %d transactions", len(txs))
-	start := time.Now()
-	txIDs := make([]driver.TxID, len(txs))
-	for i, tx := range txs {
-		txIDs[i] = tx.txID
-	}
-	db.logger.Debugf("UnmapInterceptors [%v]", txIDs)
-	db.interceptorsLock.Lock()
-	interceptors, err := db.unmapInterceptors(txIDs...)
-	db.interceptorsLock.Unlock()
-	if err != nil {
-		return slices.Repeat(errors.Wrapf(err, "failed to unmap interceptor for [%v]", txIDs), len(txs))
-	}
-
-	inputs := make([]commitInput, len(txs))
-	for i, tx := range txs {
-		inputs[i] = commitInput{txCommitIndex: tx, rws: interceptors[tx.txID].RWs()}
-		span.AddLink(trace.LinkFromContext(tx.ctx))
-	}
-
-	// A failure fails every tx in the batch. Transient ones (deadlock, lost
-	// connection) are retried by the committer, within its retry budget.
-	if err := db.commitRWs(ctx, inputs...); err != nil {
-		db.vaultStore.Invalidate(txIDs...)
-		return slices.Repeat(err, len(txs))
-	}
-	db.metrics.CommitDuration.Observe(time.Since(start).Seconds() / float64(len(txs)))
-	return slices.Repeat[error](nil, len(txs))
-}
-
-func (db *Vault[V]) commitRWs(ctx context.Context, inputs ...commitInput) error {
-	for _, input := range inputs {
-		db.logger.DebugfContext(input.ctx, "Begin update for tx [%d:%d][%s]", input.block, input.indexInBloc, input.txID) //nolint:contextcheck // deliberately logging against this tx's own originating context (for trace correlation), not commitRWs' batch-level ctx: this call batches transactions submitted by different, possibly-already-returned callers
-	}
-
-	db.logger.Debugf("parse writes from [%d] inputs", len(inputs))
-	txs, err := db.rwMapper.mapTxWrites(inputs)
-	if err != nil {
-		return err
-	}
-
-	return errors.Wrap(db.vaultStore.Store(ctx, txs...), "failed writing txids")
-}
-
-func (db *Vault[V]) SetDiscarded(ctx context.Context, txID driver.TxID, message string) error {
-	return db.vaultStore.SetStatuses(ctx, driver.Invalid, message, txID)
-}
-
-func (db *Vault[V]) NewRWSet(ctx context.Context, txID driver.TxID) (fdriver.RWSet, error) {
-	db.logger.Debugf("NewRWSet[%s]", txID)
-
-	return db.buildRWSet(ctx, txID, EmptyRWSet(), dbdriver.LevelDefault)
-}
-
-func (db *Vault[V]) NewRWSetWithIsolationLevel(ctx context.Context, txID driver.TxID, isolationLevel dbdriver.IsolationLevel) (fdriver.RWSet, error) {
-	db.logger.Debugf("NewRWSet[%s]", txID)
-
-	return db.buildRWSet(ctx, txID, EmptyRWSet(), isolationLevel)
-}
-
-func (db *Vault[V]) NewRWSetFromBytes(ctx context.Context, txID driver.TxID, rwsetBytes []byte) (driver.RWSet, error) {
-	db.logger.Debugf("NewRWSetFromBytes[%s]", txID)
-	rwSet, err := db.populator.Populate(rwsetBytes)
-	if err != nil {
-		return nil, errors.Wrapf(err, "failed populating tx [%s]", txID)
-	}
-
-	return db.buildRWSet(ctx, txID, rwSet, dbdriver.LevelDefault)
-}
-
-func (db *Vault[V]) buildRWSet(ctx context.Context, txID driver.TxID, rws ReadWriteSet, isolationLevel dbdriver.IsolationLevel) (driver.RWSet, error) {
-	qe, err := db.vaultStore.NewTxLockVaultReader(ctx, txID, isolationLevel)
-	if err != nil {
-		return nil, err
-	}
-	i := db.newInterceptor(db.logger, ctx, rws, qe, db.vaultStore, txID)
-
-	db.interceptorsLock.Lock()
-	defer db.interceptorsLock.Unlock()
-	if interceptor, ok := db.interceptors[txID]; ok && !interceptor.IsClosed() {
-		return nil, errors.Wrapf(ErrRWSetOpen, "rwset already exists for [%s]", txID)
-	}
-	db.interceptors[txID] = i
-
-	return i, nil
-}
-
-func (db *Vault[V]) InspectRWSet(_ context.Context, rwsetBytes []byte, namespaces ...driver.Namespace) (driver.RWSet, error) {
-	rwSet, err := db.populator.Populate(rwsetBytes, namespaces...)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed populating ephemeral txID")
-	}
-	return &Inspector{Rws: rwSet}, nil
-}
-
-func (db *Vault[V]) Match(ctx context.Context, txID driver.TxID, rwsRaw []byte) error {
-	if len(rwsRaw) == 0 {
-		return errors.New("passed empty rwset")
-	}
-
-	db.logger.Debugf("UnmapInterceptor [%s]", txID)
-	db.interceptorsLock.RLock()
-	defer db.interceptorsLock.RUnlock()
-	i, in := db.interceptors[txID]
-	if !in {
-		return errors.Errorf("read-write set for txid %s could not be found", txID)
-	}
-	if !i.IsClosed() {
-		return errors.Wrapf(ErrRWSetOpen, "attempted to retrieve read-write set for %s when done has not been called", txID)
-	}
-
-	db.logger.Debugf("get lock [%s]", txID)
-
-	rwsRaw2, err := i.Bytes()
-	if err != nil {
-		return err
-	}
-
-	if !bytes.Equal(rwsRaw, rwsRaw2) {
-		target, err := db.InspectRWSet(ctx, rwsRaw)
-		if err != nil {
-			return errors.Wrap(err, "rwsets do not match")
+		for _, read := range nsrws.KvRwSet.Reads {
+			bnum := fdriver.BlockNum(0)
+			txnum := fdriver.TxNum(0)
+			if read.Version != nil {
+				bnum = read.Version.BlockNum
+				txnum = read.Version.TxNum
+			}
+			dVersion, in := destination.ReadSet.Get(ns, read.Key)
+			b, t, err := m.versionMarshaller.FromBytes(dVersion)
+			if err != nil {
+				return errors.Wrapf(err, "failed to extract block version from bytes [%v]", dVersion)
+			}
+			if in && (b != bnum || t != txnum) {
+				return errors.Errorf("invalid read [%s:%s]: previous value returned at version [%v], current value at version [%v]", ns, read.Key, m.versionMarshaller.ToBytes(bnum, txnum), dVersion)
+			}
+			destination.ReadSet.Add(ns, read.Key, dVersion)
 		}
-		if err2 := i.Equals(target); err2 != nil {
-			return errors.Wrap(err2, "rwsets do not match")
+
+		for _, write := range nsrws.KvRwSet.Writes {
+			if destination.WriteSet.In(ns, write.Key) {
+				return errors.Errorf("duplicate write entry for key %s:%s", ns, write.Key)
+			}
+
+			if err := destination.WriteSet.Add(ns, write.Key, write.Value); err != nil {
+				return err
+			}
 		}
-		// TODO: vault should support Fabric's rwset fully
-		db.logger.Debugf("byte representation differs, but rwsets match [%s]", txID)
+
+		for _, metaWrite := range nsrws.KvRwSet.MetadataWrites {
+			if destination.MetaWriteSet.In(ns, metaWrite.Key) {
+				return errors.Errorf("duplicate metadata write entry for key %s:%s", ns, metaWrite.Key)
+			}
+
+			metadata := map[string][]byte{}
+			for _, entry := range metaWrite.Entries {
+				metadata[entry.Name] = append([]byte(nil), entry.Value...)
+			}
+
+			if err := destination.MetaWriteSet.Add(ns, metaWrite.Key, metadata); err != nil {
+				return err
+			}
+		}
 	}
+
 	return nil
-}
-
-func (db *Vault[V]) Close() error {
-	return db.vaultStore.Close()
-}
-
-func (db *Vault[V]) RWSExists(_ context.Context, txID driver.TxID) bool {
-	db.interceptorsLock.RLock()
-	defer db.interceptorsLock.RUnlock()
-	_, in := db.interceptors[txID]
-	return in
-}
-
-func (db *Vault[V]) Statuses(ctx context.Context, txIDs ...driver.TxID) ([]driver.TxValidationStatus[V], error) {
-	it, err := db.vaultStore.GetTxStatuses(ctx, txIDs...)
-	if err != nil {
-		return nil, err
-	}
-	statuses := make([]driver.TxValidationStatus[V], 0, len(txIDs))
-	err = iterators.ForEach(it, func(status *driver.TxStatus) error {
-		statuses = append(statuses, driver.TxValidationStatus[V]{
-			TxID:           status.TxID,
-			ValidationCode: db.vcProvider.FromInt32(status.Code),
-			Message:        status.Message,
-		})
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return statuses, nil
-}
-
-func (db *Vault[V]) SetStatus(ctx context.Context, txID driver.TxID, code V) error {
-	return db.vaultStore.SetStatuses(ctx, db.vcProvider.ToInt32(code), "", txID)
 }

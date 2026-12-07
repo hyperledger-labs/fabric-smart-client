@@ -707,10 +707,10 @@ The view service uses structured logging:
 | Session Manager                    | `platform/view/services/view/sessions.go`    |
 | View Execution                     | `platform/view/services/view/view.go`        |
 | Service Provider                   | `platform/view/services/view/sp.go`          |
-| P2P Service                        | `platform/view/services/view/p2p/service.go` |
+| P2P Service                        | `internal/view/services/view/p2p/service.go` |
 | Error Definitions                  | `platform/view/services/view/errors.go`      |
 | Remote view service (gRPC)         | `platform/view/services/view/grpc/server/`   |
-| Remote view service (HTTP binding) | `platform/view/services/view/web/`           |
+| Remote view service (HTTP binding) | `internal/view/services/view/web/`           |
 
 ## Related documentation
 

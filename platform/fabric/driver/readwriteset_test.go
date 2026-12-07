@@ -186,7 +186,7 @@ func TestAddRejectsInvalidNamespace(t *testing.T) {
 // TestSetAddIsIdempotent pins the ordered-key bookkeeping when the same key is
 // recorded twice. The ordered slice must stay in step with the map: callers
 // iterate 0..NumReads-1 and index the slice (KeyExist in platform/fabric/vault.go,
-// anyKeyContains in platform/fabricx/core/transaction/rwset/loader.go), so a
+// anyKeyContains in internal/fabricx/core/transaction/rwset/loader.go), so a
 // duplicate entry would hide every key recorded after it.
 func TestSetAddIsIdempotent(t *testing.T) {
 	t.Parallel()

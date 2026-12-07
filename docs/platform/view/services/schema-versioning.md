@@ -89,12 +89,13 @@ func TestOrderStoreSteps(t *testing.T) {
 ```
 
 The FSC stores keep their golden files under
-`platform/view/services/storage/driver/sql/testdata/steps` and
-`platform/fabric/services/db/driver/sql/testdata/steps`, one per dialect and
+`internal/view/services/storage/driver/sql/testdata/steps` and
+`internal/fabric/services/db/driver/sql/testdata/steps`, one per dialect and
 store. On every pull request, `scripts/check-step-files.sh` checks that each
 step file of the latest release tag is a line prefix of the file at HEAD, so a
-step cannot be changed in the golden file and the code together. The hash does
-not cover a step's `Go` function.
+step cannot be changed in the golden file and the code together. A release
+that kept its golden files under `platform/` is compared with the files at the
+same path under `internal/`. The hash does not cover a step's `Go` function.
 
 A store whose databases may have received manual changes before it adopted
 versioning needs a step 1 that converges from each of them. Probe the catalog
@@ -139,7 +140,7 @@ transaction. If it returns an error, the step rolls back, `SQL` included:
 The rules for released steps cover the Go function too: a database that applied
 the step never runs a changed function body. A step that rewrites existing data
 needs a test that checks the rewritten values; the fixture tests under
-`platform/fabric/services/db/driver/sql/testdata` only check that the rows they
+`internal/fabric/services/db/driver/sql/testdata` only check that the rows they
 wrote still read back after every step.
 
 A store built through the FSC constructors is migrated automatically. A store an

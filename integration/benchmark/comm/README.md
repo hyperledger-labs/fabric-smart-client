@@ -1,6 +1,6 @@
 # Comm benchmarks
 
-Micro-benchmarks of the P2P communication layer (`platform/view/services/comm`).
+Micro-benchmarks of the P2P communication layer (`internal/view/services/comm`).
 Each benchmark runs once per transport, `websocket` and `libp2p`, between nodes
 on loopback, so the two transports can be compared under identical workloads.
 

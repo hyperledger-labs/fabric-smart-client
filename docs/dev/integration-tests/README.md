@@ -140,7 +140,7 @@ workflow runs them nightly, on demand, and on pull requests that change a suite,
 the release build, or code two releases share: the SQL stores of the view and
 Fabric platforms and their schema steps, the stream preamble, the protobuf
 messages of `platform/fabric/protos` and `platform/fabricx/protos`, the Chaguar
-transaction IDs of `platform/fabricx/core/transaction`, and the IOU views and
+transaction IDs of `internal/fabricx/core/transaction`, and the IOU views and
 SDK that `fabricx-mixedversion` runs at the previous release. The workflow runs
 each target in a job of its own, and a failure of either fails the run. A
 failed nightly run opens the issue `Mixed versions nightly run failed`, labeled

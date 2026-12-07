@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/generic/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
 
@@ -45,7 +45,7 @@ func (m *mockSubscriber) Unsubscribe(_ string, _ events.Listener) {
 	m.listener = nil
 }
 
-func (m *mockSubscriber) Publish(_ string, event *committer.ChaincodeEvent) {
+func (m *mockSubscriber) Publish(_ string, event *driver.ChaincodeEvent) {
 	m.m.RLock()
 	l := m.listener
 	m.m.RUnlock()
@@ -61,7 +61,7 @@ func TestEventListener(t *testing.T) {
 	listener := newEventListener(subscriber, "testChaincode")
 	ch := listener.ChaincodeEvents()
 
-	msg := &committer.ChaincodeEvent{Payload: []byte("some msg")}
+	msg := &driver.ChaincodeEvent{Payload: []byte("some msg")}
 	stopPublisher := make(chan bool)
 
 	var wg sync.WaitGroup
@@ -136,7 +136,7 @@ func TestEventServiceMultipleClose(t *testing.T) {
 	subscriber := &mockSubscriber{}
 	listener := newEventListener(subscriber, "testChaincode")
 	ch := listener.ChaincodeEvents()
-	msg1 := &committer.ChaincodeEvent{Payload: []byte("msg1")}
+	msg1 := &driver.ChaincodeEvent{Payload: []byte("msg1")}
 
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -167,8 +167,8 @@ func TestEventListenerDeadlock(t *testing.T) {
 	listener := &EventListener{
 		chaincodeName: "testChaincode",
 		subscriber:    subscriber,
-		eventCh:       make(chan *committer.ChaincodeEvent, customBufferLen),
-		middleCh:      make(chan *committer.ChaincodeEvent),
+		eventCh:       make(chan *driver.ChaincodeEvent, customBufferLen),
+		middleCh:      make(chan *driver.ChaincodeEvent),
 		closing:       make(chan struct{}),
 		closed:        make(chan struct{}),
 		recvTimeout:   longTimeout,
@@ -176,8 +176,8 @@ func TestEventListenerDeadlock(t *testing.T) {
 
 	ch := listener.ChaincodeEvents()
 
-	msg1 := &committer.ChaincodeEvent{Payload: []byte("msg1")}
-	msg2 := &committer.ChaincodeEvent{Payload: []byte("msg2")}
+	msg1 := &driver.ChaincodeEvent{Payload: []byte("msg1")}
+	msg2 := &driver.ChaincodeEvent{Payload: []byte("msg2")}
 
 	// we publish and then consume
 	subscriber.Publish("testChaincode", msg1)
@@ -240,7 +240,7 @@ func TestEventListenerDeadlock(t *testing.T) {
 	}, timeout, tick)
 }
 
-func isClosed(ch <-chan *committer.ChaincodeEvent) bool {
+func isClosed(ch <-chan *driver.ChaincodeEvent) bool {
 	select {
 	case <-ch:
 		return true

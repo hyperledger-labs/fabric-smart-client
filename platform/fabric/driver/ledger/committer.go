@@ -26,9 +26,9 @@ type FinalityListener[V comparable] interface {
 	// does not merely cost its own goroutine: it holds a worker, and enough stuck
 	// callbacks stop finality delivery altogether.
 	//
-	//   - fabricx (platform/fabricx/core/finality) invokes it from handlerWorkers
+	//   - fabricx (internal/fabricx/core/finality) invokes it from handlerWorkers
 	//     goroutines, on a context carrying a handlerTimeout deadline.
-	//   - the generic committer (internal/fabric/core/generic/committer) drains its
+	//   - the generic committer (internal/fabric/core/generic/base/committer) drains its
 	//     event queue with eventQueueWorkers goroutines and calls listeners
 	//     synchronously from them.
 	OnStatus(ctx context.Context, txID TxID, status V, statusMessage string)

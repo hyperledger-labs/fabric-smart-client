@@ -24,7 +24,6 @@ import (
 	fviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
@@ -157,7 +156,7 @@ func reason(err error) string {
 	}{
 		{session.ErrDraining, Draining},
 		{session.ErrBusy, Busy},
-		{comm.ErrSessionClosed, SessionClosed},
+		{session.ErrClosed, SessionClosed},
 		// A deadline shows as context.DeadlineExceeded, or as os.ErrDeadlineExceeded
 		// when it passes during the websocket handshake of a new connection.
 		{context.DeadlineExceeded, Deadline},

@@ -25,27 +25,27 @@ jobs:
         # Add new targets here as they land (see #1787).
         target:
           - name: FuzzUnpackSignedProposal
-            path: platform/fabric/core/generic/transaction
+            path: internal/fabric/core/generic/transaction
           - name: FuzzUnpackEnvelopeFromBytes
-            path: platform/fabric/core/generic/transaction
+            path: internal/fabric/core/generic/transaction
           - name: FuzzTransactionSetFromBytes
-            path: platform/fabric/core/generic/transaction
+            path: internal/fabric/core/generic/transaction
           - name: FuzzTransactionSetFromEnvelopeBytes
-            path: platform/fabric/core/generic/transaction
+            path: internal/fabric/core/generic/transaction
           - name: FuzzDeserializeVerifier
-            path: platform/fabric/core/generic/msp/x509
+            path: internal/fabric/core/generic/msp/x509
           - name: FuzzVarintReaderReadData
-            path: platform/view/services/comm/io
+            path: internal/view/services/comm/io
           - name: FuzzPKExtractorExtractPublicKey
-            path: platform/view/services/comm
+            path: internal/view/services/comm
           - name: FuzzMultiplexedMessage
-            path: platform/view/services/comm/host/websocket/ws
+            path: internal/view/services/comm/host/websocket/ws
           - name: FuzzNewProposalResponseFromBytes
-            path: platform/fabric/core/generic/transaction
+            path: internal/fabric/core/generic/transaction
           - name: FuzzFabricxNewProposalResponseFromBytes
-            path: platform/fabricx/core/transaction
+            path: internal/fabricx/core/transaction
           - name: FuzzFabricxUnpackEnvelopeFromBytes
-            path: platform/fabricx/core/transaction
+            path: internal/fabricx/core/transaction
           - name: FuzzJSONFromEnvelope
             path: platform/fabric/protos
     steps:

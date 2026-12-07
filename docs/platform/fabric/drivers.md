@@ -9,7 +9,7 @@ API implementation deals with the technicality of a given Fabric version.
 
 ## The `Generic` driver
 
-The [`Generic` driver](../../../platform/fabric/core/generic) can be used with
+The [`Generic` driver](../../../internal/fabric/core/generic) can be used with
 any Fabric version starting from v2. It can also be further extended by
 replacing some of the subcomponents. For example, one can introduce a different
 way to handle the chaincode just by providing a different implementation of the

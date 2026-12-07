@@ -8,7 +8,9 @@
 # Fails if a schema step released in the latest release tag reachable from HEAD (or
 # in the tag given as the first argument) was changed or removed: every step file of
 # that tag must be a line prefix of the file at HEAD. A step file that the tag does
-# not have is new and skipped. Needs the tags fetched. On a release branch the tag
+# not have is new and skipped. A step file the tag has under platform/ and HEAD has
+# under internal/, at the same path minus platform/, moved with its package and is
+# compared there. Needs the tags fetched. On a release branch the tag
 # is the branch's latest patch, since a newer minor's steps are not on the branch;
 # a patch adds no step.
 
@@ -28,13 +30,15 @@ while IFS= read -r f; do
   released=$(git show "$tag:$f")
   [ -z "$released" ] && continue
   lines=$(printf '%s\n' "$released" | wc -l)
-  current=$(head -n "$lines" "$f" 2>/dev/null || true)
+  path=$f
+  [ -e "$path" ] || path="internal/${f#platform/}" # moved to internal/ in v0.32.0
+  current=$(head -n "$lines" "$path" 2>/dev/null || true)
   if [ "$current" != "$released" ]; then
-    echo "$f: steps released in $tag were changed or removed; add a new step instead" >&2
+    echo "$path: steps released in $tag were changed or removed; add a new step instead" >&2
     diff <(echo "$released") <(echo "$current") >&2 || true
     rc=1
   fi
-done < <(git ls-tree -r --name-only "$tag" -- platform | grep '/testdata/steps/.*\.steps$' || true)
+done < <(git ls-tree -r --name-only "$tag" -- platform internal | grep '/testdata/steps/.*\.steps$' || true)
 
 echo "checked $checked step file(s) against $tag"
 exit $rc

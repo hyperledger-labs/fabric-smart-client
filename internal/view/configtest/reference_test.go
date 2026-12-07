@@ -22,8 +22,8 @@ import (
 func TestReferenceSectionsOwned(t *testing.T) {
 	t.Parallel()
 	owned := []string{
-		"fabric",  // platform/fabric/core/generic/config, platform/fabricx/core/committer/config
-		"fsc",     // platform/view/services/config, platform/view/sdk/dig/support/endpoint
+		"fabric",  // internal/fabric/core/generic/config, internal/fabricx/core/committer/config
+		"fsc",     // platform/view/services/config, internal/view/sdk/dig/support/endpoint
 		"logging", // platform/view/services/config
 	}
 	r := configtest.Load(t)

@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 )
 
 // CreateNonceOrPanic generates a nonce using the common/crypto package

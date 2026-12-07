@@ -8,7 +8,7 @@ SPDX-License-Identifier: Apache-2.0
 // network, so that a test can observe how FSC nodes react to a CONFIG block, whether it
 // arrives while they are up or while they are down and is delivered after they restart.
 //
-// The FSC-side path under test lives in platform/fabric/core/generic/committer: a CONFIG
+// The FSC-side path under test lives in internal/fabric/core/generic/committer: a CONFIG
 // block reaches Committer.HandleConfig, which commits it to the vault, hands the envelope
 // to MembershipService.Update, and then calls applyConfigUpdates to re-read the channel's
 // orderer configuration and reconfigure the ordering service.
@@ -31,8 +31,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/core/protoutil"
 )
 
 // BatchTimeoutKey is the key of the BatchTimeout value in the channel config's Orderer group.

@@ -16,7 +16,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/states"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 )
 
@@ -29,7 +28,7 @@ func TestClassifyRefusal(t *testing.T) {
 	}{
 		{"promoter busy", errors.Wrap(session.ErrBusy, "opening session"), ErrUnreachable},
 		{"promoter draining", errors.Wrap(session.ErrDraining, "opening session"), ErrUnreachable},
-		{"session closed", errors.Wrap(comm.ErrSessionClosed, "receiving"), ErrUnreachable},
+		{"session closed", errors.Wrap(session.ErrClosed, "receiving"), ErrUnreachable},
 		{"timeout", errors.Wrap(context.DeadlineExceeded, "waiting"), ErrUnreachable},
 		{"cancelled", errors.Wrap(context.Canceled, "waiting"), ErrUnreachable},
 		{"unknown event", errors.New("refused sale [tx1]: event [e1]: unknown event or seat"), ErrUnknownEvent},

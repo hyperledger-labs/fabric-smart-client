@@ -9,7 +9,7 @@ package fabric
 import (
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/compose"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 )
 
 // CreateCompositeKey builds a composite key from objectType and attributes, using the

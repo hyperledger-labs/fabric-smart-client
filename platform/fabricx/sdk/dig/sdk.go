@@ -11,12 +11,13 @@ import (
 
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/config"
+	qsimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/finality"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/core/ledger"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -64,12 +65,12 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 	}
 	err := errors.Join(
 		// Register the new fabricx platform driver
-		c.Provide(NewDriver, dig.Group("fabric-platform-drivers")),
-		c.Provide(NewChannelProvider, dig.As(new(ChannelProvider))),
+		c.Provide(newDriver, dig.Group("fabric-platform-drivers")),
+		c.Provide(newChannelProvider, dig.As(new(ChannelProvider))),
 		c.Provide(config.NewProvider, dig.As(
 			new(config.ServiceConfigProvider),
 			new(finality.ServiceConfigProvider),
-			new(queryservice.ServiceConfigProvider),
+			new(qsimpl.ServiceConfigProvider),
 		)),
 		c.Provide(config.NewClientProvider, dig.As(
 			new(ledger.GRPCClientProvider),
@@ -79,7 +80,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(ledger.NewProvider),
 		c.Provide(finality.NewListenerManagerProvider),
 		c.Provide(digutils.Identity[*finality.Provider](), dig.As(new(finalityapi.ListenerManagerProvider))),
-		c.Provide(queryservice.NewProvider, dig.As(new(queryservice.Provider))),
+		c.Provide(qsimpl.NewProvider, dig.As(new(queryservice.Provider))),
 		// On FabricX the committer QueryService serves authoritative reads, so state
 		// inputs are certified by trusting the vault's committed read rather than by
 		// chaincode endorsement. Register the trusted-read certifier as the state

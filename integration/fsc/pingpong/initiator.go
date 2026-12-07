@@ -98,7 +98,7 @@ func (f *FinishedView) Call(viewCtx view.Context) (any, error) {
 // runRound runs v in a context of its own, bounded by roundTimeout and cancelled as soon as the
 // round is over. Every round gets a fresh, short-lived context so that a stale round's
 // cancellation can never affect a later one that happens to reuse the same cached stream; see
-// the regression tests in platform/view/services/comm/host/websocket/ws/context_detachment_test.go.
+// the regression tests in internal/view/services/comm/host/websocket/ws/context_detachment_test.go.
 func runRound(viewCtx view.Context, v view.View) (any, error) {
 	ctx, cancel := context.WithTimeout(viewCtx.Context(), roundTimeout)
 	defer cancel()
