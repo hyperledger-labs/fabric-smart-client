@@ -19,7 +19,7 @@ import (
 
 func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*driver.FinalityEvent, error) {
 	logger.DebugfContext(ctx, "[%s] EndorserClient transaction received: %s", c.ChannelConfig.ID(), tx.TxID)
-	fabricValidationCode, event, err := MapFinalityEvent(ctx, block, tx.TxNum, tx.TxID)
+	fabricValidationCode, event, err := MapFinalityEvent(block, tx.TxNum, tx.TxID)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common
 		alreadyValid, err := c.CommitEndorserTransaction(ctx, event.TxID, tx.BlkNum, tx.TxNum, tx.Envelope, event)
 		if err == nil {
 			if !alreadyValid {
-				if err := c.GetChaincodeEvents(tx.Envelope, tx.BlkNum); err != nil {
+				if err := c.GetChaincodeEvents(ctx, tx.Envelope, tx.BlkNum); err != nil {
 					return nil, errors.Wrapf(err, "failed to publish chaincode events [%s]", event.TxID)
 				}
 			}
@@ -50,7 +50,7 @@ func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common
 	return event, nil
 }
 
-func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum driver.TxNum, txID string) (uint8, *driver.FinalityEvent, error) {
+func MapFinalityEvent(block *common.BlockMetadata, txNum driver.TxNum, txID string) (uint8, *driver.FinalityEvent, error) {
 	if len(block.Metadata) <= int(common.BlockMetadataIndex_TRANSACTIONS_FILTER) {
 		return 0, nil, errors.New("block metadata lacks transaction filter")
 	}
@@ -63,7 +63,6 @@ func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum dr
 	fabricValidationCode := validationFlags[txNum]
 	validationCode, validationMessage := driver.MapValidationCode(int32(fabricValidationCode))
 	event := &driver.FinalityEvent{
-		Ctx:               ctx,
 		TxID:              txID,
 		ValidationCode:    validationCode,
 		ValidationMessage: validationMessage,
@@ -72,14 +71,14 @@ func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum dr
 }
 
 // GetChaincodeEvents reads the chaincode events and notifies the listeners registered to the specific chaincode.
-func (c *Committer) GetChaincodeEvents(env *common.Envelope, blockNum dbdriver.BlockNum) error {
+func (c *Committer) GetChaincodeEvents(ctx context.Context, env *common.Envelope, blockNum dbdriver.BlockNum) error {
 	chaincodeEvent, err := readChaincodeEvent(env, blockNum)
 	if err != nil {
 		return errors.Wrap(err, "error reading chaincode event")
 	}
 	if chaincodeEvent != nil {
 		logger.Debugf("Chaincode Event Received: ", chaincodeEvent)
-		c.notifyChaincodeListeners(chaincodeEvent)
+		c.notifyChaincodeListeners(ctx, chaincodeEvent)
 	}
 	return nil
 }

@@ -58,7 +58,7 @@ endpoints:
 `notificationService` configures the client used to subscribe to transaction
 status updates from the committer's notification service. It is what backs, for
 example, the finality listeners a view application registers via
-`ch.Committer().AddFinalityListener(txID, listener)`, with `ch` from
+`ch.Committer().AddFinalityListener(ctx, txID, listener)`, with `ch` from
 `_, ch, err := fabric.GetChannel(sp, network, channel)`. It subscribes to the
 transaction on the notification stream and invokes the listener's `OnStatus`
 callback once the committer reports an outcome.

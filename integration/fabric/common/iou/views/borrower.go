@@ -73,8 +73,8 @@ func (i *CreateIOUView) Call(viewCtx view.Context) (any, error) {
 	assert.NoError(err)
 	committer := ch.Committer()
 	listener := views.NewFinalityListener(tx.ID())
-	assert.NoError(committer.AddFinalityListener(tx.ID(), listener), "failed to add committer listener")
-	defer func() { _ = committer.RemoveFinalityListener(tx.ID(), listener) }()
+	assert.NoError(committer.AddFinalityListener(viewCtx.Context(), tx.ID(), listener), "failed to add committer listener")
+	defer func() { _ = committer.RemoveFinalityListener(viewCtx.Context(), tx.ID(), listener) }()
 
 	// At this point the borrower can send the transaction to the ordering service and wait for finality.
 	_, err = viewCtx.RunView(state.NewOrderingAndFinalityWithTimeoutView(tx, 1*time.Minute))
@@ -141,8 +141,8 @@ func (u UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 	assert.NoError(err)
 	committer := ch.Committer()
 	listener := views.NewFinalityListener(tx.ID())
-	assert.NoError(committer.AddFinalityListener(tx.ID(), listener), "failed to add committer listener")
-	defer func() { _ = committer.RemoveFinalityListener(tx.ID(), listener) }()
+	assert.NoError(committer.AddFinalityListener(viewCtx.Context(), tx.ID(), listener), "failed to add committer listener")
+	defer func() { _ = committer.RemoveFinalityListener(viewCtx.Context(), tx.ID(), listener) }()
 
 	// At this point the borrower can send the transaction to the ordering service and wait for finality.
 	_, err = viewCtx.RunView(state.NewOrderingAndFinalityWithTimeoutView(tx, 1*time.Minute))
@@ -152,8 +152,8 @@ func (u UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 	// Registering a listener for a transaction that is already final must report its
 	// status: see the contract in platform/fabric/driver/ledger_committer.go and issue #1714.
 	postListener := views.NewFinalityListener(tx.ID())
-	assert.NoError(committer.AddFinalityListener(tx.ID(), postListener), "failed to add committer listener")
-	defer func() { _ = committer.RemoveFinalityListener(tx.ID(), postListener) }()
+	assert.NoError(committer.AddFinalityListener(viewCtx.Context(), tx.ID(), postListener), "failed to add committer listener")
+	defer func() { _ = committer.RemoveFinalityListener(viewCtx.Context(), tx.ID(), postListener) }()
 	assert.NoError(postListener.Expect(viewCtx.Context(), driver.Valid, time.Minute), "already-final listener did not report Valid")
 
 	return tx.ID(), nil

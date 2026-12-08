@@ -78,10 +78,10 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 		notifier, listener := setup(t)
 		event := newEvent()
 
-		notifier.Publish(nil)
+		notifier.Publish(t.Context(), nil)
 		require.Equal(t, 0, listener.OnReceiveCallCount())
 
-		notifier.Publish(event)
+		notifier.Publish(t.Context(), event)
 		require.Equal(t, 1, event.TopicCallCount())
 		require.Equal(t, 0, listener.OnReceiveCallCount())
 
@@ -89,7 +89,7 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 		require.NotEmpty(t, notifier.handlers)
 
 		for i := range 100000 {
-			notifier.Publish(event)
+			notifier.Publish(t.Context(), event)
 			require.Equal(t, i+2, event.TopicCallCount())
 			require.Equal(t, i+1, listener.OnReceiveCallCount())
 		}
@@ -104,7 +104,7 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 		require.NotEmpty(t, notifier.handlers)
 
 		for i := range 100000 {
-			notifier.Publish(event)
+			notifier.Publish(t.Context(), event)
 			require.Equal(t, i+1, event.TopicCallCount())
 			require.Equal(t, i+1, listener.OnReceiveCallCount())
 		}

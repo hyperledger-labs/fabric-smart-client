@@ -131,8 +131,8 @@ type Committer struct {
     mock.Mock
 }
 
-func (m *Committer) AddFinalityListener(txID string, listener fdriver.FinalityListener) error {
-    args := m.Called(txID, listener)
+func (m *Committer) AddFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
+    args := m.Called(ctx, txID, listener)
     return args.Error(0)
 }
 

@@ -103,10 +103,10 @@ type Committer interface {
 	// If the status is already valid or invalid, the listener is called immediately.
 	// When the listener is invoked, then it is also removed.
 	// The transaction id must not be empty.
-	AddFinalityListener(txID string, listener FinalityListener) error
+	AddFinalityListener(ctx context.Context, txID string, listener FinalityListener) error
 
 	// RemoveFinalityListener unregisters the passed listener.
-	RemoveFinalityListener(txID string, listener FinalityListener) error
+	RemoveFinalityListener(ctx context.Context, txID string, listener FinalityListener) error
 
 	// DiscardTx marks the transaction Invalid in the vault, with message as the
 	// reason. It returns an error if the status cannot be written. Until a block

@@ -25,7 +25,6 @@ import (
 	koanfbytes "github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -39,26 +38,17 @@ const (
 	EnvCorePrefix = "CORE_"
 )
 
-const (
-	OfficialPath          = "/etc/hyperledger-labs/fabric-smart-client-node"
-	MergeConfigEventTopic = "fsc.mergeConfig.event.topic"
-)
+const OfficialPath = "/etc/hyperledger-labs/fabric-smart-client-node"
 
 // ErrNotFound is wrapped by NewProvider when no configuration file exists in any searched path.
 var ErrNotFound = errors.New("could not find config file")
 
 var logger = logging.MustGetLogger()
 
-// OnMergeConfigEventHandler is notified after configuration is merged into a [Provider].
-type OnMergeConfigEventHandler interface {
-	OnMergeConfig()
-}
-
 // Provider reads FSC node configuration. Keys are matched case-insensitively, and
 // configured paths are resolved relative to the configuration file.
 type Provider struct {
-	Backend     *koanf.Koanf
-	eventSystem driver.EventSystem
+	Backend *koanf.Koanf
 
 	mergeConfigMutex sync.Mutex
 	fullPath         string
@@ -72,9 +62,7 @@ type Provider struct {
 // variables are applied, and fails if they are invalid. An empty key means its default; see
 // [logging.Config].
 func NewProvider(confPath string) (*Provider, error) {
-	p := &Provider{
-		eventSystem: simple.NewEventBus(),
-	}
+	p := &Provider{}
 	if err := p.loadFromPath(confPath); err != nil {
 		return nil, err
 	}
@@ -212,6 +200,8 @@ func (p *Provider) ConfigFileUsed() string {
 // returns an error, and leaves the configuration unchanged, if a key of the raw configuration
 // and a key already loaded flatten onto the same path, such as `fsc.id` and `fsc: {id: ...}`.
 // It does not apply the logging keys: the logging configuration stays as [NewProvider] set it.
+// It notifies no one: services built before the merge keep the values they read, and only
+// later reads see the merged configuration.
 func (p *Provider) MergeConfig(raw []byte) error {
 	// only one writer at the time
 	p.mergeConfigMutex.Lock()
@@ -233,9 +223,6 @@ func (p *Provider) MergeConfig(raw []byte) error {
 		return err
 	}
 
-	// notify the listener
-	p.eventSystem.Publish(&MergeConfigEvent{})
-
 	return nil
 }
 
@@ -254,11 +241,6 @@ func (p *Provider) ForceSkipCreateTable(skip bool) error {
 	return nil
 }
 
-// OnMergeConfig registers an event handler to be notified when the configuration is merged.
-func (p *Provider) OnMergeConfig(handler OnMergeConfigEventHandler) {
-	p.eventSystem.Subscribe(MergeConfigEventTopic, &eventListener{handler: handler})
-}
-
 // String returns a string representation of the configuration.
 func (p *Provider) String() string {
 	out, err := p.Backend.Marshal(koanfyaml.Parser())
@@ -272,9 +254,7 @@ func (p *Provider) String() string {
 // with the CORE_ environment variables applied. Unlike [NewProvider], it does not apply the
 // logging keys, so the logging configuration of the process stays unchanged.
 func (*Provider) ProvideFromRaw(raw []byte) (*Provider, error) {
-	newProvider := &Provider{
-		eventSystem: simple.NewEventBus(),
-	}
+	newProvider := &Provider{}
 	if err := newProvider.loadFromRaw(raw); err != nil {
 		return nil, err
 	}
@@ -448,28 +428,6 @@ func TranslatePath(base, p string) string {
 	}
 
 	return filepath.Join(base, p)
-}
-
-type eventListener struct {
-	handler OnMergeConfigEventHandler
-}
-
-// OnReceive is called when a merge configuration event is received.
-func (e *eventListener) OnReceive(_ driver.Event) {
-	e.handler.OnMergeConfig()
-}
-
-// MergeConfigEvent is published when configuration has been merged into a [Provider].
-type MergeConfigEvent struct{}
-
-// Topic returns the merge configuration event topic.
-func (*MergeConfigEvent) Topic() string {
-	return MergeConfigEventTopic
-}
-
-// Message returns the merge configuration event message.
-func (*MergeConfigEvent) Message() any {
-	return nil
 }
 
 // LowercaseParser wraps an existing parser to lowercase all keys. Keys that differ only in

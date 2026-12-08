@@ -82,7 +82,7 @@ func TestEventsView(t *testing.T) {
 			return sub.listener != nil
 		}, 2*time.Second, 10*time.Millisecond)
 
-		sub.listener.OnReceive(&mockEvent{topic: "my-chaincode", msg: ccEvent})
+		sub.listener.OnReceive(t.Context(), &mockEvent{topic: "my-chaincode", msg: ccEvent})
 
 		select {
 		case ev := <-eventCh:

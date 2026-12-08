@@ -309,7 +309,7 @@ func TestNotifyTxStatusPublishesTwoEvents(t *testing.T) {
 		EventsPublisher: publisher,
 	}
 
-	c.notifyTxStatus("tx9", fdriver.Valid, "ok")
+	c.notifyTxStatus(t.Context(), "tx9", fdriver.Valid, "ok")
 	require.Len(t, publisher.Events, 2)
 
 	first, ok := publisher.Events[0].(*fdriver.TransactionStatusChanged)
@@ -331,16 +331,16 @@ func TestAddDeleteListenerAndNotifyFinality(t *testing.T) {
 
 	c := &Committer{
 		logger:    logger,
-		listeners: map[string][]chan fdriver.FinalityEvent{},
+		listeners: map[string][]chan queuedEvent{},
 	}
-	ch := make(chan fdriver.FinalityEvent, 1)
+	ch := make(chan queuedEvent, 1)
 
 	c.addListener("tx10", ch)
-	c.notifyFinality(fdriver.FinalityEvent{Ctx: t.Context(), TxID: "tx10"})
+	c.notifyFinality(t.Context(), fdriver.FinalityEvent{TxID: "tx10"})
 
 	select {
-	case event := <-ch:
-		require.Equal(t, "tx10", event.TxID)
+	case q := <-ch:
+		require.Equal(t, "tx10", q.event.TxID)
 	default:
 		t.Fatalf("expected finality event")
 	}
@@ -399,7 +399,7 @@ func TestListenToReportsInvalidTransaction(t *testing.T) {
 			},
 			EnvelopeService: &fake.EnvelopeService{},
 			tracer:          noop.NewTracerProvider().Tracer("test"),
-			listeners:       map[string][]chan fdriver.FinalityEvent{},
+			listeners:       map[string][]chan queuedEvent{},
 			pollingTimeout:  time.Millisecond,
 		}
 	}
@@ -414,7 +414,7 @@ func TestListenToReportsInvalidTransaction(t *testing.T) {
 	t.Run("event", func(t *testing.T) {
 		t.Parallel()
 		c := newCommitter(fdriver.Unknown)
-		event := &fdriver.FinalityEvent{Ctx: t.Context(), TxID: "tx-event", ValidationCode: fdriver.Invalid, ValidationMessage: "MVCC_READ_CONFLICT"}
+		event := &fdriver.FinalityEvent{TxID: "tx-event", ValidationCode: fdriver.Invalid, ValidationMessage: "MVCC_READ_CONFLICT"}
 		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx-event", 1, nil, event))
 
 		errCh := make(chan error, 1)
@@ -424,7 +424,7 @@ func TestListenToReportsInvalidTransaction(t *testing.T) {
 			defer c.mutex.Unlock()
 			return len(c.listeners["tx-event"]) == 1
 		}, time.Second, time.Millisecond)
-		c.notifyFinality(*event)
+		c.notifyFinality(t.Context(), *event)
 
 		err := <-errCh
 		require.ErrorIs(t, err, fdriver.ErrTransactionInvalid)
@@ -440,7 +440,7 @@ func TestListenToReturnsContextErrorWhenCanceled(t *testing.T) {
 		Vault:           &fake.Vault{},
 		EnvelopeService: &fake.EnvelopeService{},
 		tracer:          noop.NewTracerProvider().Tracer("test"),
-		listeners:       map[string][]chan fdriver.FinalityEvent{},
+		listeners:       map[string][]chan queuedEvent{},
 		pollingTimeout:  5 * time.Millisecond,
 	}
 
@@ -518,10 +518,10 @@ func TestAddAndRemoveFinalityListener(t *testing.T) {
 	c := &Committer{FinalityManager: fm}
 
 	listener := &fake.FinalityListener{}
-	require.NoError(t, c.AddFinalityListener("tx20", listener))
+	require.NoError(t, c.AddFinalityListener(t.Context(), "tx20", listener))
 	require.Equal(t, driver.TxID("tx20"), lm.AddedTx)
 
-	require.NoError(t, c.RemoveFinalityListener("tx20", listener))
+	require.NoError(t, c.RemoveFinalityListener(t.Context(), "tx20", listener))
 	require.Equal(t, driver.TxID("tx20"), lm.RemovedTx)
 }
 
@@ -537,27 +537,26 @@ func TestRunEventNotifiersProcessesQueue(t *testing.T) {
 		EventsPublisher: publisher,
 		metrics:         NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
 		FinalityManager: NewFinalityManager(lm, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid),
-		listeners:       map[string][]chan fdriver.FinalityEvent{},
-		events:          make(chan fdriver.FinalityEvent, 1),
+		listeners:       map[string][]chan queuedEvent{},
+		events:          make(chan queuedEvent, 1),
 	}
 
-	done := make(chan fdriver.FinalityEvent, 1)
+	done := make(chan queuedEvent, 1)
 	c.addListener("tx21", done)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go c.runEventNotifiers(ctx)
 
-	c.events <- fdriver.FinalityEvent{
-		Ctx:               t.Context(),
+	c.events <- queuedEvent{ctx: ctx, event: fdriver.FinalityEvent{
 		TxID:              "tx21",
 		ValidationCode:    fdriver.Valid,
 		ValidationMessage: "ok",
-	}
+	}}
 
 	select {
-	case event := <-done:
-		require.Equal(t, "tx21", event.TxID)
+	case q := <-done:
+		require.Equal(t, "tx21", q.event.TxID)
 	case <-time.After(2 * time.Second):
 		t.Fatalf("event not received")
 	}
@@ -717,8 +716,8 @@ func TestStart(t *testing.T) {
 		logger:          logger,
 		FinalityManager: NewFinalityManager(&fake.ListenerManager{}, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid),
 		metrics:         NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
-		listeners:       map[string][]chan fdriver.FinalityEvent{},
-		events:          make(chan fdriver.FinalityEvent, 1),
+		listeners:       map[string][]chan queuedEvent{},
+		events:          make(chan queuedEvent, 1),
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -801,10 +800,10 @@ func TestCommitTxs(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-ct", CommitParallelismValue: 1},
 			metrics:       NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
-			events:        make(chan fdriver.FinalityEvent, 1),
+			events:        make(chan queuedEvent, 1),
 			Handlers: map[common.HeaderType]TransactionHandler{
-				common.HeaderType_ENDORSER_TRANSACTION: func(ctx context.Context, _ *common.BlockMetadata, tx CommitTx) (*fdriver.FinalityEvent, error) {
-					return &fdriver.FinalityEvent{Ctx: ctx, TxID: tx.TxID, ValidationCode: fdriver.Valid}, nil
+				common.HeaderType_ENDORSER_TRANSACTION: func(_ context.Context, _ *common.BlockMetadata, tx CommitTx) (*fdriver.FinalityEvent, error) {
+					return &fdriver.FinalityEvent{TxID: tx.TxID, ValidationCode: fdriver.Valid}, nil
 				},
 			},
 		}
@@ -826,7 +825,7 @@ func TestCommitTxs(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-ct2", CommitParallelismValue: 1},
 			metrics:       NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
-			events:        make(chan fdriver.FinalityEvent, 1),
+			events:        make(chan queuedEvent, 1),
 			Handlers:      map[common.HeaderType]TransactionHandler{},
 		}
 
@@ -847,7 +846,7 @@ func TestCommitTxs(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-ct3", CommitParallelismValue: 1},
 			metrics:       NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
-			events:        make(chan fdriver.FinalityEvent, 1),
+			events:        make(chan queuedEvent, 1),
 			Handlers: map[common.HeaderType]TransactionHandler{
 				common.HeaderType_ENDORSER_TRANSACTION: func(context.Context, *common.BlockMetadata, CommitTx) (*fdriver.FinalityEvent, error) {
 					return nil, stderrors.New("handler-failed")
@@ -876,7 +875,7 @@ func TestNotifyChaincodeListenersPublishes(t *testing.T) {
 	}
 
 	event := &fdriver.ChaincodeEvent{ChaincodeID: "cc1"}
-	c.notifyChaincodeListeners(event)
+	c.notifyChaincodeListeners(t.Context(), event)
 	require.Len(t, publisher.Events, 1)
 	require.Same(t, event, publisher.Events[0])
 }
@@ -1356,7 +1355,7 @@ func TestListenToAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger:         logger,
 			tracer:         noop.NewTracerProvider().Tracer("test"),
-			listeners:      map[string][]chan fdriver.FinalityEvent{},
+			listeners:      map[string][]chan queuedEvent{},
 			pollingTimeout: 10 * time.Millisecond,
 			Vault: &fake.Vault{
 				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
@@ -1375,7 +1374,7 @@ func TestListenToAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger:         logger,
 			tracer:         noop.NewTracerProvider().Tracer("test"),
-			listeners:      map[string][]chan fdriver.FinalityEvent{},
+			listeners:      map[string][]chan queuedEvent{},
 			pollingTimeout: 5 * time.Millisecond,
 			Vault: &fake.Vault{
 				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
@@ -1392,7 +1391,7 @@ func TestListenToAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger:         logger,
 			tracer:         noop.NewTracerProvider().Tracer("test"),
-			listeners:      map[string][]chan fdriver.FinalityEvent{},
+			listeners:      map[string][]chan queuedEvent{},
 			pollingTimeout: 5 * time.Millisecond,
 			Vault: &fake.Vault{
 				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
@@ -1453,7 +1452,7 @@ func TestIsFinalAdditionalBranches(t *testing.T) {
 				},
 			},
 			tracer:          noop.NewTracerProvider().Tracer("test"),
-			listeners:       map[string][]chan fdriver.FinalityEvent{},
+			listeners:       map[string][]chan queuedEvent{},
 			pollingTimeout:  10 * time.Millisecond,
 			EnvelopeService: &fake.EnvelopeService{},
 		}
@@ -1477,7 +1476,7 @@ func TestIsFinal_BusyTimesOutWithStatus(t *testing.T) {
 			},
 		},
 		tracer:          noop.NewTracerProvider().Tracer("test"),
-		listeners:       map[string][]chan fdriver.FinalityEvent{},
+		listeners:       map[string][]chan queuedEvent{},
 		pollingTimeout:  5 * time.Millisecond,
 		EnvelopeService: &fake.EnvelopeService{},
 	}
@@ -1512,7 +1511,7 @@ func TestIsFinal_BusyRetriesSleep(t *testing.T) {
 			},
 		},
 		tracer:          noop.NewTracerProvider().Tracer("test"),
-		listeners:       map[string][]chan fdriver.FinalityEvent{},
+		listeners:       map[string][]chan queuedEvent{},
 		pollingTimeout:  5 * time.Millisecond,
 		EnvelopeService: &fake.EnvelopeService{},
 	}

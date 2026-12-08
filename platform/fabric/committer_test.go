@@ -65,12 +65,12 @@ func (*mockCommitter) Start(_ context.Context) error {
 	return nil
 }
 
-func (m *mockCommitter) AddFinalityListener(_ dbdriver.TxID, _ driver.FinalityListener) error {
+func (m *mockCommitter) AddFinalityListener(_ context.Context, _ dbdriver.TxID, _ driver.FinalityListener) error {
 	m.AddFinalityListenerCount++
 	return nil
 }
 
-func (m *mockCommitter) RemoveFinalityListener(_ dbdriver.TxID, _ driver.FinalityListener) error {
+func (m *mockCommitter) RemoveFinalityListener(_ context.Context, _ dbdriver.TxID, _ driver.FinalityListener) error {
 	m.RemoveFinalityListenerCount++
 	return nil
 }
@@ -100,10 +100,10 @@ func TestCommitter(t *testing.T) {
 	require.Equal(t, driver.Valid, code)
 	require.Equal(t, "deps", msg)
 
-	require.NoError(t, committer.AddFinalityListener("txid1", nil))
+	require.NoError(t, committer.AddFinalityListener(t.Context(), "txid1", nil))
 	require.Equal(t, 1, mc.AddFinalityListenerCount)
 
-	require.NoError(t, committer.RemoveFinalityListener("txid1", nil))
+	require.NoError(t, committer.RemoveFinalityListener(t.Context(), "txid1", nil))
 	require.Equal(t, 1, mc.RemoveFinalityListenerCount)
 
 	require.NoError(t, committer.AddTransactionFilter(nil))

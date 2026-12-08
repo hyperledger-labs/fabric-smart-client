@@ -42,7 +42,7 @@ type Vault interface {
 type FinalityManager struct {
 	listenerManager   fdriver.ListenerManager
 	logger            Logger
-	eventQueue        chan fdriver.FinalityEvent
+	eventQueue        chan queuedEvent
 	vault             Vault
 	postStatuses      sets.Set[fdriver.ValidationCode]
 	tracer            trace.Tracer
@@ -53,7 +53,7 @@ func NewFinalityManager(listenerManager fdriver.ListenerManager, logger Logger, 
 	return &FinalityManager{
 		listenerManager:   listenerManager,
 		logger:            logger,
-		eventQueue:        make(chan fdriver.FinalityEvent, defaultEventQueueSize),
+		eventQueue:        make(chan queuedEvent, defaultEventQueueSize),
 		vault:             vault,
 		postStatuses:      sets.New(statuses...),
 		tracer:            tracerProvider.Tracer("finality_manager", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
@@ -69,8 +69,16 @@ func (c *FinalityManager) RemoveListener(txID fdriver.TxID, toRemove fdriver.Fin
 	c.listenerManager.RemoveListener(txID, toRemove)
 }
 
-func (c *FinalityManager) Post(event fdriver.FinalityEvent) {
-	c.eventQueue <- event
+// queuedEvent is a finality event waiting in the queue, with the context of the commit that
+// produced it.
+type queuedEvent struct {
+	ctx   context.Context
+	event fdriver.FinalityEvent
+}
+
+// Post queues event for its listeners, who are notified under ctx.
+func (c *FinalityManager) Post(ctx context.Context, event fdriver.FinalityEvent) {
+	c.eventQueue <- queuedEvent{ctx: ctx, event: event}
 }
 
 func (c *FinalityManager) Run(ctx context.Context) {
@@ -85,8 +93,8 @@ func (c *FinalityManager) runEventQueue(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case event := <-c.eventQueue:
-			c.listenerManager.InvokeListeners(event)
+		case q := <-c.eventQueue:
+			c.listenerManager.InvokeListeners(q.ctx, q.event) //nolint:contextcheck // q.ctx is the context of the commit that produced the event, carried across the queue
 		}
 	}
 }
@@ -120,8 +128,7 @@ func (c *FinalityManager) runStatusListener(ctx context.Context) {
 				// check txID status, if it is valid or invalid, post an event
 				if c.postStatuses.Contains(status.ValidationCode) {
 					// post the event
-					c.Post(fdriver.FinalityEvent{
-						Ctx:               newCtx,
+					c.Post(newCtx, fdriver.FinalityEvent{
 						TxID:              status.TxID,
 						ValidationCode:    status.ValidationCode,
 						ValidationMessage: status.Message,

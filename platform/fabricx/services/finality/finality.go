@@ -10,6 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 package finality
 
 import (
+	"context"
 	"reflect"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -21,8 +22,8 @@ import (
 // ListenerManager registers and removes the listeners that are notified when a
 // transaction is final.
 type ListenerManager interface {
-	AddFinalityListener(txID dbdriver.TxID, listener fabric.FinalityListener) error
-	RemoveFinalityListener(txID dbdriver.TxID, listener fabric.FinalityListener) error
+	AddFinalityListener(ctx context.Context, txID dbdriver.TxID, listener fabric.FinalityListener) error
+	RemoveFinalityListener(ctx context.Context, txID dbdriver.TxID, listener fabric.FinalityListener) error
 }
 
 // ListenerManagerProvider returns the ListenerManager of a network and channel. The

@@ -92,9 +92,8 @@ func NewResolvingListenerManager(inner finalityapi.ListenerManager, resolver TxS
 // rejects the registration. A resolver that cannot be reached is not an error: the
 // registration falls back to the wrapped manager.
 //
-// The status query runs before this call returns, and [finalityapi.ListenerManager] has no ctx to
-// bound it with, so a slow resolver delays every registration by its own timeout.
-func (m *ResolvingListenerManager) AddFinalityListener(txID fdriver.TxID, listener fabric.FinalityListener) error {
+// The status query runs before this call returns, under ctx, so a cancelled ctx ends it.
+func (m *ResolvingListenerManager) AddFinalityListener(ctx context.Context, txID fdriver.TxID, listener fabric.FinalityListener) error {
 	// Same message as the inner manager and the generic committer, so the same API call
 	// behaves the same way on every driver.
 	if len(txID) == 0 {
@@ -104,12 +103,14 @@ func (m *ResolvingListenerManager) AddFinalityListener(txID fdriver.TxID, listen
 		return errors.New("listener nil")
 	}
 
-	if code, message, ok := m.resolve(context.Background(), txID); ok {
+	if code, message, ok := m.resolve(ctx, txID); ok {
 		logger.Debugf("txID=%s is already final [%d]; settling without subscribing", txID, code)
 		// Off the caller's goroutine: a listener is entitled to block, and one that calls
 		// back into this manager would deadlock on mu. The generic driver is asynchronous
 		// here too -- its status poller invokes later, never inside registration.
-		go listener.OnStatus(context.Background(), txID, code, message)
+		// The listener runs after this call returns, so it keeps ctx's values but not its
+		// cancellation.
+		go listener.OnStatus(context.WithoutCancel(ctx), txID, code, message)
 		return nil
 	}
 
@@ -130,7 +131,7 @@ func (m *ResolvingListenerManager) AddFinalityListener(txID fdriver.TxID, listen
 	}
 
 	p := &proxyListener{mgr: m, key: key, real: listener}
-	if err := m.inner.AddFinalityListener(txID, p); err != nil {
+	if err := m.inner.AddFinalityListener(ctx, txID, p); err != nil {
 		return err
 	}
 	m.proxies[key] = p
@@ -140,7 +141,7 @@ func (m *ResolvingListenerManager) AddFinalityListener(txID fdriver.TxID, listen
 // RemoveFinalityListener implements [finalityapi.ListenerManager]. Removing a listener that never
 // subscribed -- because it was settled at registration -- or one that has already been
 // delivered to, succeeds without touching the wrapped manager.
-func (m *ResolvingListenerManager) RemoveFinalityListener(txID fdriver.TxID, listener fabric.FinalityListener) error {
+func (m *ResolvingListenerManager) RemoveFinalityListener(ctx context.Context, txID fdriver.TxID, listener fabric.FinalityListener) error {
 	key := proxyKey{txID: txID, listener: listener}
 
 	m.mu.Lock()
@@ -151,7 +152,7 @@ func (m *ResolvingListenerManager) RemoveFinalityListener(txID fdriver.TxID, lis
 	if !subscribed {
 		return nil
 	}
-	return m.inner.RemoveFinalityListener(txID, p)
+	return m.inner.RemoveFinalityListener(ctx, txID, p)
 }
 
 // resolve reports txID's status when the resolver says it is already final. ok is false

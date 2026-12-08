@@ -98,9 +98,9 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	// Check committer events
 	committer := ch.Committer()
 	listener := views.NewFinalityListener(tx.ID())
-	assert.NoError(committer.AddFinalityListener(tx.ID(), listener), "failed to add committer listener")
-	defer func() { _ = committer.RemoveFinalityListener(tx.ID(), listener) }()
-	assert.Error(committer.AddFinalityListener("", views.NewFinalityListener(tx.ID())), "must have failed")
+	assert.NoError(committer.AddFinalityListener(viewCtx.Context(), tx.ID(), listener), "failed to add committer listener")
+	defer func() { _ = committer.RemoveFinalityListener(viewCtx.Context(), tx.ID(), listener) }()
+	assert.Error(committer.AddFinalityListener(viewCtx.Context(), "", views.NewFinalityListener(tx.ID())), "must have failed")
 
 	// Finally, the approver waits that the transaction completes its lifecycle
 	_, err = viewCtx.RunView(state.NewFinalityWithTimeoutView(tx, 1*time.Minute))
@@ -110,8 +110,8 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	// Registering a listener for a transaction that is already final must report its
 	// status: see the contract in platform/fabric/driver/ledger_committer.go and issue #1714.
 	postListener := views.NewFinalityListener(tx.ID())
-	assert.NoError(committer.AddFinalityListener(tx.ID(), postListener), "failed to add committer listener")
-	defer func() { _ = committer.RemoveFinalityListener(tx.ID(), postListener) }()
+	assert.NoError(committer.AddFinalityListener(viewCtx.Context(), tx.ID(), postListener), "failed to add committer listener")
+	defer func() { _ = committer.RemoveFinalityListener(viewCtx.Context(), tx.ID(), postListener) }()
 	assert.NoError(postListener.Expect(viewCtx.Context(), driver.Valid, time.Minute), "already-final listener did not report Valid")
 
 	return nil, nil

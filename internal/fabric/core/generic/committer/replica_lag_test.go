@@ -51,7 +51,7 @@ func TestIsFinalSeesCommitByAnotherReplica(t *testing.T) {
 		},
 		Vault:           lagging,
 		EnvelopeService: &fake.EnvelopeService{},
-		listeners:       map[string][]chan fdriver.FinalityEvent{},
+		listeners:       map[string][]chan queuedEvent{},
 		pollingTimeout:  10 * time.Millisecond,
 		tracer:          noop.NewTracerProvider().Tracer("test"),
 	}

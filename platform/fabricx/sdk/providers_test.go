@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"context"
 	"testing"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -43,11 +44,11 @@ func (*fakeSigningIdentity) Sign([]byte) ([]byte, error) { return []byte("fake-s
 
 type fakeListenerManager struct{}
 
-func (*fakeListenerManager) AddFinalityListener(dbdriver.TxID, fdriver.FinalityListener) error {
+func (*fakeListenerManager) AddFinalityListener(context.Context, dbdriver.TxID, fdriver.FinalityListener) error {
 	return nil
 }
 
-func (*fakeListenerManager) RemoveFinalityListener(dbdriver.TxID, fdriver.FinalityListener) error {
+func (*fakeListenerManager) RemoveFinalityListener(context.Context, dbdriver.TxID, fdriver.FinalityListener) error {
 	return nil
 }
 
@@ -64,7 +65,7 @@ func (f *fakeListenerManagerProvider) NewManager(string, string) (finality.Liste
 
 type eventsPublisher struct{}
 
-func (eventsPublisher) Publish(driver.Event) {}
+func (eventsPublisher) Publish(context.Context, driver.Event) {}
 
 func fabricEnabledConfigWithNetwork(t *testing.T) *viewconfig.Provider {
 	t.Helper()

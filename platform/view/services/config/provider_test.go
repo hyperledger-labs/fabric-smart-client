@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -112,9 +111,6 @@ func testMerge(t *testing.T, p *Provider) {
 	t.Helper()
 	newKey := p.GetString("newKey")
 	assert.Empty(t, newKey)
-	wg := sync.WaitGroup{}
-	wg.Add(3)
-	p.OnMergeConfig(&mergeConfigHandler{wg: &wg})
 
 	merge1Raw, err := os.ReadFile("./testdata/merge1.yaml")
 	require.NoError(t, err)
@@ -149,8 +145,6 @@ func testMerge(t *testing.T, p *Provider) {
 	assert.Equal(t, "strawberry", s)
 
 	testBasics(t, p)
-
-	wg.Wait()
 }
 
 func testBasics(t *testing.T, p *Provider) {
@@ -176,14 +170,6 @@ func testBasics(t *testing.T, p *Provider) {
 	assert.Equal(t, "ds", db.Source)
 	assert.True(t, db.SkipPragmas)
 	assert.Equal(t, 0, db.MaxOpenConns)
-}
-
-type mergeConfigHandler struct {
-	wg *sync.WaitGroup
-}
-
-func (m *mergeConfigHandler) OnMergeConfig() {
-	m.wg.Done()
 }
 
 type mockProvider struct {
@@ -330,11 +316,6 @@ func TestProviderMore(t *testing.T) { //nolint:paralleltest // t.Setenv
 	p.fullPath = "/tmp/config/core.yaml"
 	assert.Equal(t, "/tmp/config/file.txt", p.TranslatePath("file.txt"))
 	assert.Empty(t, p.TranslatePath(""))
-
-	// Test MergeConfigEvent Message
-	event := &MergeConfigEvent{}
-	assert.Equal(t, MergeConfigEventTopic, event.Topic())
-	assert.Nil(t, event.Message())
 }
 
 func TestProviderError(t *testing.T) {

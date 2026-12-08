@@ -57,7 +57,7 @@ func newFakeInner() *fakeInner {
 	}
 }
 
-func (f *fakeInner) AddFinalityListener(_ fdriver.TxID, l fabric.FinalityListener) error {
+func (f *fakeInner) AddFinalityListener(_ context.Context, _ fdriver.TxID, l fabric.FinalityListener) error {
 	if f.addErr != nil {
 		return f.addErr
 	}
@@ -65,7 +65,7 @@ func (f *fakeInner) AddFinalityListener(_ fdriver.TxID, l fabric.FinalityListene
 	return nil
 }
 
-func (f *fakeInner) RemoveFinalityListener(_ fdriver.TxID, l fabric.FinalityListener) error {
+func (f *fakeInner) RemoveFinalityListener(_ context.Context, _ fdriver.TxID, l fabric.FinalityListener) error {
 	f.removed <- l
 	return nil
 }
@@ -100,7 +100,7 @@ func TestResolvingSettlesAlreadyFinalWithoutSubscribing(t *testing.T) {
 		m := NewResolvingListenerManager(inner, res)
 		l := newRecordingListener()
 
-		require.NoError(t, m.AddFinalityListener("tx1", l))
+		require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 
 		st := l.await(t)
 		assert.Equal(t, code, st.ValidationCode)
@@ -116,7 +116,7 @@ func TestResolvingSubscribesWhenNotFinal(t *testing.T) {
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
 
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	require.Len(t, inner.added, 1)
 	assert.Empty(t, l.got, "listener must not be settled before a status arrives")
 }
@@ -127,7 +127,7 @@ func TestResolvingForwardsPushedStatus(t *testing.T) {
 	inner := newFakeInner()
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 
 	proxy := <-inner.added
 	proxy.OnStatus(context.Background(), "tx1", fdriver.Valid, "COMMITTED")
@@ -143,7 +143,7 @@ func TestResolvingReResolvesOnUnknown(t *testing.T) {
 	res := &stubResolver{code: fdriver.Unknown}
 	m := NewResolvingListenerManager(inner, res)
 	l := newRecordingListener()
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	proxy := <-inner.added
 
 	// By the time the nlm gives up, the committer knows the answer.
@@ -169,7 +169,7 @@ func TestResolvingPassesUnknownThrough(t *testing.T) {
 			res := &stubResolver{code: fdriver.Unknown}
 			m := NewResolvingListenerManager(inner, res)
 			l := newRecordingListener()
-			require.NoError(t, m.AddFinalityListener("tx1", l))
+			require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 			proxy := <-inner.added
 
 			res.err = reResolveErr
@@ -190,7 +190,7 @@ func TestResolvingSubscribesWhenResolverErrorsAtRegistration(t *testing.T) {
 	m := NewResolvingListenerManager(inner, &stubResolver{err: errors.New("query service unreachable")})
 	l := newRecordingListener()
 
-	require.NoError(t, m.AddFinalityListener("tx1", l), "a resolver failure must not fail the registration")
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l), "a resolver failure must not fail the registration")
 	assert.Len(t, inner.added, 1, "must degrade to the notification path")
 }
 
@@ -200,7 +200,7 @@ func TestResolvingRejectsEmptyTxID(t *testing.T) {
 	inner := newFakeInner()
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 
-	require.Error(t, m.AddFinalityListener("", newRecordingListener()))
+	require.Error(t, m.AddFinalityListener(t.Context(), "", newRecordingListener()))
 	assert.Empty(t, inner.added)
 }
 
@@ -211,7 +211,7 @@ func TestResolvingPropagatesInnerAddError(t *testing.T) {
 	inner.addErr = errors.New("stream unavailable")
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 
-	require.Error(t, m.AddFinalityListener("tx1", newRecordingListener()))
+	require.Error(t, m.AddFinalityListener(t.Context(), "tx1", newRecordingListener()))
 }
 
 func TestResolvingRemoveAfterImmediateSettleIsNoOp(t *testing.T) {
@@ -220,10 +220,10 @@ func TestResolvingRemoveAfterImmediateSettleIsNoOp(t *testing.T) {
 	inner := newFakeInner()
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Valid})
 	l := newRecordingListener()
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	l.await(t)
 
-	require.NoError(t, m.RemoveFinalityListener("tx1", l))
+	require.NoError(t, m.RemoveFinalityListener(t.Context(), "tx1", l))
 	assert.Empty(t, inner.removed, "nothing was subscribed, so nothing to remove")
 }
 
@@ -233,10 +233,10 @@ func TestResolvingRemoveUnsubscribesTheProxy(t *testing.T) {
 	inner := newFakeInner()
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	proxy := <-inner.added
 
-	require.NoError(t, m.RemoveFinalityListener("tx1", l))
+	require.NoError(t, m.RemoveFinalityListener(t.Context(), "tx1", l))
 	require.Len(t, inner.removed, 1)
 	assert.Same(t, proxy, <-inner.removed, "the proxy must be unsubscribed, not the caller's listener")
 }
@@ -250,17 +250,17 @@ func TestResolvingRemoveIsScopedToOneTransaction(t *testing.T) {
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
 
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	proxy1 := <-inner.added
-	require.NoError(t, m.AddFinalityListener("tx2", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx2", l))
 	proxy2 := <-inner.added
 	require.NotSame(t, proxy1, proxy2, "each transaction needs its own proxy")
 
-	require.NoError(t, m.RemoveFinalityListener("tx1", l))
+	require.NoError(t, m.RemoveFinalityListener(t.Context(), "tx1", l))
 	require.Len(t, inner.removed, 1)
 	assert.Same(t, proxy1, <-inner.removed)
 
-	require.NoError(t, m.RemoveFinalityListener("tx2", l))
+	require.NoError(t, m.RemoveFinalityListener(t.Context(), "tx2", l))
 	require.Len(t, inner.removed, 1, "tx2 must still have been subscribed after tx1 was removed")
 	assert.Same(t, proxy2, <-inner.removed, "the proxy removed must be the one registered for tx2")
 }
@@ -274,7 +274,7 @@ func TestResolvingForgetsSubscriptionOnceDelivered(t *testing.T) {
 	inner := newFakeInner()
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	require.Len(t, m.proxies, 1)
 
 	proxy := <-inner.added
@@ -294,8 +294,8 @@ func TestResolvingDeduplicatesTheSameListener(t *testing.T) {
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
 
-	require.NoError(t, m.AddFinalityListener("tx1", l))
-	require.NoError(t, m.AddFinalityListener("tx1", l), "a duplicate registration reports success")
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l), "a duplicate registration reports success")
 	require.Len(t, inner.added, 1, "only one subscription may reach the wrapped manager")
 
 	proxy := <-inner.added
@@ -314,7 +314,7 @@ func TestResolvingReResolvesOnTheCallingGoroutine(t *testing.T) {
 	res := &stubResolver{code: fdriver.Unknown}
 	m := NewResolvingListenerManager(inner, res)
 	l := newRecordingListener()
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	proxy := <-inner.added
 
 	res.code = fdriver.Valid
@@ -336,18 +336,18 @@ func TestResolvingKeepsALiveProxyWhenAnOlderOneDelivers(t *testing.T) {
 	m := NewResolvingListenerManager(inner, &stubResolver{code: fdriver.Unknown})
 	l := newRecordingListener()
 
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	stale := <-inner.added
-	require.NoError(t, m.RemoveFinalityListener("tx1", l))
+	require.NoError(t, m.RemoveFinalityListener(t.Context(), "tx1", l))
 	<-inner.removed
 
-	require.NoError(t, m.AddFinalityListener("tx1", l))
+	require.NoError(t, m.AddFinalityListener(t.Context(), "tx1", l))
 	live := <-inner.added
 	require.NotSame(t, stale, live)
 
 	stale.OnStatus(context.Background(), "tx1", fdriver.Valid, "COMMITTED")
 
-	require.NoError(t, m.RemoveFinalityListener("tx1", l))
+	require.NoError(t, m.RemoveFinalityListener(t.Context(), "tx1", l))
 	require.Len(t, inner.removed, 1)
 	assert.Same(t, live, <-inner.removed, "the live subscription must still be reachable")
 }
