@@ -9,8 +9,10 @@ package ws
 import (
 	"context"
 	"crypto/tls"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 
 	"go.opentelemetry.io/otel/trace"
@@ -42,10 +44,7 @@ type SimpleProvider struct {
 func (p *SimpleProvider) Close() error {
 	p.mu.Lock()
 	p.closed = true
-	streams := make([]*stream, 0, len(p.streams))
-	for s := range p.streams {
-		streams = append(streams, s)
-	}
+	streams := slices.Collect(maps.Keys(p.streams))
 	clear(p.streams)
 	p.mu.Unlock()
 

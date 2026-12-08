@@ -70,11 +70,8 @@ func (o *Options) AddNetworkOrganization(network, org string) {
 }
 
 func (o *Options) DefaultNetwork() string {
-	res := o.Mapping["DefaultNetwork"]
-	if res == nil {
-		return ""
-	}
-	return res.(string)
+	v, _ := o.Mapping["DefaultNetwork"].(string)
+	return v
 }
 
 func (o *Options) SetDefaultNetwork(defaultNetwork string) {
@@ -82,11 +79,8 @@ func (o *Options) SetDefaultNetwork(defaultNetwork string) {
 }
 
 func (o *Options) Role() string {
-	res := o.Mapping["Role"]
-	if res == nil {
-		return ""
-	}
-	return res.(string)
+	v, _ := o.Mapping["Role"].(string)
+	return v
 }
 
 func (o *Options) SetRole(org string) {
@@ -94,11 +88,8 @@ func (o *Options) SetRole(org string) {
 }
 
 func (o *Options) AnonymousIdentity() bool {
-	res := o.Mapping["AnonymousIdentity"]
-	if res == nil {
-		return false
-	}
-	return res.(bool)
+	v, _ := o.Mapping["AnonymousIdentity"].(bool)
+	return v
 }
 
 func (o *Options) SetAnonymousIdentity(v bool) {
@@ -107,11 +98,8 @@ func (o *Options) SetAnonymousIdentity(v bool) {
 
 // DefaultIdentityByHSM return true if the default identity is an HSM identity
 func (o *Options) DefaultIdentityByHSM() bool {
-	res := o.Mapping["DefaultIdentityByHSM"]
-	if res == nil {
-		return false
-	}
-	return res.(bool)
+	v, _ := o.Mapping["DefaultIdentityByHSM"].(bool)
+	return v
 }
 
 // SetDefaultIdentityByHSM sets the default identity to be an HSM identity
@@ -120,19 +108,7 @@ func (o *Options) SetDefaultIdentityByHSM(v bool) {
 }
 
 func (o *Options) X509Identities() []string {
-	boxed := o.Mapping["X509Identities"]
-	if boxed == nil {
-		return nil
-	}
-	res, ok := boxed.([]string)
-	if ok {
-		return res
-	}
-	res = []string{}
-	for _, v := range boxed.([]any) {
-		res = append(res, v.(string))
-	}
-	return res
+	return node.StringList[string](o.Mapping["X509Identities"])
 }
 
 func (o *Options) SetX509Identities(ids []string) {
@@ -141,19 +117,7 @@ func (o *Options) SetX509Identities(ids []string) {
 
 // X509IdentitiesByHSM returns the list of HSM X509 identity identifiers
 func (o *Options) X509IdentitiesByHSM() []string {
-	boxed := o.Mapping["X509IdentitiesByHSM"]
-	if boxed == nil {
-		return nil
-	}
-	res, ok := boxed.([]string)
-	if ok {
-		return res
-	}
-	res = []string{}
-	for _, v := range boxed.([]any) {
-		res = append(res, v.(string))
-	}
-	return res
+	return node.StringList[string](o.Mapping["X509IdentitiesByHSM"])
 }
 
 // SetHSMX509Identities sets the list of HSM X509 identity identifiers
@@ -162,19 +126,7 @@ func (o *Options) SetHSMX509Identities(ids []string) {
 }
 
 func (o *Options) IdemixIdentities() []string {
-	boxed := o.Mapping["IdemixIdentities"]
-	if boxed == nil {
-		return nil
-	}
-	res, ok := boxed.([]string)
-	if ok {
-		return res
-	}
-	res = []string{}
-	for _, v := range boxed.([]any) {
-		res = append(res, v.(string))
-	}
-	return res
+	return node.StringList[string](o.Mapping["IdemixIdentities"])
 }
 
 func (o *Options) SetIdemixIdentities(ids []string) {
@@ -190,11 +142,8 @@ func (o *Options) SetDefaultIdentityLabel(label string) {
 // DefaultIdentityLabel returns the label of the default identity.
 // If empty, it will then be set to the FSC node's name.
 func (o *Options) DefaultIdentityLabel() string {
-	v, ok := o.Mapping["DefaultIdentityLabel"]
-	if !ok {
-		return ""
-	}
-	return v.(string)
+	v, _ := o.Mapping["DefaultIdentityLabel"].(string)
+	return v
 }
 
 func Get(o *node.Options) *Options {

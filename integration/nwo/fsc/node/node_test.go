@@ -52,3 +52,10 @@ func TestNode_RegisterProtocolResponderNeedsFullName(t *testing.T) {
 		NewNode("n").RegisterProtocolResponder(&initiator.Initiator{}, &halfNamedInitiator{})
 	})
 }
+
+func TestStringList(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, []string{"a", "b"}, StringList[string]([]any{"a", "b"}))
+	require.Equal(t, []string{"a", "b"}, StringList[string]([]string{"a", "b"}))
+	require.Nil(t, StringList[string](nil))
+}
