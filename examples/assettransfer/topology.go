@@ -19,7 +19,7 @@ import (
 	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 )
 
 // ChaincodeTopology returns a Fabric network whose two organizations run the
@@ -96,7 +96,7 @@ func FabricXTopology() []api.Topology {
 	fscTopology.P2PCommunicationType = fsc.WebSocket
 	fscTopology.SetLogging("grpc=error:fsc.platform.fabricx=debug:info", "")
 	addViewNodes(fscTopology, integration.NoReplication)
-	fscTopology.AddSDK(&fabricx.SDK{})
+	fscTopology.AddSDK(&sdk.SDK{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

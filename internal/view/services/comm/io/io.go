@@ -8,13 +8,6 @@ package io
 
 import (
 	"io"
-
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-)
-
-type (
-	ProtoWriterCloser = writerCloser[proto.Message]
-	ProtoReaderCloser = readerCloser[proto.Message]
 )
 
 // NewVarintProtoReader creates a reader that uses:

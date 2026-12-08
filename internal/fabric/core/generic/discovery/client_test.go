@@ -35,7 +35,7 @@ import (
 	x509msp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	comm "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 var (
@@ -897,8 +897,8 @@ type mockDiscoveryServer struct {
 func newMockDiscoveryService() *mockDiscoveryServer {
 	serverCert := loadFileOrPanic(filepath.Join("testdata", "server", "cert.pem"))
 	serverKey := loadFileOrPanic(filepath.Join("testdata", "server", "key.pem"))
-	srv, err := comm.NewGRPCServer("localhost:0", comm.ServerConfig{
-		SecOpts: comm.SecureOptions{
+	srv, err := viewgrpc.NewGRPCServer("localhost:0", viewgrpc.ServerConfig{
+		SecOpts: viewgrpc.SecureOptions{
 			UseTLS:      true,
 			Certificate: serverCert,
 			Key:         serverKey,

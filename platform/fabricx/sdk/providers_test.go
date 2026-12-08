@@ -21,11 +21,11 @@ import (
 	multiplexed "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	ledger "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
 	ledgermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger/mock"
-	pkgerrors "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
-	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
@@ -55,7 +55,7 @@ type fakeListenerManagerProvider struct {
 	err error
 }
 
-func (f *fakeListenerManagerProvider) NewManager(string, string) (finalityapi.ListenerManager, error) {
+func (f *fakeListenerManagerProvider) NewManager(string, string) (finality.ListenerManager, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -131,7 +131,7 @@ type channelProviderHarness struct {
 	configProvider          config.Provider
 	ledgerProvider          *ledger.Provider
 	queryServiceProvider    *ledgermock.QueryServiceProvider
-	listenerManagerProvider finalityapi.ListenerManagerProvider
+	listenerManagerProvider finality.ListenerManagerProvider
 	fnsMock                 *endorsermock.FabricNetworkService
 }
 
@@ -188,7 +188,7 @@ func (h *channelProviderHarness) buildChannelProvider() ChannelProvider {
 		TracerProvider          trace.TracerProvider
 		MetricsProvider         metrics.Provider
 		QueryServiceProvider    queryservice.Provider
-		ListenerManagerProvider finalityapi.ListenerManagerProvider
+		ListenerManagerProvider finality.ListenerManagerProvider
 		IdentityLoaders         []identity.NamedIdentityLoader `group:"identity-loaders"`
 		EndpointService         identity.EndpointService
 		IDProvider              identity.ViewIdentityProvider
@@ -221,7 +221,7 @@ func TestNewChannelProvider(t *testing.T) {
 		{
 			name: "vault creation error",
 			customize: func(h *channelProviderHarness) {
-				h.queryServiceProvider.GetReturns(nil, pkgerrors.New("qs-get-failed"))
+				h.queryServiceProvider.GetReturns(nil, errors.New("qs-get-failed"))
 			},
 			expectedErr: "failed creating vault for channel [default-channel]",
 		},
@@ -229,7 +229,7 @@ func TestNewChannelProvider(t *testing.T) {
 			name: "ledger creation error",
 			customize: func(h *channelProviderHarness) {
 				mockGRPCProvider := &ledgermock.GRPCClientProvider{}
-				mockGRPCProvider.NotificationServiceClientReturns(nil, pkgerrors.New("no committer reachable"))
+				mockGRPCProvider.NotificationServiceClientReturns(nil, errors.New("no committer reachable"))
 				h.ledgerProvider = ledger.NewProvider(mockGRPCProvider, h.queryServiceProvider)
 			},
 			expectedErr: "failed creating ledger for channel [default-channel]",
@@ -244,7 +244,7 @@ func TestNewChannelProvider(t *testing.T) {
 		{
 			name: "listener manager creation error",
 			customize: func(h *channelProviderHarness) {
-				h.listenerManagerProvider = &fakeListenerManagerProvider{err: pkgerrors.New("listener-manager-failed")}
+				h.listenerManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
 			},
 			expectedErr: "failed creating listener manager for channel [default-channel]",
 		},

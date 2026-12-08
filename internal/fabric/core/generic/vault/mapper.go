@@ -7,17 +7,18 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type VersionBuilder interface {
-	VersionedValues(rws *ReadWriteSet, ns driver.Namespace, writes NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultValue, error)
-	VersionedMetaValues(rws *ReadWriteSet, ns driver.Namespace, writes KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultMetadataValue, error)
+	VersionedValues(rws *driver.ReadWriteSet, ns driver.Namespace, writes driver.NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultValue, error)
+	VersionedMetaValues(rws *driver.ReadWriteSet, ns driver.Namespace, writes driver.KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultMetadataValue, error)
 }
 
 type rwSetMapper struct {
-	logger Logger
+	logger logging.Logger
 	vb     VersionBuilder
 }
 

@@ -9,7 +9,6 @@ package vault
 import (
 	"context"
 
-	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -35,7 +34,7 @@ type notCachedStore struct {
 // transaction statuses. Any other status is read from backed on every call, so a replica
 // sees a transaction another replica sharing backed has committed, including one it
 // discarded. A cacheSize of zero or less returns backed without a cache.
-func NewCachedVault(backed fdbdriver.VaultStore, cacheSize int) CachedVaultStore {
+func NewCachedVault(backed driver.VaultStore, cacheSize int) CachedVaultStore {
 	if cacheSize <= 0 {
 		logger.Debugf("txID store without cache selected")
 		return &notCachedStore{VaultStore: backed}

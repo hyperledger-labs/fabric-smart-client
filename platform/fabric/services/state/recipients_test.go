@@ -22,7 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -70,11 +70,11 @@ func (k *testKeyring) key(id view.Identity) *ecdsa.PrivateKey {
 	return key
 }
 
-func (k *testKeyring) GetSigner(id view.Identity) (cdriver.Signer, error) {
+func (k *testKeyring) GetSigner(id view.Identity) (driver.Signer, error) {
 	return &testECDSASigner{key: k.key(id)}, nil
 }
 
-func (k *testKeyring) GetVerifier(id view.Identity) (cdriver.Verifier, error) {
+func (k *testKeyring) GetVerifier(id view.Identity) (driver.Verifier, error) {
 	if len(id) == 0 {
 		return nil, errors.New("empty identity")
 	}
@@ -84,7 +84,7 @@ func (k *testKeyring) GetVerifier(id view.Identity) (cdriver.Verifier, error) {
 	return &testECDSAVerifier{pub: &k.key(id).PublicKey}, nil
 }
 
-func (*testKeyring) GetSigningIdentity(view.Identity) (cdriver.SigningIdentity, error) {
+func (*testKeyring) GetSigningIdentity(view.Identity) (driver.SigningIdentity, error) {
 	return nil, errors.New("not supported")
 }
 func (*testKeyring) IsMe(context.Context, view.Identity) bool         { return false }
@@ -103,7 +103,7 @@ func sign(t *testing.T, p ProofContext) []byte {
 // testKMS loads ownNodeID as the node identity.
 type testKMS struct{}
 
-func (testKMS) Load(cdriver.KMSConfigProvider) (view.Identity, cdriver.Signer, cdriver.Verifier, error) {
+func (testKMS) Load(driver.KMSConfigProvider) (view.Identity, driver.Signer, driver.Verifier, error) {
 	return ownNodeID, nil, nil, nil
 }
 
@@ -115,7 +115,7 @@ func (nopConfig) TranslatePath(string) string    { return "" }
 
 type nopSigService struct{}
 
-func (nopSigService) RegisterSigner(context.Context, view.Identity, cdriver.Signer, cdriver.Verifier) error {
+func (nopSigService) RegisterSigner(context.Context, view.Identity, driver.Signer, driver.Verifier) error {
 	return nil
 }
 
@@ -825,14 +825,14 @@ type keyringDeserializer struct {
 	calls int
 }
 
-func (d *keyringDeserializer) DeserializeVerifier(raw []byte) (cdriver.Verifier, error) {
+func (d *keyringDeserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
 	d.mu.Lock()
 	d.calls++
 	d.mu.Unlock()
 	return testKeys.GetVerifier(raw)
 }
 
-func (*keyringDeserializer) DeserializeSigner([]byte) (cdriver.Signer, error) {
+func (*keyringDeserializer) DeserializeSigner([]byte) (driver.Signer, error) {
 	return nil, errors.New("not supported")
 }
 

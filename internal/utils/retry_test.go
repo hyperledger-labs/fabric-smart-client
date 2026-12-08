@@ -115,31 +115,6 @@ func TestRetryRunner_ExponentialBackoff(t *testing.T) {
 	require.Equal(t, 3, calls)
 }
 
-func TestTypedRetryRunner_ReturnsValue(t *testing.T) {
-	t.Parallel()
-	runner := NewTypedRetryRunner[string](3, 0, false)
-	calls := 0
-	val, err := runner.Run(func() (string, error) {
-		calls++
-		if calls < 2 {
-			return "", errors.New("not yet")
-		}
-		return "success", nil
-	})
-	require.NoError(t, err)
-	require.Equal(t, "success", val)
-}
-
-func TestTypedRetryRunner_ExceedsMax(t *testing.T) {
-	t.Parallel()
-	runner := NewTypedRetryRunner[int](2, 0, false)
-	val, err := runner.Run(func() (int, error) {
-		return 0, errors.New("always fails")
-	})
-	require.Error(t, err)
-	require.Equal(t, 0, val)
-}
-
 func TestProbabilisticRetryRunner_Succeeds(t *testing.T) {
 	t.Parallel()
 	runner := NewProbabilisticRetryRunner(3, 1, false)

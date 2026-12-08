@@ -21,10 +21,9 @@ type dataWriter interface {
 	Close() error
 }
 
-// writerCloser writes protobuf messages of format F to the output
-// What differentiates the implementations is the type of the message and how they are serialized
-type writerCloser[F any] interface {
-	WriteMsg(F) error
+// ProtoWriterCloser writes protobuf messages.
+type ProtoWriterCloser interface {
+	WriteMsg(proto.Message) error
 	io.Closer
 }
 
@@ -61,7 +60,7 @@ func (w *varintWriter) Close() error {
 	return nil
 }
 
-func newProtoWriter(w dataWriter, maxSendMsgSize int) writerCloser[proto.Message] {
+func newProtoWriter(w dataWriter, maxSendMsgSize int) ProtoWriterCloser {
 	return &protoWriter{w: w, maxSendMsgSize: maxSendMsgSize}
 }
 

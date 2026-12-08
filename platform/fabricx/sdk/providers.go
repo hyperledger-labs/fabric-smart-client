@@ -25,7 +25,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/fns"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
-	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -77,7 +77,7 @@ func newChannelProvider(in struct {
 	TracerProvider          trace.TracerProvider
 	MetricsProvider         metrics.Provider
 	QueryServiceProvider    queryservice.Provider
-	ListenerManagerProvider finalityapi.ListenerManagerProvider
+	ListenerManagerProvider finality.ListenerManagerProvider
 	IdentityLoaders         []identity.NamedIdentityLoader `group:"identity-loaders"`
 	EndpointService         identity.EndpointService
 	IDProvider              identity.ViewIdentityProvider

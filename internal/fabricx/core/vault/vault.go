@@ -54,7 +54,7 @@ func NewVault(qs queryservice.QueryService, mds fdriver.MetadataService) *Vault 
 	}
 }
 
-// queryExecutor wraps the QueryService to implement the cdriver.QueryExecutor interface.
+// queryExecutor wraps the QueryService to implement the fdriver.QueryExecutor interface.
 // It delegates all state queries to the remote QueryService.
 type queryExecutor struct {
 	qs queryservice.QueryService // Remote query service
@@ -112,7 +112,7 @@ func (v *Vault) NewQueryExecutor(context.Context) (fdriver.QueryExecutor, error)
 	return &queryExecutor{qs: v.queryService}, nil
 }
 
-// rwSetWrapper wraps a ReadWriteSet to implement the cdriver.RWSet interface.
+// rwSetWrapper wraps a ReadWriteSet to implement the fdriver.RWSet interface.
 // It provides read/write operations with QueryService integration for state queries.
 //
 // Concurrency: every method is race-free — the mutex guards all shared state, so

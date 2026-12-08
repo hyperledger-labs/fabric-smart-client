@@ -5,7 +5,7 @@ a change adds, wires or replaces a service:
 
 - Wire it in the platform module's `sdk/sdk.go`: provide and decorate in
   `Install`, which never invokes; invoke and register in `Init`.
-- Treat a `digutils.Register` call in a platform SDK as API: views rely on it.
+- Treat a `viewsdk.Register` call in a platform SDK as API: views rely on it.
   After adding or removing one, run `go test ./internal/layout -update` and
   update the list in
   [Modules and the SDK](../dev/architecture.md#modules-and-the-sdk).

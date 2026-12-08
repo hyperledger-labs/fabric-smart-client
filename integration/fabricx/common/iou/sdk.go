@@ -14,7 +14,7 @@ SPDX-License-Identifier: Apache-2.0
 package iou
 
 import (
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	fabricxsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -23,7 +23,7 @@ type SDK struct {
 }
 
 func NewSDK(registry driver.Registry) *SDK {
-	return NewFrom(fabricx.NewSDK(registry))
+	return NewFrom(fabricxsdk.NewSDK(registry))
 }
 
 func NewFrom(sdk driver.SDK) *SDK {

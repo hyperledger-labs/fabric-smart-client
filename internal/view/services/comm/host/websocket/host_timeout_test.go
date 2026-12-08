@@ -30,7 +30,7 @@ func TestHostStartFailsOnInvalidAddress(t *testing.T) { //nolint:paralleltest
 
 	host, err := websocket.NewHost(
 		"test-node",
-		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst[commhost.PeerIPAddress]()),
+		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst()),
 		noopProvider(),
 		&mockConfig{listenAddress: "invalid:address"},
 		nil, // caPoolProvider
@@ -47,7 +47,7 @@ func TestHostStartAcceptsConnectionsAtOnce(t *testing.T) { //nolint:paralleltest
 
 	h, err := websocket.NewHost(
 		"test-node",
-		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst[commhost.PeerIPAddress]()),
+		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst()),
 		noopProvider(),
 		&mockConfig{listenAddress: "127.0.0.1:0"},
 		nil, // caPoolProvider
@@ -73,7 +73,7 @@ func TestHostStartFailsOnBoundAddress(t *testing.T) {
 
 	h, err := websocket.NewHost(
 		"test-node",
-		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst[commhost.PeerIPAddress]()),
+		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst()),
 		noopProvider(),
 		&mockConfig{listenAddress: l.Addr().String()},
 		nil, // caPoolProvider
@@ -89,7 +89,7 @@ func TestNewHostPropagatesClientTLSConfigError(t *testing.T) {
 	t.Parallel()
 	_, err := websocket.NewHost(
 		"test-node",
-		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst[commhost.PeerIPAddress]()),
+		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst()),
 		noopProvider(),
 		&mockConfig{clientErr: errors.New("boom")},
 		nil,
@@ -103,7 +103,7 @@ func TestNewHostPropagatesServerTLSConfigError(t *testing.T) {
 	t.Parallel()
 	_, err := websocket.NewHost(
 		"test-node",
-		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst[commhost.PeerIPAddress]()),
+		routing.NewServiceDiscovery(&routing.StaticIDRouter{}, routing.AlwaysFirst()),
 		noopProvider(),
 		&mockConfig{serverErr: errors.New("boom")},
 		nil,

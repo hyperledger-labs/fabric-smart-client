@@ -41,7 +41,7 @@ func NewWebSocketHostProvider(config driver.ConfigService, endpointService *endp
 		return nil, err
 	}
 	r := routing.NewEndpointServiceIDRouter(endpointService)
-	discovery := routing.NewServiceDiscovery(r, routing.Random[host.PeerIPAddress]())
+	discovery := routing.NewServiceDiscovery(r, routing.Random())
 	endpointService.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
 	restConfig, err := websocket.NewConfig(config)
 	if err != nil {

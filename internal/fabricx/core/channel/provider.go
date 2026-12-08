@@ -13,11 +13,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/channel/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
+	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
@@ -37,7 +37,7 @@ type provider struct {
 	newMembership           MembershipConstructor
 	useFilteredDelivery     bool
 	queryServiceProvider    queryservice.Provider
-	listenerManagerProvider finalityapi.ListenerManagerProvider
+	listenerManagerProvider finality.ListenerManagerProvider
 }
 
 func NewProvider(
@@ -54,7 +54,7 @@ func NewProvider(
 	newMembership MembershipConstructor,
 	useFilteredDelivery bool,
 	queryServiceProvider queryservice.Provider,
-	listenerManagerProvider finalityapi.ListenerManagerProvider,
+	listenerManagerProvider finality.ListenerManagerProvider,
 ) *provider {
 	return &provider{
 		configProvider:          configProvider,
@@ -112,7 +112,7 @@ func (p *provider) NewChannel(nw fdriver.FabricNetworkService, channelName strin
 	// on its own cannot answer for one it has already reported. The vault resolves status
 	// through the query service; see finality.ResolvingListenerManager and issue #1714.
 	finalityService := &finalityServiceAdapter{
-		manager: finality.NewResolvingListenerManager(listenerManager, vault),
+		manager: finalityimpl.NewResolvingListenerManager(listenerManager, vault),
 	}
 
 	c := &generic.Channel{

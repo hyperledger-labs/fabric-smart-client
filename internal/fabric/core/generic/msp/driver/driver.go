@@ -12,7 +12,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type MSP struct {
@@ -21,8 +21,6 @@ type MSP struct {
 	EnrollmentID string
 	GetIdentity  driver.GetIdentityFunc
 }
-
-type Deserializer = cdriver.SigDeserializer
 
 //go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/config.go -fake-name Config . Config
 type Config interface {
@@ -55,12 +53,12 @@ type ConfigProvider interface {
 }
 
 type DeserializerManager interface {
-	AddDeserializer(deserializer Deserializer)
+	AddDeserializer(deserializer vdriver.SigDeserializer)
 }
 
 //go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/manager.go -fake-name Manager . Manager
 type Manager interface {
-	AddDeserializer(deserializer Deserializer)
+	AddDeserializer(deserializer vdriver.SigDeserializer)
 	AddMSP(ctx context.Context, name, mspType, enrollmentID string, idGetter driver.GetIdentityFunc) error
 	Config() Config
 	DefaultMSP() string

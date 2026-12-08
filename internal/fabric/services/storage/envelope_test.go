@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package envelope
+package storage
 
 import (
 	"context"
@@ -15,14 +15,10 @@ import (
 
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 )
-
-// testKey is a minimal identifier implementation for testing.
-type testKey struct{ k string }
-
-func (t testKey) UniqueKey() string { return t.k }
 
 // mockEnvelopeStore is an in-memory implementation of driver2.EnvelopeStore for testing.
 type mockEnvelopeStore struct {
@@ -53,15 +49,15 @@ func (m *mockEnvelopeStore) PutEnvelope(_ context.Context, key string, etx []byt
 	return nil
 }
 
-func newTestStore() *envelopeStore[testKey] {
-	return &envelopeStore[testKey]{e: &mockEnvelopeStore{data: make(map[string][]byte)}}
+func newEnvelopeTestStore() *envelopeStore {
+	return &envelopeStore{e: &mockEnvelopeStore{data: make(map[string][]byte)}}
 }
 
 func TestEnvelopePutAndGet(t *testing.T) {
 	t.Parallel()
-	s := newTestStore()
+	s := newEnvelopeTestStore()
 	ctx := context.Background()
-	key := testKey{"tx1"}
+	key := fdriver.Key{TxID: "tx1"}
 	payload := []byte("envelope-bytes")
 	require.NoError(t, s.PutEnvelope(ctx, key, payload))
 	got, err := s.GetEnvelope(ctx, key)
@@ -71,17 +67,17 @@ func TestEnvelopePutAndGet(t *testing.T) {
 
 func TestEnvelopeExistsFalseBeforePut(t *testing.T) {
 	t.Parallel()
-	s := newTestStore()
-	exists, err := s.ExistsEnvelope(context.Background(), testKey{"missing"})
+	s := newEnvelopeTestStore()
+	exists, err := s.ExistsEnvelope(context.Background(), fdriver.Key{TxID: "missing"})
 	require.NoError(t, err)
 	require.False(t, exists)
 }
 
 func TestEnvelopeExistsTrueAfterPut(t *testing.T) {
 	t.Parallel()
-	s := newTestStore()
+	s := newEnvelopeTestStore()
 	ctx := context.Background()
-	key := testKey{"tx2"}
+	key := fdriver.Key{TxID: "tx2"}
 	require.NoError(t, s.PutEnvelope(ctx, key, []byte("data")))
 	exists, err := s.ExistsEnvelope(ctx, key)
 	require.NoError(t, err)
@@ -90,14 +86,14 @@ func TestEnvelopeExistsTrueAfterPut(t *testing.T) {
 
 func TestEnvelopeUniqueKeyRouting(t *testing.T) {
 	t.Parallel()
-	s := newTestStore()
+	s := newEnvelopeTestStore()
 	ctx := context.Background()
-	require.NoError(t, s.PutEnvelope(ctx, testKey{"a"}, []byte("aaa")))
-	require.NoError(t, s.PutEnvelope(ctx, testKey{"b"}, []byte("bbb")))
-	gotA, err := s.GetEnvelope(ctx, testKey{"a"})
+	require.NoError(t, s.PutEnvelope(ctx, fdriver.Key{TxID: "a"}, []byte("aaa")))
+	require.NoError(t, s.PutEnvelope(ctx, fdriver.Key{TxID: "b"}, []byte("bbb")))
+	gotA, err := s.GetEnvelope(ctx, fdriver.Key{TxID: "a"})
 	require.NoError(t, err)
 	require.Equal(t, []byte("aaa"), gotA)
-	gotB, err := s.GetEnvelope(ctx, testKey{"b"})
+	gotB, err := s.GetEnvelope(ctx, fdriver.Key{TxID: "b"})
 	require.NoError(t, err)
 	require.Equal(t, []byte("bbb"), gotB)
 }
@@ -105,20 +101,20 @@ func TestEnvelopeUniqueKeyRouting(t *testing.T) {
 func TestEnvelopePropagatesErrors(t *testing.T) {
 	t.Parallel()
 	dbErr := errors.New("db error")
-	s := &envelopeStore[testKey]{e: &mockEnvelopeStore{data: make(map[string][]byte), err: dbErr}}
+	s := &envelopeStore{e: &mockEnvelopeStore{data: make(map[string][]byte), err: dbErr}}
 	ctx := context.Background()
-	require.ErrorIs(t, s.PutEnvelope(ctx, testKey{"tx1"}, []byte("data")), dbErr)
-	_, err := s.GetEnvelope(ctx, testKey{"tx1"})
+	require.ErrorIs(t, s.PutEnvelope(ctx, fdriver.Key{TxID: "tx1"}, []byte("data")), dbErr)
+	_, err := s.GetEnvelope(ctx, fdriver.Key{TxID: "tx1"})
 	require.ErrorIs(t, err, dbErr)
-	_, err = s.ExistsEnvelope(ctx, testKey{"tx1"})
+	_, err = s.ExistsEnvelope(ctx, fdriver.Key{TxID: "tx1"})
 	require.ErrorIs(t, err, dbErr)
 }
 
-func TestNewStoreMemory(t *testing.T) {
+func TestNewEnvelopeStoreMemory(t *testing.T) {
 	t.Parallel()
 	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
-	store, err := NewStore[testKey](cp, d)
+	store, err := NewEnvelopeStore(cp, d)
 	require.NoError(t, err)
 	require.NotNil(t, store)
 }

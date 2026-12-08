@@ -38,7 +38,7 @@ func NewVault(vaultStore fvault.CachedVaultStore, metricsProvider metrics.Provid
 	)
 }
 
-func newFabricInterceptor(logger Logger, ctx context.Context, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txID string) TxInterceptor {
+func newFabricInterceptor(logger logging.Logger, ctx context.Context, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txID string) TxInterceptor {
 	return NewInterceptor(
 		logger,
 		ctx,

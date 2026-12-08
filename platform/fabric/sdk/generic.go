@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package generic
+package sdk
 
 import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -21,11 +21,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
+	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/endorsetx"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/envelope"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/metadata"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -33,32 +31,32 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
-	storagedriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-type ChannelHandlerProviderResult struct {
+type channelHandlerProviderResult struct {
 	dig.Out
-	RWSetPayloadHandlerProvider `group:"handler-providers"`
+	Provider rwsetPayloadHandlerProvider `group:"handler-providers"`
 }
 
-func NewEndorserTransactionHandlerProvider() ChannelHandlerProviderResult {
-	return ChannelHandlerProviderResult{
+func newEndorserTransactionHandlerProvider() channelHandlerProviderResult {
+	return channelHandlerProviderResult{Provider: rwsetPayloadHandlerProvider{
 		Type: common.HeaderType_ENDORSER_TRANSACTION,
 		New:  rwset.NewEndorserTransactionHandler,
-	}
+	}}
 }
 
-// RWSetPayloadHandlerProvider is an entry of the dig value group "handler-providers": the
+// rwsetPayloadHandlerProvider is an entry of the dig value group "handler-providers": the
 // generic channel provider adds New, for payloads of header type Type, to the RWSet loader of
 // every channel it opens.
-type RWSetPayloadHandlerProvider struct {
+type rwsetPayloadHandlerProvider struct {
 	Type common.HeaderType
 	New  func(network, channel string, v driver.RWSetInspector) driver.RWSetPayloadHandler
 }
 
-func NewDriver(in struct {
+func newGenericDriver(in struct {
 	dig.In
 	ConfigProvider  config.Provider
 	MetricsProvider metrics.Provider
@@ -66,8 +64,8 @@ func NewDriver(in struct {
 	EndpointService identity.EndpointService
 	IDProvider      identity.ViewIdentityProvider
 	KVS             *kvs.KVS
-	AuditInfoKVS    storagedriver.AuditInfoStore
-	SignerKVS       storagedriver.SignerInfoStore
+	AuditInfoKVS    dbdriver.AuditInfoStore
+	SignerKVS       dbdriver.SignerInfoStore
 	TracerProvider  tracing.Provider
 	ChannelProvider generic.ChannelProvider        `name:"generic-channel-provider"`
 	IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
@@ -91,7 +89,7 @@ func NewDriver(in struct {
 	return d
 }
 
-func NewChannelProvider(in struct {
+func newGenericChannelProvider(in struct {
 	dig.In
 	ConfigProvider   config.Provider
 	EnvelopeKVS      driver.EnvelopeStore
@@ -103,7 +101,7 @@ func NewChannelProvider(in struct {
 	MetricsProvider  metrics.Provider
 	ConnState        *connstate.Metrics
 	Rejections       *security.Rejections          `optional:"true"`
-	HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
+	HandlerProviders []rwsetPayloadHandlerProvider `group:"handler-providers"`
 },
 ) generic.ChannelProvider {
 	flmProvider := committer.NewFinalityListenerManagerProvider(in.TracerProvider)
@@ -227,22 +225,22 @@ func NewChannelProvider(in struct {
 		true)
 }
 
-func NewEndorseTxStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EndorseTxStore, error) {
-	return endorsetx.NewStore[driver.Key](config, drivers, "default")
+func newEndorseTxStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EndorseTxStore, error) {
+	return storage.NewEndorseTxStore(config, drivers, "default")
 }
 
-func NewMetadataStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.MetadataStore, error) {
-	return metadata.NewStore[driver.Key, driver.TransientMap](config, drivers, "default")
+func newMetadataStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.MetadataStore, error) {
+	return storage.NewMetadataStore(config, drivers, "default")
 }
 
-func NewEnvelopeStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EnvelopeStore, error) {
-	return envelope.NewStore[driver.Key](config, drivers, "default")
+func newEnvelopeStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EnvelopeStore, error) {
+	return storage.NewEnvelopeStore(config, drivers, "default")
 }
 
-func NewMultiplexedDriver(in struct {
+func newMultiplexedDriver(in struct {
 	dig.In
 	Config  vdriver.ConfigService
-	Drivers []dbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
+	Drivers []fdbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 },
 ) multiplexed.Driver {
 	return multiplexed.NewDriver(in.Config, in.Drivers...)

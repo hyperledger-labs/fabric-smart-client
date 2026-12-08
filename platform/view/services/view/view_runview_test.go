@@ -15,7 +15,7 @@ import (
 	"go.uber.org/goleak"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewpkg "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 )
 
@@ -43,7 +43,7 @@ func TestRunView_CancelStopsAsyncRun(t *testing.T) { //nolint:paralleltest // us
 		return nil, nil
 	}
 
-	viewpkg.RunView(ctx, fake, nil)
+	viewservice.RunView(ctx, fake, nil)
 
 	cancel()
 
@@ -78,7 +78,7 @@ func TestRunView_PreservesChildContextOptions(t *testing.T) { //nolint:parallelt
 		return nil, nil
 	}
 
-	viewpkg.RunView(ctx, fake, nil, view.AsResponder(session))
+	viewservice.RunView(ctx, fake, nil, view.AsResponder(session))
 
 	var options *view.RunViewOptions
 	select {
@@ -125,7 +125,7 @@ func TestRunView_CallerOptionWins(t *testing.T) { //nolint:paralleltest // uses 
 		return nil, nil
 	}
 
-	viewpkg.RunView(ctx, fake, nil, view.WithGoContext(callerCtx))
+	viewservice.RunView(ctx, fake, nil, view.WithGoContext(callerCtx))
 
 	select {
 	case options := <-compiled:

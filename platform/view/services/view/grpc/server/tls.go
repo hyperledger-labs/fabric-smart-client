@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	grpcutil "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
 
@@ -44,7 +44,7 @@ func BindToVerifiedClientCert(ctx context.Context, msg proto.Message) error {
 	if !ok || len(info.State.VerifiedChains) == 0 {
 		return nil
 	}
-	if !bytes.Equal(ExtractTLSCertHashFromCommand(msg), grpcutil.ExtractCertificateHashFromContext(ctx)) {
+	if !bytes.Equal(ExtractTLSCertHashFromCommand(msg), grpc.ExtractCertificateHashFromContext(ctx)) {
 		return errors.New("command does not name the client TLS certificate of the connection")
 	}
 	return nil

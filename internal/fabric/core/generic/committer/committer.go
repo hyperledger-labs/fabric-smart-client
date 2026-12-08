@@ -50,10 +50,6 @@ var (
 	ErrDiscardTX = errors.New("discard tx")
 )
 
-type (
-	FinalityEvent = driver.FinalityEvent
-)
-
 type FabricFinality interface {
 	IsFinal(ctx context.Context, txID string) error
 }
@@ -68,7 +64,7 @@ type CommitTx struct {
 	Envelope *common.Envelope
 }
 
-type TransactionHandler = func(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*FinalityEvent, error)
+type TransactionHandler = func(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*driver.FinalityEvent, error)
 
 // OrderingService receives the consensus type and orderer endpoints whenever
 // the committer applies or reloads a channel config that lists orderers.
@@ -109,7 +105,7 @@ type Committer struct {
 	// no lock.
 	configCaughtUp bool
 
-	events chan FinalityEvent
+	events chan driver.FinalityEvent
 
 	logger Logger
 
@@ -120,7 +116,7 @@ type Committer struct {
 	Handlers      map[common.HeaderType]TransactionHandler
 	QuietNotifier bool
 
-	listeners      map[string][]chan FinalityEvent
+	listeners      map[string][]chan driver.FinalityEvent
 	mutex          sync.Mutex
 	pollingTimeout time.Duration
 
@@ -170,10 +166,10 @@ func New(
 		metrics:            NewMetrics(tracerProvider, metricsProvider, configService.NetworkName(), channelConfig.ID()),
 		tracer:             tracerProvider.Tracer("committer", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
 		logger:             logger.Named(fmt.Sprintf("[%s:%s]", configService.NetworkName(), channelConfig.ID())),
-		listeners:          map[string][]chan FinalityEvent{},
+		listeners:          map[string][]chan driver.FinalityEvent{},
 		Handlers:           map[common.HeaderType]TransactionHandler{},
 		pollingTimeout:     channelConfig.CommitterPollingTimeout(),
-		events:             make(chan FinalityEvent, 2000),
+		events:             make(chan driver.FinalityEvent, 2000),
 	}
 	s.Handlers[common.HeaderType_CONFIG] = s.HandleConfig
 	s.Handlers[common.HeaderType_ENDORSER_TRANSACTION] = s.HandleEndorserTransaction
@@ -698,20 +694,20 @@ func (c *Committer) GetProcessNamespace() []string {
 	return slices.Clone(c.ProcessNamespaces)
 }
 
-func (c *Committer) addListener(txID string, ch chan FinalityEvent) {
+func (c *Committer) addListener(txID string, ch chan driver.FinalityEvent) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
 	ls, ok := c.listeners[txID]
 	if !ok {
-		ls = []chan FinalityEvent{}
+		ls = []chan driver.FinalityEvent{}
 		c.listeners[txID] = ls
 	}
 	ls = append(ls, ch)
 	c.listeners[txID] = ls
 }
 
-func (c *Committer) deleteListener(txID string, ch chan FinalityEvent) {
+func (c *Committer) deleteListener(txID string, ch chan driver.FinalityEvent) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
@@ -728,7 +724,7 @@ func (c *Committer) deleteListener(txID string, ch chan FinalityEvent) {
 	}
 }
 
-func (c *Committer) notifyFinality(event FinalityEvent) {
+func (c *Committer) notifyFinality(event driver.FinalityEvent) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
@@ -760,7 +756,7 @@ func (c *Committer) listenTo(ctx context.Context, txID string, timeout time.Dura
 
 	// notice that adding the listener can happen after the event we are looking for has already happened
 	// therefore we need to check more often before the timeout happens
-	ch := make(chan FinalityEvent, 100)
+	ch := make(chan driver.FinalityEvent, 100)
 	c.addListener(txID, ch)
 	defer c.deleteListener(txID, ch)
 

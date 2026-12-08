@@ -32,7 +32,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	storagedriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
@@ -884,21 +884,21 @@ func (s *idemixSignerSerializer) Serialize() ([]byte, error) {
 
 // KVS helpers shared with the Idemix provider test (same pattern as provider_test.go).
 
-func newSignerInfo(t *testing.T) storagedriver.SignerInfoStore {
+func newSignerInfo(t *testing.T) driver.SignerInfoStore {
 	t.Helper()
 	s, err := mem.NewDriver().NewSignerInfo("")
 	require.NoError(t, err)
 	return s
 }
 
-func newAuditInfo(t *testing.T) storagedriver.AuditInfoStore {
+func newAuditInfo(t *testing.T) driver.AuditInfoStore {
 	t.Helper()
 	s, err := mem.NewDriver().NewAuditInfo("")
 	require.NoError(t, err)
 	return s
 }
 
-func newKVS(t *testing.T) storagedriver.KeyValueStore {
+func newKVS(t *testing.T) driver.KeyValueStore {
 	t.Helper()
 	s, err := mem.NewDriver().NewKVS("")
 	require.NoError(t, err)

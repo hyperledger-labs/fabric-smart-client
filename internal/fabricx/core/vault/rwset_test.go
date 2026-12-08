@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
-	commonvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -555,12 +554,12 @@ func TestMarshal_RequiresNamespaceInfo(t *testing.T) {
 	t.Parallel()
 	m := vault.NewMarshaller()
 
-	writes := commonvault.EmptyRWSet()
+	writes := fdriver.EmptyRWSet()
 	require.NoError(t, writes.WriteSet.Add("ns1", "key1", []byte("val1")))
 	_, err := m.Marshal("tx1", &writes, nil)
 	require.ErrorContains(t, err, "nsInfo does not contain entry for ns = [ns1]")
 
-	reads := commonvault.EmptyRWSet()
+	reads := fdriver.EmptyRWSet()
 	reads.ReadSet.Add("ns1", "key1", vault.MarshalVersion(1))
 	_, err = m.Marshal("tx1", &reads, nil)
 	require.ErrorContains(t, err, "nsInfo does not contain entry for ns = [ns1]")

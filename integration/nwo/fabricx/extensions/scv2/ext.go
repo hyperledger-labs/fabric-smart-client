@@ -16,8 +16,8 @@ import (
 	"github.com/onsi/gomega"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
-	fabric_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
-	fabric_topo "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
+	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
+	fabrictopology "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -41,7 +41,7 @@ type CommitterConfig struct {
 // container of its own, and one container per committer, each with its own sidecar identity,
 // database and ports, all reading the same blocks from that orderer.
 type Extension struct {
-	channel *fabric_topo.Channel
+	channel *fabrictopology.Channel
 	network *network.Network
 	// committers holds every committer, the network's default first.
 	committers []*committer
@@ -59,7 +59,7 @@ type committer struct {
 // committers and ordererEnvVars overriding the mock orderer's env. The first committer is the
 // network's default: FSC nodes of an organization without a committer of its own use it, and
 // nwo reads the channel configuration from it.
-func NewExtension(topology *fabric_topo.Topology, network *network.Network, ordererEnvVars map[string]string, cfgs ...CommitterConfig) *Extension {
+func NewExtension(topology *fabrictopology.Topology, network *network.Network, ordererEnvVars map[string]string, cfgs ...CommitterConfig) *Extension {
 	if len(topology.Channels) != 1 {
 		panic(fmt.Sprintf("expected exactly one channel, got %d", len(topology.Channels)))
 	}
@@ -126,19 +126,19 @@ func (c *committer) addSCPeer() {
 	ports := c.cfg.SidecarPorts
 	if len(ports) == 0 {
 		ports = api.Ports{
-			fabric_network.ListenPort:    e.network.Context.ReservePort(), // sidecar and notification service
+			fabricnetwork.ListenPort:     e.network.Context.ReservePort(), // sidecar and notification service
 			network.QueryServicePortName: e.network.Context.ReservePort(), // query service
 		}
 	}
 
 	// we add "another peer" for the committer to use its credentials
 	logger.Infof("Add committer [%s] for org=%v", c.cfg.SidecarName, c.cfg.SidecarOrg)
-	p := &fabric_topo.Peer{
+	p := &fabrictopology.Peer{
 		Name:         c.cfg.SidecarName,
 		Organization: c.cfg.SidecarOrg,
-		Type:         fabric_topo.FabricPeer,
+		Type:         fabrictopology.FabricPeer,
 		Bootstrap:    false,
-		Channels:     []*fabric_topo.PeerChannel{{Name: e.channel.Name, Anchor: false}},
+		Channels:     []*fabrictopology.PeerChannel{{Name: e.channel.Name, Anchor: false}},
 		Usage:        "",
 		SkipInit:     true,
 		SkipRunning:  true,

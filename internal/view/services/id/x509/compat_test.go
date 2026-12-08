@@ -16,7 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	oldecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
+	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
@@ -66,7 +66,7 @@ func TestECDSACompatibility(t *testing.T) {
 			require.NoError(t, x509.NewVerifier(pk).Verify(msg, newSig))
 
 			// A signature from the old signer verifies with the new verifier.
-			oldSigner := &oldecdsa.Signer{PrivateKey: sk}
+			oldSigner := &idecdsa.Signer{PrivateKey: sk}
 			oldSig, err := oldSigner.Sign(msg)
 			require.NoError(t, err)
 			newVerifier, err := signature.NewVerifier(pk)

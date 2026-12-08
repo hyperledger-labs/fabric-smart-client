@@ -19,6 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 const (
@@ -145,7 +146,7 @@ func NewLocalMSPManager(
 	return s
 }
 
-func (s *service) AddDeserializer(deserializer driver.Deserializer) {
+func (s *service) AddDeserializer(deserializer vdriver.SigDeserializer) {
 	s.deserializerManager.AddDeserializer(deserializer)
 }
 

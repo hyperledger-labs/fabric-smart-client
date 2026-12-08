@@ -13,7 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
-	fabric_topology "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 )
 
@@ -96,7 +96,7 @@ func WithEnv(key, value string) CommitterOption {
 // orderer, and each FSC node uses the committers of its own organization. OrdererEnvVars
 // configures the mock orderer.
 type Topology struct {
-	*fabric_topology.Topology
+	*topology.Topology
 	CommitterImage   string
 	CommitterEnvVars map[string]string
 	Committers       []CommitterConfig
@@ -154,7 +154,7 @@ func (t *Topology) AllCommitters() []CommitterConfig {
 func (t *Topology) peerOrgs() []string {
 	var orgs []string
 	for _, o := range t.Organizations {
-		if slices.ContainsFunc(t.Peers, func(p *fabric_topology.Peer) bool { return p.Organization == o.Name }) {
+		if slices.ContainsFunc(t.Peers, func(p *topology.Peer) bool { return p.Organization == o.Name }) {
 			orgs = append(orgs, o.Name)
 		}
 	}
@@ -221,7 +221,7 @@ func NewTopologyWithName(name string) *Topology {
 	topo.TopologyType = PlatformName
 	topo.Driver = xprotos.Platform
 
-	topo.Orderers = []*fabric_topology.Orderer{
+	topo.Orderers = []*topology.Orderer{
 		{Name: "orderer1", Organization: "OrdererOrg", Id: 1},
 		{Name: "orderer2", Organization: "OrdererOrg", Id: 2},
 		{Name: "orderer3", Organization: "OrdererOrg", Id: 3},

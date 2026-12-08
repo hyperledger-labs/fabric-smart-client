@@ -11,7 +11,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 // defaultCommitRetries is the retry budget applied when a channel's
@@ -65,8 +64,6 @@ type MSP struct {
 	CacheSize int            `yaml:"cacheSize"`
 	Opts      map[string]any `yaml:"opts,omitempty"`
 }
-
-type ConnectionConfig = grpc.ConnectionConfig
 
 type Chaincode struct {
 	Name string `yaml:"Name,omitempty"`

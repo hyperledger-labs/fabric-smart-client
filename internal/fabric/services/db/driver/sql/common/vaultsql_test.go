@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
-	vcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 )
 
 // idKey binds keys unchanged, so the asserted args are the raw values.
@@ -47,7 +47,7 @@ func newVaultMock(t *testing.T) (*common.VaultStore, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mockDB, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	require.NoError(t, err)
-	store := common.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, isoMapper{}, 0, vcommon.DollarPlaceholder)
+	store := common.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, isoMapper{}, 0, sqlcommon.DollarPlaceholder)
 	return store, mockDB
 }
 
@@ -89,7 +89,7 @@ func TestVaultSQL_SetStatuses_WrapsError(t *testing.T) {
 	mockDB.ExpectExec("INSERT INTO status").WillReturnError(errors.New("connection reset by peer"))
 	wrapper := &mock.SQLErrorWrapper{}
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(dbdriver.ErrConnectionLost, err.Error()) }
-	store := common.NewVaultStore(db, db, vaultTables, wrapper, idKey, isoMapper{}, 0, vcommon.DollarPlaceholder)
+	store := common.NewVaultStore(db, db, vaultTables, wrapper, idKey, isoMapper{}, 0, sqlcommon.DollarPlaceholder)
 
 	err = store.SetStatuses(context.Background(), driver.TxStatusInvalid, "msg", "tx1")
 	require.ErrorIs(t, err, dbdriver.ErrConnectionLost)
@@ -222,13 +222,6 @@ func TestVaultSQL_GetStateMetadata(t *testing.T) {
 func TestVaultSQL_QueryStatus(t *testing.T) {
 	t.Parallel()
 
-	keysetFirst, err := pagination.KeysetWithField[string](0, 5, "tx_id", "TxID")
-	require.NoError(t, err)
-	keysetWithCursor, err := pagination.KeysetWithField[string](7, 5, "tx_id", "TxID")
-	require.NoError(t, err)
-	keysetWithCursor.FirstID = "tx3"
-	keysetWithOffset, err := pagination.KeysetWithField[int](3, 5, "pos", "Pos")
-	require.NoError(t, err)
 	offset10, err := pagination.Offset(10, 5)
 	require.NoError(t, err)
 	offset0, err := pagination.Offset(0, 5)
@@ -296,31 +289,6 @@ func TestVaultSQL_QueryStatus(t *testing.T) {
 			query: "SELECT tx_id, code, message FROM status LIMIT 5",
 			run: func(store *common.VaultStore) error {
 				_, err := store.GetAllTxStatuses(context.Background(), offset0)
-				return err
-			},
-		},
-		{
-			name:  "GetAllTxStatuses keyset first page",
-			query: "SELECT tx_id, code, message FROM status ORDER BY tx_id ASC LIMIT 5",
-			run: func(store *common.VaultStore) error {
-				_, err := store.GetAllTxStatuses(context.Background(), keysetFirst)
-				return err
-			},
-		},
-		{
-			name:  "GetAllTxStatuses keyset with cursor",
-			query: "SELECT tx_id, code, message FROM status WHERE tx_id > $1 ORDER BY tx_id ASC LIMIT 5",
-			args:  []sqldriver.Value{"tx3"},
-			run: func(store *common.VaultStore) error {
-				_, err := store.GetAllTxStatuses(context.Background(), keysetWithCursor)
-				return err
-			},
-		},
-		{
-			name:  "GetAllTxStatuses keyset with offset",
-			query: "SELECT tx_id, code, message FROM status ORDER BY pos ASC LIMIT 5 OFFSET 3",
-			run: func(store *common.VaultStore) error {
-				_, err := store.GetAllTxStatuses(context.Background(), keysetWithOffset)
 				return err
 			},
 		},

@@ -13,7 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/api"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	fabricxsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
@@ -28,7 +28,7 @@ type SDK struct {
 
 // NewSDK returns the ticket demo's SDK on top of a fresh fabricx SDK.
 func NewSDK(registry driver.Registry) *SDK {
-	return NewFrom(fabricx.NewSDK(registry))
+	return NewFrom(fabricxsdk.NewSDK(registry))
 }
 
 // NewFrom returns the ticket demo's SDK on top of sdk.

@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/metadata"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
@@ -86,7 +86,7 @@ func newRealMetadataStore(t *testing.T) driver.MetadataStore {
 	t.Helper()
 	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
-	s, err := metadata.NewStore[driver.Key, driver.TransientMap](cp, d, t.Name())
+	s, err := storage.NewMetadataStore(cp, d, t.Name())
 	require.NoError(t, err)
 	return s
 }

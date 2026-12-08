@@ -166,8 +166,8 @@ func TestDiscardEndorserTransactionRetriesATransientVaultFailure(t *testing.T) {
 	rws.Done()
 
 	c := &Committer{logger: logger, Vault: v, EnvelopeService: &fake.EnvelopeService{}}
-	event := func() *FinalityEvent {
-		return &FinalityEvent{TxID: "tx1", ValidationCode: fdriver.Invalid, ValidationMessage: "MVCC_READ_CONFLICT"}
+	event := func() *fdriver.FinalityEvent {
+		return &fdriver.FinalityEvent{TxID: "tx1", ValidationCode: fdriver.Invalid, ValidationMessage: "MVCC_READ_CONFLICT"}
 	}
 
 	err = c.DiscardEndorserTransaction(t.Context(), "tx1", 1, nil, event())
@@ -200,5 +200,5 @@ func TestDiscardEndorserTransactionLogsADeterministicFailure(t *testing.T) {
 			},
 		},
 	}
-	require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx1", 1, nil, &FinalityEvent{TxID: "tx1"}))
+	require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx1", 1, nil, &fdriver.FinalityEvent{TxID: "tx1"}))
 }

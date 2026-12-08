@@ -2,8 +2,6 @@
 # non-test files of a package that is not a test helper, as "package -> imported" paths,
 # FSC packages module-relative. This list may only shrink: go test ./internal/layout -update
 # drops the lines that no longer hold and never adds one.
-internal/fabric/core/generic/vault -> github.com/stretchr/testify/require
-internal/fabric/core/generic/vault -> testing
 internal/fabric/services/db/driver/sql/common -> github.com/stretchr/testify/assert
 internal/fabric/services/db/driver/sql/common -> github.com/stretchr/testify/require
 internal/fabric/services/db/driver/sql/common -> testing

@@ -11,12 +11,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // newTestInspector returns an Inspector over an empty read-write set.
 func newTestInspector() *Inspector {
-	return &Inspector{Rws: EmptyRWSet()}
+	return &Inspector{Rws: fdriver.EmptyRWSet()}
 }
 
 // TestInspectorReadOnlyPanics pins the read-only contract: every mutating entry

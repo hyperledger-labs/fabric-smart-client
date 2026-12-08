@@ -255,7 +255,7 @@ for the trust and identity model.
   `internal/fabric/core/generic/config`,
   `internal/fabricx/core/committer/config`) claims its sections, strictly
   decoding the ones read into a struct and listing the keys read one at a time;
-  `TestReferenceResolvers` (`internal/view/sdk/dig/support/endpoint`) checks
+  `TestReferenceResolvers` (`internal/view/services/endpoint`) checks
   `fsc.endpoint.resolvers`. A documented key that no test claims fails, and
   `TestReferenceSectionsOwned` (`internal/view/configtest`) fails on a top-level
   section with no owning test. Adding, renaming or removing a key means updating

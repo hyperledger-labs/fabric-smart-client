@@ -21,12 +21,12 @@ import (
 
 const ConfigTXPrefix = "configtx_"
 
-func (c *Committer) HandleConfig(ctx context.Context, _ *common.BlockMetadata, tx CommitTx) (*FinalityEvent, error) {
+func (c *Committer) HandleConfig(ctx context.Context, _ *common.BlockMetadata, tx CommitTx) (*driver.FinalityEvent, error) {
 	logger.Debugf("[%s] Config transaction received: %s", c.ChannelConfig.ID(), tx.TxID)
 	if err := c.CommitConfig(ctx, tx.BlkNum, tx.Raw, tx.Envelope); err != nil {
 		return nil, errors.Wrapf(err, "cannot commit config envelope for channel [%s]", c.ChannelConfig.ID())
 	}
-	return &FinalityEvent{Ctx: ctx}, nil
+	return &driver.FinalityEvent{Ctx: ctx}, nil
 }
 
 // ReloadConfigTransactions applies the configurations recorded in the vault, in

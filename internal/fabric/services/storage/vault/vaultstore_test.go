@@ -48,8 +48,6 @@ func paginationMatrix(t *testing.T) []matrixItem {
 
 	offset, err := pagination.Offset(0, 2)
 	require.NoError(t, err)
-	keyset, err := pagination.KeysetWithField[string](0, 2, "tx_id", "TxID")
-	require.NoError(t, err)
 
 	return []matrixItem{
 		{
@@ -89,42 +87,6 @@ func paginationMatrix(t *testing.T) []matrixItem {
 				{"txid200", "txid1025"},
 			},
 		},
-		{
-			pagination: keyset,
-			deserialize: func(data []byte) (dbdriver.Pagination, error) {
-				return pagination.KeysetFromRaw[string](data, "TxID")
-			},
-			sqlForward: []string{
-				"SELECT * FROM test ORDER BY tx_id ASC LIMIT 2",
-				"SELECT * FROM test WHERE tx_id > $1 ORDER BY tx_id ASC LIMIT 2",
-				"SELECT * FROM test WHERE tx_id > $1 ORDER BY tx_id ASC LIMIT 2",
-				"SELECT * FROM test WHERE tx_id > $1 ORDER BY tx_id ASC LIMIT 2",
-				"SELECT * FROM test WHERE tx_id > $1 ORDER BY tx_id ASC LIMIT 2",
-			},
-			argsForward: [][]sqlbuild.Param{
-				nil,
-				{"txid10"},
-				{"txid1025"},
-				{"txid2"},
-				{"txid21"},
-			},
-
-			sqlBackward: []string{
-				"SELECT * FROM test ORDER BY tx_id ASC LIMIT 2",
-				"SELECT * FROM test ORDER BY tx_id ASC LIMIT 2 OFFSET 2",
-				"SELECT * FROM test ORDER BY tx_id ASC LIMIT 2 OFFSET 4",
-				"SELECT * FROM test ORDER BY tx_id ASC LIMIT 2 OFFSET 6",
-				"SELECT * FROM test ORDER BY tx_id ASC LIMIT 2 OFFSET 8",
-			},
-			argsBackward: [][]sqlbuild.Param{nil, nil, nil, nil, nil},
-
-			pages: [][]string{
-				{"txid1", "txid10"},
-				{"txid100", "txid1025"},
-				{"txid12", "txid2"},
-				{"txid200", "txid21"},
-			},
-		},
 	}
 }
 
@@ -135,7 +97,6 @@ func renderPaginated(pag dbdriver.Pagination) (string, []sqlbuild.Param) {
 	p := pagination.Paging(pag)
 	return sqlbuild.New().
 		WriteString("SELECT * FROM test").
-		WriteWhere(p.Where).
 		WritePaging(p).
 		Build()
 }

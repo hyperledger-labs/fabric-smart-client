@@ -16,10 +16,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	tmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -502,7 +502,7 @@ func (d *testDiscover) WithImplicitCollections(...string) fdriver.ChaincodeDisco
 // newChaincodeCertifierNamespace builds a Namespace whose input at index 0 reads key at version
 // and is certified by an envelope whose single proposal response names the one endorser the
 // channel discovers, "peer". It returns that response and the certification's rwset.
-func newChaincodeCertifierNamespace(t *testing.T, ns, key string, version []byte) (*Namespace, *emock.ProposalResponse, *testRWSet) {
+func newChaincodeCertifierNamespace(t *testing.T, ns, key string, version []byte) (*Namespace, *endorsermock.ProposalResponse, *testRWSet) {
 	t.Helper()
 	tx, rws, _ := newTestStateTransaction(ns)
 	require.NoError(t, rws.AddReadAt(ns, key, version))
@@ -510,31 +510,31 @@ func newChaincodeCertifierNamespace(t *testing.T, ns, key string, version []byte
 	require.NoError(t, SetCertification(tx, key, []byte("envelope")))
 
 	certRWS := newTestRWSet()
-	response := &emock.ProposalResponse{}
+	response := &endorsermock.ProposalResponse{}
 	response.EndorserReturns(view.Identity("peer"))
-	certTx := &emock.Transaction{}
+	certTx := &endorsermock.Transaction{}
 	certTx.ChannelReturns("ch")
 	certTx.FunctionReturns(CertificationFnc)
 	certTx.ParametersReturns([][]byte{[]byte(key), []byte(tx.ID())})
 	certTx.ProposalResponsesReturns([]fdriver.ProposalResponse{response}, nil)
 	certTx.GetRWSetReturns(certRWS, nil)
 
-	chaincode := &tmock.Chaincode{}
+	chaincode := &mock.Chaincode{}
 	chaincode.NewDiscoverReturns(&testDiscover{peers: []fdriver.DiscoveredPeer{{Identity: view.Identity("peer")}}})
-	chaincodes := &tmock.ChaincodeManager{}
+	chaincodes := &mock.ChaincodeManager{}
 	chaincodes.ChaincodeReturns(chaincode)
-	ch := &emock.Channel{}
+	ch := &endorsermock.Channel{}
 	ch.NameReturns("ch")
 	ch.ChaincodeManagerReturns(chaincodes)
-	ch.ChannelMembershipReturns(&emock.ChannelMembership{})
-	tm := &emock.TransactionManager{}
+	ch.ChannelMembershipReturns(&endorsermock.ChannelMembership{})
+	tm := &endorsermock.TransactionManager{}
 	tm.NewTransactionFromEnvelopeBytesReturns(certTx, nil)
-	fns := &emock.FabricNetworkService{}
+	fns := &endorsermock.FabricNetworkService{}
 	fns.NameReturns("net")
 	fns.ChannelReturns(ch, nil)
 	fns.TransactionManagerReturns(tm)
-	fns.LocalMembershipReturns(&emock.LocalMembership{})
-	fnsp := &emock.FabricNetworkServiceProvider{}
+	fns.LocalMembershipReturns(&endorsermock.LocalMembership{})
+	fnsp := &endorsermock.FabricNetworkServiceProvider{}
 	fnsp.FabricNetworkServiceReturns(fns, nil)
 	tx.Provider = helpersProvider(nil, fabric.NewNetworkServiceProvider(fnsp, nil))
 

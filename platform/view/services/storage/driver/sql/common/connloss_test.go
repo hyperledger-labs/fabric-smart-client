@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	storagedriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
 )
@@ -67,7 +67,7 @@ func TestPut_MapsConnectionLoss(t *testing.T) {
 			}
 			mockDB.ExpectExec("INSERT INTO t").WillReturnError(io.ErrUnexpectedEOF)
 
-			require.ErrorIs(t, tc.put(t.Context(), db), storagedriver.ErrConnectionLost)
+			require.ErrorIs(t, tc.put(t.Context(), db), driver.ErrConnectionLost)
 			require.NoError(t, mockDB.ExpectationsWereMet())
 		})
 	}

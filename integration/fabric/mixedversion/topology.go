@@ -14,7 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	fscnode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
@@ -50,7 +50,7 @@ func newTopology(replicatedApprover bool) []api.Topology {
 	if replicatedApprover {
 		db.ReplicationFactors["approver"] = 2
 		db.SQLConfigs["approver"] = postgrestest.DefaultConfig(postgrestest.WithDBName("mixedversion-approver"))
-		db.NodeOptions = map[string][]fscnode.Option{"approver": {fsc.WithLoadBalancer()}}
+		db.NodeOptions = map[string][]node.Option{"approver": {fsc.WithLoadBalancer()}}
 	}
 
 	fscTopology := fsc.NewTopology()

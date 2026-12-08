@@ -14,16 +14,16 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/config"
-	qsimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
+	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice"
+	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // SDK is the Chaguar platform's SDK: the Chaguar Module on top of the SDK it is built from,
@@ -34,12 +34,12 @@ type SDK struct {
 
 // NewSDK builds a Chaguar SDK on top of a fresh Fabric SDK for the given driver.Registry.
 func NewSDK(registry vdriver.Registry) *SDK {
-	return NewFrom(fabric.NewSDK(registry))
+	return NewFrom(sdk.NewSDK(registry))
 }
 
 // NewFrom builds a Chaguar SDK on top of parent, which must include the Fabric module.
 func NewFrom(parent vdriver.SDK) *SDK {
-	return &SDK{SDK: digutils.Wrap(parent, &Module{})}
+	return &SDK{SDK: viewsdk.Wrap(parent, &Module{})}
 }
 
 // FabricEnabled reports whether the `fabric.enabled` configuration key is set.
@@ -70,18 +70,18 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(newChannelProvider, dig.As(new(ChannelProvider))),
 		c.Provide(config.NewProvider, dig.As(
 			new(config.ServiceConfigProvider),
-			new(finality.ServiceConfigProvider),
-			new(qsimpl.ServiceConfigProvider),
+			new(finalityimpl.ServiceConfigProvider),
+			new(queryserviceimpl.ServiceConfigProvider),
 		)),
 		c.Provide(config.NewClientProvider, dig.As(
 			new(ledger.GRPCClientProvider),
 			new(queryservice.GRPCClientProvider),
-			new(finality.GRPCClientProvider),
+			new(finalityimpl.GRPCClientProvider),
 		)),
 		c.Provide(ledger.NewProvider),
-		c.Provide(finality.NewListenerManagerProvider),
-		c.Provide(digutils.Identity[*finality.Provider](), dig.As(new(finalityapi.ListenerManagerProvider))),
-		c.Provide(qsimpl.NewProvider, dig.As(new(queryservice.Provider))),
+		c.Provide(finalityimpl.NewListenerManagerProvider),
+		c.Provide(viewsdk.Identity[*finalityimpl.Provider](), dig.As(new(finality.ListenerManagerProvider))),
+		c.Provide(queryserviceimpl.NewProvider, dig.As(new(queryservice.Provider))),
 		// On FabricX the committer QueryService serves authoritative reads, so state
 		// inputs are certified by trusting the vault's committed read rather than by
 		// chaincode endorsement. Register the trusted-read certifier as the state
@@ -98,10 +98,10 @@ func (m *Module) Init(c *dig.Container) error {
 	}
 	// Backward compatibility with SP
 	return errors.Join(
-		digutils.Register[finalityapi.ListenerManagerProvider](c),
-		digutils.Register[queryservice.Provider](c),
-		digutils.Register[*ledger.Provider](c),
-		digutils.Register[state.Certifier](c),
+		viewsdk.Register[finality.ListenerManagerProvider](c),
+		viewsdk.Register[queryservice.Provider](c),
+		viewsdk.Register[*ledger.Provider](c),
+		viewsdk.Register[state.Certifier](c),
 	)
 }
 
@@ -111,5 +111,5 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil
 	}
-	return c.Invoke(func(p *finality.Provider) { p.Initialize(ctx) })
+	return c.Invoke(func(p *finalityimpl.Provider) { p.Initialize(ctx) })
 }

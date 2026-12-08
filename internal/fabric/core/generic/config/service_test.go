@@ -15,13 +15,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	cfg "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	sdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 func TestNewService_missingConfig(t *testing.T) {
@@ -29,7 +29,7 @@ func TestNewService_missingConfig(t *testing.T) {
 	m := &mock.Configuration{}
 	m.IsSetReturns(false)
 	// when defaultConfig=false and fabric.<name> is not set, error expected
-	_, err := cfg.NewService(m, "mynet", false)
+	_, err := config.NewService(m, "mynet", false)
 	require.Error(t, err)
 }
 
@@ -45,7 +45,7 @@ func TestNewService_rejectsRemovedOrderingTLSKey(t *testing.T) {
 		return key == "fabric.mynet" || key == "fabric.mynet.ordering.tlsenabled"
 	}
 
-	_, err := cfg.NewService(m, "mynet", false)
+	_, err := config.NewService(m, "mynet", false)
 	require.ErrorContains(t, err, "fabric.mynet.ordering.tlsenabled")
 	require.ErrorContains(t, err, "has been removed")
 	require.ErrorContains(t, err, "fabric.mynet.tls.enabled")
@@ -80,18 +80,18 @@ func TestNewService_defaultsAndOrderers(t *testing.T) {
 			*p = []*grpc.ConnectionConfig{{Address: "p:7051", Usage: "query"}}
 			return nil
 		case "fabric.mynet.channels", "fabric.mynetchannels":
-			p, ok := rawVal.(*[]*cfg.Channel)
+			p, ok := rawVal.(*[]*config.Channel)
 			if !ok {
 				return nil
 			}
-			*p = []*cfg.Channel{{Name: "ch1", Default: true}}
+			*p = []*config.Channel{{Name: "ch1", Default: true}}
 			return nil
 		}
 		return nil
 	}
 	m.TranslatePathReturns("TRANSLATED:o.pem")
 
-	svc, err := cfg.NewService(m, "mynet", false)
+	svc, err := config.NewService(m, "mynet", false)
 	require.NoError(t, err)
 	require.Equal(t, "mynet", svc.NetworkName())
 	require.Equal(t, driver.GenericDriver, svc.DriverName())
@@ -108,7 +108,7 @@ func TestClientKeepAliveConfig_UnmarshalError(t *testing.T) {
 	m.GetDurationReturns(time.Minute) // keepalive.time is positive
 	m.UnmarshalKeyReturnsOnCall(0, errors.New("boom"))
 
-	svc := &cfg.Service{Configuration: m}
+	svc := &config.Service{Configuration: m}
 	// should return nil on unmarshal error
 	k := svc.ClientKeepAliveConfig()
 	require.Nil(t, k)
@@ -123,16 +123,16 @@ func TestVaultAndMSPSettings(t *testing.T) {
 	m.GetStringReturnsOnCall(1, "defaultMSP") // defaultMSP
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
 		if key == "fabric.msps" {
-			p, ok := rawVal.(*[]cfg.MSP)
+			p, ok := rawVal.(*[]config.MSP)
 			if !ok {
 				return nil
 			}
-			*p = []cfg.MSP{{ID: "msp1"}}
+			*p = []config.MSP{{ID: "msp1"}}
 			return nil
 		}
 		return nil
 	}
-	svc := &cfg.Service{Configuration: m}
+	svc := &config.Service{Configuration: m}
 	require.Equal(t, 50, svc.VaultTXStoreCacheSize())
 	require.Equal(t, "defaultMSP", svc.DefaultMSP())
 	msps, err := svc.MSPs()
@@ -142,7 +142,7 @@ func TestVaultAndMSPSettings(t *testing.T) {
 
 func TestChannelHelpers(t *testing.T) {
 	t.Parallel()
-	ch := &cfg.Channel{}
+	ch := &config.Channel{}
 	// default values
 	require.Equal(t, 5*time.Minute, ch.DiscoveryDefaultTTLS())
 	require.Equal(t, 1, ch.CommitParallelism())
@@ -160,12 +160,12 @@ func TestChannelHelpers(t *testing.T) {
 	require.Equal(t, time.Minute, ch.FinalityForPartiesWaitTimeout())
 
 	// test PollingTimeout clamping
-	require.Equal(t, time.Millisecond, (&cfg.Channel{Committer: cfg.Committer{PollingTimeout: -5 * time.Millisecond}}).CommitterPollingTimeout())
-	require.Equal(t, time.Millisecond, (&cfg.Channel{Committer: cfg.Committer{PollingTimeout: 500 * time.Microsecond}}).CommitterPollingTimeout())
+	require.Equal(t, time.Millisecond, (&config.Channel{Committer: config.Committer{PollingTimeout: -5 * time.Millisecond}}).CommitterPollingTimeout())
+	require.Equal(t, time.Millisecond, (&config.Channel{Committer: config.Committer{PollingTimeout: 500 * time.Microsecond}}).CommitterPollingTimeout())
 
 	// ChaincodeConfigs should convert to driver.ChaincodeConfig
-	cc := &cfg.Chaincode{Name: "cc1"}
-	c := &cfg.Channel{Chaincodes: []*cfg.Chaincode{cc}}
+	cc := &config.Chaincode{Name: "cc1"}
+	c := &config.Channel{Chaincodes: []*config.Chaincode{cc}}
 	arr := c.ChaincodeConfigs()
 	require.Len(t, arr, 1)
 	require.Equal(t, "cc1", arr[0].ID())
@@ -180,27 +180,27 @@ func TestCommitRetries(t *testing.T) {
 
 	t.Run("absent takes the default", func(t *testing.T) {
 		t.Parallel()
-		require.Equal(t, 5, (&cfg.Channel{}).CommitRetries())
+		require.Equal(t, 5, (&config.Channel{}).CommitRetries())
 	})
 
 	t.Run("explicit zero disables retrying", func(t *testing.T) {
 		t.Parallel()
 		zero := 0
-		ch := &cfg.Channel{Committer: cfg.Committer{Retries: &zero}}
+		ch := &config.Channel{Committer: config.Committer{Retries: &zero}}
 		require.Equal(t, 0, ch.CommitRetries())
 	})
 
 	t.Run("explicit value is returned", func(t *testing.T) {
 		t.Parallel()
 		n := 12
-		ch := &cfg.Channel{Committer: cfg.Committer{Retries: &n}}
+		ch := &config.Channel{Committer: config.Committer{Retries: &n}}
 		require.Equal(t, 12, ch.CommitRetries())
 	})
 
 	t.Run("negative is clamped to zero, not treated as unbounded", func(t *testing.T) {
 		t.Parallel()
 		neg := -3
-		ch := &cfg.Channel{Committer: cfg.Committer{Retries: &neg}}
+		ch := &config.Channel{Committer: config.Committer{Retries: &neg}}
 		require.Equal(t, 0, ch.CommitRetries())
 	})
 }
@@ -214,7 +214,7 @@ func TestCommitterFinalityUnknownTXTimeout(t *testing.T) {
 
 	t.Run("returns the configured value, not the discovery timeout", func(t *testing.T) {
 		t.Parallel()
-		ch := &cfg.Channel{}
+		ch := &config.Channel{}
 		ch.Committer.Finality.UnknownTxTimeout = 1 * time.Second
 		ch.Discovery.Timeout = 5 * time.Minute
 
@@ -223,7 +223,7 @@ func TestCommitterFinalityUnknownTXTimeout(t *testing.T) {
 
 	t.Run("does not fall back to an unset discovery timeout", func(t *testing.T) {
 		t.Parallel()
-		ch := &cfg.Channel{}
+		ch := &config.Channel{}
 		ch.Committer.Finality.UnknownTxTimeout = 1 * time.Second
 		// Discovery.Timeout deliberately left unset.
 
@@ -232,14 +232,14 @@ func TestCommitterFinalityUnknownTXTimeout(t *testing.T) {
 
 	t.Run("defaults to 100ms when unset, whatever the discovery timeout", func(t *testing.T) {
 		t.Parallel()
-		ch := &cfg.Channel{}
+		ch := &config.Channel{}
 		ch.Discovery.Timeout = 5 * time.Minute
 
 		require.Equal(t, 100*time.Millisecond, ch.CommitterFinalityUnknownTXTimeout())
 	})
 }
 
-func newServiceWithPeers(t *testing.T, peers []*grpc.ConnectionConfig) *cfg.Service {
+func newServiceWithPeers(t *testing.T, peers []*grpc.ConnectionConfig) *config.Service {
 	t.Helper()
 	m := &mock.Configuration{}
 	m.IsSetReturnsOnCall(0, true) // fabric.network present for NewService
@@ -255,18 +255,18 @@ func newServiceWithPeers(t *testing.T, peers []*grpc.ConnectionConfig) *cfg.Serv
 			*p = peers
 			return nil
 		case "fabric.test.channels", "fabric.testchannels":
-			p, ok := rawVal.(*[]*cfg.Channel)
+			p, ok := rawVal.(*[]*config.Channel)
 			if !ok {
 				return nil
 			}
-			*p = []*cfg.Channel{{Name: "ch1"}}
+			*p = []*config.Channel{{Name: "ch1"}}
 			return nil
 		}
 		return nil
 	}
 	m.TranslatePathReturns("TR")
 
-	svc, err := cfg.NewService(m, "test", false)
+	svc, err := config.NewService(m, "test", false)
 	require.NoError(t, err)
 
 	return svc
@@ -335,7 +335,7 @@ func TestPickPeer_CooldownExpires(t *testing.T) {
 	}
 
 	// Exactly endpointCooldown later, A is eligible again.
-	now = now.Add(cfg.EndpointCooldown)
+	now = now.Add(config.EndpointCooldown)
 	seen := map[string]bool{}
 	for range 100 {
 		seen[svc.PickPeer(driver.PeerForDelivery).Address] = true
@@ -400,7 +400,7 @@ func TestServiceGetters(t *testing.T) {
 	// Initialize with some basic setup to avoid NewService errors
 	m.IsSetStub = setsAllButRejectedKeys
 	m.GetStringReturns("")
-	svc, err := cfg.NewService(m, "mynet", true)
+	svc, err := config.NewService(m, "mynet", true)
 	require.NoError(t, err)
 
 	// Reset mock for subsequent calls to have more control
@@ -468,14 +468,14 @@ func TestService_MoreCases(t *testing.T) {
 		m.IsSetStub = setsAllButRejectedKeys
 		// Error in readItems (orderers)
 		m.UnmarshalKeyReturnsOnCall(0, errors.New("orderer-err"))
-		_, err := cfg.NewService(m, "mynet", false)
+		_, err := config.NewService(m, "mynet", false)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "orderer-err")
 
 		// Error in readItems (peers)
 		m.UnmarshalKeyReturnsOnCall(0, nil) // orderers ok
 		m.UnmarshalKeyReturnsOnCall(1, errors.New("peer-err"))
-		_, err = cfg.NewService(m, "mynet", false)
+		_, err = config.NewService(m, "mynet", false)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "peer-err")
 
@@ -483,26 +483,26 @@ func TestService_MoreCases(t *testing.T) {
 		m.UnmarshalKeyReturnsOnCall(0, nil) // orderers ok
 		m.UnmarshalKeyReturnsOnCall(1, nil) // peers ok
 		m.UnmarshalKeyReturnsOnCall(2, errors.New("channel-err"))
-		_, err = cfg.NewService(m, "mynet", false)
+		_, err = config.NewService(m, "mynet", false)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "channel-err")
 
 		// Error in createChannelMap (verify fails)
 		m.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "fabric.mynet.channels" {
-				p := rawVal.(*[]*cfg.Channel)
-				*p = []*cfg.Channel{{Name: ""}} // invalid name
+				p := rawVal.(*[]*config.Channel)
+				*p = []*config.Channel{{Name: ""}} // invalid name
 				return nil
 			}
 			return nil
 		}
-		_, err = cfg.NewService(m, "mynet", false)
+		_, err = config.NewService(m, "mynet", false)
 		require.Error(t, err)
 	})
 
 	t.Run("MSPs_Resolvers", func(t *testing.T) {
 		t.Parallel()
-		svc := &cfg.Service{Configuration: m}
+		svc := &config.Service{Configuration: m}
 		m.UnmarshalKeyReturns(errors.New("unmarshal-err"))
 		_, err := svc.MSPs()
 		require.Error(t, err)
@@ -533,7 +533,7 @@ func TestService_MoreCases(t *testing.T) {
 			}
 			return nil
 		}
-		svc, err := cfg.NewService(m, "mynet", false)
+		svc, err := config.NewService(m, "mynet", false)
 		require.NoError(t, err)
 
 		// should fallback to anything
@@ -545,7 +545,7 @@ func TestService_MoreCases(t *testing.T) {
 	t.Run("TranslatePath", func(t *testing.T) {
 		t.Parallel()
 		m := &mock.Configuration{}
-		svc := &cfg.Service{Configuration: m}
+		svc := &config.Service{Configuration: m}
 		m.TranslatePathReturns("translated-path")
 		require.Equal(t, "translated-path", svc.TranslatePath("original-path"))
 	})
@@ -556,8 +556,8 @@ func TestService_MoreCases(t *testing.T) {
 		m.IsSetStub = setsAllButRejectedKeys
 		m.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "fabric.mynet.channels" {
-				p := rawVal.(*[]*cfg.Channel)
-				*p = []*cfg.Channel{
+				p := rawVal.(*[]*config.Channel)
+				*p = []*config.Channel{
 					{Name: "ch1", Default: true},
 					{Name: "ch2", Quiet: true},
 				}
@@ -565,7 +565,7 @@ func TestService_MoreCases(t *testing.T) {
 			}
 			return nil
 		}
-		svc, err := cfg.NewService(m, "mynet", false)
+		svc, err := config.NewService(m, "mynet", false)
 		require.NoError(t, err)
 
 		require.Equal(t, "ch1", svc.DefaultChannel())
@@ -588,15 +588,15 @@ func TestNewService_sizeSettings(t *testing.T) {
 	tests := []struct {
 		name    string
 		network string
-		check   func(t *testing.T, svc *cfg.Service)
+		check   func(t *testing.T, svc *config.Service)
 		wantErr []string
 	}{
-		{name: "defaults", check: func(t *testing.T, svc *cfg.Service) {
+		{name: "defaults", check: func(t *testing.T, svc *config.Service) {
 			t.Helper()
 			assert.Equal(t, 3, svc.MSPCacheSize())
 			assert.Equal(t, 10, svc.OrdererConnectionPoolSize())
 		}},
-		{name: "msp cache disabled", network: "mspCacheSize: 0", check: func(t *testing.T, svc *cfg.Service) {
+		{name: "msp cache disabled", network: "mspCacheSize: 0", check: func(t *testing.T, svc *config.Service) {
 			t.Helper()
 			assert.Equal(t, 0, svc.MSPCacheSize())
 		}},
@@ -606,13 +606,13 @@ func TestNewService_sizeSettings(t *testing.T) {
 		// absent one does.
 		{name: "empty msp cache", network: "mspCacheSize:", wantErr: []string{"fabric.mynet.mspCacheSize"}},
 		{name: "empty string msp cache", network: `mspCacheSize: ""`, wantErr: []string{"fabric.mynet.mspCacheSize"}},
-		{name: "pool of one", network: "ordering:\n      connectionPoolSize: 1", check: func(t *testing.T, svc *cfg.Service) {
+		{name: "pool of one", network: "ordering:\n      connectionPoolSize: 1", check: func(t *testing.T, svc *config.Service) {
 			t.Helper()
 			assert.Equal(t, 1, svc.OrdererConnectionPoolSize())
 		}},
 		{name: "empty pool", network: "ordering:\n      connectionPoolSize: 0", wantErr: []string{"fabric.mynet.ordering.connectionPoolSize"}},
 		{name: "negative pool", network: "ordering:\n      connectionPoolSize: -1", wantErr: []string{"fabric.mynet.ordering.connectionPoolSize"}},
-		{name: "default workers", network: "channels:\n      - name: ch1\n        finality:\n          eventQueueWorkers: 0", check: func(t *testing.T, svc *cfg.Service) {
+		{name: "default workers", network: "channels:\n      - name: ch1\n        finality:\n          eventQueueWorkers: 0", check: func(t *testing.T, svc *config.Service) {
 			t.Helper()
 			assert.Equal(t, 1, svc.Channel("ch1").FinalityEventQueueWorkers())
 		}},
@@ -626,7 +626,7 @@ func TestNewService_sizeSettings(t *testing.T) {
 			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
 
-			svc, err := cfg.NewService(p, "mynet", true)
+			svc, err := config.NewService(p, "mynet", true)
 			if len(tt.wantErr) == 0 {
 				require.NoError(t, err)
 				tt.check(t, svc)
@@ -714,7 +714,7 @@ fabric:
 			}
 			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
-			svc, err := cfg.NewService(p, "mynet", true)
+			svc, err := config.NewService(p, "mynet", true)
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.wantConfig, svc.ClientKeepAliveConfig())
@@ -731,7 +731,7 @@ func TestNewService_vaultPersistence(t *testing.T) {
 	tests := []struct {
 		name    string
 		vault   string
-		want    sdriver.PersistenceName
+		want    dbdriver.PersistenceName
 		wantErr bool
 	}{
 		{name: "unset"},
@@ -744,7 +744,7 @@ func TestNewService_vaultPersistence(t *testing.T) {
 			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      " + tt.vault))
 			require.NoError(t, err)
 
-			svc, err := cfg.NewService(p, "mynet", true)
+			svc, err := config.NewService(p, "mynet", true)
 			if tt.wantErr {
 				require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 				assert.NotContains(t, err.Error(), "SECRET")
@@ -763,7 +763,7 @@ func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltes
 	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      persistence: mydb"))
 	require.NoError(t, err)
 
-	_, err = cfg.NewService(p, "mynet", true)
+	_, err = config.NewService(p, "mynet", true)
 	require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 	assert.NotContains(t, err.Error(), "SECRET")
 }
@@ -775,7 +775,7 @@ func TestNewService_driverAlias(t *testing.T) {
 		m := &mock.Configuration{}
 		m.IsSetReturnsOnCall(0, true)
 		m.GetStringReturnsOnCall(0, configured)
-		svc, err := cfg.NewService(m, "mynet", false)
+		svc, err := config.NewService(m, "mynet", false)
 		require.NoError(t, err, configured)
 		require.Equal(t, want, svc.DriverName(), configured)
 	}

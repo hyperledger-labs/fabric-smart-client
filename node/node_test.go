@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	viewsvc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 // mockSDK is a minimal SDK implementation for testing.
@@ -66,7 +66,7 @@ func (*panicSDK) Start(_ context.Context) error { return nil }
 func newTestNode() *Node {
 	return &Node{
 		sdks:     []SDK{},
-		registry: viewsvc.NewServiceProvider(),
+		registry: view.NewServiceProvider(),
 		id:       "test-node",
 	}
 }

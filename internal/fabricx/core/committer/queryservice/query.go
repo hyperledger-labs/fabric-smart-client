@@ -24,6 +24,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	queryserviceapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -182,7 +183,7 @@ func (s *RemoteQueryService) GetTransactionStatuses(ctx context.Context, txIDs [
 }
 
 // GetConfigTransaction returns the envelope and version of the most recent config transaction
-func (s *RemoteQueryService) GetConfigTransaction(ctx context.Context) (*ConfigTransactionInfo, error) {
+func (s *RemoteQueryService) GetConfigTransaction(ctx context.Context) (*queryserviceapi.ConfigTransactionInfo, error) {
 	now := time.Now()
 	res, err := call(ctx, s, func(ctx context.Context, c committerpb.QueryServiceClient) (*applicationpb.ConfigTransaction, error) {
 		return c.GetConfigTransaction(ctx, &emptypb.Empty{})
@@ -198,7 +199,7 @@ func (s *RemoteQueryService) GetConfigTransaction(ctx context.Context) (*ConfigT
 		return nil, errors.Wrap(err, "unmarshal envelope")
 	}
 
-	return &ConfigTransactionInfo{
+	return &queryserviceapi.ConfigTransactionInfo{
 		Envelope: envelope,
 		Version:  res.GetVersion(),
 	}, nil

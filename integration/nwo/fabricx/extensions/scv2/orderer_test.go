@@ -16,7 +16,7 @@ import (
 
 	nwocontext "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/context"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	fabricx_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 )
 
@@ -30,7 +30,7 @@ type mockOrdererConfig struct {
 // newOrdererNetwork builds a network whose orderer organization deliberately
 // uses a non-default MSP id and domain, so that any hardcoded "OrdererMSP" or
 // "example.com" shows up as a wrong path rather than an accidental match.
-func newOrdererNetwork(t *testing.T) *fabricx_network.Network {
+func newOrdererNetwork(t *testing.T) *network.Network {
 	t.Helper()
 
 	topo := &topology.Topology{
@@ -49,7 +49,7 @@ func newOrdererNetwork(t *testing.T) *fabricx_network.Network {
 		},
 	}
 
-	return fabricx_network.New(
+	return network.New(
 		nwocontext.New(t.TempDir(), 0, nil), topo, nil, nil, "test-network", "Org1", "SC",
 	)
 }

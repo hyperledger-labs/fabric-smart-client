@@ -4,24 +4,23 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package endorsetx
+// Package storage builds the Fabric platform's endorser transaction, envelope and metadata
+// stores on the configured persistence.
+package storage
 
 import (
 	"context"
 
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
-type identifier interface {
-	UniqueKey() string
-}
-
-// NewStore constructs an EndorseTxStore-backed store keyed by K, using the persistence configured
+// NewEndorseTxStore constructs the EndorseTxStore keyed by fdriver.Key, using the persistence configured
 // under "fsc.endorsetx.persistence" and resolved through d.
-func NewStore[K identifier](cp driver.Config, d multiplexed.Driver, params ...string) (*endorseTxStore[K], error) {
+func NewEndorseTxStore(cp driver.Config, d multiplexed.Driver, params ...string) (*endorseTxStore, error) {
 	name, err := common.GetPersistenceName(cp, "fsc.endorsetx.persistence")
 	if err != nil {
 		return nil, err
@@ -30,21 +29,21 @@ func NewStore[K identifier](cp driver.Config, d multiplexed.Driver, params ...st
 	if err != nil {
 		return nil, err
 	}
-	return &endorseTxStore[K]{e: e}, nil
+	return &endorseTxStore{e: e}, nil
 }
 
-type endorseTxStore[K identifier] struct {
+type endorseTxStore struct {
 	e fdbdriver.EndorseTxStore
 }
 
-func (s *endorseTxStore[K]) GetEndorseTx(ctx context.Context, key K) ([]byte, error) {
+func (s *endorseTxStore) GetEndorseTx(ctx context.Context, key fdriver.Key) ([]byte, error) {
 	return s.e.GetEndorseTx(ctx, key.UniqueKey())
 }
 
-func (s *endorseTxStore[K]) ExistsEndorseTx(ctx context.Context, key K) (bool, error) {
+func (s *endorseTxStore) ExistsEndorseTx(ctx context.Context, key fdriver.Key) (bool, error) {
 	return s.e.ExistsEndorseTx(ctx, key.UniqueKey())
 }
 
-func (s *endorseTxStore[K]) PutEndorseTx(ctx context.Context, key K, etx []byte) error {
+func (s *endorseTxStore) PutEndorseTx(ctx context.Context, key fdriver.Key, etx []byte) error {
 	return s.e.PutEndorseTx(ctx, key.UniqueKey(), etx)
 }

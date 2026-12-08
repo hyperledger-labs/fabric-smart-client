@@ -18,11 +18,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	commonmetrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/prometheus"
 )
 
-var _ commonmetrics.Provider = &prometheus.Provider{}
+var _ metrics.Provider = &prometheus.Provider{}
 
 // TestProvider runs its subtests one after another: Provider registers its
 // collectors through prom.Register, so every subtest points the process-wide
@@ -172,7 +172,7 @@ func TestProvider(t *testing.T) {
 			c1 := p.NewCounter(opts)
 			labels[0] = "gamma"
 
-			var c2 commonmetrics.Counter
+			var c2 metrics.Counter
 			require.NotPanics(t, func() { c2 = p.NewCounter(counterOpts()) })
 			require.EqualValues(t, 1, counting.registrations.Load())
 
@@ -218,7 +218,7 @@ func TestProvider(t *testing.T) {
 			opts.LabelHelp = map[string]string{"alpha": "first label"}
 			c1 := p.NewCounter(opts)
 			opts.LabelHelp = map[string]string{"alpha": "a different description"}
-			var c2 commonmetrics.Counter
+			var c2 metrics.Counter
 			require.NotPanics(t, func() { c2 = p.NewCounter(opts) })
 
 			c1.With("alpha", "a", "beta", "b").Add(1)
@@ -239,7 +239,7 @@ func TestProvider(t *testing.T) {
 			require.NoError(t, prom.DefaultRegisterer.Register(existing))
 			existing.WithLabelValues("a", "b").Add(1)
 
-			var c commonmetrics.Counter
+			var c metrics.Counter
 			require.NotPanics(t, func() { c = p.NewCounter(opts) })
 			c.With("alpha", "a", "beta", "b").Add(2)
 
@@ -250,7 +250,7 @@ func TestProvider(t *testing.T) {
 			p, _, _ := newCountingProvider(t)
 			opts := counterOpts()
 			p.NewCounter(opts)
-			gaugeOpts := commonmetrics.GaugeOpts{
+			gaugeOpts := metrics.GaugeOpts{
 				Namespace:  opts.Namespace,
 				Subsystem:  opts.Subsystem,
 				Name:       opts.Name,
@@ -262,7 +262,7 @@ func TestProvider(t *testing.T) {
 
 		t.Run("panics without poisoning the cache when a non-vector collector has the same descriptor", func(t *testing.T) {
 			p, _, _ := newCountingProvider(t)
-			scalarOpts := commonmetrics.CounterOpts{
+			scalarOpts := metrics.CounterOpts{
 				Namespace: "peer",
 				Subsystem: "playground",
 				Name:      "scalar_name",
@@ -367,8 +367,8 @@ func panicError(t *testing.T, f func()) error {
 	return err
 }
 
-func counterOpts() commonmetrics.CounterOpts {
-	return commonmetrics.CounterOpts{
+func counterOpts() metrics.CounterOpts {
+	return metrics.CounterOpts{
 		Namespace:  "peer",
 		Subsystem:  "playground",
 		Name:       "counter_name",
@@ -377,8 +377,8 @@ func counterOpts() commonmetrics.CounterOpts {
 	}
 }
 
-func gaugeOpts() commonmetrics.GaugeOpts {
-	return commonmetrics.GaugeOpts{
+func gaugeOpts() metrics.GaugeOpts {
+	return metrics.GaugeOpts{
 		Namespace:  "peer",
 		Subsystem:  "playground",
 		Name:       "gauge_name",
@@ -387,8 +387,8 @@ func gaugeOpts() commonmetrics.GaugeOpts {
 	}
 }
 
-func histogramOpts() commonmetrics.HistogramOpts {
-	return commonmetrics.HistogramOpts{
+func histogramOpts() metrics.HistogramOpts {
+	return metrics.HistogramOpts{
 		Namespace:  "peer",
 		Subsystem:  "playground",
 		Name:       "histogram_name",

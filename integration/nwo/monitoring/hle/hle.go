@@ -16,7 +16,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
-	nnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 )
 
@@ -77,16 +77,16 @@ func (n *Extension) GenerateArtifacts() {
 		// Generate and store connection profile
 		cp := fabricPlatform.ConnectionProfile(fabricPlatform.Topology().Name(), false)
 		// add client section
-		cp.Client = nnetwork.Client{
-			AdminCredential: nnetwork.AdminCredential{
+		cp.Client = network.Client{
+			AdminCredential: network.AdminCredential{
 				Id:       "admin",
 				Password: "admin",
 			},
 			Organization:         fabricPlatform.PeerOrgs()[0].Name,
 			EnableAuthentication: true,
 			TlsEnable:            true,
-			Connection: nnetwork.Connection{
-				Timeout: nnetwork.Timeout{
+			Connection: network.Connection{
+				Timeout: network.Timeout{
 					Peer: map[string]string{
 						"endorser": "600",
 					},
