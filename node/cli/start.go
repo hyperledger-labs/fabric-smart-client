@@ -56,6 +56,9 @@ const (
 	// ExitOlderOpener means --contract found a store opened by a binary that
 	// lacks a pending contract step.
 	ExitOlderOpener = 12
+	// ExitGoStep means --sql found a pending step that runs Go code on an
+	// existing store; run node migrate for it.
+	ExitGoStep = 13
 	// ExitIncompatible means `node peers --check` found a peer this binary cannot talk to.
 	ExitIncompatible = 11
 )
@@ -77,11 +80,12 @@ func (e *ExitError) Unwrap() error { return e.Err }
 
 // migrateExitCode returns the exit code of a Migrate error. A joined error, such as
 // one per failing store, gives ExitFailed if any part is neither pending, too
-// new nor blocked by an older opener, since the check is then incomplete;
-// otherwise ExitSchemaTooNew if any part is too new; otherwise ExitOlderOpener
-// if any part is blocked; otherwise ExitPending.
+// new, blocked by an older opener nor stopped at a Go step, since the check is
+// then incomplete; otherwise ExitSchemaTooNew if any part is too new; otherwise
+// ExitOlderOpener if any part is blocked; otherwise ExitGoStep if any part
+// stopped at a Go step; otherwise ExitPending.
 func migrateExitCode(err error) int {
-	tooNew, older, failed := false, false, false
+	tooNew, older, goStep, failed := false, false, false, false
 	var walk func(error)
 	walk = func(err error) {
 		for e := err; e != nil; e = stderrors.Unwrap(e) {
@@ -97,6 +101,8 @@ func migrateExitCode(err error) int {
 			tooNew = true
 		case errors.Is(err, migrate.ErrOlderOpener):
 			older = true
+		case errors.Is(err, migrate.ErrGoStep):
+			goStep = true
 		case !errors.Is(err, migrate.ErrPending):
 			failed = true
 		}
@@ -109,6 +115,8 @@ func migrateExitCode(err error) int {
 		return ExitSchemaTooNew
 	case older:
 		return ExitOlderOpener
+	case goStep:
+		return ExitGoStep
 	default:
 		return ExitPending
 	}
@@ -118,8 +126,8 @@ func usageError(_ *cobra.Command, err error) error { return &ExitError{Code: Exi
 
 func migrateCmd(m fscNode) *cobra.Command {
 	var (
-		check, contract bool
-		forget          []string
+		check, contract, sql bool
+		forget               []string
 	)
 	cmd := &cobra.Command{
 		Use:   "migrate",
@@ -127,19 +135,24 @@ func migrateCmd(m fscNode) *cobra.Command {
 		Long: `Opens every store the node uses, without starting servers, P2P or delivery, and runs
 their pending schema steps up to the first contract step. With --contract it also runs
 contract steps, which binaries without them cannot read, once no such binary opens the store.
-With --check it runs no step and lists every pending step.
+With --check it runs no step and lists every pending step. With --sql it runs no step and
+prints the pending steps of every store as a SQL script on stdout (Postgres only).
 The command reads the node's full configuration, including its identities.
 
-Exit codes: 0 every store is current (or has been migrated), 10 steps are pending (--check)
-or a store requires a contract step that has not run, 11 a store's schema is newer than
-this binary, 12 a binary without a pending contract step opens a store (--contract),
-1 the command failed, 2 invalid arguments.`,
+Exit codes: 0 every store is current (or has been migrated, or with --sql its script was
+printed), 10 steps are pending (--check) or a store requires a contract step that has not
+run, 11 a store's schema is newer than this binary, 12 a binary without a pending contract
+step opens a store (--contract), 13 --sql found a pending step that runs Go code on an
+existing store (run node migrate for it), 1 the command failed, 2 invalid arguments.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 {
 				return usageError(cmd, errors.Errorf("unexpected arguments %q", args))
 			}
 			if check && len(forget) > 0 {
 				return usageError(cmd, errors.New("--forget-opener changes the database; it cannot be combined with --check"))
+			}
+			if sql && len(forget) > 0 {
+				return usageError(cmd, errors.New("--forget-opener changes the database; it cannot be combined with --sql"))
 			}
 			return nil
 		},
@@ -152,11 +165,21 @@ this binary, 12 a binary without a pending contract step opens a store (--contra
 			if len(forget) > 0 {
 				opts = append(opts, migrate.WithForgetOpeners(forget...))
 			}
-			// No signal handler: a migrator waiting for the lock must die on SIGTERM.
-			if err := m.Migrate(cmd.Context(), check, opts...); err != nil {
-				return &ExitError{Code: migrateExitCode(err), Err: err}
+			if sql {
+				opts = append(opts, migrate.WithSQLOutput(cmd.OutOrStdout()))
 			}
-			if check {
+			// No signal handler: a migrator waiting for the lock must die on SIGTERM.
+			if err := m.Migrate(cmd.Context(), check || sql, opts...); err != nil {
+				code := migrateExitCode(err)
+				// With --sql, the pending steps are the ones the script holds, unless
+				// it leaves out a contract step the binary requires.
+				if !sql || code != ExitPending || stderrors.Is(err, migrate.ErrContractPending) {
+					return &ExitError{Code: code, Err: err}
+				}
+				logger.Infof("schema script printed")
+				return nil
+			}
+			if check || sql {
 				logger.Infof("no schema steps pending")
 			} else {
 				logger.Infof("schema migration done")
@@ -166,7 +189,8 @@ this binary, 12 a binary without a pending contract step opens a store (--contra
 	}
 	cmd.SetFlagErrorFunc(usageError)
 	cmd.Flags().BoolVar(&check, "check", false, "run no step; list pending steps and exit 10 if there are any")
-	cmd.Flags().BoolVar(&contract, "contract", false, "also run contract steps; with --check, count pending contract steps as pending")
+	cmd.Flags().BoolVar(&contract, "contract", false, "also run contract steps; with --check, count pending contract steps as pending; with --sql, print them")
+	cmd.Flags().BoolVar(&sql, "sql", false, "run no step; print the pending steps of every store as a SQL script on stdout (Postgres only); exit 13 at a step that runs Go code on an existing store")
 	cmd.Flags().StringArrayVar(&forget, "forget-opener", nil, "delete the opener rows of this FSC node id before migrating, for a node none of whose replicas runs a binary without the contract step anymore; repeatable")
 	return cmd
 }

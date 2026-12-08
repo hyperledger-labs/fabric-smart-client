@@ -116,6 +116,19 @@ SPDX-License-Identifier: Apache-2.0
 //   - A contract step first rewrites rows still in the old form, which binaries
 //     that lack it may have written until it ran, and then drops what they need.
 //
+// # SQL script
+//
+// WithSQLOutput makes Migrate print the steps it would run as a Postgres script
+// instead of running them, for a schema-change tool such as Liquibase or Flyway.
+// For each versions table it prints the CREATE TABLE IF NOT EXISTS of the
+// versions and openers tables, and for each step a comment naming the store,
+// the version and the name, then BEGIN, the step's SQL, the upsert of the
+// store's row in the versions table, and COMMIT. A step's Go function cannot be
+// printed. On a new store, one with neither a row nor its primary table, a
+// step's Go does nothing, so the script covers it completely; on any other
+// store the script stops before the first pending step that has Go, and
+// Migrate fails with ErrGoStep.
+//
 // # Trust boundary
 //
 // The versions table decides which SQL runs against the database: whoever can
@@ -132,6 +145,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
+	"io"
 	"reflect"
 	"slices"
 	"strconv"
@@ -161,6 +175,10 @@ var (
 	// ErrContractPending is returned when a Required contract step has not
 	// run. It matches ErrPending, and its text names node migrate --contract.
 	ErrContractPending error = contractPending{}
+	// ErrGoStep is returned WithSQLOutput when a store that is not new has a
+	// pending step with a Go function, which a script cannot hold. Its text
+	// names `node migrate`, which runs the step.
+	ErrGoStep = errors.New("pending schema step runs Go code; run node migrate for it")
 )
 
 // contractPending is the type of ErrContractPending.
@@ -256,6 +274,7 @@ type options struct {
 	node          string
 	forgetOpeners []string
 	lockTimeout   time.Duration
+	script        *script
 }
 
 // Option configures Migrate.
@@ -302,6 +321,21 @@ func newOptions(opts []Option) options {
 // store needs under skipCreateTable: true.
 func WithCheckOnly() Option {
 	return func(o *options) { o.checkOnly = true }
+}
+
+// WithSQLOutput makes Migrate print the steps it would run to w as a Postgres
+// script, as the package documentation describes, and implies WithCheckOnly. It
+// returns what WithCheckOnly returns, except that it records no opener row and
+// fails with ErrGoStep where the script stops before a Go step, and with
+// ErrContractPending when the script leaves out a Required contract step. A store that
+// Migrate reaches again with the same option is printed once. It fails on a
+// SQLite store.
+func WithSQLOutput(w io.Writer) Option {
+	sc := &script{w: w, tables: map[string]bool{}, stores: map[string]bool{}}
+	return func(o *options) {
+		o.checkOnly = true
+		o.script = sc
+	}
 }
 
 // WithContract makes Migrate run pending contract steps; see the package
@@ -396,6 +430,9 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 	if err != nil {
 		return errors.Wrapf(err, "store [%s]: invalid table prefix", store)
 	}
+	if o.script != nil && d != Postgres {
+		return errors.Errorf("store [%s]: the SQL script supports Postgres only, not %s", store, d)
+	}
 	if err := register(db, table, store, v); err != nil {
 		return err
 	}
@@ -428,6 +465,9 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		if err := checkOpeners(ctx, db, d, openers, store, pending[contract]); err != nil {
 			return err
 		}
+	}
+	if o.script != nil {
+		return o.script.print(ctx, db, d, table, openers, store, version, runnable, len(steps), required)
 	}
 	if o.checkOnly && len(runnable) > 0 {
 		return errors.Wrapf(ErrPending, "store [%s] is at version %d, binary expects %d; pending: %s", store, version, len(steps), describe(runnable))
@@ -488,6 +528,93 @@ func forgetOpeners(ctx context.Context, db *sql.DB, d Dialect, openers, store st
 
 // openersColumns is the column list of the openers table.
 const openersColumns = "store TEXT NOT NULL, node TEXT NOT NULL, highest_step INT NOT NULL, opened_at TIMESTAMP NOT NULL, PRIMARY KEY (store, node, highest_step)"
+
+// versionsColumns is the column list of the versions table.
+const versionsColumns = "store TEXT PRIMARY KEY, version INT NOT NULL, readable_by INT NOT NULL"
+
+// upsertVersion is the statement that records a step in the versions table %s.
+const upsertVersion = "INSERT INTO %s (store, version, readable_by) VALUES (%s, %s, %s) ON CONFLICT (store) DO UPDATE SET version = excluded.version, readable_by = excluded.readable_by"
+
+// script is the output of WithSQLOutput. tables and stores record what it has
+// printed, so a versions table and a store are printed once.
+type script struct {
+	mu     sync.Mutex
+	w      io.Writer
+	tables map[string]bool
+	stores map[string]bool
+}
+
+// print writes the script of pending, the steps Migrate would run on store at
+// version, unless it printed store before, and returns ErrPending if pending is
+// not empty. On a store that is not new it stops before the first step with Go
+// and returns ErrGoStep. It returns ErrContractPending if required, the last
+// Required step, is above version and not in the script.
+func (sc *script) print(ctx context.Context, db *sql.DB, d Dialect, table, openers, store string, version int, pending []Step, latest int, required *Step) error {
+	readableBy, isNew := 0, false
+	ok, err := tableExists(ctx, db, d, table)
+	if err != nil {
+		return errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, table)
+	}
+	if ok {
+		if _, readableBy, err = readRow(ctx, db, table, store, latest); err != nil {
+			return err
+		}
+	}
+	if version == 0 {
+		exists, err := tableExists(ctx, db, d, store)
+		if err != nil {
+			return errors.Wrapf(err, "store [%s]: failed to look up its table", store)
+		}
+		isNew = !exists
+	}
+	printed, stop := pending, error(nil)
+	if i := slices.IndexFunc(pending, func(s Step) bool { return s.Go != nil }); i >= 0 && !isNew {
+		printed = pending[:i]
+		stop = errors.Wrapf(ErrGoStep, "store [%s] is at version %d; step %d [%s] runs Go code", store, version, pending[i].Version, pending[i].Name)
+	}
+
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if !sc.stores[table+"\x00"+store] {
+		sc.stores[table+"\x00"+store] = true
+		var b strings.Builder
+		if !sc.tables[table] {
+			sc.tables[table] = true
+			fmt.Fprintf(&b, "-- versions table [%s] and openers table [%s]\n", table, openers)
+			fmt.Fprintf(&b, "CREATE TABLE IF NOT EXISTS %s (%s);\n", table, versionsColumns)
+			fmt.Fprintf(&b, "CREATE TABLE IF NOT EXISTS %s (%s);\n\n", openers, openersColumns)
+		}
+		for _, s := range printed {
+			if s.Contract {
+				readableBy = s.Version
+			}
+			fmt.Fprintf(&b, "-- store [%s] step %d [%s]\nBEGIN;\n", store, s.Version, s.Name)
+			for _, stmt := range s.SQL {
+				b.WriteString(strings.TrimSuffix(strings.TrimSpace(stmt), ";") + ";\n")
+			}
+			fmt.Fprintf(&b, upsertVersion+";\nCOMMIT;\n\n", table, quoteLiteral(store), strconv.Itoa(s.Version), strconv.Itoa(readableBy))
+		}
+		if stop != nil {
+			fmt.Fprintf(&b, "-- store [%s]: the script stops before step %d [%s], which runs Go code; run node migrate for it\n\n", store, pending[len(printed)].Version, pending[len(printed)].Name)
+		}
+		if _, err := io.WriteString(sc.w, b.String()); err != nil {
+			return errors.Wrapf(err, "store [%s]: failed to write the SQL script", store)
+		}
+	}
+	if stop != nil {
+		return stop
+	}
+	if required != nil && required.Version > version && !slices.ContainsFunc(printed, func(s Step) bool { return s.Version == required.Version }) {
+		return errors.Wrapf(ErrContractPending, "store [%s]: step %d [%s]", store, required.Version, required.Name)
+	}
+	if len(pending) > 0 {
+		return errors.Wrapf(ErrPending, "store [%s] is at version %d, binary expects %d; pending: %s", store, version, latest, describe(pending))
+	}
+	return nil
+}
+
+// quoteLiteral returns s as a SQL string literal.
+func quoteLiteral(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // recordOpener upserts the row of store, o.node and latest with the database's
 // current UTC time, then reads the store's row in the versions table again in
@@ -567,7 +694,7 @@ func run(ctx context.Context, db *sql.DB, d Dialect, table, openers, store strin
 		defer unlock()
 	}
 	for _, t := range [][2]string{
-		{table, "store TEXT PRIMARY KEY, version INT NOT NULL, readable_by INT NOT NULL"},
+		{table, versionsColumns},
 		{openers, openersColumns},
 	} {
 		if _, err := conn.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+t[0]+" ("+t[1]+")"); err != nil {
@@ -725,7 +852,7 @@ func apply(ctx context.Context, conn *sql.Conn, d Dialect, table, openers, store
 			return errors.Wrapf(err, "store [%s]: step %d [%s] failed", store, s.Version, s.Name)
 		}
 	}
-	if _, err := conn.ExecContext(ctx, "INSERT INTO "+table+" (store, version, readable_by) VALUES ($1, $2, $3) ON CONFLICT (store) DO UPDATE SET version = excluded.version, readable_by = excluded.readable_by", store, s.Version, readableBy); err != nil { //nolint:gosec // table name comes from configuration, not user input
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf(upsertVersion, table, "$1", "$2", "$3"), store, s.Version, readableBy); err != nil { //nolint:gosec // table name comes from configuration, not user input
 		return errors.Wrapf(err, "store [%s]: failed to record step %d [%s]", store, s.Version, s.Name)
 	}
 	return nil
