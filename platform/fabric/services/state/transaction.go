@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
+	"reflect"
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -14,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 )
 
@@ -29,7 +31,7 @@ func Wrap(tx *endorser.Transaction) (*Transaction, error) {
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   namespaceForTransaction(tx),
 	}, nil
 }
 
@@ -46,7 +48,7 @@ func NewTransaction(viewCtx view.Context) (*Transaction, error) {
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   namespaceForTransaction(tx),
 	}, nil
 }
 
@@ -77,7 +79,7 @@ func NewAnonymousTransaction(viewCtx view.Context) (*Transaction, error) {
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   namespaceForTransaction(tx),
 	}, nil
 }
 
@@ -99,8 +101,33 @@ func wrapReceived(tx *endorser.Transaction, err error) (*Transaction, error) {
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   namespaceForTransaction(tx),
 	}, nil
+}
+
+// certifierFromProvider returns the Certifier registered on sp, or ChaincodeCertifier.
+func certifierFromProvider(sp driver.Provider) Certifier {
+	if sp != nil {
+		if s, err := sp.GetService(reflect.TypeFor[Certifier]()); err == nil {
+			if c, ok := s.(Certifier); ok {
+				return c
+			}
+		}
+	}
+	return &ChaincodeCertifier{}
+}
+
+// providerOf returns tx.Provider, or nil when tx is nil.
+func providerOf(tx *endorser.Transaction) driver.Provider {
+	if tx == nil {
+		return nil
+	}
+	return tx.Provider
+}
+
+// namespaceForTransaction builds a Namespace with the platform certifier from tx.Provider.
+func namespaceForTransaction(tx *endorser.Transaction) *Namespace {
+	return newNamespace(tx, "", false, certifierFromProvider(providerOf(tx)))
 }
 
 type receiveTransactionView struct {

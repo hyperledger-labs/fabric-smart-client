@@ -92,26 +92,29 @@ func certificationKey(key string) (string, error) {
 }
 
 // Certifier verifies and (on the default path) produces certification for input
-// states. The concrete implementation is resolved per node from the registered
-// Certifier service: ChaincodeCertifier (the default) verifies chaincode
-// endorsements; TrustedReadCertifier trusts the vault's committed read.
+// states. The platform SDK provides the node default (ChaincodeCertifier on
+// Fabric, TrustedReadCertifier on Chaguar); state.NewTransaction snapshots it
+// onto the namespace. A view may still register its own Certifier on the
+// transaction provider to override that default for one transaction.
 type Certifier interface {
 	CertifyInput(ctx context.Context, n *Namespace, id string) error
 	VerifyInputCertificationAt(ctx context.Context, n *Namespace, index int, key string) error
 }
 
-// resolveCertifier returns the Certifier registered on the transaction's service
-// provider, falling back to ChaincodeCertifier (the Fabric default) when none is
-// registered. Dispatch is by injected certifier, not by the stored type string.
+// resolveCertifier returns a view-registered Certifier when one is present on
+// the transaction provider; otherwise the certifier injected at namespace
+// construction; otherwise ChaincodeCertifier.
 func (n *Namespace) resolveCertifier() Certifier {
-	// n.tx.Provider may be nil in unit tests that exercise pure type-checking paths;
-	// guard so resolution degrades to the default rather than panicking.
-	if n.tx.Provider != nil {
+	// A view may PutService a Certifier after the namespace was created.
+	if n.tx != nil && n.tx.Provider != nil {
 		if s, err := n.tx.GetService(reflect.TypeFor[Certifier]()); err == nil {
 			if c, ok := s.(Certifier); ok {
 				return c
 			}
 		}
+	}
+	if n.certifier != nil {
+		return n.certifier
 	}
 	return &ChaincodeCertifier{}
 }
