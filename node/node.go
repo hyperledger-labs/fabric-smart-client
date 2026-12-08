@@ -390,7 +390,11 @@ func (n *Node) Config() (driver.ConfigService, error) {
 	if n.configErr != nil {
 		return nil, n.configErr
 	}
-	return config.GetProvider(n.registry), nil
+	p, err := config.GetProvider(n.registry)
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 func (n *Node) RegisterService(service any) error {

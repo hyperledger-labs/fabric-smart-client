@@ -10,19 +10,16 @@ import (
 	"context"
 	"io"
 	"maps"
-	"reflect"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-var (
-	fabricNetworkServiceType = reflect.TypeFor[*driver.FabricNetworkServiceProvider]()
-	logger                   = logging.MustGetLogger()
-)
+var logger = logging.MustGetLogger()
 
 // NamedDriver associates a driver.Driver implementation with the name a network's
 // configuration (FSNConfig.Driver) can reference to select it.
@@ -220,13 +217,5 @@ func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error
 // with the given driver.Provider. The platform SDKs register none: it fails unless an
 // application SDK registers *FSNProvider. Use fabric.GetNetworkServiceProvider otherwise.
 func GetFabricNetworkServiceProvider(sp vdriver.Provider) (driver.FabricNetworkServiceProvider, error) {
-	s, err := sp.GetService(fabricNetworkServiceType)
-	if err != nil {
-		return nil, errors.Wrap(err, "failed getting fabric network service provider")
-	}
-	provider, ok := s.(driver.FabricNetworkServiceProvider)
-	if !ok {
-		return nil, errors.Errorf("unexpected service type [%T] for fabric network service provider", s)
-	}
-	return provider, nil
+	return lookup.Get[driver.FabricNetworkServiceProvider](sp)
 }

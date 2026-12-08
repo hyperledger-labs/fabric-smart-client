@@ -74,9 +74,9 @@ var _ = Describe("EndToEnd", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Register views and view factories
-			err = view.GetRegistry(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})
+			err = registryOf(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(view.GetRegistry(responder).RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})).NotTo(HaveOccurred())
+			Expect(registryOf(responder).RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})).NotTo(HaveOccurred())
 
 			time.Sleep(3 * time.Second)
 
@@ -107,9 +107,9 @@ var _ = Describe("EndToEnd", func() {
 			responder = newNode("./testdata/fsc/nodes/responder.0")
 			Expect(initiator.Start(context.Background())).To(Succeed())
 			Expect(responder.Start(context.Background())).To(Succeed())
-			Expect(view.GetRegistry(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})).To(Succeed())
-			Expect(view.GetRegistry(initiator).RegisterFactory("stream", &pingpong.StreamerViewFactory{})).To(Succeed())
-			Expect(view.GetRegistry(responder).RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})).To(Succeed())
+			Expect(registryOf(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})).To(Succeed())
+			Expect(registryOf(initiator).RegisterFactory("stream", &pingpong.StreamerViewFactory{})).To(Succeed())
+			Expect(registryOf(responder).RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})).To(Succeed())
 			time.Sleep(3 * time.Second)
 
 			client := newWebClient("./testdata/fsc/nodes/initiator.0")
@@ -140,7 +140,7 @@ var _ = Describe("EndToEnd", func() {
 			responder = newNode("./testdata/fsc/nodes/responder.0")
 			Expect(initiator.Start(context.Background())).To(Succeed())
 			Expect(responder.Start(context.Background())).To(Succeed())
-			Expect(view.GetRegistry(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})).To(Succeed())
+			Expect(registryOf(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})).To(Succeed())
 
 			// The authorizer gets the initiator's node identity, as the transport authenticated it.
 			ip, err := id.GetProvider(initiator)
@@ -152,7 +152,7 @@ var _ = Describe("EndToEnd", func() {
 				}
 				return nil
 			})
-			Expect(view.GetRegistry(responder).RegisterResponderWithOptions(&pingpong.Responder{}, &pingpong.Initiator{}, view.WithAuthorizer(refuse))).To(Succeed())
+			Expect(registryOf(responder).RegisterResponderWithOptions(&pingpong.Responder{}, &pingpong.Initiator{}, view.WithAuthorizer(refuse))).To(Succeed())
 			time.Sleep(3 * time.Second)
 
 			start := time.Now()
@@ -172,7 +172,7 @@ var _ = Describe("EndToEnd", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Register views and view factories
-			err = view.GetRegistry(initiator).RegisterFactory("stream", &pingpong.StreamerViewFactory{})
+			err = registryOf(initiator).RegisterFactory("stream", &pingpong.StreamerViewFactory{})
 			Expect(err).NotTo(HaveOccurred())
 
 			time.Sleep(3 * time.Second)
@@ -204,9 +204,9 @@ var _ = Describe("EndToEnd", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Register views and view factories
-			err = view.GetRegistry(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})
+			err = registryOf(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(view.GetRegistry(responder).RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})).NotTo(HaveOccurred())
+			Expect(registryOf(responder).RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})).NotTo(HaveOccurred())
 
 			time.Sleep(3 * time.Second)
 			// Initiate a view and check the output
@@ -656,4 +656,11 @@ func notAfterOf(pair fsc.TLSPair) time.Time {
 	cert, err := x509.ParseCertificate(block.Bytes)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	return cert.NotAfter.UTC()
+}
+
+// registryOf returns the view registry of sp.
+func registryOf(sp driver.Provider) *view.Registry {
+	r, err := view.GetRegistry(sp)
+	ExpectWithOffset(1, err).NotTo(HaveOccurred())
+	return r
 }

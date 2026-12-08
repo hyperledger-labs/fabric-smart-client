@@ -15,7 +15,10 @@ import (
 type StreamerView struct{}
 
 func (*StreamerView) Call(viewCtx view.Context) (any, error) {
-	stream := viewservice.GetStream(viewCtx)
+	stream, err := viewservice.GetStream(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 	assert.NoError(stream.Send("hello"), "failed to send hello")
 	var msg string
 	assert.NoError(stream.Recv(&msg), "failed to receive message")

@@ -21,7 +21,7 @@ import (
 func helpersProvider(vs VaultService, nsp *fabric.NetworkServiceProvider) *mockServiceProvider {
 	return &mockServiceProvider{getFn: func(v any) (any, error) {
 		switch v {
-		case reflect.TypeFor[*VaultService]():
+		case reflect.TypeFor[VaultService]():
 			return vs, nil
 		case reflect.TypeFor[*fabric.NetworkServiceProvider]():
 			return nsp, nil
@@ -47,7 +47,7 @@ func TestGetVault(t *testing.T) {
 	t.Run("vault service error", func(t *testing.T) {
 		t.Parallel()
 		_, err := GetVault(&mockServiceProvider{getFn: func(any) (any, error) { return nil, errors.New("no vault service") }})
-		require.EqualError(t, err, "no vault service")
+		require.EqualError(t, err, "failed getting service [state.VaultService]: no vault service")
 	})
 
 	t.Run("default channel error", func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestGetVaultForChannel(t *testing.T) {
 	t.Run("vault service error", func(t *testing.T) {
 		t.Parallel()
 		_, err := GetVaultForChannel(&mockServiceProvider{getFn: func(any) (any, error) { return nil, errors.New("no vault service") }}, "ch")
-		require.EqualError(t, err, "no vault service")
+		require.EqualError(t, err, "failed getting service [state.VaultService]: no vault service")
 	})
 
 	t.Run("fns error", func(t *testing.T) {

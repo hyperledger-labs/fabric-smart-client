@@ -84,5 +84,5 @@ func TestGetLedgerProvider_Error(t *testing.T) {
 	lp, err := ledger.GetLedgerProvider(fakeSP)
 	require.Error(t, err)
 	require.Nil(t, lp)
-	require.ErrorContains(t, err, "could not find ledger provider")
+	require.ErrorContains(t, err, "failed getting service [*ledger.Provider]")
 }

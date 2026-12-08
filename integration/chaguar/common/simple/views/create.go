@@ -81,7 +81,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 
-	// Through the committer, not finality.GetListenerManager: only the committer's
+	// Through the committer: only the committer's
 	// manager answers for a transaction the committer has already reported on. See
 	// internal/chaguar/core/finality.ResolvingListenerManager.
 	lm := ch.Committer()

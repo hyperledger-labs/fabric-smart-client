@@ -9,12 +9,12 @@ package endpoint
 import (
 	"context"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -143,18 +143,9 @@ func NewService(bindingKVS BindingStore) (*Service, error) {
 	return er, nil
 }
 
-// GetService returns an instance of the endpoint service.
-// It panics, if no instance is found.
-func GetService(sp vdriver.Provider) *Service {
-	s, err := sp.GetService(reflect.TypeFor[*Service]())
-	if err != nil {
-		panic(err)
-	}
-	svc, ok := s.(*Service)
-	if !ok {
-		panic(errors.Errorf("unexpected service type [%T] for endpoint service", s))
-	}
-	return svc
+// GetService returns the endpoint service registered in sp, or an error if there is none.
+func GetService(sp vdriver.Provider) (*Service, error) {
+	return lookup.Get[*Service](sp)
 }
 
 // Resolve returns the endpoints of the passed identity.

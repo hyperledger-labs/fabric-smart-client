@@ -413,7 +413,10 @@ func main() {
 	}
 	cli.Execute(n, func() error {
 		// Here, register view factories and responders as needed
-		registry := view.GetRegistry(n)
+		registry, err := view.GetRegistry(n)
+		if err != nil {
+			return err
+		}
 		if err := registry.RegisterFactory("init", &pingpong.InitiatorViewFactory{}); err != nil {
 			return err
 		}
@@ -435,6 +438,8 @@ func main() {
 package main
 
 import (
+	"reflect"
+
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
 	fsccli "github.com/hyperledger-labs/fabric-smart-client/node/cli"
 
@@ -445,7 +450,11 @@ import (
 func main() {
 	n := fscnode.NewFromConfPath("")
 	fsccli.Execute(n, func() error {
-		registry := viewregistry.GetRegistry(n)
+		s, err := n.GetService(reflect.TypeFor[*viewregistry.Registry]())
+		if err != nil {
+			return err
+		}
+		registry := s.(*viewregistry.Registry)
 		if err := registry.RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{}); err != nil {
 			return err
 		}

@@ -46,7 +46,10 @@ func (*AliceInitiator) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting sig service")
 	}
-	endpointSvc := endpoint.GetService(viewCtx)
+	endpointSvc, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 
 	// Resolve own identity from the session's LocalPKID and sign the ping.
 	localID, err := endpointSvc.GetIdentity("", info.LocalPKID)

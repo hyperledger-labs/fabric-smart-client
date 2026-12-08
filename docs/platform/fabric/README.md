@@ -36,7 +36,10 @@ func main() {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
-		registry := view.GetRegistry(n)
+		registry, err := view.GetRegistry(n)
+		if err != nil {
+			return err
+		}
 		// The borrower's node registers the factory, the lender's node the responder.
 		// One binary can serve both roles; the approver's node registers its own responder.
 		if err := registry.RegisterFactory("create", &CreateIOUViewFactory{}); err != nil {

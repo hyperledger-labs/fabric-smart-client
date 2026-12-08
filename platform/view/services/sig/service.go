@@ -9,10 +9,10 @@ package sig
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"runtime/debug"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -53,15 +53,7 @@ func NewService(deserializer Deserializer, auditInfoKVS dbdriver.AuditInfoStore,
 }
 
 func GetService(sp driver.Provider) (*Service, error) {
-	s, err := sp.GetService(reflect.TypeFor[*Service]())
-	if err != nil {
-		return nil, err
-	}
-	svc, ok := s.(*Service)
-	if !ok {
-		return nil, errors.Errorf("unexpected service type [%T] for sig service", s)
-	}
-	return svc, nil
+	return lookup.Get[*Service](sp)
 }
 
 func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, signer driver.Signer, verifier driver.Verifier) error {

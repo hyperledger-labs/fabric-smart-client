@@ -153,8 +153,14 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 
 			// Check the validity of the response
 			logger.DebugfContext(viewCtx.Context(), "Check response validity")
-			if endorser.Equal(party) || endpoint.GetService(viewCtx).IsBoundTo(viewCtx.Context(), endorser, party) {
+			if endorser.Equal(party) {
 				found = true
+			} else {
+				endpoints, err := endpoint.GetService(viewCtx)
+				if err != nil {
+					return nil, err
+				}
+				found = found || endpoints.IsBoundTo(viewCtx.Context(), endorser, party)
 			}
 
 			// TODO: check the verifier providers, if any

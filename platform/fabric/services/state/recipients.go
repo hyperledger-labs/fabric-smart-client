@@ -145,7 +145,11 @@ func (f RequestRecipientIdentityView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// Update the Endpoint Resolver
-	if err := endpoint.GetService(viewCtx).BindProven(viewCtx.Context(), other, recipientData.Identity); err != nil {
+	resolver, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	if err := resolver.BindProven(viewCtx.Context(), other, recipientData.Identity); err != nil {
 		return nil, err
 	}
 
@@ -206,7 +210,10 @@ func (s *RespondRequestRecipientIdentityView) Call(viewCtx view.Context) (any, e
 	}
 
 	// Update the Endpoint Resolver
-	resolver := endpoint.GetService(viewCtx)
+	resolver, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 	err = resolver.Bind(viewCtx.Context(), viewCtx.Me(), recipientData.Identity)
 	if err != nil {
 		return nil, err
@@ -338,7 +345,10 @@ func (f *ExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error
 
 	// Update the Endpoint Resolver
 	logger.Debugf("bind [%s] to other [%s]", recipientData.Identity, other)
-	resolver := endpoint.GetService(viewCtx)
+	resolver, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 	err = resolver.BindProven(viewCtx.Context(), other, recipientData.Identity)
 	if err != nil {
 		return nil, err
@@ -470,7 +480,10 @@ func (s *RespondExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any
 	}
 
 	// Update the Endpoint Resolver
-	resolver := endpoint.GetService(viewCtx)
+	resolver, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 	err = resolver.Bind(viewCtx.Context(), viewCtx.Me(), me)
 	if err != nil {
 		return nil, err
@@ -503,7 +516,10 @@ func initiatorNodes(viewCtx view.Context, session view.Session, party view.Ident
 	if err != nil {
 		return nil, nil, err
 	}
-	es := endpoint.GetService(viewCtx)
+	es, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, nil, err
+	}
 	if pkid := session.Info().RemotePKID; len(pkid) != 0 {
 		other, err = es.GetIdentity("", pkid)
 	} else {

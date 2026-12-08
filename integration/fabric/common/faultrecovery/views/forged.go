@@ -58,7 +58,11 @@ func (v *ForgedTxIDView) Call(viewCtx view.Context) (any, error) {
 	if err == nil {
 		return nil, errors.Errorf("tx [%s]: transaction with a forged txID was endorsed", tx.ID())
 	}
-	resolver, rerr := endpoint.GetService(viewCtx).GetResolver(viewCtx.Context(), v.Responders[0])
+	endpoints, rerr := endpoint.GetService(viewCtx)
+	if rerr != nil {
+		return nil, rerr
+	}
+	resolver, rerr := endpoints.GetResolver(viewCtx.Context(), v.Responders[0])
 	if rerr != nil {
 		return nil, errors.WithMessagef(rerr, "failed resolving responder of rejected tx [%s]", tx.ID())
 	}

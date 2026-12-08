@@ -44,7 +44,10 @@ func (v *CreateIOUView) create(viewCtx view.Context, forgeLenderSig bool) (any, 
 	if err != nil {
 		return nil, err
 	}
-	ep := endpoint.GetService(viewCtx)
+	ep, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 	lenderID, err := ep.GetIdentity(v.Lender, nil)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed resolving lender [%s]", v.Lender)
@@ -156,7 +159,10 @@ func (v *UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "invalid iou id [%s]", v.ID)
 	}
-	ep := endpoint.GetService(viewCtx)
+	ep, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 	lenderID, err := ep.GetIdentity(v.Lender, nil)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed resolving lender [%s]", v.Lender)

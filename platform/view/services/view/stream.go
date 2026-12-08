@@ -7,9 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package view
 
 import (
-	"reflect"
-
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -23,25 +21,7 @@ type Stream interface {
 	Send(m any) error
 }
 
-// GetStream returns the stream from the service provider.
-// It panics if no stream is found.
-func GetStream(sp driver.Provider) Stream {
-	scsBoxed, err := GetStreamIfExists(sp)
-	if err != nil {
-		panic(err)
-	}
-	return scsBoxed
-}
-
-// GetStreamIfExists returns the stream from the service provider if it exists.
-func GetStreamIfExists(sp driver.Provider) (Stream, error) {
-	scsBoxed, err := sp.GetService(reflect.TypeFor[*Stream]())
-	if err != nil {
-		return nil, err
-	}
-	stream, ok := scsBoxed.(Stream)
-	if !ok {
-		return nil, errors.Errorf("unexpected service type [%T] for stream", scsBoxed)
-	}
-	return stream, nil
+// GetStream returns the stream registered in sp, or an error if there is none.
+func GetStream(sp driver.Provider) (Stream, error) {
+	return lookup.Get[Stream](sp)
 }

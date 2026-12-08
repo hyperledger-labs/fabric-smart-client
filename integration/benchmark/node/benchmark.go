@@ -61,7 +61,10 @@ func SetupNode(confPath string, factories ...NamedFactory) (*node.Node, error) {
 	if err := fsc.Install(); err != nil {
 		return nil, err
 	}
-	reg := view.GetRegistry(fsc)
+	reg, err := view.GetRegistry(fsc)
+	if err != nil {
+		return nil, err
+	}
 	for _, f := range factories {
 		if err := reg.RegisterFactory(f.Name, f.Factory); err != nil {
 			return nil, err

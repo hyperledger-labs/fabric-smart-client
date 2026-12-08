@@ -8,7 +8,9 @@ package node
 
 // DefaultTemplate is the main of a node: it installs the node's SDKs and registers its
 // factories and responders in the setup function of cli.Execute. It imports FSC packages
-// below {{ FSC }}, the module path of the FSC root module the node is built against.
+// below {{ FSC }}, the module path of the FSC root module the node is built against. It
+// gets the view registry through Node.GetService, so that it builds at every release
+// with node/cli, whatever the signature of view.GetRegistry there.
 const DefaultTemplate = `/*
 Copyright IBM Corp. All Rights Reserved.
 
@@ -18,7 +20,9 @@ SPDX-License-Identifier: Apache-2.0
 package main
 
 import (
-	fscnode "{{ FSC }}/node"
+	{{ if InstallView }}"reflect"
+
+	{{ end }}fscnode "{{ FSC }}/node"
 	fsccli "{{ FSC }}/node/cli"
 
 	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/view"{{ end }}
@@ -33,7 +37,11 @@ func main() {
 	{{ end }}
 	fsccli.Execute(n, func() error {
 		{{- if InstallView }}
-		registry := viewregistry.GetRegistry(n)
+		s, err := n.GetService(reflect.TypeFor[*viewregistry.Registry]())
+		if err != nil {
+			return err
+		}
+		registry := s.(*viewregistry.Registry)
 		{{- range .Factories }}
 		if err := registry.RegisterFactory("{{ .Id }}", {{ .Type }}); err != nil {
 			return err

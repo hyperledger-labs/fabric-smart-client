@@ -154,7 +154,10 @@ func (f factory) NewView(in []byte) (view.View, error) { return f(in) }
 // (login, logout, who, join, leave, post, each taking a Request), dm (taking a DM) and inbox,
 // and the responders for channel and direct messages.
 func RegisterClient(sp driver.Provider, inbox *Inbox) error {
-	registry := viewservice.GetRegistry(sp)
+	registry, err := viewservice.GetRegistry(sp)
+	if err != nil {
+		return err
+	}
 	for _, op := range []Op{OpLogin, OpLogout, OpWho, OpJoin, OpLeave, OpPost} {
 		err := registry.RegisterFactory(string(op), factory(func(in []byte) (view.View, error) {
 			c := &Call{}
@@ -168,7 +171,7 @@ func RegisterClient(sp driver.Provider, inbox *Inbox) error {
 			return err
 		}
 	}
-	err := registry.RegisterFactory("dm", factory(func(in []byte) (view.View, error) {
+	err = registry.RegisterFactory("dm", factory(func(in []byte) (view.View, error) {
 		d := &DM{}
 		return d, errors.Wrap(json.Unmarshal(in, d), "invalid direct message")
 	}))
@@ -197,7 +200,11 @@ func registerResponders(registry *viewservice.Registry, inbox *Inbox, server vie
 // lookup returns the identity of the node called name. It accepts a name only, not an alias
 // or an address of a node.
 func lookup(sp driver.Provider, name string) (view.Identity, error) {
-	identity, err := endpoint.GetService(sp).IdentityByName(name)
+	endpoints, err := endpoint.GetService(sp)
+	if err != nil {
+		return nil, err
+	}
+	identity, err := endpoints.IdentityByName(name)
 	if err != nil {
 		return nil, errors.Wrapf(err, "unknown user [%s]", name)
 	}
