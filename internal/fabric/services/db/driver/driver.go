@@ -20,8 +20,6 @@ type MetadataStore = dbdriver.MetadataStore[string, []byte]
 
 type EnvelopeStore = dbdriver.EnvelopeStore[string]
 
-type VaultStore = driver.VaultStore
-
 type Driver interface {
 	// NewEndorseTx returns a new EndorseTxStore for the passed data source and config
 	NewEndorseTx(dbdriver.PersistenceName, ...string) (EndorseTxStore, error)

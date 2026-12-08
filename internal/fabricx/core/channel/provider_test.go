@@ -22,7 +22,7 @@ import (
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
@@ -154,11 +154,11 @@ type stubLedger struct {
 
 type mockListenerManagerProvider struct {
 	mu      sync.Mutex
-	manager finalityapi.ListenerManager
+	manager finality.ListenerManager
 	err     error
 }
 
-func (m *mockListenerManagerProvider) NewManager(string, string) (finalityapi.ListenerManager, error) {
+func (m *mockListenerManagerProvider) NewManager(string, string) (finality.ListenerManager, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.manager, m.err
@@ -191,7 +191,7 @@ func defaultTestProvider(
 	v *stubVault,
 	d *stubDelivery,
 	qs queryservice.QueryService,
-	lm finalityapi.ListenerManager,
+	lm finality.ListenerManager,
 ) *provider {
 	return NewProvider(
 		nil, nil, nil, nil, multiplexed.Driver{},

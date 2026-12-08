@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package metadata
+package storage
 
 import (
 	"context"
@@ -12,17 +12,14 @@ import (
 
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
-type identifier interface {
-	UniqueKey() string
-}
-
-// NewStore constructs a MetadataStore-backed store keyed by K with metadata of type M, using the
+// NewMetadataStore constructs the transient-map store keyed by fdriver.Key, using the
 // persistence configured under "fsc.metadata.persistence" and resolved through d.
-func NewStore[K identifier, M any](cp driver.Config, d multiplexed.Driver, params ...string) (*store[K, M], error) {
+func NewMetadataStore(cp driver.Config, d multiplexed.Driver, params ...string) (*metadataStore, error) {
 	name, err := common.GetPersistenceName(cp, "fsc.metadata.persistence")
 	if err != nil {
 		return nil, err
@@ -31,15 +28,15 @@ func NewStore[K identifier, M any](cp driver.Config, d multiplexed.Driver, param
 	if err != nil {
 		return nil, err
 	}
-	return &store[K, M]{m: m}, nil
+	return &metadataStore{m: m}, nil
 }
 
-type store[K identifier, M any] struct {
+type metadataStore struct {
 	m fdbdriver.MetadataStore
 }
 
-func (s *store[K, M]) GetMetadata(ctx context.Context, key K) (M, error) {
-	var m M
+func (s *metadataStore) GetMetadata(ctx context.Context, key fdriver.Key) (fdriver.TransientMap, error) {
+	var m fdriver.TransientMap
 	data, err := s.m.GetMetadata(ctx, key.UniqueKey())
 	if err != nil {
 		return m, err
@@ -50,11 +47,11 @@ func (s *store[K, M]) GetMetadata(ctx context.Context, key K) (M, error) {
 	return m, nil
 }
 
-func (s *store[K, M]) ExistMetadata(ctx context.Context, key K) (bool, error) {
+func (s *metadataStore) ExistMetadata(ctx context.Context, key fdriver.Key) (bool, error) {
 	return s.m.ExistMetadata(ctx, key.UniqueKey())
 }
 
-func (s *store[K, M]) PutMetadata(ctx context.Context, key K, m M) error {
+func (s *metadataStore) PutMetadata(ctx context.Context, key fdriver.Key, m fdriver.TransientMap) error {
 	data, err := json.Marshal(m)
 	if err != nil {
 		return err

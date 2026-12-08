@@ -24,31 +24,6 @@ var ErrMaxRetriesExceeded = errors.New("maximum number of retries exceeded")
 // for RunContext, until the context ends.
 const Infinitely = -1
 
-type typedRetryRunner[V any] struct {
-	*retryRunner
-}
-
-// NewTypedRetryRunner returns a runner like NewRetryRunner whose Run also
-// returns the value produced by the successful attempt.
-func NewTypedRetryRunner[V any](maxTimes int, delay time.Duration, expBackoff bool) *typedRetryRunner[V] {
-	return &typedRetryRunner[V]{retryRunner: NewRetryRunner(maxTimes, delay, expBackoff)}
-}
-
-// Run retries runner like retryRunner.Run and returns the value of the first
-// successful attempt, or the zero value and the error.
-func (r *typedRetryRunner[V]) Run(runner func() (V, error)) (V, error) {
-	var result V
-	err := r.retryRunner.Run(func() error {
-		v, e := runner()
-		if e != nil {
-			return e
-		}
-		result = v
-		return nil
-	})
-	return result, err
-}
-
 // retryRunner runs a function up to maxTimes times, waiting between attempts.
 // It is stateful: each delay it hands out advances the backoff, so a runner
 // must not be shared between goroutines, and the delay sequence restarts only

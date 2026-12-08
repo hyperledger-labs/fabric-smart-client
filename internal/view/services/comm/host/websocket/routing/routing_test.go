@@ -51,7 +51,7 @@ func resolverWith(name, p2pAddress string) *endpoint.Resolver {
 
 func TestAlwaysFirst(t *testing.T) {
 	t.Parallel()
-	pick := AlwaysFirst[string]()
+	pick := AlwaysFirst()
 	require.Equal(t, "a", pick([]string{"a", "b", "c"}))
 	require.Equal(t, "only", pick([]string{"only"}))
 }
@@ -61,7 +61,7 @@ func TestAlwaysFirst(t *testing.T) {
 // so a change to the increment order is visible.
 func TestRoundRobin(t *testing.T) {
 	t.Parallel()
-	pick := RoundRobin[string]()
+	pick := RoundRobin()
 	set := []string{"a", "b", "c"}
 	require.Equal(t, []string{"b", "c", "a", "b", "c", "a"}, []string{
 		pick(set), pick(set), pick(set), pick(set), pick(set), pick(set),
@@ -72,13 +72,13 @@ func TestRoundRobin(t *testing.T) {
 func TestRoundRobin_IndependentCounters(t *testing.T) {
 	t.Parallel()
 	set := []string{"a", "b"}
-	first, second := RoundRobin[string](), RoundRobin[string]()
+	first, second := RoundRobin(), RoundRobin()
 	require.Equal(t, first(set), second(set))
 }
 
 func TestRandom(t *testing.T) {
 	t.Parallel()
-	pick := Random[string]()
+	pick := Random()
 	set := []string{"a", "b", "c"}
 	seen := map[string]bool{}
 	for range 100 {
@@ -111,7 +111,7 @@ func TestServiceDiscovery_Lookup(t *testing.T) {
 
 func TestServiceDiscovery_LookupMiss(t *testing.T) {
 	t.Parallel()
-	d := NewServiceDiscovery(stubIDRouter{ok: false}, AlwaysFirst[host.PeerIPAddress]())
+	d := NewServiceDiscovery(stubIDRouter{ok: false}, AlwaysFirst())
 	require.Equal(t, host.PeerIPAddress(""), d.Lookup("peer"))
 }
 
@@ -119,7 +119,7 @@ func TestServiceDiscovery_LookupMiss(t *testing.T) {
 // an empty slice, so Lookup guards on the length.
 func TestServiceDiscovery_LookupEmptySet(t *testing.T) {
 	t.Parallel()
-	d := NewServiceDiscovery(stubIDRouter{addrs: []host.PeerIPAddress{}, ok: true}, AlwaysFirst[host.PeerIPAddress]())
+	d := NewServiceDiscovery(stubIDRouter{addrs: []host.PeerIPAddress{}, ok: true}, AlwaysFirst())
 	require.Equal(t, host.PeerIPAddress(""), d.Lookup("peer"))
 }
 

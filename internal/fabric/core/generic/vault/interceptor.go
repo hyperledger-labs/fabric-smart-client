@@ -10,6 +10,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
@@ -25,10 +26,10 @@ type VersionComparator interface {
 }
 
 type Interceptor struct {
-	logger            Logger
+	logger            logging.Logger
 	qe                VersionedQueryExecutor
 	vaultStore        TxStatusStore
-	rws               ReadWriteSet
+	rws               fdriver.ReadWriteSet
 	marshaller        Marshaller
 	versionComparator VersionComparator
 	closed            bool
@@ -39,9 +40,9 @@ type Interceptor struct {
 }
 
 func NewInterceptor(
-	logger Logger,
+	logger logging.Logger,
 	ctx context.Context,
-	rwSet ReadWriteSet,
+	rwSet fdriver.ReadWriteSet,
 	qe VersionedQueryExecutor,
 	vaultStore TxStatusStore,
 	txID fdriver.TxID,
@@ -103,7 +104,7 @@ func (i *Interceptor) Clear(ns string) error {
 	return nil
 }
 
-func (i *Interceptor) AddReadAt(ns fdriver.Namespace, key string, version Version) error {
+func (i *Interceptor) AddReadAt(ns fdriver.Namespace, key string, version fdriver.Version) error {
 	i.rws.ReadSet.Add(ns, key, version)
 	return nil
 }
@@ -309,7 +310,7 @@ func (i *Interceptor) GetState(namespace fdriver.Namespace, key fdriver.PKey, op
 			return nil, err
 		}
 		i.RUnlock()
-		var vaultVersion Version
+		var vaultVersion fdriver.Version
 		if vv != nil {
 			vaultVersion = vv.Version
 		}
@@ -440,6 +441,6 @@ func (i *Interceptor) IsClosed() bool {
 	return i.closed
 }
 
-func (i *Interceptor) RWs() *ReadWriteSet {
+func (i *Interceptor) RWs() *fdriver.ReadWriteSet {
 	return &i.rws
 }

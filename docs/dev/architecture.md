@@ -185,7 +185,7 @@ SDK's `Install`, and invokes after it.
 - Dependencies are resolved automatically via constructor injection.
 - `Provide` only records a constructor. dig calls it the first time something
   resolves its type: an `Invoke`, the resolution of a constructor that
-  depends on it, or `digutils.Register[T]`, which adds the service to the
+  depends on it, or `viewsdk.Register[T]`, which adds the service to the
   registry that views read with `GetService`.
 
 **The services views can rely on.** Views get services from their context, which
@@ -203,7 +203,7 @@ The Fabric module builds on the view module and the Chaguar module on the
 Fabric module, so a node with the Chaguar SDK also has the services listed
 before it. An application SDK
 registers only the services its own views need. `TestRegisteredServices` in
-`internal/layout` compares every `digutils.Register` call under `platform/`
+`internal/layout` compares every `viewsdk.Register` call under `platform/`
 with
 [`internal/layout/testdata/registered-services.txt`](../../internal/layout/testdata/registered-services.txt),
 so adding or dropping a registration shows in review. Regenerate the file with

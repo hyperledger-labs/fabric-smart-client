@@ -666,8 +666,8 @@ func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p dbdriver.Paginati
 func (db *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition, p dbdriver.Pagination) (driver.TxStatusIterator, error) {
 	pag := pagination.Paging(p)
 	query, params := newBuilder(db.placeholder).
-		WriteString("SELECT tx_id, code, message FROM "+db.tables.StatusTable).
-		WriteWhere(where, pag.Where).
+		WriteString("SELECT tx_id, code, message FROM " + db.tables.StatusTable).
+		WriteWhere(where).
 		WritePaging(pag).
 		Build()
 	logger.Debug(query, params)

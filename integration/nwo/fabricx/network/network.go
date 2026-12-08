@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/commands"
-	fabric_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/fxconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -43,13 +43,13 @@ const (
 )
 
 type Network struct {
-	*fabric_network.Network
+	*network.Network
 	CommitterOrg  string
 	CommitterName string
 }
 
-func New(reg api.Context, topology *topology.Topology, builderClient fabric_network.BuilderClient, ccps []fabric_network.ChaincodeProcessor, networkID, committerOrg, committerName string) *Network {
-	fabricNetwork := fabric_network.New(reg, topology, builderClient, ccps, networkID)
+func New(reg api.Context, topology *topology.Topology, builderClient network.BuilderClient, ccps []network.ChaincodeProcessor, networkID, committerOrg, committerName string) *Network {
+	fabricNetwork := network.New(reg, topology, builderClient, ccps, networkID)
 	fabricNetwork.EventuallyTimeout = defaultEventuallyTimeout
 	// The Chaguar tools live apart from the fabric ones of the same name.
 	fabricNetwork.BinSubdir = fxconfig.BinSubdir
@@ -233,7 +233,7 @@ func createNSCommon(n *Network, chaincode *topology.ChannelChaincode) fxconfig.N
 	committerNode := n.Peer(n.CommitterOrg, n.CommitterName)
 	gomega.Expect(committerNode).NotTo(gomega.BeNil())
 
-	notificationsEndpoint := fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committerNode, fabric_network.ListenPort))
+	notificationsEndpoint := fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committerNode, network.ListenPort))
 	queryEndpoint := fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committerNode, QueryServicePortName))
 
 	var tlsConfig fxconfig.TLSConfig
@@ -255,7 +255,7 @@ func createNSCommon(n *Network, chaincode *topology.ChannelChaincode) fxconfig.N
 			LocalMspID: adminMspID,
 		},
 		OrdererConfig: fxconfig.OrdererConfig{
-			Address: n.OrdererAddress(n.Orderers[0], fabric_network.ListenPort),
+			Address: n.OrdererAddress(n.Orderers[0], network.ListenPort),
 		},
 		NotificationsConfig: fxconfig.NotificationsConfig{
 			Address: notificationsEndpoint,

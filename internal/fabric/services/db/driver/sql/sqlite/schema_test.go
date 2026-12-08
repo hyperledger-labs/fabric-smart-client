@@ -21,7 +21,7 @@ import (
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	viewmem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
+	memory "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
@@ -173,7 +173,7 @@ func TestSkipCreateTableRefusesPendingStore(t *testing.T) {
 func TestMemoryStoresAreVersioned(t *testing.T) {
 	t.Parallel()
 
-	kvs, err := viewmem.NewDriver().NewKVS("")
+	kvs, err := memory.NewDriver().NewKVS("")
 	require.NoError(t, err)
 	assert.Implements(t, (*migrate.Versioned)(nil), kvs)
 	vault, err := mem.NewDriver().NewVault("", "memtest")

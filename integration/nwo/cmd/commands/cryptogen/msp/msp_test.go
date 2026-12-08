@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/ca"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/csp"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/msp"
-	fabricx509 "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
 	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
 )
 
@@ -220,7 +220,7 @@ func TestGenerateLocalMSPMLDSA(t *testing.T) {
 	tlsCert := loadCertPEM(t, filepath.Join(tlsDir, "server.crt"))
 	require.Equal(t, stdx509.ECDSA, tlsCert.PublicKeyAlgorithm, "TLS cert should stay ECDSA")
 
-	signingIdentity, err := fabricx509.GetSigningIdentity(mspDir, "", "TestMSP", nil)
+	signingIdentity, err := x509.GetSigningIdentity(mspDir, "", "TestMSP", nil)
 	require.NoError(t, err, "Failed to load signing identity through the SW BCCSP")
 
 	sig, err := signingIdentity.Sign([]byte("ml-dsa cryptogen msp test"))

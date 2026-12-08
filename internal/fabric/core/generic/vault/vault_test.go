@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -36,7 +35,7 @@ func (p *testArtifactProvider) RemoveNils(items []fdriver.VaultRead) []fdriver.V
 	return p.removeNils(items)
 }
 
-func (*testArtifactProvider) NewCachedVault(ddb driver.VaultStore) (*Vault, error) {
+func (*testArtifactProvider) NewCachedVault(ddb fdriver.VaultStore) (*Vault, error) {
 	vaultLogger := logging.MustGetLogger()
 	return New(
 		vaultLogger,
@@ -50,7 +49,7 @@ func (*testArtifactProvider) NewCachedVault(ddb driver.VaultStore) (*Vault, erro
 	), nil
 }
 
-func (*testArtifactProvider) NewNonCachedVault(ddb driver.VaultStore) (*Vault, error) {
+func (*testArtifactProvider) NewNonCachedVault(ddb fdriver.VaultStore) (*Vault, error) {
 	return New(
 		logging.MustGetLogger(),
 		fvault.NewCachedVault(ddb, 0),
@@ -68,9 +67,9 @@ func (*testArtifactProvider) NewMarshaller() Marshaller {
 }
 
 func newVaultInterceptor(
-	logger Logger,
+	logger logging.Logger,
 	ctx context.Context,
-	rwSet ReadWriteSet,
+	rwSet fdriver.ReadWriteSet,
 	qe VersionedQueryExecutor,
 	txidStore TxStatusStore,
 	txid fdriver.TxID,
@@ -92,22 +91,22 @@ type testPopulator struct {
 	testMarshaller testMarshaller
 }
 
-func (p *testPopulator) Populate(rwsetBytes []byte, namespaces ...fdriver.Namespace) (ReadWriteSet, error) {
-	rwSet := EmptyRWSet()
+func (p *testPopulator) Populate(rwsetBytes []byte, namespaces ...fdriver.Namespace) (fdriver.ReadWriteSet, error) {
+	rwSet := fdriver.EmptyRWSet()
 	if err := p.testMarshaller.Append(&rwSet, rwsetBytes, namespaces...); err != nil {
-		return ReadWriteSet{}, err
+		return fdriver.ReadWriteSet{}, err
 	}
 	return rwSet, nil
 }
 
 type testMarshaller struct{}
 
-func (*testMarshaller) Marshal(_ string, rws *ReadWriteSet) ([]byte, error) {
+func (*testMarshaller) Marshal(_ string, rws *fdriver.ReadWriteSet) ([]byte, error) {
 	return json.Marshal(rws)
 }
 
-func (*testMarshaller) Append(destination *ReadWriteSet, raw []byte, nss ...string) error {
-	source := &ReadWriteSet{}
+func (*testMarshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, nss ...string) error {
+	source := &fdriver.ReadWriteSet{}
 	err := json.Unmarshal(raw, source)
 	if err != nil {
 		return errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")
@@ -245,7 +244,7 @@ func TestPostgres(t *testing.T) { //nolint:tparallel
 
 // newMemoryVault builds a vault backed by an in-memory store, closed when the
 // test finishes.
-func newMemoryVault(t *testing.T) (*Vault, driver.VaultStore) {
+func newMemoryVault(t *testing.T) (*Vault, fdriver.VaultStore) {
 	t.Helper()
 
 	ddb, err := vaulttest.OpenMemoryVault(t.Name())
@@ -265,7 +264,7 @@ func newMemoryVault(t *testing.T) (*Vault, driver.VaultStore) {
 // failOnceStore fails the first Store call without touching the backing store,
 // as an atomic store that rolled back would. Later calls reach the backing store.
 type failOnceStore struct {
-	driver.VaultStore
+	fdriver.VaultStore
 	failed atomic.Bool
 }
 

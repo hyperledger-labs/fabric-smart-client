@@ -11,39 +11,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// NewPage creates a new page where the id is a string
+// NewPage returns the page holding results, read with pagination. It panics for a
+// pagination built outside this package.
 func NewPage[V any](results iterators.Iterator[*V], pagination driver.Pagination) (*driver.PageIterator[*V], error) {
-	switch p := pagination.(type) {
-	case *keyset[int, any]:
-		return newKeysetTypedPage[int, V](results, p)
-	case *keyset[string, any]:
-		return newKeysetTypedPage[string, V](results, p)
+	switch pagination.(type) {
 	case *offset, *empty, *none:
-		return buildPage[V](results, pagination)
+		return &driver.PageIterator[*V]{Items: results, Pagination: pagination}, nil
 	default:
 		panic("Unsupported pagination type")
 	}
-}
-
-func buildPage[V any](results iterators.Iterator[*V], pagination driver.Pagination) (*driver.PageIterator[*V], error) {
-	return &driver.PageIterator[*V]{Items: results, Pagination: pagination}, nil
-}
-
-// NewTypedPage creates a new page from the results and the previous pagination
-func newKeysetTypedPage[I comparable, V any](results iterators.Iterator[*V], pagination driver.Pagination) (*driver.PageIterator[*V], error) {
-	p, ok := pagination.(*keyset[I, any])
-	if !ok {
-		return nil, nil
-	}
-	items, err := iterators.ReadAllPointers(results)
-	if err != nil {
-		return nil, err
-	}
-	p.FirstID = p.zeroElement()
-	if len(items) == 0 {
-		p.LastID = p.zeroElement()
-	} else {
-		p.LastID = p.idGetter(*items[len(items)-1])
-	}
-	return &driver.PageIterator[*V]{Items: iterators.Slice[*V](items), Pagination: p}, nil
 }

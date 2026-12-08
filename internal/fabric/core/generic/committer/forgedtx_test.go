@@ -217,13 +217,13 @@ func TestCommitBlockSkipsShadowedEnvelope(t *testing.T) {
 		logger:             logger,
 		ChannelConfig:      &fake.ChannelConfig{IDValue: "ch", CommitParallelismValue: 1},
 		metrics:            NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
-		events:             make(chan FinalityEvent, 2),
+		events:             make(chan fdriver.FinalityEvent, 2),
 		configCaughtUp:     true,
 		DependencyResolver: NewParallelDependencyResolver(),
 		Handlers: map[common.HeaderType]TransactionHandler{
-			common.HeaderType_ENDORSER_TRANSACTION: func(ctx context.Context, _ *common.BlockMetadata, tx CommitTx) (*FinalityEvent, error) {
+			common.HeaderType_ENDORSER_TRANSACTION: func(ctx context.Context, _ *common.BlockMetadata, tx CommitTx) (*fdriver.FinalityEvent, error) {
 				handled = append(handled, tx.TxNum)
-				return &FinalityEvent{Ctx: ctx, TxID: tx.TxID, ValidationCode: fdriver.Valid}, nil
+				return &fdriver.FinalityEvent{Ctx: ctx, TxID: tx.TxID, ValidationCode: fdriver.Valid}, nil
 			},
 		},
 	}

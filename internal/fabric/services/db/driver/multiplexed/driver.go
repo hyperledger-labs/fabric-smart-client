@@ -12,12 +12,12 @@ import (
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	vdbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	vmultiplexed "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
 )
 
-func NewDriver(config vdbdriver.Config, ds ...fdbdriver.NamedDriver) Driver {
+func NewDriver(config dbdriver.Config, ds ...fdbdriver.NamedDriver) Driver {
 	drivers := make(map[vdriver.PersistenceType]fdbdriver.Driver, len(ds))
 	for _, d := range ds {
 		drivers[d.Name] = d.Driver
@@ -31,7 +31,7 @@ func NewDriver(config vdbdriver.Config, ds ...fdbdriver.NamedDriver) Driver {
 
 type Driver struct {
 	drivers  map[vdriver.PersistenceType]fdbdriver.Driver
-	config   vdbdriver.PersistenceConfig
+	config   dbdriver.PersistenceConfig
 	fellBack *atomic.Bool
 }
 
@@ -39,7 +39,7 @@ type Driver struct {
 // names no persistence and no default persistence is defined. `node migrate` fails if so.
 func (d Driver) FellBackToMemory() bool { return d.fellBack != nil && d.fellBack.Load() }
 
-func (d Driver) NewEndorseTx(name vdbdriver.PersistenceName, params ...string) (fdbdriver.EndorseTxStore, error) {
+func (d Driver) NewEndorseTx(name dbdriver.PersistenceName, params ...string) (fdbdriver.EndorseTxStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -47,7 +47,7 @@ func (d Driver) NewEndorseTx(name vdbdriver.PersistenceName, params ...string) (
 	return dr.NewEndorseTx(name, params...)
 }
 
-func (d Driver) NewMetadata(name vdbdriver.PersistenceName, params ...string) (fdbdriver.MetadataStore, error) {
+func (d Driver) NewMetadata(name dbdriver.PersistenceName, params ...string) (fdbdriver.MetadataStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func (d Driver) NewMetadata(name vdbdriver.PersistenceName, params ...string) (f
 	return dr.NewMetadata(name, params...)
 }
 
-func (d Driver) NewEnvelope(name vdbdriver.PersistenceName, params ...string) (fdbdriver.EnvelopeStore, error) {
+func (d Driver) NewEnvelope(name dbdriver.PersistenceName, params ...string) (fdbdriver.EnvelopeStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func (d Driver) NewEnvelope(name vdbdriver.PersistenceName, params ...string) (f
 	return dr.NewEnvelope(name, params...)
 }
 
-func (d Driver) NewVault(name vdbdriver.PersistenceName, params ...string) (driver.VaultStore, error) {
+func (d Driver) NewVault(name dbdriver.PersistenceName, params ...string) (driver.VaultStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -71,6 +71,6 @@ func (d Driver) NewVault(name vdbdriver.PersistenceName, params ...string) (driv
 	return dr.NewVault(name, params...)
 }
 
-func (d Driver) getDriver(name vdbdriver.PersistenceName) (fdbdriver.Driver, error) {
+func (d Driver) getDriver(name dbdriver.PersistenceName) (fdbdriver.Driver, error) {
 	return vmultiplexed.GetDriverTracked(d.config, d.drivers, name, d.fellBack)
 }

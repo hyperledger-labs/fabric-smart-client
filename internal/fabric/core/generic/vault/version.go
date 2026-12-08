@@ -24,7 +24,7 @@ func (*BlockTxIndexVersionComparator) Equal(a, c driver.RawVersion) bool {
 
 type BlockTxIndexVersionBuilder struct{}
 
-func (*BlockTxIndexVersionBuilder) VersionedValues(_ *ReadWriteSet, _ driver.Namespace, writes NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultValue, error) {
+func (*BlockTxIndexVersionBuilder) VersionedValues(_ *driver.ReadWriteSet, _ driver.Namespace, writes driver.NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultValue, error) {
 	vals := make(map[driver.PKey]driver.VaultValue, len(writes))
 	for pkey, val := range writes {
 		vals[pkey] = driver.VaultValue{Raw: val, Version: BlockTxIndexToBytes(block, indexInBloc)}
@@ -32,7 +32,7 @@ func (*BlockTxIndexVersionBuilder) VersionedValues(_ *ReadWriteSet, _ driver.Nam
 	return vals, nil
 }
 
-func (*BlockTxIndexVersionBuilder) VersionedMetaValues(_ *ReadWriteSet, _ driver.Namespace, writes KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultMetadataValue, error) {
+func (*BlockTxIndexVersionBuilder) VersionedMetaValues(_ *driver.ReadWriteSet, _ driver.Namespace, writes driver.KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[driver.PKey]driver.VaultMetadataValue, error) {
 	vals := make(map[driver.PKey]driver.VaultMetadataValue, len(writes))
 	for pkey, val := range writes {
 		vals[pkey] = driver.VaultMetadataValue{Metadata: val, Version: BlockTxIndexToBytes(block, indexInBloc)}
@@ -42,7 +42,7 @@ func (*BlockTxIndexVersionBuilder) VersionedMetaValues(_ *ReadWriteSet, _ driver
 
 type BlockTxIndexVersionMarshaller struct{}
 
-func (BlockTxIndexVersionMarshaller) FromBytes(data Version) (driver.BlockNum, driver.TxNum, error) {
+func (BlockTxIndexVersionMarshaller) FromBytes(data driver.Version) (driver.BlockNum, driver.TxNum, error) {
 	if len(data) == 0 {
 		return 0, 0, nil
 	}
@@ -54,7 +54,7 @@ func (BlockTxIndexVersionMarshaller) FromBytes(data Version) (driver.BlockNum, d
 	return Block, TxNum, nil
 }
 
-func (BlockTxIndexVersionMarshaller) ToBytes(bn driver.BlockNum, txn driver.TxNum) Version {
+func (BlockTxIndexVersionMarshaller) ToBytes(bn driver.BlockNum, txn driver.TxNum) driver.Version {
 	return BlockTxIndexToBytes(bn, txn)
 }
 

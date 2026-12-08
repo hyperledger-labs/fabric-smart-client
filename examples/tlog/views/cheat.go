@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 // The cheat modes of a node that registers the cheating views, org3 in the
@@ -190,7 +190,7 @@ type CheatingLogView struct {
 	LogView
 }
 
-var _ viewregistry.ProtocolView = (*CheatingLogView)(nil)
+var _ viewservice.ProtocolView = (*CheatingLogView)(nil)
 
 func (c *CheatingLogView) Call(viewCtx view.Context) (any, error) {
 	if currentCheat() != CheatOverwrite {

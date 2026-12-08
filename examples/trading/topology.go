@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 )
 
 // Topology returns a Chaguar network where the market operator (Org1) is the
@@ -56,7 +56,7 @@ func Topology(commType fsc.P2PCommunicationType) []api.Topology {
 			RegisterViewFactory("state", &views.StateViewFactory{})
 	}
 
-	fscTopology.AddSDK(&fabricx.SDK{})
+	fscTopology.AddSDK(&sdk.SDK{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

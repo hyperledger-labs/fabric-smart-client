@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 const (

@@ -9,9 +9,9 @@ package tlog
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // SDK is the fabricx SDK plus the services the tlog views look up: the state
@@ -22,7 +22,7 @@ type SDK struct {
 
 // NewSDK returns the tlog SDK on top of a fresh fabricx SDK.
 func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: fabricx.NewSDK(registry)}
+	return &SDK{SDK: sdk.NewSDK(registry)}
 }
 
 // Install installs the wrapped SDK, then registers the tlog's services.
@@ -34,6 +34,6 @@ func (p *SDK) Install() error {
 		return errors.Wrap(err, "failed providing the log service")
 	}
 	return errors.Join(
-		digutils.Register[*views.LogService](p.Container()),
+		viewsdk.Register[*views.LogService](p.Container()),
 	)
 }

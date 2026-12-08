@@ -14,7 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
-	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -420,9 +420,9 @@ func newTestEndorserTransactionWithRWSet(rwset *testRWSet) *endorser.Transaction
 func newTestStateTransaction(ns string) (*Transaction, *testRWSet, *testDriverTransaction) {
 	rwset := newTestRWSet()
 	driverTx := newTestDriverTransaction(rwset)
-	conf := &emock.ConfigService{}
+	conf := &mock.ConfigService{}
 	conf.DriverNameReturns("generic")
-	fns := &emock.FabricNetworkService{}
+	fns := &mock.FabricNetworkService{}
 	fns.ConfigServiceReturns(conf)
 	endorserTx := &endorser.Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net"), driverTx)}
 	stateTx := &Transaction{

@@ -21,10 +21,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
-	digendpoint "github.com/hyperledger-labs/fabric-smart-client/internal/view/sdk/dig/support/endpoint"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
+	viewendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -71,7 +71,7 @@ func (d defaultIdentity) DefaultIdentity() view.Identity { return view.Identity(
 
 // rotatedNode is what a node knows about itself and alice after it started.
 type rotatedNode struct {
-	es          *endpoint.Service
+	es          *viewendpoint.Service
 	own         view.Identity
 	ownMSP      view.Identity
 	alice       view.Identity
@@ -92,11 +92,11 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 
 	own, err := id.LoadIdentity(ownCert)
 	require.NoError(t, err)
-	es, err := endpoint.NewService(store)
+	es, err := viewendpoint.NewService(store)
 	require.NoError(t, err)
 
 	// view SDK Install
-	loader, err := digendpoint.NewResolversLoader(cp, es, defaultIdentity(own))
+	loader, err := endpoint.NewResolversLoader(cp, es, defaultIdentity(own))
 	require.NoError(t, err)
 	require.NoError(t, loader.LoadResolvers())
 

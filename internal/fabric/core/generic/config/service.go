@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	sdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
@@ -46,13 +46,10 @@ var funcTypeMap = map[string]driver.PeerFunctionType{
 	"query":     driver.PeerForQuery,
 }
 
-// Configuration is an alias for driver.Configuration
-//
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/configuration.go -fake-name Configuration . Configuration
-type Configuration = driver.Configuration
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/configuration.go -fake-name Configuration github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Configuration
 
 type Service struct {
-	Configuration
+	driver.Configuration
 	// networkTLS is the resolved client-side TLS of fabric.<network>.tls, the trust anchors
 	// and credentials every connection this network dials inherits from.
 	networkTLS grpc.SecureOptions
@@ -65,11 +62,11 @@ type Service struct {
 	// orderersMu guards orderers. SetConfigOrderers replaces the slice rather than writing
 	// into it, so a slice Orderers returned stays valid while the caller ranges over it.
 	orderersMu       sync.RWMutex
-	orderers         []*ConnectionConfig
-	peerMapping      map[driver.PeerFunctionType][]*ConnectionConfig
+	orderers         []*grpc.ConnectionConfig
+	peerMapping      map[driver.PeerFunctionType][]*grpc.ConnectionConfig
 	channels         map[string]*Channel
 	defaultChannel   string
-	vaultPersistence sdriver.PersistenceName
+	vaultPersistence dbdriver.PersistenceName
 
 	// mu guards failures, the time each endpoint address was last passed to ReportFailure.
 	mu       sync.Mutex
@@ -82,7 +79,7 @@ type Service struct {
 // provided configuration. The function reads orderers, peers and channels
 // using UnmarshalKey and performs minimal post-processing such as TLS path
 // translation.
-func NewService(configService Configuration, name string, defaultConfig bool) (*Service, error) {
+func NewService(configService driver.Configuration, name string, defaultConfig bool) (*Service, error) {
 	var prefix string
 	if configService.IsSet("fabric." + name) {
 		prefix = name + "."
@@ -108,14 +105,14 @@ func NewService(configService Configuration, name string, defaultConfig bool) (*
 		return nil, errors.WithMessagef(err, "invalid TLS configuration under %s", networkTLSKey)
 	}
 
-	orderers, err := readItems[*ConnectionConfig](configService, prefix, "orderers")
+	orderers, err := readItems[*grpc.ConnectionConfig](configService, prefix, "orderers")
 	if err != nil {
 		return nil, err
 	}
 	if err := resolveEndpointTLS(configService, networkTLSKey, prefix, "orderers", orderers); err != nil {
 		return nil, err
 	}
-	peers, err := readItems[*ConnectionConfig](configService, prefix, "peers")
+	peers, err := readItems[*grpc.ConnectionConfig](configService, prefix, "peers")
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +204,7 @@ func (s *Service) ClientKeepAliveConfig() *grpc.ClientKeepAliveConfig {
 
 // Orderers returns the configured orderers followed by those from the channel config. The
 // returned slice is never modified; a later SetConfigOrderers does not affect it.
-func (s *Service) Orderers() []*ConnectionConfig {
+func (s *Service) Orderers() []*grpc.ConnectionConfig {
 	s.orderersMu.RLock()
 	defer s.orderersMu.RUnlock()
 	return s.orderers
@@ -216,7 +213,7 @@ func (s *Service) Orderers() []*ConnectionConfig {
 // VaultPersistenceName returns the name of the fsc.persistences block that backs the vault, as
 // read from fabric.<network>.vault.persistence by NewService. An empty name selects the default
 // persistence.
-func (s *Service) VaultPersistenceName() sdriver.PersistenceName {
+func (s *Service) VaultPersistenceName() dbdriver.PersistenceName {
 	return s.vaultPersistence
 }
 
@@ -357,7 +354,7 @@ func (s *Service) OrdererConnectionPoolSize() int {
 // SetConfigOrderers replaces the orderers learned from the channel config, keeping those
 // configured for the network in front of them. It is safe to call concurrently with Orderers
 // and PickOrderer.
-func (s *Service) SetConfigOrderers(orderers []*ConnectionConfig) error {
+func (s *Service) SetConfigOrderers(orderers []*grpc.ConnectionConfig) error {
 	s.orderersMu.Lock()
 	defer s.orderersMu.Unlock()
 	s.orderers = slices.Concat(s.orderers[:s.configuredOrderers], orderers)
@@ -368,14 +365,14 @@ func (s *Service) SetConfigOrderers(orderers []*ConnectionConfig) error {
 
 // PickOrderer returns a random orderer, skipping those in failure cooldown (see
 // ReportFailure). It returns nil if no orderer is configured.
-func (s *Service) PickOrderer() *ConnectionConfig {
+func (s *Service) PickOrderer() *grpc.ConnectionConfig {
 	return s.pick(s.Orderers())
 }
 
 // PickPeer returns a random peer serving ft, or any peer if none is configured for ft,
 // skipping those in failure cooldown (see ReportFailure). It returns nil if no peer is
 // configured.
-func (s *Service) PickPeer(ft driver.PeerFunctionType) *ConnectionConfig {
+func (s *Service) PickPeer(ft driver.PeerFunctionType) *grpc.ConnectionConfig {
 	source, ok := s.peerMapping[ft]
 	if !ok {
 		source = s.peerMapping[driver.PeerForAnything]
@@ -399,12 +396,12 @@ func (s *Service) IsChannelQuiet(name string) bool {
 
 // pick returns a random entry of connections that is not in failure cooldown, falling back
 // to any entry when all are. It returns nil for an empty slice.
-func (s *Service) pick(connections []*ConnectionConfig) *ConnectionConfig {
+func (s *Service) pick(connections []*grpc.ConnectionConfig) *grpc.ConnectionConfig {
 	if len(connections) == 0 {
 		return nil
 	}
 
-	var candidates []*ConnectionConfig
+	var candidates []*grpc.ConnectionConfig
 	now := s.now()
 
 	s.mu.Lock()
@@ -427,7 +424,7 @@ func (s *Service) pick(connections []*ConnectionConfig) *ConnectionConfig {
 // a negative mspCacheSize panics the idemix identity cache, and a connectionPoolSize below one
 // panics the ordering broadcaster or blocks every broadcast. Checking here turns either into a
 // startup error that names the key.
-func checkSizes(configService Configuration, prefix string) error {
+func checkSizes(configService driver.Configuration, prefix string) error {
 	key := fmt.Sprintf("fabric.%smspCacheSize", prefix)
 	if configService.IsSet(key) {
 		if v, err := strconv.Atoi(configService.GetString(key)); err != nil || v < 0 {
@@ -458,7 +455,7 @@ func createChannelMap(channels []*Channel) (map[string]*Channel, string, error) 
 
 // resolveEndpointTLS resolves each endpoint's client-side TLS, inheriting per field from the
 // network's tls block.
-func resolveEndpointTLS(configService Configuration, networkTLSKey, prefix, key string, endpoints []*ConnectionConfig) error {
+func resolveEndpointTLS(configService driver.Configuration, networkTLSKey, prefix, key string, endpoints []*grpc.ConnectionConfig) error {
 	resolved, err := tlsconfig.ResolveEndpointClients(configService, networkTLSKey,
 		fmt.Sprintf("fabric.%s%s", prefix, key), len(endpoints))
 	if err != nil {
@@ -470,8 +467,8 @@ func resolveEndpointTLS(configService Configuration, networkTLSKey, prefix, key 
 	return nil
 }
 
-func createPeerMap(peers []*ConnectionConfig) map[driver.PeerFunctionType][]*ConnectionConfig {
-	peerMapping := map[driver.PeerFunctionType][]*ConnectionConfig{}
+func createPeerMap(peers []*grpc.ConnectionConfig) map[driver.PeerFunctionType][]*grpc.ConnectionConfig {
+	peerMapping := map[driver.PeerFunctionType][]*grpc.ConnectionConfig{}
 	for _, peerCC := range peers {
 		if funcType, ok := funcTypeMap[strings.ToLower(peerCC.Usage)]; ok {
 			peerMapping[funcType] = append(peerMapping[funcType], peerCC)
@@ -482,7 +479,7 @@ func createPeerMap(peers []*ConnectionConfig) map[driver.PeerFunctionType][]*Con
 	return peerMapping
 }
 
-func readItems[T any](configService Configuration, prefix, key string) ([]T, error) {
+func readItems[T any](configService driver.Configuration, prefix, key string) ([]T, error) {
 	var items []T
 	if err := configService.UnmarshalKey(fmt.Sprintf("fabric.%s%s", prefix, key), &items); err != nil {
 		return nil, err

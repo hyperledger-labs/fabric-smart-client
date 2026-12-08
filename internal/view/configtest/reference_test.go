@@ -23,7 +23,7 @@ func TestReferenceSectionsOwned(t *testing.T) {
 	t.Parallel()
 	owned := []string{
 		"fabric",  // internal/fabric/core/generic/config, internal/fabricx/core/committer/config
-		"fsc",     // platform/view/services/config, internal/view/sdk/dig/support/endpoint
+		"fsc",     // platform/view/services/config, internal/view/services/endpoint
 		"logging", // platform/view/services/config
 	}
 	r := configtest.Load(t)

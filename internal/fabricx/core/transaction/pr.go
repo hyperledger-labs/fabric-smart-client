@@ -18,8 +18,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type VerifierProvider = driver.VerifierProvider
-
 // ProposalResponse wraps a peer.ProposalResponse received from a
 // counterparty, before its signature has been verified. Endorsement and
 // Response are optional protobuf fields that a syntactically valid message
@@ -79,7 +77,7 @@ func (p *ProposalResponse) Bytes() ([]byte, error) {
 	return raw, nil
 }
 
-func (p *ProposalResponse) VerifyEndorsement(provider VerifierProvider) error {
+func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) error {
 	// we first get the verifier for the endorser
 	endorser := view.Identity(p.pr.GetEndorsement().GetEndorser())
 	v, err := provider.GetVerifier(endorser)

@@ -29,12 +29,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
-	nwo_context "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/context"
+	nwocontext "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/context"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/docker"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/commands"
-	smartclient "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
+	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -65,7 +65,7 @@ const WithRaceDetection = true
 type Infrastructure struct {
 	TestDir           string
 	StartPort         int
-	NWOCtx            *nwo_context.NWOContext
+	NWOCtx            *nwocontext.NWOContext
 	NWO               *nwo.NWO
 	BuildServer       *common.BuildServer
 	DeleteOnStop      bool
@@ -155,7 +155,7 @@ outer:
 	n := &Infrastructure{
 		TestDir:      testDir,
 		StartPort:    startPort,
-		NWOCtx:       nwo_context.New(testDir, uint16(startPort), builder, topologies...),
+		NWOCtx:       nwocontext.New(testDir, uint16(startPort), builder, topologies...),
 		BuildServer:  buildServer,
 		DeleteOnStop: true,
 		Topologies:   topologies,
@@ -227,7 +227,7 @@ func Clients(dir string, topologies ...api.Topology) (*Infrastructure, error) {
 // ViewCmd builds the connection parameters the CLI needs to invoke a view on
 // node, from the registered fsc platform. It fails the test if no fsc
 // platform is registered.
-func (i *Infrastructure) ViewCmd(node *smartclient.Replica) commands.View {
+func (i *Infrastructure) ViewCmd(node *nwonode.Replica) commands.View {
 	platform := i.NWOCtx.PlatformByName(fsc.TopologyName)
 	gomega.Expect(platform).NotTo(gomega.BeNil(), "expected an fsc platform named [%s]", fsc.TopologyName)
 	p, ok := platform.(*fsc.Platform)

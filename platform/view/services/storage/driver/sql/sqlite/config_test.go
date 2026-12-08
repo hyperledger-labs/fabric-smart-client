@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fscconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/mock"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
@@ -98,7 +98,7 @@ fsc:
     persistence: default
 `
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(yaml), 0o600))
-	p, err := fscconfig.NewProvider(dir)
+	p, err := viewconfig.NewProvider(dir)
 	require.NoError(t, err)
 
 	o, err := NewConfigProvider(common.NewConfig(p)).GetOpts("default")
@@ -118,7 +118,7 @@ func TestGetOptsQueryTimeout(t *testing.T) {
 		dir := t.TempDir()
 		yaml := "fsc:\n  persistences:\n    default:\n      type: sqlite\n      opts:\n        dataSource: x\n        queryTimeout: " + value + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(yaml), 0o600))
-		p, err := fscconfig.NewProvider(dir)
+		p, err := viewconfig.NewProvider(dir)
 		require.NoError(t, err)
 
 		o, err := NewConfigProvider(common.NewConfig(p)).GetOpts("default")

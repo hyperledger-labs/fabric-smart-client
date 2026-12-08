@@ -10,15 +10,16 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver"
-	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	driverb "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Manager struct {
-	AddDeserializerStub        func(driver.Deserializer)
+	AddDeserializerStub        func(drivera.SigDeserializer)
 	addDeserializerMutex       sync.RWMutex
 	addDeserializerArgsForCall []ManagerAddDeserializerArgs
-	AddMSPStub                 func(context.Context, string, string, string, drivera.GetIdentityFunc) error
+	AddMSPStub                 func(context.Context, string, string, string, driverb.GetIdentityFunc) error
 	addMSPMutex                sync.RWMutex
 	addMSPArgsForCall          []ManagerAddMSPArgs
 	addMSPReturns              struct {
@@ -73,7 +74,7 @@ type Manager struct {
 
 // ManagerAddDeserializerArgs holds the arguments of one call to AddDeserializer.
 type ManagerAddDeserializerArgs struct {
-	Arg1 driver.Deserializer
+	Arg1 drivera.SigDeserializer
 }
 
 // ManagerAddMSPArgs holds the arguments of one call to AddMSP.
@@ -82,7 +83,7 @@ type ManagerAddMSPArgs struct {
 	Arg2 string
 	Arg3 string
 	Arg4 string
-	Arg5 drivera.GetIdentityFunc
+	Arg5 driverb.GetIdentityFunc
 }
 
 // ManagerSetDefaultIdentityArgs holds the arguments of one call to SetDefaultIdentity.
@@ -92,7 +93,7 @@ type ManagerSetDefaultIdentityArgs struct {
 	Arg3 driver.SigningIdentity
 }
 
-func (fake *Manager) AddDeserializer(arg1 driver.Deserializer) {
+func (fake *Manager) AddDeserializer(arg1 drivera.SigDeserializer) {
 	fake.addDeserializerMutex.Lock()
 	fake.addDeserializerArgsForCall = append(fake.addDeserializerArgsForCall, ManagerAddDeserializerArgs{arg1})
 	stub := fake.AddDeserializerStub
@@ -109,13 +110,13 @@ func (fake *Manager) AddDeserializerCallCount() int {
 	return len(fake.addDeserializerArgsForCall)
 }
 
-func (fake *Manager) AddDeserializerCalls(stub func(driver.Deserializer)) {
+func (fake *Manager) AddDeserializerCalls(stub func(drivera.SigDeserializer)) {
 	fake.addDeserializerMutex.Lock()
 	defer fake.addDeserializerMutex.Unlock()
 	fake.AddDeserializerStub = stub
 }
 
-func (fake *Manager) AddDeserializerArgsForCall(i int) driver.Deserializer {
+func (fake *Manager) AddDeserializerArgsForCall(i int) drivera.SigDeserializer {
 	fake.addDeserializerMutex.RLock()
 	defer fake.addDeserializerMutex.RUnlock()
 	argsForCall := fake.addDeserializerArgsForCall[i]
@@ -130,7 +131,7 @@ func (fake *Manager) AddDeserializerArgs() []ManagerAddDeserializerArgs {
 	return args
 }
 
-func (fake *Manager) AddMSP(arg1 context.Context, arg2 string, arg3 string, arg4 string, arg5 drivera.GetIdentityFunc) error {
+func (fake *Manager) AddMSP(arg1 context.Context, arg2 string, arg3 string, arg4 string, arg5 driverb.GetIdentityFunc) error {
 	fake.addMSPMutex.Lock()
 	ret, specificReturn := fake.addMSPReturnsOnCall[len(fake.addMSPArgsForCall)]
 	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, ManagerAddMSPArgs{arg1, arg2, arg3, arg4, arg5})
@@ -153,13 +154,13 @@ func (fake *Manager) AddMSPCallCount() int {
 	return len(fake.addMSPArgsForCall)
 }
 
-func (fake *Manager) AddMSPCalls(stub func(context.Context, string, string, string, drivera.GetIdentityFunc) error) {
+func (fake *Manager) AddMSPCalls(stub func(context.Context, string, string, string, driverb.GetIdentityFunc) error) {
 	fake.addMSPMutex.Lock()
 	defer fake.addMSPMutex.Unlock()
 	fake.AddMSPStub = stub
 }
 
-func (fake *Manager) AddMSPArgsForCall(i int) (context.Context, string, string, string, drivera.GetIdentityFunc) {
+func (fake *Manager) AddMSPArgsForCall(i int) (context.Context, string, string, string, driverb.GetIdentityFunc) {
 	fake.addMSPMutex.RLock()
 	defer fake.addMSPMutex.RUnlock()
 	argsForCall := fake.addMSPArgsForCall[i]

@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
 
@@ -35,7 +35,7 @@ type ViewManager interface {
 // Workload defines a benchmark workload: a named view factory with optional parameters.
 type Workload struct {
 	Name    string
-	Factory viewregistry.Factory
+	Factory viewservice.Factory
 	Params  any
 }
 

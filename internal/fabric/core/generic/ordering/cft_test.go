@@ -20,6 +20,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ordering/fake"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
@@ -44,7 +45,7 @@ type fakeCFTServices struct {
 	broadcastError      error
 }
 
-func (f *fakeCFTServices) NewOrdererClient(grpc.ConnectionConfig) (Client, error) {
+func (f *fakeCFTServices) NewOrdererClient(grpc.ConnectionConfig) (services.OrdererClient, error) {
 	if f.shouldFailClient {
 		if f.clientError != nil {
 			return nil, f.clientError
@@ -60,7 +61,7 @@ func (f *fakeCFTServices) NewOrdererClient(grpc.ConnectionConfig) (Client, error
 }
 
 type fakeCFTClient struct {
-	Client
+	services.Client
 	shouldFailStream    bool
 	shouldFailBroadcast bool
 	streamError         error

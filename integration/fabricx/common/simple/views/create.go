@@ -126,8 +126,11 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 	logger.Infof("Ledger info: height=%v", info.Height)
 
 	// The block index lags finality -- see ledger.GetTransactionByID.
-	pt, err := utils.NewTypedRetryRunner[fdriver.ProcessedTransaction](30, 500*time.Millisecond, false).
-		Run(func() (fdriver.ProcessedTransaction, error) { return l.GetTransactionByID(viewCtx.Context(), tx.ID()) })
+	var pt fdriver.ProcessedTransaction
+	err = utils.NewRetryRunner(30, 500*time.Millisecond, false).Run(func() (err error) {
+		pt, err = l.GetTransactionByID(viewCtx.Context(), tx.ID())
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}

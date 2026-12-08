@@ -51,7 +51,7 @@ func TestIsFinalSeesCommitByAnotherReplica(t *testing.T) {
 		},
 		Vault:           lagging,
 		EnvelopeService: &fake.EnvelopeService{},
-		listeners:       map[string][]chan FinalityEvent{},
+		listeners:       map[string][]chan fdriver.FinalityEvent{},
 		pollingTimeout:  10 * time.Millisecond,
 		tracer:          noop.NewTracerProvider().Tracer("test"),
 	}
@@ -112,16 +112,16 @@ func TestLateReplicaCommitKeepsLatestKey(t *testing.T) {
 	// Replica B commits X in block 10 and Y in block 11, both writing K. B holds
 	// X's read-write set too, so it commits X without an envelope.
 	endorse(b, "X", "vX")
-	alreadyValid, err := cB.CommitEndorserTransaction(ctx, "X", 10, 0, nil, &FinalityEvent{TxID: "X"})
+	alreadyValid, err := cB.CommitEndorserTransaction(ctx, "X", 10, 0, nil, &fdriver.FinalityEvent{TxID: "X"})
 	require.NoError(t, err)
 	require.False(t, alreadyValid)
 	endorse(b, "Y", "vY")
-	alreadyValid, err = cB.CommitEndorserTransaction(ctx, "Y", 11, 0, nil, &FinalityEvent{TxID: "Y"})
+	alreadyValid, err = cB.CommitEndorserTransaction(ctx, "Y", 11, 0, nil, &fdriver.FinalityEvent{TxID: "Y"})
 	require.NoError(t, err)
 	require.False(t, alreadyValid)
 
 	// Replica A reaches block 10 and skips X.
-	alreadyValid, err = cA.CommitEndorserTransaction(ctx, "X", 10, 0, nil, &FinalityEvent{TxID: "X"})
+	alreadyValid, err = cA.CommitEndorserTransaction(ctx, "X", 10, 0, nil, &fdriver.FinalityEvent{TxID: "X"})
 	require.NoError(t, err)
 	require.True(t, alreadyValid)
 

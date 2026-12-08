@@ -18,12 +18,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ordering"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/channel/config/mock"
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
+	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -229,7 +230,7 @@ func TestFinalityServiceAdapter_IsFinal_ResolvedFromVault(t *testing.T) {
 			qs := &qsmock.QueryService{}
 			qs.GetTransactionStatusesReturns(map[string]int32{"tx-final": int32(tc.status)}, nil)
 			adapter := &finalityServiceAdapter{
-				manager: finality.NewResolvingListenerManager(&mockListenerManager{}, vault.NewVault(qs, nil)),
+				manager: finalityimpl.NewResolvingListenerManager(&mockListenerManager{}, vault.NewVault(qs, nil)),
 			}
 
 			err := adapter.IsFinal(t.Context(), "tx-final")
@@ -489,7 +490,7 @@ func (*dummyOrdering) SetConsensusType(string) error        { return nil }
 
 type dummyServices struct{}
 
-func (dummyServices) NewOrdererClient(_ grpc.ConnectionConfig) (ordering.Client, error) {
+func (dummyServices) NewOrdererClient(_ grpc.ConnectionConfig) (services.OrdererClient, error) {
 	return nil, nil
 }
 
@@ -612,4 +613,4 @@ func TestStartChannelConfigMonitor_SuccessAndStop(t *testing.T) {
 
 // --- ResolvingListenerManager compile-time check ---
 
-var _ finalityapi.ListenerManager = (*mockListenerManager)(nil)
+var _ finality.ListenerManager = (*mockListenerManager)(nil)

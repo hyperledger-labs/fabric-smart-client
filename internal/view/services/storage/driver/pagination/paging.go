@@ -13,9 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// pageable is implemented by every pagination in this package. Dispatching
-// through a method rather than a type switch keeps the pagination types
-// unexported while covering every instantiation of the generic keyset.
+// pageable is implemented by every pagination in this package.
 type pageable interface {
 	toPaging() sqlbuild.Paging
 }
@@ -47,15 +45,4 @@ func (*empty) toPaging() sqlbuild.Paging {
 
 func (p *offset) toPaging() sqlbuild.Paging {
 	return sqlbuild.Paging{Limit: new(p.PageSize), Offset: p.Offset}
-}
-
-func (k *keyset[I, V]) toPaging() sqlbuild.Paging {
-	col := string(k.SQLIDName)
-	pag := sqlbuild.Paging{OrderBy: col, Limit: new(k.PageSize)}
-	if k.FirstID != k.zeroElement() {
-		pag.Where = sqlbuild.Gt(col, k.FirstID)
-	} else {
-		pag.Offset = k.Offset
-	}
-	return pag
 }

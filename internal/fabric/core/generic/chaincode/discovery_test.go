@@ -18,7 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode/mock"
-	discoveryApi "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
@@ -65,12 +65,12 @@ func TestManager_Stop_StopsDiscoveryCache(t *testing.T) { //nolint:paralleltest 
 // newPeerFixture returns a discovery peer carrying the minimum an alive
 // message needs for toDiscoveredPeers to consider it, so that tests exercise
 // validation rather than the earlier skip paths.
-func newPeerFixture(t *testing.T, mspID, endpoint string, identity []byte) *discoveryApi.Peer {
+func newPeerFixture(t *testing.T, mspID, endpoint string, identity []byte) *discovery.Peer {
 	t.Helper()
-	return &discoveryApi.Peer{
+	return &discovery.Peer{
 		MSPID:    mspID,
 		Identity: identity,
-		AliveMessage: &discoveryApi.SignedGossipMessage{
+		AliveMessage: &discovery.SignedGossipMessage{
 			GossipMessage: &gossip.GossipMessage{
 				Content: &gossip.GossipMessage_AliveMsg{
 					AliveMsg: &gossip.AliveMessage{
@@ -85,7 +85,7 @@ func newPeerFixture(t *testing.T, mspID, endpoint string, identity []byte) *disc
 
 // discoverPeers runs a peers-query discovery whose response reports the given
 // peers, against a chaincode whose trust anchor is the fixture's MSPProvider.
-func discoverPeers(t *testing.T, fix *discoveryTestFixture, peers ...*discoveryApi.Peer) ([]driver.DiscoveredPeer, error) {
+func discoverPeers(t *testing.T, fix *discoveryTestFixture, peers ...*discovery.Peer) ([]driver.DiscoveredPeer, error) {
 	t.Helper()
 	fix.ChannelResponse.PeersReturns(peers, nil)
 
@@ -306,7 +306,7 @@ func TestToDiscoveredPeersTimedOutWaitPropagatesAsNotInitialized(t *testing.T) {
 // entry of perCollection for each one in turn. GetEndorsers queries once per
 // collection, which is what makes every collection's endorsers a requirement
 // rather than a preference.
-func discoverEndorsersForCollections(t *testing.T, fix *discoveryTestFixture, collections []string, perCollection [][]*discoveryApi.Peer) ([]driver.DiscoveredPeer, error) {
+func discoverEndorsersForCollections(t *testing.T, fix *discoveryTestFixture, collections []string, perCollection [][]*discovery.Peer) ([]driver.DiscoveredPeer, error) {
 	t.Helper()
 	require.Len(t, perCollection, len(collections), "one peer list per collection")
 
@@ -353,7 +353,7 @@ func TestToDiscoveredPeersEmptiedImplicitCollectionIsReported(t *testing.T) {
 
 	peers, err := discoverEndorsersForCollections(t, fix,
 		[]string{"Org1MSP", "Org2MSP"},
-		[][]*discoveryApi.Peer{
+		[][]*discovery.Peer{
 			{newPeerFixture(t, "Org1MSP", "peer0.org1:7051", []byte("Org1MSP-forged"))},
 			{newPeerFixture(t, "Org2MSP", "peer0.org2:7051", []byte("Org2MSP-valid"))},
 		},
@@ -379,7 +379,7 @@ func TestToDiscoveredPeersImplicitCollectionKeepsGoodPeer(t *testing.T) {
 
 	peers, err := discoverEndorsersForCollections(t, fix,
 		[]string{"Org1MSP"},
-		[][]*discoveryApi.Peer{{
+		[][]*discovery.Peer{{
 			newPeerFixture(t, "Org1MSP", "evil.org1:7051", []byte("forged")),
 			newPeerFixture(t, "Org1MSP", "peer0.org1:7051", []byte("Org1MSP-valid")),
 		}},
@@ -403,7 +403,7 @@ func TestToDiscoveredPeersImplicitCollectionWithNoPeersIsNotAValidationFailure(t
 	// Org2MSP's query comes back empty rather than with peers that fail.
 	peers, err := discoverEndorsersForCollections(t, fix,
 		[]string{"Org1MSP", "Org2MSP"},
-		[][]*discoveryApi.Peer{
+		[][]*discovery.Peer{
 			{newPeerFixture(t, "Org1MSP", "peer0.org1:7051", []byte("Org1MSP-valid"))},
 			nil,
 		},

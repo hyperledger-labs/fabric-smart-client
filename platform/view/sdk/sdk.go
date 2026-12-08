@@ -18,21 +18,19 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
 
-	digendpoint "github.com/hyperledger-labs/fabric-smart-client/internal/view/sdk/dig/support/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/kms/driver/file"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/auditinfo"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/binding"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage"
 	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/signerinfo"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
+	viewendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -94,7 +92,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	err := errors.Join(
 		c.Provide(
 			Identity[*config.Provider](),
-			dig.As(new(id.ConfigProvider), new(digendpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
+			dig.As(new(id.ConfigProvider), new(endpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
 		),
 
 		// Events
@@ -108,18 +106,18 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(mem.NewNamedDriver, dig.Group("db-drivers")),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(kvs.NewFromConfig),
-		c.Provide(binding.NewDefaultStore),
-		c.Provide(signerinfo.NewDefaultStore),
-		c.Provide(auditinfo.NewDefaultStore),
+		c.Provide(storage.NewBindingStore),
+		c.Provide(storage.NewSignerInfoStore),
+		c.Provide(storage.NewAuditInfoStore),
 		c.Provide(func() StoreOpenerEntry { return newViewStoreOpener(c) }),
 
 		// Endpoint Service
-		c.Provide(endpoint.NewService),
+		c.Provide(viewendpoint.NewService),
 		c.Provide(
-			Identity[*endpoint.Service](),
-			dig.As(new(comm.EndpointService), new(id.EndpointService), new(digendpoint.Backend), new(view.EndpointService), new(p2p.EndpointService)),
+			Identity[*viewendpoint.Service](),
+			dig.As(new(comm.EndpointService), new(id.EndpointService), new(endpoint.Backend), new(view.EndpointService), new(p2p.EndpointService)),
 		),
-		c.Provide(digendpoint.NewResolversLoader),
+		c.Provide(endpoint.NewResolversLoader),
 
 		// Identity Service
 		c.Provide(id.NewProvider),
@@ -127,7 +125,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(file.NewDriver, dig.Group("kms-drivers")),
 		c.Provide(
 			Identity[*id.Provider](),
-			dig.As(new(digendpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(view.IdentityProvider), new(p2p.IdentityProvider)),
+			dig.As(new(endpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(view.IdentityProvider), new(p2p.IdentityProvider)),
 		),
 
 		// View Manager
@@ -161,7 +159,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(newHostProvider),
 		c.Provide(func(
 			hostProvider host.GeneratorProvider,
-			endpointService *endpoint.Service,
+			endpointService *viewendpoint.Service,
 			configService driver.ConfigService,
 			metricsProvider metrics.Provider,
 		) (*comm.Service, error) {
@@ -235,7 +233,7 @@ func (*Module) Init(c *dig.Container) error {
 		c.Invoke(registerStoreOpeners),
 		Register[*comm.Service](c),
 		Register[*config.Provider](c),
-		Register[*endpoint.Service](c),
+		Register[*viewendpoint.Service](c),
 		Register[*id.Provider](c),
 		Register[*kvs.KVS](c),
 		Register[*security.Rejections](c),
@@ -249,12 +247,12 @@ func (*Module) Init(c *dig.Container) error {
 	}
 
 	// Bind and BindProven report refused and conflicting bindings to the node's rejections counter.
-	if err := c.Invoke(func(s *endpoint.Service, rj *security.Rejections) { s.SetRejections(rj) }); err != nil {
+	if err := c.Invoke(func(s *viewendpoint.Service, rj *security.Rejections) { s.SetRejections(rj) }); err != nil {
 		return err
 	}
 
 	// Load endpoint service's resolvers
-	if err := c.Invoke(func(resolverService *digendpoint.ResolversLoader) error { return resolverService.LoadResolvers() }); err != nil {
+	if err := c.Invoke(func(resolverService *endpoint.ResolversLoader) error { return resolverService.LoadResolvers() }); err != nil {
 		return err
 	}
 	return nil

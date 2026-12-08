@@ -15,7 +15,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/runner"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
@@ -27,8 +26,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-type Logger = logging.Logger
-
 // ErrRWSetOpen is wrapped by the error of a call that finds the read-write set
 // of its transaction still open: opening another set for the transaction, or
 // committing, discarding or matching it. The set stays open from the call that
@@ -38,24 +35,24 @@ var ErrRWSetOpen = errors.New("read-write set is open")
 
 type TxInterceptor interface {
 	fdriver.RWSet
-	RWs() *ReadWriteSet
+	RWs() *fdriver.ReadWriteSet
 	Reopen(qe VersionedQueryExecutor) error
 }
 
 type Populator interface {
-	Populate(rwsetBytes []byte, namespaces ...fdriver.Namespace) (ReadWriteSet, error)
+	Populate(rwsetBytes []byte, namespaces ...fdriver.Namespace) (fdriver.ReadWriteSet, error)
 }
 
 type Marshaller interface {
-	Marshal(txID string, rws *ReadWriteSet) ([]byte, error)
-	Append(destination *ReadWriteSet, raw []byte, nss ...string) error
+	Marshal(txID string, rws *fdriver.ReadWriteSet) ([]byte, error)
+	Append(destination *fdriver.ReadWriteSet, raw []byte, nss ...string) error
 }
 
 type TxStatusStore interface {
 	GetTxStatus(ctx context.Context, txID fdriver.TxID) (*fdriver.TxStatus, error)
 }
 
-type NewInterceptorFunc func(logger Logger, ctx context.Context, rwSet ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid fdriver.TxID) TxInterceptor
+type NewInterceptorFunc func(logger logging.Logger, ctx context.Context, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid fdriver.TxID) TxInterceptor
 
 type txCommitIndex struct {
 	ctx         context.Context
@@ -66,12 +63,12 @@ type txCommitIndex struct {
 
 type commitInput struct {
 	txCommitIndex
-	rws *ReadWriteSet
+	rws *fdriver.ReadWriteSet
 }
 
 // Vault models a key-value Store that can be modified by committing rwsets
 type Vault struct {
-	logger           Logger
+	logger           logging.Logger
 	interceptorsLock sync.RWMutex
 	interceptors     map[fdriver.TxID]TxInterceptor
 
@@ -81,15 +78,14 @@ type Vault struct {
 	populator      Populator
 	metrics        *Metrics
 
-	commitBatcher runner.BatchRunner[txCommitIndex]
-	rwMapper      *rwSetMapper
-	vaultStore    vault.CachedVaultStore
-	tracer        trace.Tracer
+	rwMapper   *rwSetMapper
+	vaultStore vault.CachedVaultStore
+	tracer     trace.Tracer
 }
 
 // New returns a new instance of Vault
 func New(
-	logger Logger,
+	logger logging.Logger,
 	vaultStore vault.CachedVaultStore,
 	vcProvider fdriver.ValidationCodeProvider,
 	newInterceptor NewInterceptorFunc,
@@ -98,7 +94,7 @@ func New(
 	tracerProvider tracing.Provider,
 	versionBuilder VersionBuilder,
 ) *Vault {
-	v := &Vault{
+	return &Vault{
 		logger:         logger,
 		interceptors:   make(map[fdriver.TxID]TxInterceptor),
 		vcProvider:     vcProvider,
@@ -109,8 +105,6 @@ func New(
 		vaultStore:     vaultStore,
 		tracer:         tracerProvider.Tracer("vault", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
 	}
-	v.commitBatcher = runner.NewSerialRunner(v.commitTXs)
-	return v
 }
 
 func (db *Vault) NewQueryExecutor(ctx context.Context) (fdriver.QueryExecutor, error) {
@@ -162,12 +156,13 @@ func (db *Vault) unmapInterceptors(txIDs ...fdriver.TxID) (map[fdriver.TxID]TxIn
 
 func (db *Vault) CommitTX(ctx context.Context, txID fdriver.TxID, block fdriver.BlockNum, indexInBloc fdriver.TxNum) error {
 	start := time.Now()
-	err := db.commitBatcher.Run(txCommitIndex{
+	//nolint:contextcheck // commitTXs traces the commit in its own span, linked to the context of each transaction
+	err := db.commitTXs([]txCommitIndex{{
 		ctx:         ctx,
 		txID:        txID,
 		block:       block,
 		indexInBloc: indexInBloc,
-	})
+	}})[0]
 	db.metrics.BatchedCommitDuration.Observe(time.Since(start).Seconds())
 	return err
 }
@@ -226,13 +221,13 @@ func (db *Vault) SetDiscarded(ctx context.Context, txID fdriver.TxID, message st
 func (db *Vault) NewRWSet(ctx context.Context, txID fdriver.TxID) (fdriver.RWSet, error) {
 	db.logger.Debugf("NewRWSet[%s]", txID)
 
-	return db.buildRWSet(ctx, txID, EmptyRWSet(), dbdriver.LevelDefault)
+	return db.buildRWSet(ctx, txID, fdriver.EmptyRWSet(), dbdriver.LevelDefault)
 }
 
 func (db *Vault) NewRWSetWithIsolationLevel(ctx context.Context, txID fdriver.TxID, isolationLevel dbdriver.IsolationLevel) (fdriver.RWSet, error) {
 	db.logger.Debugf("NewRWSet[%s]", txID)
 
-	return db.buildRWSet(ctx, txID, EmptyRWSet(), isolationLevel)
+	return db.buildRWSet(ctx, txID, fdriver.EmptyRWSet(), isolationLevel)
 }
 
 func (db *Vault) NewRWSetFromBytes(ctx context.Context, txID fdriver.TxID, rwsetBytes []byte) (fdriver.RWSet, error) {
@@ -245,7 +240,7 @@ func (db *Vault) NewRWSetFromBytes(ctx context.Context, txID fdriver.TxID, rwset
 	return db.buildRWSet(ctx, txID, rwSet, dbdriver.LevelDefault)
 }
 
-func (db *Vault) buildRWSet(ctx context.Context, txID fdriver.TxID, rws ReadWriteSet, isolationLevel dbdriver.IsolationLevel) (fdriver.RWSet, error) {
+func (db *Vault) buildRWSet(ctx context.Context, txID fdriver.TxID, rws fdriver.ReadWriteSet, isolationLevel dbdriver.IsolationLevel) (fdriver.RWSet, error) {
 	qe, err := db.vaultStore.NewTxLockVaultReader(ctx, txID, isolationLevel)
 	if err != nil {
 		return nil, err

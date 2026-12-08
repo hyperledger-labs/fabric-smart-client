@@ -34,7 +34,7 @@ func TestHostNewStream(t *testing.T) {
 	t.Parallel()
 	router := routing.StaticIDRouter{"peer": {"127.0.0.1:1", "127.0.0.1:2"}}
 	h, err := websocket.NewHost("self",
-		routing.NewServiceDiscovery(router, routing.AlwaysFirst[host.PeerIPAddress]()),
+		routing.NewServiceDiscovery(router, routing.AlwaysFirst()),
 		&failingStreamProvider{}, &mockConfig{}, nil)
 	require.NoError(t, err)
 
@@ -56,7 +56,7 @@ func TestGetNewHostRequiresMutualTLS(t *testing.T) {
 
 	newProvider := func(cfg websocket.Config) interface{ GetNewHost() (host.P2PHost, error) } {
 		es := &mockEndpointService{}
-		discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst[host.PeerIPAddress]())
+		discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst())
 		sp := ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 		t.Cleanup(func() { _ = sp.Close() })
 		return websocket.NewEndpointBasedProvider(cfg, es, discovery, sp)

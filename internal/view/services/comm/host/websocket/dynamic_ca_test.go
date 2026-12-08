@@ -131,7 +131,7 @@ func TestDynamicCA(t *testing.T) {
 
 	epService := &mockEndpointService{}
 	r := routing.NewEndpointServiceIDRouter(epService)
-	discovery := routing.NewServiceDiscovery(r, routing.Random[host.PeerIPAddress]())
+	discovery := routing.NewServiceDiscovery(r, routing.Random())
 
 	streamProvider := ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 	provider := websocket.NewEndpointBasedProvider(config, epService, discovery, streamProvider)
@@ -202,7 +202,7 @@ func TestGetNewHostPropagatesTLSConfigErrors(t *testing.T) {
 
 	epService := &mockEndpointService{}
 	r := routing.NewEndpointServiceIDRouter(epService)
-	discovery := routing.NewServiceDiscovery(r, routing.Random[host.PeerIPAddress]())
+	discovery := routing.NewServiceDiscovery(r, routing.Random())
 	streamProvider := ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 	provider := websocket.NewEndpointBasedProvider(config, epService, discovery, streamProvider)
 
@@ -271,7 +271,7 @@ func dialTestHost(t *testing.T, name string, cfg websocket.Config, cas websocket
 	remote := mustPeerIDFromCert(t, remoteCfg.CertPath())
 	router := routing.StaticIDRouter{remote: {addr}}
 	h, err := websocket.NewHost(name,
-		routing.NewServiceDiscovery(router, routing.AlwaysFirst[host.PeerIPAddress]()),
+		routing.NewServiceDiscovery(router, routing.AlwaysFirst()),
 		newTestStreamProvider(), cfg, cas)
 	require.NoError(t, err)
 	defer func() { _ = h.Close() }()
@@ -330,7 +330,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, es.AddPublicKeyExtractor(&comm.PKExtractor{}))
 	es.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
-	discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst[host.PeerIPAddress]())
+	discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst())
 	bobHost, err := websocket.NewEndpointBasedProvider(bobCfg, es, discovery, newTestStreamProvider()).GetNewHost()
 	require.NoError(t, err)
 	bob, err := comm.NewNode(t.Context(), bobHost, &disabled.Provider{})
@@ -344,7 +344,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	bobID := mustPeerIDFromCert(t, bobCfg.CertPath())
 	newAlice := func() *comm.P2PNode {
 		h, err := websocket.NewHost(mustPeerIDFromCert(t, aliceCfg.CertPath()),
-			routing.NewServiceDiscovery(routing.StaticIDRouter{bobID: {bobAddr}}, routing.AlwaysFirst[host.PeerIPAddress]()),
+			routing.NewServiceDiscovery(routing.StaticIDRouter{bobID: {bobAddr}}, routing.AlwaysFirst()),
 			newTestStreamProvider(), aliceCfg, &syncExtraCAs{cas: [][]byte{bobCert}})
 		require.NoError(t, err)
 		n, err := comm.NewNode(t.Context(), h, &disabled.Provider{})

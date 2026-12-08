@@ -14,12 +14,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
-	configservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
-	p, err := configservice.NewProvider("./testdata")
+	p, err := viewconfig.NewProvider("./testdata")
 	require.NoError(t, err)
 	svc, err := config.NewService(p, "default", true)
 	require.NoError(t, err)

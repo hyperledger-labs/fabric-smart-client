@@ -15,7 +15,7 @@ import (
 	cviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	fscnode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
+	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
@@ -45,7 +45,7 @@ func FSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
 func ReplicatedFSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
 	return newFSCTopology(sdk, dbPrefix,
 		map[string]int{"alice": 2, "bob": 2},
-		map[string][]fscnode.Option{"bob": {fsc.WithLoadBalancer()}},
+		map[string][]nwonode.Option{"bob": {fsc.WithLoadBalancer()}},
 	)
 }
 
@@ -55,10 +55,10 @@ const BobAlias = "bob_alias"
 // RotationFSCTopology returns the nodes of FSCTopology with BobAlias as an alias of bob, so a
 // spec can reach bob by his name and by his alias after RotationSpecs rotates his identity.
 func RotationFSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
-	return newFSCTopology(sdk, dbPrefix, nil, map[string][]fscnode.Option{"bob": {fsc.WithAlias(BobAlias)}})
+	return newFSCTopology(sdk, dbPrefix, nil, map[string][]nwonode.Option{"bob": {fsc.WithAlias(BobAlias)}})
 }
 
-func newFSCTopology(sdk node.SDK, dbPrefix string, replicas map[string]int, opts map[string][]fscnode.Option) *fsc.Topology {
+func newFSCTopology(sdk node.SDK, dbPrefix string, replicas map[string]int, opts map[string][]nwonode.Option) *fsc.Topology {
 	db := &integration.ReplicationOptions{
 		ReplicationFactors: replicas,
 		SQLConfigs: map[string]*postgrestest.ContainerConfig{

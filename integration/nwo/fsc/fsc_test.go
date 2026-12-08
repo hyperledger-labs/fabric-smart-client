@@ -16,7 +16,7 @@ import (
 
 	nwocontext "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/context"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/fake"
-	another_fake "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/fake/another"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/fake/another"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/foo/initiator"
 	testdatainitiator "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/initiator"
@@ -45,7 +45,7 @@ var _ = Describe("EndToEnd", func() {
 			n := node.NewNode("test")
 			n.AddSDK(&DummySDK{})
 			n.AddSDK(&fake.SDK{})
-			n.AddSDK(&another_fake.SDK{})
+			n.AddSDK(&another.SDK{})
 			n.RegisterViewFactory("initiator", &testdatainitiator.Factory{})
 			n.RegisterViewFactory("initiator", &initiator.Factory{})
 			n.RegisterViewFactory("responder", &responder.Factory{})
@@ -79,7 +79,7 @@ var _ = Describe("EndToEnd", func() {
 			n := node.NewNodeFromTemplate("test", template)
 			n.AddSDK(&DummySDK{})
 			n.AddSDK(&fake.SDK{})
-			n.AddSDK(&another_fake.SDK{})
+			n.AddSDK(&another.SDK{})
 
 			buf := bytes.NewBuffer(nil)
 			p.GenerateCmd(buf, node.NewReplica(&node.Peer{

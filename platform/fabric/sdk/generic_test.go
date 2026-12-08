@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package generic
+package sdk
 
 import (
 	"context"
@@ -112,10 +112,10 @@ func (f *fakeDBDriver) NewVault(dbdriver.PersistenceName, ...string) (driver.Vau
 }
 
 // fakeMultiplexedDriver builds a multiplexed driver over a fake DB driver by exercising
-// the NewMultiplexedDriver dig constructor.
+// the newMultiplexedDriver dig constructor.
 func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.Driver {
 	t.Helper()
-	return NewMultiplexedDriver(struct {
+	return newMultiplexedDriver(struct {
 		dig.In
 		Config  vdriver.ConfigService
 		Drivers []fdbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
@@ -143,28 +143,18 @@ type fakeSigningIdentity struct{}
 func (*fakeSigningIdentity) Serialize() ([]byte, error)  { return []byte("fake-id"), nil }
 func (*fakeSigningIdentity) Sign([]byte) ([]byte, error) { return []byte("fake-sig"), nil }
 
-// fakeProcessorManager is a minimal implementation of driver.ProcessorManager.
-type fakeProcessorManager struct{}
-
-func (*fakeProcessorManager) AddProcessor(string, driver.Processor) error { return nil }
-func (*fakeProcessorManager) SetDefaultProcessor(driver.Processor) error  { return nil }
-func (*fakeProcessorManager) AddChannelProcessor(string, string, driver.Processor) error {
-	return nil
-}
-func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
-
 // TestNewEndorserTransactionHandlerProvider covers the trivial-but-uncovered handler-provider
 // constructor: dig.DryRun never runs constructor bodies, so a direct call is the only way to reach
 // it. It must advertise the endorser-transaction header type with a non-nil handler factory.
 func TestNewEndorserTransactionHandlerProvider(t *testing.T) {
 	t.Parallel()
 
-	res := NewEndorserTransactionHandlerProvider()
+	res := newEndorserTransactionHandlerProvider().Provider
 	require.Equal(t, common.HeaderType_ENDORSER_TRANSACTION, res.Type)
 	require.NotNil(t, res.New)
 }
 
-// TestStoreProviders exercises NewMultiplexedDriver together with the three storage-provider
+// TestStoreProviders exercises newMultiplexedDriver together with the three storage-provider
 // constructors over a fake DB driver backend.
 func TestStoreProviders(t *testing.T) {
 	t.Parallel()
@@ -172,26 +162,26 @@ func TestStoreProviders(t *testing.T) {
 	cfg := fabricEnabledConfig(t)
 	d := fakeMultiplexedDriver(t, cfg)
 
-	endorseTxStore, err := NewEndorseTxStore(cfg, d)
+	endorseTxStore, err := newEndorseTxStore(cfg, d)
 	require.NoError(t, err)
 	require.NotNil(t, endorseTxStore)
 
-	metadataStore, err := NewMetadataStore(cfg, d)
+	metadataStore, err := newMetadataStore(cfg, d)
 	require.NoError(t, err)
 	require.NotNil(t, metadataStore)
 
-	envelopeStore, err := NewEnvelopeStore(cfg, d)
+	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 	require.NotNil(t, envelopeStore)
 }
 
-// TestNewDriver exercises the NewDriver dig constructor. gdriver.NewProvider (and the sig/identity
+// TestNewGenericDriver exercises the newGenericDriver dig constructor. gdriver.NewProvider (and the sig/identity
 // sub-constructors it calls) only store their dependencies at construction, so typed-nil deps are
 // enough to drive the body and confirm it returns the generic driver under the expected name.
-func TestNewDriver(t *testing.T) {
+func TestNewGenericDriver(t *testing.T) {
 	t.Parallel()
 
-	d := NewDriver(struct {
+	d := newGenericDriver(struct {
 		dig.In
 		ConfigProvider  config.Provider
 		MetricsProvider metrics.Provider
@@ -212,22 +202,22 @@ func TestNewDriver(t *testing.T) {
 	require.NotNil(t, d.Driver)
 }
 
-// TestNewChannelProvider exercises the NewChannelProvider dig constructor and asserts that the
+// TestNewGenericChannelProvider exercises the newGenericChannelProvider dig constructor and asserts that the
 // returned generic.ChannelProvider correctly wires the channel's vault, ledger, committer,
 // delivery service, and RWSet loader.
-func TestNewChannelProvider(t *testing.T) {
+func TestNewGenericChannelProvider(t *testing.T) {
 	t.Parallel()
 
 	cfg := fabricEnabledConfigWithNetwork(t)
 	d := fakeMultiplexedDriver(t, cfg)
 
-	endorseTxStore, err := NewEndorseTxStore(cfg, d)
+	endorseTxStore, err := newEndorseTxStore(cfg, d)
 	require.NoError(t, err)
 
-	metadataStore, err := NewMetadataStore(cfg, d)
+	metadataStore, err := newMetadataStore(cfg, d)
 	require.NoError(t, err)
 
-	envelopeStore, err := NewEnvelopeStore(cfg, d)
+	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 
 	configProvider, err := config.NewProvider(cfg)
@@ -236,7 +226,7 @@ func TestNewChannelProvider(t *testing.T) {
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)
 
-	channelProvider := NewChannelProvider(struct {
+	channelProvider := newGenericChannelProvider(struct {
 		dig.In
 		ConfigProvider   config.Provider
 		EnvelopeKVS      driver.EnvelopeStore
@@ -248,7 +238,7 @@ func TestNewChannelProvider(t *testing.T) {
 		MetricsProvider  metrics.Provider
 		ConnState        *connstate.Metrics
 		Rejections       *security.Rejections          `optional:"true"`
-		HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
+		HandlerProviders []rwsetPayloadHandlerProvider `group:"handler-providers"`
 	}{
 		ConfigProvider:   configProvider,
 		EnvelopeKVS:      envelopeStore,
@@ -257,7 +247,7 @@ func TestNewChannelProvider(t *testing.T) {
 		TracerProvider:   &noop.TracerProvider{},
 		Drivers:          d,
 		MetricsProvider:  &disabled.Provider{},
-		HandlerProviders: []RWSetPayloadHandlerProvider{NewEndorserTransactionHandlerProvider().RWSetPayloadHandlerProvider},
+		HandlerProviders: []rwsetPayloadHandlerProvider{newEndorserTransactionHandlerProvider().Provider},
 	})
 	require.NotNil(t, channelProvider)
 
@@ -294,21 +284,21 @@ func TestNewChannelProvider(t *testing.T) {
 		"already defined")
 }
 
-// TestNewChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
+// TestNewGenericChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
 // the network's OrderingService does not implement committer.OrderingService.
-func TestNewChannelProvider_InvalidOrdering(t *testing.T) {
+func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
 	t.Parallel()
 
 	cfg := fabricEnabledConfigWithNetwork(t)
 	d := fakeMultiplexedDriver(t, cfg)
 
-	endorseTxStore, err := NewEndorseTxStore(cfg, d)
+	endorseTxStore, err := newEndorseTxStore(cfg, d)
 	require.NoError(t, err)
 
-	metadataStore, err := NewMetadataStore(cfg, d)
+	metadataStore, err := newMetadataStore(cfg, d)
 	require.NoError(t, err)
 
-	envelopeStore, err := NewEnvelopeStore(cfg, d)
+	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 
 	configProvider, err := config.NewProvider(cfg)
@@ -317,7 +307,7 @@ func TestNewChannelProvider_InvalidOrdering(t *testing.T) {
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)
 
-	channelProvider := NewChannelProvider(struct {
+	channelProvider := newGenericChannelProvider(struct {
 		dig.In
 		ConfigProvider   config.Provider
 		EnvelopeKVS      driver.EnvelopeStore
@@ -329,7 +319,7 @@ func TestNewChannelProvider_InvalidOrdering(t *testing.T) {
 		MetricsProvider  metrics.Provider
 		ConnState        *connstate.Metrics
 		Rejections       *security.Rejections          `optional:"true"`
-		HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
+		HandlerProviders []rwsetPayloadHandlerProvider `group:"handler-providers"`
 	}{
 		ConfigProvider:  configProvider,
 		EnvelopeKVS:     envelopeStore,

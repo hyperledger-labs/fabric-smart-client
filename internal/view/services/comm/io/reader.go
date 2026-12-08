@@ -22,10 +22,9 @@ type dataReader interface {
 	Close() error
 }
 
-// readerCloser reads incoming messages of format F
-// What differentiates the implementations is the type of the message and how they are serialized
-type readerCloser[F any] interface {
-	ReadMsg(F) error
+// ProtoReaderCloser reads protobuf messages.
+type ProtoReaderCloser interface {
+	ReadMsg(proto.Message) error
 	io.Closer
 }
 
@@ -122,7 +121,7 @@ func (r *varintReader) Close() error {
 	return nil
 }
 
-func newProtoReader(r dataReader) readerCloser[proto.Message] {
+func newProtoReader(r dataReader) ProtoReaderCloser {
 	return &protoReader{r: r}
 }
 

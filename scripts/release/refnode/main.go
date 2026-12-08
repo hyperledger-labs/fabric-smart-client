@@ -14,12 +14,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 )
 
 func main() {
 	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(fabricx.NewSDK(n)); err != nil {
+	if err := n.InstallSDK(sdk.NewSDK(n)); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, nil)

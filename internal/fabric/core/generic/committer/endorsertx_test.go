@@ -143,7 +143,7 @@ func TestCommitEndorserTransaction(t *testing.T) {
 				},
 			},
 		}
-		processed, err := c.CommitEndorserTransaction(t.Context(), "tx3", 10, 4, nil, &FinalityEvent{TxID: "tx3"})
+		processed, err := c.CommitEndorserTransaction(t.Context(), "tx3", 10, 4, nil, &fdriver.FinalityEvent{TxID: "tx3"})
 		require.NoError(t, err)
 		require.True(t, processed)
 	})
@@ -165,7 +165,7 @@ func TestCommitEndorserTransaction(t *testing.T) {
 			},
 			ProcessorManager: &fake.ProcessorManager{},
 		}
-		processed, err := c.CommitEndorserTransaction(t.Context(), "tx4", 10, 5, nil, &FinalityEvent{TxID: "tx4"})
+		processed, err := c.CommitEndorserTransaction(t.Context(), "tx4", 10, 5, nil, &fdriver.FinalityEvent{TxID: "tx4"})
 		require.NoError(t, err)
 		require.False(t, processed)
 		require.Equal(t, "tx4", committed)
@@ -181,7 +181,7 @@ func TestCommitEndorserTransaction(t *testing.T) {
 				},
 			},
 		}
-		_, err := c.CommitEndorserTransaction(t.Context(), "tx5", 10, 6, nil, &FinalityEvent{TxID: "tx5"})
+		_, err := c.CommitEndorserTransaction(t.Context(), "tx5", 10, 6, nil, &fdriver.FinalityEvent{TxID: "tx5"})
 		require.ErrorContains(t, err, "failed getting tx's status")
 	})
 }
@@ -240,7 +240,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 		}
-		event := &FinalityEvent{TxID: "tx6"}
+		event := &fdriver.FinalityEvent{TxID: "tx6"}
 		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx6", 11, []byte("raw"), event))
 		require.NoError(t, event.Err)
 	})
@@ -256,7 +256,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 		}
-		event := &FinalityEvent{TxID: "tx7"}
+		event := &fdriver.FinalityEvent{TxID: "tx7"}
 		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx7", 12, []byte("raw"), event))
 		require.Error(t, event.Err)
 	})
@@ -292,7 +292,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 		}
-		event := &FinalityEvent{Ctx: t.Context(), TxID: "tx-unknown", ValidationCode: fdriver.Invalid, ValidationMessage: "bad"}
+		event := &fdriver.FinalityEvent{Ctx: t.Context(), TxID: "tx-unknown", ValidationCode: fdriver.Invalid, ValidationMessage: "bad"}
 		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx-unknown", 13, []byte("not an envelope"), event))
 		require.True(t, setDiscarded)
 		require.Error(t, event.Err)
@@ -308,7 +308,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 		}
-		err := c.DiscardEndorserTransaction(t.Context(), "tx-status-err", 1, []byte("raw"), &FinalityEvent{TxID: "tx-status-err"})
+		err := c.DiscardEndorserTransaction(t.Context(), "tx-status-err", 1, []byte("raw"), &fdriver.FinalityEvent{TxID: "tx-status-err"})
 		require.ErrorContains(t, err, "failed getting tx's status")
 	})
 }

@@ -32,7 +32,7 @@ type Connection struct {
 	// BFTBroadcaster.discardConnection to release the right per-orderer slot.
 	Address string
 	Stream  Broadcast
-	Client  Client
+	Client  services.OrdererClient
 	Cancel  context.CancelFunc
 	// State reports the state of the orderer this connection was created for;
 	// nil reports nothing.
@@ -130,10 +130,8 @@ func connState(m *metrics.Metrics) *connstate.Metrics {
 	return m.ConnState
 }
 
-type Client = services.OrdererClient
-
 type Services interface {
-	NewOrdererClient(cc grpc.ConnectionConfig) (Client, error)
+	NewOrdererClient(cc grpc.ConnectionConfig) (services.OrdererClient, error)
 }
 
 // Broadcast defines the interface that abstracts grpc calls to broadcast transactions to orderer

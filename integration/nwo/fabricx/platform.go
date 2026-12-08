@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
-	fabric_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
+	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/extensions/scv2"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -27,7 +27,7 @@ var logger = logging.MustGetLogger()
 
 const PlatformName = "fabricx"
 
-type ExtensionFactory func(platform *Platform, registry api.Context, t api.Topology, builder api.Builder) fabric_network.Extension
+type ExtensionFactory func(platform *Platform, registry api.Context, t api.Topology, builder api.Builder) fabricnetwork.Extension
 
 type ExtendedPlatformFactory struct {
 	*PlatformFactory
@@ -53,7 +53,7 @@ func (f *ExtendedPlatformFactory) WithExtensions(exts ...ExtensionFactory) *Exte
 
 func NewPlatformFactory() *ExtendedPlatformFactory {
 	return NewFabricxPlatformFactory().WithExtensions(
-		func(platform *Platform, _ api.Context, t api.Topology, _ api.Builder) fabric_network.Extension {
+		func(platform *Platform, _ api.Context, t api.Topology, _ api.Builder) fabricnetwork.Extension {
 			fxTopo, ok := t.(*Topology)
 			if !ok {
 				panic(fmt.Sprintf("expected *fabricx.Topology, got %T", t))
@@ -102,7 +102,7 @@ func (*PlatformFactory) New(registry api.Context, t api.Topology, builder api.Bu
 		registry,
 		fxTopo.Topology,
 		builder,
-		[]fabric_network.ChaincodeProcessor{},
+		[]fabricnetwork.ChaincodeProcessor{},
 		common.UniqueName(),
 		first.Org,
 		first.Name,

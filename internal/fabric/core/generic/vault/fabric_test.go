@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -28,11 +27,11 @@ func (p *fabricArtifactsProvider) RemoveNils(items []driver.VaultRead) []driver.
 	return p.removeNils(items)
 }
 
-func (*fabricArtifactsProvider) NewCachedVault(ddb dbdriver.VaultStore) (*Vault, error) {
+func (*fabricArtifactsProvider) NewCachedVault(ddb driver.VaultStore) (*Vault, error) {
 	return NewVault(fvault.NewCachedVault(ddb, 100), &disabled.Provider{}, &noop.TracerProvider{}), nil
 }
 
-func (*fabricArtifactsProvider) NewNonCachedVault(ddb dbdriver.VaultStore) (*Vault, error) {
+func (*fabricArtifactsProvider) NewNonCachedVault(ddb driver.VaultStore) (*Vault, error) {
 	return NewVault(fvault.NewCachedVault(ddb, 0), &disabled.Provider{}, &noop.TracerProvider{}), nil
 }
 

@@ -17,8 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/sdk/dig/fns"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/sdk/dig/generic"
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	fabricsql "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
@@ -90,28 +88,28 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 	err := errors.Join(
 		// Re-provide the already-registered *viewconfig.Provider singleton under the
 		// core.DynamicConfigService interface, so that config.NewCore, config.NewProvider and
-		// fns.NewProvider can depend on the narrower interface instead of the concrete type.
+		// newFNSProvider can depend on the narrower interface instead of the concrete type.
 		c.Provide(viewsdk.Identity[*viewconfig.Provider](), dig.As(new(core.DynamicConfigService))),
 		c.Provide(config.NewCore),
 		c.Provide(config.NewProvider),
 		c.Provide(committer.NewFinalityListenerManagerProvider, dig.As(new(driver.ListenerManagerProvider))),
-		c.Provide(generic.NewDriver, dig.Group("fabric-platform-drivers")),
-		c.Provide(generic.NewChannelProvider, dig.Name("generic-channel-provider")),
-		c.Provide(fns.NewProvider),
+		c.Provide(newGenericDriver, dig.Group("fabric-platform-drivers")),
+		c.Provide(newGenericChannelProvider, dig.Name("generic-channel-provider")),
+		c.Provide(newFNSProvider),
 		c.Provide(viewsdk.Identity[*core.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
 		c.Provide(viewsdk.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
 		c.Provide(viewsdk.Identity[*id.Provider](), dig.As(new(identity.ViewIdentityProvider))),
 		c.Provide(fabric.NewNetworkServiceProvider),
 		c.Provide(vault.NewService, dig.As(new(state.VaultService))),
-		c.Provide(generic.NewEndorserTransactionHandlerProvider),
+		c.Provide(newEndorserTransactionHandlerProvider),
 
 		c.Provide(postgres.NewNamedDriver, dig.Group("fabric-db-drivers")),
 		c.Provide(sqlite.NewNamedDriver, dig.Group("fabric-db-drivers")),
 		c.Provide(mem.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		c.Provide(generic.NewMultiplexedDriver),
-		c.Provide(generic.NewMetadataStore),
-		c.Provide(generic.NewEnvelopeStore),
-		c.Provide(generic.NewEndorseTxStore),
+		c.Provide(newMultiplexedDriver),
+		c.Provide(newMetadataStore),
+		c.Provide(newEnvelopeStore),
+		c.Provide(newEndorseTxStore),
 		c.Provide(func() viewsdk.StoreOpenerEntry { return newStoreOpener(c) }),
 	)
 	return err

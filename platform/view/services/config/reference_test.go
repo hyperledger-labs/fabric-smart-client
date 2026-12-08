@@ -106,7 +106,7 @@ func TestReferenceConfiguration(t *testing.T) {
 	r.Decode("fsc.tracing", &tracing.Config{}, "otlp.tls")
 	r.Decode("fsc.tracing.otlp.tls", &tlsconfig.ClientTLS{})
 
-	// Decoded into a type unexported from internal/view/sdk/dig/support/endpoint, whose
+	// Decoded into a type unexported from internal/view/services/endpoint, whose
 	// TestReferenceResolvers checks it.
 	r.Delegate("fsc.endpoint.resolvers")
 

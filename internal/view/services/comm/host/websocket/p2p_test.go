@@ -634,6 +634,6 @@ func (*staticRoutHostProvider) ExtraCAs() [][]byte {
 
 func (p *staticRoutHostProvider) GetNewHost() (host.P2PHost, error) {
 	nodeID, _ := p.routes.ReverseLookup(p.config.ListenAddress())
-	discovery := routing.NewServiceDiscovery(p.routes, routing.RoundRobin[host.PeerIPAddress]())
+	discovery := routing.NewServiceDiscovery(p.routes, routing.RoundRobin())
 	return websocket.NewHost(nodeID, discovery, ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0), p.config, p)
 }

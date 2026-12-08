@@ -15,12 +15,12 @@ import (
 	"path"
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
-	fabricpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/mock"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	viewpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
@@ -58,7 +58,7 @@ func OpenTestPostgresVault(tb testing.TB) driver.VaultStore {
 		DataSource:   postgrestest.NewTestDB(tb),
 		MaxOpenConns: 50,
 	}))
-	store, err := fabricpostgres.NewPersistenceWithOpts(cp, viewpostgres.NewDbProvider(), "", fabricpostgres.NewVaultStore)
+	store, err := postgres.NewPersistenceWithOpts(cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
 	if err != nil {
 		tb.Fatalf("opening the Postgres vault: %v", err)
 	}
@@ -80,7 +80,7 @@ func OpenPostgresVault(name string) (driver.VaultStore, func(), error) {
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	persistence, err := fabricpostgres.NewPersistenceWithOpts(cp, viewpostgres.NewDbProvider(), "", fabricpostgres.NewVaultStore)
+	persistence, err := postgres.NewPersistenceWithOpts(cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
 	if err != nil {
 		terminate()
 		return nil, nil, err

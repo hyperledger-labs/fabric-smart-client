@@ -17,7 +17,7 @@ import (
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*FinalityEvent, error) {
+func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*driver.FinalityEvent, error) {
 	logger.DebugfContext(ctx, "[%s] EndorserClient transaction received: %s", c.ChannelConfig.ID(), tx.TxID)
 	fabricValidationCode, event, err := MapFinalityEvent(ctx, block, tx.TxNum, tx.TxID)
 	if err != nil {
@@ -50,7 +50,7 @@ func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common
 	return event, nil
 }
 
-func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum driver.TxNum, txID string) (uint8, *FinalityEvent, error) {
+func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum driver.TxNum, txID string) (uint8, *driver.FinalityEvent, error) {
 	if len(block.Metadata) <= int(common.BlockMetadataIndex_TRANSACTIONS_FILTER) {
 		return 0, nil, errors.New("block metadata lacks transaction filter")
 	}
@@ -62,7 +62,7 @@ func MapFinalityEvent(ctx context.Context, block *common.BlockMetadata, txNum dr
 
 	fabricValidationCode := validationFlags[txNum]
 	validationCode, validationMessage := driver.MapValidationCode(int32(fabricValidationCode))
-	event := &FinalityEvent{
+	event := &driver.FinalityEvent{
 		Ctx:               ctx,
 		TxID:              txID,
 		ValidationCode:    validationCode,
@@ -103,7 +103,7 @@ func (c *Committer) GetChaincodeEvents(env *common.Envelope, blockNum dbdriver.B
 // with [ErrDiscardTX] again and stays Invalid. Like a Busy transaction, it is
 // committed without the namespace and transaction filters applied to
 // transactions this node does not track.
-func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, blockNum dbdriver.BlockNum, indexInBlock uint64, env *common.Envelope, event *FinalityEvent) (bool, error) {
+func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, blockNum dbdriver.BlockNum, indexInBlock uint64, env *common.Envelope, event *driver.FinalityEvent) (bool, error) {
 	logger.DebugfContext(ctx, "transaction [%s] in block [%d] is valid for fabric, commit!", txID, blockNum)
 
 	event.Block = blockNum
@@ -148,7 +148,7 @@ func (c *Committer) CommitEndorserTransaction(ctx context.Context, txID string, 
 // the same block is still VALID. A stored invalid envelope would be the one the
 // honest envelope is matched against, and the honest transaction would be
 // discarded. The envelope argument is unused.
-func (c *Committer) DiscardEndorserTransaction(ctx context.Context, txID string, blockNum dbdriver.BlockNum, _ []byte, event *FinalityEvent) error {
+func (c *Committer) DiscardEndorserTransaction(ctx context.Context, txID string, blockNum dbdriver.BlockNum, _ []byte, event *driver.FinalityEvent) error {
 	logger.DebugfContext(ctx, "transaction [%s] in block [%d] is not valid for fabric [%s], discard!", txID, blockNum, event.ValidationCode)
 
 	vc, _, err := c.Status(ctx, txID)

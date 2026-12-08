@@ -23,7 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 type PersistenceKey string
@@ -413,7 +413,7 @@ func (n *Node) RegisterResponder(responder, initiator view.View) *Node {
 // type per node only: the generated main fails at startup on a second. A node built at an FSC
 // release before v0.28 cannot use it, since that release has no view.WithProtocol.
 func (n *Node) RegisterProtocolResponder(responder, initiator view.View) *Node {
-	pv, ok := initiator.(viewregistry.ProtocolView)
+	pv, ok := initiator.(viewservice.ProtocolView)
 	if !ok {
 		panic(fmt.Sprintf("initiator %T does not implement view.ProtocolView", initiator))
 	}

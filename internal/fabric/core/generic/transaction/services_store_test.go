@@ -22,7 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/endorsetx"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -54,7 +54,7 @@ func newRealEndorseTxStore(t *testing.T) driver.EndorseTxStore {
 	t.Helper()
 	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
-	s, err := endorsetx.NewStore[driver.Key](cp, d, t.Name())
+	s, err := storage.NewEndorseTxStore(cp, d, t.Name())
 	require.NoError(t, err)
 	return s
 }
@@ -229,7 +229,7 @@ func TestStoreTransactionAcrossContractStep(t *testing.T) {
 	require.NoError(t, raw.CreateSchema())
 	cp := drivertesting.MockTypeConfig(fsqlite.Persistence, sqlite.Config{DataSource: ds})
 	open := func() (driver.EndorserTransactionService, error) {
-		s, err := endorsetx.NewStore[driver.Key](cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, dbp)))
+		s, err := storage.NewEndorseTxStore(cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, dbp)))
 		if err != nil {
 			return nil, err
 		}

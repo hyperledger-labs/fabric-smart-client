@@ -13,20 +13,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
+	queryserviceapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/grpc_client_provider.go --fake-name GRPCClientProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice.GRPCClientProvider
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice.QueryService
-
-// The public interfaces this package implements.
-type (
-	QueryService          = queryservice.QueryService
-	GRPCClientProvider    = queryservice.GRPCClientProvider
-	ConfigTransactionInfo = queryservice.ConfigTransactionInfo
-	Provider              = queryservice.Provider
-)
 
 // ServiceConfigProvider provides gRPC configuration for a given network.
 //
@@ -38,7 +30,7 @@ type ServiceConfigProvider interface {
 
 // NewProvider returns a Provider whose query services report their connection state to
 // connState under the fabricx_query component; a nil connState reports nothing.
-func NewProvider(grpcClientProvider GRPCClientProvider, configProvider ServiceConfigProvider, connState *connstate.Metrics) Provider {
+func NewProvider(grpcClientProvider queryserviceapi.GRPCClientProvider, configProvider ServiceConfigProvider, connState *connstate.Metrics) queryserviceapi.Provider {
 	return &RemoteQueryServiceProvider{
 		GRPCClientProvider: grpcClientProvider,
 		ConfigProvider:     configProvider,
@@ -47,12 +39,12 @@ func NewProvider(grpcClientProvider GRPCClientProvider, configProvider ServiceCo
 }
 
 type RemoteQueryServiceProvider struct {
-	GRPCClientProvider GRPCClientProvider
+	GRPCClientProvider queryserviceapi.GRPCClientProvider
 	ConfigProvider     ServiceConfigProvider
 	ConnState          *connstate.Metrics
 }
 
-func (r *RemoteQueryServiceProvider) Get(network, channel string) (QueryService, error) {
+func (r *RemoteQueryServiceProvider) Get(network, channel string) (queryserviceapi.QueryService, error) {
 	// Get config for the query service
 	config, err := r.ConfigProvider.QueryServiceConfig(network)
 	if err != nil {

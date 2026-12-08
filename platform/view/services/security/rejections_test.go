@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fscview "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -89,7 +89,7 @@ func TestRejections_RateLimitsWarnLogs(t *testing.T) {
 		now = now.Add(time.Millisecond)
 	}
 	require.Equal(t, map[Kind]int{KindInvalidTx: 1, kindOther: 1}, warns)
-	require.Equal(t, "security rejection [other] from peer ["+fscview.Identity("peer").String()+`] for tx "tx1\nforged": bad`, lastLine)
+	require.Equal(t, "security rejection [other] from peer ["+view.Identity("peer").String()+`] for tx "tx1\nforged": bad`, lastLine)
 
 	now = now.Add(time.Second)
 	r.Report(t.Context(), KindInvalidTx, []byte("peer"), "tx1", "bad")

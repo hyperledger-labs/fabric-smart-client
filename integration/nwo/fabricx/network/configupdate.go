@@ -30,7 +30,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	fabric_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 )
 
@@ -257,11 +257,11 @@ func signConfigUpdate(admin *signer.Signer, configUpdate []byte) *cb.ConfigSigna
 
 // broadcast submits an envelope to the ordering service and waits for its status.
 //
-// It dials the orderer itself rather than through fabric_network.Broadcast: that helper
+// It dials the orderer itself rather than through network.Broadcast: that helper
 // dials with RequireClientCert false, and the fabricx topology sets ClientAuthRequired,
 // so the orderer closes the connection with "tls: certificate required".
 func broadcast(n *Network, o *topology.Orderer, env *cb.Envelope) {
-	addr := n.OrdererAddress(o, fabric_network.ListenPort)
+	addr := n.OrdererAddress(o, network.ListenPort)
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(clientCredentials(n)))
 	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "cannot reach the ordering service at [%s]", addr)
 	defer func() { _ = conn.Close() }()

@@ -25,7 +25,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
@@ -35,7 +35,7 @@ const grpcBufferSize = 128 * 1024
 
 type NamedFactory struct {
 	Name    string
-	Factory viewregistry.Factory
+	Factory view.Factory
 }
 
 func GenerateConfig(testdataDir string) error {
@@ -61,7 +61,7 @@ func SetupNode(confPath string, factories ...NamedFactory) (*node.Node, error) {
 	if err := fsc.Install(); err != nil {
 		return nil, err
 	}
-	reg := viewregistry.GetRegistry(fsc)
+	reg := view.GetRegistry(fsc)
 	for _, f := range factories {
 		if err := reg.RegisterFactory(f.Name, f.Factory); err != nil {
 			return nil, err

@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
@@ -41,11 +41,11 @@ func (*fakeSignerService) IsMe(_ context.Context, _ view.Identity) bool {
 	return false
 }
 
-func (*fakeSignerService) GetSigningIdentity(_ view.Identity) (cdriver.SigningIdentity, error) {
+func (*fakeSignerService) GetSigningIdentity(_ view.Identity) (vdriver.SigningIdentity, error) {
 	return nil, nil
 }
 
-func (m *fakeSignerService) GetVerifier(id view.Identity) (cdriver.Verifier, error) {
+func (m *fakeSignerService) GetVerifier(id view.Identity) (vdriver.Verifier, error) {
 	m.LastID = id
 	return m.LastVerifier, m.LastError
 }
@@ -103,7 +103,7 @@ type lookupSignerService struct {
 	looked view.Identity
 }
 
-func (m *lookupSignerService) LookupVerifier(id view.Identity) (cdriver.Verifier, error) {
+func (m *lookupSignerService) LookupVerifier(id view.Identity) (vdriver.Verifier, error) {
 	m.looked = id
 	return m.LastVerifier, m.LastError
 }

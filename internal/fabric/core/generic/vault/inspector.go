@@ -12,7 +12,7 @@ import (
 )
 
 type Inspector struct {
-	Rws ReadWriteSet
+	Rws driver.ReadWriteSet
 }
 
 func (*Inspector) IsValid() error {
@@ -27,7 +27,7 @@ func (*Inspector) SetState(driver.Namespace, driver.PKey, driver.RawValue) error
 	panic("programming error: the rwset inspector is read-only")
 }
 
-func (*Inspector) AddReadAt(_ driver.Namespace, _ string, _ Version) error {
+func (*Inspector) AddReadAt(_ driver.Namespace, _ string, _ driver.Version) error {
 	panic("programming error: the rwset inspector is read-only")
 }
 

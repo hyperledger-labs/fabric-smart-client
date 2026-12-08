@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package fns
+package sdk
 
 import (
 	"testing"
@@ -14,7 +14,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
 type fakeDriver struct{}
@@ -23,28 +22,15 @@ func (*fakeDriver) New(string, bool) (driver.FabricNetworkService, error) {
 	return nil, nil
 }
 
-// fabricEnabledConfig builds a real *viewconfig.Provider from a minimal Fabric
-// configuration. Using the production config implementation (rather than a hand-rolled
-// fake) keeps the test exercising the same DynamicConfigService the wiring depends on.
-func fabricEnabledConfig(t *testing.T) *viewconfig.Provider {
-	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: true
-`))
-	require.NoError(t, err)
-	return p
-}
-
-// TestNewProvider drives the fns.NewProvider dig constructor directly. dig.DryRun (used by
-// TestWiring in the parent package) validates the graph without running constructor bodies,
+// TestNewFNSProvider drives the newFNSProvider dig constructor directly. dig.DryRun (used by
+// TestWiring) validates the graph without running constructor bodies,
 // so a direct call is the only way to cover this one. With a network-less config and empty
 // driver/validator groups it must return a usable *core.FSNProvider that reports no networks
 // and has an empty driver map.
-func TestNewProvider(t *testing.T) {
+func TestNewFNSProvider(t *testing.T) {
 	t.Parallel()
 
-	provider, err := NewProvider(struct {
+	provider, err := newFNSProvider(struct {
 		dig.In
 		ConfigService core.DynamicConfigService
 		Drivers       []core.NamedDriver            `group:"fabric-platform-drivers"`
@@ -58,13 +44,13 @@ func TestNewProvider(t *testing.T) {
 	require.Empty(t, provider.Drivers())
 }
 
-// TestNewProviderFoldsDrivers covers the branch that folds the injected driver group into the
+// TestNewFNSProviderFoldsDrivers covers the branch that folds the injected driver group into the
 // provider's internal driver map and asserts the resulting map state.
-func TestNewProviderFoldsDrivers(t *testing.T) {
+func TestNewFNSProviderFoldsDrivers(t *testing.T) {
 	t.Parallel()
 
 	fakeD := &fakeDriver{}
-	provider, err := NewProvider(struct {
+	provider, err := newFNSProvider(struct {
 		dig.In
 		ConfigService core.DynamicConfigService
 		Drivers       []core.NamedDriver            `group:"fabric-platform-drivers"`

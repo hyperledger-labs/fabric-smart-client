@@ -31,9 +31,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/docker"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
-	fabric_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
-	fabric_topo "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	fabricx_network "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
+	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
+	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx/network"
 )
 
 // containerName is the name of the committer's container; it is unique per network.
@@ -42,7 +42,7 @@ func (c *committer) containerName() string {
 }
 
 // sidecarPeer is the peer whose credentials the committer's sidecar uses.
-func (c *committer) sidecarPeer() *fabric_topo.Peer {
+func (c *committer) sidecarPeer() *topology.Peer {
 	return c.ext.network.Peer(c.cfg.SidecarOrg, c.cfg.SidecarName)
 }
 
@@ -55,13 +55,13 @@ func (e *Extension) ordererContainerName() string {
 // container exposes.
 func (c *committer) ports() (sidecar, query int) {
 	n := c.ext.network
-	return int(n.PeerPort(c.sidecarPeer(), fabric_network.ListenPort)),
-		int(n.PeerPort(c.sidecarPeer(), fabricx_network.QueryServicePortName))
+	return int(n.PeerPort(c.sidecarPeer(), fabricnetwork.ListenPort)),
+		int(n.PeerPort(c.sidecarPeer(), fxnetwork.QueryServicePortName))
 }
 
 // orderingPort returns the host port of the mock orderer.
 func (e *Extension) orderingPort() int {
-	return int(e.network.OrdererPort(e.network.Orderers[0], fabric_network.ListenPort))
+	return int(e.network.OrdererPort(e.network.Orderers[0], fabricnetwork.ListenPort))
 }
 
 // committersNamed returns the committers named names, or every committer when names is
@@ -160,14 +160,14 @@ func (e *Extension) launchContainers() {
 	// while the orderer keeps the blocks every other committer reads, and so that each
 	// organization can run a committer of its own against the one orderer. Committers reach
 	// it through its network alias, the orderer host in the config block, see
-	// fabricx_network.OrdererHost.
+	// fxnetwork.OrdererHost.
 	logger.Infof("Run fabric-x mock orderer container on port %v", orderingServicePort)
 	// The orderer reads only its own settings from the first committer's configuration, and
 	// its env from the topology's orderer env rather than from the committer's.
 	ordererCfg := e.committers[0].containerConfig()
 	ordererCfg.EnvVarOverrides = e.ordererEnvVars
 	ordererCfg.OrdererYAML = ordererYAML(ordererConsenters(e.network))
-	e.runContainer(e.ordererContainerName(), []string{fabricx_network.OrdererHost}, ordererCfg, []string{"orderer"},
+	e.runContainer(e.ordererContainerName(), []string{fxnetwork.OrdererHost}, ordererCfg, []string{"orderer"},
 		[]int{orderingServicePort},
 		[]mount.Mount{crypto, block},
 	)

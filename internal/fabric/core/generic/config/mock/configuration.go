@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type Configuration struct {
@@ -1007,4 +1007,4 @@ func (fake *Configuration) recordInvocation(key string, args []interface{}) {
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ config.Configuration = new(Configuration)
+var _ driver.Configuration = new(Configuration)

@@ -23,6 +23,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ordering/fake"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -71,9 +72,11 @@ func (g *gatedStream) CloseSend() error {
 // tests exercise the acquire/pool machinery without real network I/O.
 type fakeServices struct{}
 
-func (fakeServices) NewOrdererClient(grpc.ConnectionConfig) (Client, error) { return fakeClient{}, nil }
+func (fakeServices) NewOrdererClient(grpc.ConnectionConfig) (services.OrdererClient, error) {
+	return fakeClient{}, nil
+}
 
-type fakeClient struct{ Client }
+type fakeClient struct{ services.Client }
 
 func (fakeClient) OrdererClient(context.Context) (ab.AtomicBroadcastClient, error) {
 	return fakeAB{}, nil
@@ -105,7 +108,7 @@ type fakeRetryServices struct {
 	shouldFail func() bool
 }
 
-func (f *fakeRetryServices) NewOrdererClient(grpc.ConnectionConfig) (Client, error) {
+func (f *fakeRetryServices) NewOrdererClient(grpc.ConnectionConfig) (services.OrdererClient, error) {
 	if f.shouldFail() {
 		return nil, errors.New("connection failed")
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	fabricx "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 )
 
 // Topology is a Fabric network fab and a Chaguar network fx, with FSC nodes alice
@@ -45,7 +45,7 @@ func Topology() []api.Topology {
 			RegisterResponder(&views.Approve{}, &views.Endorse{})
 	}
 	// The Chaguar SDK also installs the Fabric driver, so one node serves both networks.
-	fscTopology.AddSDK(&fabricx.SDK{})
+	fscTopology.AddSDK(&sdk.SDK{})
 
 	return []api.Topology{fab, fx, fscTopology}
 }

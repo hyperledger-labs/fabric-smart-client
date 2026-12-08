@@ -23,11 +23,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode/mock"
-	discoveryApi "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
+	dclient "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	fscGrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/signing_identity.go -fake-name SigningIdentity github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigningIdentity
@@ -72,7 +72,7 @@ type discoveryTestFixture struct {
 	*chaincodeTestFixture
 	DiscoveryClient *mock.DiscoveryClient
 	ChannelResponse *mock.ChannelResponse
-	Peer            *discoveryApi.Peer
+	Peer            *dclient.Peer
 }
 
 type invokeTestFixture struct {
@@ -172,7 +172,7 @@ func setupDiscoveryTest(t *testing.T, configure ...func(cs *mock.ConfigService, 
 	t.Helper()
 	fix := setupTestChaincode(t, configure...)
 
-	fix.ConfigService.PickPeerReturns(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+	fix.ConfigService.PickPeerReturns(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 	mockPC := &mock.PeerClient{}
 	mockPC.AddressReturns("localhost:7051")
@@ -193,10 +193,10 @@ func setupDiscoveryTest(t *testing.T, configure ...func(cs *mock.ConfigService, 
 	mockResp.ForChannelReturns(mockChanResp)
 	mockDC.SendReturns(mockResp, nil)
 
-	peer1 := &discoveryApi.Peer{
+	peer1 := &dclient.Peer{
 		MSPID:    "Org1MSP",
 		Identity: []byte("peer1-identity"),
-		AliveMessage: &discoveryApi.SignedGossipMessage{
+		AliveMessage: &dclient.SignedGossipMessage{
 			GossipMessage: &gossip.GossipMessage{
 				Content: &gossip.GossipMessage_AliveMsg{
 					AliveMsg: &gossip.AliveMessage{
@@ -230,7 +230,7 @@ func setupInvokeTest(t *testing.T) *invokeTestFixture {
 	t.Helper()
 	fix := setupTestChaincode(t)
 
-	fix.ConfigService.PickPeerReturns(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+	fix.ConfigService.PickPeerReturns(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 	mockPC := &mock.PeerClient{}
 	mockPC.AddressReturns("localhost:7051")
@@ -253,10 +253,10 @@ func setupInvokeTest(t *testing.T) *invokeTestFixture {
 	mockResp.ForChannelReturns(mockChanResp)
 	mockDC.SendReturns(mockResp, nil)
 
-	peer1 := &discoveryApi.Peer{
+	peer1 := &dclient.Peer{
 		MSPID:    "Org1MSP",
 		Identity: []byte("peer1-identity"),
-		AliveMessage: &discoveryApi.SignedGossipMessage{
+		AliveMessage: &dclient.SignedGossipMessage{
 			GossipMessage: &gossip.GossipMessage{
 				Content: &gossip.GossipMessage_AliveMsg{
 					AliveMsg: &gossip.AliveMessage{
@@ -266,7 +266,7 @@ func setupInvokeTest(t *testing.T) *invokeTestFixture {
 			},
 		},
 	}
-	mockChanResp.EndorsersReturns([]*discoveryApi.Peer{peer1}, nil)
+	mockChanResp.EndorsersReturns([]*dclient.Peer{peer1}, nil)
 
 	configResult := &discovery.ConfigResult{
 		Msps: map[string]*msp.FabricMSPConfig{
@@ -347,7 +347,7 @@ func TestDiscovery_NewDiscovery(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 
 		_, err := d.GetEndorsers(t.Context())
@@ -368,7 +368,7 @@ func TestDiscovery_NewDiscovery(t *testing.T) {
 			cc.DiscoveryTimeoutReturns(2 * time.Second)
 			cc.DiscoveryDefaultTTLSReturns(10 * time.Millisecond)
 		})
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 
 		_, err := d.GetEndorsers(t.Context())
@@ -393,7 +393,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 	t.Run("GetEndorsers Success", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		d.WithFilterByMSPIDs("Org1MSP")
 
@@ -411,7 +411,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 	t.Run("GetEndorsers Success with Implicit Collections", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		d.WithImplicitCollections("Org1MSP")
 
@@ -423,7 +423,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 	t.Run("GetPeers Success", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		fix.ChannelResponse.PeersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
+		fix.ChannelResponse.PeersReturns([]*dclient.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		d.WithForQuery()
 		d.WithFilterByMSPIDs("Org1MSP")
@@ -436,7 +436,7 @@ func TestDiscovery_CallAndGetEndorsers(t *testing.T) {
 	t.Run("GetPeers Success with Implicit Collections", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		fix.ChannelResponse.PeersReturns([]*discoveryApi.Peer{fix.Peer}, nil)
+		fix.ChannelResponse.PeersReturns([]*dclient.Peer{fix.Peer}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		d.WithForQuery()
 		d.WithImplicitCollections("Org1MSP")
@@ -471,10 +471,10 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerWithVersion := &discoveryApi.Peer{
+		peerWithVersion := &dclient.Peer{
 			MSPID:    "Org1MSP",
 			Identity: []byte("peer1-identity"),
-			StateInfoMessage: &discoveryApi.SignedGossipMessage{
+			StateInfoMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_StateInfo{
 						StateInfo: &gossip.StateInfo{
@@ -492,7 +492,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 			},
 		}
 
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerWithVersion}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerWithVersion}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		version, err := d.ChaincodeVersion(t.Context())
 		require.NoError(t, err)
@@ -520,7 +520,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("No endorsers", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no endorsers found")
@@ -529,12 +529,12 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("StateInfoMessage is nil", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerNoStateInfo := &discoveryApi.Peer{
+		peerNoStateInfo := &dclient.Peer{
 			MSPID:            "Org1MSP",
 			Identity:         []byte("peer1-identity"),
 			StateInfoMessage: nil,
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNoStateInfo}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerNoStateInfo}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no state info message found")
@@ -543,10 +543,10 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("StateInfo is nil", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerNilStateInfo := &discoveryApi.Peer{
+		peerNilStateInfo := &dclient.Peer{
 			MSPID:    "Org1MSP",
 			Identity: []byte("peer1-identity"),
-			StateInfoMessage: &discoveryApi.SignedGossipMessage{
+			StateInfoMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_StateInfo{
 						StateInfo: nil,
@@ -554,7 +554,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 				},
 			},
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNilStateInfo}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerNilStateInfo}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no state info found")
@@ -563,10 +563,10 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("Properties is nil", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerNilProperties := &discoveryApi.Peer{
+		peerNilProperties := &dclient.Peer{
 			MSPID:    "Org1MSP",
 			Identity: []byte("peer1-identity"),
-			StateInfoMessage: &discoveryApi.SignedGossipMessage{
+			StateInfoMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_StateInfo{
 						StateInfo: &gossip.StateInfo{
@@ -576,7 +576,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 				},
 			},
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNilProperties}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerNilProperties}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no properties found")
@@ -585,10 +585,10 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("No chaincode info", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerNoCC := &discoveryApi.Peer{
+		peerNoCC := &dclient.Peer{
 			MSPID:    "Org1MSP",
 			Identity: []byte("peer1-identity"),
-			StateInfoMessage: &discoveryApi.SignedGossipMessage{
+			StateInfoMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_StateInfo{
 						StateInfo: &gossip.StateInfo{
@@ -600,7 +600,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 				},
 			},
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerNoCC}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerNoCC}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "no chaincode info found")
@@ -609,10 +609,10 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 	t.Run("Chaincode mismatch", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerMismatchCC := &discoveryApi.Peer{
+		peerMismatchCC := &dclient.Peer{
 			MSPID:    "Org1MSP",
 			Identity: []byte("peer1-identity"),
-			StateInfoMessage: &discoveryApi.SignedGossipMessage{
+			StateInfoMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_StateInfo{
 						StateInfo: &gossip.StateInfo{
@@ -629,7 +629,7 @@ func TestDiscovery_ChaincodeVersion(t *testing.T) {
 				},
 			},
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerMismatchCC}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerMismatchCC}, nil)
 		d := chaincode.NewDiscovery(fix.Chaincode)
 		_, err := d.ChaincodeVersion(t.Context())
 		require.ErrorContains(t, err, "not found")
@@ -642,9 +642,9 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 	t.Run("IsAvailable Success", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peer1 := &discoveryApi.Peer{
+		peer1 := &dclient.Peer{
 			MSPID: "Org1MSP",
-			AliveMessage: &discoveryApi.SignedGossipMessage{
+			AliveMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_AliveMsg{
 						AliveMsg: &gossip.AliveMessage{
@@ -654,7 +654,7 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 				},
 			},
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peer1}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peer1}, nil)
 		avail, err := fix.Chaincode.IsAvailable(t.Context())
 		require.NoError(t, err)
 		require.True(t, avail)
@@ -672,10 +672,10 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 	t.Run("Version Success", func(t *testing.T) {
 		t.Parallel()
 		fix := setupDiscoveryTest(t)
-		peerWithVersion := &discoveryApi.Peer{
+		peerWithVersion := &dclient.Peer{
 			MSPID:    "Org1MSP",
 			Identity: []byte("peer1-identity"),
-			StateInfoMessage: &discoveryApi.SignedGossipMessage{
+			StateInfoMessage: &dclient.SignedGossipMessage{
 				GossipMessage: &gossip.GossipMessage{
 					Content: &gossip.GossipMessage_StateInfo{
 						StateInfo: &gossip.StateInfo{
@@ -692,7 +692,7 @@ func TestChaincodeIsAvailableAndVersion(t *testing.T) {
 				},
 			},
 		}
-		fix.ChannelResponse.EndorsersReturns([]*discoveryApi.Peer{peerWithVersion}, nil)
+		fix.ChannelResponse.EndorsersReturns([]*dclient.Peer{peerWithVersion}, nil)
 		version, err := fix.Chaincode.Version(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, "2.0", version)
@@ -722,9 +722,9 @@ func TestInvoke_WithFluentMethods(t *testing.T) {
 	inv = inv.WithSignerIdentity(view.Identity("my-identity")).(*chaincode.Invoke)
 	require.Equal(t, view.Identity("my-identity"), inv.SignerIdentity)
 
-	connConfig := &fscGrpc.ConnectionConfig{Address: "peer1:7051"}
+	connConfig := &viewgrpc.ConnectionConfig{Address: "peer1:7051"}
 	inv = inv.WithEndorsersByConnConfig(connConfig).(*chaincode.Invoke)
-	require.Equal(t, []*fscGrpc.ConnectionConfig{connConfig}, inv.EndorsersByConnConfig)
+	require.Equal(t, []*viewgrpc.ConnectionConfig{connConfig}, inv.EndorsersByConnConfig)
 
 	inv = inv.WithImplicitCollections("coll1").(*chaincode.Invoke)
 	require.Equal(t, []string{"coll1"}, inv.ImplicitCollectionMSPIDs)
@@ -773,7 +773,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix := setupInvokeTest(t)
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		inv.WithSignerIdentity(view.Identity("user1"))
-		inv.WithEndorsersByConnConfig(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 		env, err := inv.Endorse()
 		require.NoError(t, err)
@@ -811,7 +811,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix := setupInvokeTest(t)
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		inv.WithSignerIdentity(view.Identity("user1"))
-		inv.WithEndorsersByConnConfig(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 		res, err := inv.Query()
 		require.NoError(t, err)
@@ -824,8 +824,8 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		inv.WithSignerIdentity(view.Identity("user1"))
 		inv.WithEndorsersByConnConfig(
-			&fscGrpc.ConnectionConfig{Address: "localhost:7051"},
-			&fscGrpc.ConnectionConfig{Address: "localhost:7052"},
+			&viewgrpc.ConnectionConfig{Address: "localhost:7051"},
+			&viewgrpc.ConnectionConfig{Address: "localhost:7052"},
 		)
 
 		var callCount atomic.Int32
@@ -856,7 +856,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix := setupInvokeTest(t)
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		inv.WithSignerIdentity(view.Identity("user1"))
-		inv.WithEndorsersByConnConfig(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 		fix.Broadcaster.BroadcastReturns(nil)
 		fix.Finality.IsFinalReturns(nil)
@@ -872,7 +872,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix := setupInvokeTest(t)
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		inv.WithSignerIdentity(view.Identity("user1"))
-		inv.WithEndorsersByConnConfig(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 		fix.Broadcaster.BroadcastReturns(errors.New("broadcast-failed"))
 
@@ -887,7 +887,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix := setupInvokeTest(t)
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		inv.WithSignerIdentity(view.Identity("user1"))
-		inv.WithEndorsersByConnConfig(&fscGrpc.ConnectionConfig{Address: "localhost:7051"})
+		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
 		// Response is optional on peer.ProposalResponse; a peer that omits it must
 		// not crash the client when CreateSignedTx rejects the response.
@@ -961,7 +961,7 @@ func TestInvoke_DiscoveryFollowsTheInvocationContext(t *testing.T) {
 			fix := setupInvokeTest(t)
 			dc := &mock.DiscoveryClient{}
 			dc.SendReturns(nil, errors.New("discovery unavailable"))
-			pc, err := fix.Services.NewPeerClient(fscGrpc.ConnectionConfig{})
+			pc, err := fix.Services.NewPeerClient(viewgrpc.ConnectionConfig{})
 			require.NoError(t, err)
 			pc.(*mock.PeerClient).DiscoveryClientReturns(dc, nil)
 

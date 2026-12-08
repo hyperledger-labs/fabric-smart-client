@@ -134,7 +134,7 @@ func setupWebsocket(b *testing.B, n int) []*node {
 	for i, k := range keys {
 		cfg, err := websocket.NewConfigFromProperties(addresses[i], k.keyPath, k.certPath, []string{caPath}, []string{caPath}, true, 100, nil)
 		require.NoError(b, err)
-		discovery := routing.NewServiceDiscovery(&router, routing.RoundRobin[host.PeerIPAddress]())
+		discovery := routing.NewServiceDiscovery(&router, routing.RoundRobin())
 		h, err := websocket.NewHost(ids[i], discovery, ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0), cfg, noExtraCAs{})
 		require.NoError(b, err)
 		nodes[i] = startNode(b, h, ids[i], addresses[i])

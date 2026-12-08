@@ -209,6 +209,6 @@ type OrdererClientFactory struct {
 	*services.ClientFactory
 }
 
-func (o *OrdererClientFactory) NewOrdererClient(cc grpc.ConnectionConfig) (ordering.Client, error) {
+func (o *OrdererClientFactory) NewOrdererClient(cc grpc.ConnectionConfig) (services.OrdererClient, error) {
 	return o.ClientFactory.NewOrdererClient(cc)
 }

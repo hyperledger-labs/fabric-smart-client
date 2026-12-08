@@ -22,9 +22,10 @@ import (
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/channel/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/channel/config/mock"
 	committerconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice"
+	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice"
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
@@ -566,7 +567,7 @@ func TestQueryService_MonitorReportsConnected(t *testing.T) {
 	client := &qsmock.FakeQueryServiceClient{}
 	client.GetConfigTransactionReturnsOnCall(0, nil, status.Error(codes.Unavailable, "committer down"))
 	client.GetConfigTransactionReturns(&applicationpb.ConfigTransaction{Version: 1}, nil)
-	qs := queryservice.NewRemoteQueryService(&committerconfig.Config{RequestTimeout: time.Second}, func(string) (committerpb.QueryServiceClient, string, error) { return client, "committer", nil }, func(endpoint string) *connstate.Tracker {
+	qs := queryserviceimpl.NewRemoteQueryService(&committerconfig.Config{RequestTimeout: time.Second}, func(string) (committerpb.QueryServiceClient, string, error) { return client, "committer", nil }, func(endpoint string) *connstate.Tracker {
 		return m.Tracker("testnet", "mychannel", connstate.ComponentFabricxQuery, endpoint)
 	})
 

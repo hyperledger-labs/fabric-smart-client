@@ -17,7 +17,6 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset"
 	"github.com/stretchr/testify/require"
 
-	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
@@ -43,15 +42,15 @@ var VCProvider = driver.NewValidationCodeProvider(map[ValidationCode]driver.TxSt
 })
 
 type artifactsProvider interface {
-	NewCachedVault(ddb fdbdriver.VaultStore) (*Vault, error)
-	NewNonCachedVault(ddb fdbdriver.VaultStore) (*Vault, error)
+	NewCachedVault(ddb driver.VaultStore) (*Vault, error)
+	NewNonCachedVault(ddb driver.VaultStore) (*Vault, error)
 	NewMarshaller() Marshaller
 	RemoveNils(items []driver.VaultRead) []driver.VaultRead
 }
 
 var SingleDBCases = []struct {
 	Name string
-	Fn   func(*testing.T, fdbdriver.VaultStore, artifactsProvider)
+	Fn   func(*testing.T, driver.VaultStore, artifactsProvider)
 }{
 	{"Merge", TTestMerge},
 	{"Inspector", TTestInspector},
@@ -68,19 +67,19 @@ var SingleDBCases = []struct {
 
 var ReadCommittedDBCases = []struct {
 	Name string
-	Fn   func(*testing.T, fdbdriver.VaultStore, artifactsProvider)
+	Fn   func(*testing.T, driver.VaultStore, artifactsProvider)
 }{
 	{"InterceptorConcurrencyNoConsistency", TTestInterceptorConcurrencyNoConsistency},
 }
 
 var DoubleDBCases = []struct {
 	Name string
-	Fn   func(*testing.T, fdbdriver.VaultStore, fdbdriver.VaultStore, artifactsProvider)
+	Fn   func(*testing.T, driver.VaultStore, driver.VaultStore, artifactsProvider)
 }{
 	{"Run", TTestRun},
 }
 
-func TTestInterceptorErr(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestInterceptorErr(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	vault1, err := vp.NewNonCachedVault(ddb)
 	require.NoError(t, err)
@@ -127,7 +126,7 @@ func TTestInterceptorErr(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsPro
 	rws.Done()
 }
 
-func TTestInterceptorConcurrency(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestInterceptorConcurrency(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	k := "key1"
@@ -158,7 +157,7 @@ func TTestInterceptorConcurrency(t *testing.T, ddb fdbdriver.VaultStore, vp arti
 	require.Equal(t, []byte("val"), state.Raw)
 }
 
-func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	k := "key1"
@@ -204,7 +203,7 @@ func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb fdbdriver.VaultS
 	require.EqualError(t, err, "invalid metadata read: previous value returned at version [[]], current value at version [[0 0 0 36 0 0 0 1]]")
 }
 
-func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestQueryExecutor(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 
@@ -275,7 +274,7 @@ func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProv
 	require.Equal(t, expected, res)
 }
 
-func TTestShardLikeCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestShardLikeCommit(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	k1 := "key1"
@@ -295,12 +294,12 @@ func TTestShardLikeCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsPr
 
 	// SCENARIO 1: there is a read conflict in the proposed rwset
 	// create the read-write set
-	rwsb := &ReadWriteSet{
-		Reads:         map[driver.Namespace]NamespaceReads{},
+	rwsb := &driver.ReadWriteSet{
+		Reads:         map[driver.Namespace]driver.NamespaceReads{},
 		OrderedReads:  map[string][]string{},
-		Writes:        map[string]NamespaceWrites{},
+		Writes:        map[string]driver.NamespaceWrites{},
 		OrderedWrites: map[string][]string{},
-		MetaWrites:    map[string]KeyedMetaWrites{},
+		MetaWrites:    map[string]driver.KeyedMetaWrites{},
 	}
 	rwsb.ReadSet.Add(ns, k1, versionBlockTxNumToBytes(35, 1))
 	rwsb.ReadSet.Add(ns, k2, versionBlockTxNumToBytes(37, 2))
@@ -335,12 +334,12 @@ func TTestShardLikeCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsPr
 
 	// SCENARIO 2: there is no read conflict
 	// create the read-write set
-	rwsb = &ReadWriteSet{
-		Reads:         map[driver.Namespace]NamespaceReads{},
+	rwsb = &driver.ReadWriteSet{
+		Reads:         map[driver.Namespace]driver.NamespaceReads{},
 		OrderedReads:  map[string][]string{},
-		Writes:        map[string]NamespaceWrites{},
+		Writes:        map[string]driver.NamespaceWrites{},
 		OrderedWrites: map[string][]string{},
-		MetaWrites:    map[string]KeyedMetaWrites{},
+		MetaWrites:    map[string]driver.KeyedMetaWrites{},
 	}
 	rwsb.ReadSet.Add(ns, k1, versionBlockTxNumToBytes(35, 1))
 	rwsb.ReadSet.Add(ns, k2, versionBlockTxNumToBytes(37, 3))
@@ -387,7 +386,7 @@ func TTestShardLikeCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsPr
 	require.Empty(t, aVault.interceptors)
 }
 
-func TTestVaultErr(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestVaultErr(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	vault1, err := vp.NewNonCachedVault(ddb)
 	require.NoError(t, err)
@@ -396,8 +395,8 @@ func TTestVaultErr(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider)
 	err = vault1.DiscardTx(context.Background(), "non-existent", "")
 	require.EqualError(t, err, "read-write set for txids [[non-existent]] could not be found")
 
-	rws := &ReadWriteSet{
-		Reads:        map[driver.Namespace]NamespaceReads{},
+	rws := &driver.ReadWriteSet{
+		Reads:        map[driver.Namespace]driver.NamespaceReads{},
 		OrderedReads: map[string][]string{},
 	}
 	rws.ReadSet.Add("pineapple", "key", versionBlockTxNumToBytes(35, 1))
@@ -440,7 +439,7 @@ func TTestVaultErr(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider)
 // spells out a textual escape of it are separate states, a key that looks like a
 // Postgres bytea literal is stored verbatim, and a partial-composite-key range
 // scan returns every child whatever its next character.
-func TTestKeyEncoding(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsProvider) {
+func TTestKeyEncoding(t *testing.T, ddb driver.VaultStore, _ artifactsProvider) {
 	t.Helper()
 	ctx := t.Context()
 	const ns = "ns"
@@ -488,7 +487,7 @@ func TTestKeyEncoding(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsProvide
 // late: replica A holds tx X as Busy, replica B commits X in block 10 and then
 // Y in block 11, both writing the same key, and A then commits X. The key must
 // hold Y's value and version.
-func TTestLateReplicaCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestLateReplicaCommit(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	ctx := t.Context()
@@ -547,7 +546,7 @@ func TTestLateReplicaCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifacts
 // TTestStoreSkipsValidTx stores a batch that holds a transaction already Valid
 // together with a new one. The Valid one must not overwrite the key a later
 // transaction wrote, and the new one must still be written.
-func TTestStoreSkipsValidTx(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsProvider) {
+func TTestStoreSkipsValidTx(t *testing.T, ddb driver.VaultStore, _ artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	ctx := t.Context()
@@ -597,7 +596,7 @@ func TTestStoreSkipsValidTx(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsP
 	}
 }
 
-func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestMerge(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	k1 := "key1"
@@ -631,12 +630,12 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	err = rws.SetStateMetadata(ns, k3, map[string][]byte{"k3": []byte("v3")})
 	require.NoError(t, err)
 
-	rwsb := &ReadWriteSet{
-		Reads:         map[driver.Namespace]NamespaceReads{},
+	rwsb := &driver.ReadWriteSet{
+		Reads:         map[driver.Namespace]driver.NamespaceReads{},
 		OrderedReads:  map[string][]string{},
-		Writes:        map[string]NamespaceWrites{},
+		Writes:        map[string]driver.NamespaceWrites{},
 		OrderedWrites: map[string][]string{},
-		MetaWrites:    map[string]KeyedMetaWrites{},
+		MetaWrites:    map[string]driver.KeyedMetaWrites{},
 	}
 	rwsb.ReadSet.Add(ns, k1, versionBlockTxNumToBytes(35, 1))
 	rwsb.ReadSet.Add(ns, ne2Key, nil)
@@ -649,17 +648,17 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	rw := rws.(*Interceptor).RWs()
 	err = rws.AppendRWSet(rwsBytes)
 	require.NoError(t, err)
-	require.Equal(t, NamespaceKeyedMetaWrites{
+	require.Equal(t, driver.NamespaceKeyedMetaWrites{
 		"namespace": {
 			"key1": {"k1": []byte("v1")},
 			"key3": {"k3": []byte("v3")},
 		},
 	}, rw.MetaWrites)
-	require.Equal(t, Writes{"namespace": {
+	require.Equal(t, driver.Writes{"namespace": {
 		"key1": []byte("newv1"),
 		"key2": []byte("v2"),
 	}}, rw.Writes)
-	require.Equal(t, Reads{
+	require.Equal(t, driver.Reads{
 		"namespace": {
 			"key1":      versionBlockTxNumToBytes(35, 1),
 			"notexist1": nil,
@@ -667,8 +666,8 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 		},
 	}, rw.Reads)
 
-	rwsb = &ReadWriteSet{
-		Reads:        map[driver.Namespace]NamespaceReads{},
+	rwsb = &driver.ReadWriteSet{
+		Reads:        map[driver.Namespace]driver.NamespaceReads{},
 		OrderedReads: map[string][]string{},
 	}
 	rwsb.ReadSet.Add(ns, k1, versionBlockTxNumToBytes(36, 1))
@@ -678,8 +677,8 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	err = rws.AppendRWSet(rwsBytes)
 	require.EqualError(t, err, "invalid read [namespace:key1]: previous value returned at version [[0 0 0 36 0 0 0 1]], current value at version [[0 0 0 35 0 0 0 1]]")
 
-	rwsb = &ReadWriteSet{
-		Writes:        map[string]NamespaceWrites{},
+	rwsb = &driver.ReadWriteSet{
+		Writes:        map[string]driver.NamespaceWrites{},
 		OrderedWrites: map[string][]string{},
 	}
 	require.NoError(t, rwsb.WriteSet.Add(ns, k2, []byte("v2")))
@@ -703,8 +702,8 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	err = rws.AppendRWSet(rwsBytes)
 	require.Contains(t, err.Error(), "provided invalid read-write set bytes")
 
-	rwsb = &ReadWriteSet{
-		MetaWrites: map[string]KeyedMetaWrites{},
+	rwsb = &driver.ReadWriteSet{
+		MetaWrites: map[string]driver.KeyedMetaWrites{},
 	}
 	require.NoError(t, rwsb.MetaWriteSet.Add(ns, k3, map[string][]byte{"k": []byte("v")}))
 	rwsBytes, err = m.Marshal("pineapple", rwsb)
@@ -714,7 +713,7 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	require.EqualError(t, err, "duplicate metadata write entry for key namespace:key3")
 }
 
-func TTestInspector(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestInspector(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	txid := "txid"
 	ns := "ns"
@@ -782,7 +781,7 @@ func TTestInspector(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider
 	i.Done()
 }
 
-func TTestRun(t *testing.T, db1, db2 fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestRun(t *testing.T, db1, db2 driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ns := "namespace"
 	k1 := "key1"
@@ -1177,7 +1176,7 @@ func TTestRun(t *testing.T, db1, db2 fdbdriver.VaultStore, vp artifactsProvider)
 	require.Equal(t, t1, t2)
 }
 
-func compare(t *testing.T, ns string, db1, db2 fdbdriver.VaultStore) {
+func compare(t *testing.T, ns string, db1, db2 driver.VaultStore) {
 	t.Helper()
 	// we expect the underlying databases to be identical
 	itr, err := db1.GetAllStates(context.Background(), ns)
@@ -1209,7 +1208,7 @@ func versionBlockTxNumToBytes(block driver.BlockNum, txNum driver.TxNum) []byte 
 // that processes a namespace relies on it: its committer may commit a transaction from its
 // block before a late responder opens a read-write set for it, and the responder must not
 // turn it back to Busy, which no block would commit again.
-func TTestLateRWSetKeepsValid(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
+func TTestLateRWSetKeepsValid(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	t.Helper()
 	ctx := context.Background()
 	vault, err := vp.NewCachedVault(ddb)
