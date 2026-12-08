@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 )
 
 // A removed key must be named alongside its replacement.

@@ -44,7 +44,7 @@ func newDriver(in struct {
 	KVS             *kvs.KVS
 	SignerInfoStore dbdriver.SignerInfoStore
 	AuditInfoStore  dbdriver.AuditInfoStore
-	ChannelProvider ChannelProvider
+	ChannelProvider channelProvider
 	IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
 },
 ) core.NamedDriver {
@@ -66,7 +66,8 @@ func newDriver(in struct {
 	return d
 }
 
-type ChannelProvider generic.ChannelProvider
+// channelProvider is the dig key of the Chaguar channel provider newDriver consumes.
+type channelProvider generic.ChannelProvider
 
 func newChannelProvider(in struct {
 	dig.In

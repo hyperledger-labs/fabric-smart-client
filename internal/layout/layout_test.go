@@ -139,7 +139,7 @@ func scan(t *testing.T) map[string]*pkgInfo {
 	t.Helper()
 	root, modPath := moduleRoot(t)
 	pkgs := map[string]*pkgInfo{}
-	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel string, f *ast.File, test bool) error {
+	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel, _ string, f *ast.File, test bool) error {
 		info := pkgs[rel]
 		if info == nil {
 			info = &pkgInfo{imports: map[string]struct{}{}}
@@ -166,10 +166,10 @@ func scan(t *testing.T) map[string]*pkgInfo {
 }
 
 // walkGoFiles parses with mode every Go file of the module at root below dir and calls fn
-// with the module-relative directory of the file, the file, and whether it is a test file.
-// Nested modules, testdata and directories the go command ignores are skipped, as are files
-// marked //go:build ignore.
-func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel string, f *ast.File, test bool) error) {
+// with the module-relative directory of the file, its name, the file, and whether it is a test
+// file. Nested modules, testdata and directories the go command ignores are skipped, as are
+// files marked //go:build ignore.
+func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel, name string, f *ast.File, test bool) error) {
 	t.Helper()
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -203,7 +203,7 @@ func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel s
 		if err != nil {
 			return err
 		}
-		return fn(filepath.ToSlash(relDir), f, strings.HasSuffix(name, "_test.go"))
+		return fn(filepath.ToSlash(relDir), name, f, strings.HasSuffix(name, "_test.go"))
 	})
 	require.NoError(t, err)
 }

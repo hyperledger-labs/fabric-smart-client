@@ -34,9 +34,10 @@ one of four kinds, and its path says which:
   `platform/view`; networks, channels, vaults and transactions in
   `platform/fabric`.
 - **The driver package**, `platform/<platform>/driver`, holds the platform's
-  contracts: the interfaces and plain data types between the platform and what
-  plugs into it, and between platforms, plus small helpers on those types. It
-  holds no service and no node state. `platform/view/driver` holds the
+  contracts: the interfaces between the platform and what plugs into it, and
+  between platforms, the data types they exchange with those types' own
+  methods, and the error sentinels the contracts document. It holds no service
+  and no node state. `platform/view/driver` holds the
   configuration, signer, service registry, event, KMS, module and SDK
   contracts and the `NamedDriver` and `PersistenceType` that store drivers are
   selected by;
@@ -117,6 +118,12 @@ applications see:
   and imported by applications, and an internal package carries no
   compatibility promise, so such an import breaks as soon as the application
   pins a different root version.
+
+`TestProductionCodeImportsNoTestCode` fails when a non-test file outside a
+test-helper package imports test code, which would then ship in every binary
+that links the package. A public package keeps its test helpers in a
+test-helper package, as `sdk/sdktest`; the rule and its `internal/` exemption
+are in [Shared test helpers](testing.md#shared-test-helpers).
 
 A binary links exactly one FSC major version. Logging, metrics, tracing and the
 protobuf registry are process-wide, and two major versions would register the

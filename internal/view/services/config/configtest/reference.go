@@ -59,7 +59,7 @@ func Load(t *testing.T) *Reference {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
 	require.True(t, ok)
-	doc := filepath.Join(filepath.Dir(file), "..", "..", "..", "docs", "configuration.md")
+	doc := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "..", "docs", "configuration.md")
 	raw, err := os.ReadFile(doc)
 	require.NoError(t, err)
 	m := regexp.MustCompile("(?s)```yaml\n(.*?)\n```").FindSubmatch(raw)

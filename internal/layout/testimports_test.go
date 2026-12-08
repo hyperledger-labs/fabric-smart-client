@@ -37,15 +37,17 @@ func isTestCode(modPath, imp string) bool {
 
 // TestProductionCodeImportsNoTestCode fails when a non-test file of a package that is not a
 // test helper imports test code (isTestCode): that code then ships in every binary that links
-// the package and, for a public package, is part of its API. testdata/test-imports-exceptions.txt
-// lists the cases left.
+// the package. Under internal/, a file named *test_utils.go holds test helpers by convention
+// (docs/dev/testing.md) and is not checked. A public package has no such exemption, because
+// what it exports is API: its test helpers belong in a test-helper package.
+// testdata/test-imports-exceptions.txt lists the public cases left.
 //
 //nolint:paralleltest // with -update, writes testdata/test-imports-exceptions.txt
 func TestProductionCodeImportsNoTestCode(t *testing.T) {
 	root, modPath := moduleRoot(t)
 	var got []string
-	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel string, f *ast.File, test bool) error {
-		if test || testHelper(rel) {
+	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel, name string, f *ast.File, test bool) error {
+		if test || testHelper(rel) || (internal(rel) && strings.HasSuffix(name, "test_utils.go")) {
 			return nil
 		}
 		for _, imp := range f.Imports {

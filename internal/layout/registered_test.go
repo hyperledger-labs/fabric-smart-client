@@ -42,7 +42,7 @@ func registeredServices(t *testing.T) []string {
 	def, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, registerPkg, "dighelpers.go"), nil, parser.PackageClauseOnly)
 	require.NoError(t, err)
 	var lines []string
-	walkGoFiles(t, root, filepath.Join(root, "platform"), 0, func(rel string, f *ast.File, test bool) error {
+	walkGoFiles(t, root, filepath.Join(root, "platform"), 0, func(rel, _ string, f *ast.File, test bool) error {
 		inDef := rel == registerPkg
 		name := importName(f, modPath+"/"+registerPkg, def.Name.Name)
 		if test || (name == "" && !inDef) {
