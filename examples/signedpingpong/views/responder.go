@@ -22,7 +22,10 @@ func (*BobResponder) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "bob: failed getting sig service")
 	}
-	endpointSvc := endpoint.GetService(viewCtx)
+	endpointSvc, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
 
 	// Receive alice's signed ping.
 	session, payload, err := commsession.ReadFirstMessage(viewCtx)

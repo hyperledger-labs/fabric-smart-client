@@ -11,7 +11,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +24,7 @@ import (
 	koanfbytes "github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -70,18 +70,9 @@ func NewProvider(confPath string) (*Provider, error) {
 	return p, nil
 }
 
-// GetProvider returns an instance of the config service.
-// It panics, if no instance is found.
-func GetProvider(sp driver.Provider) *Provider {
-	s, err := sp.GetService(reflect.TypeFor[*Provider]())
-	if err != nil {
-		panic(err)
-	}
-	p, ok := s.(*Provider)
-	if !ok {
-		panic(errors.Errorf("unexpected service type [%T] for config provider", s))
-	}
-	return p
+// GetProvider returns the config service registered in sp, or an error if there is none.
+func GetProvider(sp driver.Provider) (*Provider, error) {
+	return lookup.Get[*Provider](sp)
 }
 
 // ID returns the FSC node ID from the configuration.

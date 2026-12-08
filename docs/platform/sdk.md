@@ -13,7 +13,10 @@ func main() {
 	}
 
 	cli.Execute(n, func() error {
-		registry := viewregistry.GetRegistry(n)
+		registry, err := viewregistry.GetRegistry(n)
+		if err != nil {
+			return err
+		}
 		if err := registry.RegisterFactory("init", &views.ApproverInitViewFactory{}); err != nil {
 			return err
 		}

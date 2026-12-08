@@ -152,7 +152,11 @@ func (v *RecipientOwnerView) Call(viewCtx view.Context) (any, error) {
 		}
 		id = fns.LocalMembership().DefaultIdentity()
 	}
-	resolver, err := endpoint.GetService(viewCtx).GetResolver(viewCtx.Context(), id)
+	endpoints, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	resolver, err := endpoints.GetResolver(viewCtx.Context(), id)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed resolving [%s]", id)
 	}

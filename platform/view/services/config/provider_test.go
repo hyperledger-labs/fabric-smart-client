@@ -184,14 +184,14 @@ func TestGetProvider(t *testing.T) {
 	t.Parallel()
 	p := &Provider{}
 	mp := &mockProvider{service: p}
-	assert.Equal(t, p, GetProvider(mp))
+	got, err := GetProvider(mp)
+	require.NoError(t, err)
+	assert.Equal(t, p, got)
 
-	assert.Panics(t, func() {
-		GetProvider(&mockProvider{service: nil})
-	})
-	assert.Panics(t, func() {
-		GetProvider(&mockProvider{service: "not a provider"})
-	})
+	_, err = GetProvider(&mockProvider{service: nil})
+	require.Error(t, err)
+	_, err = GetProvider(&mockProvider{service: "not a provider"})
+	require.Error(t, err)
 }
 
 func TestGetPath(t *testing.T) {

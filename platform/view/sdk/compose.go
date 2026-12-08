@@ -33,7 +33,7 @@ func NewBase(c *dig.Container, r driver.Registry) driver.SDK {
 		c.Provide(func() driver.Registry { return r }),
 		c.Provide(func() driver.Provider { return r }),
 		c.Provide(func() driver.ConfigService { return cfg }),
-		c.Provide(func() *config.Provider { return config.GetProvider(r) }),
+		c.Provide(func() (*config.Provider, error) { return config.GetProvider(r) }),
 	)
 	if err != nil {
 		panic(err)

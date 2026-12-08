@@ -38,17 +38,12 @@ func TestStream(t *testing.T) {
 	err := sp.RegisterService(mockStream)
 	require.NoError(t, err)
 
-	s := view.GetStream(sp)
+	s, err := view.GetStream(sp)
+	require.NoError(t, err)
 	require.Equal(t, mockStream, s)
 
-	s2, err := view.GetStreamIfExists(sp)
-	require.NoError(t, err)
-	require.Equal(t, mockStream, s2)
-
-	spEmpty := view.NewServiceProvider()
-	require.Panics(t, func() { view.GetStream(spEmpty) })
-	_, err = view.GetStreamIfExists(spEmpty)
-	require.Error(t, err)
+	_, err = view.GetStream(view.NewServiceProvider())
+	require.ErrorIs(t, err, view.ErrServiceNotFound)
 }
 
 func TestWrappedContext(t *testing.T) {

@@ -427,7 +427,7 @@ func TestCertificationViewCall(t *testing.T) {
 					return nil, errors.New("unexpected service key")
 				}
 				switch rt {
-				case reflect.TypeFor[*VaultService]():
+				case reflect.TypeFor[VaultService]():
 					return vs, nil
 				case reflect.TypeFor[*fabric.NetworkServiceProvider]():
 					return nsp, nil

@@ -188,7 +188,11 @@ func (*SaleResponderView) Call(viewCtx view.Context) (any, error) {
 	}
 	// The communication layer authenticated the caller; its resolver names the
 	// FSC node.
-	resolver, err := endpoint.GetService(viewCtx).GetResolver(viewCtx.Context(), viewCtx.Session().Info().Caller)
+	endpoints, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	resolver, err := endpoints.GetResolver(viewCtx.Context(), viewCtx.Session().Info().Caller)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed resolving the caller")
 	}

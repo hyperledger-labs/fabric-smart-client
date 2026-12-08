@@ -128,7 +128,10 @@ func (slowView) Call(ctx viewapi.Context) (any, error) {
 type chatView struct{}
 
 func (chatView) Call(ctx viewapi.Context) (any, error) {
-	s := view.GetStream(ctx)
+	s, err := view.GetStream(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var in string
 	if err := s.Recv(&in); err != nil {
 		return nil, err

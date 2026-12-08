@@ -145,8 +145,14 @@ func (c *parallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (
 			}
 
 			endorserID := view.Identity(proposalResponse.Endorser())
-			if !endorserID.Equal(a.party) && !endpoint.GetService(viewCtx).IsBoundTo(viewCtx.Context(), endorserID, a.party) {
-				return nil, errors.Errorf("invalid endorsement, expected one signed by [%s]", a.party.String())
+			if !endorserID.Equal(a.party) {
+				endpoints, err := endpoint.GetService(viewCtx)
+				if err != nil {
+					return nil, err
+				}
+				if !endpoints.IsBoundTo(viewCtx.Context(), endorserID, a.party) {
+					return nil, errors.Errorf("invalid endorsement, expected one signed by [%s]", a.party.String())
+				}
 			}
 
 			verified := false

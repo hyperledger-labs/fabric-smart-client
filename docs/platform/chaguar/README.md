@@ -45,7 +45,10 @@ func main() {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
-		registry := view.GetRegistry(n)
+		registry, err := view.GetRegistry(n)
+		if err != nil {
+			return err
+		}
 		// register your views, for example:
 		return registry.RegisterFactory("init", &MyInitiatorViewFactory{})
 	})
@@ -173,9 +176,7 @@ The committer's manager is the notification-stream manager wrapped in a
 subscribing. That is what makes registering for an _already final_ transaction
 report its status instead of `Unknown`: the notification stream reports each
 transaction once, so a subscription created after that point would never be
-answered. `GetListenerManager(sp, network, channel)` of
-`platform/chaguar/services/finality` returns the unwrapped manager and does not
-do this.
+answered.
 
 > [!WARNING]
 > `OnStatus` implementations MUST observe `ctx.Done()` and return
@@ -201,18 +202,17 @@ do this.
   for the status of the pending transactions each time the stream fails or a
   connection attempt fails, and once a new stream has re-requested them; the
   attempts are spaced by the jittered backoff above. The manager is shared per
-  channel, so this holds for every listener on it, including those registered
-  through `GetListenerManager`. A transaction the query service reports
-  as committed or invalid is settled with that status, and with the query
-  service's message if it gives one, without waiting for `requestTimeout`, even
-  while the stream is still down. A stream that stops delivering without failing
-  triggers no query until the gRPC keepalive (`keepalive` in the
-  `notificationService` config, off by default) detects the dead connection and
-  the stream fails; without keepalive, only `listenerTTL` bounds that wait. A
-  query that fails, for instance because the committer is down altogether, is
-  logged as a warning and retried on the next attempt, and `listenerTTL` still
-  bounds the wait. A timed-out `Unknown` from the committer is still re-resolved
-  from the query service.
+  channel, so this holds for every listener on it. A transaction the query
+  service reports as committed or invalid is settled with that status, and with
+  the query service's message if it gives one, without waiting for
+  `requestTimeout`, even while the stream is still down. A stream that stops
+  delivering without failing triggers no query until the gRPC keepalive
+  (`keepalive` in the `notificationService` config, off by default) detects the
+  dead connection and the stream fails; without keepalive, only `listenerTTL`
+  bounds that wait. A query that fails, for instance because the committer is
+  down altogether, is logged as a warning and retried on the next attempt, and
+  `listenerTTL` still bounds the wait. A timed-out `Unknown` from the committer
+  is still re-resolved from the query service.
 - **Bounded handler concurrency**: at most `handlerWorkers` (default 16)
   callbacks run concurrently, buffered by a queue of `handlerQueueSize` (default
   1000). When every worker is busy and the queue is full, a transaction stays

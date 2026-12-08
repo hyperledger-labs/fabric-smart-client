@@ -72,7 +72,10 @@ func checkCreate(viewCtx view.Context, svc *iou.Service, info view.SessionInfo, 
 		return [32]byte{}, err
 	}
 
-	ep := endpoint.GetService(viewCtx)
+	ep, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return [32]byte{}, err
+	}
 	borrowerID, err := ep.GetIdentity("", info.RemotePKID)
 	if err != nil {
 		return [32]byte{}, errors.Wrap(err, "failed resolving the borrower's identity")

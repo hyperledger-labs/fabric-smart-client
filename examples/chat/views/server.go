@@ -177,19 +177,31 @@ func (p *Push) Call(ctx view.Context) (any, error) {
 // RegisterServer registers the server's responder on the node sp. The organizations it
 // knows, and so the organization channels, are those of the nodes it has resolvers for.
 func RegisterServer(sp driver.Provider) error {
+	endpoints, err := endpoint.GetService(sp)
+	if err != nil {
+		return err
+	}
 	var orgs []string
-	for _, r := range endpoint.GetService(sp).Resolvers() {
+	for _, r := range endpoints.Resolvers() {
 		if r.Organization != "" {
 			orgs = append(orgs, r.Organization)
 		}
 	}
 	server := &Server{rooms: NewRooms(orgs)}
-	return viewservice.GetRegistry(sp).RegisterResponder(server, &Call{})
+	registry, err := viewservice.GetRegistry(sp)
+	if err != nil {
+		return err
+	}
+	return registry.RegisterResponder(server, &Call{})
 }
 
 // whoIs returns the name and organization of the node with identity id.
 func whoIs(ctx view.Context, id view.Identity) (name, org string, err error) {
-	r, err := endpoint.GetService(ctx).GetResolver(ctx.Context(), id)
+	endpoints, err := endpoint.GetService(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	r, err := endpoints.GetResolver(ctx.Context(), id)
 	if err != nil {
 		return "", "", errors.Wrapf(err, "unknown node [%s]", id)
 	}

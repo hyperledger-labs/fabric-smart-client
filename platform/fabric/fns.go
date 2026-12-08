@@ -7,15 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
-	"reflect"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
-
-var networkServiceProviderType = reflect.TypeFor[*NetworkServiceProvider]()
 
 // NetworkService models a Fabric Network
 type NetworkService struct {
@@ -159,15 +157,7 @@ func (nsp *NetworkServiceProvider) FabricNetworkService(id string) (*NetworkServ
 }
 
 func GetNetworkServiceProvider(sp vdriver.Provider) (*NetworkServiceProvider, error) {
-	s, err := sp.GetService(networkServiceProviderType)
-	if err != nil {
-		return nil, errors.WithMessage(err, "failed getting fabric network service provider")
-	}
-	provider, ok := s.(*NetworkServiceProvider)
-	if !ok {
-		return nil, errors.Errorf("unexpected service type [%T] for fabric network service provider", s)
-	}
-	return provider, nil
+	return lookup.Get[*NetworkServiceProvider](sp)
 }
 
 // GetFabricNetworkNames returns the names of the networks this node is configured for.

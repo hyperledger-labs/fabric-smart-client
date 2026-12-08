@@ -116,5 +116,7 @@ func TestRegistry(t *testing.T) {
 	sp := view.NewServiceProvider()
 	err = sp.RegisterService(registry)
 	require.NoError(t, err)
-	require.Equal(t, registry, view.GetRegistry(sp))
+	got, err := view.GetRegistry(sp)
+	require.NoError(t, err)
+	require.Equal(t, registry, got)
 }

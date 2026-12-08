@@ -11,13 +11,12 @@ package queryservice
 
 import (
 	"context"
-	"reflect"
 
 	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"google.golang.org/grpc"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
@@ -69,13 +68,9 @@ type Provider interface {
 // GetQueryService returns the query service of network and channel from the Provider that
 // sp holds.
 func GetQueryService(sp vdriver.Provider, network, channel string) (QueryService, error) {
-	qsp, err := sp.GetService(reflect.TypeFor[*Provider]())
+	provider, err := lookup.Get[Provider](sp)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not find provider")
-	}
-	provider, ok := qsp.(Provider)
-	if !ok {
-		return nil, errors.Errorf("unexpected provider type [%T]", qsp)
+		return nil, err
 	}
 	return provider.Get(network, channel)
 }

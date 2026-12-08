@@ -744,7 +744,7 @@ func (f *fakeServiceProvider) GetService(v any) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("expected reflect.Type")
 	}
-	if t == reflect.TypeFor[*tracing.Provider]() {
+	if t == reflect.TypeFor[tracing.Provider]() {
 		if f.tpErr != nil {
 			return nil, f.tpErr
 		}

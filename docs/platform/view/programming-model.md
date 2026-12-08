@@ -164,7 +164,10 @@ func main() {
 	}
 
 	cli.Execute(n, func() error {
-		registry := viewregistry.GetRegistry(n)
+		registry, err := viewregistry.GetRegistry(n)
+		if err != nil {
+			return err
+		}
 
 		// Clients start the Initiator view under the name "init".
 		if err := registry.RegisterFactory("init", &InitiatorViewFactory{}); err != nil {
@@ -656,7 +659,7 @@ session, never from the message. In the snippet, `statement` stands for such
 an encoding; error handling is left out:
 
 ```go
-endpointSvc := endpoint.GetService(viewCtx)
+endpointSvc, err := endpoint.GetService(viewCtx)
 sigSvc, err := sig.GetService(viewCtx)
 info := session.Info()
 
@@ -722,7 +725,7 @@ In this snippet `named` is the identity in the message and `expected` an
 identity of the node the protocol expects; error handling is left out:
 
 ```go
-endpointSvc := endpoint.GetService(viewCtx)
+endpointSvc, err := endpoint.GetService(viewCtx)
 sigSvc, err := sig.GetService(viewCtx)
 
 if !endpointSvc.IsBoundTo(viewCtx.Context(), named, expected) {
@@ -766,7 +769,11 @@ authorizer accepts. `view.AllowIdentities` admits a fixed set of nodes:
 import "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 
 // alice and bob are the FSC node identities that may start the responder.
-err := view.GetRegistry(sp).RegisterResponderWithOptions(
+registry, err := view.GetRegistry(sp)
+if err != nil {
+	return err
+}
+err = registry.RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
 	view.WithAuthorizer(view.AllowIdentities(alice, bob)),
 )
@@ -789,8 +796,15 @@ import (
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-endpoints := endpoint.GetService(sp)
-err := view.GetRegistry(sp).RegisterResponderWithOptions(
+endpoints, err := endpoint.GetService(sp)
+if err != nil {
+	return err
+}
+registry, err := view.GetRegistry(sp)
+if err != nil {
+	return err
+}
+err = registry.RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
 	view.WithAuthorizer(view.AuthorizerFunc(func(ctx context.Context, caller viewapi.Identity) error {
 		r, err := endpoints.GetResolver(ctx, caller)
@@ -843,7 +857,11 @@ the type path. The initiator view declares the name by implementing
 // Protocol implements view.ProtocolView.
 func (*Initiator) Protocol() (component, name string) { return "iou", "create" }
 
-err := view.GetRegistry(sp).RegisterResponderWithOptions(
+registry, err := view.GetRegistry(sp)
+if err != nil {
+	return err
+}
+err = registry.RegisterResponderWithOptions(
 	&Responder{}, &Initiator{}, view.WithProtocol("iou", "create"),
 )
 ```

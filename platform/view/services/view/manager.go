@@ -9,13 +9,13 @@ package view
 import (
 	"bytes"
 	"context"
-	"reflect"
 	"runtime/debug"
 	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -134,15 +134,7 @@ func NewManager(
 
 // GetManager returns an instance of *Manager, if available, an error otherwise.
 func GetManager(sp driver.Provider) (*Manager, error) {
-	s, err := sp.GetService(reflect.TypeFor[*Manager]())
-	if err != nil {
-		return nil, err
-	}
-	m, ok := s.(*Manager)
-	if !ok {
-		return nil, errors.Errorf("unexpected service type [%T] for view manager", s)
-	}
-	return m, nil
+	return lookup.Get[*Manager](sp)
 }
 
 // RegisterFactory registers a view factory for the given ID.

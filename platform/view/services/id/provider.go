@@ -8,8 +8,8 @@ package id
 
 import (
 	"context"
-	"reflect"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -59,15 +59,7 @@ func NewProvider(configProvider ConfigProvider, sigService SigService, endpointS
 }
 
 func GetProvider(sp driver.Provider) (*Provider, error) {
-	s, err := sp.GetService(reflect.TypeFor[*Provider]())
-	if err != nil {
-		return nil, err
-	}
-	p, ok := s.(*Provider)
-	if !ok {
-		return nil, errors.Errorf("unexpected service type [%T] for id provider", s)
-	}
-	return p, nil
+	return lookup.Get[*Provider](sp)
 }
 
 func (p *Provider) Load() error {

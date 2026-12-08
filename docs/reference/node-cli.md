@@ -28,7 +28,11 @@ func main() {
         log.Fatalf("failed installing SDK: %v", err)
     }
     cli.Execute(n, func() error {
-        return view.GetRegistry(n).RegisterFactory("init", &InitiatorViewFactory{})
+        registry, err := view.GetRegistry(n)
+        if err != nil {
+            return err
+        }
+        return registry.RegisterFactory("init", &InitiatorViewFactory{})
     })
 }
 ```

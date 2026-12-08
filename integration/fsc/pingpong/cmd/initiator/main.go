@@ -26,7 +26,10 @@ func main() {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
-		registry := view.GetRegistry(n)
+		registry, err := view.GetRegistry(n)
+		if err != nil {
+			return err
+		}
 		if err := registry.RegisterFactory("init", &pingpong.InitiatorViewFactory{}); err != nil {
 			return err
 		}

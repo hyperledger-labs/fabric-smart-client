@@ -180,7 +180,7 @@ func TestGetVaultService(t *testing.T) {
 			},
 		}
 		_, err := GetVaultService(p)
-		require.EqualError(t, err, "unexpected service type [string] for vault service")
+		require.EqualError(t, err, "unexpected service type [string], want [state.VaultService]")
 	})
 }
 

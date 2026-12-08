@@ -48,7 +48,15 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 	if b.Hold < 0 || b.Hold > MaxHold {
 		return nil, errors.Wrapf(ErrInvalidInput, "hold must be 0 to %s", MaxHold)
 	}
-	promoter, err := endpoint.GetService(viewCtx).GetIdentity(promoterName(viewCtx), nil)
+	cfg, err := config.GetProvider(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	endpoints, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	promoter, err := endpoints.GetIdentity(promoterName(cfg), nil)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed resolving the promoter")
 	}
@@ -90,7 +98,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 	seat := &states.Seat{
 		Event:    b.EventID,
 		N:        b.Seat,
-		Reseller: config.GetProvider(viewCtx).ID(),
+		Reseller: cfg.ID(),
 		Price:    event.Price,
 		Ticket:   randomHex(16),
 	}
@@ -201,8 +209,8 @@ func settleOwn(status int32, final bool, txID string, err error) error {
 }
 
 // promoterName is the promoter's FSC node name, from tickets.promoter.
-func promoterName(viewCtx view.Context) string {
-	if name := config.GetProvider(viewCtx).GetString(PromoterKey); name != "" {
+func promoterName(cfg *config.Provider) string {
+	if name := cfg.GetString(PromoterKey); name != "" {
 		return name
 	}
 	return PromoterNode

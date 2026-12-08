@@ -47,7 +47,11 @@ func verifyFSC(viewCtx view.Context, id view.Identity, digest [32]byte, signatur
 
 // signFSC signs digest with the local FSC identity of the session described by info.
 func signFSC(viewCtx view.Context, info view.SessionInfo, digest [32]byte) ([]byte, error) {
-	localID, err := endpoint.GetService(viewCtx).GetIdentity("", info.LocalPKID)
+	ep, err := endpoint.GetService(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	localID, err := ep.GetIdentity("", info.LocalPKID)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed resolving the local identity")
 	}

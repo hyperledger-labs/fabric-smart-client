@@ -10,10 +10,10 @@ package security
 
 import (
 	"context"
-	"reflect"
 	"sync"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -110,10 +110,8 @@ var fallback = NewRejections(nil)
 // GetRejections returns the Rejections registered in sp, or a shared instance
 // that discards its counts when none is registered, so callers can always report.
 func GetRejections(sp driver.Provider) *Rejections {
-	if s, err := sp.GetService(reflect.TypeFor[*Rejections]()); err == nil {
-		if r, ok := s.(*Rejections); ok {
-			return r
-		}
+	if r, err := lookup.Get[*Rejections](sp); err == nil {
+		return r
 	}
 	return fallback
 }
