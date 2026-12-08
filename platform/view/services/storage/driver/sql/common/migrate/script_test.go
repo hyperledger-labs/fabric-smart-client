@@ -93,7 +93,9 @@ func TestPostgresSQLOutput(t *testing.T) {
 		script := out.String()
 		require.Equal(t, 1, strings.Count(script, "CREATE TABLE IF NOT EXISTS scr_schema_versions"))
 		require.Equal(t, 1, strings.Count(script, "-- store [new_a] step 1 [create]"))
-		require.Contains(t, script, "-- store [new_b] step 4 [drop v]\nBEGIN;\nALTER TABLE new_b DROP COLUMN v;\nINSERT INTO scr_schema_versions (store, version, readable_by) VALUES ('new_b', 4, 4)")
+		require.Contains(t, script, "-- store [new_b] step 4 [drop v]\nBEGIN;\nSELECT pg_advisory_xact_lock(")
+		require.Contains(t, script, "LOCK TABLE scr_schema_openers IN SHARE ROW EXCLUSIVE MODE;")
+		require.Contains(t, script, "ALTER TABLE new_b DROP COLUMN v;\nINSERT INTO scr_schema_versions (store, version, readable_by) VALUES ('new_b', 4, 4)")
 		require.Contains(t, script, "ALTER TABLE new_a ADD COLUMN w TEXT;\nCREATE INDEX")
 		require.Zero(t, openerRows(t, printed, "scr_schema_openers"), "the script records no opener")
 		require.Empty(t, catalogPublic(t, printed), "printing creates nothing")
@@ -205,6 +207,33 @@ func TestPostgresSQLOutput(t *testing.T) {
 		require.NoError(t, err)
 		require.ErrorIs(t, migrate.Migrate(ctx, db, migrate.Postgres, "con", s, migrate.WithSQLOutput(&out), migrate.WithContract()), migrate.ErrPending)
 		require.Contains(t, out.String(), "VALUES ('con_s', 2, 2)")
+
+		// A binary without the contract step that opens the store after printing
+		// makes the script fail before the step.
+		require.NoError(t, migrate.Migrate(ctx, db, migrate.Postgres, "con", newStore("con_s", 1), migrate.WithNode("late")))
+		_, err = db.ExecContext(ctx, out.String())
+		require.ErrorContains(t, err, "store [con_s] is opened by a binary that lacks contract step 2")
+		require.Equal(t, []string{"con_s 1 0"}, queryStrings(t, db, "SELECT store || ' ' || version || ' ' || readable_by FROM con_schema_versions"))
+	})
+
+	// A script applied after the store moved on fails instead of setting the
+	// versions row back.
+	t.Run("StaleScript", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		db := postgresBackend(t).open(t)
+		s := newStore("stale_s", 3)
+		s.steps[2].Contract = true
+		require.NoError(t, migrate.Migrate(ctx, db, migrate.Postgres, "st", newStore("stale_s", 1)))
+
+		var out strings.Builder
+		require.ErrorIs(t, migrate.Migrate(ctx, db, migrate.Postgres, "st", s, migrate.WithSQLOutput(&out)), migrate.ErrPending)
+		require.Contains(t, out.String(), "-- store [stale_s] step 2 ")
+		require.NoError(t, migrate.Migrate(ctx, db, migrate.Postgres, "st", s, migrate.WithContract(), migrate.WithForgetOpeners("")))
+
+		_, err := db.ExecContext(ctx, out.String())
+		require.ErrorContains(t, err, "store [stale_s] is not at version 1; print the script again")
+		require.Equal(t, []string{"stale_s 3 3"}, queryStrings(t, db, "SELECT store || ' ' || version || ' ' || readable_by FROM st_schema_versions"))
 	})
 }
 

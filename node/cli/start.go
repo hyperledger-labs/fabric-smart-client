@@ -148,11 +148,8 @@ existing store (run node migrate for it), 1 the command failed, 2 invalid argume
 			if len(args) != 0 {
 				return usageError(cmd, errors.Errorf("unexpected arguments %q", args))
 			}
-			if check && len(forget) > 0 {
-				return usageError(cmd, errors.New("--forget-opener changes the database; it cannot be combined with --check"))
-			}
-			if sql && len(forget) > 0 {
-				return usageError(cmd, errors.New("--forget-opener changes the database; it cannot be combined with --sql"))
+			if (check || sql) && len(forget) > 0 {
+				return usageError(cmd, errors.New("--forget-opener changes the database; it cannot be combined with --check or --sql"))
 			}
 			return nil
 		},

@@ -137,17 +137,28 @@ Postgres script for the tool, and runs none of them:
 The command loads the node's `core.yaml` and key material, like `node migrate`,
 so the script names the deployment's real tables: they depend on each
 persistence's table prefix and, for a vault, on the network and channel. It
-only reads `<prefix>_schema_versions` and `<prefix>_schema_openers`, so the node
-role can run it. The log lines go to standard error. For each table prefix the
-script holds:
+only reads the catalog, `<prefix>_schema_versions` and
+`<prefix>_schema_openers`, so the node role can run it. The log lines go to
+standard error. For each table prefix the script holds:
 
 - `CREATE TABLE IF NOT EXISTS` for `<prefix>_schema_versions` and
   `<prefix>_schema_openers`, as `node migrate` runs them;
 - for each pending step of each store, a comment line
-  `-- store [<store>] step <n> [<name>]`, then `BEGIN;`, the step's statements,
-  the upsert of the store's row into `<prefix>_schema_versions` that
-  `node migrate` runs after the step, and `COMMIT;`. With the row in place, a
-  node with `skipCreateTable: true` opens the store.
+  `-- store [<store>] step <n> [<name>]`, then `BEGIN;`, a guard, the step's
+  statements, the upsert of the store's row into `<prefix>_schema_versions`
+  that `node migrate` runs after the step, and `COMMIT;`. With the row in
+  place, a node with `skipCreateTable: true` opens the store.
+
+The guard does what `node migrate` does before a step: it waits for the
+migration lock, so the script and `node migrate` never run a step at the same
+time, and it fails unless the store is still at the version before the step.
+Before a contract step it also locks `<prefix>_schema_openers` and fails while a
+binary that lacks the step opens the store. A script applies only to the state
+it was printed from: once `node migrate` or another script has moved the store
+on, a step the store has passed fails with
+`store [<store>] is not at version <n>; print the script again` and changes
+nothing, so print the script again. The guards are `DO $$ … $$` blocks; a tool
+that splits a script on `;` must keep each block whole.
 
 Some steps run Go code besides their SQL: step 1 of the vault and the KVS reads
 the catalog before it converts an older layout, and the

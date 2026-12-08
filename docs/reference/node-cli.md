@@ -190,9 +190,11 @@ step runs; it cannot be combined with `--check` or `--sql`. See
 [Contract steps](../platform/view/services/schema-migrations.md#contract-steps).
 
 `--sql` runs no step and, like `--check`, opens every store with
-`skipCreateTable: true`; it only reads the versions and openers tables. It
-prints the pending steps of every store to standard output as a SQL script, and
-the log lines go to standard error. A store reached twice is printed once. On
+`skipCreateTable: true`; it only reads the catalog and the versions and openers
+tables. It prints the pending steps of every store to standard output as a SQL
+script, and the log lines go to standard error. Each step of the script fails
+unless the store is still at the version before it, so print the script again
+after `node migrate` has run. A store reached twice is printed once. On
 an existing store the script stops before the first pending step that runs Go
 code, and the command exits 13; the other stores are still printed. Contract
 steps are printed only with `--contract`, which also exits 12 while a binary

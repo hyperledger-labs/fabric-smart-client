@@ -123,7 +123,11 @@ SPDX-License-Identifier: Apache-2.0
 // For each versions table it prints the CREATE TABLE IF NOT EXISTS of the
 // versions and openers tables, and for each step a comment naming the store,
 // the version and the name, then BEGIN, the step's SQL, the upsert of the
-// store's row in the versions table, and COMMIT. A step's Go function cannot be
+// store's row in the versions table, and COMMIT. Like Migrate, each step first
+// takes the migration lock and fails unless the store is still at the version
+// before the step, and a contract step locks the openers table and fails while
+// a binary that lacks it opens the store; so a script applied after the store
+// moved on stops instead of undoing a step. A step's Go function cannot be
 // printed. On a new store, one with neither a row nor its primary table, a
 // step's Go does nothing, so the script covers it completely; on any other
 // store the script stops before the first pending step that has Go, and
@@ -175,7 +179,7 @@ var (
 	// ErrContractPending is returned when a Required contract step has not
 	// run. It matches ErrPending, and its text names node migrate --contract.
 	ErrContractPending error = contractPending{}
-	// ErrGoStep is returned WithSQLOutput when a store that is not new has a
+	// ErrGoStep is returned with WithSQLOutput when a store that is not new has a
 	// pending step with a Go function, which a script cannot hold. Its text
 	// names `node migrate`, which runs the step.
 	ErrGoStep = errors.New("pending schema step runs Go code; run node migrate for it")
@@ -437,7 +441,7 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		return err
 	}
 
-	version, err := readVersion(ctx, db, d, table, store, len(steps))
+	version, readableBy, err := readVersion(ctx, db, d, table, store, len(steps))
 	if err != nil {
 		return err
 	}
@@ -445,9 +449,10 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 	pending := steps[min(version, len(steps)):]
 	contract := slices.IndexFunc(pending, func(s Step) bool { return s.Contract })
 	fresh := false
-	if contract >= 0 && !o.contract && version == 0 {
+	if version == 0 && (contract >= 0 && !o.contract || o.script != nil) {
 		// A store without a row whose primary table exists was created by a
-		// binary without versioning, which may still read it.
+		// binary without versioning, which may still read it. A script holds
+		// the Go steps of a fresh store only.
 		exists, err := tableExists(ctx, db, d, store)
 		if err != nil {
 			return errors.Wrapf(err, "store [%s]: failed to look up its table", store)
@@ -467,7 +472,7 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		}
 	}
 	if o.script != nil {
-		return o.script.print(ctx, db, d, table, openers, store, version, runnable, len(steps), required)
+		return o.script.print(table, openers, store, version, readableBy, fresh, runnable, len(steps), required)
 	}
 	if o.checkOnly && len(runnable) > 0 {
 		return errors.Wrapf(ErrPending, "store [%s] is at version %d, binary expects %d; pending: %s", store, version, len(steps), describe(runnable))
@@ -545,30 +550,13 @@ type script struct {
 }
 
 // print writes the script of pending, the steps Migrate would run on store at
-// version, unless it printed store before, and returns ErrPending if pending is
-// not empty. On a store that is not new it stops before the first step with Go
+// version and readableBy, unless it printed store before, and returns ErrPending
+// if pending is not empty. Unless fresh, it stops before the first step with Go
 // and returns ErrGoStep. It returns ErrContractPending if required, the last
 // Required step, is above version and not in the script.
-func (sc *script) print(ctx context.Context, db *sql.DB, d Dialect, table, openers, store string, version int, pending []Step, latest int, required *Step) error {
-	readableBy, isNew := 0, false
-	ok, err := tableExists(ctx, db, d, table)
-	if err != nil {
-		return errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, table)
-	}
-	if ok {
-		if _, readableBy, err = readRow(ctx, db, table, store, latest); err != nil {
-			return err
-		}
-	}
-	if version == 0 {
-		exists, err := tableExists(ctx, db, d, store)
-		if err != nil {
-			return errors.Wrapf(err, "store [%s]: failed to look up its table", store)
-		}
-		isNew = !exists
-	}
+func (sc *script) print(table, openers, store string, version, readableBy int, fresh bool, pending []Step, latest int, required *Step) error {
 	printed, stop := pending, error(nil)
-	if i := slices.IndexFunc(pending, func(s Step) bool { return s.Go != nil }); i >= 0 && !isNew {
+	if i := slices.IndexFunc(pending, func(s Step) bool { return s.Go != nil }); i >= 0 && !fresh {
 		printed = pending[:i]
 		stop = errors.Wrapf(ErrGoStep, "store [%s] is at version %d; step %d [%s] runs Go code", store, version, pending[i].Version, pending[i].Name)
 	}
@@ -589,6 +577,16 @@ func (sc *script) print(ctx context.Context, db *sql.DB, d Dialect, table, opene
 				readableBy = s.Version
 			}
 			fmt.Fprintf(&b, "-- store [%s] step %d [%s]\nBEGIN;\n", store, s.Version, s.Name)
+			// As apply does: wait for the migration lock, and refuse a store that
+			// moved on since the script was printed.
+			fmt.Fprintf(&b, "SELECT pg_advisory_xact_lock(%d);\n", lockKey(table))
+			fmt.Fprintf(&b, "DO $$ BEGIN IF coalesce((SELECT version FROM %s WHERE store = %s), 0) <> %d THEN RAISE EXCEPTION %s; END IF; END $$;\n",
+				table, quoteLiteral(store), s.Version-1, quoteLiteral(fmt.Sprintf("store [%s] is not at version %d; print the script again", store, s.Version-1)))
+			if s.Contract {
+				fmt.Fprintf(&b, "LOCK TABLE %s IN SHARE ROW EXCLUSIVE MODE;\n", openers)
+				fmt.Fprintf(&b, "DO $$ BEGIN IF EXISTS (SELECT 1 FROM %s WHERE store = %s AND highest_step < %d) THEN RAISE EXCEPTION %s; END IF; END $$;\n",
+					openers, quoteLiteral(store), s.Version, quoteLiteral(fmt.Sprintf("store [%s] is opened by a binary that lacks contract step %d", store, s.Version)))
+			}
 			for _, stmt := range s.SQL {
 				b.WriteString(strings.TrimSuffix(strings.TrimSpace(stmt), ";") + ";\n")
 			}
@@ -745,19 +743,18 @@ func register(db *sql.DB, table, store string, v Versioned) error {
 	return nil
 }
 
-// readVersion returns the store's recorded version, 0 if the versions table or
-// the row does not exist. It returns ErrSchemaTooNew if readable_by is above
-// latest.
-func readVersion(ctx context.Context, q Execer, d Dialect, table, store string, latest int) (int, error) {
+// readVersion returns the store's recorded version and readable_by, 0 if the
+// versions table or the row does not exist. It returns ErrSchemaTooNew if
+// readable_by is above latest.
+func readVersion(ctx context.Context, q Execer, d Dialect, table, store string, latest int) (version, readableBy int, err error) {
 	ok, err := tableExists(ctx, q, d, table)
 	if err != nil {
-		return 0, errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, table)
+		return 0, 0, errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, table)
 	}
 	if !ok {
-		return 0, nil
+		return 0, 0, nil
 	}
-	version, _, err := readRow(ctx, q, table, store, latest)
-	return version, err
+	return readRow(ctx, q, table, store, latest)
 }
 
 // tableExists reports whether table exists.
