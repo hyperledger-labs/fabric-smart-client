@@ -19,8 +19,12 @@ type EndorseTxStore struct {
 	*common.EndorseTxStore
 }
 
-func NewEndorseTxStore(dbs *drivercommon.RWDB, tables common.TableNames) (*EndorseTxStore, error) {
-	return buildEndorseTxStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), tables.EndorseTx, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewEndorseTxStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*EndorseTxStore, error) {
+	name, err := table("etx")
+	if err != nil {
+		return nil, err
+	}
+	return buildEndorseTxStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildEndorseTxStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *EndorseTxStore {

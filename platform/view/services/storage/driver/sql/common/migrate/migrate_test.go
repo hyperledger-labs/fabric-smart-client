@@ -38,7 +38,7 @@ type store struct {
 
 func (s *store) StoreName() string     { return s.name }
 func (s *store) Steps() []migrate.Step { return s.steps }
-func (*store) CreateSchema() error {
+func (*store) CreateSchema(context.Context) error {
 	return errors.New("CreateSchema must not be called on a Versioned store")
 }
 
@@ -60,7 +60,7 @@ type otherStore struct{ *store }
 // plainStore is a DBObject that does not implement Versioned.
 type plainStore struct{ calls int }
 
-func (p *plainStore) CreateSchema() error { p.calls++; return nil }
+func (p *plainStore) CreateSchema(context.Context) error { p.calls++; return nil }
 
 type backend struct {
 	dialect migrate.Dialect

@@ -49,7 +49,7 @@ func newPostgresVaultStoreWithParams(tb testing.TB, params string) *VaultStore {
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{
 		DataSource: pgConnStr + " " + params,
 	}))
-	store, err := NewPersistenceWithOpts(cp, postgres.NewDbProvider(), "", NewVaultStore)
+	store, err := postgres.NewPersistenceWithOpts(tb.Context(), cp, postgres.NewDbProvider(), "", NewVaultStore)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = store.Close() })
 
@@ -274,8 +274,8 @@ func TestPostgresVaultStoreCreateSchemaIdempotent(t *testing.T) {
 	t.Parallel()
 
 	store := newPostgresVaultStore(t)
-	require.NoError(t, store.CreateSchema())
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
+	require.NoError(t, store.CreateSchema(t.Context()))
 }
 
 // legacyEscape escapes a key the way a TEXT pkey column stores it: U+0000 as
@@ -341,12 +341,12 @@ func TestPostgresVaultStoreConvertsTextKeys(t *testing.T) {
 	createTextKeyTable(t, store, "ns", textKeys)
 	requirePkeyType(t, store, "text")
 
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 	requirePkeyType(t, store, "bytea")
 	requirePrimaryKey(t, store, "ns,pkey")
 	// Converting and reordering are one-offs: a second CreateSchema finds the
 	// new layout and does nothing.
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 
 	for _, k := range textKeys {
 		read, err := store.GetState(ctx, "ns", k)
@@ -427,7 +427,7 @@ func TestPostgresVaultStoreConvertsTextKeysConcurrently(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, 4)
 	for i := range errs {
-		wg.Go(func() { errs[i] = store.CreateSchema() })
+		wg.Go(func() { errs[i] = store.CreateSchema(t.Context()) })
 	}
 	require.Eventually(t, func() bool {
 		var waiting int
@@ -458,7 +458,7 @@ func TestPostgresVaultStoreCreateSchemaRejectsOtherKeyType(t *testing.T) {
 	_, err := store.writeDB.ExecContext(t.Context(), "ALTER TABLE "+store.tables.StateTable+" ALTER COLUMN pkey TYPE VARCHAR(255) USING encode(pkey, 'escape')")
 	require.NoError(t, err)
 
-	err = store.CreateSchema()
+	err = store.CreateSchema(t.Context())
 	require.ErrorContains(t, err, "stores pkey as [character varying(255)], expected [bytea]")
 	requirePkeyType(t, store, "character varying(255)")
 }
@@ -484,7 +484,7 @@ func recreateStateTable(t *testing.T, store *VaultStore, primaryKey string) {
 
 func requirePrimaryKey(t *testing.T, store *VaultStore, want string) {
 	t.Helper()
-	_, got, err := postgres.PrimaryKey(store.writeDB, store.tables.StateTable)
+	_, got, err := postgres.PrimaryKey(t.Context(), store.writeDB, store.tables.StateTable)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
 }
@@ -510,13 +510,13 @@ func TestPostgresVaultStoreReordersPrimaryKey(t *testing.T) {
 		},
 	}}))
 
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 	requirePrimaryKey(t, store, "ns,pkey")
 	var left int
 	require.NoError(t, store.writeDB.QueryRowContext(ctx,
 		"SELECT count(*) FROM pg_constraint WHERE conname = 'vault_state_old_pk'").Scan(&left))
 	require.Zero(t, left)
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 
 	read, err := store.GetState(ctx, "ns-a", "\x00Token\x00alice")
 	require.NoError(t, err)

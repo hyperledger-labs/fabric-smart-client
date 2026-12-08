@@ -71,8 +71,8 @@ func NewContractProbeSDK(registry vdriver.Registry) *ContractProbeSDK {
 // when it installs.
 func (p *ContractProbeSDK) Install() error {
 	err := p.Container().Provide(func() viewsdk.StoreOpenerEntry {
-		return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(context.Context) error {
-			return p.Container().Invoke(openContractProbe)
+		return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(ctx context.Context) error {
+			return p.openContractProbe(ctx)
 		})}
 	})
 	if err != nil {
@@ -86,7 +86,13 @@ func (p *ContractProbeSDK) Start(ctx context.Context) error {
 	if err := p.SDK.Start(ctx); err != nil {
 		return err
 	}
-	return p.Container().Invoke(openContractProbe)
+	return p.openContractProbe(ctx)
+}
+
+func (p *ContractProbeSDK) openContractProbe(ctx context.Context) error {
+	return p.Container().Invoke(func(config driver.Config, dbProvider postgres.DbProvider) error {
+		return openContractProbe(ctx, config, dbProvider)
+	})
 }
 
 // SetContractProbeSteps sets contractProbeStepsKey to steps in the core.yaml of the
@@ -120,14 +126,14 @@ type contractProbe struct{ n int }
 
 func (contractProbe) StoreName() string       { return ContractProbeTable }
 func (p contractProbe) Steps() []migrate.Step { return contractProbeSteps[:p.n] }
-func (contractProbe) CreateSchema() error {
+func (contractProbe) CreateSchema(context.Context) error {
 	return errors.New("the contract probe is Versioned; migrate never calls CreateSchema")
 }
 
-// openContractProbe opens the contract probe store with the steps the node's
+// openContractProbe opens, under ctx, the contract probe store with the steps the node's
 // contractProbeStepsKey sets, through the default Postgres persistence. It does nothing
 // when the key is unset.
-func openContractProbe(config driver.Config, dbProvider postgres.DbProvider) error {
+func openContractProbe(ctx context.Context, config driver.Config, dbProvider postgres.DbProvider) error {
 	if !config.IsSet(contractProbeStepsKey) {
 		return nil
 	}
@@ -139,7 +145,7 @@ func openContractProbe(config driver.Config, dbProvider postgres.DbProvider) err
 		return errors.Errorf("%s must be between 1 and %d, got %d", contractProbeStepsKey, len(contractProbeSteps), n)
 	}
 	cp := postgres.NewConfigProvider(drivercommon.NewConfig(config))
-	_, err := postgres.NewPersistenceWithOpts(cp, dbProvider, "", func(*drivercommon.RWDB, sqlcommon.TableNames) (contractProbe, error) {
+	_, err := postgres.NewPersistenceWithOpts(ctx, cp, dbProvider, "", func(*drivercommon.RWDB, sqlcommon.TableName) (contractProbe, error) {
 		return contractProbe{n: n}, nil
 	})
 	return errors.WithMessage(err, "failed to open the contract probe store")

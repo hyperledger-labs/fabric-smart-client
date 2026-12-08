@@ -138,7 +138,8 @@ func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string
 		return nil, errors.Wrapf(err, "failed getting channel config for [%s]", channelName)
 	}
 
-	vaultStore, err := fvault.NewStore(nw.ConfigService().VaultPersistenceName(), p.drivers, nw.Name(), channelName)
+	// The channel opens on its first lookup, which takes no context until #2841.
+	vaultStore, err := fvault.NewStore(context.Background(), nw.ConfigService().VaultPersistenceName(), p.drivers, nw.Name(), channelName)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating vault store for channel [%s]", channelName)
 	}

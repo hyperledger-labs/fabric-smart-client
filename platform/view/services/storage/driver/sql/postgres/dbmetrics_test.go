@@ -144,7 +144,7 @@ func testDBMonitorExportsMetrics(t *testing.T, dsn string) {
 	assert.NotContains(t, label, cfg.Password)
 
 	pp := &prometheus.Provider{}
-	_, err = NewDbProviderWithMetrics(connstate.NewMetrics(pp), pp).Get(Opts{DataSource: dsn, MaxOpenConns: 2, MaxIdleConns: 2})
+	_, err = NewDbProviderWithMetrics(connstate.NewMetrics(pp), pp).Get(t.Context(), Opts{DataSource: dsn, MaxOpenConns: 2, MaxIdleConns: 2})
 	require.NoError(t, err)
 
 	families := map[string]*dto.MetricFamily{}

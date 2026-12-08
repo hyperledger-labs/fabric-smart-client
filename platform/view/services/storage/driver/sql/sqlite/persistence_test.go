@@ -23,7 +23,7 @@ func TestOpenSkipPragmas(t *testing.T) {
 	t.Run("without WAL", func(t *testing.T) {
 		t.Parallel()
 
-		dbs, err := open(Opts{DataSource: tempDataSource(t, "nowal"), SkipPragmas: true})
+		dbs, err := open(t.Context(), Opts{DataSource: tempDataSource(t, "nowal"), SkipPragmas: true})
 		require.NoError(t, err)
 		assert.NotNil(t, dbs)
 	})
@@ -31,7 +31,7 @@ func TestOpenSkipPragmas(t *testing.T) {
 	t.Run("with WAL", func(t *testing.T) {
 		t.Parallel()
 
-		dbs, err := open(Opts{DataSource: tempDataSource(t, "wal") + "&_pragma=journal_mode(WAL)", SkipPragmas: true})
+		dbs, err := open(t.Context(), Opts{DataSource: tempDataSource(t, "wal") + "&_pragma=journal_mode(WAL)", SkipPragmas: true})
 		require.NoError(t, err)
 		assert.NotNil(t, dbs)
 	})
@@ -72,7 +72,7 @@ func TestOpenAppliesPragmasToEveryConnection(t *testing.T) {
 			t.Parallel()
 
 			const conns = 4
-			dbs, err := open(Opts{DataSource: tc.dataSource, MaxOpenConns: conns})
+			dbs, err := open(t.Context(), Opts{DataSource: tc.dataSource, MaxOpenConns: conns})
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = dbs.ReadDB.Close(); _ = dbs.WriteDB.Close() })
 

@@ -19,7 +19,7 @@ import (
 func openPostgresKVS(t *testing.T, pgConnStr string) *KeyValueStore {
 	t.Helper()
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{DataSource: pgConnStr}))
-	store, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+	store, err := NewPersistenceWithOpts(t.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store
@@ -31,33 +31,33 @@ func openPostgresKVS(t *testing.T, pgConnStr string) *KeyValueStore {
 func TestPostgresKVSReordersPrimaryKey(t *testing.T) {
 	t.Parallel()
 
-	dbs, err := NewDbProvider().Get(Opts{DataSource: setupDB(t), MaxOpenConns: 2})
+	dbs, err := NewDbProvider().Get(t.Context(), Opts{DataSource: setupDB(t), MaxOpenConns: 2})
 	require.NoError(t, err)
 	store := buildKeyValueStore(dbs.ReadDB, dbs.WriteDB, "fsc_kvs", 0)
 	ctx := t.Context()
 	table := store.table
-	_, err = store.writeDB.Exec(`CREATE TABLE ` + table + ` (
+	_, err = store.writeDB.ExecContext(t.Context(), `CREATE TABLE `+table+` (
 		ns TEXT NOT NULL,
 		pkey BYTEA NOT NULL,
 		val BYTEA NOT NULL DEFAULT '',
 		CONSTRAINT kvs_old_pk PRIMARY KEY (pkey, ns)
 	)`)
 	require.NoError(t, err)
-	_, err = store.writeDB.Exec("INSERT INTO "+table+" (ns, pkey, val) VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)",
+	_, err = store.writeDB.ExecContext(t.Context(), "INSERT INTO "+table+" (ns, pkey, val) VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)",
 		"ns-a", []byte("k2"), []byte("a2"),
 		"ns-a", []byte("k1"), []byte("a1"),
 		"ns-b", []byte("k1"), []byte("b1"),
 	)
 	require.NoError(t, err)
 
-	require.NoError(t, store.CreateSchema())
-	_, cols, err := PrimaryKey(store.writeDB, table)
+	require.NoError(t, store.CreateSchema(t.Context()))
+	_, cols, err := PrimaryKey(t.Context(), store.writeDB, table)
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
 	var left int
 	require.NoError(t, store.writeDB.QueryRow("SELECT count(*) FROM pg_constraint WHERE conname = 'kvs_old_pk'").Scan(&left))
 	require.Zero(t, left)
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 
 	got, err := store.GetState(ctx, "ns-b", "k1")
 	require.NoError(t, err)
@@ -77,11 +77,9 @@ func TestPostgresKVSRangePlanUsesNamespaceKey(t *testing.T) {
 	store := openPostgresKVS(t, setupDB(t))
 	ctx := t.Context()
 	for _, ns := range []string{"ns-a", "ns-b"} {
-		require.NoError(t, store.BeginUpdate())
 		for _, k := range []string{"k1", "k2", "k3"} {
 			require.NoError(t, store.SetState(ctx, ns, k, []byte(k)))
 		}
-		require.NoError(t, store.Commit())
 	}
 
 	tx, err := store.writeDB.BeginTx(ctx, nil)

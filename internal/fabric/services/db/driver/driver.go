@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package driver
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -22,11 +24,11 @@ type EnvelopeStore = dbdriver.EnvelopeStore[string]
 
 type Driver interface {
 	// NewEndorseTx returns a new EndorseTxStore for the passed data source and config
-	NewEndorseTx(dbdriver.PersistenceName, ...string) (EndorseTxStore, error)
+	NewEndorseTx(context.Context, dbdriver.PersistenceName, ...string) (EndorseTxStore, error)
 	// NewMetadata returns a new MetadataStore for the passed data source and config
-	NewMetadata(dbdriver.PersistenceName, ...string) (MetadataStore, error)
+	NewMetadata(context.Context, dbdriver.PersistenceName, ...string) (MetadataStore, error)
 	// NewEnvelope returns a new EnvelopeStore for the passed data source and config
-	NewEnvelope(dbdriver.PersistenceName, ...string) (EnvelopeStore, error)
+	NewEnvelope(context.Context, dbdriver.PersistenceName, ...string) (EnvelopeStore, error)
 	// NewVault returns a new VaultStore for the passed data source and config
-	NewVault(dbdriver.PersistenceName, ...string) (driver.VaultStore, error)
+	NewVault(context.Context, dbdriver.PersistenceName, ...string) (driver.VaultStore, error)
 }

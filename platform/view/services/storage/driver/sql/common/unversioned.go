@@ -18,19 +18,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
 
 var logger = logging.MustGetLogger()
 
-type dbTransaction interface {
-	Exec(query string, args ...any) (sql.Result, error)
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
 type KeyValueStore struct {
-	*common.BaseDB[*sql.Tx]
 	writeDB WriteDB
 	readDB  *sql.DB
 	table   string
@@ -42,11 +35,9 @@ type KeyValueStore struct {
 
 // NewKeyValueStore returns a key-value store over table, reading through readDB
 // and writing through writeDB. Its queries write their parameters in style
-// placeholder, which the database must bind. timeout bounds each statement; the
-// transaction of BeginUpdate has no deadline of its own.
+// placeholder, which the database must bind. timeout bounds each statement.
 func NewKeyValueStore(writeDB WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout QueryTimeout, placeholder Placeholder) *KeyValueStore {
 	return &KeyValueStore{
-		BaseDB:       common.NewBaseDB(func() (*sql.Tx, error) { return writeDB.Begin() }),
 		readDB:       readDB,
 		writeDB:      writeDB,
 		table:        table,
@@ -130,26 +121,13 @@ func (db *KeyValueStore) Close() error {
 }
 
 func (db *KeyValueStore) DeleteState(ctx context.Context, ns driver.Namespace, key driver.PKey) error {
-	return db.DeleteStateWithTx(ctx, db.Txn, ns, key)
-}
-
-func (db *KeyValueStore) DeleteStateWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, key driver.PKey) error {
-	if errs := db.DeleteStatesWithTx(ctx, tx, ns, key); errs != nil {
+	if errs := db.DeleteStates(ctx, ns, key); errs != nil {
 		return errs[key]
 	}
 	return nil
 }
 
 func (db *KeyValueStore) DeleteStates(ctx context.Context, namespace driver.Namespace, keys ...driver.PKey) map[driver.PKey]error {
-	return db.DeleteStatesWithTx(ctx, db.Txn, namespace, keys...)
-}
-
-func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransaction, namespace driver.Namespace, keys ...driver.PKey) map[driver.PKey]error {
-	if db.IsTxnNil() {
-		logger.Debug("no ongoing transaction. Using db")
-		tx = db.writeDB
-	}
-
 	if len(namespace) == 0 {
 		return maps.RepeatValue(keys, errors.New("ns or key is empty"))
 	}
@@ -161,7 +139,7 @@ func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransactio
 	logger.Debug(query, params)
 	ctx, cancel := db.timeout.Context(ctx)
 	defer cancel()
-	_, execErr := tx.ExecContext(ctx, query, params...)
+	_, execErr := db.writeDB.ExecContext(ctx, query, params...)
 	if execErr != nil {
 		errs := make(map[driver.PKey]error)
 		for _, key := range keys {
@@ -173,26 +151,13 @@ func (db *KeyValueStore) DeleteStatesWithTx(ctx context.Context, tx dbTransactio
 }
 
 func (db *KeyValueStore) SetState(ctx context.Context, ns driver.Namespace, pkey driver.PKey, value driver.UnversionedValue) error {
-	return db.SetStateWithTx(ctx, db.Txn, ns, pkey, value)
-}
-
-func (db *KeyValueStore) SetStates(ctx context.Context, ns driver.Namespace, kvs map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
-	return db.SetStatesWithTx(ctx, db.Txn, ns, kvs)
-}
-
-func (db *KeyValueStore) SetStateWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, pkey driver.PKey, value driver.UnversionedValue) error {
-	if errs := db.SetStatesWithTx(ctx, tx, ns, map[driver.PKey]driver.UnversionedValue{pkey: value}); errs != nil {
+	if errs := db.SetStates(ctx, ns, map[driver.PKey]driver.UnversionedValue{pkey: value}); errs != nil {
 		return errs[pkey]
 	}
 	return nil
 }
 
-func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, kvs map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
-	if db.IsTxnNil() {
-		logger.Debug("No ongoing transaction. Using db")
-		tx = db.writeDB
-	}
-
+func (db *KeyValueStore) SetStates(ctx context.Context, ns driver.Namespace, kvs map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
 	upserted := make(map[driver.PKey]driver.UnversionedValue, len(kvs))
 	deleted := make([]driver.PKey, 0, len(kvs))
 	for pkey, val := range kvs {
@@ -207,15 +172,15 @@ func (db *KeyValueStore) SetStatesWithTx(ctx context.Context, tx dbTransaction, 
 
 	errs := make(map[driver.PKey]error)
 	if len(deleted) > 0 {
-		stdmaps.Copy(errs, db.DeleteStatesWithTx(ctx, tx, ns, deleted...))
+		stdmaps.Copy(errs, db.DeleteStates(ctx, ns, deleted...))
 	}
 	if len(upserted) > 0 {
-		stdmaps.Copy(errs, db.upsertStatesWithTx(ctx, tx, ns, upserted))
+		stdmaps.Copy(errs, db.upsertStates(ctx, ns, upserted))
 	}
 	return errs
 }
 
-func (db *KeyValueStore) upsertStatesWithTx(ctx context.Context, tx dbTransaction, ns driver.Namespace, vals map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
+func (db *KeyValueStore) upsertStates(ctx context.Context, ns driver.Namespace, vals map[driver.PKey]driver.UnversionedValue) map[driver.PKey]error {
 	rows := make([]sqlbuild.Tuple, 0, len(vals))
 	for pkey, val := range vals {
 		rows = append(rows, sqlbuild.Tuple{ns, []byte(pkey), val})
@@ -229,14 +194,10 @@ func (db *KeyValueStore) upsertStatesWithTx(ctx context.Context, tx dbTransactio
 	logger.Debug(query, params)
 	ctx, cancel := db.timeout.Context(ctx)
 	defer cancel()
-	if _, execErr := tx.ExecContext(ctx, query, params...); execErr != nil {
+	if _, execErr := db.writeDB.ExecContext(ctx, query, params...); execErr != nil {
 		return maps.RepeatValue(maps.Keys(vals), errors.Wrap(db.errorWrapper.WrapError(execErr), "could not upsert"))
 	}
 	return nil
-}
-
-func (db *KeyValueStore) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	return db.Txn.ExecContext(ctx, query, args...)
 }
 
 func (db *KeyValueStore) Stats() any {
@@ -249,8 +210,8 @@ func (db *KeyValueStore) Stats() any {
 // CreateSchema creates the key-value table if it does not exist, with primary
 // key (ns, pkey). A table created by an older version, whose primary key is
 // (pkey, ns), is reordered by the Postgres and SQLite stores that wrap this one.
-func (db *KeyValueStore) CreateSchema() error {
-	return InitSchema(db.writeDB, db.schema())
+func (db *KeyValueStore) CreateSchema(ctx context.Context) error {
+	return InitSchema(ctx, db.writeDB, db.schema())
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

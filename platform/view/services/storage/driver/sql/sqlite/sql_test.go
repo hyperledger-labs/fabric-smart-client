@@ -28,13 +28,13 @@ func TestSqlite(t *testing.T) {
 		DataSource: fmt.Sprintf("file:%s.sqlite?_pragma=busy_timeout(1000)", path.Join(tempDir, "benchmark")),
 	}
 	common.TestCases(t, func(_ string) (driver.KeyValueStore, error) {
-		dbs, err := open(o)
+		dbs, err := open(t.Context(), o)
 		require.NoError(t, err)
-		tables, err := common.GetTableNames(o.TablePrefix, o.TableNameParams...)
+		table, err := common.NewTableName(o.TablePrefix, o.TableNameParams...)
 		require.NoError(t, err)
-		p, err := NewKeyValueStore(dbs, tables)
+		p, err := NewKeyValueStore(dbs, table)
 		require.NoError(t, err)
-		require.NoError(t, p.CreateSchema())
+		require.NoError(t, p.CreateSchema(t.Context()))
 		return p, nil
 	}, func(p driver.KeyValueStore) *common.KeyValueStore {
 		return p.(*KeyValueStore).KeyValueStore
@@ -59,7 +59,7 @@ func TestFolderDoesNotExistError(t *testing.T) {
 	o := Opts{
 		DataSource: fmt.Sprintf("file:%s?_pragma=busy_timeout(1000)", filepath.Join(file, "sub", "db.sqlite")),
 	}
-	_, err := open(o)
+	_, err := open(t.Context(), o)
 	require.ErrorContains(t, err, "can't open sqlite database file, check that its folder exists and is writable")
 	require.True(t, isCantOpen(err), "the SQLite error stays in the chain: %v", err)
 }

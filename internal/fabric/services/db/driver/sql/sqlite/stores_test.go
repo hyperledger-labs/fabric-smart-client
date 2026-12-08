@@ -15,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 )
@@ -35,19 +36,19 @@ func TestKeyDataStoresSQLite(t *testing.T) {
 	}{
 		"Envelope": {strict: true, open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := fsqlite.NewPersistenceWithOpts(cp, dbProvider, "", fsqlite.NewEnvelopeStore)
+			s, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", fsqlite.NewEnvelopeStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetEnvelope, Exists: s.ExistsEnvelope, Put: s.PutEnvelope}
 		}},
 		"EndorseTx": {strict: true, open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := fsqlite.NewPersistenceWithOpts(cp, dbProvider, "", fsqlite.NewEndorseTxStore)
+			s, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", fsqlite.NewEndorseTxStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetEndorseTx, Exists: s.ExistsEndorseTx, Put: s.PutEndorseTx}
 		}},
 		"Metadata": {open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := fsqlite.NewPersistenceWithOpts(cp, dbProvider, "", fsqlite.NewMetadataStore)
+			s, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", fsqlite.NewMetadataStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetMetadata, Exists: s.ExistMetadata, Put: s.PutMetadata}
 		}},
@@ -66,13 +67,13 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 	t.Helper()
 	ds := "file:" + filepath.Join(t.TempDir(), "etx.sqlite")
 	dbp := sqlite.NewDbProvider()
-	rw, err := dbp.Get(sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
+	rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
-	tables, err := common.GetTableNames("")
+	table, err := sqlcommon.NewTableName("")
 	require.NoError(t, err)
-	unversioned, err := fsqlite.NewEndorseTxStore(rw, tables)
+	unversioned, err := fsqlite.NewEndorseTxStore(rw, table)
 	require.NoError(t, err)
-	require.NoError(t, unversioned.CreateSchema())
+	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
 	return common.EndorseTxContract{
@@ -84,7 +85,7 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.SQLite, "", unversioned, migrate.WithContract())
 		},
 		Open: func() error {
-			_, err := fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEndorseTxStore)
+			_, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore)
 			return err
 		},
 	}
@@ -111,13 +112,13 @@ func openVaultContract(t *testing.T) common.VaultContract {
 	t.Helper()
 	ds := "file:" + filepath.Join(t.TempDir(), "vault.sqlite")
 	dbp := sqlite.NewDbProvider()
-	rw, err := dbp.Get(sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
+	rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
-	tables, err := common.GetTableNames("")
+	table, err := sqlcommon.NewTableName("")
 	require.NoError(t, err)
-	unversioned, err := fsqlite.NewVaultStore(rw, tables)
+	unversioned, err := fsqlite.NewVaultStore(rw, table)
 	require.NoError(t, err)
-	require.NoError(t, unversioned.CreateSchema())
+	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
 	return common.VaultContract{
@@ -129,7 +130,7 @@ func openVaultContract(t *testing.T) common.VaultContract {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.SQLite, "", unversioned, migrate.WithContract())
 		},
 		Open: func() error {
-			_, err := fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewVaultStore)
+			_, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewVaultStore)
 			return err
 		},
 	}

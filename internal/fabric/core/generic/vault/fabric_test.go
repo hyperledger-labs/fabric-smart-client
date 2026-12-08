@@ -45,7 +45,7 @@ func TestFabricMemory(t *testing.T) {
 		removeNils: func(items []driver.VaultRead) []driver.VaultRead { return items },
 	}
 	for _, c := range SingleDBCases {
-		ddb, err := vaulttest.OpenMemoryVault("fabric-" + c.Name)
+		ddb, err := vaulttest.OpenMemoryVault(t.Context(), "fabric-"+c.Name)
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			defer func() { _ = ddb.Close() }()
@@ -54,9 +54,9 @@ func TestFabricMemory(t *testing.T) {
 	}
 
 	for _, c := range DoubleDBCases {
-		db1, err := vaulttest.OpenMemoryVault("fabric-" + c.Name)
+		db1, err := vaulttest.OpenMemoryVault(t.Context(), "fabric-"+c.Name)
 		require.NoError(t, err)
-		db2, err := vaulttest.OpenMemoryVault("fabric-" + c.Name)
+		db2, err := vaulttest.OpenMemoryVault(t.Context(), "fabric-"+c.Name)
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			xt.Parallel()
@@ -75,7 +75,7 @@ func TestFabricSqlite(t *testing.T) {
 		},
 	}
 	for _, c := range SingleDBCases {
-		ddb, err := vaulttest.OpenSqliteVault("node1", t.TempDir())
+		ddb, err := vaulttest.OpenSqliteVault(t.Context(), "node1", t.TempDir())
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			defer func() { _ = ddb.Close() }()
@@ -84,9 +84,9 @@ func TestFabricSqlite(t *testing.T) {
 	}
 
 	for _, c := range DoubleDBCases {
-		db1, err := vaulttest.OpenSqliteVault("node1", t.TempDir())
+		db1, err := vaulttest.OpenSqliteVault(t.Context(), "node1", t.TempDir())
 		require.NoError(t, err)
-		db2, err := vaulttest.OpenSqliteVault("node2", t.TempDir())
+		db2, err := vaulttest.OpenSqliteVault(t.Context(), "node2", t.TempDir())
 		require.NoError(t, err)
 		t.Run(c.Name, func(xt *testing.T) {
 			xt.Parallel()

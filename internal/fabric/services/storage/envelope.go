@@ -17,13 +17,13 @@ import (
 )
 
 // NewEnvelopeStore constructs the EnvelopeStore keyed by fdriver.Key, using the persistence configured
-// under "fsc.envelope.persistence" and resolved through d.
-func NewEnvelopeStore(cp driver.Config, d multiplexed.Driver, params ...string) (*envelopeStore, error) {
+// under "fsc.envelope.persistence" and resolved through d and opened under ctx.
+func NewEnvelopeStore(ctx context.Context, cp driver.Config, d multiplexed.Driver, params ...string) (*envelopeStore, error) {
 	name, err := common.GetPersistenceName(cp, "fsc.envelope.persistence")
 	if err != nil {
 		return nil, err
 	}
-	e, err := d.NewEnvelope(name, params...)
+	e, err := d.NewEnvelope(ctx, name, params...)
 	if err != nil {
 		return nil, err
 	}

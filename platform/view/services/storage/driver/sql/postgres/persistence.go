@@ -18,7 +18,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
@@ -36,24 +35,25 @@ const DefaultStartupConnectTimeout = 60 * time.Second
 // DbProvider returns the connection pool for a set of Opts. Implementations share one
 // pool among all callers that pass the same DataSource.
 type DbProvider interface {
-	Get(Opts) (*common.RWDB, error)
+	// Get returns the pool of opts.DataSource, opening it under ctx if it is not open yet.
+	Get(ctx context.Context, opts Opts) (*common.RWDB, error)
 }
 
 // NewDbProvider returns a DbProvider that opens each pool with Open and reports no metrics.
-func NewDbProvider() DbProvider { return lazy.NewProviderWithKeyMapper(key, Open) }
+func NewDbProvider() DbProvider { return sqlcommon.NewPools(key, Open) }
 
 // NewDbProviderWithMetrics returns a DbProvider that opens each pool with Open and then
 // monitors it for the lifetime of the process: it reports the pool's reachability as the
 // database component of the connection-state metrics and exports its pool statistics.
 func NewDbProviderWithMetrics(m *connstate.Metrics, p metrics.Provider) DbProvider {
-	return lazy.NewProviderWithKeyMapper(key, func(o Opts) (*common.RWDB, error) {
-		dbs, err := Open(o)
+	return sqlcommon.NewPools(key, func(ctx context.Context, o Opts) (*common.RWDB, error) {
+		dbs, err := Open(ctx, o)
 		if err != nil {
 			return nil, err
 		}
 		label := dataSourceLabel(o.DataSource)
 		// Pools are never closed, so the monitor runs until the process exits.
-		go monitorDB(context.Background(), dbs.WriteDB, label, defaultPingInterval, m.Tracker("", "", connstate.ComponentDatabase, label), p)
+		go monitorDB(context.WithoutCancel(ctx), dbs.WriteDB, label, defaultPingInterval, m.Tracker("", "", connstate.ComponentDatabase, label), p)
 		return dbs, nil
 	})
 }
@@ -66,7 +66,7 @@ func key(o Opts) string { return o.DataSource }
 // if zero or negative), logs each failed attempt, and then returns an error. Logs and the error
 // identify the database by its data-source label, never by the DSN. ReadDB and WriteDB share
 // the same pool.
-func Open(opts Opts) (*common.RWDB, error) {
+func Open(ctx context.Context, opts Opts) (*common.RWDB, error) {
 	db, err := sqlOpen(opts.DataSource, opts.Tracing)
 	if err != nil {
 		return nil, errors.Wrapf(err, "can't open %s database", driverName)
@@ -82,7 +82,7 @@ func Open(opts Opts) (*common.RWDB, error) {
 	}
 	label := dataSourceLabel(opts.DataSource)
 	logger.Infof("connecting to database [%s] as role [%s]", label, dataSourceUser(opts.DataSource))
-	if err := waitForDB(db, label, timeout); err != nil {
+	if err := waitForDB(ctx, db, label, timeout); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -98,9 +98,9 @@ func Open(opts Opts) (*common.RWDB, error) {
 // and is retried instead of consuming the whole startup timeout.
 const pingAttemptTimeout = 5 * time.Second
 
-// waitForDB pings db until it answers or timeout elapses.
-func waitForDB(db *sql.DB, label string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+// waitForDB pings db until it answers, timeout elapses or ctx ends.
+func waitForDB(ctx context.Context, db *sql.DB, label string, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	attempt := 0
 	err := utils.NewBackoffRetryRunner(utils.Infinitely, 100*time.Millisecond, 5*time.Second).RunContext(ctx, func() error {

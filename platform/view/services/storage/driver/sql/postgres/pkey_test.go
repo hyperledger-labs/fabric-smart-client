@@ -48,14 +48,14 @@ func TestPostgresReorderPrimaryKey(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	require.NoError(t, ReorderPrimaryKey(db, "t"))
-	_, cols, err := PrimaryKey(db, "t")
+	require.NoError(t, ReorderPrimaryKey(t.Context(), db, "t"))
+	_, cols, err := PrimaryKey(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
 	var left int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM pg_constraint WHERE conname = 'kvs_old_pk'").Scan(&left))
 	require.Zero(t, left)
-	require.NoError(t, ReorderPrimaryKey(db, "t"))
+	require.NoError(t, ReorderPrimaryKey(t.Context(), db, "t"))
 
 	var val []byte
 	require.NoError(t, db.QueryRow("SELECT val FROM t WHERE ns = $1 AND pkey = $2", "ns-b", []byte("k1")).Scan(&val))
@@ -71,9 +71,9 @@ func TestPostgresReorderRejectsOtherPrimaryKey(t *testing.T) {
 	_, err := db.Exec("INSERT INTO t (ns, pkey, val) VALUES ($1, $2, $3)", "ns", []byte("k1"), []byte("v"))
 	require.NoError(t, err)
 
-	err = ReorderPrimaryKey(db, "t")
+	err = ReorderPrimaryKey(t.Context(), db, "t")
 	require.ErrorContains(t, err, "primary key is (pkey), expected (ns, pkey)")
-	_, cols, err := PrimaryKey(db, "t")
+	_, cols, err := PrimaryKey(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "pkey", cols)
 	var n int
@@ -89,8 +89,8 @@ func TestPostgresReorderRejectsMissingPrimaryKey(t *testing.T) {
 	_, err := db.Exec(`CREATE TABLE t (ns TEXT NOT NULL, pkey BYTEA NOT NULL, val BYTEA NOT NULL DEFAULT '')`)
 	require.NoError(t, err)
 
-	require.ErrorContains(t, ReorderPrimaryKey(db, "t"), "has no primary key")
-	_, _, err = PrimaryKey(db, "t")
+	require.ErrorContains(t, ReorderPrimaryKey(t.Context(), db, "t"), "has no primary key")
+	_, _, err = PrimaryKey(t.Context(), db, "t")
 	require.ErrorContains(t, err, "has no primary key")
 }
 
@@ -117,7 +117,7 @@ func TestPostgresReorderPrimaryKeyConcurrently(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, 4)
 	for i := range errs {
-		wg.Go(func() { errs[i] = ReorderPrimaryKey(db, "t") })
+		wg.Go(func() { errs[i] = ReorderPrimaryKey(t.Context(), db, "t") })
 	}
 	require.Eventually(t, func() bool {
 		var waiting int
@@ -130,7 +130,7 @@ func TestPostgresReorderPrimaryKeyConcurrently(t *testing.T) {
 	for _, err := range errs {
 		require.NoError(t, err)
 	}
-	_, cols, err := PrimaryKey(db, "t")
+	_, cols, err := PrimaryKey(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
 	var val []byte

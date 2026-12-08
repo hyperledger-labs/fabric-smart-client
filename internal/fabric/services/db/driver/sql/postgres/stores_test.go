@@ -13,6 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
@@ -36,19 +37,19 @@ func TestKeyDataStoresPostgres(t *testing.T) {
 	}{
 		"Envelope": {strict: true, open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := NewPersistenceWithOpts(cp, dbProvider, "", NewEnvelopeStore)
+			s, err := postgres.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", NewEnvelopeStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetEnvelope, Exists: s.ExistsEnvelope, Put: s.PutEnvelope}
 		}},
 		"EndorseTx": {strict: true, open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := NewPersistenceWithOpts(cp, dbProvider, "", NewEndorseTxStore)
+			s, err := postgres.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", NewEndorseTxStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetEndorseTx, Exists: s.ExistsEndorseTx, Put: s.PutEndorseTx}
 		}},
 		"Metadata": {open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := NewPersistenceWithOpts(cp, dbProvider, "", NewMetadataStore)
+			s, err := postgres.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", NewMetadataStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetMetadata, Exists: s.ExistMetadata, Put: s.PutMetadata}
 		}},
@@ -67,13 +68,13 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 	t.Helper()
 	ds := postgrestest.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
-	rw, err := dbp.Get(postgres.Opts{DataSource: ds, MaxIdleConns: 2})
+	rw, err := dbp.Get(t.Context(), postgres.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
-	tables, err := common.GetTableNames("")
+	table, err := sqlcommon.NewTableName("")
 	require.NoError(t, err)
-	unversioned, err := NewEndorseTxStore(rw, tables)
+	unversioned, err := NewEndorseTxStore(rw, table)
 	require.NoError(t, err)
-	require.NoError(t, unversioned.CreateSchema())
+	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: ds}))
 	return common.EndorseTxContract{
@@ -86,7 +87,7 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.Postgres, "", unversioned, migrate.WithContract())
 		},
 		Open: func() error {
-			_, err := NewPersistenceWithOpts(cp, dbp, "", NewEndorseTxStore)
+			_, err := postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewEndorseTxStore)
 			return err
 		},
 	}
@@ -113,13 +114,13 @@ func openVaultContract(t *testing.T) common.VaultContract {
 	t.Helper()
 	ds := postgrestest.NewTestDB(t)
 	dbp := postgres.NewDbProvider()
-	rw, err := dbp.Get(postgres.Opts{DataSource: ds, MaxIdleConns: 2})
+	rw, err := dbp.Get(t.Context(), postgres.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
-	tables, err := common.GetTableNames("")
+	table, err := sqlcommon.NewTableName("")
 	require.NoError(t, err)
-	unversioned, err := NewVaultStore(rw, tables)
+	unversioned, err := NewVaultStore(rw, table)
 	require.NoError(t, err)
-	require.NoError(t, unversioned.CreateSchema())
+	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: ds}))
 	return common.VaultContract{
@@ -132,7 +133,7 @@ func openVaultContract(t *testing.T) common.VaultContract {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.Postgres, "", unversioned, migrate.WithContract())
 		},
 		Open: func() error {
-			_, err := NewPersistenceWithOpts(cp, dbp, "", NewVaultStore)
+			_, err := postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewVaultStore)
 			return err
 		},
 	}

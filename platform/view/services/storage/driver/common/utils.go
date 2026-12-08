@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package common
 
 import (
+	"context"
 	"database/sql"
 	"time"
 
@@ -25,7 +26,7 @@ type RWDB struct {
 }
 
 type DBObject interface {
-	CreateSchema() error
+	CreateSchema(ctx context.Context) error
 }
 
 func CopyPtr[T any](t T) *T {

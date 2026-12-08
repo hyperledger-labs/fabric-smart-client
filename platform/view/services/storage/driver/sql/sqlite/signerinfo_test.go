@@ -21,7 +21,7 @@ func TestDriverSignerInfo(t *testing.T) {
 	t.Parallel()
 
 	d := NewDriver(driverConfig(Config{DataSource: tempDataSource(t, "signerinfo")}))
-	s, err := d.NewSignerInfo("")
+	s, err := d.NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
 
 	alice, bob := view.Identity("alice"), view.Identity("bob")

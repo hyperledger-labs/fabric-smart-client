@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"context"
+
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"go.uber.org/dig"
 
@@ -225,16 +227,17 @@ func newGenericChannelProvider(in struct {
 		true)
 }
 
+// The store providers have no context: the SDK builds its stores in Install, which takes none.
 func newEndorseTxStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EndorseTxStore, error) {
-	return storage.NewEndorseTxStore(config, drivers, "default")
+	return storage.NewEndorseTxStore(context.Background(), config, drivers, "default")
 }
 
 func newMetadataStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.MetadataStore, error) {
-	return storage.NewMetadataStore(config, drivers, "default")
+	return storage.NewMetadataStore(context.Background(), config, drivers, "default")
 }
 
 func newEnvelopeStore(config vdriver.ConfigService, drivers multiplexed.Driver) (driver.EnvelopeStore, error) {
-	return storage.NewEnvelopeStore(config, drivers, "default")
+	return storage.NewEnvelopeStore(context.Background(), config, drivers, "default")
 }
 
 func newMultiplexedDriver(in struct {

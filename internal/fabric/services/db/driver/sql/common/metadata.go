@@ -43,8 +43,8 @@ func (db *MetadataStore) PutMetadata(ctx context.Context, key string, data []byt
 	return db.p.PutData(ctx, key, data)
 }
 
-func (db *MetadataStore) CreateSchema() error {
-	return db.p.CreateSchema()
+func (db *MetadataStore) CreateSchema(ctx context.Context) error {
+	return db.p.CreateSchema(ctx)
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

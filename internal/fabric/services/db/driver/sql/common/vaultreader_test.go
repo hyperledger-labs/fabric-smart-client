@@ -332,9 +332,9 @@ func TestCreateSchema(t *testing.T) {
 	t.Parallel()
 
 	for name, create := range map[string]func(db *dbsql.DB) error{
-		"envelope":  func(db *dbsql.DB) error { return mockEnvelopeStore(db).CreateSchema() },
-		"endorsetx": func(db *dbsql.DB) error { return mockEndorseTXStore(db).CreateSchema() },
-		"metadata":  func(db *dbsql.DB) error { return mockMetadataStore(db).CreateSchema() },
+		"envelope":  func(db *dbsql.DB) error { return mockEnvelopeStore(db).CreateSchema(t.Context()) },
+		"endorsetx": func(db *dbsql.DB) error { return mockEndorseTXStore(db).CreateSchema(t.Context()) },
+		"metadata":  func(db *dbsql.DB) error { return mockMetadataStore(db).CreateSchema(t.Context()) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -350,41 +350,6 @@ func TestCreateSchema(t *testing.T) {
 			require.NoError(t, mockDB.ExpectationsWereMet())
 		})
 	}
-}
-
-func TestGetTableNames(t *testing.T) {
-	t.Parallel()
-	names, err := fsqlcommon.GetTableNames("prefix")
-	require.NoError(t, err)
-	require.Equal(t, fsqlcommon.TableNames{
-		EndorseTx: "prefix_etx",
-		Metadata:  "prefix_meta",
-		Envelope:  "prefix_env",
-		State:     "prefix_vstate",
-		Status:    "prefix_vstatus",
-	}, names)
-}
-
-// An empty prefix falls back to the package default rather than erroring.
-func TestGetTableNames_DefaultPrefix(t *testing.T) {
-	t.Parallel()
-	names, err := fsqlcommon.GetTableNames("")
-	require.NoError(t, err)
-	require.Equal(t, "fsc_etx", names.EndorseTx)
-}
-
-func TestGetTableNames_InvalidPrefix(t *testing.T) {
-	t.Parallel()
-	_, err := fsqlcommon.GetTableNames("bad-prefix!")
-	require.Error(t, err)
-}
-
-// params are appended to each name and validated the same way as the prefix,
-// so an illegal one fails on the first Format call.
-func TestGetTableNames_InvalidParam(t *testing.T) {
-	t.Parallel()
-	_, err := fsqlcommon.GetTableNames("prefix", "bad-param!")
-	require.Error(t, err)
 }
 
 // A write with no Raw bytes is a delete: the version is cleared so the row

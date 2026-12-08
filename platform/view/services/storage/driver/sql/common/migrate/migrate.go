@@ -360,7 +360,7 @@ func CreateSchema(ctx context.Context, db *sql.DB, d Dialect, prefix string, obj
 	if newOptions(opts).checkOnly {
 		return nil
 	}
-	return obj.CreateSchema()
+	return obj.CreateSchema(ctx)
 }
 
 // Migrate brings v's schema up to date: it runs every step of v whose version

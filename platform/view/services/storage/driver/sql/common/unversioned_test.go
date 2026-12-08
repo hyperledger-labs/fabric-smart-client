@@ -178,28 +178,6 @@ func TestGetStateSetIterator(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestExec(t *testing.T) {
-	t.Parallel()
-	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
-
-	query := "UPDATE kv_table SET val = $1 WHERE ns = $2 AND pkey = $3"
-	mock.ExpectBegin()
-	mock.ExpectExec(regexp.QuoteMeta(query)).
-		WithArgs([]byte("v"), "ns", []byte("key")).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	tx, err := db.Begin()
-	require.NoError(t, err)
-
-	store := mockKeyValueStore(db, db)
-	store.Txn = tx
-
-	_, err = store.Exec(context.Background(), query, []byte("v"), "ns", []byte("key"))
-	require.NoError(t, err)
-	require.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestStats(t *testing.T) {
 	t.Parallel()
 	db, _, err := sqlmock.New()

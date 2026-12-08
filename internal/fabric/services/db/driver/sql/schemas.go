@@ -8,10 +8,10 @@ SPDX-License-Identifier: Apache-2.0
 package sql
 
 import (
-	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
 
@@ -21,19 +21,19 @@ import (
 // driver uses the SQLite stores. Go parts of a step, such as the vault's key conversion, are not
 // part of a step's hash.
 func Schemas() []migrate.Schema {
-	tables, err := fsqlcommon.GetTableNames("")
+	table, err := sqlcommon.NewTableName("")
 	if err != nil {
 		panic(err) // the default formatter accepts the empty prefix
 	}
 	dbs := &drivercommon.RWDB{}
 	return []migrate.Schema{
-		migrate.NewSchema("endorsetx", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewEndorseTxStore(dbs, tables) }),
-		migrate.NewSchema("metadata", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewMetadataStore(dbs, tables) }),
-		migrate.NewSchema("envelope", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewEnvelopeStore(dbs, tables) }),
-		migrate.NewSchema("vault", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewVaultStore(dbs, tables) }),
-		migrate.NewSchema("endorsetx", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewEndorseTxStore(dbs, tables) }),
-		migrate.NewSchema("metadata", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewMetadataStore(dbs, tables) }),
-		migrate.NewSchema("envelope", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewEnvelopeStore(dbs, tables) }),
-		migrate.NewSchema("vault", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewVaultStore(dbs, tables) }),
+		migrate.NewSchema("endorsetx", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewEndorseTxStore(dbs, table) }),
+		migrate.NewSchema("metadata", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewMetadataStore(dbs, table) }),
+		migrate.NewSchema("envelope", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewEnvelopeStore(dbs, table) }),
+		migrate.NewSchema("vault", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewVaultStore(dbs, table) }),
+		migrate.NewSchema("endorsetx", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewEndorseTxStore(dbs, table) }),
+		migrate.NewSchema("metadata", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewMetadataStore(dbs, table) }),
+		migrate.NewSchema("envelope", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewEnvelopeStore(dbs, table) }),
+		migrate.NewSchema("vault", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewVaultStore(dbs, table) }),
 	}
 }

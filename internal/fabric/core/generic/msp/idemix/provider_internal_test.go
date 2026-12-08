@@ -23,7 +23,7 @@ import (
 func TestDeserializeRejectsEIDExtension(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	conf, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
-	backend, err := mem.NewDriver().NewKVS("")
+	backend, err := mem.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(backend, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)

@@ -10,14 +10,13 @@ import (
 	"context"
 
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
-	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
+	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	viewsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 )
 
@@ -42,43 +41,24 @@ func NewDriverWithDbProvider(dbProvider viewsqlite.DbProvider) *Driver {
 	return &Driver{dbProvider: dbProvider}
 }
 
-func (d *Driver) NewEndorseTx(_ driver.PersistenceName, params ...string) (fdbdriver.EndorseTxStore, error) {
-	return newPersistenceWithOpts(d.dbProvider, sqlite.NewEndorseTxStore, params...)
+func (d *Driver) NewEndorseTx(ctx context.Context, _ driver.PersistenceName, params ...string) (fdbdriver.EndorseTxStore, error) {
+	return newPersistence(ctx, d.dbProvider, sqlite.NewEndorseTxStore, params...)
 }
 
-func (d *Driver) NewMetadata(_ driver.PersistenceName, params ...string) (fdbdriver.MetadataStore, error) {
-	return newPersistenceWithOpts(d.dbProvider, sqlite.NewMetadataStore, params...)
+func (d *Driver) NewMetadata(ctx context.Context, _ driver.PersistenceName, params ...string) (fdbdriver.MetadataStore, error) {
+	return newPersistence(ctx, d.dbProvider, sqlite.NewMetadataStore, params...)
 }
 
-func (d *Driver) NewEnvelope(_ driver.PersistenceName, params ...string) (fdbdriver.EnvelopeStore, error) {
-	return newPersistenceWithOpts(d.dbProvider, sqlite.NewEnvelopeStore, params...)
+func (d *Driver) NewEnvelope(ctx context.Context, _ driver.PersistenceName, params ...string) (fdbdriver.EnvelopeStore, error) {
+	return newPersistence(ctx, d.dbProvider, sqlite.NewEnvelopeStore, params...)
 }
 
-func (d *Driver) NewVault(_ driver.PersistenceName, params ...string) (fdriver.VaultStore, error) {
-	return newPersistenceWithOpts(d.dbProvider, sqlite.NewVaultStore, params...)
+func (d *Driver) NewVault(ctx context.Context, _ driver.PersistenceName, params ...string) (fdriver.VaultStore, error) {
+	return newPersistence(ctx, d.dbProvider, sqlite.NewVaultStore, params...)
 }
 
-// newPersistenceWithOpts constructs a V backed by an in-memory sqlite database, using params to
-// compute its table names, and invokes constructor to build the store before preparing its schema with migrate.CreateSchema.
-func newPersistenceWithOpts[V common.DBObject](dbProvider viewsqlite.DbProvider, constructor fsqlcommon.PersistenceConstructor[V], params ...string) (V, error) {
-	var zero V
-
-	opts := Op.GetOpts(params...)
-	dbs, err := dbProvider.Get(opts)
-	if err != nil {
-		return zero, errors.Wrap(err, "error opening db")
-	}
-	tables, err := fsqlcommon.GetTableNames(opts.TablePrefix, opts.TableNameParams...)
-	if err != nil {
-		return zero, err
-	}
-	p, err := constructor(dbs, tables)
-	if err != nil {
-		return zero, err
-	}
-	if err := migrate.CreateSchema(context.Background(), dbs.WriteDB, migrate.SQLite, opts.TablePrefix, p); err != nil {
-		return zero, err
-	}
-
-	return p, nil
+// newPersistence constructs a V backed by an in-memory sqlite database, using params to compute
+// its table names.
+func newPersistence[V common.DBObject](ctx context.Context, dbProvider viewsqlite.DbProvider, constructor sqlcommon.PersistenceConstructor[V], params ...string) (V, error) {
+	return viewsqlite.NewPersistence(ctx, dbProvider, mem.Op.GetOpts(params...), 0, constructor)
 }

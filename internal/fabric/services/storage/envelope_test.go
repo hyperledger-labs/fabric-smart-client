@@ -114,7 +114,7 @@ func TestNewEnvelopeStoreMemory(t *testing.T) {
 	t.Parallel()
 	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
-	store, err := NewEnvelopeStore(cp, d)
+	store, err := NewEnvelopeStore(t.Context(), cp, d)
 	require.NoError(t, err)
 	require.NotNil(t, store)
 }

@@ -25,7 +25,7 @@ import (
 // that uses the generic driver. Other drivers keep no local vault. It opens every store even if one fails, and joins their errors with
 // viewsdk.ErrMemoryFallback if one of them uses the memory driver by fallback.
 func newStoreOpener(c *dig.Container) viewsdk.StoreOpenerEntry {
-	return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(context.Context) error {
+	return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(ctx context.Context) error {
 		errs := []error{
 			c.Invoke(func(driver.EndorseTxStore) {}),
 			c.Invoke(func(driver.MetadataStore) {}),
@@ -43,7 +43,7 @@ func newStoreOpener(c *dig.Container) viewsdk.StoreOpenerEntry {
 					continue
 				}
 				for _, channel := range cs.ChannelIDs() {
-					if _, err := fvault.NewStore(cs.VaultPersistenceName(), drivers, network, channel); err != nil {
+					if _, err := fvault.NewStore(ctx, cs.VaultPersistenceName(), drivers, network, channel); err != nil {
 						vaultErrs = append(vaultErrs, errors.WithMessagef(err, "failed opening vault of channel [%s] of network [%s]", channel, network))
 					}
 				}

@@ -60,15 +60,15 @@ func TTestDuplicate(t *testing.T, _ *sql.DB, writeDB WriteDB, errorWrapper drive
 	t.Helper()
 	ns := "namespace"
 
-	tx, err := writeDB.Begin()
+	tx, err := writeDB.BeginTx(t.Context(), nil)
 	require.NoError(t, err, "should start tx")
 
 	query := fmt.Sprintf("INSERT INTO %s (ns, pkey, val) VALUES ($1, $2, $3)", table)
 
-	_, err = tx.Exec(query, ns, "key", []byte("test 1"))
+	_, err = tx.ExecContext(t.Context(), query, ns, "key", []byte("test 1"))
 	require.NoError(t, err, "should insert first row")
 
-	_, err = tx.Exec(query, ns, "key", []byte("test 2"))
+	_, err = tx.ExecContext(t.Context(), query, ns, "key", []byte("test 2"))
 	require.Error(t, err, "should fail on duplicate")
 	require.True(t, errors.HasCause(errorWrapper.WrapError(err), driver.UniqueKeyViolation), "should be a unique-key violation")
 
@@ -169,33 +169,9 @@ func TTestSimpleReadWrite(t *testing.T, db driver.KeyValueStore) {
 	require.NoError(t, err)
 	require.Equal(t, driver.UnversionedValue("val"), vv)
 
-	// logging because this can cause a deadlock if maxOpenConnections is only 1
-	t.Logf("get state [%s] during set state tx", key)
-	err = db.BeginUpdate()
-	require.NoError(t, err)
 	err = db.SetState(context.Background(), ns, key, driver.UnversionedValue("val1"))
 	require.NoError(t, err)
 
-	vv, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, driver.UnversionedValue("val"), vv)
-	err = db.Commit()
-	require.NoError(t, err)
-
-	t.Logf("get state after tx [%s]", key)
-	vv, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, driver.UnversionedValue("val1"), vv)
-
-	// Discard an update
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-	err = db.SetState(context.Background(), ns, key, driver.UnversionedValue("val0"))
-	require.NoError(t, err)
-	err = db.Discard()
-	require.NoError(t, err)
-
-	// Expect state to be same as before the rollback
 	vv, err = db.GetState(context.Background(), ns, key)
 	require.NoError(t, err)
 	require.Equal(t, driver.UnversionedValue("val1"), vv)
@@ -212,9 +188,7 @@ func TTestSimpleReadWrite(t *testing.T, db driver.KeyValueStore) {
 
 func populateDB(t *testing.T, db driver.KeyValueStore, ns string, entries map[string]driver.UnversionedValue) {
 	t.Helper()
-	require.NoError(t, db.BeginUpdate())
 	require.Empty(t, db.SetStates(t.Context(), ns, entries))
-	require.NoError(t, db.Commit())
 
 	// let's check that we only have
 	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, "", "")
@@ -233,7 +207,6 @@ func populateDB(t *testing.T, db driver.KeyValueStore, ns string, entries map[st
 
 func cleanupDB(t *testing.T, db driver.KeyValueStore, ns string) {
 	t.Helper()
-	require.NoError(t, db.BeginUpdate())
 	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, "", "")
 	require.NoError(t, err)
 
@@ -247,7 +220,6 @@ func cleanupDB(t *testing.T, db driver.KeyValueStore, ns string) {
 
 	errs := db.DeleteStates(t.Context(), ns, keys...)
 	require.Empty(t, errs)
-	require.NoError(t, db.Commit())
 }
 
 func TTestGetNonExistent(t *testing.T, db driver.KeyValueStore) {
@@ -272,16 +244,10 @@ func TTestDB1(t *testing.T, db driver.KeyValueStore) {
 	}
 	populateDB(t, db, ns, entries)
 
-	err := db.BeginUpdate()
-	require.NoError(t, err)
-
-	err = db.DeleteState(context.Background(), ns, keyWithSuffix)
+	err := db.DeleteState(context.Background(), ns, keyWithSuffix)
 	require.NoError(t, err)
 
 	err = db.DeleteState(context.Background(), ns, key)
-	require.NoError(t, err)
-
-	err = db.Commit()
 	require.NoError(t, err)
 }
 
@@ -297,16 +263,10 @@ func TTestDB2(t *testing.T, db driver.KeyValueStore) {
 	}
 	populateDB(t, db, ns, entries)
 
-	err := db.BeginUpdate()
-	require.NoError(t, err)
-
-	err = db.DeleteState(context.Background(), ns, key)
+	err := db.DeleteState(context.Background(), ns, key)
 	require.NoError(t, err)
 
 	err = db.DeleteState(context.Background(), ns, keyWithSuffix)
-	require.NoError(t, err)
-
-	err = db.Commit()
 	require.NoError(t, err)
 }
 
@@ -459,8 +419,7 @@ func TTestCompositeKeys(t *testing.T, db driver.KeyValueStore) {
 		return res
 	}
 
-	err := db.BeginUpdate()
-	require.NoError(t, err)
+	var err error
 
 	for _, comps := range [][]string{
 		{"a", "b", "1"},
@@ -473,9 +432,6 @@ func TTestCompositeKeys(t *testing.T, db driver.KeyValueStore) {
 		err = db.SetState(context.Background(), ns, k, driver.UnversionedValue(k))
 		require.NoError(t, err)
 	}
-
-	err = db.Commit()
-	require.NoError(t, err)
 
 	require.Equal(t, []driver.UnversionedRead{
 		read("a", "b"),
@@ -520,23 +476,16 @@ func TTestNonUTF8keys(t *testing.T, db driver.KeyValueStore) {
 		"Random bytes":                                {173, 88, 122, 110, 168, 232, 249, 57, 168, 242, 109, 36, 128, 116, 103, 188, 2, 145, 130, 160, 4, 171, 227, 82, 239, 58, 82, 94, 124, 4, 199, 143, 106, 27, 105, 144, 83, 7, 75, 50, 203, 167, 125, 40, 74, 4, 104, 4, 119, 192, 124, 36, 38, 152, 27, 68, 38, 59, 7, 70, 87, 157, 142, 207, 251, 4, 205, 184, 230, 66, 206, 56, 221, 223, 16, 141, 81, 222, 231, 47, 43, 135, 200, 74, 7, 220, 63, 128, 84, 60, 178, 67, 66, 82, 118, 141, 59, 38, 73, 220, 56, 178, 9, 249, 244, 6, 234, 162, 96, 66, 96, 95, 219, 179, 112, 172, 99, 4, 79, 226, 112, 203, 69, 149, 45, 214, 139, 147, 27, 209, 177, 118, 45, 226, 224, 161, 45, 228, 53, 114, 121, 127, 165, 115, 204, 60, 93, 41, 216, 115, 42, 230, 94, 15, 25, 51, 239, 245, 132, 56, 21, 214, 1, 7, 221, 56, 246, 134, 254, 178, 238, 162, 69, 103, 244, 241, 172, 32, 53, 250, 92, 20, 182, 235, 226, 16, 247, 96, 101, 165, 238, 115, 219, 168, 41, 143, 241, 126, 27, 186, 191, 114, 13, 99, 34, 12, 194, 107, 50, 128, 226, 5, 38, 228, 143, 250, 100, 26, 17, 215, 144, 79, 158, 78, 125, 228, 150, 226, 231, 84, 220, 237, 1, 239, 139, 86, 103, 150, 119, 219, 147, 56, 90, 149, 28, 100, 254, 129, 200, 58, 163, 227, 175, 48, 80, 218, 92, 180, 89, 102, 121, 242, 134, 68, 14, 171, 158, 66, 88, 124, 212, 179, 176, 2, 91, 56, 204, 80, 127, 192, 92, 129, 118, 176, 60, 102, 71, 250, 231, 10, 176, 39, 3, 10, 255, 169, 139, 89, 38, 137, 78, 219, 167, 118, 99, 151, 112, 168, 157, 138, 158, 155, 215, 15, 49, 3, 169, 51, 70, 81, 51, 9, 230, 180, 104, 159, 239, 72, 138, 183, 32, 189, 201, 111, 234, 41, 140, 29, 195, 98, 162, 105, 196, 171, 141, 62, 67, 119, 199, 100, 44, 243, 193, 136, 216, 213, 220, 181, 40, 222, 62, 44, 81, 45, 49, 35, 239, 96, 9, 255, 143, 3, 155, 179, 39, 38, 139, 82, 129, 235, 106, 109, 58, 188, 37, 114, 206, 202, 19, 239, 189, 249, 131, 255, 124, 246, 89, 176, 181, 43, 247, 173, 137, 7, 141, 252, 87, 233, 107, 123, 215, 158, 206, 81, 197, 63, 110, 10, 157, 113, 157, 152, 131, 148, 164, 115, 146, 112, 120, 69, 173, 103, 210, 173, 137, 61, 198, 242, 174, 150, 152, 83, 232, 215, 109, 110, 254, 227, 162, 183, 218, 211, 118, 103, 80, 44, 203, 187, 111, 23, 72, 31, 14, 152, 168, 199, 136, 230, 20, 66, 32, 11, 16, 63, 51, 0, 82, 109, 129, 70, 121, 142, 191, 252, 209, 109, 96, 234, 114, 156, 54, 145, 153, 202, 239, 120, 126, 150, 30, 159, 145, 233, 53, 137, 56, 108, 161, 71, 153, 6, 138, 167, 47, 37, 78, 125, 148, 18, 155, 58, 9, 217, 95, 142, 158, 211, 89, 245, 42, 129, 223, 64, 214, 170, 30, 143, 252, 138, 50, 34, 120, 71, 126, 42, 202, 3, 143, 72, 68, 217, 230, 41, 8, 3, 13, 97, 29, 111, 49, 31, 4, 148, 169, 240, 177, 19, 3, 93, 10, 145, 111, 65, 17, 80, 232, 191, 178, 250, 50, 241, 30, 41, 115, 170, 103, 79, 78, 196, 71, 113, 139, 228, 3, 211, 61, 141, 9, 224, 130, 244, 187, 9, 210, 129, 216, 218, 72, 77, 104, 153, 241, 38, 96, 85, 90, 190, 107, 186, 157, 53, 237, 102, 128, 146, 254, 31, 155, 119, 157, 96, 180, 91, 218, 255, 224, 159, 70, 166, 221, 60, 169, 245, 117, 36, 97, 33, 52, 94, 218, 201, 171, 209, 122, 8, 34, 205, 27, 239, 200, 124, 133, 112, 176, 187, 163, 30, 16, 137, 211, 49, 40, 153, 140, 119, 195, 64, 50, 236, 187, 238, 53, 108, 158, 141, 1, 76, 126, 109, 32, 119, 62, 73, 183, 94, 191, 125, 193, 79, 102, 20, 162, 199, 5, 153, 112, 4, 249, 5, 132, 36, 201, 219, 59, 17, 155, 234, 179, 90, 13, 16, 116, 243, 92, 63, 223, 122, 21, 209, 167, 240, 38, 112, 252, 220, 153, 148, 136, 96, 60, 39, 126, 126, 68, 234, 179, 104, 100, 55, 144, 192, 99, 52, 58, 80, 8, 176, 167, 187, 83, 135, 129, 188, 169, 34, 141, 203, 122, 176, 89, 63, 177, 186, 103, 128, 76, 236, 16, 62, 132, 203, 109, 120, 38, 106, 78, 117, 72, 203, 145, 178, 156, 115, 5, 53, 209, 210, 214, 119, 97, 251, 240, 83, 52, 239, 79, 57, 10, 145, 88, 215, 184, 202, 169, 188, 114, 182, 21, 176, 70, 221, 83, 4, 57, 245, 29, 141, 187, 96, 22, 45, 101, 65, 138, 117, 197, 48, 29, 212, 212, 134, 75, 91, 196, 31, 206, 79, 54, 48, 200, 103, 93, 66, 253, 28, 176, 0, 121, 161, 3, 34, 178, 0, 4, 196, 133, 50, 83, 129, 207, 181, 198, 135, 29, 72, 40, 211, 102, 81, 224, 52, 207, 68, 31, 133, 107, 204, 55, 136, 200, 93, 124, 156, 202, 92, 25, 114, 186, 251, 28, 60, 166, 201, 26, 152, 15, 230, 94, 117, 255, 75, 13, 137, 191, 250, 9, 78, 247, 155, 68, 149, 34, 144, 77, 100, 213, 55, 161, 186, 1, 118, 79, 252, 8, 64, 198, 149, 92, 15, 46, 144, 246, 116, 189, 128, 227, 83, 10, 103, 44, 41, 108, 165, 201, 166, 25, 153, 5, 247, 160, 3, 78, 55, 143, 247, 40, 131, 224, 246, 255, 103, 188, 229, 103, 72, 50, 236, 65, 196, 232, 8, 116, 203, 39, 57, 95, 10, 18, 33, 60, 192, 253, 15, 239, 26, 218, 166, 191, 233, 113, 228, 4, 77, 214, 136, 221, 154, 235, 75, 182, 10, 206, 19, 18, 79, 144, 146, 110, 218, 224, 68, 217, 47, 144, 128, 87, 32, 107, 133, 43, 53, 199, 158, 21, 46, 225, 167, 146, 36, 151, 36, 133, 50, 197, 233, 31, 53, 199, 205},
 	}
 
-	err := db.BeginUpdate()
-	require.NoError(t, err)
+	var err error
 	for name, key := range utf8 {
 		err = db.SetState(context.Background(), ns, string(key), key)
 		require.NoError(t, err, "%s should be stored (%v)", name, key)
 	}
-	err = db.Commit()
-	require.NoError(t, err)
 
-	err = db.BeginUpdate()
-	require.NoError(t, err)
 	for name, key := range utf8 {
 		err = db.SetState(context.Background(), ns, string(key), key)
 		require.NoError(t, err, "%s should be updated (%v)", name, key)
 	}
-	err = db.Commit()
-	require.NoError(t, err)
 
 	for name, key := range utf8 {
 		v, err := db.GetState(context.Background(), ns, string(key))
@@ -556,9 +505,6 @@ func TTestUnversionedRange(t *testing.T, db driver.KeyValueStore) {
 	ns := "namespace"
 	defer cleanupDB(t, db, ns)
 
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-
 	err = db.SetState(context.Background(), ns, "k2", []byte("k2_value"))
 	require.NoError(t, err)
 	err = db.SetState(context.Background(), ns, "k3", []byte("k3_value"))
@@ -566,9 +512,6 @@ func TTestUnversionedRange(t *testing.T, db driver.KeyValueStore) {
 	err = db.SetState(context.Background(), ns, "k1", []byte("k1_value"))
 	require.NoError(t, err)
 	err = db.SetState(context.Background(), ns, "k111", []byte("k111_value"))
-	require.NoError(t, err)
-
-	err = db.Commit()
 	require.NoError(t, err)
 
 	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
@@ -622,52 +565,21 @@ func TTestUnversionedSimple(t *testing.T, db driver.KeyValueStore) {
 	require.NoError(t, err)
 	require.Equal(t, []byte(nil), v)
 
-	err = db.BeginUpdate()
-	require.NoError(t, err)
 	err = db.SetState(context.Background(), ns, key, []byte("val"))
-	require.NoError(t, err)
-	err = db.Commit()
 	require.NoError(t, err)
 
 	v, err = db.GetState(context.Background(), ns, key)
 	require.NoError(t, err)
 	require.Equal(t, []byte("val"), v)
-
-	err = db.BeginUpdate()
-	require.NoError(t, err)
 
 	err = db.SetState(context.Background(), ns, key, []byte("val1"))
 	require.NoError(t, err)
 
 	v, err = db.GetState(context.Background(), ns, key)
 	require.NoError(t, err)
-	require.Equal(t, []byte("val"), v)
-
-	err = db.Commit()
-	require.NoError(t, err)
-
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
 	require.Equal(t, []byte("val1"), v)
 
-	// Discard an update
-	err = db.BeginUpdate()
-	require.NoError(t, err)
-	err = db.SetState(context.Background(), ns, key, []byte("val0"))
-	require.NoError(t, err)
-	err = db.Discard()
-	require.NoError(t, err)
-
-	// Expect state to be same as before the rollback
-	v, err = db.GetState(context.Background(), ns, key)
-	require.NoError(t, err)
-	require.Equal(t, []byte("val1"), v)
-
-	err = db.BeginUpdate()
-	require.NoError(t, err)
 	err = db.DeleteState(context.Background(), ns, key)
-	require.NoError(t, err)
-	err = db.Commit()
 	require.NoError(t, err)
 
 	v, err = db.GetState(context.Background(), ns, key)

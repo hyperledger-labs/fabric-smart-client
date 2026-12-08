@@ -23,12 +23,10 @@ func newBindingStoreForTests(tb testing.TB) *BindingStore {
 	o := Opts{
 		DataSource: fmt.Sprintf("file:%s.sqlite?_pragma=busy_timeout(1000)", path.Join(tempDir, "benchmark")),
 	}
-	dbs, err := open(o)
+	dbs, err := open(tb.Context(), o)
 	require.NoError(tb, err)
-	tables, err := common.GetTableNames(o.TablePrefix, o.TableNameParams...)
-	require.NoError(tb, err)
-	db := buildBindingStore(dbs.ReadDB, dbs.WriteDB, tables.Binding, 0)
-	require.NoError(tb, db.CreateSchema())
+	db := buildBindingStore(dbs.ReadDB, dbs.WriteDB, "fsc_bind", 0)
+	require.NoError(tb, db.CreateSchema(tb.Context()))
 	return db
 }
 

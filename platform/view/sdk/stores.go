@@ -11,6 +11,7 @@ import (
 
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -88,4 +89,17 @@ func newViewStoreOpener(c *dig.Container) StoreOpenerEntry {
 			return nil
 		}))
 	})}
+}
+
+// The store providers have no context: the SDK builds its stores in Install, which takes none.
+func newBindingStore(cp driver.Config, d multiplexed.Driver) (driver.BindingStore, error) {
+	return storage.NewBindingStore(context.Background(), cp, d)
+}
+
+func newSignerInfoStore(cp driver.Config, d multiplexed.Driver) (driver.SignerInfoStore, error) {
+	return storage.NewSignerInfoStore(context.Background(), cp, d)
+}
+
+func newAuditInfoStore(cp driver.Config, d multiplexed.Driver) (driver.AuditInfoStore, error) {
+	return storage.NewAuditInfoStore(context.Background(), cp, d)
 }

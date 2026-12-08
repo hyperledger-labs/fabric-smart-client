@@ -324,7 +324,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	aliceCfg, aliceCert := newTestNode(t, "alice")
 	bobCfg, bobCert := newTestNode(t, "bob")
 
-	bindings, err := mem.NewDriver().NewBinding("")
+	bindings, err := mem.NewDriver().NewBinding(t.Context(), "")
 	require.NoError(t, err)
 	es, err := endpoint.NewService(bindings)
 	require.NoError(t, err)

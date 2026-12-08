@@ -19,8 +19,12 @@ type MetadataStore struct {
 	*common.MetadataStore
 }
 
-func NewMetadataStore(dbs *drivercommon.RWDB, tables common.TableNames) (*MetadataStore, error) {
-	return buildMetadataStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), tables.Metadata, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewMetadataStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*MetadataStore, error) {
+	name, err := table("meta")
+	if err != nil {
+		return nil, err
+	}
+	return buildMetadataStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildMetadataStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *MetadataStore {

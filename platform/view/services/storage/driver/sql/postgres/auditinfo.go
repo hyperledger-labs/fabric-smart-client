@@ -17,8 +17,12 @@ type AuditInfoStore struct {
 	*sqlcommon.AuditInfoStore
 }
 
-func NewAuditInfoStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*AuditInfoStore, error) {
-	return buildAuditInfoStore(dbs.ReadDB, dbs.WriteDB, tables.AuditInfo, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewAuditInfoStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*AuditInfoStore, error) {
+	name, err := table("aud")
+	if err != nil {
+		return nil, err
+	}
+	return buildAuditInfoStore(dbs.ReadDB, dbs.WriteDB, name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildAuditInfoStore(readDB, writeDB *sql.DB, table string, timeout sqlcommon.QueryTimeout) *AuditInfoStore {

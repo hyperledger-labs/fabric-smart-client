@@ -102,7 +102,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		}
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "postgres", Driver: mockDriver})
-		kvs, err := d.NewKVS("test-persistence")
+		kvs, err := d.NewKVS(t.Context(), "test-persistence")
 
 		require.NoError(t, err)
 		require.NotNil(t, kvs)
@@ -124,7 +124,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		}
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "postgres", Driver: mockDriver})
-		kvs, err := d.NewKVS("test-persistence", "param1", "param2")
+		kvs, err := d.NewKVS(t.Context(), "test-persistence", "param1", "param2")
 
 		require.NoError(t, err)
 		require.NotNil(t, kvs)
@@ -141,7 +141,7 @@ func TestDriver_NewKVS(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: mem.Persistence, Driver: mockDriver})
 		require.False(t, d.FellBackToMemory())
-		kvs, err := d.NewKVS("")
+		kvs, err := d.NewKVS(t.Context(), "")
 
 		require.NoError(t, err)
 		require.NotNil(t, kvs)
@@ -156,7 +156,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		config.UnmarshalKeyReturns(errors.New("config error"))
 
 		d := NewDriver(config)
-		kvs, err := d.NewKVS("test-persistence")
+		kvs, err := d.NewKVS(t.Context(), "test-persistence")
 
 		require.Error(t, err)
 		require.Nil(t, kvs)
@@ -177,7 +177,7 @@ func TestDriver_NewKVS(t *testing.T) {
 
 		// Intentionally not providing any drivers
 		d := NewDriver(config)
-		kvs, err := d.NewKVS("test-persistence")
+		kvs, err := d.NewKVS(t.Context(), "test-persistence")
 
 		require.Error(t, err)
 		require.Nil(t, kvs)
@@ -200,7 +200,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		}
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "postgres", Driver: mockDriver})
-		kvs, err := d.NewKVS("test-persistence")
+		kvs, err := d.NewKVS(t.Context(), "test-persistence")
 
 		require.Error(t, err)
 		require.Nil(t, kvs)
@@ -231,7 +231,7 @@ func TestDriver_NewBinding(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "sqlite", Driver: mockDriver})
 
-		bs, err := d.NewBinding("test", "param1")
+		bs, err := d.NewBinding(t.Context(), "test", "param1")
 		require.NoError(t, err)
 		require.NotNil(t, bs)
 	})
@@ -244,7 +244,7 @@ func TestDriver_NewBinding(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "sqlite", Driver: mockDriver})
 
-		bs, err := d.NewBinding("test")
+		bs, err := d.NewBinding(t.Context(), "test")
 		require.Error(t, err)
 		require.Nil(t, bs)
 	})
@@ -270,7 +270,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "postgres", Driver: mockDriver})
 
-		sis, err := d.NewSignerInfo("test", "param1")
+		sis, err := d.NewSignerInfo(t.Context(), "test", "param1")
 		require.NoError(t, err)
 		require.NotNil(t, sis)
 	})
@@ -283,7 +283,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "postgres", Driver: mockDriver})
 
-		sis, err := d.NewSignerInfo("test")
+		sis, err := d.NewSignerInfo(t.Context(), "test")
 		require.Error(t, err)
 		require.Nil(t, sis)
 	})
@@ -309,7 +309,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "memory", Driver: mockDriver})
 
-		ais, err := d.NewAuditInfo("test", "param1", "param2")
+		ais, err := d.NewAuditInfo(t.Context(), "test", "param1", "param2")
 		require.NoError(t, err)
 		require.NotNil(t, ais)
 	})
@@ -322,7 +322,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 
 		d := NewDriver(config, dbdriver.NamedDriver{Name: "memory", Driver: mockDriver})
 
-		ais, err := d.NewAuditInfo("test")
+		ais, err := d.NewAuditInfo(t.Context(), "test")
 		require.Error(t, err)
 		require.Nil(t, ais)
 	})

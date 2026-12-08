@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package multiplexed
 
 import (
+	"context"
 	"sync/atomic"
 
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
@@ -39,36 +40,36 @@ type Driver struct {
 // names no persistence and no default persistence is defined. `node migrate` fails if so.
 func (d Driver) FellBackToMemory() bool { return d.fellBack != nil && d.fellBack.Load() }
 
-func (d Driver) NewEndorseTx(name dbdriver.PersistenceName, params ...string) (fdbdriver.EndorseTxStore, error) {
+func (d Driver) NewEndorseTx(ctx context.Context, name dbdriver.PersistenceName, params ...string) (fdbdriver.EndorseTxStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewEndorseTx(name, params...)
+	return dr.NewEndorseTx(ctx, name, params...)
 }
 
-func (d Driver) NewMetadata(name dbdriver.PersistenceName, params ...string) (fdbdriver.MetadataStore, error) {
+func (d Driver) NewMetadata(ctx context.Context, name dbdriver.PersistenceName, params ...string) (fdbdriver.MetadataStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewMetadata(name, params...)
+	return dr.NewMetadata(ctx, name, params...)
 }
 
-func (d Driver) NewEnvelope(name dbdriver.PersistenceName, params ...string) (fdbdriver.EnvelopeStore, error) {
+func (d Driver) NewEnvelope(ctx context.Context, name dbdriver.PersistenceName, params ...string) (fdbdriver.EnvelopeStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewEnvelope(name, params...)
+	return dr.NewEnvelope(ctx, name, params...)
 }
 
-func (d Driver) NewVault(name dbdriver.PersistenceName, params ...string) (driver.VaultStore, error) {
+func (d Driver) NewVault(ctx context.Context, name dbdriver.PersistenceName, params ...string) (driver.VaultStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewVault(name, params...)
+	return dr.NewVault(ctx, name, params...)
 }
 
 func (d Driver) getDriver(name dbdriver.PersistenceName) (fdbdriver.Driver, error) {

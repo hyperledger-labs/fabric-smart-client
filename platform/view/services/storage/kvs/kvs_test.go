@@ -39,7 +39,7 @@ type stuff struct {
 
 func testRound(t *testing.T, drv dbdriver.Driver) {
 	t.Helper()
-	kvsStore, err := drv.NewKVS("")
+	kvsStore, err := drv.NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvstore, err := kvs.New(kvsStore, "_default", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -121,7 +121,7 @@ func testRound(t *testing.T, drv dbdriver.Driver) {
 
 func testParallelWrites(t *testing.T, drv dbdriver.Driver) {
 	t.Helper()
-	kvsStore, err := drv.NewKVS("")
+	kvsStore, err := drv.NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvstore, err := kvs.New(kvsStore, "_default", kvs.DefaultCacheSize)
 	require.NoError(t, err)

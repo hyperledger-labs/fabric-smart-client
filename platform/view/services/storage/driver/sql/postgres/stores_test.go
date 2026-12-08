@@ -27,7 +27,7 @@ import (
 func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 	t.Parallel()
 
-	tables, err := sqlcommon.GetTableNames("test")
+	table, err := sqlcommon.NewTableName("test")
 	require.NoError(t, err)
 
 	for name, tc := range map[string]struct {
@@ -37,10 +37,10 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 		write    func(*drivercommon.RWDB) error
 	}{
 		"KeyValue": {
-			"SELECT val FROM " + tables.KVS,
-			"INSERT INTO " + tables.KVS,
+			"SELECT val FROM " + "test_kvs",
+			"INSERT INTO " + "test_kvs",
 			func(dbs *drivercommon.RWDB) error {
-				s, err := NewKeyValueStore(dbs, tables)
+				s, err := NewKeyValueStore(dbs, table)
 				if err != nil {
 					return err
 				}
@@ -48,7 +48,7 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 				return err
 			},
 			func(dbs *drivercommon.RWDB) error {
-				s, err := NewKeyValueStore(dbs, tables)
+				s, err := NewKeyValueStore(dbs, table)
 				if err != nil {
 					return err
 				}
@@ -56,10 +56,10 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 			},
 		},
 		"SignerInfo": {
-			"SELECT id FROM " + tables.SignerInfo,
-			"INSERT INTO " + tables.SignerInfo,
+			"SELECT id FROM " + "test_sign",
+			"INSERT INTO " + "test_sign",
 			func(dbs *drivercommon.RWDB) error {
-				s, err := NewSignerInfoStore(dbs, tables)
+				s, err := NewSignerInfoStore(dbs, table)
 				if err != nil {
 					return err
 				}
@@ -67,7 +67,7 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 				return err
 			},
 			func(dbs *drivercommon.RWDB) error {
-				s, err := NewSignerInfoStore(dbs, tables)
+				s, err := NewSignerInfoStore(dbs, table)
 				if err != nil {
 					return err
 				}

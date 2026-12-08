@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 	"net/url"
 	"os"
@@ -20,7 +21,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 )
@@ -49,11 +49,14 @@ const driverName = "sqlite"
 
 var logger = logging.MustGetLogger()
 
+// DbProvider returns the connection pools for a set of Opts. Implementations share
+// the pools among all callers that pass the same DataSource.
 type DbProvider interface {
-	Get(Opts) (*common.RWDB, error)
+	// Get returns the pools of opts.DataSource, opening them under ctx if they are not open yet.
+	Get(ctx context.Context, opts Opts) (*common.RWDB, error)
 }
 
-func NewDbProvider() DbProvider { return lazy.NewProviderWithKeyMapper(key, open) }
+func NewDbProvider() DbProvider { return sqlcommon.NewPools(key, open) }
 
 func key(o Opts) string { return o.DataSource }
 
@@ -68,14 +71,14 @@ type Opts struct {
 	Tracing         *sqlcommon.TracingConfig
 }
 
-func open(opts Opts) (*common.RWDB, error) {
+func open(ctx context.Context, opts Opts) (*common.RWDB, error) {
 	logger.Debugf("Opening read db [%v]", opts.DataSource)
-	readDB, err := openDB(opts.DataSource, opts.MaxOpenConns, opts.MaxIdleConns, opts.MaxIdleTime, opts.SkipPragmas, opts.Tracing)
+	readDB, err := openDB(ctx, opts.DataSource, opts.MaxOpenConns, opts.MaxIdleConns, opts.MaxIdleTime, opts.SkipPragmas, opts.Tracing)
 	if err != nil {
 		return nil, errors.Wrapf(err, "can't open read %s database", driverName)
 	}
 	logger.Debugf("Opening write db [%v]", opts.DataSource)
-	writeDB, err := openDB(opts.DataSource, 1, maxIdleConnsWrite, maxIdleTimeWrite, opts.SkipPragmas, opts.Tracing)
+	writeDB, err := openDB(ctx, opts.DataSource, 1, maxIdleConnsWrite, maxIdleTimeWrite, opts.SkipPragmas, opts.Tracing)
 	if err != nil {
 		_ = readDB.Close()
 		return nil, errors.Wrapf(err, "can't open write %s database", driverName)
@@ -86,7 +89,7 @@ func open(opts Opts) (*common.RWDB, error) {
 	}, nil
 }
 
-func openDB(dataSourceName string, maxOpenConns, maxIdleConns int, maxIdleTime time.Duration, skipPragmas bool, tracing *sqlcommon.TracingConfig) (*sql.DB, error) {
+func openDB(ctx context.Context, dataSourceName string, maxOpenConns, maxIdleConns int, maxIdleTime time.Duration, skipPragmas bool, tracing *sqlcommon.TracingConfig) (*sql.DB, error) {
 	// Create directories if they do not exist, as SQLite cannot create the database file
 	// otherwise (SQLITE_CANTOPEN, see isCantOpen)
 	path := getDir(dataSourceName)
@@ -111,7 +114,7 @@ func openDB(dataSourceName string, maxOpenConns, maxIdleConns int, maxIdleTime t
 	db.SetMaxIdleConns(maxIdleConns)
 	db.SetConnMaxIdleTime(maxIdleTime)
 
-	if err = db.Ping(); err != nil {
+	if err = db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		if isCantOpen(err) {
 			return nil, errors.Wrapf(err, "can't open %s database file, check that its folder exists and is writable", driverName)

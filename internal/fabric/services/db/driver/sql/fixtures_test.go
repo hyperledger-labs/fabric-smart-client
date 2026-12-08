@@ -25,13 +25,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
@@ -183,12 +183,12 @@ func runContract(t *testing.T, db *sql.DB, d migrate.Dialect, stores ...migrate.
 	}
 }
 
-// tableNames returns the table names of the stores opened with params.
-func tableNames(t *testing.T, params ...string) fsqlcommon.TableNames {
+// tableNames returns the TableName of the stores opened with params.
+func tableNames(t *testing.T, params ...string) sqlcommon.TableName {
 	t.Helper()
-	tables, err := fsqlcommon.GetTableNames("", params...)
+	table, err := sqlcommon.NewTableName("", params...)
 	require.NoError(t, err)
-	return tables
+	return table
 }
 
 // requireLatest checks that every store in s is recorded at its latest step.
@@ -223,24 +223,24 @@ func TestFixturesSQLite(t *testing.T) {
 
 			cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: "file:" + path}))
 			dbp := sqlite.NewDbProvider()
-			rw, err := dbp.Get(sqlite.Opts{DataSource: "file:" + path})
+			rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: "file:" + path})
 			require.NoError(t, err)
 			runContract(t, rw.WriteDB, migrate.SQLite,
 				must(fsqlite.NewEndorseTxStore(rw, tableNames(t, "default")))(t),
 				must(fsqlite.NewVaultStore(rw, tableNames(t, "net", "ch")))(t))
 			var s fixtureStores
-			s.kvs = must(sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewKeyValueStore))(t)
-			s.bind = must(sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewBindingStore, "default"))(t)
-			s.sign = must(sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewSignerInfoStore, "default"))(t)
-			s.aud = must(sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewAuditInfoStore, "default"))(t)
-			s.etx = must(fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEndorseTxStore, "default"))(t)
-			s.meta = must(fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewMetadataStore, "default"))(t)
-			s.env = must(fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEnvelopeStore, "default"))(t)
-			s.vault = must(fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewVaultStore, "net", "ch"))(t)
+			s.kvs = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewKeyValueStore))(t)
+			s.bind = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewBindingStore, "default"))(t)
+			s.sign = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewSignerInfoStore, "default"))(t)
+			s.aud = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewAuditInfoStore, "default"))(t)
+			s.etx = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore, "default"))(t)
+			s.meta = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewMetadataStore, "default"))(t)
+			s.env = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEnvelopeStore, "default"))(t)
+			s.vault = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewVaultStore, "net", "ch"))(t)
 			checkRows(t, s)
 
 			for _, table := range []string{"fsc_kvs", "fsc_net__ch_vstate"} {
-				cols, err := sqlite.PrimaryKeyColumns(rw.ReadDB, table)
+				cols, err := sqlite.PrimaryKeyColumns(t.Context(), rw.ReadDB, table)
 				require.NoError(t, err)
 				assert.Equal(t, "ns,pkey", cols, table)
 			}
@@ -358,7 +358,7 @@ func TestPostgresFixtures(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(terminate)
 			dbp := postgres.NewDbProvider()
-			rw, err := dbp.Get(postgres.Opts{DataSource: ds})
+			rw, err := dbp.Get(t.Context(), postgres.Opts{DataSource: ds})
 			require.NoError(t, err)
 			restorePostgres(t, rw.WriteDB, fixture)
 
@@ -367,18 +367,18 @@ func TestPostgresFixtures(t *testing.T) {
 				must(fpostgres.NewEndorseTxStore(rw, tableNames(t, "default")))(t),
 				must(fpostgres.NewVaultStore(rw, tableNames(t, "net", "ch")))(t))
 			var s fixtureStores
-			s.kvs = must(postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewKeyValueStore))(t)
-			s.bind = must(postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewBindingStore, "default"))(t)
-			s.sign = must(postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewSignerInfoStore, "default"))(t)
-			s.aud = must(postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewAuditInfoStore, "default"))(t)
-			s.etx = must(fpostgres.NewPersistenceWithOpts(cp, dbp, "", fpostgres.NewEndorseTxStore, "default"))(t)
-			s.meta = must(fpostgres.NewPersistenceWithOpts(cp, dbp, "", fpostgres.NewMetadataStore, "default"))(t)
-			s.env = must(fpostgres.NewPersistenceWithOpts(cp, dbp, "", fpostgres.NewEnvelopeStore, "default"))(t)
-			s.vault = must(fpostgres.NewPersistenceWithOpts(cp, dbp, "", fpostgres.NewVaultStore, "net", "ch"))(t)
+			s.kvs = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewKeyValueStore))(t)
+			s.bind = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewBindingStore, "default"))(t)
+			s.sign = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewSignerInfoStore, "default"))(t)
+			s.aud = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewAuditInfoStore, "default"))(t)
+			s.etx = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewEndorseTxStore, "default"))(t)
+			s.meta = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewMetadataStore, "default"))(t)
+			s.env = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewEnvelopeStore, "default"))(t)
+			s.vault = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewVaultStore, "net", "ch"))(t)
 			checkRows(t, s)
 
 			for _, table := range []string{"fsc_kvs", "fsc_net__ch_vstate"} {
-				_, cols, err := postgres.PrimaryKey(rw.ReadDB, table)
+				_, cols, err := postgres.PrimaryKey(t.Context(), rw.ReadDB, table)
 				require.NoError(t, err)
 				assert.Equal(t, "ns,pkey", cols, table)
 			}

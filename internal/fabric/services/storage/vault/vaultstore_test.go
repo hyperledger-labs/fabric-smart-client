@@ -183,7 +183,7 @@ func testPagination(t *testing.T, store driver.VaultStore) {
 // opens its tables under a name no other test uses.
 func TestPaginationStoreMem(t *testing.T) {
 	t.Parallel()
-	db, err := vaulttest.OpenMemoryVault("paginationdb")
+	db, err := vaulttest.OpenMemoryVault(t.Context(), "paginationdb")
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -195,7 +195,7 @@ func TestPaginationStoreMem(t *testing.T) {
 
 func TestPaginationStoreSqlite(t *testing.T) {
 	t.Parallel()
-	db, err := vaulttest.OpenSqliteVault("testdb", t.TempDir())
+	db, err := vaulttest.OpenSqliteVault(t.Context(), "testdb", t.TempDir())
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -214,7 +214,7 @@ func TestPaginationStoreSPostgres(t *testing.T) {
 
 func TestVaultStoreMem(t *testing.T) {
 	t.Parallel()
-	db, err := vaulttest.OpenMemoryVault("vaultstoredb")
+	db, err := vaulttest.OpenMemoryVault(t.Context(), "vaultstoredb")
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {
@@ -228,7 +228,7 @@ func TestVaultStoreMem(t *testing.T) {
 
 func TestVaultStoreSqlite(t *testing.T) {
 	t.Parallel()
-	db, err := vaulttest.OpenSqliteVault("testdb", t.TempDir())
+	db, err := vaulttest.OpenSqliteVault(t.Context(), "testdb", t.TempDir())
 	require.NoError(t, err)
 	require.NotNil(t, db)
 	t.Cleanup(func() {

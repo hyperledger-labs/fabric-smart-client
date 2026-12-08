@@ -107,7 +107,7 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	require.NoError(t, err)
 	require.NoError(t, resolvers.LoadResolvers())
 
-	kvsStore, err := mem.NewDriver().NewKVS("")
+	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -221,7 +221,7 @@ func newRotationStore(t *testing.T) driver.BindingStore {
 		}
 		return r
 	}, strings.ReplaceAll(utils.GenerateUUID(), "-", ""))
-	store, err := mem.NewDriver().NewBinding("", "rotation", table)
+	store, err := mem.NewDriver().NewBinding(t.Context(), "", "rotation", table)
 	require.NoError(t, err)
 	return store
 }

@@ -35,7 +35,7 @@ func TestKVSQueryTimeoutIsPerPersistence(t *testing.T) {
 	provider := NewDbProvider()
 	open := func(timeout time.Duration) driver.KeyValueStore {
 		cp := NewConfigProvider(drivertesting.MockConfig(Config{DataSource: ds, QueryTimeout: timeout}))
-		store, err := NewPersistenceWithOpts(cp, provider, "", NewKeyValueStore)
+		store, err := NewPersistenceWithOpts(t.Context(), cp, provider, "", NewKeyValueStore)
 		require.NoError(t, err)
 		return store
 	}

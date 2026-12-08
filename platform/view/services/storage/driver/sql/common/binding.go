@@ -95,8 +95,8 @@ func (db *BindingStore) HaveSameBinding(ctx context.Context, this, that view.Ide
 	return longTermIDs[0].Equal(longTermIDs[1]), nil
 }
 
-func (db *BindingStore) CreateSchema() error {
-	return InitSchema(db.writeDB, db.schema())
+func (db *BindingStore) CreateSchema(ctx context.Context) error {
+	return InitSchema(ctx, db.writeDB, db.schema())
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

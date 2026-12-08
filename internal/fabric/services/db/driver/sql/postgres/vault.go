@@ -30,11 +30,12 @@ type VaultStore struct {
 
 // NewVaultStore creates a postgres-backed VaultStore for the given
 // read/write database and table names.
-func NewVaultStore(dbs *drivercommon.RWDB, tables fsqlcommon.TableNames) (*VaultStore, error) {
-	return buildVaultStore(dbs.ReadDB, dbs.WriteDB, fsqlcommon.VaultTables{
-		StateTable:  tables.State,
-		StatusTable: tables.Status,
-	}, common.QueryTimeout(dbs.QueryTimeout)), nil
+func NewVaultStore(dbs *drivercommon.RWDB, table common.TableName) (*VaultStore, error) {
+	tables, err := fsqlcommon.NewVaultTables(table)
+	if err != nil {
+		return nil, err
+	}
+	return buildVaultStore(dbs.ReadDB, dbs.WriteDB, tables, common.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 // buildVaultStore is the internal constructor.
@@ -126,14 +127,14 @@ func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err e
 // Each change reads the layout once without a lock, so an upgraded table never
 // blocks, and again under ACCESS EXCLUSIVE, so replicas sharing the database
 // perform each change once.
-func (db *VaultStore) CreateSchema() error {
-	if err := common.InitSchema(db.writeDB, db.schema()); err != nil {
+func (db *VaultStore) CreateSchema(ctx context.Context) error {
+	if err := common.InitSchema(ctx, db.writeDB, db.schema()); err != nil {
 		return err
 	}
-	if err := db.inTx(context.Background(), db.convertTextKeysTx); err != nil {
+	if err := db.inTx(ctx, db.convertTextKeysTx); err != nil {
 		return err
 	}
-	return postgres.ReorderPrimaryKey(db.writeDB, db.tables.StateTable)
+	return postgres.ReorderPrimaryKey(ctx, db.writeDB, db.tables.StateTable)
 }
 
 // StoreName returns the state table name; it identifies the vault in the

@@ -80,7 +80,7 @@ func TestEndorseTransactionServiceStoresFabricxTransactions(t *testing.T) {
 	require.NotEqual(t, first, retry, "the two endorsements carry different signatures")
 
 	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
-	store, err := storage.NewEndorseTxStore(cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider())), t.Name())
+	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider())), t.Name())
 	require.NoError(t, err)
 	ets := transaction.NewEndorseTransactionService(store, "network", "channel")
 	ctx := t.Context()

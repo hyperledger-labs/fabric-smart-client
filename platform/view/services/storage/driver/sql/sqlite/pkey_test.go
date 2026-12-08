@@ -51,11 +51,11 @@ func TestReorderPrimaryKey(t *testing.T) {
 	_, err := db.Exec("INSERT INTO t (ns, pkey, val) VALUES ('ns-a', 'k1', 'a1'), ('ns-b', 'k1', 'b1')")
 	require.NoError(t, err)
 
-	require.NoError(t, ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val"))
-	cols, err := PrimaryKeyColumns(db, "t")
+	require.NoError(t, ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val"))
+	cols, err := PrimaryKeyColumns(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
-	require.NoError(t, ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val"))
+	require.NoError(t, ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val"))
 
 	var val string
 	require.NoError(t, db.QueryRow("SELECT val FROM t WHERE ns = 'ns-b' AND pkey = 'k1'").Scan(&val))
@@ -71,9 +71,9 @@ func TestReorderRejectsOtherPrimaryKey(t *testing.T) {
 	_, err := db.Exec("INSERT INTO t (ns, pkey, val) VALUES ('ns', 'k1', 'v')")
 	require.NoError(t, err)
 
-	err = ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val")
+	err = ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val")
 	require.ErrorContains(t, err, "primary key is (pkey), expected (ns, pkey)")
-	cols, err := PrimaryKeyColumns(db, "t")
+	cols, err := PrimaryKeyColumns(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "pkey", cols)
 	var n int
@@ -89,7 +89,7 @@ func TestReorderRejectsMissingPrimaryKey(t *testing.T) {
 	_, err := db.Exec(`CREATE TABLE t (ns TEXT NOT NULL, pkey TEXT NOT NULL, val BYTEA NOT NULL DEFAULT '')`)
 	require.NoError(t, err)
 
-	require.ErrorContains(t, ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val"), "has no primary key")
+	require.ErrorContains(t, ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val"), "has no primary key")
 }
 
 // A rebuild that fails partway rolls back: the staging table is gone, and the
@@ -109,8 +109,8 @@ func TestReorderFailureKeepsTable(t *testing.T) {
 	_, err = db.Exec("INSERT INTO t (ns, pkey, val) VALUES ('ns', 'k1', 'v'), (NULL, 'k2', 'v')")
 	require.NoError(t, err)
 
-	require.ErrorContains(t, ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val"), "failed reordering primary key")
-	cols, err := PrimaryKeyColumns(db, "t")
+	require.ErrorContains(t, ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val"), "failed reordering primary key")
+	cols, err := PrimaryKeyColumns(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "pkey,ns", cols)
 	var n int
@@ -133,13 +133,13 @@ func TestReorderPrimaryKeyConcurrently(t *testing.T) {
 	second := openReorderDB(t, "file:"+path+"?_pragma=busy_timeout(5000)&mode=rw")
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
-	wg.Go(func() { errs[0] = ReorderPrimaryKey(first, first, "t", textColumns, "ns, pkey, val") })
-	wg.Go(func() { errs[1] = ReorderPrimaryKey(second, second, "t", textColumns, "ns, pkey, val") })
+	wg.Go(func() { errs[0] = ReorderPrimaryKey(t.Context(), first, first, "t", textColumns, "ns, pkey, val") })
+	wg.Go(func() { errs[1] = ReorderPrimaryKey(t.Context(), second, second, "t", textColumns, "ns, pkey, val") })
 	wg.Wait()
 	for _, err := range errs {
 		require.NoError(t, err)
 	}
-	cols, err := PrimaryKeyColumns(first, "t")
+	cols, err := PrimaryKeyColumns(t.Context(), first, "t")
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
 	var val string
@@ -163,7 +163,7 @@ func TestReorderFailsWhenBusy(t *testing.T) {
 
 	db := openReorderDB(t, "file:"+path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(50)")
 	done := make(chan error, 1)
-	go func() { done <- ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val") }()
+	go func() { done <- ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val") }()
 	select {
 	case err := <-done:
 		require.ErrorContains(t, err, "SQLITE_BUSY")
@@ -171,11 +171,11 @@ func TestReorderFailsWhenBusy(t *testing.T) {
 		t.Fatal("ReorderPrimaryKey did not return while the write lock was held")
 	}
 	require.NoError(t, tx.Rollback())
-	cols, err := PrimaryKeyColumns(db, "t")
+	cols, err := PrimaryKeyColumns(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "pkey,ns", cols)
-	require.NoError(t, ReorderPrimaryKey(db, db, "t", textColumns, "ns, pkey, val"))
-	cols, err = PrimaryKeyColumns(db, "t")
+	require.NoError(t, ReorderPrimaryKey(t.Context(), db, db, "t", textColumns, "ns, pkey, val"))
+	cols, err = PrimaryKeyColumns(t.Context(), db, "t")
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
 }

@@ -58,7 +58,7 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 		t.Run(tc.opens+"/"+tc.code.String(), func(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
-			store, err := vaulttest.OpenSqliteVault("node", t.TempDir())
+			store, err := vaulttest.OpenSqliteVault(t.Context(), "node", t.TempDir())
 			require.NoError(t, err)
 			defer func() { _ = store.Close() }()
 			v := vault.NewVault(fvault.NewCachedVault(store, 0), &disabled.Provider{}, noop.NewTracerProvider())

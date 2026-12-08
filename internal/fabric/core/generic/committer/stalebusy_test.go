@@ -33,7 +33,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 
-	store, err := vaulttest.OpenSqliteVault("node", dir)
+	store, err := vaulttest.OpenSqliteVault(t.Context(), "node", dir)
 	require.NoError(t, err)
 	v := vault.NewVault(fvault.NewCachedVault(store, 0), &disabled.Provider{}, noop.NewTracerProvider())
 	rws, err := v.NewRWSet(ctx, "tx1")
@@ -42,7 +42,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 	require.NoError(t, store.Close())
 
 	// Restart: the read-write set held in memory is gone, the Busy status is not.
-	store, err = vaulttest.OpenSqliteVault("node", dir)
+	store, err = vaulttest.OpenSqliteVault(t.Context(), "node", dir)
 	require.NoError(t, err)
 	defer func() { _ = store.Close() }()
 	c := &Committer{

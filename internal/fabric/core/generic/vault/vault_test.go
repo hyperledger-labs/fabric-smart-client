@@ -170,7 +170,7 @@ func TestMemory(t *testing.T) { //nolint:tparallel
 	}
 	for _, c := range SingleDBCases { //nolint:paralleltest
 		t.Run(c.Name, func(xt *testing.T) {
-			ddb, err := vaulttest.OpenMemoryVault(c.Name)
+			ddb, err := vaulttest.OpenMemoryVault(t.Context(), c.Name)
 			require.NoError(t, err)
 			require.NotNil(t, ddb)
 			defer func() { _ = ddb.Close() }()
@@ -180,9 +180,9 @@ func TestMemory(t *testing.T) { //nolint:tparallel
 
 	for _, c := range DoubleDBCases { //nolint:paralleltest
 		t.Run(c.Name, func(xt *testing.T) {
-			db1, err := vaulttest.OpenMemoryVault(c.Name)
+			db1, err := vaulttest.OpenMemoryVault(t.Context(), c.Name)
 			require.NoError(t, err)
-			db2, err := vaulttest.OpenMemoryVault(c.Name)
+			db2, err := vaulttest.OpenMemoryVault(t.Context(), c.Name)
 			require.NoError(t, err)
 			defer func() { _ = db1.Close() }()
 			defer func() { _ = db2.Close() }()
@@ -201,7 +201,7 @@ func TestSqlite(t *testing.T) { //nolint:tparallel
 
 	for _, c := range SingleDBCases { //nolint:paralleltest
 		t.Run(c.Name, func(xt *testing.T) {
-			ddb, err := vaulttest.OpenSqliteVault("node1", t.TempDir())
+			ddb, err := vaulttest.OpenSqliteVault(t.Context(), "node1", t.TempDir())
 			require.NoError(t, err)
 			defer func() { _ = ddb.Close() }()
 			c.Fn(xt, ddb, artifactProvider)
@@ -210,9 +210,9 @@ func TestSqlite(t *testing.T) { //nolint:tparallel
 
 	for _, c := range DoubleDBCases { //nolint:paralleltest
 		t.Run(c.Name, func(xt *testing.T) {
-			db1, err := vaulttest.OpenSqliteVault("node1", t.TempDir())
+			db1, err := vaulttest.OpenSqliteVault(t.Context(), "node1", t.TempDir())
 			require.NoError(t, err)
-			db2, err := vaulttest.OpenSqliteVault("node2", t.TempDir())
+			db2, err := vaulttest.OpenSqliteVault(t.Context(), "node2", t.TempDir())
 			require.NoError(t, err)
 			defer func() { _ = db1.Close() }()
 			defer func() { _ = db2.Close() }()
@@ -247,7 +247,7 @@ func TestPostgres(t *testing.T) { //nolint:tparallel
 func newMemoryVault(t *testing.T) (*Vault, fdriver.VaultStore) {
 	t.Helper()
 
-	ddb, err := vaulttest.OpenMemoryVault(t.Name())
+	ddb, err := vaulttest.OpenMemoryVault(t.Context(), t.Name())
 	require.NoError(t, err)
 	require.NotNil(t, ddb)
 	t.Cleanup(func() { _ = ddb.Close() })
@@ -387,7 +387,7 @@ func TestVaultSetDiscarded(t *testing.T) {
 func TestVaultClose(t *testing.T) {
 	t.Parallel()
 
-	ddb, err := vaulttest.OpenMemoryVault(t.Name())
+	ddb, err := vaulttest.OpenMemoryVault(t.Context(), t.Name())
 	require.NoError(t, err)
 
 	provider := &testArtifactProvider{
@@ -419,7 +419,7 @@ func TestCommitTX_StoreFailureLeavesNoWrites(t *testing.T) {
 
 	// in-memory stores share one SQLite database and are kept apart by name;
 	// the suffix keeps this store's tables apart from the clean vault below
-	ddb, err := vaulttest.OpenMemoryVault(t.Name() + "-failing")
+	ddb, err := vaulttest.OpenMemoryVault(t.Context(), t.Name()+"-failing")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ddb.Close() })
 	provider := &testArtifactProvider{

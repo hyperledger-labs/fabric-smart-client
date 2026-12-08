@@ -92,7 +92,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 	newStore := func(t *testing.T, name string) fdriver.VaultStore {
 		t.Helper()
-		store, err := vaulttest.OpenMemoryVault(name)
+		store, err := vaulttest.OpenMemoryVault(t.Context(), name)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = store.Close() })
 		return store

@@ -30,7 +30,7 @@ func TestIsFinalSeesCommitByAnotherReplica(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
-	store, err := vaulttest.OpenSqliteVault("node", t.TempDir())
+	store, err := vaulttest.OpenSqliteVault(t.Context(), "node", t.TempDir())
 	require.NoError(t, err)
 	defer func() { _ = store.Close() }()
 	newReplicaVault := func() *vault.Vault {
@@ -80,7 +80,7 @@ func TestLateReplicaCommitKeepsLatestKey(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
-	store, err := vaulttest.OpenSqliteVault("node", t.TempDir())
+	store, err := vaulttest.OpenSqliteVault(t.Context(), "node", t.TempDir())
 	require.NoError(t, err)
 	defer func() { _ = store.Close() }()
 	newReplica := func() (*vault.Vault, *Committer) {
@@ -141,7 +141,7 @@ func TestStatusSeesCommitOfTxAnotherReplicaDiscarded(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
-	store, err := vaulttest.OpenSqliteVault("node", t.TempDir())
+	store, err := vaulttest.OpenSqliteVault(t.Context(), "node", t.TempDir())
 	require.NoError(t, err)
 	defer func() { _ = store.Close() }()
 	newReplicaVault := func() *vault.Vault {

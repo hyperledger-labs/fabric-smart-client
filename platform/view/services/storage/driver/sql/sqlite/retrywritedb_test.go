@@ -18,17 +18,17 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// TestRetryWriteDBExec checks Exec runs a statement, and an error that is not SQLITE_BUSY
+// TestRetryWriteDBExec checks ExecContext runs a statement, and an error that is not SQLITE_BUSY
 // is returned without a retry.
 func TestRetryWriteDBExec(t *testing.T) {
 	t.Parallel()
 
 	db := NewRetryWriteDB(openTestDB(t))
 
-	_, err := db.Exec("CREATE TABLE t (id INTEGER PRIMARY KEY)")
+	_, err := db.ExecContext(t.Context(), "CREATE TABLE t (id INTEGER PRIMARY KEY)")
 	require.NoError(t, err)
 
-	_, err = db.Exec("NOT VALID SQL")
+	_, err = db.ExecContext(t.Context(), "NOT VALID SQL")
 	require.Error(t, err)
 }
 
@@ -56,7 +56,7 @@ func (h *busyHook) WrapError(err error) error {
 func lockedDB(t *testing.T) (*sql.DB, *sql.Conn) {
 	t.Helper()
 
-	dbs, err := open(Opts{DataSource: "file:" + filepath.Join(t.TempDir(), "busy.sqlite") + "?_pragma=busy_timeout(0)"})
+	dbs, err := open(t.Context(), Opts{DataSource: "file:" + filepath.Join(t.TempDir(), "busy.sqlite") + "?_pragma=busy_timeout(0)"})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = dbs.ReadDB.Close(); _ = dbs.WriteDB.Close() })
 	_, err = dbs.WriteDB.Exec("CREATE TABLE t (id INTEGER)")
@@ -87,7 +87,7 @@ func TestRetryWriteDBBusy(t *testing.T) {
 		}}
 		db := &retryWriteDB{DB: writeDB, errorWrapper: hook}
 
-		_, err := db.Exec("INSERT INTO t VALUES (1)")
+		_, err := db.ExecContext(t.Context(), "INSERT INTO t VALUES (1)")
 		require.NoError(t, err)
 		assert.Equal(t, 1, hook.busy)
 	})
@@ -99,7 +99,7 @@ func TestRetryWriteDBBusy(t *testing.T) {
 		hook := &busyHook{}
 		db := &retryWriteDB{DB: writeDB, errorWrapper: hook}
 
-		_, err := db.Exec("INSERT INTO t VALUES (1)")
+		_, err := db.ExecContext(t.Context(), "INSERT INTO t VALUES (1)")
 		require.ErrorIs(t, (&ErrorMapper{}).WrapError(err), driver.SqlBusy)
 		assert.Equal(t, maxBusyRetries, hook.busy)
 	})

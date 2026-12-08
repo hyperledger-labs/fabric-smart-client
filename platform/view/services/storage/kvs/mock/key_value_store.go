@@ -14,15 +14,6 @@ import (
 )
 
 type KeyValueStore struct {
-	BeginUpdateStub        func() error
-	beginUpdateMutex       sync.RWMutex
-	beginUpdateArgsForCall []struct{}
-	beginUpdateReturns     struct {
-		result1 error
-	}
-	beginUpdateReturnsOnCall map[int]struct {
-		result1 error
-	}
 	CloseStub        func() error
 	closeMutex       sync.RWMutex
 	closeArgsForCall []struct{}
@@ -30,15 +21,6 @@ type KeyValueStore struct {
 		result1 error
 	}
 	closeReturnsOnCall map[int]struct {
-		result1 error
-	}
-	CommitStub        func() error
-	commitMutex       sync.RWMutex
-	commitArgsForCall []struct{}
-	commitReturns     struct {
-		result1 error
-	}
-	commitReturnsOnCall map[int]struct {
 		result1 error
 	}
 	DeleteStateStub        func(context.Context, driver.Namespace, driver.PKey) error
@@ -58,15 +40,6 @@ type KeyValueStore struct {
 	}
 	deleteStatesReturnsOnCall map[int]struct {
 		result1 map[driver.PKey]error
-	}
-	DiscardStub        func() error
-	discardMutex       sync.RWMutex
-	discardArgsForCall []struct{}
-	discardReturns     struct {
-		result1 error
-	}
-	discardReturnsOnCall map[int]struct {
-		result1 error
 	}
 	GetStateStub        func(context.Context, driver.Namespace, driver.PKey) (driver.UnversionedValue, error)
 	getStateMutex       sync.RWMutex
@@ -184,58 +157,6 @@ type KeyValueStoreSetStatesArgs struct {
 	Arg3 map[driver.PKey]driver.UnversionedValue
 }
 
-func (fake *KeyValueStore) BeginUpdate() error {
-	fake.beginUpdateMutex.Lock()
-	ret, specificReturn := fake.beginUpdateReturnsOnCall[len(fake.beginUpdateArgsForCall)]
-	fake.beginUpdateArgsForCall = append(fake.beginUpdateArgsForCall, struct{}{})
-	stub := fake.BeginUpdateStub
-	fakeReturns := fake.beginUpdateReturns
-	fake.recordInvocation("BeginUpdate", []interface{}{})
-	fake.beginUpdateMutex.Unlock()
-	if stub != nil {
-		return stub()
-	}
-	if specificReturn {
-		return ret.result1
-	}
-	return fakeReturns.result1
-}
-
-func (fake *KeyValueStore) BeginUpdateCallCount() int {
-	fake.beginUpdateMutex.RLock()
-	defer fake.beginUpdateMutex.RUnlock()
-	return len(fake.beginUpdateArgsForCall)
-}
-
-func (fake *KeyValueStore) BeginUpdateCalls(stub func() error) {
-	fake.beginUpdateMutex.Lock()
-	defer fake.beginUpdateMutex.Unlock()
-	fake.BeginUpdateStub = stub
-}
-
-func (fake *KeyValueStore) BeginUpdateReturns(result1 error) {
-	fake.beginUpdateMutex.Lock()
-	defer fake.beginUpdateMutex.Unlock()
-	fake.BeginUpdateStub = nil
-	fake.beginUpdateReturns = struct {
-		result1 error
-	}{result1}
-}
-
-func (fake *KeyValueStore) BeginUpdateReturnsOnCall(i int, result1 error) {
-	fake.beginUpdateMutex.Lock()
-	defer fake.beginUpdateMutex.Unlock()
-	fake.BeginUpdateStub = nil
-	if fake.beginUpdateReturnsOnCall == nil {
-		fake.beginUpdateReturnsOnCall = make(map[int]struct {
-			result1 error
-		})
-	}
-	fake.beginUpdateReturnsOnCall[i] = struct {
-		result1 error
-	}{result1}
-}
-
 func (fake *KeyValueStore) Close() error {
 	fake.closeMutex.Lock()
 	ret, specificReturn := fake.closeReturnsOnCall[len(fake.closeArgsForCall)]
@@ -284,58 +205,6 @@ func (fake *KeyValueStore) CloseReturnsOnCall(i int, result1 error) {
 		})
 	}
 	fake.closeReturnsOnCall[i] = struct {
-		result1 error
-	}{result1}
-}
-
-func (fake *KeyValueStore) Commit() error {
-	fake.commitMutex.Lock()
-	ret, specificReturn := fake.commitReturnsOnCall[len(fake.commitArgsForCall)]
-	fake.commitArgsForCall = append(fake.commitArgsForCall, struct{}{})
-	stub := fake.CommitStub
-	fakeReturns := fake.commitReturns
-	fake.recordInvocation("Commit", []interface{}{})
-	fake.commitMutex.Unlock()
-	if stub != nil {
-		return stub()
-	}
-	if specificReturn {
-		return ret.result1
-	}
-	return fakeReturns.result1
-}
-
-func (fake *KeyValueStore) CommitCallCount() int {
-	fake.commitMutex.RLock()
-	defer fake.commitMutex.RUnlock()
-	return len(fake.commitArgsForCall)
-}
-
-func (fake *KeyValueStore) CommitCalls(stub func() error) {
-	fake.commitMutex.Lock()
-	defer fake.commitMutex.Unlock()
-	fake.CommitStub = stub
-}
-
-func (fake *KeyValueStore) CommitReturns(result1 error) {
-	fake.commitMutex.Lock()
-	defer fake.commitMutex.Unlock()
-	fake.CommitStub = nil
-	fake.commitReturns = struct {
-		result1 error
-	}{result1}
-}
-
-func (fake *KeyValueStore) CommitReturnsOnCall(i int, result1 error) {
-	fake.commitMutex.Lock()
-	defer fake.commitMutex.Unlock()
-	fake.CommitStub = nil
-	if fake.commitReturnsOnCall == nil {
-		fake.commitReturnsOnCall = make(map[int]struct {
-			result1 error
-		})
-	}
-	fake.commitReturnsOnCall[i] = struct {
 		result1 error
 	}{result1}
 }
@@ -476,58 +345,6 @@ func (fake *KeyValueStore) DeleteStatesReturnsOnCall(i int, result1 map[driver.P
 	}
 	fake.deleteStatesReturnsOnCall[i] = struct {
 		result1 map[driver.PKey]error
-	}{result1}
-}
-
-func (fake *KeyValueStore) Discard() error {
-	fake.discardMutex.Lock()
-	ret, specificReturn := fake.discardReturnsOnCall[len(fake.discardArgsForCall)]
-	fake.discardArgsForCall = append(fake.discardArgsForCall, struct{}{})
-	stub := fake.DiscardStub
-	fakeReturns := fake.discardReturns
-	fake.recordInvocation("Discard", []interface{}{})
-	fake.discardMutex.Unlock()
-	if stub != nil {
-		return stub()
-	}
-	if specificReturn {
-		return ret.result1
-	}
-	return fakeReturns.result1
-}
-
-func (fake *KeyValueStore) DiscardCallCount() int {
-	fake.discardMutex.RLock()
-	defer fake.discardMutex.RUnlock()
-	return len(fake.discardArgsForCall)
-}
-
-func (fake *KeyValueStore) DiscardCalls(stub func() error) {
-	fake.discardMutex.Lock()
-	defer fake.discardMutex.Unlock()
-	fake.DiscardStub = stub
-}
-
-func (fake *KeyValueStore) DiscardReturns(result1 error) {
-	fake.discardMutex.Lock()
-	defer fake.discardMutex.Unlock()
-	fake.DiscardStub = nil
-	fake.discardReturns = struct {
-		result1 error
-	}{result1}
-}
-
-func (fake *KeyValueStore) DiscardReturnsOnCall(i int, result1 error) {
-	fake.discardMutex.Lock()
-	defer fake.discardMutex.Unlock()
-	fake.DiscardStub = nil
-	if fake.discardReturnsOnCall == nil {
-		fake.discardReturnsOnCall = make(map[int]struct {
-			result1 error
-		})
-	}
-	fake.discardReturnsOnCall[i] = struct {
-		result1 error
 	}{result1}
 }
 

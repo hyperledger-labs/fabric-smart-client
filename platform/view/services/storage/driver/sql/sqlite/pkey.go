@@ -36,9 +36,8 @@ type rowQuerier interface {
 // that waits longer than busy_timeout fails with SQLITE_BUSY and finds the
 // table already reordered on its next start. This function does not retry
 // that error.
-func ReorderPrimaryKey(readDB *sql.DB, writeDB common.WriteDB, table, columnDefs, copyColumns string) error {
-	ctx := context.Background()
-	cols, err := readPrimaryKeyColumns(ctx, readDB, table)
+func ReorderPrimaryKey(ctx context.Context, readDB *sql.DB, writeDB common.WriteDB, table, columnDefs, copyColumns string) error {
+	cols, err := PrimaryKeyColumns(ctx, readDB, table)
 	if err != nil || cols == "ns,pkey" {
 		return err
 	}
@@ -67,7 +66,7 @@ func ReorderPrimaryKey(readDB *sql.DB, writeDB common.WriteDB, table, columnDefs
 // transaction: it reads the key order and rebuilds a table keyed (pkey, ns).
 // Any order other than (ns, pkey) or (pkey, ns) is an error.
 func ReorderPrimaryKeyTx(ctx context.Context, q migrate.Execer, table, columnDefs, copyColumns string) error {
-	cols, err := readPrimaryKeyColumns(ctx, q, table)
+	cols, err := PrimaryKeyColumns(ctx, q, table)
 	if err != nil || cols == "ns,pkey" {
 		return err
 	}
@@ -94,11 +93,7 @@ func ReorderPrimaryKeyTx(ctx context.Context, q migrate.Execer, table, columnDef
 // PrimaryKeyColumns returns table's primary-key columns in index order, joined
 // by commas. The table name is bound, so a connection that rejects
 // double-quoted string literals still works.
-func PrimaryKeyColumns(q rowQuerier, table string) (string, error) {
-	return readPrimaryKeyColumns(context.Background(), q, table)
-}
-
-func readPrimaryKeyColumns(ctx context.Context, q rowQuerier, table string) (string, error) {
+func PrimaryKeyColumns(ctx context.Context, q rowQuerier, table string) (string, error) {
 	var cols sql.NullString
 	if err := q.QueryRowContext(ctx, `
 		SELECT group_concat(ii.name, ',' ORDER BY ii.seqno)

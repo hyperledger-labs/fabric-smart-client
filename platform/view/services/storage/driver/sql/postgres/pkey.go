@@ -27,9 +27,8 @@ type rowQuerier interface {
 // constraint name comes from pg_constraint, because the table name is
 // configurable. Any other column order is an error and the table is left
 // unchanged.
-func ReorderPrimaryKey(writeDB *sql.DB, table string) error {
-	ctx := context.Background()
-	_, cols, err := readPrimaryKey(ctx, writeDB, table)
+func ReorderPrimaryKey(ctx context.Context, writeDB *sql.DB, table string) error {
+	_, cols, err := PrimaryKey(ctx, writeDB, table)
 	if err != nil || cols == "ns,pkey" {
 		return err
 	}
@@ -52,13 +51,13 @@ func ReorderPrimaryKey(writeDB *sql.DB, table string) error {
 // ReorderPrimaryKey on the same table at the same time waits and then finds the
 // key reordered. Any order other than (ns, pkey) or (pkey, ns) is an error.
 func ReorderPrimaryKeyTx(ctx context.Context, q migrate.Execer, table string) error {
-	if _, cols, err := readPrimaryKey(ctx, q, table); err != nil || cols == "ns,pkey" {
+	if _, cols, err := PrimaryKey(ctx, q, table); err != nil || cols == "ns,pkey" {
 		return err
 	}
 	if _, err := q.ExecContext(ctx, "LOCK TABLE "+table+" IN ACCESS EXCLUSIVE MODE"); err != nil {
 		return errors.Wrapf(err, "failed locking table [%s]", table)
 	}
-	constraint, cols, err := readPrimaryKey(ctx, q, table)
+	constraint, cols, err := PrimaryKey(ctx, q, table)
 	if err != nil || cols == "ns,pkey" {
 		return err
 	}
@@ -77,11 +76,7 @@ func ReorderPrimaryKeyTx(ctx context.Context, q migrate.Execer, table string) er
 
 // PrimaryKey returns table's primary-key constraint name, quoted for use in
 // DDL, and its columns in key order, joined by commas.
-func PrimaryKey(q rowQuerier, table string) (constraint, cols string, err error) {
-	return readPrimaryKey(context.Background(), q, table)
-}
-
-func readPrimaryKey(ctx context.Context, q rowQuerier, table string) (constraint, cols string, err error) {
+func PrimaryKey(ctx context.Context, q rowQuerier, table string) (constraint, cols string, err error) {
 	if err := q.QueryRowContext(ctx, `
 		SELECT quote_ident(c.conname), string_agg(a.attname, ',' ORDER BY k.ord)
 		FROM pg_constraint c

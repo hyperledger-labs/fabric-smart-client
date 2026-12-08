@@ -24,7 +24,7 @@ func TestDriverAuditInfoPostgres(t *testing.T) {
 	t.Parallel()
 
 	d := NewDriver(drivertesting.MockTypeConfig(Persistence, Config{DataSource: setupDB(t)}))
-	s, err := d.NewAuditInfo("")
+	s, err := d.NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 
 	alice := view.Identity("alice")

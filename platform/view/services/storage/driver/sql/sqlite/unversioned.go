@@ -30,11 +30,11 @@ const kvsColumns = "ns TEXT NOT NULL, pkey BYTEA NOT NULL, val BYTEA NOT NULL DE
 
 // CreateSchema creates the key-value table and reorders a primary key of
 // (pkey, ns) to (ns, pkey).
-func (db *KeyValueStore) CreateSchema() error {
-	if err := db.KeyValueStore.CreateSchema(); err != nil {
+func (db *KeyValueStore) CreateSchema(ctx context.Context) error {
+	if err := db.KeyValueStore.CreateSchema(ctx); err != nil {
 		return err
 	}
-	return ReorderPrimaryKey(db.readDB, db.writeDB, db.table, kvsColumns, "ns, pkey, val")
+	return ReorderPrimaryKey(ctx, db.readDB, db.writeDB, db.table, kvsColumns, "ns, pkey, val")
 }
 
 // Steps returns the store's schema steps. Step 1 creates the table if it does
@@ -47,8 +47,12 @@ func (db *KeyValueStore) Steps() []migrate.Step {
 	return steps
 }
 
-func NewKeyValueStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*KeyValueStore, error) {
-	return buildKeyValueStore(dbs.ReadDB, NewRetryWriteDB(dbs.WriteDB), tables.KVS, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewKeyValueStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*KeyValueStore, error) {
+	name, err := table("kvs")
+	if err != nil {
+		return nil, err
+	}
+	return buildKeyValueStore(dbs.ReadDB, NewRetryWriteDB(dbs.WriteDB), name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildKeyValueStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *KeyValueStore {

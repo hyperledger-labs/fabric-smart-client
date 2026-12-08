@@ -92,19 +92,19 @@ type fakeDBDriver struct {
 	vaultStore     driver.VaultStore
 }
 
-func (f *fakeDBDriver) NewEndorseTx(dbdriver.PersistenceName, ...string) (fdbdriver.EndorseTxStore, error) {
+func (f *fakeDBDriver) NewEndorseTx(context.Context, dbdriver.PersistenceName, ...string) (fdbdriver.EndorseTxStore, error) {
 	return f.endorseTxStore, nil
 }
 
-func (f *fakeDBDriver) NewMetadata(dbdriver.PersistenceName, ...string) (fdbdriver.MetadataStore, error) {
+func (f *fakeDBDriver) NewMetadata(context.Context, dbdriver.PersistenceName, ...string) (fdbdriver.MetadataStore, error) {
 	return f.metadataStore, nil
 }
 
-func (f *fakeDBDriver) NewEnvelope(dbdriver.PersistenceName, ...string) (fdbdriver.EnvelopeStore, error) {
+func (f *fakeDBDriver) NewEnvelope(context.Context, dbdriver.PersistenceName, ...string) (fdbdriver.EnvelopeStore, error) {
 	return f.envelopeStore, nil
 }
 
-func (f *fakeDBDriver) NewVault(dbdriver.PersistenceName, ...string) (driver.VaultStore, error) {
+func (f *fakeDBDriver) NewVault(context.Context, dbdriver.PersistenceName, ...string) (driver.VaultStore, error) {
 	if f.vaultStore != nil {
 		return f.vaultStore, nil
 	}

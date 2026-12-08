@@ -126,8 +126,8 @@ func checkStored(key string, stored, data []byte) error {
 	return errors.Wrapf(driver.ErrConflict, "key [%s] already holds a different value", key)
 }
 
-func (db *SimpleKeyDataStore) CreateSchema() error {
-	return InitSchema(db.writeDB, db.schema())
+func (db *SimpleKeyDataStore) CreateSchema(ctx context.Context) error {
+	return InitSchema(ctx, db.writeDB, db.schema())
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

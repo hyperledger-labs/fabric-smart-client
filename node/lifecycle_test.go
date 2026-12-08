@@ -72,7 +72,7 @@ func TestNode_MigrateAfterInstall(t *testing.T) {
 type contractStore struct{ steps int }
 
 func (contractStore) StoreName() string { return "cli_s" }
-func (contractStore) CreateSchema() error {
+func (contractStore) CreateSchema(context.Context) error {
 	return errors.New("CreateSchema must not be called on a Versioned store")
 }
 
