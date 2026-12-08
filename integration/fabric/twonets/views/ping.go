@@ -94,7 +94,7 @@ func commit(viewCtx view.Context, network, namespace string) error {
 		return errors.WithMessagef(err, "network [%s]: wrapping the transaction", network)
 	}
 	tx.SetNamespace(namespace)
-	if err := tx.AddOutput(&struct{ Value string }{Value: "ping"}); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &struct{ Value string }{Value: "ping"}); err != nil {
 		return err
 	}
 	me := tx.FabricNetworkService().IdentityProvider().DefaultIdentity()

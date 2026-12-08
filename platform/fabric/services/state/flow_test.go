@@ -970,7 +970,7 @@ func TestRWSetProcessorProcessChannelError(t *testing.T) {
 	t.Parallel()
 
 	p := NewRWSetProcessor(&mockNetworkForRWSetProcessor{err: errors.New("channel failed")})
-	err := p.Process(&mockRequestForRWSetProcessor{}, &mockProcessTransactionForRWSetProcessor{}, fabric.NewRWSet(newTestRWSet()), "assetns")
+	err := p.Process(t.Context(), &mockRequestForRWSetProcessor{}, &mockProcessTransactionForRWSetProcessor{}, fabric.NewRWSet(newTestRWSet()), "assetns")
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed getting channel")
 }
@@ -1037,7 +1037,7 @@ func TestRWSetProcessorProcessKnownTransaction(t *testing.T) { //nolint:parallel
 	rws := newTestRWSet()
 	key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("assetns", key, []byte("value")))
+	require.NoError(t, rws.SetState(t.Context(), "assetns", key, []byte("value")))
 
 	k, err := fieldMappingKey("assetns", key)
 	require.NoError(t, err)
@@ -1048,7 +1048,7 @@ func TestRWSetProcessorProcessKnownTransaction(t *testing.T) { //nolint:parallel
 	}
 	ch := fabric.NewChannel(nil, nil, &mockDriverChannel{name: "ch", metadata: ms})
 	p := NewRWSetProcessor(&mockNetworkForRWSetProcessor{ch: ch})
-	err = p.Process(
+	err = p.Process(t.Context(),
 		&mockRequestForRWSetProcessor{},
 		&mockProcessTransactionForRWSetProcessor{channel: "ch", id: "tx-id"},
 		fabric.NewRWSet(rws),
@@ -1056,7 +1056,7 @@ func TestRWSetProcessorProcessKnownTransaction(t *testing.T) { //nolint:parallel
 	)
 	require.NoError(t, err)
 
-	meta, err := rws.GetStateMetadata("assetns", key)
+	meta, err := rws.GetStateMetadata(t.Context(), "assetns", key)
 	require.NoError(t, err)
 	require.Equal(t, []byte("secret-mapping"), meta[k])
 	require.NotContains(t, strings.Join(logs.Messages(), "\n"), "secret-mapping")
@@ -1068,12 +1068,12 @@ func TestRWSetProcessorProcessUnknownTransaction(t *testing.T) {
 	rws := newTestRWSet()
 	key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("assetns", key, []byte("value")))
+	require.NoError(t, rws.SetState(t.Context(), "assetns", key, []byte("value")))
 
 	ms := &mockDriverMetadataService{exists: false}
 	ch := fabric.NewChannel(nil, nil, &mockDriverChannel{name: "ch", metadata: ms})
 	p := NewRWSetProcessor(&mockNetworkForRWSetProcessor{ch: ch})
-	err = p.Process(
+	err = p.Process(t.Context(),
 		&mockRequestForRWSetProcessor{},
 		&mockProcessTransactionForRWSetProcessor{channel: "ch", id: "tx-id"},
 		fabric.NewRWSet(rws),

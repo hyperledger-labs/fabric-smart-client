@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -13,7 +14,7 @@ import (
 )
 
 type RWSetPayloadHandler struct {
-	LoadStub        func(*common.Payload, *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error)
+	LoadStub        func(context.Context, *common.Payload, *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error)
 	loadMutex       sync.RWMutex
 	loadArgsForCall []RWSetPayloadHandlerLoadArgs
 	loadReturns     struct {
@@ -33,20 +34,21 @@ type RWSetPayloadHandler struct {
 
 // RWSetPayloadHandlerLoadArgs holds the arguments of one call to Load.
 type RWSetPayloadHandlerLoadArgs struct {
-	Arg1 *common.Payload
-	Arg2 *common.ChannelHeader
+	Arg1 context.Context
+	Arg2 *common.Payload
+	Arg3 *common.ChannelHeader
 }
 
-func (fake *RWSetPayloadHandler) Load(arg1 *common.Payload, arg2 *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error) {
+func (fake *RWSetPayloadHandler) Load(arg1 context.Context, arg2 *common.Payload, arg3 *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error) {
 	fake.loadMutex.Lock()
 	ret, specificReturn := fake.loadReturnsOnCall[len(fake.loadArgsForCall)]
-	fake.loadArgsForCall = append(fake.loadArgsForCall, RWSetPayloadHandlerLoadArgs{arg1, arg2})
+	fake.loadArgsForCall = append(fake.loadArgsForCall, RWSetPayloadHandlerLoadArgs{arg1, arg2, arg3})
 	stub := fake.LoadStub
 	fakeReturns := fake.loadReturns
-	fake.recordInvocation("Load", []interface{}{arg1, arg2})
+	fake.recordInvocation("Load", []interface{}{arg1, arg2, arg3})
 	fake.loadMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2, ret.result3
@@ -60,17 +62,17 @@ func (fake *RWSetPayloadHandler) LoadCallCount() int {
 	return len(fake.loadArgsForCall)
 }
 
-func (fake *RWSetPayloadHandler) LoadCalls(stub func(*common.Payload, *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error)) {
+func (fake *RWSetPayloadHandler) LoadCalls(stub func(context.Context, *common.Payload, *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error)) {
 	fake.loadMutex.Lock()
 	defer fake.loadMutex.Unlock()
 	fake.LoadStub = stub
 }
 
-func (fake *RWSetPayloadHandler) LoadArgsForCall(i int) (*common.Payload, *common.ChannelHeader) {
+func (fake *RWSetPayloadHandler) LoadArgsForCall(i int) (context.Context, *common.Payload, *common.ChannelHeader) {
 	fake.loadMutex.RLock()
 	defer fake.loadMutex.RUnlock()
 	argsForCall := fake.loadArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
 func (fake *RWSetPayloadHandler) LoadArgs() []RWSetPayloadHandlerLoadArgs {

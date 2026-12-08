@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package endorser
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -23,7 +24,7 @@ import (
 type EndorsementsOnProposalTransaction interface {
 	Network() string
 	Channel() string
-	EndorseProposalResponseWithIdentity(id view.Identity) error
+	EndorseProposalResponseWithIdentity(ctx context.Context, id view.Identity) error
 	ProposalResponses() ([][]byte, error)
 	Bytes() ([]byte, error)
 	ID() string
@@ -232,7 +233,7 @@ func (s *endorsementsOnProposalResponderView) Call(viewCtx view.Context) (any, e
 
 	for _, id := range s.identities {
 		logger.Debugf("endorse proposal response with [%s]", id)
-		err := s.tx.EndorseProposalResponseWithIdentity(id)
+		err := s.tx.EndorseProposalResponseWithIdentity(viewCtx.Context(), id)
 		if err != nil {
 			return nil, err
 		}

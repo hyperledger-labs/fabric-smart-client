@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"time"
@@ -39,12 +40,12 @@ func newTransaction(viewCtx view.Context, command string, party view.Identity) (
 // readAbsent records in tx that key does not exist yet, and fails if it does.
 // The committer then rejects tx if anything writes key before tx commits, so a
 // state written under key is never written over another one.
-func readAbsent(tx *state.Transaction, key string) error {
-	rws, err := tx.Namespace.RWSet()
+func readAbsent(ctx context.Context, tx *state.Transaction, key string) error {
+	rws, err := tx.Namespace.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed reading the read-write set")
 	}
-	value, err := rws.GetState(Namespace, key)
+	value, err := rws.GetState(ctx, Namespace, key)
 	if err != nil {
 		return errors.Wrapf(err, "failed reading key [%s]", key)
 	}

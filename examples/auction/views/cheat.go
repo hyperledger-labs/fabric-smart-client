@@ -48,7 +48,7 @@ func (f *ForgedBidView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	auction := &states.Auction{}
-	if err := tx.AddInputByLinearID(f.AuctionID, auction); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), f.AuctionID, auction); err != nil {
 		return nil, errors.Wrapf(err, "failed reading auction [%s]", f.AuctionID)
 	}
 
@@ -82,10 +82,10 @@ func (f *ForgedBidView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building the bid's key")
 	}
-	if err := readAbsent(tx, bidKey); err != nil {
+	if err := readAbsent(viewCtx.Context(), tx, bidKey); err != nil {
 		return nil, err
 	}
-	if err := tx.AddOutput(bid, state.WithHashHiding()); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), bid, state.WithHashHiding()); err != nil {
 		return nil, errors.Wrap(err, "failed adding the bid")
 	}
 	if err := submit(viewCtx, tx, me, f.House); err != nil {
@@ -148,11 +148,11 @@ func (e *EarlyBidView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Errorf("failed reading auction [%s]", e.AuctionID)
 	}
 	next := fabricx.MarshalVersion(fabricx.UnmarshalVersion(read.Version) + 1)
-	rws, err := tx.Namespace.RWSet()
+	rws, err := tx.Namespace.RWSet(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the read-write set")
 	}
-	if err := rws.AddReadAt(Namespace, e.AuctionID, next); err != nil {
+	if err := rws.AddReadAt(viewCtx.Context(), Namespace, e.AuctionID, next); err != nil {
 		return nil, errors.Wrap(err, "failed adding the early read")
 	}
 
@@ -166,10 +166,10 @@ func (e *EarlyBidView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building the bid's key")
 	}
-	if err := readAbsent(tx, bidKey); err != nil {
+	if err := readAbsent(viewCtx.Context(), tx, bidKey); err != nil {
 		return nil, err
 	}
-	if err := tx.AddOutput(bid, state.WithHashHiding()); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), bid, state.WithHashHiding()); err != nil {
 		return nil, errors.Wrap(err, "failed adding the bid")
 	}
 	if _, err := viewCtx.RunView(state.NewCollectEndorsementsView(tx, me, e.House)); err != nil {

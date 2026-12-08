@@ -6,13 +6,14 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type RWSet struct {
-	AddReadAtStub        func(driver.Namespace, string, driver.RawVersion) error
+	AddReadAtStub        func(context.Context, driver.Namespace, string, driver.RawVersion) error
 	addReadAtMutex       sync.RWMutex
 	addReadAtArgsForCall []RWSetAddReadAtArgs
 	addReadAtReturns     struct {
@@ -50,7 +51,7 @@ type RWSet struct {
 	clearReturnsOnCall map[int]struct {
 		result1 error
 	}
-	DeleteStateStub        func(driver.Namespace, driver.PKey) error
+	DeleteStateStub        func(context.Context, driver.Namespace, driver.PKey) error
 	deleteStateMutex       sync.RWMutex
 	deleteStateArgsForCall []RWSetDeleteStateArgs
 	deleteStateReturns     struct {
@@ -71,7 +72,7 @@ type RWSet struct {
 	equalsReturnsOnCall map[int]struct {
 		result1 error
 	}
-	GetDirectStateStub        func(driver.Namespace, driver.PKey) (driver.RawValue, error)
+	GetDirectStateStub        func(context.Context, driver.Namespace, driver.PKey) (driver.RawValue, error)
 	getDirectStateMutex       sync.RWMutex
 	getDirectStateArgsForCall []RWSetGetDirectStateArgs
 	getDirectStateReturns     struct {
@@ -82,7 +83,7 @@ type RWSet struct {
 		result1 driver.RawValue
 		result2 error
 	}
-	GetReadAtStub        func(driver.Namespace, int) (driver.PKey, driver.RawValue, error)
+	GetReadAtStub        func(context.Context, driver.Namespace, int) (driver.PKey, driver.RawValue, error)
 	getReadAtMutex       sync.RWMutex
 	getReadAtArgsForCall []RWSetGetReadAtArgs
 	getReadAtReturns     struct {
@@ -117,7 +118,7 @@ type RWSet struct {
 		result1 driver.RawVersion
 		result2 error
 	}
-	GetStateStub        func(driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.RawValue, error)
+	GetStateStub        func(context.Context, driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.RawValue, error)
 	getStateMutex       sync.RWMutex
 	getStateArgsForCall []RWSetGetStateArgs
 	getStateReturns     struct {
@@ -128,7 +129,7 @@ type RWSet struct {
 		result1 driver.RawValue
 		result2 error
 	}
-	GetStateMetadataStub        func(driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.Metadata, error)
+	GetStateMetadataStub        func(context.Context, driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.Metadata, error)
 	getStateMetadataMutex       sync.RWMutex
 	getStateMetadataArgsForCall []RWSetGetStateMetadataArgs
 	getStateMetadataReturns     struct {
@@ -161,9 +162,9 @@ type RWSet struct {
 	isClosedReturnsOnCall map[int]struct {
 		result1 bool
 	}
-	IsValidStub        func() error
+	IsValidStub        func(context.Context) error
 	isValidMutex       sync.RWMutex
-	isValidArgsForCall []struct{}
+	isValidArgsForCall []RWSetIsValidArgs
 	isValidReturns     struct {
 		result1 error
 	}
@@ -197,7 +198,7 @@ type RWSet struct {
 	numWritesReturnsOnCall map[int]struct {
 		result1 int
 	}
-	SetStateStub        func(driver.Namespace, driver.PKey, driver.RawValue) error
+	SetStateStub        func(context.Context, driver.Namespace, driver.PKey, driver.RawValue) error
 	setStateMutex       sync.RWMutex
 	setStateArgsForCall []RWSetSetStateArgs
 	setStateReturns     struct {
@@ -206,7 +207,7 @@ type RWSet struct {
 	setStateReturnsOnCall map[int]struct {
 		result1 error
 	}
-	SetStateMetadataStub        func(driver.Namespace, driver.PKey, driver.Metadata) error
+	SetStateMetadataStub        func(context.Context, driver.Namespace, driver.PKey, driver.Metadata) error
 	setStateMetadataMutex       sync.RWMutex
 	setStateMetadataArgsForCall []RWSetSetStateMetadataArgs
 	setStateMetadataReturns     struct {
@@ -222,9 +223,10 @@ type RWSet struct {
 
 // RWSetAddReadAtArgs holds the arguments of one call to AddReadAt.
 type RWSetAddReadAtArgs struct {
-	Arg1 driver.Namespace
-	Arg2 string
-	Arg3 driver.RawVersion
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 string
+	Arg4 driver.RawVersion
 }
 
 // RWSetAppendRWSetArgs holds the arguments of one call to AppendRWSet.
@@ -240,8 +242,9 @@ type RWSetClearArgs struct {
 
 // RWSetDeleteStateArgs holds the arguments of one call to DeleteState.
 type RWSetDeleteStateArgs struct {
-	Arg1 driver.Namespace
-	Arg2 driver.PKey
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
 }
 
 // RWSetEqualsArgs holds the arguments of one call to Equals.
@@ -252,14 +255,16 @@ type RWSetEqualsArgs struct {
 
 // RWSetGetDirectStateArgs holds the arguments of one call to GetDirectState.
 type RWSetGetDirectStateArgs struct {
-	Arg1 driver.Namespace
-	Arg2 driver.PKey
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
 }
 
 // RWSetGetReadAtArgs holds the arguments of one call to GetReadAt.
 type RWSetGetReadAtArgs struct {
-	Arg1 driver.Namespace
-	Arg2 int
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 int
 }
 
 // RWSetGetReadKeyAtArgs holds the arguments of one call to GetReadKeyAt.
@@ -276,22 +281,29 @@ type RWSetGetReadVersionArgs struct {
 
 // RWSetGetStateArgs holds the arguments of one call to GetState.
 type RWSetGetStateArgs struct {
-	Arg1 driver.Namespace
-	Arg2 driver.PKey
-	Arg3 []driver.GetStateOpt
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
+	Arg4 []driver.GetStateOpt
 }
 
 // RWSetGetStateMetadataArgs holds the arguments of one call to GetStateMetadata.
 type RWSetGetStateMetadataArgs struct {
-	Arg1 driver.Namespace
-	Arg2 driver.PKey
-	Arg3 []driver.GetStateOpt
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
+	Arg4 []driver.GetStateOpt
 }
 
 // RWSetGetWriteAtArgs holds the arguments of one call to GetWriteAt.
 type RWSetGetWriteAtArgs struct {
 	Arg1 driver.Namespace
 	Arg2 int
+}
+
+// RWSetIsValidArgs holds the arguments of one call to IsValid.
+type RWSetIsValidArgs struct {
+	Arg1 context.Context
 }
 
 // RWSetNumReadsArgs holds the arguments of one call to NumReads.
@@ -306,33 +318,35 @@ type RWSetNumWritesArgs struct {
 
 // RWSetSetStateArgs holds the arguments of one call to SetState.
 type RWSetSetStateArgs struct {
-	Arg1 driver.Namespace
-	Arg2 driver.PKey
-	Arg3 driver.RawValue
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
+	Arg4 driver.RawValue
 }
 
 // RWSetSetStateMetadataArgs holds the arguments of one call to SetStateMetadata.
 type RWSetSetStateMetadataArgs struct {
-	Arg1 driver.Namespace
-	Arg2 driver.PKey
-	Arg3 driver.Metadata
+	Arg1 context.Context
+	Arg2 driver.Namespace
+	Arg3 driver.PKey
+	Arg4 driver.Metadata
 }
 
-func (fake *RWSet) AddReadAt(arg1 driver.Namespace, arg2 string, arg3 driver.RawVersion) error {
-	var arg3Copy driver.RawVersion
-	if arg3 != nil {
-		arg3Copy = make(driver.RawVersion, len(arg3))
-		copy(arg3Copy, arg3)
+func (fake *RWSet) AddReadAt(arg1 context.Context, arg2 driver.Namespace, arg3 string, arg4 driver.RawVersion) error {
+	var arg4Copy driver.RawVersion
+	if arg4 != nil {
+		arg4Copy = make(driver.RawVersion, len(arg4))
+		copy(arg4Copy, arg4)
 	}
 	fake.addReadAtMutex.Lock()
 	ret, specificReturn := fake.addReadAtReturnsOnCall[len(fake.addReadAtArgsForCall)]
-	fake.addReadAtArgsForCall = append(fake.addReadAtArgsForCall, RWSetAddReadAtArgs{arg1, arg2, arg3Copy})
+	fake.addReadAtArgsForCall = append(fake.addReadAtArgsForCall, RWSetAddReadAtArgs{arg1, arg2, arg3, arg4Copy})
 	stub := fake.AddReadAtStub
 	fakeReturns := fake.addReadAtReturns
-	fake.recordInvocation("AddReadAt", []interface{}{arg1, arg2, arg3Copy})
+	fake.recordInvocation("AddReadAt", []interface{}{arg1, arg2, arg3, arg4Copy})
 	fake.addReadAtMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3)
+		return stub(arg1, arg2, arg3, arg4)
 	}
 	if specificReturn {
 		return ret.result1
@@ -346,17 +360,17 @@ func (fake *RWSet) AddReadAtCallCount() int {
 	return len(fake.addReadAtArgsForCall)
 }
 
-func (fake *RWSet) AddReadAtCalls(stub func(driver.Namespace, string, driver.RawVersion) error) {
+func (fake *RWSet) AddReadAtCalls(stub func(context.Context, driver.Namespace, string, driver.RawVersion) error) {
 	fake.addReadAtMutex.Lock()
 	defer fake.addReadAtMutex.Unlock()
 	fake.AddReadAtStub = stub
 }
 
-func (fake *RWSet) AddReadAtArgsForCall(i int) (driver.Namespace, string, driver.RawVersion) {
+func (fake *RWSet) AddReadAtArgsForCall(i int) (context.Context, driver.Namespace, string, driver.RawVersion) {
 	fake.addReadAtMutex.RLock()
 	defer fake.addReadAtMutex.RUnlock()
 	argsForCall := fake.addReadAtArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *RWSet) AddReadAtArgs() []RWSetAddReadAtArgs {
@@ -589,16 +603,16 @@ func (fake *RWSet) ClearReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) DeleteState(arg1 driver.Namespace, arg2 driver.PKey) error {
+func (fake *RWSet) DeleteState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey) error {
 	fake.deleteStateMutex.Lock()
 	ret, specificReturn := fake.deleteStateReturnsOnCall[len(fake.deleteStateArgsForCall)]
-	fake.deleteStateArgsForCall = append(fake.deleteStateArgsForCall, RWSetDeleteStateArgs{arg1, arg2})
+	fake.deleteStateArgsForCall = append(fake.deleteStateArgsForCall, RWSetDeleteStateArgs{arg1, arg2, arg3})
 	stub := fake.DeleteStateStub
 	fakeReturns := fake.deleteStateReturns
-	fake.recordInvocation("DeleteState", []interface{}{arg1, arg2})
+	fake.recordInvocation("DeleteState", []interface{}{arg1, arg2, arg3})
 	fake.deleteStateMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1
@@ -612,17 +626,17 @@ func (fake *RWSet) DeleteStateCallCount() int {
 	return len(fake.deleteStateArgsForCall)
 }
 
-func (fake *RWSet) DeleteStateCalls(stub func(driver.Namespace, driver.PKey) error) {
+func (fake *RWSet) DeleteStateCalls(stub func(context.Context, driver.Namespace, driver.PKey) error) {
 	fake.deleteStateMutex.Lock()
 	defer fake.deleteStateMutex.Unlock()
 	fake.DeleteStateStub = stub
 }
 
-func (fake *RWSet) DeleteStateArgsForCall(i int) (driver.Namespace, driver.PKey) {
+func (fake *RWSet) DeleteStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey) {
 	fake.deleteStateMutex.RLock()
 	defer fake.deleteStateMutex.RUnlock()
 	argsForCall := fake.deleteStateArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
 func (fake *RWSet) DeleteStateArgs() []RWSetDeleteStateArgs {
@@ -751,16 +765,16 @@ func (fake *RWSet) EqualsReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) GetDirectState(arg1 driver.Namespace, arg2 driver.PKey) (driver.RawValue, error) {
+func (fake *RWSet) GetDirectState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey) (driver.RawValue, error) {
 	fake.getDirectStateMutex.Lock()
 	ret, specificReturn := fake.getDirectStateReturnsOnCall[len(fake.getDirectStateArgsForCall)]
-	fake.getDirectStateArgsForCall = append(fake.getDirectStateArgsForCall, RWSetGetDirectStateArgs{arg1, arg2})
+	fake.getDirectStateArgsForCall = append(fake.getDirectStateArgsForCall, RWSetGetDirectStateArgs{arg1, arg2, arg3})
 	stub := fake.GetDirectStateStub
 	fakeReturns := fake.getDirectStateReturns
-	fake.recordInvocation("GetDirectState", []interface{}{arg1, arg2})
+	fake.recordInvocation("GetDirectState", []interface{}{arg1, arg2, arg3})
 	fake.getDirectStateMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -774,17 +788,17 @@ func (fake *RWSet) GetDirectStateCallCount() int {
 	return len(fake.getDirectStateArgsForCall)
 }
 
-func (fake *RWSet) GetDirectStateCalls(stub func(driver.Namespace, driver.PKey) (driver.RawValue, error)) {
+func (fake *RWSet) GetDirectStateCalls(stub func(context.Context, driver.Namespace, driver.PKey) (driver.RawValue, error)) {
 	fake.getDirectStateMutex.Lock()
 	defer fake.getDirectStateMutex.Unlock()
 	fake.GetDirectStateStub = stub
 }
 
-func (fake *RWSet) GetDirectStateArgsForCall(i int) (driver.Namespace, driver.PKey) {
+func (fake *RWSet) GetDirectStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey) {
 	fake.getDirectStateMutex.RLock()
 	defer fake.getDirectStateMutex.RUnlock()
 	argsForCall := fake.getDirectStateArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
 func (fake *RWSet) GetDirectStateArgs() []RWSetGetDirectStateArgs {
@@ -821,16 +835,16 @@ func (fake *RWSet) GetDirectStateReturnsOnCall(i int, result1 driver.RawValue, r
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetReadAt(arg1 driver.Namespace, arg2 int) (driver.PKey, driver.RawValue, error) {
+func (fake *RWSet) GetReadAt(arg1 context.Context, arg2 driver.Namespace, arg3 int) (driver.PKey, driver.RawValue, error) {
 	fake.getReadAtMutex.Lock()
 	ret, specificReturn := fake.getReadAtReturnsOnCall[len(fake.getReadAtArgsForCall)]
-	fake.getReadAtArgsForCall = append(fake.getReadAtArgsForCall, RWSetGetReadAtArgs{arg1, arg2})
+	fake.getReadAtArgsForCall = append(fake.getReadAtArgsForCall, RWSetGetReadAtArgs{arg1, arg2, arg3})
 	stub := fake.GetReadAtStub
 	fakeReturns := fake.getReadAtReturns
-	fake.recordInvocation("GetReadAt", []interface{}{arg1, arg2})
+	fake.recordInvocation("GetReadAt", []interface{}{arg1, arg2, arg3})
 	fake.getReadAtMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2, ret.result3
@@ -844,17 +858,17 @@ func (fake *RWSet) GetReadAtCallCount() int {
 	return len(fake.getReadAtArgsForCall)
 }
 
-func (fake *RWSet) GetReadAtCalls(stub func(driver.Namespace, int) (driver.PKey, driver.RawValue, error)) {
+func (fake *RWSet) GetReadAtCalls(stub func(context.Context, driver.Namespace, int) (driver.PKey, driver.RawValue, error)) {
 	fake.getReadAtMutex.Lock()
 	defer fake.getReadAtMutex.Unlock()
 	fake.GetReadAtStub = stub
 }
 
-func (fake *RWSet) GetReadAtArgsForCall(i int) (driver.Namespace, int) {
+func (fake *RWSet) GetReadAtArgsForCall(i int) (context.Context, driver.Namespace, int) {
 	fake.getReadAtMutex.RLock()
 	defer fake.getReadAtMutex.RUnlock()
 	argsForCall := fake.getReadAtArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
 func (fake *RWSet) GetReadAtArgs() []RWSetGetReadAtArgs {
@@ -1034,21 +1048,21 @@ func (fake *RWSet) GetReadVersionReturnsOnCall(i int, result1 driver.RawVersion,
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetState(arg1 driver.Namespace, arg2 driver.PKey, arg3 ...driver.GetStateOpt) (driver.RawValue, error) {
-	var arg3Copy []driver.GetStateOpt
-	if arg3 != nil {
-		arg3Copy = make([]driver.GetStateOpt, len(arg3))
-		copy(arg3Copy, arg3)
+func (fake *RWSet) GetState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey, arg4 ...driver.GetStateOpt) (driver.RawValue, error) {
+	var arg4Copy []driver.GetStateOpt
+	if arg4 != nil {
+		arg4Copy = make([]driver.GetStateOpt, len(arg4))
+		copy(arg4Copy, arg4)
 	}
 	fake.getStateMutex.Lock()
 	ret, specificReturn := fake.getStateReturnsOnCall[len(fake.getStateArgsForCall)]
-	fake.getStateArgsForCall = append(fake.getStateArgsForCall, RWSetGetStateArgs{arg1, arg2, arg3Copy})
+	fake.getStateArgsForCall = append(fake.getStateArgsForCall, RWSetGetStateArgs{arg1, arg2, arg3, arg4Copy})
 	stub := fake.GetStateStub
 	fakeReturns := fake.getStateReturns
-	fake.recordInvocation("GetState", []interface{}{arg1, arg2, arg3Copy})
+	fake.recordInvocation("GetState", []interface{}{arg1, arg2, arg3, arg4Copy})
 	fake.getStateMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3...)
+		return stub(arg1, arg2, arg3, arg4...)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -1062,17 +1076,17 @@ func (fake *RWSet) GetStateCallCount() int {
 	return len(fake.getStateArgsForCall)
 }
 
-func (fake *RWSet) GetStateCalls(stub func(driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.RawValue, error)) {
+func (fake *RWSet) GetStateCalls(stub func(context.Context, driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.RawValue, error)) {
 	fake.getStateMutex.Lock()
 	defer fake.getStateMutex.Unlock()
 	fake.GetStateStub = stub
 }
 
-func (fake *RWSet) GetStateArgsForCall(i int) (driver.Namespace, driver.PKey, []driver.GetStateOpt) {
+func (fake *RWSet) GetStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey, []driver.GetStateOpt) {
 	fake.getStateMutex.RLock()
 	defer fake.getStateMutex.RUnlock()
 	argsForCall := fake.getStateArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *RWSet) GetStateArgs() []RWSetGetStateArgs {
@@ -1109,21 +1123,21 @@ func (fake *RWSet) GetStateReturnsOnCall(i int, result1 driver.RawValue, result2
 	}{result1, result2}
 }
 
-func (fake *RWSet) GetStateMetadata(arg1 driver.Namespace, arg2 driver.PKey, arg3 ...driver.GetStateOpt) (driver.Metadata, error) {
-	var arg3Copy []driver.GetStateOpt
-	if arg3 != nil {
-		arg3Copy = make([]driver.GetStateOpt, len(arg3))
-		copy(arg3Copy, arg3)
+func (fake *RWSet) GetStateMetadata(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey, arg4 ...driver.GetStateOpt) (driver.Metadata, error) {
+	var arg4Copy []driver.GetStateOpt
+	if arg4 != nil {
+		arg4Copy = make([]driver.GetStateOpt, len(arg4))
+		copy(arg4Copy, arg4)
 	}
 	fake.getStateMetadataMutex.Lock()
 	ret, specificReturn := fake.getStateMetadataReturnsOnCall[len(fake.getStateMetadataArgsForCall)]
-	fake.getStateMetadataArgsForCall = append(fake.getStateMetadataArgsForCall, RWSetGetStateMetadataArgs{arg1, arg2, arg3Copy})
+	fake.getStateMetadataArgsForCall = append(fake.getStateMetadataArgsForCall, RWSetGetStateMetadataArgs{arg1, arg2, arg3, arg4Copy})
 	stub := fake.GetStateMetadataStub
 	fakeReturns := fake.getStateMetadataReturns
-	fake.recordInvocation("GetStateMetadata", []interface{}{arg1, arg2, arg3Copy})
+	fake.recordInvocation("GetStateMetadata", []interface{}{arg1, arg2, arg3, arg4Copy})
 	fake.getStateMetadataMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3...)
+		return stub(arg1, arg2, arg3, arg4...)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -1137,17 +1151,17 @@ func (fake *RWSet) GetStateMetadataCallCount() int {
 	return len(fake.getStateMetadataArgsForCall)
 }
 
-func (fake *RWSet) GetStateMetadataCalls(stub func(driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.Metadata, error)) {
+func (fake *RWSet) GetStateMetadataCalls(stub func(context.Context, driver.Namespace, driver.PKey, ...driver.GetStateOpt) (driver.Metadata, error)) {
 	fake.getStateMetadataMutex.Lock()
 	defer fake.getStateMetadataMutex.Unlock()
 	fake.GetStateMetadataStub = stub
 }
 
-func (fake *RWSet) GetStateMetadataArgsForCall(i int) (driver.Namespace, driver.PKey, []driver.GetStateOpt) {
+func (fake *RWSet) GetStateMetadataArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey, []driver.GetStateOpt) {
 	fake.getStateMetadataMutex.RLock()
 	defer fake.getStateMetadataMutex.RUnlock()
 	argsForCall := fake.getStateMetadataArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *RWSet) GetStateMetadataArgs() []RWSetGetStateMetadataArgs {
@@ -1309,16 +1323,16 @@ func (fake *RWSet) IsClosedReturnsOnCall(i int, result1 bool) {
 	}{result1}
 }
 
-func (fake *RWSet) IsValid() error {
+func (fake *RWSet) IsValid(arg1 context.Context) error {
 	fake.isValidMutex.Lock()
 	ret, specificReturn := fake.isValidReturnsOnCall[len(fake.isValidArgsForCall)]
-	fake.isValidArgsForCall = append(fake.isValidArgsForCall, struct{}{})
+	fake.isValidArgsForCall = append(fake.isValidArgsForCall, RWSetIsValidArgs{arg1})
 	stub := fake.IsValidStub
 	fakeReturns := fake.isValidReturns
-	fake.recordInvocation("IsValid", []interface{}{})
+	fake.recordInvocation("IsValid", []interface{}{arg1})
 	fake.isValidMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1332,10 +1346,25 @@ func (fake *RWSet) IsValidCallCount() int {
 	return len(fake.isValidArgsForCall)
 }
 
-func (fake *RWSet) IsValidCalls(stub func() error) {
+func (fake *RWSet) IsValidCalls(stub func(context.Context) error) {
 	fake.isValidMutex.Lock()
 	defer fake.isValidMutex.Unlock()
 	fake.IsValidStub = stub
+}
+
+func (fake *RWSet) IsValidArgsForCall(i int) context.Context {
+	fake.isValidMutex.RLock()
+	defer fake.isValidMutex.RUnlock()
+	argsForCall := fake.isValidArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *RWSet) IsValidArgs() []RWSetIsValidArgs {
+	fake.isValidMutex.RLock()
+	defer fake.isValidMutex.RUnlock()
+	args := make([]RWSetIsValidArgs, len(fake.isValidArgsForCall))
+	copy(args, fake.isValidArgsForCall)
+	return args
 }
 
 func (fake *RWSet) IsValidReturns(result1 error) {
@@ -1547,21 +1576,21 @@ func (fake *RWSet) NumWritesReturnsOnCall(i int, result1 int) {
 	}{result1}
 }
 
-func (fake *RWSet) SetState(arg1 driver.Namespace, arg2 driver.PKey, arg3 driver.RawValue) error {
-	var arg3Copy driver.RawValue
-	if arg3 != nil {
-		arg3Copy = make(driver.RawValue, len(arg3))
-		copy(arg3Copy, arg3)
+func (fake *RWSet) SetState(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey, arg4 driver.RawValue) error {
+	var arg4Copy driver.RawValue
+	if arg4 != nil {
+		arg4Copy = make(driver.RawValue, len(arg4))
+		copy(arg4Copy, arg4)
 	}
 	fake.setStateMutex.Lock()
 	ret, specificReturn := fake.setStateReturnsOnCall[len(fake.setStateArgsForCall)]
-	fake.setStateArgsForCall = append(fake.setStateArgsForCall, RWSetSetStateArgs{arg1, arg2, arg3Copy})
+	fake.setStateArgsForCall = append(fake.setStateArgsForCall, RWSetSetStateArgs{arg1, arg2, arg3, arg4Copy})
 	stub := fake.SetStateStub
 	fakeReturns := fake.setStateReturns
-	fake.recordInvocation("SetState", []interface{}{arg1, arg2, arg3Copy})
+	fake.recordInvocation("SetState", []interface{}{arg1, arg2, arg3, arg4Copy})
 	fake.setStateMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3)
+		return stub(arg1, arg2, arg3, arg4)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1575,17 +1604,17 @@ func (fake *RWSet) SetStateCallCount() int {
 	return len(fake.setStateArgsForCall)
 }
 
-func (fake *RWSet) SetStateCalls(stub func(driver.Namespace, driver.PKey, driver.RawValue) error) {
+func (fake *RWSet) SetStateCalls(stub func(context.Context, driver.Namespace, driver.PKey, driver.RawValue) error) {
 	fake.setStateMutex.Lock()
 	defer fake.setStateMutex.Unlock()
 	fake.SetStateStub = stub
 }
 
-func (fake *RWSet) SetStateArgsForCall(i int) (driver.Namespace, driver.PKey, driver.RawValue) {
+func (fake *RWSet) SetStateArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey, driver.RawValue) {
 	fake.setStateMutex.RLock()
 	defer fake.setStateMutex.RUnlock()
 	argsForCall := fake.setStateArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *RWSet) SetStateArgs() []RWSetSetStateArgs {
@@ -1619,16 +1648,16 @@ func (fake *RWSet) SetStateReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *RWSet) SetStateMetadata(arg1 driver.Namespace, arg2 driver.PKey, arg3 driver.Metadata) error {
+func (fake *RWSet) SetStateMetadata(arg1 context.Context, arg2 driver.Namespace, arg3 driver.PKey, arg4 driver.Metadata) error {
 	fake.setStateMetadataMutex.Lock()
 	ret, specificReturn := fake.setStateMetadataReturnsOnCall[len(fake.setStateMetadataArgsForCall)]
-	fake.setStateMetadataArgsForCall = append(fake.setStateMetadataArgsForCall, RWSetSetStateMetadataArgs{arg1, arg2, arg3})
+	fake.setStateMetadataArgsForCall = append(fake.setStateMetadataArgsForCall, RWSetSetStateMetadataArgs{arg1, arg2, arg3, arg4})
 	stub := fake.SetStateMetadataStub
 	fakeReturns := fake.setStateMetadataReturns
-	fake.recordInvocation("SetStateMetadata", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("SetStateMetadata", []interface{}{arg1, arg2, arg3, arg4})
 	fake.setStateMetadataMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3)
+		return stub(arg1, arg2, arg3, arg4)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1642,17 +1671,17 @@ func (fake *RWSet) SetStateMetadataCallCount() int {
 	return len(fake.setStateMetadataArgsForCall)
 }
 
-func (fake *RWSet) SetStateMetadataCalls(stub func(driver.Namespace, driver.PKey, driver.Metadata) error) {
+func (fake *RWSet) SetStateMetadataCalls(stub func(context.Context, driver.Namespace, driver.PKey, driver.Metadata) error) {
 	fake.setStateMetadataMutex.Lock()
 	defer fake.setStateMetadataMutex.Unlock()
 	fake.SetStateMetadataStub = stub
 }
 
-func (fake *RWSet) SetStateMetadataArgsForCall(i int) (driver.Namespace, driver.PKey, driver.Metadata) {
+func (fake *RWSet) SetStateMetadataArgsForCall(i int) (context.Context, driver.Namespace, driver.PKey, driver.Metadata) {
 	fake.setStateMetadataMutex.RLock()
 	defer fake.setStateMetadataMutex.RUnlock()
 	argsForCall := fake.setStateMetadataArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *RWSet) SetStateMetadataArgs() []RWSetSetStateMetadataArgs {

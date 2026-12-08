@@ -8,6 +8,7 @@ package state
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -38,15 +39,15 @@ const (
 )
 
 // setFieldMapping stores mapping in the write slot of key, unless it is empty.
-func (n *Namespace) setFieldMapping(namespace, key string, mapping map[string][]byte) error {
+func (n *Namespace) setFieldMapping(ctx context.Context, namespace, key string, mapping map[string][]byte) error {
 	if len(mapping) == 0 {
 		logger.Debugf("setting field mapping for [%s:%s], empty, skipping", namespace, key)
 		return nil
 	}
-	return n.setMapping(writeMappingType, namespace, key, mapping)
+	return n.setMapping(ctx, writeMappingType, namespace, key, mapping)
 }
 
-func (n *Namespace) setMapping(objectType, namespace, key string, mapping map[string][]byte) error {
+func (n *Namespace) setMapping(_ context.Context, objectType, namespace, key string, mapping map[string][]byte) error {
 	logger.Debugf("setting %s for [%s:%s]", objectType, namespace, key)
 	if mapping == nil {
 		mapping = map[string][]byte{} // marshals to {}, not null
@@ -74,21 +75,21 @@ func (n *Namespace) setMapping(objectType, namespace, key string, mapping map[st
 // getOutputMapping returns the field mapping of the value a transaction writes
 // at key: from the write slot, or else from the metadata the transaction itself
 // writes. The vault's metadata belongs to the value on the ledger.
-func (n *Namespace) getOutputMapping(namespace, key string) (map[string][]byte, error) {
-	mapping, err := n.transientMapping(writeMappingType, namespace, key)
+func (n *Namespace) getOutputMapping(ctx context.Context, namespace, key string) (map[string][]byte, error) {
+	mapping, err := n.transientMapping(ctx, writeMappingType, namespace, key)
 	if err != nil || mapping != nil {
 		return mapping, err
 	}
-	return n.storedMapping(namespace, key, driver.FromIntermediate)
+	return n.storedMapping(ctx, namespace, key, driver.FromIntermediate)
 }
 
 // getInputMapping returns the field mapping of the value a transaction reads at
 // key: from the input slot or, for a transaction from a sender that predates
 // the input slot, from the write slot. Without either, and if lookInVault is
 // set, it returns the mapping that the vault holds.
-func (n *Namespace) getInputMapping(namespace, key string, lookInVault bool) (map[string][]byte, error) {
+func (n *Namespace) getInputMapping(ctx context.Context, namespace, key string, lookInVault bool) (map[string][]byte, error) {
 	for _, objectType := range []string{inputMappingType, writeMappingType} {
-		mapping, err := n.transientMapping(objectType, namespace, key)
+		mapping, err := n.transientMapping(ctx, objectType, namespace, key)
 		if err != nil || mapping != nil {
 			return mapping, err
 		}
@@ -96,12 +97,12 @@ func (n *Namespace) getInputMapping(namespace, key string, lookInVault bool) (ma
 	if !lookInVault {
 		return nil, nil
 	}
-	return n.storedMapping(namespace, key, driver.FromBoth)
+	return n.storedMapping(ctx, namespace, key, driver.FromBoth)
 }
 
 // transientMapping returns the mapping in the objectType slot of key, or nil if
 // the transaction's transient data has none there.
-func (n *Namespace) transientMapping(objectType, namespace, key string) (map[string][]byte, error) {
+func (n *Namespace) transientMapping(_ context.Context, objectType, namespace, key string) (map[string][]byte, error) {
 	k, err := mappingKey(objectType, namespace, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating mapping key")
@@ -116,16 +117,16 @@ func (n *Namespace) transientMapping(objectType, namespace, key string) (map[str
 
 // storedMapping returns the field mapping that the state metadata of key holds,
 // where the platforms persist the write slot of a committed transaction.
-func (n *Namespace) storedMapping(namespace, key string, from driver.GetStateOpt) (map[string][]byte, error) {
+func (n *Namespace) storedMapping(ctx context.Context, namespace, key string, from driver.GetStateOpt) (map[string][]byte, error) {
 	k, err := fieldMappingKey(namespace, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating mapping key")
 	}
-	rws, err := n.tx.RWSet()
+	rws, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting rw set")
 	}
-	meta, err := rws.GetStateMetadata(namespace, key, from)
+	meta, err := rws.GetStateMetadata(ctx, namespace, key, from)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting metadata")
 	}

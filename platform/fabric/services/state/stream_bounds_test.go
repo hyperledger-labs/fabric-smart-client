@@ -44,11 +44,11 @@ func TestNilElementMethodsReturnError(t *testing.T) {
 	t.Parallel()
 
 	var o *output
-	require.ErrorContains(t, o.State(nil), "output not found")
+	require.ErrorContains(t, o.State(t.Context(), nil), "output not found")
 
 	var i *input
-	require.ErrorContains(t, i.State(nil), "input not found")
-	require.ErrorContains(t, i.VerifyCertification(), "input not found")
+	require.ErrorContains(t, i.State(t.Context(), nil), "input not found")
+	require.ErrorContains(t, i.VerifyCertification(t.Context()), "input not found")
 }
 
 // ID and IsDelete have no error to carry. A zero ID would hide the mistake at

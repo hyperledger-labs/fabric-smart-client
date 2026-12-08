@@ -232,7 +232,7 @@ func (r *RWSet) Done() {
 	r.DoneCount++
 }
 
-func (r *RWSet) SetState(namespace fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
+func (r *RWSet) SetState(_ context.Context, namespace fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
 	if r.SetStateFn == nil {
 		return nil
 	}

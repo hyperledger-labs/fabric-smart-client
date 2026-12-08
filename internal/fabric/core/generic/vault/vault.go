@@ -52,7 +52,7 @@ type TxStatusStore interface {
 	GetTxStatus(ctx context.Context, txID fdriver.TxID) (*fdriver.TxStatus, error)
 }
 
-type NewInterceptorFunc func(logger logging.Logger, ctx context.Context, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid fdriver.TxID) TxInterceptor
+type NewInterceptorFunc func(logger logging.Logger, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txid fdriver.TxID) TxInterceptor
 
 type txCommitIndex struct {
 	ctx         context.Context
@@ -245,7 +245,7 @@ func (db *Vault) buildRWSet(ctx context.Context, txID fdriver.TxID, rws fdriver.
 	if err != nil {
 		return nil, err
 	}
-	i := db.newInterceptor(db.logger, ctx, rws, qe, db.vaultStore, txID)
+	i := db.newInterceptor(db.logger, rws, qe, db.vaultStore, txID)
 
 	db.interceptorsLock.Lock()
 	defer db.interceptorsLock.Unlock()

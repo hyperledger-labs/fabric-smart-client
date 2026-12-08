@@ -194,10 +194,10 @@ func TestSBEMetaHandlerSkippedWhenNotRequested(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction("sbens")
 	handler := &sbeMetaHandler{forceSBE: false}
 
-	require.NoError(t, handler.StoreMeta(tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
+	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
 		&addOutputOptions{sbe: false}))
 
-	meta, err := rwset.GetStateMetadata("sbens", "k1")
+	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
 	require.Empty(t, meta, "no policy is written when SBE is not requested")
 }
@@ -209,9 +209,9 @@ func TestSBEMetaHandlerSkippedForNonOwnableState(t *testing.T) {
 	handler := &sbeMetaHandler{forceSBE: true}
 
 	// Asset does not implement Ownable.
-	require.NoError(t, handler.StoreMeta(tx.Namespace, &Asset{ID: "a1"}, "sbens", "k1", &addOutputOptions{}))
+	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace, &Asset{ID: "a1"}, "sbens", "k1", &addOutputOptions{}))
 
-	meta, err := rwset.GetStateMetadata("sbens", "k1")
+	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
 	require.Empty(t, meta, "a state without owners gets no endorsement policy")
 }
@@ -222,10 +222,10 @@ func TestSBEMetaHandlerWritesValidationParameter(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction("sbens")
 	handler := &sbeMetaHandler{forceSBE: true}
 
-	require.NoError(t, handler.StoreMeta(tx.Namespace,
+	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace,
 		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{}))
 
-	meta, err := rwset.GetStateMetadata("sbens", "k1")
+	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
 	require.Contains(t, meta, peer.MetaDataKeys_VALIDATION_PARAMETER.String())
 	require.NotEmpty(t, meta[peer.MetaDataKeys_VALIDATION_PARAMETER.String()])
@@ -237,13 +237,13 @@ func TestSBEMetaHandlerPreservesExistingMetadata(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction("sbens")
-	require.NoError(t, rwset.SetStateMetadata("sbens", "k1", map[string][]byte{"keep": []byte("me")}))
+	require.NoError(t, rwset.SetStateMetadata(t.Context(), "sbens", "k1", map[string][]byte{"keep": []byte("me")}))
 
 	handler := &sbeMetaHandler{forceSBE: true}
-	require.NoError(t, handler.StoreMeta(tx.Namespace,
+	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace,
 		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{}))
 
-	meta, err := rwset.GetStateMetadata("sbens", "k1")
+	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("me"), meta["keep"], "unrelated metadata survives")
 	require.Contains(t, meta, peer.MetaDataKeys_VALIDATION_PARAMETER.String())
@@ -257,10 +257,10 @@ func TestSBEMetaHandlerOptionEnablesSBE(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction("sbens")
 	handler := &sbeMetaHandler{forceSBE: false}
 
-	require.NoError(t, handler.StoreMeta(tx.Namespace,
+	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace,
 		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{sbe: true}))
 
-	meta, err := rwset.GetStateMetadata("sbens", "k1")
+	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
 	require.Contains(t, meta, peer.MetaDataKeys_VALIDATION_PARAMETER.String())
 }
@@ -272,7 +272,7 @@ func TestSBEMetaHandlerRWSetError(t *testing.T) {
 	driverTx.getRWSetErr = errors.New("rwset failed")
 	handler := &sbeMetaHandler{forceSBE: true}
 
-	err := handler.StoreMeta(tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
+	err := handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
 		&addOutputOptions{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "getting rw set")
@@ -285,7 +285,7 @@ func TestSBEMetaHandlerGetMetadataError(t *testing.T) {
 	rwset.getStateMetadataErr = errors.New("read metadata failed")
 	handler := &sbeMetaHandler{forceSBE: true}
 
-	err := handler.StoreMeta(tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
+	err := handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
 		&addOutputOptions{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "getting metadata")
@@ -298,7 +298,7 @@ func TestSBEMetaHandlerSetMetadataError(t *testing.T) {
 	rwset.setStateMetadataErr = errors.New("write metadata failed")
 	handler := &sbeMetaHandler{forceSBE: true}
 
-	err := handler.StoreMeta(tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
+	err := handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
 		&addOutputOptions{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed setting metadata")

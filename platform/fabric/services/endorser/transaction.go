@@ -8,6 +8,7 @@ package endorser
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"slices"
 
@@ -65,12 +66,12 @@ func (t *Transaction) SetParameterAt(i int, p []byte) error {
 	return t.Transaction.SetParameterAt(i, p)
 }
 
-func (t *Transaction) RWSet() (*fabric.RWSet, error) {
-	return t.Transaction.GetRWSet()
+func (t *Transaction) RWSet(ctx context.Context) (*fabric.RWSet, error) {
+	return t.Transaction.GetRWSet(ctx)
 }
 
-func (t *Transaction) Results() ([]byte, error) {
-	rwset, err := t.RWSet()
+func (t *Transaction) Results(ctx context.Context) ([]byte, error) {
+	rwset, err := t.RWSet(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -111,32 +112,32 @@ func (t *Transaction) Creator() view.Identity {
 	return t.Transaction.Creator()
 }
 
-func (t *Transaction) Endorse() error {
-	return t.Transaction.Endorse()
+func (t *Transaction) Endorse(ctx context.Context) error {
+	return t.Transaction.Endorse(ctx)
 }
 
-func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
-	return t.Transaction.EndorseWithIdentity(identity)
+func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Identity) error {
+	return t.Transaction.EndorseWithIdentity(ctx, identity)
 }
 
-func (t *Transaction) EndorseWithSigner(identity view.Identity, s fabric.Signer) error {
-	return t.Transaction.EndorseWithSigner(identity, s)
+func (t *Transaction) EndorseWithSigner(ctx context.Context, identity view.Identity, s fabric.Signer) error {
+	return t.Transaction.EndorseWithSigner(ctx, identity, s)
 }
 
-func (t *Transaction) EndorseProposal() error {
-	return t.Transaction.EndorseProposal()
+func (t *Transaction) EndorseProposal(ctx context.Context) error {
+	return t.Transaction.EndorseProposal(ctx)
 }
 
-func (t *Transaction) EndorseProposalWithIdentity(identity view.Identity) error {
-	return t.Transaction.EndorseProposalWithIdentity(identity)
+func (t *Transaction) EndorseProposalWithIdentity(ctx context.Context, identity view.Identity) error {
+	return t.Transaction.EndorseProposalWithIdentity(ctx, identity)
 }
 
-func (t *Transaction) EndorseProposalResponse() error {
-	return t.Transaction.EndorseProposalResponse()
+func (t *Transaction) EndorseProposalResponse(ctx context.Context) error {
+	return t.Transaction.EndorseProposalResponse(ctx)
 }
 
-func (t *Transaction) EndorseProposalResponseWithIdentity(identity view.Identity) error {
-	return t.Transaction.EndorseProposalResponseWithIdentity(identity)
+func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
+	return t.Transaction.EndorseProposalResponseWithIdentity(ctx, identity)
 }
 
 func (t *Transaction) ProposalResponse() ([]byte, error) {
@@ -218,8 +219,8 @@ func (t *Transaction) GetSignatureOf(party view.Identity) ([]byte, error) {
 
 // Namespaces returns the list of namespaces this transaction contains.
 // It returns an error if the transaction's RWSet cannot be obtained.
-func (t *Transaction) Namespaces() (Namespaces, error) {
-	rwSet, err := t.RWSet()
+func (t *Transaction) Namespaces(ctx context.Context) (Namespaces, error) {
+	rwSet, err := t.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting rw set")
 	}

@@ -74,7 +74,7 @@ func TestEndorseTransactionServiceStoreTransaction(t *testing.T) {
 	proposal := func() []byte {
 		f := newEndorsableTx(t)
 		f.sigService.GetSignerReturns(signer, nil)
-		require.NoError(t, f.tx.EndorseProposalWithIdentity(alice))
+		require.NoError(t, f.tx.EndorseProposalWithIdentity(t.Context(), alice))
 		raw, err := json.Marshal(f.tx)
 		require.NoError(t, err)
 		return raw
@@ -87,8 +87,8 @@ func TestEndorseTransactionServiceStoreTransaction(t *testing.T) {
 		f.rwset.BytesReturns([]byte(results), nil)
 		require.NoError(t, f.tx.SetFromBytes(proposal))
 		for _, id := range ids {
-			require.NoError(t, f.tx.SetRWSet())
-			require.NoError(t, f.tx.EndorseWithIdentity(id))
+			require.NoError(t, f.tx.SetRWSet(t.Context()))
+			require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), id))
 		}
 		raw, err := f.tx.Bytes()
 		require.NoError(t, err)
@@ -157,7 +157,7 @@ func TestSameEndorsementAcrossForms(t *testing.T) {
 	alice := view.Identity("alice")
 	f := newEndorsableTx(t)
 	f.sigService.GetSignerReturns(signer, nil)
-	require.NoError(t, f.tx.EndorseProposalWithIdentity(alice))
+	require.NoError(t, f.tx.EndorseProposalWithIdentity(t.Context(), alice))
 	p, err := json.Marshal(f.tx)
 	require.NoError(t, err)
 	endorse := func(results string) []byte {
@@ -165,8 +165,8 @@ func TestSameEndorsementAcrossForms(t *testing.T) {
 		f.sigService.GetSignerReturns(signer, nil)
 		f.rwset.BytesReturns([]byte(results), nil)
 		require.NoError(t, f.tx.SetFromBytes(p))
-		require.NoError(t, f.tx.SetRWSet())
-		require.NoError(t, f.tx.EndorseWithIdentity(alice))
+		require.NoError(t, f.tx.SetRWSet(t.Context()))
+		require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), alice))
 		raw, err := (&transaction.WrappedTransaction{Transaction: f.tx, TransactionType: driver.EndorserTransaction}).Bytes()
 		require.NoError(t, err)
 		return raw
@@ -202,7 +202,7 @@ func TestStoreTransactionAcrossContractStep(t *testing.T) {
 	alice := view.Identity("alice")
 	f := newEndorsableTx(t)
 	f.sigService.GetSignerReturns(signer, nil)
-	require.NoError(t, f.tx.EndorseProposalWithIdentity(alice))
+	require.NoError(t, f.tx.EndorseProposalWithIdentity(t.Context(), alice))
 	p, err := json.Marshal(f.tx)
 	require.NoError(t, err)
 	endorse := func(results string) []byte {
@@ -210,8 +210,8 @@ func TestStoreTransactionAcrossContractStep(t *testing.T) {
 		f.sigService.GetSignerReturns(signer, nil)
 		f.rwset.BytesReturns([]byte(results), nil)
 		require.NoError(t, f.tx.SetFromBytes(p))
-		require.NoError(t, f.tx.SetRWSet())
-		require.NoError(t, f.tx.EndorseWithIdentity(alice))
+		require.NoError(t, f.tx.SetRWSet(t.Context()))
+		require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), alice))
 		raw, err := (&transaction.WrappedTransaction{Transaction: f.tx, TransactionType: driver.EndorserTransaction}).Bytes()
 		require.NoError(t, err)
 		return raw

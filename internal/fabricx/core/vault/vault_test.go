@@ -74,9 +74,30 @@ func TestVaultX_GetStateMetadataServesStoreOnMiss(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	meta, err := rws.GetStateMetadata("asset_transfer", origKey, fdriver.FromBoth)
+	meta, err := rws.GetStateMetadata(t.Context(), "asset_transfer", origKey, fdriver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, stored[fmKey], meta[fmKey])
+}
+
+// A read, a write that pins its namespace, and the validity check reach the query service
+// under the caller's context, so a cancelled context fails them.
+func TestVaultX_RWSetHonorsCancelledContext(t *testing.T) {
+	t.Parallel()
+
+	qs := newMockQueryService()
+	qs.setState("ns", "k", []byte("v"), 1)
+	v := vault.NewVault(qs, &mockMDS{})
+	rws, err := v.NewRWSet(t.Context(), "tx1")
+	require.NoError(t, err)
+	_, err = rws.GetState(t.Context(), "ns", "k")
+	require.NoError(t, err)
+
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = rws.GetState(cancelled, "other", "k")
+	require.ErrorIs(t, err, context.Canceled, "a read")
+	require.ErrorIs(t, rws.SetState(cancelled, "fresh", "k", []byte("v")), context.Canceled, "a write that pins its namespace")
+	require.ErrorIs(t, rws.IsValid(cancelled), context.Canceled, "the validity check")
 }
 
 // mockQueryService implements queryservice.QueryService for testing
@@ -121,7 +142,10 @@ func (m *mockQueryService) lastQuery() map[fdriver.Namespace][]fdriver.PKey {
 	return m.lastGetStates
 }
 
-func (m *mockQueryService) GetStates(_ context.Context, keys map[fdriver.Namespace][]fdriver.PKey) (map[fdriver.Namespace]map[fdriver.PKey]fdriver.VaultValue, error) {
+func (m *mockQueryService) GetStates(ctx context.Context, keys map[fdriver.Namespace][]fdriver.PKey) (map[fdriver.Namespace]map[fdriver.PKey]fdriver.VaultValue, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	m.getStatesCount.Add(1)
 	m.queryMu.Lock()
 	m.lastGetStates = keys
@@ -277,16 +301,16 @@ func TestVaultX_NewRWSet(t *testing.T) {
 	require.NotNil(t, rws)
 
 	// Test SetState
-	err = rws.SetState("ns1", "key2", []byte("value2"))
+	err = rws.SetState(ctx, "ns1", "key2", []byte("value2"))
 	require.NoError(t, err)
 
 	// Test GetState (should return from write set)
-	val, err := rws.GetState("ns1", "key2")
+	val, err := rws.GetState(ctx, "ns1", "key2")
 	require.NoError(t, err)
 	require.Equal(t, []byte("value2"), val)
 
 	// Test GetState from storage
-	val, err = rws.GetState("ns1", "key1")
+	val, err = rws.GetState(ctx, "ns1", "key1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("value1"), val)
 
@@ -307,7 +331,7 @@ func TestVaultX_NewRWSetFromBytes(t *testing.T) {
 	rws1, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
 
-	err = rws1.SetState("ns1", "key1", []byte("value1"))
+	err = rws1.SetState(ctx, "ns1", "key1", []byte("value1"))
 	require.NoError(t, err)
 
 	bytes, err := rws1.Bytes()
@@ -487,9 +511,9 @@ func TestVaultX_InspectRWSet(t *testing.T) {
 	rws1, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
 
-	err = rws1.SetState("ns1", "key1", []byte("value1"))
+	err = rws1.SetState(ctx, "ns1", "key1", []byte("value1"))
 	require.NoError(t, err)
-	err = rws1.SetState("ns2", "key2", []byte("value2"))
+	err = rws1.SetState(ctx, "ns2", "key2", []byte("value2"))
 	require.NoError(t, err)
 
 	bytes, err := rws1.Bytes()
@@ -529,7 +553,7 @@ func TestVaultX_Match(t *testing.T) {
 	rws, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
 
-	err = rws.SetState("ns1", "key1", []byte("value1"))
+	err = rws.SetState(ctx, "ns1", "key1", []byte("value1"))
 	require.NoError(t, err)
 
 	bytes, err := rws.Bytes()
@@ -566,7 +590,7 @@ func TestRWSet_Operations(t *testing.T) {
 	require.NoError(t, err)
 
 	// Test Clear
-	err = rws.SetState("ns1", "key1", []byte("value1"))
+	err = rws.SetState(ctx, "ns1", "key1", []byte("value1"))
 	require.NoError(t, err)
 	require.Equal(t, 1, rws.NumWrites("ns1"))
 
@@ -575,16 +599,16 @@ func TestRWSet_Operations(t *testing.T) {
 	require.Equal(t, 0, rws.NumWrites("ns1"))
 
 	// Test DeleteState
-	err = rws.SetState("ns1", "key2", []byte("value2"))
+	err = rws.SetState(ctx, "ns1", "key2", []byte("value2"))
 	require.NoError(t, err)
 
-	err = rws.DeleteState("ns1", "key2")
+	err = rws.DeleteState(ctx, "ns1", "key2")
 	require.NoError(t, err)
 
 	// Test Namespaces
-	err = rws.SetState("ns1", "key1", []byte("value1"))
+	err = rws.SetState(ctx, "ns1", "key1", []byte("value1"))
 	require.NoError(t, err)
-	err = rws.SetState("ns2", "key2", []byte("value2"))
+	err = rws.SetState(ctx, "ns2", "key2", []byte("value2"))
 	require.NoError(t, err)
 
 	namespaces := rws.Namespaces()
@@ -592,16 +616,16 @@ func TestRWSet_Operations(t *testing.T) {
 	require.Contains(t, namespaces, fdriver.Namespace("ns2"))
 
 	// Test GetDirectState
-	val, err := rws.GetDirectState("ns1", "existing")
+	val, err := rws.GetDirectState(ctx, "ns1", "existing")
 	require.NoError(t, err)
 	require.Equal(t, []byte("existing_value"), val)
 
 	// Test metadata operations
 	metadata := fdriver.Metadata{"meta1": []byte("metavalue1")}
-	err = rws.SetStateMetadata("ns1", "key1", metadata)
+	err = rws.SetStateMetadata(ctx, "ns1", "key1", metadata)
 	require.NoError(t, err)
 
-	retrievedMeta, err := rws.GetStateMetadata("ns1", "key1")
+	retrievedMeta, err := rws.GetStateMetadata(ctx, "ns1", "key1")
 	require.NoError(t, err)
 	require.Equal(t, metadata, retrievedMeta)
 }
@@ -619,19 +643,19 @@ func TestRWSet_GetReadAt(t *testing.T) {
 	require.NoError(t, err)
 
 	// Trigger reads
-	_, err = rws.GetState("ns1", "key1")
+	_, err = rws.GetState(ctx, "ns1", "key1")
 	require.NoError(t, err)
-	_, err = rws.GetState("ns1", "key2")
+	_, err = rws.GetState(ctx, "ns1", "key2")
 	require.NoError(t, err)
 
 	// Test GetReadAt
-	key, val, err := rws.GetReadAt("ns1", 0)
+	key, val, err := rws.GetReadAt(ctx, "ns1", 0)
 	require.NoError(t, err)
 	require.NotEmpty(t, key)
 	require.NotNil(t, val)
 
 	// Test out of bounds
-	_, _, err = rws.GetReadAt("ns1", 100)
+	_, _, err = rws.GetReadAt(ctx, "ns1", 100)
 	require.Error(t, err)
 }
 
@@ -644,7 +668,7 @@ func TestRWSet_GetWriteAt(t *testing.T) {
 	rws, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
 
-	err = rws.SetState("ns1", "key1", []byte("value1"))
+	err = rws.SetState(ctx, "ns1", "key1", []byte("value1"))
 	require.NoError(t, err)
 
 	// Test GetWriteAt
@@ -688,7 +712,7 @@ func TestRWSet_ConcurrentBytes(t *testing.T) {
 			if g%2 == 0 {
 				ns = "ns2"
 			}
-			if err := rws.SetState(ns, "key", []byte("value")); err != nil {
+			if err := rws.SetState(ctx, ns, "key", []byte("value")); err != nil {
 				return errors.Wrapf(err, "goroutine %d: SetState", g)
 			}
 			if _, err := rws.Bytes(); err != nil {
@@ -713,7 +737,7 @@ func TestRWSet_ConcurrentMutation(t *testing.T) {
 	for g := range 16 {
 		eg.Go(func() error {
 			if g%2 == 0 {
-				_ = rws.SetState("ns1", "key", []byte("value"))
+				_ = rws.SetState(ctx, "ns1", "key", []byte("value"))
 			} else {
 				_, _ = rws.Bytes()
 			}
@@ -733,7 +757,7 @@ func TestRWSet_Bytes_SucceedsWhenStateQueriesFail(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	err = rws.SetState("ns1", "key1", []byte("val1"))
+	err = rws.SetState(t.Context(), "ns1", "key1", []byte("val1"))
 	require.NoError(t, err)
 
 	qs.getStatesErr = errors.New("simulated error")
@@ -764,7 +788,7 @@ func TestRWSet_CacheInvalidation(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	err = rws.SetState("ns1", "key1", []byte("val2"))
+	err = rws.SetState(t.Context(), "ns1", "key1", []byte("val2"))
 	require.NoError(t, err)
 
 	b1, err := rws.Bytes()
@@ -777,7 +801,7 @@ func TestRWSet_CacheInvalidation(t *testing.T) {
 
 	// GetState adds to the read set, mutating the RWSet and invalidating the memoized bytes.
 	qs.setState("ns2", "key2", []byte("val3"), 1)
-	_, err = rws.GetState("ns2", "key2")
+	_, err = rws.GetState(t.Context(), "ns2", "key2")
 	require.NoError(t, err)
 
 	b3, err := rws.Bytes()
@@ -792,7 +816,7 @@ func TestRWSet_DefensiveCopy(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	err = rws.SetState("ns1", "key1", []byte("val1"))
+	err = rws.SetState(t.Context(), "ns1", "key1", []byte("val1"))
 	require.NoError(t, err)
 
 	b1, err := rws.Bytes()
@@ -816,14 +840,14 @@ func BenchmarkRWSet_Bytes(b *testing.B) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(b, err)
 
-	err = rws.SetState("ns1", "key1", []byte("val1"))
+	err = rws.SetState(b.Context(), "ns1", "key1", []byte("val1"))
 	require.NoError(b, err)
 
 	b.Run("Uncached", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			b.StopTimer()
-			_ = rws.SetState("ns1", "key1", []byte("val1"))
+			_ = rws.SetState(b.Context(), "ns1", "key1", []byte("val1"))
 			b.StartTimer()
 			_, _ = rws.Bytes()
 		}

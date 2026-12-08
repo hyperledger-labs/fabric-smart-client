@@ -26,14 +26,14 @@ const errNS = "assetns"
 // to read back, and returns the id it was stored under.
 func seedOutput(tb testing.TB, tx *Transaction, h *House) string {
 	tb.Helper()
-	require.NoError(tb, tx.AddOutput(h))
+	require.NoError(tb, tx.AddOutput(tb.Context(), h))
 	return h.LinearID
 }
 
 // numOutputs returns tx.NumOutputs(), failing the test if it errors.
 func numOutputs(tb testing.TB, tx *Transaction) int {
 	tb.Helper()
-	n, err := tx.NumOutputs()
+	n, err := tx.NumOutputs(tb.Context())
 	require.NoError(tb, err)
 	return n
 }
@@ -41,7 +41,7 @@ func numOutputs(tb testing.TB, tx *Transaction) int {
 // numInputs returns tx.NumInputs(), failing the test if it errors.
 func numInputs(tb testing.TB, tx *Transaction) int {
 	tb.Helper()
-	n, err := tx.NumInputs()
+	n, err := tx.NumInputs(tb.Context())
 	require.NoError(tb, err)
 	return n
 }
@@ -49,9 +49,9 @@ func numInputs(tb testing.TB, tx *Transaction) int {
 // seedRead registers a read entry for key with the given raw value.
 func seedRead(tb testing.TB, rwset *testRWSet, key string, raw []byte) {
 	tb.Helper()
-	require.NoError(tb, rwset.SetState(errNS, key, raw))
+	require.NoError(tb, rwset.SetState(tb.Context(), errNS, key, raw))
 	rwset.writes[errNS] = nil // keep the write list clean; we only want a read
-	require.NoError(tb, rwset.AddReadAt(errNS, key, nil))
+	require.NoError(tb, rwset.AddReadAt(tb.Context(), errNS, key, nil))
 }
 
 // TestNamespaceIndexOutOfRange checks that an index the RWSet cannot serve is
@@ -71,7 +71,7 @@ func TestNamespaceIndexOutOfRange(t *testing.T) {
 			tx, _, _ := newTestStateTransaction(errNS)
 			seedOutput(t, tx, &House{Address: "one", LinearID: "id-1"})
 
-			err := tx.GetOutputAt(index, &House{})
+			err := tx.GetOutputAt(t.Context(), index, &House{})
 			require.Error(t, err)
 			require.ErrorContains(t, err, "failed getting state")
 		})
@@ -83,7 +83,7 @@ func TestNamespaceIndexOutOfRange(t *testing.T) {
 			require.NoError(t, err)
 			seedRead(t, rwset, "id-1", raw)
 
-			err = tx.GetInputAt(index, &House{})
+			err = tx.GetInputAt(t.Context(), index, &House{})
 			require.Error(t, err)
 			require.ErrorContains(t, err, "failed getting state")
 		})
@@ -96,15 +96,15 @@ func TestLogsOmitRawStateValues(t *testing.T) { //nolint:paralleltest // swaps t
 	logs := recordLogs(t)
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	house := &House{Address: "secret-value", LinearID: "id-1", Owner: []byte("owner")}
-	require.NoError(t, tx.AddOutput(house))
+	require.NoError(t, tx.AddOutput(t.Context(), house))
 
 	var got House
-	require.NoError(t, tx.GetOutputAt(0, &got))
-	require.NoError(t, rwset.AddReadAt(errNS, house.LinearID, nil))
-	require.NoError(t, tx.GetInputAt(0, &got))
+	require.NoError(t, tx.GetOutputAt(t.Context(), 0, &got))
+	require.NoError(t, rwset.AddReadAt(t.Context(), errNS, house.LinearID, nil))
+	require.NoError(t, tx.GetInputAt(t.Context(), 0, &got))
 
 	secret := []byte("secret-value")
-	require.NoError(t, tx.setFieldMapping(errNS, "id-1", map[string][]byte{"field": secret}))
+	require.NoError(t, tx.setFieldMapping(t.Context(), errNS, "id-1", map[string][]byte{"field": secret}))
 
 	joined := strings.Join(logs.Messages(), "\n")
 	require.NotContains(t, joined, "secret-value")
@@ -123,7 +123,7 @@ func TestNamespaceGetOutputAtLastValidIndex(t *testing.T) {
 	require.Equal(t, 2, numOutputs(t, tx))
 
 	var got House
-	require.NoError(t, tx.GetOutputAt(1, &got))
+	require.NoError(t, tx.GetOutputAt(t.Context(), 1, &got))
 	require.Equal(t, "second", got.Address)
 }
 
@@ -131,9 +131,9 @@ func TestNamespaceGetOutputAtUnmarshalMismatch(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction(errNS)
-	require.NoError(t, rwset.SetState(errNS, "id-1", []byte("{not-json")))
+	require.NoError(t, rwset.SetState(t.Context(), errNS, "id-1", []byte("{not-json")))
 
-	err := tx.GetOutputAt(0, &House{})
+	err := tx.GetOutputAt(t.Context(), 0, &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed unmarshalling state")
 	require.NotContains(t, err.Error(), "not-json")
@@ -146,7 +146,7 @@ func TestNamespaceGetOutputAtMappingError(t *testing.T) {
 	seedOutput(t, tx, &House{Address: "one", LinearID: "id-1"})
 	rwset.getStateMetadataErr = errors.New("metadata failed")
 
-	err := tx.GetOutputAt(0, &House{})
+	err := tx.GetOutputAt(t.Context(), 0, &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed getting mapping")
 }
@@ -157,7 +157,7 @@ func TestNamespaceGetInputAtUnmarshalMismatch(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	seedRead(t, rwset, "id-1", []byte("{not-json"))
 
-	err := tx.GetInputAt(0, &House{})
+	err := tx.GetInputAt(t.Context(), 0, &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed unmarshalling state")
 	require.NotContains(t, err.Error(), "not-json")
@@ -174,12 +174,12 @@ func TestNamespaceGetInputAtFallsBackToCertifiedInput(t *testing.T) {
 	require.NoError(t, err)
 
 	// A read key exists, but reading its value fails.
-	require.NoError(t, rwset.AddReadAt(errNS, "id-1", nil))
+	require.NoError(t, rwset.AddReadAt(t.Context(), errNS, "id-1", nil))
 	rwset.getReadAtErr = errors.New("read value unavailable")
 	tx.certifiedInputs["id-1"] = raw
 
 	var got House
-	require.NoError(t, tx.GetInputAt(0, &got))
+	require.NoError(t, tx.GetInputAt(t.Context(), 0, &got))
 	require.Equal(t, "certified", got.Address)
 }
 
@@ -189,10 +189,10 @@ func TestNamespaceGetInputAtCertifiedInputMissing(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction(errNS)
-	require.NoError(t, rwset.AddReadAt(errNS, "id-1", nil))
+	require.NoError(t, rwset.AddReadAt(t.Context(), errNS, "id-1", nil))
 	rwset.getReadAtErr = errors.New("read value unavailable")
 
-	err := tx.GetInputAt(0, &House{})
+	err := tx.GetInputAt(t.Context(), 0, &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed getting state")
 }
@@ -206,7 +206,7 @@ func TestNamespaceGetInputAtBothLookupsFail(t *testing.T) {
 	rwset.getReadAtErr = errors.New("read value unavailable")
 	rwset.getReadKeyAtErr = errors.New("read key unavailable")
 
-	err := tx.GetInputAt(0, &House{})
+	err := tx.GetInputAt(t.Context(), 0, &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "read value unavailable")
 	require.ErrorContains(t, err, "read key unavailable")
@@ -218,7 +218,7 @@ func TestNamespaceAddInputByLinearIDGetStateError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	rwset.getStateErr = errors.New("get state failed")
 
-	err := tx.AddInputByLinearID("id-1", &House{})
+	err := tx.AddInputByLinearID(t.Context(), "id-1", &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed getting state")
 }
@@ -229,7 +229,7 @@ func TestNamespaceAddInputByLinearIDMappingError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	rwset.getStateMetadataErr = errors.New("metadata failed")
 
-	err := tx.AddInputByLinearID("id-1", &House{})
+	err := tx.AddInputByLinearID(t.Context(), "id-1", &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed getting mapping")
 }
@@ -238,9 +238,9 @@ func TestNamespaceAddInputByLinearIDUnmarshalMismatch(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction(errNS)
-	require.NoError(t, rwset.SetState(errNS, "id-1", []byte("{not-json")))
+	require.NoError(t, rwset.SetState(t.Context(), errNS, "id-1", []byte("{not-json")))
 
-	err := tx.AddInputByLinearID("id-1", &House{})
+	err := tx.AddInputByLinearID(t.Context(), "id-1", &House{})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed unmarshalling state")
 	require.NotContains(t, err.Error(), "not-json")
@@ -254,10 +254,10 @@ func TestNamespaceAddInputByLinearIDOptionError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	raw, err := json.Marshal(&House{Address: "one", LinearID: "id-1"})
 	require.NoError(t, err)
-	require.NoError(t, rwset.SetState(errNS, "id-1", raw))
+	require.NoError(t, rwset.SetState(t.Context(), errNS, "id-1", raw))
 
 	optErr := errors.New("bad option")
-	err = tx.AddInputByLinearID("id-1", &House{}, func(*addInputOptions) error { return optErr })
+	err = tx.AddInputByLinearID(t.Context(), "id-1", &House{}, func(*addInputOptions) error { return optErr })
 	require.ErrorIs(t, err, optErr)
 	require.ErrorContains(t, err, "failed parsing opts")
 }
@@ -268,7 +268,7 @@ func TestNamespaceAddOutputSetStateError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	rwset.setStateErr = errors.New("write rejected")
 
-	err := tx.AddOutput(&House{Address: "one", LinearID: "id-1"})
+	err := tx.AddOutput(t.Context(), &House{Address: "one", LinearID: "id-1"})
 	require.ErrorIs(t, err, rwset.setStateErr)
 }
 
@@ -280,7 +280,7 @@ func TestNamespaceAddOutputHashHidingSetStateError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	rwset.setStateErr = errors.New("write rejected")
 
-	err := tx.AddOutput(&House{Address: "one", LinearID: "id-1"}, WithHashHiding())
+	err := tx.AddOutput(t.Context(), &House{Address: "one", LinearID: "id-1"}, WithHashHiding())
 	require.ErrorIs(t, err, rwset.setStateErr)
 }
 
@@ -291,9 +291,9 @@ func TestNamespaceAddOutputHashHidingStoresHashAndPreimage(t *testing.T) {
 
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	h := &House{Address: "secret", LinearID: "id-1"}
-	require.NoError(t, tx.AddOutput(h, WithHashHiding()))
+	require.NoError(t, tx.AddOutput(t.Context(), h, WithHashHiding()))
 
-	stored, err := rwset.GetState(errNS, "id-1")
+	stored, err := rwset.GetState(t.Context(), errNS, "id-1")
 	require.NoError(t, err)
 
 	// NotEmpty first: without it, a missing key would also satisfy NotContains and
@@ -303,7 +303,7 @@ func TestNamespaceAddOutputHashHidingStoresHashAndPreimage(t *testing.T) {
 	require.NotContains(t, string(stored), "secret", "the raw state must not be written in the clear")
 
 	var got House
-	require.NoError(t, tx.GetOutputAt(0, &got))
+	require.NoError(t, tx.GetOutputAt(t.Context(), 0, &got))
 	require.Equal(t, "secret", got.Address, "the preimage is recovered from the mapping")
 }
 
@@ -313,7 +313,7 @@ func TestNamespaceAddOutputOptionError(t *testing.T) {
 	tx, _, _ := newTestStateTransaction(errNS)
 	optErr := errors.New("bad option")
 
-	err := tx.AddOutput(&House{LinearID: "id-1"}, func(*addOutputOptions) error { return optErr })
+	err := tx.AddOutput(t.Context(), &House{LinearID: "id-1"}, func(*addOutputOptions) error { return optErr })
 	require.ErrorIs(t, err, optErr)
 	require.ErrorContains(t, err, "failed parsing opts")
 }
@@ -326,7 +326,7 @@ func TestNamespaceAddOutputMetaHandlerError(t *testing.T) {
 	tx, _, _ := newTestStateTransaction(errNS)
 	tx.metaHandlers = []MetaHandler{&testMetaHandler{err: errors.New("meta failed")}}
 
-	err := tx.AddOutput(&House{Address: "one", LinearID: "id-1"})
+	err := tx.AddOutput(t.Context(), &House{Address: "one", LinearID: "id-1"})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed setting metadata")
 }
@@ -337,7 +337,7 @@ func TestNamespaceDeleteSetStateError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	rwset.setStateErr = errors.New("delete rejected")
 
-	err := tx.Delete(&House{LinearID: "id-1"})
+	err := tx.Delete(t.Context(), &House{LinearID: "id-1"})
 	require.ErrorIs(t, err, rwset.setStateErr)
 }
 
@@ -347,10 +347,10 @@ func TestNamespaceDeleteWritesNilValue(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction(errNS)
-	require.NoError(t, tx.Delete(&House{LinearID: "id-1"}))
+	require.NoError(t, tx.Delete(t.Context(), &House{LinearID: "id-1"}))
 	require.Equal(t, 1, numOutputs(t, tx))
 
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 1, outputs.Count())
 	require.True(t, outputs.At(0).IsDelete(), "a deleted key is reported as a delete")
@@ -360,7 +360,7 @@ func TestNamespaceDeleteAbsentKeyIsAccepted(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction(errNS)
-	require.NoError(t, tx.Delete(&House{LinearID: "never-written"}),
+	require.NoError(t, tx.Delete(t.Context(), &House{LinearID: "never-written"}),
 		"deleting a key that was never written is not an error")
 }
 
@@ -376,20 +376,20 @@ func TestNamespaceInterleavedAddDeleteRead(t *testing.T) {
 	seedOutput(t, tx, &House{Address: "first", LinearID: "id-1"})
 	require.Equal(t, 1, numOutputs(t, tx))
 
-	require.NoError(t, tx.Delete(&House{LinearID: "id-2"}))
+	require.NoError(t, tx.Delete(t.Context(), &House{LinearID: "id-2"}))
 	require.Equal(t, 2, numOutputs(t, tx), "deleting a fresh key is one more write")
 
 	seedOutput(t, tx, &House{Address: "third", LinearID: "id-3"})
 	require.Equal(t, 3, numOutputs(t, tx))
 
-	require.NoError(t, rwset.AddReadAt(errNS, "id-3", nil))
+	require.NoError(t, rwset.AddReadAt(t.Context(), errNS, "id-3", nil))
 	require.Equal(t, 1, numInputs(t, tx))
 
 	var got House
-	require.NoError(t, tx.GetOutputAt(2, &got))
+	require.NoError(t, tx.GetOutputAt(t.Context(), 2, &got))
 	require.Equal(t, "third", got.Address)
 
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 3, outputs.Count())
 	require.True(t, outputs.At(1).IsDelete(), "the deleted key is reported as a delete")
@@ -402,7 +402,7 @@ func TestNamespaceNumInputsAndOutputsErrorOnRWSetError(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction(errNS)
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		_, err := tx.NumInputs()
+		_, err := tx.NumInputs(t.Context())
 		require.ErrorContains(t, err, "rwset failed")
 	})
 
@@ -410,7 +410,7 @@ func TestNamespaceNumInputsAndOutputsErrorOnRWSetError(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction(errNS)
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		_, err := tx.NumOutputs()
+		_, err := tx.NumOutputs(t.Context())
 		require.ErrorContains(t, err, "rwset failed")
 	})
 }
@@ -422,7 +422,7 @@ func TestNamespaceStreamsErrorOnRWSetError(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction(errNS)
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		_, err := tx.Outputs()
+		_, err := tx.Outputs(t.Context())
 		require.ErrorContains(t, err, "rwset failed")
 	})
 
@@ -430,7 +430,7 @@ func TestNamespaceStreamsErrorOnRWSetError(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction(errNS)
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		_, err := tx.Inputs()
+		_, err := tx.Inputs(t.Context())
 		require.ErrorContains(t, err, "rwset failed")
 	})
 }
@@ -444,7 +444,7 @@ func TestNamespaceOutputsErrorOnWriteLookupError(t *testing.T) {
 	seedOutput(t, tx, &House{Address: "one", LinearID: "id-1"})
 	rwset.getWriteAtErr = errors.New("write lookup failed")
 
-	_, err := tx.Outputs()
+	_, err := tx.Outputs(t.Context())
 	require.ErrorContains(t, err, "write lookup failed")
 }
 
@@ -452,10 +452,10 @@ func TestNamespaceInputsErrorOnReadKeyLookupError(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction(errNS)
-	require.NoError(t, rwset.AddReadAt(errNS, "id-1", nil))
+	require.NoError(t, rwset.AddReadAt(t.Context(), errNS, "id-1", nil))
 	rwset.getReadKeyAtErr = errors.New("read key lookup failed")
 
-	_, err := tx.Inputs()
+	_, err := tx.Inputs(t.Context())
 	require.ErrorContains(t, err, "read key lookup failed")
 }
 
@@ -500,7 +500,7 @@ func TestNamespaceStateIDError(t *testing.T) {
 	t.Run("add output", func(t *testing.T) {
 		t.Parallel()
 		tx, rwset, _ := newTestStateTransaction(errNS)
-		err := tx.AddOutput(&failingLinearState{err: idErr})
+		err := tx.AddOutput(t.Context(), &failingLinearState{err: idErr})
 		require.ErrorIs(t, err, idErr)
 		require.Zero(t, rwset.NumWrites(errNS), "nothing is written when the id cannot be derived")
 	})
@@ -508,7 +508,7 @@ func TestNamespaceStateIDError(t *testing.T) {
 	t.Run("delete", func(t *testing.T) {
 		t.Parallel()
 		tx, rwset, _ := newTestStateTransaction(errNS)
-		err := tx.Delete(&failingLinearState{err: idErr})
+		err := tx.Delete(t.Context(), &failingLinearState{err: idErr})
 		require.ErrorIs(t, err, idErr)
 		require.Zero(t, rwset.NumWrites(errNS))
 	})
@@ -521,11 +521,11 @@ func TestNamespaceAddOutputEmbeddingStateDerivesInnerID(t *testing.T) {
 
 	tx, rwset, _ := newTestStateTransaction(errNS)
 	inner := &House{Address: "wrapped", Valuation: 11, LinearID: "inner-id"}
-	require.NoError(t, tx.AddOutput(&embeddingHouse{Inner: inner}))
+	require.NoError(t, tx.AddOutput(t.Context(), &embeddingHouse{Inner: inner}))
 
 	// The write is keyed by the embedded state's linear id, and holds the encoded
 	// wrapper, so assert the exact bytes rather than merely that something landed.
-	stored, err := rwset.GetState(errNS, "inner-id")
+	stored, err := rwset.GetState(t.Context(), errNS, "inner-id")
 	require.NoError(t, err)
 
 	var got embeddingHouse
@@ -555,7 +555,7 @@ func TestNamespaceAddInputByLinearIDReadsHashHiddenPreimage(t *testing.T) {
 	commitHidden(t, rwset, "id-1", encodeHouse(t, &House{Address: "hidden", Valuation: 7, LinearID: "id-1"}))
 
 	var got House
-	require.NoError(t, tx.AddInputByLinearID("id-1", &got))
+	require.NoError(t, tx.AddInputByLinearID(t.Context(), "id-1", &got))
 	require.Equal(t, "hidden", got.Address)
 	require.Equal(t, uint64(7), got.Valuation)
 }
@@ -564,8 +564,8 @@ func TestNamespacePresentReflectsWrites(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction(errNS)
-	require.False(t, tx.Present(), "an untouched namespace is not present")
+	require.False(t, tx.Present(t.Context()), "an untouched namespace is not present")
 
 	seedOutput(t, tx, &House{Address: "one", LinearID: "id-1"})
-	require.True(t, tx.Present())
+	require.True(t, tx.Present(t.Context()))
 }

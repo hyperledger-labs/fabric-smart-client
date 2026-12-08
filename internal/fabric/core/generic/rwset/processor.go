@@ -91,13 +91,13 @@ func (r *processorManager) ProcessByID(ctx context.Context, channel string, txID
 		p, ok := r.processor(ns)
 		if ok {
 			logger.Debugf("process transaction namespace, using custom processor [%s,%s,%s]", channel, txID, ns)
-			if err := p.Process(req, tx, rws, ns); err != nil {
+			if err := p.Process(ctx, req, tx, rws, ns); err != nil {
 				return err
 			}
 		} else {
 			logger.Debugf("process transaction namespace, resorting to default processor [%s,%s,%s]", channel, txID, ns)
 			if defaultProcessor := r.defaultProcessorOrNil(); defaultProcessor != nil {
-				if err := defaultProcessor.Process(req, tx, rws, ns); err != nil {
+				if err := defaultProcessor.Process(ctx, req, tx, rws, ns); err != nil {
 					return err
 				}
 			}

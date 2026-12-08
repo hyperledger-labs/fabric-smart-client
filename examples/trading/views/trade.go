@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"sync"
@@ -148,7 +149,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 		{states.BalanceID(me), buyer},
 		{states.BalanceID(listing.Seller), seller},
 	} {
-		if err := tx.AddInputByLinearID(in.key, in.st); err != nil {
+		if err := tx.AddInputByLinearID(viewCtx.Context(), in.key, in.st); err != nil {
 			return nil, errors.Wrapf(err, "failed reading [%s]", in.key)
 		}
 	}
@@ -158,7 +159,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 	buyer.Coins -= price
 	seller.Coins += price
 	for _, out := range []any{sold, lot, buyer, seller} {
-		if err := tx.AddOutput(out); err != nil {
+		if err := tx.AddOutput(viewCtx.Context(), out); err != nil {
 			return nil, errors.Wrap(err, "failed adding the swap's outputs")
 		}
 	}
@@ -291,7 +292,7 @@ func (*SellerView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed receiving the swap")
 	}
-	sw, err := readSwap(tx)
+	sw, err := readSwap(viewCtx.Context(), tx)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +323,7 @@ type swap struct {
 // readSwap decodes a swap transaction and checks it touches exactly the
 // listing, its lot, and the two parties' balances. The states
 // before come from the ledger, not from the transaction's author.
-func readSwap(tx *state.Transaction) (*swap, error) {
+func readSwap(ctx context.Context, tx *state.Transaction) (*swap, error) {
 	commands, err := tx.Commands()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the commands")
@@ -332,7 +333,7 @@ func readSwap(tx *state.Transaction) (*swap, error) {
 	}
 	sw := &swap{buyer: commands.At(0).Ids[0], seller: commands.At(0).Ids[1]}
 
-	c, err := changesOf(tx)
+	c, err := changesOf(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +344,7 @@ func readSwap(tx *state.Transaction) (*swap, error) {
 		}
 	}
 	listing := &states.Listing{}
-	if err := tx.GetInputByID(listingKey, listing); err != nil {
+	if err := tx.GetInputByID(ctx, listingKey, listing); err != nil {
 		return nil, err
 	}
 	want := []string{listingKey, listing.LotID, states.BalanceID(sw.buyer), states.BalanceID(sw.seller)}
@@ -358,13 +359,13 @@ func readSwap(tx *state.Transaction) (*swap, error) {
 	b := SwapStates{Listing: listing, Lot: &states.Lot{}, Buyer: &states.Balance{}, Seller: &states.Balance{}}
 	a := SwapStates{Listing: &states.Listing{}, Lot: &states.Lot{}, Buyer: &states.Balance{}, Seller: &states.Balance{}}
 	if err := errors.Join(
-		tx.GetInputByID(want[1], b.Lot),
-		tx.GetInputByID(want[2], b.Buyer),
-		tx.GetInputByID(want[3], b.Seller),
-		tx.GetOutputByID(want[0], a.Listing),
-		tx.GetOutputByID(want[1], a.Lot),
-		tx.GetOutputByID(want[2], a.Buyer),
-		tx.GetOutputByID(want[3], a.Seller),
+		tx.GetInputByID(ctx, want[1], b.Lot),
+		tx.GetInputByID(ctx, want[2], b.Buyer),
+		tx.GetInputByID(ctx, want[3], b.Seller),
+		tx.GetOutputByID(ctx, want[0], a.Listing),
+		tx.GetOutputByID(ctx, want[1], a.Lot),
+		tx.GetOutputByID(ctx, want[2], a.Buyer),
+		tx.GetOutputByID(ctx, want[3], a.Seller),
 	); err != nil {
 		return nil, err
 	}

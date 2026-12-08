@@ -56,7 +56,7 @@ func newTestRWSet() *testRWSet {
 	}
 }
 
-func (*testRWSet) IsValid() error {
+func (*testRWSet) IsValid(_ context.Context) error {
 	return nil
 }
 
@@ -72,8 +72,8 @@ func (t *testRWSet) Clear(ns fdriver.Namespace) error {
 	return nil
 }
 
-func (t *testRWSet) AddReadAt(ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
-	v, _ := t.GetState(ns, key)
+func (t *testRWSet) AddReadAt(ctx context.Context, ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
+	v, _ := t.GetState(ctx, ns, key)
 	r := testRead{key: key, value: cloneRaw(v), version: version}
 	// Like the vault's read set, a key is read once and keeps its position.
 	for i := range t.reads[ns] {
@@ -86,7 +86,7 @@ func (t *testRWSet) AddReadAt(ns fdriver.Namespace, key string, version fdriver.
 	return nil
 }
 
-func (t *testRWSet) SetState(ns fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
+func (t *testRWSet) SetState(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
 	if t.setStateErr != nil {
 		return t.setStateErr
 	}
@@ -105,7 +105,7 @@ func (t *testRWSet) SetState(ns fdriver.Namespace, key fdriver.PKey, value fdriv
 	return nil
 }
 
-func (t *testRWSet) GetState(ns fdriver.Namespace, key fdriver.PKey, _ ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
+func (t *testRWSet) GetState(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, _ ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
 	if t.getStateErr != nil {
 		return nil, t.getStateErr
 	}
@@ -115,15 +115,15 @@ func (t *testRWSet) GetState(ns fdriver.Namespace, key fdriver.PKey, _ ...fdrive
 	return cloneRaw(t.state[ns][key]), nil
 }
 
-func (t *testRWSet) GetDirectState(ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
-	return t.GetState(ns, key)
+func (t *testRWSet) GetDirectState(ctx context.Context, ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
+	return t.GetState(ctx, ns, key)
 }
 
-func (t *testRWSet) DeleteState(ns fdriver.Namespace, key fdriver.PKey) error {
-	return t.SetState(ns, key, nil)
+func (t *testRWSet) DeleteState(ctx context.Context, ns fdriver.Namespace, key fdriver.PKey) error {
+	return t.SetState(ctx, ns, key, nil)
 }
 
-func (t *testRWSet) GetStateMetadata(ns fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
+func (t *testRWSet) GetStateMetadata(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
 	if t.getStateMetadataErr != nil {
 		return nil, t.getStateMetadataErr
 	}
@@ -142,7 +142,7 @@ func (t *testRWSet) GetStateMetadata(ns fdriver.Namespace, key fdriver.PKey, opt
 	return cloneMetadata(t.committedMetadata[ns][key]), nil
 }
 
-func (t *testRWSet) SetStateMetadata(ns fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
+func (t *testRWSet) SetStateMetadata(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
 	if t.setStateMetadataErr != nil {
 		return t.setStateMetadataErr
 	}
@@ -172,7 +172,7 @@ func (t *testRWSet) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (fdri
 	return nil, fmt.Errorf("no read of key %s", key)
 }
 
-func (t *testRWSet) GetReadAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
+func (t *testRWSet) GetReadAt(_ context.Context, ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
 	if t.getReadAtErr != nil {
 		return "", nil, t.getReadAtErr
 	}
@@ -273,46 +273,71 @@ func newTestDriverTransaction(rwset fdriver.RWSet) *testDriverTransaction {
 	}
 }
 
-func (*testDriverTransaction) Creator() view.Identity                  { return view.Identity("creator") }
-func (*testDriverTransaction) Nonce() []byte                           { return []byte("nonce") }
-func (t *testDriverTransaction) ID() string                            { return t.id }
-func (t *testDriverTransaction) Network() string                       { return t.network }
-func (t *testDriverTransaction) Channel() string                       { return t.channel }
-func (t *testDriverTransaction) Function() string                      { return t.function }
-func (t *testDriverTransaction) Parameters() [][]byte                  { return cloneRawSlices(t.params) }
-func (t *testDriverTransaction) Chaincode() string                     { return t.chaincode }
-func (t *testDriverTransaction) ChaincodeVersion() string              { return t.chaincodeVersion }
-func (*testDriverTransaction) Results() ([]byte, error)                { return nil, nil }
-func (*testDriverTransaction) From(fdriver.Transaction) error          { return nil }
-func (*testDriverTransaction) SetFromBytes([]byte) error               { return nil }
-func (*testDriverTransaction) SetFromEnvelopeBytes([]byte) error       { return nil }
-func (*testDriverTransaction) Proposal() fdriver.Proposal              { return nil }
-func (*testDriverTransaction) SignedProposal() fdriver.SignedProposal  { return nil }
-func (t *testDriverTransaction) ResetTransient()                       { t.transient = fdriver.TransientMap{} }
-func (*testDriverTransaction) SetRWSet() error                         { return nil }
-func (t *testDriverTransaction) RWS() fdriver.RWSet                    { return t.rwset }
-func (*testDriverTransaction) Done() error                             { return nil }
-func (*testDriverTransaction) Close()                                  {}
-func (*testDriverTransaction) Raw() ([]byte, error)                    { return []byte("raw"), nil }
-func (*testDriverTransaction) Endorse() error                          { return nil }
-func (*testDriverTransaction) EndorseWithIdentity(view.Identity) error { return nil }
-func (*testDriverTransaction) EndorseWithSigner(view.Identity, fdriver.Signer) error {
+func (*testDriverTransaction) Creator() view.Identity { return view.Identity("creator") }
+
+func (*testDriverTransaction) Nonce() []byte { return []byte("nonce") }
+
+func (t *testDriverTransaction) ID() string { return t.id }
+
+func (t *testDriverTransaction) Network() string { return t.network }
+
+func (t *testDriverTransaction) Channel() string { return t.channel }
+
+func (t *testDriverTransaction) Function() string { return t.function }
+
+func (t *testDriverTransaction) Parameters() [][]byte { return cloneRawSlices(t.params) }
+
+func (t *testDriverTransaction) Chaincode() string { return t.chaincode }
+
+func (t *testDriverTransaction) ChaincodeVersion() string { return t.chaincodeVersion }
+
+func (*testDriverTransaction) Results() ([]byte, error) { return nil, nil }
+
+func (*testDriverTransaction) From(fdriver.Transaction) error { return nil }
+
+func (*testDriverTransaction) SetFromBytes([]byte) error { return nil }
+
+func (*testDriverTransaction) SetFromEnvelopeBytes([]byte) error { return nil }
+
+func (*testDriverTransaction) Proposal() fdriver.Proposal { return nil }
+
+func (*testDriverTransaction) SignedProposal() fdriver.SignedProposal { return nil }
+
+func (t *testDriverTransaction) ResetTransient() { t.transient = fdriver.TransientMap{} }
+
+func (*testDriverTransaction) SetRWSet(_ context.Context) error { return nil }
+
+func (t *testDriverTransaction) RWS() fdriver.RWSet { return t.rwset }
+
+func (*testDriverTransaction) Done() error          { return nil }
+func (*testDriverTransaction) Close()               {}
+func (*testDriverTransaction) Raw() ([]byte, error) { return []byte("raw"), nil }
+
+func (*testDriverTransaction) Endorse(_ context.Context) error { return nil }
+
+func (*testDriverTransaction) EndorseWithIdentity(context.Context, view.Identity) error { return nil }
+
+func (*testDriverTransaction) EndorseWithSigner(context.Context, view.Identity, fdriver.Signer) error {
 	return nil
 }
 
-func (*testDriverTransaction) EndorseProposal() error { return nil }
+func (*testDriverTransaction) EndorseProposal(_ context.Context) error { return nil }
 
-func (*testDriverTransaction) EndorseProposalWithIdentity(view.Identity) error { return nil }
+func (*testDriverTransaction) EndorseProposalWithIdentity(context.Context, view.Identity) error {
+	return nil
+}
 
-func (*testDriverTransaction) EndorseProposalResponse() error { return nil }
+func (*testDriverTransaction) EndorseProposalResponse(_ context.Context) error { return nil }
 
-func (*testDriverTransaction) EndorseProposalResponseWithIdentity(view.Identity) error { return nil }
+func (*testDriverTransaction) EndorseProposalResponseWithIdentity(context.Context, view.Identity) error {
+	return nil
+}
 
 func (*testDriverTransaction) AppendProposalResponse(fdriver.ProposalResponse) error { return nil }
 
 func (*testDriverTransaction) ProposalHasBeenEndorsedBy(view.Identity) error { return nil }
 
-func (*testDriverTransaction) StoreTransient() error { return nil }
+func (*testDriverTransaction) StoreTransient(_ context.Context) error { return nil }
 
 func (*testDriverTransaction) ProposalResponses() ([]fdriver.ProposalResponse, error) {
 	return nil, nil
@@ -359,7 +384,7 @@ func (t *testDriverTransaction) Transient() fdriver.TransientMap {
 	return t.transient
 }
 
-func (t *testDriverTransaction) GetRWSet() (fdriver.RWSet, error) {
+func (t *testDriverTransaction) GetRWSet(_ context.Context) (fdriver.RWSet, error) {
 	if t.getRWSetErr != nil {
 		return nil, t.getRWSetErr
 	}

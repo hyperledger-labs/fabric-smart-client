@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
+	"context"
 	"sort"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -23,7 +24,7 @@ type sbeMetaHandler struct {
 	forceSBE bool
 }
 
-func (s2 *sbeMetaHandler) StoreMeta(ns *Namespace, s any, namespace, key string, options *addOutputOptions) error {
+func (s2 *sbeMetaHandler) StoreMeta(ctx context.Context, ns *Namespace, s any, namespace, key string, options *addOutputOptions) error {
 	if !s2.forceSBE && !options.sbe {
 		return nil
 	}
@@ -48,12 +49,12 @@ func (s2 *sbeMetaHandler) StoreMeta(ns *Namespace, s any, namespace, key string,
 	}
 
 	// update meta
-	rws, err := ns.RWSet()
+	rws, err := ns.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
 
-	meta, err := rws.GetStateMetadata(namespace, key, driver.FromIntermediate)
+	meta, err := rws.GetStateMetadata(ctx, namespace, key, driver.FromIntermediate)
 	if err != nil {
 		return errors.Wrap(err, "failed getting metadata")
 	}
@@ -61,7 +62,7 @@ func (s2 *sbeMetaHandler) StoreMeta(ns *Namespace, s any, namespace, key string,
 		meta = map[string][]byte{}
 	}
 	meta[peer.MetaDataKeys_VALIDATION_PARAMETER.String()] = policyBytes
-	err = rws.SetStateMetadata(namespace, key, meta)
+	err = rws.SetStateMetadata(ctx, namespace, key, meta)
 	if err != nil {
 		return errors.Wrap(err, "failed setting metadata")
 	}

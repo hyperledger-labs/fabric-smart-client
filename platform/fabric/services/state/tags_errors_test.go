@@ -27,7 +27,7 @@ func TestGetFieldMappingInvalidKey(t *testing.T) {
 	// A NUL byte is rejected by the composite-key encoding, so the mapping key
 	// cannot be built. An empty key is not rejected -- see
 	// TestFieldMappingKeyAcceptsEmptyKey.
-	_, err := tx.getInputMapping(tagNS, "\x00", true)
+	_, err := tx.getInputMapping(t.Context(), tagNS, "\x00", true)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "creating mapping key")
 }
@@ -47,7 +47,7 @@ func TestGetFieldMappingNotInTransientAndNotAllowedToLookUp(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(tagNS)
 	rwset.getStateMetadataErr = errors.New("must not be called")
 
-	mapping, err := tx.getInputMapping(tagNS, "id-1", false)
+	mapping, err := tx.getInputMapping(t.Context(), tagNS, "id-1", false)
 	require.NoError(t, err)
 	require.Nil(t, mapping)
 }
@@ -58,7 +58,7 @@ func TestGetFieldMappingRWSetError(t *testing.T) {
 	tx, _, driverTx := newTestStateTransaction(tagNS)
 	driverTx.getRWSetErr = errors.New("rwset failed")
 
-	_, err := tx.getInputMapping(tagNS, "id-1", true)
+	_, err := tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "getting rw set")
 }
@@ -69,7 +69,7 @@ func TestGetFieldMappingMetadataError(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction(tagNS)
 	rwset.getStateMetadataErr = errors.New("metadata failed")
 
-	_, err := tx.getInputMapping(tagNS, "id-1", true)
+	_, err := tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "getting metadata")
 }
@@ -81,7 +81,7 @@ func TestGetFieldMappingAbsentEverywhereReturnsEmpty(t *testing.T) {
 
 	tx, _, _ := newTestStateTransaction(tagNS)
 
-	mapping, err := tx.getInputMapping(tagNS, "id-1", true)
+	mapping, err := tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.NoError(t, err)
 	require.NotNil(t, mapping)
 	require.Empty(t, mapping)
@@ -98,9 +98,9 @@ func TestGetFieldMappingReadsFromStateMetadata(t *testing.T) {
 
 	raw, err := json.Marshal(map[string][]byte{"_root_": []byte("preimage")})
 	require.NoError(t, err)
-	require.NoError(t, rwset.SetStateMetadata(tagNS, "id-1", driver.Metadata{mappingKey: raw}))
+	require.NoError(t, rwset.SetStateMetadata(t.Context(), tagNS, "id-1", driver.Metadata{mappingKey: raw}))
 
-	mapping, err := tx.getInputMapping(tagNS, "id-1", true)
+	mapping, err := tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.NoError(t, err)
 	require.Equal(t, []byte("preimage"), mapping["_root_"])
 }
@@ -113,7 +113,7 @@ func TestGetFieldMappingCorruptPayload(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, tx.SetTransient(mappingKey, []byte("{bad-json")))
 
-	_, err = tx.getInputMapping(tagNS, "id-1", true)
+	_, err = tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "unmarshalling mapping")
 }
@@ -124,7 +124,7 @@ func TestSetFieldMappingEmptyIsNoOp(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction(tagNS)
-	require.NoError(t, tx.setFieldMapping(tagNS, "id-1", map[string][]byte{}))
+	require.NoError(t, tx.setFieldMapping(t.Context(), tagNS, "id-1", map[string][]byte{}))
 
 	mappingKey, err := fieldMappingKey(tagNS, "id-1")
 	require.NoError(t, err)
@@ -136,9 +136,9 @@ func TestSetFieldMappingRoundTrip(t *testing.T) {
 
 	tx, _, _ := newTestStateTransaction(tagNS)
 	want := map[string][]byte{"_root_": []byte("value"), "other": []byte("x")}
-	require.NoError(t, tx.setFieldMapping(tagNS, "id-1", want))
+	require.NoError(t, tx.setFieldMapping(t.Context(), tagNS, "id-1", want))
 
-	got, err := tx.getInputMapping(tagNS, "id-1", true)
+	got, err := tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
 }

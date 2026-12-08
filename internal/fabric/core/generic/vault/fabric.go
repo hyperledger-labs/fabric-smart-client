@@ -7,8 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
-	"context"
-
 	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset"
 	"github.com/hyperledger/fabric-protos-go-apiv2/ledger/rwset/kvrwset"
 
@@ -38,10 +36,9 @@ func NewVault(vaultStore fvault.CachedVaultStore, metricsProvider metrics.Provid
 	)
 }
 
-func newFabricInterceptor(logger logging.Logger, ctx context.Context, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txID string) TxInterceptor {
+func newFabricInterceptor(logger logging.Logger, rwSet fdriver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txID string) TxInterceptor {
 	return NewInterceptor(
 		logger,
-		ctx,
 		rwSet,
 		qe,
 		vaultStore,

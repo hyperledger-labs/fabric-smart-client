@@ -44,7 +44,7 @@ func TestRWSet_Bytes_IssuesNoQueries(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 
 	statesBefore := qs.getStatesCount.Load()
 
@@ -72,7 +72,7 @@ func TestRWSet_NamespaceVersionPinnedAtFirstTouch(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 
 	// The namespace policy is updated after the namespace entered the RWSet.
 	qs.setState("_meta", "ns1", nil, 9)
@@ -91,7 +91,7 @@ func TestRWSet_UnknownNamespaceSerializesVersionZero(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 
 	raw, err := rws.Bytes()
 	require.NoError(t, err)
@@ -110,14 +110,14 @@ func TestVault_NamespaceVersionResolvedPerRWSet(t *testing.T) {
 
 	first, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
-	require.NoError(t, first.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, first.SetState(ctx, "ns1", "key1", []byte("val1")))
 
 	// A namespace policy update lands between the two transactions.
 	qs.setState("_meta", "ns1", nil, 9)
 
 	second, err := v.NewRWSet(ctx, "tx2")
 	require.NoError(t, err)
-	require.NoError(t, second.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, second.SetState(ctx, "ns1", "key1", []byte("val1")))
 
 	firstRaw, err := first.Bytes()
 	require.NoError(t, err)
@@ -143,7 +143,7 @@ func TestRWSet_NamespaceVersionResolvedOncePerNamespace(t *testing.T) {
 
 	before := qs.getStatesCount.Load()
 	for i := range 5 {
-		require.NoError(t, rws.SetState("ns1", string(rune('a'+i)), []byte("val")))
+		require.NoError(t, rws.SetState(t.Context(), "ns1", string(rune('a'+i)), []byte("val")))
 	}
 	require.Equal(t, before+1, qs.getStatesCount.Load(),
 		"only the first touch of a namespace resolves its version")
@@ -161,7 +161,7 @@ func TestRWSet_FromBytesPreservesNamespaceVersion(t *testing.T) {
 
 	proposer, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
-	require.NoError(t, proposer.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, proposer.SetState(ctx, "ns1", "key1", []byte("val1")))
 	proposed, err := proposer.Bytes()
 	require.NoError(t, err)
 
@@ -189,7 +189,7 @@ func TestRWSet_AppendPreservesNamespaceVersion(t *testing.T) {
 
 	source, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
-	require.NoError(t, source.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, source.SetState(ctx, "ns1", "key1", []byte("val1")))
 	raw, err := source.Bytes()
 	require.NoError(t, err)
 
@@ -217,7 +217,7 @@ func TestRWSet_AppendDoesNotOverwriteAnEarlierPin(t *testing.T) {
 
 	source, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
-	require.NoError(t, source.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, source.SetState(ctx, "ns1", "key1", []byte("val1")))
 	raw, err := source.Bytes()
 	require.NoError(t, err)
 
@@ -226,7 +226,7 @@ func TestRWSet_AppendDoesNotOverwriteAnEarlierPin(t *testing.T) {
 	target, err := v.NewRWSet(ctx, "tx2")
 	require.NoError(t, err)
 	// The namespace is pinned at 9 here, before the payload carrying version 7 arrives.
-	require.NoError(t, target.SetState("ns1", "key2", []byte("val2")))
+	require.NoError(t, target.SetState(ctx, "ns1", "key2", []byte("val2")))
 	require.NoError(t, target.AppendRWSet(raw))
 
 	appended, err := target.Bytes()
@@ -245,7 +245,7 @@ func TestRWSet_FirstTouchReportsVersionLookupError(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	err = rws.SetState("ns1", "key1", []byte("val1"))
+	err = rws.SetState(t.Context(), "ns1", "key1", []byte("val1"))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "simulated lookup failure")
 }
@@ -262,7 +262,7 @@ func TestRWSet_GetStatePinsNamespaceVersion(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	val, err := rws.GetState("ns1", "key1")
+	val, err := rws.GetState(t.Context(), "ns1", "key1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("val1"), val)
 
@@ -287,7 +287,7 @@ func TestRWSet_ConcurrentFirstTouchPinsSingleVersion(t *testing.T) {
 	var eg errgroup.Group
 	for g := range 16 {
 		eg.Go(func() error {
-			return rws.SetState("ns1", string(rune('a'+g)), []byte("value"))
+			return rws.SetState(t.Context(), "ns1", string(rune('a'+g)), []byte("value"))
 		})
 	}
 	require.NoError(t, eg.Wait())
@@ -306,24 +306,24 @@ func TestRWSet_EveryMutatorPinsNamespace(t *testing.T) {
 	mutators := map[string]func(t *testing.T, rws driver.RWSet){
 		"SetState": func(t *testing.T, rws driver.RWSet) {
 			t.Helper()
-			require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+			require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 		},
 		"DeleteState": func(t *testing.T, rws driver.RWSet) {
 			t.Helper()
-			require.NoError(t, rws.DeleteState("ns1", "key1"))
+			require.NoError(t, rws.DeleteState(t.Context(), "ns1", "key1"))
 		},
 		"AddReadAt": func(t *testing.T, rws driver.RWSet) {
 			t.Helper()
-			require.NoError(t, rws.AddReadAt("ns1", "key1", vault.MarshalVersion(3)))
+			require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(3)))
 		},
 		"GetState": func(t *testing.T, rws driver.RWSet) {
 			t.Helper()
-			_, err := rws.GetState("ns1", "key1")
+			_, err := rws.GetState(t.Context(), "ns1", "key1")
 			require.NoError(t, err)
 		},
 		"SetStateMetadata": func(t *testing.T, rws driver.RWSet) {
 			t.Helper()
-			require.NoError(t, rws.SetStateMetadata("ns1", "key1", driver.Metadata{"m": []byte("v")}))
+			require.NoError(t, rws.SetStateMetadata(t.Context(), "ns1", "key1", driver.Metadata{"m": []byte("v")}))
 		},
 	}
 
@@ -362,11 +362,11 @@ func TestRWSet_ClearedNamespaceIsRepinned(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 	require.NoError(t, rws.Clear("ns1"))
 
 	qs.setState("_meta", "ns1", nil, 9)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 
 	raw, err := rws.Bytes()
 	require.NoError(t, err)
@@ -385,12 +385,12 @@ func TestRWSet_IsValid_DetectsNamespaceVersionChange(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
-	require.NoError(t, rws.IsValid())
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.IsValid(t.Context()))
 
 	qs.setState("_meta", "ns1", nil, 9)
 
-	err = rws.IsValid()
+	err = rws.IsValid(t.Context())
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "ns1")
 }
@@ -404,12 +404,12 @@ func TestRWSet_IsValid_DetectsNamespaceRegisteredAfterTouch(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
-	require.NoError(t, rws.IsValid())
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.IsValid(t.Context()))
 
 	qs.setState("_meta", "ns1", nil, 1)
 
-	require.Error(t, rws.IsValid())
+	require.Error(t, rws.IsValid(t.Context()))
 }
 
 // Validating reads and namespace versions is a single batched round-trip, not one call
@@ -426,12 +426,12 @@ func TestRWSet_IsValid_BatchesLookups(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 	for _, k := range []driver.PKey{"key1", "key2", "key3"} {
-		_, err := rws.GetState("ns1", k)
+		_, err := rws.GetState(t.Context(), "ns1", k)
 		require.NoError(t, err)
 	}
 
 	before := qs.getStatesCount.Load()
-	require.NoError(t, rws.IsValid())
+	require.NoError(t, rws.IsValid(t.Context()))
 	require.Equal(t, before+1, qs.getStatesCount.Load(),
 		"IsValid should issue one batched query, not one per read")
 }
@@ -447,12 +447,12 @@ func TestRWSet_IsValid_DoesNotDuplicateMetaKeys(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 	// Read a key that lives in _meta, so the read keys and the pinned namespaces overlap.
-	_, err = rws.GetState("_meta", "ns1")
+	_, err = rws.GetState(t.Context(), "_meta", "ns1")
 	require.NoError(t, err)
 
-	require.NoError(t, rws.IsValid())
+	require.NoError(t, rws.IsValid(t.Context()))
 
 	metaKeys := qs.lastQuery()["_meta"]
 	seen := make(map[driver.PKey]int, len(metaKeys))
@@ -476,8 +476,8 @@ func TestRWSet_AppendHonoursNamespaceFilter(t *testing.T) {
 
 	source, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
-	require.NoError(t, source.SetState("ns1", "key1", []byte("val1")))
-	require.NoError(t, source.SetState("ns2", "key2", []byte("val2")))
+	require.NoError(t, source.SetState(ctx, "ns1", "key1", []byte("val1")))
+	require.NoError(t, source.SetState(ctx, "ns2", "key2", []byte("val2")))
 	raw, err := source.Bytes()
 	require.NoError(t, err)
 
@@ -542,8 +542,8 @@ func TestRWSet_ClearedNamespaceStillSerializes(t *testing.T) {
 
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
-	require.NoError(t, rws.SetState("ns2", "key2", []byte("val2")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns2", "key2", []byte("val2")))
 
 	require.NoError(t, rws.Clear("ns1"))
 

@@ -131,7 +131,7 @@ func NewEndorserTransactionFactory(networkName string, channelProvider ChannelPr
 	return &EndorserTransactionFactory{networkName: networkName, channelProvider: channelProvider, sigService: sigService}
 }
 
-func (e *EndorserTransactionFactory) NewTransaction(ctx context.Context, channel string, nonce, creator []byte, txid string, _ []byte) (driver.Transaction, error) {
+func (e *EndorserTransactionFactory) NewTransaction(_ context.Context, channel string, nonce, creator []byte, txid string, _ []byte) (driver.Transaction, error) {
 	ch, err := e.channelProvider.Channel(channel)
 	if err != nil {
 		return nil, err
@@ -148,7 +148,6 @@ func (e *EndorserTransactionFactory) NewTransaction(ctx context.Context, channel
 	}
 
 	return &Transaction{
-		ctx:             ctx,
 		channelProvider: e.channelProvider,
 		sigService:      e.sigService,
 		channel:         ch,

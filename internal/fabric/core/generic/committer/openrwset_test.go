@@ -81,7 +81,7 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 				var err error
 				responder, err = v.NewRWSet(ctx, "tx1")
 				require.NoError(t, err)
-				require.NoError(t, responder.SetState("ns", "key", []byte("responder")))
+				require.NoError(t, responder.SetState(ctx, "ns", "key", []byte("responder")))
 			}
 
 			c := &Committer{
@@ -130,7 +130,7 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 						if err != nil {
 							return nil, nil, err
 						}
-						return rws, nil, rws.SetState("ns", "key", []byte("ordered"))
+						return rws, nil, rws.SetState(ctx, "ns", "key", []byte("ordered"))
 					},
 					GetFromETxFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 						return nil, nil, errors.New("transaction does not exist")

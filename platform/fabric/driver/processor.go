@@ -24,7 +24,7 @@ type Request interface {
 }
 
 type Processor interface {
-	Process(req Request, tx ProcessTransaction, rws RWSet, ns string) error
+	Process(ctx context.Context, req Request, tx ProcessTransaction, rws RWSet, ns string) error
 }
 
 type ProcessorManager interface {

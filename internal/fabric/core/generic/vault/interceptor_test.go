@@ -25,28 +25,28 @@ func TestConcurrency(t *testing.T) {
 	qe := fake.NewQE()
 	idsr := fake.TxStatusStore{}
 
-	i := newVaultInterceptor(logging.MustGetLogger(), t.Context(), driver.EmptyRWSet(), qe, idsr, "1")
-	s, err := i.GetState("ns", "key")
+	i := newVaultInterceptor(logging.MustGetLogger(), driver.EmptyRWSet(), qe, idsr, "1")
+	s, err := i.GetState(t.Context(), "ns", "key")
 	require.NoError(t, err)
 	require.Equal(t, qe.State.Raw, s, "with no opts, getstate should return the FromStorage value (query executor)")
 
-	md, err := i.GetStateMetadata("ns", "key")
+	md, err := i.GetStateMetadata(t.Context(), "ns", "key")
 	require.NoError(t, err)
 	require.Equal(t, qe.Metadata, md, "with no opts, GetStateMetadata should return the FromStorage value (query executor)")
 
-	s, err = i.GetState("ns", "key", driver.FromBoth)
+	s, err = i.GetState(t.Context(), "ns", "key", driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, qe.State.Raw, s, "FromBoth should fallback to FromStorage with empty rwset")
 
-	md, err = i.GetStateMetadata("ns", "key", driver.FromBoth)
+	md, err = i.GetStateMetadata(t.Context(), "ns", "key", driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, qe.Metadata, md, "FromBoth should fallback to FromStorage with empty rwset")
 
-	s, err = i.GetState("ns", "key", driver.FromIntermediate)
+	s, err = i.GetState(t.Context(), "ns", "key", driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, []byte(nil), s, "FromIntermediate should return empty result from empty rwset")
 
-	md, err = i.GetStateMetadata("ns", "key", driver.FromIntermediate)
+	md, err = i.GetStateMetadata(t.Context(), "ns", "key", driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Nil(t, md, "FromIntermediate should return empty result from empty rwset")
 
@@ -62,7 +62,7 @@ func TestConcurrency(t *testing.T) {
 	go f()
 	wg.Wait()
 
-	_, err = i.GetState("ns", "key")
+	_, err = i.GetState(t.Context(), "ns", "key")
 	require.Error(t, err, "this instance was closed")
 }
 
@@ -70,9 +70,9 @@ func TestAddReadAt(t *testing.T) {
 	t.Parallel()
 	qe := fake.QE{}
 	idsr := fake.TxStatusStore{}
-	i := newVaultInterceptor(logging.MustGetLogger(), t.Context(), driver.EmptyRWSet(), qe, idsr, "1")
+	i := newVaultInterceptor(logging.MustGetLogger(), driver.EmptyRWSet(), qe, idsr, "1")
 
-	require.NoError(t, i.AddReadAt("ns", "key", []byte("version")))
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "key", []byte("version")))
 	require.Len(t, i.RWs().Reads, 1)
 	require.Equal(t, []byte("version"), i.RWs().Reads["ns"]["key"])
 }
@@ -139,16 +139,16 @@ func (q *ctxQE) GetState(ctx context.Context, _ driver.Namespace, pkey driver.PK
 }
 
 // TestInterceptorIsValidUsesContext checks that IsValid reads storage under the
-// interceptor's context, so it keeps the caller's cancellation and trace.
+// caller's context, so it keeps the caller's cancellation and trace.
 func TestInterceptorIsValidUsesContext(t *testing.T) {
 	t.Parallel()
 
 	qe := &ctxQE{}
 	ctx := context.WithValue(t.Context(), ctxKey{}, "caller")
-	i := NewInterceptor(logging.MustGetLogger(), ctx, driver.EmptyRWSet(), qe, fake.TxStatusStore{}, "tx1", VCProvider, &marshaller{}, &BlockTxIndexVersionComparator{})
-	require.NoError(t, i.AddReadAt("ns", "k1", []byte("v1")))
+	i := NewInterceptor(logging.MustGetLogger(), driver.EmptyRWSet(), qe, fake.TxStatusStore{}, "tx1", VCProvider, &marshaller{}, &BlockTxIndexVersionComparator{})
+	require.NoError(t, i.AddReadAt(ctx, "ns", "k1", []byte("v1")))
 
-	require.NoError(t, i.IsValid())
+	require.NoError(t, i.IsValid(ctx))
 	require.NotNil(t, qe.got)
 	require.Equal(t, "caller", qe.got.Value(ctxKey{}))
 }
@@ -160,18 +160,17 @@ func TestInterceptorIsValidAbsentKey(t *testing.T) {
 	t.Parallel()
 
 	absent := newTestInterceptor(nilStateQE{})
-	require.NoError(t, absent.AddReadAt("ns", "k1", nil))
-	require.NoError(t, absent.IsValid(), "a key read while absent is still absent")
+	require.NoError(t, absent.AddReadAt(t.Context(), "ns", "k1", nil))
+	require.NoError(t, absent.IsValid(t.Context()), "a key read while absent is still absent")
 
 	deleted := newTestInterceptor(nilStateQE{})
-	require.NoError(t, deleted.AddReadAt("ns", "k1", []byte("recorded-version")))
-	require.ErrorContains(t, deleted.IsValid(), "invalid read")
+	require.NoError(t, deleted.AddReadAt(t.Context(), "ns", "k1", []byte("recorded-version")))
+	require.ErrorContains(t, deleted.IsValid(t.Context()), "invalid read")
 }
 
 func newTestInterceptor(qe VersionedQueryExecutor) *Interceptor {
 	return NewInterceptor(
 		logging.MustGetLogger(),
-		context.Background(),
 		driver.EmptyRWSet(),
 		qe,
 		fake.TxStatusStore{},
@@ -199,14 +198,14 @@ func TestInterceptorClosedRejectsCalls(t *testing.T) {
 	_, err = i.GetReadVersion("ns", "k1")
 	require.ErrorContains(t, err, "this instance was closed")
 
-	_, _, err = i.GetReadAt("ns", 0)
+	_, _, err = i.GetReadAt(t.Context(), "ns", 0)
 	require.ErrorContains(t, err, "this instance was closed")
 
-	errs := i.SetStateMetadatas("ns", map[driver.PKey]driver.Metadata{"k1": {"md": []byte("v")}})
+	errs := i.SetStateMetadatas(t.Context(), "ns", map[driver.PKey]driver.Metadata{"k1": {"md": []byte("v")}})
 	require.Len(t, errs, 1)
 	require.ErrorContains(t, errs["k1"], "this instance was closed")
 
-	_, err = i.GetDirectState("ns", "k1")
+	_, err = i.GetDirectState(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "this instance was closed")
 }
 
@@ -216,9 +215,9 @@ func TestInterceptorClear(t *testing.T) {
 	t.Parallel()
 
 	i := newTestInterceptor(fake.NewQE())
-	require.NoError(t, i.SetState("ns", "k1", []byte("v1")))
-	require.NoError(t, i.SetStateMetadata("ns", "k1", map[string][]byte{"md": []byte("m")}))
-	require.NoError(t, i.AddReadAt("ns", "k1", nil))
+	require.NoError(t, i.SetState(t.Context(), "ns", "k1", []byte("v1")))
+	require.NoError(t, i.SetStateMetadata(t.Context(), "ns", "k1", map[string][]byte{"md": []byte("m")}))
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "k1", nil))
 
 	require.NoError(t, i.Clear("ns"))
 
@@ -233,7 +232,7 @@ func TestInterceptorGetReadKeyAt(t *testing.T) {
 	t.Parallel()
 
 	i := newTestInterceptor(fake.NewQE())
-	require.NoError(t, i.AddReadAt("ns", "k1", nil))
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "k1", nil))
 
 	key, err := i.GetReadKeyAt("ns", 0)
 	require.NoError(t, err)
@@ -247,7 +246,7 @@ func TestInterceptorGetReadVersion(t *testing.T) {
 	t.Parallel()
 
 	i := newTestInterceptor(fake.NewQE())
-	require.NoError(t, i.AddReadAt("ns", "k1", []byte("v1")))
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "k1", []byte("v1")))
 
 	version, err := i.GetReadVersion("ns", "k1")
 	require.NoError(t, err)
@@ -264,7 +263,7 @@ func TestInterceptorSetStateMetadatas(t *testing.T) {
 
 	i := newTestInterceptor(fake.NewQE())
 
-	errs := i.SetStateMetadatas("ns", map[driver.PKey]driver.Metadata{
+	errs := i.SetStateMetadatas(t.Context(), "ns", map[driver.PKey]driver.Metadata{
 		"k1": {"md": []byte("v1")},
 		"k2": {"md": []byte("v2")},
 	})
@@ -280,16 +279,16 @@ func TestInterceptorGetStateOptErrors(t *testing.T) {
 
 	i := newTestInterceptor(fake.NewQE())
 
-	_, err := i.GetState("ns", "k1", driver.FromStorage, driver.FromIntermediate)
+	_, err := i.GetState(t.Context(), "ns", "k1", driver.FromStorage, driver.FromIntermediate)
 	require.ErrorContains(t, err, "a single getoption is supported")
 
-	_, err = i.GetStateMetadata("ns", "k1", driver.FromStorage, driver.FromIntermediate)
+	_, err = i.GetStateMetadata(t.Context(), "ns", "k1", driver.FromStorage, driver.FromIntermediate)
 	require.ErrorContains(t, err, "a single getoption is supported")
 
-	_, err = i.GetState("ns", "k1", driver.GetStateOpt(99))
+	_, err = i.GetState(t.Context(), "ns", "k1", driver.GetStateOpt(99))
 	require.ErrorContains(t, err, "invalid get option")
 
-	_, err = i.GetStateMetadata("ns", "k1", driver.GetStateOpt(99))
+	_, err = i.GetStateMetadata(t.Context(), "ns", "k1", driver.GetStateOpt(99))
 	require.ErrorContains(t, err, "invalid get option")
 }
 
@@ -301,22 +300,22 @@ func TestInterceptorQueryExecutorErrors(t *testing.T) {
 	i := newTestInterceptor(failingQE{})
 	// IsValid only consults the query executor for keys already in the read
 	// set, so record one before asserting it surfaces the failure.
-	require.NoError(t, i.AddReadAt("ns", "k1", []byte("recorded-version")))
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "k1", []byte("recorded-version")))
 
-	_, err := i.GetState("ns", "k1")
+	_, err := i.GetState(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "query executor unavailable")
 
-	_, err = i.GetStateMetadata("ns", "k1")
+	_, err = i.GetStateMetadata(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "query executor unavailable")
 
-	_, err = i.GetDirectState("ns", "k1")
+	_, err = i.GetDirectState(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "query executor unavailable")
 
-	require.ErrorContains(t, i.IsValid(), "query executor unavailable")
+	require.ErrorContains(t, i.IsValid(t.Context()), "query executor unavailable")
 
 	// GetReadAt resolves the key from the read set and then reads through to
 	// storage, so a failing executor surfaces on the second step.
-	_, _, err = i.GetReadAt("ns", 0)
+	_, _, err = i.GetReadAt(t.Context(), "ns", 0)
 	require.ErrorContains(t, err, "query executor unavailable")
 }
 
@@ -327,7 +326,7 @@ func TestInterceptorGetDirectState(t *testing.T) {
 
 	i := newTestInterceptor(fake.NewQE())
 
-	val, err := i.GetDirectState("ns", "k1")
+	val, err := i.GetDirectState(t.Context(), "ns", "k1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("raw"), val)
 
@@ -342,16 +341,16 @@ func TestInterceptorVersionMismatch(t *testing.T) {
 	t.Parallel()
 
 	i := newTestInterceptor(staleQE{})
-	require.NoError(t, i.AddReadAt("ns", "k1", []byte("recorded-version")))
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "k1", []byte("recorded-version")))
 
-	_, err := i.GetState("ns", "k1")
+	_, err := i.GetState(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "invalid read")
 
-	_, err = i.GetStateMetadata("ns", "k1")
+	_, err = i.GetStateMetadata(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "invalid metadata read")
 
 	// IsValid reports both versions, never the value the vault holds.
-	err = i.IsValid()
+	err = i.IsValid(t.Context())
 	require.EqualError(t, err, fmt.Sprintf("invalid read [ns:k1]: vault at version [%v], read-write set at version [%v]",
 		[]byte("stale-version"), []byte("recorded-version")))
 	require.NotContains(t, err.Error(), fmt.Sprintf("%d", []byte("raw")))
@@ -364,7 +363,7 @@ func TestInterceptorGetStateMissingKey(t *testing.T) {
 
 	i := newTestInterceptor(nilStateQE{})
 
-	val, err := i.GetState("ns", "absent")
+	val, err := i.GetState(t.Context(), "ns", "absent")
 	require.NoError(t, err)
 	require.Empty(t, val)
 
@@ -378,15 +377,15 @@ func TestInterceptorIsValidWithoutQueryExecutor(t *testing.T) {
 	t.Parallel()
 
 	i := newTestInterceptor(nil)
-	require.NoError(t, i.IsValid())
+	require.NoError(t, i.IsValid(t.Context()))
 
-	_, err := i.GetState("ns", "k1")
+	_, err := i.GetState(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "this instance is write only")
 
-	_, err = i.GetStateMetadata("ns", "k1")
+	_, err = i.GetStateMetadata(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "this instance is write only")
 
-	_, err = i.GetDirectState("ns", "k1")
+	_, err = i.GetDirectState(t.Context(), "ns", "k1")
 	require.ErrorContains(t, err, "this instance is write only")
 }
 
@@ -397,7 +396,7 @@ func TestInterceptorEquals(t *testing.T) {
 
 	build := func() *Interceptor {
 		i := newTestInterceptor(fake.NewQE())
-		require.NoError(t, i.SetState("ns", "k1", []byte("v1")))
+		require.NoError(t, i.SetState(t.Context(), "ns", "k1", []byte("v1")))
 		return i
 	}
 
@@ -405,7 +404,7 @@ func TestInterceptorEquals(t *testing.T) {
 	require.NoError(t, a.Equals(b))
 
 	other := newTestInterceptor(fake.NewQE())
-	require.NoError(t, other.SetState("ns", "k1", []byte("different")))
+	require.NoError(t, other.SetState(t.Context(), "ns", "k1", []byte("different")))
 	require.ErrorContains(t, a.Equals(other), "writes do not match")
 
 	inspector := &Inspector{Rws: driver.EmptyRWSet()}
@@ -416,13 +415,13 @@ func TestInterceptorEquals(t *testing.T) {
 
 	// A mismatch in any of the three sets is reported against that set.
 	readMismatch := newTestInterceptor(fake.NewQE())
-	require.NoError(t, readMismatch.SetState("ns", "k1", []byte("v1")))
-	require.NoError(t, readMismatch.AddReadAt("ns", "k1", []byte("version")))
+	require.NoError(t, readMismatch.SetState(t.Context(), "ns", "k1", []byte("v1")))
+	require.NoError(t, readMismatch.AddReadAt(t.Context(), "ns", "k1", []byte("version")))
 	require.ErrorContains(t, a.Equals(readMismatch), "reads do not match")
 
 	metaMismatch := newTestInterceptor(fake.NewQE())
-	require.NoError(t, metaMismatch.SetState("ns", "k1", []byte("v1")))
-	require.NoError(t, metaMismatch.SetStateMetadata("ns", "k1", map[string][]byte{"md": []byte("m")}))
+	require.NoError(t, metaMismatch.SetState(t.Context(), "ns", "k1", []byte("v1")))
+	require.NoError(t, metaMismatch.SetStateMetadata(t.Context(), "ns", "k1", map[string][]byte{"md": []byte("m")}))
 	require.ErrorContains(t, a.Equals(metaMismatch), "meta writes do not match")
 
 	// The same three comparisons run against an Inspector.
@@ -455,7 +454,7 @@ func TestInterceptorReopen(t *testing.T) {
 	require.NoError(t, i.Reopen(fake.NewQE()))
 	require.False(t, i.IsClosed())
 
-	_, err := i.GetState("ns", "k1")
+	_, err := i.GetState(t.Context(), "ns", "k1")
 	require.NoError(t, err, "a reopened interceptor must serve reads again")
 }
 
@@ -489,7 +488,7 @@ func TestInterceptorGetDirectStateNotFound(t *testing.T) {
 
 	i := newTestInterceptor(notFoundQE{})
 
-	val, err := i.GetDirectState("ns", "missing")
+	val, err := i.GetDirectState(t.Context(), "ns", "missing")
 	require.NoError(t, err)
 	require.Nil(t, val)
 
@@ -504,7 +503,45 @@ func TestInterceptorGetStateNotFound(t *testing.T) {
 
 	i := newTestInterceptor(notFoundQE{})
 
-	val, err := i.GetState("ns", "missing", driver.FromStorage)
+	val, err := i.GetState(t.Context(), "ns", "missing", driver.FromStorage)
 	require.NoError(t, err)
 	require.Nil(t, val)
+}
+
+// cancellableQE fails a read once its context is done, as the SQL stores do.
+type cancellableQE struct{ staleQE }
+
+func (q cancellableQE) GetState(ctx context.Context, ns driver.Namespace, pkey driver.PKey) (*driver.VaultRead, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return q.staleQE.GetState(ctx, ns, pkey)
+}
+
+func (q cancellableQE) GetStateMetadata(ctx context.Context, ns driver.Namespace, pkey driver.PKey) (driver.Metadata, driver.RawVersion, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	return q.staleQE.GetStateMetadata(ctx, ns, pkey)
+}
+
+// TestInterceptorReadsHonorCancelledContext checks that every read of the interceptor reaches
+// storage under the caller's context, so a cancelled context fails it.
+func TestInterceptorReadsHonorCancelledContext(t *testing.T) {
+	t.Parallel()
+
+	i := newTestInterceptor(cancellableQE{})
+	require.NoError(t, i.AddReadAt(t.Context(), "ns", "k1", []byte("stale-version")))
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := i.GetState(cancelled, "ns", "k2")
+	require.ErrorIs(t, err, context.Canceled, "GetState")
+	_, err = i.GetStateMetadata(cancelled, "ns", "k2")
+	require.ErrorIs(t, err, context.Canceled, "GetStateMetadata")
+	_, err = i.GetDirectState(cancelled, "ns", "k2")
+	require.ErrorIs(t, err, context.Canceled, "GetDirectState")
+	_, _, err = i.GetReadAt(cancelled, "ns", 0)
+	require.ErrorIs(t, err, context.Canceled, "GetReadAt")
+	require.ErrorIs(t, i.IsValid(cancelled), context.Canceled, "IsValid")
 }

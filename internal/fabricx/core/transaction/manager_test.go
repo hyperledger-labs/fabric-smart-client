@@ -202,10 +202,10 @@ func endorsedFabricxTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 	rws := &mock.RWSet{}
 	rws.BytesReturns(mustRawTx(t, sampleTx("ns1", "key1", "v1")), nil)
 	tx := &Transaction{
-		ctx: t.Context(), TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator,
+		TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator,
 		TChannel: "channel1", TChaincode: "cc", TFunction: "invoke", channel: endorsingChannel(), rwSetHandle: rws,
 	}
-	require.NoError(t, tx.EndorseWithSigner(creator, &mock.Signer{}))
+	require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &mock.Signer{}))
 	jsonRaw, err := tx.Bytes()
 	require.NoError(t, err)
 	envRaw, err = protos.EnvelopeFromJSONFor(jsonRaw, xprotos.Platform)

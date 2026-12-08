@@ -7,24 +7,26 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type contractMetaHandler struct{}
 
-func (*contractMetaHandler) StoreMeta(ns *Namespace, _ any, namespace, key string, options *addOutputOptions) error {
+func (*contractMetaHandler) StoreMeta(ctx context.Context, ns *Namespace, _ any, namespace, key string, options *addOutputOptions) error {
 	if len(options.contract) == 0 {
 		return nil
 	}
 
 	// update meta
-	rws, err := ns.RWSet()
+	rws, err := ns.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
 
-	meta, err := rws.GetStateMetadata(namespace, key, driver.FromIntermediate)
+	meta, err := rws.GetStateMetadata(ctx, namespace, key, driver.FromIntermediate)
 	if err != nil {
 		return errors.Wrap(err, "failed getting metadata")
 	}
@@ -32,7 +34,7 @@ func (*contractMetaHandler) StoreMeta(ns *Namespace, _ any, namespace, key strin
 		meta = map[string][]byte{}
 	}
 	meta["contract"] = []byte(options.contract)
-	err = rws.SetStateMetadata(namespace, key, meta)
+	err = rws.SetStateMetadata(ctx, namespace, key, meta)
 	if err != nil {
 		return errors.Wrap(err, "failed setting contract")
 	}

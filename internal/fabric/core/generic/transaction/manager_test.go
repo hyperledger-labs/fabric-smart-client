@@ -84,8 +84,8 @@ func TestManager_NewTransactionFromBytes(t *testing.T) {
 func endorsedFabricTx(t *testing.T) (jsonRaw, envRaw []byte, m *transaction.Manager) {
 	t.Helper()
 	f := newEndorsableTx(t)
-	require.NoError(t, f.tx.SetRWSet())
-	require.NoError(t, f.tx.EndorseWithIdentity(view.Identity("endorser")))
+	require.NoError(t, f.tx.SetRWSet(t.Context()))
+	require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), view.Identity("endorser")))
 	jsonRaw, err := (&transaction.WrappedTransaction{Transaction: f.tx, TransactionType: driver.EndorserTransaction}).Bytes()
 	require.NoError(t, err)
 	envRaw, err = protos.EnvelopeFromJSON(jsonRaw)

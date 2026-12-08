@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -105,7 +106,7 @@ type testMetaHandler struct {
 	err error
 }
 
-func (t *testMetaHandler) StoreMeta(_ *Namespace, _ any, _, _ string, _ *addOutputOptions) error {
+func (t *testMetaHandler) StoreMeta(_ context.Context, _ *Namespace, _ any, _, _ string, _ *addOutputOptions) error {
 	return t.err
 }
 
@@ -143,10 +144,10 @@ func TestNamespaceLifecycleHelpers(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, driverTx := newTestStateTransaction("assetns")
-	require.False(t, tx.Present())
+	require.False(t, tx.Present(t.Context()))
 
-	require.NoError(t, rwset.SetState("assetns", "k1", []byte("v1")))
-	require.True(t, tx.Present())
+	require.NoError(t, rwset.SetState(t.Context(), "assetns", "k1", []byte("v1")))
+	require.True(t, tx.Present(t.Context()))
 
 	tx.SetNamespace("newcc")
 	require.Equal(t, "newcc", driverTx.chaincode)
@@ -162,23 +163,23 @@ func TestNamespaceLifecycleHelpers(t *testing.T) {
 	require.True(t, cs.At(0).Ids[0].Equal(view.Identity("alice")))
 	require.True(t, cs.At(1).Ids[0].Equal(view.Identity("bob")))
 
-	require.NoError(t, rwset.AddReadAt("assetns", "k1", nil))
-	require.NoError(t, rwset.SetState("assetns", "k2", []byte("v2")))
+	require.NoError(t, rwset.AddReadAt(t.Context(), "assetns", "k1", nil))
+	require.NoError(t, rwset.SetState(t.Context(), "assetns", "k2", []byte("v2")))
 	require.Equal(t, 1, numInputs(t, tx))
 	require.Equal(t, 2, numOutputs(t, tx))
 
-	outs, err := tx.Outputs()
+	outs, err := tx.Outputs(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 2, outs.Count())
 	require.Equal(t, ID("k1"), outs.At(0).ID())
 	require.Equal(t, ID("k2"), outs.At(1).ID())
 
-	ins, err := tx.Inputs()
+	ins, err := tx.Inputs(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 1, ins.Count())
 	require.Equal(t, ID("k1"), ins.At(0).ID())
 
-	rw, err := tx.Namespace.RWSet()
+	rw, err := tx.Namespace.RWSet(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, rw)
 }
@@ -193,32 +194,32 @@ func TestNamespaceAddOutputInputDelete(t *testing.T) {
 		Valuation: 1000,
 		Owner:     view.Identity("owner1"),
 	}
-	require.NoError(t, tx.AddOutput(house))
+	require.NoError(t, tx.AddOutput(t.Context(), house))
 	require.NotEmpty(t, house.LinearID)
 
 	var out House
-	require.NoError(t, tx.GetOutputAt(0, &out))
+	require.NoError(t, tx.GetOutputAt(t.Context(), 0, &out))
 	require.Equal(t, house.Address, out.Address)
 	require.Equal(t, house.Valuation, out.Valuation)
 	require.True(t, out.Owner.Equal(house.Owner))
 
-	require.NoError(t, rwset.AddReadAt("assetns", house.LinearID, nil))
+	require.NoError(t, rwset.AddReadAt(t.Context(), "assetns", house.LinearID, nil))
 	var in House
-	require.NoError(t, tx.GetInputAt(0, &in))
+	require.NoError(t, tx.GetInputAt(t.Context(), 0, &in))
 	require.Equal(t, house.Address, in.Address)
 	require.Equal(t, house.Valuation, in.Valuation)
 	require.True(t, in.Owner.Equal(house.Owner))
 
 	var byID House
-	require.NoError(t, tx.AddInputByLinearID(house.LinearID, &byID))
+	require.NoError(t, tx.AddInputByLinearID(t.Context(), house.LinearID, &byID))
 	require.Equal(t, house.Address, byID.Address)
 	require.Equal(t, house.Valuation, byID.Valuation)
 	require.True(t, byID.Owner.Equal(house.Owner))
 
 	// Deleting replaces the write of the same key.
-	require.NoError(t, tx.Delete(house))
+	require.NoError(t, tx.Delete(t.Context(), house))
 	require.Equal(t, 1, numOutputs(t, tx))
-	outs, err := tx.Outputs()
+	outs, err := tx.Outputs(t.Context())
 	require.NoError(t, err)
 	require.True(t, outs.At(0).IsDelete())
 }
@@ -236,10 +237,10 @@ func TestNamespaceHashHidingAndFieldMapping(t *testing.T) {
 		PrivateProperties: []byte("secret"),
 	}
 
-	require.NoError(t, tx.AddOutput(asset, WithHashHiding()))
+	require.NoError(t, tx.AddOutput(t.Context(), asset, WithHashHiding()))
 
 	var out Asset
-	require.NoError(t, tx.GetOutputAt(0, &out))
+	require.NoError(t, tx.GetOutputAt(t.Context(), 0, &out))
 	require.Equal(t, asset.ID, out.ID)
 	require.Equal(t, asset.PublicDescription, out.PublicDescription)
 	require.True(t, out.Owner.Equal(asset.Owner))
@@ -275,7 +276,7 @@ func TestNamespaceErrorBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		require.False(t, tx.Present())
+		require.False(t, tx.Present(t.Context()))
 	})
 
 	t.Run("commands invalid header", func(t *testing.T) {
@@ -291,7 +292,7 @@ func TestNamespaceErrorBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, _ := newTestStateTransaction("assetns")
 		tx.metaHandlers = []MetaHandler{&testMetaHandler{err: errors.New("meta failed")}}
-		err := tx.setMeta(&House{}, "assetns", "k1", &addOutputOptions{})
+		err := tx.setMeta(t.Context(), &House{}, "assetns", "k1", &addOutputOptions{})
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed storing meta")
 	})
@@ -300,7 +301,7 @@ func TestNamespaceErrorBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		err := tx.GetOutputAt(0, &House{})
+		err := tx.GetOutputAt(t.Context(), 0, &House{})
 		require.Error(t, err)
 	})
 
@@ -308,7 +309,7 @@ func TestNamespaceErrorBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		err := tx.GetInputAt(0, &House{})
+		err := tx.GetInputAt(t.Context(), 0, &House{})
 		require.Error(t, err)
 	})
 
@@ -370,17 +371,17 @@ func TestContractAndSBEHandlers(t *testing.T) {
 		t.Parallel()
 		tx, _, _ := newTestStateTransaction("assetns")
 		h := &contractMetaHandler{}
-		require.NoError(t, h.StoreMeta(tx.Namespace, &House{}, "assetns", "k1", &addOutputOptions{}))
+		require.NoError(t, h.StoreMeta(t.Context(), tx.Namespace, &House{}, "assetns", "k1", &addOutputOptions{}))
 	})
 
 	t.Run("contract set metadata", func(t *testing.T) {
 		t.Parallel()
 		tx, rwset, _ := newTestStateTransaction("assetns")
-		require.NoError(t, rwset.SetState("assetns", "k1", []byte("v1")))
+		require.NoError(t, rwset.SetState(t.Context(), "assetns", "k1", []byte("v1")))
 		h := &contractMetaHandler{}
-		require.NoError(t, h.StoreMeta(tx.Namespace, &House{}, "assetns", "k1", &addOutputOptions{contract: "my-contract"}))
+		require.NoError(t, h.StoreMeta(t.Context(), tx.Namespace, &House{}, "assetns", "k1", &addOutputOptions{contract: "my-contract"}))
 
-		meta, err := rwset.GetStateMetadata("assetns", "k1", driver.FromIntermediate)
+		meta, err := rwset.GetStateMetadata(t.Context(), "assetns", "k1", driver.FromIntermediate)
 		require.NoError(t, err)
 		require.Equal(t, []byte("my-contract"), meta["contract"])
 	})
@@ -467,7 +468,7 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.getRWSetErr = errors.New("rwset failed")
 		o := &output{namespace: tx.Namespace, index: 0}
-		err := o.State(&House{})
+		err := o.State(t.Context(), &House{})
 		require.Error(t, err)
 	})
 
@@ -477,9 +478,9 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 		driverTx.getRWSetErr = errors.New("rwset failed")
 		driverTx.transient[CertificationType] = []byte("unknown")
 		in := &input{namespace: tx.Namespace, index: 0, key: ID("k1")}
-		err := in.State(&House{})
+		err := in.State(t.Context(), &House{})
 		require.Error(t, err)
-		err = in.VerifyCertification()
+		err = in.VerifyCertification(t.Context())
 		require.Error(t, err)
 	})
 }
@@ -493,9 +494,9 @@ func newHousesTx(t *testing.T, houses ...*House) *Transaction {
 	for _, h := range houses {
 		committed, err := json.Marshal(&House{Address: "old " + h.Address, LinearID: h.LinearID})
 		require.NoError(t, err)
-		require.NoError(t, rwset.SetState("assetns", h.LinearID, committed))
-		require.NoError(t, rwset.AddReadAt("assetns", h.LinearID, nil))
-		require.NoError(t, tx.AddOutput(h))
+		require.NoError(t, rwset.SetState(t.Context(), "assetns", h.LinearID, committed))
+		require.NoError(t, rwset.AddReadAt(t.Context(), "assetns", h.LinearID, nil))
+		require.NoError(t, tx.AddOutput(t.Context(), h))
 	}
 	return tx
 }
@@ -510,24 +511,24 @@ func TestNamespaceGetByID(t *testing.T) {
 		t.Parallel()
 		tx := newHousesTx(t, a, b)
 		var in, out House
-		require.NoError(t, tx.GetInputByID("b", &in))
+		require.NoError(t, tx.GetInputByID(t.Context(), "b", &in))
 		require.Equal(t, "old B", in.Address)
-		require.NoError(t, tx.GetOutputByID("b", &out))
+		require.NoError(t, tx.GetOutputByID(t.Context(), "b", &out))
 		require.Equal(t, "B", out.Address)
 	})
 
 	t.Run("miss", func(t *testing.T) {
 		t.Parallel()
 		tx := newHousesTx(t, a)
-		require.EqualError(t, tx.GetInputByID("b", &House{}), "transaction does not read [assetns:b]")
-		require.EqualError(t, tx.GetOutputByID("b", &House{}), "transaction does not write [assetns:b]")
+		require.EqualError(t, tx.GetInputByID(t.Context(), "b", &House{}), "transaction does not read [assetns:b]")
+		require.EqualError(t, tx.GetOutputByID(t.Context(), "b", &House{}), "transaction does not write [assetns:b]")
 	})
 
 	t.Run("deleted output", func(t *testing.T) {
 		t.Parallel()
 		tx := newHousesTx(t, a)
-		require.NoError(t, tx.Delete(a))
-		require.EqualError(t, tx.GetOutputByID("a", &House{}), "transaction deletes [assetns:a]")
+		require.NoError(t, tx.Delete(t.Context(), a))
+		require.EqualError(t, tx.GetOutputByID(t.Context(), "a", &House{}), "transaction deletes [assetns:a]")
 	})
 }
 
@@ -543,14 +544,14 @@ func TestNamespaceGetByIDIgnoresOrder(t *testing.T) {
 
 	for _, tx := range []*Transaction{built, received} {
 		var in, out House
-		require.NoError(t, tx.GetInputByID("a", &in))
-		require.NoError(t, tx.GetOutputByID("a", &out))
+		require.NoError(t, tx.GetInputByID(t.Context(), "a", &in))
+		require.NoError(t, tx.GetOutputByID(t.Context(), "a", &out))
 		require.Equal(t, "old A", in.Address)
 		require.Equal(t, "A", out.Address)
 	}
 
 	var builtFirst, receivedFirst House
-	require.NoError(t, built.GetInputAt(0, &builtFirst))
-	require.NoError(t, received.GetInputAt(0, &receivedFirst))
+	require.NoError(t, built.GetInputAt(t.Context(), 0, &builtFirst))
+	require.NoError(t, received.GetInputAt(t.Context(), 0, &receivedFirst))
 	require.NotEqual(t, builtFirst.Address, receivedFirst.Address)
 }

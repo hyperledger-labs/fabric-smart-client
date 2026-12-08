@@ -66,18 +66,18 @@ func (f *vault) GetStateCertification(ctx context.Context, namespace dbdriver.Na
 	}
 	defer tx.Close()
 	tx.SetProposal(namespace, "", "state_certification", namespace, key)
-	rws, err := tx.RWSet()
+	rws, err := tx.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed getting rws [%s:%s]", namespace, key)
 	}
-	v, err := rws.GetState(namespace, key)
+	v, err := rws.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed retrieving state [%s:%s]", namespace, key)
 	}
-	if err := rws.SetState(namespace, key, v); err != nil {
+	if err := rws.SetState(ctx, namespace, key, v); err != nil {
 		return nil, errors.Wrapf(err, "failed setting state [%s:%s]", namespace, key)
 	}
-	err = tx.Endorse()
+	err = tx.Endorse(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed endorsing transaction [%s:%s]", namespace, key)
 	}

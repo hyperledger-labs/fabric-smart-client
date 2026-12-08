@@ -92,7 +92,7 @@ func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID dbdriver.TxID) (drive
 	}
 
 	if handler, ok := c.handlers[common.HeaderType(chdr.Type)]; ok {
-		return handler.Load(payl, chdr)
+		return handler.Load(ctx, payl, chdr)
 	}
 	return nil, nil, errors.Errorf("header type not supported, provided type %d", chdr.Type)
 }
@@ -113,7 +113,7 @@ func (c *Loader) GetRWSetFromETx(ctx context.Context, txID dbdriver.TxID) (drive
 	if err != nil {
 		return nil, nil, err
 	}
-	rws, err := tx.GetRWSet()
+	rws, err := tx.GetRWSet(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -50,7 +50,7 @@ func (v *ForgedTxIDView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	tx.SetNamespace(Namespace)
-	if err := tx.AddOutput(&Asset{ID: tx.ID(), Value: v.Value}); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &Asset{ID: tx.ID(), Value: v.Value}); err != nil {
 		return nil, err
 	}
 

@@ -99,7 +99,6 @@ func TestFactoryNewTransaction(t *testing.T) {
 			require.NoError(t, err)
 			tx, ok := rawTx.(*Transaction)
 			require.True(t, ok)
-			require.Equal(t, ctx, tx.ctx)
 			require.Same(t, fns, tx.fns)
 			require.Equal(t, creator, []byte(tx.TCreator))
 			require.Equal(t, tc.networkName, tx.TNetwork)

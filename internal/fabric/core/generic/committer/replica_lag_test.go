@@ -99,7 +99,7 @@ func TestLateReplicaCommitKeepsLatestKey(t *testing.T) {
 	endorse := func(v *vault.Vault, txID, value string) {
 		rws, err := v.NewRWSet(ctx, txID)
 		require.NoError(t, err)
-		require.NoError(t, rws.SetState("ns", "K", []byte(value)))
+		require.NoError(t, rws.SetState(ctx, "ns", "K", []byte(value)))
 		rws.Done()
 	}
 

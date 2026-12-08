@@ -6,13 +6,14 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type Processor struct {
-	ProcessStub        func(driver.Request, driver.ProcessTransaction, driver.RWSet, string) error
+	ProcessStub        func(context.Context, driver.Request, driver.ProcessTransaction, driver.RWSet, string) error
 	processMutex       sync.RWMutex
 	processArgsForCall []ProcessorProcessArgs
 	processReturns     struct {
@@ -28,22 +29,23 @@ type Processor struct {
 
 // ProcessorProcessArgs holds the arguments of one call to Process.
 type ProcessorProcessArgs struct {
-	Arg1 driver.Request
-	Arg2 driver.ProcessTransaction
-	Arg3 driver.RWSet
-	Arg4 string
+	Arg1 context.Context
+	Arg2 driver.Request
+	Arg3 driver.ProcessTransaction
+	Arg4 driver.RWSet
+	Arg5 string
 }
 
-func (fake *Processor) Process(arg1 driver.Request, arg2 driver.ProcessTransaction, arg3 driver.RWSet, arg4 string) error {
+func (fake *Processor) Process(arg1 context.Context, arg2 driver.Request, arg3 driver.ProcessTransaction, arg4 driver.RWSet, arg5 string) error {
 	fake.processMutex.Lock()
 	ret, specificReturn := fake.processReturnsOnCall[len(fake.processArgsForCall)]
-	fake.processArgsForCall = append(fake.processArgsForCall, ProcessorProcessArgs{arg1, arg2, arg3, arg4})
+	fake.processArgsForCall = append(fake.processArgsForCall, ProcessorProcessArgs{arg1, arg2, arg3, arg4, arg5})
 	stub := fake.ProcessStub
 	fakeReturns := fake.processReturns
-	fake.recordInvocation("Process", []interface{}{arg1, arg2, arg3, arg4})
+	fake.recordInvocation("Process", []interface{}{arg1, arg2, arg3, arg4, arg5})
 	fake.processMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3, arg4)
+		return stub(arg1, arg2, arg3, arg4, arg5)
 	}
 	if specificReturn {
 		return ret.result1
@@ -57,17 +59,17 @@ func (fake *Processor) ProcessCallCount() int {
 	return len(fake.processArgsForCall)
 }
 
-func (fake *Processor) ProcessCalls(stub func(driver.Request, driver.ProcessTransaction, driver.RWSet, string) error) {
+func (fake *Processor) ProcessCalls(stub func(context.Context, driver.Request, driver.ProcessTransaction, driver.RWSet, string) error) {
 	fake.processMutex.Lock()
 	defer fake.processMutex.Unlock()
 	fake.ProcessStub = stub
 }
 
-func (fake *Processor) ProcessArgsForCall(i int) (driver.Request, driver.ProcessTransaction, driver.RWSet, string) {
+func (fake *Processor) ProcessArgsForCall(i int) (context.Context, driver.Request, driver.ProcessTransaction, driver.RWSet, string) {
 	fake.processMutex.RLock()
 	defer fake.processMutex.RUnlock()
 	argsForCall := fake.processArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5
 }
 
 func (fake *Processor) ProcessArgs() []ProcessorProcessArgs {

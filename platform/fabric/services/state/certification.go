@@ -96,8 +96,8 @@ func certificationKey(key string) (string, error) {
 // Certifier service: ChaincodeCertifier (the default) verifies chaincode
 // endorsements; TrustedReadCertifier trusts the vault's committed read.
 type Certifier interface {
-	CertifyInput(n *Namespace, id string) error
-	VerifyInputCertificationAt(n *Namespace, index int, key string) error
+	CertifyInput(ctx context.Context, n *Namespace, id string) error
+	VerifyInputCertificationAt(ctx context.Context, n *Namespace, index int, key string) error
 }
 
 // resolveCertifier returns the Certifier registered on the transaction's service
@@ -116,19 +116,19 @@ func (n *Namespace) resolveCertifier() Certifier {
 	return &ChaincodeCertifier{}
 }
 
-func (n *Namespace) VerifyInputCertificationAt(index int, key string) error {
-	return n.resolveCertifier().VerifyInputCertificationAt(n, index, key)
+func (n *Namespace) VerifyInputCertificationAt(ctx context.Context, index int, key string) error {
+	return n.resolveCertifier().VerifyInputCertificationAt(ctx, n, index, key)
 }
 
-func (n *Namespace) certifyInput(id string) error {
-	return n.resolveCertifier().CertifyInput(n, id)
+func (n *Namespace) certifyInput(ctx context.Context, id string) error {
+	return n.resolveCertifier().CertifyInput(ctx, n, id)
 }
 
 // ChaincodeCertifier is the default (Fabric) certifier. It certifies input states
 // by invoking the generic state query chaincode and verifying peer endorsements.
 type ChaincodeCertifier struct{}
 
-func (*ChaincodeCertifier) VerifyInputCertificationAt(n *Namespace, index int, key string) error {
+func (*ChaincodeCertifier) VerifyInputCertificationAt(ctx context.Context, n *Namespace, index int, key string) error {
 	typ, _, err := GetCertificationType(n.tx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting certification type")
@@ -138,7 +138,7 @@ func (*ChaincodeCertifier) VerifyInputCertificationAt(n *Namespace, index int, k
 	}
 	switch typ {
 	case ChaincodeCertification:
-		rwSet, err := n.tx.RWSet()
+		rwSet, err := n.tx.RWSet(ctx)
 		if err != nil {
 			return errors.Wrap(err, "failed getting rw set")
 		}
@@ -158,8 +158,6 @@ func (*ChaincodeCertifier) VerifyInputCertificationAt(n *Namespace, index int, k
 		if err != nil {
 			return errors.Wrapf(err, "failed getting channel [%s:%s]", n.tx.Network(), n.tx.Channel())
 		}
-		// CertifyInput takes no context yet (#2834).
-		ctx := context.Background()
 		endorsers, err := ch.Chaincode(cn).Discover().Call(ctx)
 		if err != nil {
 			return errors.Wrapf(err, "failed asking endorsers for to [%s,%s,%s] for [%s]", n.tx.Channel(), cn, cv, id)
@@ -182,7 +180,7 @@ func (*ChaincodeCertifier) VerifyInputCertificationAt(n *Namespace, index int, k
 		}
 
 		// Extract the content
-		rws, err := certTx.RWSet()
+		rws, err := certTx.RWSet(ctx)
 		if err != nil {
 			return errors.Wrapf(err, "failed getting rws [%s,%s,%s] for [%s]", n.tx.Channel(), cn, cv, id)
 		}
@@ -217,7 +215,7 @@ func (*ChaincodeCertifier) VerifyInputCertificationAt(n *Namespace, index int, k
 	}
 }
 
-func (*ChaincodeCertifier) CertifyInput(n *Namespace, id string) error {
+func (*ChaincodeCertifier) CertifyInput(_ context.Context, n *Namespace, id string) error {
 	typ, _, err := GetCertificationType(n.tx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting certification type")
@@ -261,16 +259,16 @@ func (*ChaincodeCertifier) CertifyInput(n *Namespace, id string) error {
 // cert. Verification re-reads the committed value and branches on the hiding mode.
 type TrustedReadCertifier struct{}
 
-func (*TrustedReadCertifier) CertifyInput(_ *Namespace, _ string) error {
+func (*TrustedReadCertifier) CertifyInput(_ context.Context, _ *Namespace, _ string) error {
 	return nil
 }
 
-func (*TrustedReadCertifier) VerifyInputCertificationAt(n *Namespace, index int, key string) error {
-	rwSet, err := n.tx.RWSet()
+func (*TrustedReadCertifier) VerifyInputCertificationAt(ctx context.Context, n *Namespace, index int, key string) error {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
-	_, committed, err := rwSet.GetReadAt(n.namespace(), index)
+	_, committed, err := rwSet.GetReadAt(ctx, n.namespace(), index)
 	if err != nil {
 		return errors.Wrapf(err, "failed reading committed state [%s, %d]", n.namespace(), index)
 	}
@@ -278,7 +276,7 @@ func (*TrustedReadCertifier) VerifyInputCertificationAt(n *Namespace, index int,
 		return errors.Errorf("no committed value for [%s, %s]", n.namespace(), key)
 	}
 
-	mapping, err := n.getInputMapping(n.namespace(), key, true)
+	mapping, err := n.getInputMapping(ctx, n.namespace(), key, true)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting field mapping [%s, %s]", n.namespace(), key)
 	}

@@ -186,20 +186,6 @@ func TestTransactionFrom(t *testing.T) {
 	}
 }
 
-// TestTransactionFromKeepsContext checks that From does not replace the receiver's
-// context, which later vault and metadata calls run under.
-func TestTransactionFromKeepsContext(t *testing.T) {
-	t.Parallel()
-
-	type key struct{}
-	ctx := context.WithValue(t.Context(), key{}, "caller")
-	dst := &Transaction{ctx: ctx}
-	require.NoError(t, dst.From(&Transaction{TTxID: "tx1", ctx: t.Context()}))
-
-	require.Equal(t, "tx1", dst.ID())
-	require.Equal(t, "caller", dst.ctx.Value(key{}))
-}
-
 func TestTransactionSetProposal(t *testing.T) {
 	t.Parallel()
 
@@ -404,7 +390,6 @@ func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 	ch.MetadataServiceReturns(fakeMDS)
 
 	tx := &Transaction{
-		ctx:         t.Context(),
 		TTxID:       "tx1",
 		channel:     ch,
 		rwSetHandle: fakeRWSet,
@@ -414,7 +399,7 @@ func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 		},
 	}
 
-	require.NoError(t, tx.StoreTransient())
+	require.NoError(t, tx.StoreTransient(t.Context()))
 
 	// The transient blob itself is still persisted by txid.
 	require.Equal(t, 1, fakeMDS.StoreTransientCallCount())
@@ -430,7 +415,7 @@ func TestStoreTransientPersistsFieldMappings(t *testing.T) {
 
 	// The write value came from the tx's own write set (FromIntermediate), for (ns, origKey).
 	require.Equal(t, 1, fakeRWSet.GetStateCallCount())
-	gotNs, gotKey, gotOpts := fakeRWSet.GetStateArgsForCall(0)
+	_, gotNs, gotKey, gotOpts := fakeRWSet.GetStateArgsForCall(0)
 	require.Equal(t, driver.Namespace("asset_transfer"), gotNs)
 	require.Equal(t, origKey, gotKey)
 	require.Equal(t, []driver.GetStateOpt{driver.FromIntermediate}, gotOpts)
@@ -445,14 +430,13 @@ func TestStoreTransientNoFieldMappingsIsNoop(t *testing.T) {
 	ch.MetadataServiceReturns(fakeMDS)
 
 	tx := &Transaction{
-		ctx:         t.Context(),
 		TTxID:       "tx1",
 		channel:     ch,
 		rwSetHandle: fakeRWSet,
 		TTransient:  driver.TransientMap{"CertificationType": []byte("x")},
 	}
 
-	require.NoError(t, tx.StoreTransient())
+	require.NoError(t, tx.StoreTransient(t.Context()))
 	require.Equal(t, 1, fakeMDS.StoreTransientCallCount())
 	require.Equal(t, 0, fakeMDS.PutFieldMappingCallCount())
 	require.Equal(t, 0, fakeRWSet.GetStateCallCount())
@@ -735,19 +719,18 @@ func TestTransactionSetRWSet(t *testing.T) {
 	}{
 		{
 			name:                  "from scratch",
-			tx:                    &Transaction{ctx: t.Context(), TTxID: "tx1"},
+			tx:                    &Transaction{TTxID: "tx1"},
 			expectedNewRWSetCalls: 1,
 		},
 		{
 			name:                   "from existing bytes",
-			tx:                     &Transaction{ctx: t.Context(), TTxID: "tx2", RWSet: []byte("raw")},
+			tx:                     &Transaction{TTxID: "tx2", RWSet: []byte("raw")},
 			expectedFromBytesCalls: 1,
 			expectedFromBytesArg:   []byte("raw"),
 		},
 		{
 			name: "from proposal response payload",
 			tx: &Transaction{
-				ctx:   t.Context(),
 				TTxID: "tx3",
 				TProposalResponses: []*peer.ProposalResponse{{
 					Payload: []byte("proposal-rwset"),
@@ -770,7 +753,7 @@ func TestTransactionSetRWSet(t *testing.T) {
 			ch.VaultReturns(fakeVault)
 			tc.tx.channel = ch
 
-			err := tc.tx.SetRWSet()
+			err := tc.tx.SetRWSet(t.Context())
 			require.NoError(t, err)
 			require.Equal(t, tc.expectedNewRWSetCalls, fakeVault.NewRWSetCallCount())
 			require.Equal(t, tc.expectedFromBytesCalls, fakeVault.NewRWSetFromBytesCallCount())
@@ -841,7 +824,7 @@ func TestTransactionDoneRawGetRWSetAndClose(t *testing.T) {
 		t.Parallel()
 		fakeRWSet := &mock.RWSet{}
 		tx := &Transaction{rwSetHandle: fakeRWSet}
-		got, err := tx.GetRWSet()
+		got, err := tx.GetRWSet(t.Context())
 		require.NoError(t, err)
 		require.Same(t, fakeRWSet, got)
 	})
@@ -852,8 +835,8 @@ func TestTransactionDoneRawGetRWSetAndClose(t *testing.T) {
 		fakeRWSet := &mock.RWSet{}
 		fakeVault.NewRWSetReturns(fakeRWSet, nil)
 
-		tx := &Transaction{ctx: t.Context(), channel: func() *mock.Channel { ch := &mock.Channel{}; ch.VaultReturns(fakeVault); return ch }(), TTxID: "tx2"}
-		got, err := tx.GetRWSet()
+		tx := &Transaction{channel: func() *mock.Channel { ch := &mock.Channel{}; ch.VaultReturns(fakeVault); return ch }(), TTxID: "tx2"}
+		got, err := tx.GetRWSet(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, 1, fakeVault.NewRWSetCallCount())
 		require.Same(t, fakeRWSet, got)
@@ -1009,7 +992,6 @@ func TestEndorseWithIdentity(t *testing.T) {
 		fakeSS.GetSignerReturns(fakeSigner, nil)
 
 		tx := &Transaction{
-			ctx:            t.Context(),
 			fns:            fakeFNS,
 			signedProposal: &SignedProposal{},
 			channel: func() *mock.Channel {
@@ -1019,7 +1001,7 @@ func TestEndorseWithIdentity(t *testing.T) {
 			}(),
 		}
 
-		err := tx.EndorseWithIdentity(testID)
+		err := tx.EndorseWithIdentity(t.Context(), testID)
 		require.NoError(t, err)
 		require.Equal(t, 1, fakeSS.GetSignerCallCount())
 		require.Equal(t, testID, fakeSS.GetSignerArgsForCall(0))
@@ -1046,7 +1028,7 @@ func TestGetProposalResponse(t *testing.T) {
 		require.NoError(t, err)
 
 		tx := &Transaction{TTxID: "tx1", signedProposal: sp, rwSetHandle: fakeRWSet}
-		resp, err := tx.getProposalResponse(fakeSigner)
+		resp, err := tx.getProposalResponse(t.Context(), fakeSigner)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 		require.Equal(t, int32(200), resp.Response.Status)
@@ -1074,7 +1056,7 @@ func TestGetProposalResponse(t *testing.T) {
 		fakeRWSet.BytesReturns(rwsetBytes, nil)
 
 		tx := &Transaction{TTxID: "tx1", signedProposal: &SignedProposal{}, rwSetHandle: fakeRWSet}
-		resp, err := tx.getProposalResponse(&testSerializableSigner{})
+		resp, err := tx.getProposalResponse(t.Context(), &testSerializableSigner{})
 		require.Error(t, err)
 		require.Nil(t, resp)
 		require.Contains(t, err.Error(), "transaction proposal already contains endorsements")
@@ -1083,7 +1065,7 @@ func TestGetProposalResponse(t *testing.T) {
 	t.Run("error nil signed proposal", func(t *testing.T) {
 		t.Parallel()
 		tx := &Transaction{TTxID: "tx1"}
-		resp, err := tx.getProposalResponse(&testSerializableSigner{})
+		resp, err := tx.getProposalResponse(t.Context(), &testSerializableSigner{})
 		require.Error(t, err)
 		require.Nil(t, resp)
 		require.Contains(t, err.Error(), "getting signed proposal")
@@ -1151,7 +1133,6 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 			fakeRWSet.BytesReturns(tc.rwsetPayload, nil)
 
 			tx := &Transaction{
-				ctx:         t.Context(),
 				TTxID:       "tx1",
 				fns:         fakeFNS,
 				rwSetHandle: fakeRWSet,
@@ -1169,7 +1150,7 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 				tx.signedProposal = sp
 			}
 
-			err := tx.EndorseProposalResponseWithIdentity(testID)
+			err := tx.EndorseProposalResponseWithIdentity(t.Context(), testID)
 			if tc.expectedError != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.expectedError)
@@ -1218,7 +1199,6 @@ func TestEndorseProposalWithIdentity(t *testing.T) {
 			tc.mockSetup(fakeFNS, fakeSS)
 
 			tx := &Transaction{
-				ctx:        t.Context(),
 				TTxID:      "tx1",
 				TNonce:     []byte("nonce"),
 				TCreator:   testID,
@@ -1228,7 +1208,7 @@ func TestEndorseProposalWithIdentity(t *testing.T) {
 				TFunction:  "invoke",
 			}
 
-			err := tx.EndorseProposalWithIdentity(testID)
+			err := tx.EndorseProposalWithIdentity(t.Context(), testID)
 			if tc.expectedError != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.expectedError)
@@ -1303,7 +1283,6 @@ func TestTransaction_DeduplicatedRWSetRoundTrips(t *testing.T) {
 	rwsetBytes := serializedRWSet(t)
 
 	sender := &Transaction{
-		ctx:   t.Context(),
 		TTxID: "tx1",
 		RWSet: rwsetBytes,
 		TProposalResponses: []*peer.ProposalResponse{
@@ -1330,11 +1309,11 @@ func TestTransaction_DeduplicatedRWSetRoundTrips(t *testing.T) {
 	// Decoded directly rather than through SetFromBytes, which additionally resolves the
 	// channel through the network service; the invariant under test is only that the
 	// dropped field is recoverable from the payload.
-	receiver := &Transaction{ctx: t.Context(), channel: ch}
+	receiver := &Transaction{channel: ch}
 	require.NoError(t, json.Unmarshal(shipped, receiver))
 	require.Nil(t, receiver.RWSet, "the field arrives absent")
 
-	require.NoError(t, receiver.SetRWSet())
+	require.NoError(t, receiver.SetRWSet(t.Context()))
 	require.Equal(t, 1, fakeVault.NewRWSetFromBytesCallCount())
 	_, _, gotBytes := fakeVault.NewRWSetFromBytesArgsForCall(0)
 	require.Equal(t, rwsetBytes, gotBytes,
@@ -1445,7 +1424,6 @@ func TestEndorseWithSigner(t *testing.T) {
 
 	newTx := func(ch *mock.Channel) *Transaction {
 		return &Transaction{
-			ctx:        t.Context(),
 			TTxID:      "tx1",
 			TNonce:     []byte("nonce"),
 			TCreator:   creator,
@@ -1460,7 +1438,7 @@ func TestEndorseWithSigner(t *testing.T) {
 		t.Parallel()
 		tx := newTx(endorsingChannel())
 
-		require.NoError(t, tx.EndorseWithSigner(creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")}))
+		require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")}))
 		require.NotNil(t, tx.SignedProposal())
 		require.NotNil(t, tx.TSignedProposal)
 		require.Equal(t, []byte("sig"), tx.SignedProposal().Signature())
@@ -1475,7 +1453,7 @@ func TestEndorseWithSigner(t *testing.T) {
 		tx := newTx(endorsingChannel())
 		tx.rwSetHandle = fakeRWSet
 
-		require.NoError(t, tx.EndorseWithSigner(creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")}))
+		require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")}))
 		require.NotNil(t, tx.SignedProposal())
 		require.Len(t, tx.TProposalResponses, 1)
 		resp := tx.TProposalResponses[0]
@@ -1499,7 +1477,7 @@ func TestEndorseWithSigner(t *testing.T) {
 		t.Parallel()
 		tx := newTx(endorsingChannel())
 
-		err := tx.EndorseWithSigner(creator, &testSerializableSigner{creator: creator, signErr: errors.New("boom")})
+		err := tx.EndorseWithSigner(t.Context(), creator, &testSerializableSigner{creator: creator, signErr: errors.New("boom")})
 		require.ErrorContains(t, err, "generate signed proposal")
 	})
 
@@ -1510,7 +1488,7 @@ func TestEndorseWithSigner(t *testing.T) {
 		tx := newTx(endorsingChannel())
 		tx.rwSetHandle = fakeRWSet
 
-		err := tx.EndorseWithSigner(creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")})
+		err := tx.EndorseWithSigner(t.Context(), creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")})
 		require.ErrorContains(t, err, "getting proposal response")
 		require.Equal(t, 1, fakeRWSet.DoneCallCount())
 	})
@@ -1523,7 +1501,7 @@ func TestEndorseWithSigner(t *testing.T) {
 		ch.MetadataServiceReturns(mds)
 		tx := newTx(ch)
 
-		err := tx.EndorseWithSigner(creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")})
+		err := tx.EndorseWithSigner(t.Context(), creator, &testSerializableSigner{creator: creator, signRes: []byte("sig")})
 		require.ErrorContains(t, err, "failed storing transient")
 	})
 }
@@ -1538,7 +1516,7 @@ func TestEndorseDelegatesWithCreator(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		endorse func(*Transaction) error
+		endorse func(*Transaction, context.Context) error
 	}{
 		{name: "Endorse", endorse: (*Transaction).Endorse},
 		{name: "EndorseProposal", endorse: (*Transaction).EndorseProposal},
@@ -1557,7 +1535,6 @@ func TestEndorseDelegatesWithCreator(t *testing.T) {
 			require.NoError(t, err)
 
 			tx := &Transaction{
-				ctx:            t.Context(),
 				TTxID:          "tx1",
 				TNonce:         []byte("nonce"),
 				TCreator:       creator,
@@ -1570,7 +1547,7 @@ func TestEndorseDelegatesWithCreator(t *testing.T) {
 				rwSetHandle:    fakeRWSet,
 			}
 
-			require.NoError(t, tc.endorse(tx))
+			require.NoError(t, tc.endorse(tx, t.Context()))
 			require.Equal(t, 1, ss.GetSignerCallCount())
 			require.Equal(t, view.Identity(creator), ss.GetSignerArgsForCall(0))
 		})
@@ -1608,7 +1585,7 @@ func TestEndorseWithIdentityErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			tx := &Transaction{fns: tc.fns}
-			require.ErrorContains(t, tx.EndorseWithIdentity(view.Identity("id")), tc.expectedError)
+			require.ErrorContains(t, tx.EndorseWithIdentity(t.Context(), view.Identity("id")), tc.expectedError)
 		})
 	}
 }
@@ -1684,9 +1661,9 @@ func TestGetProposalResponseErrors(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			tx := &Transaction{ctx: t.Context(), TTxID: "tx1", signedProposal: sp}
+			tx := &Transaction{TTxID: "tx1", signedProposal: sp}
 			tc.setup(tx)
-			resp, err := tx.getProposalResponse(tc.signer)
+			resp, err := tx.getProposalResponse(t.Context(), tc.signer)
 			require.ErrorContains(t, err, tc.expectedError)
 			require.Nil(t, resp)
 		})
@@ -1941,11 +1918,10 @@ func TestTransactionSetRWSetVaultErrors(t *testing.T) {
 			v.NewRWSetFromBytesReturns(nil, errors.New("boom"))
 			ch := &mock.Channel{}
 			ch.VaultReturns(v)
-			tc.tx.ctx = t.Context()
 			tc.tx.channel = ch
 
-			require.ErrorContains(t, tc.tx.SetRWSet(), tc.expectedError)
-			_, err := tc.tx.GetRWSet()
+			require.ErrorContains(t, tc.tx.SetRWSet(t.Context()), tc.expectedError)
+			_, err := tc.tx.GetRWSet(t.Context())
 			require.ErrorContains(t, err, tc.expectedError)
 			require.Nil(t, tc.tx.RWS())
 		})
@@ -1987,7 +1963,6 @@ func TestStoreTransientErrors(t *testing.T) {
 		ch := &mock.Channel{}
 		ch.MetadataServiceReturns(mds)
 		return &Transaction{
-			ctx:         t.Context(),
 			TTxID:       "tx1",
 			channel:     ch,
 			rwSetHandle: rws,
@@ -1999,7 +1974,7 @@ func TestStoreTransientErrors(t *testing.T) {
 		t.Parallel()
 		mds := &mock.MetadataService{}
 		mds.StoreTransientReturns(errors.New("boom"))
-		require.ErrorContains(t, newTx(mds, &mock.RWSet{}).StoreTransient(), "boom")
+		require.ErrorContains(t, newTx(mds, &mock.RWSet{}).StoreTransient(t.Context()), "boom")
 		require.Equal(t, 0, mds.PutFieldMappingCallCount())
 	})
 
@@ -2008,7 +1983,7 @@ func TestStoreTransientErrors(t *testing.T) {
 		mds := &mock.MetadataService{}
 		rws := &mock.RWSet{}
 		rws.GetStateReturns(nil, nil)
-		require.NoError(t, newTx(mds, rws).StoreTransient())
+		require.NoError(t, newTx(mds, rws).StoreTransient(t.Context()))
 		require.Equal(t, 1, rws.GetStateCallCount())
 		require.Equal(t, 0, mds.PutFieldMappingCallCount())
 	})
@@ -2019,7 +1994,7 @@ func TestStoreTransientErrors(t *testing.T) {
 		mds.PutFieldMappingReturns(errors.New("boom"))
 		rws := &mock.RWSet{}
 		rws.GetStateReturns([]byte("value"), nil)
-		require.ErrorContains(t, newTx(mds, rws).StoreTransient(), "failed persisting field mapping for [ns:")
+		require.ErrorContains(t, newTx(mds, rws).StoreTransient(t.Context()), "failed persisting field mapping for [ns:")
 	})
 }
 
@@ -2131,4 +2106,46 @@ func TestTransactionBytesCarryChannelKey(t *testing.T) {
 	raw, err := tx.Bytes()
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), `"Key"`)
+}
+
+// TestCancelledContextStopsEndorsementAndStoreTransient checks that the Chaguar transaction
+// passes the caller's context to the services it calls, so a cancelled context stops an
+// endorsement and StoreTransient.
+func TestCancelledContextStopsEndorsementAndStoreTransient(t *testing.T) {
+	t.Parallel()
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	honoring := func() *mock.MetadataService {
+		mds := &mock.MetadataService{}
+		mds.StoreTransientStub = func(ctx context.Context, _ string, _ driver.TransientMap) error { return ctx.Err() }
+		return mds
+	}
+
+	t.Run("endorsement", func(t *testing.T) {
+		t.Parallel()
+		_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
+		fakeSigner := &mock.Signer{}
+		fakeSigner.SignReturns([]byte("sig"), nil)
+		fns, _ := fnsWithSigner(fakeSigner, nil)
+		fakeRWSet := &mock.RWSet{}
+		fakeRWSet.BytesReturns(mustRawTx(t, &applicationpb.Tx{Namespaces: []*applicationpb.TxNamespace{{NsId: "ns1"}}}), nil)
+		sp, err := newSignedProposal(testSignedProposalBytes(t))
+		require.NoError(t, err)
+		ch := &mock.Channel{}
+		ch.MetadataServiceReturns(honoring())
+		tx := &Transaction{
+			TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator, TChannel: "channel1",
+			TChaincode: "cc", TFunction: "invoke",
+			fns: fns, channel: ch, signedProposal: sp, rwSetHandle: fakeRWSet,
+		}
+		require.ErrorIs(t, tx.Endorse(cancelled), context.Canceled)
+	})
+
+	t.Run("StoreTransient", func(t *testing.T) {
+		t.Parallel()
+		ch := &mock.Channel{}
+		ch.MetadataServiceReturns(honoring())
+		tx := &Transaction{TTxID: "tx1", channel: ch}
+		require.ErrorIs(t, tx.StoreTransient(cancelled), context.Canceled)
+	})
 }

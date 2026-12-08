@@ -27,7 +27,7 @@ func NewFactory(fns driver.FabricNetworkService) *Factory {
 // empty) and creator. An empty txID is derived from nonce and creator as Manager.ComputeTxID
 // does, unless creator is empty too, as for a transaction that then takes its txID from
 // the bytes it is decoded from.
-func (e *Factory) NewTransaction(ctx context.Context, channelName string, nonce, creator []byte, txID dbdriver.TxID, _ []byte) (driver.Transaction, error) {
+func (e *Factory) NewTransaction(_ context.Context, channelName string, nonce, creator []byte, txID dbdriver.TxID, _ []byte) (driver.Transaction, error) {
 	ch, err := e.fns.Channel(channelName)
 	if err != nil {
 		return nil, err
@@ -47,7 +47,6 @@ func (e *Factory) NewTransaction(ctx context.Context, channelName string, nonce,
 	}
 
 	return &Transaction{
-		ctx:        ctx,
 		fns:        e.fns,
 		channel:    ch,
 		TCreator:   creator,

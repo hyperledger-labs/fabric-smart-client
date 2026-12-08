@@ -73,7 +73,7 @@ endorses its own transaction and submits it:
 
 ```go
 auction := &states.Auction{Item: c.Item, Status: states.Open}
-if err := tx.AddOutput(auction); err != nil {
+if err := tx.AddOutput(viewCtx.Context(), auction); err != nil {
 	return nil, errors.Wrap(err, "failed adding the auction")
 }
 if err := submit(viewCtx, tx, house); err != nil {
@@ -103,10 +103,10 @@ endorses. `PlaceBidView` in [`views/bidder.go`](views/bidder.go):
 ```go
 bid := &states.Bid{ID: tx.ID(), AuctionID: auction.ID, Bidder: me, Price: p.Price, Nonce: nonce}
 // ...
-if err := readAbsent(tx, bidKey); err != nil {
+if err := readAbsent(viewCtx.Context(), tx, bidKey); err != nil {
 	return nil, err
 }
-if err := tx.AddOutput(bid, state.WithHashHiding()); err != nil {
+if err := tx.AddOutput(viewCtx.Context(), bid, state.WithHashHiding()); err != nil {
 	return nil, errors.Wrap(err, "failed adding the bid")
 }
 ```
