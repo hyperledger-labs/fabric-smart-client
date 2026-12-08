@@ -50,7 +50,7 @@ func TestWebSocketStreamDeliveryTimeout(t *testing.T) { //nolint:paralleltest
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
 
-	stream := ws.NewWSStream(mockConn, ctx, streamInfo)
+	stream := ws.NewWSStream(ctx, mockConn, streamInfo)
 
 	_, err := stream.Read([]byte("test"))
 	require.Error(t, err)
@@ -88,7 +88,7 @@ func TestWebSocketContextCancellationWithTimeouts(t *testing.T) { //nolint:paral
 	// Cancel almost immediately
 	time.AfterFunc(5*time.Millisecond, cancel)
 
-	stream := ws.NewWSStream(mockConn, ctx, streamInfo)
+	stream := ws.NewWSStream(ctx, mockConn, streamInfo)
 
 	// Try to read - should fail due to context cancellation
 	_, err := stream.Read([]byte("test"))
@@ -126,7 +126,7 @@ func TestWebSocketPeerCloseRace(t *testing.T) { //nolint:paralleltest
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 
-	stream := ws.NewWSStream(mockConn, ctx, streamInfo)
+	stream := ws.NewWSStream(ctx, mockConn, streamInfo)
 
 	// Send a message from the peer to us (simulate peer sending data to us)
 	testMsg := []byte("hello peer")

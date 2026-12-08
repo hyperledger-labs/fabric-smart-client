@@ -53,7 +53,7 @@ func (i *queryChaincodeView) Query(viewCtx view.Context) ([]byte, error) {
 
 	var chaincode Chaincode
 	stdChannelChaincode := channel.Chaincode(i.ChaincodeName)
-	chaincode = &stdChaincode{ch: stdChannelChaincode, ctx: viewCtx.Context()}
+	chaincode = &stdChaincode{ch: stdChannelChaincode}
 	logger.Debugf("chaincode [%s:%s:%s] is a standard chaincode", i.Network, i.Channel, i.ChaincodeName)
 
 	invocation := chaincode.Query(i.Function, i.Args...).WithInvokerIdentity(i.InvokerIdentity)
@@ -78,7 +78,7 @@ func (i *queryChaincodeView) Query(viewCtx view.Context) ([]byte, error) {
 		invocation.WithRetrySleep(i.RetrySleep)
 	}
 
-	return invocation.Call()
+	return invocation.Call(viewCtx.Context())
 }
 
 func (i *queryChaincodeView) WithTransientEntry(k string, v any) *queryChaincodeView {

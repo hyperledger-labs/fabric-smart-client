@@ -52,7 +52,7 @@ func TestOversizedMessageRejection(t *testing.T) {
 		SessionID:         "large-sess",
 	}
 
-	clientStream, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
+	clientStream, err := p.NewClientStream(ctx, info, srcID, clientTLSConfig)
 	require.NoError(t, err)
 
 	// Attempt to send 11 MiB (exceeds defaultMaxDelimitedPayloadSize = 10 MiB)
@@ -173,7 +173,7 @@ func TestRaisedMessageLimitEndToEnd(t *testing.T) {
 			ContextID:         "raised-ctx",
 			SessionID:         "raised-sess",
 		}
-		clientStream, err := clientProvider.NewClientStream(info, t.Context(), srcID, clientTLSConfig)
+		clientStream, err := clientProvider.NewClientStream(t.Context(), info, srcID, clientTLSConfig)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = clientStream.Close() })
 		return clientStream, received

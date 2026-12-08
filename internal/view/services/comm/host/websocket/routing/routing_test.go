@@ -96,7 +96,7 @@ type stubIDRouter struct {
 	ok    bool
 }
 
-func (s stubIDRouter) Lookup(host.PeerID) ([]host.PeerIPAddress, bool) {
+func (s stubIDRouter) Lookup(context.Context, host.PeerID) ([]host.PeerIPAddress, bool) {
 	return s.addrs, s.ok
 }
 
@@ -106,13 +106,13 @@ func TestServiceDiscovery_Lookup(t *testing.T) {
 	t.Parallel()
 	last := func(addrs []host.PeerIPAddress) host.PeerIPAddress { return addrs[len(addrs)-1] }
 	d := NewServiceDiscovery(stubIDRouter{addrs: []host.PeerIPAddress{"a", "b"}, ok: true}, last)
-	require.Equal(t, host.PeerIPAddress("b"), d.Lookup("peer"))
+	require.Equal(t, host.PeerIPAddress("b"), d.Lookup(t.Context(), "peer"))
 }
 
 func TestServiceDiscovery_LookupMiss(t *testing.T) {
 	t.Parallel()
 	d := NewServiceDiscovery(stubIDRouter{ok: false}, AlwaysFirst())
-	require.Equal(t, host.PeerIPAddress(""), d.Lookup("peer"))
+	require.Equal(t, host.PeerIPAddress(""), d.Lookup(t.Context(), "peer"))
 }
 
 // A router can report success with no addresses; the strategy would panic on
@@ -120,7 +120,7 @@ func TestServiceDiscovery_LookupMiss(t *testing.T) {
 func TestServiceDiscovery_LookupEmptySet(t *testing.T) {
 	t.Parallel()
 	d := NewServiceDiscovery(stubIDRouter{addrs: []host.PeerIPAddress{}, ok: true}, AlwaysFirst())
-	require.Equal(t, host.PeerIPAddress(""), d.Lookup("peer"))
+	require.Equal(t, host.PeerIPAddress(""), d.Lookup(t.Context(), "peer"))
 }
 
 // --- EndpointServiceIDRouter ---
@@ -128,7 +128,7 @@ func TestServiceDiscovery_LookupEmptySet(t *testing.T) {
 func TestEndpointServiceIDRouter_Lookup(t *testing.T) {
 	t.Parallel()
 	es := &fakeEndpointService{identity: view.Identity("id"), resolver: resolverWith("fsc.alice", "127.0.0.1:9000")}
-	addrs, ok := NewEndpointServiceIDRouter(es).Lookup("peer")
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
 	require.True(t, ok)
 	require.Equal(t, []host.PeerIPAddress{"127.0.0.1:9000"}, addrs)
 }
@@ -136,7 +136,7 @@ func TestEndpointServiceIDRouter_Lookup(t *testing.T) {
 func TestEndpointServiceIDRouter_IdentityFails(t *testing.T) {
 	t.Parallel()
 	es := &fakeEndpointService{identityErr: errors.New("no identity")}
-	addrs, ok := NewEndpointServiceIDRouter(es).LookupWithContext(t.Context(), "peer")
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
 	require.False(t, ok)
 	require.Empty(t, addrs)
 	require.Equal(t, int32(0), es.resolverCalls.Load(), "must not resolve when the identity lookup failed")
@@ -145,7 +145,7 @@ func TestEndpointServiceIDRouter_IdentityFails(t *testing.T) {
 func TestEndpointServiceIDRouter_ResolverFails(t *testing.T) {
 	t.Parallel()
 	es := &fakeEndpointService{identity: view.Identity("id"), resolverErr: errors.New("no resolver")}
-	addrs, ok := NewEndpointServiceIDRouter(es).LookupWithContext(t.Context(), "peer")
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
 	require.False(t, ok)
 	require.Empty(t, addrs)
 }
@@ -154,7 +154,7 @@ func TestEndpointServiceIDRouter_ResolverFails(t *testing.T) {
 func TestEndpointServiceIDRouter_NoP2PAddress(t *testing.T) {
 	t.Parallel()
 	es := &fakeEndpointService{identity: view.Identity("id"), resolver: resolverWith("fsc.alice", "")}
-	addrs, ok := NewEndpointServiceIDRouter(es).LookupWithContext(t.Context(), "peer")
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
 	require.False(t, ok)
 	require.Empty(t, addrs)
 }
@@ -168,11 +168,11 @@ func TestStaticIDRouter(t *testing.T) {
 		"bob":   {"127.0.0.1:2000"},
 	}
 
-	addrs, ok := r.Lookup("alice")
+	addrs, ok := r.Lookup(t.Context(), "alice")
 	require.True(t, ok)
 	require.Len(t, addrs, 2)
 
-	_, ok = r.Lookup("carol")
+	_, ok = r.Lookup(t.Context(), "carol")
 	require.False(t, ok)
 }
 

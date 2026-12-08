@@ -32,11 +32,9 @@ func NewEndpointServiceIDRouter(es EndpointService) *EndpointServiceIDRouter {
 	return &EndpointServiceIDRouter{es: es}
 }
 
-func (r *EndpointServiceIDRouter) Lookup(id host.PeerID) ([]host.PeerIPAddress, bool) {
-	return r.LookupWithContext(context.Background(), id)
-}
-
-func (r *EndpointServiceIDRouter) LookupWithContext(ctx context.Context, id host.PeerID) ([]host.PeerIPAddress, bool) {
+// Lookup returns the P2P address of the resolver bound to the identity of the peer id; ctx
+// bounds the resolver lookup.
+func (r *EndpointServiceIDRouter) Lookup(ctx context.Context, id host.PeerID) ([]host.PeerIPAddress, bool) {
 	logger.Debugf("Looking up endpoint of peer [%s]", id)
 	identity, err := r.es.GetIdentity("", []byte(id))
 	if err != nil {
@@ -59,7 +57,7 @@ func (r *EndpointServiceIDRouter) LookupWithContext(ctx context.Context, id host
 // StaticIDRouter maps each peer ID to a fixed set of addresses.
 type StaticIDRouter map[host.PeerID][]host.PeerIPAddress
 
-func (r StaticIDRouter) Lookup(id host.PeerID) ([]host.PeerIPAddress, bool) {
+func (r StaticIDRouter) Lookup(_ context.Context, id host.PeerID) ([]host.PeerIPAddress, bool) {
 	addr, ok := r[id]
 	return addr, ok
 }

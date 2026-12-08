@@ -208,9 +208,6 @@ func StartTracker(f func()) chan struct{} {
 }
 
 func (c *MultiplexedProvider) getClientConn(ctx context.Context, urlStr string, info host.StreamInfo, src host.PeerID, config *tls.Config) (*multiplexedClientConn, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	c.mu.RLock()
 	if c.closed {
 		c.mu.RUnlock()
@@ -320,7 +317,7 @@ func (c *MultiplexedProvider) getClientConn(ctx context.Context, urlStr string, 
 // reusing the cached websocket to that peer and address or dialing a new one. When config is
 // not nil, a new websocket is used only if the server's verified TLS certificate belongs to
 // info.RemotePeerID, so the stream's RemotePeerID is authenticated; without TLS nothing is.
-func (c *MultiplexedProvider) NewClientStream(info host.StreamInfo, ctx context.Context, src host.PeerID, config *tls.Config) (s host.P2PStream, err error) {
+func (c *MultiplexedProvider) NewClientStream(ctx context.Context, info host.StreamInfo, src host.PeerID, config *tls.Config) (s host.P2PStream, err error) {
 	span := trace.SpanFromContext(ctx)
 	defer func() {
 		if err != nil {
@@ -449,7 +446,7 @@ func (c *multiplexedClientConn) newClientSubConn(ctx context.Context, src host.P
 	// otherwise tear down the sub-connection out from under subsequent, unrelated calls that
 	// reuse the same stream. We only propagate the span, as a local parent, for tracing
 	// purposes.
-	s := newStreamWithLimit(sc, trace.ContextWithSpanContext(context.Background(), spanContext), info, c.maxSendMsgSize)
+	s := newStreamWithLimit(trace.ContextWithSpanContext(context.Background(), spanContext), sc, info, c.maxSendMsgSize)
 	s.preamble = c.preamble
 	return s, nil
 }
@@ -625,7 +622,7 @@ func (c *multiplexedServerConn) newServerSubConn(newStreamCallback func(pStream 
 	logger.Debugf("Created server subconn with id [%s]", sc.id)
 
 	logger.Debugf("Accepted stream with remote span context: %v", spanContext)
-	s := newStreamWithLimit(&subConnWithSpan{subConn: sc, span: span}, ctx, host.StreamInfo{
+	s := newStreamWithLimit(ctx, &subConnWithSpan{subConn: sc, span: span}, host.StreamInfo{
 		RemotePeerID:      meta.PeerID,
 		RemotePeerAddress: c.conn.RemoteAddr().String(),
 		ContextID:         meta.ContextID,

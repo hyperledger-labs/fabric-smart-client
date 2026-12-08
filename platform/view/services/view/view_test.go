@@ -210,10 +210,13 @@ func TestAsInitiatorView(t *testing.T) {
 
 func TestRunView(t *testing.T) {
 	t.Parallel()
-	ctx := &mock.Context{}
+	parent := &mock.ParentContext{}
+	parent.StartSpanFromStub = func(ctx context.Context, _ string, _ ...trace.SpanStartOption) (context.Context, trace.Span) {
+		return ctx, trace.SpanFromContext(ctx)
+	}
 	v := &mock.View{}
 
-	view.RunView(context.Background(), ctx, v)
+	view.RunView(context.Background(), parent, v)
 	// it's a goroutine, hard to test easily but we call it for coverage
 }
 

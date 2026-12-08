@@ -119,7 +119,7 @@ func (a *TransferView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "preparing the endorsement")
 	}
-	envelope, err := endorse.Call()
+	envelope, err := endorse.Call(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "collecting endorsements")
 	}

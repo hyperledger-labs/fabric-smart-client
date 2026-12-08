@@ -199,8 +199,7 @@ func (c *Ledger) queryPeer(ctx context.Context, peerConnConf *grpc.ConnectionCon
 		NewInvocation(function, params...).
 		WithSignerIdentity(c.LocalMembership.DefaultIdentity()).
 		WithEndorsersByConnConfig(peerConnConf).
-		WithContext(ctx).
-		Query()
+		Query(ctx)
 }
 
 // Block wraps a Fabric block

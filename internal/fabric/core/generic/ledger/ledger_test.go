@@ -92,7 +92,6 @@ func TestGetLedgerInfo(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
-			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -151,7 +150,6 @@ func TestGetTransactionByID(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
-			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -294,7 +292,6 @@ func TestGetTransactionByIDShadowed(t *testing.T) {
 					return inv
 				}
 				inv.WithSignerIdentityReturns(inv)
-				inv.WithContextReturns(inv)
 				switch {
 				case function == GetTransactionByID:
 					inv.QueryReturns(lookup, nil)
@@ -439,7 +436,6 @@ func TestGetBlockNumberByTxID(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
-			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -507,7 +503,6 @@ func TestGetBlockByNumber(t *testing.T) {
 			mockInvocation.QueryReturns(tt.queryRes, tt.queryErr)
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
-			mockInvocation.WithContextReturns(mockInvocation)
 
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationReturns(mockInvocation)
@@ -724,7 +719,6 @@ func TestQueryChaincode_noPeerConfiguredForQuery(t *testing.T) {
 			mockInvocation := &mock.ChaincodeInvocation{}
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)
-			mockInvocation.WithContextReturns(mockInvocation)
 			mockInvocation.QueryReturns([]byte("unused"), nil)
 
 			mockCC := &mock.Chaincode{}
@@ -759,19 +753,11 @@ func TestLedger_cancelledContext(t *testing.T) {
 			t.Parallel()
 			l, mockCM, mockLM, mockCS, _ := setupTestLedger(t)
 
-			// The invocation fails as a real one does when the context set with
-			// WithContext has ended: with the gRPC status of the peer call.
+			// The invocation fails as a real one does when its context has ended: with the
+			// gRPC status of the peer call.
 			mockInvocation := &mock.ChaincodeInvocation{}
-			var invocationCtx context.Context
-			mockInvocation.WithContextCalls(func(ctx context.Context) driver.ChaincodeInvocation {
-				invocationCtx = ctx
-				return mockInvocation
-			})
-			mockInvocation.QueryCalls(func() ([]byte, error) {
-				if invocationCtx == nil {
-					return nil, errors.New("query run without a context")
-				}
-				return nil, status.FromContextError(invocationCtx.Err()).Err()
+			mockInvocation.QueryCalls(func(ctx context.Context) ([]byte, error) {
+				return nil, status.FromContextError(ctx.Err()).Err()
 			})
 			mockInvocation.WithSignerIdentityReturns(mockInvocation)
 			mockInvocation.WithEndorsersByConnConfigReturns(mockInvocation)

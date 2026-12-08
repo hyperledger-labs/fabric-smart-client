@@ -105,7 +105,7 @@ func (c *DelegatedContext) GetSession(caller view.View, party view.Identity, _ .
 			}
 			left := biChannel.LeftSession()
 			right := biChannel.RightSession()
-			viewservice.RunView(c.Context(), c, responder.ResponderView, view.AsResponder(right))
+			viewservice.RunView(c.Context(), c.ViewCtx, responder.ResponderView, view.AsResponder(right))
 
 			responder.Channel = biChannel
 			return left, nil

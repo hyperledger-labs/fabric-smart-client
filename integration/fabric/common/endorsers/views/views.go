@@ -26,6 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 // Endorser is an endorser node EndorseAnyView may ask.
@@ -143,7 +144,7 @@ func (v *EndorseAnyView) Call(viewCtx view.Context) (any, error) {
 func (v *EndorseAnyView) collect(viewCtx view.Context, tx *state.Transaction, id view.Identity) error {
 	ctx, cancel := context.WithTimeout(viewCtx.Context(), v.AttemptTimeout)
 	defer cancel()
-	_, err := viewCtx.RunView(state.NewCollectEndorsementsView(tx, id), view.WithGoContext(ctx))
+	_, err := viewservice.WrapContext(ctx, viewCtx).RunView(state.NewCollectEndorsementsView(tx, id))
 	return err
 }
 

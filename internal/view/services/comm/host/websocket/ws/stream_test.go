@@ -31,7 +31,7 @@ import (
 const testMaxMessageSize = 10 * 1024 * 1024
 
 func newMockStream(conn *mockConn) host.P2PStream {
-	return ws.NewWSStream(conn, context.Background(), host.StreamInfo{})
+	return ws.NewWSStream(context.Background(), conn, host.StreamInfo{})
 }
 
 type mockConn struct {
@@ -158,7 +158,7 @@ func TestStreamAccessorsAndReadAfterClose(t *testing.T) { //nolint:paralleltest
 
 	conn := &mockConn{written: make(chan []byte, 1), read: make(chan []byte, 1)}
 	info := host.StreamInfo{RemotePeerID: "peer", RemotePeerAddress: "127.0.0.1:1", ContextID: "ctx"}
-	stream := ws.NewWSStream(conn, context.Background(), info)
+	stream := ws.NewWSStream(context.Background(), conn, info)
 	require.Equal(t, info.RemotePeerAddress, stream.RemotePeerAddress())
 	require.NoError(t, stream.Context().Err())
 

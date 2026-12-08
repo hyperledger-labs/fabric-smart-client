@@ -18,7 +18,6 @@ type RunViewOptions struct {
 	AsInitiator bool
 	Call        func(Context) (any, error)
 	SameContext bool
-	Ctx         context.Context
 }
 
 // CompileRunViewOptions compiles a set of RunViewOption to a RunViewOptions
@@ -67,29 +66,6 @@ func WithSameContext() RunViewOption {
 	}
 }
 
-// WithContext is used to pass a different context.Context to the view.
-// It includes the effect of WithSameContext as well.
-//
-// If you only want to override the go context without also reusing the caller's
-// view context, use WithGoContext instead.
-func WithContext(ctx context.Context) RunViewOption {
-	return func(o *RunViewOptions) error {
-		o.SameContext = true
-		o.Ctx = ctx
-		return nil
-	}
-}
-
-// WithGoContext is used to pass a different context.Context to the view, without
-// the SameContext side effect of WithContext. The view still runs in a child view
-// context, so options such as AsResponder and AsInitiator keep their meaning.
-func WithGoContext(ctx context.Context) RunViewOption {
-	return func(o *RunViewOptions) error {
-		o.Ctx = ctx
-		return nil
-	}
-}
-
 // MutableContext models a mutable context
 type MutableContext interface {
 	// ResetSessions closes and forgets every session registered in this context, except the
@@ -117,7 +93,7 @@ type Context interface {
 
 	// RunView runs the passed view on input this context.
 	// It may be called from several goroutines at once. Each call runs the view in a child
-	// context with its own error callbacks, unless WithSameContext or WithContext is passed.
+	// context with its own error callbacks, unless WithSameContext is passed.
 	// The views share this context's sessions, which GetSession caches by caller view type
 	// and remote node, so views running at the same time need a caller view type or a remote
 	// node of their own.

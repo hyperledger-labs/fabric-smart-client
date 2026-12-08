@@ -31,7 +31,6 @@ type TransactionOptions struct {
 	Channel         string
 	RawRequest      []byte
 	TransactionType TransactionType
-	Ctx             context.Context
 }
 
 type TransactionOption func(*TransactionOptions) error
@@ -51,13 +50,6 @@ func CompileTransactionOptions(opts ...TransactionOption) (*TransactionOptions, 
 func WithCreator(creator view.Identity) TransactionOption {
 	return func(o *TransactionOptions) error {
 		o.Creator = creator
-		return nil
-	}
-}
-
-func WithContext(ctx context.Context) TransactionOption {
-	return func(o *TransactionOptions) error {
-		o.Ctx = ctx
 		return nil
 	}
 }
@@ -421,7 +413,7 @@ func (t *TransactionManager) NewProposalResponseFromBytes(raw []byte) (*Proposal
 	return &ProposalResponse{pr: pr}, nil
 }
 
-func (t *TransactionManager) NewTransaction(opts ...TransactionOption) (*Transaction, error) {
+func (t *TransactionManager) NewTransaction(ctx context.Context, opts ...TransactionOption) (*Transaction, error) {
 	options, err := CompileTransactionOptions(opts...)
 	if err != nil {
 		return nil, err
@@ -431,7 +423,7 @@ func (t *TransactionManager) NewTransaction(opts ...TransactionOption) (*Transac
 		return nil, err
 	}
 
-	tx, err := t.fns.fns.TransactionManager().NewTransaction(options.Ctx, options.TransactionType, options.Creator, options.Nonce, options.TxID, ch.Name(), options.RawRequest)
+	tx, err := t.fns.fns.TransactionManager().NewTransaction(ctx, options.TransactionType, options.Creator, options.Nonce, options.TxID, ch.Name(), options.RawRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +436,7 @@ func (t *TransactionManager) NewTransaction(opts ...TransactionOption) (*Transac
 
 // NewTransactionFromBytes decodes a transaction from its serialized form. It
 // does not validate data received from a peer; use endorser.ValidateReceived.
-func (t *TransactionManager) NewTransactionFromBytes(raw []byte, opts ...TransactionOption) (*Transaction, error) {
+func (t *TransactionManager) NewTransactionFromBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
 	options, err := CompileTransactionOptions(opts...)
 	if err != nil {
 		return nil, err
@@ -454,7 +446,7 @@ func (t *TransactionManager) NewTransactionFromBytes(raw []byte, opts ...Transac
 		return nil, err
 	}
 
-	tx, err := t.fns.fns.TransactionManager().NewTransactionFromBytes(options.Ctx, ch.Name(), raw)
+	tx, err := t.fns.fns.TransactionManager().NewTransactionFromBytes(ctx, ch.Name(), raw)
 	if err != nil {
 		return nil, err
 	}
@@ -465,7 +457,7 @@ func (t *TransactionManager) NewTransactionFromBytes(raw []byte, opts ...Transac
 	}, nil
 }
 
-func (t *TransactionManager) NewTransactionFromEnvelopeBytes(raw []byte, opts ...TransactionOption) (*Transaction, error) {
+func (t *TransactionManager) NewTransactionFromEnvelopeBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
 	options, err := CompileTransactionOptions(opts...)
 	if err != nil {
 		return nil, err
@@ -475,7 +467,7 @@ func (t *TransactionManager) NewTransactionFromEnvelopeBytes(raw []byte, opts ..
 		return nil, err
 	}
 
-	tx, err := t.fns.fns.TransactionManager().NewTransactionFromEnvelopeBytes(options.Ctx, ch.Name(), raw)
+	tx, err := t.fns.fns.TransactionManager().NewTransactionFromEnvelopeBytes(ctx, ch.Name(), raw)
 	if err != nil {
 		return nil, err
 	}

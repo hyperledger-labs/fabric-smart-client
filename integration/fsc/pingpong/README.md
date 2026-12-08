@@ -109,7 +109,7 @@ func runRound(viewCtx view.Context, v view.View) (any, error) {
   ctx, cancel := context.WithTimeout(viewCtx.Context(), roundTimeout)
   defer cancel()
 
-  return view2.WrapContext(viewCtx, ctx).RunView(v)
+  return view2.WrapContext(ctx, viewCtx).RunView(v)
 }
 
 func ping(viewCtx view.Context, responder view.Identity) (any, error) {

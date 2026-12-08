@@ -704,9 +704,6 @@ func TestInvoke_WithFluentMethods(t *testing.T) {
 	fix := setupTestChaincode(t)
 	inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 
-	inv = inv.WithContext(t.Context()).(*chaincode.Invoke)
-	require.Equal(t, t.Context(), inv.Ctx)
-
 	inv = inv.WithEndorsersByMSPIDs("Org1MSP").(*chaincode.Invoke)
 	require.Equal(t, []string{"Org1MSP"}, inv.EndorsersMSPIDs)
 
@@ -775,7 +772,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		inv.WithSignerIdentity(view.Identity("user1"))
 		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
-		env, err := inv.Endorse()
+		env, err := inv.Endorse(t.Context())
 		require.NoError(t, err)
 		require.NotNil(t, env)
 	})
@@ -791,7 +788,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		mockMSPManager.DeserializeIdentityReturns(&mockMSPIdentity{mspID: "Org1MSP"}, nil)
 		fix.MSPProvider.MSPManagerReturns(mockMSPManager)
 
-		env, err := inv.Endorse()
+		env, err := inv.Endorse(t.Context())
 		require.NoError(t, err)
 		require.NotNil(t, env)
 	})
@@ -801,7 +798,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix := setupInvokeTest(t)
 		inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 		// no signer specified, should fail
-		env, err := inv.Endorse()
+		env, err := inv.Endorse(t.Context())
 		require.Error(t, err)
 		require.Nil(t, env)
 	})
@@ -813,7 +810,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		inv.WithSignerIdentity(view.Identity("user1"))
 		inv.WithEndorsersByConnConfig(&viewgrpc.ConnectionConfig{Address: "localhost:7051"})
 
-		res, err := inv.Query()
+		res, err := inv.Query(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, []byte("success-payload"), res)
 	})
@@ -846,7 +843,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 			}, nil
 		})
 
-		res, err := inv.Query()
+		res, err := inv.Query(t.Context())
 		require.ErrorContains(t, err, "payload does not match")
 		require.Nil(t, res)
 	})
@@ -861,7 +858,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		fix.Broadcaster.BroadcastReturns(nil)
 		fix.Finality.IsFinalReturns(nil)
 
-		txID, res, err := inv.Submit()
+		txID, res, err := inv.Submit(t.Context())
 		require.NoError(t, err)
 		require.NotEmpty(t, txID)
 		require.Equal(t, []byte("success-payload"), res)
@@ -876,7 +873,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 
 		fix.Broadcaster.BroadcastReturns(errors.New("broadcast-failed"))
 
-		txID, res, err := inv.Submit()
+		txID, res, err := inv.Submit(t.Context())
 		require.ErrorContains(t, err, "broadcast-failed")
 		require.Empty(t, txID)
 		require.Nil(t, res)
@@ -902,7 +899,7 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 		var res []byte
 		var err error
 		require.NotPanics(t, func() {
-			txID, res, err = inv.Submit()
+			txID, res, err = inv.Submit(t.Context())
 		})
 		require.ErrorContains(t, err, "proposal response was not successful, error code 0")
 		require.Empty(t, txID)
@@ -915,10 +912,10 @@ func TestInvoke_EndorseQuerySubmit(t *testing.T) {
 func TestInvoke_RetryWaitHonorsContext(t *testing.T) {
 	t.Parallel()
 
-	calls := map[string]func(*chaincode.Invoke) error{
-		"Endorse": func(inv *chaincode.Invoke) error { _, err := inv.Endorse(); return err },
-		"Query":   func(inv *chaincode.Invoke) error { _, err := inv.Query(); return err },
-		"Submit":  func(inv *chaincode.Invoke) error { _, _, err := inv.Submit(); return err },
+	calls := map[string]func(context.Context, *chaincode.Invoke) error{
+		"Endorse": func(ctx context.Context, inv *chaincode.Invoke) error { _, err := inv.Endorse(ctx); return err },
+		"Query":   func(ctx context.Context, inv *chaincode.Invoke) error { _, err := inv.Query(ctx); return err },
+		"Submit":  func(ctx context.Context, inv *chaincode.Invoke) error { _, _, err := inv.Submit(ctx); return err },
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
@@ -930,10 +927,8 @@ func TestInvoke_RetryWaitHonorsContext(t *testing.T) {
 			inv.WithRetrySleep(time.Hour)
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			inv.WithContext(ctx)
-
 			start := time.Now()
-			err := call(inv)
+			err := call(ctx, inv)
 
 			require.ErrorIs(t, err, context.DeadlineExceeded)
 			require.ErrorContains(t, err, "stopped retrying chaincode invocation")
@@ -944,16 +939,16 @@ func TestInvoke_RetryWaitHonorsContext(t *testing.T) {
 }
 
 // TestInvoke_DiscoveryFollowsTheInvocationContext checks that discovery, which an
-// invocation without explicit endorsers runs first, is sent under the context set
-// with WithContext, bounded by the channel's discovery timeout.
+// invocation without explicit endorsers runs first, is sent under the context passed
+// to Endorse, Query or Submit, bounded by the channel's discovery timeout.
 func TestInvoke_DiscoveryFollowsTheInvocationContext(t *testing.T) {
 	t.Parallel()
 
 	type key struct{}
-	calls := map[string]func(*chaincode.Invoke) error{
-		"Endorse": func(inv *chaincode.Invoke) error { _, err := inv.Endorse(); return err },
-		"Query":   func(inv *chaincode.Invoke) error { _, err := inv.Query(); return err },
-		"Submit":  func(inv *chaincode.Invoke) error { _, _, err := inv.Submit(); return err },
+	calls := map[string]func(context.Context, *chaincode.Invoke) error{
+		"Endorse": func(ctx context.Context, inv *chaincode.Invoke) error { _, err := inv.Endorse(ctx); return err },
+		"Query":   func(ctx context.Context, inv *chaincode.Invoke) error { _, err := inv.Query(ctx); return err },
+		"Submit":  func(ctx context.Context, inv *chaincode.Invoke) error { _, _, err := inv.Submit(ctx); return err },
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
@@ -967,9 +962,7 @@ func TestInvoke_DiscoveryFollowsTheInvocationContext(t *testing.T) {
 
 			inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
 			inv.WithSignerIdentity(view.Identity("user1"))
-			inv.WithContext(context.WithValue(t.Context(), key{}, "invocation"))
-
-			require.ErrorContains(t, call(inv), "discovery unavailable")
+			require.ErrorContains(t, call(context.WithValue(t.Context(), key{}, "invocation"), inv), "discovery unavailable")
 			require.Equal(t, 1, dc.SendCallCount())
 			ctx, _, _ := dc.SendArgsForCall(0)
 			require.Equal(t, "invocation", ctx.Value(key{}))

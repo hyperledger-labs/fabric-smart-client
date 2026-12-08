@@ -39,7 +39,6 @@ func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*mock.
 	mockChaincodeInvocation.WithRetrySleepReturns(mockChaincodeInvocation)
 	mockChaincodeInvocation.WithMatchEndorsementPolicyReturns(mockChaincodeInvocation)
 	mockChaincodeInvocation.WithTxIDReturns(mockChaincodeInvocation)
-	mockChaincodeInvocation.WithContextReturns(mockChaincodeInvocation)
 
 	mockEnv := &endorsermock.Envelope{}
 

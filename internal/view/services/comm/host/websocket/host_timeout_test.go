@@ -148,7 +148,7 @@ func noopProvider() websocket.StreamProvider {
 
 type noopStreamProvider struct{}
 
-func (*noopStreamProvider) NewClientStream(_ commhost.StreamInfo, _ context.Context, _ commhost.PeerID, _ *tls.Config) (commhost.P2PStream, error) {
+func (*noopStreamProvider) NewClientStream(_ context.Context, _ commhost.StreamInfo, _ commhost.PeerID, _ *tls.Config) (commhost.P2PStream, error) {
 	return nil, nil
 }
 

@@ -56,6 +56,6 @@ func TestWrappedContext(t *testing.T) {
 	type contextKey string
 	parent := &mock.ParentContext{}
 	ctx := context.WithValue(context.Background(), contextKey("key"), "value")
-	wrapped := view.WrapContext(parent, ctx)
+	wrapped := view.WrapContext(ctx, parent)
 	require.Equal(t, ctx, wrapped.Context())
 }

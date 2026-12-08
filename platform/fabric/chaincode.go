@@ -121,13 +121,8 @@ type ChaincodeInvocation struct {
 // Call invokes the chaincode function with the passed arguments, and any additional parameter set with
 // the other functions on this struct.
 // It no error occurs, it returns the transaction id and the response payload of the chaincode invocation.
-func (i *ChaincodeInvocation) Call() (string, []byte, error) {
-	return i.Submit()
-}
-
-func (i *ChaincodeInvocation) WithContext(ctx context.Context) *ChaincodeInvocation {
-	i.ChaincodeInvocation.WithContext(ctx)
-	return i
+func (i *ChaincodeInvocation) Call(ctx context.Context) (string, []byte, error) {
+	return i.Submit(ctx)
 }
 
 func (i *ChaincodeInvocation) WithTransientEntry(k string, v any) (*ChaincodeInvocation, error) {
@@ -169,13 +164,8 @@ type ChaincodeQuery struct {
 	driver.ChaincodeInvocation
 }
 
-func (i *ChaincodeQuery) Call() ([]byte, error) {
-	return i.Query()
-}
-
-func (i *ChaincodeQuery) WithContext(ctx context.Context) *ChaincodeQuery {
-	i.ChaincodeInvocation.WithContext(ctx)
-	return i
+func (i *ChaincodeQuery) Call(ctx context.Context) ([]byte, error) {
+	return i.Query(ctx)
 }
 
 func (i *ChaincodeQuery) WithTransientEntry(k string, v any) (*ChaincodeQuery, error) {
@@ -239,17 +229,12 @@ type ChaincodeEndorse struct {
 	ChaincodeInvocation driver.ChaincodeInvocation
 }
 
-func (i *ChaincodeEndorse) Call() (*Envelope, error) {
-	env, err := i.ChaincodeInvocation.Endorse()
+func (i *ChaincodeEndorse) Call(ctx context.Context) (*Envelope, error) {
+	env, err := i.ChaincodeInvocation.Endorse(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return NewEnvelope(env), nil
-}
-
-func (i *ChaincodeEndorse) WithContext(ctx context.Context) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithContext(ctx)
-	return i
 }
 
 func (i *ChaincodeEndorse) WithTransientEntry(k string, v any) (*ChaincodeEndorse, error) {

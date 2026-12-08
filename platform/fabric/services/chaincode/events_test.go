@@ -34,16 +34,6 @@ func TestEventsView(t *testing.T) {
 		require.NotNil(t, v.CallBack)
 	})
 
-	t.Run("NewListenToEventsViewWithContext", func(t *testing.T) {
-		t.Parallel()
-		ctx := t.Context()
-		v := chaincode.NewListenToEventsViewWithContext(ctx, "my-chaincode", mockCallback)
-		require.NotNil(t, v)
-		require.Equal(t, "my-chaincode", v.ChaincodeName)
-		require.NotNil(t, v.CallBack)
-		require.Equal(t, ctx, v.Ctx)
-	})
-
 	t.Run("Events errors", func(t *testing.T) {
 		t.Parallel()
 

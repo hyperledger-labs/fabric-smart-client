@@ -62,7 +62,7 @@ func buildTransaction(ctx context.Context, sp driver.Provider, creator []byte, n
 }
 
 // buildFromOptions creates a transaction on network from o, or decodes it from raw
-// when raw is set. ctx takes precedence over o.Ctx.
+// when raw is set.
 func buildFromOptions(ctx context.Context, sp driver.Provider, network string, raw []byte, envelope bool, o *fabric.TransactionOptions) (*Transaction, error) {
 	creator := o.Creator
 	logger.Debugf("NewTransaction [%s,%s,%s]", creator.UniqueID(), o.Channel, logging.SHA256Base64(raw))
@@ -83,7 +83,6 @@ func buildFromOptions(ctx context.Context, sp driver.Provider, network string, r
 		fabric.WithCreator(creator),
 		fabric.WithNonce(o.Nonce),
 		fabric.WithChannel(o.Channel),
-		fabric.WithContext(ctx),
 		fabric.WithTransactionType(o.TransactionType),
 		fabric.WithRawRequest(o.RawRequest),
 		fabric.WithTxID(o.TxID),
@@ -92,11 +91,11 @@ func buildFromOptions(ctx context.Context, sp driver.Provider, network string, r
 	var fabricTransaction *fabric.Transaction
 	switch {
 	case len(raw) == 0:
-		fabricTransaction, err = fNetwork.TransactionManager().NewTransaction(options...)
+		fabricTransaction, err = fNetwork.TransactionManager().NewTransaction(ctx, options...)
 	case envelope:
-		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromEnvelopeBytes(raw, options...)
+		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromEnvelopeBytes(ctx, raw, options...)
 	default:
-		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromBytes(raw, options...)
+		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromBytes(ctx, raw, options...)
 	}
 
 	if err != nil {

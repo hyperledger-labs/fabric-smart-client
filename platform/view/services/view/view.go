@@ -38,24 +38,13 @@ func RunCall(viewCtx view.Context, v func(viewCtx view.Context) (any, error)) (a
 
 // Initiate initiates a new protocol whose initiator's view is the passed one.
 // The execution happens in a freshly created context.
-// This is a shortcut for `view.GetManager(viewCtx).InitiateView(viewCtx.Ctx(), initiator)`.
+// This is a shortcut for `view.GetManager(viewCtx).InitiateView(viewCtx.Context(), initiator)`.
 func Initiate(viewCtx view.Context, initiator View) (any, error) {
 	m, err := GetManager(viewCtx)
 	if err != nil {
 		return nil, err
 	}
 	return m.InitiateView(viewCtx.Context(), initiator)
-}
-
-// InitiateWithContext initiates a new protocol whose initiator's view is the passed one.
-// The execution happens in a freshly created view context and the given context.Ctx.
-// This is a shortcut for `view.GetManager(viewCtx).InitiateView(ctx, initiator)`.
-func InitiateWithContext(ctx context.Context, viewCtx view.Context, initiator View) (any, error) {
-	m, err := GetManager(viewCtx)
-	if err != nil {
-		return nil, err
-	}
-	return m.InitiateView(ctx, initiator)
 }
 
 // AsResponder can be used by an initiator to behave temporarily as a responder.
@@ -90,7 +79,7 @@ func AsInitiatorView(viewCtx view.Context, initiator View) (any, error) {
 }
 
 // RunViewNow invokes the Call function of the given view.
-// The view context used to the run view is either ctx or the one extracted from the options (see view.WithContext), if present.
+// The view runs under the go context of parent; to run it under another one, wrap parent with WrapContext.
 func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (res any, err error) {
 	options, err := view.CompileRunViewOptions(opts...)
 	if err != nil {
@@ -102,9 +91,6 @@ func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (res a
 	}
 
 	goContext := parent.Context()
-	if options.Ctx != nil {
-		goContext = options.Ctx
-	}
 
 	logger.DebugfContext(goContext, "Start view %s", GetName(v))
 	newCtx, span := parent.StartSpanFrom(goContext, GetName(v), tracing.WithAttributes(
@@ -115,10 +101,10 @@ func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (res a
 
 	var cc ParentContext
 	if options.SameContext {
-		cc = WrapContext(parent, newCtx)
+		cc = WrapContext(newCtx, parent)
 	} else {
 		if options.AsInitiator {
-			cc = NewChildContextFromParentAndInitiator(WrapContext(parent, newCtx), initiator)
+			cc = NewChildContextFromParentAndInitiator(WrapContext(newCtx, parent), initiator)
 			// register options.Session under initiator
 			contextSession := parent.Session()
 			if contextSession == nil {
@@ -128,7 +114,7 @@ func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (res a
 				return nil, errors.Wrapf(err, "failed registering default session as initiated by [%s:%s]", initiator, contextSession.Info().Caller)
 			}
 		} else {
-			cc = NewChildContext(WrapContext(parent, newCtx), options.Session, initiator)
+			cc = NewChildContext(WrapContext(newCtx, parent), options.Session, initiator)
 		}
 	}
 
@@ -160,26 +146,24 @@ func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (res a
 }
 
 // RunView runs passed view within the passed context and using the passed options in a separate goroutine.
-// The async execution is bound to ctx; callers own its deadline/cancellation.
-//
-// ctx is applied via view.WithGoContext, not view.WithContext: the latter also sets
-// SameContext, which would make the view reuse the caller's view context and silently
-// drop options that configure a child context (notably AsResponder's session).
-// It is prepended so that an explicit option passed by the caller still wins.
+// The view runs in a child context of viewCtx whose go context is ctx, or in viewCtx
+// itself with that go context if WithSameContext is passed; callers own its
+// deadline and cancellation. viewCtx must be a ParentContext, see WrapContext; otherwise
+// RunView logs an error and does not run the view.
 func RunView(ctx context.Context, viewCtx view.Context, v View, opts ...view.RunViewOption) {
 	defer func() {
 		if r := recover(); r != nil {
-			logger.Debugf("panic in RunView: %v", r)
+			logger.Errorf("view not run: %v", r)
 		}
 	}()
-	opts = append([]view.RunViewOption{view.WithGoContext(ctx)}, opts...)
-	go func() {
+	wrapped := WrapContext(ctx, viewCtx)
+	go func() { //nolint:contextcheck // ctx reaches the view through wrapped, whose Context returns it
 		defer func() {
 			if r := recover(); r != nil {
 				logger.Debugf("panic in RunView: %v", r)
 			}
 		}()
-		_, err := viewCtx.RunView(v, opts...)
+		_, err := wrapped.RunView(v, opts...)
 		if err != nil {
 			logger.Errorf("failed to run view: %s", err)
 		}

@@ -18,9 +18,10 @@ type WrappedContext struct {
 	ctx context.Context
 }
 
-// WrapContext returns a new WrappedContext for the given arguments.
-func WrapContext(context ViewContext, ctx context.Context) *WrappedContext {
-	parent, ok := context.(ParentContext)
+// WrapContext returns a WrappedContext whose Context is ctx and whose other methods are viewCtx's.
+// It panics if viewCtx is not a ParentContext.
+func WrapContext(ctx context.Context, viewCtx ViewContext) *WrappedContext {
+	parent, ok := viewCtx.(ParentContext)
 	if !ok {
 		panic("parent context is not a ParentContext")
 	}
