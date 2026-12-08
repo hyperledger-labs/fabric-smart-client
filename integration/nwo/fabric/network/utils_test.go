@@ -28,12 +28,12 @@ func TestFindCmdAtEnv(t *testing.T) { //nolint:paralleltest // t.Setenv
 	require.Equal(t, filepath.Join(bins, "configtxgen"), fabric.findCmdAtEnv(configtxgenCMD))
 
 	// With a subdirectory, its binaries win over the same names in $FAB_BINS...
-	fabricx := &Network{BinSubdir: "chaguar"}
-	require.Equal(t, filepath.Join(subdir, "configtxgen"), fabricx.findCmdAtEnv(configtxgenCMD))
+	chaguar := &Network{BinSubdir: "chaguar"}
+	require.Equal(t, filepath.Join(subdir, "configtxgen"), chaguar.findCmdAtEnv(configtxgenCMD))
 
 	// ...and $FAB_BINS is not searched as a fallback, so a binary that only the
 	// other toolchain ships is reported missing rather than silently reused.
-	require.Empty(t, fabricx.findCmdAtEnv(peerCMD))
+	require.Empty(t, chaguar.findCmdAtEnv(peerCMD))
 
 	t.Setenv(FabricBinsPathEnvKey, "")
 	require.Empty(t, fabric.findCmdAtEnv(configtxgenCMD))

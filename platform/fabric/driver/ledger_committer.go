@@ -26,7 +26,7 @@ type FinalityListener interface {
 	// does not merely cost its own goroutine: it holds a worker, and enough stuck
 	// callbacks stop finality delivery altogether.
 	//
-	//   - fabricx (internal/fabricx/core/finality) invokes it from handlerWorkers
+	//   - fabricx (internal/chaguar/core/finality) invokes it from handlerWorkers
 	//     goroutines, on a context carrying a handlerTimeout deadline.
 	//   - the generic committer (internal/fabric/core/generic/committer) drains its
 	//     event queue with eventQueueWorkers goroutines and calls listeners

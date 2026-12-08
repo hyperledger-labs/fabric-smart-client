@@ -6,7 +6,7 @@ modules:
   - path: .
     includes:
       - platform/fabric/protos
-      - platform/fabricx/protos
+      - platform/chaguar/protos
       - platform/view
       - internal/view/services/comm
 breaking:

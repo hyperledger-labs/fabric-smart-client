@@ -12,9 +12,9 @@ package tickets
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 )
@@ -25,7 +25,7 @@ var Resellers = []string{"reseller-eu", "reseller-us"}
 // Topology returns a Chaguar network with three organizations: the promoter,
 // the only endorser of the tickets namespace, and one per reseller.
 func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
-	fabricTopology := nwofabricx.NewDefaultTopology()
+	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Promoter", "ResellerEU", "ResellerUS")
 	fabricTopology.SetNamespaceApproverOrgs("Promoter")
 	// Every transaction in the namespace needs the promoter's endorsement.

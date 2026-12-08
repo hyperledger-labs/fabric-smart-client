@@ -1,4 +1,4 @@
-# Imports that break the layering pkg <- view <- fabric <- fabricx <- node,
+# Imports that break the layering pkg <- view <- fabric <- chaguar <- node,
 # as "importer -> imported" module-relative package paths, test imports included.
 # This list may only shrink: go test ./internal/layout -update drops the lines
 # that no longer hold and never adds one.

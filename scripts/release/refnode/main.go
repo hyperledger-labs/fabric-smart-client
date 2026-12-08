@@ -14,7 +14,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 )
 
 func main() {

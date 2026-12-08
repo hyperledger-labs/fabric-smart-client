@@ -188,7 +188,7 @@ If the application also needs Fabric capabilities, it installs the Fabric SDK in
 the same startup flow, as
 [Use Fabric from a view](../fabric/README.md#use-fabric-from-a-view) shows. For
 Chaguar, see
-[Use Chaguar from a view](../fabric-x/README.md#use-chaguar-from-a-view).
+[Use Chaguar from a view](../chaguar/README.md#use-chaguar-from-a-view).
 
 For node startup configuration, see
 [View platform configuration](configuration.md) and
@@ -909,6 +909,6 @@ identity. See
 - [View service](services/view-service.md)
 - [View platform configuration](configuration.md)
 - [Fabric platform](../fabric/README.md) and
-  [Chaguar platform](../fabric-x/README.md)
+  [Chaguar platform](../chaguar/README.md)
 - [Fabric SDK architecture](../fabric/fabric-sdk.md)
 - [Core concepts](../../core-concepts.md)

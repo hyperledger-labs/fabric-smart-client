@@ -50,8 +50,8 @@ var releaseModules = []string{
 // repository. The main package is the one nwo generates for this test, from the
 // node template of release (see nodeTemplateAt), so every package it imports, the
 // views and SDKs the topology registers among them, must exist at release. The
-// platform SDKs are the exception: a release that has them in platform/<p>/sdk/dig,
-// as every release before v0.32 does, gets its main importing them there (see
+// packages that v0.32 moved are the exception: a release that has one at its old
+// path, as every release before v0.32 does, gets its main importing it there (see
 // sdkImportsAt).
 //
 // The replicas of a node share its generated main and its binary, in a directory
@@ -96,22 +96,29 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 	return bin, nil
 }
 
+// movedPackages are the packages a generated main may import that releases before
+// v0.32 have at another path: each package, given below the module, and its path
+// at those releases.
+var movedPackages = []struct{ module, current, old string }{
+	{"", "platform/view/sdk", "platform/view/sdk/dig"},
+	{"", "platform/fabric/sdk", "platform/fabric/sdk/dig"},
+	{"integration", "chaguar/common/iou", "fabricx/common/iou"},
+}
+
 // sdkImportsAt returns src, a main rendered for fscModule, with the import of each
-// platform SDK, platform/<p>/sdk, rewritten to platform/<p>/sdk/dig if release has
-// that package.
+// of movedPackages rewritten to its old path if release has the package there.
 func sdkImportsAt(release string, src []byte) ([]byte, error) {
-	for _, p := range []string{"view", "fabric", "fabricx"} {
-		pkg := "platform/" + p + "/sdk"
-		imp := []byte(`"` + modulePath(pkg) + `"`)
+	for _, m := range movedPackages {
+		imp := []byte(`"` + modulePath(m.module) + "/" + m.current + `"`)
 		if !bytes.Contains(src, imp) {
 			continue
 		}
-		ok, err := moduleHasPackage(release, "", pkg+"/dig")
+		ok, err := moduleHasPackage(release, m.module, m.old)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			src = bytes.ReplaceAll(src, imp, []byte(`"`+modulePath(pkg+"/dig")+`"`))
+			src = bytes.ReplaceAll(src, imp, []byte(`"`+modulePath(m.module)+"/"+m.old+`"`))
 		}
 	}
 	return src, nil

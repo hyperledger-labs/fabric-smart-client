@@ -13,10 +13,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou/states"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -35,7 +35,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	network, ch, err := fabric.GetChannel(viewCtx, tx.Network(), tx.Channel())
 	assert.NoError(err, "failed getting channel [%s]", tx.Channel())
 	err = ch.ACLProvider().CheckACL(tx.SignedProposal())
-	if network.ConfigService().DriverName() == fabricx.DriverName {
+	if network.ConfigService().DriverName() == chaguar.DriverName {
 		assert.NoError(err, "failed checking ACL, fabric driver [%s]", network.ConfigService().DriverName())
 	} else {
 		// CheckACL is currently implemented only for fabricx

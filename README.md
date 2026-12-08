@@ -35,7 +35,7 @@ To write your first FSC application:
    responder views.
 3. Add the ledger you target: the
    [Fabric platform](docs/platform/fabric/README.md) or the
-   [Chaguar platform](docs/platform/fabric-x/README.md).
+   [Chaguar platform](docs/platform/chaguar/README.md).
 4. Configure your node with [`core.yaml`](docs/configuration.md).
 5. Walk through the [examples](examples/README.md): demos built with FSC on
    Fabric, Chaguar, an EVM network or no ledger. Coming from Fabric chaincode,

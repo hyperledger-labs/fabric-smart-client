@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/mixednets"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/twonets"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
@@ -23,11 +23,11 @@ import (
 var _ = Describe("EndToEnd", func() {
 	Describe("A Fabric and a Fabric-x network", Label(fsc.WebSocket), func() {
 		s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-			ii, err := integration.New(integration.FabricAndFabricXPort.StartPortForNode(), "", mixednets.Topology()...)
+			ii, err := integration.New(integration.FabricAndChaguarPort.StartPortForNode(), "", mixednets.Topology()...)
 			if err != nil {
 				return nil, err
 			}
-			ii.RegisterPlatformFactory(nwofabricx.NewPlatformFactory())
+			ii.RegisterPlatformFactory(nwochaguar.NewPlatformFactory())
 			ii.Generate()
 			return ii, nil
 		})
@@ -41,11 +41,11 @@ var _ = Describe("EndToEnd", func() {
 		})
 		It("keeps committing on Fabric while the Fabric-x committer is down", func() {
 			fabDelivery := fsc.Connection{Network: "fab", Component: connstate.ComponentDelivery}
-			fxNotification := fsc.Connection{Network: "fx", Component: connstate.ComponentFabricxNotification}
+			fxNotification := fsc.Connection{Network: "fx", Component: connstate.ComponentChaguarNotification}
 			s.II.EventuallyConnectionState("alice", fabDelivery, connstate.Connected, time.Minute)
 			s.II.EventuallyConnectionState("alice", fxNotification, connstate.Connected, time.Minute)
 
-			committer := nwofabricx.FxPlatform(s.II)
+			committer := nwochaguar.FxPlatform(s.II)
 			committer.StopCommitter()
 			s.II.EventuallyConnectionState("alice", fxNotification, connstate.Reconnecting, time.Minute)
 

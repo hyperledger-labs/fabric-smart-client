@@ -15,6 +15,11 @@ pkg/utils/collections/slices
 pkg/utils/errors
 pkg/utils/lazy
 pkg/utils/proto
+platform/chaguar
+platform/chaguar/protos
+platform/chaguar/sdk
+platform/chaguar/services/finality
+platform/chaguar/services/queryservice
 platform/fabric
 platform/fabric/driver
 platform/fabric/protos
@@ -23,11 +28,6 @@ platform/fabric/services/chaincode
 platform/fabric/services/delivery
 platform/fabric/services/endorser
 platform/fabric/services/state
-platform/fabricx
-platform/fabricx/protos
-platform/fabricx/sdk
-platform/fabricx/services/finality
-platform/fabricx/services/queryservice
 platform/view
 platform/view/driver
 platform/view/sdk

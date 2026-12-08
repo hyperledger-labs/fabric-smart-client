@@ -138,7 +138,7 @@ export FAB_BINS=$FSC_PATH/../fabric/bin
 ```
 
 One variable covers both platforms: `fabric-*` suites read `$FAB_BINS`, and
-`fabricx-*` suites read `$FAB_BINS/chaguar`, which is where
+`chaguar-*` suites read `$FAB_BINS/chaguar`, which is where
 `make install-chaguar-tools` puts its tools.
 
 > [!NOTE]
@@ -291,7 +291,7 @@ resource fail with `address already in use`, `port is already allocated` or
 `container name ... is already in use`. Targets share these resources:
 
 - Each suite takes its ports from a constant in `integration/ports.go`, and
-  suites share them: `integration.IOUPort` backs `fabric/iou` and four `fabricx`
+  suites share them: `integration.IOUPort` backs `fabric/iou` and four `chaguar`
   suites, `integration.PingPongPort` backs `fsc/pingpong` and `fsc/stoprestart`.
 - The monitoring containers bind fixed host ports, among them Jaeger 4317 and
   16686, Prometheus 9090 and Grafana 3000.

@@ -90,7 +90,7 @@ while its replicas are upgraded and rolled back one at a time on a shared
 database, and that transactions keep committing while a responder's replicas
 behind a load balancer are upgraded and rolled back one at a time, with at most
 one failed transaction per restart and none of the failed ones committed. The
-`fabricx-mixedversion` suite runs nodes of both releases on Chaguar: approvers
+`chaguar-mixedversion` suite runs nodes of both releases on Chaguar: approvers
 of the previous release endorse the transactions of a borrower and a lender of
 the current tree, and the other way round. Against v0.30 the other way round
 ends in a refusal, because the current approvers refuse the txIDs v0.30 derives

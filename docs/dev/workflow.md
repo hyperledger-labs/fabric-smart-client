@@ -227,7 +227,7 @@ already in use on `main`, appending `!` to the scope for a breaking change:
 ```
 
 ```text
-fix(fabricx): report the status of an already-final transaction
+fix(chaguar): report the status of an already-final transaction
 test(integration): run libp2p in four targets instead of nine
 refactor(storage)!: replace squirrel with an internal SQL builder
 ```

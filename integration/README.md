@@ -2,7 +2,7 @@
 
 This module holds FSC's integration test suites and `nwo`, the harness that
 starts the networks they run on. `integration/fsc/`, `integration/fabric/` and
-`integration/fabricx/` hold the suites, `integration/nwo/` the harness, and
+`integration/chaguar/` hold the suites, `integration/nwo/` the harness, and
 `integration/benchmark/` the benchmarks
 ([Benchmark examples](benchmark/README.md)).
 

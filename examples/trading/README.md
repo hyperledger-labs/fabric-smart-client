@@ -6,7 +6,7 @@ into bars and a mill turns wood into planks. Each producer is an FSC node, and
 so is the market. The goods and coins are recorded on a Chaguar ledger.
 Chaguar, formerly Fabric-x, is a ledger built from Hyperledger Fabric with its
 own transaction processing; FSC runs on it through the
-[Chaguar platform](../../docs/platform/fabric-x/README.md).
+[Chaguar platform](../../docs/platform/chaguar/README.md).
 
 The example is about how nodes work with each other. A buyer finds a listing on
 the market's notice board, contacts the seller's node directly, and the two
@@ -108,7 +108,7 @@ and keeps only the ones that are still `open` and whose lot the seller still
 owns and has not sold since, so the board is only an index into the ledger. A
 seller can list a lot twice, and once the lot is sold through one listing, the
 other one drops off the board for good, even if the lot is later sold back.
-[Listing states](../../docs/platform/fabric-x/README.md#listing-states) in the
+[Listing states](../../docs/platform/chaguar/README.md#listing-states) in the
 Chaguar platform documentation describes this pattern and its alternative.
 
 ### 2. Negotiate

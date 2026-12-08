@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A package moved from platform/ to internal/{view,fabric,fabricx} keeps the names it had: the namespace
+// A package moved from platform/ to internal/{view,fabric,chaguar} keeps the names it had: the namespace
 // drops the internal prefix as it drops the platform prefix.
 func TestInternalPackageKeepsMetricNamespace(t *testing.T) {
 	t.Parallel()
@@ -21,8 +21,8 @@ func TestInternalPackageKeepsMetricNamespace(t *testing.T) {
 	require.Equal(t, "committer", sub)
 
 	// A package right below internal/X has the namespace of X.
-	ns, sub = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/foo", Replacers())
-	require.Equal(t, "fsc_fabricx", ns)
+	ns, sub = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/foo", Replacers())
+	require.Equal(t, "fsc_chaguar", ns)
 	require.Equal(t, "foo", sub)
 
 	// Other internal/ trees have no platform/ counterpart, so they keep the full path.
