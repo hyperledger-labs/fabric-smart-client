@@ -9,6 +9,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -17,13 +18,17 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
-// semver is a release version vMAJOR.MINOR.PATCH.
-type semver struct{ Major, Minor, Patch int }
+// semver is a release version vMAJOR.MINOR.PATCH, or the release candidate
+// vMAJOR.0.0-rcRC of a new major version. RC is 0 for a final release.
+type semver struct{ Major, Minor, Patch, RC int }
 
-var versionRe = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
+var (
+	versionRe   = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
+	candidateRe = regexp.MustCompile(`^v[1-9]\d*\.0\.0-rc[1-9]\d*$`)
+)
 
-// parseVersion parses a release tag. Module tags (integration/v…) and pre-releases are not
-// release tags.
+// parseVersion parses a final release tag. Module tags (integration/v…) and release candidates
+// are not final release tags.
 func parseVersion(s string) (semver, bool) {
 	var v semver
 	if !versionRe.MatchString(s) {
@@ -33,10 +38,38 @@ func parseVersion(s string) (semver, bool) {
 	return v, err == nil
 }
 
-func (v semver) String() string { return fmt.Sprintf("v%d.%d.%d", v.Major, v.Minor, v.Patch) }
+// parseRelease parses a final release tag or the release candidate vX.0.0-rcN of a new major
+// version, X ≥ 1 and N ≥ 1.
+func parseRelease(s string) (semver, bool) {
+	if v, ok := parseVersion(s); ok {
+		return v, true
+	}
+	var v semver
+	if !candidateRe.MatchString(s) {
+		return v, false
+	}
+	_, err := fmt.Sscanf(s, "v%d.0.0-rc%d", &v.Major, &v.RC)
+	return v, err == nil
+}
 
+func (v semver) String() string {
+	s := fmt.Sprintf("v%d.%d.%d", v.Major, v.Minor, v.Patch)
+	if v.RC > 0 {
+		s += fmt.Sprintf("-rc%d", v.RC)
+	}
+	return s
+}
+
+// compare orders versions by number, a release candidate before its final release.
 func (v semver) compare(o semver) int {
-	return cmp.Or(cmp.Compare(v.Major, o.Major), cmp.Compare(v.Minor, o.Minor), cmp.Compare(v.Patch, o.Patch))
+	rc := func(v semver) int {
+		if v.RC == 0 {
+			return math.MaxInt
+		}
+		return v.RC
+	}
+	return cmp.Or(cmp.Compare(v.Major, o.Major), cmp.Compare(v.Minor, o.Minor), cmp.Compare(v.Patch, o.Patch),
+		cmp.Compare(rc(v), rc(o)))
 }
 
 // gitRaw runs git in dir and returns its standard output.
@@ -61,15 +94,18 @@ func showAt(dir string, tag semver, path string) ([]byte, bool, error) {
 	return out, err == nil, err
 }
 
-// releaseTags returns the release tags of the repository in dir, lowest first.
-func releaseTags(dir string) ([]semver, error) {
+// releaseTags returns the final release tags of the repository in dir, lowest first.
+func releaseTags(dir string) ([]semver, error) { return listTags(dir, parseVersion) }
+
+// listTags returns the tags of the repository in dir that parse parses, lowest first.
+func listTags(dir string, parse func(string) (semver, bool)) ([]semver, error) {
 	out, err := git(dir, "tag", "--list", "v*")
 	if err != nil {
 		return nil, err
 	}
 	var tags []semver
 	for line := range strings.Lines(out) {
-		if v, ok := parseVersion(strings.TrimSpace(line)); ok {
+		if v, ok := parse(strings.TrimSpace(line)); ok {
 			tags = append(tags, v)
 		}
 	}
@@ -86,17 +122,18 @@ func nextMinor(tags []semver) (semver, error) {
 	return semver{Major: last.Major, Minor: last.Minor + 1}, nil
 }
 
-// previousRelease returns the release v follows, which its changelog starts from. A patch
-// vX.Y.Z follows vX.Y.(Z-1). A minor follows the previous minor vX.(Y-1).0, not a patch of it,
-// which is on a release branch; the first minor of a major follows the highest minor below it.
+// previousRelease returns the final release v follows, which its upgrade guide and release
+// data are measured against. A patch vX.Y.Z follows vX.Y.(Z-1). A minor follows the previous
+// minor vX.(Y-1).0, not a patch of it, which is on a release branch; the first minor of a major
+// and its release candidates follow the highest minor below it.
 // The release v follows must be in tags, so that no version is skipped.
 func previousRelease(tags []semver, v semver) (semver, error) {
 	var want semver
 	switch {
 	case v.Patch > 0:
-		want = semver{v.Major, v.Minor, v.Patch - 1}
+		want = semver{Major: v.Major, Minor: v.Minor, Patch: v.Patch - 1}
 	case v.Minor > 0:
-		want = semver{v.Major, v.Minor - 1, 0}
+		want = semver{Major: v.Major, Minor: v.Minor - 1}
 	default:
 		var prev *semver
 		for _, t := range tags {

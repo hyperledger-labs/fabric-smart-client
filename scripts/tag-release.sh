@@ -5,7 +5,7 @@ usage() {
     echo "Usage: $0 [--dry] [--push=<remote>] <version>"
     echo "  --dry             Print tags that would be created without creating them"
     echo "  --push=<remote>   Push the created tags to <remote>, all or none"
-    echo "  version           Git tag version, e.g. v0.13.0"
+    echo "  version           Git tag version, e.g. v0.13.0 or v1.0.0-rc1"
     exit 1
 }
 
@@ -22,8 +22,8 @@ for arg in "$@"; do
 done
 [[ -z "$VERSION" ]] && usage
 
-if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Error: version must match vMAJOR.MINOR.PATCH (got: $VERSION)" >&2
+if [[ ! "$VERSION" =~ ^v([0-9]+\.[0-9]+\.[0-9]+|[1-9][0-9]*\.0\.0-rc[1-9][0-9]*)$ ]]; then
+    echo "Error: version must match vMAJOR.MINOR.PATCH or the release candidate vMAJOR.0.0-rcN (got: $VERSION)" >&2
     exit 1
 fi
 

@@ -27,7 +27,7 @@ const mainRepo = "hyperledger-labs/fabric-smart-client"
 // The links point to repository repo, owner/name, which a release from a fork sets to the
 // fork.
 func notes(dir, repo string, d Data, changelog string) (string, error) {
-	v, ok := parseVersion(d.Version)
+	v, ok := parseRelease(d.Version)
 	if !ok {
 		return "", errors.Errorf("invalid version [%s]", d.Version)
 	}

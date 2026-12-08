@@ -23,15 +23,24 @@ var fakes = map[string]string{
 	// go run ./scripts/release <cmd> and refnode; go mod edit runs the real go; everything
 	// else (go test) succeeds.
 	"go": `echo "go $*" >> "$FAKE_LOG"
+# previous prints the highest final release tag below $1, as TestPreviousCommand checks the
+# real command.
+previous() {
+  p=$( (git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; echo "$1") | sort -u -V | grep -B1 -x -- "$1" | head -n1)
+  [[ "$p" != "$1" ]] || { echo "no release before $1" >&2; exit 1; }
+  echo "$p"
+}
 case "$*" in
   "mod edit"*) exec "$REAL_GO" "$@" ;;
   *"scripts/release bump"*) echo v0.29.0 ;;
-  # The highest release tag below --version, as TestPreviousCommand checks the real command.
-  *"scripts/release previous"*)
-    v=${!#}
-    p=$( (git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; echo "$v") | sort -u -V | grep -B1 -x -- "$v" | head -n1)
-    [[ "$p" != "$v" ]] || { echo "no release before $v" >&2; exit 1; }
-    echo "$p" ;;
+  # A candidate follows the final release its final release follows.
+  *"scripts/release previous"*) v=${!#}; previous "${v%-rc*}" ;;
+  # The previous candidate for a candidate after the first, as TestChangelogBase checks.
+  *"scripts/release changelog-base"*)
+    v=${!#}; n=${v##*-rc}
+    if [[ "$v" == *-rc* && "$n" -gt 1 ]]; then echo "${v%-rc*}-rc$((n - 1))"; else previous "${v%-rc*}"; fi ;;
+  # The rule is TestCandidateCommand's; here the version is the next candidate unless set.
+  *"scripts/release candidate"*) [[ -z "${FAKE_NOT_CANDIDATE:-}" ]] || { echo "release: not the next release candidate" >&2; exit 1; } ;;
   *"refnode version"*) echo '{}' ;;
   *"scripts/release apidiff"*) [[ -z "${FAKE_API_BREAK:-}" ]] || { echo "incompatible API changes" >&2; exit 1; } ;;
   *"scripts/release data"*) echo '{"version":"v0.29.0"}' ;;
@@ -176,6 +185,28 @@ func (f *releaseFixture) mergeTo(version, base string) {
 	run(f.t, work, "commit", "-q", "-m", "build(release): "+version+" (#42)")
 	run(f.t, work, "push", "-q", "origin", "HEAD:"+base)
 }
+
+// cut prepares, opens, merges and publishes release version from main.
+func (f *releaseFixture) cut(version string, env ...string) {
+	f.t.Helper()
+	f.mustRelease("prepare", append([]string{"VERSION=" + version}, env...)...)
+	f.mustRelease("pr")
+	f.mergeTo(version, "main")
+	run(f.t, f.dir, "switch", "-q", "main")
+	f.mustRelease("publish")
+}
+
+// majorGuide adds to main of upstream the upgrade guide of v1.0, which its release candidates
+// share.
+func (f *releaseFixture) majorGuide() {
+	f.t.Helper()
+	writeFiles(f.t, f.dir, map[string]string{majorGuide: "guide\n"})
+	run(f.t, f.dir, "add", "-A")
+	run(f.t, f.dir, "commit", "-q", "-m", "docs: v1.0 guide")
+	run(f.t, f.dir, "push", "-q", "upstream", "HEAD:main")
+}
+
+const majorGuide = "docs/upgrade/v0.28-to-v1.0.md"
 
 // releaseBranch creates release-0.28 on upstream from v0.28.0, with commits of subjects on
 // it, as backports add them, oldest first.
@@ -363,6 +394,111 @@ func TestReleaseScript(t *testing.T) {
 		require.Contains(t, out, "more than one untagged release: v0.28.1 v0.29.0; set VERSION")
 		f.mustRelease("publish", "VERSION=v0.28.1")
 		require.ElementsMatch(t, []string{"v0.28.0", "v0.28.1", "sub/v0.28.1"}, f.upstreamTags())
+	})
+
+	t.Run("prepare, pr and publish release a candidate and then the next", func(t *testing.T) {
+		t.Parallel()
+		f := newReleaseFixture(t)
+		f.majorGuide()
+
+		// A candidate has no fixtures, so it needs no Docker, and no backport rules.
+		out := f.mustRelease("prepare", "VERSION=v1.0.0-rc1", "FAKE_NO_DOCKER=1")
+		require.Contains(t, out, "the upgrade guide of v1.0.0-rc1 is "+majorGuide)
+		staged, err := git(f.dir, "diff", "--cached", "--name-only")
+		require.NoError(t, err)
+		require.ElementsMatch(t, []string{releasesDir + "/v1.0.0-rc1.json", releasesDir + "/v1.0.0-rc1.md", "sub/go.mod"}, strings.Fields(staged))
+		// The released modules require each other at the candidate.
+		gomod, err := os.ReadFile(filepath.Join(f.dir, "sub", "go.mod"))
+		require.NoError(t, err)
+		require.Contains(t, string(gomod), "x v1.0.0-rc1")
+		require.Contains(t, f.logged(), "scripts/release candidate --version v1.0.0-rc1")
+		require.NotContains(t, f.logged(), "scripts/release mergify")
+		require.NotContains(t, f.logged(), "make pull-images-database")
+
+		f.mustRelease("pr")
+		require.Contains(t, f.logged(), "gh pr create -R hyperledger-labs/fabric-smart-client --base main --head release/v1.0.0-rc1 --title build(release): v1.0.0-rc1")
+		f.mergeTo("v1.0.0-rc1", "main")
+		run(t, f.dir, "switch", "-q", "main")
+		f.mustRelease("publish")
+		require.ElementsMatch(t, []string{"v0.28.0", "v1.0.0-rc1", "sub/v1.0.0-rc1"}, f.upstreamTags())
+		// A GitHub pre-release, never Latest, which leaves the backport labels and has no Go
+		// API to keep.
+		require.Contains(t, f.logged(), "gh release create v1.0.0-rc1")
+		require.Contains(t, f.logged(), "--latest=false --prerelease")
+		require.NotContains(t, f.logged(), "gh label")
+		require.NotContains(t, f.logged(), "scripts/release apidiff")
+		require.Contains(t, f.logged(), "previous_tag_name=v0.28.0")
+
+		// The next candidate shares the guide, and its changelog starts at the previous one.
+		require.NoError(t, os.Truncate(f.log, 0))
+		f.cut("v1.0.0-rc2", "FAKE_NO_DOCKER=1")
+		require.Contains(t, f.logged(), "previous_tag_name=v1.0.0-rc1")
+		require.NotContains(t, f.logged(), "previous_tag_name=v0.28.0")
+		require.Contains(t, f.upstreamTags(), "sub/v1.0.0-rc2")
+	})
+
+	t.Run("the final release after a candidate is cut as a minor", func(t *testing.T) {
+		t.Parallel()
+		f := newReleaseFixture(t)
+		f.majorGuide()
+		f.cut("v1.0.0-rc1")
+		require.NoError(t, os.Truncate(f.log, 0))
+
+		out := f.mustRelease("prepare", "VERSION=v1.0.0")
+		require.Contains(t, out, "the upgrade guide of v1.0.0 is "+majorGuide)
+		staged, err := git(f.dir, "diff", "--cached", "--name-only")
+		require.NoError(t, err)
+		require.Contains(t, strings.Fields(staged), fixturesDir+"/v1.0.0/SHA256SUMS")
+		require.Contains(t, f.logged(), "scripts/release mergify")
+		f.mustRelease("pr")
+		f.mergeTo("v1.0.0", "main")
+		run(t, f.dir, "switch", "-q", "main")
+		f.mustRelease("publish")
+		require.Contains(t, f.logged(), "gh release create v1.0.0")
+		require.Contains(t, f.logged(), "--latest=true")
+		require.NotContains(t, f.logged(), "--prerelease")
+		// Its changelog lists everything since the last final release.
+		require.Contains(t, f.logged(), "previous_tag_name=v0.28.0")
+		require.NotContains(t, f.logged(), "previous_tag_name=v1.0.0-rc1")
+
+		// With the tags pushed and no GitHub release, publish picks the final release, which
+		// follows its candidates.
+		f.mustRelease("publish")
+		require.Equal(t, 2, strings.Count(f.logged(), "gh release create v1.0.0 "))
+	})
+
+	t.Run("publish asks which release when a candidate and a patch are untagged", func(t *testing.T) {
+		t.Parallel()
+		f := newReleaseFixture(t)
+		f.majorGuide()
+		f.mustRelease("prepare", "VERSION=v1.0.0-rc1")
+		f.mustRelease("pr")
+		f.mergeTo("v1.0.0-rc1", "main")
+		run(t, f.dir, "switch", "-q", "main")
+		f.releaseBranch("fix: a fix (backport #5)")
+		f.mustRelease("prepare", "VERSION=v0.28.1")
+		f.mustRelease("pr")
+		f.mergeTo("v0.28.1", "release-0.28")
+		run(t, f.dir, "switch", "-q", "main")
+
+		out, err := f.release("publish")
+		require.Error(t, err)
+		require.Contains(t, out, "more than one untagged release: v0.28.1 v1.0.0-rc1; set VERSION")
+		f.mustRelease("publish", "VERSION=v1.0.0-rc1")
+		require.ElementsMatch(t, []string{"v0.28.0", "v1.0.0-rc1", "sub/v1.0.0-rc1"}, f.upstreamTags())
+	})
+
+	t.Run("the release PR of a candidate carries changes to its upgrade guide", func(t *testing.T) {
+		t.Parallel()
+		f := newReleaseFixture(t)
+		f.majorGuide()
+		f.mustRelease("prepare", "VERSION=v1.0.0-rc1")
+		writeFiles(t, f.dir, map[string]string{majorGuide: "guide, fixed\n"})
+		run(t, f.dir, "add", majorGuide)
+		f.mustRelease("pr")
+		content, err := git(f.dir, "show", "upstream/release/v1.0.0-rc1:"+majorGuide)
+		require.NoError(t, err)
+		require.Equal(t, "guide, fixed", content)
 	})
 
 	t.Run("the cleanup of docs/dev/releasing.md lets prepare run again", func(t *testing.T) {
@@ -748,13 +884,18 @@ func TestReleaseScriptRefuses(t *testing.T) {
 		}, step: "prepare", env: []string{"VERSION=v0.28.1"}, want: "release-0.28 predates patch releases"},
 		{name: "prepare while another release PR is open", step: "prepare", env: []string{"FAKE_OTHER_RELEASE_PR=release/v0.30.0"}, want: "release PR release/v0.30.0 is open"},
 		{name: "prepare a tagged release", step: "prepare", env: []string{"VERSION=v0.28.0"}, want: "v0.28.0 is tagged already"},
+		{name: "prepare a version the candidate check refuses", step: "prepare", env: []string{"VERSION=v1.0.0-rc2", "FAKE_NOT_CANDIDATE=1"}, want: "not the next release candidate"},
+		{name: "prepare a tagged candidate", setup: func(f *releaseFixture) {
+			run(f.t, f.dir, "tag", "v1.0.0-rc1")
+			run(f.t, f.dir, "push", "-q", "upstream", "v1.0.0-rc1")
+		}, step: "prepare", env: []string{"VERSION=v1.0.0-rc1"}, want: "v1.0.0-rc1 is tagged already"},
 		{name: "prepare with no release before", setup: func(f *releaseFixture) {
 			writeFiles(f.t, f.dir, map[string]string{"docs/upgrade/v0.0-to-v0.1.md": "guide\n"})
 			run(f.t, f.dir, "add", "-A")
 			run(f.t, f.dir, "commit", "-q", "-m", "guide")
 			run(f.t, f.dir, "push", "-q", "upstream", "HEAD:main")
 		}, step: "prepare", env: []string{"VERSION=v0.1.0"}, want: "no release before v0.1.0"},
-		{name: "pr off a release branch", step: "pr", want: "check out release/vX.Y.Z first"},
+		{name: "pr off a release branch", step: "pr", want: "check out release/vX.Y.Z or release/vX.0.0-rcN first"},
 		{name: "pr with unstaged changes", setup: func(f *releaseFixture) {
 			f.mustRelease("prepare")
 			writeFiles(f.t, f.dir, map[string]string{"go.mod": "module y\n"})

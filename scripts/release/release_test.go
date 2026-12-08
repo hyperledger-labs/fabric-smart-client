@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,6 +75,7 @@ func TestParseVersion(t *testing.T) {
 		{"0.28.0", false},
 		{"v0.28", false},
 		{"v0.28.0-rc.1", false},
+		{"v1.0.0-rc1", false},
 		{"integration/v0.28.0", false},
 	} {
 		v, ok := parseVersion(tc.in)
@@ -82,6 +84,96 @@ func TestParseVersion(t *testing.T) {
 			require.Equal(t, tc.in, v.String())
 		}
 	}
+}
+
+func TestParseRelease(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		in string
+		ok bool
+	}{
+		{"v0.28.0", true},
+		{"v1.0.0-rc1", true},
+		{"v2.0.0-rc12", true},
+		{"v0.33.0-rc1", false},
+		{"v1.1.0-rc1", false},
+		{"v1.0.1-rc1", false},
+		{"v1.0.0-rc0", false},
+		{"v1.0.0-rc01", false},
+		{"v1.0.0-rc.1", false},
+		{"v1.0.0-beta1", false},
+		{"integration/v1.0.0-rc1", false},
+	} {
+		v, ok := parseRelease(tc.in)
+		require.Equal(t, tc.ok, ok, tc.in)
+		if ok {
+			require.Equal(t, tc.in, v.String())
+		}
+	}
+
+	// Candidates come before their final release, in numeric order.
+	var got []semver
+	for _, s := range []string{"v1.0.0", "v1.0.0-rc10", "v0.32.0", "v1.0.0-rc2", "v1.0.0-rc1"} {
+		v, ok := parseRelease(s)
+		require.True(t, ok, s)
+		got = append(got, v)
+	}
+	slices.SortFunc(got, semver.compare)
+	var order []string
+	for _, v := range got {
+		order = append(order, v.String())
+	}
+	require.Equal(t, []string{"v0.32.0", "v1.0.0-rc1", "v1.0.0-rc2", "v1.0.0-rc10", "v1.0.0"}, order)
+}
+
+func TestCandidateCommand(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t, nil)
+	run(t, dir, "tag", "v0.32.0")
+	candidate := func(v string) error {
+		t.Helper()
+		_, err := runCommand(dir, "candidate", []string{"--version", v})
+		return err
+	}
+	require.NoError(t, candidate("v1.0.0-rc1"))
+	require.ErrorContains(t, candidate("v1.0.0-rc2"), "the next release candidate is v1.0.0-rc1, not v1.0.0-rc2")
+	for _, msg := range []string{"v1.1.0-rc1", "v0.33.0-rc1", "v1.0.0-beta1", "v1.0.0"} {
+		require.ErrorContains(t, candidate(msg), "release candidates are for a new major version only", msg)
+	}
+
+	// The number is compared as a number: rc10 follows rc9.
+	for i := 1; i <= 9; i++ {
+		run(t, dir, "tag", fmt.Sprintf("v1.0.0-rc%d", i))
+	}
+	require.ErrorContains(t, candidate("v1.0.0-rc1"), "the next release candidate is v1.0.0-rc10")
+	require.NoError(t, candidate("v1.0.0-rc10"))
+	require.ErrorContains(t, candidate("v1.0.0-rc11"), "the next release candidate is v1.0.0-rc10")
+	require.NoError(t, candidate("v2.0.0-rc1"), "another major counts its own candidates")
+
+	run(t, dir, "tag", "v1.0.0")
+	require.ErrorContains(t, candidate("v1.0.0-rc10"), "v1.0.0 is released already")
+	_, err := runCommand(dir, "candidate", nil)
+	require.ErrorContains(t, err, "candidate needs --version")
+}
+
+func TestChangelogBase(t *testing.T) {
+	t.Parallel()
+	dir := newRepo(t, nil)
+	for _, tag := range []string{"v0.31.0", "v0.32.0", "v1.0.0-rc1"} {
+		run(t, dir, "tag", tag)
+	}
+	for version, want := range map[string]string{
+		"v1.0.0-rc1": "v0.32.0",
+		"v1.0.0-rc2": "v1.0.0-rc1",
+		"v1.0.0":     "v0.32.0",
+		"v0.33.0":    "v0.32.0",
+	} {
+		out, err := runCommand(dir, "changelog-base", []string{"--version", version})
+		require.NoError(t, err, version)
+		require.Equal(t, want+"\n", out, version)
+	}
+	_, err := runCommand(dir, "changelog-base", []string{"--version", "v1.0.0-rc3"})
+	require.ErrorContains(t, err, "no release candidate v1.0.0-rc2 before v1.0.0-rc3")
 }
 
 func TestPreviousCommand(t *testing.T) {
@@ -95,6 +187,14 @@ func TestPreviousCommand(t *testing.T) {
 	require.Equal(t, "v0.28.0\n", out)
 	_, err = runCommand(dir, "previous", []string{"--version", "v0.27.0"})
 	require.ErrorContains(t, err, "no release before v0.27.0")
+	// A candidate follows the last final release, as its final release does.
+	run(t, dir, "tag", "v1.0.0-rc1")
+	out, err = runCommand(dir, "previous", []string{"--version", "v1.0.0-rc2"})
+	require.NoError(t, err)
+	require.Equal(t, "v0.28.0\n", out)
+	out, err = runCommand(dir, "bump", nil)
+	require.NoError(t, err)
+	require.Equal(t, "v0.29.0\n", out, "bump ignores candidates")
 	_, err = runCommand(dir, "previous", nil)
 	require.ErrorContains(t, err, "previous needs --version")
 }
@@ -306,6 +406,15 @@ func TestDataFromReport(t *testing.T) {
 
 	_, err = newData(dir, mustVersion(t, "v0.28.2"), readReport(t))
 	require.ErrorContains(t, err, "no release v0.28.1 before v0.28.2")
+
+	// A candidate shares the upgrade guide of its final release.
+	rc, ok := parseRelease("v1.0.0-rc1")
+	require.True(t, ok)
+	d, err = newData(dir, rc, readReport(t))
+	require.NoError(t, err)
+	require.Equal(t, "v1.0.0-rc1", d.Version)
+	require.Equal(t, Upgrade{Mode: "stop-all", Guide: "docs/upgrade/v0.28-to-v1.0.md"}, d.Upgrade)
+	require.Contains(t, d.Modules, "integration/v1.0.0-rc1")
 }
 
 func TestPatchKeepsSchemaAndWireFormat(t *testing.T) {
@@ -435,6 +544,24 @@ func TestCheck(t *testing.T) {
 	require.NoError(t, check(dir, r))
 	writeFiles(t, dir, map[string]string{"docs/upgrade/releases/v0.29.0.json": strings.Replace(string(raw), "stop-all", "rolling", 1)})
 	require.ErrorContains(t, check(dir, r), "docs/upgrade/releases/v0.29.0.json differs from v0.29.0")
+
+	// A candidate's file is checked like a minor's, untagged and tagged.
+	writeFiles(t, dir, map[string]string{"docs/upgrade/releases/v0.29.0.json": string(raw)})
+	rc, ok := parseRelease("v1.0.0-rc1")
+	require.True(t, ok)
+	d, err = newData(dir, rc, r)
+	require.NoError(t, err)
+	raw, err = d.render()
+	require.NoError(t, err)
+	edited := strings.Replace(string(raw), "stop-all", "rolling", 1)
+	writeFiles(t, dir, map[string]string{"docs/upgrade/releases/v1.0.0-rc1.json": edited})
+	require.ErrorContains(t, check(dir, r), `docs/upgrade/releases/v1.0.0-rc1.json is not what "data" generates`)
+	writeFiles(t, dir, map[string]string{"docs/upgrade/releases/v1.0.0-rc1.json": string(raw)})
+	require.NoError(t, check(dir, r))
+	commit(t, dir, nil)
+	run(t, dir, "tag", "v1.0.0-rc1")
+	writeFiles(t, dir, map[string]string{"docs/upgrade/releases/v1.0.0-rc1.json": edited})
+	require.ErrorContains(t, check(dir, r), "docs/upgrade/releases/v1.0.0-rc1.json differs from v1.0.0-rc1")
 }
 
 // TestRefnodeReportsEveryGoldenStore fails when a store has golden steps but the reference binary
@@ -496,6 +623,9 @@ func TestMergify(t *testing.T) {
 		writeFiles(t, dir, map[string]string{releasesDir + "/" + tc.version + ".json": "{}\n"})
 		require.Equal(t, tc.want, rules(), tc.version)
 	}
+	// A candidate is not a step in the upgrade path and gets no backport rule.
+	writeFiles(t, dir, map[string]string{releasesDir + "/v1.0.0-rc1.json": "{}\n"})
+	require.Equal(t, []string{"[release-0.31]", "[release-0.30]"}, rules())
 	out, err := mergify(dir)
 	require.NoError(t, err)
 	golden(t, "mergify-v0.31.0.yml", []byte(out))
