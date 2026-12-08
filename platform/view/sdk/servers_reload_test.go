@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -35,7 +36,7 @@ func servedLeaf(t *testing.T, addr string) []byte {
 // once their reloader has re-read the files, and report its expiry.
 func TestListenersServeReloadedCertificate(t *testing.T) {
 	t.Parallel()
-	p, ca := providerWithCA(t, `
+	p, ca := configtest.ProviderWithCA(t, `
 fsc:
   tls:
     enabled: true
@@ -51,11 +52,11 @@ fsc:
     enabled: true
     address: 127.0.0.1:0
 `)
-	ws, err := NewWebServer(p)
+	ws, err := newWebServer(p)
 	require.NoError(t, err)
 	require.NoError(t, ws.Start())
 	t.Cleanup(func() { _ = ws.Stop() })
-	gs, err := NewGRPCServer(p)
+	gs, err := newGRPCServer(p)
 	require.NoError(t, err)
 	go func() { _ = gs.Start() }()
 	t.Cleanup(gs.Stop)

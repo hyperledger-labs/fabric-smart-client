@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
@@ -82,7 +83,7 @@ func TestNewSDK(t *testing.T) {
 	t.Parallel()
 
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewSDK(registry)
@@ -94,11 +95,11 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
 
 	c := dig.New()
-	// Pre-provide *operations.Options so that p.Container().Provide(NewOperationsOptions) fails with duplicate provide
+	// Pre-provide *operations.Options so that p.Container().Provide(operations.NewOptionsFromConfig) fails with duplicate provide
 	require.NoError(t, c.Provide(func() *operations.Options { return nil }))
 
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewFrom(NewBase(c, registry))
@@ -112,7 +113,7 @@ func TestSDK_Install_ParentError(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-install-failed")
@@ -127,7 +128,7 @@ func TestSDK_Install_RegistrationError(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, `
+	cfg := configtest.ProviderFrom(t, `
 fsc:
   p2p:
     type: websocket
@@ -145,7 +146,7 @@ func TestSDK_Install_RemovedKeys(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, `
+	cfg := configtest.ProviderFrom(t, `
 fsc:
   metrics:
     prometheus:
@@ -167,7 +168,7 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n")
+	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewFrom(NewBase(c, registry))
@@ -184,7 +185,7 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
+	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewFrom(NewBase(c, registry))
@@ -199,7 +200,7 @@ func TestSDK_Start_MissingDependencies(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewFrom(NewBase(c, registry))
@@ -240,7 +241,7 @@ func (*fakeHostProvider) GetNewHost() (host.P2PHost, error) {
 // remote view API disabled and no backends.
 type sdkDeps struct {
 	grpcServer GRPCServer
-	remote     RemoteConfig
+	remote     viewgrpcserver.RemoteConfig
 	backends   []Backend
 	kvs        *kvs.KVS
 	drain      drainState
@@ -250,7 +251,7 @@ type sdkDeps struct {
 	readinessGates []web.ReadinessGate
 }
 
-func wireSDKDeps(t *testing.T, c *dig.Container, tp TracerProviders, commMock p2p.CommLayer, deps ...sdkDeps) *fakeViewService {
+func wireSDKDeps(t *testing.T, c *dig.Container, tp tracerProviders, commMock p2p.CommLayer, deps ...sdkDeps) *fakeViewService {
 	t.Helper()
 	var d sdkDeps
 	if len(deps) > 0 {
@@ -276,12 +277,12 @@ func wireSDKDeps(t *testing.T, c *dig.Container, tp TracerProviders, commMock p2
 			}
 			return newFakeServer()
 		}),
-		c.Provide(func() OperationsServer { return OperationsServer{} }),
+		c.Provide(func() operationsServer { return operationsServer{} }),
 		c.Provide(func() *operations.System { return nil }),
 		c.Provide(func() *kvs.KVS { return d.kvs }),
 		c.Provide(func() tracing.Provider { return tp.Default }),
 		c.Provide(func() viewgrpcserver.IdentityProvider { return &fakeIdentityProvider{} }),
-		c.Provide(func() RemoteConfig { return d.remote }),
+		c.Provide(func() viewgrpcserver.RemoteConfig { return d.remote }),
 		c.Provide(func() *connstate.Metrics { return connstate.NewMetrics(&disabled.Provider{}) }),
 	))
 	for _, b := range d.backends {
@@ -302,7 +303,7 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := NewFrom(NewBase(c, registry))
@@ -324,7 +325,7 @@ func TestSDK_Start_And_PostStart_Success(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, `
+	cfg := configtest.ProviderFrom(t, `
 fsc:
   grpc:
     enabled: false
@@ -357,7 +358,7 @@ func TestSDK_PostStart_ParentError(t *testing.T) {
 
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	cfg := providerFrom(t, "")
+	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-poststart-failed")
@@ -380,7 +381,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 		{
 			name: "backend mount fails",
 			deps: sdkDeps{
-				remote:   RemoteConfig{Enabled: true, Backends: []string{"grpc", "broken"}},
+				remote:   viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"grpc", "broken"}},
 				backends: []Backend{&fakeBackend{name: "broken", err: errors.New("no route")}},
 			},
 			wantErr: "failed mounting backend [broken]",
@@ -400,7 +401,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 			t.Parallel()
 			c := dig.New()
 			registry := view.NewServiceProvider()
-			cfg := providerFrom(t, "")
+			cfg := configtest.ProviderFrom(t, "")
 			require.NoError(t, registry.RegisterService(cfg))
 			s := NewFrom(NewBase(c, registry))
 
@@ -417,7 +418,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 
 			gs := &fakeGRPCServer{}
 			tc.deps.grpcServer = gs
-			kvsInst, err := newKVS(cfg, newMuxDriver(cfg, mem.NewNamedDriver(sqlite.NewDbProvider())))
+			kvsInst, err := kvs.NewFromConfig(cfg, newMuxDriver(cfg, mem.NewNamedDriver(sqlite.NewDbProvider())))
 			require.NoError(t, err)
 			tc.deps.kvs = kvsInst
 			if tc.deps.backends != nil {

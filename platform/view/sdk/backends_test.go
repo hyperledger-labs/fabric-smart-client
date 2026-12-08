@@ -16,6 +16,7 @@ import (
 	"go.uber.org/dig"
 	"google.golang.org/grpc"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
@@ -69,7 +70,7 @@ func TestDisabledListenerNotConstructed(t *testing.T) {
 		calls++
 		return &fakeGRPCServer{}, nil
 	})
-	s, err := enabledGRPCServer(ctor, providerFrom(t, "fsc:\n  grpc:\n    enabled: false\n"))
+	s, err := enabledGRPCServer(ctor, configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: false\n"))
 	require.NoError(t, err)
 	require.Nil(t, s)
 	require.Zero(t, calls)
@@ -79,7 +80,7 @@ func TestDisabledListenerNotConstructed(t *testing.T) {
 		webCalls++
 		return &recordingWebServer{}, nil
 	})
-	ws, err := enabledWebServer(webCtor, providerFrom(t, "fsc:\n  web:\n    enabled: false\n"))
+	ws, err := enabledWebServer(webCtor, configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: false\n"))
 	require.NoError(t, err)
 	require.NotNil(t, ws, "a disabled web listener is a no-op server, so operations can still register")
 	require.Zero(t, webCalls)
@@ -88,11 +89,11 @@ func TestDisabledListenerNotConstructed(t *testing.T) {
 func TestEnabledListenerNilFails(t *testing.T) {
 	t.Parallel()
 	nilCtor := GRPCServerConstructor(func(driver.ConfigService) (GRPCServer, error) { return nil, nil })
-	_, err := enabledGRPCServer(nilCtor, providerFrom(t, "fsc:\n  grpc:\n    enabled: true\n"))
+	_, err := enabledGRPCServer(nilCtor, configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: true\n"))
 	require.ErrorContains(t, err, "fsc.grpc.enabled")
 
 	nilWeb := WebServerConstructor(func(driver.ConfigService) (WebServer, error) { return nil, nil })
-	_, err = enabledWebServer(nilWeb, providerFrom(t, "fsc:\n  web:\n    enabled: true\n"))
+	_, err = enabledWebServer(nilWeb, configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n"))
 	require.ErrorContains(t, err, "fsc.web.enabled")
 }
 
@@ -104,9 +105,9 @@ func TestDecoratedListenerReplacesOurs(t *testing.T) {
 	c := dig.New()
 	require.NoError(t, errors.Join(
 		c.Provide(func() driver.ConfigService {
-			return providerFrom(t, "fsc:\n  grpc:\n    enabled: true\n")
+			return configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: true\n")
 		}),
-		c.Provide(func() GRPCServerConstructor { return NewGRPCServer }),
+		c.Provide(func() GRPCServerConstructor { return newGRPCServer }),
 		c.Provide(enabledGRPCServer),
 		c.Provide(newGRPCBackend, dig.Group(BackendsGroup)),
 		c.Decorate(func(GRPCServerConstructor) GRPCServerConstructor {
@@ -118,7 +119,7 @@ func TestDecoratedListenerReplacesOurs(t *testing.T) {
 		Backends []Backend `group:"view-remote-backends"`
 	},
 	) error {
-		return mountBackends(RemoteConfig{Enabled: true, Backends: []string{"grpc"}}, in.Backends, &fakeViewService{})
+		return mountBackends(viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"grpc"}}, in.Backends, &fakeViewService{})
 	}))
 	require.Equal(t, []string{protos.ViewService_ServiceDesc.ServiceName}, replacement.services)
 }
@@ -126,7 +127,7 @@ func TestDecoratedListenerReplacesOurs(t *testing.T) {
 func TestWebBackendMountsViewRoutesWithoutRequireCert(t *testing.T) {
 	t.Parallel()
 	ws := &recordingWebServer{}
-	b := newWebBackend(ws, providerFrom(t, ""))
+	b := newWebBackend(ws, configtest.ProviderFrom(t, ""))
 	require.NoError(t, b.Mount(&fakeViewService{}))
 	require.Equal(t, map[string]bool{
 		protos.ProcessCommandHTTPPath: false,
@@ -138,10 +139,10 @@ func TestWebBackendMountsViewRoutesWithoutRequireCert(t *testing.T) {
 // and at the HTTP binding's default when that is unset.
 func TestWebBackendMaxRecvMsgSize(t *testing.T) {
 	t.Parallel()
-	require.Equal(t, protos.DefaultHTTPMaxRecvMsgSize, newWebBackend(&recordingWebServer{}, providerFrom(t, "")).(*webBackend).maxRecv)
+	require.Equal(t, protos.DefaultHTTPMaxRecvMsgSize, newWebBackend(&recordingWebServer{}, configtest.ProviderFrom(t, "")).(*webBackend).maxRecv)
 
 	ws := &muxWebServer{mux: http.NewServeMux()}
-	b := newWebBackend(ws, providerFrom(t, "fsc:\n  web:\n    maxRecvMsgSize: 1024\n"))
+	b := newWebBackend(ws, configtest.ProviderFrom(t, "fsc:\n  web:\n    maxRecvMsgSize: 1024\n"))
 	require.NoError(t, b.Mount(&fakeViewService{}))
 	ts := httptest.NewServer(ws.mux)
 	t.Cleanup(ts.Close)
@@ -162,32 +163,32 @@ func TestMountBackends(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
-		cfg      RemoteConfig
+		cfg      viewgrpcserver.RemoteConfig
 		backends []*fakeBackend
 		mounted  []int
 		wantErr  []string
 	}{
 		{
 			name:     "remote disabled mounts nothing",
-			cfg:      RemoteConfig{Backends: []string{"a"}},
+			cfg:      viewgrpcserver.RemoteConfig{Backends: []string{"a"}},
 			backends: []*fakeBackend{{name: "a"}},
 			mounted:  []int{0},
 		},
 		{
 			name:     "only listed backends are mounted",
-			cfg:      RemoteConfig{Enabled: true, Backends: []string{"a"}},
+			cfg:      viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"a"}},
 			backends: []*fakeBackend{{name: "a"}, {name: "extra"}},
 			mounted:  []int{1, 0},
 		},
 		{
 			name:     "unknown backend",
-			cfg:      RemoteConfig{Enabled: true, Backends: []string{"a", "nats"}},
+			cfg:      viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"a", "nats"}},
 			backends: []*fakeBackend{{name: "a"}},
 			wantErr:  []string{"nats", "fsc.view.remote.backends"},
 		},
 		{
 			name:     "duplicate backend name",
-			cfg:      RemoteConfig{Enabled: true, Backends: []string{"a"}},
+			cfg:      viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"a"}},
 			backends: []*fakeBackend{{name: "a"}, {name: "a"}},
 			wantErr:  []string{"two backends named [a]"},
 		},
@@ -219,7 +220,7 @@ func TestMountBackends(t *testing.T) {
 func TestMountBackendsMountError(t *testing.T) {
 	t.Parallel()
 	b := &fakeBackend{name: "a", err: errors.New("no route")}
-	err := mountBackends(RemoteConfig{Enabled: true, Backends: []string{"a"}}, []Backend{b}, &fakeViewService{})
+	err := mountBackends(viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"a"}}, []Backend{b}, &fakeViewService{})
 	require.ErrorContains(t, err, "failed mounting backend [a]")
 	require.ErrorContains(t, err, "no route")
 }

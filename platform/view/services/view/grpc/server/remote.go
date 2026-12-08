@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package sdk
+package server
 
 import (
 	"slices"
@@ -28,6 +28,12 @@ const (
 
 	// DefaultCommandTimeWindow is the default fsc.view.remote.timeWindow.
 	DefaultCommandTimeWindow = 15 * time.Minute
+
+	// RemoteViewTimeoutKey is the execution timeout of views called remotely.
+	RemoteViewTimeoutKey = "fsc.view.remote.timeout"
+	// DefaultRemoteViewTimeout is the default execution timeout of views called remotely,
+	// through the view service, on every transport.
+	DefaultRemoteViewTimeout = 2 * time.Minute
 )
 
 // RemoteConfig is the configuration of the remote view API.
@@ -147,4 +153,16 @@ func remoteKeysBesidesEnabled(c driver.ConfigService) bool {
 var builtInBackendListeners = map[string]string{
 	"grpc": "fsc.grpc.enabled",
 	"web":  "fsc.web.enabled",
+}
+
+// RemoteViewTimeout returns the execution timeout of views called remotely, through the view
+// service, read from fsc.view.remote.timeout; an absent or non-positive value yields
+// DefaultRemoteViewTimeout. Local view calls keep their caller's context.
+func RemoteViewTimeout(c driver.ConfigService) time.Duration {
+	if c.IsSet(RemoteViewTimeoutKey) {
+		if d := c.GetDuration(RemoteViewTimeoutKey); d > 0 {
+			return d
+		}
+	}
+	return DefaultRemoteViewTimeout
 }

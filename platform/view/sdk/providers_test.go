@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -52,7 +53,7 @@ func TestNewTracerProvider(t *testing.T) {
 
 	t.Run("success with default config", func(t *testing.T) {
 		t.Parallel()
-		p := providerFrom(t, "")
+		p := configtest.ProviderFrom(t, "")
 		tp, err := newTracerProvider(&disabled.Provider{}, p)
 		require.NoError(t, err)
 		assert.NotNil(t, tp.Base)
@@ -62,7 +63,7 @@ func TestNewTracerProvider(t *testing.T) {
 
 	t.Run("error with invalid tls config", func(t *testing.T) {
 		t.Parallel()
-		p := providerFrom(t, `
+		p := configtest.ProviderFrom(t, `
 fsc:
   tracing:
     provider: otlp
@@ -80,45 +81,10 @@ fsc:
 func TestNewMultiplexedDriver(t *testing.T) {
 	t.Parallel()
 
-	p := providerFrom(t, "")
+	p := configtest.ProviderFrom(t, "")
 	namedDriver := mem.NewNamedDriver(sqlite.NewDbProvider())
 	d := newMuxDriver(p, namedDriver)
 	assert.NotNil(t, d)
-}
-
-func TestNewKVS(t *testing.T) {
-	t.Parallel()
-
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
-		p := providerFrom(t, `
-fsc:
-  kvs:
-    cache:
-      size: 100
-`)
-		namedDriver := mem.NewNamedDriver(sqlite.NewDbProvider())
-		muxDriver := newMuxDriver(p, namedDriver)
-
-		kvsInst, err := newKVS(p, muxDriver)
-		require.NoError(t, err)
-		assert.NotNil(t, kvsInst)
-	})
-
-	t.Run("invalid cache size error", func(t *testing.T) {
-		t.Parallel()
-		p := providerFrom(t, `
-fsc:
-  kvs:
-    cache:
-      size: -5
-`)
-		namedDriver := mem.NewNamedDriver(sqlite.NewDbProvider())
-		muxDriver := newMuxDriver(p, namedDriver)
-
-		_, err := newKVS(p, muxDriver)
-		require.ErrorContains(t, err, "invalid cache size configuration")
-	})
 }
 
 func TestNewKMSDriver(t *testing.T) {
@@ -126,7 +92,7 @@ func TestNewKMSDriver(t *testing.T) {
 
 	t.Run("default to file driver success", func(t *testing.T) {
 		t.Parallel()
-		p := providerFrom(t, "")
+		p := configtest.ProviderFrom(t, "")
 		mockDriver := &fakeKMSDriver{}
 		d, err := newKMSDriverFrom(p, vdriver.NamedKMSDriver{Name: "file", Driver: mockDriver})
 		require.NoError(t, err)
@@ -136,7 +102,7 @@ func TestNewKMSDriver(t *testing.T) {
 
 	t.Run("custom driver success", func(t *testing.T) {
 		t.Parallel()
-		p := providerFrom(t, `
+		p := configtest.ProviderFrom(t, `
 fsc:
   identity:
     type: vault
@@ -153,7 +119,7 @@ fsc:
 
 	t.Run("driver not found error", func(t *testing.T) {
 		t.Parallel()
-		p := providerFrom(t, `
+		p := configtest.ProviderFrom(t, `
 fsc:
   identity:
     type: hsm

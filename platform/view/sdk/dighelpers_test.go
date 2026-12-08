@@ -26,34 +26,8 @@ func TestVisualize(t *testing.T) {
 	container := dig.New()
 	require.NoError(t, container.Provide(func() string { return "hello" }))
 
-	visualization := Visualize(container)
+	visualization := visualize(container)
 	require.Contains(t, visualization, "digraph")
-}
-
-func TestProvideAll(t *testing.T) {
-	t.Parallel()
-
-	container := dig.New()
-	err := ProvideAll(
-		container,
-		func() string { return "hello" },
-		func(s string) int { return len(s) },
-	)
-	require.NoError(t, err)
-
-	err = container.Invoke(func(length int) {
-		require.Equal(t, 5, length)
-	})
-	require.NoError(t, err)
-}
-
-func TestProvideAllReturnsJoinedErrors(t *testing.T) {
-	t.Parallel()
-
-	container := dig.New()
-	err := ProvideAll(container, 42, "invalid")
-	require.Error(t, err)
-	require.ErrorContains(t, err, "must provide constructor function")
 }
 
 func TestRegister(t *testing.T) {

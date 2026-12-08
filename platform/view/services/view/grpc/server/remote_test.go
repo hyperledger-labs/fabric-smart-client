@@ -4,13 +4,15 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package sdk
+package server
 
 import (
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 )
 
 func TestLoadRemoteConfig(t *testing.T) {
@@ -54,7 +56,7 @@ func TestLoadRemoteConfig(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := LoadRemoteConfig(providerFrom(t, "fsc:\n"+tc.yaml))
+			got, err := LoadRemoteConfig(configtest.ProviderFrom(t, "fsc:\n"+tc.yaml))
 			if len(tc.wantErr) > 0 {
 				for _, want := range tc.wantErr {
 					require.ErrorContains(t, err, want)
@@ -71,7 +73,14 @@ func TestLoadRemoteConfig(t *testing.T) {
 func TestLoadRemoteConfigFromEnv(t *testing.T) { //nolint:paralleltest // t.Setenv
 	t.Setenv("CORE_FSC_VIEW_REMOTE_ENABLED", "true")
 	t.Setenv("CORE_FSC_VIEW_REMOTE_BACKENDS", "grpc,web")
-	got, err := LoadRemoteConfig(providerFrom(t, "fsc:\n  grpc:\n    enabled: true\n  web:\n    enabled: true\n"))
+	got, err := LoadRemoteConfig(configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: true\n  web:\n    enabled: true\n"))
 	require.NoError(t, err)
 	require.Equal(t, []string{"grpc", "web"}, got.Backends)
+}
+
+func TestRemoteViewTimeout(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, DefaultRemoteViewTimeout, RemoteViewTimeout(configtest.ProviderFrom(t, "")))
+	require.Equal(t, 10*time.Second, RemoteViewTimeout(configtest.ProviderFrom(t, "fsc:\n  view:\n    remote:\n      timeout: 10s\n")))
+	require.Equal(t, DefaultRemoteViewTimeout, RemoteViewTimeout(configtest.ProviderFrom(t, "fsc:\n  view:\n    remote:\n      timeout: 0s\n")))
 }

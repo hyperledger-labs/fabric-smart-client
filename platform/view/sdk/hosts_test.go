@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
@@ -28,7 +29,7 @@ func installWithHost(t *testing.T, p2pType string, entries ...HostProviderEntry)
 	t.Helper()
 	c := dig.New()
 	registry := view.NewServiceProvider()
-	require.NoError(t, registry.RegisterService(providerFrom(t, "fsc:\n  p2p:\n    type: "+p2pType+"\n")))
+	require.NoError(t, registry.RegisterService(configtest.ProviderFrom(t, "fsc:\n  p2p:\n    type: "+p2pType+"\n")))
 	for _, e := range entries {
 		require.NoError(t, c.Provide(func() HostProviderEntry { return e }))
 	}

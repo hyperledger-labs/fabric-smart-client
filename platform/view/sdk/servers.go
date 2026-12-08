@@ -7,21 +7,15 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
-	"fmt"
-	"net"
 	"net/http"
-	"strconv"
 	"sync"
 	"sync/atomic"
-	"time"
 
-	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.uber.org/dig"
 	"google.golang.org/grpc"
 
-	glogging "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/grpc/logging"
+	grpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
@@ -35,14 +29,9 @@ import (
 )
 
 const (
-	KeepAliveConfigKey = "fsc.grpc.keepalive"
 	// WebMaxRecvMsgSizeKey is the largest request body or WebSocket message, in bytes, the
 	// web listener's view routes read; 0 or unset means protos.DefaultHTTPMaxRecvMsgSize.
 	WebMaxRecvMsgSizeKey = "fsc.web.maxRecvMsgSize"
-	// DefaultRemoteViewTimeout is the default execution timeout of views called remotely,
-	// through the view service, on every transport.
-	DefaultRemoteViewTimeout = 2 * time.Minute
-	RemoteViewTimeoutKey     = "fsc.view.remote.timeout"
 )
 
 // WebServer is the fsc.web listener. Components mount HTTP handlers on it; secure handlers
@@ -112,30 +101,11 @@ func enabledGRPCServer(ctor GRPCServerConstructor, c driver.ConfigService) (GRPC
 	return s, nil
 }
 
-// listenAddress returns <prefix>.address (prefix is "fsc.web" or "fsc.grpc"), or an error
-// when it is empty or not host:port. An empty address would make net.Listen bind a random
-// port on all interfaces, and a malformed one would only fail once the node starts serving.
-func listenAddress(configProvider driver.ConfigService, prefix string) (string, error) {
-	addr := configProvider.GetString(prefix + ".address")
-	if addr == "" {
-		return "", errors.Errorf("%s.enabled is true but %s.address is not set", prefix, prefix)
-	}
-	if _, _, err := net.SplitHostPort(addr); err != nil {
-		return "", errors.Wrapf(err, "invalid %s.address [%s]", prefix, addr)
-	}
-	return addr, nil
-}
-
-// resolveWebTLS resolves fsc.web.tls, inheriting per field from fsc.tls.
-func resolveWebTLS(configProvider driver.ConfigService) (viewgrpc.SecureOptions, error) {
-	return tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.web.tls")
-}
-
 // CheckTLSConfig resolves and validates the TLS of every enabled fsc listener, including
 // the operations one, and the operations endpoints' client authentication, requires a
 // host:port fsc.grpc.address and fsc.web.address when their listeners are enabled, checks
-// fsc.view.remote (LoadRemoteConfig), and rejects removed configuration keys, without binding
-// any address. It returns an error naming the offending key, which makes a core.yaml
+// fsc.view.remote (server.LoadRemoteConfig), and rejects removed configuration keys, without
+// binding any address. It returns an error naming the offending key, which makes a core.yaml
 // checkable without starting a node.
 func CheckTLSConfig(configProvider driver.ConfigService) error {
 	if err := tlsconfig.CheckRemovedKeys(configProvider, "fsc"); err != nil {
@@ -144,50 +114,41 @@ func CheckTLSConfig(configProvider driver.ConfigService) error {
 	// Gated per service: a disabled listener's block is not this node's problem, and
 	// failing on it would make `validate` reject a configuration that runs fine.
 	if configProvider.GetBool("fsc.grpc.enabled") {
-		if _, err := listenAddress(configProvider, "fsc.grpc"); err != nil {
+		if _, err := tlsconfig.ListenAddress(configProvider, "fsc.grpc"); err != nil {
 			return err
 		}
-		if _, err := NewServerConfig(configProvider); err != nil {
+		if _, err := grpcserver.NewServerConfig(configProvider); err != nil {
 			return errors.WithMessage(err, "invalid fsc.grpc TLS configuration")
 		}
 	}
 	if configProvider.GetBool("fsc.web.enabled") {
-		if _, err := listenAddress(configProvider, "fsc.web"); err != nil {
+		if _, err := tlsconfig.ListenAddress(configProvider, "fsc.web"); err != nil {
 			return err
 		}
 		if n := configProvider.GetInt(WebMaxRecvMsgSizeKey); n < 0 {
 			return errors.Errorf("[%s] must not be negative, got [%d]", WebMaxRecvMsgSizeKey, n)
 		}
-		if _, err := resolveWebTLS(configProvider); err != nil {
+		if _, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.web.tls"); err != nil {
 			return errors.WithMessage(err, "invalid fsc.web TLS configuration")
 		}
 	}
-	if _, _, err := resolveOperationsTLS(configProvider); err != nil {
+	if _, _, err := operations.ResolveListener(configProvider); err != nil {
 		return errors.WithMessage(err, "invalid fsc.metrics configuration")
 	}
-	if _, _, err := operationsClientAuth(configProvider); err != nil {
+	if _, _, err := operations.ClientAuth(configProvider); err != nil {
 		return err
 	}
-	_, err := LoadRemoteConfig(configProvider)
+	_, err := server.LoadRemoteConfig(configProvider)
 	return err
 }
 
-// NewWebServer builds the node's web listener from fsc.web; it is the default
-// WebServerConstructor. It returns an error when fsc.web.address is empty or not host:port,
-// or when fsc.web.tls does not resolve: a listener is never returned with weaker TLS than the
-// configuration describes.
-func NewWebServer(configProvider driver.ConfigService) (WebServer, error) {
-	addr, err := listenAddress(configProvider, "fsc.web")
+// newWebServer is the default WebServerConstructor: web.NewFromConfig.
+func newWebServer(c driver.ConfigService) (WebServer, error) {
+	s, err := web.NewFromConfig(c)
 	if err != nil {
-		return nil, err
+		return nil, err // an untyped nil, not a nil *web.Server in the interface
 	}
-	tlsOpts, err := resolveWebTLS(configProvider)
-	if err != nil {
-		return nil, errors.WithMessage(err, "failed resolving fsc.web.tls")
-	}
-	logger.Infof("web listener TLS: enabled=%v clientAuth=%v clientRootCAs=%d",
-		tlsOpts.UseTLS, tlsOpts.RequireClientCert, len(tlsOpts.ClientRootCAs))
-	return web.NewServer(web.Options{ListenAddress: addr, TLS: tlsOpts}), nil
+	return s, nil
 }
 
 // mountHealth serves /healthz and /readyz on the web listener. Readiness is taken, in this
@@ -203,204 +164,42 @@ func mountHealth(ws WebServer, connStates *connstate.Metrics, drain web.Readines
 	ws.RegisterHandler("/readyz", web.Readyz(connStates, append([]web.ReadinessGate{drain, migratingGate{}}, gates...)...), false)
 }
 
-// OperationsServer is the listener the operations endpoints (/metrics, /logspec) are served
+// operationsServer is the listener the operations endpoints (/metrics, /logspec) are served
 // on. Own is non-nil when fsc.metrics.address gave them a listener of their own, which the
 // SDK is then responsible for starting; when it is nil the endpoints share the web listener.
-type OperationsServer struct {
+type operationsServer struct {
 	WebServer
 	// Own is the listener this SDK must start, non-nil only when fsc.metrics.address gave the
 	// operations endpoints one of their own.
 	Own WebServer
 }
 
-// NewOperationsServer returns the listener for the operations endpoints.
-//
-// Setting fsc.metrics.address gives them a listener of their own, resolving fsc.metrics.tls
-// independently of fsc.web so a plaintext metrics endpoint behind a TLS web listener is
-// expressible. Without an address they stay on the web listener; a fsc.metrics.tls block is
-// then an error rather than a warning, because the shared listener cannot honour it and the
-// configuration would be claiming transport security it does not have.
-func NewOperationsServer(configProvider driver.ConfigService, webServer WebServer) (OperationsServer, error) {
-	addr, tlsOpts, err := resolveOperationsTLS(configProvider)
+// newOperationsServer returns the listener for the operations endpoints: a listener of their
+// own when fsc.metrics.address is set, resolving fsc.metrics.tls independently of fsc.web so a
+// plaintext metrics endpoint behind a TLS web listener is expressible, and webServer otherwise
+// (see operations.ResolveListener).
+func newOperationsServer(configProvider driver.ConfigService, webServer WebServer) (operationsServer, error) {
+	addr, tlsOpts, err := operations.ResolveListener(configProvider)
 	if err != nil {
-		return OperationsServer{}, err
+		return operationsServer{}, err
 	}
 	if addr == "" {
-		return OperationsServer{WebServer: webServer}, nil
+		return operationsServer{WebServer: webServer}, nil
 	}
 	logger.Infof("metrics listener on [%s] TLS: enabled=%v clientAuth=%v",
 		addr, tlsOpts.UseTLS, tlsOpts.RequireClientCert)
 
 	own := web.NewServer(web.Options{ListenAddress: addr, TLS: tlsOpts})
-	return OperationsServer{WebServer: own, Own: own}, nil
+	return operationsServer{WebServer: own, Own: own}, nil
 }
 
-// resolveOperationsTLS returns fsc.metrics.address and the resolved fsc.metrics.tls, or an
-// empty address when the operations endpoints share the fsc.web listener.
-func resolveOperationsTLS(configProvider driver.ConfigService) (string, viewgrpc.SecureOptions, error) {
-	addr := configProvider.GetString("fsc.metrics.address")
-	if addr == "" {
-		if _, ok := configProvider.RawSubtree("fsc.metrics.tls"); ok {
-			return "", viewgrpc.SecureOptions{}, errors.New(
-				"fsc.metrics.tls has no effect without fsc.metrics.address: the operations " +
-					"endpoints share the fsc.web listener and its TLS. Set fsc.metrics.address " +
-					"to give them a listener of their own, or remove fsc.metrics.tls")
-		}
-		return "", viewgrpc.SecureOptions{}, nil
-	}
-	tlsOpts, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.metrics.tls")
-	if err != nil {
-		return "", viewgrpc.SecureOptions{}, errors.WithMessage(err, "failed resolving fsc.metrics.tls")
-	}
-	return addr, tlsOpts, nil
-}
-
-// NewOperationsOptions returns the options for the operations system.
-//
-// fsc.metrics.clientAuthRequired is deliberately separate from any listener's TLS: it demands
-// a verified client certificate on /metrics and /logspec specifically, which is stricter than
-// the listener may be. NWO relies on exactly that — its web listener verifies a client
-// certificate only if one is offered, while scraping metrics requires one. The key defaults
-// to true, because /logspec changes the process-wide log spec; only an explicit false
-// serves the endpoints without a certificate. See operationsClientAuth for the errors.
-func NewOperationsOptions(configProvider driver.ConfigService) (*operations.Options, error) {
-	requireClientCert, warning, err := operationsClientAuth(configProvider)
-	if err != nil {
-		return nil, err
-	}
-	if warning != "" {
-		logger.Warn(warning)
-	}
-	return &operations.Options{
-		Metrics:           operations.MetricsOptions{Provider: configProvider.GetString("fsc.metrics.provider")},
-		Version:           "1.0.0", // unchanged from servers.go:90
-		Logger:            logging.MustGetLogger().With("server", "MetricsServer"),
-		RequireClientCert: requireClientCert,
-	}, nil
-}
-
-// OperationsClientAuthWarning returns the warning NewOperationsOptions logs for the
-// configuration, or an empty string when there is none. It returns the error
-// NewOperationsOptions would fail with when the configuration is invalid.
-func OperationsClientAuthWarning(configProvider driver.ConfigService) (string, error) {
-	_, warning, err := operationsClientAuth(configProvider)
-	return warning, err
-}
-
-// operationsClientAuth resolves fsc.metrics.clientAuthRequired, true when absent. A value
-// strconv.ParseBool rejects, including null, is an error, so a typo cannot disable the check.
-// When the listener serving the operations endpoints never requests a client certificate,
-// they reject every request: an explicit true is then an error, and a defaulted one is
-// returned as a warning so the node still starts with the endpoints closed.
-func operationsClientAuth(configProvider driver.ConfigService) (bool, string, error) {
-	const clientAuthKey = "fsc.metrics.clientAuthRequired"
-	explicit := configProvider.IsSet(clientAuthKey)
-	if explicit {
-		require, err := strconv.ParseBool(configProvider.GetString(clientAuthKey))
-		if err != nil {
-			return false, "", errors.Wrapf(err, "invalid %s", clientAuthKey)
-		}
-		if !require {
-			return false, "", nil
-		}
-	}
-	key, asks, err := operationsListenerAsksForCert(configProvider)
-	if err != nil || asks {
-		return true, "", err
-	}
-	endpoints := "/logspec"
-	if configProvider.GetString("fsc.metrics.provider") == "prometheus" {
-		endpoints = "/metrics and /logspec"
-	}
-	const remedy = "Enable TLS with clientRootCAs on it, or set " + clientAuthKey + " to false"
-	if explicit {
-		return false, "", errors.Errorf("%s is true, but the %s listener never requests a client "+
-			"certificate, so %s would reject every request. %s", clientAuthKey, key, endpoints, remedy)
-	}
-	return true, fmt.Sprintf("%s defaults to true, but the %s listener never requests a client "+
-		"certificate, so %s will reject every request. %s", clientAuthKey, key, endpoints, remedy), nil
-}
-
-// operationsListenerAsksForCert reports whether the listener serving the operations
-// endpoints requests a client certificate, and names its TLS key. That listener is the one
-// of fsc.metrics.address when set, the fsc.web listener otherwise; with neither, no listener
-// serves the endpoints and there is nothing to report.
-func operationsListenerAsksForCert(configProvider driver.ConfigService) (string, bool, error) {
-	addr, tlsOpts, err := resolveOperationsTLS(configProvider)
-	if err != nil {
-		return "", false, err
-	}
-	key := "fsc.metrics.tls"
-	if addr == "" {
-		if !configProvider.GetBool("fsc.web.enabled") {
-			return "", true, nil
-		}
-		key = "fsc.web.tls"
-		if tlsOpts, err = resolveWebTLS(configProvider); err != nil {
-			return "", false, errors.WithMessagef(err, "failed resolving %s", key)
-		}
-	}
-	// Client root CAs are what make the listener request a certificate; clientAuthRequired
-	// without them is already rejected when the TLS block is resolved.
-	return key, tlsOpts.UseTLS && len(tlsOpts.ClientRootCAs) > 0, nil
-}
-
-// NewOperationsLogger returns the logger the operations system writes to.
-func NewOperationsLogger(opts *operations.Options) operations.OperationsLogger {
-	return operations.NewOperationsLogger(opts.Logger)
-}
-
-// NewGRPCServer builds the node's gRPC listener from fsc.grpc; it is the default
-// GRPCServerConstructor. The returned server has already bound its listen address.
-func NewGRPCServer(configProvider driver.ConfigService) (GRPCServer, error) {
-	listenAddr, err := listenAddress(configProvider, "fsc.grpc")
-	if err != nil {
-		return nil, err
-	}
-	serverConfig, err := NewServerConfig(configProvider)
-	if err != nil {
-		return nil, err
-	}
-	s, err := viewgrpc.NewGRPCServer(listenAddr, serverConfig)
+// newGRPCServer is the default GRPCServerConstructor: the internal gRPC server package's New.
+func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
+	s, err := grpcserver.New(c)
 	if err != nil {
 		return nil, err // an untyped nil, not a nil *grpc.GRPCServer in the interface
 	}
 	return s, nil
-}
-
-// NewServerConfig returns the gRPC server configuration read from fsc.grpc, with TLS
-// resolved and every configured certificate loaded and validated. It returns an error
-// rather than a partially configured server when fsc.grpc.tls does not resolve.
-func NewServerConfig(configProvider driver.ConfigService) (viewgrpc.ServerConfig, error) {
-	secOpts, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.grpc.tls")
-	if err != nil {
-		return viewgrpc.ServerConfig{}, errors.WithMessage(err, "failed resolving fsc.grpc.tls")
-	}
-	serverConfig := viewgrpc.ServerConfig{
-		ConnectionTimeout: configProvider.GetDuration("fsc.grpc.connectionTimeout"),
-		MaxRecvMsgSize:    configProvider.GetInt("fsc.grpc.maxRecvMsgSize"),
-		MaxSendMsgSize:    configProvider.GetInt("fsc.grpc.maxSendMsgSize"),
-		SecOpts:           secOpts,
-		Logger:            logging.MustGetLogger().With("server", "PeerServer"),
-		UnaryInterceptors: []grpc.UnaryServerInterceptor{
-			glogging.UnaryServerInterceptor(logging.MustGetLogger()),
-		},
-		StreamInterceptors: []grpc.StreamServerInterceptor{
-			glogging.StreamServerInterceptor(logging.MustGetLogger()),
-		},
-
-		ServerStatsHandler: otelgrpc.NewServerHandler(),
-		// The SDK reports NOT_SERVING while the node drains.
-		HealthCheckEnabled: true,
-	}
-	if configProvider.IsSet(KeepAliveConfigKey) {
-		keepAliveConfig := &viewgrpc.ServerKeepAliveConfig{}
-		if err := configProvider.UnmarshalKey(KeepAliveConfigKey, keepAliveConfig); err != nil {
-			return serverConfig, errors.Wrap(err, "error unmarshalling keep alive config")
-		}
-		serverConfig.KeepAliveConfig = keepAliveConfig
-	}
-	return serverConfig, nil
 }
 
 // startServe starts the web server, the metrics server when the operations endpoints have
@@ -412,7 +211,7 @@ func NewServerConfig(configProvider driver.ConfigService) (viewgrpc.ServerConfig
 // stop stops every server, started or not, and returns once their in-flight handlers have
 // returned, within the bound of each server's Stop, so the caller can then release what the
 // handlers use. stop runs once; later calls return at once.
-func startServe(grpcServer GRPCServer, webServer WebServer, ops OperationsServer, operationsSystem *operations.System, grpcGate *grpcStoppedGate) (stop func(), err error) {
+func startServe(grpcServer GRPCServer, webServer WebServer, ops operationsServer, operationsSystem *operations.System, grpcGate *grpcStoppedGate) (stop func(), err error) {
 	var stopping atomic.Bool
 	stop = sync.OnceFunc(func() {
 		stopping.Store(true)
@@ -519,18 +318,6 @@ func reportCertExpiry(p metrics.Provider, grpcServer, webServer, ownOps any) {
 	}
 }
 
-// RemoteViewTimeout returns the execution timeout of views called remotely, through the view
-// service, read from fsc.view.remote.timeout; an absent or non-positive value yields
-// DefaultRemoteViewTimeout. Local view calls keep their caller's context.
-func RemoteViewTimeout(configProvider driver.ConfigService) time.Duration {
-	if configProvider.IsSet(RemoteViewTimeoutKey) {
-		if d := configProvider.GetDuration(RemoteViewTimeoutKey); d > 0 {
-			return d
-		}
-	}
-	return DefaultRemoteViewTimeout
-}
-
 // PolicyCheckerEntry provides a server.PolicyChecker into the dig value group
 // "fsc-view-policy-checkers", the extension point for restricting the remote view API, such as
 // which views each client may call. An SDK provides one during Install; SDKs nested in each other
@@ -586,14 +373,14 @@ func newPolicyChecker(in struct {
 	return append(policyCheckers{in.AccessControl}, in.Checkers...)
 }
 
-// NewViewServiceServer constructs the view service for the DI container. Commands are bound
+// newViewServiceServer constructs the view service for the DI container. Commands are bound
 // to the verified client TLS certificate of the connection they arrive on
 // (server.BindToVerifiedClientCert). The command time window is fsc.view.remote.timeWindow,
 // fsc.view.remote.maxMessageSize, when set, bounds commands and stream frames on every backend,
 // and fsc.view.remote.maxConcurrentRequests, when positive, the commands running at once
-// across every backend (see LoadRemoteConfig).
-func NewViewServiceServer(
-	remote RemoteConfig,
+// across every backend (see server.LoadRemoteConfig).
+func newViewServiceServer(
+	remote server.RemoteConfig,
 	marshaller server.Marshaller,
 	policyChecker server.PolicyChecker,
 	metrics *server.Metrics,

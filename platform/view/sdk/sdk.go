@@ -107,7 +107,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(sqlite.NewNamedDriver, dig.Group("db-drivers")),
 		c.Provide(mem.NewNamedDriver, dig.Group("db-drivers")),
 		c.Provide(newMultiplexedDriver),
-		c.Provide(newKVS),
+		c.Provide(kvs.NewFromConfig),
 		c.Provide(binding.NewDefaultStore),
 		c.Provide(signerinfo.NewDefaultStore),
 		c.Provide(auditinfo.NewDefaultStore),
@@ -178,9 +178,11 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		),
 
 		// Tracing
-		c.Provide(NewOperationsLogger),
+		c.Provide(func(o *operations.Options) operations.OperationsLogger {
+			return operations.NewOperationsLogger(o.Logger)
+		}),
 		c.Provide(Identity[operations.OperationsLogger](), dig.As(new(operations.Logger))),
-		c.Provide(NewOperationsOptions),
+		c.Provide(operations.NewOptionsFromConfig),
 		c.Provide(operations.NewOperationSystem),
 		c.Provide(newTracerProvider),
 		// Metrics
@@ -193,21 +195,21 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 
 		// Listeners. A developer replaces one by decorating its constructor; the SDK calls the
 		// constructor only when the listener is enabled.
-		c.Provide(func() WebServerConstructor { return NewWebServer }),
-		c.Provide(func() GRPCServerConstructor { return NewGRPCServer }),
+		c.Provide(func() WebServerConstructor { return newWebServer }),
+		c.Provide(func() GRPCServerConstructor { return newGRPCServer }),
 		c.Provide(enabledWebServer),
 		c.Provide(enabledGRPCServer),
-		c.Provide(NewOperationsServer),
+		c.Provide(newOperationsServer),
 		// The operations endpoints are served on their own listener when fsc.metrics.address
 		// is set, and on the web listener otherwise.
-		c.Provide(func(ops OperationsServer) operations.Server { return ops }, dig.As(new(operations.Server))),
+		c.Provide(func(ops operationsServer) operations.Server { return ops }, dig.As(new(operations.Server))),
 
 		// GRPC server
 		c.Provide(viewgrpcserver.NewResponseMarshaler, dig.As(new(viewgrpcserver.Marshaller))),
 		c.Provide(viewgrpcserver.NewAccessControlChecker),
 		c.Provide(newPolicyChecker),
-		c.Provide(LoadRemoteConfig),
-		c.Provide(NewViewServiceServer, dig.As(new(viewgrpcserver.Service))),
+		c.Provide(viewgrpcserver.LoadRemoteConfig),
+		c.Provide(newViewServiceServer, dig.As(new(viewgrpcserver.Service))),
 		// Transports of the remote view API, mounted by Start as fsc.view.remote.backends lists.
 		c.Provide(newGRPCBackend, dig.Group(BackendsGroup)),
 		c.Provide(newWebBackend, dig.Group(BackendsGroup)),
@@ -217,7 +219,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 
 // Init checks the listener configuration and registers the view services in the registry.
 func (*Module) Init(c *dig.Container) error {
-	// Check the listener configuration before Start constructs the servers: NewGRPCServer
+	// Check the listener configuration before Start constructs the servers: newGRPCServer
 	// binds its listener during construction, and a configuration that does not mean what
 	// it says must fail with nothing listening, with the check's own error rather than a
 	// dependency-injection chain around it.
@@ -268,11 +270,11 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 		ViewService      viewgrpcserver.Service
 		CommService      *comm.Service
 		WebServer        WebServer
-		OperationsServer OperationsServer
+		OperationsServer operationsServer
 		System           *operations.System
 		KVS              *kvs.KVS
 		ConfigService    driver.ConfigService
-		Remote           RemoteConfig
+		Remote           viewgrpcserver.RemoteConfig
 		ConnStates       *connstate.Metrics
 		MetricsProvider  metrics.Provider     `optional:"true"`
 		Backends         []Backend            `group:"view-remote-backends"`
@@ -304,7 +306,7 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 				in.Drain.OnDrain(hs.SetNotServing)
 			}
 		}
-		viewgrpcserver.InstallViewHandler(in.ViewManager, in.ViewService, RemoteViewTimeout(in.ConfigService))
+		viewgrpcserver.InstallViewHandler(in.ViewManager, in.ViewService, viewgrpcserver.RemoteViewTimeout(in.ConfigService))
 		mountHealth(in.WebServer, in.ConnStates, drain, append([]web.ReadinessGate{grpcGate}, in.ReadinessGates...)...)
 		reportCertExpiry(in.MetricsProvider, in.GRPCServer, in.WebServer, in.OperationsServer.Own)
 		if err := mountBackends(in.Remote, in.Backends, viewService); err != nil {
@@ -381,7 +383,7 @@ func shutdownTracer(tp trace.TracerProvider) {
 // PostStart logs the installed services at debug level.
 func (*Module) PostStart(_ context.Context, c *dig.Container) error {
 	if logger.IsEnabledFor(logging.DebugLevel) {
-		logger.Debugf("Services installed:\n%s", Visualize(c))
+		logger.Debugf("Services installed:\n%s", visualize(c))
 	}
 	return nil
 }
