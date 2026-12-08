@@ -20,9 +20,12 @@ import (
 )
 
 func main() {
-	n := node.NewFromConfPath("")
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
 	preamble.RegisterComponent(pingpong.TestComponent, 2, 3)
-	if err := n.InstallSDK(libp2psupport.NewFrom(viewsdk.NewSDK(n))); err != nil {
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, libp2psupport.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {

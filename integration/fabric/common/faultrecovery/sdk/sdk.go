@@ -11,41 +11,34 @@ package sdk
 import (
 	"context"
 
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-// SDK is the Fabric SDK with the default channel's committer set to process
-// views.Namespace. A Fabric committer skips a transaction it has no record of unless one
-// of its rules selects it, such as a namespace registered with ProcessNamespace. With
-// this SDK a node commits every transaction of views.Namespace from its block, whether or
-// not it took part in it:
+// Module sets the default channel's committer to process views.Namespace. A Fabric committer
+// skips a transaction it has no record of unless one of its rules selects it, such as a
+// namespace registered with ProcessNamespace. With this module on top of the view and Fabric
+// modules a node commits every transaction of views.Namespace from its block, whether or not
+// it took part in it:
 //   - an endorser of the namespace commits a transaction whose block it processes before a
 //     late responder handles the request, so the transaction ends Valid, not Busy;
 //   - a node that lost its vault commits the transactions it replays.
 //
 // It also commits a transaction whose Busy record a node lost, so a spec that checks
 // such a node does not run on it.
-type SDK struct {
-	driver.SDK
-}
+type Module struct{}
 
-// NewSDK returns an SDK on top of a fresh Fabric SDK for registry. nwo calls it from
-// the generated main of each FSC node in the topology.
-func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: fabricsdk.NewSDK(registry)}
-}
+// Install provides nothing: the module only configures the Fabric module's committer.
+func (Module) Install(*dig.Container, driver.ConfigService) error { return nil }
 
-// Start registers the namespace after the Fabric SDK has started and before its
-// PostStart starts delivery, so the first block delivered already sees it.
-func (p *SDK) Start(ctx context.Context) error {
-	if err := p.SDK.Start(ctx); err != nil {
-		return err
-	}
-	return p.Container().Invoke(func(nsp *fabric.NetworkServiceProvider) error {
+// Start registers the namespace. It runs before the Fabric module's PostStart starts
+// delivery, so the first block delivered already sees it.
+func (Module) Start(_ context.Context, c *dig.Container) error {
+	return c.Invoke(func(nsp *fabric.NetworkServiceProvider) error {
 		fns, err := nsp.FabricNetworkService("")
 		if err != nil {
 			return errors.WithMessage(err, "failed getting default network")

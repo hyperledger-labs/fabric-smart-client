@@ -28,10 +28,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
@@ -69,14 +68,14 @@ var (
 )
 
 func newInfrastructure() (*integration.Infrastructure, error) {
-	return newInfrastructureWith(&fabricsdk.SDK{})
+	return newInfrastructureWith()
 }
 
-func newInfrastructureWith(sdk node.SDK) (*integration.Infrastructure, error) {
+func newInfrastructureWith(extra ...driver.Module) (*integration.Infrastructure, error) {
 	return integration.Generate(
 		integration.FabricFaultRecoveryPort.StartPortForNode(),
 		integration.WithRaceDetection,
-		fabricfaultrecovery.Topology(dbPrefix, sdk)...,
+		fabricfaultrecovery.Topology(dbPrefix, extra...)...,
 	)
 }
 
@@ -211,7 +210,7 @@ var _ = Describe("Fault Recovery with Fabric", Ordered, ContinueOnFailure, Label
 // was lost.
 var _ = Describe("Fault Recovery with Fabric on a node that rebuilds its vault", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		return newInfrastructureWith(&fsdk.SDK{})
+		return newInfrastructureWith(&fsdk.Module{})
 	})
 	faultrecovery.ShareNetwork(s)
 
@@ -222,7 +221,7 @@ var _ = Describe("Fault Recovery with Fabric on a node that rebuilds its vault",
 		s.II.StartFSCNode("bob")
 
 		// Bob replays the channel from the genesis block and commits these txs again
-		// because their namespace is registered, see fsdk.SDK. The
+		// because their namespace is registered, see fsdk.Module. The
 		// replay takes about a second, well within RecoveryTimeout.
 		for i, txID := range txIDs {
 			Eventually(func(g Gomega) {
@@ -237,7 +236,7 @@ var _ = Describe("Fault Recovery with Fabric on a node that rebuilds its vault",
 
 // Bob's two replicas sit behind a load balancer; alice has two replicas without one. The
 // specs share one network and must leave every replica running, see
-// faultrecovery.ShareNetwork. The nodes run fabricfaultrecovery.ContractProbeSDK, which
+// faultrecovery.ShareNetwork. The nodes run fabricfaultrecovery.ContractProbeModule, which
 // adds a store only to replicas configured for it. Each replica of bob reaches its peers
 // through proxies of its own, so a spec can cut the delivery of one replica.
 var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnFailure, Label(fsc.WebSocket, replication), func() {
@@ -246,7 +245,7 @@ var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnF
 		ii, err := integration.Generate(
 			integration.FabricFaultRecoveryPort.StartPortForNode(),
 			integration.WithRaceDetection,
-			fabricfaultrecovery.ReplicatedTopology(dbPrefix, &fabricfaultrecovery.ContractProbeSDK{})...,
+			fabricfaultrecovery.ReplicatedTopology(dbPrefix, fabricfaultrecovery.ContractProbeModule{})...,
 		)
 		if err != nil {
 			return nil, err
@@ -309,7 +308,7 @@ var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnF
 		faultrecovery.ExpectSettledKey(s.II, other.ID(), x.TxID, key, 1)
 
 		// The other replica endorses and commits y, so held never reads y's status. A replica
-		// of bob has to endorse y: the suite's SDK makes bob commit only the txs he endorsed.
+		// of bob has to endorse y: the suite's module makes bob commit only the txs he endorsed.
 		Eventually(func(g Gomega) {
 			lb := s.II.FscPlatform.LoadBalancer("bob")
 			lb.CloseConnections()
@@ -887,7 +886,7 @@ var _ = Describe("Fault Recovery with Fabric on SmartBFT orderers", Ordered, Con
 		return integration.Generate(
 			integration.FabricFaultRecoveryPort.StartPortForNode(),
 			integration.WithRaceDetection,
-			fabricfaultrecovery.BFTTopology(dbPrefix, &fabricsdk.SDK{})...,
+			fabricfaultrecovery.BFTTopology(dbPrefix)...,
 		)
 	})
 	faultrecovery.ShareNetwork(s)
@@ -906,7 +905,7 @@ var _ = Describe("Fault Recovery with Fabric after an identity rotation", Ordere
 		return integration.Generate(
 			integration.FabricFaultRecoveryPort.StartPortForNode(),
 			integration.WithRaceDetection,
-			fabricfaultrecovery.RotationTopology(dbPrefix, &fabricsdk.SDK{})...,
+			fabricfaultrecovery.RotationTopology(dbPrefix)...,
 		)
 	})
 	faultrecovery.ShareNetwork(s)

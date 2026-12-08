@@ -44,7 +44,7 @@ var nodes = []string{"org1", "org2", "org3"}
 var _ = Describe("EndToEnd", func() {
 	Describe("Transparency log", Ordered, Label(nwofsc.WebSocket), func() {
 		s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-			ii, err := integration.New(examples.TlogPort.StartPortForNode(), "", tlog.Topology(&tlog.SDK{}, nwofsc.WebSocket)...)
+			ii, err := integration.New(examples.TlogPort.StartPortForNode(), "", tlog.Topology(nwofsc.WebSocket)...)
 			if err != nil {
 				return nil, err
 			}

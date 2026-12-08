@@ -34,9 +34,9 @@ func TestTopologies_ChaguarDebug(t *testing.T) { //nolint:paralleltest // the to
 	gomega.RegisterTestingT(t)
 
 	for name, topologies := range map[string][]api.Topology{
-		"deployment":       deployment.Topology(&deployment.SDK{}, fsc.WebSocket, integration.NoReplication),
-		"multiendorsement": multiendorsement.Topology(&multiendorsement.SDK{}, fsc.WebSocket, integration.NoReplication),
-		"simple":           simple.Topology(&simple.SDK{}, fsc.WebSocket),
+		"deployment":       deployment.Topology(fsc.WebSocket, integration.NoReplication),
+		"multiendorsement": multiendorsement.Topology(fsc.WebSocket, integration.NoReplication),
+		"simple":           simple.Topology(fsc.WebSocket),
 	} {
 		levels := &flogging.LoggerLevels{}
 		require.NoError(t, levels.ActivateSpec(fscTopology(t, topologies).Logging.Spec), name)

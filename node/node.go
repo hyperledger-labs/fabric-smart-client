@@ -23,18 +23,6 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// PostStart enables a platform to execute additional tasks after all platforms have started
-type PostStart interface {
-	PostStart(context.Context) error
-}
-
-// stopper is implemented by an SDK that releases what it started, such as every
-// driver.SDK. Node.Stop calls Stop on every SDK that implements it, in reverse install
-// order, after the node context is cancelled.
-type stopper interface {
-	Stop() error
-}
-
 const (
 	// drainTimeoutKey bounds how long Node.Stop waits for running views to finish.
 	drainTimeoutKey = "fsc.shutdown.drainTimeout"
@@ -73,7 +61,7 @@ type Node struct {
 	registry driver.Registry
 	config   configService
 	id       string
-	sdks     []SDK
+	sdks     []driver.SDK
 	cancel   context.CancelFunc
 	// installed is set once Install has installed every SDK; migrated once Migrate ran.
 	installed bool
@@ -86,40 +74,32 @@ type Node struct {
 	drainCtx  context.Context
 	skipDrain context.CancelFunc
 
-	// configErr is the error that loading the configuration failed with; see NewFromConfPath.
+	// configErr is the error that loading the configuration failed with; see New.
 	configErr error
 }
 
-// NewFromConfPath returns a new node for the given configuration path. If no configuration
-// file is found, the node is built on an empty configuration and Start, Migrate and Config
-// return that error, so commands that need no configuration, such as `version`, still run.
-// It panics on any other configuration error.
-func NewFromConfPath(confPath string) *Node {
-	n, err := NewFromConfPathE(confPath)
-	if errors.Is(err, config.ErrNotFound) {
-		cfg, rawErr := (&config.Provider{}).ProvideFromRaw(nil)
-		if rawErr == nil {
-			n, rawErr = newNode(cfg)
-		}
-		if rawErr != nil {
-			panic(rawErr)
-		}
-		n.configErr = err
-		return n
-	}
-	if err != nil {
-		panic(err)
-	}
-	return n
-}
-
-// NewFromConfPathE returns a new node for the given configuration path or an error.
-func NewFromConfPathE(confPath string) (*Node, error) {
+// New returns a new node for the given configuration path. If no configuration file is
+// found, the node is built on an empty configuration and Start, Migrate and Config return
+// that error, so commands that need no configuration, such as `version`, still run. Any other
+// configuration error is returned.
+func New(confPath string) (*Node, error) {
 	cfg, err := config.NewProvider(confPath)
-	if err != nil {
-		return nil, err
+	if !errors.Is(err, config.ErrNotFound) {
+		if err != nil {
+			return nil, err
+		}
+		return newNode(cfg)
 	}
-	return newNode(cfg)
+	cfg, rawErr := (&config.Provider{}).ProvideFromRaw(nil)
+	if rawErr != nil {
+		return nil, rawErr
+	}
+	n, rawErr := newNode(cfg)
+	if rawErr != nil {
+		return nil, rawErr
+	}
+	n.configErr = err
+	return n, nil
 }
 
 func newNode(cfg *config.Provider) (*Node, error) {
@@ -129,17 +109,11 @@ func newNode(cfg *config.Provider) (*Node, error) {
 	}
 
 	return &Node{
-		sdks:     []SDK{},
+		sdks:     []driver.SDK{},
 		registry: registry,
 		config:   cfg,
 		id:       cfg.ID(),
 	}, nil
-}
-
-// AddSDK adds an SDK as InstallSDK does, without checking whether Install has run: an SDK
-// added after Install is started without being installed.
-func (n *Node) AddSDK(sdk SDK) {
-	n.sdks = append(n.sdks, sdk)
 }
 
 func (n *Node) ID() string {
@@ -211,11 +185,8 @@ func (n *Node) Start(ctx context.Context) (err error) {
 	// PostStart
 	logger.Info("post-starting sdks...")
 	for _, p := range n.sdks {
-		ps, ok := p.(PostStart)
-		if ok {
-			if err := ps.PostStart(ctx); err != nil {
-				return errors.Wrap(err, "failed post-starting platform")
-			}
+		if err := p.PostStart(ctx); err != nil {
+			return errors.Wrap(err, "failed post-starting platform")
 		}
 	}
 	logger.Infof("Post-starting sdks...done")
@@ -289,7 +260,7 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 //  1. it drains: the driver.Drainer in the registry refuses new work and waits for running views, for
 //     at most fsc.shutdown.drainTimeout;
 //  2. it cancels the node context passed to Start;
-//  3. it calls Stop on every SDK that has a Stop() error method, in reverse install order,
+//  3. it calls Stop on every SDK, in reverse install order,
 //     for at most fsc.shutdown.teardownTimeout in total. SDKs still stopping at the timeout are
 //     logged and left running.
 //
@@ -358,11 +329,7 @@ func (n *Node) teardown(timeout time.Duration) {
 	go func() {
 		defer close(done)
 		for _, v := range slices.Backward(n.sdks) {
-			s, ok := v.(stopper)
-			if !ok {
-				continue
-			}
-			if err := s.Stop(); err != nil {
+			if err := v.Stop(); err != nil {
 				logger.Errorf("failed stopping sdk [%T]: %s", v, err)
 			}
 		}
@@ -376,7 +343,7 @@ func (n *Node) teardown(timeout time.Duration) {
 
 // InstallSDK adds an SDK to install and start with the others, after those added
 // before it. It fails once Install has run.
-func (n *Node) InstallSDK(p SDK) error {
+func (n *Node) InstallSDK(p driver.SDK) error {
 	if n.installed {
 		return errors.New("failed installing platform, the node is already installed")
 	}

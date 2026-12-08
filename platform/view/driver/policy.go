@@ -1,0 +1,19 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package driver
+
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+
+// A PolicyChecker decides whether the view service accepts a command. The service calls Check
+// for every command on every transport, after the header and the TLS binding are validated and
+// before the replay check, so a refused command is never remembered as accepted. A non-nil
+// error refuses the command and is sent to the client as error text; a refusal of an
+// authenticated caller wraps view.ErrDenied. Check may be called concurrently. A module adds
+// one with the view SDK's PolicyCheckerEntry.
+type PolicyChecker interface {
+	Check(sc *protos.SignedCommand, c *protos.Command) error
+}

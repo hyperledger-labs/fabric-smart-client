@@ -277,9 +277,8 @@ opener calls every entry of the dig value group `fsc-store-openers`. The view
 SDK provides an entry for its stores and the Fabric SDK one for the endorse tx,
 metadata and envelope stores and the vault of every channel configured for a
 network on the generic driver. An application module whose stores should be
-migrated by the command provides an entry in `Install`; a hand-written SDK
-provides it before calling the `Install` of the SDK it embeds, because the view
-module collects the group when it initializes:
+migrated by the command provides an entry in `Install`, because the view module
+collects the group when it initializes:
 
 ```go
 c.Provide(func() viewsdk.StoreOpenerEntry {
@@ -293,8 +292,8 @@ The command calls every entry even if one fails and joins their errors, so an
 entry should report every store it fails to open rather than stop at the first.
 An entry whose stores use a `multiplexed.Driver` returns
 `viewsdk.ErrMemoryFallback` when `FellBackToMemory` reports that one of them
-uses memory by fallback. SDKs nested in each other share one container, so an
-entry provided by an inner or outer SDK is reached. The entry gets the context
+uses memory by fallback. The modules composed into one SDK share one container,
+so an entry provided by any of them is reached. The entry gets the context
 of `Node.Migrate`, and only the stores it opens itself, such as the Fabric
 vaults, open under it. A store resolved from the container is built by its dig
 provider, often already during `Install`, which has no context, so cancelling
@@ -313,11 +312,11 @@ any SDK installs, so the command needs no configuration: the view SDK registers
 that of `internal/fabric/services/db/driver/sql`. Each list builds its stores on
 an empty `RWDB` with the default table names, and `TestSteps` checks it against
 the golden files under `testdata/steps`, so a store with a golden file cannot be
-missing from the list. An application SDK whose stores should be reported
-registers them in its constructor:
+missing from the list. An application module whose stores should be reported
+registers them from its package's `init`:
 
 ```go
-func NewSDK(registry driver.Registry) *SDK {
+func init() {
 	migrate.RegisterSchemas("orders", func() []migrate.Schema {
 		return []migrate.Schema{
 			migrate.NewSchema("orders", migrate.Postgres, func() (migrate.Versioned, error) {
@@ -325,12 +324,11 @@ func NewSDK(registry driver.Registry) *SDK {
 			}),
 		}
 	})
-	...
 }
 ```
 
-Registering a name again replaces its list, so an SDK built twice is reported
-once.
+Registering a name again replaces its list, so a list registered twice is
+reported once.
 
 ## Extending the driver on the same project
 

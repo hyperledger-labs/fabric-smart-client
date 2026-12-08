@@ -26,8 +26,9 @@ functionality, such as the transaction processing component.
 
 ## Application node
 
-To use the Chaguar platform within an FSC application node, you need to install
-the Chaguar [SDK](../../../platform/chaguar/sdk/sdk.go):
+To use the Chaguar platform within an FSC application node, compose the view and
+Fabric modules with the Chaguar [module](../../../platform/chaguar/sdk/sdk.go)
+on top, which adds the Chaguar driver to the Fabric module:
 
 ```go
 import (
@@ -36,12 +37,17 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 func main() {
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(chaguarsdk.NewSDK(n)); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
@@ -71,7 +77,7 @@ and finality views of
 [`platform/fabric/services/endorser`](../../../platform/fabric/services/endorser),
 and `fabric.GetDefaultChannel` and `fabric.GetChannel` to reach a channel. Start
 with [Use Fabric from a view](../fabric/README.md#use-fabric-from-a-view) and
-install `chaguarsdk.NewSDK` instead of the Fabric SDK. The Chaguar IOU example,
+add `&chaguarsdk.Module{}` on top of the Fabric module. The Chaguar IOU example,
 [`integration/chaguar/common/iou`](../../../integration/chaguar/common/iou),
 runs the views of the Fabric IOU example unchanged. Notable differences:
 

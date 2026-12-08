@@ -501,7 +501,7 @@ view SDK builds that checker from two parts:
 
 No group checker is registered by default, so every authenticated client may
 call every view. An application narrows that by providing a `PolicyCheckerEntry`
-from its SDK's `Install`. This one lets each creator call only the views listed
+from its module's `Install`. This one lets each creator call only the views listed
 for it, refuses view calls from a creator it does not list (the node's own
 identity included, so list it if local tools call views remotely), and lets
 other commands through:
@@ -522,13 +522,12 @@ func (a viewACL) Check(_ *protos.SignedCommand, c *protos.Command) error {
 	return errors.Wrapf(view.ErrDenied, "view [%s] not allowed", call.GetFid())
 }
 
-func (s *MySDK) Install() error {
-	if err := s.Container().Provide(func() viewsdk.PolicyCheckerEntry {
+type aclModule struct{}
+
+func (aclModule) Install(c *dig.Container, _ driver.ConfigService) error {
+	return c.Provide(func() viewsdk.PolicyCheckerEntry {
 		return viewsdk.PolicyCheckerEntry{Checker: viewACL{ /* ... */ }}
-	}); err != nil {
-		return err
-	}
-	return s.SDK.Install()
+	})
 }
 ```
 
@@ -548,9 +547,10 @@ Rules for a group checker:
   by the replay check, so it must not assume an accepted command runs.
 
 The group is the supported extension point. A decorator of the
-`server.PolicyChecker` binding receives the SDK's checker and returns the one
-the view service uses instead, so the access control checker runs only if the
-decorator calls it, and dig allows one decorator of the binding per container.
+`driver.PolicyChecker` binding (`platform/view/driver`) receives the SDK's
+checker and returns the one the view service uses instead, so the access control
+checker runs only if the decorator calls it, and dig allows one decorator of the
+binding per container.
 
 ### Concurrent commands
 
@@ -718,7 +718,7 @@ The view service uses structured logging:
 | Service Provider                   | `platform/view/services/view/sp.go`          |
 | P2P Service                        | `internal/view/services/view/p2p/service.go` |
 | Error Definitions                  | `platform/view/services/view/errors.go`      |
-| Remote view service (gRPC)         | `platform/view/services/view/grpc/server/`   |
+| Remote view service (gRPC)         | `internal/view/services/view/grpc/server/`   |
 | Remote view service (HTTP binding) | `internal/view/services/view/web/`           |
 
 ## Related documentation

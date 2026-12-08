@@ -9,7 +9,6 @@ SPDX-License-Identifier: Apache-2.0
 package mixedversion
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/iou"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou/views"
 	cviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
@@ -17,6 +16,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Topology returns the Chaguar IOU network on WebSocket: Org1, Org2 and Org3, the namespace
@@ -27,7 +29,8 @@ import (
 // of the previous release are built from this topology's generated main against that release,
 // so it registers only views and SDKs that exist at the previous release: the IOU views of
 // integration/fabric/common/iou/views, the finality view of integration/fabric/common/views
-// and iou.SDK. A view or SDK added later to the shared topology would break their build.
+// and the view, Fabric and Chaguar modules. A view or module added later to the shared
+// topology would break their build.
 func Topology() []api.Topology {
 	fabricTopology := nwochaguar.NewDefaultTopology()
 	// A v0.31 node knows the Chaguar driver only as fabricx, and every node reads the same
@@ -64,7 +67,7 @@ func Topology() []api.Topology {
 		RegisterViewFactory("finality", &cviews.FinalityViewFactory{}).
 		RegisterViewFactory("query", &views.QueryViewFactory{})
 
-	fscTopology.AddSDK(&iou.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

@@ -10,44 +10,32 @@ import (
 	"encoding/pem"
 	"os"
 
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/api"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
-// SDK is the fabricx SDK plus the example's REST API and web page, mounted on
-// the node's web listener.
-type SDK struct {
-	driver.SDK
-}
+// Module adds the example's REST API and web page, mounted on the node's web listener. It
+// goes on top of the view, Fabric and Chaguar modules.
+type Module struct{}
 
-// NewSDK returns the ticket demo's SDK on top of a fresh fabricx SDK.
-func NewSDK(registry driver.Registry) *SDK {
-	return NewFrom(chaguarsdk.NewSDK(registry))
-}
+// Install provides nothing; Init mounts the API.
+func (*Module) Install(*dig.Container, driver.ConfigService) error { return nil }
 
-// NewFrom returns the ticket demo's SDK on top of sdk.
-func NewFrom(sdk driver.SDK) *SDK {
-	return &SDK{SDK: sdk}
-}
-
-// Install installs the wrapped SDK, then mounts the API, and in demo mode the
-// web page, on the node's web listener. It reads:
+// Init mounts the API, and in demo mode the web page, on the node's web listener. It reads:
 //
 //   - tickets.api.clients: a PEM file with the client certificates of this
 //     organization's own systems, the only callers /api accepts;
 //   - tickets.promoter: the promoter's node name (default "promoter");
 //   - tickets.demo: true enables the web page and the hold parameter.
-func (p *SDK) Install() error {
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
-	return p.Container().Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr *view.Manager, cfg *config.Provider) error {
+func (*Module) Init(c *dig.Container) error {
+	return c.Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr *view.Manager, cfg *config.Provider) error {
 		clients, err := readCerts(cfg.GetPath(ClientsKey))
 		if err != nil {
 			return errors.WithMessagef(err, "failed reading [%s]", ClientsKey)
@@ -66,7 +54,7 @@ func (p *SDK) Install() error {
 	})
 }
 
-// The demo's own configuration keys; see Install.
+// The demo's own configuration keys; see Init.
 const (
 	ClientsKey = "tickets.api.clients"
 	DemoKey    = "tickets.demo"

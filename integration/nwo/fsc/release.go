@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
@@ -52,7 +53,8 @@ var releaseModules = []string{
 // views and SDKs the topology registers among them, must exist at release. The
 // packages that v0.32 moved are the exception: a release that has one at its old
 // path, as every release before v0.32 does, gets its main importing it there (see
-// sdkImportsAt).
+// sdkImportsAt), and a release before v0.32, which has no sdk.Compose, gets the node's
+// modules as its constructor chain (see legacyNode).
 //
 // The replicas of a node share its generated main and its binary, in a directory
 // next to the main, one per release. Every call rebuilds it, because nwo
@@ -68,8 +70,21 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 	if err != nil {
 		return "", err
 	}
+	legacy, err := moduleHasPackage(release, "", "platform/view/sdk/dig")
+	if err != nil {
+		return "", err
+	}
+	if legacy {
+		n, err := legacyNode(node.Node)
+		if err != nil {
+			return "", err
+		}
+		peer := *node.Peer
+		peer.Node = n
+		node = &nwonode.Replica{Peer: &peer, UniqueName: node.UniqueName}
+	}
 	var src bytes.Buffer
-	if err := p.renderMain(&src, node, text, fscModule); err != nil {
+	if err := p.renderMain(&src, node, text, fscModule, legacy); err != nil {
 		return "", err
 	}
 	main, err := sdkImportsAt(release, src.Bytes())
@@ -97,28 +112,87 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 }
 
 // movedPackages are the packages a generated main may import that releases before
-// v0.32 have at another path: each package, given below the module, and its path
-// at those releases.
-var movedPackages = []struct{ module, current, old string }{
-	{"", "platform/view/sdk", "platform/view/sdk/dig"},
-	{"", "platform/fabric/sdk", "platform/fabric/sdk/dig"},
-	{"integration", "chaguar/common/iou", "fabricx/common/iou"},
+// v0.32 have at another path: each package of the root module, given below the
+// module, and its path at those releases.
+var movedPackages = []struct{ current, old string }{
+	{"platform/view/sdk", "platform/view/sdk/dig"},
+	{"platform/fabric/sdk", "platform/fabric/sdk/dig"},
+	{"platform/chaguar/sdk", "platform/fabricx/sdk/dig"},
 }
+
+// legacyPlatforms are the platform modules a release before v0.32 builds, in the order a
+// node lists them; each package has a NewSDK(registry) there. legacyLibp2p, the libp2p
+// support, goes on top of them with its NewFrom(parent).
+var (
+	legacyPlatforms = []string{
+		fscModule + "/platform/view/sdk.Module",
+		fscModule + "/platform/fabric/sdk.Module",
+		fscModule + "/platform/chaguar/sdk.Module",
+	}
+	legacyLibp2p = fscModule + "/integration/nwo/fsc/support/libp2p.Module"
+)
+
+// legacyNode returns n, or, if n has modules, a copy whose SDK is the constructor chain a
+// release before v0.32 builds those modules with: the topmost of the view, Fabric and Chaguar
+// modules becomes its package's NewSDK(n), and the libp2p support NewFrom(...) around it. The
+// copy imports only the module packages the chain names. A module list that does not start
+// with the view module, skips a platform or has another module fails, naming the module.
+// ponytail: delete once FSC_OLDER_RELEASE and FSC_PREVIOUS_RELEASE are v0.32 or later.
+func legacyNode(n *nwonode.Node) (*nwonode.Node, error) {
+	if len(n.Modules) == 0 {
+		return n, nil
+	}
+	platforms, libp2p := 0, false
+	for _, m := range n.Modules {
+		switch {
+		case !libp2p && platforms < len(legacyPlatforms) && m.Type == legacyPlatforms[platforms]:
+			platforms++
+		case !libp2p && platforms > 0 && m.Type == legacyLibp2p:
+			libp2p = true
+		default:
+			return nil, errors.Errorf("node [%s]: module [%s] has no constructor at a release before v0.32", n.Name, m.Type)
+		}
+	}
+	top := legacyPlatforms[platforms-1]
+	sdk := n.Alias(pkgOf(top)) + ".NewSDK(n)"
+	used := map[string]bool{pkgOf(top): true}
+	if libp2p {
+		sdk = n.Alias(pkgOf(legacyLibp2p)) + ".NewFrom(" + sdk + ")"
+		used[pkgOf(legacyLibp2p)] = true
+	}
+	c := *n
+	c.SDKs = []nwonode.SDKEntry{{Type: sdk}}
+	c.Imports = nil
+	for _, imp := range n.Imports {
+		if used[imp] || !isModulePackage(n, imp) {
+			c.Imports = append(c.Imports, imp)
+		}
+	}
+	return &c, nil
+}
+
+// isModulePackage reports whether imp is the package of one of n's modules.
+func isModulePackage(n *nwonode.Node, imp string) bool {
+	return slices.ContainsFunc(n.Modules, func(m nwonode.ModuleEntry) bool { return pkgOf(m.Type) == imp })
+}
+
+// pkgOf returns the package path of typ, a type given as "<package path>.<name>".
+func pkgOf(typ string) string { return typ[:strings.LastIndex(typ, ".")] }
 
 // sdkImportsAt returns src, a main rendered for fscModule, with the import of each
 // of movedPackages rewritten to its old path if release has the package there.
 func sdkImportsAt(release string, src []byte) ([]byte, error) {
 	for _, m := range movedPackages {
-		imp := []byte(`"` + modulePath(m.module) + "/" + m.current + `"`)
+		imp := []byte(`"` + fscModule + "/" + m.current + `"`)
 		if !bytes.Contains(src, imp) {
 			continue
 		}
-		ok, err := moduleHasPackage(release, m.module, m.old)
+		ok, err := moduleHasPackage(release, "", m.old)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			src = bytes.ReplaceAll(src, imp, []byte(`"`+modulePath(m.module)+"/"+m.old+`"`))
+			src = bytes.ReplaceAll(src, imp, []byte(`"`+fscModule+"/"+m.old+`"`))
 		}
 	}
 	return src, nil

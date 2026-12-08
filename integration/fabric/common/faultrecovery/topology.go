@@ -16,12 +16,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // FSCTopology returns the FSC nodes alice (Org1, initiator), bob and charlie (Org2,
-// responders), installing sdk on all three. Each serves configseq, the sequence of the
+// responders), installing mods, the view module first, on all three. Each serves configseq, the sequence of the
 // channel configuration the node holds, and ledger, which reads a transaction back through
 // the ledger API and supports Fabric only. Alice and bob each run on their own Postgres
 // database, named by DBName; charlie has none, so nwo gives him SQLite, the default
@@ -32,8 +32,8 @@ import (
 // after the database, so StopPostgres(DBName(dbPrefix, "bob")) finds bob's container. For the
 // same reason a container name set on the ContainerConfig here would not reach the
 // container. Suites that may run at the same time need different prefixes.
-func FSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
-	return newFSCTopology(sdk, dbPrefix, nil, nil)
+func FSCTopology(dbPrefix string, mods ...driver.Module) *fsc.Topology {
+	return newFSCTopology(mods, dbPrefix, nil, nil)
 }
 
 // ReplicatedFSCTopology returns the nodes of FSCTopology with two replicas each of alice
@@ -42,8 +42,8 @@ func FSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
 // multiplexes all her sessions to bob over one websocket, which the load balancer hands to
 // one of his replicas, so that replica serves every session until the connection closes
 // and alice dials again, when the round robin may pick the other one.
-func ReplicatedFSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
-	return newFSCTopology(sdk, dbPrefix,
+func ReplicatedFSCTopology(dbPrefix string, mods ...driver.Module) *fsc.Topology {
+	return newFSCTopology(mods, dbPrefix,
 		map[string]int{"alice": 2, "bob": 2},
 		map[string][]nwonode.Option{"bob": {fsc.WithLoadBalancer()}},
 	)
@@ -54,11 +54,11 @@ const BobAlias = "bob_alias"
 
 // RotationFSCTopology returns the nodes of FSCTopology with BobAlias as an alias of bob, so a
 // spec can reach bob by his name and by his alias after RotationSpecs rotates his identity.
-func RotationFSCTopology(sdk node.SDK, dbPrefix string) *fsc.Topology {
-	return newFSCTopology(sdk, dbPrefix, nil, map[string][]nwonode.Option{"bob": {fsc.WithAlias(BobAlias)}})
+func RotationFSCTopology(dbPrefix string, mods ...driver.Module) *fsc.Topology {
+	return newFSCTopology(mods, dbPrefix, nil, map[string][]nwonode.Option{"bob": {fsc.WithAlias(BobAlias)}})
 }
 
-func newFSCTopology(sdk node.SDK, dbPrefix string, replicas map[string]int, opts map[string][]nwonode.Option) *fsc.Topology {
+func newFSCTopology(mods []driver.Module, dbPrefix string, replicas map[string]int, opts map[string][]nwonode.Option) *fsc.Topology {
 	db := &integration.ReplicationOptions{
 		ReplicationFactors: replicas,
 		SQLConfigs: map[string]*postgrestest.ContainerConfig{
@@ -101,7 +101,7 @@ func newFSCTopology(sdk node.SDK, dbPrefix string, replicas map[string]int, opts
 			RegisterViewFactory("ledger", &cviews.LedgerViewFactory{}).
 			RegisterViewFactory("configseq", &configviews.ConfigSequenceViewFactory{})
 	}
-	fscTopology.AddSDK(sdk)
+	fscTopology.AddModules(mods...)
 
 	return fscTopology
 }

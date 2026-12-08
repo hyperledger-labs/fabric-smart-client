@@ -22,6 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
@@ -31,15 +32,6 @@ const successLabel tracing.LabelName = "success"
 
 var logger = logging.MustGetLogger()
 
-// A PolicyChecker decides whether the view service accepts a command. The server calls Check
-// for every command on every transport, after the header and the TLS binding are validated and
-// before the replay check, so a refused command is never remembered as accepted. A non-nil
-// error refuses the command and is sent to the client as error text; a refusal of an
-// authenticated caller wraps view.ErrDenied. Check may be called concurrently.
-type PolicyChecker interface {
-	Check(sc *protos.SignedCommand, c *protos.Command) error
-}
-
 // A BindingInspector receives as parameters a gRPC context and a proto message,
 // and verifies whether the message contains an appropriate binding to the context.
 type BindingInspector func(context.Context, proto.Message) error
@@ -48,7 +40,7 @@ type BindingInspector func(context.Context, proto.Message) error
 type Server struct {
 	protos.UnimplementedViewServiceServer
 	Marshaller       Marshaller
-	PolicyChecker    PolicyChecker
+	PolicyChecker    driver.PolicyChecker
 	bindingInspector BindingInspector
 
 	processors map[reflect.Type]Processor
@@ -103,7 +95,7 @@ func WithMaxConcurrentRequests(n int) ServerOption {
 // another node holding the same identities, accepts a command again within its window.
 func NewViewServiceServer(
 	marshaller Marshaller,
-	policyChecker PolicyChecker,
+	policyChecker driver.PolicyChecker,
 	metrics *Metrics,
 	tracerProvider tracing.Provider,
 	bindingInspector BindingInspector,

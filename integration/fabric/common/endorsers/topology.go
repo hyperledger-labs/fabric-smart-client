@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // Endorsers are the endorser nodes of FSCTopology, all in Org2.
@@ -28,9 +28,10 @@ var Endorsers = []string{"endorser1", "endorser2", "endorser3"}
 var Policy = topology.OneOutOfN("Org2")
 
 // FSCTopology returns the FSC node alice (Org1), which initiates every transaction and runs
-// sdk, and the endorser nodes of Endorsers (Org2), which run endorserSDK. Each node is
+// mods, and the endorser nodes of Endorsers (Org2), which run endorserMods. Both lists start
+// with the view module. Each node is
 // separate, with its own identity and its own SQLite database, which survives a restart.
-func FSCTopology(sdk, endorserSDK node.SDK) *fsc.Topology {
+func FSCTopology(mods, endorserMods []driver.Module) *fsc.Topology {
 	fscTopology := fsc.NewTopology()
 	// The leak check of faultrecovery.ShareNetwork reads every node's metrics.
 	fscTopology.EnablePrometheusMetrics()
@@ -40,14 +41,14 @@ func FSCTopology(sdk, endorserSDK node.SDK) *fsc.Topology {
 		RegisterViewFactory("order", &fviews.OrderViewFactory{}).
 		RegisterViewFactory("finality", &cviews.FinalityViewFactory{}).
 		RegisterViewFactory("query", &fviews.QueryViewFactory{}).
-		AddSDK(sdk)
+		AddModules(mods...)
 	for _, name := range Endorsers {
 		fscTopology.AddNodeByName(name).
 			AddOptions(fabric.WithOrganization("Org2"), fabric.WithDefaultSqlitePersistence()).
 			RegisterResponder(&fviews.ResponderView{}, &views.EndorseAnyView{}).
 			RegisterViewFactory("finality", &cviews.FinalityViewFactory{}).
 			RegisterViewFactory("query", &fviews.QueryViewFactory{}).
-			AddSDK(endorserSDK)
+			AddModules(endorserMods...)
 	}
 	return fscTopology
 }

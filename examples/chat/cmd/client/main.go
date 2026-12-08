@@ -32,8 +32,11 @@ func main() {
 		}
 		return
 	}
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(viewsdk.NewSDK(n)); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
@@ -57,11 +60,11 @@ func runTUI() error {
 		return errors.Wrap(err, "failed initializing logging")
 	}
 
-	n, err := node.NewFromConfPathE(dir)
+	n, err := node.New(dir)
 	if err != nil {
 		return errors.Wrap(err, "failed loading the node's configuration")
 	}
-	if err := n.InstallSDK(viewsdk.NewSDK(n)); err != nil {
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{})); err != nil {
 		return errors.Wrap(err, "failed installing SDK")
 	}
 	defer n.Stop() // also after a failed Start, to release what it started

@@ -21,19 +21,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-// HostProvidersGroup is the dig value group of the comm host providers, one per
-// fsc.p2p.type. A HostProviderEntry provides into it.
-const HostProvidersGroup = "fsc-host-providers"
-
-// HostProviderConstructor builds the comm host provider of a node. The view module calls
-// only the constructor of the type that fsc.p2p.type names.
-type HostProviderConstructor func(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, tracerProvider tracing.Provider) (host.GeneratorProvider, error)
-
 // HostProvider builds the comm host of the nodes whose fsc.p2p.type is Type, compared
-// case-insensitively.
+// case-insensitively. The view module calls only the New of the type that fsc.p2p.type
+// names.
 type HostProvider struct {
 	Type string
-	New  HostProviderConstructor
+	New  func(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, tracerProvider tracing.Provider) (host.GeneratorProvider, error)
 }
 
 // HostProviderEntry provides a HostProvider into the group HostProvidersGroup. A module

@@ -138,20 +138,22 @@ keeping metrics within the views and try to do it using the services that the
 view uses.
 
 However, if it is necessary, you can create a `Metrics` struct that contains all
-the metrics your application uses as shown above, and register it in your SDK,
-as [Developing new SDKs](../../sdk.md#developing-new-sdks) explains:
+the metrics your application uses as shown above, and register it in your
+module, as [Developing a module](../../sdk.md#developing-a-module) explains:
 
 ```go
 type Metrics struct {...}
 
 func NewMetrics(provider metrics.Provider) *Metrics {...}
 
-func (p *SDK) Install() error {
+func (m *Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	...
-	p.Container().Provide(NewMetrics)
+	c.Provide(NewMetrics)
 	...
-	viewsdk.Register[NewService1](p.Container())
-	...
+}
+
+func (m *Module) Init(c *dig.Container) error {
+	return viewsdk.Register[NewService1](c)
 }
 ```
 

@@ -27,13 +27,14 @@ type stubHostProvider struct{ host.GeneratorProvider }
 // is not empty, those host provider entries provided before the view module installs.
 func installWithHost(t *testing.T, p2pType string, entries ...HostProviderEntry) (*dig.Container, error) {
 	t.Helper()
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(configtest.ProviderFrom(t, "fsc:\n  p2p:\n    type: "+p2pType+"\n")))
+	s := Compose(registry, &Module{})
+	c := s.Container()
 	for _, e := range entries {
 		require.NoError(t, c.Provide(func() HostProviderEntry { return e }))
 	}
-	return c, NewFrom(NewBase(c, registry)).Install()
+	return c, s.Install()
 }
 
 func fakeEntry(p2pType string, p host.GeneratorProvider) HostProviderEntry {

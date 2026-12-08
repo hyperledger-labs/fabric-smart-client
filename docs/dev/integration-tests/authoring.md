@@ -83,10 +83,14 @@ absolute path of a checkout of the repository. nwo copies the node's generated
 `main` into a module of its own that requires the FSC modules at `release`, and
 builds it there without the race detector or coverage; a version needs the Go
 module proxy or network access. The generated `main` imports the packages of
-every view and SDK the topology registers for the node, so those packages must
-exist, with the same API, at `release`. The platform SDKs are the exception: a
-release that has them in `platform/<p>/sdk/dig`, as every release before v0.32
-does, gets a `main` that imports them there. A suite that runs nodes of the previous
+every view and module the topology registers for the node, so those packages
+must exist, with the same API, at `release`. The platform modules are the
+exception: a release before v0.32 has no `sdk.Compose`, so nwo builds the
+node's modules there with that release's constructors, the topmost of the view,
+Fabric and Chaguar modules as its package's `NewSDK` and the libp2p support's
+`NewFrom` around it, and imports those packages from `platform/<p>/sdk/dig`
+(Chaguar's from `platform/fabricx/sdk/dig`). Any other module fails the build
+of such a node, naming the module. A suite that runs nodes of the previous
 release therefore keeps its views in a package of its own that changes only
 compatibly, and fails with a clear message when `fsc.ReleaseHasPackage` reports
 that the release predates the package. `integration/fabric/mixedversion` runs at
@@ -100,11 +104,11 @@ v0.27.0, the last release without version negotiation; they use the views of
 too, with approvers on one release and the borrower and lender on the other.
 Instead of a package of its own, it reuses the IOU views of
 `integration/fabric/common/iou/views`, the finality view of
-`integration/fabric/common/views` and the SDK of
-`integration/chaguar/common/iou`, which the previous release must have. A
+`integration/fabric/common/views` and the view, Fabric and Chaguar modules,
+which the previous release must have. A
 change to the input or behaviour of one of those views therefore needs a new
 view name. The suite copies the Chaguar IOU
-topology instead of calling `iou.Topology`, so that a view or SDK added to the
+topology instead of calling `iou.Topology`, so that a view or module added to the
 shared topology later does not break the build of the previous release's nodes,
 and it fails when the release predates `chaguar/mixedversion`.
 
@@ -257,20 +261,25 @@ for _, c := range []fsc.P2PCommunicationType{fsc.WebSocket, fsc.LibP2P} {
 ```
 
 A WebSocket-only suite leaves `fscTopology.P2PCommunicationType` at its default,
-`fsc.WebSocket`, and installs its SDK with `fscTopology.AddSDK(&SDK{})`.
+`fsc.WebSocket`, and installs its modules with
+`fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &Module{})`. All
+`AddModules` calls on a node go into one `viewsdk.Compose` in its generated
+`main`, in call order. A node that has modules cannot also take an `AddSDK`
+entry, since two view stacks would bind the same ports. `AddSDK` and
+`AddSDKWithBase` stay for an application's own `driver.SDK` types.
 
 `nwo` does not link the libp2p host. A suite that also runs on libp2p takes the
 comm type as a parameter, sets it on the topology, and installs
-`libp2psupport.SDK` (`integration/nwo/fsc/support/libp2p`) on its nodes:
+`libp2psupport.Module` (`integration/nwo/fsc/support/libp2p`) on its nodes:
 
 ```go
 fscTopology.P2PCommunicationType = commType
-fscTopology.AddSDKWithExtensions(&SDK{}, &libp2psupport.SDK{})
+fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, libp2psupport.Module{})
 ```
 
 The field decides the transport: nwo writes it to each node's `fsc.p2p.type` and
-generates the endpoints for it. `libp2psupport.SDK` only adds the libp2p host;
-the view SDK picks the host that `fsc.p2p.type` names, so the same topology
+generates the endpoints for it. `libp2psupport.Module` only adds the libp2p
+host; the view module picks the host that `fsc.p2p.type` names, so the same topology
 serves both comm types.
 
 A suite that runs one comm type writes the `Describe` once, as

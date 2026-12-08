@@ -134,8 +134,8 @@ func Topology() []api.Topology {
 		AddOptions(fabric.WithOrganization("Org2"))
 	// register bob's views ...
 
-	// register the Chaguar SDK on every node
-	fscTopo.AddSDK(&chaguarsdk.SDK{})
+	// install the view, Fabric and Chaguar modules on every node
+	fscTopo.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})
 
 	return []api.Topology{fxTopo, fscTopo}
 }

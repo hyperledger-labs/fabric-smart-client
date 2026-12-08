@@ -35,8 +35,9 @@ node's binary one node at a time relies on this; see
 4. The node context is cancelled, which cancels the responders still running,
    and `Stop()` is called on every SDK in reverse install order, for at most
    `fsc.shutdown.teardownTimeout` in total. With the usual
-   `fabricsdk.NewFrom(viewsdk.NewSDK(...))` this stops the Fabric networks
-   (delivery and committer) first, then the view SDK's web, metrics, gRPC and
+   `viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{})` this stops the
+   Fabric networks (delivery and committer) first, then the view module's web,
+   metrics, gRPC and
    operations servers, then the comm service, then the KVS, then the tracer
    provider, which exports the spans it still holds within five seconds. The
    comm service runs on a context of its own until then, so cancelled

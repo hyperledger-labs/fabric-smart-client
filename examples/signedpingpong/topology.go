@@ -30,7 +30,7 @@ func Topology() []api.Topology {
 		RegisterResponder(&views.BobResponder{}, &views.AliceInitiator{}).
 		AddOptions(fsc.WithAlias("bob"))
 
-	topology.AddSDK(&viewsdk.SDK{})
+	topology.AddModules(&viewsdk.Module{})
 
 	return []api.Topology{topology}
 }

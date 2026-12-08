@@ -50,7 +50,7 @@ type TestSuite struct {
 
 func NewTestSuite(commType nwofsc.P2PCommunicationType) *TestSuite {
 	return &TestSuite{integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(examples.TicketsPort.StartPortForNode(), "", tickets.Topology(&tickets.SDK{}, commType)...)
+		ii, err := integration.New(examples.TicketsPort.StartPortForNode(), "", tickets.Topology(commType)...)
 		if err != nil {
 			return nil, err
 		}

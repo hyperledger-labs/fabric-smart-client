@@ -12,13 +12,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
-// mockSDK is a minimal SDK implementation for testing.
+// mockSDK is a minimal driver.SDK for testing; PostStart and Stop do nothing.
 type mockSDK struct {
 	installErr error
 	startErr   error
@@ -42,6 +44,11 @@ func (m *mockSDK) Start(_ context.Context) error {
 	return nil
 }
 
+func (*mockSDK) PostStart(context.Context) error     { return nil }
+func (*mockSDK) Stop() error                         { return nil }
+func (*mockSDK) Container() *dig.Container           { return nil }
+func (*mockSDK) ConfigService() driver.ConfigService { return nil }
+
 // mockSDKWithPostStart additionally implements PostStart.
 type mockSDKWithPostStart struct {
 	mockSDK
@@ -58,14 +65,13 @@ func (m *mockSDKWithPostStart) PostStart(_ context.Context) error {
 }
 
 // panicSDK panics during Install to test panic recovery.
-type panicSDK struct{}
+type panicSDK struct{ mockSDK }
 
-func (*panicSDK) Install() error                { panic("test panic") }
-func (*panicSDK) Start(_ context.Context) error { return nil }
+func (*panicSDK) Install() error { panic("test panic") }
 
 func newTestNode() *Node {
 	return &Node{
-		sdks:     []SDK{},
+		sdks:     []driver.SDK{},
 		registry: view.NewServiceProvider(),
 		id:       "test-node",
 	}
@@ -102,18 +108,18 @@ func TestNode_Migrate(t *testing.T) {
 	t.Parallel()
 
 	for _, checkOnly := range []bool{false, true} {
-		n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+		n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 		require.NoError(t, err)
 		sdk := &storeOpenerSDK{n: n}
-		n.AddSDK(sdk)
+		require.NoError(t, n.InstallSDK(sdk))
 		require.NoError(t, n.Migrate(t.Context(), checkOnly))
 		require.Equal(t, []bool{checkOnly}, sdk.skipped)
 		require.False(t, sdk.started)
 	}
 
-	n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
-	n.AddSDK(&storeOpenerSDK{n: n, err: errors.New("pending")})
+	require.NoError(t, n.InstallSDK(&storeOpenerSDK{n: n, err: errors.New("pending")}))
 	require.ErrorContains(t, n.Migrate(t.Context(), true), "pending")
 }
 
@@ -121,10 +127,10 @@ func TestNode_Migrate(t *testing.T) {
 // other stores: Migrate still opens them and joins both errors.
 func TestNode_Migrate_InstallFails(t *testing.T) {
 	t.Parallel()
-	n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
 	installErr, openErr := errors.New("kvs pending"), errors.New("vault pending")
-	n.AddSDK(&failingInstallSDK{storeOpenerSDK{n: n, err: openErr}, installErr})
+	require.NoError(t, n.InstallSDK(&failingInstallSDK{storeOpenerSDK{n: n, err: openErr}, installErr}))
 	err = n.Migrate(t.Context(), true)
 	require.ErrorIs(t, err, installErr)
 	require.ErrorIs(t, err, openErr)
@@ -144,7 +150,7 @@ func (s *failingInstallSDK) Install() error {
 
 func TestNode_Migrate_NoStoreOpener(t *testing.T) {
 	t.Parallel()
-	n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
 	require.ErrorContains(t, n.Migrate(t.Context(), false), "no store opener registered")
 }
@@ -155,18 +161,18 @@ func TestNode_ID(t *testing.T) {
 	require.Equal(t, "test-node", n.ID())
 }
 
-func TestNode_AddSDK(t *testing.T) {
+func TestNode_InstallSDK(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	n.AddSDK(&mockSDK{})
+	require.NoError(t, n.InstallSDK(&mockSDK{}))
 	require.Len(t, n.sdks, 1)
 }
 
-func TestNode_AddSDK_Multiple(t *testing.T) {
+func TestNode_InstallSDK_Multiple(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	n.AddSDK(&mockSDK{})
-	n.AddSDK(&mockSDK{})
+	require.NoError(t, n.InstallSDK(&mockSDK{}))
+	require.NoError(t, n.InstallSDK(&mockSDK{}))
 	require.Len(t, n.sdks, 2)
 }
 
@@ -174,7 +180,7 @@ func TestNode_Start_Success(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	sdk := &mockSDK{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Start(t.Context()))
 	require.True(t, sdk.installed)
 	require.True(t, sdk.started)
@@ -189,7 +195,7 @@ func TestNode_Start_NoSDKs(t *testing.T) {
 func TestNode_Start_InstallError(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	n.AddSDK(&mockSDK{installErr: errors.New("install failed")})
+	require.NoError(t, n.InstallSDK(&mockSDK{installErr: errors.New("install failed")}))
 	require.Error(t, n.Start(t.Context()))
 	require.False(t, n.installed)
 }
@@ -197,7 +203,7 @@ func TestNode_Start_InstallError(t *testing.T) {
 func TestNode_Start_StartError(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	n.AddSDK(&mockSDK{startErr: errors.New("start failed")})
+	require.NoError(t, n.InstallSDK(&mockSDK{startErr: errors.New("start failed")}))
 	require.Error(t, n.Start(t.Context()))
 }
 
@@ -205,7 +211,7 @@ func TestNode_Start_PostStart(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	sdk := &mockSDKWithPostStart{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Start(t.Context()))
 	require.True(t, sdk.postStarted)
 }
@@ -213,14 +219,14 @@ func TestNode_Start_PostStart(t *testing.T) {
 func TestNode_Start_PostStartError(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	n.AddSDK(&mockSDKWithPostStart{postStartErr: errors.New("post-start failed")})
+	require.NoError(t, n.InstallSDK(&mockSDKWithPostStart{postStartErr: errors.New("post-start failed")}))
 	require.Error(t, n.Start(t.Context()))
 }
 
 func TestNode_Start_PanicRecovery(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	n.AddSDK(&panicSDK{})
+	require.NoError(t, n.InstallSDK(&panicSDK{}))
 	err := n.Start(t.Context())
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "install triggered panic")
@@ -272,17 +278,22 @@ func TestNode_GetService_NotFound(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestNewFromConfPathE(t *testing.T) {
+func TestNew(t *testing.T) {
 	t.Parallel()
 
-	n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
 	require.NotNil(t, n)
 }
 
-func TestNewFromConfPathE_InvalidPath(t *testing.T) {
+// A missing configuration file gives a node on an empty configuration whose Config, Start and
+// Migrate return the error, so commands that need no configuration still run.
+func TestNew_NotFound(t *testing.T) {
 	t.Parallel()
 
-	_, err := NewFromConfPathE("./does-not-exist")
-	require.Error(t, err)
+	n, err := New("./does-not-exist")
+	require.NoError(t, err)
+	_, err = n.Config()
+	require.ErrorIs(t, err, config.ErrNotFound)
+	require.ErrorIs(t, n.Start(t.Context()), config.ErrNotFound)
 }

@@ -5,10 +5,10 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package sdk is the view platform's SDK and the wiring the other platform SDKs build on.
-// [SDK] installs the view services in a dig container and registers the services dig
-// resolves with the FSC service registry. [NewBase], [Wrap] and [Compose] build a
-// [driver.SDK] from modules, and [Register] and [Identity] help a module register its
-// services.
+// [Module] installs the view services in a dig container and registers the services dig
+// resolves with the FSC service registry. [Compose] builds a node's [driver.SDK] from
+// modules, the view Module first; [Wrap] puts a module on top of an SDK built elsewhere.
+// [Register] and [Identity] help a module register its services.
 package sdk
 
 import (
@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/kms/driver/file"
 	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -44,7 +45,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -53,21 +53,6 @@ var logger = logging.MustGetLogger()
 // A binary that links the view module reports its stores, as `version --json` does, without
 // installing any SDK.
 func init() { migrate.RegisterSchemas("view", viewsql.Schemas) }
-
-// SDK is the view platform's SDK: the view Module on top of the SDK it is built from.
-type SDK struct {
-	driver.SDK
-}
-
-// NewSDK returns the view SDK of a node whose registry is registry.
-func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: Compose(registry, &Module{})}
-}
-
-// NewFrom returns the view SDK on top of parent, usually NewBase.
-func NewFrom(parent driver.SDK) *SDK {
-	return &SDK{SDK: Wrap(parent, &Module{})}
-}
 
 // Module installs and runs the view platform: the view manager, P2P and comm services, the
 // web, gRPC and operations servers, and the KVS. Its Stop stops the servers, then the comm
@@ -99,10 +84,10 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 
 		// Storage service
 		c.Provide(postgres.NewDbProviderWithMetrics),
-		c.Provide(postgres.NewNamedDriver, dig.Group("db-drivers")),
+		c.Provide(postgres.NewNamedDriver, dig.Group(DBDriversGroup)),
 		c.Provide(sqlite.NewDbProvider),
-		c.Provide(sqlite.NewNamedDriver, dig.Group("db-drivers")),
-		c.Provide(mem.NewNamedDriver, dig.Group("db-drivers")),
+		c.Provide(sqlite.NewNamedDriver, dig.Group(DBDriversGroup)),
+		c.Provide(mem.NewNamedDriver, dig.Group(DBDriversGroup)),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(kvs.NewFromConfig),
 		c.Provide(newBindingStore),
@@ -121,7 +106,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		// Identity Service
 		c.Provide(id.NewProvider),
 		c.Provide(newKMSDriver),
-		c.Provide(file.NewDriver, dig.Group("kms-drivers")),
+		c.Provide(file.NewDriver, dig.Group(KMSDriversGroup)),
 		c.Provide(
 			Identity[*id.Provider](),
 			dig.As(new(endpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(view.IdentityProvider), new(p2p.IdentityProvider)),
@@ -190,10 +175,10 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(connstate.NewMetrics),
 		c.Provide(security.NewRejections),
 
-		// Listeners. A developer replaces one by decorating its constructor; the SDK calls the
+		// Listeners. A test replaces one by decorating its constructor; the SDK calls the
 		// constructor only when the listener is enabled.
-		c.Provide(func() WebServerConstructor { return newWebServer }),
-		c.Provide(func() GRPCServerConstructor { return newGRPCServer }),
+		c.Provide(func() webServerConstructor { return newWebServer }),
+		c.Provide(func() grpcServerConstructor { return newGRPCServer }),
 		c.Provide(enabledWebServer),
 		c.Provide(enabledGRPCServer),
 		c.Provide(newOperationsServer),
@@ -208,8 +193,8 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(viewgrpcserver.LoadRemoteConfig),
 		c.Provide(newViewServiceServer, dig.As(new(viewgrpcserver.Service))),
 		// Transports of the remote view API, mounted by Start as fsc.view.remote.backends lists.
-		c.Provide(newGRPCBackend, dig.Group(BackendsGroup)),
-		c.Provide(newWebBackend, dig.Group(BackendsGroup)),
+		c.Provide(newGRPCBackend, dig.Group(backendsGroup)),
+		c.Provide(newWebBackend, dig.Group(backendsGroup)),
 	)
 	return err
 }
@@ -274,7 +259,7 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 		Remote           viewgrpcserver.RemoteConfig
 		ConnStates       *connstate.Metrics
 		MetricsProvider  metrics.Provider     `optional:"true"`
-		Backends         []Backend            `group:"view-remote-backends"`
+		Backends         []backend            `group:"view-remote-backends"`
 		Drain            drainState           `optional:"true"`
 		ReadinessGates   []web.ReadinessGate  `group:"fsc-readiness-gates"`
 		Tracer           trace.TracerProvider `name:"base-tracer-provider" optional:"true"`

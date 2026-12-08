@@ -23,8 +23,11 @@ import (
 )
 
 func main() {
-    n := node.NewFromConfPath("")
-    if err := n.InstallSDK(sdk.NewSDK(n)); err != nil {
+    n, err := node.New("")
+    if err != nil {
+        log.Fatalf("failed creating node: %v", err)
+    }
+    if err := n.InstallSDK(sdk.Compose(n, &sdk.Module{})); err != nil {
         log.Fatalf("failed installing SDK: %v", err)
     }
     cli.Execute(n, func() error {
@@ -37,12 +40,13 @@ func main() {
 }
 ```
 
-`node.NewFromConfPath("")` reads `core.yaml` from `FSCNODE_CFG_PATH` or the
-current directory. `cli.Execute` runs the commands below under a root command
-named after the binary, so help text and shell completion use that name, and
-exits with the [exit code](#exit-codes) of a failing command. Its second
-argument, which may be `nil`, is the setup function. It runs only for
-`node start`, after the SDKs are installed and before the node serves, so the
+`node.New("")` reads `core.yaml` from `FSCNODE_CFG_PATH` or the current
+directory and returns an error for a file it cannot read or parse.
+`cli.Execute` runs the commands below under a root command named after the
+binary, so help text and shell completion use that name, and exits with the
+[exit code](#exit-codes) of a failing command. Its second argument, which may be
+`nil`, is the setup function. It runs only for
+`node start`, after the SDK is installed and before the node serves, so the
 views it registers are there for the first session or view call. When it
 returns an error, the node stops and the command exits 1.
 
@@ -310,9 +314,9 @@ With `--json` it prints one JSON object for release tooling:
   SQL dialect, every store type the binary's SDKs register when they are built,
   with its schema steps, `migrate.Step.Hash` and `contract`, true for a contract
   step: once it ran, binaries without it refuse the store, so rolling back past
-  it is a restore (the memory driver uses the `sqlite` steps). The view SDK
-  registers the view stores and the Fabric SDK the Fabric stores, so a binary
-  without the Fabric SDK lists only the view stores; see
+  it is a restore (the memory driver uses the `sqlite` steps). The view
+  module registers the view stores and the Fabric module the Fabric stores, so
+  a binary without the Fabric module lists only the view stores; see
   [Reporting store schemas](../platform/view/services/db-driver.md#reporting-store-schemas).
   Hashes are those of a node without a table prefix, since the step SQL names
   the tables

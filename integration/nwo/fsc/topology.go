@@ -12,7 +12,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket"
-	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -189,13 +189,20 @@ func (t *Topology) DisablePrometheusTLS() {
 	t.Monitoring.TLS = false
 }
 
-func (t *Topology) AddSDK(sdk fscnode.SDK) {
+// AddModules adds mods to every node of the topology, as node.Node.AddModules does.
+func (t *Topology) AddModules(mods ...driver.Module) {
+	for _, n := range t.Nodes {
+		n.AddModules(mods...)
+	}
+}
+
+func (t *Topology) AddSDK(sdk driver.SDK) {
 	for _, n := range t.Nodes {
 		n.AddSDK(sdk)
 	}
 }
 
-func (t *Topology) AddSDKWithExtensions(base fscnode.SDK, extensions ...fscnode.SDK) {
+func (t *Topology) AddSDKWithExtensions(base driver.SDK, extensions ...driver.SDK) {
 	for _, n := range t.Nodes {
 		n.AddSDKWithBase(base, extensions...)
 	}

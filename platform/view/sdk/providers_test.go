@@ -26,7 +26,7 @@ func newMuxDriver(p vdriver.ConfigService, drivers ...dbdriver.NamedDriver) mult
 	return newMultiplexedDriver(struct {
 		dig.In
 		Config  vdriver.ConfigService
-		Drivers []dbdriver.NamedDriver `group:"db-drivers"`
+		Drivers []dbdriver.NamedDriver `group:"fsc-db-drivers"`
 	}{
 		Config:  p,
 		Drivers: drivers,
@@ -37,7 +37,7 @@ func newKMSDriverFrom(p vdriver.ConfigService, drivers ...vdriver.NamedKMSDriver
 	return newKMSDriver(struct {
 		dig.In
 		Config  vdriver.ConfigService
-		Drivers []vdriver.NamedKMSDriver `group:"kms-drivers"`
+		Drivers []vdriver.NamedKMSDriver `group:"fsc-kms-drivers"`
 	}{
 		Config:  p,
 		Drivers: drivers,

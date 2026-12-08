@@ -14,7 +14,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	fxconfigupdate "github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/configupdate"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/iou"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/configupdate"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
@@ -45,7 +44,7 @@ func NewTestSuite(commType nwofsc.P2PCommunicationType, nodeOpts *integration.Re
 	return &TestSuite{TestSuite: integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		ii, err := integration.New(
 			integration.ChaguarConfigUpdatePort.StartPortForNode(), "",
-			configupdate.Topology(&iou.SDK{}, commType, nodeOpts)...,
+			configupdate.Topology(commType, nodeOpts)...,
 		)
 		if err != nil {
 			return nil, err

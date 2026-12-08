@@ -89,8 +89,8 @@ func TestNode_Stop_DrainsThenCancelsThenStopsInReverse(t *testing.T) {
 	d := newDrainer(rec)
 	require.NoError(t, n.RegisterService(d))
 	a := &stoppingSDK{name: "a", rec: rec}
-	n.AddSDK(a)
-	n.AddSDK(&stoppingSDK{name: "b", rec: rec})
+	require.NoError(t, n.InstallSDK(a))
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "b", rec: rec}))
 	require.NoError(t, n.Start(t.Context()))
 
 	stopped := make(chan struct{})
@@ -113,7 +113,7 @@ func TestNode_Stop_SecondCallSkipsDrain(t *testing.T) {
 	n := newTestNode()
 	d := newDrainer(rec)
 	require.NoError(t, n.RegisterService(d))
-	n.AddSDK(&stoppingSDK{name: "a", rec: rec})
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "a", rec: rec}))
 	require.NoError(t, n.Start(t.Context()))
 
 	first := make(chan struct{})
@@ -135,7 +135,7 @@ func TestNode_Stop_SDKWithoutStopperIsCancelled(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	sdk := &countingSDK{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Start(t.Context()))
 	require.NotPanics(t, n.Stop)
 	require.ErrorIs(t, sdk.ctx.Err(), context.Canceled)
@@ -147,7 +147,7 @@ func TestNode_Stop_BoundedByteardownTimeout(t *testing.T) {
 	n.config = fixedTimeouts{teardown: 50 * time.Millisecond}
 	release := make(chan struct{})
 	defer close(release)
-	n.AddSDK(&stoppingSDK{name: "stuck", rec: &recorder{}, stop: func() { <-release }})
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "stuck", rec: &recorder{}, stop: func() { <-release }}))
 	require.NoError(t, n.Start(t.Context()))
 
 	start := time.Now()

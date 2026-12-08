@@ -9,14 +9,18 @@ a change adds, wires or replaces a service:
   After adding or removing one, run `go test ./internal/layout -update` and
   update the list in
   [Modules and the SDK](../dev/architecture.md#modules-and-the-sdk).
-  In an application SDK, register only what one of its views looks up.
+  In an application module, register only what one of its views looks up.
+- Build a node, a test stack or a topology from modules with `sdk.Compose` or
+  nwo's `AddModules`, the view module first, and give each stack its own
+  module values: a module keeps state between phases.
+- Add to an extension point with its `…Entry` type or its group constant from
+  `platform/view/sdk`; in code, name a group by its constant, since a string
+  literal belongs only in a struct tag.
 - Build a service whose constructor dials another system in the module's
   `Start` and register it there; never resolve it in `Install` or `Init`.
 - In `Stop`, stop only the module's own components; `sdk.Wrap` stops the
   modules below afterwards. Never tear down in a goroutine waiting on
   `ctx.Done()`.
-- Replace a listener by decorating its constructor, never the built server, so a
-  disabled listener is never built.
 - Keep backend constructors free of side effects: the SDK constructs every
   backend in the group just to read its name.
 - Never add a field with security meaning to an existing view-API message; add a

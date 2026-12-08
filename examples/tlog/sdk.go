@@ -7,33 +7,24 @@ SPDX-License-Identifier: Apache-2.0
 package tlog
 
 import (
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
-// SDK is the fabricx SDK plus the services the tlog views look up: the state
-// vault and the node's LogService.
-type SDK struct {
-	driver.SDK
+// Module adds the node's LogService, which the tlog views look up next to the state vault. It
+// goes on top of the view, Fabric and Chaguar modules.
+type Module struct{}
+
+// Install provides the LogService.
+func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
+	return errors.Wrap(c.Provide(func() *views.LogService { return &views.LogService{} }), "failed providing the log service")
 }
 
-// NewSDK returns the tlog SDK on top of a fresh fabricx SDK.
-func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: sdk.NewSDK(registry)}
-}
-
-// Install installs the wrapped SDK, then registers the tlog's services.
-func (p *SDK) Install() error {
-	if err := p.SDK.Install(); err != nil {
-		return err
-	}
-	if err := p.Container().Provide(func() *views.LogService { return &views.LogService{} }); err != nil {
-		return errors.Wrap(err, "failed providing the log service")
-	}
-	return errors.Join(
-		viewsdk.Register[*views.LogService](p.Container()),
-	)
+// Init registers the LogService.
+func (*Module) Init(c *dig.Container) error {
+	return viewsdk.Register[*views.LogService](c)
 }

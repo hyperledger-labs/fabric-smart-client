@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
 
@@ -86,7 +86,7 @@ func TestNewPolicyChecker(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		sdk  func(driver.SDK) driver.SDK
-		want server.PolicyChecker
+		want driver.PolicyChecker
 	}{
 		{name: "no group checker", sdk: func(s driver.SDK) driver.SDK { return s }, want: policyCheckers{ac}},
 		{name: "nested SDK", sdk: func(s driver.SDK) driver.SDK { return &policySDK{SDK: s} }, want: policyCheckers{ac, server.YesPolicyChecker{}}},
@@ -98,7 +98,7 @@ func TestNewPolicyChecker(t *testing.T) {
 			require.NoError(t, c.Provide(func() *server.AccessControlChecker { return ac }))
 			require.NoError(t, c.Provide(newPolicyChecker))
 
-			require.NoError(t, c.Invoke(func(pc server.PolicyChecker) { require.Equal(t, tc.want, pc) }))
+			require.NoError(t, c.Invoke(func(pc driver.PolicyChecker) { require.Equal(t, tc.want, pc) }))
 		})
 	}
 }

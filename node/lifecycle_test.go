@@ -22,6 +22,7 @@ import (
 
 // countingSDK counts Install calls and keeps the context Start got.
 type countingSDK struct {
+	mockSDK
 	installs int
 	ctx      context.Context
 }
@@ -34,7 +35,7 @@ func TestNode_InstallThenStart(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	sdk := &countingSDK{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Install())
 	require.NoError(t, n.Install())
 	require.NoError(t, n.Start(t.Context()))
@@ -48,7 +49,7 @@ func TestNode_StartContextCancelKeepsNode(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	sdk := &countingSDK{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	ctx, cancel := context.WithCancel(t.Context())
 	require.NoError(t, n.Start(ctx))
 	cancel()
@@ -62,7 +63,7 @@ func TestNode_MigrateAfterInstall(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	sdk := &countingSDK{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Install())
 	require.Error(t, n.Migrate(t.Context(), false))
 	require.Equal(t, 1, sdk.installs)
@@ -109,9 +110,9 @@ func TestNode_MigrateAppliesOptions(t *testing.T) { //nolint:paralleltest // pro
 	require.NoError(t, migrate.Migrate(t.Context(), open(), migrate.SQLite, "cli", contractStore{steps: 1}, migrate.WithNode("old")))
 	db := open()
 	run := func(opts ...migrate.Option) error {
-		n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+		n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 		require.NoError(t, err)
-		n.AddSDK(&storeSDK{db: db})
+		require.NoError(t, n.InstallSDK(&storeSDK{db: db}))
 		require.NoError(t, n.RegisterService(storeOpenerFunc(func(context.Context) error { return nil })))
 		return n.Migrate(t.Context(), false, opts...)
 	}
@@ -128,10 +129,10 @@ func TestNode_MigrateAppliesOptions(t *testing.T) { //nolint:paralleltest // pro
 // its SDKs a second time.
 func TestNode_MigratedNodeIsSingleUse(t *testing.T) {
 	t.Parallel()
-	n, err := NewFromConfPathE(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
+	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
 	sdk := &countingSDK{}
-	n.AddSDK(sdk)
+	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.RegisterService(storeOpenerFunc(func(context.Context) error { return nil })))
 	require.NoError(t, n.Migrate(t.Context(), false))
 	require.ErrorContains(t, n.Start(t.Context()), "migrated")
@@ -146,17 +147,16 @@ func TestNode_StartPanicDoesNotStop(t *testing.T) {
 	n := newTestNode()
 	d := &countingDrainer{}
 	require.NoError(t, n.RegisterService(d))
-	n.AddSDK(panicStartSDK{})
+	require.NoError(t, n.InstallSDK(&panicStartSDK{}))
 	require.ErrorContains(t, n.Start(t.Context()), "start triggered panic")
 	require.Zero(t, d.drains.Load())
 	n.Stop()
 	require.Equal(t, int32(1), d.drains.Load())
 }
 
-type panicStartSDK struct{}
+type panicStartSDK struct{ mockSDK }
 
-func (panicStartSDK) Install() error              { return nil }
-func (panicStartSDK) Start(context.Context) error { panic("boom") }
+func (*panicStartSDK) Start(context.Context) error { panic("boom") }
 
 type countingDrainer struct{ drains atomic.Int32 }
 

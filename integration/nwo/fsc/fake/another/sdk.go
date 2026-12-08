@@ -6,18 +6,11 @@ SPDX-License-Identifier: Apache-2.0
 
 package another
 
-import "context"
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 
-type SDK struct{}
+// SDK is a driver.SDK nwo only names in a generated main; it is never installed.
+type SDK struct{ driver.SDK }
 
 func NewSDK() *SDK {
 	return &SDK{}
-}
-
-func (*SDK) Install() error {
-	panic("implement me")
-}
-
-func (*SDK) Start(_ context.Context) error {
-	panic("implement me")
 }

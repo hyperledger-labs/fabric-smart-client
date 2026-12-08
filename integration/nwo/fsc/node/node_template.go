@@ -10,7 +10,9 @@ package node
 // factories and responders in the setup function of cli.Execute. It imports FSC packages
 // below {{ FSC }}, the module path of the FSC root module the node is built against. It
 // gets the view registry through Node.GetService, so that it builds at every release
-// with node/cli, whatever the signature of view.GetRegistry there.
+// with node/cli, whatever the signature of view.GetRegistry there. It builds the node with
+// node.New, or with NewFromConfPath where LegacyNode is true, at a release before v0.32.
+// ponytail: drop LegacyNode once FSC_OLDER_RELEASE and FSC_PREVIOUS_RELEASE are v0.32 or later.
 const DefaultTemplate = `/*
 Copyright IBM Corp. All Rights Reserved.
 
@@ -31,7 +33,14 @@ import (
 )
 
 func main() {
+	{{- if LegacyNode }}
 	n := fscnode.NewFromConfPath("")
+	{{- else }}
+	n, err := fscnode.New("")
+	if err != nil {
+		panic(err)
+	}
+	{{- end }}
 	{{- range .SDKs }}
 	n.InstallSDK({{ .Type }})
 	{{ end }}

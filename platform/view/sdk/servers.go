@@ -15,7 +15,9 @@ import (
 	"google.golang.org/grpc"
 
 	grpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
@@ -23,16 +25,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
-const (
-	// WebMaxRecvMsgSizeKey is the largest request body or WebSocket message, in bytes, the
-	// web listener's view routes read; 0 or unset means protos.DefaultHTTPMaxRecvMsgSize.
-	WebMaxRecvMsgSizeKey = "fsc.web.maxRecvMsgSize"
-)
+// webMaxRecvMsgSizeKey is the largest request body or WebSocket message, in bytes, the web
+// listener's view routes read; 0 or unset means protos.DefaultHTTPMaxRecvMsgSize.
+const webMaxRecvMsgSizeKey = "fsc.web.maxRecvMsgSize"
 
 // WebServer is the fsc.web listener. Components mount HTTP handlers on it; secure handlers
 // require a verified client certificate. The SDK starts and stops it with the node: Start
@@ -52,32 +51,36 @@ type GRPCServer interface {
 	Stop()
 }
 
-// WebServerConstructor builds the fsc.web listener from the node's configuration. The SDK
-// calls it only when fsc.web.enabled is true. A developer replaces the listener by
-// decorating the constructor in the container with one that returns another implementation;
-// the decorator returns a constructor rather than a server, so the replaced listener is never
-// built and never binds a port. A constructor returns an error or a usable server, never a
-// nil pointer of its own type.
-type WebServerConstructor func(driver.ConfigService) (WebServer, error)
+// nopWebServer is the fsc.web listener of a node with fsc.web.enabled false: it mounts
+// nothing and serves nothing.
+type nopWebServer struct{}
 
-// GRPCServerConstructor builds the fsc.grpc listener from the node's configuration. The SDK
-// calls it only when fsc.grpc.enabled is true. It is replaced the same way as
-// WebServerConstructor.
-type GRPCServerConstructor func(driver.ConfigService) (GRPCServer, error)
+func (nopWebServer) RegisterHandler(string, http.Handler, bool) {}
+func (nopWebServer) Start() error                               { return nil }
+func (nopWebServer) Stop() error                                { return nil }
+
+// webServerConstructor builds the fsc.web listener from the node's configuration. The SDK
+// calls it only when fsc.web.enabled is true. A constructor returns an error or a usable
+// server, never a nil pointer of its own type.
+type webServerConstructor func(driver.ConfigService) (WebServer, error)
+
+// grpcServerConstructor builds the fsc.grpc listener from the node's configuration. The SDK
+// calls it only when fsc.grpc.enabled is true.
+type grpcServerConstructor func(driver.ConfigService) (GRPCServer, error)
 
 // enabledWebServer returns the fsc.web listener built by ctor, or a no-op server, without calling
 // ctor, when fsc.web.enabled is false: the operations endpoints register on it either way.
-func enabledWebServer(ctor WebServerConstructor, c driver.ConfigService) (WebServer, error) {
+func enabledWebServer(ctor webServerConstructor, c driver.ConfigService) (WebServer, error) {
 	if !c.GetBool("fsc.web.enabled") {
 		logger.Info("web server not enabled")
-		return web.NewDummyServer(), nil
+		return nopWebServer{}, nil
 	}
 	s, err := ctor(c)
 	if err != nil {
 		return nil, err
 	}
 	if s == nil {
-		return nil, errors.New("fsc.web.enabled is true but the WebServerConstructor returned no server")
+		return nil, errors.New("fsc.web.enabled is true but the webServerConstructor returned no server")
 	}
 	logger.Infof("fsc.web served by %T", s)
 	return s, nil
@@ -85,7 +88,7 @@ func enabledWebServer(ctor WebServerConstructor, c driver.ConfigService) (WebSer
 
 // enabledGRPCServer returns the fsc.grpc listener built by ctor, or nil, without calling ctor,
 // when fsc.grpc.enabled is false.
-func enabledGRPCServer(ctor GRPCServerConstructor, c driver.ConfigService) (GRPCServer, error) {
+func enabledGRPCServer(ctor grpcServerConstructor, c driver.ConfigService) (GRPCServer, error) {
 	if !c.GetBool("fsc.grpc.enabled") {
 		logger.Info("grpc server not enabled")
 		return nil, nil
@@ -95,7 +98,7 @@ func enabledGRPCServer(ctor GRPCServerConstructor, c driver.ConfigService) (GRPC
 		return nil, err
 	}
 	if s == nil {
-		return nil, errors.New("fsc.grpc.enabled is true but the GRPCServerConstructor returned no server")
+		return nil, errors.New("fsc.grpc.enabled is true but the grpcServerConstructor returned no server")
 	}
 	logger.Infof("fsc.grpc served by %T", s)
 	return s, nil
@@ -125,24 +128,24 @@ func CheckTLSConfig(configProvider driver.ConfigService) error {
 		if _, err := tlsconfig.ListenAddress(configProvider, "fsc.web"); err != nil {
 			return err
 		}
-		if n := configProvider.GetInt(WebMaxRecvMsgSizeKey); n < 0 {
-			return errors.Errorf("[%s] must not be negative, got [%d]", WebMaxRecvMsgSizeKey, n)
+		if n := configProvider.GetInt(webMaxRecvMsgSizeKey); n < 0 {
+			return errors.Errorf("[%s] must not be negative, got [%d]", webMaxRecvMsgSizeKey, n)
 		}
 		if _, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.web.tls"); err != nil {
 			return errors.WithMessage(err, "invalid fsc.web TLS configuration")
 		}
 	}
-	if _, _, err := operations.ResolveListener(configProvider); err != nil {
+	if _, _, err := opsconfig.ResolveListener(configProvider); err != nil {
 		return errors.WithMessage(err, "invalid fsc.metrics configuration")
 	}
-	if _, _, err := operations.ClientAuth(configProvider); err != nil {
+	if _, _, err := opsconfig.ClientAuth(configProvider); err != nil {
 		return err
 	}
 	_, err := server.LoadRemoteConfig(configProvider)
 	return err
 }
 
-// newWebServer is the default WebServerConstructor: web.NewFromConfig.
+// newWebServer is the default webServerConstructor: web.NewFromConfig.
 func newWebServer(c driver.ConfigService) (WebServer, error) {
 	s, err := web.NewFromConfig(c)
 	if err != nil {
@@ -157,7 +160,7 @@ func newWebServer(c driver.ConfigService) (WebServer, error) {
 // (reason "grpc server stopped") followed by those SDKs provide (see ReadinessGateEntry), and
 // then from connStates. The probes skip the client-certificate check of the view endpoints, but
 // not the listener's TLS handshake. They are mounted by the SDK rather than by a
-// WebServerConstructor, so a replaced listener serves them too; a disabled listener is a no-op
+// webServerConstructor, so a replaced listener serves them too; a disabled listener is a no-op
 // server.
 func mountHealth(ws WebServer, connStates *connstate.Metrics, drain web.ReadinessGate, gates ...web.ReadinessGate) {
 	ws.RegisterHandler("/healthz", http.HandlerFunc(web.Healthz), false)
@@ -177,9 +180,9 @@ type operationsServer struct {
 // newOperationsServer returns the listener for the operations endpoints: a listener of their
 // own when fsc.metrics.address is set, resolving fsc.metrics.tls independently of fsc.web so a
 // plaintext metrics endpoint behind a TLS web listener is expressible, and webServer otherwise
-// (see operations.ResolveListener).
+// (see opsconfig.ResolveListener).
 func newOperationsServer(configProvider driver.ConfigService, webServer WebServer) (operationsServer, error) {
-	addr, tlsOpts, err := operations.ResolveListener(configProvider)
+	addr, tlsOpts, err := opsconfig.ResolveListener(configProvider)
 	if err != nil {
 		return operationsServer{}, err
 	}
@@ -193,7 +196,7 @@ func newOperationsServer(configProvider driver.ConfigService, webServer WebServe
 	return operationsServer{WebServer: own, Own: own}, nil
 }
 
-// newGRPCServer is the default GRPCServerConstructor: the internal gRPC server package's New.
+// newGRPCServer is the default grpcServerConstructor: the internal gRPC server package's New.
 func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
 	s, err := grpcserver.New(c)
 	if err != nil {
@@ -318,25 +321,24 @@ func reportCertExpiry(p metrics.Provider, grpcServer, webServer, ownOps any) {
 	}
 }
 
-// PolicyCheckerEntry provides a server.PolicyChecker into the dig value group
-// "fsc-view-policy-checkers", the extension point for restricting the remote view API, such as
-// which views each client may call. An SDK provides one during Install; SDKs nested in each other
-// share one container, so every entry is reached. None is provided by default.
+// PolicyCheckerEntry provides a driver.PolicyChecker into PolicyCheckersGroup, the extension point for restricting the remote view API, such as
+// which views each client may call. A module provides one during Install; the modules composed
+// into one SDK share one container, so every entry is reached. None is provided by default.
 //
 // The view service accepts a command, unary or streamed, only if server.AccessControlChecker and
 // then every checker in the group accept it, so a checker sees only authenticated callers. dig
 // does not preserve the order of a group: checkers must not depend on each other's order. Check
 // receives every command type and may be called concurrently; a refusal wraps view.ErrDenied.
-// Decorating the server.PolicyChecker binding replaces the whole composite, the built-in check
+// Decorating the driver.PolicyChecker binding replaces the whole composite, the built-in check
 // included. See docs/platform/view/services/view-service.md, "Remote View API Access Control".
 type PolicyCheckerEntry struct {
 	dig.Out
-	Checker server.PolicyChecker `group:"fsc-view-policy-checkers"`
+	Checker driver.PolicyChecker `group:"fsc-view-policy-checkers"`
 }
 
-// ReadinessGateEntry provides a web.ReadinessGate into the dig value group "fsc-readiness-gates",
-// the extension point for an application's own readiness. An SDK provides one during Install;
-// SDKs nested in each other share one container, so every entry is reached. None is provided by
+// ReadinessGateEntry provides a web.ReadinessGate into ReadinessGatesGroup,
+// the extension point for an application's own readiness. A module provides one during Install;
+// the modules composed into one SDK share one container, so every entry is reached. None is provided by
 // default.
 //
 // GET /readyz answers 503 with the reason of the first gate that is not ready, after the drain
@@ -351,7 +353,7 @@ type ReadinessGateEntry struct {
 
 // policyCheckers accepts a command only if every checker in it does. It runs them in slice
 // order and returns the first error without running the rest.
-type policyCheckers []server.PolicyChecker
+type policyCheckers []driver.PolicyChecker
 
 func (cs policyCheckers) Check(sc *protos.SignedCommand, c *protos.Command) error {
 	for _, checker := range cs {
@@ -362,14 +364,14 @@ func (cs policyCheckers) Check(sc *protos.SignedCommand, c *protos.Command) erro
 	return nil
 }
 
-// newPolicyChecker returns the view service's server.PolicyChecker: the access control
-// checker, then every checker in the "fsc-view-policy-checkers" group.
+// newPolicyChecker returns the view service's driver.PolicyChecker: the access control
+// checker, then every checker in PolicyCheckersGroup.
 func newPolicyChecker(in struct {
 	dig.In
 	AccessControl *server.AccessControlChecker
-	Checkers      []server.PolicyChecker `group:"fsc-view-policy-checkers"`
+	Checkers      []driver.PolicyChecker `group:"fsc-view-policy-checkers"`
 },
-) server.PolicyChecker {
+) driver.PolicyChecker {
 	return append(policyCheckers{in.AccessControl}, in.Checkers...)
 }
 
@@ -382,7 +384,7 @@ func newPolicyChecker(in struct {
 func newViewServiceServer(
 	remote server.RemoteConfig,
 	marshaller server.Marshaller,
-	policyChecker server.PolicyChecker,
+	policyChecker driver.PolicyChecker,
 	metrics *server.Metrics,
 	tracerProvider tracing.Provider,
 ) (server.Service, error) {

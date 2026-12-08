@@ -14,9 +14,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/dig"
 
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/support/libp2p"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/initiator"
+	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // TestTemplatesTakeTheModulePath checks that both node templates import FSC
@@ -32,7 +38,7 @@ func TestTemplatesTakeTheModulePath(t *testing.T) {
 	p := &Platform{}
 	for _, text := range []string{nwonode.DefaultTemplate, nwonode.TemplateWithoutCLI} {
 		var out strings.Builder
-		require.NoError(t, p.renderMain(&out, replica, text, "example.com/fsc/v2"))
+		require.NoError(t, p.renderMain(&out, replica, text, "example.com/fsc/v2", false))
 		assert.Contains(t, out.String(), `fscnode "example.com/fsc/v2/node"`)
 		assert.Contains(t, out.String(), `viewregistry "example.com/fsc/v2/platform/view/services/view"`)
 		// The views keep their own import paths; only the template's imports move.
@@ -114,13 +120,13 @@ func TestSDKImportsAt(t *testing.T) {
 	src := []byte(`import (
 	sdk "` + fscModule + `/platform/view/sdk"
 	sdk1 "` + fscModule + `/platform/fabric/sdk"
-	iou "` + fscModule + `/integration/chaguar/common/iou"
+	sdk2 "` + fscModule + `/platform/chaguar/sdk"
 	views "` + fscModule + `/integration/fabric/mixedversion/views"
 )`)
 	old, current := t.TempDir(), t.TempDir()
 	for _, m := range movedPackages {
-		require.NoError(t, os.MkdirAll(filepath.Join(old, m.module, m.old), 0o755))
-		require.NoError(t, os.MkdirAll(filepath.Join(current, m.module, m.current), 0o755))
+		require.NoError(t, os.MkdirAll(filepath.Join(old, m.old), 0o755))
+		require.NoError(t, os.MkdirAll(filepath.Join(current, m.current), 0o755))
 	}
 
 	got, err := sdkImportsAt(old, src)
@@ -128,10 +134,102 @@ func TestSDKImportsAt(t *testing.T) {
 	assert.Equal(t, strings.NewReplacer(
 		"/platform/view/sdk\"", "/platform/view/sdk/dig\"",
 		"/platform/fabric/sdk\"", "/platform/fabric/sdk/dig\"",
-		"/integration/chaguar/common/iou\"", "/integration/fabricx/common/iou\"",
+		"/platform/chaguar/sdk\"", "/platform/fabricx/sdk/dig\"",
 	).Replace(string(src)), string(got))
 
 	got, err = sdkImportsAt(current, src)
 	require.NoError(t, err)
 	assert.Equal(t, string(src), string(got))
+}
+
+// modulesNode returns a node whose generated main composes mods.
+func modulesNode(mods ...driver.Module) *nwonode.Node {
+	return nwonode.NewNode("n").AddModules(mods...)
+}
+
+// A release before v0.32 has no Compose: its main builds the module list as that release's
+// constructor chain, the topmost platform module's NewSDK and the libp2p support around it,
+// and imports only the packages the chain names.
+func TestLegacyModules(t *testing.T) {
+	t.Parallel()
+	const fsc = "github.com/hyperledger-labs/fabric-smart-client"
+	for name, tc := range map[string]struct {
+		node    *nwonode.Node
+		sdk     string
+		imports []string
+	}{
+		"view": {modulesNode(&viewsdk.Module{}), "sdk.NewSDK(n)", []string{fsc + "/platform/view/sdk"}},
+		"fabric with libp2p": {
+			modulesNode(&viewsdk.Module{}, &fabricsdk.Module{}, libp2p.Module{}),
+			"libp2p.NewFrom(sdk1.NewSDK(n))",
+			[]string{fsc + "/integration/nwo/fsc/support/libp2p", fsc + "/platform/fabric/sdk"},
+		},
+		"chaguar": {
+			modulesNode(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}),
+			"sdk2.NewSDK(n)",
+			[]string{fsc + "/platform/chaguar/sdk"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			n, err := legacyNode(tc.node)
+			require.NoError(t, err)
+			assert.Equal(t, []nwonode.SDKEntry{{Type: tc.sdk}}, n.SDKs)
+			assert.Equal(t, tc.imports, n.Imports)
+			assert.Len(t, tc.node.SDKs, 1, "the node itself is unchanged")
+			assert.Contains(t, tc.node.SDKs[0].Type, "Compose(")
+		})
+	}
+}
+
+func TestLegacyModulesRejects(t *testing.T) {
+	t.Parallel()
+	_, err := legacyNode(modulesNode(&fabricsdk.Module{}))
+	require.ErrorContains(t, err, "node [n]: module [github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk.Module] has no constructor at a release before v0.32")
+	_, err = legacyNode(modulesNode(&viewsdk.Module{}, libp2p.Module{}, &fabricsdk.Module{}))
+	require.ErrorContains(t, err, "module [github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk.Module] has no constructor")
+	_, err = legacyNode(modulesNode(&viewsdk.Module{}, &legacyTestModule{}))
+	require.ErrorContains(t, err, "module [github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc.legacyTestModule] has no constructor")
+}
+
+// A node without modules renders as it is.
+func TestLegacyNodeWithoutModules(t *testing.T) {
+	t.Parallel()
+	n := nwonode.NewNode("n").AddSDK(&DummySDK{})
+	got, err := legacyNode(n)
+	require.NoError(t, err)
+	assert.Same(t, n, got)
+}
+
+// The default template builds the node with node.New, and at a release before v0.32 with the
+// constructor that release has.
+func TestDefaultTemplateNodeConstructor(t *testing.T) {
+	t.Parallel()
+	replica := nwonode.NewReplica(&nwonode.Peer{Name: "test", Organization: "fsc", Node: nwonode.NewNode("test")}, "test.0")
+	p := &Platform{}
+	var current, legacy strings.Builder
+	require.NoError(t, p.renderMain(&current, replica, nwonode.DefaultTemplate, fscModule, false))
+	require.NoError(t, p.renderMain(&legacy, replica, nwonode.DefaultTemplate, fscModule, true))
+	assert.Contains(t, current.String(), `n, err := fscnode.New("")`)
+	assert.Contains(t, legacy.String(), `n := fscnode.NewFromConfPath("")`)
+}
+
+type legacyTestModule struct{}
+
+func (*legacyTestModule) Install(*dig.Container, driver.ConfigService) error { return nil }
+
+// A v0.31 main (DefaultTemplate) and a v0.27 main (TemplateWithoutCLI) of a node with modules
+// install the constructor chain and import no package the chain leaves unused.
+func TestLegacyMains(t *testing.T) {
+	t.Parallel()
+	n, err := legacyNode(modulesNode(&viewsdk.Module{}, &fabricsdk.Module{}, libp2p.Module{}))
+	require.NoError(t, err)
+	replica := nwonode.NewReplica(&nwonode.Peer{Name: "n", Organization: "fsc", Node: n}, "n.0")
+	for _, text := range []string{nwonode.DefaultTemplate, nwonode.TemplateWithoutCLI} {
+		var out strings.Builder
+		require.NoError(t, (&Platform{}).renderMain(&out, replica, text, fscModule, true))
+		assert.Contains(t, out.String(), "n.InstallSDK(libp2p.NewFrom(sdk1.NewSDK(n)))")
+		assert.NotContains(t, out.String(), "Compose")
+		assert.NotContains(t, out.String(), `"`+fscModule+`/platform/view/sdk"`)
+	}
 }

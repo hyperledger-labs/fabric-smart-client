@@ -2,13 +2,19 @@
 
 ## Overview
 
-An SDK is a set of services that an FSC node can use to implement its logic. An
-SDK is installed in the `main.go` file of a node in the following manner:
+A node's SDK is the set of services it runs. It is built from modules
+(`driver.Module` of `platform/view/driver`), each of which provides services
+into a shared `dig` container. `viewsdk.Compose` (`platform/view/sdk`) builds
+the SDK from a flat list of modules, the view module first, and the node
+installs it in its `main.go`:
 
 ```go
 func main() {
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(iou.NewSDK(n)); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 
@@ -28,28 +34,25 @@ func main() {
 }
 ```
 
-`iou` is `integration/fabric/common/iou` and `views` is its `views` subpackage.
-Both live in the separate
-`github.com/hyperledger-labs/fabric-smart-client/integration` module, so treat
-them as an example to copy rather than a package to import. `node` is the node
-runtime, `cli` its command line (`node/cli`), and `viewregistry` is
-`platform/view/services/view`.
+`views` is the `views` subpackage of `integration/fabric/common/iou`, in the
+separate `github.com/hyperledger-labs/fabric-smart-client/integration` module,
+so treat it as an example to copy rather than a package to import. `node` is
+the node runtime, `cli` its command line (`node/cli`), `viewregistry` is
+`platform/view/services/view`, and `fabricsdk` is `platform/fabric/sdk`.
 
-In this example the services included in the `iou.SDK` can be used by
+A module does not declare the modules it needs. The caller lists them: the
+view module first, then Fabric, then Chaguar, then the application's own. A
+module keeps state between the phases, so each SDK gets its own module values.
 
-- the views of the node, i.e. `ApproverView`, `ApproverInitViewFactory`
-- other services
+`viewsdk.Wrap(parent, m)` puts one module on top of an SDK that someone else
+built; `Compose(r, a, b)` is `Wrap(Wrap(NewBase(dig.New(), r), a), b)`, so both
+run the phases in the same order.
 
-The services contained in an SDK depend on other services defined in other SDKs.
-Hence, each SDK is built on top of other SDKs. As a result, installing and
-starting an SDK will install and instantiate the whole chain up to the root, so
-a node does not need to install multiple SDKs.
+## Platform modules
 
-## Base SDKs
+This project provides the following modules:
 
-This project provides the following SDKs as a base:
-
-- **View SDK:**
+- **View module** (`platform/view/sdk`):
   - Config service
   - View registry
   - Communication with other FSC nodes
@@ -59,7 +62,7 @@ This project provides the following SDKs as a base:
   - Logging
   - Metrics
   - Event publisher/subscriber
-- **Fabric SDK:** Built on top of ViewSDK, it adds the following functionality:
+- **Fabric module** (`platform/fabric/sdk`), on top of the view module:
   - Config service for Fabric
   - Network provider for connection to the Fabric network
   - Finality handlers
@@ -67,24 +70,21 @@ This project provides the following SDKs as a base:
   - Endorser transaction handling
   - Vault, which views get with `state.GetVault` or `state.GetVaultForChannel`
 
-## Developing new SDKs
+- **Chaguar module** (`platform/chaguar/sdk`), on top of the Fabric module:
+  the Chaguar platform driver and its finality and query services
 
-If new functionality is needed for the purposes of an application, this can be
-added with the definition of a new SDK that builds on top of the SDK(s) that
-contain the services we depend on.
+## Developing a module
 
-Hence, by defining a new SDK, we achieve the following goals:
+An application adds its own services with a module on top of the platform
+modules it uses. A module can:
 
-- Leverage services provided by other SDKs by combining them and using them as a
-  base
-- Define new services that will be used by our views
-- Overwrite existing services and modify the behavior of the base SDKs
-- Register further drivers, handlers, etc.
-- Registering new or existing services to the Service Provider to make them
-  available to the views
+- define new services for its views, built on the services of the modules
+  below it
+- decorate existing services to change the behavior of the modules below it
+- add drivers, handlers or checkers to the extension points of the view module
+- register services with the service provider, so that views can get them
 
-A new SDK is a module (`driver.Module` of `platform/view/driver`) on top of the
-SDK it builds on. The structure, based on `integration/fabric/runtimeconfig/sdk.go`:
+The structure, based on `integration/fabric/runtimeconfig/sdk.go`:
 
 ```go
 package myapp
@@ -95,7 +95,6 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
@@ -111,16 +110,8 @@ func (*service) Do() error { return nil }
 
 func newService() Service { return &service{} }
 
-// SDK is the Fabric SDK with Module on top. nwo generates a node's main from this
-// type and its NewSDK function.
-type SDK struct {
-	driver.SDK
-}
-
-func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: viewsdk.Wrap(fabricsdk.NewSDK(registry), &Module{})}
-}
-
+// Module is myapp's module. A node composes it on top of the view and Fabric modules:
+// viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{}).
 type Module struct{}
 
 // Install provides the services of myapp, and decorates those of the modules below to
@@ -158,7 +149,7 @@ func (*MyView) Call(viewCtx view.Context) (any, error) {
 	return nil, s.Do()
 }
 
-// GetService returns the Service registered by the SDK.
+// GetService returns the Service registered by the module.
 func GetService(sp driver.Provider) (Service, error) {
 	s, err := sp.GetService(reflect.TypeFor[Service]())
 	if err != nil {
@@ -172,12 +163,31 @@ func GetService(sp driver.Provider) (Service, error) {
 }
 ```
 
-`viewsdk.Compose(registry, mods...)` builds an SDK from a flat list of modules,
-the module the others build on first, such as
-`viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{})`.
 Modules install top-down and initialize bottom-up, start top-down and
 post-start bottom-up, and stop top-down; [Modules and the
 SDK](../dev/architecture.md#modules-and-the-sdk) has the rules for each phase.
+`sdktest.DryRunWiring` (`platform/view/sdk/sdktest`) checks in a unit test
+that the modules of a node wire up:
+`sdktest.DryRunWiring([]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{}})`.
+
+## Extension points
+
+The view module collects these `dig` value groups. A module adds to one in
+`Install` by providing the group's entry type, or by providing a value with
+`dig.Group` and the group's constant:
+
+| Group constant        | Name                       | Entry type           | Holds                                                     |
+| --------------------- | -------------------------- | -------------------- | --------------------------------------------------------- |
+| `HostProvidersGroup`  | `fsc-host-providers`       | `HostProviderEntry`  | comm host providers, one per `fsc.p2p.type`               |
+| `PolicyCheckersGroup` | `fsc-view-policy-checkers` | `PolicyCheckerEntry` | `driver.PolicyChecker`s of the view service               |
+| `ReadinessGatesGroup` | `fsc-readiness-gates`      | `ReadinessGateEntry` | readiness gates of `GET /readyz`                          |
+| `StoreOpenersGroup`   | `fsc-store-openers`        | `StoreOpenerEntry`   | store openers that `node migrate` calls                   |
+| `DBDriversGroup`      | `fsc-db-drivers`           | `DBDriverEntry`      | storage drivers, by the persistence type that names them  |
+| `KMSDriversGroup`     | `fsc-kms-drivers`          | `KMSDriverEntry`     | KMS drivers, by the name `fsc.identity.type` gives        |
+
+The constants and entry types are in `platform/view/sdk`. `dig` does not keep
+the order of a group, so values in a group must not depend on each other's
+order.
 
 For further supported functionality and details on dependency injection, consult
 the [`dig` documentation](https://github.com/uber-go/dig).

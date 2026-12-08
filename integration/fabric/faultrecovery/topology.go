@@ -20,7 +20,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Orderers names the three raft orderers, so a spec can stop one and keep a quorum.
@@ -37,33 +39,33 @@ var BFTOrderers = []string{"orderer", "orderer2", "orderer3", "orderer4"}
 var Org2Peers = []string{"Org2_peer_0", "Org2_peer_1"}
 
 // Topology returns one peer of Org1, the two peers of Org2 in Org2Peers, three raft
-// orderers, and the FSC nodes of faultrecovery.FSCTopology, running sdk, with the given
-// Postgres database prefix.
-func Topology(dbPrefix string, sdk node.SDK) []api.Topology {
-	return []api.Topology{fabricTopology(), faultrecovery.FSCTopology(sdk, dbPrefix)}
+// orderers, and the FSC nodes of faultrecovery.FSCTopology, running the view and Fabric
+// modules with extra on top, with the given Postgres database prefix.
+func Topology(dbPrefix string, extra ...driver.Module) []api.Topology {
+	return []api.Topology{fabricTopology(), faultrecovery.FSCTopology(dbPrefix, fabricModules(extra)...)}
 }
 
 // BFTTopology returns the network of Topology on the four SmartBFT orderers of
 // BFTOrderers instead of the raft ones.
-func BFTTopology(dbPrefix string, sdk node.SDK) []api.Topology {
+func BFTTopology(dbPrefix string, extra ...driver.Module) []api.Topology {
 	fabricTopology := fabricTopologyOn(BFTOrderers)
 	fabricTopology.Consensus.Type = "BFT"
 	for _, p := range fabricTopology.Profiles {
 		p.ChannelCapabilities = []string{"V3_0"}
 	}
-	return []api.Topology{fabricTopology, faultrecovery.FSCTopology(sdk, dbPrefix)}
+	return []api.Topology{fabricTopology, faultrecovery.FSCTopology(dbPrefix, fabricModules(extra)...)}
 }
 
 // RotationTopology returns the network of Topology with the FSC nodes of
 // faultrecovery.RotationFSCTopology.
-func RotationTopology(dbPrefix string, sdk node.SDK) []api.Topology {
-	return []api.Topology{fabricTopology(), faultrecovery.RotationFSCTopology(sdk, dbPrefix)}
+func RotationTopology(dbPrefix string, extra ...driver.Module) []api.Topology {
+	return []api.Topology{fabricTopology(), faultrecovery.RotationFSCTopology(dbPrefix, fabricModules(extra)...)}
 }
 
 // ReplicatedTopology returns the network of Topology with the FSC nodes of
 // faultrecovery.ReplicatedFSCTopology.
-func ReplicatedTopology(dbPrefix string, sdk node.SDK) []api.Topology {
-	return []api.Topology{fabricTopology(), faultrecovery.ReplicatedFSCTopology(sdk, dbPrefix)}
+func ReplicatedTopology(dbPrefix string, extra ...driver.Module) []api.Topology {
+	return []api.Topology{fabricTopology(), faultrecovery.ReplicatedFSCTopology(dbPrefix, fabricModules(extra)...)}
 }
 
 func fabricTopology() *topology.Topology {
@@ -142,4 +144,9 @@ func patchCommitter(ii *integration.Infrastructure, node string, patch func(comm
 		gomega.ExpectWithOffset(2, os.WriteFile(path, raw, 0o600)).To(gomega.Succeed())
 	}
 	gomega.ExpectWithOffset(2, patched).To(gomega.BeNumerically(">", 0), "no channel committer configuration found for FSC node [%s]", node)
+}
+
+// fabricModules returns the view and Fabric modules with extra on top.
+func fabricModules(extra []driver.Module) []driver.Module {
+	return append([]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}}, extra...)
 }

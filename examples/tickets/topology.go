@@ -16,7 +16,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Resellers are the FSC nodes that sell seats, one per region.
@@ -24,7 +26,7 @@ var Resellers = []string{"reseller-eu", "reseller-us"}
 
 // Topology returns a Chaguar network with three organizations: the promoter,
 // the only endorser of the tickets namespace, and one per reseller.
-func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
+func Topology(commType fsc.P2PCommunicationType) []api.Topology {
 	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Promoter", "ResellerEU", "ResellerUS")
 	fabricTopology.SetNamespaceApproverOrgs("Promoter")
@@ -45,6 +47,6 @@ func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
 			AddOptions(fabric.WithOrganization([]string{"ResellerEU", "ResellerUS"}[i]))
 	}
 
-	fscTopology.AddSDK(sdk)
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}, &Module{})
 	return []api.Topology{fabricTopology, fscTopology}
 }

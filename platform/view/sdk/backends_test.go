@@ -17,9 +17,9 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
 
@@ -66,7 +66,7 @@ func (b *fakeBackend) Mount(viewgrpcserver.Service) error {
 func TestDisabledListenerNotConstructed(t *testing.T) {
 	t.Parallel()
 	calls := 0
-	ctor := GRPCServerConstructor(func(driver.ConfigService) (GRPCServer, error) {
+	ctor := grpcServerConstructor(func(driver.ConfigService) (GRPCServer, error) {
 		calls++
 		return &fakeGRPCServer{}, nil
 	})
@@ -76,7 +76,7 @@ func TestDisabledListenerNotConstructed(t *testing.T) {
 	require.Zero(t, calls)
 
 	webCalls := 0
-	webCtor := WebServerConstructor(func(driver.ConfigService) (WebServer, error) {
+	webCtor := webServerConstructor(func(driver.ConfigService) (WebServer, error) {
 		webCalls++
 		return &recordingWebServer{}, nil
 	})
@@ -88,11 +88,11 @@ func TestDisabledListenerNotConstructed(t *testing.T) {
 
 func TestEnabledListenerNilFails(t *testing.T) {
 	t.Parallel()
-	nilCtor := GRPCServerConstructor(func(driver.ConfigService) (GRPCServer, error) { return nil, nil })
+	nilCtor := grpcServerConstructor(func(driver.ConfigService) (GRPCServer, error) { return nil, nil })
 	_, err := enabledGRPCServer(nilCtor, configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: true\n"))
 	require.ErrorContains(t, err, "fsc.grpc.enabled")
 
-	nilWeb := WebServerConstructor(func(driver.ConfigService) (WebServer, error) { return nil, nil })
+	nilWeb := webServerConstructor(func(driver.ConfigService) (WebServer, error) { return nil, nil })
 	_, err = enabledWebServer(nilWeb, configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n"))
 	require.ErrorContains(t, err, "fsc.web.enabled")
 }
@@ -107,16 +107,16 @@ func TestDecoratedListenerReplacesOurs(t *testing.T) {
 		c.Provide(func() driver.ConfigService {
 			return configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: true\n")
 		}),
-		c.Provide(func() GRPCServerConstructor { return newGRPCServer }),
+		c.Provide(func() grpcServerConstructor { return newGRPCServer }),
 		c.Provide(enabledGRPCServer),
-		c.Provide(newGRPCBackend, dig.Group(BackendsGroup)),
-		c.Decorate(func(GRPCServerConstructor) GRPCServerConstructor {
+		c.Provide(newGRPCBackend, dig.Group(backendsGroup)),
+		c.Decorate(func(grpcServerConstructor) grpcServerConstructor {
 			return func(driver.ConfigService) (GRPCServer, error) { return replacement, nil }
 		}),
 	))
 	require.NoError(t, c.Invoke(func(in struct {
 		dig.In
-		Backends []Backend `group:"view-remote-backends"`
+		Backends []backend `group:"view-remote-backends"`
 	},
 	) error {
 		return mountBackends(viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"grpc"}}, in.Backends, &fakeViewService{})
@@ -195,7 +195,7 @@ func TestMountBackends(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			backends := make([]Backend, len(tc.backends))
+			backends := make([]backend, len(tc.backends))
 			for i, b := range tc.backends {
 				backends[i] = b
 			}
@@ -220,7 +220,7 @@ func TestMountBackends(t *testing.T) {
 func TestMountBackendsMountError(t *testing.T) {
 	t.Parallel()
 	b := &fakeBackend{name: "a", err: errors.New("no route")}
-	err := mountBackends(viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"a"}}, []Backend{b}, &fakeViewService{})
+	err := mountBackends(viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"a"}}, []backend{b}, &fakeViewService{})
 	require.ErrorContains(t, err, "failed mounting backend [a]")
 	require.ErrorContains(t, err, "no route")
 }

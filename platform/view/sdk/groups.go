@@ -1,0 +1,47 @@
+/*
+Copyright IBM Corp All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package sdk
+
+import (
+	"go.uber.org/dig"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+)
+
+// The dig value groups the view module collects as extension points. A module adds a value
+// to one in Install by providing the group's Entry type, such as HostProviderEntry for
+// HostProvidersGroup, or by providing the value with dig.Group and the group's name.
+const (
+	// HostProvidersGroup holds the comm host providers, one per fsc.p2p.type (HostProviderEntry).
+	HostProvidersGroup = "fsc-host-providers"
+	// PolicyCheckersGroup holds the policy checkers of the view service (PolicyCheckerEntry).
+	PolicyCheckersGroup = "fsc-view-policy-checkers"
+	// ReadinessGatesGroup holds the readiness gates of GET /readyz (ReadinessGateEntry).
+	ReadinessGatesGroup = "fsc-readiness-gates"
+	// StoreOpenersGroup holds the store openers `node migrate` calls (StoreOpenerEntry).
+	StoreOpenersGroup = "fsc-store-openers"
+	// DBDriversGroup holds the storage drivers persistences name by type (DBDriverEntry).
+	DBDriversGroup = "fsc-db-drivers"
+	// KMSDriversGroup holds the KMS drivers fsc.identity.type names (KMSDriverEntry).
+	KMSDriversGroup = "fsc-kms-drivers"
+)
+
+// DBDriverEntry provides a storage driver into DBDriversGroup. A persistence whose type is
+// the driver's name uses it. dig does not preserve the order of a group, so which of two
+// drivers of the same name a persistence gets is undefined.
+type DBDriverEntry struct {
+	dig.Out
+	Driver dbdriver.NamedDriver `group:"fsc-db-drivers"`
+}
+
+// KMSDriverEntry provides a KMS driver into KMSDriversGroup. The node uses the driver whose
+// name fsc.identity.type names, "file" if unset; as with DBDriverEntry, a name must be unique.
+type KMSDriverEntry struct {
+	dig.Out
+	Driver driver.NamedKMSDriver `group:"fsc-kms-drivers"`
+}

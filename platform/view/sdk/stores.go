@@ -20,11 +20,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
-// StoreOpenerEntry provides a vdriver.StoreOpener into the dig value group
-// "fsc-store-openers", whose entries `node migrate` calls. A module provides one in
-// Install; a hand-written SDK provides one before calling the Install of the SDK it
-// wraps. The view module collects the group in Init, so an entry provided later is
-// not reached.
+// StoreOpenerEntry provides a vdriver.StoreOpener into StoreOpenersGroup, whose entries
+// `node migrate` calls. A module provides one in Install. The view module collects the
+// group in Init, so an entry provided later is not reached.
 type StoreOpenerEntry struct {
 	dig.Out
 	Opener vdriver.StoreOpener `group:"fsc-store-openers"`

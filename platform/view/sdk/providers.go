@@ -49,7 +49,7 @@ type tracerProviders struct {
 func newMultiplexedDriver(in struct {
 	dig.In
 	Config  vdriver.ConfigService
-	Drivers []dbdriver.NamedDriver `group:"db-drivers"`
+	Drivers []dbdriver.NamedDriver `group:"fsc-db-drivers"`
 },
 ) multiplexed.Driver {
 	return multiplexed.NewDriver(in.Config, in.Drivers...)
@@ -58,7 +58,7 @@ func newMultiplexedDriver(in struct {
 func newKMSDriver(in struct {
 	dig.In
 	Config  vdriver.ConfigService
-	Drivers []vdriver.NamedKMSDriver `group:"kms-drivers"`
+	Drivers []vdriver.NamedKMSDriver `group:"fsc-kms-drivers"`
 },
 ) (vdriver.KMSDriver, error) {
 	driverName := cmp.Or(in.Config.GetString("fsc.identity.type"), "file")

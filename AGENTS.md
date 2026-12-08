@@ -118,8 +118,9 @@ it before writing any documentation. The rules that matter most:
   that is not API → `internal/`. A new public package is a line in
   `internal/layout/testdata/public.txt`.
 - **DI**: each platform is a `driver.Module` in its `sdk/sdk.go` (e.g.
-  `platform/view/sdk/sdk.go`): provide in `Install`, register in `Init`;
-  `sdk.Wrap` and `sdk.Compose` run the phases.
+  `platform/view/sdk/sdk.go`): provide in `Install`, register in `Init`; a
+  node installs `sdk.Compose(n, mods...)`, the view module first, and
+  `sdk.Wrap` runs the phases.
 - **Mocks**: `counterfeiter` via `make generate-mocks`; every
   `//go:generate counterfeiter` directive passes
   `-header <relative path>/scripts/mock-header.txt` (see

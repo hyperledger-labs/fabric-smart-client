@@ -20,6 +20,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.opentelemetry.io/otel/trace/noop"
+	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fsc/pingpong"
@@ -302,10 +303,10 @@ var _ = Describe("EndToEnd", func() {
 	})
 })
 
-func newNode(conf string) *node.Node {
-	n := node.NewFromConfPath(conf)
-	Expect(n).NotTo(BeNil())
-	n.AddSDK(libp2psupport.NewFrom(viewsdk.NewSDK(n)))
+func newNode(conf string, mods ...driver.Module) *node.Node {
+	n, err := node.New(conf)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(n.InstallSDK(viewsdk.Compose(n, append([]driver.Module{&viewsdk.Module{}, libp2psupport.Module{}}, mods...)...))).To(Succeed())
 	return n
 }
 
@@ -330,25 +331,14 @@ func signingIdentity(dir, name string) viewclient.SigningIdentity {
 // newNodeWithACL returns a node whose view API lets each creator in acl call only the views
 // listed for it, and any other creator call every view.
 func newNodeWithACL(conf string, acl viewACL) *node.Node {
-	n := node.NewFromConfPath(conf)
-	Expect(n).NotTo(BeNil())
-	n.AddSDK(&aclSDK{SDK: libp2psupport.NewFrom(viewsdk.NewSDK(n)), acl: acl})
-	return n
+	return newNode(conf, aclModule{acl: acl})
 }
 
-// aclSDK stands for an application SDK that adds a policy checker to the view API.
-type aclSDK struct {
-	driver.SDK
-	acl viewACL
-}
+// aclModule stands for an application module that adds a policy checker to the view API.
+type aclModule struct{ acl viewACL }
 
-func (s *aclSDK) Install() error {
-	if err := s.Container().Provide(func() viewsdk.PolicyCheckerEntry {
-		return viewsdk.PolicyCheckerEntry{Checker: s.acl}
-	}); err != nil {
-		return err
-	}
-	return s.SDK.Install()
+func (m aclModule) Install(c *dig.Container, _ driver.ConfigService) error {
+	return c.Provide(func() viewsdk.PolicyCheckerEntry { return viewsdk.PolicyCheckerEntry{Checker: m.acl} })
 }
 
 // viewACL maps a creator to the views it may call. It governs view calls only.

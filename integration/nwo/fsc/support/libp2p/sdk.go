@@ -21,22 +21,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-// SDK is the view SDK with the libp2p Module on top.
-type SDK struct {
-	driver.SDK
-}
-
-// NewSDK returns the libp2p module on top of the view SDK.
-func NewSDK(registry driver.Registry) *SDK {
-	return NewFrom(viewsdk.NewSDK(registry))
-}
-
-// NewFrom returns the libp2p module on top of parent, which must include the view module.
-func NewFrom(parent driver.SDK) *SDK {
-	return &SDK{SDK: viewsdk.Wrap(parent, Module{})}
-}
-
-// Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p.
+// Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p. It goes on top
+// of the view module: viewsdk.Compose(r, &viewsdk.Module{}, libp2p.Module{}).
 type Module struct{}
 
 // Install provides the libp2p host into the view SDK's host providers.

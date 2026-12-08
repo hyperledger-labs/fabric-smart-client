@@ -15,13 +15,14 @@ import (
 	"reflect"
 	"time"
 
+	"go.uber.org/dig"
+
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/client"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/eip712"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/chain"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Service is what the IOU demo's views use to sign and submit transactions against the deployed
@@ -107,37 +108,28 @@ func GetService(sp driver.Provider) (*Service, error) {
 	return svc, nil
 }
 
-// SDK wires the EVM IOU demo into an FSC node, on top of the plain view platform (this demo talks
-// to EVM directly over JSON-RPC, not through Fabric or Fabric-X).
-type SDK struct {
-	driver.SDK
+// Module wires the EVM IOU demo into an FSC node, on top of the view module alone (this demo
+// talks to EVM directly over JSON-RPC, not through Fabric or Chaguar).
+type Module struct{}
 
-	registry driver.Registry
-}
-
-// NewSDK returns an SDK for registry, wrapping the view platform's own SDK.
-func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: viewsdk.NewSDK(registry), registry: registry}
-}
+// Install provides nothing: Start builds the Service.
+func (*Module) Install(*dig.Container, driver.ConfigService) error { return nil }
 
 // Start reads the node's "evm" configuration, dials it and checks its chain ID (see NewService),
-// and registers the resulting Service so views can find it via GetService, before starting the
-// view platform. Registering first closes the window where a responder session, triggered by the
-// view platform coming up, would find no Service yet; the dial and the chain-ID check happen
-// here, not in Install, so Install stays free of network calls.
-func (p *SDK) Start(ctx context.Context) error {
-	var cfg Config
-	if err := p.ConfigService().UnmarshalKey("evm", &cfg); err != nil {
-		return errors.Wrap(err, "iou: failed to load the evm configuration")
-	}
-
-	service, err := NewService(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	if err := p.registry.RegisterService(service); err != nil {
-		return err
-	}
-
-	return p.SDK.Start(ctx)
+// and registers the resulting Service so views can find it via GetService. It runs before the
+// view module starts, which closes the window where a responder session, triggered by the view
+// platform coming up, would find no Service yet; the dial and the chain-ID check happen here,
+// not in Install, so Install stays free of network calls.
+func (*Module) Start(ctx context.Context, c *dig.Container) error {
+	return c.Invoke(func(config driver.ConfigService, registry driver.Registry) error {
+		var cfg Config
+		if err := config.UnmarshalKey("evm", &cfg); err != nil {
+			return errors.Wrap(err, "iou: failed to load the evm configuration")
+		}
+		service, err := NewService(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		return registry.RegisterService(service)
+	})
 }
