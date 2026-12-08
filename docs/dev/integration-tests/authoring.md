@@ -104,7 +104,7 @@ change to the input or behaviour of one of those views therefore needs a new
 view name. The suite copies the Chaguar IOU
 topology instead of calling `iou.Topology`, so that a view or SDK added to the
 shared topology later does not break the build of the previous release's nodes,
-and it fails when the release lacks `fabricx/common/iou`.
+and it fails when the release predates `fabricx/mixedversion`.
 
 ## Network topology options
 
