@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"testing"
@@ -49,9 +48,9 @@ func TestNamespaceInputRootMappingMustMatchLedger(t *testing.T) {
 
 	// A sender puts the preimage of a state it reads in the input slot; a sender
 	// that predates the input slot put it in the write slot.
-	for slot, setMapping := range map[string]func(*Transaction, context.Context, string, string, map[string][]byte) error{
-		"input slot": func(tx *Transaction, ctx context.Context, ns, key string, m map[string][]byte) error {
-			return tx.setMapping(ctx, inputMappingType, ns, key, m)
+	for slot, setMapping := range map[string]func(*Transaction, string, string, map[string][]byte) error{
+		"input slot": func(tx *Transaction, ns, key string, m map[string][]byte) error {
+			return tx.setMapping(inputMappingType, ns, key, m)
 		},
 		"write slot": (*Transaction).setFieldMapping,
 	} {
@@ -62,7 +61,7 @@ func TestNamespaceInputRootMappingMustMatchLedger(t *testing.T) {
 			tx, rwset, _ := newTestStateTransaction(errNS)
 			require.NoError(t, rwset.SetState(t.Context(), errNS, "id-1", value))
 			require.NoError(t, rwset.AddReadAt(t.Context(), errNS, "id-1", nil))
-			require.NoError(t, setMapping(tx, t.Context(), errNS, "id-1", map[string][]byte{"_root_": root}))
+			require.NoError(t, setMapping(tx, errNS, "id-1", map[string][]byte{"_root_": root}))
 			return tx
 		}
 
@@ -109,7 +108,7 @@ func TestNamespaceOutputRootMappingMustMatchWrite(t *testing.T) {
 
 	// A preimage that does not hash to the written digest is not.
 	forged := encodeHouse(t, &House{Address: "forged", LinearID: "id-1"})
-	require.NoError(t, tx.setFieldMapping(t.Context(), errNS, "id-1", map[string][]byte{"_root_": forged}))
+	require.NoError(t, tx.setFieldMapping(errNS, "id-1", map[string][]byte{"_root_": forged}))
 	require.ErrorContains(t, tx.GetOutputAt(t.Context(), 0, &House{}), "does not match")
 }
 

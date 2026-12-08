@@ -181,7 +181,7 @@ func (n *Namespace) AddInputByLinearID(ctx context.Context, id string, state any
 
 	// add state info, even if the mapping is empty: an input slot tells
 	// getInputMapping not to look in the write slot
-	if err := n.setMapping(ctx, inputMappingType, n.namespace(), id, mapping); err != nil {
+	if err := n.setMapping(inputMappingType, n.namespace(), id, mapping); err != nil {
 		return errors.Wrap(err, "failed setting meta mapping")
 	}
 	return nil
@@ -247,7 +247,7 @@ func (n *Namespace) AddOutput(ctx context.Context, st any, opts ...AddOutputOpti
 	}
 
 	// Store mapping
-	if err := n.setFieldMapping(ctx, n.namespace(), id, mapping); err != nil {
+	if err := n.setFieldMapping(n.namespace(), id, mapping); err != nil {
 		return errors.Wrap(err, "failed setting meta mapping")
 	}
 

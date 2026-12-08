@@ -2141,6 +2141,29 @@ func TestCancelledContextStopsEndorsementAndStoreTransient(t *testing.T) {
 		require.ErrorIs(t, tx.Endorse(cancelled), context.Canceled)
 	})
 
+	t.Run("endorsement opening the read-write set", func(t *testing.T) {
+		t.Parallel()
+		_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
+		fakeSigner := &mock.Signer{}
+		fakeSigner.SignReturns([]byte("sig"), nil)
+		fns, _ := fnsWithSigner(fakeSigner, nil)
+		sp, err := newSignedProposal(testSignedProposalBytes(t))
+		require.NoError(t, err)
+		vault := &mock.Vault{}
+		vault.NewRWSetFromBytesStub = func(ctx context.Context, _ driver.TxID, _ []byte) (driver.RWSet, error) {
+			return nil, ctx.Err()
+		}
+		ch := &mock.Channel{}
+		ch.VaultReturns(vault)
+		ch.MetadataServiceReturns(&mock.MetadataService{})
+		tx := &Transaction{
+			TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator, TChannel: "channel1",
+			TChaincode: "cc", TFunction: "invoke", RWSet: []byte("rws"),
+			fns: fns, channel: ch, signedProposal: sp,
+		}
+		require.ErrorIs(t, tx.Endorse(cancelled), context.Canceled)
+	})
+
 	t.Run("StoreTransient", func(t *testing.T) {
 		t.Parallel()
 		ch := &mock.Channel{}

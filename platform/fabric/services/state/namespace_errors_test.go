@@ -104,7 +104,7 @@ func TestLogsOmitRawStateValues(t *testing.T) { //nolint:paralleltest // swaps t
 	require.NoError(t, tx.GetInputAt(t.Context(), 0, &got))
 
 	secret := []byte("secret-value")
-	require.NoError(t, tx.setFieldMapping(t.Context(), errNS, "id-1", map[string][]byte{"field": secret}))
+	require.NoError(t, tx.setFieldMapping(errNS, "id-1", map[string][]byte{"field": secret}))
 
 	joined := strings.Join(logs.Messages(), "\n")
 	require.NotContains(t, joined, "secret-value")

@@ -124,7 +124,7 @@ func TestSetFieldMappingEmptyIsNoOp(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction(tagNS)
-	require.NoError(t, tx.setFieldMapping(t.Context(), tagNS, "id-1", map[string][]byte{}))
+	require.NoError(t, tx.setFieldMapping(tagNS, "id-1", map[string][]byte{}))
 
 	mappingKey, err := fieldMappingKey(tagNS, "id-1")
 	require.NoError(t, err)
@@ -136,7 +136,7 @@ func TestSetFieldMappingRoundTrip(t *testing.T) {
 
 	tx, _, _ := newTestStateTransaction(tagNS)
 	want := map[string][]byte{"_root_": []byte("value"), "other": []byte("x")}
-	require.NoError(t, tx.setFieldMapping(t.Context(), tagNS, "id-1", want))
+	require.NoError(t, tx.setFieldMapping(tagNS, "id-1", want))
 
 	got, err := tx.getInputMapping(t.Context(), tagNS, "id-1", true)
 	require.NoError(t, err)

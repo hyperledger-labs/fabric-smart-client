@@ -94,7 +94,7 @@ func TestVaultX_RWSetHonorsCancelledContext(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err = rws.GetState(cancelled, "other", "k")
+	_, err = rws.GetState(cancelled, "ns", "k2")
 	require.ErrorIs(t, err, context.Canceled, "a read")
 	require.ErrorIs(t, rws.SetState(cancelled, "fresh", "k", []byte("v")), context.Canceled, "a write that pins its namespace")
 	require.ErrorIs(t, rws.IsValid(cancelled), context.Canceled, "the validity check")

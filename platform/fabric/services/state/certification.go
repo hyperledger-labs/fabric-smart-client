@@ -215,7 +215,7 @@ func (*ChaincodeCertifier) VerifyInputCertificationAt(ctx context.Context, n *Na
 	}
 }
 
-func (*ChaincodeCertifier) CertifyInput(_ context.Context, n *Namespace, id string) error {
+func (*ChaincodeCertifier) CertifyInput(ctx context.Context, n *Namespace, id string) error {
 	typ, _, err := GetCertificationType(n.tx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting certification type")
@@ -233,7 +233,7 @@ func (*ChaincodeCertifier) CertifyInput(_ context.Context, n *Namespace, id stri
 		}
 		env, err := ch.Chaincode(cn).Endorse(CertificationFnc, id, n.tx.ID()).WithInvokerIdentity(
 			fns.IdentityProvider().DefaultIdentity(),
-		).Call()
+		).WithContext(ctx).Call()
 		if err != nil {
 			return errors.Wrapf(err, "failed asking certification to [%s,%s,%s] for [%s]", n.tx.Channel(), cn, cv, id)
 		}

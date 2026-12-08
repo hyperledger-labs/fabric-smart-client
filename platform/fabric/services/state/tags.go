@@ -39,15 +39,15 @@ const (
 )
 
 // setFieldMapping stores mapping in the write slot of key, unless it is empty.
-func (n *Namespace) setFieldMapping(ctx context.Context, namespace, key string, mapping map[string][]byte) error {
+func (n *Namespace) setFieldMapping(namespace, key string, mapping map[string][]byte) error {
 	if len(mapping) == 0 {
 		logger.Debugf("setting field mapping for [%s:%s], empty, skipping", namespace, key)
 		return nil
 	}
-	return n.setMapping(ctx, writeMappingType, namespace, key, mapping)
+	return n.setMapping(writeMappingType, namespace, key, mapping)
 }
 
-func (n *Namespace) setMapping(_ context.Context, objectType, namespace, key string, mapping map[string][]byte) error {
+func (n *Namespace) setMapping(objectType, namespace, key string, mapping map[string][]byte) error {
 	logger.Debugf("setting %s for [%s:%s]", objectType, namespace, key)
 	if mapping == nil {
 		mapping = map[string][]byte{} // marshals to {}, not null
@@ -76,7 +76,7 @@ func (n *Namespace) setMapping(_ context.Context, objectType, namespace, key str
 // at key: from the write slot, or else from the metadata the transaction itself
 // writes. The vault's metadata belongs to the value on the ledger.
 func (n *Namespace) getOutputMapping(ctx context.Context, namespace, key string) (map[string][]byte, error) {
-	mapping, err := n.transientMapping(ctx, writeMappingType, namespace, key)
+	mapping, err := n.transientMapping(writeMappingType, namespace, key)
 	if err != nil || mapping != nil {
 		return mapping, err
 	}
@@ -89,7 +89,7 @@ func (n *Namespace) getOutputMapping(ctx context.Context, namespace, key string)
 // set, it returns the mapping that the vault holds.
 func (n *Namespace) getInputMapping(ctx context.Context, namespace, key string, lookInVault bool) (map[string][]byte, error) {
 	for _, objectType := range []string{inputMappingType, writeMappingType} {
-		mapping, err := n.transientMapping(ctx, objectType, namespace, key)
+		mapping, err := n.transientMapping(objectType, namespace, key)
 		if err != nil || mapping != nil {
 			return mapping, err
 		}
@@ -102,7 +102,7 @@ func (n *Namespace) getInputMapping(ctx context.Context, namespace, key string, 
 
 // transientMapping returns the mapping in the objectType slot of key, or nil if
 // the transaction's transient data has none there.
-func (n *Namespace) transientMapping(_ context.Context, objectType, namespace, key string) (map[string][]byte, error) {
+func (n *Namespace) transientMapping(objectType, namespace, key string) (map[string][]byte, error) {
 	k, err := mappingKey(objectType, namespace, key)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating mapping key")
