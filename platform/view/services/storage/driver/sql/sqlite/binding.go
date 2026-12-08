@@ -21,8 +21,12 @@ type BindingStore struct {
 	errorWrapper driver.SQLErrorWrapper
 }
 
-func NewBindingStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*BindingStore, error) {
-	return buildBindingStore(dbs.ReadDB, NewRetryWriteDB(dbs.WriteDB), tables.Binding, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewBindingStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*BindingStore, error) {
+	name, err := table("bind")
+	if err != nil {
+		return nil, err
+	}
+	return buildBindingStore(dbs.ReadDB, NewRetryWriteDB(dbs.WriteDB), name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildBindingStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *BindingStore {

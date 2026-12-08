@@ -24,7 +24,7 @@ func TestDriverSignerInfoPostgres(t *testing.T) {
 	t.Parallel()
 
 	d := NewDriver(drivertesting.MockTypeConfig(Persistence, Config{DataSource: setupDB(t)}))
-	s, err := d.NewSignerInfo("")
+	s, err := d.NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
 
 	alice, bob := view.Identity("alice"), view.Identity("bob")

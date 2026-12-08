@@ -18,13 +18,13 @@ import (
 )
 
 // NewMetadataStore constructs the transient-map store keyed by fdriver.Key, using the
-// persistence configured under "fsc.metadata.persistence" and resolved through d.
-func NewMetadataStore(cp driver.Config, d multiplexed.Driver, params ...string) (*metadataStore, error) {
+// persistence configured under "fsc.metadata.persistence" and resolved through d and opened under ctx.
+func NewMetadataStore(ctx context.Context, cp driver.Config, d multiplexed.Driver, params ...string) (*metadataStore, error) {
 	name, err := common.GetPersistenceName(cp, "fsc.metadata.persistence")
 	if err != nil {
 		return nil, err
 	}
-	m, err := d.NewMetadata(name, params...)
+	m, err := d.NewMetadata(ctx, name, params...)
 	if err != nil {
 		return nil, err
 	}

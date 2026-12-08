@@ -17,8 +17,12 @@ type SignerInfoStore struct {
 	*sqlcommon.SignerInfoStore
 }
 
-func NewSignerInfoStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*SignerInfoStore, error) {
-	return buildSignerInfoStore(dbs.ReadDB, dbs.WriteDB, tables.SignerInfo, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewSignerInfoStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*SignerInfoStore, error) {
+	name, err := table("sign")
+	if err != nil {
+		return nil, err
+	}
+	return buildSignerInfoStore(dbs.ReadDB, dbs.WriteDB, name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildSignerInfoStore(readDB, writeDB *sql.DB, table string, timeout sqlcommon.QueryTimeout) *SignerInfoStore {

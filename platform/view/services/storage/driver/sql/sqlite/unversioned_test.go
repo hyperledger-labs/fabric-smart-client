@@ -20,7 +20,7 @@ import (
 
 func openSQLiteKVS(t *testing.T, dataSource string, skipCreate bool) *KeyValueStore {
 	t.Helper()
-	store, err := NewPersistenceWithOpts(NewConfigProvider(drivertesting.MockConfig(Config{
+	store, err := NewPersistenceWithOpts(t.Context(), NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource:      dataSource,
 		SkipCreateTable: skipCreate,
 	})), NewDbProvider(), "", NewKeyValueStore)
@@ -38,27 +38,27 @@ func TestKVSReordersPrimaryKey(t *testing.T) {
 	store := openSQLiteKVS(t, "file:"+filepath.Join(t.TempDir(), "kvs.db"), false)
 	ctx := t.Context()
 	table := store.table
-	_, err := store.writeDB.Exec("DROP TABLE " + table)
+	_, err := store.writeDB.ExecContext(t.Context(), "DROP TABLE "+table)
 	require.NoError(t, err)
-	_, err = store.writeDB.Exec(`CREATE TABLE ` + table + ` (
+	_, err = store.writeDB.ExecContext(t.Context(), `CREATE TABLE `+table+` (
 		ns TEXT NOT NULL,
 		pkey BYTEA NOT NULL,
 		val BYTEA NOT NULL DEFAULT '',
 		PRIMARY KEY (pkey, ns)
 	)`)
 	require.NoError(t, err)
-	_, err = store.writeDB.Exec("INSERT INTO "+table+" (ns, pkey, val) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)",
+	_, err = store.writeDB.ExecContext(t.Context(), "INSERT INTO "+table+" (ns, pkey, val) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)",
 		"ns-a", []byte("k2"), []byte("a2"),
 		"ns-a", []byte("k1"), []byte("a1"),
 		"ns-b", []byte("k1"), []byte("b1"),
 	)
 	require.NoError(t, err)
 
-	require.NoError(t, store.CreateSchema())
-	cols, err := PrimaryKeyColumns(store.readDB, table)
+	require.NoError(t, store.CreateSchema(t.Context()))
+	cols, err := PrimaryKeyColumns(t.Context(), store.readDB, table)
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 
 	got, err := store.GetState(ctx, "ns-b", "k1")
 	require.NoError(t, err)
@@ -77,11 +77,9 @@ func TestKVSRangePlanUsesNamespaceKey(t *testing.T) {
 	store := openSQLiteKVS(t, "file:"+filepath.Join(t.TempDir(), "kvs.db"), false)
 	ctx := context.Background()
 	for _, ns := range []string{"ns-a", "ns-b"} {
-		require.NoError(t, store.BeginUpdate())
 		for _, k := range []string{"k1", "k2", "k3"} {
 			require.NoError(t, store.SetState(ctx, ns, k, []byte(k)))
 		}
-		require.NoError(t, store.Commit())
 	}
 
 	rows, err := store.readDB.QueryContext(ctx, "EXPLAIN QUERY PLAN SELECT pkey, val FROM "+store.table+
@@ -136,15 +134,15 @@ func TestKVSMigratesOldLayout(t *testing.T) {
 		"DROP TABLE fsc_schema_versions",
 		"CREATE TABLE " + table + " (ns TEXT NOT NULL, pkey BYTEA NOT NULL, val BYTEA NOT NULL DEFAULT '', PRIMARY KEY (pkey, ns))",
 	} {
-		_, err := store.writeDB.Exec(stmt)
+		_, err := store.writeDB.ExecContext(t.Context(), stmt)
 		require.NoError(t, err)
 	}
-	_, err := store.writeDB.Exec("INSERT INTO "+table+" (ns, pkey, val) VALUES (?, ?, ?), (?, ?, ?)",
+	_, err := store.writeDB.ExecContext(t.Context(), "INSERT INTO "+table+" (ns, pkey, val) VALUES (?, ?, ?), (?, ?, ?)",
 		"ns-a", []byte("k1"), []byte("a1"), "ns-b", []byte("k1"), []byte("b1"))
 	require.NoError(t, err)
 
 	reopened := openSQLiteKVS(t, ds, false)
-	cols, err := PrimaryKeyColumns(reopened.readDB, table)
+	cols, err := PrimaryKeyColumns(t.Context(), reopened.readDB, table)
 	require.NoError(t, err)
 	require.Equal(t, "ns,pkey", cols)
 	got, err := reopened.GetState(t.Context(), "ns-b", "k1")

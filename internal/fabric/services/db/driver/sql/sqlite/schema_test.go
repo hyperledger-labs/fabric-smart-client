@@ -17,7 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
-	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
@@ -36,28 +35,28 @@ func openAllStores(t *testing.T, dataSource string, skipCreate bool) ([]driverco
 	dbp := sqlite.NewDbProvider()
 	for _, open := range []func() (drivercommon.DBObject, error){
 		func() (drivercommon.DBObject, error) {
-			return sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewKeyValueStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewKeyValueStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewBindingStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewBindingStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewSignerInfoStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewSignerInfoStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewAuditInfoStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewAuditInfoStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEndorseTxStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewMetadataStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewMetadataStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEnvelopeStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEnvelopeStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewVaultStore)
+			return sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewVaultStore)
 		},
 	} {
 		p, err := open()
@@ -117,28 +116,26 @@ func TestStepOneMatchesCreateSchema(t *testing.T) {
 	// skipCreateTable refuses a pending store, so the stores CreateSchema
 	// prepares are opened with the check and built by hand.
 	created := "file:" + filepath.Join(t.TempDir(), "created.db")
-	plain, err := sqlite.NewDbProvider().Get(sqlite.Opts{DataSource: created})
+	plain, err := sqlite.NewDbProvider().Get(t.Context(), sqlite.Opts{DataSource: created})
 	require.NoError(t, err)
-	viewTables, err := sqlcommon.GetTableNames("")
-	require.NoError(t, err)
-	fabricTables, err := fsqlcommon.GetTableNames("")
+	table, err := sqlcommon.NewTableName("")
 	require.NoError(t, err)
 	for _, build := range []func() (drivercommon.DBObject, error){
-		func() (drivercommon.DBObject, error) { return sqlite.NewKeyValueStore(plain, viewTables) },
-		func() (drivercommon.DBObject, error) { return sqlite.NewBindingStore(plain, viewTables) },
-		func() (drivercommon.DBObject, error) { return sqlite.NewSignerInfoStore(plain, viewTables) },
-		func() (drivercommon.DBObject, error) { return sqlite.NewAuditInfoStore(plain, viewTables) },
-		func() (drivercommon.DBObject, error) { return fsqlite.NewEndorseTxStore(plain, fabricTables) },
-		func() (drivercommon.DBObject, error) { return fsqlite.NewMetadataStore(plain, fabricTables) },
-		func() (drivercommon.DBObject, error) { return fsqlite.NewEnvelopeStore(plain, fabricTables) },
-		func() (drivercommon.DBObject, error) { return fsqlite.NewVaultStore(plain, fabricTables) },
+		func() (drivercommon.DBObject, error) { return sqlite.NewKeyValueStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return sqlite.NewBindingStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return sqlite.NewSignerInfoStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return sqlite.NewAuditInfoStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return fsqlite.NewEndorseTxStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return fsqlite.NewMetadataStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return fsqlite.NewEnvelopeStore(plain, table) },
+		func() (drivercommon.DBObject, error) { return fsqlite.NewVaultStore(plain, table) },
 	} {
 		p, err := build()
 		require.NoError(t, err)
-		require.NoError(t, p.CreateSchema())
+		require.NoError(t, p.CreateSchema(t.Context()))
 	}
 
-	mdb, err := sqlite.NewDbProvider().Get(sqlite.Opts{DataSource: migrated})
+	mdb, err := sqlite.NewDbProvider().Get(t.Context(), sqlite.Opts{DataSource: migrated})
 	require.NoError(t, err)
 	assert.Equal(t, catalog(t, plain.ReadDB), catalog(t, mdb.ReadDB))
 
@@ -173,10 +170,10 @@ func TestSkipCreateTableRefusesPendingStore(t *testing.T) {
 func TestMemoryStoresAreVersioned(t *testing.T) {
 	t.Parallel()
 
-	kvs, err := memory.NewDriver().NewKVS("")
+	kvs, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	assert.Implements(t, (*migrate.Versioned)(nil), kvs)
-	vault, err := mem.NewDriver().NewVault("", "memtest")
+	vault, err := mem.NewDriver().NewVault(t.Context(), "", "memtest")
 	require.NoError(t, err)
 	assert.Implements(t, (*migrate.Versioned)(nil), vault)
 }

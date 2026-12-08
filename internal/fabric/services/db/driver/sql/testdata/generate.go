@@ -58,28 +58,28 @@ func main() {
 		func() (stores, error) {
 			var s stores
 			var err error
-			if s.kvs, err = sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewKeyValueStore); err != nil {
+			if s.kvs, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewKeyValueStore); err != nil {
 				return s, err
 			}
-			if s.bind, err = sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewBindingStore, "default"); err != nil {
+			if s.bind, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewBindingStore, "default"); err != nil {
 				return s, err
 			}
-			if s.sign, err = sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewSignerInfoStore, "default"); err != nil {
+			if s.sign, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewSignerInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.aud, err = sqlite.NewPersistenceWithOpts(cp, dbp, "", sqlite.NewAuditInfoStore, "default"); err != nil {
+			if s.aud, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewAuditInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.etx, err = fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEndorseTxStore, "default"); err != nil {
+			if s.etx, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewEndorseTxStore, "default"); err != nil {
 				return s, err
 			}
-			if s.meta, err = fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewMetadataStore, "default"); err != nil {
+			if s.meta, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewMetadataStore, "default"); err != nil {
 				return s, err
 			}
-			if s.env, err = fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewEnvelopeStore, "default"); err != nil {
+			if s.env, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewEnvelopeStore, "default"); err != nil {
 				return s, err
 			}
-			s.vault, err = fsqlite.NewPersistenceWithOpts(cp, dbp, "", fsqlite.NewVaultStore, network, channel)
+			s.vault, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewVaultStore, network, channel)
 			return s, err
 		}))
 	db, err := sql.Open("sqlite", "file:"+sqlitePath)
@@ -100,28 +100,28 @@ func main() {
 		func() (stores, error) {
 			var s stores
 			var err error
-			if s.kvs, err = postgres.NewPersistenceWithOpts(pcp, pdbp, "", postgres.NewKeyValueStore); err != nil {
+			if s.kvs, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewKeyValueStore); err != nil {
 				return s, err
 			}
-			if s.bind, err = postgres.NewPersistenceWithOpts(pcp, pdbp, "", postgres.NewBindingStore, "default"); err != nil {
+			if s.bind, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewBindingStore, "default"); err != nil {
 				return s, err
 			}
-			if s.sign, err = postgres.NewPersistenceWithOpts(pcp, pdbp, "", postgres.NewSignerInfoStore, "default"); err != nil {
+			if s.sign, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewSignerInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.aud, err = postgres.NewPersistenceWithOpts(pcp, pdbp, "", postgres.NewAuditInfoStore, "default"); err != nil {
+			if s.aud, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewAuditInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.etx, err = fpostgres.NewPersistenceWithOpts(pcp, pdbp, "", fpostgres.NewEndorseTxStore, "default"); err != nil {
+			if s.etx, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewEndorseTxStore, "default"); err != nil {
 				return s, err
 			}
-			if s.meta, err = fpostgres.NewPersistenceWithOpts(pcp, pdbp, "", fpostgres.NewMetadataStore, "default"); err != nil {
+			if s.meta, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewMetadataStore, "default"); err != nil {
 				return s, err
 			}
-			if s.env, err = fpostgres.NewPersistenceWithOpts(pcp, pdbp, "", fpostgres.NewEnvelopeStore, "default"); err != nil {
+			if s.env, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewEnvelopeStore, "default"); err != nil {
 				return s, err
 			}
-			s.vault, err = fpostgres.NewPersistenceWithOpts(pcp, pdbp, "", fpostgres.NewVaultStore, network, channel)
+			s.vault, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewVaultStore, network, channel)
 			return s, err
 		}))
 	pg, err := sql.Open("pgx", ds)
@@ -137,8 +137,6 @@ func main() {
 type stores struct {
 	kvs interface {
 		SetState(context.Context, string, string, []byte) error
-		BeginUpdate() error
-		Commit() error
 	}
 	bind interface {
 		PutBindings(context.Context, view.Identity, ...view.Identity) error
@@ -167,16 +165,10 @@ func write(ctx context.Context, open func() (stores, error)) error {
 	if err != nil {
 		return err
 	}
-	if err := s.kvs.BeginUpdate(); err != nil {
-		return err
-	}
 	for _, ns := range []string{"ns-a", "ns-b"} {
 		if err := s.kvs.SetState(ctx, ns, "k1", []byte("kvs-"+ns)); err != nil {
 			return err
 		}
-	}
-	if err := s.kvs.Commit(); err != nil {
-		return err
 	}
 	if err := s.bind.PutBindings(ctx, view.Identity("long-term"), view.Identity("ephemeral")); err != nil {
 		return err

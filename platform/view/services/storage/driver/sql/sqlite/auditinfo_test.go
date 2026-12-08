@@ -23,7 +23,7 @@ func TestDriverAuditInfo(t *testing.T) {
 	t.Parallel()
 
 	d := NewDriver(driverConfig(Config{DataSource: tempDataSource(t, "auditinfo")}))
-	s, err := d.NewAuditInfo("")
+	s, err := d.NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 
 	alice := view.Identity("alice")

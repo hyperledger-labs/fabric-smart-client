@@ -54,8 +54,8 @@ func TestStoreOpenerReachesEntriesProvidedBeforeInstall(t *testing.T) {
 // blockingStore has one step that blocks until release is closed.
 type blockingStore struct{ running, release chan struct{} }
 
-func (blockingStore) StoreName() string   { return "readyz_block" }
-func (blockingStore) CreateSchema() error { return nil }
+func (blockingStore) StoreName() string                  { return "readyz_block" }
+func (blockingStore) CreateSchema(context.Context) error { return nil }
 func (s blockingStore) Steps() []migrate.Step {
 	return []migrate.Step{{Version: 1, Name: "block", Go: func(context.Context, migrate.Execer) error {
 		close(s.running)

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package mem
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -24,34 +25,22 @@ type fakeDbProvider struct {
 	err error
 }
 
-func (f *fakeDbProvider) Get(sqlite.Opts) (*common.RWDB, error) {
+func (f *fakeDbProvider) Get(ctx context.Context, _ sqlite.Opts) (*common.RWDB, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return sqlite.NewDbProvider().Get(Op.GetOpts())
+	return sqlite.NewDbProvider().Get(ctx, Op.GetOpts())
 }
 
 type fakePersistence struct {
 	createSchemaErr error
 }
 
-func (f *fakePersistence) CreateSchema() error {
+func (f *fakePersistence) CreateSchema(context.Context) error {
 	return f.createSchemaErr
 }
 
 func (*fakePersistence) Close() error {
-	return nil
-}
-
-func (*fakePersistence) BeginUpdate() error {
-	return nil
-}
-
-func (*fakePersistence) Commit() error {
-	return nil
-}
-
-func (*fakePersistence) Discard() error {
 	return nil
 }
 
@@ -95,7 +84,7 @@ func TestNewDriverWithDbProvider(t *testing.T) {
 func TestDriver_NewKVS(t *testing.T) {
 	t.Run("success without params", func(t *testing.T) {
 		d := NewDriver()
-		kvs, err := d.NewKVS(driver.PersistenceName(t.Name()))
+		kvs, err := d.NewKVS(t.Context(), driver.PersistenceName(t.Name()))
 
 		require.NoError(t, err)
 		require.NotNil(t, kvs)
@@ -104,7 +93,7 @@ func TestDriver_NewKVS(t *testing.T) {
 
 	t.Run("success with params", func(t *testing.T) {
 		d := NewDriver()
-		kvs, err := d.NewKVS(driver.PersistenceName(t.Name()), "alice", "bob")
+		kvs, err := d.NewKVS(t.Context(), driver.PersistenceName(t.Name()), "alice", "bob")
 
 		require.NoError(t, err)
 		require.NotNil(t, kvs)
@@ -118,7 +107,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := NewDriverWithDbProvider(fakeProvider)
 
-		kvs, err := d.NewKVS("test")
+		kvs, err := d.NewKVS(t.Context(), "test")
 
 		require.Error(t, err)
 		require.Nil(t, kvs)
@@ -139,7 +128,7 @@ func TestDriver_NewBinding(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := NewDriverWithDbProvider(sqlite.NewDbProvider())
-			bs, err := d.NewBinding(driver.PersistenceName(t.Name()), tc.params...)
+			bs, err := d.NewBinding(t.Context(), driver.PersistenceName(t.Name()), tc.params...)
 
 			require.NoError(t, err)
 			require.NotNil(t, bs)
@@ -153,7 +142,7 @@ func TestDriver_NewBinding(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := NewDriverWithDbProvider(fakeProvider)
 
-		bs, err := d.NewBinding("test")
+		bs, err := d.NewBinding(t.Context(), "test")
 
 		require.Error(t, err)
 		require.Nil(t, bs)
@@ -174,7 +163,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := NewDriverWithDbProvider(sqlite.NewDbProvider())
-			sis, err := d.NewSignerInfo(driver.PersistenceName(t.Name()), tc.params...)
+			sis, err := d.NewSignerInfo(t.Context(), driver.PersistenceName(t.Name()), tc.params...)
 
 			require.NoError(t, err)
 			require.NotNil(t, sis)
@@ -188,7 +177,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := NewDriverWithDbProvider(fakeProvider)
 
-		sis, err := d.NewSignerInfo("test")
+		sis, err := d.NewSignerInfo(t.Context(), "test")
 
 		require.Error(t, err)
 		require.Nil(t, sis)
@@ -209,7 +198,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := NewDriverWithDbProvider(sqlite.NewDbProvider())
-			ais, err := d.NewAuditInfo(driver.PersistenceName(t.Name()), tc.params...)
+			ais, err := d.NewAuditInfo(t.Context(), driver.PersistenceName(t.Name()), tc.params...)
 
 			require.NoError(t, err)
 			require.NotNil(t, ais)
@@ -223,7 +212,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := NewDriverWithDbProvider(fakeProvider)
 
-		ais, err := d.NewAuditInfo("test")
+		ais, err := d.NewAuditInfo(t.Context(), "test")
 
 		require.Error(t, err)
 		require.Nil(t, ais)
@@ -231,32 +220,32 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 	})
 }
 
-func TestNewPersistenceWithOpts_ConstructorError(t *testing.T) {
+func TestNewPersistence_ConstructorError(t *testing.T) {
 	t.Parallel()
 
 	expectedErr := errors.New("constructor error")
 	fakeProvider := &fakeDbProvider{}
-	failingConstructor := func(*common.RWDB, sqlcommon.TableNames) (*fakePersistence, error) {
+	failingConstructor := func(*common.RWDB, sqlcommon.TableName) (*fakePersistence, error) {
 		return nil, expectedErr
 	}
 
-	result, err := newPersistenceWithOpts(fakeProvider, failingConstructor)
+	result, err := newPersistence(t.Context(), fakeProvider, failingConstructor)
 
 	require.Error(t, err)
 	require.Nil(t, result)
 	require.Equal(t, expectedErr, err)
 }
 
-func TestNewPersistenceWithOpts_CreateSchemaError(t *testing.T) {
+func TestNewPersistence_CreateSchemaError(t *testing.T) {
 	t.Parallel()
 
 	expectedErr := errors.New("create schema error")
 	fakeProvider := &fakeDbProvider{}
-	failingConstructor := func(*common.RWDB, sqlcommon.TableNames) (*fakePersistence, error) {
+	failingConstructor := func(*common.RWDB, sqlcommon.TableName) (*fakePersistence, error) {
 		return &fakePersistence{createSchemaErr: expectedErr}, nil
 	}
 
-	result, err := newPersistenceWithOpts(fakeProvider, failingConstructor)
+	result, err := newPersistence(t.Context(), fakeProvider, failingConstructor)
 
 	require.Error(t, err)
 	require.Nil(t, result)

@@ -886,21 +886,21 @@ func (s *idemixSignerSerializer) Serialize() ([]byte, error) {
 
 func newSignerInfo(t *testing.T) driver.SignerInfoStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewSignerInfo("")
+	s, err := mem.NewDriver().NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
 
 func newAuditInfo(t *testing.T) driver.AuditInfoStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewAuditInfo("")
+	s, err := mem.NewDriver().NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
 
 func newKVS(t *testing.T) driver.KeyValueStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewKVS("")
+	s, err := mem.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }

@@ -14,11 +14,11 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
-	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/mock"
+	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
 )
@@ -35,7 +35,7 @@ type fakeDbProvider struct {
 	opts []postgres.Opts
 }
 
-func (p *fakeDbProvider) Get(o postgres.Opts) (*drivercommon.RWDB, error) {
+func (p *fakeDbProvider) Get(_ context.Context, o postgres.Opts) (*drivercommon.RWDB, error) {
 	p.opts = append(p.opts, o)
 	if p.err != nil {
 		return nil, p.err
@@ -126,10 +126,10 @@ func TestDriverStoreConstructors(t *testing.T) {
 		steps    int
 		newStore func(*Driver) (any, error)
 	}{
-		"EndorseTx": {2, func(d *Driver) (any, error) { return d.NewEndorseTx("") }},
-		"Metadata":  {1, func(d *Driver) (any, error) { return d.NewMetadata("") }},
-		"Envelope":  {1, func(d *Driver) (any, error) { return d.NewEnvelope("") }},
-		"Vault":     {2, func(d *Driver) (any, error) { return d.NewVault("") }},
+		"EndorseTx": {2, func(d *Driver) (any, error) { return d.NewEndorseTx(t.Context(), "") }},
+		"Metadata":  {1, func(d *Driver) (any, error) { return d.NewMetadata(t.Context(), "") }},
+		"Envelope":  {1, func(d *Driver) (any, error) { return d.NewEnvelope(t.Context(), "") }},
+		"Vault":     {2, func(d *Driver) (any, error) { return d.NewVault(t.Context(), "") }},
 	} {
 		t.Run(name+"/valid", func(t *testing.T) {
 			t.Parallel()
@@ -165,7 +165,7 @@ func TestNewPersistenceWithOptsPassesParams(t *testing.T) {
 	p := &fakeDbProvider{dbs: dbs}
 	d := NewDriverWithDbProvider(validConfig(), p)
 
-	_, err := d.NewEndorseTx("", "chan", "ns")
+	_, err := d.NewEndorseTx(t.Context(), "", "chan", "ns")
 	require.NoError(t, err)
 	require.Len(t, p.opts, 1)
 	require.Equal(t, []string{"chan", "ns"}, p.opts[0].TableNameParams)
@@ -193,7 +193,7 @@ func TestNewPersistenceWithOptsSkipCreateTable(t *testing.T) {
 	t.Run("up to date", func(t *testing.T) {
 		t.Parallel()
 		dbs, m := mockDB(t, true, 2)
-		store, err := NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: dbs}).NewVault("")
+		store, err := NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: dbs}).NewVault(t.Context(), "")
 		require.NoError(t, err)
 		require.NotNil(t, store)
 		require.NoError(t, m.ExpectationsWereMet())
@@ -207,7 +207,7 @@ func TestNewPersistenceWithOptsSkipCreateTable(t *testing.T) {
 		m.ExpectQuery("SELECT to_regclass").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 		// The vault has a contract step, so Migrate checks whether its table exists.
 		m.ExpectQuery("SELECT to_regclass").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
-		_, err = NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: &drivercommon.RWDB{ReadDB: db, WriteDB: db}}).NewVault("")
+		_, err = NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: &drivercommon.RWDB{ReadDB: db, WriteDB: db}}).NewVault(t.Context(), "")
 		require.ErrorIs(t, err, migrate.ErrPending)
 		require.NoError(t, m.ExpectationsWereMet())
 	})
@@ -231,7 +231,7 @@ func TestNewPersistenceWithOptsBadTablePrefix(t *testing.T) {
 	dbs, _ := mockDB(t, false, 2)
 	d := NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: dbs})
 
-	_, err := d.NewEndorseTx("")
+	_, err := d.NewEndorseTx(t.Context(), "")
 	require.ErrorContains(t, err, "illegal character in table prefix")
 }
 
@@ -242,19 +242,19 @@ func TestNewPersistenceWithOptsConstructorError(t *testing.T) {
 	dbs, _ := mockDB(t, false, 2)
 	d := NewDriverWithDbProvider(validConfig(), &fakeDbProvider{dbs: dbs})
 
-	_, err := NewPersistenceWithOpts(d.cp, d.dbProvider, "",
-		func(*drivercommon.RWDB, fsqlcommon.TableNames) (*VaultStore, error) { return nil, errFake })
+	_, err := postgres.NewPersistenceWithOpts(t.Context(), d.cp, d.dbProvider, "",
+		func(*drivercommon.RWDB, sqlcommon.TableName) (*VaultStore, error) { return nil, errFake })
 	require.ErrorIs(t, err, errFake)
 }
 
-// The build* helpers pick one table out of TableNames per store. The chosen
+// The build* helpers ask the TableName for their own table. The chosen
 // table is held in an unexported field, so each store is asserted through the
 // query it issues, which is the only place the choice is observable — and the
 // only thing that would catch a store wired to a sibling's table.
 func TestBuildStores(t *testing.T) {
 	t.Parallel()
 
-	tables, err := fsqlcommon.GetTableNames("test", "chan")
+	table, err := sqlcommon.NewTableName("test", "chan")
 	require.NoError(t, err)
 
 	// Every store here reads through SimpleKeyDataStore, so one read is enough
@@ -263,20 +263,20 @@ func TestBuildStores(t *testing.T) {
 		table string
 		get   func(*drivercommon.RWDB) error
 	}{
-		"EndorseTx": {tables.EndorseTx, func(dbs *drivercommon.RWDB) error {
-			s, err := NewEndorseTxStore(dbs, tables)
+		"EndorseTx": {"test_chan_etx", func(dbs *drivercommon.RWDB) error {
+			s, err := NewEndorseTxStore(dbs, table)
 			require.NoError(t, err)
 			_, err = s.GetEndorseTx(context.Background(), "k")
 			return err
 		}},
-		"Envelope": {tables.Envelope, func(dbs *drivercommon.RWDB) error {
-			s, err := NewEnvelopeStore(dbs, tables)
+		"Envelope": {"test_chan_env", func(dbs *drivercommon.RWDB) error {
+			s, err := NewEnvelopeStore(dbs, table)
 			require.NoError(t, err)
 			_, err = s.GetEnvelope(context.Background(), "k")
 			return err
 		}},
-		"Metadata": {tables.Metadata, func(dbs *drivercommon.RWDB) error {
-			s, err := NewMetadataStore(dbs, tables)
+		"Metadata": {"test_chan_meta", func(dbs *drivercommon.RWDB) error {
+			s, err := NewMetadataStore(dbs, table)
 			require.NoError(t, err)
 			_, err = s.GetMetadata(context.Background(), "k")
 			return err
@@ -305,11 +305,11 @@ func TestBuildStores(t *testing.T) {
 	t.Run("Vault", func(t *testing.T) {
 		t.Parallel()
 		dbs, _ := mockDB(t, false, 2)
-		s, err := NewVaultStore(dbs, tables)
+		s, err := NewVaultStore(dbs, table)
 		require.NoError(t, err)
 		require.NotNil(t, s.VaultStore)
-		require.Equal(t, tables.State, s.tables.StateTable)
-		require.Equal(t, tables.Status, s.tables.StatusTable)
+		require.Equal(t, "test_chan_vstate", s.tables.StateTable)
+		require.Equal(t, "test_chan_vstatus", s.tables.StatusTable)
 		require.Same(t, dbs.WriteDB, s.writeDB)
 	})
 }
@@ -321,7 +321,7 @@ func TestBuildStores(t *testing.T) {
 func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 	t.Parallel()
 
-	tables, err := fsqlcommon.GetTableNames("test", "chan")
+	table, err := sqlcommon.NewTableName("test", "chan")
 	require.NoError(t, err)
 
 	for name, tc := range map[string]struct {
@@ -329,43 +329,43 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 		get   func(*drivercommon.RWDB) error
 		put   func(*drivercommon.RWDB) error
 	}{
-		"EndorseTx": {tables.EndorseTx, func(dbs *drivercommon.RWDB) error {
-			s, err := NewEndorseTxStore(dbs, tables)
+		"EndorseTx": {"test_chan_etx", func(dbs *drivercommon.RWDB) error {
+			s, err := NewEndorseTxStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			_, err = s.GetEndorseTx(context.Background(), "k")
 			return err
 		}, func(dbs *drivercommon.RWDB) error {
-			s, err := NewEndorseTxStore(dbs, tables)
+			s, err := NewEndorseTxStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			return s.PutEndorseTx(context.Background(), "k", []byte("v"))
 		}},
-		"Envelope": {tables.Envelope, func(dbs *drivercommon.RWDB) error {
-			s, err := NewEnvelopeStore(dbs, tables)
+		"Envelope": {"test_chan_env", func(dbs *drivercommon.RWDB) error {
+			s, err := NewEnvelopeStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			_, err = s.GetEnvelope(context.Background(), "k")
 			return err
 		}, func(dbs *drivercommon.RWDB) error {
-			s, err := NewEnvelopeStore(dbs, tables)
+			s, err := NewEnvelopeStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			return s.PutEnvelope(context.Background(), "k", []byte("v"))
 		}},
-		"Metadata": {tables.Metadata, func(dbs *drivercommon.RWDB) error {
-			s, err := NewMetadataStore(dbs, tables)
+		"Metadata": {"test_chan_meta", func(dbs *drivercommon.RWDB) error {
+			s, err := NewMetadataStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			_, err = s.GetMetadata(context.Background(), "k")
 			return err
 		}, func(dbs *drivercommon.RWDB) error {
-			s, err := NewMetadataStore(dbs, tables)
+			s, err := NewMetadataStore(dbs, table)
 			if err != nil {
 				return err
 			}

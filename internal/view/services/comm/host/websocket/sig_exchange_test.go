@@ -62,7 +62,7 @@ func newWebsocketSignedParty(
 
 	// --- endpoint service ---------------------------------------------------
 	drv := mem.NewDriver()
-	bindingStore, err := drv.NewBinding("")
+	bindingStore, err := drv.NewBinding(t.Context(), "")
 	require.NoError(t, err)
 	es, err := endpoint.NewService(bindingStore)
 	require.NoError(t, err)
@@ -82,9 +82,9 @@ func newWebsocketSignedParty(
 	// --- sig service --------------------------------------------------------
 	deserializer, err := sig.NewDeserializer()
 	require.NoError(t, err)
-	signerStore, err := drv.NewSignerInfo("")
+	signerStore, err := drv.NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
-	auditStore, err := drv.NewAuditInfo("")
+	auditStore, err := drv.NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 	sigService := sig.NewService(deserializer, auditStore, signerStore)
 

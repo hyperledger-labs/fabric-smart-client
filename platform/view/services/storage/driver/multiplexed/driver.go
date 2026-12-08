@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package multiplexed
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"sync/atomic"
@@ -43,36 +44,36 @@ type Driver struct {
 // names no persistence and no default persistence is defined. `node migrate` fails if so.
 func (d Driver) FellBackToMemory() bool { return d.fellBack != nil && d.fellBack.Load() }
 
-func (d Driver) NewKVS(name dbdriver.PersistenceName, params ...string) (dbdriver.KeyValueStore, error) {
+func (d Driver) NewKVS(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.KeyValueStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewKVS(name, params...)
+	return dr.NewKVS(ctx, name, params...)
 }
 
-func (d Driver) NewBinding(name dbdriver.PersistenceName, params ...string) (dbdriver.BindingStore, error) {
+func (d Driver) NewBinding(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.BindingStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewBinding(name, params...)
+	return dr.NewBinding(ctx, name, params...)
 }
 
-func (d Driver) NewSignerInfo(name dbdriver.PersistenceName, params ...string) (dbdriver.SignerInfoStore, error) {
+func (d Driver) NewSignerInfo(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.SignerInfoStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewSignerInfo(name, params...)
+	return dr.NewSignerInfo(ctx, name, params...)
 }
 
-func (d Driver) NewAuditInfo(name dbdriver.PersistenceName, params ...string) (dbdriver.AuditInfoStore, error) {
+func (d Driver) NewAuditInfo(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.AuditInfoStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewAuditInfo(name, params...)
+	return dr.NewAuditInfo(ctx, name, params...)
 }
 
 func (d Driver) getDriver(name dbdriver.PersistenceName) (dbdriver.Driver, error) {

@@ -35,7 +35,7 @@ func TestOpen_FailsAfterTimeout(t *testing.T) {
 	dsn := "postgres://u:secret@127.0.0.1:" + freePort(t) + "/db?sslmode=disable"
 
 	start := time.Now()
-	_, err := Open(Opts{DataSource: dsn, StartupConnectTimeout: time.Second})
+	_, err := Open(t.Context(), Opts{DataSource: dsn, StartupConnectTimeout: time.Second})
 	elapsed := time.Since(start)
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -44,6 +44,22 @@ func TestOpen_FailsAfterTimeout(t *testing.T) {
 	assert.Contains(t, err.Error(), dataSourceLabel(dsn))
 	assert.NotContains(t, err.Error(), "secret")
 	assert.NotContains(t, err.Error(), dsn)
+}
+
+// A cancelled context fails the store constructor at once, instead of retrying
+// the ping for the startup timeout.
+func TestNewPersistenceWithOpts_CancelledContext(t *testing.T) {
+	t.Parallel()
+	dsn := "postgres://u:secret@127.0.0.1:" + freePort(t) + "/db?sslmode=disable"
+	cp := NewConfigProvider(drivertesting.MockConfig(Config{DataSource: dsn}))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	start := time.Now()
+	_, err := NewPersistenceWithOpts(ctx, cp, NewDbProvider(), "", NewKeyValueStore)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Less(t, time.Since(start), 5*time.Second)
 }
 
 func TestOpen_WaitsForDatabasePostgres(t *testing.T) {
@@ -62,7 +78,7 @@ func TestOpen_WaitsForDatabasePostgres(t *testing.T) {
 	}()
 
 	// Generous timeout: the container may take a while to become healthy on a loaded runner.
-	dbs, err := Open(Opts{DataSource: cfg.DataSource(), StartupConnectTimeout: 2 * time.Minute})
+	dbs, err := Open(t.Context(), Opts{DataSource: cfg.DataSource(), StartupConnectTimeout: 2 * time.Minute})
 	require.NoError(t, <-started)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = dbs.WriteDB.Close() })

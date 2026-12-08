@@ -78,8 +78,8 @@ func (db *AuditInfoStore) PutAuditInfo(ctx context.Context, id view.Identity, in
 	return checkStored(id.UniqueID(), stored, info)
 }
 
-func (db *AuditInfoStore) CreateSchema() error {
-	return InitSchema(db.writeDB, db.schema())
+func (db *AuditInfoStore) CreateSchema(ctx context.Context) error {
+	return InitSchema(ctx, db.writeDB, db.schema())
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

@@ -42,8 +42,8 @@ func (db *EnvelopeStore) PutEnvelope(ctx context.Context, key string, data []byt
 	return db.p.PutDataStrict(ctx, key, data)
 }
 
-func (db *EnvelopeStore) CreateSchema() error {
-	return db.p.CreateSchema()
+func (db *EnvelopeStore) CreateSchema(ctx context.Context) error {
+	return db.p.CreateSchema(ctx)
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

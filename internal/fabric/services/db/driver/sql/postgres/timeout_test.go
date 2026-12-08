@@ -31,7 +31,7 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 
 	dsn := postgrestest.NewTestDB(t)
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: dsn, QueryTimeout: 200 * time.Millisecond}))
-	store, err := NewPersistenceWithOpts(cp, postgres.NewDbProvider(), "", NewVaultStore)
+	store, err := postgres.NewPersistenceWithOpts(t.Context(), cp, postgres.NewDbProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	writes := driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}

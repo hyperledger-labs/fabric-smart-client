@@ -30,9 +30,7 @@ var (
 
 func ReadExisting(b *testing.B, db driver.KeyValueStore) {
 	b.Helper()
-	require.NoError(b, db.BeginUpdate())
 	require.NoError(b, db.SetState(context.Background(), namespace, key, payload))
-	require.NoError(b, db.Commit())
 
 	var v []byte
 	b.ResetTimer()
@@ -65,11 +63,7 @@ func WriteOne(b *testing.B, db driver.KeyValueStore) {
 	var err error
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		err = db.BeginUpdate()
-		_ = err
 		err = db.SetState(context.Background(), namespace, key, payload)
-		_ = err
-		err = db.Commit()
 	}
 	b.StopTimer()
 	returnErr = err
@@ -87,11 +81,7 @@ func WriteMany(b *testing.B, db driver.KeyValueStore) {
 	for i := 0; i < b.N; i++ {
 		k = fmt.Sprintf("key_%d", i)
 
-		err = db.BeginUpdate()
-		_ = err
 		err = db.SetState(context.Background(), namespace, k, payload)
-		_ = err
-		err = db.Commit()
 
 		if i == int(mid) {
 			b.Logf("mid: %+v", db.Stats())

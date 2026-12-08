@@ -27,7 +27,7 @@ const (
 )
 
 func BenchmarkPostgresVault(b *testing.B) {
-	ddb, terminate, err := vaulttest.OpenPostgresVault("common-sdk-node1")
+	ddb, terminate, err := vaulttest.OpenPostgresVault(b.Context(), "common-sdk-node1")
 	require.NoError(b, err)
 	require.NotNil(b, ddb)
 	defer terminate()
@@ -36,7 +36,7 @@ func BenchmarkPostgresVault(b *testing.B) {
 }
 
 func BenchmarkMemoryVault(b *testing.B) {
-	ddb, err := vaulttest.OpenMemoryVault()
+	ddb, err := vaulttest.OpenMemoryVault(b.Context())
 	require.NoError(b, err)
 	require.NotNil(b, ddb)
 
@@ -44,7 +44,7 @@ func BenchmarkMemoryVault(b *testing.B) {
 }
 
 func BenchmarkSqliteVault(b *testing.B) {
-	ddb, err := vaulttest.OpenSqliteVault("node1", b.TempDir())
+	ddb, err := vaulttest.OpenSqliteVault(b.Context(), "node1", b.TempDir())
 	require.NoError(b, err)
 	require.NotNil(b, ddb)
 

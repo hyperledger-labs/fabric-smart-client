@@ -19,13 +19,13 @@ import (
 )
 
 // NewEndorseTxStore constructs the EndorseTxStore keyed by fdriver.Key, using the persistence configured
-// under "fsc.endorsetx.persistence" and resolved through d.
-func NewEndorseTxStore(cp driver.Config, d multiplexed.Driver, params ...string) (*endorseTxStore, error) {
+// under "fsc.endorsetx.persistence" and resolved through d and opened under ctx.
+func NewEndorseTxStore(ctx context.Context, cp driver.Config, d multiplexed.Driver, params ...string) (*endorseTxStore, error) {
 	name, err := common.GetPersistenceName(cp, "fsc.endorsetx.persistence")
 	if err != nil {
 		return nil, err
 	}
-	e, err := d.NewEndorseTx(name, params...)
+	e, err := d.NewEndorseTx(ctx, name, params...)
 	if err != nil {
 		return nil, err
 	}

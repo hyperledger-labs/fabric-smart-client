@@ -17,7 +17,6 @@ import (
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 )
 
@@ -35,46 +34,6 @@ func uniqueTable(t *testing.T) string {
 	}, rand.Text())
 }
 
-func TestGetOpts_Fields(t *testing.T) {
-	t.Parallel()
-	opts := mem.Op.GetOpts()
-	require.Equal(t, "file::memory:?cache=shared", opts.DataSource)
-	require.False(t, opts.SkipPragmas)
-	require.Equal(t, 10, opts.MaxOpenConns)
-	require.Equal(t, common.DefaultMaxIdleConns, opts.MaxIdleConns)
-	require.Equal(t, common.DefaultMaxIdleTime, opts.MaxIdleTime)
-	require.Empty(t, opts.TablePrefix)
-	require.Empty(t, opts.TableNameParams)
-	require.Nil(t, opts.Tracing)
-}
-
-func TestGetOpts_WithParams(t *testing.T) {
-	t.Parallel()
-	opts := mem.Op.GetOpts("p1", "p2")
-	require.Equal(t, []string{"p1", "p2"}, opts.TableNameParams)
-}
-
-func TestGetConfig_Fields(t *testing.T) {
-	t.Parallel()
-	cfg := mem.Op.GetConfig()
-	require.Equal(t, "file::memory:?cache=shared", cfg.DataSource)
-	require.False(t, cfg.SkipPragmas)
-	require.Equal(t, 10, cfg.MaxOpenConns)
-	require.NotNil(t, cfg.MaxIdleConns)
-	require.Equal(t, common.DefaultMaxIdleConns, *cfg.MaxIdleConns)
-	require.NotNil(t, cfg.MaxIdleTime)
-	require.Equal(t, common.DefaultMaxIdleTime, *cfg.MaxIdleTime)
-	require.False(t, cfg.SkipCreateTable)
-	require.Empty(t, cfg.TablePrefix)
-	require.Empty(t, cfg.TableNameParams)
-}
-
-func TestGetConfig_WithParams(t *testing.T) {
-	t.Parallel()
-	cfg := mem.Op.GetConfig("a", "b")
-	require.Equal(t, []string{"a", "b"}, cfg.TableNameParams)
-}
-
 func TestNewDriver_NotNil(t *testing.T) {
 	t.Parallel()
 	d := mem.NewDriver()
@@ -90,7 +49,7 @@ func TestNewDriverWithDbProvider_NotNil(t *testing.T) {
 func TestNewEndorseTx_CRUD(t *testing.T) {
 	t.Parallel()
 	d := mem.NewDriver()
-	store, err := d.NewEndorseTx(dbdriver.PersistenceName(t.Name()), uniqueTable(t))
+	store, err := d.NewEndorseTx(t.Context(), dbdriver.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
 
@@ -116,7 +75,7 @@ func TestNewEndorseTx_CRUD(t *testing.T) {
 func TestNewMetadata_CRUD(t *testing.T) {
 	t.Parallel()
 	d := mem.NewDriver()
-	store, err := d.NewMetadata(dbdriver.PersistenceName(t.Name()), uniqueTable(t))
+	store, err := d.NewMetadata(t.Context(), dbdriver.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
 
@@ -142,7 +101,7 @@ func TestNewMetadata_CRUD(t *testing.T) {
 func TestNewEnvelope_CRUD(t *testing.T) {
 	t.Parallel()
 	d := mem.NewDriver()
-	store, err := d.NewEnvelope(dbdriver.PersistenceName(t.Name()), uniqueTable(t))
+	store, err := d.NewEnvelope(t.Context(), dbdriver.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
 
@@ -168,7 +127,7 @@ func TestNewEnvelope_CRUD(t *testing.T) {
 func TestNewVault_CRUD(t *testing.T) {
 	t.Parallel()
 	d := mem.NewDriver()
-	store, err := d.NewVault(dbdriver.PersistenceName(t.Name()), uniqueTable(t))
+	store, err := d.NewVault(t.Context(), dbdriver.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
 
@@ -196,10 +155,10 @@ func TestNewEndorseTx_MultipleInstances(t *testing.T) {
 	d := mem.NewDriver()
 	table := uniqueTable(t)
 
-	store1, err := d.NewEndorseTx(dbdriver.PersistenceName(t.Name()+"_1"), table, "alpha")
+	store1, err := d.NewEndorseTx(t.Context(), dbdriver.PersistenceName(t.Name()+"_1"), table, "alpha")
 	require.NoError(t, err)
 
-	store2, err := d.NewEndorseTx(dbdriver.PersistenceName(t.Name()+"_2"), table, "beta")
+	store2, err := d.NewEndorseTx(t.Context(), dbdriver.PersistenceName(t.Name()+"_2"), table, "beta")
 	require.NoError(t, err)
 
 	ctx := t.Context()

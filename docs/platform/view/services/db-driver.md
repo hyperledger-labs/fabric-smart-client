@@ -105,15 +105,34 @@ The driver interface, from `platform/view/services/storage/driver/driver.go`:
 ```go
 type Driver interface {
 	// NewKVS returns a new KeyValueStore for the passed data source and config
-	NewKVS(PersistenceName, ...string) (KeyValueStore, error)
+	NewKVS(context.Context, PersistenceName, ...string) (KeyValueStore, error)
 	// NewBinding returns a new BindingStore for the passed data source and config
-	NewBinding(PersistenceName, ...string) (BindingStore, error)
+	NewBinding(context.Context, PersistenceName, ...string) (BindingStore, error)
 	// NewSignerInfo returns a new SignerInfoStore for the passed data source and config
-	NewSignerInfo(PersistenceName, ...string) (SignerInfoStore, error)
+	NewSignerInfo(context.Context, PersistenceName, ...string) (SignerInfoStore, error)
 	// NewAuditInfo returns a new AuditInfoStore for the passed data source and config
-	NewAuditInfo(PersistenceName, ...string) (AuditInfoStore, error)
+	NewAuditInfo(context.Context, PersistenceName, ...string) (AuditInfoStore, error)
 }
 ```
+
+Each method opens the pool, waits for the database and prepares the schema
+under its context, so a cancelled context fails it. A Postgres pool waits for
+the database for at most `startupConnectTimeout`, or until the context ends.
+The first open of a `dataSource` uses the context of that call; a failed open is
+not kept, and the next call opens the pool again.
+
+The SQL drivers build every store with a `PersistenceConstructor` of
+`platform/view/services/storage/driver/sql/common`:
+
+```go
+type PersistenceConstructor[V common.DBObject] func(dbs *common.RWDB, table TableName) (V, error)
+```
+
+`table` is bound to the persistence's `tablePrefix` and `tableNameParams`. A
+store asks it for the name of each of its tables by suffix: `table("kvs")`
+returns `fsc_kvs`, or `<prefix>_<params>_kvs` with a prefix and params. The
+view stores use the suffixes `kvs`, `bind`, `sign` and `aud`; the Fabric
+stores `etx`, `meta`, `env`, and `vstate` and `vstatus` for the vault.
 
 > [!NOTE]
 > Although these methods have different names and return different stores, their
@@ -201,7 +220,7 @@ for both the view and the fabric stores) passes it to `migrate.CreateSchema` in
   `migrate.Migrate`, which runs its pending steps and records the store's
   version in `<prefix>_schema_versions` (see
   [Database layout](database-layout.md#schema-versions-table));
-- any other store gets `CreateSchema()`.
+- any other store gets `CreateSchema(ctx)`.
 
 Every FSC store (KVS, binding, signer info, audit info, endorse tx, metadata,
 envelope and vault) implements `migrate.Versioned`. Its `StoreName` is its
@@ -210,7 +229,7 @@ with `IF NOT EXISTS`, so it accepts an empty database and one created by an
 earlier release. On the KVS and the vault, step 1 also runs
 `ReorderPrimaryKeyTx`, and on a Postgres vault `convertTextKeysTx` before it,
 inside the step's transaction; both change nothing on a table that already has
-the current layout. `CreateSchema()` on an FSC store still creates the tables
+the current layout. `CreateSchema(ctx)` on an FSC store still creates the tables
 and runs the same probes, without recording a version.
 
 The constructors pass the options from `sqlcommon.MigrateOptions`:
@@ -219,7 +238,7 @@ The constructors pass the options from `sqlcommon.MigrateOptions`:
 [Database layout](database-layout.md#schema-openers-table)), and
 `migrate.WithLockTimeout` with `fsc.storage.migrationLockTimeout`. With
 `skipCreateTable: true` they also pass `migrate.WithCheckOnly()`: no step runs,
-no table is created, `CreateSchema()` is not called, and a `Versioned` store
+no table is created, `CreateSchema(ctx)` is not called, and a `Versioned` store
 with steps pending fails with `migrate.ErrPending`, naming the store, both
 versions and each pending step. The open still records the opener, so the node
 role needs `SELECT`, `INSERT` and `UPDATE` on the openers table. A database
@@ -275,7 +294,11 @@ entry should report every store it fails to open rather than stop at the first.
 An entry whose stores use a `multiplexed.Driver` returns
 `viewsdk.ErrMemoryFallback` when `FellBackToMemory` reports that one of them
 uses memory by fallback. SDKs nested in each other share one container, so an
-entry provided by an inner or outer SDK is reached. Stores that are opened only
+entry provided by an inner or outer SDK is reached. The entry gets the context
+of `Node.Migrate`, and only the stores it opens itself, such as the Fabric
+vaults, open under it. A store resolved from the container is built by its dig
+provider, often already during `Install`, which has no context, so cancelling
+the migration does not stop that store's open. Stores that are opened only
 after `Start`, such as the vault of a channel added at runtime, or that an
 application opens outside its entry, are not migrated by the command; they
 migrate when the node opens them, or refuse to open under
@@ -317,9 +340,9 @@ If you want to add a new store (e.g. `TransactionStore`), you will need to:
 
 ```go
 type Driver interface {
-	NewKVS(PersistenceName, ...string) (KeyValueStore, error)
+	NewKVS(context.Context, PersistenceName, ...string) (KeyValueStore, error)
 	...
-	NewTransaction(PersistenceName, ...string) (TransactionStore, error)
+	NewTransaction(context.Context, PersistenceName, ...string) (TransactionStore, error)
 }
 ```
 

@@ -93,8 +93,8 @@ func toEnvelope(data []byte) ([]byte, error) {
 	return env, nil
 }
 
-func (db *EndorseTxStore) CreateSchema() error {
-	return db.p.CreateSchema()
+func (db *EndorseTxStore) CreateSchema(ctx context.Context) error {
+	return db.p.CreateSchema(ctx)
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

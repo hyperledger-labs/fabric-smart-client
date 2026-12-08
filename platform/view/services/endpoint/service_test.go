@@ -450,7 +450,7 @@ func (c *countingCounter) Add(delta float64) {
 // alice and bob, and the provider that counts its rejections.
 func newBindingTestService(t *testing.T) (*endpoint.Service, driver.BindingStore, *countingProvider) {
 	t.Helper()
-	store, err := memory.NewDriver().NewBinding("", t.Name())
+	store, err := memory.NewDriver().NewBinding(t.Context(), "", t.Name())
 	require.NoError(t, err)
 	svc, err := endpoint.NewService(store)
 	require.NoError(t, err)
@@ -542,7 +542,7 @@ func TestBind_StoreRefusalCountedPerEphemeral(t *testing.T) {
 // registered binds its id without holding the resolvers lock.
 func TestAddResolver_ConcurrentSameNameDoesNotDeadlock(t *testing.T) {
 	t.Parallel()
-	store, err := memory.NewDriver().NewBinding("", t.Name())
+	store, err := memory.NewDriver().NewBinding(t.Context(), "", t.Name())
 	require.NoError(t, err)
 	svc, err := endpoint.NewService(store)
 	require.NoError(t, err)
@@ -607,7 +607,7 @@ func TestBindProven_RepairsPlantedBinding(t *testing.T) {
 // long term to another party.
 func TestBindProven_DoesNotFollowPlantedRedirect(t *testing.T) {
 	t.Parallel()
-	store, err := memory.NewDriver().NewBinding("", t.Name())
+	store, err := memory.NewDriver().NewBinding(t.Context(), "", t.Name())
 	require.NoError(t, err)
 	svc, err := endpoint.NewService(store)
 	require.NoError(t, err)

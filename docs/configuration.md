@@ -1490,9 +1490,8 @@ startup with an error naming the key and the persistence.
   rows, and the binding store's replace. Choose the value with the transaction
   that writes the most keys in mind. On SQLite the final `COMMIT` is not
   bounded.
-- These transactions have no deadline, only their statements have: the read
-  transaction an endorsement holds from building its read-write set until it is
-  done, and a KVS update between `BeginUpdate` and `Commit`. Their begin and
+- The read transaction an endorsement holds from building its read-write set
+  until it is done has no deadline, only its statements have. Its begin and
   commit are not bounded.
 - Schema migration is not bounded; see `fsc.storage.migrationLockTimeout`.
 - On Postgres the deadline ends the statement by closing its connection. The

@@ -24,7 +24,7 @@ func newBindingStoreForTests(tb testing.TB) *BindingStore {
 	cp := NewConfigProvider(drivertesting.MockConfig(Config{
 		DataSource: pgConnStr,
 	}))
-	db, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewBindingStore)
+	db, err := NewPersistenceWithOpts(tb.Context(), cp, NewDbProvider(), "", NewBindingStore)
 	require.NoError(tb, err)
 	return db
 }

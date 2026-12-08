@@ -14,45 +14,24 @@ import (
 
 var ncProvider = db.NewTableNameCreator("fsc")
 
-type PersistenceConstructor[V common.DBObject] func(*common.RWDB, TableNames) (V, error)
+// TableName returns the name of a store's table from the suffix the store
+// gives it, such as "kvs". It fails if suffix is not a valid identifier.
+type TableName func(suffix string) (string, error)
+
+// PersistenceConstructor builds a store over dbs that names its tables with table.
+type PersistenceConstructor[V common.DBObject] func(dbs *common.RWDB, table TableName) (V, error)
 
 type TracingConfig struct{}
 
-type TableNames struct {
-	KVS        string
-	Binding    string
-	SignerInfo string
-	AuditInfo  string
-}
-
-// GetTableNames computes the KVS, binding, signer-info and audit-info table names for prefix,
-// using params to keep names distinct across callers sharing the same prefix (e.g. per-channel
-// stores). It returns an error if prefix or params can't be turned into valid table name identifiers.
-func GetTableNames(prefix string, params ...string) (TableNames, error) {
+// NewTableName returns the TableName of the stores of a persistence with the
+// table prefix prefix: "<prefix>_<params>_<suffix>", with prefix "fsc" if
+// empty. params keep the names of stores that share a prefix distinct, such as
+// the vaults of different channels. It fails if prefix is not a valid
+// identifier; the TableName fails if a param is not.
+func NewTableName(prefix string, params ...string) (TableName, error) {
 	nc, err := ncProvider.GetFormatter(prefix)
 	if err != nil {
-		return TableNames{}, errors.Wrapf(err, "failed to get table name formatter for prefix [%s]", prefix)
+		return nil, errors.Wrapf(err, "failed to get table name formatter for prefix [%s]", prefix)
 	}
-	kvs, err := nc.Format("kvs", params...)
-	if err != nil {
-		return TableNames{}, err
-	}
-	binding, err := nc.Format("bind", params...)
-	if err != nil {
-		return TableNames{}, err
-	}
-	signerInfo, err := nc.Format("sign", params...)
-	if err != nil {
-		return TableNames{}, err
-	}
-	auditInfo, err := nc.Format("aud", params...)
-	if err != nil {
-		return TableNames{}, err
-	}
-	return TableNames{
-		KVS:        kvs,
-		Binding:    binding,
-		SignerInfo: signerInfo,
-		AuditInfo:  auditInfo,
-	}, nil
+	return func(suffix string) (string, error) { return nc.Format(suffix, params...) }, nil
 }

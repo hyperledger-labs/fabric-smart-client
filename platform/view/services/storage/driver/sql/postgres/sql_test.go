@@ -37,7 +37,7 @@ func TestPostgres(t *testing.T) {
 		DataSource: pgConnStr,
 	}))
 	sqlcommon.TestCases(t, func(string) (driver.KeyValueStore, error) {
-		return NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+		return NewPersistenceWithOpts(t.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	}, func(p driver.KeyValueStore) *sqlcommon.KeyValueStore {
 		return p.(*KeyValueStore).KeyValueStore
 	})
@@ -77,7 +77,7 @@ func TestPostgresWithTLS(t *testing.T) {
 		},
 	}))
 	sqlcommon.TestCases(t, func(string) (driver.KeyValueStore, error) {
-		return NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+		return NewPersistenceWithOpts(t.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	}, func(p driver.KeyValueStore) *sqlcommon.KeyValueStore {
 		return p.(*KeyValueStore).KeyValueStore
 	})

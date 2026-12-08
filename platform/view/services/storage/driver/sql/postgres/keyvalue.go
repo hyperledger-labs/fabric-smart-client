@@ -15,8 +15,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
 
-func NewKeyValueStore(dbs *drivercommon.RWDB, tables sqlcommon.TableNames) (*KeyValueStore, error) {
-	return buildKeyValueStore(dbs.ReadDB, dbs.WriteDB, tables.KVS, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewKeyValueStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*KeyValueStore, error) {
+	name, err := table("kvs")
+	if err != nil {
+		return nil, err
+	}
+	return buildKeyValueStore(dbs.ReadDB, dbs.WriteDB, name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 // KeyValueStore is the Postgres key-value store. Its schema reorders a primary
@@ -28,11 +32,11 @@ type KeyValueStore struct {
 	table   string
 }
 
-func (db *KeyValueStore) CreateSchema() error {
-	if err := db.KeyValueStore.CreateSchema(); err != nil {
+func (db *KeyValueStore) CreateSchema(ctx context.Context) error {
+	if err := db.KeyValueStore.CreateSchema(ctx); err != nil {
 		return err
 	}
-	return ReorderPrimaryKey(db.writeDB, db.table)
+	return ReorderPrimaryKey(ctx, db.writeDB, db.table)
 }
 
 // Steps returns the store's schema steps. Step 1 creates the table if it does

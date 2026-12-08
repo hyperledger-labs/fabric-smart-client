@@ -19,8 +19,12 @@ type EnvelopeStore struct {
 	*common.EnvelopeStore
 }
 
-func NewEnvelopeStore(dbs *drivercommon.RWDB, tables common.TableNames) (*EnvelopeStore, error) {
-	return buildEnvelopeStore(dbs.ReadDB, dbs.WriteDB, tables.Envelope, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewEnvelopeStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*EnvelopeStore, error) {
+	name, err := table("env")
+	if err != nil {
+		return nil, err
+	}
+	return buildEnvelopeStore(dbs.ReadDB, dbs.WriteDB, name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildEnvelopeStore(readDB, writeDB *sql.DB, table string, timeout sqlcommon.QueryTimeout) *EnvelopeStore {

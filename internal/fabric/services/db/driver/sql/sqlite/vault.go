@@ -29,11 +29,12 @@ type VaultStore struct {
 	writeDB sqlcommon.WriteDB
 }
 
-func NewVaultStore(dbs *drivercommon.RWDB, tables common.TableNames) (*VaultStore, error) {
-	return buildVaultStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), common.VaultTables{
-		StateTable:  tables.State,
-		StatusTable: tables.Status,
-	}, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+func NewVaultStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*VaultStore, error) {
+	tables, err := common.NewVaultTables(table)
+	if err != nil {
+		return nil, err
+	}
+	return buildVaultStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), tables, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 func buildVaultStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, tables common.VaultTables, timeout sqlcommon.QueryTimeout) *VaultStore {
@@ -126,11 +127,11 @@ const stateColumns = "ns TEXT NOT NULL, pkey TEXT NOT NULL, val BYTEA DEFAULT ''
 // (pkey, ns) is rebuilt in one transaction, copying every row. The key order
 // is read once before that transaction, so an upgraded table is left alone,
 // and again after a write lock, so replicas sharing the file rebuild it once.
-func (db *VaultStore) CreateSchema() error {
-	if err := sqlcommon.InitSchema(db.writeDB, db.schema()); err != nil {
+func (db *VaultStore) CreateSchema(ctx context.Context) error {
+	if err := sqlcommon.InitSchema(ctx, db.writeDB, db.schema()); err != nil {
 		return err
 	}
-	return sqlite.ReorderPrimaryKey(db.readDB, db.writeDB, db.tables.StateTable, stateColumns, "ns, pkey, val, kversion, metadata")
+	return sqlite.ReorderPrimaryKey(ctx, db.readDB, db.writeDB, db.tables.StateTable, stateColumns, "ns, pkey, val, kversion, metadata")
 }
 
 // StoreName returns the state table name; it identifies the vault in the

@@ -104,8 +104,8 @@ func (db *SignerInfoStore) PutSigner(ctx context.Context, id view.Identity) erro
 	return errors.Wrapf(err, "failed executing query [%s]", query)
 }
 
-func (db *SignerInfoStore) CreateSchema() error {
-	return InitSchema(db.writeDB, db.schema())
+func (db *SignerInfoStore) CreateSchema(ctx context.Context) error {
+	return InitSchema(ctx, db.writeDB, db.schema())
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

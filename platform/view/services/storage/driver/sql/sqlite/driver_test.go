@@ -7,8 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 package sqlite
 
 import (
+	"context"
 	"fmt"
 	"path"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,7 +54,7 @@ func TestDriverKVS(t *testing.T) {
 	common.TestCases(t, func(string) (driver.KeyValueStore, error) {
 		// A fresh driver per store, as the Postgres test does, so each case gets its own
 		// connection: the suite closes every store it is given.
-		return NewDriver(driverConfig(Config{DataSource: ds})).NewKVS("")
+		return NewDriver(driverConfig(Config{DataSource: ds})).NewKVS(t.Context(), "")
 	}, func(p driver.KeyValueStore) *common.KeyValueStore {
 		return p.(*KeyValueStore).KeyValueStore
 	})
@@ -64,7 +66,7 @@ func TestDriverBinding(t *testing.T) {
 
 	d := NewDriver(driverConfig(Config{DataSource: tempDataSource(t, "binding")}))
 
-	s, err := d.NewBinding("")
+	s, err := d.NewBinding(t.Context(), "")
 	require.NoError(t, err)
 
 	store, ok := s.(*BindingStore)
@@ -75,6 +77,23 @@ func TestDriverBinding(t *testing.T) {
 }
 
 // TestNewNamedDriver checks the driver registers under the sqlite persistence type.
+// A cancelled context fails the store constructor. The failed open is not
+// kept, so the next call with a live context opens the store.
+func TestNewPersistenceWithOpts_CancelledContext(t *testing.T) {
+	t.Parallel()
+	cp := NewConfigProvider(drivertesting.MockConfig(Config{DataSource: "file:" + filepath.Join(t.TempDir(), "kvs.db")}))
+	dbp := NewDbProvider()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := NewPersistenceWithOpts(ctx, cp, dbp, "", NewKeyValueStore)
+	require.ErrorIs(t, err, context.Canceled)
+
+	s, err := NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewKeyValueStore)
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+}
+
 func TestNewNamedDriver(t *testing.T) {
 	t.Parallel()
 
@@ -91,7 +110,7 @@ func TestDriverReportsMissingDataSource(t *testing.T) {
 
 	d := NewDriver(driverConfig(Config{}))
 
-	_, err := d.NewKVS("")
+	_, err := d.NewKVS(t.Context(), "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing data source")
 }
@@ -102,7 +121,7 @@ type schemaStore struct {
 	createSchema int
 }
 
-func (s *schemaStore) CreateSchema() error { s.createSchema++; return nil }
+func (s *schemaStore) CreateSchema(context.Context) error { s.createSchema++; return nil }
 
 // versionedSchemaStore is a schemaStore whose schema migrate.Migrate manages.
 type versionedSchemaStore struct{ *schemaStore }
@@ -115,8 +134,13 @@ func (s versionedSchemaStore) Steps() []migrate.Step {
 // newGenericStore is a constructor generic over DBObject, as applications such
 // as Panurus write them; it must keep compiling against NewPersistenceWithOpts.
 func newGenericStore[V drivercommon.DBObject](wrap func(*schemaStore) V) common.PersistenceConstructor[V] {
-	return func(_ *drivercommon.RWDB, tables common.TableNames) (V, error) {
-		return wrap(&schemaStore{table: tables.KVS}), nil
+	return func(_ *drivercommon.RWDB, table common.TableName) (V, error) {
+		name, err := table("kvs")
+		if err != nil {
+			var zero V
+			return zero, err
+		}
+		return wrap(&schemaStore{table: name}), nil
 	}
 }
 
@@ -129,7 +153,7 @@ func TestNewPersistenceWithOptsSchema(t *testing.T) {
 
 	open := func(t *testing.T, c Config, wrap func(*schemaStore) drivercommon.DBObject) drivercommon.DBObject {
 		t.Helper()
-		p, err := NewPersistenceWithOpts(NewConfigProvider(drivertesting.MockConfig(c)), NewDbProvider(), "", newGenericStore(wrap))
+		p, err := NewPersistenceWithOpts(t.Context(), NewConfigProvider(drivertesting.MockConfig(c)), NewDbProvider(), "", newGenericStore(wrap))
 		require.NoError(t, err)
 		return p
 	}
@@ -154,7 +178,7 @@ func TestNewPersistenceWithOptsSchema(t *testing.T) {
 		p := open(t, Config{DataSource: ds, TablePrefix: "App"}, versioned)
 		assert.Zero(t, p.(versionedSchemaStore).createSchema)
 
-		dbs, err := NewDbProvider().Get(Opts{DataSource: ds})
+		dbs, err := NewDbProvider().Get(t.Context(), Opts{DataSource: ds})
 		require.NoError(t, err)
 		var version int
 		require.NoError(t, dbs.ReadDB.QueryRow("SELECT version FROM app_schema_versions WHERE store = 'app_kvs'").Scan(&version))
@@ -164,10 +188,10 @@ func TestNewPersistenceWithOptsSchema(t *testing.T) {
 	t.Run("SkipCreateTable refuses a pending store", func(t *testing.T) {
 		t.Parallel()
 		ds := tempDataSource(t, "versionedskip")
-		_, err := NewPersistenceWithOpts(NewConfigProvider(drivertesting.MockConfig(Config{DataSource: ds, SkipCreateTable: true})), NewDbProvider(), "", newGenericStore(versioned))
+		_, err := NewPersistenceWithOpts(t.Context(), NewConfigProvider(drivertesting.MockConfig(Config{DataSource: ds, SkipCreateTable: true})), NewDbProvider(), "", newGenericStore(versioned))
 		require.ErrorIs(t, err, migrate.ErrPending)
 
-		dbs, err := NewDbProvider().Get(Opts{DataSource: ds})
+		dbs, err := NewDbProvider().Get(t.Context(), Opts{DataSource: ds})
 		require.NoError(t, err)
 		var n int
 		require.NoError(t, dbs.ReadDB.QueryRow("SELECT count(*) FROM sqlite_master WHERE name LIKE '%schema_versions'").Scan(&n))

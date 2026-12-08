@@ -86,7 +86,7 @@ func newRealMetadataStore(t *testing.T) driver.MetadataStore {
 	t.Helper()
 	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
-	s, err := storage.NewMetadataStore(cp, d, t.Name())
+	s, err := storage.NewMetadataStore(t.Context(), cp, d, t.Name())
 	require.NoError(t, err)
 	return s
 }

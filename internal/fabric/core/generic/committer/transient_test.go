@@ -47,7 +47,7 @@ func (s *flakyStore) Store(ctx context.Context, txs ...fdriver.TxWrites) error {
 func TestCommitConfigRetriesATransientVaultFailure(t *testing.T) {
 	t.Parallel()
 
-	store, err := vaulttest.OpenMemoryVault(t.Name())
+	store, err := vaulttest.OpenMemoryVault(t.Context(), t.Name())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	v := vault.NewVault(fvault.NewCachedVault(&flakyStore{VaultStore: store}, 0), &disabled.Provider{}, noop.NewTracerProvider())
@@ -154,7 +154,7 @@ func (s *flakyStatusStore) SetStatuses(ctx context.Context, code fdriver.TxStatu
 func TestDiscardEndorserTransactionRetriesATransientVaultFailure(t *testing.T) {
 	t.Parallel()
 
-	store, err := vaulttest.OpenMemoryVault(t.Name())
+	store, err := vaulttest.OpenMemoryVault(t.Context(), t.Name())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	v := vault.NewVault(fvault.NewCachedVault(&flakyStatusStore{VaultStore: store}, 0), &disabled.Provider{}, noop.NewTracerProvider())

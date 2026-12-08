@@ -16,17 +16,18 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// WriteDB is the pool a store writes through: a *sql.DB, or a wrapper such as
+// the SQLite one that retries a busy database.
 type WriteDB interface {
-	Begin() (*sql.Tx, error)
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
-	Exec(query string, args ...any) (sql.Result, error)
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	Close() error
 }
 
-func InitSchema(db WriteDB, schemas ...string) (err error) {
+// InitSchema runs schemas in one transaction under ctx.
+func InitSchema(ctx context.Context, db WriteDB, schemas ...string) (err error) {
 	logger.Debug("creating tables")
-	tx, err := db.Begin()
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -39,7 +40,7 @@ func InitSchema(db WriteDB, schemas ...string) (err error) {
 	}()
 	for _, schema := range schemas {
 		logger.Debug(schema)
-		if _, err = tx.Exec(schema); err != nil {
+		if _, err = tx.ExecContext(ctx, schema); err != nil {
 			return errors.Wrapf(err, "error creating schema: %s", schema)
 		}
 	}

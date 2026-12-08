@@ -107,7 +107,7 @@ func TestWrapErrorWarnsForUnmappedCodesButSQLiteError(t *testing.T) { //nolint:p
 func TestWrapErrorMapsBusySnapshot(t *testing.T) {
 	t.Parallel()
 
-	dbs, err := open(Opts{DataSource: tempDataSource(t, "snapshot"), MaxOpenConns: 1})
+	dbs, err := open(t.Context(), Opts{DataSource: tempDataSource(t, "snapshot"), MaxOpenConns: 1})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = dbs.ReadDB.Close(); _ = dbs.WriteDB.Close() })
 	_, err = dbs.WriteDB.Exec("CREATE TABLE t (id INTEGER PRIMARY KEY)")

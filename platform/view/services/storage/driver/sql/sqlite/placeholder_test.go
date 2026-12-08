@@ -33,26 +33,24 @@ func (r *recordingWriteDB) ExecContext(ctx context.Context, query string, args .
 func TestStoresWriteQuestionPlaceholders(t *testing.T) {
 	t.Parallel()
 
-	dbs, err := open(Opts{DataSource: tempDataSource(t, "placeholders")})
+	dbs, err := open(t.Context(), Opts{DataSource: tempDataSource(t, "placeholders")})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = dbs.WriteDB.Close(); _ = dbs.ReadDB.Close() })
-	tables, err := common.GetTableNames("")
-	require.NoError(t, err)
 	// Create the tables without recording: the migration steps write $N by hand.
-	require.NoError(t, buildKeyValueStore(dbs.ReadDB, dbs.WriteDB, tables.KVS, 0).CreateSchema())
-	require.NoError(t, buildBindingStore(dbs.ReadDB, dbs.WriteDB, tables.Binding, 0).CreateSchema())
-	require.NoError(t, buildSignerInfoStore(dbs.ReadDB, dbs.WriteDB, tables.SignerInfo, 0).CreateSchema())
+	require.NoError(t, buildKeyValueStore(dbs.ReadDB, dbs.WriteDB, "fsc_kvs", 0).CreateSchema(t.Context()))
+	require.NoError(t, buildBindingStore(dbs.ReadDB, dbs.WriteDB, "fsc_bind", 0).CreateSchema(t.Context()))
+	require.NoError(t, buildSignerInfoStore(dbs.ReadDB, dbs.WriteDB, "fsc_sign", 0).CreateSchema(t.Context()))
 
 	ctx := t.Context()
 	for name, write := range map[string]func(common.WriteDB) error{
 		"kvs": func(w common.WriteDB) error {
-			return buildKeyValueStore(dbs.ReadDB, w, tables.KVS, 0).SetState(ctx, "ns", "k", []byte("v"))
+			return buildKeyValueStore(dbs.ReadDB, w, "fsc_kvs", 0).SetState(ctx, "ns", "k", []byte("v"))
 		},
 		"binding": func(w common.WriteDB) error {
-			return buildBindingStore(dbs.ReadDB, w, tables.Binding, 0).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
+			return buildBindingStore(dbs.ReadDB, w, "fsc_bind", 0).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
 		},
 		"signerinfo": func(w common.WriteDB) error {
-			return buildSignerInfoStore(dbs.ReadDB, w, tables.SignerInfo, 0).PutSigner(ctx, view.Identity("signer"))
+			return buildSignerInfoStore(dbs.ReadDB, w, "fsc_sign", 0).PutSigner(ctx, view.Identity("signer"))
 		},
 	} {
 		rec := &recordingWriteDB{WriteDB: dbs.WriteDB}

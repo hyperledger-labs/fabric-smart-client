@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
@@ -72,21 +71,29 @@ func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	var stores []drivercommon.DBObject
 	for _, open := range []func() (drivercommon.DBObject, error){
 		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewKeyValueStore)
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewKeyValueStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewBindingStore)
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewBindingStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewSignerInfoStore)
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewSignerInfoStore)
 		},
 		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(cp, dbp, "", postgres.NewAuditInfoStore)
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewAuditInfoStore)
 		},
-		func() (drivercommon.DBObject, error) { return NewPersistenceWithOpts(cp, dbp, "", NewEndorseTxStore) },
-		func() (drivercommon.DBObject, error) { return NewPersistenceWithOpts(cp, dbp, "", NewMetadataStore) },
-		func() (drivercommon.DBObject, error) { return NewPersistenceWithOpts(cp, dbp, "", NewEnvelopeStore) },
-		func() (drivercommon.DBObject, error) { return NewPersistenceWithOpts(cp, dbp, "", NewVaultStore) },
+		func() (drivercommon.DBObject, error) {
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewEndorseTxStore)
+		},
+		func() (drivercommon.DBObject, error) {
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewMetadataStore)
+		},
+		func() (drivercommon.DBObject, error) {
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewEnvelopeStore)
+		},
+		func() (drivercommon.DBObject, error) {
+			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewVaultStore)
+		},
 	} {
 		p, err := open()
 		require.NoError(t, err)
@@ -94,25 +101,23 @@ func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	}
 
 	// Prefix "cre": every store built directly and prepared with CreateSchema.
-	dbs, err := dbp.Get(postgres.Opts{DataSource: pgConnStr})
+	dbs, err := dbp.Get(t.Context(), postgres.Opts{DataSource: pgConnStr})
 	require.NoError(t, err)
-	viewTables, err := sqlcommon.GetTableNames("cre")
-	require.NoError(t, err)
-	fabricTables, err := fsqlcommon.GetTableNames("cre")
+	table, err := sqlcommon.NewTableName("cre")
 	require.NoError(t, err)
 	for _, build := range []func() (drivercommon.DBObject, error){
-		func() (drivercommon.DBObject, error) { return postgres.NewKeyValueStore(dbs, viewTables) },
-		func() (drivercommon.DBObject, error) { return postgres.NewBindingStore(dbs, viewTables) },
-		func() (drivercommon.DBObject, error) { return postgres.NewSignerInfoStore(dbs, viewTables) },
-		func() (drivercommon.DBObject, error) { return postgres.NewAuditInfoStore(dbs, viewTables) },
-		func() (drivercommon.DBObject, error) { return NewEndorseTxStore(dbs, fabricTables) },
-		func() (drivercommon.DBObject, error) { return NewMetadataStore(dbs, fabricTables) },
-		func() (drivercommon.DBObject, error) { return NewEnvelopeStore(dbs, fabricTables) },
-		func() (drivercommon.DBObject, error) { return NewVaultStore(dbs, fabricTables) },
+		func() (drivercommon.DBObject, error) { return postgres.NewKeyValueStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return postgres.NewBindingStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return postgres.NewSignerInfoStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return postgres.NewAuditInfoStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return NewEndorseTxStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return NewMetadataStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return NewEnvelopeStore(dbs, table) },
+		func() (drivercommon.DBObject, error) { return NewVaultStore(dbs, table) },
 	} {
 		p, err := build()
 		require.NoError(t, err)
-		require.NoError(t, p.CreateSchema())
+		require.NoError(t, p.CreateSchema(t.Context()))
 	}
 
 	want := pgCatalog(t, dbs.ReadDB, "cre")

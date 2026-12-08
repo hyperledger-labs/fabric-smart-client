@@ -26,7 +26,7 @@ const testQueryTimeout = 500 * time.Millisecond
 func openTimeoutVault(t *testing.T, dataSource string) *VaultStore {
 	t.Helper()
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: dataSource, QueryTimeout: testQueryTimeout}))
-	store, err := NewPersistenceWithOpts(cp, sqlite.NewDbProvider(), "", NewVaultStore)
+	store, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, sqlite.NewDbProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store

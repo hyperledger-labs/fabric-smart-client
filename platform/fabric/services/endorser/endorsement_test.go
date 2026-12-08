@@ -1035,7 +1035,7 @@ func TestEndorsement_HijackerEndorsementRefused(t *testing.T) {
 	ownerNode, malloryNode := view.Identity("owner-node"+u), view.Identity("mallory-node"+u)
 	x, m := view.Identity("x"+u), view.Identity("m"+u)
 
-	store, err := mem.NewDriver().NewBinding("", "hijack")
+	store, err := mem.NewDriver().NewBinding(t.Context(), "", "hijack")
 	require.NoError(t, err)
 	endpointService, err := endpoint.NewService(store)
 	require.NoError(t, err)

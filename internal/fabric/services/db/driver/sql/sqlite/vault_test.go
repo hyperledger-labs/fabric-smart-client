@@ -62,7 +62,7 @@ func openSQLiteVault(tb testing.TB, dataSource string, skipCreate bool) *VaultSt
 		DataSource:      dataSource,
 		SkipCreateTable: skipCreate,
 	}))
-	store, err := NewPersistenceWithOpts(cp, sqlite.NewDbProvider(), "", NewVaultStore)
+	store, err := sqlite.NewPersistenceWithOpts(tb.Context(), cp, sqlite.NewDbProvider(), "", NewVaultStore)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = store.Close() })
 	return store
@@ -99,7 +99,7 @@ func rangeKeys(t *testing.T, it iterators.Iterator[*driver.VaultRead]) []driver.
 
 func requireSQLitePrimaryKey(t *testing.T, store *VaultStore, want string) {
 	t.Helper()
-	got, err := sqlite.PrimaryKeyColumns(store.readDB, store.tables.StateTable)
+	got, err := sqlite.PrimaryKeyColumns(t.Context(), store.readDB, store.tables.StateTable)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
 }
@@ -133,9 +133,9 @@ func TestVaultStoreReordersPrimaryKey(t *testing.T) {
 		},
 	}}))
 
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 	requireSQLitePrimaryKey(t, store, "ns,pkey")
-	require.NoError(t, store.CreateSchema())
+	require.NoError(t, store.CreateSchema(t.Context()))
 
 	requireState(t, store, "ns-a", "\x00Token\x00alice", "tok")
 	requireState(t, store, "ns-b", "k1", "b1")
@@ -194,7 +194,7 @@ func TestVaultStoreMigratesOldLayout(t *testing.T) {
 	require.NoError(t, err)
 
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
-	_, err = NewPersistenceWithOpts(cp, sqlite.NewDbProvider(), "", NewVaultStore)
+	_, err = sqlite.NewPersistenceWithOpts(t.Context(), cp, sqlite.NewDbProvider(), "", NewVaultStore)
 	require.ErrorIs(t, err, migrate.ErrPending)
 	requireSQLitePrimaryKey(t, store, "ns,pkey")
 	requireState(t, store, "ns-a", "k1", "a1")

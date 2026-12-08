@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sqlite
 
 import (
+	"context"
 	"fmt"
 	"path"
 	"testing"
@@ -19,7 +20,7 @@ import (
 )
 
 func BenchmarkReadExistingSqlite(b *testing.B) {
-	db, err := newTestKeyValueStore(b.TempDir())
+	db, err := newTestKeyValueStore(b.Context(), b.TempDir())
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -27,7 +28,7 @@ func BenchmarkReadExistingSqlite(b *testing.B) {
 }
 
 func BenchmarkReadNonExistingSqlite(b *testing.B) {
-	db, err := newTestKeyValueStore(b.TempDir())
+	db, err := newTestKeyValueStore(b.Context(), b.TempDir())
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -35,7 +36,7 @@ func BenchmarkReadNonExistingSqlite(b *testing.B) {
 }
 
 func BenchmarkWriteOneSqlite(b *testing.B) {
-	db, err := newTestKeyValueStore(b.TempDir())
+	db, err := newTestKeyValueStore(b.Context(), b.TempDir())
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -43,32 +44,32 @@ func BenchmarkWriteOneSqlite(b *testing.B) {
 }
 
 func BenchmarkWriteManySqlite(b *testing.B) {
-	db, err := newTestKeyValueStore(b.TempDir())
+	db, err := newTestKeyValueStore(b.Context(), b.TempDir())
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
 	common.WriteMany(b, db)
 }
 
-func newTestKeyValueStore(dir string) (driver.KeyValueStore, error) {
+func newTestKeyValueStore(ctx context.Context, dir string) (driver.KeyValueStore, error) {
 	o := Opts{
 		DataSource:   fmt.Sprintf("file:%s.sqlite?_pragma=busy_timeout(1000)", path.Join(dir, "benchmark")),
 		MaxIdleConns: 2,
 		MaxIdleTime:  2 * time.Minute,
 	}
-	dbs, err := open(o)
+	dbs, err := open(ctx, o)
 	if err != nil {
 		return nil, err
 	}
-	tables, err := common.GetTableNames(o.TablePrefix, o.TableNameParams...)
+	table, err := common.NewTableName(o.TablePrefix, o.TableNameParams...)
 	if err != nil {
 		return nil, err
 	}
-	p, err := NewKeyValueStore(dbs, tables)
+	p, err := NewKeyValueStore(dbs, table)
 	if err != nil {
 		return nil, err
 	}
-	if err := p.CreateSchema(); err != nil {
+	if err := p.CreateSchema(ctx); err != nil {
 		return nil, err
 	}
 	return p, nil

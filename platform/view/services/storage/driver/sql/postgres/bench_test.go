@@ -22,7 +22,7 @@ func BenchmarkReadExistingPostgres(b *testing.B) {
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	db, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+	db, err := NewPersistenceWithOpts(b.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -35,7 +35,7 @@ func BenchmarkReadNonExistingPostgres(b *testing.B) {
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	db, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+	db, err := NewPersistenceWithOpts(b.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -48,7 +48,7 @@ func BenchmarkWriteOnePostgres(b *testing.B) {
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	db, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+	db, err := NewPersistenceWithOpts(b.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -61,7 +61,7 @@ func BenchmarkWriteManyPostgres(b *testing.B) {
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	db, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+	db, err := NewPersistenceWithOpts(b.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 
@@ -75,7 +75,7 @@ func BenchmarkWriteManyPostgresWithIdle(b *testing.B) {
 		MaxOpenConns: 50,
 		MaxIdleConns: drivercommon.CopyPtr(50),
 	}))
-	db, err := NewPersistenceWithOpts(cp, NewDbProvider(), "", NewKeyValueStore)
+	db, err := NewPersistenceWithOpts(b.Context(), cp, NewDbProvider(), "", NewKeyValueStore)
 	require.NoError(b, err)
 	defer func() { _ = db.Close() }()
 

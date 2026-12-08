@@ -37,6 +37,20 @@ type VaultTables struct {
 	StatusTable string
 }
 
+// NewVaultTables names the vault's tables with table: suffix "vstate" for the
+// states and "vstatus" for the transaction statuses.
+func NewVaultTables(table common.TableName) (VaultTables, error) {
+	state, err := table("vstate")
+	if err != nil {
+		return VaultTables{}, err
+	}
+	status, err := table("vstatus")
+	if err != nil {
+		return VaultTables{}, err
+	}
+	return VaultTables{StateTable: state, StatusTable: status}, nil
+}
+
 // KeyEncoder converts a state key into the query parameter bound to the pkey
 // column of the state table. Point lookups and range scans compare the bound
 // parameter with the stored column, so the encoding must be injective and the

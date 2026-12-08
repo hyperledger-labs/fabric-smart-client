@@ -98,12 +98,6 @@ type KeyValueStore interface {
 	GetStateSetIterator(ctx context.Context, ns Namespace, keys ...PKey) (iterators.Iterator[*UnversionedRead], error)
 	// Close closes this persistence instance
 	Close() error
-	// BeginUpdate starts the session
-	BeginUpdate() error
-	// Commit commits the changes since BeginUpdate
-	Commit() error
-	// Discard discards the changes since BeginUpdate
-	Discard() error
 	// Stats returns driver specific statistics of the datastore
 	Stats() any
 }
@@ -139,13 +133,13 @@ type NamedDriver = driver.NamedDriver[Driver]
 
 type Driver interface {
 	// NewKVS returns a new KeyValueStore for the passed data source and config
-	NewKVS(PersistenceName, ...string) (KeyValueStore, error)
+	NewKVS(context.Context, PersistenceName, ...string) (KeyValueStore, error)
 	// NewBinding returns a new BindingStore for the passed data source and config
-	NewBinding(PersistenceName, ...string) (BindingStore, error)
+	NewBinding(context.Context, PersistenceName, ...string) (BindingStore, error)
 	// NewSignerInfo returns a new SignerInfoStore for the passed data source and config
-	NewSignerInfo(PersistenceName, ...string) (SignerInfoStore, error)
+	NewSignerInfo(context.Context, PersistenceName, ...string) (SignerInfoStore, error)
 	// NewAuditInfo returns a new AuditInfoStore for the passed data source and config
-	NewAuditInfo(PersistenceName, ...string) (AuditInfoStore, error)
+	NewAuditInfo(context.Context, PersistenceName, ...string) (AuditInfoStore, error)
 }
 
 // Change notifications. The stores of FSC send none; these types are for a store that

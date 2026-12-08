@@ -43,21 +43,21 @@ func TestProvider(t *testing.T) { //nolint:paralleltest // idemix key import rac
 
 func newSignerInfo(t *testing.T) driver.SignerInfoStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewSignerInfo("")
+	s, err := mem.NewDriver().NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
 
 func newAuditInfo(t *testing.T) driver.AuditInfoStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewAuditInfo("")
+	s, err := mem.NewDriver().NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
 
 func newKVS(t *testing.T) driver.KeyValueStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewKVS("")
+	s, err := mem.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
@@ -392,7 +392,7 @@ func TestProvider_DeserializeErrors(t *testing.T) { //nolint:paralleltest // ide
 	require.NoError(t, err)
 
 	// A separately named store: newKVS(t) twice would share one in-memory database.
-	s2, err := mem.NewDriver().NewKVS("", "isolateddb")
+	s2, err := mem.NewDriver().NewKVS(t.Context(), "", "isolateddb")
 	require.NoError(t, err)
 	kvssSame2, err := kvs.New(s2, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)

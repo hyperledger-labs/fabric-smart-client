@@ -22,7 +22,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/kms/driver/file"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage"
 	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -106,9 +105,9 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(mem.NewNamedDriver, dig.Group("db-drivers")),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(kvs.NewFromConfig),
-		c.Provide(storage.NewBindingStore),
-		c.Provide(storage.NewSignerInfoStore),
-		c.Provide(storage.NewAuditInfoStore),
+		c.Provide(newBindingStore),
+		c.Provide(newSignerInfoStore),
+		c.Provide(newAuditInfoStore),
 		c.Provide(func() StoreOpenerEntry { return newViewStoreOpener(c) }),
 
 		// Endpoint Service

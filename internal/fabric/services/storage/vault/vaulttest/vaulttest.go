@@ -29,16 +29,16 @@ import (
 )
 
 // OpenMemoryVault returns a vault store on an in-memory SQLite database; params name its tables.
-func OpenMemoryVault(params ...string) (driver.VaultStore, error) {
-	return vault.NewStore("", multiplexed.NewDriver(&mock.ConfigProvider{}, mem.NewNamedDriver(viewsqlite.NewDbProvider())), params...)
+func OpenMemoryVault(ctx context.Context, params ...string) (driver.VaultStore, error) {
+	return vault.NewStore(ctx, "", multiplexed.NewDriver(&mock.ConfigProvider{}, mem.NewNamedDriver(viewsqlite.NewDbProvider())), params...)
 }
 
 // OpenSqliteVault returns a vault store on the SQLite file key.sqlite in tempDir.
-func OpenSqliteVault(key, tempDir string) (driver.VaultStore, error) {
+func OpenSqliteVault(ctx context.Context, key, tempDir string) (driver.VaultStore, error) {
 	cp := viewsqlite.NewConfigProvider(drivertesting.MockConfig(viewsqlite.Config{
 		DataSource: fmt.Sprintf("%s.sqlite", path.Join(tempDir, key)),
 	}))
-	return sqlite.NewPersistenceWithOpts(cp, viewsqlite.NewDbProvider(), "", sqlite.NewVaultStore)
+	return viewsqlite.NewPersistenceWithOpts(ctx, cp, viewsqlite.NewDbProvider(), "", sqlite.NewVaultStore)
 }
 
 // RunTests runs m through postgrestest.RunTests, for a package whose tests call
@@ -58,7 +58,7 @@ func OpenTestPostgresVault(tb testing.TB) driver.VaultStore {
 		DataSource:   postgrestest.NewTestDB(tb),
 		MaxOpenConns: 50,
 	}))
-	store, err := postgres.NewPersistenceWithOpts(cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
+	store, err := viewpostgres.NewPersistenceWithOpts(tb.Context(), cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
 	if err != nil {
 		tb.Fatalf("opening the Postgres vault: %v", err)
 	}
@@ -69,9 +69,9 @@ func OpenTestPostgresVault(tb testing.TB) driver.VaultStore {
 // OpenPostgresVault starts a Postgres container of its own and returns a vault store on it,
 // and a function that removes the container. A test that needs no server of its own uses
 // OpenTestPostgresVault.
-func OpenPostgresVault(name string) (driver.VaultStore, func(), error) {
+func OpenPostgresVault(ctx context.Context, name string) (driver.VaultStore, func(), error) {
 	cfg := postgrestest.DefaultConfig(postgrestest.WithDBName(fmt.Sprintf("%s-db", name)))
-	terminate, pgConnStr, err := postgrestest.StartPostgres(context.TODO(), cfg, nil)
+	terminate, pgConnStr, err := postgrestest.StartPostgres(ctx, cfg, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -80,7 +80,7 @@ func OpenPostgresVault(name string) (driver.VaultStore, func(), error) {
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	persistence, err := postgres.NewPersistenceWithOpts(cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
+	persistence, err := viewpostgres.NewPersistenceWithOpts(ctx, cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
 	if err != nil {
 		terminate()
 		return nil, nil, err
