@@ -24,9 +24,17 @@ for CI, or a patch release, and how fixes reach a release branch.
   `platform/view/services/comm/host/libp2p`) with the same version: `v0.28.0`,
   `integration/v0.28.0`, and so on. `scripts/tag-release.sh` finds the modules
   in the commit it tags. The `tools` and `examples` modules are never released:
-  the release skips them. The submodules `replace` the root module with a
-  relative path, so no `go.mod` changes before tagging. The tags are
-  lightweight.
+  the release skips them. The tags are lightweight.
+- Every `go.mod` requires each FSC module it depends on at the latest release,
+  and `replace`s it with a relative path. In the checkout, `replace` makes every
+  module build against the local code. Go ignores `replace` in a dependency, so
+  an application that requires a released submodule resolves FSC by the
+  required version, which must exist. The release PR sets these versions to the
+  release, and `TestModulesRequireLatestRelease` in `scripts/release` fails when
+  a `go.mod` requires an FSC module at any version other than the latest release
+  with release data in the tree. The release branch of a minor before `v0.32`
+  requires them at `v0.0.0-00010101000000-000000000000` until its next patch
+  sets them.
 - A _release PR_, titled `build(release): vX.Y.Z`, adds everything the release
   records, so the tag contains it. These are the _release files_:
   - `docs/upgrade/releases/vX.Y.Z.json`, the _release data_, and
@@ -42,6 +50,12 @@ for CI, or a patch release, and how fixes reach a release branch.
   - For a minor, `.mergify.yml`, the backport rules of the two supported minors,
     which `scripts/release mergify` generates from the release data in the tree.
     A patch leaves it.
+  - Every `go.mod` that requires an FSC module, with those modules set to
+    `vX.Y.Z` by `scripts/release.sh requires`: today the `go.mod` of
+    `integration`, of `platform/view/services/comm/host/libp2p` and of
+    `examples`.
+    `examples` is not released, but `go mod tidy` there follows the versions
+    `integration` requires.
 - The release PR starts from a commit of `main`, or of `release-X.Y` for a
   patch, its _base commit_. It is squash-merged, so it lands on that branch as
   one commit, `build(release): vX.Y.Z (#n)`, the _release commit_. The release
@@ -364,6 +378,10 @@ conflict markers, labels the PR `conflicts`, and the author resolves them on the
 PR's branch. Mergify never merges: the backport PR needs CI, the API check included,
 and one maintainer's approval, like any other PR.
 
+A `go.mod` requires the FSC modules at the latest release of its branch, so
+those lines differ between `main` and `release-X.Y`. A dependency update next to
+them conflicts; keep the release branch's FSC versions when resolving it.
+
 **By hand**, when Mergify cannot, for example for a PR merged before its release
 branch existed:
 
@@ -461,14 +479,15 @@ git rm -r -f -q --cached --ignore-unmatch docs/upgrade/releases/v0.29.0.json \
   docs/upgrade/releases/v0.29.0.md internal/fabric/services/db/driver/sql/testdata/v0.29.0
 rm -rf docs/upgrade/releases/v0.29.0.json docs/upgrade/releases/v0.29.0.md \
   internal/fabric/services/db/driver/sql/testdata/v0.29.0
-git restore --staged --worktree .mergify.yml
+git restore --staged --worktree .mergify.yml '*/go.mod'
 git switch main                  # to abandon the release
 git branch -D release/v0.29.0
 ```
 
 These commands touch only the release files, staged or not, and put back the
-backport rules. They leave changes to the upgrade guide in the tree, and
-`make release-prepare` refuses to run on a tree with changes; save them with
+backport rules and the `go.mod` files. They leave changes to the upgrade guide
+in the tree, and `make release-prepare` refuses to run on a tree with changes;
+save them with
 `git diff HEAD -- docs/upgrade/v0.28-to-v0.29.md > ../guide.patch`, restore the
 guide with `git restore --staged --worktree docs/upgrade/v0.28-to-v0.29.md`, and
 after `make release-prepare` apply them with `git apply --3way ../guide.patch`.
@@ -596,6 +615,7 @@ The steps by hand, for when a script stops and you cannot fix the cause:
    go run ./scripts/release notes --data docs/upgrade/releases/v0.29.0.json \
      --changelog "$tmp/changelog.md" > docs/upgrade/releases/v0.29.0.md
    go run ./scripts/release mergify > .mergify.yml
+   ./scripts/release.sh requires v0.29.0   # sets and stages the go.mod requires
    go run ./scripts/release check --report "$tmp/report.json"
    internal/fabric/services/db/driver/sql/testdata/generate.sh --local v0.29.0
    go test -run Fixtures ./internal/fabric/services/db/driver/sql/

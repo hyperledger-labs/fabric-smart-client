@@ -54,6 +54,16 @@ jobs:
           version: v2.14.0
           working-directory: ${{ matrix.module }}
           args: --timeout=5m
+      # The files that build only with the pkcs11 tag; the step above sees their
+      # disabled.go stand-ins instead. Keep the modules in step with
+      # PKCS11_MODULE_DIRS in checks.mk.
+      - name: golangci-lint with the pkcs11 build tag
+        if: matrix.module == '.' || matrix.module == 'integration'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # ratchet:golangci/golangci-lint-action@v9.3.0
+        with:
+          version: v2.14.0
+          working-directory: ${{ matrix.module }}
+          args: --timeout=5m --build-tags pkcs11
 
   # A released schema step must never change: databases that applied it do not run it again.
   step-files:

@@ -20,9 +20,11 @@ import (
 // The fakes stand in for the tools scripts/release.sh calls. Each appends its arguments
 // to $FAKE_LOG.
 var fakes = map[string]string{
-	// go run ./scripts/release <cmd> and refnode; everything else (go test) succeeds.
+	// go run ./scripts/release <cmd> and refnode; go mod edit runs the real go; everything
+	// else (go test) succeeds.
 	"go": `echo "go $*" >> "$FAKE_LOG"
 case "$*" in
+  "mod edit"*) exec "$REAL_GO" "$@" ;;
   *"scripts/release bump"*) echo v0.29.0 ;;
   # The highest release tag below --version, as TestPreviousCommand checks the real command.
   *"scripts/release previous"*)
@@ -57,6 +59,10 @@ esac`,
 	"gpg": `cat >/dev/null; echo "[GNUPG:] SIG_CREATED " >&2; echo signature`,
 }
 
+// subGoMod is the go.mod of the fixture's submodule: it requires the root module x at the zero
+// version and builds against the checkout, as FSC's submodules do between releases.
+const subGoMod = "module x/sub\n\nreplace x => ../\n\nrequire (\n\tx v0.0.0-00010101000000-000000000000 // indirect\n)\n"
+
 // releaseFixture is a repository like FSC's as far as scripts/release.sh can tell, with
 // an upgrade guide for v0.29 and tag v0.28.0, cloned from a bare "upstream". v0.28.0 is cut
 // with patch releases: its Makefile has the release targets and its Tests run on release-*.
@@ -72,7 +78,7 @@ func newReleaseFixture(t *testing.T) *releaseFixture {
 	t.Helper()
 	files := map[string]string{
 		"go.mod":                         "module x\n",
-		"sub/go.mod":                     "module x/sub\n",
+		"sub/go.mod":                     subGoMod,
 		"docs/upgrade/v0.28-to-v0.29.md": "guide\n",
 		releasesDir + "/README.md":       "readme\n",
 		fixturesDir + "/generate.sh":     "#!/usr/bin/env bash\nmkdir -p \"$(dirname \"$0\")/$2\" && echo fixture > \"$(dirname \"$0\")/$2/SHA256SUMS\"\n",
@@ -99,6 +105,8 @@ func newReleaseFixture(t *testing.T) *releaseFixture {
 		run(t, f.dir, "config", c[0], c[1])
 	}
 
+	realGo, err := exec.LookPath("go")
+	require.NoError(t, err)
 	bin := t.TempDir()
 	for name, body := range fakes {
 		require.NoError(t, os.WriteFile(filepath.Join(bin, name), []byte("#!/usr/bin/env bash\n"+body+"\n"), 0o700)) //nolint:gosec // an executable fake
@@ -107,6 +115,7 @@ func newReleaseFixture(t *testing.T) *releaseFixture {
 	f.env = append(os.Environ(),
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"FAKE_LOG="+f.log,
+		"REAL_GO="+realGo,
 		"RELEASE_REPO_URL=upstream\\.git$",
 		"YES=1",
 		"GIT_CONFIG_GLOBAL=/dev/null",
@@ -231,6 +240,7 @@ func TestReleaseScript(t *testing.T) {
 		require.NoError(t, err)
 		require.ElementsMatch(t, []string{
 			releasesDir + "/v0.29.0.json", releasesDir + "/v0.29.0.md", fixturesDir + "/v0.29.0/SHA256SUMS", ".mergify.yml",
+			"sub/go.mod",
 		}, strings.Fields(staged))
 		branch, err := git(f.dir, "branch", "--show-current")
 		require.NoError(t, err)
@@ -242,6 +252,11 @@ func TestReleaseScript(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, msg, "build(release): v0.29.0")
 		require.Contains(t, msg, "Signed-off-by: test <test@example.com>")
+		// The submodule requires the release and still builds against the checkout.
+		gomod, err := git(f.upstream, "show", "release/v0.29.0:sub/go.mod")
+		require.NoError(t, err)
+		require.Contains(t, gomod, "x v0.29.0 // indirect")
+		require.Contains(t, gomod, "replace x => ../")
 
 		f.merge()
 		// The labels follow the released rules: backport/0.29 is created, the label of a
@@ -299,7 +314,10 @@ func TestReleaseScript(t *testing.T) {
 		f.mustRelease("prepare", "VERSION=v0.28.1", "FAKE_NO_DOCKER=1")
 		staged, err := git(f.dir, "diff", "--cached", "--name-only")
 		require.NoError(t, err)
-		require.ElementsMatch(t, []string{releasesDir + "/v0.28.1.json", releasesDir + "/v0.28.1.md"}, strings.Fields(staged))
+		require.ElementsMatch(t, []string{releasesDir + "/v0.28.1.json", releasesDir + "/v0.28.1.md", "sub/go.mod"}, strings.Fields(staged))
+		gomod, err := os.ReadFile(filepath.Join(f.dir, "sub", "go.mod"))
+		require.NoError(t, err)
+		require.Contains(t, string(gomod), "x v0.28.1 // indirect")
 		parent, err := git(f.dir, "log", "-1", "--format=%s", "HEAD")
 		require.NoError(t, err)
 		require.Equal(t, "fix(view): a fix (backport #5)", parent, "the release starts from the release branch")
@@ -356,7 +374,7 @@ func TestReleaseScript(t *testing.T) {
 		for _, p := range files {
 			require.NoError(t, os.RemoveAll(filepath.Join(f.dir, p)))
 		}
-		run(t, f.dir, "restore", "--staged", "--worktree", ".mergify.yml")
+		run(t, f.dir, "restore", "--staged", "--worktree", ".mergify.yml", "*/go.mod")
 		f.mustRelease("prepare")
 	})
 
@@ -364,11 +382,11 @@ func TestReleaseScript(t *testing.T) {
 		t.Parallel()
 		f := newReleaseFixture(t)
 		f.mustRelease("prepare")
-		writeFiles(t, f.dir, map[string]string{"go.mod": "module y\n"})
-		run(t, f.dir, "add", "go.mod")
+		writeFiles(t, f.dir, map[string]string{"Makefile": "release-pr:\nother:\n"})
+		run(t, f.dir, "add", "Makefile")
 		out, err := f.release("pr")
 		require.Error(t, err)
-		require.Contains(t, out, "not part of the release: go.mod")
+		require.Contains(t, out, "not part of the release: Makefile")
 	})
 
 	t.Run("the release PR of a minor carries changes to its upgrade guide", func(t *testing.T) {
