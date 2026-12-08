@@ -82,7 +82,7 @@ type PersistenceOpts struct {
 
 func (o *Options) PutPersistenceKey(k PersistenceKey) {
 	if persistences := o.Get("all_persistence_keys"); persistences != nil {
-		o.Put("all_persistence_keys", append(stringList[PersistenceKey](persistences), k))
+		o.Put("all_persistence_keys", append(StringList[PersistenceKey](persistences), k))
 	} else {
 		o.Put("all_persistence_keys", []PersistenceKey{k})
 	}
@@ -99,11 +99,7 @@ func (o *Options) PutPostgresPersistenceName(k PersistenceKey, p dbdriver.Persis
 }
 
 func (o *Options) GetAllPersistenceKeys() []PersistenceKey {
-	persistences := o.Get("all_persistence_keys")
-	if persistences == nil {
-		return []PersistenceKey{}
-	}
-	return stringList[PersistenceKey](persistences)
+	return StringList[PersistenceKey](o.Get("all_persistence_keys"))
 }
 
 func (o *Options) GetPersistenceName(k PersistenceKey) (dbdriver.PersistenceName, bool) {
@@ -116,7 +112,7 @@ func (o *Options) GetPersistenceName(k PersistenceKey) (dbdriver.PersistenceName
 // PutPostgresPersistence adds the Postgres persistence k, or replaces its options.
 func (o *Options) PutPostgresPersistence(k dbdriver.PersistenceName, p SQLOpts) {
 	if persistences := o.Get("postgres_persistences"); persistences != nil {
-		if names := stringList[dbdriver.PersistenceName](persistences); !slices.Contains(names, k) {
+		if names := StringList[dbdriver.PersistenceName](persistences); !slices.Contains(names, k) {
 			o.Put("postgres_persistences", append(names, k))
 		}
 	} else {
@@ -135,7 +131,7 @@ func (o *Options) GetPostgresPersistences() map[dbdriver.PersistenceName]*SQLOpt
 		return nil
 	}
 	r := make(map[dbdriver.PersistenceName]*SQLOpts)
-	for _, k := range stringList[dbdriver.PersistenceName](persistences) {
+	for _, k := range StringList[dbdriver.PersistenceName](persistences) {
 		r[k] = o.GetPostgresPersistence(k)
 	}
 	return r
@@ -164,8 +160,12 @@ func asString[T ~string](v any) T {
 	return T(v.(string))
 }
 
-// stringList returns v, a []T or the []any that cloneOptions turns a []T into, as a []T.
-func stringList[T ~string](v any) []T {
+// StringList returns v, a []T or the []any that cloneOptions turns a []T into, as a []T.
+// It returns nil when v is nil.
+func StringList[T ~string](v any) []T {
+	if v == nil {
+		return nil
+	}
 	if l, ok := v.([]T); ok {
 		return l
 	}
@@ -219,42 +219,14 @@ func (o *Options) PublicKeyAlgorithm() string {
 }
 
 func (o *Options) Aliases() []string {
-	boxed := o.Mapping["Aliases"]
-	if boxed == nil {
-		return nil
-	}
-	res, ok := boxed.([]string)
-	if ok {
-		return res
-	}
-	res = []string{}
-	for _, v := range boxed.([]any) {
-		res = append(res, v.(string))
-	}
-	return res
+	return StringList[string](o.Mapping["Aliases"])
 }
 
 func (o *Options) AddAlias(alias string) {
 	if o.Mapping == nil {
 		o.Mapping = map[string]any{}
 	}
-	aliasesBoxed, ok := o.Mapping["Aliases"]
-	if !ok {
-		o.Mapping["Aliases"] = []string{alias}
-		return
-	}
-	aliases, ok := aliasesBoxed.([]string)
-	if ok {
-		aliases = append(aliases, alias)
-		o.Mapping["Aliases"] = aliases
-		return
-	}
-
-	for _, v := range aliasesBoxed.([]any) {
-		aliases = append(aliases, v.(string))
-	}
-	aliases = append(aliases, alias)
-	o.Mapping["Aliases"] = aliases
+	o.Mapping["Aliases"] = append(StringList[string](o.Mapping["Aliases"]), alias)
 }
 
 type Option func(*Options) error

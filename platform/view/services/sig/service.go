@@ -69,33 +69,15 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 		return errors.New("invalid signer, expected a valid instance")
 	}
 
-	// check existence with a read lock
 	idHash := identity.UniqueID()
-	o.mutex.RLock()
-	s, ok := o.signers[idHash]
-	o.mutex.RUnlock()
-	if ok {
-		logger.DebugfContext(ctx, "another signer bound to [%s]:[%s][%s] from [%s]", identity, logging.Identifier(s), logging.Identifier(signer), string(s.DebugStack))
-		return nil
-	}
-
-	// write lock
-	o.mutex.Lock()
-
-	// check again
-	s, ok = o.signers[idHash]
-	if ok {
-		o.mutex.Unlock()
-		logger.DebugfContext(ctx, "another signer bound to [%s]:[%s][%s] from [%s]", identity, logging.Identifier(s), logging.Identifier(signer), string(s.DebugStack))
-		return nil
-	}
-
 	entry := SignerEntry{Signer: signer}
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
-	o.signers[idHash] = entry
-	o.mutex.Unlock()
+	if s, found := putIfAbsent(&o.mutex, o.signers, idHash, entry); found {
+		logger.DebugfContext(ctx, "another signer bound to [%s]:[%s][%s] from [%s]", identity, logging.Identifier(s), logging.Identifier(signer), string(s.DebugStack))
+		return nil
+	}
 
 	if o.signerKVS != nil {
 		if err := o.signerKVS.PutSigner(ctx, identity); err != nil {
@@ -119,33 +101,15 @@ func (o *Service) RegisterVerifier(identity view.Identity, verifier driver.Verif
 		return errors.New("invalid verifier, expected a valid instance")
 	}
 
-	// check existence with a read lock
 	idHash := identity.UniqueID()
-	o.mutex.RLock()
-	v, ok := o.verifiers[idHash]
-	o.mutex.RUnlock()
-	if ok {
-		logger.Warnf("another verifier bound to [%s]:[%s][%s] from [%s]", idHash, logging.Identifier(v), logging.Identifier(verifier), string(v.DebugStack))
-		return nil
-	}
-
-	// write lock
-	o.mutex.Lock()
-
-	// check again
-	v, ok = o.verifiers[idHash]
-	if ok {
-		o.mutex.Unlock()
-		logger.Warnf("another verifier bound to [%s]:[%s][%s] from [%s]", idHash, logging.Identifier(v), logging.Identifier(verifier), string(v.DebugStack))
-		return nil
-	}
-
 	entry := VerifierEntry{Verifier: verifier}
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
-	o.verifiers[idHash] = entry
-	o.mutex.Unlock()
+	if v, found := putIfAbsent(&o.mutex, o.verifiers, idHash, entry); found {
+		logger.Warnf("another verifier bound to [%s]:[%s][%s] from [%s]", idHash, logging.Identifier(v), logging.Identifier(verifier), string(v.DebugStack))
+		return nil
+	}
 
 	logger.Debugf("register verifier to [%s]:[%s]", idHash, logging.Identifier(verifier))
 
@@ -229,20 +193,7 @@ func (o *Service) GetSigner(identity view.Identity) (driver.Signer, error) {
 			newEntry.DebugStack = debug.Stack()
 		}
 
-		// write lock
-		o.mutex.Lock()
-
-		// check again
-		entry, ok = o.signers[idHash]
-		if ok {
-			// found
-			o.mutex.Unlock()
-		} else {
-			// not found
-			o.signers[idHash] = newEntry
-			entry = newEntry
-			o.mutex.Unlock()
-		}
+		entry, _ = putIfAbsent(&o.mutex, o.signers, idHash, newEntry)
 	} else {
 		logger.Debugf("signer for [%s] found", idHash)
 	}
@@ -267,13 +218,8 @@ func (o *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
 		newEntry.DebugStack = debug.Stack()
 	}
 	logger.Debugf("add deserialized verifier for [%s]:[%s]", idHash, logging.Identifier(verifier))
-	o.mutex.Lock()
-	defer o.mutex.Unlock()
-	if entry, ok := o.verifiers[idHash]; ok {
-		return entry.Verifier, nil
-	}
-	o.verifiers[idHash] = newEntry
-	return verifier, nil
+	entry, _ := putIfAbsent(&o.mutex, o.verifiers, idHash, newEntry)
+	return entry.Verifier, nil
 }
 
 // LookupVerifier returns the verifier registered or cached for identity, or
@@ -325,6 +271,25 @@ func (o *Service) GetSigningIdentity(identity view.Identity) (driver.SigningIden
 		signer:    signer,
 		verifiers: o,
 	}, nil
+}
+
+// putIfAbsent stores entry in m under key unless m already holds an entry for
+// key, guarding m with mu. It returns the entry m holds for key afterwards and
+// whether that entry was already there.
+func putIfAbsent[V any](mu *sync.RWMutex, m map[string]V, key string, entry V) (V, bool) {
+	mu.RLock()
+	existing, ok := m[key]
+	mu.RUnlock()
+	if ok {
+		return existing, true
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if existing, ok := m[key]; ok {
+		return existing, true
+	}
+	m[key] = entry
+	return entry, false
 }
 
 func (o *Service) deleteSigner(id string) {

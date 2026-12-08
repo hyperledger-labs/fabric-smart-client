@@ -8,6 +8,8 @@ package vault
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -114,12 +116,7 @@ func (i *Inspector) Namespaces() []driver.Namespace {
 		mergedMaps[ns] = struct{}{}
 	}
 
-	namespaces := make([]driver.Namespace, 0, len(mergedMaps))
-	for ns := range mergedMaps {
-		namespaces = append(namespaces, ns)
-	}
-
-	return namespaces
+	return slices.Collect(maps.Keys(mergedMaps))
 }
 
 func (*Inspector) AppendRWSet(driver.RawValue, ...driver.Namespace) error {

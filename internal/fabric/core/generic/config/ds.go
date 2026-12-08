@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package config
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -138,10 +139,7 @@ func (c *Channel) ID() string {
 }
 
 func (c *Channel) DiscoveryDefaultTTLS() time.Duration {
-	if c.Discovery.Timeout == 0 {
-		return 5 * time.Minute
-	}
-	return c.Discovery.Timeout
+	return cmp.Or(c.Discovery.Timeout, 5*time.Minute)
 }
 
 func (c *Channel) CommitParallelism() int {
@@ -156,10 +154,7 @@ func (c *Channel) CommitterPollingTimeout() time.Duration {
 }
 
 func (c *Channel) DeliverySleepAfterFailure() time.Duration {
-	if c.Delivery.SleepAfterFailure == 0 {
-		return 10 * time.Second
-	}
-	return c.Delivery.SleepAfterFailure
+	return cmp.Or(c.Delivery.SleepAfterFailure, 10*time.Second)
 }
 
 // CommitRetries returns how many times a block whose commit failed transiently is
@@ -202,26 +197,17 @@ func (c *Channel) ChaincodeConfigs() []driver.ChaincodeConfig {
 }
 
 func (c *Channel) FinalityWaitTimeout() time.Duration {
-	if c.Finality.WaitForEventTimeout == 0 {
-		return 20 * time.Second
-	}
-	return c.Finality.WaitForEventTimeout
+	return cmp.Or(c.Finality.WaitForEventTimeout, 20*time.Second)
 }
 
 // FinalityEventQueueWorkers returns how many goroutines deliver finality events to listeners.
 // Zero selects the default of one; Verify rejects a negative value.
 func (c *Channel) FinalityEventQueueWorkers() int {
-	if c.Finality.EventQueueWorkers == 0 {
-		return 1
-	}
-	return c.Finality.EventQueueWorkers
+	return cmp.Or(c.Finality.EventQueueWorkers, 1)
 }
 
 func (c *Channel) CommitterWaitForEventTimeout() time.Duration {
-	if c.Committer.WaitForEventTimeout == 0 {
-		return 300 * time.Second
-	}
-	return c.Committer.WaitForEventTimeout
+	return cmp.Or(c.Committer.WaitForEventTimeout, 300*time.Second)
 }
 
 func (c *Channel) DeliveryBufferSize() int {
@@ -232,31 +218,19 @@ func (c *Channel) DeliveryBufferSize() int {
 }
 
 func (c *Channel) DiscoveryTimeout() time.Duration {
-	if c.Discovery.Timeout == 0 {
-		return 20 * time.Second
-	}
-	return c.Discovery.Timeout
+	return cmp.Or(c.Discovery.Timeout, 20*time.Second)
 }
 
 func (c *Channel) CommitterFinalityNumRetries() int {
-	if c.Committer.Finality.NumRetries == 0 {
-		return 3
-	}
-	return int(c.Committer.Finality.NumRetries)
+	return cmp.Or(int(c.Committer.Finality.NumRetries), 3)
 }
 
 func (c *Channel) CommitterFinalityUnknownTXTimeout() time.Duration {
-	if c.Committer.Finality.UnknownTxTimeout == 0 {
-		return 100 * time.Millisecond
-	}
-	return c.Committer.Finality.UnknownTxTimeout
+	return cmp.Or(c.Committer.Finality.UnknownTxTimeout, 100*time.Millisecond)
 }
 
 func (c *Channel) FinalityForPartiesWaitTimeout() time.Duration {
-	if c.Finality.ForPartiesWaitTimeout == 0 {
-		return 1 * time.Minute
-	}
-	return c.Finality.ForPartiesWaitTimeout
+	return cmp.Or(c.Finality.ForPartiesWaitTimeout, 1*time.Minute)
 }
 
 func (c *Channel) GetNumRetries() uint {

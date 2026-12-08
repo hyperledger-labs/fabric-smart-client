@@ -8,6 +8,8 @@ package vault
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -180,12 +182,7 @@ func (i *Interceptor) Namespaces() []string {
 		mergedMaps[ns] = struct{}{}
 	}
 
-	namespaces := make([]string, 0, len(mergedMaps))
-	for ns := range mergedMaps {
-		namespaces = append(namespaces, ns)
-	}
-
-	return namespaces
+	return slices.Collect(maps.Keys(mergedMaps))
 }
 
 func (i *Interceptor) DeleteState(ctx context.Context, namespace, key string) error {

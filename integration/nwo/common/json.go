@@ -25,30 +25,25 @@ func JSONUnmarshal(raw []byte, v any) any {
 	return v
 }
 
-func JSONUnmarshalString(v any) string {
-	var s string
-	switch vv := v.(type) {
-	case []byte:
-		err := json.Unmarshal(vv, &s)
-		gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	case string:
-		err := json.Unmarshal([]byte(vv), &s)
-		gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	}
-	return s
-}
-
-func JSONUnmarshalInt(v any) int {
-	var s int
+// JSONUnmarshalAs decodes v, JSON as a []byte or a string, into a T.
+// It panics if v is of any other type.
+func JSONUnmarshalAs[T any](v any) T {
+	var raw []byte
 	switch v := v.(type) {
 	case []byte:
-		err := json.Unmarshal(v, &s)
-		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		raw = v
 	case string:
-		err := json.Unmarshal([]byte(v), &s)
-		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		raw = []byte(v)
 	default:
 		panic(fmt.Sprintf("type not recognized [%T]", v))
 	}
-	return s
+	var res T
+	gomega.Expect(json.Unmarshal(raw, &res)).To(gomega.Succeed())
+	return res
 }
+
+// JSONUnmarshalString is JSONUnmarshalAs[string].
+func JSONUnmarshalString(v any) string { return JSONUnmarshalAs[string](v) }
+
+// JSONUnmarshalInt is JSONUnmarshalAs[int].
+func JSONUnmarshalInt(v any) int { return JSONUnmarshalAs[int](v) }

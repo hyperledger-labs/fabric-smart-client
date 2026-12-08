@@ -12,12 +12,14 @@ import (
 	"compress/gzip"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -351,13 +353,7 @@ func (s SourceMap) Directories() []string {
 		}
 	}
 
-	var dirs []string
-	for dir := range dirMap {
-		dirs = append(dirs, dir)
-	}
-	sort.Strings(dirs)
-
-	return dirs
+	return slices.Sorted(maps.Keys(dirMap))
 }
 
 func findSource(cd *CodeDescriptor) (SourceMap, error) {
@@ -465,10 +461,5 @@ func distributions() []dist {
 	// add local OS and ARCH
 	dists[dist{goos: runtime.GOOS, goarch: runtime.GOARCH}] = true
 
-	var list []dist
-	for d := range dists {
-		list = append(list, d)
-	}
-
-	return list
+	return slices.Collect(maps.Keys(dists))
 }

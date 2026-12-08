@@ -8,7 +8,8 @@ package state
 
 import (
 	"context"
-	"sort"
+	"maps"
+	"slices"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
@@ -134,17 +135,12 @@ func (s *stateEP) setMSPIDsFromSP(sp *common.SignaturePolicyEnvelope) error {
 
 // listOrgs returns an array of channel orgs that are required to endorse changes
 func (s *stateEP) listOrgs() []string {
-	orgNames := make([]string, 0, len(s.orgs))
-	for mspid := range s.orgs {
-		orgNames = append(orgNames, mspid)
-	}
-	return orgNames
+	return slices.Sorted(maps.Keys(s.orgs))
 }
 
 func (s *stateEP) policyFromMSPIDs() (*common.SignaturePolicyEnvelope, error) {
 	mspids := s.listOrgs()
 	identities := s.identities
-	sort.Strings(mspids)
 
 	principals := make([]*msp.MSPPrincipal, len(mspids)+len(identities))
 	sigspolicy := make([]*common.SignaturePolicy, len(mspids)+len(identities))

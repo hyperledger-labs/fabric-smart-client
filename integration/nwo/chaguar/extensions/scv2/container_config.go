@@ -8,8 +8,9 @@ package scv2
 
 import (
 	"cmp"
+	"maps"
 	"path"
-	"sort"
+	"slices"
 )
 
 // DefaultCommitterImage is the image nwo runs for the committer and orderer containers
@@ -101,14 +102,8 @@ func containerEnvVars(cfg containerConfig) []string {
 		}
 	}
 
-	keys := make([]string, 0, len(env))
-	for k := range env {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
 	result := make([]string, 0, len(env))
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(env)) {
 		result = append(result, k+"="+env[k])
 	}
 	return result

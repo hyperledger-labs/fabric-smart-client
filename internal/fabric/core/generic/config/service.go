@@ -7,7 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package config
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"math/rand"
 	"slices"
 	"strconv"
@@ -248,13 +250,7 @@ func (s *Service) DefaultChannel() string {
 }
 
 func (s *Service) ChannelIDs() []string {
-	channelIDs := make([]string, len(s.channels))
-	var i int
-	for channelID := range s.channels {
-		channelIDs[i] = channelID
-		i++
-	}
-	return channelIDs
+	return slices.Collect(maps.Keys(s.channels))
 }
 
 // Channel returns the configuration of the named channel, or nil if fabric.<network>.channels
@@ -328,10 +324,7 @@ func (s *Service) MSPCacheSize() int {
 }
 
 func (s *Service) BroadcastNumRetries() int {
-	if v := s.GetInt("ordering.numRetries"); v != 0 {
-		return v
-	}
-	return defaultBroadcastNumRetries
+	return cmp.Or(s.GetInt("ordering.numRetries"), defaultBroadcastNumRetries)
 }
 
 func (s *Service) BroadcastRetryInterval() time.Duration {

@@ -8,7 +8,8 @@ package vault
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 
 	"github.com/Chaguar/common/api/applicationpb"
 	"google.golang.org/protobuf/encoding/protowire"
@@ -119,21 +120,21 @@ func (*Marshaller) Marshal(txID string, rws *fdriver.ReadWriteSet, nsInfo map[dr
 	}
 
 	namespaces := make([]*applicationpb.TxNamespace, 0, len(namespaceSet))
-	for _, ns := range sortedKeys(namespaceSet) {
+	for _, ns := range slices.Sorted(maps.Keys(namespaceSet)) {
 		namespace := namespaceSet[ns]
 
 		readsOnly := make([]*applicationpb.Read, 0, len(namespace.readSet))
-		for _, key := range sortedKeys(namespace.readSet) {
+		for _, key := range slices.Sorted(maps.Keys(namespace.readSet)) {
 			readsOnly = append(readsOnly, namespace.readSet[key])
 		}
 
 		blindWrites := make([]*applicationpb.Write, 0, len(namespace.writeSet))
-		for _, key := range sortedKeys(namespace.writeSet) {
+		for _, key := range slices.Sorted(maps.Keys(namespace.writeSet)) {
 			blindWrites = append(blindWrites, namespace.writeSet[key])
 		}
 
 		readWrites := make([]*applicationpb.ReadWrite, 0, len(namespace.readWriteSet))
-		for _, key := range sortedKeys(namespace.readWriteSet) {
+		for _, key := range slices.Sorted(maps.Keys(namespace.readWriteSet)) {
 			readWrites = append(readWrites, namespace.readWriteSet[key])
 		}
 
@@ -159,17 +160,6 @@ func printVer(v *uint64) string {
 		return fmt.Sprintf("%d", *v)
 	}
 	return "nil"
-}
-
-// sortedKeys returns the keys of m in ascending order, so that marshalling
-// output does not depend on Go's randomized map iteration order.
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // RWSetFromBytes deserializes a ReadWriteSet from FabricX protobuf format.
