@@ -22,7 +22,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/finality/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"

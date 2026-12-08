@@ -41,7 +41,7 @@ import (
   "time"
 
   "github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-  "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+  "github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
   view2 "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -182,7 +182,7 @@ Let us now look at the view describing the view of the responder:
 package pingpong
 
 import (
-  "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+  "github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -284,7 +284,7 @@ package pingpong
 import (
   "encoding/json"
 
-  "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+  "github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 

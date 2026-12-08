@@ -27,7 +27,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Placeholder is the style in which a [Builder] writes parameter placeholders.

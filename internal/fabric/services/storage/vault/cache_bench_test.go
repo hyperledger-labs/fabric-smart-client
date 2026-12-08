@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 

@@ -13,7 +13,7 @@ import (
 	ab "github.com/hyperledger/fabric-protos-go-apiv2/orderer"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/membership/channelconfig/capabilities"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 const (

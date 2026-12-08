@@ -25,9 +25,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
@@ -368,7 +368,7 @@ func (c *Committer) Commit(ctx context.Context, block *common.Block) error {
 
 	// Matched on the cause as well as on ctx: a deterministic failure that happens
 	// to return while the node shuts down is still a fault and is counted.
-	if ctx.Err() != nil && errors.HasCause(err, ctx.Err()) {
+	if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 		c.logger.Debugf("commit of block [%d] stopped because its context ended: [%v]",
 			block.GetHeader().GetNumber(), err)
 		return err
@@ -438,7 +438,7 @@ func (c *Committer) retryBlock(ctx context.Context, block *common.Block) error {
 
 		delay := retrySleep
 		switch {
-		case errors.HasCause(err, dbdriver.ErrConnectionLost):
+		case errors.Is(err, dbdriver.ErrConnectionLost):
 			if nextConnDelay == nil {
 				nextConnDelay = utils.NewBackoffRetryRunner(utils.Infinitely, retrySleep, maxConnectionLostDelay).NextDelay
 			}
@@ -861,7 +861,7 @@ func (c *Committer) commitBusyTx(ctx context.Context, txID string, block, indexI
 				c.logger.DebugfContext(ctx, "Match RWSet")
 				if err := c.Vault.Match(ctx, txID, pt.Results()); err != nil {
 					// A set a view opened after the load is not a mismatch.
-					if errors.HasCause(err, vault.ErrRWSetOpen) {
+					if errors.Is(err, vault.ErrRWSetOpen) {
 						return errors.WithMessagef(err, "failed matching rwset of [%s]", txID)
 					}
 					// HandleEndorserTransaction discards the transaction and logs only at Debug,
@@ -1046,7 +1046,7 @@ func (c *Committer) filterUnknownEnvelope(ctx context.Context, txID string, enve
 func (c *Committer) extractStoredEnvelopeToVault(ctx context.Context, txID driver.TxID) error {
 	rws, _, err := c.RWSetLoaderService.GetRWSetFromEvn(ctx, txID)
 	// The endorser transaction would fail on the open set too; keep the cause.
-	if errors.HasCause(err, vault.ErrRWSetOpen) {
+	if errors.Is(err, vault.ErrRWSetOpen) {
 		return errors.WithMessagef(err, "failed to extract rws from envelope [%s]", txID)
 	}
 	if err != nil {

@@ -14,7 +14,7 @@ import (
 
 	"github.com/libp2p/go-libp2p/core/network"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 )
 

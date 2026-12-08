@@ -19,13 +19,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 )
 
 // recordLogs replaces the package logger *logger for t and returns the
 // recorder.
-func recordLogs(t *testing.T, logger *logging.Logger) *logging.Recorder {
+func recordLogs(t *testing.T, logger *logging.Logger) *loggingtest.Recorder {
 	t.Helper()
-	l, r := logging.NewTestLogger(t)
+	l, r := loggingtest.NewTestLogger(t)
 	old := *logger
 	*logger = l
 	t.Cleanup(func() { *logger = old })

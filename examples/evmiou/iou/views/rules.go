@@ -8,7 +8,7 @@ package views
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // minAmount is the smallest amount an IOU can be created with, as in the Fabric IOU.

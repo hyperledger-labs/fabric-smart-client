@@ -9,7 +9,7 @@ package common
 import (
 	"go.yaml.in/yaml/v3"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // MergeYAML deep-merges multiple YAML documents left to right and returns the result as YAML.

@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/membership/channelconfig/capabilities"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 func TestApplicationInterface(t *testing.T) {

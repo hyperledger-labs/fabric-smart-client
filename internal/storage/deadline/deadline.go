@@ -11,7 +11,7 @@ package deadline
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Join returns err joined with ctx.Err() when err is not nil, ctx has ended and

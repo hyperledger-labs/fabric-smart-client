@@ -14,7 +14,7 @@ import (
 
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 

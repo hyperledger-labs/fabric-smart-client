@@ -15,7 +15,7 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/crypto"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // TxTypeDynamicFee is the EIP-2718 type byte of an EIP-1559 (dynamic-fee) transaction. The driver

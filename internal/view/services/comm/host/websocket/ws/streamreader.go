@@ -11,7 +11,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // defaultMaxDelimitedPayloadSize is the default cap on a single length-delimited payload (10 MiB).

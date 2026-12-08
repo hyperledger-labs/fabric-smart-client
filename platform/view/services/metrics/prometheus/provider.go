@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package prometheus
 
 import (
-	stderrors "errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -19,7 +18,7 @@ import (
 	prom "github.com/prometheus/client_golang/prometheus"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/names"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -225,7 +224,7 @@ func register[V prom.Collector](fqName string, c V) prom.Collector {
 		return c
 	}
 	are := prom.AlreadyRegisteredError{}
-	if stderrors.As(err, &are) {
+	if errors.As(err, &are) {
 		if existing, ok := are.ExistingCollector.(V); ok {
 			return existing
 		}

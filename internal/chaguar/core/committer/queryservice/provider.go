@@ -12,7 +12,7 @@ import (
 	"github.com/Chaguar/common/api/committerpb"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	queryserviceapi "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )

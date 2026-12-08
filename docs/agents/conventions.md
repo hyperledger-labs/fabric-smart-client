@@ -3,7 +3,7 @@
 Read [Code Conventions](../dev/conventions.md) first. Before calling a change
 finished:
 
-- No `fmt.Errorf` in the changed files: errors come from `pkg/utils/errors`.
+- No `fmt.Errorf` in the changed files: errors come from `pkg/errors`.
 - Logging goes through `pkg/logging`, never `fmt.Print*` or `log.Print*`. Fix a
   `forbidigo` finding by logging, or for a CLI result by writing to
   `cmd.OutOrStdout()`, not with `//nolint`.

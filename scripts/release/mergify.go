@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // mergifyFile is the Mergify configuration, relative to the repository root.

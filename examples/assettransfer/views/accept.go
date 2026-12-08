@@ -8,7 +8,7 @@ package views
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/states"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )

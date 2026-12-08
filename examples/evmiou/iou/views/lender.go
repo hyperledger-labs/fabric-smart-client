@@ -10,7 +10,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/eip712"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 )

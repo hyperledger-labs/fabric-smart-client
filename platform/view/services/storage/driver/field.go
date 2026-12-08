@@ -9,7 +9,7 @@ package driver
 import (
 	"regexp"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // plainIdentifier matches a plain SQL identifier: a letter or underscore

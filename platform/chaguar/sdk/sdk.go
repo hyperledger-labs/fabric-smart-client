@@ -18,7 +18,7 @@ import (
 	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/queryservice"
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"

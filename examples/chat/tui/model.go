@@ -18,7 +18,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )

@@ -97,7 +97,7 @@ func TestDisabledAllocs(t *testing.T) { //nolint:paralleltest // changes the glo
 // arguments, as before; fmt.Sprint would join two strings without one.
 func TestUnformattedMethods(t *testing.T) {
 	t.Parallel()
-	l, r := NewTestLogger(t)
+	l, r := newTestLogger(t)
 	l.Info("a", "b", 1)
 	assert.Equal(t, []string{"a b 1"}, r.Messages())
 }
@@ -130,14 +130,14 @@ func TestStructuredMethods(t *testing.T) {
 }
 
 // TestCallerOfEveryMethod checks every method reports the function that called it, for
-// loggers from MustGetLogger, Named, With and NewTestLogger. %{shortfunc} prints the
+// loggers from MustGetLogger, Named, With and newTestLogger. %{shortfunc} prints the
 // caller's function name.
 func TestCallerOfEveryMethod(t *testing.T) { //nolint:paralleltest // changes the global logging configuration
 	var buf bytes.Buffer
 	initForTest(t, Config{Format: "%{shortfunc}", LogSpec: "debug", Writer: &buf})
 	buf.Reset() // drop what Init itself logs
 	base := MustGetLogger()
-	testLogger, r := NewTestLogger(t)
+	testLogger, r := newTestLogger(t)
 	loggers := []Logger{base, base.Named("child"), base.With("k", "v"), testLogger, testLogger.Named("c").With("k", "v")}
 
 	calls := 0

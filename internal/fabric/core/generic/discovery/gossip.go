@@ -9,8 +9,8 @@ package discovery
 import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/gossip"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // SignedGossipMessage contains a GossipMessage and the Envelope from which it

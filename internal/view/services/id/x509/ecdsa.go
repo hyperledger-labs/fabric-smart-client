@@ -15,7 +15,7 @@ import (
 	"encoding/pem"
 	"math/big"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // curveHalfOrders contains the precomputed curve group orders halved.

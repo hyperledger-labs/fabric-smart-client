@@ -33,7 +33,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // releasesDir holds the release data files and notes, relative to the repository root.

@@ -11,7 +11,7 @@ import (
 	"net"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // addressToEndpoint converts a host:port address into a libp2p TCP multiaddress, resolving the

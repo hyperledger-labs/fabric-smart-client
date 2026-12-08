@@ -11,7 +11,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // RWDB holds the connection pools of a persistence. Persistences that share a

@@ -23,8 +23,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509/pkcs11"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 const (

@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Config configures the logging of the process; see [Init].

@@ -12,7 +12,7 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/sets"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )

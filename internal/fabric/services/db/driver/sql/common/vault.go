@@ -20,9 +20,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -555,7 +555,7 @@ func (db *vaultReader) GetState(ctx context.Context, namespace driver.Namespace,
 	if err != nil {
 		return nil, err
 	}
-	return iterators.GetUnique(it)
+	return first(it)
 }
 
 func (db *vaultReader) GetStates(ctx context.Context, namespace driver.Namespace, keys ...driver.PKey) (driver.TxStateIterator, error) {
@@ -645,7 +645,7 @@ func (db *vaultReader) GetLast(ctx context.Context) (*driver.TxStatus, error) {
 	if err != nil {
 		return nil, err
 	}
-	return iterators.GetUnique(it)
+	return first(it)
 }
 
 func (db *vaultReader) GetTxStatus(ctx context.Context, txID driver.TxID) (*driver.TxStatus, error) {
@@ -653,7 +653,7 @@ func (db *vaultReader) GetTxStatus(ctx context.Context, txID driver.TxID) (*driv
 	if err != nil {
 		return nil, err
 	}
-	return iterators.GetUnique(it)
+	return first(it)
 }
 
 func (db *vaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID) (driver.TxStatusIterator, error) {
@@ -864,4 +864,10 @@ func newBuilder(p common.Placeholder) *sqlbuild.Builder {
 		return sqlbuild.NewWith(sqlbuild.Question)
 	}
 	return sqlbuild.New()
+}
+
+// first returns the first element of it, or nil when it is empty, and closes it.
+func first[T any](it iterators.Iterator[*T]) (*T, error) {
+	defer it.Close()
+	return it.Next()
 }

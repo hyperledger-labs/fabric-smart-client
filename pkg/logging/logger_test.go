@@ -216,7 +216,7 @@ func (l *countingLogger) Debugf(string, ...any) { l.debugs++ }
 func TestLoggerTestDouble(t *testing.T) {
 	t.Parallel()
 
-	l, rec := NewTestLogger(t)
+	l, rec := newTestLogger(t)
 	fake := &countingLogger{Logger: l}
 
 	fake.Debugf("not recorded")

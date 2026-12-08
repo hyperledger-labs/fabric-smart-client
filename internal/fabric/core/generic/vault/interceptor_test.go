@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault/fake"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
@@ -473,7 +473,7 @@ func TestInterceptorDoneIsIdempotent(t *testing.T) {
 }
 
 // notFoundQE reports every key as absent the way the SQL vault reader does:
-// GetState resolves through iterators.GetUnique, whose Next returns the zero
+// GetState returns the first element of an iterator, whose Next returns the zero
 // *driver.VaultRead and a nil error once the iterator is exhausted.
 type notFoundQE struct{ VersionedQueryExecutor }
 

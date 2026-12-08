@@ -22,7 +22,7 @@ import (
 	config "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
 	identity "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
 	multiplexed "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"

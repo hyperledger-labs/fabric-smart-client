@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 // Package deferred holds a value that is supplied after the service owning it
 // has been constructed, and keeps readers from seeing it before it exists.
 //
-// The pull-shaped counterpart is lazy.Holder of pkg/utils/lazy, which
+// The pull-shaped counterpart is lazy.Holder of pkg/lazy, which
 // computes its value on demand from a provider. Reach for this one when the
 // value is pushed in from outside, such as a configuration block that arrives
 // later or a context handed over at startup, and for lazy.Holder when the owner
@@ -18,7 +18,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // ErrNotLoaded signals that a holder cannot answer yet because nothing has been

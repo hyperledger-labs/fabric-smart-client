@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fscerrors "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	fscerrors "github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 

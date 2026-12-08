@@ -18,8 +18,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/transaction/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -149,7 +150,7 @@ func TestCreateSCEnvelopeSignerNotFound(t *testing.T) {
 // is created and signed successfully. The SignatureHeader.Creator in the resulting
 // envelope must use the cert-ID (cached identity) format.
 func TestCreateSCEnvelopeSuccess(t *testing.T) { //nolint:paralleltest // swaps the package logger
-	l, logs := logging.NewTestLogger(t)
+	l, logs := loggingtest.NewTestLogger(t)
 	old := logger
 	logger = l
 	t.Cleanup(func() { logger = old })

@@ -17,9 +17,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node/cli/profile"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/profile"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
 
@@ -170,7 +170,7 @@ existing store (run node migrate for it), 1 the command failed, 2 invalid argume
 				code := migrateExitCode(err)
 				// With --sql, the pending steps are the ones the script holds, unless
 				// it leaves out a contract step the binary requires.
-				if !sql || code != ExitPending || stderrors.Is(err, migrate.ErrContractPending) {
+				if !sql || code != ExitPending || errors.Is(err, migrate.ErrContractPending) {
 					return &ExitError{Code: code, Err: err}
 				}
 				logger.Infof("schema script printed")

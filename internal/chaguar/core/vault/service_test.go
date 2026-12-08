@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ledger/mock"
 	txmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 )
 

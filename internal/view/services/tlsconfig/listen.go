@@ -9,7 +9,7 @@ package tlsconfig
 import (
 	"net"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // ListenAddress returns <prefix>.address (prefix is "fsc.web" or "fsc.grpc"), or an error

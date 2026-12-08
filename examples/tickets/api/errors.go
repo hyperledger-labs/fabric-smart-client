@@ -10,7 +10,7 @@ import (
 	"net/http"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // statusOf turns what went wrong in a view into the HTTP status and error code
