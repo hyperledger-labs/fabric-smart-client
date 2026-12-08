@@ -17,8 +17,10 @@ import (
 const DefaultCommitterImage = "ghcr.io/chaguar/committer-test-node:1.0.8"
 
 // DefaultArmaImage is the image nwo runs for the Arma orderer's container unless
-// WithArmaImage sets another one. It is pinned to the fabric-x release that pins
-// orderer and committer together, so nwo runs one consistent pair.
+// WithArmaImage sets another one. The orderer and the committer are released apart,
+// so the pin follows the common version rather than the release number: this orderer
+// is built against the same fabric-x-common as DefaultCommitterImage and the configtx
+// tools, which is what lets the three read one another's config block.
 const DefaultArmaImage = "ghcr.io/chaguar/orderer-test-node:1.0.12"
 
 type containerConfig struct {
