@@ -147,7 +147,7 @@ func (o *CFTBroadcaster) getConnection(ctx context.Context) (*Connection, error)
 				return nil, errors.Wrapf(err, "failed creating orderer client for %s", to.Address)
 			}
 
-			oClient, err := client.OrdererClient()
+			oClient, err := client.OrdererClient(ctx)
 			if err != nil {
 				o.ConfigService.ReportFailure(to.Address)
 				o.connSem.Release(1)

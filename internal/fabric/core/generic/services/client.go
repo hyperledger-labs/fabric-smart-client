@@ -39,18 +39,18 @@ type Client interface {
 type PeerClient interface {
 	Client
 	// EndorserClient returns an endorser client for the peer
-	EndorserClient() (peer.EndorserClient, error)
+	EndorserClient(ctx context.Context) (peer.EndorserClient, error)
 
 	// DiscoveryClient returns a discovery client for the peer
 	DiscoveryClient() (DiscoveryClient, error)
 
 	// DeliverClient returns a deliver client for the peer
-	DeliverClient() (peer.DeliverClient, error)
+	DeliverClient(ctx context.Context) (peer.DeliverClient, error)
 }
 
 type OrdererClient interface {
 	Client
 
 	// OrdererClient returns an orderer client
-	OrdererClient() (ab.AtomicBroadcastClient, error)
+	OrdererClient(ctx context.Context) (ab.AtomicBroadcastClient, error)
 }

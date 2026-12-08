@@ -161,7 +161,7 @@ func loadFileOrPanic(file string) []byte {
 	return b
 }
 
-func createConnector(t *testing.T, certificate tls.Certificate, targetPort int) func() (*grpc.ClientConn, error) {
+func createConnector(t *testing.T, certificate tls.Certificate, targetPort int) func(context.Context) (*grpc.ClientConn, error) {
 	t.Helper()
 	caCert := loadFileOrPanic(filepath.Join("testdata", "server", "ca.pem"))
 	tlsConf := &tls.Config{
@@ -171,7 +171,7 @@ func createConnector(t *testing.T, certificate tls.Certificate, targetPort int) 
 	tlsConf.RootCAs.AppendCertsFromPEM(caCert)
 
 	addr := fmt.Sprintf("localhost:%d", targetPort)
-	return func() (*grpc.ClientConn, error) {
+	return func(context.Context) (*grpc.ClientConn, error) {
 		conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(credentials.NewTLS(tlsConf)))
 		require.NoError(t, err)
 		return conn, nil
@@ -405,7 +405,7 @@ func TestUnableToSign(t *testing.T) {
 	signer := func(_ []byte) ([]byte, error) {
 		return nil, errors.New("not enough entropy")
 	}
-	failToConnect := func() (*grpc.ClientConn, error) {
+	failToConnect := func(context.Context) (*grpc.ClientConn, error) {
 		return nil, nil
 	}
 	authInfo := &discovery.AuthInfo{
@@ -424,7 +424,7 @@ func TestUnableToConnect(t *testing.T) {
 	signer := func(msg []byte) ([]byte, error) {
 		return msg, nil
 	}
-	failToConnect := func() (*grpc.ClientConn, error) {
+	failToConnect := func(context.Context) (*grpc.ClientConn, error) {
 		return nil, errors.New("unable to connect")
 	}
 	auth := &discovery.AuthInfo{

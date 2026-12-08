@@ -84,9 +84,8 @@ func NewClient(config *Config, signer SigningIdentity, tracerProvider tracing.Pr
 	}, nil
 }
 
-// CallView calls view fid with input and returns its result. ctx bounds the call; once it
-// ends, CallView returns its error. The gRPC transport is the exception while it dials:
-// its connection timeout alone bounds the dial.
+// CallView calls view fid with input and returns its result. ctx bounds the call, dialing
+// included; once it ends, CallView returns its error.
 //
 // The client sends the call once and never retries it, because views are not
 // idempotent. If the client cannot connect to the node, the call fails before

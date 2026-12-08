@@ -157,7 +157,7 @@ func (c *Client) Send(ctx context.Context, req *Request, auth *discovery.AuthInf
 		return nil, errors.Wrap(err, "failed signing Request")
 	}
 
-	conn, err := c.createConnection()
+	conn, err := c.createConnection(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed connecting to discovery service")
 	}

@@ -176,11 +176,12 @@ func (client *Client) SetServerRootCAs(serverRoots [][]byte) error {
 //
 // The address is a gRPC target: without a resolver scheme it is a host:port that gRPC resolves
 // through DNS, and the connection's Target is the address unchanged. The connection starts
-// connecting at once. Unless AsyncConnect is set, NewConnection waits up to Timeout for it to
-// become ready and fails, closing it, when Timeout passes or as soon as the name does not
-// resolve or an attempt fails to dial; the error then says only that the attempt failed. A
-// failed TLS handshake is retried until Timeout and the error then carries it.
-func (client *Client) NewConnection(address string) (*grpc.ClientConn, error) {
+// connecting at once. Unless AsyncConnect is set, NewConnection waits for it to become ready
+// until ctx ends or Timeout passes, whichever comes first, and fails, closing it, then or as
+// soon as the name does not resolve or an attempt fails to dial; the error then says only
+// that the attempt failed. A failed TLS handshake is retried until the wait ends and the
+// error then carries it. With AsyncConnect set, NewConnection does not wait and ignores ctx.
+func (client *Client) NewConnection(ctx context.Context, address string) (*grpc.ClientConn, error) {
 	if len(address) == 0 {
 		return nil, errors.New("address is empty")
 	}
@@ -210,7 +211,7 @@ func (client *Client) NewConnection(address string) (*grpc.ClientConn, error) {
 	}
 	conn.Connect()
 	if !client.asyncConnect {
-		ctx, cancel := context.WithTimeout(context.Background(), client.timeout)
+		ctx, cancel := context.WithTimeout(ctx, client.timeout)
 		defer cancel()
 		if err := waitForReady(ctx, conn, handshakes); err != nil {
 			_ = conn.Close()

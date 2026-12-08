@@ -36,17 +36,18 @@ type mockPeerClient struct {
 	cert       tls.Certificate
 }
 
-func (m *mockPeerClient) Address() string                                  { return m.addr }
-func (m *mockPeerClient) Certificate() tls.Certificate                     { return m.cert }
-func (*mockPeerClient) Close()                                             {}
-func (*mockPeerClient) EndorserClient() (pb.EndorserClient, error)         { return nil, nil }
+func (m *mockPeerClient) Address() string                                         { return m.addr }
+func (m *mockPeerClient) Certificate() tls.Certificate                            { return m.cert }
+func (*mockPeerClient) Close()                                                    {}
+func (*mockPeerClient) EndorserClient(context.Context) (pb.EndorserClient, error) { return nil, nil }
+
 func (*mockPeerClient) DiscoveryClient() (services.DiscoveryClient, error) { return nil, nil }
 
 // DeliverClient never returns a nil client with a nil error: a real peer client
 // cannot do that, and NewDeliver would dereference the nil interface and take
 // the whole test binary down with it. Tests that reach connect without
 // configuring a deliver client get a clean failure instead.
-func (m *mockPeerClient) DeliverClient() (pb.DeliverClient, error) {
+func (m *mockPeerClient) DeliverClient(context.Context) (pb.DeliverClient, error) {
 	if m.deliverCli == nil && m.deliverErr == nil {
 		return nil, errors.New("mockPeerClient: no deliver client configured")
 	}

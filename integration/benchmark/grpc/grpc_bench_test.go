@@ -324,7 +324,7 @@ func setupClient(tb testing.TB, srvEndpoint string, opts ...ClientOption) (*benc
 	require.NoError(tb, err)
 	require.NotNil(tb, grpcClient)
 
-	conn, err := grpcClient.NewConnection(srvEndpoint)
+	conn, err := grpcClient.NewConnection(tb.Context(), srvEndpoint)
 	require.NoError(tb, err)
 	require.NotNil(tb, conn)
 

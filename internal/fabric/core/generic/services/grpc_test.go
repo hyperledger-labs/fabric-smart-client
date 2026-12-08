@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
@@ -41,13 +42,13 @@ func TestGRPCClient(t *testing.T) {
 		require.Equal(t, "127.0.0.1:1", c.Address())
 		require.Empty(t, c.Certificate().Certificate, "no client certificate without TLS")
 
-		ec, err := c.EndorserClient()
+		ec, err := c.EndorserClient(t.Context())
 		require.NoError(t, err)
 		require.NotNil(t, ec)
-		dc, err := c.DeliverClient()
+		dc, err := c.DeliverClient(t.Context())
 		require.NoError(t, err)
 		require.NotNil(t, dc)
-		oc, err := c.OrdererClient()
+		oc, err := c.OrdererClient(t.Context())
 		require.NoError(t, err)
 		require.NotNil(t, oc)
 		disc, err := c.DiscoveryClient()
@@ -59,11 +60,11 @@ func TestGRPCClient(t *testing.T) {
 		t.Parallel()
 		c := NewGRPCClient(newTestGRPCClient(t, grpc.SecureOptions{}), "", fakeSigner{}.Sign)
 
-		_, err := c.EndorserClient()
+		_, err := c.EndorserClient(t.Context())
 		require.ErrorContains(t, err, "address is empty")
-		_, err = c.DeliverClient()
+		_, err = c.DeliverClient(t.Context())
 		require.ErrorContains(t, err, "address is empty")
-		_, err = c.OrdererClient()
+		_, err = c.OrdererClient(t.Context())
 		require.ErrorContains(t, err, "address is empty")
 	})
 
@@ -89,7 +90,7 @@ func TestGRPCClient(t *testing.T) {
 	t.Run("Close closes the connections", func(t *testing.T) {
 		t.Parallel()
 		c := NewGRPCClient(newTestGRPCClient(t, grpc.SecureOptions{}), "127.0.0.1:1", fakeSigner{}.Sign)
-		ec, err := c.EndorserClient()
+		ec, err := c.EndorserClient(t.Context())
 		require.NoError(t, err)
 
 		c.Close()
@@ -102,7 +103,7 @@ func TestLazyGRPCClient(t *testing.T) {
 	t.Parallel()
 
 	var conns []*googlegrpc.ClientConn
-	connect := func() (*googlegrpc.ClientConn, error) {
+	connect := func(context.Context) (*googlegrpc.ClientConn, error) {
 		cc, err := googlegrpc.NewClient("passthrough:///fake", googlegrpc.WithTransportCredentials(insecure.NewCredentials()))
 		if err == nil {
 			conns = append(conns, cc)
@@ -111,19 +112,42 @@ func TestLazyGRPCClient(t *testing.T) {
 	}
 	c := NewLazyGRPCClient(newClient(newTestGRPCClient(t, grpc.SecureOptions{}), "fake", fakeSigner{}.Sign, connect))
 
-	_, err := c.EndorserClient()
+	_, err := c.EndorserClient(t.Context())
 	require.NoError(t, err)
-	_, err = c.DeliverClient()
+	_, err = c.DeliverClient(t.Context())
 	require.NoError(t, err)
-	_, err = c.OrdererClient()
+	_, err = c.OrdererClient(t.Context())
 	require.NoError(t, err)
 	require.Len(t, conns, 1, "the connection is shared")
 
 	require.NoError(t, c.Reset())
 	require.Equal(t, connectivity.Shutdown, conns[0].GetState(), "Reset closes the connection")
 
-	_, err = c.EndorserClient()
+	_, err = c.EndorserClient(t.Context())
 	require.NoError(t, err)
 	require.Len(t, conns, 2, "a reset client reconnects")
+	require.NoError(t, c.Reset())
+}
+
+// TestLazyGRPCClientRetriesFailedDial checks that a failed dial is not kept: the next
+// call dials again.
+func TestLazyGRPCClientRetriesFailedDial(t *testing.T) {
+	t.Parallel()
+
+	dials := 0
+	connect := func(context.Context) (*googlegrpc.ClientConn, error) {
+		dials++
+		if dials == 1 {
+			return nil, errors.New("dial failed")
+		}
+		return googlegrpc.NewClient("passthrough:///fake", googlegrpc.WithTransportCredentials(insecure.NewCredentials()))
+	}
+	c := NewLazyGRPCClient(newClient(newTestGRPCClient(t, grpc.SecureOptions{}), "fake", fakeSigner{}.Sign, connect))
+
+	_, err := c.EndorserClient(t.Context())
+	require.ErrorContains(t, err, "dial failed")
+	_, err = c.EndorserClient(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 2, dials)
 	require.NoError(t, c.Reset())
 }

@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"crypto/tls"
 	"sync"
 
@@ -35,9 +36,9 @@ type PeerClient struct {
 	CloseStub                func()
 	closeMutex               sync.RWMutex
 	closeArgsForCall         []struct{}
-	DeliverClientStub        func() (peer.DeliverClient, error)
+	DeliverClientStub        func(context.Context) (peer.DeliverClient, error)
 	deliverClientMutex       sync.RWMutex
-	deliverClientArgsForCall []struct{}
+	deliverClientArgsForCall []PeerClientDeliverClientArgs
 	deliverClientReturns     struct {
 		result1 peer.DeliverClient
 		result2 error
@@ -57,9 +58,9 @@ type PeerClient struct {
 		result1 services.DiscoveryClient
 		result2 error
 	}
-	EndorserClientStub        func() (peer.EndorserClient, error)
+	EndorserClientStub        func(context.Context) (peer.EndorserClient, error)
 	endorserClientMutex       sync.RWMutex
-	endorserClientArgsForCall []struct{}
+	endorserClientArgsForCall []PeerClientEndorserClientArgs
 	endorserClientReturns     struct {
 		result1 peer.EndorserClient
 		result2 error
@@ -71,6 +72,16 @@ type PeerClient struct {
 	invocations      map[string][][]interface{}
 	callOrder        []string
 	invocationsMutex sync.RWMutex
+}
+
+// PeerClientDeliverClientArgs holds the arguments of one call to DeliverClient.
+type PeerClientDeliverClientArgs struct {
+	Arg1 context.Context
+}
+
+// PeerClientEndorserClientArgs holds the arguments of one call to EndorserClient.
+type PeerClientEndorserClientArgs struct {
+	Arg1 context.Context
 }
 
 func (fake *PeerClient) Address() string {
@@ -200,16 +211,16 @@ func (fake *PeerClient) CloseCalls(stub func()) {
 	fake.CloseStub = stub
 }
 
-func (fake *PeerClient) DeliverClient() (peer.DeliverClient, error) {
+func (fake *PeerClient) DeliverClient(arg1 context.Context) (peer.DeliverClient, error) {
 	fake.deliverClientMutex.Lock()
 	ret, specificReturn := fake.deliverClientReturnsOnCall[len(fake.deliverClientArgsForCall)]
-	fake.deliverClientArgsForCall = append(fake.deliverClientArgsForCall, struct{}{})
+	fake.deliverClientArgsForCall = append(fake.deliverClientArgsForCall, PeerClientDeliverClientArgs{arg1})
 	stub := fake.DeliverClientStub
 	fakeReturns := fake.deliverClientReturns
-	fake.recordInvocation("DeliverClient", []interface{}{})
+	fake.recordInvocation("DeliverClient", []interface{}{arg1})
 	fake.deliverClientMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -223,10 +234,25 @@ func (fake *PeerClient) DeliverClientCallCount() int {
 	return len(fake.deliverClientArgsForCall)
 }
 
-func (fake *PeerClient) DeliverClientCalls(stub func() (peer.DeliverClient, error)) {
+func (fake *PeerClient) DeliverClientCalls(stub func(context.Context) (peer.DeliverClient, error)) {
 	fake.deliverClientMutex.Lock()
 	defer fake.deliverClientMutex.Unlock()
 	fake.DeliverClientStub = stub
+}
+
+func (fake *PeerClient) DeliverClientArgsForCall(i int) context.Context {
+	fake.deliverClientMutex.RLock()
+	defer fake.deliverClientMutex.RUnlock()
+	argsForCall := fake.deliverClientArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *PeerClient) DeliverClientArgs() []PeerClientDeliverClientArgs {
+	fake.deliverClientMutex.RLock()
+	defer fake.deliverClientMutex.RUnlock()
+	args := make([]PeerClientDeliverClientArgs, len(fake.deliverClientArgsForCall))
+	copy(args, fake.deliverClientArgsForCall)
+	return args
 }
 
 func (fake *PeerClient) DeliverClientReturns(result1 peer.DeliverClient, result2 error) {
@@ -310,16 +336,16 @@ func (fake *PeerClient) DiscoveryClientReturnsOnCall(i int, result1 services.Dis
 	}{result1, result2}
 }
 
-func (fake *PeerClient) EndorserClient() (peer.EndorserClient, error) {
+func (fake *PeerClient) EndorserClient(arg1 context.Context) (peer.EndorserClient, error) {
 	fake.endorserClientMutex.Lock()
 	ret, specificReturn := fake.endorserClientReturnsOnCall[len(fake.endorserClientArgsForCall)]
-	fake.endorserClientArgsForCall = append(fake.endorserClientArgsForCall, struct{}{})
+	fake.endorserClientArgsForCall = append(fake.endorserClientArgsForCall, PeerClientEndorserClientArgs{arg1})
 	stub := fake.EndorserClientStub
 	fakeReturns := fake.endorserClientReturns
-	fake.recordInvocation("EndorserClient", []interface{}{})
+	fake.recordInvocation("EndorserClient", []interface{}{arg1})
 	fake.endorserClientMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -333,10 +359,25 @@ func (fake *PeerClient) EndorserClientCallCount() int {
 	return len(fake.endorserClientArgsForCall)
 }
 
-func (fake *PeerClient) EndorserClientCalls(stub func() (peer.EndorserClient, error)) {
+func (fake *PeerClient) EndorserClientCalls(stub func(context.Context) (peer.EndorserClient, error)) {
 	fake.endorserClientMutex.Lock()
 	defer fake.endorserClientMutex.Unlock()
 	fake.EndorserClientStub = stub
+}
+
+func (fake *PeerClient) EndorserClientArgsForCall(i int) context.Context {
+	fake.endorserClientMutex.RLock()
+	defer fake.endorserClientMutex.RUnlock()
+	argsForCall := fake.endorserClientArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *PeerClient) EndorserClientArgs() []PeerClientEndorserClientArgs {
+	fake.endorserClientMutex.RLock()
+	defer fake.endorserClientMutex.RUnlock()
+	args := make([]PeerClientEndorserClientArgs, len(fake.endorserClientArgsForCall))
+	copy(args, fake.endorserClientArgsForCall)
+	return args
 }
 
 func (fake *PeerClient) EndorserClientReturns(result1 peer.EndorserClient, result2 error) {

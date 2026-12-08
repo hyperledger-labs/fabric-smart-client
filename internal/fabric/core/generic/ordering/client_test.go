@@ -86,7 +86,7 @@ func (*mockClient) Certificate() tls.Certificate {
 	return tls.Certificate{}
 }
 
-func (*mockClient) OrdererClient() (ab.AtomicBroadcastClient, error) {
+func (*mockClient) OrdererClient(context.Context) (ab.AtomicBroadcastClient, error) {
 	return nil, nil
 }
 
@@ -479,7 +479,7 @@ type noopCloseClient struct {
 
 func (noopCloseClient) Address() string              { return "" }
 func (noopCloseClient) Certificate() tls.Certificate { return tls.Certificate{} }
-func (noopCloseClient) OrdererClient() (ab.AtomicBroadcastClient, error) {
+func (noopCloseClient) OrdererClient(context.Context) (ab.AtomicBroadcastClient, error) {
 	return nil, nil
 }
 

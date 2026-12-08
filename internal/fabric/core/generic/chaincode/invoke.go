@@ -378,7 +378,7 @@ func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalRespon
 
 	// get endorser clients
 	for _, client := range peerClients {
-		endorserClient, err := client.EndorserClient()
+		endorserClient, err := client.EndorserClient(i.invocationContext())
 		if err != nil {
 			return "", nil, nil, nil, errors.WithMessagef(err, "error getting endorser client for %s", client.Address())
 		}

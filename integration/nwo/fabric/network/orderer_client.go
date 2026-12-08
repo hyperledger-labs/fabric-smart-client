@@ -28,7 +28,7 @@ func Broadcast(n *Network, o *topology.Orderer, env *common.Envelope) (*orderer.
 	}
 
 	addr := n.OrdererAddress(o, ListenPort)
-	conn, err := gRPCclient.NewConnection(addr)
+	conn, err := gRPCclient.NewConnection(context.Background(), addr)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func Deliver(n *Network, o *topology.Orderer, env *common.Envelope) (*common.Blo
 	}
 
 	addr := n.OrdererAddress(o, ListenPort)
-	conn, err := gRPCclient.NewConnection(addr)
+	conn, err := gRPCclient.NewConnection(context.Background(), addr)
 	if err != nil {
 		return nil, err
 	}
