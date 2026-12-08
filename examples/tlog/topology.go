@@ -11,9 +11,9 @@ package tlog
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 )
@@ -21,14 +21,14 @@ import (
 // Topology returns a Chaguar network with one log node per org, org1..org3.
 // Every log transaction needs the endorsement of all three orgs.
 func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
-	fabricTopology := nwofabricx.NewDefaultTopology()
+	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2", "Org3")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
 	fabricTopology.AddNamespace(views.Namespace, topology.Unanimity("Org1", "Org2", "Org3"))
 
 	fscTopology := fsc.NewTopology()
 	fscTopology.P2PCommunicationType = commType
-	fscTopology.SetLogging("grpc=error:fabricx=info:info", "")
+	fscTopology.SetLogging("grpc=error:info", "")
 
 	for _, n := range []struct{ node, org string }{{"org1", "Org1"}, {"org2", "Org2"}, {"org3", "Org3"}} {
 		node := fscTopology.AddNodeByName(n.node).

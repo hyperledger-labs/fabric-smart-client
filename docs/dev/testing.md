@@ -254,9 +254,9 @@ The fuzz targets live across several packages handling untrusted pre-auth bytes:
   `FuzzUnpackSignedProposal`, `FuzzUnpackEnvelopeFromBytes`,
   `FuzzTransactionSetFromBytes`, `FuzzTransactionSetFromEnvelopeBytes`,
   `FuzzNewProposalResponseFromBytes`.
-- [`internal/fabricx/core/transaction/fuzz_test.go`](../../internal/fabricx/core/transaction/fuzz_test.go):
-  `FuzzFabricxNewProposalResponseFromBytes`,
-  `FuzzFabricxUnpackEnvelopeFromBytes`.
+- [`internal/chaguar/core/transaction/fuzz_test.go`](../../internal/chaguar/core/transaction/fuzz_test.go):
+  `FuzzChaguarNewProposalResponseFromBytes`,
+  `FuzzChaguarUnpackEnvelopeFromBytes`.
 - [`platform/fabric/protos/fuzz_test.go`](../../platform/fabric/protos/fuzz_test.go):
   `FuzzJSONFromEnvelope`, a received transaction envelope converted to JSON.
 - [`internal/fabric/core/generic/msp/x509/fuzz_test.go`](../../internal/fabric/core/generic/msp/x509/fuzz_test.go):

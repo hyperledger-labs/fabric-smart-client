@@ -152,7 +152,7 @@ func TestFscIndex_Organizations(t *testing.T) {
 // host module. A topology that runs on libp2p installs it with nwo/fsc/support/libp2p.
 func TestHarnessDoesNotLinkLibP2P(t *testing.T) {
 	t.Parallel()
-	out, err := exec.Command("go", "list", "-deps", ".", "./fsc", "./fabric", "./fabricx").CombinedOutput()
+	out, err := exec.Command("go", "list", "-deps", ".", "./fsc", "./fabric", "./chaguar").CombinedOutput()
 	require.NoError(t, err, string(out))
 
 	var linked []string

@@ -180,7 +180,7 @@ comes with the following SDKs:
     only what is relevant. This storage space allows the FSC nodes to keep
     temporary version of the transactions they are assembling before they get
     submitted for ordering.
-- The [`Fabric-x platform`](platform/fabric-x/README.md) builds on top of the
+- The [Chaguar platform](platform/chaguar/README.md) builds on top of the
   Fabric platform and offers the same API and services to allow FSC nodes to
   communicate with Chaguar. It replaces only the Chaguar specific components,
   such as transaction processing and finality.

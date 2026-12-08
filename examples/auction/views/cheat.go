@@ -12,9 +12,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/auction/states"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -147,7 +147,7 @@ func (e *EarlyBidView) Call(viewCtx view.Context) (any, error) {
 	if err != nil || read == nil {
 		return nil, errors.Errorf("failed reading auction [%s]", e.AuctionID)
 	}
-	next := fabricx.MarshalVersion(fabricx.UnmarshalVersion(read.Version) + 1)
+	next := chaguar.MarshalVersion(chaguar.UnmarshalVersion(read.Version) + 1)
 	rws, err := tx.Namespace.RWSet(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the read-write set")

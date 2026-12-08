@@ -142,6 +142,6 @@ it before writing any documentation. The rules that matter most:
 
 - **Panurus** (token layer built _on_ FSC, formerly Token SDK):
   <https://github.com/LFDT-Panurus/panurus>
-- **Chaguar Committer** (what the `fabricx` platform submits to):
+- **Chaguar Committer** (what the `chaguar` platform submits to):
   <https://github.com/Chaguar/committer>
 - Community: LFDT Discord `#fabric-smart-client`

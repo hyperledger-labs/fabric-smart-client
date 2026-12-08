@@ -25,10 +25,10 @@ checked-out tree, not a published version.
 1. In the `Makefile`, add `examples-<name>` to `INTEGRATION_TARGETS`, set
    `INTEGRATION_DIR_examples-<name> = ../examples/<name>`, and name the network
    it runs on in `EXAMPLE_NETWORK_examples-<name>`: `fabric` for Fabric,
-   `fabricx` for Chaguar, `evm` for an EVM network, or nothing for a demo
+   `chaguar` for Chaguar, `evm` for an EVM network, or nothing for a demo
    without a ledger. CI reads the network from there. A demo that runs on two
    networks has one target per network, split by label, like
-   `examples-assettransfer` and `examples-assettransfer-fabricx`.
+   `examples-assettransfer` and `examples-assettransfer-chaguar`.
 1. For a demo that people run by hand, add a `cmd/network` that generates its
    network, as
    [Generating a network to run nodes by hand](../docs/dev/integration-tests/authoring.md#generating-a-network-to-run-nodes-by-hand)
@@ -40,7 +40,7 @@ checked-out tree, not a published version.
 - [`assettransfer/`](assettransfer/README.md): the secured asset transfer of
   the Fabric samples, as a chaincode driven by FSC views and as views with an
   approver and no business chaincode, on Fabric and Chaguar
-  (`make examples-assettransfer`, `make examples-assettransfer-fabricx`).
+  (`make examples-assettransfer`, `make examples-assettransfer-chaguar`).
 - [`auction/`](auction/README.md): a sealed-bid auction between an auction
   house and three bidders on Chaguar, with bid hashes on the ledger until the
   house reveals the winner (`make examples-auction`).

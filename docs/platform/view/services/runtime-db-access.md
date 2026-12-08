@@ -24,7 +24,7 @@ Related documentation:
 - [View platform configuration](../configuration.md)
 - [Shared node configuration](../../../configuration.md)
 - [Fabric platform](../../fabric/README.md)
-- [Chaguar platform](../../fabric-x/README.md)
+- [Chaguar platform](../../chaguar/README.md)
 
 ## Runtime access paths
 

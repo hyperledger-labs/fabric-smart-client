@@ -253,7 +253,7 @@ for the trust and identity model.
   [`internal/view/services/config/configtest`](../../internal/view/services/config/configtest):
   each platform's `TestReferenceConfiguration` (`platform/view/services/config`,
   `internal/fabric/core/generic/config`,
-  `internal/fabricx/core/committer/config`) claims its sections, strictly
+  `internal/chaguar/core/committer/config`) claims its sections, strictly
   decoding the ones read into a struct and listing the keys read one at a time;
   `TestReferenceResolvers` (`internal/view/services/endpoint`) checks
   `fsc.endpoint.resolvers`. A documented key that no test claims fails, and

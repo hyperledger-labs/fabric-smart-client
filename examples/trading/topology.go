@@ -11,17 +11,17 @@ package trading
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/trading/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 )
 
 // Topology returns a Chaguar network where the market operator (Org1) is the
 // only endorser of the trading namespace, and one FSC node per producer (Org2).
 func Topology(commType fsc.P2PCommunicationType) []api.Topology {
-	fabricTopology := nwofabricx.NewDefaultTopology()
+	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
 	// Every trading transaction needs the market's endorsement, and only it.

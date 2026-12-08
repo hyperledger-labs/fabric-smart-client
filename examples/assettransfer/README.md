@@ -21,7 +21,7 @@ on Chaguar.
 | Views that invoke it | [`ccviews/`](ccviews/)                                                                                             |
 | The view version     | [`views/`](views/), [`states/`](states/), [`client/`](client/)                                                     |
 | Networks and SDKs    | [`topology.go`](topology.go)                                                                                       |
-| The specs            | [`chaincode_test.go`](chaincode_test.go), [`fabric_test.go`](fabric_test.go), [`fabricx_test.go`](fabricx_test.go) |
+| The specs            | [`chaincode_test.go`](chaincode_test.go), [`fabric_test.go`](fabric_test.go), [`chaguar_test.go`](chaguar_test.go) |
 
 ## The parties
 
@@ -200,14 +200,14 @@ create an asset, and the peers enforce the rules.
 
 ## Running the views on Chaguar
 
-`FabricXTopology` in [`topology.go`](topology.go) builds a Chaguar network with
+`ChaguarTopology` in [`topology.go`](topology.go) builds a Chaguar network with
 the same organizations, the same namespace policy and the same four nodes,
 through the same `addViewNodes`. It deploys no chaincode, since Chaguar runs
 none. On Fabric the namespace comes with the state-query chaincode, which also
 answers the certification queries. On Chaguar the namespace is created with its
 policy alone, and certification trusts the committed value the committer
 returns (`state.TrustedReadCertifier`). The SDK differs too: the Chaguar
-nodes run the fabricx SDK (fabricx is FSC's platform for Chaguar), which
+nodes run the Chaguar SDK, which
 registers that certifier, and the Fabric nodes run the Fabric SDK.
 
 A Chaguar node reads state from the committer, which returns only the committed
@@ -270,7 +270,7 @@ On Chaguar, the target needs Docker and the Chaguar tools and images:
 
 ```bash
 make install-chaguar-tools pull-images-chaguar pull-images-database FAB_BINS=/absolute/path/to/fabric/bin
-make examples-assettransfer-fabricx FAB_BINS=/absolute/path/to/fabric/bin
+make examples-assettransfer-chaguar FAB_BINS=/absolute/path/to/fabric/bin
 ```
 
 It runs the view flow and ends with `Ran 1 of 4 Specs`.
@@ -284,4 +284,4 @@ through the node's view service, the way an application does; see the
 [view service](../../docs/platform/view/services/view-service.md) and its
 [HTTP API](../../docs/platform/view/services/view-service-http.md), and the
 [Fabric](../../docs/platform/fabric/README.md) and
-[Chaguar](../../docs/platform/fabric-x/README.md) platform pages.
+[Chaguar](../../docs/platform/chaguar/README.md) platform pages.

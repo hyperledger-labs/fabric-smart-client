@@ -38,7 +38,7 @@ followed by the package path with dots for slashes: the package
 `platform/view/services/endpoint` logs as
 `fsc.platform.view.services.endpoint`. Some packages add a suffix, so one
 package can have several loggers below its name.
-A package under `internal/view`, `internal/fabric` or `internal/fabricx` logs as
+A package under `internal/view`, `internal/fabric` or `internal/chaguar` logs as
 if it were under `platform/`:
 `internal/fabric/core/generic/committer` logs as
 `fsc.platform.fabric.core.generic.committer`.
@@ -71,7 +71,7 @@ These prefixes are a good start when you look into one part of a node:
 | `fsc.platform.fabric.core.generic.committer` | Fabric transaction commit            |
 | `fsc.platform.fabric.core.generic.delivery`  | Fabric block delivery                |
 | `fsc.platform.fabric.core.generic.ordering`  | Fabric ordering service              |
-| `fsc.platform.fabricx`                       | the Chaguar platform                 |
+| `fsc.platform.chaguar`                       | the Chaguar platform                 |
 
 ## The logging spec
 
@@ -86,8 +86,8 @@ whole dot-separated segments from the start of the name. When several entries
 match, the longest name wins. A name that ends with `.` matches that logger
 only, not the ones below it.
 
-So `fsc.platform.fabricx=debug` turns on Debug for the whole Chaguar platform,
-and `fabricx=debug` matches no logger at all. On a Chaguar node, `msp=debug`
+So `fsc.platform.chaguar=debug` turns on Debug for the whole Chaguar platform,
+and `chaguar=debug` matches no logger at all. On a Chaguar node, `msp=debug`
 changes only the MSP of Chaguar common: FSC's own MSP code logs under
 `fsc.platform.fabric.core.generic.msp` and `fsc.platform.fabric.core.msp`.
 

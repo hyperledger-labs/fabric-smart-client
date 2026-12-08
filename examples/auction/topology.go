@@ -11,17 +11,17 @@ package auction
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/auction/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 )
 
 // Topology returns a Chaguar network where the auction house (Org1) is the only
 // endorser of the auction namespace, and one FSC node per bidder (Org2).
 func Topology(commType fsc.P2PCommunicationType) []api.Topology {
-	fabricTopology := nwofabricx.NewDefaultTopology()
+	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
 	// Every auction transaction needs the house's endorsement, and only it.

@@ -196,7 +196,7 @@ jobs:
         run: make -j4 pull-images-fabric
 
       - name: Set up Chaguar
-        if: startsWith(matrix.tests, 'fabricx-') || matrix.tests == 'fabric-mixednets' || steps.example.outputs.network == 'chaguar'
+        if: startsWith(matrix.tests, 'chaguar-') || matrix.tests == 'fabric-mixednets' || steps.example.outputs.network == 'chaguar'
         run: |
           make -j4 install-chaguar-tools pull-images-chaguar pull-images-database
 

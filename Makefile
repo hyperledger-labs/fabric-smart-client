@@ -183,9 +183,9 @@ clean-fabric-peer-images: ## Clean up generated fabric peer images
 # we use a multi-module repo structure here and therefore need to carefully collect packages for unit tests
 GO_PACKAGES = $$(go list ./...)
 # Unit-testable packages of the integration module: the nwo harness plus the shared
-# helpers the suites import, and ./fabricx, which checks the Chaguar suites' topologies
+# helpers the suites import, and ./chaguar, which checks the Chaguar suites' topologies
 # without running them. The suites themselves are integration tests, not unit tests.
-INTEGRATION_UNIT_PACKAGES = ./nwo/... ./fabric/common/... ./fabricx
+INTEGRATION_UNIT_PACKAGES = ./nwo/... ./fabric/common/... ./chaguar
 # Unit-testable packages of the examples module: every package below a demo's
 # directory. The module root and each demo's own directory, which holds its
 # integration suite, are left out, so a new demo's subpackages need no entry.
@@ -194,7 +194,7 @@ EXAMPLES_UNIT_PACKAGES = $$(go -C examples list ./... | grep -Ev '/examples(/[^/
 # `go list ./...`. Without stepping into them explicitly, the libp2p
 # host-conformance tests (shared with the websocket host) never run.
 EXTENSION_MODULES = platform/view/services/comm/host/libp2p
-GO_PACKAGES_SDK = $$(go list ./... | grep -E '/platform/(view|fabric|fabricx)/sdk$$')
+GO_PACKAGES_SDK = $$(go list ./... | grep -E '/platform/(view|fabric|chaguar)/sdk$$')
 GO_TEST_PARAMS ?= -race -cover
 # go test starts packages in argument order. Listing the slowest first keeps one of them
 # from running alone at the end while the other slots idle. go test skips a package's
@@ -324,23 +324,23 @@ INTEGRATION_TARGETS += fabric-twonets
 # A Fabric and a Fabric-x network on the same nodes; needs the Fabric-x binaries too.
 INTEGRATION_TARGETS += fabric-mixednets
 
-## fabricx section
-INTEGRATION_TARGETS += fabricx-iou
-INTEGRATION_TARGETS += fabricx-simple
-INTEGRATION_TARGETS += fabricx-deployment
-INTEGRATION_TARGETS += fabricx-multiendorsement
-INTEGRATION_TARGETS += fabricx-configupdate
-INTEGRATION_TARGETS += fabricx-endorsers
-INTEGRATION_TARGETS += fabricx-faultrecovery
+## chaguar section
+INTEGRATION_TARGETS += chaguar-iou
+INTEGRATION_TARGETS += chaguar-simple
+INTEGRATION_TARGETS += chaguar-deployment
+INTEGRATION_TARGETS += chaguar-multiendorsement
+INTEGRATION_TARGETS += chaguar-configupdate
+INTEGRATION_TARGETS += chaguar-endorsers
+INTEGRATION_TARGETS += chaguar-faultrecovery
 # Its specs on replicated nodes run in a target of their own, as on Fabric.
-INTEGRATION_TARGETS += fabricx-faultrecovery-replication
-INTEGRATION_TARGETS += fabricx-faultrecovery-partition
+INTEGRATION_TARGETS += chaguar-faultrecovery-replication
+INTEGRATION_TARGETS += chaguar-faultrecovery-partition
 # Its crash and catch-up specs run in a target of their own, as on Fabric.
-INTEGRATION_TARGETS += fabricx-faultrecovery-crash
+INTEGRATION_TARGETS += chaguar-faultrecovery-crash
 # Its specs on a network where Org2 runs two committers run in a target of their own.
-INTEGRATION_TARGETS += fabricx-faultrecovery-committer-failover
+INTEGRATION_TARGETS += chaguar-faultrecovery-committer-failover
 # Its identity rotation spec runs in a target of its own, as on Fabric.
-INTEGRATION_TARGETS += fabricx-faultrecovery-rotation
+INTEGRATION_TARGETS += chaguar-faultrecovery-rotation
 
 ## examples section: the demos of the examples module, see examples/README.md
 INTEGRATION_TARGETS += examples-auction
@@ -350,26 +350,26 @@ INTEGRATION_TARGETS += examples-evmiou
 INTEGRATION_TARGETS += examples-trading
 INTEGRATION_TARGETS += examples-chat
 INTEGRATION_TARGETS += examples-assettransfer
-INTEGRATION_TARGETS += examples-assettransfer-fabricx
+INTEGRATION_TARGETS += examples-assettransfer-chaguar
 INTEGRATION_TARGETS += examples-signedpingpong
 
 # Integration targets that CI runs on a schedule, not on every pull request (see
 # .github/workflows/mixedversion.yml): `make list-integration-tests`, which feeds
 # the pull request matrix, leaves them out.
-NIGHTLY_INTEGRATION_TARGETS = fabric-mixedversion fabricx-mixedversion
+NIGHTLY_INTEGRATION_TARGETS = fabric-mixedversion chaguar-mixedversion
 
 # The latest release tag other than one at HEAD itself, the default previous release of
 # the mixed-version suites.
 LATEST_RELEASE_TAG = $(shell git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname --no-contains HEAD 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' | head -n1)
 
 # fabric-mixedversion runs nodes of FSC_PREVIOUS_RELEASE and of FSC_OLDER_RELEASE, and
-# fabricx-mixedversion nodes of FSC_PREVIOUS_RELEASE: a module version, or the absolute path
+# chaguar-mixedversion nodes of FSC_PREVIOUS_RELEASE: a module version, or the absolute path
 # of a checkout. FSC_PREVIOUS_RELEASE defaults to LATEST_RELEASE_TAG; FSC_OLDER_RELEASE to
 # v0.27.0, the last release without version negotiation, which the current tree refuses.
 # See docs/dev/integration-tests/authoring.md.
 integration-tests-fabric-mixedversion: export FSC_OLDER_RELEASE ?= v0.27.0
 integration-tests-fabric-mixedversion: export FSC_PREVIOUS_RELEASE ?= $(LATEST_RELEASE_TAG)
-integration-tests-fabricx-mixedversion: export FSC_PREVIOUS_RELEASE ?= $(LATEST_RELEASE_TAG)
+integration-tests-chaguar-mixedversion: export FSC_PREVIOUS_RELEASE ?= $(LATEST_RELEASE_TAG)
 
 # Targets are normally named <platform>-<suite> and map onto
 # ./integration/<platform>/<suite>. Targets that run one suite under a
@@ -381,11 +381,11 @@ INTEGRATION_DIR_fabric-faultrecovery-partition = fabric/faultrecovery
 INTEGRATION_DIR_fabric-faultrecovery-bft = fabric/faultrecovery
 INTEGRATION_DIR_fabric-faultrecovery-crash = fabric/faultrecovery
 INTEGRATION_DIR_fabric-faultrecovery-rotation = fabric/faultrecovery
-INTEGRATION_DIR_fabricx-faultrecovery-replication = fabricx/faultrecovery
-INTEGRATION_DIR_fabricx-faultrecovery-partition = fabricx/faultrecovery
-INTEGRATION_DIR_fabricx-faultrecovery-crash = fabricx/faultrecovery
-INTEGRATION_DIR_fabricx-faultrecovery-committer-failover = fabricx/faultrecovery
-INTEGRATION_DIR_fabricx-faultrecovery-rotation = fabricx/faultrecovery
+INTEGRATION_DIR_chaguar-faultrecovery-replication = chaguar/faultrecovery
+INTEGRATION_DIR_chaguar-faultrecovery-partition = chaguar/faultrecovery
+INTEGRATION_DIR_chaguar-faultrecovery-crash = chaguar/faultrecovery
+INTEGRATION_DIR_chaguar-faultrecovery-committer-failover = chaguar/faultrecovery
+INTEGRATION_DIR_chaguar-faultrecovery-rotation = chaguar/faultrecovery
 # Relative to ./integration, where the rule changes directory first.
 INTEGRATION_DIR_examples-auction = ../examples/auction
 EXAMPLE_NETWORK_examples-auction = chaguar
@@ -400,8 +400,8 @@ EXAMPLE_NETWORK_examples-trading = chaguar
 INTEGRATION_DIR_examples-chat = ../examples/chat
 INTEGRATION_DIR_examples-assettransfer = ../examples/assettransfer
 EXAMPLE_NETWORK_examples-assettransfer = fabric
-INTEGRATION_DIR_examples-assettransfer-fabricx = ../examples/assettransfer
-EXAMPLE_NETWORK_examples-assettransfer-fabricx = chaguar
+INTEGRATION_DIR_examples-assettransfer-chaguar = ../examples/assettransfer
+EXAMPLE_NETWORK_examples-assettransfer-chaguar = chaguar
 INTEGRATION_DIR_examples-signedpingpong = ../examples/signedpingpong
 
 # Per-target ginkgo flags. A suite split into several targets selects each
@@ -417,18 +417,18 @@ INTEGRATION_FLAGS_fabric-faultrecovery-partition       = --label-filter=partitio
 INTEGRATION_FLAGS_fabric-faultrecovery-bft             = --label-filter=bft
 INTEGRATION_FLAGS_fabric-faultrecovery-crash           = --label-filter=crash
 INTEGRATION_FLAGS_fabric-faultrecovery-rotation        = --label-filter=rotation
-INTEGRATION_FLAGS_fabricx-faultrecovery                    = --label-filter='!replication && !partition && !crash && !committer-failover && !rotation'
-INTEGRATION_FLAGS_fabricx-faultrecovery-replication        = --label-filter=replication
-INTEGRATION_FLAGS_fabricx-faultrecovery-partition          = --label-filter=partition
-INTEGRATION_FLAGS_fabricx-faultrecovery-crash              = --label-filter=crash
-INTEGRATION_FLAGS_fabricx-faultrecovery-committer-failover = --label-filter=committer-failover
-INTEGRATION_FLAGS_fabricx-faultrecovery-rotation           = --label-filter=rotation
+INTEGRATION_FLAGS_chaguar-faultrecovery                    = --label-filter='!replication && !partition && !crash && !committer-failover && !rotation'
+INTEGRATION_FLAGS_chaguar-faultrecovery-replication        = --label-filter=replication
+INTEGRATION_FLAGS_chaguar-faultrecovery-partition          = --label-filter=partition
+INTEGRATION_FLAGS_chaguar-faultrecovery-crash              = --label-filter=crash
+INTEGRATION_FLAGS_chaguar-faultrecovery-committer-failover = --label-filter=committer-failover
+INTEGRATION_FLAGS_chaguar-faultrecovery-rotation           = --label-filter=rotation
 # The keep-running spec only runs from `make run-examples-tickets`.
 INTEGRATION_FLAGS_examples-tickets = --label-filter='!keep-running'
 # The asset transfer example runs on Fabric and on Chaguar, which CI sets up
 # differently, so its suite runs as two targets split by label.
-INTEGRATION_FLAGS_examples-assettransfer         = --label-filter='!fabricx'
-INTEGRATION_FLAGS_examples-assettransfer-fabricx = --label-filter=fabricx
+INTEGRATION_FLAGS_examples-assettransfer         = --label-filter='!chaguar'
+INTEGRATION_FLAGS_examples-assettransfer-chaguar = --label-filter=chaguar
 
 # Per-target GOFLAGS for the test binary. Every file of fabric/iouhsm is built
 # with the pkcs11 tag; without it the suite compiles to no specs and passes.
@@ -437,7 +437,7 @@ INTEGRATION_GOFLAGS_fabric-iouhsm = -tags=pkcs11
 # Per-target suite timeout; the default is 20m. The timer includes compiling
 # the test binary, and the mixed-version suites also build the previous release.
 INTEGRATION_TIMEOUT_fabric-mixedversion = 40m
-INTEGRATION_TIMEOUT_fabricx-mixedversion = 40m
+INTEGRATION_TIMEOUT_chaguar-mixedversion = 40m
 
 integration_default_dir = $(firstword $(subst -, ,$(1)))/$(subst $(firstword $(subst -, ,$(1)))-,,$(1))
 integration_dir = $(or $(INTEGRATION_DIR_$(1)),$(call integration_default_dir,$(1)))

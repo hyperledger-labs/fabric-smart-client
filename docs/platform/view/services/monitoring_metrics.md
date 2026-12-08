@@ -74,7 +74,7 @@ The full metric name is assembled from:
 
 Most FSC packages do not hard-code the namespace or subsystem. Instead, the
 Prometheus provider derives them automatically from the calling package path.
-A package under `internal/view`, `internal/fabric` or `internal/fabricx` counts
+A package under `internal/view`, `internal/fabric` or `internal/chaguar` counts
 as if it were under `platform/`, so moving a package there keeps its metric
 names. For example:
 
@@ -353,8 +353,8 @@ Components that report connection state:
 | ---------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `delivery`             | Fabric network and channel                                                 | Peer the channel's block stream is attached to, from `fabric.<network>.peers`: the peers with `usage: delivery`, or the peers without a `usage` if none has it | `connecting` on the first connection attempt, `reconnecting` on every later attempt, `connected` once the Deliver stream is open. `stopped` when the committer rejects a block, which stops the channel's block stream (see `commit_failures` below). `disconnected` on a clean shutdown. |
 | `orderer`              | Fabric network, empty channel                                              | Orderer a broadcast stream is open to, from `fabric.<network>.orderers` or the channel configuration                                                           | `connected` when a stream is opened and after each envelope the orderer accepts. `reconnecting` when a broken stream is discarded, including a BFT send that times out or is cancelled. A rejected envelope does not change the state.                                                    |
-| `fabricx_notification` | Chaguar network and channel                                                | Notification service endpoint the channel's finality listener manager is connected to, from `fabric.<network>.notificationService.endpoints`                   | `connecting` on the first stream attempt, `connected` once a notification stream opens, `reconnecting` while the manager backs off before the next attempt, `disconnected` once the node's context ends.                                                                                  |
-| `fabricx_query`        | Chaguar network and channel; empty channel for queries made by the ledger  | Query service endpoint, from `fabric.<network>.queryService.endpoints`                                                                                         | `connected` after each query the service answers, including with an error, `reconnecting` after a query that fails with `Unavailable`. A query that times out or that its caller cancels does not change the state. The series is created by the first answered query.                    |
+| `chaguar_notification` | Chaguar network and channel                                                | Notification service endpoint the channel's finality listener manager is connected to, from `fabric.<network>.notificationService.endpoints`                   | `connecting` on the first stream attempt, `connected` once a notification stream opens, `reconnecting` while the manager backs off before the next attempt, `disconnected` once the node's context ends.                                                                                  |
+| `chaguar_query`        | Chaguar network and channel; empty channel for queries made by the ledger  | Query service endpoint, from `fabric.<network>.queryService.endpoints`                                                                                         | `connected` after each query the service answers, including with an error, `reconnecting` after a query that fails with `Unavailable`. A query that times out or that its caller cancels does not change the state. The series is created by the first answered query.                    |
 | `database`             | empty                                                                      | `host:port/dbname` of a Postgres data source, from `fsc.persistences.<name>.opts.dataSource` (see `data_source` below)                                         | `connected` after a successful liveness ping, `reconnecting` after a failed one. Never `disconnected`: pools are never closed, so each pool is pinged every 10 s until the process exits. SQLite reports no state.                                                                        |
 
 Operational notes:
@@ -362,9 +362,9 @@ Operational notes:
 - Each series is keyed by all four labels, so a node serving several channels or
   networks has one series per channel for the same endpoint. Group alerts by
   `network` and `channel` as well as `component`.
-- `delivery`, `fabricx_notification` and `database` retry on their own: alert
+- `delivery`, `chaguar_notification` and `database` retry on their own: alert
   when one of them stays at `reconnecting` longer than you can tolerate, or when
-  `fsc_connection_reconnects` keeps rising. `orderer` and `fabricx_query` change
+  `fsc_connection_reconnects` keeps rising. `orderer` and `chaguar_query` change
   state only on traffic, so on an idle node a series can stay at `reconnecting`
   with nothing wrong.
 - Only Fabric reports `delivery`. A Chaguar node runs no long-running delivery
@@ -387,12 +387,12 @@ Operational notes:
   stream opened or envelope accepted.
 - A shutdown, including the cancellation of the node's context, ends delivery in
   `disconnected`. Only a rejected block ends it in `stopped`.
-- The `fabricx_query` series is updated only by queries, so it keeps the last
+- The `chaguar_query` series is updated only by queries, so it keeps the last
   reported state while the node queries nothing and is not set to `disconnected`
   on shutdown. The channel config monitor queries the service once per poll
   interval. A query service that has never answered has no series, so it never
   holds `GET /readyz` at 503 as never connected; an unreachable committer shows
-  on `fabricx_notification` instead.
+  on `chaguar_notification` instead.
 - `GET /readyz` on the web listener is derived from the same state: it returns
   503 while a component (network, channel, component) has not been `connected`
   through any endpoint since startup, or while any connection is `stopped`. The
@@ -404,8 +404,8 @@ Operational notes:
 Primary implementation: `platform/view/services/metrics/connstate/connstate.go`,
 updated in `internal/fabric/core/generic/delivery/delivery.go`,
 `internal/fabric/core/generic/ordering/`,
-`internal/fabricx/core/finality/nlm.go`,
-`internal/fabricx/core/committer/queryservice/query.go` and
+`internal/chaguar/core/finality/nlm.go`,
+`internal/chaguar/core/committer/queryservice/query.go` and
 `platform/view/services/storage/driver/sql/postgres/dbmetrics.go`.
 
 ### Database pool
@@ -690,7 +690,7 @@ The following labels are part of the current FSC metric surface.
 | `channel`        | Fabric channel name                                                                                                                                                     | deployment-specific channel name                                                                                                                                                                                                                     |
 | `class`          | Committer commit-failure class that stopped the channel's block stream                                                                                                  | `degrade`, `fatal`                                                                                                                                                                                                                                   |
 | `command`        | gRPC command payload type handled by the view service                                                                                                                   | `*protos.Command_CallView`                                                                                                                                                                                                                           |
-| `component`      | FSC component that owns a client connection                                                                                                                             | `orderer`, `delivery`, `fabricx_notification`, `fabricx_query`, `database`                                                                                                                                                                           |
+| `component`      | FSC component that owns a client connection                                                                                                                             | `orderer`, `delivery`, `chaguar_notification`, `chaguar_query`, `database`                                                                                                                                                                           |
 | `context_id`     | FSC context identifier used by the WebSocket multiplexer tracer                                                                                                         | FSC context UUID or caller-provided context ID                                                                                                                                                                                                       |
 | `data_source`    | Postgres data source of a connection pool, without credentials                                                                                                          | `host:port/dbname`                                                                                                                                                                                                                                   |
 | `endpoint`       | Remote address of a client connection                                                                                                                                   | `host:port`; `host:port/dbname` for `database`                                                                                                                                                                                                       |

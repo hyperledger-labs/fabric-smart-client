@@ -58,7 +58,7 @@ keeps every sale forever, which makes it the wrong place for personal data.
 ## Words used here
 
 Chaguar is the ledger
-([Chaguar platform](../../docs/platform/fabric-x/README.md)). Its state is a
+([Chaguar platform](../../docs/platform/chaguar/README.md)). Its state is a
 set of keys and values, grouped into namespaces. Here everything lives in the
 `tickets` namespace. A transaction lists the keys it read, with the version it
 saw, and the keys it writes. The ledger commits a transaction only if every key
@@ -282,7 +282,7 @@ nodes on your machine. In a real deployment the organizations agree on who
 runs the Chaguar ordering service and committer, and each organization runs
 its own FSC node, with its own keys and database, next to its existing system.
 [Node configuration](../../docs/configuration.md) and the
-[Chaguar platform](../../docs/platform/fabric-x/README.md) describe what a
+[Chaguar platform](../../docs/platform/chaguar/README.md) describe what a
 node needs.
 
 The example reads these settings from each node's `core.yaml`. `CORE_`

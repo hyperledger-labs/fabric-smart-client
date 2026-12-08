@@ -22,7 +22,7 @@ After the example:
 
 The platform pages explain settings that need more than a comment:
 [Fabric](platform/fabric/configuration.md),
-[Chaguar](platform/fabric-x/configuration.md) and
+[Chaguar](platform/chaguar/configuration.md) and
 [View](platform/view/configuration.md).
 
 ```yaml

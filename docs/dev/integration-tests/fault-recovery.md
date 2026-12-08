@@ -15,21 +15,21 @@ test can take one down while the rest of the network keeps running. Each call
 returns once the component is gone or ready again, so no `time.Sleep` is needed
 around it.
 
-| Call                                                                          | Effect                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StopFSCNode(id)` / `StartFSCNode(id)`                                        | SIGTERM the node and wait for exit / start it again and wait for readiness                                                                                                                                                                                                                   |
-| `KillFSCNode(id)`                                                             | SIGKILL the node, as a crash would; restart with `StartFSCNode`                                                                                                                                                                                                                              |
-| `PauseFSCNode(id)` / `ResumeFSCNode(id)`                                      | SIGSTOP / SIGCONT the node: it keeps its process and connections but falls behind, e.g. a replica while another commits                                                                                                                                                                      |
-| `MigrateFSCNode(id, flags...)`                                                | run `node migrate` with flags such as `--check`, `--contract` or `--forget-opener` for a stopped node or replica                                                                                                                                                                             |
-| `StopPeer(name)` / `StartPeer(name)`                                          | the same as `StopFSCNode` / `StartFSCNode` for a Fabric peer, e.g. `Org1_peer_0`                                                                                                                                                                                                             |
-| `StopOrderer(name)` / `StartOrderer(name)`                                    | the same for a Fabric orderer, e.g. `orderer`                                                                                                                                                                                                                                                |
-| `StopPostgres(dbName)` / `StartPostgres(dbName)`                              | `docker stop` / `docker start` the Postgres container nwo started for `postgrestest.WithDBName(dbName)`; data and port survive                                                                                                                                                               |
-| `fabricx.FxPlatform(ii).StopCommitter(names...)` / `StartCommitter(names...)` | stop / restart the services of the named Chaguar committers, every committer with no name; see [Chaguar committer](#chaguar-committer)                                                                                                                                                       |
-| `common.Proxy` `Partition()` / `Heal()` / `SetLatency(d)`                     | cut, restore or slow a link through a fault proxy; see [Partitions and latency](#partitions-and-latency)                                                                                                                                                                                     |
-| `common.Proxy` `CloseConnections()`                                           | close both sides of every connection the proxy forwards and keep accepting new ones, as a load balancer does on an idle timeout or a restart; on a partitioned proxy the closed connections end at once too, and new ones are held until `Heal()`; see [Replicated nodes](#replicated-nodes) |
-| `faultrecovery.ReplicaProxies` `Cut(replica)` / `Heal(replica)`               | cut / restore one link of one replica, such as `bob.0`: `Cut` partitions the proxies a suite put in front of it, then closes the connections they forward, so the replica's streams end at once and every reconnect hangs until `Heal`; see [Replicated nodes](#replicated-nodes)            |
-| `EventuallyConnectionState(node, conn, want, timeout)`                        | poll the node's `/metrics` until every `fsc_connection_state` series that `conn` (an `fsc.Connection`) selects is `want`; see [Connection state](#connection-state)                                                                                                                          |
-| `WebClient(node).Ready()`                                                     | `nil` once the node's `GET /readyz` answers 200                                                                                                                                                                                                                                              |
+| Call                                                                             | Effect                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `StopFSCNode(id)` / `StartFSCNode(id)`                                           | SIGTERM the node and wait for exit / start it again and wait for readiness                                                                                                                                                                                                                   |
+| `KillFSCNode(id)`                                                                | SIGKILL the node, as a crash would; restart with `StartFSCNode`                                                                                                                                                                                                                              |
+| `PauseFSCNode(id)` / `ResumeFSCNode(id)`                                         | SIGSTOP / SIGCONT the node: it keeps its process and connections but falls behind, e.g. a replica while another commits                                                                                                                                                                      |
+| `MigrateFSCNode(id, flags...)`                                                   | run `node migrate` with flags such as `--check`, `--contract` or `--forget-opener` for a stopped node or replica                                                                                                                                                                             |
+| `StopPeer(name)` / `StartPeer(name)`                                             | the same as `StopFSCNode` / `StartFSCNode` for a Fabric peer, e.g. `Org1_peer_0`                                                                                                                                                                                                             |
+| `StopOrderer(name)` / `StartOrderer(name)`                                       | the same for a Fabric orderer, e.g. `orderer`                                                                                                                                                                                                                                                |
+| `StopPostgres(dbName)` / `StartPostgres(dbName)`                                 | `docker stop` / `docker start` the Postgres container nwo started for `postgrestest.WithDBName(dbName)`; data and port survive                                                                                                                                                               |
+| `nwochaguar.FxPlatform(ii).StopCommitter(names...)` / `StartCommitter(names...)` | stop / restart the services of the named Chaguar committers, every committer with no name; see [Chaguar committer](#chaguar-committer)                                                                                                                                                       |
+| `common.Proxy` `Partition()` / `Heal()` / `SetLatency(d)`                        | cut, restore or slow a link through a fault proxy; see [Partitions and latency](#partitions-and-latency)                                                                                                                                                                                     |
+| `common.Proxy` `CloseConnections()`                                              | close both sides of every connection the proxy forwards and keep accepting new ones, as a load balancer does on an idle timeout or a restart; on a partitioned proxy the closed connections end at once too, and new ones are held until `Heal()`; see [Replicated nodes](#replicated-nodes) |
+| `faultrecovery.ReplicaProxies` `Cut(replica)` / `Heal(replica)`                  | cut / restore one link of one replica, such as `bob.0`: `Cut` partitions the proxies a suite put in front of it, then closes the connections they forward, so the replica's streams end at once and every reconnect hangs until `Heal`; see [Replicated nodes](#replicated-nodes)            |
+| `EventuallyConnectionState(node, conn, want, timeout)`                           | poll the node's `/metrics` until every `fsc_connection_state` series that `conn` (an `fsc.Connection`) selects is `want`; see [Connection state](#connection-state)                                                                                                                          |
+| `WebClient(node).Ready()`                                                        | `nil` once the node's `GET /readyz` answers 200                                                                                                                                                                                                                                              |
 
 The calls without a receiver are methods of `*integration.Infrastructure`.
 
@@ -60,10 +60,10 @@ Every organization with a peer in a Chaguar network runs a committer, named
 `CommitterName(org)` (`Org2_committer_0`), in a container of its own with its
 own database, and each FSC node uses its own organization's committer. All
 committers read from one mock orderer in a separate container;
-[Chaguar committers in integration tests](fabricx-committers.md) covers the
+[Chaguar committers in integration tests](chaguar-committers.md) covers the
 topology options.
 
-`fabricx.FxPlatform(ii).StopCommitter(names...)` and `StartCommitter(names...)`
+`nwochaguar.FxPlatform(ii).StopCommitter(names...)` and `StartCommitter(names...)`
 stop and restart the services of the named committers, every committer when no
 name is given, so a spec can take one organization's committer down while the
 others keep committing. The databases and the mock orderer keep running. Start
@@ -87,7 +87,7 @@ there stopping Org2's committer must leave bob without one.
 ## The fault-recovery suites
 
 Fault scenarios go in `integration/fabric/faultrecovery` and
-`integration/fabricx/faultrecovery`. Each suite is split by `Describe` label
+`integration/chaguar/faultrecovery`. Each suite is split by `Describe` label
 into several targets, which CI runs as parallel jobs:
 
 | Target                                     | Label                | Network                                                     |
@@ -99,12 +99,12 @@ into several targets, which CI runs as parallel jobs:
 | `fabric-faultrecovery-partition`           | `partition`          | the main network behind fault proxies                       |
 | `fabric-faultrecovery-bft`                 | `bft`                | four SmartBFT orderers (`BFTTopology`)                      |
 | `fabric-faultrecovery-rotation`            | `rotation`           | the main nodes, bob with an alias (`RotationTopology`)      |
-| `fabricx-faultrecovery`                    | none of the others   | the main network                                            |
-| `fabricx-faultrecovery-crash`              | `crash`              | the main network                                            |
-| `fabricx-faultrecovery-replication`        | `replication`        | replicated nodes                                            |
-| `fabricx-faultrecovery-partition`          | `partition`          | the main network behind a fault proxy                       |
-| `fabricx-faultrecovery-committer-failover` | `committer-failover` | Org2 runs two committers (`CommitterFailoverTopology`)      |
-| `fabricx-faultrecovery-rotation`           | `rotation`           | the main nodes, bob with an alias (`RotationTopology`)      |
+| `chaguar-faultrecovery`                    | none of the others   | the main network                                            |
+| `chaguar-faultrecovery-crash`              | `crash`              | the main network                                            |
+| `chaguar-faultrecovery-replication`        | `replication`        | replicated nodes                                            |
+| `chaguar-faultrecovery-partition`          | `partition`          | the main network behind a fault proxy                       |
+| `chaguar-faultrecovery-committer-failover` | `committer-failover` | Org2 runs two committers (`CommitterFailoverTopology`)      |
+| `chaguar-faultrecovery-rotation`           | `rotation`           | the main nodes, bob with an alias (`RotationTopology`)      |
 
 Both suites run the FSC nodes alice and bob on Postgres, and charlie, a second
 responder in Org2, on SQLite, the default persistence. The Fabric suite adds
@@ -178,7 +178,7 @@ them. A view or helper both suites need goes there.
 | `RotationSpecs(s)`                | on `RotationFSCTopology`: stop every node, give bob a new identity certificate from his organization's CA with `RenewNodeIdentity`, and start every node again. Alice must reach bob by name and by `BobAlias`, a transaction bob endorses must commit, and the transaction committed before the rotation must still be final on both. The rotation changes the network for good, so each suite calls it in a `Describe` of its own, labelled `rotation`                                                                                 |
 
 The `crash` specs run on the main network in a target of their own,
-`fabric-faultrecovery-crash` and `fabricx-faultrecovery-crash`, which the
+`fabric-faultrecovery-crash` and `chaguar-faultrecovery-crash`, which the
 default targets exclude, so neither target outlasts CI's per-job limit.
 
 ## Helpers
@@ -213,7 +213,7 @@ Both nodes serve the `configseq` view, so a spec can change the channel
 configuration with the `configupdate` helpers (`SetBatchTimeout`,
 `ConfigSequenceOn`, `ExpectConfigSequence`) and check which configuration a node
 holds: `integration/fabric/common/configupdate` on Fabric, and
-`integration/fabricx/common/configupdate` on Chaguar, where `SetBatchTimeout`
+`integration/chaguar/common/configupdate` on Chaguar, where `SetBatchTimeout`
 takes the network from `NetworkOf` and a node applies a new configuration on its
 config monitor's next poll of the committer.
 

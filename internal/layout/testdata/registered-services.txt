@@ -3,12 +3,12 @@
 # Views look these up through their context, so the list is part of the API:
 # dropping a line breaks every view that gets that service.
 # Regenerate with: go test ./internal/layout -update
+platform/chaguar/sdk *ledger.Provider
+platform/chaguar/sdk finality.ListenerManagerProvider
+platform/chaguar/sdk queryservice.Provider
+platform/chaguar/sdk state.Certifier
 platform/fabric/sdk *fabric.NetworkServiceProvider
 platform/fabric/sdk state.VaultService
-platform/fabricx/sdk *ledger.Provider
-platform/fabricx/sdk finality.ListenerManagerProvider
-platform/fabricx/sdk queryservice.Provider
-platform/fabricx/sdk state.Certifier
 platform/view/sdk *comm.Service
 platform/view/sdk *config.Provider
 platform/view/sdk *id.Provider

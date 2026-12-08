@@ -14,8 +14,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
@@ -110,8 +110,8 @@ func gen(_ []string) error {
 				return errors.Wrapf(err, "failed unmarshalling topology file [%s]", topologyFile)
 			}
 			t2 = append(t2, top)
-		case fabricx.TopologyName:
-			top := fabricx.NewTopology()
+		case chaguar.TopologyName:
+			top := chaguar.NewTopology()
 			r, err := yaml.Marshal(t.Topologies[i])
 			if err != nil {
 				return errors.Wrapf(err, "failed remarshalling topology configuration [%s]", topologyFile)

@@ -22,8 +22,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/states"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
 )
@@ -54,7 +54,7 @@ func NewTestSuite(commType nwofsc.P2PCommunicationType) *TestSuite {
 		if err != nil {
 			return nil, err
 		}
-		ii.RegisterPlatformFactory(nwofabricx.NewPlatformFactory())
+		ii.RegisterPlatformFactory(nwochaguar.NewPlatformFactory())
 		ii.Generate()
 		return ii, issueClientCerts(ii)
 	})}

@@ -9,7 +9,7 @@ it is not Rekor and does not speak Rekor's API; this demo is called `tlog`.
 
 The code assumes you know the FSC
 [programming model](../../docs/platform/view/programming-model.md) of views
-and sessions, and the [Chaguar platform](../../docs/platform/fabric-x/README.md)
+and sessions, and the [Chaguar platform](../../docs/platform/chaguar/README.md)
 it runs on. To run the demo, go to [Running the example](#running-the-example).
 
 Rekor itself is one service: a client hashes and signs an artifact, submits it

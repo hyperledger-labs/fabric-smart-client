@@ -14,12 +14,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
 )
 
 // ChaincodeTopology returns a Fabric network whose two organizations run the
@@ -82,11 +82,11 @@ func FabricTopology(replicationOpts *integration.ReplicationOptions) []api.Topol
 	return []api.Topology{fabricTopology, fscTopology}
 }
 
-// FabricXTopology returns a Chaguar network with the namespace policy and the
+// ChaguarTopology returns a Chaguar network with the namespace policy and the
 // four FSC nodes of FabricTopology. Chaguar runs no chaincode, so the
 // namespace needs none.
-func FabricXTopology() []api.Topology {
-	fabricTopology := nwofabricx.NewDefaultTopology()
+func ChaguarTopology() []api.Topology {
+	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.EnableIdemix()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2", "Org3")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
@@ -94,7 +94,7 @@ func FabricXTopology() []api.Topology {
 
 	fscTopology := fsc.NewTopology()
 	fscTopology.P2PCommunicationType = fsc.WebSocket
-	fscTopology.SetLogging("grpc=error:fsc.platform.fabricx=debug:info", "")
+	fscTopology.SetLogging("grpc=error:fsc.platform.chaguar=debug:info", "")
 	addViewNodes(fscTopology, integration.NoReplication)
 	fscTopology.AddSDK(&sdk.SDK{})
 

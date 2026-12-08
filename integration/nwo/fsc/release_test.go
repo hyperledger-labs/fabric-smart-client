@@ -107,19 +107,20 @@ func TestNodeTemplateAt(t *testing.T) {
 	require.Equal(t, "custom", got)
 }
 
-// A release that still has the SDKs in platform/<p>/sdk/dig builds a main that imports them
-// there; a release with platform/<p>/sdk keeps the imports of the current tree.
+// A release that has the moved packages at their old paths builds a main that imports them
+// there; a release with the current paths keeps the imports of the current tree.
 func TestSDKImportsAt(t *testing.T) {
 	t.Parallel()
 	src := []byte(`import (
 	sdk "` + fscModule + `/platform/view/sdk"
 	sdk1 "` + fscModule + `/platform/fabric/sdk"
+	iou "` + fscModule + `/integration/chaguar/common/iou"
 	views "` + fscModule + `/integration/fabric/mixedversion/views"
 )`)
 	old, current := t.TempDir(), t.TempDir()
-	for _, p := range []string{"view", "fabric", "fabricx"} {
-		require.NoError(t, os.MkdirAll(filepath.Join(old, "platform", p, "sdk", "dig"), 0o755))
-		require.NoError(t, os.MkdirAll(filepath.Join(current, "platform", p, "sdk"), 0o755))
+	for _, m := range movedPackages {
+		require.NoError(t, os.MkdirAll(filepath.Join(old, m.module, m.old), 0o755))
+		require.NoError(t, os.MkdirAll(filepath.Join(current, m.module, m.current), 0o755))
 	}
 
 	got, err := sdkImportsAt(old, src)
@@ -127,6 +128,7 @@ func TestSDKImportsAt(t *testing.T) {
 	assert.Equal(t, strings.NewReplacer(
 		"/platform/view/sdk\"", "/platform/view/sdk/dig\"",
 		"/platform/fabric/sdk\"", "/platform/fabric/sdk/dig\"",
+		"/integration/chaguar/common/iou\"", "/integration/fabricx/common/iou\"",
 	).Replace(string(src)), string(got))
 
 	got, err = sdkImportsAt(current, src)

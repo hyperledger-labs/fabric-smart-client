@@ -6,21 +6,21 @@
 platform/
 ├── view/      # Core: P2P comm, view execution, identity, storage, metrics/tracing
 ├── fabric/    # Fabric integration: chaincode, endorsement, vault, RWSet
-└── fabricx/   # Chaguar integration (same structure as fabric/)
+└── chaguar/   # Chaguar integration (same structure as fabric/)
 ```
 
 Each platform has an `sdk/sdk.go` that wires services with
 [uber/dig](https://github.com/uber-go/dig). SDKs compose hierarchically:
 
 ```text
-NewBase → ViewSDK → FabricSDK → FabricXSDK → Application SDK
+NewBase → ViewSDK → FabricSDK → ChaguarSDK → Application SDK
 ```
 
 A platform depends on the platforms below it, never on those built on it: no
-package under `platform/fabric/` imports `platform/fabricx/`. Where Fabric code
+package under `platform/fabric/` imports `platform/chaguar/`. Where Fabric code
 needs per-platform behavior, the platform built on it registers it. The
 transaction formats are an example: `platform/fabric/protos` defines the
-`TransactionEnvelope` and the Fabric format, and `platform/fabricx/protos`
+`TransactionEnvelope` and the Fabric format, and `platform/chaguar/protos`
 registers the Chaguar format with `RegisterTransactionFormat` in an `init`
 function.
 
@@ -77,7 +77,7 @@ The root module is split into layers, lowest first:
 | `pkg`     | `pkg/`, and `internal/` except the rows below  |
 | `view`    | `platform/view/`, `internal/view/`             |
 | `fabric`  | `platform/fabric/`, `internal/fabric/`         |
-| `fabricx` | `platform/fabricx/`, `internal/fabricx/`       |
+| `chaguar` | `platform/chaguar/`, `internal/chaguar/`       |
 | `node`    | `node/`, `internal/node/`, `scripts/`          |
 
 A package imports packages of its own layer and of the layers below it, never
@@ -385,6 +385,6 @@ Worked examples live in
 - **[Panurus](https://github.com/LFDT-Panurus/panurus)** is a token layer built
   on top of FSC. It uses FSC's view/session model and FSC's `pkg/utils/errors`.
 - **[Chaguar Committer](https://github.com/Chaguar/committer)** is
-  the validation/commit service the `fabricx` platform submits transactions to.
+  the validation/commit service the `chaguar` platform submits transactions to.
   It is a separate Go codebase with its own conventions; FSC shares its wire
   protocol, not its Go style.

@@ -23,11 +23,11 @@ and CI jobs relate and how to run them; tests that inject faults are covered in
 
 A suite directory holds only its own `_test.go` files plus code no other suite
 imports. Topologies, views, states and helpers that several suites use live in
-`integration/fabric/common/<name>/` or `integration/fabricx/common/<name>/`, so
+`integration/fabric/common/<name>/` or `integration/chaguar/common/<name>/`, so
 a change made for one suite does not silently alter another. For example, the
 IOU views in `integration/fabric/common/iou` back `fabric/iou`, `fabric/iouhsm`,
-`fabric/configupdate`, `fabric/runtimeconfig`, `fabricx/iou` and
-`fabricx/configupdate`.
+`fabric/configupdate`, `fabric/runtimeconfig`, `chaguar/iou` and
+`chaguar/configupdate`.
 
 ### Deleting the built binaries
 
@@ -96,17 +96,17 @@ current tree refuses run at `FSC_OLDER_RELEASE`, which the `Makefile` sets to
 v0.27.0, the last release without version negotiation; they use the views of
 `integration/fsc/pingpong`, which exist at that release.
 
-`integration/fabricx/mixedversion` runs Chaguar nodes at `FSC_PREVIOUS_RELEASE`
+`integration/chaguar/mixedversion` runs Chaguar nodes at `FSC_PREVIOUS_RELEASE`
 too, with approvers on one release and the borrower and lender on the other.
 Instead of a package of its own, it reuses the IOU views of
 `integration/fabric/common/iou/views`, the finality view of
 `integration/fabric/common/views` and the SDK of
-`integration/fabricx/common/iou`, which the previous release must have. A
+`integration/chaguar/common/iou`, which the previous release must have. A
 change to the input or behaviour of one of those views therefore needs a new
 view name. The suite copies the Chaguar IOU
 topology instead of calling `iou.Topology`, so that a view or SDK added to the
 shared topology later does not break the build of the previous release's nodes,
-and it fails when the release predates `fabricx/mixedversion`.
+and it fails when the release predates `chaguar/mixedversion`.
 
 ## Network topology options
 

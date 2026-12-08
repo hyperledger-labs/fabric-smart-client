@@ -42,10 +42,10 @@ jobs:
             path: internal/view/services/comm/host/websocket/ws
           - name: FuzzNewProposalResponseFromBytes
             path: internal/fabric/core/generic/transaction
-          - name: FuzzFabricxNewProposalResponseFromBytes
-            path: internal/fabricx/core/transaction
-          - name: FuzzFabricxUnpackEnvelopeFromBytes
-            path: internal/fabricx/core/transaction
+          - name: FuzzChaguarNewProposalResponseFromBytes
+            path: internal/chaguar/core/transaction
+          - name: FuzzChaguarUnpackEnvelopeFromBytes
+            path: internal/chaguar/core/transaction
           - name: FuzzJSONFromEnvelope
             path: platform/fabric/protos
     steps:

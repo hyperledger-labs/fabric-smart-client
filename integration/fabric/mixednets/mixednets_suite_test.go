@@ -17,7 +17,7 @@ import (
 
 func TestEndToEnd(t *testing.T) { //nolint:paralleltest
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Fabric and Fabric-x Networks Suite")
+	RunSpecs(t, "Fabric and Chaguar Networks Suite")
 }
 
 var _ = AfterSuite(integration.CleanupBuildArtifacts)

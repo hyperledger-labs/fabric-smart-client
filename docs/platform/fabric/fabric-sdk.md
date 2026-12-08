@@ -32,7 +32,7 @@ not ask the session for its version, so a session that is not an FSC network
 session, such as an in-process one, gets them too, although
 `view.SessionVersion` reports version 1 on it. The messages are defined in
 `platform/fabric/protos/fabric.proto` (package `fsc.fabric.v1`) and
-`platform/fabricx/protos/fabricx.proto` (package `fsc.fabricx.v1`); they only
+`platform/chaguar/protos/chaguar.proto` (package `fsc.chaguar.v1`); they only
 gain fields, and `make buf-breaking` checks this.
 
 | Message                                                                                                                                  | Version 1, read only                                                                                        | Version 2, sent and read       |
@@ -126,7 +126,7 @@ On Chaguar, every node reads statuses and state from the committer, and
 
 The views in
 [`integration/fabric/common/endorsers/views`](../../../integration/fabric/common/endorsers/views/views.go)
-follow this pattern, and the `fabric-endorsers` and `fabricx-endorsers`
+follow this pattern, and the `fabric-endorsers` and `chaguar-endorsers`
 integration suites run it.
 
 ### The transaction envelope
@@ -143,7 +143,7 @@ network and channel before it decodes the transaction:
   uses its default network.
 - `network_hint`: the sender's name for its network, for logs only.
 - `payload`: the transaction in the platform's format, a
-  `fsc.fabric.v1.Transaction` for Fabric and a `fsc.fabricx.v1.Transaction` for
+  `fsc.fabric.v1.Transaction` for Fabric and a `fsc.chaguar.v1.Transaction` for
   Chaguar. Signed proposals and proposal responses are carried as marshaled
   messages. The bytes their signatures cover, and the signatures, are kept byte
   for byte: the `proposal_bytes` and `signature` of the signed proposal, and the
@@ -153,7 +153,7 @@ network and channel before it decodes the transaction:
 
 Each platform owns its payload format: `platform/fabric/protos` holds the Fabric
 format and a registry (`RegisterTransactionFormat`), and
-`platform/fabricx/protos` registers the Chaguar format in an `init` function. A
+`platform/chaguar/protos` registers the Chaguar format in an `init` function. A
 platform may register a second name for itself with `RegisterPlatformAlias`;
 a receiver reads an envelope, a finality request or the channel key of a JSON
 transaction that carries the alias as one that carries the platform's driver

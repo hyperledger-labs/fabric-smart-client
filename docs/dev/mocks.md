@@ -67,7 +67,7 @@ To regenerate only the mocks for one package, run `go generate` scoped to that
 directory, from the module that holds it:
 
 ```bash
-go generate ./internal/fabricx/core/transaction/...
+go generate ./internal/chaguar/core/transaction/...
 ```
 
 ### Invariant: mock directories must be pure counterfeiter output

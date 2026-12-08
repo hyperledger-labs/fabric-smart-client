@@ -1,7 +1,7 @@
 name: Mixed versions
 
 # Runs the mixed-version suites, one per leg: integration/fabric/mixedversion and
-# integration/fabricx/mixedversion. Both run nodes of the latest release tag other
+# integration/chaguar/mixedversion. Both run nodes of the latest release tag other
 # than one at HEAD next to nodes built from HEAD (see FSC_PREVIOUS_RELEASE in the
 # Makefile), on Fabric and on Chaguar; the Fabric suite also runs nodes of the last
 # release without version negotiation, which HEAD refuses (FSC_OLDER_RELEASE). It
@@ -27,8 +27,8 @@ on:
     paths:
       - '.github/workflows/mixedversion.yml'
       - 'integration/fabric/mixedversion/**'
-      - 'integration/fabricx/mixedversion/**'
-      - 'integration/fabricx/common/iou/**'
+      - 'integration/chaguar/mixedversion/**'
+      - 'integration/chaguar/common/iou/**'
       - 'integration/fabric/common/iou/**'
       - 'integration/fabric/common/views/**'
       - 'integration/nwo/fsc/release.go'
@@ -39,10 +39,10 @@ on:
       - 'internal/view/services/comm/session.go'
       - 'internal/view/services/view/p2p/**'
       - 'platform/fabric/protos/**'
-      - 'platform/fabricx/protos/**'
+      - 'platform/chaguar/protos/**'
       - 'platform/fabric/services/endorser/**'
       - 'platform/fabric/services/state/**'
-      - 'internal/fabricx/core/transaction/**'
+      - 'internal/chaguar/core/transaction/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [fabric-mixedversion, fabricx-mixedversion]
+        target: [fabric-mixedversion, chaguar-mixedversion]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
         with:
@@ -115,7 +115,7 @@ jobs:
         run: make chaincode-images
 
       - name: Set up Chaguar
-        if: matrix.target == 'fabricx-mixedversion'
+        if: matrix.target == 'chaguar-mixedversion'
         run: make -j4 install-chaguar-tools pull-images-chaguar pull-images-database
 
       - name: Run the mixed-version suite

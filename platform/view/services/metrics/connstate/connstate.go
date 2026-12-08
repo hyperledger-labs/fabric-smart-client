@@ -38,8 +38,8 @@ const (
 const (
 	ComponentOrderer             = "orderer"
 	ComponentDelivery            = "delivery"
-	ComponentFabricxNotification = "fabricx_notification"
-	ComponentFabricxQuery        = "fabricx_query"
+	ComponentChaguarNotification = "chaguar_notification"
+	ComponentChaguarQuery        = "chaguar_query"
 	ComponentDatabase            = "database"
 )
 

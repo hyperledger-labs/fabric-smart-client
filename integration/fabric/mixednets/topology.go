@@ -9,11 +9,11 @@ package mixednets
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/twonets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	nwofabricx "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabricx"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 )
 
 // Topology is a Fabric network fab and a Chaguar network fx, with FSC nodes alice
@@ -26,7 +26,7 @@ func Topology() []api.Topology {
 	fab.SetNamespaceApproverOrgs("Org1")
 	fab.AddNamespace("ns1", topology.Unanimity("Org1"))
 
-	fx := nwofabricx.NewTopologyWithName("fx")
+	fx := nwochaguar.NewTopologyWithName("fx")
 	fx.AddOrganizationsByName("Org1")
 	fx.SetNamespaceApproverOrgs("Org1")
 	fx.AddNamespace("ns2", topology.Unanimity("Org1"))

@@ -11,14 +11,14 @@ specs that inject faults,
 - Label every `Describe` with the comm type it runs, and name every `It` after
   the behaviour it checks.
 - Code two suites use goes to `integration/fabric/common/` or
-  `integration/fabricx/common/`; a suite never imports another suite's package.
+  `integration/chaguar/common/`; a suite never imports another suite's package.
 - Keep `integration`, `integration/nwo/...` and `integration/benchmark/...`
   compatible: Panurus imports them.
 - `integration/fabric/mixedversion/views` runs at the previous release too:
   change it only compatibly, using API that release has. So do the views of
   `integration/fabric/common/iou/views` and `integration/fabric/common/views`
-  and the SDK of `integration/fabricx/common/iou`, which
-  `integration/fabricx/mixedversion` runs: a change to a view's input or
+  and the SDK of `integration/chaguar/common/iou`, which
+  `integration/chaguar/mixedversion` runs: a change to a view's input or
   behaviour needs a new view name, and that suite copies the topology rather
   than call `iou.Topology`. See
   [Nodes of another release](../dev/integration-tests/authoring.md#nodes-of-another-release).

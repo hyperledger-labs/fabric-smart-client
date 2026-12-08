@@ -15,7 +15,7 @@ SPDX-License-Identifier: Apache-2.0
 //
 // The topology, views and helpers here back integration/fabric/configupdate. The
 // integration/fabric/faultrecovery suite reuses the helpers and views, and
-// integration/fabricx/configupdate reuses the views and the batch-timeout helpers.
+// integration/chaguar/configupdate reuses the views and the batch-timeout helpers.
 package configupdate
 
 import (

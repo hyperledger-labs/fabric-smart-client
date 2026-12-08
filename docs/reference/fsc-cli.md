@@ -112,7 +112,7 @@ topologies:
 **Supported Topology Types:**
 
 - `fabric` - Hyperledger Fabric network topology
-- `fabricx` - LFDT Chaguar network topology
+- `chaguar` - LFDT Chaguar network topology
 - `fsc` - Fabric Smart Client network topology
 
 **Output:**
