@@ -121,7 +121,7 @@ func (c *Loader) GetRWSetFromETx(ctx context.Context, txID dbdriver.TxID) (drive
 		return nil, nil, errors.Wrap(err, "new transaction from bytes")
 	}
 
-	rws, err := tx.GetRWSet()
+	rws, err := tx.GetRWSet(ctx)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "get rwset")
 	}

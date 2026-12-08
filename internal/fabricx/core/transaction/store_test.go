@@ -55,21 +55,21 @@ func TestEndorseTransactionServiceStoresFabricxTransactions(t *testing.T) {
 
 	// The signed proposal is generated once and shared by every record.
 	base := &Transaction{
-		ctx: t.Context(), TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator,
+		TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator,
 		TChannel: "channel1", TChaincode: "cc", TFunction: "invoke", channel: endorsingChannel(),
 	}
-	require.NoError(t, base.EndorseWithSigner(creator, signer))
+	require.NoError(t, base.EndorseWithSigner(t.Context(), creator, signer))
 	endorse := func(value string) []byte {
 		t.Helper()
 		rws := &mock.RWSet{}
 		rws.BytesReturns(mustRawTx(t, sampleTx("ns1", "key1", value)), nil)
 		tx := &Transaction{
-			ctx: base.ctx, TTxID: base.TTxID, TNonce: base.TNonce, TCreator: base.TCreator,
+			TTxID: base.TTxID, TNonce: base.TNonce, TCreator: base.TCreator,
 			TChannel: base.TChannel, TChaincode: base.TChaincode, TFunction: base.TFunction,
 			TSignedProposal: base.TSignedProposal, signedProposal: base.signedProposal,
 			channel: endorsingChannel(), rwSetHandle: rws,
 		}
-		require.NoError(t, tx.EndorseWithSigner(creator, signer))
+		require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, signer))
 		require.Len(t, tx.TProposalResponses, 1)
 		raw, err := tx.Bytes()
 		require.NoError(t, err)

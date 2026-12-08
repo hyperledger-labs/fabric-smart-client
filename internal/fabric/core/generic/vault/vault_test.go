@@ -68,7 +68,6 @@ func (*testArtifactProvider) NewMarshaller() Marshaller {
 
 func newVaultInterceptor(
 	logger logging.Logger,
-	ctx context.Context,
 	rwSet fdriver.ReadWriteSet,
 	qe VersionedQueryExecutor,
 	txidStore TxStatusStore,
@@ -76,7 +75,6 @@ func newVaultInterceptor(
 ) TxInterceptor {
 	return NewInterceptor(
 		logger,
-		ctx,
 		rwSet,
 		qe,
 		txidStore,
@@ -412,8 +410,8 @@ func TestCommitTX_StoreFailureLeavesNoWrites(t *testing.T) {
 	writeTx := func(v *Vault) {
 		rws, err := v.NewRWSet(ctx, "tx1")
 		require.NoError(t, err)
-		require.NoError(t, rws.SetState(ns, "k1", []byte("v1")))
-		require.NoError(t, rws.SetState(ns, "k2", []byte("v2")))
+		require.NoError(t, rws.SetState(ctx, ns, "k1", []byte("v1")))
+		require.NoError(t, rws.SetState(ctx, ns, "k2", []byte("v2")))
 		rws.Done()
 	}
 

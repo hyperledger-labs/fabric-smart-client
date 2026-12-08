@@ -117,7 +117,7 @@ func newCreateTransaction(viewCtx view.Context, in Create) (*state.Transaction, 
 	if in.Contract != "" {
 		opts = append(opts, state.WithContract(in.Contract))
 	}
-	if err := tx.AddOutput(&Asset{ID: in.ID, Value: in.Value}, opts...); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &Asset{ID: in.ID, Value: in.Value}, opts...); err != nil {
 		return nil, err
 	}
 	return tx, nil
@@ -146,7 +146,7 @@ func (v *UpdateView) Call(viewCtx view.Context) (any, error) {
 	}
 	tx.SetNamespace(Namespace)
 	asset := &Asset{}
-	if err := tx.AddInputByLinearID(v.ID, asset); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), v.ID, asset); err != nil {
 		return nil, err
 	}
 	asset.Value = v.Value
@@ -154,7 +154,7 @@ func (v *UpdateView) Call(viewCtx view.Context) (any, error) {
 	if v.Contract != "" {
 		opts = append(opts, state.WithContract(v.Contract))
 	}
-	if err := tx.AddOutput(asset, opts...); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), asset, opts...); err != nil {
 		return nil, err
 	}
 	return submit(viewCtx, tx, v.Approver)

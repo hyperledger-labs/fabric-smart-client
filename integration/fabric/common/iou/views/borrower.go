@@ -60,7 +60,7 @@ func (i *CreateIOUView) Call(viewCtx view.Context) (any, error) {
 		Parties: []view.Identity{borrower, lender},
 	}
 	// and add it to the transaction. At this stage, the ID gets set automatically.
-	assert.NoError(tx.AddOutput(iou))
+	assert.NoError(tx.AddOutput(viewCtx.Context(), iou))
 
 	// The borrower is ready to collect all the required signatures.
 	// Namely from the borrower itself, the lender, and the approver. In this order.
@@ -119,7 +119,7 @@ func (u UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 
 	// To update the state, the borrower, first add a dependency to the IOU state of interest.
 	iouState := &states.IOU{}
-	assert.NoError(tx.AddInputByLinearID(u.LinearID, iouState))
+	assert.NoError(tx.AddInputByLinearID(viewCtx.Context(), u.LinearID, iouState))
 	// The borrower sets the command to the operation to be performed
 	assert.NoError(tx.AddCommand("update", iouState.Owners()...))
 
@@ -127,7 +127,7 @@ func (u UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 	iouState.Amount = u.Amount
 
 	// and add the modified IOU state as output of the transaction.
-	err = tx.AddOutput(iouState)
+	err = tx.AddOutput(viewCtx.Context(), iouState)
 	assert.NoError(err)
 
 	// The borrower is ready to collect all the required signatures.

@@ -52,7 +52,7 @@ func (*ApproveView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Errorf("cmd type is wrong, expected `create` but got %s", cmd.Name)
 	}
 
-	numOutputs, err := tx.NumOutputs()
+	numOutputs, err := tx.NumOutputs(viewCtx.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (*ApproveView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	obj := &SomeObject{}
-	if err = tx.GetOutputAt(0, obj); err != nil {
+	if err = tx.GetOutputAt(viewCtx.Context(), 0, obj); err != nil {
 		return nil, err
 	}
 

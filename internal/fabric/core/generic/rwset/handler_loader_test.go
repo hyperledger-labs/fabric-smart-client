@@ -31,7 +31,7 @@ func TestEndorserTransactionHandlerLoad(t *testing.T) {
 		inspector.NewRWSetFromBytesReturns(expectedRWS, nil)
 
 		h := NewEndorserTransactionHandler("test-network", "mychannel", inspector)
-		rws, tx, err := h.Load(payl, chdr)
+		rws, tx, err := h.Load(t.Context(), payl, chdr)
 		require.NoError(t, err)
 		require.Same(t, expectedRWS, rws)
 		_, txID, rwset := inspector.NewRWSetFromBytesArgsForCall(0)
@@ -46,7 +46,7 @@ func TestEndorserTransactionHandlerLoad(t *testing.T) {
 		t.Parallel()
 		_, payl, chdr, _, _, _ := buildTestEnvelope(t, cb.HeaderType_CONFIG, []byte("rwset"))
 		h := NewEndorserTransactionHandler("test-network", "mychannel", &rwsetmock.RWSetInspector{})
-		_, _, err := h.Load(payl, chdr)
+		_, _, err := h.Load(t.Context(), payl, chdr)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed unpacking envelope")
 	})
@@ -57,7 +57,7 @@ func TestEndorserTransactionHandlerLoad(t *testing.T) {
 		inspector := &rwsetmock.RWSetInspector{}
 		inspector.NewRWSetFromBytesReturns(nil, stderrors.New("new-rwset-failed"))
 		h := NewEndorserTransactionHandler("test-network", "mychannel", inspector)
-		_, _, err := h.Load(payl, chdr)
+		_, _, err := h.Load(t.Context(), payl, chdr)
 		require.ErrorContains(t, err, "new-rwset-failed")
 	})
 }
@@ -236,7 +236,7 @@ func TestLoaderGetRWSetFromEvn(t *testing.T) {
 		require.NoError(t, err)
 		require.Same(t, expectedRWS, rws)
 		require.Same(t, expectedTx, tx)
-		payl, header := handler.LoadArgsForCall(0)
+		_, payl, header := handler.LoadArgsForCall(0)
 		require.Equal(t, chdr.TxId, header.TxId)
 		require.NotNil(t, payl)
 	})

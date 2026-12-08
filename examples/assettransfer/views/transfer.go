@@ -8,6 +8,7 @@ package views
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/states"
@@ -49,7 +50,7 @@ func (f *TransferView) Call(viewCtx view.Context) (any, error) {
 	tx.SetNamespace(states.Namespace)
 
 	agreementToSell := &states.AgreementToSell{}
-	if err := tx.AddInputByLinearID(f.AgreementID, agreementToSell, state.WithCertification()); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), f.AgreementID, agreementToSell, state.WithCertification()); err != nil {
 		return nil, errors.Wrap(err, "adding the agreement to sell as input")
 	}
 	asset := &states.Asset{ID: f.AssetID}
@@ -57,7 +58,7 @@ func (f *TransferView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "computing the asset's linear ID")
 	}
-	if err := tx.AddInputByLinearID(assetID, asset, state.WithCertification()); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), assetID, asset, state.WithCertification()); err != nil {
 		return nil, errors.Wrap(err, "adding the asset as input")
 	}
 	if agreementToSell.ID != asset.ID || !agreementToSell.Owner.Equal(asset.Owner) {
@@ -67,10 +68,10 @@ func (f *TransferView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "adding transfer command")
 	}
 	asset.Owner = assetOwner
-	if err := tx.AddOutput(asset); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), asset); err != nil {
 		return nil, errors.Wrap(err, "adding output")
 	}
-	if err := tx.Delete(agreementToSell); err != nil {
+	if err := tx.Delete(viewCtx.Context(), agreementToSell); err != nil {
 		return nil, errors.Wrap(err, "deleting the agreement to sell")
 	}
 
@@ -81,11 +82,11 @@ func (f *TransferView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// Check that tx2 is as expected
-	inputs, err := tx2.Inputs()
+	inputs, err := tx2.Inputs(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting inputs")
 	}
-	outputs, err := tx2.Outputs()
+	outputs, err := tx2.Outputs(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting outputs")
 	}
@@ -95,10 +96,10 @@ func (f *TransferView) Call(viewCtx view.Context) (any, error) {
 	}
 	agreementToBuy := &states.AgreementToBuy{}
 	inputState := inputs.Filter(state.InputHasIDPrefixFilter(states.TypeAssetBid)).At(0)
-	if err := inputState.VerifyCertification(); err != nil {
+	if err := inputState.VerifyCertification(viewCtx.Context()); err != nil {
 		return nil, errors.Wrap(err, "certifying the agreement to buy")
 	}
-	if err := inputState.State(agreementToBuy); err != nil {
+	if err := inputState.State(viewCtx.Context(), agreementToBuy); err != nil {
 		return nil, errors.Wrap(err, "unmarshalling the agreement to buy")
 	}
 	if err := matchAgreements(agreementToSell, agreementToBuy); err != nil {
@@ -155,7 +156,7 @@ func (*TransferResponderView) Call(viewCtx view.Context) (any, error) {
 	// The checks below are examples of what a party can verify.
 
 	// Namespaces are properly populated
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting namespaces")
 	}
@@ -176,11 +177,11 @@ func (*TransferResponderView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// Check that the transaction is as expected
-	inputs, err := tx.Inputs()
+	inputs, err := tx.Inputs(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting inputs")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting outputs")
 	}
@@ -191,19 +192,19 @@ func (*TransferResponderView) Call(viewCtx view.Context) (any, error) {
 
 	agreementToSell := &states.AgreementToSell{}
 	inputState := inputs.Filter(state.InputHasIDPrefixFilter(states.TypeAssetForSale)).At(0)
-	if err := inputState.VerifyCertification(); err != nil {
+	if err := inputState.VerifyCertification(viewCtx.Context()); err != nil {
 		return nil, errors.Wrap(err, "certifying the agreement to sell")
 	}
-	if err := inputState.State(agreementToSell); err != nil {
+	if err := inputState.State(viewCtx.Context(), agreementToSell); err != nil {
 		return nil, errors.Wrap(err, "unmarshalling the agreement to sell")
 	}
 
 	assetIn := &states.Asset{}
 	inputState = inputs.Filter(state.InputHasIDPrefixFilter(states.TypeAsset)).At(0)
-	if err := inputState.VerifyCertification(); err != nil {
+	if err := inputState.VerifyCertification(viewCtx.Context()); err != nil {
 		return nil, errors.Wrap(err, "certifying the input asset")
 	}
-	if err := inputState.State(assetIn); err != nil {
+	if err := inputState.State(viewCtx.Context(), assetIn); err != nil {
 		return nil, errors.Wrap(err, "unmarshalling the input asset")
 	}
 	if agreementToSell.ID != assetIn.ID || !agreementToSell.Owner.Equal(assetIn.Owner) {
@@ -211,7 +212,7 @@ func (*TransferResponderView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	assetOut := &states.Asset{}
-	if err := outputs.Written().At(0).State(assetOut); err != nil {
+	if err := outputs.Written().At(0).State(viewCtx.Context(), assetOut); err != nil {
 		return nil, errors.Wrap(err, "unmarshalling the output asset")
 	}
 	if !assetOut.Owner.Equal(id) {
@@ -231,13 +232,13 @@ func (*TransferResponderView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "computing the agreement to buy's linear ID")
 	}
-	if err := tx.AddInputByLinearID(agreementToBuyID, agreementToBuy, state.WithCertification()); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), agreementToBuyID, agreementToBuy, state.WithCertification()); err != nil {
 		return nil, errors.Wrap(err, "adding the agreement to buy as input")
 	}
 	if err := matchAgreements(agreementToSell, agreementToBuy); err != nil {
 		return nil, err
 	}
-	if err := tx.Delete(agreementToBuy); err != nil {
+	if err := tx.Delete(viewCtx.Context(), agreementToBuy); err != nil {
 		return nil, errors.Wrap(err, "deleting the agreement to buy")
 	}
 
@@ -247,7 +248,7 @@ func (*TransferResponderView) Call(viewCtx view.Context) (any, error) {
 	}
 	// Endorse only the transaction checked above: the seller may add
 	// signatures, not change the reads and writes.
-	if err := sameRWSet(tx, tx2); err != nil {
+	if err := sameRWSet(viewCtx.Context(), tx, tx2); err != nil {
 		return nil, err
 	}
 
@@ -274,12 +275,12 @@ func matchAgreements(sell *states.AgreementToSell, buy *states.AgreementToBuy) e
 }
 
 // sameRWSet checks that got reads and writes in the namespace what want does.
-func sameRWSet(want, got *state.Transaction) error {
-	wantRWS, err := want.Transaction.RWSet()
+func sameRWSet(ctx context.Context, want, got *state.Transaction) error {
+	wantRWS, err := want.Transaction.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting the checked read-write set")
 	}
-	gotRWS, err := got.Transaction.RWSet()
+	gotRWS, err := got.Transaction.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting the returned read-write set")
 	}

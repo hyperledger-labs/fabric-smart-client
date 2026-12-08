@@ -100,7 +100,7 @@ func newRWSet(vault *Vault, commitIndex *txCommitIndex) error {
 	defer rws.Done()
 	for i := range rwSetSize {
 		key := fmt.Sprintf("%s_%d", commitIndex.txID, i)
-		err = rws.SetState(namespace, key, []byte(key))
+		err = rws.SetState(commitIndex.ctx, namespace, key, []byte(key))
 		if err != nil {
 			return err
 		}

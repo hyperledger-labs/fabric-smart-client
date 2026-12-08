@@ -39,7 +39,7 @@ func (e *Endorse) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	tx.SetNamespace(e.Namespace)
-	if err := tx.AddOutput(&struct{ Value string }{Value: "endorse"}); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &struct{ Value string }{Value: "endorse"}); err != nil {
 		return nil, err
 	}
 	me := tx.FabricNetworkService().IdentityProvider().DefaultIdentity()

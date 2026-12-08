@@ -64,7 +64,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 	// Both reads go into the transaction: the event's version ties the sale to
 	// the price, and reading the seat while it does not exist is what makes
 	// the ledger reject a second sale of it.
-	raw, err := rws.GetState(Namespace, states.EventKey(b.EventID))
+	raw, err := rws.GetState(viewCtx.Context(), Namespace, states.EventKey(b.EventID))
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading event [%s]", b.EventID)
 	}
@@ -79,7 +79,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrapf(ErrUnknownEvent, "event [%s] has no seat %d", b.EventID, b.Seat)
 	}
 	seatKey := states.SeatKey(b.EventID, b.Seat)
-	raw, err = rws.GetState(Namespace, seatKey)
+	raw, err = rws.GetState(viewCtx.Context(), Namespace, seatKey)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading [%s]", seatKey)
 	}
@@ -94,7 +94,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 		Price:    event.Price,
 		Ticket:   randomHex(16),
 	}
-	if err := putJSON(rws, seatKey, seat); err != nil {
+	if err := putJSON(viewCtx.Context(), rws, seatKey, seat); err != nil {
 		return nil, err
 	}
 

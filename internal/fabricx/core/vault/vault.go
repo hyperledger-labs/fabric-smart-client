@@ -144,7 +144,7 @@ type rwSetWrapper struct {
 //
 // The lookup runs without holding r.mu, so a slow query service cannot stall unrelated
 // operations on this RWSet.
-func (r *rwSetWrapper) pinNamespace(ns fdriver.Namespace) error {
+func (r *rwSetWrapper) pinNamespace(ctx context.Context, ns fdriver.Namespace) error {
 	r.mu.Lock()
 	_, pinned := r.nsVersions[ns]
 	r.mu.Unlock()
@@ -152,7 +152,7 @@ func (r *rwSetWrapper) pinNamespace(ns fdriver.Namespace) error {
 		return nil
 	}
 
-	version, err := r.v.namespaceVersion(ns)
+	version, err := r.v.namespaceVersion(ctx, ns)
 	if err != nil {
 		return err
 	}
@@ -179,7 +179,7 @@ func (r *rwSetWrapper) pinNamespaceVersionLocked(ns fdriver.Namespace, version f
 // read does.
 //
 // Reads and namespace versions are checked in one batched query rather than one call per key.
-func (r *rwSetWrapper) IsValid() error {
+func (r *rwSetWrapper) IsValid(ctx context.Context) error {
 	r.mu.Lock()
 	// Copy the snapshot so the network query runs without holding the lock.
 	readsCopy := make(map[fdriver.Namespace]map[string]fdriver.RawVersion, len(r.rws.Reads))
@@ -222,7 +222,7 @@ func (r *rwSetWrapper) IsValid() error {
 		return nil
 	}
 
-	states, err := r.v.queryService.GetStates(context.Background(), query)
+	states, err := r.v.queryService.GetStates(ctx, query)
 	if err != nil {
 		return errors.Wrapf(err, "failed to validate rwset for tx %s", r.txID)
 	}
@@ -260,8 +260,8 @@ func (r *rwSetWrapper) IsValid() error {
 // namespaceVersion reads the version of ns from the _meta namespace. A namespace with no
 // _meta entry is reported as version 0, matching how an unregistered namespace has always
 // been serialized.
-func (v *Vault) namespaceVersion(ns fdriver.Namespace) (fdriver.RawVersion, error) {
-	states, err := v.queryService.GetStates(context.Background(), map[fdriver.Namespace][]fdriver.PKey{
+func (v *Vault) namespaceVersion(ctx context.Context, ns fdriver.Namespace) (fdriver.RawVersion, error) {
+	states, err := v.queryService.GetStates(ctx, map[fdriver.Namespace][]fdriver.PKey{
 		metaNamespace: {ns},
 	})
 	if err != nil {
@@ -303,8 +303,8 @@ func (r *rwSetWrapper) Clear(ns fdriver.Namespace) error {
 }
 
 // AddReadAt adds a read dependency for the given namespace, key, and version to the read set.
-func (r *rwSetWrapper) AddReadAt(ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
-	if err := r.pinNamespace(ns); err != nil {
+func (r *rwSetWrapper) AddReadAt(ctx context.Context, ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
+	if err := r.pinNamespace(ctx, ns); err != nil {
 		return err
 	}
 	r.mu.Lock()
@@ -315,8 +315,8 @@ func (r *rwSetWrapper) AddReadAt(ns fdriver.Namespace, key string, version fdriv
 }
 
 // SetState sets the value for the given namespace and key in the write set.
-func (r *rwSetWrapper) SetState(namespace fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
-	if err := r.pinNamespace(namespace); err != nil {
+func (r *rwSetWrapper) SetState(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
+	if err := r.pinNamespace(ctx, namespace); err != nil {
 		return err
 	}
 	r.mu.Lock()
@@ -345,7 +345,7 @@ func (r *rwSetWrapper) SetState(namespace fdriver.Namespace, key fdriver.PKey, v
 // if it was absent then. If a commit changed it since, GetState returns an error: the
 // caller acted on the earlier value, and replacing the recorded version would let IsValid
 // accept a simulation built on stale data.
-func (r *rwSetWrapper) GetState(namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
+func (r *rwSetWrapper) GetState(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
 	// Check writes first
 	r.mu.Lock()
 	val, exists := r.rws.Writes[namespace][key]
@@ -365,7 +365,7 @@ func (r *rwSetWrapper) GetState(namespace fdriver.Namespace, key fdriver.PKey, o
 	}
 
 	// Query from storage via QueryService
-	vaultValue, err := r.v.queryService.GetState(context.Background(), namespace, key)
+	vaultValue, err := r.v.queryService.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get state for namespace=%s, key=%s", namespace, key)
 	}
@@ -376,7 +376,7 @@ func (r *rwSetWrapper) GetState(namespace fdriver.Namespace, key fdriver.PKey, o
 	}
 
 	// Add to read set, pinning the namespace version alongside the key's read version.
-	if err := r.pinNamespace(namespace); err != nil {
+	if err := r.pinNamespace(ctx, namespace); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
@@ -395,8 +395,8 @@ func (r *rwSetWrapper) GetState(namespace fdriver.Namespace, key fdriver.PKey, o
 
 // GetDirectState accesses the state directly from the QueryService without checking the RWSet.
 // This allows accessing the query executor while having an RWSet open, avoiding nested locks.
-func (r *rwSetWrapper) GetDirectState(namespace fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
-	vaultValue, err := r.v.queryService.GetState(context.Background(), namespace, key)
+func (r *rwSetWrapper) GetDirectState(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
+	vaultValue, err := r.v.queryService.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get direct state for namespace=%s, key=%s", namespace, key)
 	}
@@ -407,8 +407,8 @@ func (r *rwSetWrapper) GetDirectState(namespace fdriver.Namespace, key fdriver.P
 }
 
 // DeleteState marks a key for deletion by adding a nil value to the write set.
-func (r *rwSetWrapper) DeleteState(namespace fdriver.Namespace, key fdriver.PKey) error {
-	if err := r.pinNamespace(namespace); err != nil {
+func (r *rwSetWrapper) DeleteState(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey) error {
+	if err := r.pinNamespace(ctx, namespace); err != nil {
 		return err
 	}
 	r.mu.Lock()
@@ -420,7 +420,7 @@ func (r *rwSetWrapper) DeleteState(namespace fdriver.Namespace, key fdriver.PKey
 
 // GetStateMetadata retrieves metadata for a given namespace and key.
 // It checks the local metadata writes first, returning nil if not found.
-func (r *rwSetWrapper) GetStateMetadata(namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
+func (r *rwSetWrapper) GetStateMetadata(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
 	// Check in-flight meta writes first.
 	r.mu.Lock()
 	meta, exists := r.rws.MetaWrites[namespace][key]
@@ -440,7 +440,7 @@ func (r *rwSetWrapper) GetStateMetadata(namespace fdriver.Namespace, key fdriver
 	// Fall back to the hash-hiding field-mapping store: resolve the committed on-ledger
 	// value, key by its sha256 digest, and return the stored {fieldMappingKey: mapping}
 	// so getFieldMapping finds meta[fieldMappingKey] exactly as on Fabric.
-	committed, err := r.v.queryService.GetState(context.Background(), namespace, key)
+	committed, err := r.v.queryService.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed getting committed state for namespace=%s, key=%s", namespace, key)
 	}
@@ -452,7 +452,7 @@ func (r *rwSetWrapper) GetStateMetadata(namespace fdriver.Namespace, key fdriver
 	// underlying KVS read returns no row and unmarshalling the empty result fails) -
 	// see the comment on mds.GetFieldMapping. Callers must treat any error here as "no
 	// mapping", matching mds.LoadTransient's identical miss behaviour.
-	fm, err := r.v.mds.GetFieldMapping(context.Background(), namespace, key, digest[:])
+	fm, err := r.v.mds.GetFieldMapping(ctx, namespace, key, digest[:])
 	if err != nil {
 		logger.Debugf("no field mapping for namespace=%s, key=%s: %s", namespace, key, err)
 		return nil, nil
@@ -464,8 +464,8 @@ func (r *rwSetWrapper) GetStateMetadata(namespace fdriver.Namespace, key fdriver
 }
 
 // SetStateMetadata sets metadata for a given namespace and key in the metadata write set.
-func (r *rwSetWrapper) SetStateMetadata(namespace fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
-	if err := r.pinNamespace(namespace); err != nil {
+func (r *rwSetWrapper) SetStateMetadata(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
+	if err := r.pinNamespace(ctx, namespace); err != nil {
 		return err
 	}
 	r.mu.Lock()
@@ -502,14 +502,14 @@ func (r *rwSetWrapper) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (f
 // GetReadAt returns the i-th read (key, value) in the specified namespace.
 // The value is loaded from the QueryService. Returns an error if the index is out of bounds
 // or if the value cannot be retrieved.
-func (r *rwSetWrapper) GetReadAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
+func (r *rwSetWrapper) GetReadAt(ctx context.Context, ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
 	key, err := r.GetReadKeyAt(ns, i)
 	if err != nil {
 		return "", nil, err
 	}
 
 	// Get the value from storage
-	vaultValue, err := r.v.queryService.GetState(context.Background(), ns, key)
+	vaultValue, err := r.v.queryService.GetState(ctx, ns, key)
 	if err != nil {
 		return "", nil, errors.Wrapf(err, "failed to get read at index %d for namespace=%s", i, ns)
 	}

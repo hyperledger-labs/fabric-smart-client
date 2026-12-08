@@ -27,7 +27,7 @@ func NewRWSetProcessor(network Network) *RWSetProcessor {
 	return &RWSetProcessor{network: network}
 }
 
-func (r *RWSetProcessor) Process(_ fabric.Request, tx fabric.ProcessTransaction, rws *fabric.RWSet, ns string) error {
+func (r *RWSetProcessor) Process(ctx context.Context, _ fabric.Request, tx fabric.ProcessTransaction, rws *fabric.RWSet, ns string) error {
 	txID := tx.ID()
 
 	ch, err := r.network.Channel(tx.Channel())
@@ -35,7 +35,7 @@ func (r *RWSetProcessor) Process(_ fabric.Request, tx fabric.ProcessTransaction,
 		return errors.Wrapf(err, "failed getting channel [%s]", tx.Channel())
 	}
 
-	if !ch.MetadataService().Exists(context.Background(), txID) {
+	if !ch.MetadataService().Exists(ctx, txID) {
 		logger.Debugf("transaction [%s] is not known to this node, no need to extract state information", txID)
 		return nil
 	}
@@ -50,7 +50,7 @@ func (r *RWSetProcessor) Process(_ fabric.Request, tx fabric.ProcessTransaction,
 		}
 		logger.Debugf("Parsing write key [%s]", key)
 
-		meta, err := rws.GetStateMetadata(ns, key, driver.FromIntermediate)
+		meta, err := rws.GetStateMetadata(ctx, ns, key, driver.FromIntermediate)
 		if err != nil {
 			return errors.Wrap(err, "failed getting metadata")
 		}
@@ -59,7 +59,7 @@ func (r *RWSetProcessor) Process(_ fabric.Request, tx fabric.ProcessTransaction,
 		}
 
 		// extract state info from metadata service
-		transientMap, err := ch.MetadataService().LoadTransient(context.Background(), txID)
+		transientMap, err := ch.MetadataService().LoadTransient(ctx, txID)
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func (r *RWSetProcessor) Process(_ fabric.Request, tx fabric.ProcessTransaction,
 		meta[k] = transientMap[k]
 
 		logger.Debugf("Set metadata for key [%s][%s]", key, logging.SHA256Base64(meta[k]))
-		err = rws.SetStateMetadata(ns, key, meta)
+		err = rws.SetStateMetadata(ctx, ns, key, meta)
 		if err != nil {
 			return err
 		}

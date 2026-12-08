@@ -55,12 +55,12 @@ func TestRWSet(t *testing.T) {
 	mrws.GetReadAtReturnsOnCall(1, "key2", nil, nil)
 	mrws.GetReadAtReturnsOnCall(2, "monkey1", nil, nil)
 
-	exists, err := rws.KeyExist("key2", "ns1")
+	exists, err := rws.KeyExist(t.Context(), "key2", "ns1")
 	require.NoError(t, err)
 	require.True(t, exists)
 	require.Equal(t, 2, mrws.GetReadAtCallCount())
 
-	exists, err = rws.KeyExist("monkey1", "ns1")
+	exists, err = rws.KeyExist(t.Context(), "monkey1", "ns1")
 	require.NoError(t, err)
 	require.True(t, exists)
 
@@ -75,7 +75,7 @@ func TestRWSet(t *testing.T) {
 	rwsMiss := NewRWSet(mrwsMiss)
 	mrwsMiss.NumReadsReturns(1)
 	mrwsMiss.GetReadAtReturnsOnCall(0, "otherkey", nil, nil)
-	exists, err = rwsMiss.KeyExist("missing", "ns1")
+	exists, err = rwsMiss.KeyExist(t.Context(), "missing", "ns1")
 	require.NoError(t, err)
 	require.False(t, exists)
 
@@ -84,7 +84,7 @@ func TestRWSet(t *testing.T) {
 	rwsErr := NewRWSet(mrwsErr)
 	mrwsErr.NumReadsReturns(1)
 	mrwsErr.GetReadAtReturnsOnCall(0, "", nil, errors.New("read boom"))
-	_, err = rwsErr.KeyExist("k", "ns1")
+	_, err = rwsErr.KeyExist(t.Context(), "k", "ns1")
 	require.ErrorContains(t, err, "read boom")
 }
 

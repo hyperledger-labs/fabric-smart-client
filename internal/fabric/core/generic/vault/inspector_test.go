@@ -30,13 +30,13 @@ func TestInspectorReadOnlyPanics(t *testing.T) {
 		name string
 		call func(i *Inspector)
 	}{
-		{"SetState", func(i *Inspector) { _ = i.SetState("ns", "key", []byte("v")) }},
-		{"AddReadAt", func(i *Inspector) { _ = i.AddReadAt("ns", "key", nil) }},
-		{"DeleteState", func(i *Inspector) { _ = i.DeleteState("ns", "key") }},
-		{"SetStateMetadata", func(i *Inspector) { _ = i.SetStateMetadata("ns", "key", nil) }},
-		{"SetStateMetadatas", func(i *Inspector) { _ = i.SetStateMetadatas("ns", nil) }},
+		{"SetState", func(i *Inspector) { _ = i.SetState(t.Context(), "ns", "key", []byte("v")) }},
+		{"AddReadAt", func(i *Inspector) { _ = i.AddReadAt(t.Context(), "ns", "key", nil) }},
+		{"DeleteState", func(i *Inspector) { _ = i.DeleteState(t.Context(), "ns", "key") }},
+		{"SetStateMetadata", func(i *Inspector) { _ = i.SetStateMetadata(t.Context(), "ns", "key", nil) }},
+		{"SetStateMetadatas", func(i *Inspector) { _ = i.SetStateMetadatas(t.Context(), "ns", nil) }},
 		{"AppendRWSet", func(i *Inspector) { _ = i.AppendRWSet([]byte("raw")) }},
-		{"GetDirectState", func(i *Inspector) { _, _ = i.GetDirectState("ns", "key") }},
+		{"GetDirectState", func(i *Inspector) { _, _ = i.GetDirectState(t.Context(), "ns", "key") }},
 		{"Bytes", func(i *Inspector) { _, _ = i.Bytes() }},
 		{"Equals", func(i *Inspector) { _ = i.Equals(nil) }},
 		{"Clear", func(i *Inspector) { _ = i.Clear("ns") }},
@@ -59,7 +59,7 @@ func TestInspectorLifecycle(t *testing.T) {
 
 	i := newTestInspector()
 
-	require.NoError(t, i.IsValid())
+	require.NoError(t, i.IsValid(t.Context()))
 	require.False(t, i.IsClosed())
 
 	i.Done()
@@ -75,15 +75,15 @@ func TestInspectorGetStateMetadata(t *testing.T) {
 	meta := map[string][]byte{"key": []byte("value")}
 	require.NoError(t, i.Rws.MetaWriteSet.Add("ns", "k1", meta))
 
-	got, err := i.GetStateMetadata("ns", "k1")
+	got, err := i.GetStateMetadata(t.Context(), "ns", "k1")
 	require.NoError(t, err)
 	require.Equal(t, meta, got)
 
-	missing, err := i.GetStateMetadata("ns", "absent")
+	missing, err := i.GetStateMetadata(t.Context(), "ns", "absent")
 	require.NoError(t, err)
 	require.Nil(t, missing)
 
-	missingNs, err := i.GetStateMetadata("other", "k1")
+	missingNs, err := i.GetStateMetadata(t.Context(), "other", "k1")
 	require.NoError(t, err)
 	require.Nil(t, missingNs)
 }
@@ -138,12 +138,12 @@ func TestInspectorGetReadAt(t *testing.T) {
 	i.Rws.ReadSet.Add("ns", "k1", nil)
 	require.NoError(t, i.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 
-	key, val, err := i.GetReadAt("ns", 0)
+	key, val, err := i.GetReadAt(t.Context(), "ns", 0)
 	require.NoError(t, err)
 	require.Equal(t, driver.PKey("k1"), key)
 	require.Equal(t, driver.RawValue("v1"), val)
 
-	_, _, err = i.GetReadAt("ns", 1)
+	_, _, err = i.GetReadAt(t.Context(), "ns", 1)
 	require.ErrorContains(t, err, "no read at position 1 for namespace ns")
 }
 

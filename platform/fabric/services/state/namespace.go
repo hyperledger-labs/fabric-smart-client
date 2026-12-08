@@ -8,6 +8,7 @@ package state
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -25,7 +26,7 @@ import (
 var logger = logging.MustGetLogger()
 
 type MetaHandler interface {
-	StoreMeta(ns *Namespace, s any, namespace, key string, options *addOutputOptions) error
+	StoreMeta(ctx context.Context, ns *Namespace, s any, namespace, key string, options *addOutputOptions) error
 }
 
 // Command models an operation that involve given business parties
@@ -74,8 +75,8 @@ func NewNamespaceForName(tx *endorser.Transaction, ns string, forceSBE bool) *Na
 	}
 }
 
-func (n *Namespace) Present() bool {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) Present(ctx context.Context) bool {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return false
 	}
@@ -128,8 +129,8 @@ func (n *Namespace) AddCommand(command string, ids ...view.Identity) error {
 // stored in the vault. For a state written with [WithHashHiding], the preimage
 // comes from the vault too, and it is used only if it hashes to the digest.
 // Options can be passed to change the behaviour of the function.
-func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOption) error {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) AddInputByLinearID(ctx context.Context, id string, state any, opts ...AddInputOption) error {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
@@ -137,14 +138,14 @@ func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOpt
 	// retrieve the state from the local vault,
 	// if the state is not present, it needs to be loaded from other sources, potentially.
 	// For example, if the namespace has an associated chaincode, query the chaincode to retrieve the state
-	raw, err := rwSet.GetState(n.namespace(), id)
+	raw, err := rwSet.GetState(ctx, n.namespace(), id)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting state [%s, %s]", n.namespace(), id)
 	}
 
 	// The state comes from the vault, so does its mapping: the transaction's
 	// write slot may hold the mapping of a value it writes at id.
-	mapping, err := n.storedMapping(n.namespace(), id, driver.FromBoth)
+	mapping, err := n.storedMapping(ctx, n.namespace(), id, driver.FromBoth)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %s]", n.namespace(), id)
 	}
@@ -173,7 +174,7 @@ func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOpt
 		}
 	}
 	if addInputOptions.certification {
-		if err := n.certifyInput(id); err != nil {
+		if err := n.certifyInput(ctx, id); err != nil {
 			return errors.Wrapf(err, "failed certifying input [%s, %s] [%s]", n.namespace(), id, logging.SHA256Base64(raw))
 		}
 	}
@@ -188,9 +189,9 @@ func (n *Namespace) AddInputByLinearID(id string, state any, opts ...AddInputOpt
 
 // AddOutput adds the passed state following the passed options.
 // This corresponds to a write entry in the RWSet
-func (n *Namespace) AddOutput(st any, opts ...AddOutputOption) error {
+func (n *Namespace) AddOutput(ctx context.Context, st any, opts ...AddOutputOption) error {
 	var err error
-	rwSet, err := n.tx.RWSet()
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
@@ -234,12 +235,12 @@ func (n *Namespace) AddOutput(st any, opts ...AddOutputOption) error {
 		mapping["_root_"] = raw
 
 		// store hash
-		err = rwSet.SetState(n.namespace(), id, rawHashed)
+		err = rwSet.SetState(ctx, n.namespace(), id, rawHashed)
 		if err != nil {
 			return err
 		}
 	default:
-		err = rwSet.SetState(n.namespace(), id, raw)
+		err = rwSet.SetState(ctx, n.namespace(), id, raw)
 		if err != nil {
 			return err
 		}
@@ -251,7 +252,7 @@ func (n *Namespace) AddOutput(st any, opts ...AddOutputOption) error {
 	}
 
 	// set meta
-	if err = n.setMeta(st, n.namespace(), id, options); err != nil {
+	if err = n.setMeta(ctx, st, n.namespace(), id, options); err != nil {
 		return errors.Wrap(err, "failed setting metadata")
 	}
 
@@ -266,8 +267,8 @@ func (n *Namespace) AddOutput(st any, opts ...AddOutputOption) error {
 // that built the transaction sees the order in which the states were added; a
 // node that receives it rebuilds the read-write set from its wire form, which
 // orders the keys its own way. Use GetOutputByID to find a given state.
-func (n *Namespace) GetOutputAt(index int, state any) error {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) GetOutputAt(ctx context.Context, index int, state any) error {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
@@ -276,7 +277,7 @@ func (n *Namespace) GetOutputAt(index int, state any) error {
 		return errors.Wrapf(err, "failed getting state [%s, %d]", n.namespace(), index)
 	}
 
-	mapping, err := n.getOutputMapping(n.namespace(), k)
+	mapping, err := n.getOutputMapping(ctx, n.namespace(), k)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
 	}
@@ -309,14 +310,14 @@ func (n *Namespace) GetOutputAt(index int, state any) error {
 // that built the transaction sees the order in which the states were added; a
 // node that receives it rebuilds the read-write set from its wire form, which
 // orders the keys its own way. Use GetInputByID to find a given state.
-func (n *Namespace) GetInputAt(index int, state any) error {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) GetInputAt(ctx context.Context, index int, state any) error {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
 
 	flag := true
-	k, raw, err := rwSet.GetReadAt(n.namespace(), index)
+	k, raw, err := rwSet.GetReadAt(ctx, n.namespace(), index)
 	if err != nil {
 		// check if the state is certified
 		k2, err2 := rwSet.GetReadKeyAt(n.namespace(), index)
@@ -336,7 +337,7 @@ func (n *Namespace) GetInputAt(index int, state any) error {
 		flag = false
 	}
 
-	mapping, err := n.getInputMapping(n.namespace(), k, flag)
+	mapping, err := n.getInputMapping(ctx, n.namespace(), k, flag)
 	if err != nil {
 		return errors.Wrapf(err, "failed getting mapping [%s, %d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
 	}
@@ -364,14 +365,14 @@ func (n *Namespace) GetInputAt(index int, state any) error {
 // the key id, decoded like GetInputAt. Unlike a position, the key names the same
 // state on every node. It returns an error if the transaction
 // does not read id.
-func (n *Namespace) GetInputByID(id string, state any) error {
-	inputs, err := n.Inputs()
+func (n *Namespace) GetInputByID(ctx context.Context, id string, state any) error {
+	inputs, err := n.Inputs(ctx)
 	if err != nil {
 		return err
 	}
 	for _, in := range inputs.inputs {
 		if in.key == ID(id) {
-			return in.State(state)
+			return in.State(ctx, state)
 		}
 	}
 	return errors.Errorf("transaction does not read [%s:%s]", n.namespace(), id)
@@ -381,8 +382,8 @@ func (n *Namespace) GetInputByID(id string, state any) error {
 // writes under the key id. Unlike a position, the key names the same state on
 // every node. It returns an error if the transaction does not write id or
 // deletes it.
-func (n *Namespace) GetOutputByID(id string, state any) error {
-	outputs, err := n.Outputs()
+func (n *Namespace) GetOutputByID(ctx context.Context, id string, state any) error {
+	outputs, err := n.Outputs(ctx)
 	if err != nil {
 		return err
 	}
@@ -393,14 +394,14 @@ func (n *Namespace) GetOutputByID(id string, state any) error {
 		if out.delete {
 			return errors.Errorf("transaction deletes [%s:%s]", n.namespace(), id)
 		}
-		return out.State(state)
+		return out.State(ctx, state)
 	}
 	return errors.Errorf("transaction does not write [%s:%s]", n.namespace(), id)
 }
 
-func (n *Namespace) Delete(state any) error {
+func (n *Namespace) Delete(ctx context.Context, state any) error {
 	var err error
-	rwSet, err := n.tx.RWSet()
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed getting rw set")
 	}
@@ -413,7 +414,7 @@ func (n *Namespace) Delete(state any) error {
 
 	// Delete
 	logger.Debugf("Delete [%s,%s]", n.namespace(), id)
-	err = rwSet.SetState(n.namespace(), id, nil)
+	err = rwSet.SetState(ctx, n.namespace(), id, nil)
 	if err != nil {
 		return err
 	}
@@ -422,8 +423,8 @@ func (n *Namespace) Delete(state any) error {
 
 // NumInputs returns the number of inputs (or reads in the RWSet) contained in this namespace.
 // It returns an error if the transaction's RWSet cannot be obtained.
-func (n *Namespace) NumInputs() (int, error) {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) NumInputs(ctx context.Context) (int, error) {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return 0, errors.Wrap(err, "failed getting rw set")
 	}
@@ -433,8 +434,8 @@ func (n *Namespace) NumInputs() (int, error) {
 
 // NumOutputs returns the number of outputs (or writes in the RWSet) contained in this namespace.
 // It returns an error if the transaction's RWSet cannot be obtained.
-func (n *Namespace) NumOutputs() (int, error) {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) NumOutputs(ctx context.Context) (int, error) {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return 0, errors.Wrap(err, "failed getting rw set")
 	}
@@ -468,8 +469,8 @@ func (n *Namespace) Commands() (*commandStream, error) {
 // order of GetOutputAt.
 // It returns an error if the transaction's RWSet cannot be obtained or one of
 // its writes cannot be read.
-func (n *Namespace) Outputs() (*outputStream, error) {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) Outputs(ctx context.Context) (*outputStream, error) {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting rw set")
 	}
@@ -495,8 +496,8 @@ func (n *Namespace) Outputs() (*outputStream, error) {
 // order of GetInputAt.
 // It returns an error if the transaction's RWSet cannot be obtained or one of
 // its read keys cannot be read.
-func (n *Namespace) Inputs() (*inputStream, error) {
-	rwSet, err := n.tx.RWSet()
+func (n *Namespace) Inputs(ctx context.Context) (*inputStream, error) {
+	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting rw set")
 	}
@@ -517,8 +518,8 @@ func (n *Namespace) Inputs() (*inputStream, error) {
 }
 
 // TODO: remove
-func (n *Namespace) RWSet() (*fabric.RWSet, error) {
-	return n.tx.RWSet()
+func (n *Namespace) RWSet(ctx context.Context) (*fabric.RWSet, error) {
+	return n.tx.RWSet(ctx)
 }
 
 func (n *Namespace) GetService(v any) (any, error) {
@@ -552,9 +553,9 @@ func (n *Namespace) getStateID(s any) (string, error) {
 	return key, nil
 }
 
-func (n *Namespace) setMeta(s any, namespace, key string, options *addOutputOptions) error {
+func (n *Namespace) setMeta(ctx context.Context, s any, namespace, key string, options *addOutputOptions) error {
 	for _, handler := range n.metaHandlers {
-		if err := handler.StoreMeta(n, s, namespace, key, options); err != nil {
+		if err := handler.StoreMeta(ctx, n, s, namespace, key, options); err != nil {
 			return errors.Wrapf(err, "failed storing meta for [%s:%s]", namespace, key)
 		}
 	}

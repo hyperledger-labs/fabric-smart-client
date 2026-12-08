@@ -35,7 +35,7 @@ func (*AcceptAssetView) Call(viewCtx view.Context) (any, error) {
 	// The checks below are examples of what a party can verify.
 
 	// Namespaces are properly populated
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting namespaces")
 	}
@@ -56,11 +56,11 @@ func (*AcceptAssetView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// Check that the transaction is as expected
-	inputs, err := tx.Inputs()
+	inputs, err := tx.Inputs(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting inputs")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting outputs")
 	}
@@ -69,7 +69,7 @@ func (*AcceptAssetView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Errorf("expected one output and a read of its key, got [%d] outputs and [%d] reads", outputs.Count(), inputs.Count())
 	}
 	asset := &states.Asset{}
-	if err := outputs.At(0).State(asset); err != nil {
+	if err := outputs.At(0).State(viewCtx.Context(), asset); err != nil {
 		return nil, errors.Wrap(err, "unmarshalling asset")
 	}
 	if !asset.Owner.Equal(id) {

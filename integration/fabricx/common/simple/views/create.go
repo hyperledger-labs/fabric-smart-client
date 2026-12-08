@@ -58,7 +58,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// note that this function produces a new entry in the write set, generating a key and using obj as value
-	if err = tx.AddOutput(obj); err != nil {
+	if err = tx.AddOutput(viewCtx.Context(), obj); err != nil {
 		return nil, err
 	}
 

@@ -115,7 +115,7 @@ func (c *CreateIOUView) Call(ctx view.Context) (any, error) {
 		return nil, err
 	}
 	iou := &IOU{Amount: c.Amount, Parties: []view.Identity{borrower, lender}}
-	if err := tx.AddOutput(iou); err != nil {
+	if err := tx.AddOutput(ctx.Context(), iou); err != nil {
 		return nil, err
 	}
 
@@ -158,7 +158,7 @@ func (*LenderView) Call(ctx view.Context) (any, error) {
 		return nil, err
 	}
 	parties := []view.Identity{lender, borrower}
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(ctx.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -172,11 +172,11 @@ func (*LenderView) Call(ctx view.Context) (any, error) {
 	if commands.Count() != 1 || commands.At(0).Name != "create" || !commands.At(0).Ids.Match(parties) {
 		return nil, errors.New("expected one create command between borrower and lender")
 	}
-	numInputs, err := tx.NumInputs()
+	numInputs, err := tx.NumInputs(ctx.Context())
 	if err != nil {
 		return nil, err
 	}
-	numOutputs, err := tx.NumOutputs()
+	numOutputs, err := tx.NumOutputs(ctx.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func (*LenderView) Call(ctx view.Context) (any, error) {
 		return nil, errors.Errorf("expected no inputs and one output, got %d and %d", numInputs, numOutputs)
 	}
 	iou := &IOU{}
-	if err := tx.GetOutputAt(0, iou); err != nil {
+	if err := tx.GetOutputAt(ctx.Context(), 0, iou); err != nil {
 		return nil, err
 	}
 	if iou.Amount < 5 {
@@ -213,8 +213,8 @@ default one, use `fabric.GetFabricNetworkService` and `fabric.GetChannel` from
 [`platform/fabric`](../../../platform/fabric/fns.go); `fabric.GetDefaultChannel`
 returns the default ones.
 
-The approver can read the IOU with `tx.GetOutputAt(0, iou)` because the
-transaction has a single output. Positions follow the order of the
+The approver can read the IOU with `tx.GetOutputAt(ctx.Context(), 0, iou)`
+because the transaction has a single output. Positions follow the order of the
 transaction's read-write set, and only the node that built the transaction sees
 its states in the order they were added. A node that receives the transaction
 rebuilds the read-write set from its wire form, which orders the keys its own

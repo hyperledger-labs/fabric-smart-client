@@ -95,12 +95,12 @@ func TestTransaction(t *testing.T) {
 	// Test RWSet
 	fakeRWS := &mock.RWSet{}
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
-	rws, err := et.RWSet()
+	rws, err := et.RWSet(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, rws)
 
 	fakeRWS.BytesReturns([]byte("results"), nil)
-	res, _ := et.Results()
+	res, _ := et.Results(t.Context())
 	require.Equal(t, []byte("results"), res)
 
 	// Hash uses Bytes()
@@ -127,25 +127,25 @@ func TestTransaction(t *testing.T) {
 
 	// Test Endorsements
 	fakeTx.EndorseReturns(nil)
-	require.NoError(t, et.Endorse())
+	require.NoError(t, et.Endorse(t.Context()))
 
 	fakeTx.EndorseWithIdentityReturns(nil)
-	require.NoError(t, et.EndorseWithIdentity([]byte("id1")))
+	require.NoError(t, et.EndorseWithIdentity(t.Context(), []byte("id1")))
 
 	fakeTx.EndorseWithSignerReturns(nil)
-	require.NoError(t, et.EndorseWithSigner([]byte("id1"), nil))
+	require.NoError(t, et.EndorseWithSigner(t.Context(), []byte("id1"), nil))
 
 	fakeTx.EndorseProposalReturns(nil)
-	require.NoError(t, et.EndorseProposal())
+	require.NoError(t, et.EndorseProposal(t.Context()))
 
 	fakeTx.EndorseProposalWithIdentityReturns(nil)
-	require.NoError(t, et.EndorseProposalWithIdentity([]byte("id1")))
+	require.NoError(t, et.EndorseProposalWithIdentity(t.Context(), []byte("id1")))
 
 	fakeTx.EndorseProposalResponseReturns(nil)
-	require.NoError(t, et.EndorseProposalResponse())
+	require.NoError(t, et.EndorseProposalResponse(t.Context()))
 
 	fakeTx.EndorseProposalResponseWithIdentityReturns(nil)
-	require.NoError(t, et.EndorseProposalResponseWithIdentity([]byte("id1")))
+	require.NoError(t, et.EndorseProposalResponseWithIdentity(t.Context(), []byte("id1")))
 
 	// Test Proposal Responses
 	fakeTx.ProposalResponseReturns([]byte("pr"), nil)
@@ -180,18 +180,18 @@ func TestTransaction(t *testing.T) {
 
 	fakeRWS.NamespacesReturns([]string{"ns1", "ns2"})
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
-	ns, err := et.Namespaces()
+	ns, err := et.Namespaces(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 2, ns.Count())
 
 	// RWSet failure
 	fakeTx.GetRWSetReturns(nil, fmt.Errorf("err"))
-	_, err = et.Namespaces()
+	_, err = et.Namespaces(t.Context())
 	require.ErrorContains(t, err, "failed getting rw set")
 
 	// Test Results error
 	fakeTx.GetRWSetReturns(nil, fmt.Errorf("err"))
-	_, err = et.Results()
+	_, err = et.Results(t.Context())
 	require.Error(t, err)
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
 

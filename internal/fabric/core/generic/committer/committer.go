@@ -820,7 +820,7 @@ func (c *Committer) applyConfigCommit(ctx context.Context, txID driver.TxID, blo
 	if err != nil {
 		return errors.Wrap(err, "cannot create configtx rws key")
 	}
-	if err := rws.SetState(peerNamespace, key, envelope); err != nil {
+	if err := rws.SetState(ctx, peerNamespace, key, envelope); err != nil {
 		return errors.Wrap(err, "failed setting configtx state in rws")
 	}
 	rws.Done()

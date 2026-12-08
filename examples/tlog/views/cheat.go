@@ -227,10 +227,10 @@ func (c *CheatingLogView) overwrite(viewCtx view.Context) (any, error) {
 	if n == 0 {
 		return nil, errors.New("cannot overwrite an entry of an empty log")
 	}
-	if err := rws.SetState(Namespace, EntryKey(0), body); err != nil {
+	if err := rws.SetState(viewCtx.Context(), Namespace, EntryKey(0), body); err != nil {
 		return nil, errors.Wrap(err, "failed writing the entry")
 	}
-	if err := rws.SetState(Namespace, SizeKey, formatSize(n+1)); err != nil {
+	if err := rws.SetState(viewCtx.Context(), Namespace, SizeKey, formatSize(n+1)); err != nil {
 		return nil, errors.Wrap(err, "failed writing the log size")
 	}
 

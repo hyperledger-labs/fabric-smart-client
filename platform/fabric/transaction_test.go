@@ -198,7 +198,7 @@ func TestTransaction(t *testing.T) {
 	require.Equal(t, 1, mtx.ResetTransientCallCount())
 
 	mtx.SetRWSetReturns(nil)
-	require.NoError(t, tx.SetRWSet())
+	require.NoError(t, tx.SetRWSet(t.Context()))
 
 	mrws := &mock.RWSet{}
 	mtx.RWSReturns(mrws)
@@ -216,7 +216,7 @@ func TestTransaction(t *testing.T) {
 	require.Equal(t, []byte("raw"), raw)
 
 	mtx.GetRWSetReturns(mrws, nil)
-	rws, err := tx.GetRWSet()
+	rws, err := tx.GetRWSet(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, rws)
 
@@ -226,25 +226,25 @@ func TestTransaction(t *testing.T) {
 	require.Equal(t, []byte("bytes"), b)
 
 	mtx.EndorseReturns(nil)
-	require.NoError(t, tx.Endorse())
+	require.NoError(t, tx.Endorse(t.Context()))
 
 	mtx.EndorseWithIdentityReturns(nil)
-	require.NoError(t, tx.EndorseWithIdentity([]byte("id")))
+	require.NoError(t, tx.EndorseWithIdentity(t.Context(), []byte("id")))
 
 	mtx.EndorseWithSignerReturns(nil)
-	require.NoError(t, tx.EndorseWithSigner([]byte("id"), nil))
+	require.NoError(t, tx.EndorseWithSigner(t.Context(), []byte("id"), nil))
 
 	mtx.EndorseProposalReturns(nil)
-	require.NoError(t, tx.EndorseProposal())
+	require.NoError(t, tx.EndorseProposal(t.Context()))
 
 	mtx.EndorseProposalWithIdentityReturns(nil)
-	require.NoError(t, tx.EndorseProposalWithIdentity([]byte("id")))
+	require.NoError(t, tx.EndorseProposalWithIdentity(t.Context(), []byte("id")))
 
 	mtx.EndorseProposalResponseReturns(nil)
-	require.NoError(t, tx.EndorseProposalResponse())
+	require.NoError(t, tx.EndorseProposalResponse(t.Context()))
 
 	mtx.EndorseProposalResponseWithIdentityReturns(nil)
-	require.NoError(t, tx.EndorseProposalResponseWithIdentity([]byte("id")))
+	require.NoError(t, tx.EndorseProposalResponseWithIdentity(t.Context(), []byte("id")))
 
 	mpr := &mock.ProposalResponse{}
 	pr := NewProposalResponse(mpr)
@@ -255,7 +255,7 @@ func TestTransaction(t *testing.T) {
 	require.NoError(t, tx.ProposalHasBeenEndorsedBy([]byte("party")))
 
 	mtx.StoreTransientReturns(nil)
-	require.NoError(t, tx.StoreTransient())
+	require.NoError(t, tx.StoreTransient(t.Context()))
 
 	mtx.ProposalResponsesReturns([]driver.ProposalResponse{mpr}, nil)
 	prs, err := tx.ProposalResponses()

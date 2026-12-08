@@ -64,7 +64,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 			if err != nil {
 				return nil, nil, err
 			}
-			return rws, nil, rws.SetState("ns", "key", []byte("value"))
+			return rws, nil, rws.SetState(ctx, "ns", "key", []byte("value"))
 		},
 	}
 	require.False(t, c.Vault.RWSExists(ctx, "tx1"))

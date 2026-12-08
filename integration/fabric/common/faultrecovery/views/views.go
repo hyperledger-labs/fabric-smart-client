@@ -76,7 +76,7 @@ func (v *EndorseView) Call(viewCtx view.Context) (any, error) {
 	if v.Key != "" {
 		id = v.Key
 	}
-	if err := tx.AddOutput(&Asset{ID: id, Value: v.Value}); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &Asset{ID: id, Value: v.Value}); err != nil {
 		return nil, err
 	}
 

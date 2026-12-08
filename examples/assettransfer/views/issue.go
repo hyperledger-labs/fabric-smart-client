@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/states"
@@ -69,12 +70,12 @@ func (f *IssueView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "computing the asset's linear ID")
 	}
-	if err := readKey(tx, assetID); err != nil {
+	if err := readKey(viewCtx.Context(), tx, assetID); err != nil {
 		return nil, err
 	}
 
 	// The issuer adds the asset to the transaction
-	if err := tx.AddOutput(f.Asset); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), f.Asset); err != nil {
 		return nil, errors.Wrap(err, "adding output")
 	}
 
@@ -96,12 +97,12 @@ func (f *IssueView) Call(viewCtx view.Context) (any, error) {
 // readKey adds to tx a read of key at the version this node's vault holds, or
 // at no version if the key is absent. The ledger rejects tx if the key has
 // another version when tx commits.
-func readKey(tx *state.Transaction, key string) error {
-	rws, err := tx.Namespace.RWSet()
+func readKey(ctx context.Context, tx *state.Transaction, key string) error {
+	rws, err := tx.Namespace.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting the read-write set")
 	}
-	if _, err := rws.GetState(states.Namespace, key); err != nil {
+	if _, err := rws.GetState(ctx, states.Namespace, key); err != nil {
 		return errors.Wrapf(err, "reading key [%s]", key)
 	}
 	return nil

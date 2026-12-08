@@ -8,6 +8,7 @@ package views
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/states"
@@ -32,7 +33,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	// The checks below are examples of what a party can verify.
 
 	// Namespaces are properly populated
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "getting namespaces")
 	}
@@ -52,16 +53,16 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	cmd := commands.At(0)
 	switch cmd.Name {
 	case "issue":
-		err = checkIssue(tx, cmd)
+		err = checkIssue(viewCtx.Context(), tx, cmd)
 	case "agreeToSell":
 		agreement := &states.AgreementToSell{}
-		if err = checkAgreement(tx, cmd, 1, agreement); err == nil {
-			err = checkSeller(tx, agreement)
+		if err = checkAgreement(viewCtx.Context(), tx, cmd, 1, agreement); err == nil {
+			err = checkSeller(viewCtx.Context(), tx, agreement)
 		}
 	case "agreeToBuy":
-		err = checkAgreement(tx, cmd, 0, &states.AgreementToBuy{})
+		err = checkAgreement(viewCtx.Context(), tx, cmd, 0, &states.AgreementToBuy{})
 	case "transfer":
-		err = checkTransfer(tx, cmd)
+		err = checkTransfer(viewCtx.Context(), tx, cmd)
 	default:
 		err = errors.Errorf("expected a valid command, got [%s]", cmd.Name)
 	}
@@ -80,19 +81,19 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 
 // checkIssue checks that an issue creates one asset under a key that does not
 // exist yet, signed by the issuer and by the new owner.
-func checkIssue(tx *state.Transaction, cmd *state.Command) error {
-	inputs, err := tx.Inputs()
+func checkIssue(ctx context.Context, tx *state.Transaction, cmd *state.Command) error {
+	inputs, err := tx.Inputs(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting inputs")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting outputs")
 	}
 	if outputs.Count() != 1 || !inputs.IDs().Match(outputs.IDs()) {
 		return errors.Errorf("expected one output and a read of its key, got [%d] outputs and [%d] reads", outputs.Count(), inputs.Count())
 	}
-	if err := readsAbsent(tx, string(outputs.At(0).ID())); err != nil {
+	if err := readsAbsent(ctx, tx, string(outputs.At(0).ID())); err != nil {
 		return err
 	}
 	if cmd.Ids.Count() != 2 {
@@ -105,7 +106,7 @@ func checkIssue(tx *state.Transaction, cmd *state.Command) error {
 		return errors.Wrap(err, "expected two valid signatures")
 	}
 	asset := &states.Asset{}
-	if err := outputs.At(0).State(asset); err != nil {
+	if err := outputs.At(0).State(ctx, asset); err != nil {
 		return errors.Wrap(err, "unmarshalling asset")
 	}
 	if !cmd.Ids.Contain(asset.Owner) {
@@ -136,12 +137,12 @@ type agreement interface {
 // checkAgreement checks that an agreement to sell or to buy creates one
 // agreement, under the key of its type and asset, signed by its owner, and
 // that the transaction has numReads reads.
-func checkAgreement(tx *state.Transaction, cmd *state.Command, numReads int, a agreement) error {
-	inputs, err := tx.Inputs()
+func checkAgreement(ctx context.Context, tx *state.Transaction, cmd *state.Command, numReads int, a agreement) error {
+	inputs, err := tx.Inputs(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting inputs")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting outputs")
 	}
@@ -154,7 +155,7 @@ func checkAgreement(tx *state.Transaction, cmd *state.Command, numReads int, a a
 	if err := tx.HasBeenEndorsedBy(cmd.Ids[0]); err != nil {
 		return errors.Wrap(err, "expected a valid signature")
 	}
-	if err := outputs.At(0).State(a); err != nil {
+	if err := outputs.At(0).State(ctx, a); err != nil {
 		return errors.Wrap(err, "unmarshalling agreement")
 	}
 	if err := checkKey(outputs.At(0).ID(), a); err != nil {
@@ -169,8 +170,8 @@ func checkAgreement(tx *state.Transaction, cmd *state.Command, numReads int, a a
 // readsAbsent checks that tx reads key at no version, as a key that does not
 // exist. The ledger rejects tx if the key exists when tx commits, so tx cannot
 // write over a state, not even one written after the approver checked.
-func readsAbsent(tx *state.Transaction, key string) error {
-	rws, err := tx.Namespace.RWSet()
+func readsAbsent(ctx context.Context, tx *state.Transaction, key string) error {
+	rws, err := tx.Namespace.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting the read-write set")
 	}
@@ -192,19 +193,19 @@ func readsAbsent(tx *state.Transaction, key string) error {
 // the vault, and fails unless the transaction reads it at the version the vault
 // holds. The ledger then rejects the agreement if the asset changes hands
 // before it commits. If the approver's vault lags, the seller retries.
-func checkSeller(tx *state.Transaction, a *states.AgreementToSell) error {
+func checkSeller(ctx context.Context, tx *state.Transaction, a *states.AgreementToSell) error {
 	key, err := (&states.Asset{ID: a.ID}).GetLinearID()
 	if err != nil {
 		return errors.Wrap(err, "computing the asset's linear ID")
 	}
-	rws, err := tx.Namespace.RWSet()
+	rws, err := tx.Namespace.RWSet(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting the read-write set")
 	}
 	if _, err := rws.GetReadVersion(states.Namespace, key); err != nil {
 		return errors.Wrapf(err, "expected a read of asset [%s]", a.ID)
 	}
-	raw, err := rws.GetState(states.Namespace, key)
+	raw, err := rws.GetState(ctx, states.Namespace, key)
 	if err != nil {
 		return errors.Wrapf(err, "reading asset [%s]", a.ID)
 	}
@@ -223,12 +224,12 @@ func checkSeller(tx *state.Transaction, a *states.AgreementToSell) error {
 
 // checkTransfer checks that a transfer consumes both agreements, hands the
 // asset to a new owner, and is signed by the old and the new owner.
-func checkTransfer(tx *state.Transaction, cmd *state.Command) error {
-	inputs, err := tx.Inputs()
+func checkTransfer(ctx context.Context, tx *state.Transaction, cmd *state.Command) error {
+	inputs, err := tx.Inputs(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting inputs")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(ctx)
 	if err != nil {
 		return errors.Wrap(err, "getting outputs")
 	}
@@ -240,11 +241,11 @@ func checkTransfer(tx *state.Transaction, cmd *state.Command) error {
 		return errors.New("expected the outputs to have the keys of the inputs")
 	}
 	assetIn := &states.Asset{}
-	if err := inputs.Filter(state.InputHasIDPrefixFilter(states.TypeAsset)).At(0).State(assetIn); err != nil {
+	if err := inputs.Filter(state.InputHasIDPrefixFilter(states.TypeAsset)).At(0).State(ctx, assetIn); err != nil {
 		return errors.Wrap(err, "unmarshalling input asset")
 	}
 	assetOut := &states.Asset{}
-	if err := outputs.Written().At(0).State(assetOut); err != nil {
+	if err := outputs.Written().At(0).State(ctx, assetOut); err != nil {
 		return errors.Wrap(err, "unmarshalling output asset")
 	}
 	// The agreements are hash-hidden, but their keys name the asset: the

@@ -22,7 +22,7 @@ type RWSetInspector interface {
 }
 
 type RWSetPayloadHandler interface {
-	Load(payl *common.Payload, header *common.ChannelHeader) (RWSet, ProcessTransaction, error)
+	Load(ctx context.Context, payl *common.Payload, header *common.ChannelHeader) (RWSet, ProcessTransaction, error)
 }
 
 type RWSetLoader interface {

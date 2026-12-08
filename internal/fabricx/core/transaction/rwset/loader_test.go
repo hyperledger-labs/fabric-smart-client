@@ -49,9 +49,9 @@ func buildRWSetBytes(t *testing.T, v *vault.Vault, readKey string) []byte {
 	t.Helper()
 	rws, err := v.NewRWSet(t.Context(), testTxID)
 	require.NoError(t, err)
-	require.NoError(t, rws.AddReadAt("ns1", "k1", vault.MarshalVersion(3)))
-	require.NoError(t, rws.AddReadAt("ns2", readKey, vault.MarshalVersion(4)))
-	require.NoError(t, rws.SetState("ns1", "k2", []byte("v2")))
+	require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "k1", vault.MarshalVersion(3)))
+	require.NoError(t, rws.AddReadAt(t.Context(), "ns2", readKey, vault.MarshalVersion(4)))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "k2", []byte("v2")))
 	raw, err := rws.Bytes()
 	require.NoError(t, err)
 	return raw

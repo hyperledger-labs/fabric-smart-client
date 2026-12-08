@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
@@ -22,7 +24,7 @@ type Request interface {
 }
 
 type Processor interface {
-	Process(req Request, tx ProcessTransaction, rws *RWSet, ns string) error
+	Process(ctx context.Context, req Request, tx ProcessTransaction, rws *RWSet, ns string) error
 }
 
 type ProcessorManager struct {
@@ -45,8 +47,8 @@ type processor struct {
 	p Processor
 }
 
-func (p *processor) Process(req driver.Request, tx driver.ProcessTransaction, r driver.RWSet, ns string) error {
-	return p.p.Process(
+func (p *processor) Process(ctx context.Context, req driver.Request, tx driver.ProcessTransaction, r driver.RWSet, ns string) error {
+	return p.p.Process(ctx,
 		&request{Request: req},
 		&transaction{ProcessTransaction: tx},
 		NewRWSet(r),

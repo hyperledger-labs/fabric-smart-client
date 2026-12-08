@@ -69,7 +69,7 @@ func (c *CreateAuctionView) Call(viewCtx view.Context) (any, error) {
 
 	// AddOutput assigns the auction its ID.
 	auction := &states.Auction{Item: c.Item, Status: states.Open}
-	if err := tx.AddOutput(auction); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), auction); err != nil {
 		return nil, errors.Wrap(err, "failed adding the auction")
 	}
 
@@ -162,7 +162,7 @@ func (*BidResponderView) Call(viewCtx view.Context) (any, error) {
 // the auction at that same version, and checks the bid against the hash written
 // on the ledger.
 func validateBid(ctx context.Context, qe driver.QueryExecutor, tx *state.Transaction) (*states.Bid, error) {
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the namespaces")
 	}
@@ -184,7 +184,7 @@ func validateBid(ctx context.Context, qe driver.QueryExecutor, tx *state.Transac
 
 	// The transaction writes one key, the bid's, and reads two: the auction and
 	// the bid's key while it is still absent.
-	rws, err := tx.Namespace.RWSet()
+	rws, err := tx.Namespace.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the read-write set")
 	}
@@ -194,7 +194,7 @@ func validateBid(ctx context.Context, qe driver.QueryExecutor, tx *state.Transac
 
 	// The bid in clear comes from transient data; the ledger gets its hash.
 	bid := &states.Bid{}
-	if err := tx.GetOutputAt(0, bid); err != nil {
+	if err := tx.GetOutputAt(ctx, 0, bid); err != nil {
 		return nil, errors.Wrap(err, "failed reading the bid")
 	}
 	key, written, err := rws.GetWriteAt(Namespace, 0)
@@ -300,14 +300,14 @@ func (c *CloseAuctionView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	auction := &states.Auction{}
-	if err := tx.AddInputByLinearID(c.AuctionID, auction); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), c.AuctionID, auction); err != nil {
 		return nil, errors.Wrapf(err, "failed reading auction [%s]", c.AuctionID)
 	}
 	if auction.Status != states.Open {
 		return nil, errors.Errorf("auction [%s] is not open", auction.ID)
 	}
 	auction.Status = states.Closed
-	if err := tx.AddOutput(auction); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), auction); err != nil {
 		return nil, errors.Wrap(err, "failed adding the auction")
 	}
 
@@ -353,7 +353,7 @@ func (r *RevealView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	auction := &states.Auction{}
-	if err := tx.AddInputByLinearID(r.AuctionID, auction); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), r.AuctionID, auction); err != nil {
 		return nil, errors.Wrapf(err, "failed reading auction [%s]", r.AuctionID)
 	}
 	// Once the close is committed, every bid transaction is final: a later one
@@ -381,7 +381,7 @@ func (r *RevealView) Call(viewCtx view.Context) (any, error) {
 	auction.Status = states.Ended
 	auction.Winner = winner.Bidder
 	auction.WinningBid = raw
-	if err := tx.AddOutput(auction); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), auction); err != nil {
 		return nil, errors.Wrap(err, "failed adding the auction")
 	}
 

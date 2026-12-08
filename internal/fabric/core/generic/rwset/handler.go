@@ -25,7 +25,7 @@ func NewEndorserTransactionHandler(network, channel string, v driver.RWSetInspec
 	return &endorserTransactionHandler{network: network, channel: channel, v: v}
 }
 
-func (h *endorserTransactionHandler) Load(payl *common.Payload, chdr *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error) {
+func (h *endorserTransactionHandler) Load(ctx context.Context, payl *common.Payload, chdr *common.ChannelHeader) (driver.RWSet, driver.ProcessTransaction, error) {
 	upe, err := UnpackEnvelopeFromPayloadAndCHHeader(h.network, payl, chdr)
 	if err != nil {
 		return nil, nil, errors.Wrapf(err, "failed unpacking envelope [%s]", chdr.TxId)
@@ -33,7 +33,7 @@ func (h *endorserTransactionHandler) Load(payl *common.Payload, chdr *common.Cha
 
 	logger.Debugf("retrieve rws [%s,%s]", h.channel, chdr.TxId)
 
-	rws, err := h.v.NewRWSetFromBytes(context.Background(), chdr.TxId, upe.Results)
+	rws, err := h.v.NewRWSetFromBytes(ctx, chdr.TxId, upe.Results)
 	if err != nil {
 		return nil, nil, err
 	}

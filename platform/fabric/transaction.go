@@ -301,8 +301,8 @@ func (t *Transaction) ResetTransient() {
 	t.tx.ResetTransient()
 }
 
-func (t *Transaction) SetRWSet() error {
-	return t.tx.SetRWSet()
+func (t *Transaction) SetRWSet(ctx context.Context) error {
+	return t.tx.SetRWSet(ctx)
 }
 
 func (t *Transaction) RWS() *RWSet {
@@ -321,8 +321,8 @@ func (t *Transaction) Raw() ([]byte, error) {
 	return t.tx.Raw()
 }
 
-func (t *Transaction) GetRWSet() (*RWSet, error) {
-	rws, err := t.tx.GetRWSet()
+func (t *Transaction) GetRWSet(ctx context.Context) (*RWSet, error) {
+	rws, err := t.tx.GetRWSet(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -333,32 +333,32 @@ func (t *Transaction) Bytes() ([]byte, error) {
 	return t.tx.Bytes()
 }
 
-func (t *Transaction) Endorse() error {
-	return t.tx.Endorse()
+func (t *Transaction) Endorse(ctx context.Context) error {
+	return t.tx.Endorse(ctx)
 }
 
-func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
-	return t.tx.EndorseWithIdentity(identity)
+func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Identity) error {
+	return t.tx.EndorseWithIdentity(ctx, identity)
 }
 
-func (t *Transaction) EndorseWithSigner(identity view.Identity, s Signer) error {
-	return t.tx.EndorseWithSigner(identity, s)
+func (t *Transaction) EndorseWithSigner(ctx context.Context, identity view.Identity, s Signer) error {
+	return t.tx.EndorseWithSigner(ctx, identity, s)
 }
 
-func (t *Transaction) EndorseProposal() error {
-	return t.tx.EndorseProposal()
+func (t *Transaction) EndorseProposal(ctx context.Context) error {
+	return t.tx.EndorseProposal(ctx)
 }
 
-func (t *Transaction) EndorseProposalWithIdentity(identity view.Identity) error {
-	return t.tx.EndorseProposalWithIdentity(identity)
+func (t *Transaction) EndorseProposalWithIdentity(ctx context.Context, identity view.Identity) error {
+	return t.tx.EndorseProposalWithIdentity(ctx, identity)
 }
 
-func (t *Transaction) EndorseProposalResponse() error {
-	return t.tx.EndorseProposalResponse()
+func (t *Transaction) EndorseProposalResponse(ctx context.Context) error {
+	return t.tx.EndorseProposalResponse(ctx)
 }
 
-func (t *Transaction) EndorseProposalResponseWithIdentity(identity view.Identity) error {
-	return t.tx.EndorseProposalResponseWithIdentity(identity)
+func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
+	return t.tx.EndorseProposalResponseWithIdentity(ctx, identity)
 }
 
 func (t *Transaction) AppendProposalResponse(response *ProposalResponse) error {
@@ -369,8 +369,8 @@ func (t *Transaction) ProposalHasBeenEndorsedBy(party view.Identity) error {
 	return t.tx.ProposalHasBeenEndorsedBy(party)
 }
 
-func (t *Transaction) StoreTransient() error {
-	return t.tx.StoreTransient()
+func (t *Transaction) StoreTransient(ctx context.Context) error {
+	return t.tx.StoreTransient(ctx)
 }
 
 func (t *Transaction) ProposalResponses() ([]*ProposalResponse, error) {

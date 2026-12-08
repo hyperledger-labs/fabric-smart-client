@@ -125,23 +125,23 @@ type Transaction interface {
 	SetParameterAt(i int, p []byte) error
 	Transient() TransientMap
 	ResetTransient()
-	SetRWSet() error
+	SetRWSet(ctx context.Context) error
 	RWS() RWSet
 	Done() error
 	Close()
 	Raw() ([]byte, error)
-	GetRWSet() (RWSet, error)
+	GetRWSet(ctx context.Context) (RWSet, error)
 	Bytes() ([]byte, error)
-	Endorse() error
-	EndorseWithIdentity(identity view.Identity) error
-	EndorseWithSigner(identity view.Identity, s Signer) error
-	EndorseProposal() error
-	EndorseProposalWithIdentity(identity view.Identity) error
-	EndorseProposalResponse() error
-	EndorseProposalResponseWithIdentity(identity view.Identity) error
+	Endorse(ctx context.Context) error
+	EndorseWithIdentity(ctx context.Context, identity view.Identity) error
+	EndorseWithSigner(ctx context.Context, identity view.Identity, s Signer) error
+	EndorseProposal(ctx context.Context) error
+	EndorseProposalWithIdentity(ctx context.Context, identity view.Identity) error
+	EndorseProposalResponse(ctx context.Context) error
+	EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error
 	AppendProposalResponse(response ProposalResponse) error
 	ProposalHasBeenEndorsedBy(party view.Identity) error
-	StoreTransient() error
+	StoreTransient(ctx context.Context) error
 	ProposalResponses() ([]ProposalResponse, error)
 	ProposalResponse() ([]byte, error)
 	BytesNoTransient() ([]byte, error)

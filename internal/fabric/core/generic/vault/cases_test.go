@@ -86,29 +86,29 @@ func TTestInterceptorErr(t *testing.T, ddb driver.VaultStore, vp artifactsProvid
 	rws, err := vault1.NewRWSet(context.Background(), "txid")
 	require.NoError(t, err)
 
-	_, err = rws.GetState("foo", "bar", 15)
+	_, err = rws.GetState(t.Context(), "foo", "bar", 15)
 	require.EqualError(t, err, "invalid get option [15]")
-	_, err = rws.GetState("foo", "bar", 15, 16)
+	_, err = rws.GetState(t.Context(), "foo", "bar", 15, 16)
 	require.EqualError(t, err, "a single getoption is supported, 2 provided")
 
-	_, err = rws.GetStateMetadata("foo", "bar", 15)
+	_, err = rws.GetStateMetadata(t.Context(), "foo", "bar", 15)
 	require.EqualError(t, err, "invalid get option [15]")
-	_, err = rws.GetStateMetadata("foo", "bar", 15, 16)
+	_, err = rws.GetStateMetadata(t.Context(), "foo", "bar", 15, 16)
 	require.EqualError(t, err, "a single getoption is supported, 2 provided")
 
 	rws.Done()
 
-	_, err = rws.GetStateMetadata("foo", "bar")
+	_, err = rws.GetStateMetadata(t.Context(), "foo", "bar")
 	require.EqualError(t, err, "this instance was closed")
-	_, err = rws.GetState("foo", "bar")
+	_, err = rws.GetState(t.Context(), "foo", "bar")
 	require.EqualError(t, err, "this instance was closed")
-	err = rws.SetState("foo", "bar", []byte("whocares"))
+	err = rws.SetState(t.Context(), "foo", "bar", []byte("whocares"))
 	require.EqualError(t, err, "this instance was closed")
-	err = rws.SetStateMetadata("foo", "bar", nil)
+	err = rws.SetStateMetadata(t.Context(), "foo", "bar", nil)
 	require.EqualError(t, err, "this instance was closed")
-	err = rws.DeleteState("foo", "bar")
+	err = rws.DeleteState(t.Context(), "foo", "bar")
 	require.EqualError(t, err, "this instance was closed")
-	_, _, err = rws.GetReadAt("foo", 12312)
+	_, _, err = rws.GetReadAt(t.Context(), "foo", 12312)
 	require.EqualError(t, err, "this instance was closed")
 	_, _, err = rws.GetWriteAt("foo", 12312)
 	require.EqualError(t, err, "this instance was closed")
@@ -136,7 +136,7 @@ func TTestInterceptorConcurrency(t *testing.T, ddb driver.VaultStore, vp artifac
 	rws, err := vault1.NewRWSet(context.Background(), "txid")
 	require.NoError(t, err)
 
-	v, err := rws.GetState(ns, k)
+	v, err := rws.GetState(t.Context(), ns, k)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
@@ -168,7 +168,7 @@ func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb driver.VaultStor
 	rws, err := vault1.NewRWSetWithIsolationLevel(context.Background(), "txid", dbdriver.LevelReadUncommitted)
 	require.NoError(t, err)
 
-	v, err := rws.GetState(ns, k)
+	v, err := rws.GetState(t.Context(), ns, k)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
@@ -179,13 +179,13 @@ func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb driver.VaultStor
 	}})
 	require.NoError(t, err)
 
-	_, _, err = rws.GetReadAt(ns, 0)
+	_, _, err = rws.GetReadAt(t.Context(), ns, 0)
 	require.EqualError(t, err, "invalid read [namespace:key1]: previous value returned at version [[]], current value at version [[0 0 0 35 0 0 0 1]]")
 
-	_, err = rws.GetState(ns, k)
+	_, err = rws.GetState(t.Context(), ns, k)
 	require.EqualError(t, err, "invalid read [namespace:key1]: previous value returned at version [[]], current value at version [[0 0 0 35 0 0 0 1]]")
 
-	mv, err := rws.GetStateMetadata(ns, mk)
+	mv, err := rws.GetStateMetadata(t.Context(), ns, mk)
 	require.NoError(t, err)
 	require.Nil(t, mv)
 
@@ -199,7 +199,7 @@ func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb driver.VaultStor
 	}})
 	require.NoError(t, err)
 
-	_, err = rws.GetStateMetadata(ns, mk)
+	_, err = rws.GetStateMetadata(t.Context(), ns, mk)
 	require.EqualError(t, err, "invalid metadata read: previous value returned at version [[]], current value at version [[0 0 0 36 0 0 0 1]]")
 }
 
@@ -312,7 +312,7 @@ func TTestShardLikeCommit(t *testing.T, ddb driver.VaultStore, vp artifactsProvi
 	// give it to the kvs and check whether it's valid - it won't be
 	rwset, err := aVault.NewRWSetFromBytes(context.Background(), "txid-invalid", rwsBytes)
 	require.NoError(t, err)
-	err = rwset.IsValid()
+	err = rwset.IsValid(t.Context())
 	require.EqualError(t, err, "invalid read [namespace:key2]: vault at version [[0 0 0 37 0 0 0 3]], read-write set at version [[0 0 0 37 0 0 0 2]]")
 
 	// close the read-write set, even in case of error
@@ -351,7 +351,7 @@ func TTestShardLikeCommit(t *testing.T, ddb driver.VaultStore, vp artifactsProvi
 	// give it to the kvs and check whether it's valid - it will be
 	rwset, err = aVault.NewRWSetFromBytes(context.Background(), "txid-valid", rwsBytes)
 	require.NoError(t, err)
-	err = rwset.IsValid()
+	err = rwset.IsValid(t.Context())
 	require.NoError(t, err)
 
 	// close the read-write set
@@ -502,7 +502,7 @@ func TTestLateReplicaCommit(t *testing.T, ddb driver.VaultStore, vp artifactsPro
 	rws, err := va.NewRWSet(ctx, "X")
 	require.NoError(t, err)
 
-	err = rws.SetState(ns, "K", []byte("vX"))
+	err = rws.SetState(ctx, ns, "K", []byte("vX"))
 	require.NoError(t, err)
 	rws.Done()
 
@@ -513,7 +513,7 @@ func TTestLateReplicaCommit(t *testing.T, ddb driver.VaultStore, vp artifactsPro
 	// Replica B commits X in block 10 and Y in block 11, both writing K.
 	rws, err = vb.NewRWSet(ctx, "X")
 	require.NoError(t, err)
-	err = rws.SetState(ns, "K", []byte("vX"))
+	err = rws.SetState(ctx, ns, "K", []byte("vX"))
 	require.NoError(t, err)
 	rws.Done()
 
@@ -522,7 +522,7 @@ func TTestLateReplicaCommit(t *testing.T, ddb driver.VaultStore, vp artifactsPro
 
 	rws, err = vb.NewRWSet(ctx, "Y")
 	require.NoError(t, err)
-	err = rws.SetState(ns, "K", []byte("vY"))
+	err = rws.SetState(ctx, ns, "K", []byte("vY"))
 	require.NoError(t, err)
 	rws.Done()
 
@@ -619,15 +619,15 @@ func TTestMerge(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	rws, err := vault2.NewRWSet(context.Background(), txid)
 	require.NoError(t, err)
 	defer rws.Done()
-	v, err := rws.GetState(ns, k1)
+	v, err := rws.GetState(t.Context(), ns, k1)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
-	v, err = rws.GetState(ns, ne1Key)
+	v, err = rws.GetState(t.Context(), ns, ne1Key)
 	require.NoError(t, err)
 	require.Equal(t, []byte(nil), v)
-	err = rws.SetState(ns, k2, []byte("v2"))
+	err = rws.SetState(t.Context(), ns, k2, []byte("v2"))
 	require.NoError(t, err)
-	err = rws.SetStateMetadata(ns, k3, map[string][]byte{"k3": []byte("v3")})
+	err = rws.SetStateMetadata(t.Context(), ns, k3, map[string][]byte{"k3": []byte("v3")})
 	require.NoError(t, err)
 
 	rwsb := &driver.ReadWriteSet{
@@ -732,10 +732,10 @@ func TTestInspector(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 
 	rws, err := aVault.NewRWSet(context.Background(), txid)
 	require.NoError(t, err)
-	v, err := rws.GetState(ns, k1)
+	v, err := rws.GetState(t.Context(), ns, k1)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
-	err = rws.SetState(ns, k2, []byte("v2"))
+	err = rws.SetState(t.Context(), ns, k2, []byte("v2"))
 	require.NoError(t, err)
 	rws.Done()
 
@@ -744,10 +744,10 @@ func TTestInspector(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 
 	i, err := aVault.InspectRWSet(context.Background(), b)
 	require.NoError(t, err)
-	require.NoError(t, i.IsValid())
+	require.NoError(t, i.IsValid(t.Context()))
 
 	// the ephemeral rwset can "see" its own writes
-	v, err = i.GetState(ns, k2)
+	v, err = i.GetState(t.Context(), ns, k2)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2"), v)
 
@@ -756,7 +756,7 @@ func TTestInspector(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	require.Equal(t, k2, k)
 	require.Equal(t, []byte("v2"), v)
 
-	k, v, err = i.GetReadAt(ns, 0)
+	k, v, err = i.GetReadAt(t.Context(), ns, 0)
 	require.NoError(t, err)
 	require.Equal(t, k1, k)
 	require.Equal(t, []byte(nil), v)
@@ -770,13 +770,13 @@ func TTestInspector(t *testing.T, ddb driver.VaultStore, vp artifactsProvider) {
 	// check filtering
 	i, err = aVault.InspectRWSet(context.Background(), b, "pineapple")
 	require.NoError(t, err)
-	require.NoError(t, i.IsValid())
+	require.NoError(t, i.IsValid(t.Context()))
 	require.Empty(t, i.Namespaces())
 	i.Done()
 
 	i, err = aVault.InspectRWSet(context.Background(), b, ns)
 	require.NoError(t, err)
-	require.NoError(t, i.IsValid())
+	require.NoError(t, i.IsValid(t.Context()))
 	require.Equal(t, []string{ns}, i.Namespaces())
 	i.Done()
 }
@@ -828,92 +828,92 @@ func TTestRun(t *testing.T, db1, db2 driver.VaultStore, vp artifactsProvider) {
 	rws2.Done()
 
 	// GET K1
-	v, err := rws.GetState(ns, k1, driver.FromIntermediate)
+	v, err := rws.GetState(t.Context(), ns, k1, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k1 /* , fabric.FromStorage */)
+	v, err = rws.GetState(t.Context(), ns, k1 /* , fabric.FromStorage */)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
 
 	// GET K1Meta
-	vMap, err := rws.GetStateMetadata(ns, k1Meta, driver.FromIntermediate)
+	vMap, err := rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Nil(t, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta /* , fabric.FromStorage */)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta /* , fabric.FromStorage */)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"metakey": []byte("metavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromBoth)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"metakey": []byte("metavalue")}, vMap)
 
 	// SET K1
-	err = rws.SetState(ns, k1, []byte("v1_updated"))
+	err = rws.SetState(t.Context(), ns, k1, []byte("v1_updated"))
 	require.NoError(t, err)
 
 	// GET K1 after setting it
-	v, err = rws.GetState(ns, k1, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1_updated"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromStorage)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1_updated"), v)
 
 	// SET K1
-	err = rws.SetStateMetadata(ns, k1Meta, map[string][]byte{"newmetakey": []byte("newmetavalue")})
+	err = rws.SetStateMetadata(t.Context(), ns, k1Meta, map[string][]byte{"newmetakey": []byte("newmetavalue")})
 	require.NoError(t, err)
 
 	// GET K1Meta after setting it
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromIntermediate)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"newmetakey": []byte("newmetavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta /* , fabric.FromStorage */)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta /* , fabric.FromStorage */)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"metakey": []byte("metavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromBoth)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"newmetakey": []byte("newmetavalue")}, vMap)
 
 	// GET K2
-	v, err = rws.GetState(ns, k2, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k2, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromStorage)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k2, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromBoth)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
 	// SET K2
-	err = rws.SetState(ns, k2, []byte("v2_updated"))
+	err = rws.SetState(t.Context(), ns, k2, []byte("v2_updated"))
 	require.NoError(t, err)
 
 	// GET K2 after setting it
-	v, err = rws.GetState(ns, k2, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2_updated"), v)
 
-	v, err = rws.GetState(ns, k2, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromStorage)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k2, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2_updated"), v)
 
@@ -934,19 +934,19 @@ func TTestRun(t *testing.T, db1, db2 driver.VaultStore, vp artifactsProvider) {
 	// we check reads positionally
 	nReads := rws.NumReads(ns)
 	require.Equal(t, 3, nReads)
-	rKey, rKeyVal, err := rws.GetReadAt(ns, 0)
+	rKey, rKeyVal, err := rws.GetReadAt(t.Context(), ns, 0)
 	require.NoError(t, err)
 	require.Equal(t, k1, rKey)
 	require.Equal(t, []byte("v1"), rKeyVal)
-	rKey, rKeyVal, err = rws.GetReadAt(ns, 1)
+	rKey, rKeyVal, err = rws.GetReadAt(t.Context(), ns, 1)
 	require.NoError(t, err)
 	require.Equal(t, k1Meta, rKey)
 	require.Empty(t, rKeyVal)
-	rKey, rKeyVal, err = rws.GetReadAt(ns, 2)
+	rKey, rKeyVal, err = rws.GetReadAt(t.Context(), ns, 2)
 	require.NoError(t, err)
 	require.Equal(t, k2, rKey)
 	require.Equal(t, []byte(nil), rKeyVal)
-	_, _, err = rws.GetReadAt(ns, 3)
+	_, _, err = rws.GetReadAt(t.Context(), ns, 3)
 	require.EqualError(t, err, "no read at position 3 for namespace namespace")
 	nReads = rws.NumReads("barf")
 	require.Equal(t, 0, nReads)
@@ -967,58 +967,58 @@ func TTestRun(t *testing.T, db1, db2 driver.VaultStore, vp artifactsProvider) {
 	require.EqualError(t, err, "no write at position 2 for namespace namespace")
 
 	// GET K1
-	v, err = rws.GetState(ns, k1, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1_updated"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromStorage)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1_updated"), v)
 
 	// GET K2
-	v, err = rws.GetState(ns, k2, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2_updated"), v)
 
-	v, err = rws.GetState(ns, k2, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromStorage)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k2, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2_updated"), v)
 
 	// GET K1Meta
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromIntermediate)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"newmetakey": []byte("newmetavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta /* , fabric.FromStorage */)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta /* , fabric.FromStorage */)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"metakey": []byte("metavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromBoth)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"newmetakey": []byte("newmetavalue")}, vMap)
 
 	// DELETE K1
-	err = rws.DeleteState(ns, k1)
+	err = rws.DeleteState(t.Context(), ns, k1)
 	require.NoError(t, err)
 
 	// GET K1
-	v, err = rws.GetState(ns, k1, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k1, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromStorage)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromBoth)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
@@ -1036,19 +1036,19 @@ func TTestRun(t *testing.T, db1, db2 driver.VaultStore, vp artifactsProvider) {
 	// we check reads positionally
 	nReads = rws.NumReads(ns)
 	require.Equal(t, 3, nReads)
-	rKey, rKeyVal, err = rws.GetReadAt(ns, 0)
+	rKey, rKeyVal, err = rws.GetReadAt(t.Context(), ns, 0)
 	require.NoError(t, err)
 	require.Equal(t, k1, rKey)
 	require.Equal(t, []byte("v1"), rKeyVal)
-	rKey, rKeyVal, err = rws.GetReadAt(ns, 1)
+	rKey, rKeyVal, err = rws.GetReadAt(t.Context(), ns, 1)
 	require.NoError(t, err)
 	require.Equal(t, k1Meta, rKey)
 	require.Empty(t, rKeyVal)
-	rKey, rKeyVal, err = rws.GetReadAt(ns, 2)
+	rKey, rKeyVal, err = rws.GetReadAt(t.Context(), ns, 2)
 	require.NoError(t, err)
 	require.Equal(t, k2, rKey)
 	require.Equal(t, []byte(nil), rKeyVal)
-	_, _, err = rws.GetReadAt(ns, 3)
+	_, _, err = rws.GetReadAt(t.Context(), ns, 3)
 	require.EqualError(t, err, "no read at position 3 for namespace namespace")
 	nReads = rws.NumReads("barf")
 	require.Equal(t, 0, nReads)
@@ -1069,41 +1069,41 @@ func TTestRun(t *testing.T, db1, db2 driver.VaultStore, vp artifactsProvider) {
 	require.EqualError(t, err, "no write at position 2 for namespace namespace")
 
 	// GET K2
-	v, err = rws.GetState(ns, k2, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2_updated"), v)
 
-	v, err = rws.GetState(ns, k2, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromStorage)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k2, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k2, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2_updated"), v)
 
 	// GET K1
-	v, err = rws.GetState(ns, k1, driver.FromIntermediate)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	v, err = rws.GetState(ns, k1, driver.FromStorage)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromStorage)
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), v)
 
-	v, err = rws.GetState(ns, k1, driver.FromBoth)
+	v, err = rws.GetState(t.Context(), ns, k1, driver.FromBoth)
 	require.NoError(t, err)
 	require.Nil(t, v)
 
 	// GET K1Meta
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromIntermediate)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromIntermediate)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"newmetakey": []byte("newmetavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta /* , fabric.FromStorage */)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta /* , fabric.FromStorage */)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"metakey": []byte("metavalue")}, vMap)
 
-	vMap, err = rws.GetStateMetadata(ns, k1Meta, driver.FromBoth)
+	vMap, err = rws.GetStateMetadata(t.Context(), ns, k1Meta, driver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"newmetakey": []byte("newmetavalue")}, vMap)
 
@@ -1217,7 +1217,7 @@ func TTestLateRWSetKeepsValid(t *testing.T, ddb driver.VaultStore, vp artifactsP
 	// The committer commits the transaction from its block.
 	rws, err := vault.NewRWSet(ctx, "late")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns", "key", []byte("committed")))
+	require.NoError(t, rws.SetState(ctx, "ns", "key", []byte("committed")))
 	rws.Done()
 	require.NoError(t, vault.CommitTX(ctx, "late", 1, 0))
 

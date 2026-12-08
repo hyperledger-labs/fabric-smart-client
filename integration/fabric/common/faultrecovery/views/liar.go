@@ -42,7 +42,7 @@ func (v *LiarEndorseView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	tx.SetNamespace(Namespace)
-	if err := tx.AddOutput(&Asset{ID: tx.ID(), Value: v.Value}); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &Asset{ID: tx.ID(), Value: v.Value}); err != nil {
 		return nil, err
 	}
 
@@ -79,11 +79,11 @@ func (*LiarResponderView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	asset := &Asset{}
-	if err := tx.GetOutputAt(0, asset); err != nil {
+	if err := tx.GetOutputAt(viewCtx.Context(), 0, asset); err != nil {
 		return nil, err
 	}
 	asset.Value++
-	if err := tx.AddOutput(asset); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), asset); err != nil {
 		return nil, err
 	}
 	return viewCtx.RunView(state.NewEndorseView(tx))

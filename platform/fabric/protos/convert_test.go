@@ -73,8 +73,8 @@ func (n *fabricNode) newTx(tb testing.TB) (*transaction.WrappedTransaction, *tra
 func (n *fabricNode) endorsedTx(tb testing.TB) (*transaction.WrappedTransaction, *transaction.Transaction) {
 	tb.Helper()
 	w, inner := n.newTx(tb)
-	require.NoError(tb, inner.SetRWSet())
-	require.NoError(tb, inner.EndorseWithIdentity([]byte("endorser")))
+	require.NoError(tb, inner.SetRWSet(tb.Context()))
+	require.NoError(tb, inner.EndorseWithIdentity(tb.Context(), []byte("endorser")))
 	return w, inner
 }
 
@@ -162,7 +162,7 @@ func TestUnsignedTransaction(t *testing.T) {
 	t.Parallel()
 	n := newFabricNode(t)
 	w, sent := n.newTx(t)
-	require.NoError(t, sent.SetRWSet())
+	require.NoError(t, sent.SetRWSet(t.Context()))
 	raw, err := w.Bytes()
 	require.NoError(t, err)
 	require.Nil(t, sent.TSignedProposal)
@@ -184,7 +184,7 @@ func TestTransient(t *testing.T) {
 	t.Parallel()
 	n := newFabricNode(t)
 	w, sent := n.newTx(t)
-	require.NoError(t, sent.EndorseProposalWithIdentity([]byte("creator")))
+	require.NoError(t, sent.EndorseProposalWithIdentity(t.Context(), []byte("creator")))
 	signed := slices.Clone(sent.TSignedProposal.ProposalBytes)
 	sent.TTransient["later"] = []byte("w")
 

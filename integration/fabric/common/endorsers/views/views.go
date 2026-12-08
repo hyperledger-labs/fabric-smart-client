@@ -102,7 +102,7 @@ func (v *EndorseAnyView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	tx.SetNamespace(fviews.Namespace)
-	if err := tx.AddOutput(&fviews.Asset{ID: tx.ID(), Value: v.Value}); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), &fviews.Asset{ID: tx.ID(), Value: v.Value}); err != nil {
 		return nil, err
 	}
 	// The initiator endorses first, which signs the proposal the endorser then endorses:

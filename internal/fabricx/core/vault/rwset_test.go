@@ -36,7 +36,7 @@ func TestRWSet_IsValid(t *testing.T) {
 		qs := newMockQueryService()
 		rws := newTestRWSet(t, qs, nil)
 
-		require.NoError(t, rws.IsValid())
+		require.NoError(t, rws.IsValid(t.Context()))
 		require.Equal(t, int32(0), qs.getStatesCount.Load())
 	})
 
@@ -44,10 +44,10 @@ func TestRWSet_IsValid(t *testing.T) {
 		t.Parallel()
 		qs := newMockQueryService()
 		rws := newTestRWSet(t, qs, nil)
-		require.NoError(t, rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)))
+		require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1)))
 
 		qs.getStatesErr = errors.New("simulated failure")
-		err := rws.IsValid()
+		err := rws.IsValid(t.Context())
 		require.ErrorContains(t, err, "failed to validate rwset for tx tx1")
 		require.ErrorContains(t, err, "simulated failure")
 	})
@@ -57,11 +57,11 @@ func TestRWSet_IsValid(t *testing.T) {
 		qs := newMockQueryService()
 		qs.setState("ns1", "key1", []byte("val1"), 1)
 		rws := newTestRWSet(t, qs, nil)
-		_, err := rws.GetState("ns1", "key1")
+		_, err := rws.GetState(t.Context(), "ns1", "key1")
 		require.NoError(t, err)
 
 		delete(qs.states["ns1"], "key1")
-		require.ErrorContains(t, rws.IsValid(), "key key1 in namespace ns1 was deleted")
+		require.ErrorContains(t, rws.IsValid(t.Context()), "key key1 in namespace ns1 was deleted")
 	})
 
 	t.Run("key updated after the read", func(t *testing.T) {
@@ -69,11 +69,11 @@ func TestRWSet_IsValid(t *testing.T) {
 		qs := newMockQueryService()
 		qs.setState("ns1", "key1", []byte("val1"), 1)
 		rws := newTestRWSet(t, qs, nil)
-		_, err := rws.GetState("ns1", "key1")
+		_, err := rws.GetState(t.Context(), "ns1", "key1")
 		require.NoError(t, err)
 
 		qs.setState("ns1", "key1", []byte("val2"), 2)
-		require.ErrorContains(t, rws.IsValid(), "version mismatch for key key1 in namespace ns1")
+		require.ErrorContains(t, rws.IsValid(t.Context()), "version mismatch for key key1 in namespace ns1")
 	})
 
 	t.Run("key created after an absent read", func(t *testing.T) {
@@ -81,11 +81,11 @@ func TestRWSet_IsValid(t *testing.T) {
 		qs := newMockQueryService()
 		rws := newTestRWSet(t, qs, nil)
 		// A nil version records that the key is expected not to exist.
-		require.NoError(t, rws.AddReadAt("ns1", "key1", nil))
-		require.NoError(t, rws.IsValid())
+		require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "key1", nil))
+		require.NoError(t, rws.IsValid(t.Context()))
 
 		qs.setState("ns1", "key1", []byte("val1"), 1)
-		require.ErrorContains(t, rws.IsValid(), "version mismatch for key key1 in namespace ns1")
+		require.ErrorContains(t, rws.IsValid(t.Context()), "version mismatch for key key1 in namespace ns1")
 	})
 }
 
@@ -94,17 +94,19 @@ func TestRWSet_PinFailureLeavesRWSetUnchanged(t *testing.T) {
 	t.Parallel()
 
 	ops := map[string]func(rws fdriver.RWSet) error{
-		"AddReadAt": func(rws fdriver.RWSet) error { return rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)) },
-		"SetState":  func(rws fdriver.RWSet) error { return rws.SetState("ns1", "key1", []byte("val")) },
+		"AddReadAt": func(rws fdriver.RWSet) error {
+			return rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1))
+		},
+		"SetState": func(rws fdriver.RWSet) error { return rws.SetState(t.Context(), "ns1", "key1", []byte("val")) },
 		"DeleteState": func(rws fdriver.RWSet) error {
-			return rws.DeleteState("ns1", "key1")
+			return rws.DeleteState(t.Context(), "ns1", "key1")
 		},
 		"SetStateMetadata": func(rws fdriver.RWSet) error {
-			return rws.SetStateMetadata("ns1", "key1", fdriver.Metadata{"m": []byte("v")})
+			return rws.SetStateMetadata(t.Context(), "ns1", "key1", fdriver.Metadata{"m": []byte("v")})
 		},
 		// The key lookup succeeds; only the _meta lookup that follows it fails.
 		"GetState": func(rws fdriver.RWSet) error {
-			_, err := rws.GetState("ns1", "key1")
+			_, err := rws.GetState(t.Context(), "ns1", "key1")
 			return err
 		},
 	}
@@ -134,7 +136,7 @@ func TestRWSet_GetState(t *testing.T) {
 		qs.setState("ns1", "key1", []byte("val1"), 1)
 		rws := newTestRWSet(t, qs, nil)
 
-		val, err := rws.GetState("ns1", "key1", fdriver.FromIntermediate)
+		val, err := rws.GetState(t.Context(), "ns1", "key1", fdriver.FromIntermediate)
 		require.NoError(t, err)
 		require.Nil(t, val)
 		require.Equal(t, 0, rws.NumReads("ns1"))
@@ -148,11 +150,11 @@ func TestRWSet_GetState(t *testing.T) {
 		qs.setState("_meta", "ns1", nil, 7)
 		rws := newTestRWSet(t, qs, nil)
 
-		val, err := rws.GetState("ns1", "missing")
+		val, err := rws.GetState(t.Context(), "ns1", "missing")
 		require.NoError(t, err)
 		require.Nil(t, val)
 		require.Equal(t, 1, rws.NumReads("ns1"))
-		require.NoError(t, rws.IsValid())
+		require.NoError(t, rws.IsValid(t.Context()))
 
 		raw, err := rws.Bytes()
 		require.NoError(t, err)
@@ -170,10 +172,10 @@ func TestRWSet_GetState(t *testing.T) {
 		t.Parallel()
 		qs := newMockQueryService()
 		rws := newTestRWSet(t, qs, nil)
-		val, err := rws.GetState("ns1", "key1")
+		val, err := rws.GetState(t.Context(), "ns1", "key1")
 		require.NoError(t, err)
 		require.Nil(t, val)
-		require.NoError(t, rws.SetState("ns1", "key1", []byte("mine")))
+		require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("mine")))
 
 		raw, err := rws.Bytes()
 		require.NoError(t, err)
@@ -184,18 +186,18 @@ func TestRWSet_GetState(t *testing.T) {
 		require.Empty(t, tx.GetNamespaces()[0].GetBlindWrites())
 
 		qs.setState("ns1", "key1", []byte("theirs"), 1)
-		require.ErrorContains(t, rws.IsValid(), "version mismatch for key key1 in namespace ns1")
+		require.ErrorContains(t, rws.IsValid(t.Context()), "version mismatch for key key1 in namespace ns1")
 	})
 
 	t.Run("re-read after a missed key was created", func(t *testing.T) {
 		t.Parallel()
 		qs := newMockQueryService()
 		rws := newTestRWSet(t, qs, nil)
-		_, err := rws.GetState("ns1", "key1")
+		_, err := rws.GetState(t.Context(), "ns1", "key1")
 		require.NoError(t, err)
 
 		qs.setState("ns1", "key1", []byte("theirs"), 1)
-		_, err = rws.GetState("ns1", "key1")
+		_, err = rws.GetState(t.Context(), "ns1", "key1")
 		require.ErrorContains(t, err, "invalid read [ns1:key1]")
 	})
 
@@ -206,7 +208,7 @@ func TestRWSet_GetState(t *testing.T) {
 		rws := newTestRWSet(t, qs, nil)
 
 		for range 2 {
-			val, err := rws.GetState("ns1", "key1")
+			val, err := rws.GetState(t.Context(), "ns1", "key1")
 			require.NoError(t, err)
 			require.Equal(t, []byte("val1"), val)
 		}
@@ -220,13 +222,13 @@ func TestRWSet_GetState(t *testing.T) {
 		qs := newMockQueryService()
 		qs.setState("ns1", "key1", []byte("val1"), 1)
 		rws := newTestRWSet(t, qs, nil)
-		_, err := rws.GetState("ns1", "key1")
+		_, err := rws.GetState(t.Context(), "ns1", "key1")
 		require.NoError(t, err)
 
 		qs.setState("ns1", "key1", []byte("val2"), 2)
-		_, err = rws.GetState("ns1", "key1")
+		_, err = rws.GetState(t.Context(), "ns1", "key1")
 		require.ErrorContains(t, err, "invalid read [ns1:key1]")
-		require.ErrorContains(t, rws.IsValid(), "version mismatch for key key1", "the original read version must be kept")
+		require.ErrorContains(t, rws.IsValid(t.Context()), "version mismatch for key key1", "the original read version must be kept")
 	})
 
 	t.Run("query error is wrapped", func(t *testing.T) {
@@ -235,7 +237,7 @@ func TestRWSet_GetState(t *testing.T) {
 		qs.getStateErr = errors.New("simulated failure")
 		rws := newTestRWSet(t, qs, nil)
 
-		_, err := rws.GetState("ns1", "key1")
+		_, err := rws.GetState(t.Context(), "ns1", "key1")
 		require.ErrorContains(t, err, "failed to get state for namespace=ns1, key=key1")
 		require.ErrorContains(t, err, "simulated failure")
 	})
@@ -247,17 +249,17 @@ func TestRWSet_GetDirectState(t *testing.T) {
 	qs.setState("ns1", "key1", []byte("val1"), 1)
 	rws := newTestRWSet(t, qs, nil)
 
-	val, err := rws.GetDirectState("ns1", "key1")
+	val, err := rws.GetDirectState(t.Context(), "ns1", "key1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("val1"), val)
 	require.Equal(t, 0, rws.NumReads("ns1"), "a direct read bypasses the read set")
 
-	val, err = rws.GetDirectState("ns1", "missing")
+	val, err = rws.GetDirectState(t.Context(), "ns1", "missing")
 	require.NoError(t, err)
 	require.Nil(t, val)
 
 	qs.getStateErr = errors.New("simulated failure")
-	_, err = rws.GetDirectState("ns1", "key1")
+	_, err = rws.GetDirectState(t.Context(), "ns1", "key1")
 	require.ErrorContains(t, err, "failed to get direct state for namespace=ns1, key=key1")
 }
 
@@ -265,23 +267,23 @@ func TestRWSet_GetReadAtMissAndError(t *testing.T) {
 	t.Parallel()
 	qs := newMockQueryService()
 	rws := newTestRWSet(t, qs, nil)
-	require.NoError(t, rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)))
+	require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1)))
 
 	// The read was recorded locally, but the key does not exist remotely.
-	key, val, err := rws.GetReadAt("ns1", 0)
+	key, val, err := rws.GetReadAt(t.Context(), "ns1", 0)
 	require.NoError(t, err)
 	require.Equal(t, "key1", key)
 	require.Nil(t, val)
 
 	qs.getStateErr = errors.New("simulated failure")
-	_, _, err = rws.GetReadAt("ns1", 0)
+	_, _, err = rws.GetReadAt(t.Context(), "ns1", 0)
 	require.ErrorContains(t, err, "failed to get read at index 0 for namespace=ns1")
 }
 
 func TestRWSet_GetReadVersion(t *testing.T) {
 	t.Parallel()
 	rws := newTestRWSet(t, newMockQueryService(), nil)
-	require.NoError(t, rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)))
+	require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1)))
 
 	version, err := rws.GetReadVersion("ns1", "key1")
 	require.NoError(t, err)
@@ -337,7 +339,7 @@ func TestRWSet_GetStateMetadataFallback(t *testing.T) {
 			if tc.nilMD {
 				ms = nil
 			}
-			meta, err := newTestRWSet(t, qs, ms).GetStateMetadata("ns1", "key1", tc.opt)
+			meta, err := newTestRWSet(t, qs, ms).GetStateMetadata(t.Context(), "ns1", "key1", tc.opt)
 			require.NoError(t, err)
 			require.Nil(t, meta)
 		})
@@ -348,7 +350,7 @@ func TestRWSet_GetStateMetadataFallback(t *testing.T) {
 		qs := newMockQueryService()
 		qs.getStateErr = errors.New("simulated failure")
 
-		_, err := newTestRWSet(t, qs, &mockMDS{}).GetStateMetadata("ns1", "key1")
+		_, err := newTestRWSet(t, qs, &mockMDS{}).GetStateMetadata(t.Context(), "ns1", "key1")
 		require.ErrorContains(t, err, "failed getting committed state for namespace=ns1, key=key1")
 	})
 }
@@ -358,11 +360,11 @@ func TestRWSet_NamespacesFromReadsAndMetaWrites(t *testing.T) {
 	qs := newMockQueryService()
 
 	reads := newTestRWSet(t, qs, nil)
-	require.NoError(t, reads.AddReadAt("ns1", "key1", vault.MarshalVersion(1)))
+	require.NoError(t, reads.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1)))
 	require.Equal(t, []fdriver.Namespace{"ns1"}, reads.Namespaces())
 
 	metaWrites := newTestRWSet(t, qs, nil)
-	require.NoError(t, metaWrites.SetStateMetadata("ns2", "key1", fdriver.Metadata{"m": []byte("v")}))
+	require.NoError(t, metaWrites.SetStateMetadata(t.Context(), "ns2", "key1", fdriver.Metadata{"m": []byte("v")}))
 	require.Equal(t, []fdriver.Namespace{"ns2"}, metaWrites.Namespaces())
 }
 
@@ -373,10 +375,10 @@ func TestRWSet_Equals(t *testing.T) {
 	build := func(t *testing.T, mutate func(rws fdriver.RWSet)) fdriver.RWSet {
 		t.Helper()
 		rws := newTestRWSet(t, qs, nil)
-		require.NoError(t, rws.AddReadAt("ns1", "r", vault.MarshalVersion(1)))
-		require.NoError(t, rws.SetState("ns1", "w", []byte("v")))
-		require.NoError(t, rws.SetStateMetadata("ns1", "m", fdriver.Metadata{"k": []byte("v")}))
-		require.NoError(t, rws.SetState("ns2", "w", []byte("v")))
+		require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "r", vault.MarshalVersion(1)))
+		require.NoError(t, rws.SetState(t.Context(), "ns1", "w", []byte("v")))
+		require.NoError(t, rws.SetStateMetadata(t.Context(), "ns1", "m", fdriver.Metadata{"k": []byte("v")}))
+		require.NoError(t, rws.SetState(t.Context(), "ns2", "w", []byte("v")))
 		if mutate != nil {
 			mutate(rws)
 		}
@@ -404,13 +406,13 @@ func TestRWSet_Equals(t *testing.T) {
 
 	diffs := map[string]func(rws fdriver.RWSet){
 		"reads": func(rws fdriver.RWSet) {
-			_ = rws.AddReadAt("ns1", "r", vault.MarshalVersion(2))
+			_ = rws.AddReadAt(t.Context(), "ns1", "r", vault.MarshalVersion(2))
 		},
 		"writes": func(rws fdriver.RWSet) {
-			_ = rws.SetState("ns1", "w", []byte("other"))
+			_ = rws.SetState(t.Context(), "ns1", "w", []byte("other"))
 		},
 		"meta writes": func(rws fdriver.RWSet) {
-			_ = rws.SetStateMetadata("ns1", "m", fdriver.Metadata{"k": []byte("other")})
+			_ = rws.SetStateMetadata(t.Context(), "ns1", "m", fdriver.Metadata{"k": []byte("other")})
 		},
 	}
 	for name, mutate := range diffs {
@@ -433,8 +435,8 @@ func TestRWSet_Equals(t *testing.T) {
 		a := newTestRWSet(t, qs, nil)
 		b := newTestRWSet(t, qsB, nil)
 		for _, rws := range []fdriver.RWSet{a, b} {
-			require.NoError(t, rws.SetState("ns1", "k", []byte("v")))
-			require.NoError(t, rws.SetState("ns2", "k", []byte("v")))
+			require.NoError(t, rws.SetState(t.Context(), "ns1", "k", []byte("v")))
+			require.NoError(t, rws.SetState(t.Context(), "ns2", "k", []byte("v")))
 		}
 
 		require.ErrorContains(t, a.Equals(b), "namespace version for [ns1] does not match")
@@ -510,8 +512,10 @@ func TestRWSet_BytesRejectsNilNamespaceVersion(t *testing.T) {
 	t.Parallel()
 
 	ops := map[string]func(rws fdriver.RWSet) error{
-		"write":     func(rws fdriver.RWSet) error { return rws.SetState("ns1", "key1", []byte("val1")) },
-		"read only": func(rws fdriver.RWSet) error { return rws.AddReadAt("ns1", "key1", vault.MarshalVersion(1)) },
+		"write": func(rws fdriver.RWSet) error { return rws.SetState(t.Context(), "ns1", "key1", []byte("val1")) },
+		"read only": func(rws fdriver.RWSet) error {
+			return rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1))
+		},
 	}
 	for name, op := range ops {
 		t.Run(name, func(t *testing.T) {
@@ -533,7 +537,7 @@ func TestRWSet_FailedAppendLeavesRWSetUnchanged(t *testing.T) {
 	t.Parallel()
 	qs := newMockQueryService()
 	rws := newTestRWSet(t, qs, nil)
-	require.NoError(t, rws.SetState("ns1", "key1", []byte("val1")))
+	require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("val1")))
 	before, err := rws.Bytes()
 	require.NoError(t, err)
 
@@ -576,11 +580,11 @@ func TestRWSet_VersionedReadsRoundTrip(t *testing.T) {
 
 	rws, err := v.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)
-	_, err = rws.GetState("ns1", "read")
+	_, err = rws.GetState(ctx, "ns1", "read")
 	require.NoError(t, err)
-	_, err = rws.GetState("ns1", "readwrite")
+	_, err = rws.GetState(ctx, "ns1", "readwrite")
 	require.NoError(t, err)
-	require.NoError(t, rws.SetState("ns1", "readwrite", []byte("new")))
+	require.NoError(t, rws.SetState(ctx, "ns1", "readwrite", []byte("new")))
 
 	raw, err := rws.Bytes()
 	require.NoError(t, err)
@@ -594,8 +598,8 @@ func TestRWSet_VersionedReadsRoundTrip(t *testing.T) {
 	restored, err := v.NewRWSetFromBytes(ctx, "tx1", raw)
 	require.NoError(t, err)
 	require.NoError(t, rws.Equals(restored), "restored reads must carry the original versions")
-	require.NoError(t, restored.IsValid())
+	require.NoError(t, restored.IsValid(ctx))
 
 	qs.setState("ns1", "read", []byte("r2"), 4)
-	require.ErrorContains(t, restored.IsValid(), "version mismatch for key read")
+	require.ErrorContains(t, restored.IsValid(ctx), "version mismatch for key read")
 }

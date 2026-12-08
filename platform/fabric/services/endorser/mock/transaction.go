@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -95,34 +96,34 @@ type Transaction struct {
 	doneReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseStub        func() error
+	EndorseStub        func(context.Context) error
 	endorseMutex       sync.RWMutex
-	endorseArgsForCall []struct{}
+	endorseArgsForCall []TransactionEndorseArgs
 	endorseReturns     struct {
 		result1 error
 	}
 	endorseReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseProposalStub        func() error
+	EndorseProposalStub        func(context.Context) error
 	endorseProposalMutex       sync.RWMutex
-	endorseProposalArgsForCall []struct{}
+	endorseProposalArgsForCall []TransactionEndorseProposalArgs
 	endorseProposalReturns     struct {
 		result1 error
 	}
 	endorseProposalReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseProposalResponseStub        func() error
+	EndorseProposalResponseStub        func(context.Context) error
 	endorseProposalResponseMutex       sync.RWMutex
-	endorseProposalResponseArgsForCall []struct{}
+	endorseProposalResponseArgsForCall []TransactionEndorseProposalResponseArgs
 	endorseProposalResponseReturns     struct {
 		result1 error
 	}
 	endorseProposalResponseReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseProposalResponseWithIdentityStub        func(view.Identity) error
+	EndorseProposalResponseWithIdentityStub        func(context.Context, view.Identity) error
 	endorseProposalResponseWithIdentityMutex       sync.RWMutex
 	endorseProposalResponseWithIdentityArgsForCall []TransactionEndorseProposalResponseWithIdentityArgs
 	endorseProposalResponseWithIdentityReturns     struct {
@@ -131,7 +132,7 @@ type Transaction struct {
 	endorseProposalResponseWithIdentityReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseProposalWithIdentityStub        func(view.Identity) error
+	EndorseProposalWithIdentityStub        func(context.Context, view.Identity) error
 	endorseProposalWithIdentityMutex       sync.RWMutex
 	endorseProposalWithIdentityArgsForCall []TransactionEndorseProposalWithIdentityArgs
 	endorseProposalWithIdentityReturns     struct {
@@ -140,7 +141,7 @@ type Transaction struct {
 	endorseProposalWithIdentityReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseWithIdentityStub        func(view.Identity) error
+	EndorseWithIdentityStub        func(context.Context, view.Identity) error
 	endorseWithIdentityMutex       sync.RWMutex
 	endorseWithIdentityArgsForCall []TransactionEndorseWithIdentityArgs
 	endorseWithIdentityReturns     struct {
@@ -149,7 +150,7 @@ type Transaction struct {
 	endorseWithIdentityReturnsOnCall map[int]struct {
 		result1 error
 	}
-	EndorseWithSignerStub        func(view.Identity, driver.Signer) error
+	EndorseWithSignerStub        func(context.Context, view.Identity, driver.Signer) error
 	endorseWithSignerMutex       sync.RWMutex
 	endorseWithSignerArgsForCall []TransactionEndorseWithSignerArgs
 	endorseWithSignerReturns     struct {
@@ -198,9 +199,9 @@ type Transaction struct {
 		result1 string
 		result2 []string
 	}
-	GetRWSetStub        func() (driver.RWSet, error)
+	GetRWSetStub        func(context.Context) (driver.RWSet, error)
 	getRWSetMutex       sync.RWMutex
-	getRWSetArgsForCall []struct{}
+	getRWSetArgsForCall []TransactionGetRWSetArgs
 	getRWSetReturns     struct {
 		result1 driver.RWSet
 		result2 error
@@ -349,9 +350,9 @@ type Transaction struct {
 	SetProposalStub        func(string, string, string, ...string)
 	setProposalMutex       sync.RWMutex
 	setProposalArgsForCall []TransactionSetProposalArgs
-	SetRWSetStub           func() error
+	SetRWSetStub           func(context.Context) error
 	setRWSetMutex          sync.RWMutex
-	setRWSetArgsForCall    []struct{}
+	setRWSetArgsForCall    []TransactionSetRWSetArgs
 	setRWSetReturns        struct {
 		result1 error
 	}
@@ -367,9 +368,9 @@ type Transaction struct {
 	signedProposalReturnsOnCall map[int]struct {
 		result1 driver.SignedProposal
 	}
-	StoreTransientStub        func() error
+	StoreTransientStub        func(context.Context) error
 	storeTransientMutex       sync.RWMutex
-	storeTransientArgsForCall []struct{}
+	storeTransientArgsForCall []TransactionStoreTransientArgs
 	storeTransientReturns     struct {
 		result1 error
 	}
@@ -400,30 +401,54 @@ type TransactionAppendProposalResponseArgs struct {
 	Arg1 driver.ProposalResponse
 }
 
+// TransactionEndorseArgs holds the arguments of one call to Endorse.
+type TransactionEndorseArgs struct {
+	Arg1 context.Context
+}
+
+// TransactionEndorseProposalArgs holds the arguments of one call to EndorseProposal.
+type TransactionEndorseProposalArgs struct {
+	Arg1 context.Context
+}
+
+// TransactionEndorseProposalResponseArgs holds the arguments of one call to EndorseProposalResponse.
+type TransactionEndorseProposalResponseArgs struct {
+	Arg1 context.Context
+}
+
 // TransactionEndorseProposalResponseWithIdentityArgs holds the arguments of one call to EndorseProposalResponseWithIdentity.
 type TransactionEndorseProposalResponseWithIdentityArgs struct {
-	Arg1 view.Identity
+	Arg1 context.Context
+	Arg2 view.Identity
 }
 
 // TransactionEndorseProposalWithIdentityArgs holds the arguments of one call to EndorseProposalWithIdentity.
 type TransactionEndorseProposalWithIdentityArgs struct {
-	Arg1 view.Identity
+	Arg1 context.Context
+	Arg2 view.Identity
 }
 
 // TransactionEndorseWithIdentityArgs holds the arguments of one call to EndorseWithIdentity.
 type TransactionEndorseWithIdentityArgs struct {
-	Arg1 view.Identity
+	Arg1 context.Context
+	Arg2 view.Identity
 }
 
 // TransactionEndorseWithSignerArgs holds the arguments of one call to EndorseWithSigner.
 type TransactionEndorseWithSignerArgs struct {
-	Arg1 view.Identity
-	Arg2 driver.Signer
+	Arg1 context.Context
+	Arg2 view.Identity
+	Arg3 driver.Signer
 }
 
 // TransactionFromArgs holds the arguments of one call to From.
 type TransactionFromArgs struct {
 	Arg1 driver.Transaction
+}
+
+// TransactionGetRWSetArgs holds the arguments of one call to GetRWSet.
+type TransactionGetRWSetArgs struct {
+	Arg1 context.Context
 }
 
 // TransactionProposalHasBeenEndorsedByArgs holds the arguments of one call to ProposalHasBeenEndorsedBy.
@@ -453,6 +478,16 @@ type TransactionSetProposalArgs struct {
 	Arg2 string
 	Arg3 string
 	Arg4 []string
+}
+
+// TransactionSetRWSetArgs holds the arguments of one call to SetRWSet.
+type TransactionSetRWSetArgs struct {
+	Arg1 context.Context
+}
+
+// TransactionStoreTransientArgs holds the arguments of one call to StoreTransient.
+type TransactionStoreTransientArgs struct {
+	Arg1 context.Context
 }
 
 func (fake *Transaction) AppendParameter(arg1 []byte) {
@@ -958,16 +993,16 @@ func (fake *Transaction) DoneReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Transaction) Endorse() error {
+func (fake *Transaction) Endorse(arg1 context.Context) error {
 	fake.endorseMutex.Lock()
 	ret, specificReturn := fake.endorseReturnsOnCall[len(fake.endorseArgsForCall)]
-	fake.endorseArgsForCall = append(fake.endorseArgsForCall, struct{}{})
+	fake.endorseArgsForCall = append(fake.endorseArgsForCall, TransactionEndorseArgs{arg1})
 	stub := fake.EndorseStub
 	fakeReturns := fake.endorseReturns
-	fake.recordInvocation("Endorse", []interface{}{})
+	fake.recordInvocation("Endorse", []interface{}{arg1})
 	fake.endorseMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -981,10 +1016,25 @@ func (fake *Transaction) EndorseCallCount() int {
 	return len(fake.endorseArgsForCall)
 }
 
-func (fake *Transaction) EndorseCalls(stub func() error) {
+func (fake *Transaction) EndorseCalls(stub func(context.Context) error) {
 	fake.endorseMutex.Lock()
 	defer fake.endorseMutex.Unlock()
 	fake.EndorseStub = stub
+}
+
+func (fake *Transaction) EndorseArgsForCall(i int) context.Context {
+	fake.endorseMutex.RLock()
+	defer fake.endorseMutex.RUnlock()
+	argsForCall := fake.endorseArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Transaction) EndorseArgs() []TransactionEndorseArgs {
+	fake.endorseMutex.RLock()
+	defer fake.endorseMutex.RUnlock()
+	args := make([]TransactionEndorseArgs, len(fake.endorseArgsForCall))
+	copy(args, fake.endorseArgsForCall)
+	return args
 }
 
 func (fake *Transaction) EndorseReturns(result1 error) {
@@ -1010,16 +1060,16 @@ func (fake *Transaction) EndorseReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Transaction) EndorseProposal() error {
+func (fake *Transaction) EndorseProposal(arg1 context.Context) error {
 	fake.endorseProposalMutex.Lock()
 	ret, specificReturn := fake.endorseProposalReturnsOnCall[len(fake.endorseProposalArgsForCall)]
-	fake.endorseProposalArgsForCall = append(fake.endorseProposalArgsForCall, struct{}{})
+	fake.endorseProposalArgsForCall = append(fake.endorseProposalArgsForCall, TransactionEndorseProposalArgs{arg1})
 	stub := fake.EndorseProposalStub
 	fakeReturns := fake.endorseProposalReturns
-	fake.recordInvocation("EndorseProposal", []interface{}{})
+	fake.recordInvocation("EndorseProposal", []interface{}{arg1})
 	fake.endorseProposalMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1033,10 +1083,25 @@ func (fake *Transaction) EndorseProposalCallCount() int {
 	return len(fake.endorseProposalArgsForCall)
 }
 
-func (fake *Transaction) EndorseProposalCalls(stub func() error) {
+func (fake *Transaction) EndorseProposalCalls(stub func(context.Context) error) {
 	fake.endorseProposalMutex.Lock()
 	defer fake.endorseProposalMutex.Unlock()
 	fake.EndorseProposalStub = stub
+}
+
+func (fake *Transaction) EndorseProposalArgsForCall(i int) context.Context {
+	fake.endorseProposalMutex.RLock()
+	defer fake.endorseProposalMutex.RUnlock()
+	argsForCall := fake.endorseProposalArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Transaction) EndorseProposalArgs() []TransactionEndorseProposalArgs {
+	fake.endorseProposalMutex.RLock()
+	defer fake.endorseProposalMutex.RUnlock()
+	args := make([]TransactionEndorseProposalArgs, len(fake.endorseProposalArgsForCall))
+	copy(args, fake.endorseProposalArgsForCall)
+	return args
 }
 
 func (fake *Transaction) EndorseProposalReturns(result1 error) {
@@ -1062,16 +1127,16 @@ func (fake *Transaction) EndorseProposalReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *Transaction) EndorseProposalResponse() error {
+func (fake *Transaction) EndorseProposalResponse(arg1 context.Context) error {
 	fake.endorseProposalResponseMutex.Lock()
 	ret, specificReturn := fake.endorseProposalResponseReturnsOnCall[len(fake.endorseProposalResponseArgsForCall)]
-	fake.endorseProposalResponseArgsForCall = append(fake.endorseProposalResponseArgsForCall, struct{}{})
+	fake.endorseProposalResponseArgsForCall = append(fake.endorseProposalResponseArgsForCall, TransactionEndorseProposalResponseArgs{arg1})
 	stub := fake.EndorseProposalResponseStub
 	fakeReturns := fake.endorseProposalResponseReturns
-	fake.recordInvocation("EndorseProposalResponse", []interface{}{})
+	fake.recordInvocation("EndorseProposalResponse", []interface{}{arg1})
 	fake.endorseProposalResponseMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1085,10 +1150,25 @@ func (fake *Transaction) EndorseProposalResponseCallCount() int {
 	return len(fake.endorseProposalResponseArgsForCall)
 }
 
-func (fake *Transaction) EndorseProposalResponseCalls(stub func() error) {
+func (fake *Transaction) EndorseProposalResponseCalls(stub func(context.Context) error) {
 	fake.endorseProposalResponseMutex.Lock()
 	defer fake.endorseProposalResponseMutex.Unlock()
 	fake.EndorseProposalResponseStub = stub
+}
+
+func (fake *Transaction) EndorseProposalResponseArgsForCall(i int) context.Context {
+	fake.endorseProposalResponseMutex.RLock()
+	defer fake.endorseProposalResponseMutex.RUnlock()
+	argsForCall := fake.endorseProposalResponseArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Transaction) EndorseProposalResponseArgs() []TransactionEndorseProposalResponseArgs {
+	fake.endorseProposalResponseMutex.RLock()
+	defer fake.endorseProposalResponseMutex.RUnlock()
+	args := make([]TransactionEndorseProposalResponseArgs, len(fake.endorseProposalResponseArgsForCall))
+	copy(args, fake.endorseProposalResponseArgsForCall)
+	return args
 }
 
 func (fake *Transaction) EndorseProposalResponseReturns(result1 error) {
@@ -1114,21 +1194,21 @@ func (fake *Transaction) EndorseProposalResponseReturnsOnCall(i int, result1 err
 	}{result1}
 }
 
-func (fake *Transaction) EndorseProposalResponseWithIdentity(arg1 view.Identity) error {
-	var arg1Copy view.Identity
-	if arg1 != nil {
-		arg1Copy = make(view.Identity, len(arg1))
-		copy(arg1Copy, arg1)
+func (fake *Transaction) EndorseProposalResponseWithIdentity(arg1 context.Context, arg2 view.Identity) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
 	}
 	fake.endorseProposalResponseWithIdentityMutex.Lock()
 	ret, specificReturn := fake.endorseProposalResponseWithIdentityReturnsOnCall[len(fake.endorseProposalResponseWithIdentityArgsForCall)]
-	fake.endorseProposalResponseWithIdentityArgsForCall = append(fake.endorseProposalResponseWithIdentityArgsForCall, TransactionEndorseProposalResponseWithIdentityArgs{arg1Copy})
+	fake.endorseProposalResponseWithIdentityArgsForCall = append(fake.endorseProposalResponseWithIdentityArgsForCall, TransactionEndorseProposalResponseWithIdentityArgs{arg1, arg2Copy})
 	stub := fake.EndorseProposalResponseWithIdentityStub
 	fakeReturns := fake.endorseProposalResponseWithIdentityReturns
-	fake.recordInvocation("EndorseProposalResponseWithIdentity", []interface{}{arg1Copy})
+	fake.recordInvocation("EndorseProposalResponseWithIdentity", []interface{}{arg1, arg2Copy})
 	fake.endorseProposalResponseWithIdentityMutex.Unlock()
 	if stub != nil {
-		return stub(arg1)
+		return stub(arg1, arg2)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1142,17 +1222,17 @@ func (fake *Transaction) EndorseProposalResponseWithIdentityCallCount() int {
 	return len(fake.endorseProposalResponseWithIdentityArgsForCall)
 }
 
-func (fake *Transaction) EndorseProposalResponseWithIdentityCalls(stub func(view.Identity) error) {
+func (fake *Transaction) EndorseProposalResponseWithIdentityCalls(stub func(context.Context, view.Identity) error) {
 	fake.endorseProposalResponseWithIdentityMutex.Lock()
 	defer fake.endorseProposalResponseWithIdentityMutex.Unlock()
 	fake.EndorseProposalResponseWithIdentityStub = stub
 }
 
-func (fake *Transaction) EndorseProposalResponseWithIdentityArgsForCall(i int) view.Identity {
+func (fake *Transaction) EndorseProposalResponseWithIdentityArgsForCall(i int) (context.Context, view.Identity) {
 	fake.endorseProposalResponseWithIdentityMutex.RLock()
 	defer fake.endorseProposalResponseWithIdentityMutex.RUnlock()
 	argsForCall := fake.endorseProposalResponseWithIdentityArgsForCall[i]
-	return argsForCall.Arg1
+	return argsForCall.Arg1, argsForCall.Arg2
 }
 
 func (fake *Transaction) EndorseProposalResponseWithIdentityArgs() []TransactionEndorseProposalResponseWithIdentityArgs {
@@ -1186,21 +1266,21 @@ func (fake *Transaction) EndorseProposalResponseWithIdentityReturnsOnCall(i int,
 	}{result1}
 }
 
-func (fake *Transaction) EndorseProposalWithIdentity(arg1 view.Identity) error {
-	var arg1Copy view.Identity
-	if arg1 != nil {
-		arg1Copy = make(view.Identity, len(arg1))
-		copy(arg1Copy, arg1)
+func (fake *Transaction) EndorseProposalWithIdentity(arg1 context.Context, arg2 view.Identity) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
 	}
 	fake.endorseProposalWithIdentityMutex.Lock()
 	ret, specificReturn := fake.endorseProposalWithIdentityReturnsOnCall[len(fake.endorseProposalWithIdentityArgsForCall)]
-	fake.endorseProposalWithIdentityArgsForCall = append(fake.endorseProposalWithIdentityArgsForCall, TransactionEndorseProposalWithIdentityArgs{arg1Copy})
+	fake.endorseProposalWithIdentityArgsForCall = append(fake.endorseProposalWithIdentityArgsForCall, TransactionEndorseProposalWithIdentityArgs{arg1, arg2Copy})
 	stub := fake.EndorseProposalWithIdentityStub
 	fakeReturns := fake.endorseProposalWithIdentityReturns
-	fake.recordInvocation("EndorseProposalWithIdentity", []interface{}{arg1Copy})
+	fake.recordInvocation("EndorseProposalWithIdentity", []interface{}{arg1, arg2Copy})
 	fake.endorseProposalWithIdentityMutex.Unlock()
 	if stub != nil {
-		return stub(arg1)
+		return stub(arg1, arg2)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1214,17 +1294,17 @@ func (fake *Transaction) EndorseProposalWithIdentityCallCount() int {
 	return len(fake.endorseProposalWithIdentityArgsForCall)
 }
 
-func (fake *Transaction) EndorseProposalWithIdentityCalls(stub func(view.Identity) error) {
+func (fake *Transaction) EndorseProposalWithIdentityCalls(stub func(context.Context, view.Identity) error) {
 	fake.endorseProposalWithIdentityMutex.Lock()
 	defer fake.endorseProposalWithIdentityMutex.Unlock()
 	fake.EndorseProposalWithIdentityStub = stub
 }
 
-func (fake *Transaction) EndorseProposalWithIdentityArgsForCall(i int) view.Identity {
+func (fake *Transaction) EndorseProposalWithIdentityArgsForCall(i int) (context.Context, view.Identity) {
 	fake.endorseProposalWithIdentityMutex.RLock()
 	defer fake.endorseProposalWithIdentityMutex.RUnlock()
 	argsForCall := fake.endorseProposalWithIdentityArgsForCall[i]
-	return argsForCall.Arg1
+	return argsForCall.Arg1, argsForCall.Arg2
 }
 
 func (fake *Transaction) EndorseProposalWithIdentityArgs() []TransactionEndorseProposalWithIdentityArgs {
@@ -1258,21 +1338,21 @@ func (fake *Transaction) EndorseProposalWithIdentityReturnsOnCall(i int, result1
 	}{result1}
 }
 
-func (fake *Transaction) EndorseWithIdentity(arg1 view.Identity) error {
-	var arg1Copy view.Identity
-	if arg1 != nil {
-		arg1Copy = make(view.Identity, len(arg1))
-		copy(arg1Copy, arg1)
+func (fake *Transaction) EndorseWithIdentity(arg1 context.Context, arg2 view.Identity) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
 	}
 	fake.endorseWithIdentityMutex.Lock()
 	ret, specificReturn := fake.endorseWithIdentityReturnsOnCall[len(fake.endorseWithIdentityArgsForCall)]
-	fake.endorseWithIdentityArgsForCall = append(fake.endorseWithIdentityArgsForCall, TransactionEndorseWithIdentityArgs{arg1Copy})
+	fake.endorseWithIdentityArgsForCall = append(fake.endorseWithIdentityArgsForCall, TransactionEndorseWithIdentityArgs{arg1, arg2Copy})
 	stub := fake.EndorseWithIdentityStub
 	fakeReturns := fake.endorseWithIdentityReturns
-	fake.recordInvocation("EndorseWithIdentity", []interface{}{arg1Copy})
+	fake.recordInvocation("EndorseWithIdentity", []interface{}{arg1, arg2Copy})
 	fake.endorseWithIdentityMutex.Unlock()
 	if stub != nil {
-		return stub(arg1)
+		return stub(arg1, arg2)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1286,17 +1366,17 @@ func (fake *Transaction) EndorseWithIdentityCallCount() int {
 	return len(fake.endorseWithIdentityArgsForCall)
 }
 
-func (fake *Transaction) EndorseWithIdentityCalls(stub func(view.Identity) error) {
+func (fake *Transaction) EndorseWithIdentityCalls(stub func(context.Context, view.Identity) error) {
 	fake.endorseWithIdentityMutex.Lock()
 	defer fake.endorseWithIdentityMutex.Unlock()
 	fake.EndorseWithIdentityStub = stub
 }
 
-func (fake *Transaction) EndorseWithIdentityArgsForCall(i int) view.Identity {
+func (fake *Transaction) EndorseWithIdentityArgsForCall(i int) (context.Context, view.Identity) {
 	fake.endorseWithIdentityMutex.RLock()
 	defer fake.endorseWithIdentityMutex.RUnlock()
 	argsForCall := fake.endorseWithIdentityArgsForCall[i]
-	return argsForCall.Arg1
+	return argsForCall.Arg1, argsForCall.Arg2
 }
 
 func (fake *Transaction) EndorseWithIdentityArgs() []TransactionEndorseWithIdentityArgs {
@@ -1330,21 +1410,21 @@ func (fake *Transaction) EndorseWithIdentityReturnsOnCall(i int, result1 error) 
 	}{result1}
 }
 
-func (fake *Transaction) EndorseWithSigner(arg1 view.Identity, arg2 driver.Signer) error {
-	var arg1Copy view.Identity
-	if arg1 != nil {
-		arg1Copy = make(view.Identity, len(arg1))
-		copy(arg1Copy, arg1)
+func (fake *Transaction) EndorseWithSigner(arg1 context.Context, arg2 view.Identity, arg3 driver.Signer) error {
+	var arg2Copy view.Identity
+	if arg2 != nil {
+		arg2Copy = make(view.Identity, len(arg2))
+		copy(arg2Copy, arg2)
 	}
 	fake.endorseWithSignerMutex.Lock()
 	ret, specificReturn := fake.endorseWithSignerReturnsOnCall[len(fake.endorseWithSignerArgsForCall)]
-	fake.endorseWithSignerArgsForCall = append(fake.endorseWithSignerArgsForCall, TransactionEndorseWithSignerArgs{arg1Copy, arg2})
+	fake.endorseWithSignerArgsForCall = append(fake.endorseWithSignerArgsForCall, TransactionEndorseWithSignerArgs{arg1, arg2Copy, arg3})
 	stub := fake.EndorseWithSignerStub
 	fakeReturns := fake.endorseWithSignerReturns
-	fake.recordInvocation("EndorseWithSigner", []interface{}{arg1Copy, arg2})
+	fake.recordInvocation("EndorseWithSigner", []interface{}{arg1, arg2Copy, arg3})
 	fake.endorseWithSignerMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1
@@ -1358,17 +1438,17 @@ func (fake *Transaction) EndorseWithSignerCallCount() int {
 	return len(fake.endorseWithSignerArgsForCall)
 }
 
-func (fake *Transaction) EndorseWithSignerCalls(stub func(view.Identity, driver.Signer) error) {
+func (fake *Transaction) EndorseWithSignerCalls(stub func(context.Context, view.Identity, driver.Signer) error) {
 	fake.endorseWithSignerMutex.Lock()
 	defer fake.endorseWithSignerMutex.Unlock()
 	fake.EndorseWithSignerStub = stub
 }
 
-func (fake *Transaction) EndorseWithSignerArgsForCall(i int) (view.Identity, driver.Signer) {
+func (fake *Transaction) EndorseWithSignerArgsForCall(i int) (context.Context, view.Identity, driver.Signer) {
 	fake.endorseWithSignerMutex.RLock()
 	defer fake.endorseWithSignerMutex.RUnlock()
 	argsForCall := fake.endorseWithSignerArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
 func (fake *Transaction) EndorseWithSignerArgs() []TransactionEndorseWithSignerArgs {
@@ -1631,16 +1711,16 @@ func (fake *Transaction) FunctionAndParametersReturnsOnCall(i int, result1 strin
 	}{result1, result2}
 }
 
-func (fake *Transaction) GetRWSet() (driver.RWSet, error) {
+func (fake *Transaction) GetRWSet(arg1 context.Context) (driver.RWSet, error) {
 	fake.getRWSetMutex.Lock()
 	ret, specificReturn := fake.getRWSetReturnsOnCall[len(fake.getRWSetArgsForCall)]
-	fake.getRWSetArgsForCall = append(fake.getRWSetArgsForCall, struct{}{})
+	fake.getRWSetArgsForCall = append(fake.getRWSetArgsForCall, TransactionGetRWSetArgs{arg1})
 	stub := fake.GetRWSetStub
 	fakeReturns := fake.getRWSetReturns
-	fake.recordInvocation("GetRWSet", []interface{}{})
+	fake.recordInvocation("GetRWSet", []interface{}{arg1})
 	fake.getRWSetMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -1654,10 +1734,25 @@ func (fake *Transaction) GetRWSetCallCount() int {
 	return len(fake.getRWSetArgsForCall)
 }
 
-func (fake *Transaction) GetRWSetCalls(stub func() (driver.RWSet, error)) {
+func (fake *Transaction) GetRWSetCalls(stub func(context.Context) (driver.RWSet, error)) {
 	fake.getRWSetMutex.Lock()
 	defer fake.getRWSetMutex.Unlock()
 	fake.GetRWSetStub = stub
+}
+
+func (fake *Transaction) GetRWSetArgsForCall(i int) context.Context {
+	fake.getRWSetMutex.RLock()
+	defer fake.getRWSetMutex.RUnlock()
+	argsForCall := fake.getRWSetArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Transaction) GetRWSetArgs() []TransactionGetRWSetArgs {
+	fake.getRWSetMutex.RLock()
+	defer fake.getRWSetMutex.RUnlock()
+	args := make([]TransactionGetRWSetArgs, len(fake.getRWSetArgsForCall))
+	copy(args, fake.getRWSetArgsForCall)
+	return args
 }
 
 func (fake *Transaction) GetRWSetReturns(result1 driver.RWSet, result2 error) {
@@ -2572,16 +2667,16 @@ func (fake *Transaction) SetProposalArgs() []TransactionSetProposalArgs {
 	return args
 }
 
-func (fake *Transaction) SetRWSet() error {
+func (fake *Transaction) SetRWSet(arg1 context.Context) error {
 	fake.setRWSetMutex.Lock()
 	ret, specificReturn := fake.setRWSetReturnsOnCall[len(fake.setRWSetArgsForCall)]
-	fake.setRWSetArgsForCall = append(fake.setRWSetArgsForCall, struct{}{})
+	fake.setRWSetArgsForCall = append(fake.setRWSetArgsForCall, TransactionSetRWSetArgs{arg1})
 	stub := fake.SetRWSetStub
 	fakeReturns := fake.setRWSetReturns
-	fake.recordInvocation("SetRWSet", []interface{}{})
+	fake.recordInvocation("SetRWSet", []interface{}{arg1})
 	fake.setRWSetMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -2595,10 +2690,25 @@ func (fake *Transaction) SetRWSetCallCount() int {
 	return len(fake.setRWSetArgsForCall)
 }
 
-func (fake *Transaction) SetRWSetCalls(stub func() error) {
+func (fake *Transaction) SetRWSetCalls(stub func(context.Context) error) {
 	fake.setRWSetMutex.Lock()
 	defer fake.setRWSetMutex.Unlock()
 	fake.SetRWSetStub = stub
+}
+
+func (fake *Transaction) SetRWSetArgsForCall(i int) context.Context {
+	fake.setRWSetMutex.RLock()
+	defer fake.setRWSetMutex.RUnlock()
+	argsForCall := fake.setRWSetArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Transaction) SetRWSetArgs() []TransactionSetRWSetArgs {
+	fake.setRWSetMutex.RLock()
+	defer fake.setRWSetMutex.RUnlock()
+	args := make([]TransactionSetRWSetArgs, len(fake.setRWSetArgsForCall))
+	copy(args, fake.setRWSetArgsForCall)
+	return args
 }
 
 func (fake *Transaction) SetRWSetReturns(result1 error) {
@@ -2676,16 +2786,16 @@ func (fake *Transaction) SignedProposalReturnsOnCall(i int, result1 driver.Signe
 	}{result1}
 }
 
-func (fake *Transaction) StoreTransient() error {
+func (fake *Transaction) StoreTransient(arg1 context.Context) error {
 	fake.storeTransientMutex.Lock()
 	ret, specificReturn := fake.storeTransientReturnsOnCall[len(fake.storeTransientArgsForCall)]
-	fake.storeTransientArgsForCall = append(fake.storeTransientArgsForCall, struct{}{})
+	fake.storeTransientArgsForCall = append(fake.storeTransientArgsForCall, TransactionStoreTransientArgs{arg1})
 	stub := fake.StoreTransientStub
 	fakeReturns := fake.storeTransientReturns
-	fake.recordInvocation("StoreTransient", []interface{}{})
+	fake.recordInvocation("StoreTransient", []interface{}{arg1})
 	fake.storeTransientMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -2699,10 +2809,25 @@ func (fake *Transaction) StoreTransientCallCount() int {
 	return len(fake.storeTransientArgsForCall)
 }
 
-func (fake *Transaction) StoreTransientCalls(stub func() error) {
+func (fake *Transaction) StoreTransientCalls(stub func(context.Context) error) {
 	fake.storeTransientMutex.Lock()
 	defer fake.storeTransientMutex.Unlock()
 	fake.StoreTransientStub = stub
+}
+
+func (fake *Transaction) StoreTransientArgsForCall(i int) context.Context {
+	fake.storeTransientMutex.RLock()
+	defer fake.storeTransientMutex.RUnlock()
+	argsForCall := fake.storeTransientArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *Transaction) StoreTransientArgs() []TransactionStoreTransientArgs {
+	fake.storeTransientMutex.RLock()
+	defer fake.storeTransientMutex.RUnlock()
+	args := make([]TransactionStoreTransientArgs, len(fake.storeTransientArgsForCall))
+	copy(args, fake.storeTransientArgsForCall)
+	return args
 }
 
 func (fake *Transaction) StoreTransientReturns(result1 error) {

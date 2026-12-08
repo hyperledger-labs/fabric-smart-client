@@ -56,7 +56,7 @@ func (p *ProduceView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	lot := &states.Lot{ID: states.LotID(tx.ID()), Kind: p.Kind, Qty: p.Qty, Owner: me}
-	if err := tx.AddOutput(lot); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), lot); err != nil {
 		return nil, errors.Wrap(err, "failed adding the lot")
 	}
 	if err := submit(viewCtx, tx, me, p.Market); err != nil {
@@ -100,19 +100,19 @@ func (r *RefineView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	raw := &states.Lot{}
-	if err := tx.AddInputByLinearID(r.LotID, raw); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), r.LotID, raw); err != nil {
 		return nil, errors.Wrapf(err, "failed reading lot [%s]", r.LotID)
 	}
 	// Deleting the raw lot and creating the refined one happen in the same
 	// transaction: the goods cannot be refined twice.
-	if err := tx.Delete(raw); err != nil {
+	if err := tx.Delete(viewCtx.Context(), raw); err != nil {
 		return nil, errors.Wrapf(err, "failed consuming lot [%s]", r.LotID)
 	}
 	// The producer proposes the refined lot; the market's registry decides
 	// whether this producer may refine this kind at all.
 	to := RefinedKind(raw.Kind)
 	refined := &states.Lot{ID: states.LotID(tx.ID()), Kind: to, Qty: raw.Qty / 2, Owner: me}
-	if err := tx.AddOutput(refined); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), refined); err != nil {
 		return nil, errors.Wrap(err, "failed adding the refined lot")
 	}
 	if err := submit(viewCtx, tx, me, r.Market); err != nil {
@@ -174,14 +174,14 @@ func (l *ListView) Call(viewCtx view.Context) (any, error) {
 
 	// Reading the lot ties the listing to the lot's current owner.
 	lot := &states.Lot{}
-	if err := tx.AddInputByLinearID(l.LotID, lot); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), l.LotID, lot); err != nil {
 		return nil, errors.Wrapf(err, "failed reading lot [%s]", l.LotID)
 	}
 	listing := &states.Listing{
 		ID: states.ListingID(tx.ID()), LotID: lot.ID, Kind: lot.Kind, Qty: lot.Qty,
 		Trades: lot.Trades, Seller: me, Ask: l.Ask, Status: states.Open,
 	}
-	if err := tx.AddOutput(listing); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), listing); err != nil {
 		return nil, errors.Wrap(err, "failed adding the listing")
 	}
 

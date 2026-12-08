@@ -61,8 +61,10 @@ func TestResolveCertifierDefaultsToChaincode(t *testing.T) {
 
 type stubCertifier struct{}
 
-func (*stubCertifier) CertifyInput(*Namespace, string) error                    { return nil }
-func (*stubCertifier) VerifyInputCertificationAt(*Namespace, int, string) error { return nil }
+func (*stubCertifier) CertifyInput(context.Context, *Namespace, string) error { return nil }
+func (*stubCertifier) VerifyInputCertificationAt(context.Context, *Namespace, int, string) error {
+	return nil
+}
 
 func TestResolveCertifierUsesRegistered(t *testing.T) {
 	t.Parallel()
@@ -88,8 +90,8 @@ func TestResolveCertifierUsesRegistered(t *testing.T) {
 func newCertifierNamespace(t *testing.T, ns, key string, committed []byte, mapping map[string][]byte) *Namespace {
 	t.Helper()
 	tx, rwset, driverTx := newTestStateTransaction(ns)
-	require.NoError(t, rwset.SetState(ns, key, committed))
-	require.NoError(t, rwset.AddReadAt(ns, key, nil))
+	require.NoError(t, rwset.SetState(t.Context(), ns, key, committed))
+	require.NoError(t, rwset.AddReadAt(t.Context(), ns, key, nil))
 	if mapping != nil {
 		fmKey, err := fieldMappingKey(ns, key)
 		require.NoError(t, err)
@@ -107,7 +109,7 @@ func TestTrustedReadCertifier_WholeState_OK(t *testing.T) {
 	key, err := fabric.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, h[:], map[string][]byte{"_root_": root})
-	require.NoError(t, (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key))
+	require.NoError(t, (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key))
 }
 
 func TestTrustedReadCertifier_WholeState_Tampered(t *testing.T) {
@@ -117,7 +119,7 @@ func TestTrustedReadCertifier_WholeState_Tampered(t *testing.T) {
 	key, err := fabric.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, wrong[:], map[string][]byte{"_root_": root})
-	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key)
+	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "hash mismatch")
 }
@@ -129,7 +131,7 @@ func TestTrustedReadCertifier_FieldLevel_OK(t *testing.T) {
 	require.NoError(t, err)
 	// No _root_ mapping: field-level hiding; Verify only confirms the state is committed.
 	n := newCertifierNamespace(t, "asset_transfer", key, committed, nil)
-	require.NoError(t, (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key))
+	require.NoError(t, (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key))
 }
 
 func TestTrustedReadCertifier_MissingCommitted(t *testing.T) {
@@ -137,7 +139,7 @@ func TestTrustedReadCertifier_MissingCommitted(t *testing.T) {
 	key, err := fabric.CreateCompositeKey("A", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, nil, nil)
-	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(n, 0, key)
+	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "no committed value")
 }
@@ -271,7 +273,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 	t.Run("missing certification type", func(t *testing.T) {
 		t.Parallel()
 		tx, _, _ := newTestStateTransaction("assetns")
-		err := tx.VerifyInputCertificationAt(0, "k1")
+		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "no certification type found")
 	})
@@ -280,7 +282,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.transient[CertificationType] = []byte("unknown")
-		err := tx.VerifyInputCertificationAt(0, "k1")
+		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "not recognized")
 	})
@@ -290,7 +292,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		err := tx.VerifyInputCertificationAt(0, "k1")
+		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed getting rw set")
 	})
@@ -300,7 +302,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 		tx, rwset, driverTx := newTestStateTransaction("assetns")
 		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
 		rwset.getReadKeyAtErr = errors.New("read key failed")
-		err := tx.VerifyInputCertificationAt(0, "k1")
+		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed getting state")
 	})
@@ -311,9 +313,9 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
 		key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 		require.NoError(t, err)
-		require.NoError(t, rws.AddReadAt("assetns", key, nil))
+		require.NoError(t, rws.AddReadAt(t.Context(), "assetns", key, nil))
 
-		err = tx.VerifyInputCertificationAt(0, key)
+		err = tx.VerifyInputCertificationAt(t.Context(), 0, key)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "no certification found")
 	})
@@ -329,10 +331,10 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 		}
 		key, err := fabric.CreateCompositeKey("asset", []string{"1"})
 		require.NoError(t, err)
-		require.NoError(t, rws.AddReadAt("assetns", key, nil))
+		require.NoError(t, rws.AddReadAt(t.Context(), "assetns", key, nil))
 		require.NoError(t, SetCertification(tx, key, []byte("fake-envelope")))
 
-		err = tx.VerifyInputCertificationAt(0, key)
+		err = tx.VerifyInputCertificationAt(t.Context(), 0, key)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed getting channel")
 	})
@@ -344,7 +346,7 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 	t.Run("missing certification type", func(t *testing.T) {
 		t.Parallel()
 		tx, _, _ := newTestStateTransaction("assetns")
-		err := tx.certifyInput("k1")
+		err := tx.certifyInput(t.Context(), "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "no certification type found")
 	})
@@ -353,7 +355,7 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.transient[CertificationType] = []byte("unknown")
-		err := tx.certifyInput("k1")
+		err := tx.certifyInput(t.Context(), "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "not recognized")
 	})
@@ -368,7 +370,7 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 			},
 		}
 
-		err := tx.certifyInput("k1")
+		err := tx.certifyInput(t.Context(), "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed getting channel")
 	})
@@ -505,7 +507,7 @@ func (d *testDiscover) WithImplicitCollections(...string) fdriver.ChaincodeDisco
 func newChaincodeCertifierNamespace(t *testing.T, ns, key string, version []byte) (*Namespace, *endorsermock.ProposalResponse, *testRWSet) {
 	t.Helper()
 	tx, rws, _ := newTestStateTransaction(ns)
-	require.NoError(t, rws.AddReadAt(ns, key, version))
+	require.NoError(t, rws.AddReadAt(t.Context(), ns, key, version))
 	require.NoError(t, SetCertificationType(tx, ChaincodeCertification, nil))
 	require.NoError(t, SetCertification(tx, key, []byte("envelope")))
 
@@ -571,11 +573,11 @@ func TestChaincodeCertifier_VerifyInputCertificationAt(t *testing.T) {
 				response.VerifyEndorsementReturns(errors.New("invalid signature"))
 			}
 			if tc.read != nil {
-				require.NoError(t, certRWS.AddReadAt(ns, key, tc.read))
+				require.NoError(t, certRWS.AddReadAt(t.Context(), ns, key, tc.read))
 			}
-			require.NoError(t, certRWS.SetState(ns, key, []byte("value")))
+			require.NoError(t, certRWS.SetState(t.Context(), ns, key, []byte("value")))
 
-			err := (&ChaincodeCertifier{}).VerifyInputCertificationAt(n, 0, key)
+			err := (&ChaincodeCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
 				require.Empty(t, n.certifiedInputs)

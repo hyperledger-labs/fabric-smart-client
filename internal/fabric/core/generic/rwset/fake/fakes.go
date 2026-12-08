@@ -56,7 +56,7 @@ type Transaction struct {
 	RWSetErr   error
 }
 
-func (f *Transaction) GetRWSet() (fdriver.RWSet, error) {
+func (f *Transaction) GetRWSet(context.Context) (fdriver.RWSet, error) {
 	return f.RWSetValue, f.RWSetErr
 }
 

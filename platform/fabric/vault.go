@@ -66,10 +66,11 @@ func NewRWSet(rws fdriver.RWSet) *RWSet {
 	return &RWSet{RWSet: rws}
 }
 
-// KeyExist returns true if a key exist in the rwset otherwise false.
-func (r *RWSet) KeyExist(key, ns string) (bool, error) {
+// KeyExist returns true if a key exist in the rwset otherwise false. It reads the values of
+// the rwset's reads in ns under ctx.
+func (r *RWSet) KeyExist(ctx context.Context, key, ns string) (bool, error) {
 	for i := 0; i < r.NumReads(ns); i++ {
-		keyRead, _, err := r.GetReadAt(ns, i)
+		keyRead, _, err := r.GetReadAt(ctx, ns, i)
 		if err != nil {
 			return false, errors.WithMessagef(err, "Error reading key at [%d]", i)
 		}

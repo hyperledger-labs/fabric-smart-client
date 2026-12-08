@@ -186,11 +186,11 @@ func newLogTx(viewCtx view.Context, request []byte) (*state.Transaction, *fabric
 	if err := tx.SetTransient(requestTransient, request); err != nil {
 		return nil, nil, 0, errors.Wrap(err, "failed attaching the request")
 	}
-	rws, err := tx.Transaction.RWSet()
+	rws, err := tx.Transaction.RWSet(viewCtx.Context())
 	if err != nil {
 		return nil, nil, 0, errors.Wrap(err, "failed getting the rwset")
 	}
-	raw, err := rws.GetState(Namespace, SizeKey)
+	raw, err := rws.GetState(viewCtx.Context(), Namespace, SizeKey)
 	if err != nil {
 		return nil, nil, 0, errors.Wrap(err, "failed reading the log size")
 	}
@@ -208,10 +208,10 @@ func (l *LogView) submit(viewCtx view.Context, body []byte, peers []view.Identit
 	if err != nil {
 		return 0, err
 	}
-	if err := rws.SetState(Namespace, EntryKey(n), body); err != nil {
+	if err := rws.SetState(viewCtx.Context(), Namespace, EntryKey(n), body); err != nil {
 		return 0, errors.Wrap(err, "failed writing the entry")
 	}
-	if err := rws.SetState(Namespace, SizeKey, formatSize(n+1)); err != nil {
+	if err := rws.SetState(viewCtx.Context(), Namespace, SizeKey, formatSize(n+1)); err != nil {
 		return 0, errors.Wrap(err, "failed writing the log size")
 	}
 
@@ -278,7 +278,7 @@ func checkLogTransaction(viewCtx view.Context, tx *state.Transaction) error {
 		commands[i] = cmds.At(i).Name
 	}
 
-	rws, err := tx.Transaction.RWSet()
+	rws, err := tx.Transaction.RWSet(viewCtx.Context())
 	if err != nil {
 		return errors.Wrap(err, "failed getting the rwset")
 	}

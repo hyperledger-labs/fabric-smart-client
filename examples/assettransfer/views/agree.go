@@ -46,7 +46,7 @@ func (a *AgreeToSellView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "computing the asset's linear ID")
 	}
-	if err := readKey(tx, assetID); err != nil {
+	if err := readKey(viewCtx.Context(), tx, assetID); err != nil {
 		return nil, err
 	}
 
@@ -64,7 +64,7 @@ func (a *AgreeToSellView) Call(viewCtx view.Context) (any, error) {
 
 	// Add the agreement to sell to the transaction
 	a.Agreement.Owner = me
-	if err := tx.AddOutput(a.Agreement, state.WithHashHiding()); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), a.Agreement, state.WithHashHiding()); err != nil {
 		return nil, errors.Wrap(err, "adding output")
 	}
 
@@ -124,7 +124,7 @@ func (a *AgreeToBuyView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "adding agreeToBuy command")
 	}
 	a.Agreement.Owner = me
-	if err := tx.AddOutput(a.Agreement, state.WithHashHiding()); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), a.Agreement, state.WithHashHiding()); err != nil {
 		return nil, errors.Wrap(err, "adding output")
 	}
 

@@ -46,7 +46,7 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 
 	// Get results to send
 	logger.DebugfContext(viewCtx.Context(), "Get results to send")
-	res, err := c.tx.Results()
+	res, err := c.tx.Results(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting tx results")
 	}
@@ -60,7 +60,7 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 		if viewCtx.IsMe(party) {
 			logger.DebugfContext(viewCtx.Context(), "This is me %s, endorse locally.", party)
 			// Endorse it
-			err = c.tx.EndorseWithIdentity(party)
+			err = c.tx.EndorseWithIdentity(viewCtx.Context(), party)
 			if err != nil {
 				return nil, errors.Wrap(err, "failed endorsing transaction")
 			}
@@ -273,7 +273,7 @@ func (s *endorseView) Call(viewCtx view.Context) (any, error) {
 
 	var responses [][]byte
 	for _, id := range s.identities {
-		err := s.tx.EndorseWithIdentity(id)
+		err := s.tx.EndorseWithIdentity(viewCtx.Context(), id)
 		if err != nil {
 			return nil, err
 		}

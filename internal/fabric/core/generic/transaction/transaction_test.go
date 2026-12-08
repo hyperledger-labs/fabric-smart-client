@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package transaction_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -134,7 +135,7 @@ func TestTransaction_RWSet(t *testing.T) {
 	require.NoError(t, err)
 
 	// GetRWSet -> populates from scratch
-	rwset, err := tx.GetRWSet()
+	rwset, err := tx.GetRWSet(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, rwset)
 	require.Equal(t, rwset, tx.RWS())
@@ -225,14 +226,14 @@ func TestTransaction_Endorse(t *testing.T) {
 	mockChannel.MetadataServiceReturns(mockMetadataService)
 	mockMetadataService.StoreTransientReturns(nil)
 
-	err = tx.Endorse()
+	err = tx.Endorse(t.Context())
 	require.NoError(t, err)
 
 	require.NotNil(t, tx.Proposal())
 	require.NotNil(t, tx.SignedProposal())
 
 	// EndorseProposal
-	err = tx.EndorseProposal()
+	err = tx.EndorseProposal(t.Context())
 	require.NoError(t, err)
 }
 
@@ -437,7 +438,7 @@ func TestTransaction_EndorsementAndProposal(t *testing.T) {
 	mockVerifier.VerifyReturnsOnCall(1, errors.New("error"))
 
 	// EndorseWithSigner
-	err = tx.EndorseWithSigner(view.Identity([]byte("id")), mockSigner)
+	err = tx.EndorseWithSigner(t.Context(), view.Identity([]byte("id")), mockSigner)
 	require.NoError(t, err)
 
 	err = tx.ProposalHasBeenEndorsedBy([]byte("endorser"))
@@ -455,11 +456,11 @@ func TestTransaction_EndorsementAndProposal(t *testing.T) {
 	require.Error(t, err)
 
 	// EndorseProposalResponse
-	err = tx.EndorseProposalResponse()
+	err = tx.EndorseProposalResponse(t.Context())
 	require.NoError(t, err)
 
 	// EndorseProposalResponseWithIdentity
-	err = tx.EndorseProposalResponseWithIdentity(view.Identity([]byte("id")))
+	err = tx.EndorseProposalResponseWithIdentity(t.Context(), view.Identity([]byte("id")))
 	require.NoError(t, err)
 }
 
@@ -506,11 +507,11 @@ func TestTransaction_LifecycleAndFormatting(t *testing.T) {
 	// But it actually uses the SignerService to get the signer for that identity.
 	mockSigService.GetSignerReturns(mockSigner, nil)
 	mockSigner.SignReturns([]byte("sig"), nil)
-	err = tx.EndorseWithIdentity(view.Identity([]byte("id")))
+	err = tx.EndorseWithIdentity(t.Context(), view.Identity([]byte("id")))
 	require.NoError(t, err)
 
 	// EndorseProposalWithIdentity
-	err = tx.EndorseProposalWithIdentity(view.Identity([]byte("id")))
+	err = tx.EndorseProposalWithIdentity(t.Context(), view.Identity([]byte("id")))
 	require.NoError(t, err)
 
 	// Proposal, SignedProposal, GetRWSet, Bytes, Done, Close, AppendParameter, SetParameterAt, ResetTransient
@@ -524,7 +525,7 @@ func TestTransaction_LifecycleAndFormatting(t *testing.T) {
 	err = tx.SetParameterAt(100, []byte("error"))
 	require.Error(t, err)
 
-	_, err = tx.GetRWSet()
+	_, err = tx.GetRWSet(t.Context())
 	require.NoError(t, err)
 
 	_, err = tx.Bytes()
@@ -537,7 +538,7 @@ func TestTransaction_LifecycleAndFormatting(t *testing.T) {
 	tx.Close()
 
 	// EndorseProposal
-	err = tx.EndorseProposal()
+	err = tx.EndorseProposal(t.Context())
 	require.NoError(t, err)
 }
 
@@ -602,7 +603,7 @@ func TestTransaction_ErrorHandling(t *testing.T) {
 
 	// EndorseWithIdentity (error path)
 	// Without setting up a proper vault/metadata service, it will error in getting RWSet
-	err = tx.EndorseWithIdentity(view.Identity([]byte("id")))
+	err = tx.EndorseWithIdentity(t.Context(), view.Identity([]byte("id")))
 	require.Error(t, err)
 
 	tx2, err := factory.NewTransaction(t.Context(), "channel", []byte("nonce"), []byte("creator"), "txid", nil)
@@ -614,7 +615,7 @@ func TestTransaction_ErrorHandling(t *testing.T) {
 	mockMetadataService.StoreTransientReturns(nil)
 
 	// Proposal methods
-	err = tx2.Endorse()
+	err = tx2.Endorse(t.Context())
 	require.NoError(t, err)
 
 	p := tx2.Proposal()
@@ -780,7 +781,7 @@ func TestTransaction_EndorseWithIdentityErrors(t *testing.T) {
 	require.NoError(t, err)
 
 	mockSigService.GetSignerReturns(nil, contextError("signer err"))
-	err = tx.EndorseWithIdentity([]byte("id"))
+	err = tx.EndorseWithIdentity(t.Context(), []byte("id"))
 	require.Error(t, err)
 
 	tx.SetProposal("chaincode", "1.0", "function")
@@ -790,14 +791,14 @@ func TestTransaction_EndorseWithIdentityErrors(t *testing.T) {
 	mockVault := &mock.Vault{}
 	mockChannel.VaultReturns(mockVault)
 	mockVault.NewRWSetReturns(nil, contextError("rwset err"))
-	err = tx.EndorseProposalResponseWithIdentity([]byte("id"))
+	err = tx.EndorseProposalResponseWithIdentity(t.Context(), []byte("id"))
 	require.ErrorContains(t, err, "rwset err")
 
 	// Test rwset.Bytes() failure handling
 	mockRWSet := &mock.RWSet{}
 	mockVault.NewRWSetReturns(mockRWSet, nil)
 	mockRWSet.BytesReturns(nil, contextError("bytes err"))
-	err = tx.EndorseProposalResponseWithIdentity([]byte("id"))
+	err = tx.EndorseProposalResponseWithIdentity(t.Context(), []byte("id"))
 	require.ErrorContains(t, err, "bytes err")
 }
 
@@ -872,9 +873,9 @@ func TestTransaction_EndorseWithIdentitySelfEndorses(t *testing.T) {
 	t.Parallel()
 	f := newEndorsableTx(t)
 	id := view.Identity("endorser")
-	require.NoError(t, f.tx.SetRWSet())
+	require.NoError(t, f.tx.SetRWSet(t.Context()))
 
-	require.NoError(t, f.tx.EndorseWithIdentity(id))
+	require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), id))
 
 	require.Len(t, f.tx.TProposalResponses, 1)
 	pr := f.tx.TProposalResponses[0]
@@ -890,7 +891,7 @@ func TestTransaction_EndorseWithIdentitySelfEndorses(t *testing.T) {
 	require.Equal(t, 1, f.metadata.StoreTransientCallCount())
 
 	// A second endorsement by the same identity is not recorded twice.
-	require.NoError(t, f.tx.EndorseWithIdentity(id))
+	require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), id))
 	require.Len(t, f.tx.TProposalResponses, 1)
 }
 
@@ -898,12 +899,12 @@ func TestTransaction_EndorseWithIdentityReusesSignedProposal(t *testing.T) {
 	t.Parallel()
 	f := newEndorsableTx(t)
 	id := view.Identity("endorser")
-	require.NoError(t, f.tx.EndorseProposalWithIdentity(id))
+	require.NoError(t, f.tx.EndorseProposalWithIdentity(t.Context(), id))
 	sp := f.tx.TSignedProposal
 	require.Equal(t, 1, f.signer.SignCallCount())
 
-	require.NoError(t, f.tx.SetRWSet())
-	require.NoError(t, f.tx.EndorseWithIdentity(id))
+	require.NoError(t, f.tx.SetRWSet(t.Context()))
+	require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), id))
 
 	require.Same(t, sp, f.tx.TSignedProposal)
 	require.Equal(t, 2, f.signer.SignCallCount())
@@ -913,8 +914,8 @@ func TestTransaction_EndorseWithIdentityReusesSignedProposal(t *testing.T) {
 func TestTransaction_EndorseErrors(t *testing.T) {
 	t.Parallel()
 	endorsers := map[string]func(f *endorsableTx) error{
-		"EndorseWithIdentity": func(f *endorsableTx) error { return f.tx.EndorseWithIdentity([]byte("endorser")) },
-		"EndorseWithSigner":   func(f *endorsableTx) error { return f.tx.EndorseWithSigner([]byte("endorser"), f.signer) },
+		"EndorseWithIdentity": func(f *endorsableTx) error { return f.tx.EndorseWithIdentity(t.Context(), []byte("endorser")) },
+		"EndorseWithSigner":   func(f *endorsableTx) error { return f.tx.EndorseWithSigner(t.Context(), []byte("endorser"), f.signer) },
 	}
 	tests := []struct {
 		name    string
@@ -964,8 +965,8 @@ func TestTransaction_EndorseChaincodeVersion(t *testing.T) {
 	t.Parallel()
 	endorse := func(t *testing.T, f *endorsableTx) error {
 		t.Helper()
-		require.NoError(t, f.tx.SetRWSet())
-		return f.tx.EndorseWithIdentity([]byte("endorser"))
+		require.NoError(t, f.tx.SetRWSet(t.Context()))
+		return f.tx.EndorseWithIdentity(t.Context(), []byte("endorser"))
 	}
 	version := func(t *testing.T, f *endorsableTx) string {
 		t.Helper()
@@ -1011,7 +1012,7 @@ func TestTransaction_EndorseProposalErrors(t *testing.T) {
 	t.Run("response without a signed proposal", func(t *testing.T) {
 		t.Parallel()
 		f := newEndorsableTx(t)
-		require.EqualError(t, f.tx.EndorseProposalResponseWithIdentity([]byte("endorser")), "signed proposal is nil")
+		require.EqualError(t, f.tx.EndorseProposalResponseWithIdentity(t.Context(), []byte("endorser")), "signed proposal is nil")
 	})
 
 	t.Run("signer not found", func(t *testing.T) {
@@ -1019,8 +1020,8 @@ func TestTransaction_EndorseProposalErrors(t *testing.T) {
 		f := newEndorsableTx(t)
 		signerErr := errors.New("unknown identity")
 		f.sigService.GetSignerReturns(nil, signerErr)
-		require.ErrorIs(t, f.tx.EndorseProposalWithIdentity([]byte("endorser")), signerErr)
-		require.ErrorIs(t, f.tx.EndorseProposalResponseWithIdentity([]byte("endorser")), signerErr)
+		require.ErrorIs(t, f.tx.EndorseProposalWithIdentity(t.Context(), []byte("endorser")), signerErr)
+		require.ErrorIs(t, f.tx.EndorseProposalResponseWithIdentity(t.Context(), []byte("endorser")), signerErr)
 	})
 
 	t.Run("proposal cannot be signed", func(t *testing.T) {
@@ -1028,7 +1029,7 @@ func TestTransaction_EndorseProposalErrors(t *testing.T) {
 		f := newEndorsableTx(t)
 		signErr := errors.New("hsm down")
 		f.signer.SignReturns(nil, signErr)
-		require.ErrorIs(t, f.tx.EndorseProposalWithIdentity([]byte("endorser")), signErr)
+		require.ErrorIs(t, f.tx.EndorseProposalWithIdentity(t.Context(), []byte("endorser")), signErr)
 		require.Nil(t, f.tx.SignedProposal())
 	})
 }
@@ -1037,8 +1038,8 @@ func TestTransaction_EnvelopeRoundTrip(t *testing.T) {
 	t.Parallel()
 	f := newEndorsableTx(t)
 	f.tx.Transient()["key"] = []byte("transient")
-	require.NoError(t, f.tx.SetRWSet())
-	require.NoError(t, f.tx.EndorseWithIdentity([]byte("endorser")))
+	require.NoError(t, f.tx.SetRWSet(t.Context()))
+	require.NoError(t, f.tx.EndorseWithIdentity(t.Context(), []byte("endorser")))
 
 	env, err := f.tx.Envelope()
 	require.NoError(t, err)
@@ -1129,7 +1130,7 @@ func TestTransaction_SetRWSetSources(t *testing.T) {
 			f := newEndorsableTx(t)
 			tc.mutate(t, f)
 
-			err := f.tx.SetRWSet()
+			err := f.tx.SetRWSet(t.Context())
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
 				if tc.wantCause != nil {
@@ -1154,7 +1155,7 @@ func TestTransaction_SerializeActiveRWSet(t *testing.T) {
 	t.Run("raw keeps the simulation open", func(t *testing.T) {
 		t.Parallel()
 		f := newEndorsableTx(t)
-		require.NoError(t, f.tx.SetRWSet())
+		require.NoError(t, f.tx.SetRWSet(t.Context()))
 
 		raw, err := f.tx.Raw()
 		require.NoError(t, err)
@@ -1174,7 +1175,7 @@ func TestTransaction_SerializeActiveRWSet(t *testing.T) {
 		t.Run(name+" surfaces rws marshalling errors", func(t *testing.T) {
 			t.Parallel()
 			f := newEndorsableTx(t)
-			require.NoError(t, f.tx.SetRWSet())
+			require.NoError(t, f.tx.SetRWSet(t.Context()))
 			bytesErr := errors.New("marshal failed")
 			f.rwset.BytesReturns(nil, bytesErr)
 
@@ -1190,7 +1191,7 @@ func TestTransaction_BytesNoTransient(t *testing.T) {
 		t.Parallel()
 		f := newEndorsableTx(t)
 		f.tx.TTransient = map[string][]byte{"k": []byte("v")}
-		require.NoError(t, f.tx.EndorseProposalWithIdentity([]byte("creator")))
+		require.NoError(t, f.tx.EndorseProposalWithIdentity(t.Context(), []byte("creator")))
 
 		raw, err := f.tx.BytesNoTransient()
 		require.NoError(t, err)
@@ -1262,7 +1263,7 @@ func TestTransaction_ChannelErrors(t *testing.T) {
 	t.Run("ProposalHasBeenEndorsedBy without a verifier", func(t *testing.T) {
 		t.Parallel()
 		f := newEndorsableTx(t)
-		require.NoError(t, f.tx.EndorseProposal())
+		require.NoError(t, f.tx.EndorseProposal(t.Context()))
 		verifierErr := errors.New("unknown party")
 		f.membership.GetVerifierReturns(nil, verifierErr)
 
@@ -1298,4 +1299,30 @@ func TestSetFromBytes_CreatorFromProposal(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, tx.SetFromBytes(raw))
 	require.Equal(t, view.Identity(up.SignatureHeader.Creator), tx.Creator())
+}
+
+// TestTransaction_CancelledContext checks that the transaction passes the caller's context to
+// the services it calls, so a cancelled context stops an endorsement and StoreTransient.
+func TestTransaction_CancelledContext(t *testing.T) {
+	t.Parallel()
+
+	t.Run("endorsement", func(t *testing.T) {
+		t.Parallel()
+		f := newEndorsableTx(t)
+		cancelled, cancel := context.WithCancel(t.Context())
+		cancel()
+		f.tx.SetProposal("mycc", "", "invoke") // no version, so endorsing asks the chaincode
+		f.chaincode.VersionStub = func(ctx context.Context) (string, error) { return "", ctx.Err() }
+		require.NoError(t, f.tx.SetRWSet(t.Context()))
+		require.ErrorIs(t, f.tx.EndorseWithIdentity(cancelled, []byte("endorser")), context.Canceled)
+	})
+
+	t.Run("StoreTransient", func(t *testing.T) {
+		t.Parallel()
+		f := newEndorsableTx(t)
+		cancelled, cancel := context.WithCancel(t.Context())
+		cancel()
+		f.metadata.StoreTransientStub = func(ctx context.Context, _ string, _ driver.TransientMap) error { return ctx.Err() }
+		require.ErrorIs(t, f.tx.StoreTransient(cancelled), context.Canceled)
+	})
 }

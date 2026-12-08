@@ -34,7 +34,6 @@ import (
 var logger = logging.MustGetLogger()
 
 type Transaction struct {
-	ctx         context.Context
 	fns         driver.FabricNetworkService
 	rwSetHandle driver.RWSet
 
@@ -306,8 +305,8 @@ func (t *Transaction) ResetTransient() {
 	t.TTransient = map[string][]byte{}
 }
 
-func (t *Transaction) SetRWSet() error {
-	span := trace.SpanFromContext(t.ctx)
+func (t *Transaction) SetRWSet(ctx context.Context) error {
+	span := trace.SpanFromContext(ctx)
 	span.AddEvent("start_set_rwset")
 	defer span.AddEvent("end_set_rwset")
 	logger.Debugf("SetRWSet for transaction [%s]", t.ID())
@@ -318,21 +317,21 @@ func (t *Transaction) SetRWSet() error {
 		if err != nil {
 			return errors.Wrap(err, "get rws from proposal response")
 		}
-		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(t.ctx, t.ID(), results)
+		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(ctx, t.ID(), results)
 		if err != nil {
 			return errors.Wrap(err, "populate rws from proposal response")
 		}
 	case len(t.RWSet) != 0:
 		logger.Debugf("populate rws from rwset")
 		var err error
-		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(t.ctx, t.ID(), t.RWSet)
+		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(ctx, t.ID(), t.RWSet)
 		if err != nil {
 			return errors.Wrap(err, "populate rws from existing rws")
 		}
 	default:
 		logger.Debugf("populate rws from scratch")
 		var err error
-		t.rwSetHandle, err = t.channel.Vault().NewRWSet(t.ctx, t.ID())
+		t.rwSetHandle, err = t.channel.Vault().NewRWSet(ctx, t.ID())
 		if err != nil {
 			return errors.Wrap(err, "create fresh rws")
 		}
@@ -401,9 +400,9 @@ func (t *Transaction) Raw() ([]byte, error) {
 	return json.Marshal(t)
 }
 
-func (t *Transaction) GetRWSet() (driver.RWSet, error) {
+func (t *Transaction) GetRWSet(ctx context.Context) (driver.RWSet, error) {
 	if t.rwSetHandle == nil {
-		err := t.SetRWSet()
+		err := t.SetRWSet(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -434,11 +433,11 @@ func (t *Transaction) BytesNoTransient() ([]byte, error) {
 	return json.Marshal(temp)
 }
 
-func (t *Transaction) Endorse() error {
-	return t.EndorseWithIdentity(t.Creator())
+func (t *Transaction) Endorse(ctx context.Context) error {
+	return t.EndorseWithIdentity(ctx, t.Creator())
 }
 
-func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
+func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Identity) error {
 	logger.Debugf("endorse transaction [tx=ID%s] with identity [%s]", t.ID(), identity.String())
 
 	// Check for nil fns to avoid panic
@@ -458,10 +457,10 @@ func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
 	}
 	signer := &signerWrapper{creator: identity, signer: s}
 
-	return t.EndorseWithSigner(identity, signer)
+	return t.EndorseWithSigner(ctx, identity, signer)
 }
 
-func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer) error {
+func (t *Transaction) EndorseWithSigner(ctx context.Context, identity view.Identity, s driver.Signer) error {
 	// prepare signer
 	signer := &signerWrapper{creator: identity, signer: s}
 
@@ -479,7 +478,7 @@ func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer)
 		defer t.Close()
 
 		var err error
-		t.proposalResponse, err = t.getProposalResponse(signer)
+		t.proposalResponse, err = t.getProposalResponse(ctx, signer)
 		if err != nil {
 			return errors.Wrap(err, "getting proposal response")
 		}
@@ -489,7 +488,7 @@ func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer)
 		}
 	}
 
-	err := t.StoreTransient()
+	err := t.StoreTransient(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed storing transient")
 	}
@@ -497,11 +496,11 @@ func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer)
 	return nil
 }
 
-func (t *Transaction) EndorseProposal() error {
-	return t.EndorseProposalWithIdentity(t.Creator())
+func (t *Transaction) EndorseProposal(ctx context.Context) error {
+	return t.EndorseProposalWithIdentity(ctx, t.Creator())
 }
 
-func (t *Transaction) EndorseProposalWithIdentity(identity view.Identity) error {
+func (t *Transaction) EndorseProposalWithIdentity(_ context.Context, identity view.Identity) error {
 	// prepare signer
 	s, err := t.fns.SignerService().GetSigner(identity)
 	if err != nil {
@@ -517,11 +516,11 @@ func (t *Transaction) EndorseProposalWithIdentity(identity view.Identity) error 
 	return nil
 }
 
-func (t *Transaction) EndorseProposalResponse() error {
-	return t.EndorseProposalResponseWithIdentity(t.Creator())
+func (t *Transaction) EndorseProposalResponse(ctx context.Context) error {
+	return t.EndorseProposalResponseWithIdentity(ctx, t.Creator())
 }
 
-func (t *Transaction) EndorseProposalResponseWithIdentity(identity view.Identity) error {
+func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
 	logger.Debugf("endorse with [%s]", identity)
 	// prepare signer
 	s, err := t.fns.SignerService().GetSigner(identity)
@@ -531,7 +530,7 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(identity view.Identity
 	signer := &signerWrapper{creator: identity, signer: s}
 
 	defer t.Close()
-	t.proposalResponse, err = t.getProposalResponse(signer)
+	t.proposalResponse, err = t.getProposalResponse(ctx, signer)
 	if err != nil {
 		return errors.Wrap(err, "generate signed proposal response")
 	}
@@ -562,12 +561,12 @@ func (t *Transaction) ProposalHasBeenEndorsedBy(party view.Identity) error {
 	return verifier.Verify(sp.ProposalBytes(), sp.Signature())
 }
 
-func (t *Transaction) StoreTransient() error {
+func (t *Transaction) StoreTransient(ctx context.Context) error {
 	logger.Debugf("Storing transient for [%s]", t.ID())
-	if err := t.channel.MetadataService().StoreTransient(t.ctx, t.ID(), t.TTransient); err != nil {
+	if err := t.channel.MetadataService().StoreTransient(ctx, t.ID(), t.TTransient); err != nil {
 		return err
 	}
-	return t.persistFieldMappings()
+	return t.persistFieldMappings(ctx)
 }
 
 // persistFieldMappings scans the transient for hash-hiding field-mapping entries and stores
@@ -577,7 +576,7 @@ func (t *Transaction) StoreTransient() error {
 // endorser. Best-effort per key: a key with no local write is skipped (its mapping is simply
 // not persisted); a preimage stored for a tx that later aborts is harmless because the read
 // path re-queries the committed value and re-hashes, and digest-keying makes it unreachable.
-func (t *Transaction) persistFieldMappings() error {
+func (t *Transaction) persistFieldMappings(ctx context.Context) error {
 	if t.rwSetHandle == nil {
 		return nil
 	}
@@ -591,14 +590,14 @@ func (t *Transaction) persistFieldMappings() error {
 		if err != nil {
 			continue
 		}
-		writeVal, err := t.rwSetHandle.GetState(ns, key, driver.FromIntermediate)
+		writeVal, err := t.rwSetHandle.GetState(ctx, ns, key, driver.FromIntermediate)
 		if err != nil || len(writeVal) == 0 {
 			logger.Warnf("no write value for field-mapping [%s:%s]; skipping persist", ns, key)
 			continue
 		}
 		digest := sha256.Sum256(writeVal)
 		if err := t.channel.MetadataService().PutFieldMapping(
-			t.ctx, ns, key, digest[:], driver.TransientMap{tkey: blob}); err != nil {
+			ctx, ns, key, digest[:], driver.TransientMap{tkey: blob}); err != nil {
 			return errors.Wrapf(err, "failed persisting field mapping for [%s:%s]", ns, key)
 		}
 	}
@@ -687,7 +686,7 @@ func (t *Transaction) recordProposalResponse(response *pb.ProposalResponse) erro
 	return nil
 }
 
-func (t *Transaction) getProposalResponse(signer SerializableSigner) (*pb.ProposalResponse, error) {
+func (t *Transaction) getProposalResponse(ctx context.Context, signer SerializableSigner) (*pb.ProposalResponse, error) {
 	txID := t.ID()
 	signedProposal := t.SignedProposal()
 	if signedProposal == nil {
@@ -695,7 +694,7 @@ func (t *Transaction) getProposalResponse(signer SerializableSigner) (*pb.Propos
 	}
 
 	logger.Debugf("prepare rws for proposal response [txID=%s]", txID)
-	rwset, err := t.GetRWSet()
+	rwset, err := t.GetRWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "getting rwset for [txID=%s]", txID)
 	}

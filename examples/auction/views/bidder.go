@@ -56,7 +56,7 @@ func (p *PlaceBidView) Call(viewCtx view.Context) (any, error) {
 	// Reading the auction makes the bid depend on its current version: if the
 	// house closes the auction first, the bid fails at commit.
 	auction := &states.Auction{}
-	if err := tx.AddInputByLinearID(p.AuctionID, auction); err != nil {
+	if err := tx.AddInputByLinearID(viewCtx.Context(), p.AuctionID, auction); err != nil {
 		return nil, errors.Wrapf(err, "failed reading auction [%s]", p.AuctionID)
 	}
 
@@ -75,12 +75,12 @@ func (p *PlaceBidView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building the bid's key")
 	}
-	if err := readAbsent(tx, bidKey); err != nil {
+	if err := readAbsent(viewCtx.Context(), tx, bidKey); err != nil {
 		return nil, err
 	}
 	// WithHashHiding puts the hash of the bid on the ledger and carries the bid
 	// itself to the endorsers in transient data, which is never ordered.
-	if err := tx.AddOutput(bid, state.WithHashHiding()); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), bid, state.WithHashHiding()); err != nil {
 		return nil, errors.Wrap(err, "failed adding the bid")
 	}
 

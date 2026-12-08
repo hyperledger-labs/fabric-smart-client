@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -34,7 +35,7 @@ func newTransaction(viewCtx view.Context, command string, party view.Identity) (
 	if err := tx.AddCommand(command, party); err != nil {
 		return nil, nil, errors.Wrapf(err, "failed adding command [%s]", command)
 	}
-	rws, err := tx.Namespace.RWSet()
+	rws, err := tx.Namespace.RWSet(viewCtx.Context())
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed getting the read-write set")
 	}
@@ -64,12 +65,12 @@ func myIdentity(viewCtx view.Context) (view.Identity, error) {
 	return fns.IdentityProvider().DefaultIdentity(), nil
 }
 
-func putJSON(rws *fabric.RWSet, key string, v any) error {
+func putJSON(ctx context.Context, rws *fabric.RWSet, key string, v any) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return errors.Wrapf(err, "failed encoding [%s]", key)
 	}
-	return rws.SetState(Namespace, key, raw)
+	return rws.SetState(ctx, Namespace, key, raw)
 }
 
 func randomHex(n int) string {
@@ -108,7 +109,7 @@ func (c *CreateEventView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	var ids []string
-	raw, err := rws.GetState(Namespace, states.EventsKey)
+	raw, err := rws.GetState(viewCtx.Context(), Namespace, states.EventsKey)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the event list")
 	}
@@ -117,10 +118,10 @@ func (c *CreateEventView) Call(viewCtx view.Context) (any, error) {
 			return nil, errors.Wrap(err, "failed decoding the event list")
 		}
 	}
-	if err := putJSON(rws, states.EventsKey, append(ids, e.ID)); err != nil {
+	if err := putJSON(viewCtx.Context(), rws, states.EventsKey, append(ids, e.ID)); err != nil {
 		return nil, err
 	}
-	if err := putJSON(rws, states.EventKey(e.ID), &e); err != nil {
+	if err := putJSON(viewCtx.Context(), rws, states.EventKey(e.ID), &e); err != nil {
 		return nil, err
 	}
 	if err := submitOwn(viewCtx, tx, me); err != nil {
@@ -147,7 +148,7 @@ func (u *UpdateEventView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := rws.GetState(Namespace, states.EventKey(u.ID))
+	raw, err := rws.GetState(viewCtx.Context(), Namespace, states.EventKey(u.ID))
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading event [%s]", u.ID)
 	}
@@ -165,7 +166,7 @@ func (u *UpdateEventView) Call(viewCtx view.Context) (any, error) {
 	if err := ValidateEvent(e); err != nil {
 		return nil, err
 	}
-	if err := putJSON(rws, states.EventKey(e.ID), e); err != nil {
+	if err := putJSON(viewCtx.Context(), rws, states.EventKey(e.ID), e); err != nil {
 		return nil, err
 	}
 	if err := submitOwn(viewCtx, tx, me); err != nil {
@@ -192,7 +193,7 @@ func (*SaleResponderView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "failed resolving the caller")
 	}
 
-	sale, err := saleTxOf(tx)
+	sale, err := saleTxOf(viewCtx.Context(), tx)
 	if err != nil {
 		return nil, err
 	}
@@ -207,15 +208,15 @@ func (*SaleResponderView) Call(viewCtx view.Context) (any, error) {
 }
 
 // saleTxOf extracts what CheckSale looks at from a buy transaction.
-func saleTxOf(tx *state.Transaction) (SaleTx, error) {
-	namespaces, err := tx.Namespaces()
+func saleTxOf(ctx context.Context, tx *state.Transaction) (SaleTx, error) {
+	namespaces, err := tx.Namespaces(ctx)
 	if err != nil {
 		return SaleTx{}, errors.Wrap(err, "failed reading the namespaces")
 	}
 	if !slices.Equal(namespaces, []string{Namespace}) {
 		return SaleTx{}, errors.Wrapf(ErrRefused, "a sale touches only namespace [%s], got %v", Namespace, namespaces)
 	}
-	rws, err := tx.Namespace.RWSet()
+	rws, err := tx.Namespace.RWSet(ctx)
 	if err != nil {
 		return SaleTx{}, errors.Wrap(err, "failed reading the read-write set")
 	}

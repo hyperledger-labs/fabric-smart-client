@@ -79,7 +79,6 @@ func (p *SignedProposal) Internal() any {
 }
 
 type Transaction struct {
-	ctx              context.Context
 	channelProvider  ChannelProvider
 	sigService       driver.SignerService
 	rwSetHandle      driver.RWSet
@@ -344,34 +343,34 @@ func (t *Transaction) ResetTransient() {
 	t.TTransient = map[string][]byte{}
 }
 
-func (t *Transaction) SetRWSet() error {
+func (t *Transaction) SetRWSet(ctx context.Context) error {
 	switch {
 	case len(t.TProposalResponses) != 0:
-		logger.DebugfContext(t.ctx, "populate rws from proposal response")
+		logger.DebugfContext(ctx, "populate rws from proposal response")
 		results, err := t.Results()
 		if err != nil {
 			return errors.WithMessage(err, "failed to get rws from proposal response")
 		}
-		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(t.ctx, t.ID(), results)
+		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(ctx, t.ID(), results)
 		if err != nil {
 			return errors.WithMessage(err, "failed to populate rws from proposal response")
 		}
 	case len(t.RWSet) != 0:
-		logger.DebugfContext(t.ctx, "populate rws from rwSetHandle")
+		logger.DebugfContext(ctx, "populate rws from rwSetHandle")
 		var err error
-		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(t.ctx, t.ID(), t.RWSet)
+		t.rwSetHandle, err = t.channel.Vault().NewRWSetFromBytes(ctx, t.ID(), t.RWSet)
 		if err != nil {
 			return errors.WithMessage(err, "failed to populate rws from existing rws")
 		}
 	default:
-		logger.DebugfContext(t.ctx, "populate rws from scratch")
+		logger.DebugfContext(ctx, "populate rws from scratch")
 		var err error
-		t.rwSetHandle, err = t.channel.Vault().NewRWSet(t.ctx, t.ID())
+		t.rwSetHandle, err = t.channel.Vault().NewRWSet(ctx, t.ID())
 		if err != nil {
 			return errors.WithMessage(err, "failed to create fresh rws")
 		}
 	}
-	logger.DebugfContext(t.ctx, "Done setting RWSet")
+	logger.DebugfContext(ctx, "Done setting RWSet")
 	return nil
 }
 
@@ -414,9 +413,9 @@ func (t *Transaction) Raw() ([]byte, error) {
 	return json.Marshal(t)
 }
 
-func (t *Transaction) GetRWSet() (driver.RWSet, error) {
+func (t *Transaction) GetRWSet(ctx context.Context) (driver.RWSet, error) {
 	if t.rwSetHandle == nil {
-		err := t.SetRWSet()
+		err := t.SetRWSet(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -445,11 +444,11 @@ func (t *Transaction) BytesNoTransient() ([]byte, error) {
 	return json.Marshal(temp)
 }
 
-func (t *Transaction) Endorse() error {
-	return t.EndorseWithIdentity(t.Creator())
+func (t *Transaction) Endorse(ctx context.Context) error {
+	return t.EndorseWithIdentity(ctx, t.Creator())
 }
 
-func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
+func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Identity) error {
 	logger.Debugf("endorse transaction [%s] with identity [%s]", t.ID(), identity)
 	// prepare signer
 	s, err := t.sigService.GetSigner(identity)
@@ -472,7 +471,7 @@ func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
 	if len(t.TProposalResponses) != 0 || len(t.RWSet) != 0 || t.RWS() != nil {
 		defer t.Close()
 
-		t.proposalResponse, err = t.getProposalResponse(signer)
+		t.proposalResponse, err = t.getProposalResponse(ctx, signer)
 		if err != nil {
 			return errors.Wrap(err, "failed getting proposal response")
 		}
@@ -482,7 +481,7 @@ func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
 		}
 	}
 
-	err = t.StoreTransient()
+	err = t.StoreTransient(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed storing transient")
 	}
@@ -490,7 +489,7 @@ func (t *Transaction) EndorseWithIdentity(identity view.Identity) error {
 	return nil
 }
 
-func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer) error {
+func (t *Transaction) EndorseWithSigner(ctx context.Context, identity view.Identity, s driver.Signer) error {
 	// prepare signer
 	var err error
 	signer := &signerWrapper{creator: identity, signer: s}
@@ -507,7 +506,7 @@ func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer)
 	if len(t.TProposalResponses) != 0 || len(t.RWSet) != 0 || t.RWS() != nil {
 		defer t.Close()
 
-		t.proposalResponse, err = t.getProposalResponse(signer)
+		t.proposalResponse, err = t.getProposalResponse(ctx, signer)
 		if err != nil {
 			return errors.Wrap(err, "failed getting proposal response")
 		}
@@ -517,7 +516,7 @@ func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer)
 		}
 	}
 
-	err = t.StoreTransient()
+	err = t.StoreTransient(ctx)
 	if err != nil {
 		return errors.Wrap(err, "failed storing transient")
 	}
@@ -525,11 +524,11 @@ func (t *Transaction) EndorseWithSigner(identity view.Identity, s driver.Signer)
 	return nil
 }
 
-func (t *Transaction) EndorseProposal() error {
-	return t.EndorseProposalWithIdentity(t.Creator())
+func (t *Transaction) EndorseProposal(ctx context.Context) error {
+	return t.EndorseProposalWithIdentity(ctx, t.Creator())
 }
 
-func (t *Transaction) EndorseProposalWithIdentity(identity view.Identity) error {
+func (t *Transaction) EndorseProposalWithIdentity(_ context.Context, identity view.Identity) error {
 	// prepare signer
 	s, err := t.sigService.GetSigner(identity)
 	if err != nil {
@@ -545,11 +544,11 @@ func (t *Transaction) EndorseProposalWithIdentity(identity view.Identity) error 
 	return nil
 }
 
-func (t *Transaction) EndorseProposalResponse() error {
-	return t.EndorseProposalResponseWithIdentity(t.Creator())
+func (t *Transaction) EndorseProposalResponse(ctx context.Context) error {
+	return t.EndorseProposalResponseWithIdentity(ctx, t.Creator())
 }
 
-func (t *Transaction) EndorseProposalResponseWithIdentity(identity view.Identity) error {
+func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
 	// prepare signer
 	s, err := t.sigService.GetSigner(identity)
 	if err != nil {
@@ -558,7 +557,7 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(identity view.Identity
 	signer := &signerWrapper{creator: identity, signer: s}
 
 	defer t.Close()
-	t.proposalResponse, err = t.getProposalResponse(signer)
+	t.proposalResponse, err = t.getProposalResponse(ctx, signer)
 	if err != nil {
 		return err
 	}
@@ -588,9 +587,9 @@ func (t *Transaction) ProposalHasBeenEndorsedBy(party view.Identity) error {
 	return verifier.Verify(sp.ProposalBytes(), sp.Signature())
 }
 
-func (t *Transaction) StoreTransient() error {
+func (t *Transaction) StoreTransient(ctx context.Context) error {
 	logger.Debugf("Storing transient for [%s]", t.ID())
-	return t.channel.MetadataService().StoreTransient(t.ctx, t.ID(), t.TTransient)
+	return t.channel.MetadataService().StoreTransient(ctx, t.ID(), t.TTransient)
 }
 
 func (t *Transaction) ProposalResponses() ([]driver.ProposalResponse, error) {
@@ -682,8 +681,8 @@ func (t *Transaction) recordProposalResponse(response *pb.ProposalResponse) erro
 	return nil
 }
 
-func (t *Transaction) getProposalResponse(signer SerializableSigner) (*pb.ProposalResponse, error) {
-	rwSetHandle, err := t.GetRWSet()
+func (t *Transaction) getProposalResponse(ctx context.Context, signer SerializableSigner) (*pb.ProposalResponse, error) {
+	rwSetHandle, err := t.GetRWSet(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -707,7 +706,7 @@ func (t *Transaction) getProposalResponse(signer SerializableSigner) (*pb.Propos
 		// fetch current chaincode version
 		chaincode := t.channel.ChaincodeManager().Chaincode(signedProposal.ChaincodeName())
 		var err error
-		version, err = chaincode.Version(t.ctx)
+		version, err = chaincode.Version(ctx)
 		if err != nil {
 			return nil, errors.WithMessage(err, "failed to get chaincode version, proposal didn't contain it")
 		}

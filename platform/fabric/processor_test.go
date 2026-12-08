@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -25,7 +26,7 @@ type mockProcessor struct {
 	LastNs       string
 }
 
-func (m *mockProcessor) Process(req Request, tx ProcessTransaction, rws *RWSet, ns string) error {
+func (m *mockProcessor) Process(_ context.Context, req Request, tx ProcessTransaction, rws *RWSet, ns string) error {
 	m.ProcessCount++
 	m.LastReq = req
 	m.LastTx = tx
@@ -92,7 +93,7 @@ func TestProcessorManager(t *testing.T) {
 	mrws := &mock.RWSet{}
 
 	mp.LastError = errors.New("proc err")
-	err := innerProc.Process(mr, mtx, mrws, "ns2")
+	err := innerProc.Process(t.Context(), mr, mtx, mrws, "ns2")
 	require.ErrorContains(t, err, "proc err")
 	require.Equal(t, 1, mp.ProcessCount)
 	require.Equal(t, "ns2", mp.LastNs)

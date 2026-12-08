@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -62,11 +63,11 @@ func (s *SetupView) Call(viewCtx view.Context) (any, error) {
 	for _, p := range s.Producers {
 		registry.Roles[p.Identity.UniqueID()] = p.Role
 		balance := &states.Balance{ID: states.BalanceID(p.Identity), Owner: p.Identity, Coins: s.Coins}
-		if err := tx.AddOutput(balance); err != nil {
+		if err := tx.AddOutput(viewCtx.Context(), balance); err != nil {
 			return nil, errors.Wrap(err, "failed adding a balance")
 		}
 	}
-	if err := tx.AddOutput(registry); err != nil {
+	if err := tx.AddOutput(viewCtx.Context(), registry); err != nil {
 		return nil, errors.Wrap(err, "failed adding the registry")
 	}
 
@@ -113,7 +114,7 @@ func (*MarketView) Call(viewCtx view.Context) (any, error) {
 // validate checks a transaction against the market's rules, by its one
 // command.
 func validate(viewCtx view.Context, tx *state.Transaction) error {
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(viewCtx.Context())
 	if err != nil {
 		return errors.Wrap(err, "failed reading the namespaces")
 	}
@@ -161,7 +162,7 @@ func validate(viewCtx view.Context, tx *state.Transaction) error {
 		}
 		return validateList(viewCtx, tx, seller)
 	case "swap":
-		sw, err := readSwap(tx)
+		sw, err := readSwap(viewCtx.Context(), tx)
 		if err != nil {
 			return err
 		}
@@ -176,12 +177,12 @@ type changes struct {
 	inputs, deleted, written []string
 }
 
-func changesOf(tx *state.Transaction) (*changes, error) {
-	inputs, err := tx.Inputs()
+func changesOf(ctx context.Context, tx *state.Transaction) (*changes, error) {
+	inputs, err := tx.Inputs(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the inputs")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the outputs")
 	}
@@ -213,12 +214,12 @@ func roleOf(viewCtx view.Context, producer view.Identity) (states.Role, error) {
 }
 
 func validateProduce(viewCtx view.Context, tx *state.Transaction, producer view.Identity) error {
-	c, err := changesOf(tx)
+	c, err := changesOf(viewCtx.Context(), tx)
 	if err != nil {
 		return err
 	}
 	lot := &states.Lot{}
-	if err := tx.GetOutputAt(0, lot); err != nil {
+	if err := tx.GetOutputAt(viewCtx.Context(), 0, lot); err != nil {
 		return errors.Wrap(err, "failed reading the lot")
 	}
 	if err := errors.Join(
@@ -236,21 +237,21 @@ func validateProduce(viewCtx view.Context, tx *state.Transaction, producer view.
 }
 
 func validateRefine(viewCtx view.Context, tx *state.Transaction, producer view.Identity) error {
-	c, err := changesOf(tx)
+	c, err := changesOf(viewCtx.Context(), tx)
 	if err != nil {
 		return err
 	}
 	// The raw lot as committed on the ledger, not as the producer describes it.
 	raw := &states.Lot{}
-	if err := tx.GetInputAt(0, raw); err != nil {
+	if err := tx.GetInputAt(viewCtx.Context(), 0, raw); err != nil {
 		return errors.Wrap(err, "failed reading the raw lot")
 	}
-	outputs, err := tx.Outputs()
+	outputs, err := tx.Outputs(viewCtx.Context())
 	if err != nil {
 		return errors.Wrap(err, "failed reading the outputs")
 	}
 	refined := &states.Lot{}
-	if err := outputs.Written().At(0).State(refined); err != nil {
+	if err := outputs.Written().At(0).State(viewCtx.Context(), refined); err != nil {
 		return errors.Wrap(err, "failed reading the refined lot")
 	}
 	if err := errors.Join(
@@ -270,16 +271,16 @@ func validateRefine(viewCtx view.Context, tx *state.Transaction, producer view.I
 // validateList checks a new listing and, if it is valid, pins it on the
 // market's notice board before the market endorses it.
 func validateList(viewCtx view.Context, tx *state.Transaction, seller view.Identity) error {
-	c, err := changesOf(tx)
+	c, err := changesOf(viewCtx.Context(), tx)
 	if err != nil {
 		return err
 	}
 	lot := &states.Lot{}
-	if err := tx.GetInputAt(0, lot); err != nil {
+	if err := tx.GetInputAt(viewCtx.Context(), 0, lot); err != nil {
 		return errors.Wrap(err, "failed reading the lot")
 	}
 	listing := &states.Listing{}
-	if err := tx.GetOutputAt(0, listing); err != nil {
+	if err := tx.GetOutputAt(viewCtx.Context(), 0, listing); err != nil {
 		return errors.Wrap(err, "failed reading the listing")
 	}
 	if err := errors.Join(

@@ -32,7 +32,7 @@ func (*CreateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 	// Here are examples of possible checks
 
 	// Namespaces are properly populated
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(viewCtx.Context())
 	assert.NoError(err, "failed getting namespaces")
 	assert.Equal(1, len(namespaces), "expected only one namespace")
 	assert.Equal("iou", namespaces[0], "expected the [iou] namespace, got [%s]", namespaces[0])
@@ -46,14 +46,14 @@ func (*CreateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 		// If the create command is attached to the transaction then...
 
 		// No inputs expected. The single output at index 0 should be an IOU state
-		numInputs, err := tx.NumInputs()
+		numInputs, err := tx.NumInputs(viewCtx.Context())
 		assert.NoError(err, "failed getting number of inputs")
 		assert.Equal(0, numInputs, "invalid number of inputs, expected 0, was [%d]", numInputs)
-		numOutputs, err := tx.NumOutputs()
+		numOutputs, err := tx.NumOutputs(viewCtx.Context())
 		assert.NoError(err, "failed getting number of outputs")
 		assert.Equal(1, numOutputs, "invalid number of outputs, expected 1, was [%d]", numOutputs)
 		iouState := &states.IOU{}
-		assert.NoError(tx.GetOutputAt(0, iouState))
+		assert.NoError(tx.GetOutputAt(viewCtx.Context(), 0, iouState))
 
 		assert.False(iouState.Amount < 5, "invalid amount, expected at least 5, was [%d]", iouState.Amount)
 		assert.Equal(2, iouState.Owners().Count(), "invalid state, expected 2 identities, was [%d]", iouState.Owners().Count())
@@ -85,7 +85,7 @@ func (*UpdateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 	// Here are examples of possible checks
 
 	// Namespaces are properly populated
-	namespaces, err := tx.Namespaces()
+	namespaces, err := tx.Namespaces(viewCtx.Context())
 	assert.NoError(err, "failed getting namespaces")
 	assert.Equal(1, len(namespaces), "expected only one namespace")
 	assert.Equal("iou", namespaces[0], "expected the [iou] namespace, got [%s]", namespaces[0])
@@ -99,16 +99,16 @@ func (*UpdateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 		// If the update command is attached to the transaction then...
 
 		// One input and one output containing IOU states are expected
-		numInputs, err := tx.NumInputs()
+		numInputs, err := tx.NumInputs(viewCtx.Context())
 		assert.NoError(err, "failed getting number of inputs")
 		assert.Equal(1, numInputs, "invalid number of inputs, expected 1, was %d", numInputs)
-		numOutputs, err := tx.NumOutputs()
+		numOutputs, err := tx.NumOutputs(viewCtx.Context())
 		assert.NoError(err, "failed getting number of outputs")
 		assert.Equal(1, numOutputs, "invalid number of outputs, expected 1, was %d", numOutputs)
 		inState := &states.IOU{}
-		assert.NoError(tx.GetInputAt(0, inState))
+		assert.NoError(tx.GetInputAt(viewCtx.Context(), 0, inState))
 		outState := &states.IOU{}
-		assert.NoError(tx.GetOutputAt(0, outState))
+		assert.NoError(tx.GetOutputAt(viewCtx.Context(), 0, outState))
 
 		// Additional checks
 		// Same IDs

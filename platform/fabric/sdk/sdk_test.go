@@ -270,7 +270,7 @@ func newNetWithProcessor(name string) *netWithProcessor {
 func requireOwnProcessor(t *testing.T, name string, n *netWithProcessor) {
 	t.Helper()
 	require.NotNil(t, n.pm.defaultProcessor, name)
-	err := n.pm.defaultProcessor.Process(nil, &processTx{channel: "ch-" + name}, nil, "ns")
+	err := n.pm.defaultProcessor.Process(t.Context(), nil, &processTx{channel: "ch-" + name}, nil, "ns")
 	require.ErrorContains(t, err, "failed getting channel [ch-"+name+"]", name)
 	require.Equal(t, 1, n.fns.ChannelCallCount(), "the processor of %s asks %s", name, name)
 	require.Equal(t, "ch-"+name, n.fns.ChannelArgsForCall(0))

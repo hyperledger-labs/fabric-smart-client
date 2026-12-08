@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package state
 
 import (
+	"context"
 	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
@@ -108,11 +109,11 @@ type output struct {
 
 // State unmarshals the output into state. A nil receiver, as returned by
 // outputStream.At for an out-of-range position, is reported as an error.
-func (o *output) State(state any) error {
+func (o *output) State(ctx context.Context, state any) error {
 	if o == nil {
 		return errors.New("output not found")
 	}
-	return o.namespace.GetOutputAt(o.index, state)
+	return o.namespace.GetOutputAt(ctx, o.index, state)
 }
 
 func (o *output) IsDelete() bool {
@@ -193,19 +194,19 @@ type input struct {
 
 // VerifyCertification verifies this input's certification. A nil receiver is
 // reported as an error.
-func (i *input) VerifyCertification() error {
+func (i *input) VerifyCertification(ctx context.Context) error {
 	if i == nil {
 		return errors.New("input not found")
 	}
-	return i.namespace.VerifyInputCertificationAt(i.index, string(i.key))
+	return i.namespace.VerifyInputCertificationAt(ctx, i.index, string(i.key))
 }
 
 // State unmarshals the input into state. A nil receiver is reported as an error.
-func (i *input) State(state any) error {
+func (i *input) State(ctx context.Context, state any) error {
 	if i == nil {
 		return errors.New("input not found")
 	}
-	return i.namespace.GetInputAt(i.index, state)
+	return i.namespace.GetInputAt(ctx, i.index, state)
 }
 
 func (i *input) ID() ID {

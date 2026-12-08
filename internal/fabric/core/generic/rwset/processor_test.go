@@ -110,13 +110,13 @@ func TestProcessorManagerProcessByID(t *testing.T) {
 		require.NoError(t, pm.ProcessByID(t.Context(), "ch1", "tx1"))
 
 		require.Equal(t, 1, custom.ProcessCallCount())
-		req, processTX, _, ns := custom.ProcessArgsForCall(0)
+		_, req, processTX, _, ns := custom.ProcessArgsForCall(0)
 		require.Equal(t, "tx1", req.ID())
 		require.Equal(t, "tx1", processTX.ID())
 		require.Equal(t, "ns-custom", ns)
 
 		require.Equal(t, 1, defaultP.ProcessCallCount())
-		req, _, _, ns = defaultP.ProcessArgsForCall(0)
+		_, req, _, _, ns = defaultP.ProcessArgsForCall(0)
 		require.Equal(t, "tx1", req.ID())
 		require.Equal(t, "ns-default", ns)
 		require.Equal(t, 1, rws.DoneCalls)
@@ -201,7 +201,7 @@ func TestProcessorManagerProcessMayRegister(t *testing.T) {
 	pm := NewProcessorManager(channelProvider, nil)
 
 	reentrant := &rwsetmock.Processor{}
-	reentrant.ProcessCalls(func(_ fdriver.Request, _ fdriver.ProcessTransaction, _ fdriver.RWSet, _ string) error {
+	reentrant.ProcessCalls(func(_ context.Context, _ fdriver.Request, _ fdriver.ProcessTransaction, _ fdriver.RWSet, _ string) error {
 		return pm.AddProcessor("ns-from-processor", &rwsetmock.Processor{})
 	})
 	require.NoError(t, pm.AddProcessor("ns1", reentrant))

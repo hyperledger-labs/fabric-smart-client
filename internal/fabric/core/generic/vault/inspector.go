@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
@@ -15,7 +17,7 @@ type Inspector struct {
 	Rws driver.ReadWriteSet
 }
 
-func (*Inspector) IsValid() error {
+func (*Inspector) IsValid(context.Context) error {
 	return nil
 }
 
@@ -23,35 +25,35 @@ func (*Inspector) IsClosed() bool {
 	return false
 }
 
-func (*Inspector) SetState(driver.Namespace, driver.PKey, driver.RawValue) error {
+func (*Inspector) SetState(context.Context, driver.Namespace, driver.PKey, driver.RawValue) error {
 	panic("programming error: the rwset inspector is read-only")
 }
 
-func (*Inspector) AddReadAt(_ driver.Namespace, _ string, _ driver.Version) error {
+func (*Inspector) AddReadAt(_ context.Context, _ driver.Namespace, _ string, _ driver.Version) error {
 	panic("programming error: the rwset inspector is read-only")
 }
 
-func (i *Inspector) GetState(namespace driver.Namespace, key driver.PKey, _ ...driver.GetStateOpt) (driver.RawValue, error) {
+func (i *Inspector) GetState(_ context.Context, namespace driver.Namespace, key driver.PKey, _ ...driver.GetStateOpt) (driver.RawValue, error) {
 	return i.Rws.WriteSet.Get(namespace, key), nil
 }
 
-func (*Inspector) GetDirectState(driver.Namespace, driver.PKey) ([]byte, error) {
+func (*Inspector) GetDirectState(context.Context, driver.Namespace, driver.PKey) ([]byte, error) {
 	panic("programming error: no access to query executor")
 }
 
-func (*Inspector) DeleteState(driver.Namespace, driver.PKey) error {
+func (*Inspector) DeleteState(context.Context, driver.Namespace, driver.PKey) error {
 	panic("programming error: the rwset inspector is read-only")
 }
 
-func (i *Inspector) GetStateMetadata(namespace driver.Namespace, key driver.PKey, _ ...driver.GetStateOpt) (driver.Metadata, error) {
+func (i *Inspector) GetStateMetadata(_ context.Context, namespace driver.Namespace, key driver.PKey, _ ...driver.GetStateOpt) (driver.Metadata, error) {
 	return i.Rws.MetaWriteSet.Get(namespace, key), nil
 }
 
-func (*Inspector) SetStateMetadata(driver.Namespace, driver.PKey, driver.Metadata) error {
+func (*Inspector) SetStateMetadata(context.Context, driver.Namespace, driver.PKey, driver.Metadata) error {
 	panic("programming error: the rwset inspector is read-only")
 }
 
-func (*Inspector) SetStateMetadatas(_ driver.Namespace, _ map[driver.PKey]driver.VaultMetadataValue) map[driver.PKey]error {
+func (*Inspector) SetStateMetadatas(_ context.Context, _ driver.Namespace, _ map[driver.PKey]driver.VaultMetadataValue) map[driver.PKey]error {
 	panic("programming error: the rwset inspector is read-only")
 }
 
@@ -71,13 +73,13 @@ func (i *Inspector) GetReadVersion(ns driver.Namespace, key driver.PKey) (driver
 	return version, nil
 }
 
-func (i *Inspector) GetReadAt(ns driver.Namespace, pos int) (driver.PKey, driver.RawValue, error) {
+func (i *Inspector) GetReadAt(ctx context.Context, ns driver.Namespace, pos int) (driver.PKey, driver.RawValue, error) {
 	key, in := i.Rws.ReadSet.GetAt(ns, pos)
 	if !in {
 		return "", nil, errors.Errorf("no read at position %d for namespace %s", pos, ns)
 	}
 
-	val, err := i.GetState(ns, key)
+	val, err := i.GetState(ctx, ns, key)
 	if err != nil {
 		return "", nil, err
 	}
