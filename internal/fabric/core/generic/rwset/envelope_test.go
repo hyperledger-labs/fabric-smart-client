@@ -126,27 +126,6 @@ func TestUnpackEnvelopeFromPayloadAndCHHeader_MalformedTransaction(t *testing.T)
 			wantErr: "did not contain any input",
 		},
 		{
-			name: "empty args",
-			actions: []*pb.TransactionAction{{
-				Payload: buildActionPayload(t, &pb.ChaincodeInvocationSpec{
-					ChaincodeSpec: &pb.ChaincodeSpec{
-						ChaincodeId: &pb.ChaincodeID{Name: "mycc"},
-						Input:       &pb.ChaincodeInput{},
-					},
-				}, buildValidEndorsedAction(t)),
-			}},
-			wantErr: "no arguments",
-		},
-		{
-			name: "nil chaincode id",
-			actions: []*pb.TransactionAction{{
-				Payload: buildActionPayload(t, &pb.ChaincodeInvocationSpec{
-					ChaincodeSpec: &pb.ChaincodeSpec{Input: &pb.ChaincodeInput{Args: [][]byte{[]byte("invoke")}}},
-				}, buildValidEndorsedAction(t)),
-			}},
-			wantErr: "did not contain chaincode id",
-		},
-		{
 			name: "nil action",
 			actions: []*pb.TransactionAction{{
 				Payload: buildActionPayload(t, buildValidCIS(), nil),
@@ -162,6 +141,29 @@ func TestUnpackEnvelopeFromPayloadAndCHHeader_MalformedTransaction(t *testing.T)
 			_, err := UnpackEnvelopeFromPayloadAndCHHeader("test-network", payl, chdr)
 			require.Error(t, err)
 			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
+}
+
+// Fabric's endorser requires only a ChaincodeSpec with a non-nil Input, and its
+// committer never reads the invocation spec, so it commits as VALID a transaction
+// whose spec has no ChaincodeId or no arguments. Its results must still be readable.
+func TestUnpackEnvelopeFromPayloadAndCHHeader_FabricAcceptedInvocationSpec(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]*pb.ChaincodeInvocationSpec{
+		"empty args":       {ChaincodeSpec: &pb.ChaincodeSpec{ChaincodeId: &pb.ChaincodeID{Name: "mycc"}, Input: &pb.ChaincodeInput{}}},
+		"nil chaincode id": {ChaincodeSpec: &pb.ChaincodeSpec{Input: &pb.ChaincodeInput{Args: [][]byte{[]byte("invoke")}}}},
+	}
+	for name, cis := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			actions := []*pb.TransactionAction{{Payload: buildActionPayload(t, cis, buildValidEndorsedAction(t))}}
+			payl, chdr := buildPayloadShell(t, cb.HeaderType_ENDORSER_TRANSACTION, buildTransactionData(t, actions))
+			upe, err := UnpackEnvelopeFromPayloadAndCHHeader("test-network", payl, chdr)
+			require.NoError(t, err)
+			require.Equal(t, []byte("results"), upe.Results)
+			require.Equal(t, cis.GetChaincodeSpec().GetChaincodeId().GetName(), upe.ChaincodeName)
 		})
 	}
 }

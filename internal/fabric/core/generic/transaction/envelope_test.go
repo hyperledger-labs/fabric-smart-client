@@ -163,25 +163,26 @@ func TestEnvelope(t *testing.T) {
 	require.Equal(t, "txid", e2.TxID())
 }
 
-// TestUnpackEnvelopePayload_EmptyArgsReturnsError demonstrates that
-// UnpackEnvelopePayload now rejects a zero-argument ChaincodeInvocationSpec with an
-// error instead of panicking on the unchecked `cis.ChaincodeSpec.Input.Args[0]` index
-// (envelope.go).
-//
-// This is directly responder-reachable: both platform/fabric/services/endorser/flow.go
-// and platform/fabric/services/state/transaction.go's receiveTransactionView.Call read a
-// raw []byte payload off an inbound P2P session and pass it straight into
-// NewTransactionFromEnvelopeBytes / SetFromEnvelopeBytes. A remote peer sending an
-// envelope whose ChaincodeInput has an empty Args slice must get a rejected
-// transaction, not a crashed responder goroutine.
-func TestUnpackEnvelopePayload_EmptyArgsReturnsError(t *testing.T) {
+// TestUnpackEnvelopePayload_FabricAcceptedInvocationSpec checks that
+// UnpackEnvelopePayload reads a transaction whose ChaincodeInvocationSpec has no
+// arguments or no ChaincodeId. Fabric's endorser requires only a ChaincodeSpec with
+// a non-nil Input, and its committer never reads the invocation spec, so such a
+// transaction can be committed as VALID and appear in any block.
+func TestUnpackEnvelopePayload_FabricAcceptedInvocationSpec(t *testing.T) {
 	t.Parallel()
 
-	env := createEnvelopeWithArgs(t, [][]byte{})
-	payloadBytes := env.Payload
-
-	_, _, err := transaction.UnpackEnvelopePayload(payloadBytes)
-	require.Error(t, err, "UnpackEnvelopePayload must reject a zero-argument ChaincodeInvocationSpec")
+	cases := map[string]func(*envelopeMsgs){
+		"empty args":       func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input.Args = nil },
+		"nil chaincode id": func(m *envelopeMsgs) { m.cis.ChaincodeSpec.ChaincodeId = nil },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			upe, _, err := transaction.UnpackEnvelopePayload(buildEnvelopePayload(t, mutate))
+			require.NoError(t, err)
+			require.Equal(t, []byte("results"), upe.Results)
+		})
+	}
 }
 
 // TestTransaction_SetFromEnvelopeBytesReturnsErrorOnEmptyChaincodeArgs proves the fix is
@@ -323,12 +324,6 @@ func TestUnpackEnvelopePayload_MalformedInput(t *testing.T) {
 			mutate:   func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input = nil },
 			wantType: endorserTx,
 			wantErr:  "chaincode input did not contain any input",
-		},
-		{
-			name:     "nil chaincode id",
-			mutate:   func(m *envelopeMsgs) { m.cis.ChaincodeSpec.ChaincodeId = nil },
-			wantType: endorserTx,
-			wantErr:  "chaincode invocation spec did not contain chaincode id",
 		},
 		{
 			name:     "nil action",

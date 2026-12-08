@@ -225,11 +225,15 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 // transaction envelope (HeaderType_ENDORSER_TRANSACTION). It returns an error for any
 // other header type, including the HeaderType_MESSAGE envelopes produced by Envelope. It fails
 // if the endorsements do not sign the envelope's proposal, so the function and arguments read
-// from the envelope are covered by its endorsements.
+// from the envelope are covered by its endorsements, and if the envelope's chaincode input
+// names no function.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	upe, _, err := transaction.UnpackEnvelopeFromBytes(raw)
 	if err != nil {
 		return errors.Wrap(err, "unpack envelope from bytes")
+	}
+	if len(upe.Input.Args) == 0 {
+		return errors.New("chaincode input has no arguments")
 	}
 	if !bytes.Equal(upe.ProposalHash, upe.EndorsedProposalHash) {
 		return errors.New("envelope proposal hash does not match the endorsed proposal hash")

@@ -26,6 +26,7 @@ import (
 	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/Chaguar/common/api/msppb"
 	"github.com/Chaguar/common/protoutil"
+	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"github.com/stretchr/testify/require"
@@ -1761,6 +1762,32 @@ func TestTransactionSetFromEnvelopeBytesEndorserTransaction(t *testing.T) {
 
 		tx := &Transaction{fns: fakeFNS}
 		require.ErrorContains(t, tx.SetFromEnvelopeBytes(raw), "get channel [channel1]")
+	})
+
+	// The generic unpacker accepts an invocation spec without arguments, as Fabric
+	// does, but a counterparty's envelope must name a function.
+	t.Run("rejects an envelope without arguments", func(t *testing.T) {
+		t.Parallel()
+		signer := &testSerializableSigner{creator: creator, signRes: []byte("sig")}
+		cis := &peer.ChaincodeInvocationSpec{ChaincodeSpec: &peer.ChaincodeSpec{
+			ChaincodeId: &peer.ChaincodeID{Name: "cc"},
+			Input:       &peer.ChaincodeInput{},
+		}}
+		prop, _, err := protoutil.CreateChaincodeProposalWithTxIDNonceAndTransient(
+			"tx-env", common.HeaderType_ENDORSER_TRANSACTION, "channel1", cis, []byte("nonce"), creator, nil)
+		require.NoError(t, err)
+		resp, err := protoutil.CreateProposalResponse(prop.Header, prop.Payload,
+			&peer.Response{Status: 200}, []byte("results"), nil, cis.ChaincodeSpec.ChaincodeId, signer)
+		require.NoError(t, err)
+		env, err := protoutil.CreateSignedTx(prop, signer, resp)
+		require.NoError(t, err)
+		envRaw, err := proto.Marshal(env)
+		require.NoError(t, err)
+
+		tx := &Transaction{fns: &mock.FabricNetworkService{}}
+		var setErr error
+		require.NotPanics(t, func() { setErr = tx.SetFromEnvelopeBytes(envRaw) })
+		require.ErrorContains(t, setErr, "chaincode input has no arguments")
 	})
 
 	// The generic unpacker accepts only endorser transactions, so the

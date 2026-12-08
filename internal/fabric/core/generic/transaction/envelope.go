@@ -139,6 +139,11 @@ func UnpackEnvelope(env *common.Envelope) (*UnpackedEnvelope, int32, error) {
 	return UnpackEnvelopePayload(env.Payload)
 }
 
+// UnpackEnvelopePayload unpacks the marshaled payload of an endorser transaction
+// envelope and returns it with its header type. It rejects a payload it cannot read
+// without a panic, but requires no more than Fabric does: an invocation spec without
+// ChaincodeId or arguments, which Fabric commits as VALID, yields an empty
+// ChaincodeName, Function or Args.
 func UnpackEnvelopePayload(payloadRaw []byte) (*UnpackedEnvelope, int32, error) {
 	payl, err := protoutil.UnmarshalPayload(payloadRaw)
 	if err != nil {
@@ -190,12 +195,6 @@ func UnpackEnvelopePayload(payloadRaw []byte) (*UnpackedEnvelope, int32, error) 
 	if cis.ChaincodeSpec.Input == nil {
 		return nil, chdr.Type, errors.New("chaincode input did not contain any input")
 	}
-	if len(cis.ChaincodeSpec.Input.Args) == 0 {
-		return nil, chdr.Type, errors.New("chaincode input has no arguments")
-	}
-	if cis.ChaincodeSpec.ChaincodeId == nil {
-		return nil, chdr.Type, errors.New("chaincode invocation spec did not contain chaincode id")
-	}
 
 	if actionPayload.Action == nil {
 		return nil, chdr.Type, errors.New("VSCC error: chaincode action payload has no action")
@@ -233,9 +232,14 @@ func UnpackEnvelopePayload(payloadRaw []byte) (*UnpackedEnvelope, int32, error) 
 		len(pRespPayload.Extension),
 	)
 
+	var function string
 	var args []string
-	for i := 1; i < len(cis.ChaincodeSpec.Input.Args); i++ {
-		args = append(args, string(cis.ChaincodeSpec.Input.Args[i]))
+	for i, arg := range cis.ChaincodeSpec.Input.Args {
+		if i == 0 {
+			function = string(arg)
+			continue
+		}
+		args = append(args, string(arg))
 	}
 
 	propHash := sha256.New()
@@ -255,13 +259,13 @@ func UnpackEnvelopePayload(payloadRaw []byte) (*UnpackedEnvelope, int32, error) 
 	return &UnpackedEnvelope{
 		TxID:              chdr.TxId,
 		Ch:                chdr.ChannelId,
-		ChaincodeName:     cis.ChaincodeSpec.ChaincodeId.Name,
-		ChaincodeVersion:  cis.ChaincodeSpec.ChaincodeId.Version,
+		ChaincodeName:     cis.ChaincodeSpec.GetChaincodeId().GetName(),
+		ChaincodeVersion:  cis.ChaincodeSpec.GetChaincodeId().GetVersion(),
 		Input:             cis.ChaincodeSpec.Input,
 		Nonce:             sdr.Nonce,
 		Creator:           sdr.Creator,
 		Results:           respPayload.Results,
-		Function:          string(cis.ChaincodeSpec.Input.Args[0]),
+		Function:          function,
 		Args:              args,
 		ChannelHeader:     chdr,
 		SignatureHeader:   sdr,

@@ -231,6 +231,8 @@ func (*mockChannelConfig) ID() string                               { return "te
 type mockTransactionManager struct {
 	ptx driver.ProcessedTransaction
 	err error
+	// parse, when set, replaces ptx and err in NewProcessedTransactionFromEnvelopeRaw.
+	parse func([]byte) (driver.ProcessedTransaction, error)
 }
 
 func (*mockTransactionManager) ComputeTxID(*driver.TxIDComponents) (string, error) {
@@ -264,7 +266,10 @@ func (*mockTransactionManager) NewProcessedTransaction([]byte) (driver.Processed
 	return nil, nil
 }
 
-func (m *mockTransactionManager) NewProcessedTransactionFromEnvelopeRaw([]byte) (driver.ProcessedTransaction, error) {
+func (m *mockTransactionManager) NewProcessedTransactionFromEnvelopeRaw(env []byte) (driver.ProcessedTransaction, error) {
+	if m.parse != nil {
+		return m.parse(env)
+	}
 	return m.ptx, m.err
 }
 

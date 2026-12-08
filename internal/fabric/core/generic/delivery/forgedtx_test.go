@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package delivery
 
 import (
+	"bytes"
 	"testing"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -14,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
@@ -148,5 +150,59 @@ func TestScanForgedEnvelope(t *testing.T) {
 		block.Metadata.Metadata[cb.BlockMetadataIndex_TRANSACTIONS_FILTER] = []byte{uint8(valid)}
 		_, err := scan(t, block, 2)
 		require.ErrorContains(t, err, "out of range for validation flags")
+	})
+}
+
+// TestScanUnparsableEnvelope checks that a scan skips a transaction Fabric
+// flagged invalid when FSC cannot parse it, instead of failing the block, while
+// an unparsable transaction flagged VALID still fails the scan.
+func TestScanUnparsableEnvelope(t *testing.T) {
+	t.Parallel()
+	unparsable := newValidEnvelopeBytes(t, cb.HeaderType_ENDORSER_TRANSACTION, "junk")
+	txMgr := &mockTransactionManager{parse: func(env []byte) (driver.ProcessedTransaction, error) {
+		if bytes.Equal(env, unparsable) {
+			return nil, errors.New("VSCC error: GetTransaction failed")
+		}
+		return &mockProcessedTx{txID: "tx2"}, nil
+	}}
+	// scan delivers a block holding first and then a valid tx2, and returns the
+	// txIDs the callback receives.
+	scan := func(t *testing.T, first []byte, code pb.TxValidationCode) ([]string, error) {
+		t.Helper()
+		block := &cb.Block{
+			Header: &cb.BlockHeader{Number: 7},
+			Data: &cb.BlockData{Data: [][]byte{
+				first, newValidEnvelopeBytes(t, cb.HeaderType_ENDORSER_TRANSACTION, "tx2"),
+			}},
+			Metadata: &cb.BlockMetadata{Metadata: [][]byte{nil, nil, {uint8(code), uint8(pb.TxValidationCode_VALID)}}},
+		}
+		recvChan := make(chan *pb.DeliverResponse, 1)
+		recvChan <- &pb.DeliverResponse{Type: &pb.DeliverResponse_Block{Block: block}}
+		svc := newTestService(t, testServiceOpts{recvChan: recvChan, txMgr: txMgr})
+		var txIDs []string
+		err := svc.ScanFromBlock(t.Context(), 7, func(tx driver.ProcessedTransaction) (bool, error) {
+			txIDs = append(txIDs, tx.TxID())
+			return true, nil
+		})
+		return txIDs, err
+	}
+
+	t.Run("not an envelope, flagged invalid", func(t *testing.T) {
+		t.Parallel()
+		txIDs, err := scan(t, []byte{0xff, 0xff, 0xff}, pb.TxValidationCode_BAD_PAYLOAD)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"tx2"}, txIDs)
+	})
+	t.Run("unparsable transaction, flagged invalid", func(t *testing.T) {
+		t.Parallel()
+		txIDs, err := scan(t, unparsable, pb.TxValidationCode_INVALID_ENDORSER_TRANSACTION)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"tx2"}, txIDs)
+	})
+	t.Run("unparsable transaction, flagged valid", func(t *testing.T) {
+		t.Parallel()
+		txIDs, err := scan(t, unparsable, pb.TxValidationCode_VALID)
+		require.ErrorContains(t, err, "GetTransaction failed")
+		assert.Empty(t, txIDs)
 	})
 }
