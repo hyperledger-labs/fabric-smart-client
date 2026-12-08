@@ -28,7 +28,7 @@ func TestIdentityLoader_Load(t *testing.T) {
 	mMgr.SignerServiceReturns(mSignerSvc)
 
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "test-id",
 		MSPID: "apple",
 		Path:  "./testdata/msp",
@@ -36,7 +36,7 @@ func TestIdentityLoader_Load(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, mMgr.AddDeserializerCallCount())
 	require.Equal(t, 1, mMgr.AddMSPCallCount())
-	name, _, _, _ := mMgr.AddMSPArgsForCall(0)
+	_, name, _, _, _ := mMgr.AddMSPArgsForCall(0)
 	require.Equal(t, "test-id", name)
 	require.Equal(t, 1, mMgr.SetDefaultIdentityCallCount())
 }
@@ -67,7 +67,7 @@ func TestIdentityLoader_Load_WithMSPSubdir(t *testing.T) {
 	mMgr.SignerServiceReturns(&mspdrivermock.SignerService{})
 
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "myid",
 		MSPID: "apple",
 		Path:  filepath.Join(dir, "myid"),
@@ -84,7 +84,7 @@ func TestIdentityLoader_Load_InvalidPath(t *testing.T) {
 	mMgr.ConfigReturns(mCfg)
 
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "test-id",
 		MSPID: "msp1",
 		Path:  "/nonexistent/path",
@@ -101,7 +101,7 @@ func TestIdentityLoader_Load_WithOpts(t *testing.T) {
 	mMgr.ConfigReturns(mCfg)
 
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "test-id",
 		MSPID: "apple",
 		Path:  "./testdata/msp",
@@ -117,7 +117,7 @@ func TestIdentityLoader_Load_WithBadOpts(t *testing.T) {
 	t.Parallel()
 	mMgr := &mspdrivermock.Manager{}
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "test-id",
 		MSPID: "apple",
 		Path:  "ignored",
@@ -138,7 +138,7 @@ func TestIdentityLoader_Load_AddMSPError(t *testing.T) {
 	mMgr.AddMSPReturns(errors.New("mock AddMSP error"))
 
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "test-id",
 		MSPID: "apple",
 		Path:  "./testdata/msp",
@@ -172,12 +172,12 @@ func TestFolderIdentityLoader_Load(t *testing.T) {
 	mMgr.SignerServiceReturns(&mspdrivermock.SignerService{})
 
 	loader := &FolderIdentityLoader{IdentityLoader: &IdentityLoader{}}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		Path: dir,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, mMgr.AddMSPCallCount())
-	name, _, _, _ := mMgr.AddMSPArgsForCall(0)
+	_, name, _, _, _ := mMgr.AddMSPArgsForCall(0)
 	require.Equal(t, "org1", name)
 }
 
@@ -189,7 +189,7 @@ func TestFolderIdentityLoader_Load_InvalidDir(t *testing.T) {
 	mMgr.ConfigReturns(mCfg)
 
 	loader := &FolderIdentityLoader{IdentityLoader: &IdentityLoader{}}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		Path: "/nonexistent/dir",
 	})
 	require.Error(t, err)
@@ -205,7 +205,7 @@ func TestFolderIdentityLoader_Load_EmptyDir(t *testing.T) {
 	mMgr.ConfigReturns(mCfg)
 
 	loader := &FolderIdentityLoader{IdentityLoader: &IdentityLoader{}}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		Path: dir,
 	})
 	require.NoError(t, err)
@@ -223,7 +223,7 @@ func TestFolderIdentityLoader_Load_SkipsFiles(t *testing.T) {
 	mMgr.ConfigReturns(mCfg)
 
 	loader := &FolderIdentityLoader{IdentityLoader: &IdentityLoader{}}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		Path: dir,
 	})
 	require.NoError(t, err)

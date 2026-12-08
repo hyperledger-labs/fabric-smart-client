@@ -101,7 +101,7 @@ func TestNewProviderWithBCCSPConfigPKCS11RefusesMLDSA(t *testing.T) {
 	dir := t.TempDir()
 	writeMLDSASignerMSP(t, dir)
 
-	_, err := NewProviderWithBCCSPConfig(dir, "", "Org1MSP", nil, &config.BCCSP{Default: "PKCS11", PKCS11: &config.PKCS11{}})
+	_, err := NewProviderWithBCCSPConfig(t.Context(), dir, "", "Org1MSP", nil, &config.BCCSP{Default: "PKCS11", PKCS11: &config.PKCS11{}})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "ML-DSA")
 	require.ErrorContains(t, err, "SW")
@@ -126,7 +126,7 @@ func TestIdentityLoaderLoadPKCS11RefusesMLDSA(t *testing.T) {
 	mMgr.SignerServiceReturns(&mspdrivermock.SignerService{})
 
 	loader := &IdentityLoader{}
-	err := loader.Load(mMgr, config.MSP{
+	err := loader.Load(t.Context(), mMgr, config.MSP{
 		ID:    "myid",
 		MSPID: "Org1MSP",
 		Path:  filepath.Join(dir, "myid"),

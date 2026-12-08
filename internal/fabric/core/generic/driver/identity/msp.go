@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package identity
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver"
@@ -79,7 +81,9 @@ func (p *localMSPManagerProvider) New(network string) (fdriver.LocalMembership, 
 	for _, loader := range p.identityLoaders {
 		mspService.PutIdentityLoader(loader.Name, loader.IdentityLoader)
 	}
-	if err := mspService.Load(); err != nil {
+	// Driver.New, which builds the network, takes no context, so the local
+	// identities are loaded under the background one.
+	if err := mspService.Load(context.Background()); err != nil {
 		return nil, errors.Wrap(err, "failed loading local msp service")
 	}
 	return mspService, nil

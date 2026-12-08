@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package membership
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -119,37 +120,6 @@ func TestAccessorsBeforeFirstUpdate(t *testing.T) {
 			require.ErrorIs(t, err, driver.ErrNotInitialized)
 			require.Contains(t, err.Error(), "mychannel",
 				"error should name the channel, got [%v]", err)
-		})
-	}
-}
-
-// TestEveryConfigReadingAccessorHonoursTheWaitBudget pins WithConfigWait's
-// documented scope: it says the wait applies to every accessor that reads the
-// configuration, and a converted accessor that was missed would silently give a
-// caller holding a waiting view the non-blocking behaviour instead.
-//
-// No configuration ever arrives here, so a waiting accessor cannot return before
-// its budget elapses and one that does not wait returns at once. The assertion
-// is a lower bound on elapsed time, so a slow machine can only make it more
-// certain.
-func TestEveryConfigReadingAccessorHonoursTheWaitBudget(t *testing.T) {
-	t.Parallel()
-
-	const budget = 150 * time.Millisecond
-
-	for _, tc := range configReadingAccessors() {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			waiting := NewService("mychannel").WithConfigWait(budget)
-
-			start := time.Now()
-			err := tc.call(t, waiting)
-			elapsed := time.Since(start)
-
-			require.Error(t, err)
-			require.ErrorIs(t, err, driver.ErrNotInitialized)
-			require.GreaterOrEqual(t, elapsed, budget/2,
-				"accessor did not wait for a configuration, returned after only [%s]", elapsed)
 		})
 	}
 }
@@ -413,175 +383,61 @@ func TestUpdateWithoutAConfigIsRejected(t *testing.T) {
 	require.ErrorContains(t, err, "config envelope carries no config")
 }
 
-// TestConfigWaitReleasedByUpdate asserts that a waiting accessor is released as
-// soon as a configuration is installed, rather than sitting out its whole wait
-// budget.
-func TestConfigWaitReleasedByUpdate(t *testing.T) {
+// TestWaitForConfigReleasedByUpdate asserts that WaitForConfig returns as soon
+// as a configuration is installed. The waiter is observed parked before the
+// update lands, so a WaitForConfig that never waits cannot pass.
+func TestWaitForConfigReleasedByUpdate(t *testing.T) {
 	t.Parallel()
 
 	s := NewService("mychannel")
-	waiting := s.WithConfigWait(5 * time.Second)
-
-	// The accessor runs first and must still be waiting when the configuration
-	// is installed, otherwise this proves nothing: a resolve() that never waits
-	// would find the configuration already there and return the very same error
-	// a genuine wait produces. The order is established by observing the
-	// accessor rather than by sleeping ahead of it - a sleep leaves "waiter
-	// parks" and "update lands" a race, and loses it on a loaded machine.
 	answered := make(chan error, 1)
-	running := make(chan struct{})
-	go func() {
-		close(running)
-		// The assertion is about being RELEASED, not about the lookup result:
-		// an empty configuration has no application section, so this returns an
-		// error either way.
-		_, err := waiting.TLSRootCertsByMSPID("Org1MSP")
-		answered <- err
-	}()
-	<-running
+	go func() { answered <- s.WaitForConfig(t.Context()) }()
 
-	// No configuration exists yet, so an accessor that does not wait answers
-	// here. Time only makes this more certain, never less: a slow machine
-	// cannot turn a waiting accessor into one that answers early.
 	select {
 	case err := <-answered:
-		t.Fatalf("accessor answered before any configuration was installed: [%v]", err)
+		t.Fatalf("WaitForConfig returned before any configuration was installed: [%v]", err)
 	case <-time.After(100 * time.Millisecond):
 	}
 
-	// Update is called directly rather than through seed: seed uses require,
-	// and require.NoError (and t.Fatalf under it) is not safe to call from a
-	// goroutine other than the test's own - it can return without actually
-	// stopping the test.
 	require.NoError(t, s.config.Update(func(*configuration, bool) (*configuration, error) {
 		return &configuration{channelConfig: &channelconfig.ChannelConfig{}, sequence: 0}, nil
-	}), "the seeding update itself must be accepted")
+	}))
 
 	select {
 	case err := <-answered:
-		require.Error(t, err)
-		// The error must be the one that comes from a LOADED configuration with
-		// no application section, not the one a non-waiting accessor would
-		// return before any configuration ever arrives - asserting only
-		// require.Error would not tell them apart, since both are errors.
-		require.NotErrorIs(t, err, driver.ErrNotInitialized,
-			"error must come from the installed configuration, not from never having waited for it, got [%v]", err)
-		require.Contains(t, err.Error(), "application config does not exist",
-			"error must be the one produced by the seeded configuration, got [%v]", err)
+		require.NoError(t, err)
 	case <-time.After(2 * time.Second):
-		t.Fatal("the update did not release the waiting accessor; it is sitting out its budget")
+		t.Fatal("the update did not release WaitForConfig")
 	}
 }
 
-// TestConfigWaitTimesOut asserts that a waiting accessor gives up once its
-// budget elapses, and that the resulting error names what it was waiting for.
-func TestConfigWaitTimesOut(t *testing.T) {
+// TestWaitForConfigEndsWithTheContext asserts that the caller's context bounds
+// the wait, and that the error says what was waited for.
+func TestWaitForConfigEndsWithTheContext(t *testing.T) {
 	t.Parallel()
 
-	s := NewService("mychannel").WithConfigWait(20 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
 
-	_, err := s.TLSRootCertsByMSPID("Org1MSP")
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "mychannel",
-		"error must name what it waited for, got [%v]", err)
+	err := NewService("mychannel").WaitForConfig(ctx)
+	require.ErrorIs(t, err, driver.ErrNotInitialized)
+	require.Contains(t, err.Error(), "mychannel", "error must name what it waited for, got [%v]", err)
 }
 
-// TestNoConfigWaitStillFailsImmediately asserts that a Service without
-// WithConfigWait keeps the existing non-blocking behaviour, so callers that
-// already handle ErrNotInitialized are unaffected.
-func TestNoConfigWaitStillFailsImmediately(t *testing.T) {
-	t.Parallel()
-
-	s := NewService("mychannel")
-
-	start := time.Now()
-	_, err := s.TLSRootCertsByMSPID("Org1MSP")
-	require.Error(t, err)
-	require.True(t, errors.Is(err, driver.ErrNotInitialized))
-	require.Less(t, time.Since(start), 100*time.Millisecond)
-}
-
-// TestWithConfigWaitDoesNotMutateReceiver guards a real startup-deadlock risk:
-// the committer installs the channel configuration, so the non-waiting view it
-// holds must never become a waiting view as a side effect of a waiting view
-// being created for someone else (discovery). If WithConfigWait mutated its
-// receiver instead of returning a copy, a node could deadlock at startup
-// waiting on the very configuration it is supposed to install.
-func TestWithConfigWaitDoesNotMutateReceiver(t *testing.T) {
-	t.Parallel()
-
-	s := NewService("mychannel")
-	_ = s.WithConfigWait(5 * time.Second)
-
-	start := time.Now()
-	_, err := s.TLSRootCertsByMSPID("Org1MSP")
-	require.Error(t, err)
-	require.True(t, errors.Is(err, driver.ErrNotInitialized))
-	require.Less(t, time.Since(start), 100*time.Millisecond,
-		"the receiver of WithConfigWait must remain non-waiting")
-}
-
-// TestMSPManagerConfigWaitTimesOut asserts that the identity-validation path
-// through MSPManager also waits, bounded, since that is the path Task 3's
-// discovery validation uses. It stays before the first update so it does not
-// depend on the fixture's channelconfig.MSPManager() being usable.
-func TestMSPManagerConfigWaitTimesOut(t *testing.T) {
-	t.Parallel()
-
-	s := NewService("mychannel").WithConfigWait(20 * time.Millisecond)
-	mgr := s.MSPManager()
-
-	_, err := mgr.DeserializeIdentity(view.Identity("some-identity"))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "mychannel",
-		"error must name what it waited for, got [%v]", err)
-}
-
-// TestConfigWaitDoesNotWaitOnARejectedConfig asserts that a waiting accessor
-// reports a refused configuration immediately rather than holding the caller
-// for its whole budget. Waiting cannot turn a refusal into an answer - only a
-// later accepted update can - so burning the budget would leave a node with a
-// refused configuration hanging on every discovery-driven call instead of
-// surfacing the reason.
-func TestConfigWaitDoesNotWaitOnARejectedConfig(t *testing.T) {
+// TestWaitForConfigDoesNotWaitOnARejectedConfig asserts that a refused
+// configuration ends the wait at once: waiting cannot turn a refusal into an
+// answer, so a node with one would otherwise hang every discovery-driven call.
+func TestWaitForConfigDoesNotWaitOnARejectedConfig(t *testing.T) {
 	t.Parallel()
 
 	s := NewService("mychannel")
 	require.Error(t, s.Update(&cb.Envelope{Payload: []byte("not-a-proto")}))
 
-	// A budget large enough that waiting it out would be unmistakable.
-	waiting := s.WithConfigWait(10 * time.Second)
-
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	start := time.Now()
-	_, err := waiting.TLSRootCertsByMSPID("Org1MSP")
-	elapsed := time.Since(start)
+	err := s.WaitForConfig(ctx)
 
-	require.Error(t, err)
 	require.ErrorIs(t, err, driver.ErrConfigRejected)
-	require.Less(t, elapsed, time.Second,
-		"a refused configuration must be reported immediately, not after the wait budget, took [%s]", elapsed)
-	require.Contains(t, err.Error(), "mychannel",
-		"error must name the channel, got [%v]", err)
-}
-
-// TestMSPManagerConfigWaitDoesNotWaitOnARejectedConfig is the mspManager
-// counterpart to TestConfigWaitDoesNotWaitOnARejectedConfig: the
-// identity-validation path must not burn its wait budget on a refused
-// configuration either.
-func TestMSPManagerConfigWaitDoesNotWaitOnARejectedConfig(t *testing.T) {
-	t.Parallel()
-
-	s := NewService("mychannel")
-	require.Error(t, s.Update(&cb.Envelope{Payload: []byte("not-a-proto")}))
-
-	mgr := s.WithConfigWait(10 * time.Second).MSPManager()
-
-	start := time.Now()
-	_, err := mgr.DeserializeIdentity(view.Identity("some-identity"))
-	elapsed := time.Since(start)
-
-	require.Error(t, err)
-	require.ErrorIs(t, err, driver.ErrConfigRejected)
-	require.Less(t, elapsed, time.Second,
-		"a refused configuration must be reported immediately, not after the wait budget, took [%s]", elapsed)
+	require.Less(t, time.Since(start), time.Second)
 }

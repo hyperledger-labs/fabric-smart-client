@@ -30,7 +30,7 @@ func TestDeserializeRejectsEIDExtension(t *testing.T) { //nolint:paralleltest //
 	p, err := NewProviderWithKVS(conf, kvss, nil)
 	require.NoError(t, err)
 
-	standard, _, err := p.Identity()
+	standard, _, err := p.Identity(t.Context())
 	require.NoError(t, err)
 	_, err = p.Deserialize(standard, true)
 	require.NoError(t, err, "a standard identity is accepted")

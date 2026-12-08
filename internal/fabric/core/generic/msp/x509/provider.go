@@ -31,17 +31,18 @@ type Provider struct {
 	enrollmentID string
 }
 
-// NewProvider returns a new X509 provider. If the configuration path contains the secret key,
+// NewProvider returns a new X509 provider and registers its signer, if any, under
+// ctx. If the configuration path contains the secret key,
 // then the provider can generate also signatures, otherwise it cannot.
-func NewProvider(mspConfigPath, keyStorePath, mspID string, signerService SignerService) (*Provider, error) {
-	return NewProviderWithBCCSPConfig(mspConfigPath, keyStorePath, mspID, signerService, nil)
+func NewProvider(ctx context.Context, mspConfigPath, keyStorePath, mspID string, signerService SignerService) (*Provider, error) {
+	return NewProviderWithBCCSPConfig(ctx, mspConfigPath, keyStorePath, mspID, signerService, nil)
 }
 
 // NewProviderWithBCCSPConfig returns a new X509 provider with the passed BCCSP configuration.
 // If the configuration path contains the secret key,
 // then the provider can generate also signatures, otherwise it cannot.
-func NewProviderWithBCCSPConfig(mspConfigPath, keyStorePath, mspID string, signerService SignerService, bccspConfig *config.BCCSP) (*Provider, error) {
-	p, err := buildProvider(mspConfigPath, keyStorePath, mspID, signerService, bccspConfig)
+func NewProviderWithBCCSPConfig(ctx context.Context, mspConfigPath, keyStorePath, mspID string, signerService SignerService, bccspConfig *config.BCCSP) (*Provider, error) {
+	p, err := buildProvider(ctx, mspConfigPath, keyStorePath, mspID, signerService, bccspConfig)
 	if err == nil {
 		return p, nil
 	}
@@ -64,7 +65,7 @@ func NewProviderWithBCCSPConfig(mspConfigPath, keyStorePath, mspID string, signe
 	return &Provider{id: idRaw, enrollmentID: enrollmentID}, nil
 }
 
-func buildProvider(mspConfigPath, keyStorePath, mspID string, signerService SignerService, bccspConfig *config.BCCSP) (*Provider, error) {
+func buildProvider(ctx context.Context, mspConfigPath, keyStorePath, mspID string, signerService SignerService, bccspConfig *config.BCCSP) (*Provider, error) {
 	sID, err := GetSigningIdentity(mspConfigPath, keyStorePath, mspID, bccspConfig)
 	if err != nil {
 		return nil, err
@@ -74,7 +75,7 @@ func buildProvider(mspConfigPath, keyStorePath, mspID string, signerService Sign
 		return nil, err
 	}
 	if signerService != nil {
-		err = signerService.RegisterSigner(context.Background(), idRaw, sID, sID)
+		err = signerService.RegisterSigner(ctx, idRaw, sID, sID)
 		if err != nil {
 			return nil, errors.Wrap(err, "failed registering x509 signer")
 		}
@@ -91,7 +92,9 @@ func (p *Provider) IsRemote() bool {
 	return p.sID == nil
 }
 
-func (p *Provider) Identity() (view.Identity, []byte, error) {
+// Identity returns the provider's identity and its audit information. It does no
+// I/O; it takes a context to be a [driver.GetIdentityFunc].
+func (p *Provider) Identity(context.Context) (view.Identity, []byte, error) {
 	revocationHandle, err := GetRevocationHandle(p.id)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed getting revocation handle")

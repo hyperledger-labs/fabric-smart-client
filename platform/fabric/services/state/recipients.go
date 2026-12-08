@@ -285,7 +285,7 @@ func (f *ExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error
 	}
 	var me view.Identity
 	if len(f.IdentityLabel) != 0 {
-		me, err = fns.LocalMembership().GetIdentityByID(f.IdentityLabel)
+		me, err = fns.LocalMembership().GetIdentityByID(viewCtx.Context(), f.IdentityLabel)
 		if err != nil {
 			return nil, errors.WithMessagef(err, "failed to get identity with label %s", f.IdentityLabel)
 		}
@@ -419,7 +419,7 @@ func (s *RespondExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any
 	}
 	var me view.Identity
 	if len(s.IdentityLabel) != 0 {
-		me, err = fns.LocalMembership().GetIdentityByID(s.IdentityLabel)
+		me, err = fns.LocalMembership().GetIdentityByID(viewCtx.Context(), s.IdentityLabel)
 		if err != nil {
 			return nil, errors.WithMessagef(err, "failed to get identity with label %s", s.IdentityLabel)
 		}

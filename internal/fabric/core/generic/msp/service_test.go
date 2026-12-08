@@ -45,13 +45,13 @@ func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix 
 	require.NoError(t, err)
 	mspService := msp.NewLocalMSPManager(config, kvss, nil, nil, nil, des, testCacheSize)
 
-	require.NoError(t, mspService.RegisterIdemixMSP("apple", "./idemix/testdata/idemix", "idemix"))
+	require.NoError(t, mspService.RegisterIdemixMSP(t.Context(), "apple", "./idemix/testdata/idemix", "idemix"))
 	ii := mspService.GetIdentityInfoByLabel(msp.IdemixMSP, "apple")
 	require.NotNil(t, ii)
 	require.Equal(t, "apple", ii.ID)
 	require.Equal(t, "alice", ii.EnrollmentID)
 
-	id, info, err := ii.GetIdentity()
+	id, info, err := ii.GetIdentity(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, id)
 	require.Nil(t, info)
@@ -69,7 +69,7 @@ func TestIdemixTypeFolder(t *testing.T) { //nolint:paralleltest // idemix key im
 	require.NoError(t, err)
 	mspService := msp.NewLocalMSPManager(config, kvss, nil, nil, nil, des, testCacheSize)
 
-	require.NoError(t, mspService.Load())
+	require.NoError(t, mspService.Load(t.Context()))
 	require.Equal(t, []string{"idemix", "manager.id1", "manager.id2", "manager.id3", "apple"}, mspService.Msps())
 
 	for _, s := range mspService.Msps()[:4] {
@@ -94,12 +94,12 @@ func TestRegisterX509LocalMSP(t *testing.T) {
 	require.NoError(t, err)
 	mspService := msp.NewLocalMSPManager(config, kvss, nil, nil, nil, des, testCacheSize)
 
-	require.NoError(t, mspService.RegisterX509MSP("apple", "./x509/testdata/msp", "x509"))
+	require.NoError(t, mspService.RegisterX509MSP(t.Context(), "apple", "./x509/testdata/msp", "x509"))
 	ii := mspService.GetIdentityInfoByLabel(msp.BccspMSP, "apple")
 	require.NotNil(t, ii)
 	require.Equal(t, "apple", ii.ID)
 	require.Equal(t, "auditor.org1.example.com", ii.EnrollmentID)
-	id, info, err := ii.GetIdentity()
+	id, info, err := ii.GetIdentity(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, id)
 	require.NotNil(t, info)
@@ -120,7 +120,7 @@ func TestX509TypeFolder(t *testing.T) { //nolint:paralleltest // TestRefresh add
 	require.NoError(t, err)
 	mspService := msp.NewLocalMSPManager(config, kvss, nil, nil, nil, des, testCacheSize)
 
-	require.NoError(t, mspService.Load())
+	require.NoError(t, mspService.Load(t.Context()))
 	require.Equal(t, []string{"Admin@org1.example.com", "auditor@org1.example.com", "issuer.id1@org1.example.com"}, mspService.Msps())
 
 	for _, s := range mspService.Msps() {
@@ -142,7 +142,7 @@ func TestRefresh(t *testing.T) {
 	require.NoError(t, err)
 	mspService := msp.NewLocalMSPManager(config, kvss, nil, nil, nil, des, testCacheSize)
 
-	require.NoError(t, mspService.Load())
+	require.NoError(t, mspService.Load(t.Context()))
 	require.Equal(t, []string{"Admin@org1.example.com", "auditor@org1.example.com", "issuer.id1@org1.example.com"}, mspService.Msps())
 
 	for _, s := range mspService.Msps() {
@@ -152,7 +152,7 @@ func TestRefresh(t *testing.T) {
 	// copy new identity and refresh
 	require.NoError(t, os.CopyFS("./testdata/x509typefolder/msps/manager@org2.example.com", os.DirFS("./testdata/manager@org2.example.com")))
 
-	require.NoError(t, mspService.Refresh())
+	require.NoError(t, mspService.Refresh(t.Context()))
 	require.Equal(t, []string{
 		"Admin@org1.example.com",
 		"auditor@org1.example.com",
@@ -166,7 +166,7 @@ func TestRefresh(t *testing.T) {
 
 	require.NoError(t, os.RemoveAll("./testdata/x509typefolder/msps/manager@org2.example.com"))
 
-	require.NoError(t, mspService.Refresh())
+	require.NoError(t, mspService.Refresh(t.Context()))
 	require.Equal(t, []string{
 		"Admin@org1.example.com",
 		"auditor@org1.example.com",
@@ -191,12 +191,13 @@ type mspManager interface {
 	CacheSize() int
 	Config() driver.Config
 	IsMe(ctx context.Context, id view.Identity) bool
-	AddMSP(name, mspType, enrollmentID string, IdentityGetter fdriver.GetIdentityFunc) error
-	GetIdentityByID(id string) (view.Identity, error)
-	Identity(label string) (view.Identity, error)
-	GetIdentityInfoByIdentity(mspType string, id view.Identity) *fdriver.IdentityInfo
-	AnonymousIdentity() (view.Identity, error)
-	Load() error
+	AddMSP(ctx context.Context, name, mspType, enrollmentID string, IdentityGetter fdriver.GetIdentityFunc) error
+	GetIdentityByID(ctx context.Context, id string) (view.Identity, error)
+	Identity(ctx context.Context, label string) (view.Identity, error)
+	GetIdentityInfoByIdentity(ctx context.Context, mspType string, id view.Identity) *fdriver.IdentityInfo
+	AnonymousIdentity(ctx context.Context) (view.Identity, error)
+	RegisterX509MSP(ctx context.Context, id, path, mspID string) error
+	Load(ctx context.Context) error
 }
 
 // setup creates a test fixture with a configured MSP service and its dependencies.
@@ -247,7 +248,7 @@ func TestService_SetDefaultIdentity(t *testing.T) {
 
 		// Load() is needed to initialize the internal defaultMSP field
 		// We expect it to fail since no MSPs are configured, but it will set defaultMSP
-		_ = mspService.Load()
+		_ = mspService.Load(t.Context())
 
 		id := view.Identity("id1")
 		sid := &mock.SigningIdentity{}
@@ -261,7 +262,7 @@ func TestService_SetDefaultIdentity(t *testing.T) {
 		mspService, _, _, _ := setup(t)
 
 		// Load() is needed to initialize the internal defaultMSP field
-		_ = mspService.Load()
+		_ = mspService.Load(t.Context())
 
 		// Set initial identity
 		initialID := view.Identity("initial_id")
@@ -303,20 +304,20 @@ func TestService_GetIdentityByID(t *testing.T) {
 	mspService, _, binderService, _ := setup(t)
 	id := view.Identity("id1")
 
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP(t.Context(), "apple", msp.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
 	t.Run("ByMSPName", func(t *testing.T) {
 		t.Parallel()
-		resID, err := mspService.GetIdentityByID("apple")
+		resID, err := mspService.GetIdentityByID(t.Context(), "apple")
 		require.NoError(t, err)
 		require.Equal(t, id, resID)
 	})
 
 	t.Run("ByEnrollmentID", func(t *testing.T) {
 		t.Parallel()
-		resID, err := mspService.GetIdentityByID("enrollment1")
+		resID, err := mspService.GetIdentityByID(t.Context(), "enrollment1")
 		require.NoError(t, err)
 		require.Equal(t, id, resID)
 	})
@@ -325,7 +326,7 @@ func TestService_GetIdentityByID(t *testing.T) {
 		t.Parallel()
 		binderID := view.Identity("binder_id")
 		binderService.GetIdentityReturns(binderID, nil)
-		resID, err := mspService.GetIdentityByID("non_existent")
+		resID, err := mspService.GetIdentityByID(t.Context(), "non_existent")
 		require.NoError(t, err)
 		require.Equal(t, binderID, resID)
 	})
@@ -334,7 +335,7 @@ func TestService_GetIdentityByID(t *testing.T) {
 		t.Parallel()
 		mspService, _, binderService, _ := setup(t)
 		binderService.GetIdentityReturns(nil, errors.New("identity not found"))
-		_, err := mspService.GetIdentityByID("non_existent")
+		_, err := mspService.GetIdentityByID(t.Context(), "non_existent")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "identity [non_existent] not found")
 	})
@@ -344,20 +345,20 @@ func TestService_Identity(t *testing.T) {
 	t.Parallel()
 	mspService, _, _, _ := setup(t)
 	id := view.Identity("id1")
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP(t.Context(), "apple", msp.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
 	t.Run("Success", func(t *testing.T) {
 		t.Parallel()
-		resID, err := mspService.Identity("apple")
+		resID, err := mspService.Identity(t.Context(), "apple")
 		require.NoError(t, err)
 		require.Equal(t, id, resID)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
 		t.Parallel()
-		resID, err := mspService.Identity("unknown")
+		resID, err := mspService.Identity(t.Context(), "unknown")
 		require.Error(t, err)
 		require.Nil(t, resID)
 	})
@@ -368,20 +369,20 @@ func TestService_GetIdentityInfoByIdentity_BCCSP(t *testing.T) {
 	mspService, _, _, _ := setup(t)
 	id := view.Identity("id1")
 
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP(t.Context(), "apple", msp.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
 	t.Run("MatchingDefaultMSP", func(t *testing.T) {
 		t.Parallel()
-		info := mspService.GetIdentityInfoByIdentity(msp.BccspMSP, id)
+		info := mspService.GetIdentityInfoByIdentity(t.Context(), msp.BccspMSP, id)
 		require.NotNil(t, info)
 		require.Equal(t, "apple", info.ID)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
 		t.Parallel()
-		require.Nil(t, mspService.GetIdentityInfoByIdentity(msp.BccspMSP, view.Identity("unknown")))
+		require.Nil(t, mspService.GetIdentityInfoByIdentity(t.Context(), msp.BccspMSP, view.Identity("unknown")))
 	})
 }
 
@@ -392,7 +393,7 @@ func TestService_AddMSPRegistersLocalIdentity(t *testing.T) {
 	mspService, _, binderService, _ := setup(t)
 	id := view.Identity("id1")
 
-	require.NoError(t, mspService.AddMSP("apple", msp.BccspMSP, "enrollment1", func() (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP(t.Context(), "apple", msp.BccspMSP, "enrollment1", func(context.Context) (view.Identity, []byte, error) {
 		return id, nil, nil
 	}))
 
@@ -407,20 +408,20 @@ func TestService_GetIdentityInfoByIdentity_Idemix(t *testing.T) {
 	t.Parallel()
 	mspService, _, _, _ := setup(t)
 	idemixID := view.Identity("idemix_id")
-	require.NoError(t, mspService.AddMSP("orange", msp.IdemixMSP, "enrollment2", func() (view.Identity, []byte, error) {
+	require.NoError(t, mspService.AddMSP(t.Context(), "orange", msp.IdemixMSP, "enrollment2", func(context.Context) (view.Identity, []byte, error) {
 		return idemixID, nil, nil
 	}))
 
 	t.Run("Success", func(t *testing.T) {
 		t.Parallel()
-		info := mspService.GetIdentityInfoByIdentity(msp.IdemixMSP, idemixID)
+		info := mspService.GetIdentityInfoByIdentity(t.Context(), msp.IdemixMSP, idemixID)
 		require.NotNil(t, info)
 		require.Equal(t, "orange", info.ID)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
 		t.Parallel()
-		require.Nil(t, mspService.GetIdentityInfoByIdentity(msp.IdemixMSP, view.Identity("unknown")))
+		require.Nil(t, mspService.GetIdentityInfoByIdentity(t.Context(), msp.IdemixMSP, view.Identity("unknown")))
 	})
 }
 
@@ -434,11 +435,11 @@ func TestService_AnonymousIdentity(t *testing.T) {
 
 		initialCount := binderService.BindCallCount()
 
-		require.NoError(t, mspService.AddMSP("idemix", msp.IdemixMSP, "idemix_enrollment", func() (view.Identity, []byte, error) {
+		require.NoError(t, mspService.AddMSP(t.Context(), "idemix", msp.IdemixMSP, "idemix_enrollment", func(context.Context) (view.Identity, []byte, error) {
 			return idemixID, nil, nil
 		}))
 
-		anonID, err := mspService.AnonymousIdentity()
+		anonID, err := mspService.AnonymousIdentity(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, idemixID, anonID)
 		require.Equal(t, initialCount+1, binderService.BindCallCount())
@@ -449,7 +450,7 @@ func TestService_AnonymousIdentity(t *testing.T) {
 	t.Run("IdentityNotFound", func(t *testing.T) {
 		t.Parallel()
 		mspService, _, _, _ := setup(t)
-		anonID, err := mspService.AnonymousIdentity()
+		anonID, err := mspService.AnonymousIdentity(t.Context())
 		require.Error(t, err)
 		require.Nil(t, anonID)
 	})
@@ -460,12 +461,65 @@ func TestService_AnonymousIdentity(t *testing.T) {
 		idemixID := view.Identity("idemix_id")
 		binderService.BindReturns(errors.New("bind failed"))
 
-		require.NoError(t, mspService.AddMSP("idemix", msp.IdemixMSP, "idemix_enrollment", func() (view.Identity, []byte, error) {
+		require.NoError(t, mspService.AddMSP(t.Context(), "idemix", msp.IdemixMSP, "idemix_enrollment", func(context.Context) (view.Identity, []byte, error) {
 			return idemixID, nil, nil
 		}))
 
-		anonID, err := mspService.AnonymousIdentity()
+		anonID, err := mspService.AnonymousIdentity(t.Context())
 		require.Error(t, err)
 		require.Nil(t, anonID)
+	})
+}
+
+type callerKey struct{}
+
+// callerContext returns a context that callerValue recognizes.
+func callerContext(t *testing.T) context.Context {
+	t.Helper()
+	return context.WithValue(t.Context(), callerKey{}, "caller")
+}
+
+func callerValue(ctx context.Context) any { return ctx.Value(callerKey{}) }
+
+// The caller's context reaches the binder and the signer service, so a cancelled
+// view stops the writes and their spans have the view's span as parent.
+func TestService_PassesCallerContext(t *testing.T) {
+	t.Parallel()
+
+	t.Run("AnonymousIdentity", func(t *testing.T) {
+		t.Parallel()
+		mspService, _, binderService, _ := setup(t)
+		ctx := callerContext(t)
+		require.NoError(t, mspService.AddMSP(ctx, "idemix", msp.IdemixMSP, "", func(context.Context) (view.Identity, []byte, error) {
+			return view.Identity("idemix_id"), nil, nil
+		}))
+		_, err := mspService.AnonymousIdentity(ctx)
+		require.NoError(t, err)
+		c, _, _ := binderService.BindArgsForCall(0)
+		require.Equal(t, "caller", callerValue(c))
+	})
+
+	t.Run("RegisterX509MSP", func(t *testing.T) {
+		t.Parallel()
+		mspService, signerService, binderService, _ := setup(t)
+		require.NoError(t, mspService.RegisterX509MSP(callerContext(t), "apple", "./x509/testdata/msp", "x509"))
+		c, _, _, _ := signerService.RegisterSignerArgsForCall(0)
+		require.Equal(t, "caller", callerValue(c))
+		c, _, _ = binderService.AddLocalIdentitiesArgsForCall(0)
+		require.Equal(t, "caller", callerValue(c))
+	})
+
+	t.Run("GetIdentityByID", func(t *testing.T) {
+		t.Parallel()
+		mspService, _, _, _ := setup(t)
+		ctx := callerContext(t)
+		var got any
+		require.NoError(t, mspService.AddMSP(ctx, "idemix", msp.IdemixMSP, "", func(c context.Context) (view.Identity, []byte, error) {
+			got = callerValue(c)
+			return view.Identity("idemix_id"), nil, nil
+		}))
+		_, err := mspService.GetIdentityByID(ctx, "idemix")
+		require.NoError(t, err)
+		require.Equal(t, "caller", got)
 	})
 }

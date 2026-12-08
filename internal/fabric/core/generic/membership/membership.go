@@ -9,7 +9,6 @@ package membership
 import (
 	"context"
 	"slices"
-	"time"
 
 	"github.com/hyperledger/fabric-lib-go/bccsp/factory"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -37,8 +36,9 @@ type configuration struct {
 // configuration. The configuration is not available when the service is built;
 // it arrives with the first configuration block, via [Service.Update]. Until one
 // is in force every accessor reports [driver.ErrNotInitialized], or, once a
-// block has arrived and been refused, [driver.ErrConfigRejected] —
-// see [Service.WithConfigWait] for a view that waits for the first one instead.
+// block has arrived and been refused, [driver.ErrConfigRejected]. A caller that
+// cannot answer without a configuration waits for it with
+// [Service.WaitForConfig] first.
 type Service struct {
 	// config holds the channel configuration once it has been loaded. Reading it
 	// goes through the holder, which cannot hand out a configuration that is not
@@ -46,11 +46,6 @@ type Service struct {
 	config *deferred.Holder[*configuration]
 
 	channelName string
-
-	// configWait bounds how long the reading accessors wait for a configuration
-	// to arrive before reporting [driver.ErrNotInitialized]. Zero (the default)
-	// keeps the original non-blocking behavior. Set via [Service.WithConfigWait].
-	configWait time.Duration
 }
 
 func NewService(channelName string) *Service {
@@ -60,38 +55,20 @@ func NewService(channelName string) *Service {
 	}
 }
 
-// WithConfigWait returns a copy of the service whose reading accessors wait up
-// to d for a channel configuration to arrive instead of reporting
-// [driver.ErrNotInitialized] straight away. A node can start and serve requests
-// before its configuration block is delivered, and a caller that cannot answer
-// without the configuration would otherwise fail for that whole window.
+// WaitForConfig waits until a channel configuration is in force or ctx is
+// done. A node can start and serve requests before its configuration block is
+// delivered, and a caller that cannot answer without the configuration would
+// otherwise fail for that whole window.
 //
-// The wait applies to every accessor that reads the configuration, and to the
-// [driver.MSPManager] returned by [Service.MSPManager]. [Service.Update] never
-// waits: it is the call that ends the wait.
-//
-// A refused configuration is reported as soon as it is refused, without waiting
-// out d: waiting cannot turn [driver.ErrConfigRejected] into an answer.
-//
-// The receiver is left untouched, so the committer — which installs the
-// configuration and must never wait on it — can hand out a waiting view without
-// becoming one.
-func (c *Service) WithConfigWait(d time.Duration) *Service {
-	cp := *c
-	cp.configWait = d
-	return &cp
-}
-
-// resolve returns the configuration in force, waiting for one to arrive if this
-// service was built with [Service.WithConfigWait].
-func (c *Service) resolve() (*configuration, error) {
-	if c.configWait <= 0 {
-		return c.config.Get()
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), c.configWait)
-	defer cancel()
-	return c.config.WaitForValue(ctx)
+// It returns nil once a configuration is in force; the accessors then answer
+// from it. A refused configuration ends the wait at once with
+// [driver.ErrConfigRejected], since waiting cannot turn it into an answer; a ctx
+// that is done first is reported as [driver.ErrNotInitialized], with ctx's error
+// in the message. [Service.Update] never waits: it is the call that ends the
+// wait.
+func (c *Service) WaitForConfig(ctx context.Context) error {
+	_, err := c.config.WaitForValue(ctx)
+	return err
 }
 
 // Update installs the channel configuration carried by env. The previously held
@@ -132,7 +109,7 @@ func parseConfig(env *cb.Envelope) (*configuration, error) {
 // channel with no configuration in force reports driver.ErrNotInitialized or
 // driver.ErrConfigRejected instead.
 func (c *Service) ConfigSequence() (uint64, error) {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return 0, err
 	}
@@ -141,7 +118,7 @@ func (c *Service) ConfigSequence() (uint64, error) {
 }
 
 func (c *Service) IsValid(identity view.Identity) error {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return err
 	}
@@ -155,7 +132,7 @@ func (c *Service) IsValid(identity view.Identity) error {
 }
 
 func (c *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +150,7 @@ func (c *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
 // channel with no configuration in force reports driver.ErrNotInitialized or
 // driver.ErrConfigRejected instead.
 func (c *Service) GetMSPIDs() ([]string, error) {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +171,7 @@ func (c *Service) GetMSPIDs() ([]string, error) {
 // driver.ErrConfigRejected instead, so a caller cannot mistake an absent
 // configuration for a definitive answer.
 func (c *Service) IsIdemixMSP(mspID string) (bool, error) {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return false, err
 	}
@@ -214,7 +191,7 @@ func (c *Service) IsIdemixMSP(mspID string) (bool, error) {
 }
 
 func (c *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return "", nil, err
 	}
@@ -264,11 +241,9 @@ func (c *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.Connec
 //
 // It reports [driver.ErrNotInitialized] while no configuration has arrived and
 // [driver.ErrConfigRejected] once one has arrived and been refused, and fails if
-// no application organization in the channel has this MSP ID. On a Service built
-// with [Service.WithConfigWait] it waits up to that budget for a configuration
-// to arrive before reporting [driver.ErrNotInitialized].
+// no application organization in the channel has this MSP ID.
 func (c *Service) TLSRootCertsByMSPID(mspID string) ([][]byte, error) {
-	res, err := c.resolve()
+	res, err := c.config.Get()
 	if err != nil {
 		return nil, err
 	}
@@ -307,12 +282,8 @@ func tlsRootCertsByMSPID(ac channelconfig.Application, mspID, channelName string
 // Obtaining a manager before a channel configuration is in force is allowed;
 // the failure surfaces from the manager's own DeserializeIdentity, as
 // [driver.ErrNotInitialized] or [driver.ErrConfigRejected].
-//
-// A manager obtained from a Service built with [Service.WithConfigWait] carries
-// that budget: DeserializeIdentity waits up to that long for a configuration to
-// arrive before reporting [driver.ErrNotInitialized].
 func (c *Service) MSPManager() driver.MSPManager {
-	return &mspManager{config: c.config, waitFor: c.configWait}
+	return &mspManager{config: c.config}
 }
 
 func (*Service) CheckACL(_ driver.SignedProposal) error {
@@ -320,27 +291,14 @@ func (*Service) CheckACL(_ driver.SignedProposal) error {
 }
 
 type mspManager struct {
-	config  *deferred.Holder[*configuration]
-	waitFor time.Duration
+	config *deferred.Holder[*configuration]
 }
 
 func (m *mspManager) DeserializeIdentity(serializedIdentity []byte) (driver.MSPIdentity, error) {
-	res, err := m.resolve()
+	res, err := m.config.Get()
 	if err != nil {
 		return nil, err
 	}
 
 	return res.channelConfig.MSPManager().DeserializeIdentity(serializedIdentity)
-}
-
-// resolve returns the configuration in force, waiting for one to arrive if a
-// wait budget was inherited from the [Service] that built this manager.
-func (m *mspManager) resolve() (*configuration, error) {
-	if m.waitFor <= 0 {
-		return m.config.Get()
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), m.waitFor)
-	defer cancel()
-	return m.config.WaitForValue(ctx)
 }

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -38,12 +39,12 @@ func TestLocalMembership(t *testing.T) {
 
 	// RegisterIdemixMSP
 	mockLM.RegisterIdemixMSPReturns(nil)
-	require.NoError(t, lm.RegisterIdemixMSP("id", "path", "msp"))
+	require.NoError(t, lm.RegisterIdemixMSP(t.Context(), "id", "path", "msp"))
 	require.Equal(t, 1, mockLM.RegisterIdemixMSPCallCount())
 
 	// RegisterX509MSP
 	mockLM.RegisterX509MSPReturns(nil)
-	require.NoError(t, lm.RegisterX509MSP("id2", "path2", "msp2"))
+	require.NoError(t, lm.RegisterX509MSP(t.Context(), "id2", "path2", "msp2"))
 	require.Equal(t, 1, mockLM.RegisterX509MSPCallCount())
 
 	// DefaultSigningIdentity
@@ -65,19 +66,19 @@ func TestLocalMembership(t *testing.T) {
 
 	// AnonymousIdentity
 	mockLM.AnonymousIdentityReturns([]byte("anon"), nil)
-	anon, err := lm.AnonymousIdentity()
+	anon, err := lm.AnonymousIdentity(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("anon"), anon)
 
 	// GetIdentityByID
 	mockLM.GetIdentityByIDReturns([]byte("id3"), nil)
-	id3, err := lm.GetIdentityByID("id3")
+	id3, err := lm.GetIdentityByID(t.Context(), "id3")
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("id3"), id3)
 
 	// Refresh
 	mockLM.RefreshReturns(nil)
-	require.NoError(t, lm.Refresh())
+	require.NoError(t, lm.Refresh(t.Context()))
 }
 
 type mockMSPManagerInner struct {
@@ -147,7 +148,7 @@ func TestIdentityInfo(t *testing.T) {
 	mockIInfo := &driver.IdentityInfo{
 		ID:           "id1",
 		EnrollmentID: "eid1",
-		GetIdentity: func() (view.Identity, []byte, error) {
+		GetIdentity: func(context.Context) (view.Identity, []byte, error) {
 			return view.Identity("ident"), []byte("audit"), nil
 		},
 	}
@@ -158,7 +159,7 @@ func TestIdentityInfo(t *testing.T) {
 	require.Equal(t, "id1", iInfo.ID)
 	require.Equal(t, "eid1", iInfo.EnrollmentID)
 
-	id, audit, err := iInfo.GetIdentity()
+	id, audit, err := iInfo.GetIdentity(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("ident"), id)
 	require.Equal(t, []byte("audit"), audit)
@@ -171,21 +172,21 @@ func TestIdentityInfo(t *testing.T) {
 	mockIInfo2 := &driver.IdentityInfo{
 		ID:           "id2",
 		EnrollmentID: "eid2",
-		GetIdentity: func() (view.Identity, []byte, error) {
+		GetIdentity: func(context.Context) (view.Identity, []byte, error) {
 			return view.Identity("ident"), []byte("audit2"), nil
 		},
 	}
 	mockLM.GetIdentityInfoByIdentityReturns(mockIInfo2)
-	iInfo2 := lm.GetIdentityInfoByIdentity("mspType", []byte("ident"))
+	iInfo2 := lm.GetIdentityInfoByIdentity(t.Context(), "mspType", []byte("ident"))
 	require.NotNil(t, iInfo2)
 	require.Equal(t, "id2", iInfo2.ID)
 
-	id2, audit2, err := iInfo2.GetIdentity()
+	id2, audit2, err := iInfo2.GetIdentity(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("ident"), id2)
 	require.Equal(t, []byte("audit2"), audit2)
 
 	// nil GetIdentityInfoByIdentity
 	mockLM.GetIdentityInfoByIdentityReturns(nil)
-	require.Nil(t, lm.GetIdentityInfoByIdentity("x", []byte("y")))
+	require.Nil(t, lm.GetIdentityInfoByIdentity(t.Context(), "x", []byte("y")))
 }

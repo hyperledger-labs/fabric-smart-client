@@ -94,7 +94,7 @@ func (d *Discovery) GetEndorsers(ctx context.Context) ([]driver.DiscoveredPeer, 
 		return nil, errors.WithMessagef(err, "failed getting endorsers for [%s:%s:%s]", d.chaincode.NetworkID, d.chaincode.ChannelID, d.chaincode.name)
 	}
 
-	return d.toDiscoveredPeers(endorsers)
+	return d.toDiscoveredPeers(ctx, endorsers)
 }
 
 func (d *Discovery) GetPeers(ctx context.Context) ([]driver.DiscoveredPeer, error) {
@@ -121,7 +121,7 @@ func (d *Discovery) GetPeers(ctx context.Context) ([]driver.DiscoveredPeer, erro
 		peers = (&byMSPIDs{mspIDs: d.FilterByMSPIDs}).Filter(peers)
 	}
 
-	return d.toDiscoveredPeers(peers)
+	return d.toDiscoveredPeers(ctx, peers)
 }
 
 func (d *Discovery) Response(ctx context.Context) (discovery.Response, error) {
@@ -282,9 +282,13 @@ func (d *Discovery) query(ctx context.Context, req *discovery.Request) (discover
 //
 // It reports [driver.ErrNotInitialized] or [driver.ErrConfigRejected] unchanged
 // if the channel configuration is unavailable, since that is not a verdict on
-// any peer. A call that has to wait for a configuration pays the provider's wait
-// budget once, on top of the discovery query's own timeout.
-func (d *Discovery) toDiscoveredPeers(endorsers []*discovery.Peer) ([]driver.DiscoveredPeer, error) {
+// any peer. A call that has to wait for a configuration waits once, up to the
+// discovery timeout, on top of the discovery query's own timeout.
+func (d *Discovery) toDiscoveredPeers(ctx context.Context, endorsers []*discovery.Peer) ([]driver.DiscoveredPeer, error) {
+	if err := d.waitForConfig(ctx); err != nil {
+		return nil, err
+	}
+
 	// Obtained once for the whole call so that every peer is validated against
 	// the same membership, rather than against whatever each iteration happens
 	// to resolve.
@@ -340,6 +344,19 @@ func (d *Discovery) toDiscoveredPeers(endorsers []*discovery.Peer) ([]driver.Dis
 	}
 
 	return discoveredEndorsers, nil
+}
+
+// waitForConfig waits up to the discovery timeout for the channel configuration
+// the peers are checked against. A timeout that is not positive means no wait:
+// the reads that follow report a missing configuration themselves.
+func (d *Discovery) waitForConfig(ctx context.Context) error {
+	timeout := d.chaincode.ChannelConfig.DiscoveryTimeout()
+	if timeout <= 0 {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return d.chaincode.MSPProvider.WaitForConfig(ctx)
 }
 
 // checkRequiredMSPIDsSurvived reports an error if validation emptied an

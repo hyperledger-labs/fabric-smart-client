@@ -244,6 +244,26 @@ func TestToDiscoveredPeersNotInitializedPropagates(t *testing.T) {
 		"a configuration that is unavailable must not be reported as peers failing validation")
 }
 
+// TestToDiscoveredPeersWaitsForTheConfiguration asserts that discovery waits for
+// the channel configuration under the caller's context, bounded by the discovery
+// timeout, and reports a wait that ends without one unchanged.
+func TestToDiscoveredPeersWaitsForTheConfiguration(t *testing.T) {
+	t.Parallel()
+
+	fix := setupDiscoveryTest(t)
+	var hasDeadline bool
+	fix.MSPProvider.WaitForConfigStub = func(ctx context.Context) error {
+		_, hasDeadline = ctx.Deadline()
+		return driver.ErrNotInitialized
+	}
+
+	_, err := discoverPeers(t, fix, newPeerFixture(t, "Org1MSP", "peer0:7051", []byte("id-bytes")))
+	require.ErrorIs(t, err, driver.ErrNotInitialized)
+	require.Equal(t, 1, fix.MSPProvider.WaitForConfigCallCount())
+	require.True(t, hasDeadline, "the wait must be bounded by the discovery timeout")
+	require.Zero(t, fix.MSPProvider.MSPManagerCallCount(), "peers must not be checked without a configuration")
+}
+
 // TestToDiscoveredPeersEmptySetIsNotAValidationFailure asserts the design
 // property that a legitimately-empty filter result (no peers were ever
 // discovered, so none were rejected) is not itself reported as a validation

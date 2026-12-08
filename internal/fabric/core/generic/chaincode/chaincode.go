@@ -45,11 +45,14 @@ type SerializableSigner interface {
 // [driver.ErrNotInitialized] while none has arrived and
 // [driver.ErrConfigRejected] once one has arrived and been refused. Neither is a
 // verdict on what was asked about, and a caller that treats them as one
-// misreports a node that is merely still starting up. An implementation may
-// wait a bounded time for the first configuration instead of reporting
-// [driver.ErrNotInitialized] straight away, so a call on a freshly started node
-// can block; a refusal is reported without waiting.
+// misreports a node that is merely still starting up. A caller on a freshly
+// started node waits for the first configuration with WaitForConfig first.
 type MSPProvider interface {
+	// WaitForConfig waits until a channel configuration is in force or ctx is
+	// done. A refused configuration ends the wait at once with
+	// [driver.ErrConfigRejected]; a ctx that is done first is reported as
+	// [driver.ErrNotInitialized].
+	WaitForConfig(ctx context.Context) error
 	// MSPManager returns a manager that resolves serialized identities against
 	// the channel's MSPs. It never returns nil and may be called before a
 	// configuration is in force; that failure surfaces from the manager's own

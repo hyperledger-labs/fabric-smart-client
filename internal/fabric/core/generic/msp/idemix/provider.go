@@ -37,6 +37,9 @@ type KVS interface {
 	Get(ctx context.Context, id string, state any) error
 }
 
+// kvsAdapter is the keystore of the idemix BCCSP. The library's keystore
+// interface takes no context and the keystore outlives any call, so its reads and
+// writes run under context.Background().
 type kvsAdapter struct {
 	kvs KVS
 }
@@ -166,7 +169,8 @@ func NewProvider(conf1 *m.MSPConfig, signerService mspdriver.SignerService, cryp
 	}, nil
 }
 
-func (p *Provider) Identity() (view.Identity, []byte, error) {
+// Identity derives a new pseudonym and registers its signer under ctx.
+func (p *Provider) Identity(ctx context.Context) (view.Identity, []byte, error) {
 	// Derive NymPublicKey
 	nymKey, err := p.Csp.KeyDeriv(
 		p.userKey,
@@ -241,7 +245,7 @@ func (p *Provider) Identity() (view.Identity, []byte, error) {
 	}
 
 	if p.SignerService != nil {
-		if err := p.SignerService.RegisterSigner(context.Background(), raw, sID, sID); err != nil {
+		if err := p.SignerService.RegisterSigner(ctx, raw, sID, sID); err != nil {
 			return nil, nil, err
 		}
 	}

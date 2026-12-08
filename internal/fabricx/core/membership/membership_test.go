@@ -768,7 +768,7 @@ func TestService_IdemixIsValidRequiresCredential(t *testing.T) { //nolint:parall
 	require.True(t, isIdemix)
 
 	// A pseudonym of the provider's credential is valid and verifies.
-	x, _, err := provider.Identity()
+	x, _, err := provider.Identity(t.Context())
 	require.NoError(t, err)
 	signer, err := provider.DeserializeSigner(x)
 	require.NoError(t, err)
@@ -812,7 +812,7 @@ func TestService_CheckACL_IdemixSignedProposal(t *testing.T) { //nolint:parallel
 	const channelID = "idemix-test"
 	s, provider := newIdemixChannel(t, channelID)
 
-	identityBytes, _, err := provider.Identity()
+	identityBytes, _, err := provider.Identity(t.Context())
 	require.NoError(t, err)
 
 	signer, err := provider.DeserializeSigner(identityBytes)

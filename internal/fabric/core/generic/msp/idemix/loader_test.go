@@ -49,11 +49,11 @@ func TestIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idemix key
 	}
 
 	// Successful load
-	err = loader.Load(mockManager, mspConfig)
+	err = loader.Load(t.Context(), mockManager, mspConfig)
 	require.NoError(t, err)
 	require.Equal(t, 1, mockManager.AddMSPCallCount())
 	require.Equal(t, 1, mockManager.AddDeserializerCallCount())
-	id, mspType, enrollmentID, idGetter := mockManager.AddMSPArgsForCall(0)
+	_, id, mspType, enrollmentID, idGetter := mockManager.AddMSPArgsForCall(0)
 	require.Equal(t, "idemix", id)
 	require.Equal(t, idemix.MSPType, mspType)
 	require.NotEmpty(t, enrollmentID)
@@ -65,7 +65,7 @@ func TestIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idemix key
 	mockManagerErr := &mock.Manager{}
 	mockManagerErr.ConfigReturns(mockConfigErr)
 
-	err = loader.Load(mockManagerErr, mspConfig)
+	err = loader.Load(t.Context(), mockManagerErr, mspConfig)
 	require.ErrorContains(t, err, "failed reading idemix msp configuration")
 
 	// Error path: AddMSP fails
@@ -74,7 +74,7 @@ func TestIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idemix key
 	mockManagerAddErr.CacheSizeReturns(10)
 	mockManagerAddErr.AddMSPReturns(errors.New("add msp failed"))
 
-	err = loader.Load(mockManagerAddErr, mspConfig)
+	err = loader.Load(t.Context(), mockManagerAddErr, mspConfig)
 	require.ErrorContains(t, err, "failed adding idemix msp")
 }
 
@@ -98,7 +98,7 @@ func TestFolderIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idem
 	mockManagerErr := &mock.Manager{}
 	mockManagerErr.ConfigReturns(mockConfigErr)
 
-	err = folderLoader.Load(mockManagerErr, config.MSP{Path: "./non-existent-path"})
+	err = folderLoader.Load(t.Context(), mockManagerErr, config.MSP{Path: "./non-existent-path"})
 	require.ErrorContains(t, err, "failed reading from")
 
 	// Skip regular files
@@ -111,7 +111,7 @@ func TestFolderIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idem
 	mockManager := &mock.Manager{}
 	mockManager.ConfigReturns(mockConfig)
 
-	err = folderLoader.Load(mockManager, config.MSP{Path: tempDirFiles})
+	err = folderLoader.Load(t.Context(), mockManager, config.MSP{Path: tempDirFiles})
 	require.NoError(t, err)
 	require.Equal(t, 0, mockManager.AddMSPCallCount())
 
@@ -122,11 +122,11 @@ func TestFolderIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idem
 	mockManagerSameIssuer.ConfigReturns(mockConfigSameIssuer)
 	mockManagerSameIssuer.CacheSizeReturns(10)
 
-	err = folderLoader.Load(mockManagerSameIssuer, config.MSP{Path: "./testdata/sameissuer"})
+	err = folderLoader.Load(t.Context(), mockManagerSameIssuer, config.MSP{Path: "./testdata/sameissuer"})
 	require.NoError(t, err)
 	require.Equal(t, 2, mockManagerSameIssuer.AddMSPCallCount())
 	for i, dir := range []string{"idemix", "idemix2"} {
-		name, mspType, _, _ := mockManagerSameIssuer.AddMSPArgsForCall(i)
+		_, name, mspType, _, _ := mockManagerSameIssuer.AddMSPArgsForCall(i)
 		require.Equal(t, dir, name, "the MSP is named after its directory")
 		require.Equal(t, idemix.MSPType, mspType)
 	}
@@ -142,6 +142,6 @@ func TestFolderIdentityLoader_Load(t *testing.T) { //nolint:paralleltest // idem
 	mockManagerEmpty := &mock.Manager{}
 	mockManagerEmpty.ConfigReturns(mockConfigEmpty)
 
-	err = folderLoader.Load(mockManagerEmpty, config.MSP{Path: tempDirEmptySub})
+	err = folderLoader.Load(t.Context(), mockManagerEmpty, config.MSP{Path: tempDirEmptySub})
 	require.ErrorContains(t, err, "failed to load Idemix MSP configuration [empty-msp]")
 }

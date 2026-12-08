@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver"
@@ -17,7 +18,7 @@ type Manager struct {
 	AddDeserializerStub        func(driver.Deserializer)
 	addDeserializerMutex       sync.RWMutex
 	addDeserializerArgsForCall []ManagerAddDeserializerArgs
-	AddMSPStub                 func(string, string, string, drivera.GetIdentityFunc) error
+	AddMSPStub                 func(context.Context, string, string, string, drivera.GetIdentityFunc) error
 	addMSPMutex                sync.RWMutex
 	addMSPArgsForCall          []ManagerAddMSPArgs
 	addMSPReturns              struct {
@@ -77,10 +78,11 @@ type ManagerAddDeserializerArgs struct {
 
 // ManagerAddMSPArgs holds the arguments of one call to AddMSP.
 type ManagerAddMSPArgs struct {
-	Arg1 string
+	Arg1 context.Context
 	Arg2 string
 	Arg3 string
-	Arg4 drivera.GetIdentityFunc
+	Arg4 string
+	Arg5 drivera.GetIdentityFunc
 }
 
 // ManagerSetDefaultIdentityArgs holds the arguments of one call to SetDefaultIdentity.
@@ -128,16 +130,16 @@ func (fake *Manager) AddDeserializerArgs() []ManagerAddDeserializerArgs {
 	return args
 }
 
-func (fake *Manager) AddMSP(arg1 string, arg2 string, arg3 string, arg4 drivera.GetIdentityFunc) error {
+func (fake *Manager) AddMSP(arg1 context.Context, arg2 string, arg3 string, arg4 string, arg5 drivera.GetIdentityFunc) error {
 	fake.addMSPMutex.Lock()
 	ret, specificReturn := fake.addMSPReturnsOnCall[len(fake.addMSPArgsForCall)]
-	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, ManagerAddMSPArgs{arg1, arg2, arg3, arg4})
+	fake.addMSPArgsForCall = append(fake.addMSPArgsForCall, ManagerAddMSPArgs{arg1, arg2, arg3, arg4, arg5})
 	stub := fake.AddMSPStub
 	fakeReturns := fake.addMSPReturns
-	fake.recordInvocation("AddMSP", []interface{}{arg1, arg2, arg3, arg4})
+	fake.recordInvocation("AddMSP", []interface{}{arg1, arg2, arg3, arg4, arg5})
 	fake.addMSPMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3, arg4)
+		return stub(arg1, arg2, arg3, arg4, arg5)
 	}
 	if specificReturn {
 		return ret.result1
@@ -151,17 +153,17 @@ func (fake *Manager) AddMSPCallCount() int {
 	return len(fake.addMSPArgsForCall)
 }
 
-func (fake *Manager) AddMSPCalls(stub func(string, string, string, drivera.GetIdentityFunc) error) {
+func (fake *Manager) AddMSPCalls(stub func(context.Context, string, string, string, drivera.GetIdentityFunc) error) {
 	fake.addMSPMutex.Lock()
 	defer fake.addMSPMutex.Unlock()
 	fake.AddMSPStub = stub
 }
 
-func (fake *Manager) AddMSPArgsForCall(i int) (string, string, string, drivera.GetIdentityFunc) {
+func (fake *Manager) AddMSPArgsForCall(i int) (context.Context, string, string, string, drivera.GetIdentityFunc) {
 	fake.addMSPMutex.RLock()
 	defer fake.addMSPMutex.RUnlock()
 	argsForCall := fake.addMSPArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4, argsForCall.Arg5
 }
 
 func (fake *Manager) AddMSPArgs() []ManagerAddMSPArgs {

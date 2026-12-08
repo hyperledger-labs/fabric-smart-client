@@ -14,9 +14,9 @@ import (
 )
 
 type LocalMembership struct {
-	AnonymousIdentityStub        func() (view.Identity, error)
+	AnonymousIdentityStub        func(context.Context) (view.Identity, error)
 	anonymousIdentityMutex       sync.RWMutex
-	anonymousIdentityArgsForCall []struct{}
+	anonymousIdentityArgsForCall []LocalMembershipAnonymousIdentityArgs
 	anonymousIdentityReturns     struct {
 		result1 view.Identity
 		result2 error
@@ -43,7 +43,7 @@ type LocalMembership struct {
 	defaultSigningIdentityReturnsOnCall map[int]struct {
 		result1 driver.SigningIdentity
 	}
-	GetIdentityByIDStub        func(string) (view.Identity, error)
+	GetIdentityByIDStub        func(context.Context, string) (view.Identity, error)
 	getIdentityByIDMutex       sync.RWMutex
 	getIdentityByIDArgsForCall []LocalMembershipGetIdentityByIDArgs
 	getIdentityByIDReturns     struct {
@@ -54,7 +54,7 @@ type LocalMembership struct {
 		result1 view.Identity
 		result2 error
 	}
-	GetIdentityInfoByIdentityStub        func(string, view.Identity) *driver.IdentityInfo
+	GetIdentityInfoByIdentityStub        func(context.Context, string, view.Identity) *driver.IdentityInfo
 	getIdentityInfoByIdentityMutex       sync.RWMutex
 	getIdentityInfoByIdentityArgsForCall []LocalMembershipGetIdentityInfoByIdentityArgs
 	getIdentityInfoByIdentityReturns     struct {
@@ -81,16 +81,16 @@ type LocalMembership struct {
 	isMeReturnsOnCall map[int]struct {
 		result1 bool
 	}
-	RefreshStub        func() error
+	RefreshStub        func(context.Context) error
 	refreshMutex       sync.RWMutex
-	refreshArgsForCall []struct{}
+	refreshArgsForCall []LocalMembershipRefreshArgs
 	refreshReturns     struct {
 		result1 error
 	}
 	refreshReturnsOnCall map[int]struct {
 		result1 error
 	}
-	RegisterIdemixMSPStub        func(string, string, string) error
+	RegisterIdemixMSPStub        func(context.Context, string, string, string) error
 	registerIdemixMSPMutex       sync.RWMutex
 	registerIdemixMSPArgsForCall []LocalMembershipRegisterIdemixMSPArgs
 	registerIdemixMSPReturns     struct {
@@ -99,7 +99,7 @@ type LocalMembership struct {
 	registerIdemixMSPReturnsOnCall map[int]struct {
 		result1 error
 	}
-	RegisterX509MSPStub        func(string, string, string) error
+	RegisterX509MSPStub        func(context.Context, string, string, string) error
 	registerX509MSPMutex       sync.RWMutex
 	registerX509MSPArgsForCall []LocalMembershipRegisterX509MSPArgs
 	registerX509MSPReturns     struct {
@@ -113,15 +113,22 @@ type LocalMembership struct {
 	invocationsMutex sync.RWMutex
 }
 
+// LocalMembershipAnonymousIdentityArgs holds the arguments of one call to AnonymousIdentity.
+type LocalMembershipAnonymousIdentityArgs struct {
+	Arg1 context.Context
+}
+
 // LocalMembershipGetIdentityByIDArgs holds the arguments of one call to GetIdentityByID.
 type LocalMembershipGetIdentityByIDArgs struct {
-	Arg1 string
+	Arg1 context.Context
+	Arg2 string
 }
 
 // LocalMembershipGetIdentityInfoByIdentityArgs holds the arguments of one call to GetIdentityInfoByIdentity.
 type LocalMembershipGetIdentityInfoByIdentityArgs struct {
-	Arg1 string
-	Arg2 view.Identity
+	Arg1 context.Context
+	Arg2 string
+	Arg3 view.Identity
 }
 
 // LocalMembershipGetIdentityInfoByLabelArgs holds the arguments of one call to GetIdentityInfoByLabel.
@@ -136,30 +143,37 @@ type LocalMembershipIsMeArgs struct {
 	Arg2 view.Identity
 }
 
+// LocalMembershipRefreshArgs holds the arguments of one call to Refresh.
+type LocalMembershipRefreshArgs struct {
+	Arg1 context.Context
+}
+
 // LocalMembershipRegisterIdemixMSPArgs holds the arguments of one call to RegisterIdemixMSP.
 type LocalMembershipRegisterIdemixMSPArgs struct {
-	Arg1 string
+	Arg1 context.Context
 	Arg2 string
 	Arg3 string
+	Arg4 string
 }
 
 // LocalMembershipRegisterX509MSPArgs holds the arguments of one call to RegisterX509MSP.
 type LocalMembershipRegisterX509MSPArgs struct {
-	Arg1 string
+	Arg1 context.Context
 	Arg2 string
 	Arg3 string
+	Arg4 string
 }
 
-func (fake *LocalMembership) AnonymousIdentity() (view.Identity, error) {
+func (fake *LocalMembership) AnonymousIdentity(arg1 context.Context) (view.Identity, error) {
 	fake.anonymousIdentityMutex.Lock()
 	ret, specificReturn := fake.anonymousIdentityReturnsOnCall[len(fake.anonymousIdentityArgsForCall)]
-	fake.anonymousIdentityArgsForCall = append(fake.anonymousIdentityArgsForCall, struct{}{})
+	fake.anonymousIdentityArgsForCall = append(fake.anonymousIdentityArgsForCall, LocalMembershipAnonymousIdentityArgs{arg1})
 	stub := fake.AnonymousIdentityStub
 	fakeReturns := fake.anonymousIdentityReturns
-	fake.recordInvocation("AnonymousIdentity", []interface{}{})
+	fake.recordInvocation("AnonymousIdentity", []interface{}{arg1})
 	fake.anonymousIdentityMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -173,10 +187,25 @@ func (fake *LocalMembership) AnonymousIdentityCallCount() int {
 	return len(fake.anonymousIdentityArgsForCall)
 }
 
-func (fake *LocalMembership) AnonymousIdentityCalls(stub func() (view.Identity, error)) {
+func (fake *LocalMembership) AnonymousIdentityCalls(stub func(context.Context) (view.Identity, error)) {
 	fake.anonymousIdentityMutex.Lock()
 	defer fake.anonymousIdentityMutex.Unlock()
 	fake.AnonymousIdentityStub = stub
+}
+
+func (fake *LocalMembership) AnonymousIdentityArgsForCall(i int) context.Context {
+	fake.anonymousIdentityMutex.RLock()
+	defer fake.anonymousIdentityMutex.RUnlock()
+	argsForCall := fake.anonymousIdentityArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *LocalMembership) AnonymousIdentityArgs() []LocalMembershipAnonymousIdentityArgs {
+	fake.anonymousIdentityMutex.RLock()
+	defer fake.anonymousIdentityMutex.RUnlock()
+	args := make([]LocalMembershipAnonymousIdentityArgs, len(fake.anonymousIdentityArgsForCall))
+	copy(args, fake.anonymousIdentityArgsForCall)
+	return args
 }
 
 func (fake *LocalMembership) AnonymousIdentityReturns(result1 view.Identity, result2 error) {
@@ -309,16 +338,16 @@ func (fake *LocalMembership) DefaultSigningIdentityReturnsOnCall(i int, result1 
 	}{result1}
 }
 
-func (fake *LocalMembership) GetIdentityByID(arg1 string) (view.Identity, error) {
+func (fake *LocalMembership) GetIdentityByID(arg1 context.Context, arg2 string) (view.Identity, error) {
 	fake.getIdentityByIDMutex.Lock()
 	ret, specificReturn := fake.getIdentityByIDReturnsOnCall[len(fake.getIdentityByIDArgsForCall)]
-	fake.getIdentityByIDArgsForCall = append(fake.getIdentityByIDArgsForCall, LocalMembershipGetIdentityByIDArgs{arg1})
+	fake.getIdentityByIDArgsForCall = append(fake.getIdentityByIDArgsForCall, LocalMembershipGetIdentityByIDArgs{arg1, arg2})
 	stub := fake.GetIdentityByIDStub
 	fakeReturns := fake.getIdentityByIDReturns
-	fake.recordInvocation("GetIdentityByID", []interface{}{arg1})
+	fake.recordInvocation("GetIdentityByID", []interface{}{arg1, arg2})
 	fake.getIdentityByIDMutex.Unlock()
 	if stub != nil {
-		return stub(arg1)
+		return stub(arg1, arg2)
 	}
 	if specificReturn {
 		return ret.result1, ret.result2
@@ -332,17 +361,17 @@ func (fake *LocalMembership) GetIdentityByIDCallCount() int {
 	return len(fake.getIdentityByIDArgsForCall)
 }
 
-func (fake *LocalMembership) GetIdentityByIDCalls(stub func(string) (view.Identity, error)) {
+func (fake *LocalMembership) GetIdentityByIDCalls(stub func(context.Context, string) (view.Identity, error)) {
 	fake.getIdentityByIDMutex.Lock()
 	defer fake.getIdentityByIDMutex.Unlock()
 	fake.GetIdentityByIDStub = stub
 }
 
-func (fake *LocalMembership) GetIdentityByIDArgsForCall(i int) string {
+func (fake *LocalMembership) GetIdentityByIDArgsForCall(i int) (context.Context, string) {
 	fake.getIdentityByIDMutex.RLock()
 	defer fake.getIdentityByIDMutex.RUnlock()
 	argsForCall := fake.getIdentityByIDArgsForCall[i]
-	return argsForCall.Arg1
+	return argsForCall.Arg1, argsForCall.Arg2
 }
 
 func (fake *LocalMembership) GetIdentityByIDArgs() []LocalMembershipGetIdentityByIDArgs {
@@ -379,21 +408,21 @@ func (fake *LocalMembership) GetIdentityByIDReturnsOnCall(i int, result1 view.Id
 	}{result1, result2}
 }
 
-func (fake *LocalMembership) GetIdentityInfoByIdentity(arg1 string, arg2 view.Identity) *driver.IdentityInfo {
-	var arg2Copy view.Identity
-	if arg2 != nil {
-		arg2Copy = make(view.Identity, len(arg2))
-		copy(arg2Copy, arg2)
+func (fake *LocalMembership) GetIdentityInfoByIdentity(arg1 context.Context, arg2 string, arg3 view.Identity) *driver.IdentityInfo {
+	var arg3Copy view.Identity
+	if arg3 != nil {
+		arg3Copy = make(view.Identity, len(arg3))
+		copy(arg3Copy, arg3)
 	}
 	fake.getIdentityInfoByIdentityMutex.Lock()
 	ret, specificReturn := fake.getIdentityInfoByIdentityReturnsOnCall[len(fake.getIdentityInfoByIdentityArgsForCall)]
-	fake.getIdentityInfoByIdentityArgsForCall = append(fake.getIdentityInfoByIdentityArgsForCall, LocalMembershipGetIdentityInfoByIdentityArgs{arg1, arg2Copy})
+	fake.getIdentityInfoByIdentityArgsForCall = append(fake.getIdentityInfoByIdentityArgsForCall, LocalMembershipGetIdentityInfoByIdentityArgs{arg1, arg2, arg3Copy})
 	stub := fake.GetIdentityInfoByIdentityStub
 	fakeReturns := fake.getIdentityInfoByIdentityReturns
-	fake.recordInvocation("GetIdentityInfoByIdentity", []interface{}{arg1, arg2Copy})
+	fake.recordInvocation("GetIdentityInfoByIdentity", []interface{}{arg1, arg2, arg3Copy})
 	fake.getIdentityInfoByIdentityMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2)
+		return stub(arg1, arg2, arg3)
 	}
 	if specificReturn {
 		return ret.result1
@@ -407,17 +436,17 @@ func (fake *LocalMembership) GetIdentityInfoByIdentityCallCount() int {
 	return len(fake.getIdentityInfoByIdentityArgsForCall)
 }
 
-func (fake *LocalMembership) GetIdentityInfoByIdentityCalls(stub func(string, view.Identity) *driver.IdentityInfo) {
+func (fake *LocalMembership) GetIdentityInfoByIdentityCalls(stub func(context.Context, string, view.Identity) *driver.IdentityInfo) {
 	fake.getIdentityInfoByIdentityMutex.Lock()
 	defer fake.getIdentityInfoByIdentityMutex.Unlock()
 	fake.GetIdentityInfoByIdentityStub = stub
 }
 
-func (fake *LocalMembership) GetIdentityInfoByIdentityArgsForCall(i int) (string, view.Identity) {
+func (fake *LocalMembership) GetIdentityInfoByIdentityArgsForCall(i int) (context.Context, string, view.Identity) {
 	fake.getIdentityInfoByIdentityMutex.RLock()
 	defer fake.getIdentityInfoByIdentityMutex.RUnlock()
 	argsForCall := fake.getIdentityInfoByIdentityArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
 }
 
 func (fake *LocalMembership) GetIdentityInfoByIdentityArgs() []LocalMembershipGetIdentityInfoByIdentityArgs {
@@ -590,16 +619,16 @@ func (fake *LocalMembership) IsMeReturnsOnCall(i int, result1 bool) {
 	}{result1}
 }
 
-func (fake *LocalMembership) Refresh() error {
+func (fake *LocalMembership) Refresh(arg1 context.Context) error {
 	fake.refreshMutex.Lock()
 	ret, specificReturn := fake.refreshReturnsOnCall[len(fake.refreshArgsForCall)]
-	fake.refreshArgsForCall = append(fake.refreshArgsForCall, struct{}{})
+	fake.refreshArgsForCall = append(fake.refreshArgsForCall, LocalMembershipRefreshArgs{arg1})
 	stub := fake.RefreshStub
 	fakeReturns := fake.refreshReturns
-	fake.recordInvocation("Refresh", []interface{}{})
+	fake.recordInvocation("Refresh", []interface{}{arg1})
 	fake.refreshMutex.Unlock()
 	if stub != nil {
-		return stub()
+		return stub(arg1)
 	}
 	if specificReturn {
 		return ret.result1
@@ -613,10 +642,25 @@ func (fake *LocalMembership) RefreshCallCount() int {
 	return len(fake.refreshArgsForCall)
 }
 
-func (fake *LocalMembership) RefreshCalls(stub func() error) {
+func (fake *LocalMembership) RefreshCalls(stub func(context.Context) error) {
 	fake.refreshMutex.Lock()
 	defer fake.refreshMutex.Unlock()
 	fake.RefreshStub = stub
+}
+
+func (fake *LocalMembership) RefreshArgsForCall(i int) context.Context {
+	fake.refreshMutex.RLock()
+	defer fake.refreshMutex.RUnlock()
+	argsForCall := fake.refreshArgsForCall[i]
+	return argsForCall.Arg1
+}
+
+func (fake *LocalMembership) RefreshArgs() []LocalMembershipRefreshArgs {
+	fake.refreshMutex.RLock()
+	defer fake.refreshMutex.RUnlock()
+	args := make([]LocalMembershipRefreshArgs, len(fake.refreshArgsForCall))
+	copy(args, fake.refreshArgsForCall)
+	return args
 }
 
 func (fake *LocalMembership) RefreshReturns(result1 error) {
@@ -642,16 +686,16 @@ func (fake *LocalMembership) RefreshReturnsOnCall(i int, result1 error) {
 	}{result1}
 }
 
-func (fake *LocalMembership) RegisterIdemixMSP(arg1 string, arg2 string, arg3 string) error {
+func (fake *LocalMembership) RegisterIdemixMSP(arg1 context.Context, arg2 string, arg3 string, arg4 string) error {
 	fake.registerIdemixMSPMutex.Lock()
 	ret, specificReturn := fake.registerIdemixMSPReturnsOnCall[len(fake.registerIdemixMSPArgsForCall)]
-	fake.registerIdemixMSPArgsForCall = append(fake.registerIdemixMSPArgsForCall, LocalMembershipRegisterIdemixMSPArgs{arg1, arg2, arg3})
+	fake.registerIdemixMSPArgsForCall = append(fake.registerIdemixMSPArgsForCall, LocalMembershipRegisterIdemixMSPArgs{arg1, arg2, arg3, arg4})
 	stub := fake.RegisterIdemixMSPStub
 	fakeReturns := fake.registerIdemixMSPReturns
-	fake.recordInvocation("RegisterIdemixMSP", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("RegisterIdemixMSP", []interface{}{arg1, arg2, arg3, arg4})
 	fake.registerIdemixMSPMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3)
+		return stub(arg1, arg2, arg3, arg4)
 	}
 	if specificReturn {
 		return ret.result1
@@ -665,17 +709,17 @@ func (fake *LocalMembership) RegisterIdemixMSPCallCount() int {
 	return len(fake.registerIdemixMSPArgsForCall)
 }
 
-func (fake *LocalMembership) RegisterIdemixMSPCalls(stub func(string, string, string) error) {
+func (fake *LocalMembership) RegisterIdemixMSPCalls(stub func(context.Context, string, string, string) error) {
 	fake.registerIdemixMSPMutex.Lock()
 	defer fake.registerIdemixMSPMutex.Unlock()
 	fake.RegisterIdemixMSPStub = stub
 }
 
-func (fake *LocalMembership) RegisterIdemixMSPArgsForCall(i int) (string, string, string) {
+func (fake *LocalMembership) RegisterIdemixMSPArgsForCall(i int) (context.Context, string, string, string) {
 	fake.registerIdemixMSPMutex.RLock()
 	defer fake.registerIdemixMSPMutex.RUnlock()
 	argsForCall := fake.registerIdemixMSPArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *LocalMembership) RegisterIdemixMSPArgs() []LocalMembershipRegisterIdemixMSPArgs {
@@ -709,16 +753,16 @@ func (fake *LocalMembership) RegisterIdemixMSPReturnsOnCall(i int, result1 error
 	}{result1}
 }
 
-func (fake *LocalMembership) RegisterX509MSP(arg1 string, arg2 string, arg3 string) error {
+func (fake *LocalMembership) RegisterX509MSP(arg1 context.Context, arg2 string, arg3 string, arg4 string) error {
 	fake.registerX509MSPMutex.Lock()
 	ret, specificReturn := fake.registerX509MSPReturnsOnCall[len(fake.registerX509MSPArgsForCall)]
-	fake.registerX509MSPArgsForCall = append(fake.registerX509MSPArgsForCall, LocalMembershipRegisterX509MSPArgs{arg1, arg2, arg3})
+	fake.registerX509MSPArgsForCall = append(fake.registerX509MSPArgsForCall, LocalMembershipRegisterX509MSPArgs{arg1, arg2, arg3, arg4})
 	stub := fake.RegisterX509MSPStub
 	fakeReturns := fake.registerX509MSPReturns
-	fake.recordInvocation("RegisterX509MSP", []interface{}{arg1, arg2, arg3})
+	fake.recordInvocation("RegisterX509MSP", []interface{}{arg1, arg2, arg3, arg4})
 	fake.registerX509MSPMutex.Unlock()
 	if stub != nil {
-		return stub(arg1, arg2, arg3)
+		return stub(arg1, arg2, arg3, arg4)
 	}
 	if specificReturn {
 		return ret.result1
@@ -732,17 +776,17 @@ func (fake *LocalMembership) RegisterX509MSPCallCount() int {
 	return len(fake.registerX509MSPArgsForCall)
 }
 
-func (fake *LocalMembership) RegisterX509MSPCalls(stub func(string, string, string) error) {
+func (fake *LocalMembership) RegisterX509MSPCalls(stub func(context.Context, string, string, string) error) {
 	fake.registerX509MSPMutex.Lock()
 	defer fake.registerX509MSPMutex.Unlock()
 	fake.RegisterX509MSPStub = stub
 }
 
-func (fake *LocalMembership) RegisterX509MSPArgsForCall(i int) (string, string, string) {
+func (fake *LocalMembership) RegisterX509MSPArgsForCall(i int) (context.Context, string, string, string) {
 	fake.registerX509MSPMutex.RLock()
 	defer fake.registerX509MSPMutex.RUnlock()
 	argsForCall := fake.registerX509MSPArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
+	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
 }
 
 func (fake *LocalMembership) RegisterX509MSPArgs() []LocalMembershipRegisterX509MSPArgs {
