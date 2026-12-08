@@ -98,14 +98,14 @@ that kept its golden files under `platform/` is compared with the files at the
 same path under `internal/`. The hash does not cover a step's `Go` function.
 
 A store whose databases may have received manual changes before it adopted
-versioning needs a step 1 that converges from each of them. Probe the catalog
-before each change instead of assuming a starting layout:
+versioning needs a step 1 that converges from each of them. Create the table in
+`SQL` with every column, and probe the catalog in `Go` before each change to an
+existing table instead of assuming a starting layout:
 
 ```go
-{Version: 1, Name: "create orders", Go: func(ctx context.Context, q migrate.Execer) error {
-	if _, err := q.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+s.table+" (id TEXT PRIMARY KEY, amount BIGINT NOT NULL)"); err != nil {
-		return err
-	}
+{Version: 1, Name: "create orders", SQL: []string{
+	"CREATE TABLE IF NOT EXISTS " + s.table + " (id TEXT PRIMARY KEY, amount BIGINT NOT NULL, note TEXT NOT NULL DEFAULT '')",
+}, Go: func(ctx context.Context, q migrate.Execer) error {
 	// Postgres: SELECT EXISTS (SELECT 1 FROM information_schema.columns
 	//           WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2)
 	var has bool
@@ -120,7 +120,8 @@ before each change instead of assuming a starting layout:
 }},
 ```
 
-Such a step does its work in `Go`, so its hash covers only its version and name.
+On a new store the table the `SQL` created has the column, so the `Go` function
+changes nothing. On Postgres, `ADD COLUMN IF NOT EXISTS` does the same in `SQL`.
 
 A step whose change SQL cannot express sets `Go`, which runs after the step's
 `SQL` in the same transaction. Typical cases are a backfill computed in Go and a
@@ -136,6 +137,16 @@ transaction. If it returns an error, the step rolls back, `SQL` included:
 	return nil
 }},
 ```
+
+Prefer `SQL`, and use `Go` only for what SQL cannot express:
+`node migrate --sql` prints a step's `SQL` for a DBA's schema-change tool but
+cannot print its `Go` (see
+[Reviewing migrations with a schema-change tool](schema-migrations.md#reviewing-migrations-with-a-schema-change-tool)).
+A step's `Go` must do nothing on a new, empty store, right after the step's
+`SQL`, so that the script of a new database is complete; on an existing store
+the script stops before a pending step with `Go`. A test runs the `Go` of every
+step that `migrate.Schemas()` lists against a new Postgres database and fails if
+it changes anything.
 
 The rules for released steps cover the Go function too: a database that applied
 the step never runs a changed function body. A step that rewrites existing data

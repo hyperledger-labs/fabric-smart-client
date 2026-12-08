@@ -204,13 +204,13 @@ func TestServe_SecondSignalSkipsDrain(t *testing.T) { //nolint:paralleltest // s
 func TestMigrateCmd(t *testing.T) {
 	t.Parallel()
 	n := newFakeNode()
-	for _, args := range [][]string{{"migrate"}, {"migrate", "--check"}, {"migrate", "--contract", "--forget-opener", "a", "--forget-opener", "b"}} {
+	for _, args := range [][]string{{"migrate"}, {"migrate", "--check"}, {"migrate", "--contract", "--forget-opener", "a", "--forget-opener", "b"}, {"migrate", "--sql"}, {"migrate", "--sql", "--contract"}} {
 		cmd := nodeCmd(n, nil) // cobra keeps flag values between runs
 		cmd.SetArgs(args)
 		require.NoError(t, cmd.Execute())
 	}
-	require.Equal(t, []bool{false, true, false}, n.checkOnly)
-	require.Equal(t, []int{0, 0, 2}, []int{len(n.opts[0]), len(n.opts[1]), len(n.opts[2])})
+	require.Equal(t, []bool{false, true, false, true, true}, n.checkOnly)
+	require.Equal(t, []int{0, 0, 2, 1, 2}, []int{len(n.opts[0]), len(n.opts[1]), len(n.opts[2]), len(n.opts[3]), len(n.opts[4])})
 }
 
 // Each outcome of Migrate gives its exit code; a joined error, one per store,
@@ -232,6 +232,10 @@ func TestMigrateCmdExitCodes(t *testing.T) {
 		"pending and too new":  {errors.Join(pending, migrate.ErrSchemaTooNew), ExitSchemaTooNew},
 		"pending and failed":   {errors.Join(migrate.ErrPending, errors.New("lock")), ExitFailed},
 		"wrapped joined error": {fmt.Errorf("open: %w", pending), ExitPending},
+		"go step":              {fmt.Errorf("store [a]: %w", migrate.ErrGoStep), ExitGoStep},
+		"go step and pending":  {errors.Join(pending, fmt.Errorf("store [c]: %w", migrate.ErrGoStep)), ExitGoStep},
+		"go step and older":    {errors.Join(migrate.ErrGoStep, migrate.ErrOlderOpener), ExitOlderOpener},
+		"go step and failed":   {errors.Join(migrate.ErrGoStep, errors.New("lock")), ExitFailed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -247,11 +251,47 @@ func TestMigrateCmdExitCodes(t *testing.T) {
 	}
 }
 
+// With --sql, pending steps are the script it printed, so the command exits 0;
+// every other outcome keeps its code.
+func TestMigrateCmdSQL(t *testing.T) {
+	t.Parallel()
+
+	pending := errors.Join(fmt.Errorf("store [a]: %w", migrate.ErrPending), fmt.Errorf("store [b]: %w", migrate.ErrPending))
+	for name, tc := range map[string]struct {
+		err  error
+		code int // 0: no error
+	}{
+		"current":                         {nil, 0},
+		"pending":                         {pending, 0},
+		"go step":                         {errors.Join(pending, migrate.ErrGoStep), ExitGoStep},
+		"too new":                         {migrate.ErrSchemaTooNew, ExitSchemaTooNew},
+		"older opener":                    {migrate.ErrOlderOpener, ExitOlderOpener},
+		"sqlite":                          {errors.New("the SQL script supports Postgres only"), ExitFailed},
+		"required contract step left out": {errors.Join(pending, fmt.Errorf("store [c]: %w", migrate.ErrContractPending)), ExitPending},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			n := newFakeNode()
+			n.migrateErr = tc.err
+			cmd := nodeCmd(n, nil)
+			cmd.SetArgs([]string{"migrate", "--sql"})
+			err := cmd.Execute()
+			if tc.code == 0 {
+				require.NoError(t, err)
+				return
+			}
+			var e *ExitError
+			require.ErrorAs(t, err, &e)
+			require.Equal(t, tc.code, e.Code)
+		})
+	}
+}
+
 // Invalid arguments exit 2 without calling the migrator; --help never calls it.
 func TestMigrateCmdUsage(t *testing.T) {
 	t.Parallel()
 
-	for _, args := range [][]string{{"migrate", "extra"}, {"migrate", "--force"}, {"migrate", "--check=maybe"}, {"migrate", "--check", "--forget-opener", "n"}} {
+	for _, args := range [][]string{{"migrate", "extra"}, {"migrate", "--force"}, {"migrate", "--check=maybe"}, {"migrate", "--check", "--forget-opener", "n"}, {"migrate", "--sql", "--forget-opener", "n"}} {
 		n := newFakeNode()
 		cmd := nodeCmd(n, nil)
 		cmd.SetArgs(args)

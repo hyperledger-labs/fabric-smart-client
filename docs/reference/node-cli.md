@@ -89,8 +89,9 @@ n.Stop()
 passed to `Start` does not stop the node: `Stop` drains running views first;
 see [shutdown](../platform/view/services/shutdown.md).
 `n.Migrate(ctx, checkOnly, opts...)` does what `node migrate` does, with
-`migrate.WithContract()` and `migrate.WithForgetOpeners(...)` in place of
-`--contract` and `--forget-opener`.
+`migrate.WithContract()`, `migrate.WithForgetOpeners(...)` and
+`migrate.WithSQLOutput(w)` in place of `--contract`, `--forget-opener` and
+`--sql`.
 
 ## Commands
 
@@ -161,6 +162,7 @@ Prepare the schema of every store the node uses and exit.
 ```bash
 ./mynode node migrate             # run the pending schema steps up to the first contract step
 ./mynode node migrate --check     # run nothing; exit 10 and list the pending steps if there are any
+./mynode node migrate --sql > fsc.sql  # run nothing; print the pending steps as a Postgres script
 ./mynode node migrate --contract  # also run contract steps, once no older binary opens the store
 ./mynode node migrate --contract --forget-opener node1  # first delete node1's rows in the openers table
 ```
@@ -184,20 +186,35 @@ step and does not count it as pending. With `--contract` it runs contract steps.
 `--check --contract` counts them as pending, marks them `(contract)`, and exits
 12 if a binary that lacks one opens the store. `--forget-opener <fsc.id>`,
 repeatable, deletes that node's rows from each store's openers table before any
-step runs; it cannot be combined with `--check`. See
+step runs; it cannot be combined with `--check` or `--sql`. See
 [Contract steps](../platform/view/services/schema-migrations.md#contract-steps).
+
+`--sql` runs no step and, like `--check`, opens every store with
+`skipCreateTable: true`; it only reads the catalog and the versions and openers
+tables. It prints the pending steps of every store to standard output as a SQL
+script, and the log lines go to standard error. Each step of the script fails
+unless the store is still at the version before it, so print the script again
+after `node migrate` has run. A store reached twice is printed once. On
+an existing store the script stops before the first pending step that runs Go
+code, and the command exits 13; the other stores are still printed. Contract
+steps are printed only with `--contract`, which also exits 12 while a binary
+that lacks one opens the store; a store that requires a contract step the script
+leaves out exits 10, as with `--check`. A store on SQLite fails the command:
+`--sql` supports Postgres only. See
+[Reviewing migrations with a schema-change tool](../platform/view/services/schema-migrations.md#reviewing-migrations-with-a-schema-change-tool).
 
 | Exit code | Meaning                                                                                                                                              |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`       | every store is current (or, without `--check`, has been migrated)                                                                                    |
+| `0`       | every store is current (or, without `--check`, has been migrated); with `--sql`, the script of every store was printed                               |
 | `10`      | `--check`: steps are pending; each pending store and its steps are listed. Also without `--check`: a store requires a contract step that has not run |
 | `11`      | a store's schema is newer than this binary (`migrate.ErrSchemaTooNew`)                                                                               |
 | `12`      | `--contract`, also with `--check`: a store is opened by a binary that lacks a pending contract step (`migrate.ErrOlderOpener`); the nodes are listed |
+| `13`      | `--sql`: an existing store has a pending step that runs Go code (`migrate.ErrGoStep`); its script stops before it. Run `node migrate` for that step  |
 | `1`       | the command could not run or could not check or migrate a store: configuration, connection, lock or step failure                                     |
 | `2`       | invalid arguments; no store was opened                                                                                                               |
 
 When stores fail for different reasons, the code is the first of `1`, `11`,
-`12`, `10` that applies. An unknown flag or argument exits 2, and `--help`
+`12`, `13`, `10` that applies. An unknown flag or argument exits 2, and `--help`
 connects to nothing.
 
 ### `node peers --check`

@@ -62,7 +62,8 @@ or init container with the same `core.yaml` and key material as the node:
 `node migrate` exits 0 when every store is current (or, without `--check`, has
 been migrated), 10 when `--check` finds pending steps, 11 when a store was
 migrated by a newer binary, 12 when `--contract` finds a store opened by a
-binary without a pending contract step, 1 when it could not check or migrate a
+binary without a pending contract step, 13 when `--sql` finds a pending step
+that runs Go code on an existing store, 1 when it could not check or migrate a
 store, and 2 on invalid arguments. `--check` opens every store and lists each
 pending one with its steps, for example
 `store [fsc_kvs] is at version 0, binary expects 1; pending: step 1 [create table]`.
@@ -126,47 +127,89 @@ write access to it with the migration role.
 ## Reviewing migrations with a schema-change tool
 
 Where a DBA reviews every schema change and applies it with a tool such as
-Liquibase or Flyway, let the tool manage the application's tables and
-`node migrate` manage FSC's. FSC publishes no SQL for its steps, and some steps
-run Go code: step 1 of the vault and the KVS reads the catalog before it
-converts an older layout, and the [contract steps](#contract-steps) rewrite rows
-they decode in Go. A node trusts its store's row in the versions table, so a
-schema applied by other means that differs from the steps fails only when a
-query reaches the difference.
+Liquibase or Flyway, `node migrate --sql` prints FSC's pending steps as a
+Postgres script for the tool, and runs none of them:
 
-To review a migration:
+```bash
+./mynode node migrate --sql > fsc-schema.sql
+```
 
-1. Run `node migrate --check` with the new binary (see
-   [Before rolling out a new binary](#before-rolling-out-a-new-binary)). It
-   lists the steps that `node migrate` would run, by store and name. A
-   [contract step](#contract-steps) and the steps after it are not in that list
-   while the step waits; `node version --json` lists every step of every store,
-   with a `contract` flag.
-2. To see the statements, rehearse on a copy of the production database. As a
-   role allowed to set `log_statement`, a superuser on plain Postgres, have the
-   server log what the migration role changes in the sessions it opens from now
-   on:
+The command loads the node's `core.yaml` and key material, like `node migrate`,
+so the script names the deployment's real tables: they depend on each
+persistence's table prefix and, for a vault, on the network and channel. It
+only reads the catalog, `<prefix>_schema_versions` and
+`<prefix>_schema_openers`, so the node role can run it. The log lines go to
+standard error. For each table prefix the script holds:
+
+- `CREATE TABLE IF NOT EXISTS` for `<prefix>_schema_versions` and
+  `<prefix>_schema_openers`, as `node migrate` runs them;
+- for each pending step of each store, a comment line
+  `-- store [<store>] step <n> [<name>]`, then `BEGIN;`, a guard, the step's
+  statements, the upsert of the store's row into `<prefix>_schema_versions`
+  that `node migrate` runs after the step, and `COMMIT;`. With the row in
+  place, a node with `skipCreateTable: true` opens the store.
+
+The guard does what `node migrate` does before a step: it waits for the
+migration lock, so the script and `node migrate` never run a step at the same
+time, and it fails unless the store is still at the version before the step.
+Before a contract step it also locks `<prefix>_schema_openers` and fails while a
+binary that lacks the step opens the store. A script applies only to the state
+it was printed from: once `node migrate` or another script has moved the store
+on, a step the store has passed fails with
+`store [<store>] is not at version <n>; print the script again` and changes
+nothing, so print the script again. The guards are `DO $$ … $$` blocks; a tool
+that splits a script on `;` must keep each block whole.
+
+Some steps run Go code besides their SQL: step 1 of the vault and the KVS reads
+the catalog before it converts an older layout, and the
+[contract steps](#contract-steps) rewrite rows they decode in Go. A script
+cannot hold that code. On a new store, one with neither a version row nor its
+primary table, the Go code of a step has nothing to do, so the script covers a
+new database completely. On an existing store the script stops before the first
+pending step that runs Go code, with a comment that names it, and the command
+exits 13 once it has printed every store. Apply the script, then run
+`node migrate` as the migration role, which runs that step and the steps after
+it.
+
+Contract steps are printed only with `--contract`, as `node migrate` runs them
+only then (a new store runs them anyway, so they are in its script). Like
+`--check --contract`, `--sql --contract` exits 12 while a binary that lacks a
+pending contract step opens the store. `--sql` supports Postgres only: a store
+on SQLite fails the command.
+
+A node trusts its store's row in the versions table, so a schema applied by
+other means that differs from the steps fails only when a query reaches the
+difference. Apply the script as printed, and print it with the binary that
+will run on the database. `node migrate --check` lists the same steps by store
+and name, and `node version --json` lists every step of every store, with a
+`contract` flag.
+
+To see the statements of an upgrade through a step that runs Go code, rehearse
+on a copy of the production database:
+
+1. As a role allowed to set `log_statement`, a superuser on plain Postgres,
+   have the server log what the migration role changes in the sessions it opens
+   from now on:
 
    ```sql
    ALTER ROLE fsc_migrate SET log_statement = 'mod';
    ```
 
-   Then run `node migrate` against the copy as that role. To include the
-   contract steps, also run `node migrate --contract` with a
-   `--forget-opener <fsc.id>` for each node in `<prefix>_schema_openers`: the
-   copy holds the opener rows of the production nodes, which still run the old
-   binary, and forgetting them is safe only on a copy. The server log holds
-   every DDL statement and every `INSERT`, `UPDATE` and `DELETE` of the run,
-   including those the steps run from Go and the upserts into
-   `<prefix>_schema_versions`. A statement with parameters is logged with
-   placeholders, and the `DETAIL` line after it holds the values. A contract
-   step logs one `UPDATE` per row it rewrites, with production data as values,
-   so protect the log like the database. `mod` leaves out queries and
-   `LOCK TABLE`; set `all` to also see the locks a step takes. Each step ends
-   with its upsert into the versions table, so the log's timestamps show how
-   long each step took. Afterwards, run
-   `ALTER ROLE fsc_migrate RESET log_statement`.
-3. Once approved, run `node migrate` against production as the migration role,
+2. Run `node migrate` against the copy as that role. To include the contract
+   steps, also run `node migrate --contract` with a `--forget-opener <fsc.id>`
+   for each node in `<prefix>_schema_openers`: the copy holds the opener rows of
+   the production nodes, which still run the old binary, and forgetting them is
+   safe only on a copy. The server log holds every DDL statement and every
+   `INSERT`, `UPDATE` and `DELETE` of the run, including those the steps run
+   from Go and the upserts into `<prefix>_schema_versions`. A statement with
+   parameters is logged with placeholders, and the `DETAIL` line after it holds
+   the values. A contract step logs one `UPDATE` per row it rewrites, with
+   production data as values, so protect the log like the database. `mod`
+   leaves out queries and `LOCK TABLE`; set `all` to also see the locks a step
+   takes. Each step ends with its upsert into the versions table, so the log's
+   timestamps show how long each step took.
+3. Run `ALTER ROLE fsc_migrate RESET log_statement`.
+4. Once approved, run `node migrate` against production as the migration role,
    with the node's `core.yaml` and key material, as a pipeline step of its own
    next to Liquibase or Flyway, before the nodes switch to the new binary. Run
    `node migrate --contract` only once every replica runs it, as
