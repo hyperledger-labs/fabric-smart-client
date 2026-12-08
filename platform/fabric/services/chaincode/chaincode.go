@@ -20,7 +20,7 @@ type Endorse interface {
 	WithEndorsersByMSPIDs(ds ...string)
 	WithEndorsersFromMyOrg()
 	WithTxID(txID fabric.TxID) Endorse
-	Call() (*fabric.Envelope, error)
+	Call(ctx context.Context) (*fabric.Envelope, error)
 	WithNumRetries(retries uint)
 	WithRetrySleep(sleep time.Duration)
 }
@@ -31,7 +31,7 @@ type Query interface {
 	WithEndorsersByMSPIDs(ds ...string)
 	WithEndorsersFromMyOrg()
 	WithMatchEndorsementPolicy()
-	Call() ([]byte, error)
+	Call(ctx context.Context) ([]byte, error)
 	WithNumRetries(retries uint)
 	WithRetrySleep(sleep time.Duration)
 }
@@ -50,8 +50,8 @@ func (s *stdEndorse) WithTxID(txID fabric.TxID) Endorse {
 	return s
 }
 
-func (s *stdEndorse) Call() (*fabric.Envelope, error) {
-	return s.che.Call()
+func (s *stdEndorse) Call(ctx context.Context) (*fabric.Envelope, error) {
+	return s.che.Call(ctx)
 }
 
 func (s *stdEndorse) WithInvokerIdentity(identity view.Identity) Endorse {
@@ -84,8 +84,8 @@ type stdQuery struct {
 	chq *fabric.ChaincodeQuery
 }
 
-func (s *stdQuery) Call() ([]byte, error) {
-	return s.chq.Call()
+func (s *stdQuery) Call(ctx context.Context) ([]byte, error) {
+	return s.chq.Call(ctx)
 }
 
 func (s *stdQuery) WithInvokerIdentity(identity view.Identity) Query {
@@ -118,17 +118,15 @@ func (s *stdQuery) WithRetrySleep(duration time.Duration) {
 	s.chq.WithRetrySleep(duration)
 }
 
-// stdChaincode runs its endorsements and queries under ctx, the context of the view that
-// created it.
+// stdChaincode runs its endorsements and queries on a channel's chaincode.
 type stdChaincode struct {
-	ch  *fabric.Chaincode
-	ctx context.Context
+	ch *fabric.Chaincode
 }
 
 func (s *stdChaincode) Endorse(function string, args ...any) Endorse {
-	return &stdEndorse{che: s.ch.Endorse(function, args...).WithContext(s.ctx)}
+	return &stdEndorse{che: s.ch.Endorse(function, args...)}
 }
 
 func (s *stdChaincode) Query(function string, args ...any) Query {
-	return &stdQuery{chq: s.ch.Query(function, args...).WithContext(s.ctx)}
+	return &stdQuery{chq: s.ch.Query(function, args...)}
 }

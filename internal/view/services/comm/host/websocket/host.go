@@ -29,7 +29,7 @@ type host struct {
 }
 
 type StreamProvider interface {
-	NewClientStream(info commhost.StreamInfo, ctx context.Context, src commhost.PeerID, config *tls.Config) (commhost.P2PStream, error)
+	NewClientStream(ctx context.Context, info commhost.StreamInfo, src commhost.PeerID, config *tls.Config) (commhost.P2PStream, error)
 	NewServerStream(writer http.ResponseWriter, request *http.Request, newStreamCallback func(commhost.P2PStream)) error
 	io.Closer
 }
@@ -108,12 +108,12 @@ func (h *host) Start(newStreamCallback func(stream commhost.P2PStream)) error {
 func (h *host) NewStream(ctx context.Context, info commhost.StreamInfo) (commhost.P2PStream, error) {
 	logger.DebugfContext(ctx, "No address passed for peer [%s]. Resolving...", info.RemotePeerID)
 	// if len(address) == 0 { //TODO
-	if info.RemotePeerAddress = h.routing.Lookup(info.RemotePeerID); len(info.RemotePeerAddress) == 0 {
+	if info.RemotePeerAddress = h.routing.Lookup(ctx, info.RemotePeerID); len(info.RemotePeerAddress) == 0 {
 		return nil, errors.Errorf("no address found for peer [%s]", info.RemotePeerID)
 	}
 	logger.DebugfContext(ctx, "Resolved address of peer [%s]: %s", info.RemotePeerID, info.RemotePeerAddress)
 	// }
-	stream, err := h.client.OpenStream(info, ctx)
+	stream, err := h.client.OpenStream(ctx, info)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to open stream to peer [%s] at [%s]", info.RemotePeerID, info.RemotePeerAddress)
 	}

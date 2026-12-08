@@ -302,7 +302,7 @@ func TestClientSubConnEdgeCases(t *testing.T) {
 	info := host.StreamInfo{RemotePeerID: "server", RemotePeerAddress: addr, SessionID: "s1"}
 
 	// a stream nobody reads from
-	_, err := p.NewClientStream(info, t.Context(), "client", nil)
+	_, err := p.NewClientStream(t.Context(), info, "client", nil)
 	require.NoError(t, err)
 	raw := <-peers
 	require.Equal(t, "1", raw.next().ID)
@@ -324,7 +324,7 @@ func TestClientSubConnEdgeCases(t *testing.T) {
 
 	// the physical connection still serves new sub-connections
 	info.SessionID = "s2"
-	_, err = p.NewClientStream(info, t.Context(), "client", nil)
+	_, err = p.NewClientStream(t.Context(), info, "client", nil)
 	require.NoError(t, err)
 	require.Equal(t, "2", raw.next().ID)
 	require.Same(t, conn, firstClientConn(p))
@@ -346,10 +346,10 @@ func TestMultiplexedProviderClose(t *testing.T) {
 		wg.Go(func() {
 			info := info
 			info.SessionID = fmt.Sprintf("s%d", i)
-			_, _ = p.NewClientStream(info, t.Context(), clientID, clientTLS)
+			_, _ = p.NewClientStream(t.Context(), info, clientID, clientTLS)
 		})
 	}
-	st, err := p.NewClientStream(info, t.Context(), clientID, clientTLS)
+	st, err := p.NewClientStream(t.Context(), info, clientID, clientTLS)
 	require.NoError(t, err)
 	conn := firstClientConn(p)
 	require.NotNil(t, conn)
@@ -373,7 +373,7 @@ func TestMultiplexedProviderClose(t *testing.T) {
 	p.mu.RLock()
 	require.Empty(t, p.clients)
 	p.mu.RUnlock()
-	_, err = p.NewClientStream(info, t.Context(), clientID, clientTLS)
+	_, err = p.NewClientStream(t.Context(), info, clientID, clientTLS)
 	require.ErrorContains(t, err, "provider is closed")
 }
 
@@ -438,7 +438,7 @@ func TestMultiplexedProviderCloseAfterPeerReset(t *testing.T) {
 	srv := startTestServer(t, p, serverTLS, func(s host.P2PStream) { streams <- s })
 	t.Cleanup(srv.Close)
 	info := host.StreamInfo{RemotePeerID: serverPeerID(t, serverTLS), RemotePeerAddress: strings.TrimPrefix(srv.URL, "https://"), SessionID: "s1"}
-	_, err := p.NewClientStream(info, t.Context(), clientID, clientTLS)
+	_, err := p.NewClientStream(t.Context(), info, clientID, clientTLS)
 	require.NoError(t, err)
 	receiveStream(t, streams)
 
@@ -469,7 +469,7 @@ func TestMultiplexedProviderStreamErrors(t *testing.T) {
 	addr := l.Addr().String()
 	require.NoError(t, l.Close())
 
-	_, err = p.NewClientStream(host.StreamInfo{RemotePeerAddress: addr}, t.Context(), "client", &tls.Config{MinVersion: tls.VersionTLS13})
+	_, err = p.NewClientStream(t.Context(), host.StreamInfo{RemotePeerAddress: addr}, "client", &tls.Config{MinVersion: tls.VersionTLS13})
 	require.ErrorContains(t, err, "failed to open websocket")
 	p.mu.RLock()
 	require.Empty(t, p.clients)
@@ -782,7 +782,7 @@ func TestNewClientStream_HangingPeerDoesNotBlockHealthyPeer(t *testing.T) {
 
 	hangErrCh := make(chan error, 1)
 	go func() {
-		_, err := p.NewClientStream(host.StreamInfo{RemotePeerAddress: hang.Addr().String()}, t.Context(), "client", nil)
+		_, err := p.NewClientStream(t.Context(), host.StreamInfo{RemotePeerAddress: hang.Addr().String()}, "client", nil)
 		hangErrCh <- err
 	}()
 
@@ -796,7 +796,7 @@ func TestNewClientStream_HangingPeerDoesNotBlockHealthyPeer(t *testing.T) {
 	// Stream creation to the healthy peer must succeed promptly and not be blocked by the hanging dial.
 	healthyDone := make(chan error, 1)
 	go func() {
-		_, err := p.NewClientStream(host.StreamInfo{RemotePeerAddress: healthy}, t.Context(), "client", nil)
+		_, err := p.NewClientStream(t.Context(), host.StreamInfo{RemotePeerAddress: healthy}, "client", nil)
 		healthyDone <- err
 	}()
 
@@ -832,7 +832,7 @@ func TestNewClientStream_ConcurrentDialsShareConnection(t *testing.T) {
 				RemotePeerID:      "server",
 				SessionID:         fmt.Sprintf("session-%d", id),
 			}
-			_, err := p.NewClientStream(info, t.Context(), "client", nil)
+			_, err := p.NewClientStream(t.Context(), info, "client", nil)
 			if err != nil {
 				errCh <- err
 			}
@@ -878,7 +878,7 @@ func TestNewClientStream_StaleOnCloseDoesNotEvictReconnectedClient(t *testing.T)
 	info := host.StreamInfo{RemotePeerAddress: addr}
 
 	// First dial establishes connA in p.clients.
-	s1, err := p.NewClientStream(info, t.Context(), "client", nil)
+	s1, err := p.NewClientStream(t.Context(), info, "client", nil)
 	require.NoError(t, err)
 	_ = s1.Close()
 
@@ -925,7 +925,7 @@ func TestNewClientStream_ImmediateServerCloseIsNotCached(t *testing.T) { //nolin
 	addr := strings.TrimPrefix(srv.URL, "http://")
 	for range 20 {
 		p := NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
-		_, _ = p.NewClientStream(host.StreamInfo{RemotePeerAddress: addr}, t.Context(), "client", nil)
+		_, _ = p.NewClientStream(t.Context(), host.StreamInfo{RemotePeerAddress: addr}, "client", nil)
 		require.Eventually(t, func() bool {
 			p.mu.RLock()
 			defer p.mu.RUnlock()
@@ -948,7 +948,7 @@ func TestNewClientStream_PostShutdownDialsRefused(t *testing.T) {
 	require.NoError(t, p.KillAll())
 
 	info := host.StreamInfo{RemotePeerAddress: addr}
-	_, err := p.NewClientStream(info, t.Context(), "client", nil)
+	_, err := p.NewClientStream(t.Context(), info, "client", nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "provider is closed")
 
@@ -984,7 +984,7 @@ func TestNewClientStream_KillAllDuringInFlightDial(t *testing.T) {
 	errCh := make(chan error, 1)
 	go func() {
 		info := host.StreamInfo{RemotePeerAddress: addr}
-		_, err := p.NewClientStream(info, t.Context(), "client", nil)
+		_, err := p.NewClientStream(t.Context(), info, "client", nil)
 		errCh <- err
 	}()
 
@@ -1044,7 +1044,7 @@ func TestNewClientStream_DialHonoursCallerContextDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 
-	_, err = p.NewClientStream(host.StreamInfo{RemotePeerAddress: hang.Addr().String()}, ctx, "client", nil)
+	_, err = p.NewClientStream(ctx, host.StreamInfo{RemotePeerAddress: hang.Addr().String()}, "client", nil)
 	elapsed := time.Since(start)
 
 	require.Error(t, err)

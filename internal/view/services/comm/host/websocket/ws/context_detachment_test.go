@@ -108,7 +108,7 @@ func requirePhysicalConnAlive(t *testing.T, p *MultiplexedProvider, info host.St
 	t.Helper()
 	probeInfo := info
 	probeInfo.SessionID = info.SessionID + "-probe"
-	probe, err := p.NewClientStream(probeInfo, context.Background(), srcID, clientTLSConfig)
+	probe, err := p.NewClientStream(context.Background(), probeInfo, srcID, clientTLSConfig)
 	require.NoError(t, err, "physical connection must stay open after a single sub-connection closes")
 	defer func() { _ = probe.Close() }()
 
@@ -155,7 +155,7 @@ func TestMultiplexedClientSubConnSurvivesCallerContextCancellation(t *testing.T)
 
 	// Mimic a single protocol round: a short-lived, cancellable context passed to NewClientStream.
 	ctx, cancel := context.WithCancel(context.Background())
-	client, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
+	client, err := p.NewClientStream(ctx, info, srcID, clientTLSConfig)
 	require.NoError(t, err)
 	st, ok := client.(*stream)
 	require.True(t, ok)
@@ -235,7 +235,7 @@ func TestMultiplexedClientSubConnCleanupViaKillAllAfterCallerContextCancellation
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	client, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
+	client, err := p.NewClientStream(ctx, info, srcID, clientTLSConfig)
 	require.NoError(t, err)
 	st, ok := client.(*stream)
 	require.True(t, ok)
@@ -295,7 +295,7 @@ func TestSimpleProviderClientStreamSurvivesCallerContextCancellation(t *testing.
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	client, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
+	client, err := p.NewClientStream(ctx, info, srcID, clientTLSConfig)
 	require.NoError(t, err)
 
 	require.NoError(t, sendMsg(client, []byte("ping")))

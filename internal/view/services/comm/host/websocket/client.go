@@ -19,7 +19,7 @@ import (
 )
 
 type clientStreamProvider interface {
-	NewClientStream(info commhost.StreamInfo, ctx context.Context, src commhost.PeerID, config *tls.Config) (commhost.P2PStream, error)
+	NewClientStream(ctx context.Context, info commhost.StreamInfo, src commhost.PeerID, config *tls.Config) (commhost.P2PStream, error)
 	io.Closer
 }
 
@@ -39,13 +39,13 @@ type client struct {
 	rootCAs  *x509.CertPool
 }
 
-func (c *client) OpenStream(info commhost.StreamInfo, ctx context.Context) (commhost.P2PStream, error) {
+func (c *client) OpenStream(ctx context.Context, info commhost.StreamInfo) (commhost.P2PStream, error) {
 	tlsConfig := c.tlsConfig
 	if tlsConfig != nil {
 		tlsConfig = tlsConfig.Clone()
 		tlsConfig.RootCAs = c.currentRootCAs()
 	}
-	return c.streamProvider.NewClientStream(info, ctx, c.nodeID, tlsConfig)
+	return c.streamProvider.NewClientStream(ctx, info, c.nodeID, tlsConfig)
 }
 
 // currentRootCAs returns the configured root CAs plus the extra CAs the provider supplies now,

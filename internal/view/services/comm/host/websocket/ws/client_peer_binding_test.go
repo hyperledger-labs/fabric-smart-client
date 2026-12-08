@@ -65,23 +65,23 @@ func TestClientStreamBindsServerCertificateToRemotePeerID(t *testing.T) {
 		p := NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 		t.Cleanup(func() { _ = p.Close() })
 
-		_, err := p.NewClientStream(info(peerV), t.Context(), clientID, clientTLSConfig)
+		_, err := p.NewClientStream(t.Context(), info(peerV), clientID, clientTLSConfig)
 		require.ErrorContains(t, err, "peer identity binding failed")
 		p.mu.RLock()
 		require.Empty(t, p.clients, "a connection that failed the binding must not be cached")
 		p.mu.RUnlock()
 
 		// A cached connection to A must not carry a stream meant for V.
-		s, err := p.NewClientStream(info(peerA), t.Context(), clientID, clientTLSConfig)
+		s, err := p.NewClientStream(t.Context(), info(peerA), clientID, clientTLSConfig)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
-		_, err = p.NewClientStream(info(peerV), t.Context(), clientID, clientTLSConfig)
+		_, err = p.NewClientStream(t.Context(), info(peerV), clientID, clientTLSConfig)
 		require.ErrorContains(t, err, "peer identity binding failed")
 	})
 
 	t.Run("simple", func(t *testing.T) {
 		t.Parallel()
-		_, err := NewSimpleProvider().NewClientStream(info(peerV), t.Context(), clientID, clientTLSConfig)
+		_, err := NewSimpleProvider().NewClientStream(t.Context(), info(peerV), clientID, clientTLSConfig)
 		require.ErrorContains(t, err, "peer identity binding failed")
 	})
 }
@@ -168,7 +168,7 @@ func TestClientVerifiesServerChainWithoutHostName(t *testing.T) {
 				t.Parallel()
 				p := NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 				t.Cleanup(func() { _ = p.Close() })
-				s, err := p.NewClientStream(info, t.Context(), clientID, clientTLSConfig)
+				s, err := p.NewClientStream(t.Context(), info, clientID, clientTLSConfig)
 				if err == nil {
 					_ = s.Close()
 				}
@@ -176,7 +176,7 @@ func TestClientVerifiesServerChainWithoutHostName(t *testing.T) {
 			})
 			t.Run("simple", func(t *testing.T) {
 				t.Parallel()
-				s, err := NewSimpleProvider().NewClientStream(info, t.Context(), clientID, clientTLSConfig)
+				s, err := NewSimpleProvider().NewClientStream(t.Context(), info, clientID, clientTLSConfig)
 				if err == nil {
 					_ = s.Close()
 				}
@@ -215,11 +215,11 @@ func TestClientRefusesAnotherPeerBeforeTheUpgrade(t *testing.T) {
 		"multiplexed": func(info host.StreamInfo) error {
 			p := NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 			defer func() { _ = p.Close() }()
-			_, err := p.NewClientStream(info, t.Context(), clientID, clientTLSConfig)
+			_, err := p.NewClientStream(t.Context(), info, clientID, clientTLSConfig)
 			return err
 		},
 		"simple": func(info host.StreamInfo) error {
-			_, err := NewSimpleProvider().NewClientStream(info, t.Context(), clientID, clientTLSConfig)
+			_, err := NewSimpleProvider().NewClientStream(t.Context(), info, clientID, clientTLSConfig)
 			return err
 		},
 		"preamble": func(info host.StreamInfo) error {
@@ -294,7 +294,7 @@ func TestClientSendsServerNameAsSNI(t *testing.T) {
 			t.Helper()
 			p := NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 			t.Cleanup(func() { _ = p.Close() })
-			s, err := p.NewClientStream(info, t.Context(), clientID, config)
+			s, err := p.NewClientStream(t.Context(), info, clientID, config)
 			if err == nil {
 				_ = s.Close()
 			}
@@ -302,7 +302,7 @@ func TestClientSendsServerNameAsSNI(t *testing.T) {
 		},
 		"simple": func(t *testing.T, info host.StreamInfo, config *tls.Config) error {
 			t.Helper()
-			s, err := NewSimpleProvider().NewClientStream(info, t.Context(), clientID, config)
+			s, err := NewSimpleProvider().NewClientStream(t.Context(), info, clientID, config)
 			if err == nil {
 				_ = s.Close()
 			}

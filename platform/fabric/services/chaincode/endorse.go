@@ -53,7 +53,7 @@ func (i *endorseChaincodeView) Endorse(viewCtx view.Context) (*fabric.Envelope, 
 
 	var chaincode Chaincode
 	stdChannelChaincode := channel.Chaincode(i.ChaincodeName)
-	chaincode = &stdChaincode{ch: stdChannelChaincode, ctx: viewCtx.Context()}
+	chaincode = &stdChaincode{ch: stdChannelChaincode}
 	logger.Debugf("chaincode [%s:%s:%s] is a standard chaincode", i.Network, i.Channel, i.ChaincodeName)
 
 	invocation := chaincode.Endorse(
@@ -82,7 +82,7 @@ func (i *endorseChaincodeView) Endorse(viewCtx view.Context) (*fabric.Envelope, 
 		invocation.WithRetrySleep(i.RetrySleep)
 	}
 
-	envelope, err := invocation.Call()
+	envelope, err := invocation.Call(viewCtx.Context())
 	if err != nil {
 		return nil, err
 	}

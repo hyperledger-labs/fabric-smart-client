@@ -26,11 +26,11 @@ type TxIDComponents struct {
 
 // ChaincodeInvocation models a client-side chaincode invocation
 type ChaincodeInvocation interface {
-	Endorse() (Envelope, error)
+	Endorse(ctx context.Context) (Envelope, error)
 
-	Query() ([]byte, error)
+	Query(ctx context.Context) ([]byte, error)
 
-	Submit() (string, []byte, error)
+	Submit(ctx context.Context) (string, []byte, error)
 
 	WithTransientEntry(k string, v any) (ChaincodeInvocation, error)
 
@@ -58,13 +58,9 @@ type ChaincodeInvocation interface {
 	WithNumRetries(numRetries uint) ChaincodeInvocation
 
 	// WithRetrySleep sets the time interval between each retry. The wait ends early when the
-	// context set with WithContext ends; the operation then fails with an error that wraps
-	// the context's error and the last attempt's error.
+	// context of Endorse, Query or Submit ends; the operation then fails with an error that
+	// wraps the context's error and the last attempt's error.
 	WithRetrySleep(duration time.Duration) ChaincodeInvocation
-
-	// WithContext sets the context the invocation's calls to the peers and the waits between
-	// retries run under.
-	WithContext(ctx context.Context) ChaincodeInvocation
 }
 
 // DiscoveredPeer contains the information of a discovered peer

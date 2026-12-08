@@ -61,7 +61,7 @@ func TestRetireDialsNewWebsocket(t *testing.T) { //nolint:paralleltest // shares
 			ContextID:         "ctx",
 			SessionID:         sessionID,
 		}
-		s, err := p.NewClientStream(info, context.Background(), srcID, clientTLSConfig)
+		s, err := p.NewClientStream(context.Background(), info, srcID, clientTLSConfig)
 		require.NoError(t, err)
 		return s
 	}

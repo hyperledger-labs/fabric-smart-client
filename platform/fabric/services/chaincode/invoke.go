@@ -72,7 +72,7 @@ func (i *invokeChaincodeView) Invoke(viewCtx view.Context) (string, []byte, erro
 	i.InvokerIdentity = info.identity
 
 	logger.Debugf("chaincode [%s:%s:%s] is a standard chaincode", i.Network, i.Channel, i.ChaincodeName)
-	invocation := chaincode.Invoke(i.Function, i.Args...).WithInvokerIdentity(i.InvokerIdentity).WithContext(viewCtx.Context())
+	invocation := chaincode.Invoke(i.Function, i.Args...).WithInvokerIdentity(i.InvokerIdentity)
 	for k, v := range i.TransientMap {
 		if _, err := invocation.WithTransientEntry(k, v); err != nil {
 			return "", nil, err
@@ -91,7 +91,7 @@ func (i *invokeChaincodeView) Invoke(viewCtx view.Context) (string, []byte, erro
 		invocation.WithRetrySleep(i.RetrySleep)
 	}
 
-	txid, result, err := invocation.Submit()
+	txid, result, err := invocation.Submit(viewCtx.Context())
 	if err != nil {
 		return "", nil, err
 	}

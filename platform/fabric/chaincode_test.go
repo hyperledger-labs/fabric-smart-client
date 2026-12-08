@@ -109,13 +109,11 @@ func TestChaincodeInvocation(t *testing.T) {
 	}
 	inv := &ChaincodeInvocation{ChaincodeInvocation: mci}
 
-	id, res, err := inv.Call()
+	id, res, err := inv.Call(t.Context())
 	require.NoError(t, err)
+	require.Same(t, t.Context(), mci.ctx)
 	require.Equal(t, "tx1", id)
 	require.Equal(t, []byte("res"), res)
-
-	ctx := t.Context()
-	inv.WithContext(ctx)
 
 	_, err = inv.WithTransientEntry("k", "v")
 	require.NoError(t, err)
@@ -163,17 +161,21 @@ type dummyChaincodeInvocation struct {
 	submitResult                                []byte
 	queryResult                                 []byte
 	endorseResult                               driver.Envelope
+	ctx                                         context.Context
 }
 
-func (d *dummyChaincodeInvocation) Submit() (string, []byte, error) {
+func (d *dummyChaincodeInvocation) Submit(ctx context.Context) (string, []byte, error) {
+	d.ctx = ctx
 	return d.submitResultID, d.submitResult, nil
 }
 
-func (d *dummyChaincodeInvocation) Query() ([]byte, error) {
+func (d *dummyChaincodeInvocation) Query(ctx context.Context) ([]byte, error) {
+	d.ctx = ctx
 	return d.queryResult, nil
 }
 
-func (d *dummyChaincodeInvocation) Endorse() (driver.Envelope, error) {
+func (d *dummyChaincodeInvocation) Endorse(ctx context.Context) (driver.Envelope, error) {
+	d.ctx = ctx
 	return d.endorseResult, nil
 }
 
@@ -181,8 +183,6 @@ func (d *dummyChaincodeInvocation) WithSignerIdentity(_ view.Identity) driver.Ch
 	d.withSignerIdentityCallCount++
 	return d
 }
-
-func (d *dummyChaincodeInvocation) WithContext(context.Context) driver.ChaincodeInvocation { return d }
 
 func (d *dummyChaincodeInvocation) WithTransientEntry(string, any) (driver.ChaincodeInvocation, error) {
 	return d, nil
@@ -236,12 +236,10 @@ func TestChaincodeQuery(t *testing.T) {
 	}
 	q := &ChaincodeQuery{ChaincodeInvocation: mci}
 
-	res, err := q.Call()
+	res, err := q.Call(t.Context())
 	require.NoError(t, err)
+	require.Same(t, t.Context(), mci.ctx)
 	require.Equal(t, []byte("res"), res)
-
-	ctx := t.Context()
-	q.WithContext(ctx)
 
 	_, err = q.WithTransientEntry("k", "v")
 	require.NoError(t, err)
@@ -267,12 +265,10 @@ func TestChaincodeEndorse(t *testing.T) {
 	}
 	e := &ChaincodeEndorse{ChaincodeInvocation: mci}
 
-	env, err := e.Call()
+	env, err := e.Call(t.Context())
 	require.NoError(t, err)
+	require.Same(t, t.Context(), mci.ctx)
 	require.NotNil(t, env)
-
-	ctx := t.Context()
-	e.WithContext(ctx)
 
 	_, err = e.WithTransientEntry("k", "v")
 	require.NoError(t, err)

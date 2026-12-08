@@ -47,7 +47,6 @@ type Invoke struct {
 	MatchEndorsementPolicy         bool
 	NumRetries                     int
 	RetrySleep                     time.Duration
-	Ctx                            context.Context
 }
 
 func NewInvoke(chaincode *Chaincode, function string, args ...any) *Invoke {
@@ -61,14 +60,14 @@ func NewInvoke(chaincode *Chaincode, function string, args ...any) *Invoke {
 	}
 }
 
-func (i *Invoke) Endorse() (driver.Envelope, error) {
+func (i *Invoke) Endorse(ctx context.Context) (driver.Envelope, error) {
 	for j := 0; j < i.NumRetries; j++ {
-		res, err := i.doEndorse()
+		res, err := i.doEndorse(ctx)
 		if err != nil {
 			if j+1 >= i.NumRetries {
 				return nil, err
 			}
-			if werr := i.waitToRetry(); werr != nil {
+			if werr := i.waitToRetry(ctx); werr != nil {
 				return nil, errors.Join(werr, err)
 			}
 			continue
@@ -78,8 +77,8 @@ func (i *Invoke) Endorse() (driver.Envelope, error) {
 	return nil, errors.New("failed to perform endorse")
 }
 
-func (i *Invoke) doEndorse() (driver.Envelope, error) {
-	_, prop, responses, signer, err := i.prepare(false)
+func (i *Invoke) doEndorse(ctx context.Context) (driver.Envelope, error) {
+	_, prop, responses, signer, err := i.prepare(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -98,14 +97,14 @@ func (i *Invoke) doEndorse() (driver.Envelope, error) {
 	return transaction.NewEnvelopeFromEnv(env)
 }
 
-func (i *Invoke) Query() ([]byte, error) {
+func (i *Invoke) Query(ctx context.Context) ([]byte, error) {
 	for j := 0; j < i.NumRetries; j++ {
-		res, err := i.doQuery()
+		res, err := i.doQuery(ctx)
 		if err != nil {
 			if j+1 >= i.NumRetries {
 				return nil, err
 			}
-			if werr := i.waitToRetry(); werr != nil {
+			if werr := i.waitToRetry(ctx); werr != nil {
 				return nil, errors.Join(werr, err)
 			}
 			continue
@@ -115,8 +114,8 @@ func (i *Invoke) Query() ([]byte, error) {
 	return nil, errors.New("failed to perform query")
 }
 
-func (i *Invoke) doQuery() ([]byte, error) {
-	_, _, responses, _, err := i.prepare(!i.MatchEndorsementPolicy)
+func (i *Invoke) doQuery(ctx context.Context) ([]byte, error) {
+	_, _, responses, _, err := i.prepare(ctx, !i.MatchEndorsementPolicy)
 	if err != nil {
 		return nil, err
 	}
@@ -161,14 +160,14 @@ func checkQueryResponses(responses []*pb.ProposalResponse) error {
 	return nil
 }
 
-func (i *Invoke) Submit() (string, []byte, error) {
+func (i *Invoke) Submit(ctx context.Context) (string, []byte, error) {
 	for j := 0; j < i.NumRetries; j++ {
-		txID, res, err := i.doSubmit()
+		txID, res, err := i.doSubmit(ctx)
 		if err != nil {
 			if j+1 >= i.NumRetries {
 				return "", nil, err
 			}
-			if werr := i.waitToRetry(); werr != nil {
+			if werr := i.waitToRetry(ctx); werr != nil {
 				return "", nil, errors.Join(werr, err)
 			}
 			continue
@@ -178,8 +177,8 @@ func (i *Invoke) Submit() (string, []byte, error) {
 	return "", nil, errors.New("failed to perform submit")
 }
 
-func (i *Invoke) doSubmit() (string, []byte, error) {
-	txID, prop, responses, signer, err := i.prepare(false)
+func (i *Invoke) doSubmit(ctx context.Context) (string, []byte, error) {
+	txID, prop, responses, signer, err := i.prepare(ctx, false)
 	if err != nil {
 		return "", nil, err
 	}
@@ -196,7 +195,7 @@ func (i *Invoke) doSubmit() (string, []byte, error) {
 	}
 
 	// Broadcast envelope and wait for finality
-	err = i.broadcast(txID, env)
+	err = i.broadcast(ctx, txID, env)
 	if err != nil {
 		return "", nil, err
 	}
@@ -207,25 +206,11 @@ func (i *Invoke) doSubmit() (string, []byte, error) {
 // waitToRetry waits RetrySleep before the next attempt of Endorse, Query or Submit. It
 // returns early, with an error wrapping the context's error, when the invocation's
 // context ends first.
-func (i *Invoke) waitToRetry() error {
-	if err := utils.Sleep(i.invocationContext(), i.RetrySleep); err != nil {
+func (i *Invoke) waitToRetry(ctx context.Context) error {
+	if err := utils.Sleep(ctx, i.RetrySleep); err != nil {
 		return errors.Wrap(err, "stopped retrying chaincode invocation")
 	}
 	return nil
-}
-
-// invocationContext returns the context set with WithContext, or
-// context.Background if none was set.
-func (i *Invoke) invocationContext() context.Context {
-	if i.Ctx == nil {
-		return context.Background()
-	}
-	return i.Ctx
-}
-
-func (i *Invoke) WithContext(ctx context.Context) driver.ChaincodeInvocation {
-	i.Ctx = ctx
-	return i
 }
 
 func (i *Invoke) WithTransientEntry(k string, v any) (driver.ChaincodeInvocation, error) {
@@ -292,7 +277,7 @@ func (i *Invoke) WithRetrySleep(duration time.Duration) driver.ChaincodeInvocati
 	return i
 }
 
-func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalResponse, driver.SigningIdentity, error) {
+func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal, []*pb.ProposalResponse, driver.SigningIdentity, error) {
 	var peerClients []services.PeerClient
 	defer func() {
 		for _, pCli := range peerClients {
@@ -343,7 +328,7 @@ func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalRespon
 		if query {
 			discovery.WithForQuery()
 		}
-		peers, err := discovery.Call(i.invocationContext())
+		peers, err := discovery.Call(ctx)
 		if err != nil {
 			return "", nil, nil, nil, err
 		}
@@ -378,7 +363,7 @@ func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalRespon
 
 	// get endorser clients
 	for _, client := range peerClients {
-		endorserClient, err := client.EndorserClient(i.invocationContext())
+		endorserClient, err := client.EndorserClient(ctx)
 		if err != nil {
 			return "", nil, nil, nil, errors.WithMessagef(err, "error getting endorser client for %s", client.Address())
 		}
@@ -401,7 +386,7 @@ func (i *Invoke) prepare(query bool) (string, *pb.Proposal, []*pb.ProposalRespon
 	}
 
 	// collect responses
-	responses, err := i.collectResponses(endorserClients, signedProp)
+	responses, err := i.collectResponses(ctx, endorserClients, signedProp)
 	if err != nil {
 		return "", nil, nil, nil, errors.Wrap(err, "failed collecting proposal responses")
 	}
@@ -469,7 +454,7 @@ func (i *Invoke) createChaincodeProposalWithTxIDAndTransient(typ common.HeaderTy
 }
 
 // collectResponses sends a signed proposal to a set of peers, and gathers all the responses.
-func (i *Invoke) collectResponses(endorserClients []pb.EndorserClient, signedProposal *pb.SignedProposal) ([]*pb.ProposalResponse, error) {
+func (*Invoke) collectResponses(ctx context.Context, endorserClients []pb.EndorserClient, signedProposal *pb.SignedProposal) ([]*pb.ProposalResponse, error) {
 	responsesCh := make(chan *pb.ProposalResponse, len(endorserClients))
 	errorCh := make(chan error, len(endorserClients))
 	wg := sync.WaitGroup{}
@@ -477,7 +462,7 @@ func (i *Invoke) collectResponses(endorserClients []pb.EndorserClient, signedPro
 		wg.Add(1)
 		go func(endorser pb.EndorserClient) {
 			defer wg.Done()
-			proposalResp, err := endorser.ProcessProposal(i.invocationContext(), signedProposal)
+			proposalResp, err := endorser.ProcessProposal(ctx, signedProposal)
 			if err != nil {
 				errorCh <- err
 				return
@@ -552,8 +537,7 @@ func (*Invoke) toBytes(arg any) ([]byte, error) {
 	}
 }
 
-func (i *Invoke) broadcast(txID string, env *common.Envelope) error {
-	ctx := i.invocationContext()
+func (i *Invoke) broadcast(ctx context.Context, txID string, env *common.Envelope) error {
 	if err := i.Chaincode.Broadcaster.Broadcast(ctx, env); err != nil {
 		return err
 	}

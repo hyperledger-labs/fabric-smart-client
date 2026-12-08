@@ -51,7 +51,7 @@ func TestReadRace(t *testing.T) { //nolint:paralleltest
 		// Then EOF
 		close(readChan)
 
-		s := NewWSStream(conn, t.Context(), host.StreamInfo{})
+		s := NewWSStream(t.Context(), conn, host.StreamInfo{})
 
 		// Read "hello"
 		_, err := s.Read(p)

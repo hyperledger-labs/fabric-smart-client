@@ -31,7 +31,7 @@ type tlsCapturingStreamProvider struct {
 	config *tls.Config
 }
 
-func (p *tlsCapturingStreamProvider) NewClientStream(_ commhost.StreamInfo, _ context.Context, _ commhost.PeerID, config *tls.Config) (commhost.P2PStream, error) {
+func (p *tlsCapturingStreamProvider) NewClientStream(_ context.Context, _ commhost.StreamInfo, _ commhost.PeerID, config *tls.Config) (commhost.P2PStream, error) {
 	p.config = config
 	return nil, nil
 }
@@ -60,7 +60,7 @@ func TestClientRootCAsFollowExtraCAs(t *testing.T) {
 	h, err := NewHost("self", nil, sp, cfg, &known)
 	require.NoError(t, err)
 	open := func() *tls.Config {
-		_, err := h.client.OpenStream(commhost.StreamInfo{RemotePeerAddress: "127.0.0.1:9999"}, t.Context())
+		_, err := h.client.OpenStream(t.Context(), commhost.StreamInfo{RemotePeerAddress: "127.0.0.1:9999"})
 		require.NoError(t, err)
 		return sp.config
 	}
@@ -90,7 +90,7 @@ func TestClientRootCAsFollowExtraCAs(t *testing.T) {
 
 type nopStreamProvider struct{ StreamProvider }
 
-func (nopStreamProvider) NewClientStream(commhost.StreamInfo, context.Context, commhost.PeerID, *tls.Config) (commhost.P2PStream, error) {
+func (nopStreamProvider) NewClientStream(context.Context, commhost.StreamInfo, commhost.PeerID, *tls.Config) (commhost.P2PStream, error) {
 	return nil, nil
 }
 
@@ -123,7 +123,7 @@ func TestClientOpenStreamConcurrentWithChangingExtraCAs(t *testing.T) {
 	for range 4 {
 		wg.Go(func() {
 			for range 200 {
-				_, err := c.OpenStream(commhost.StreamInfo{}, t.Context())
+				_, err := c.OpenStream(t.Context(), commhost.StreamInfo{})
 				assert.NoError(t, err)
 			}
 		})
@@ -146,7 +146,7 @@ func TestClientServerNameOverride(t *testing.T) {
 		sp := &tlsCapturingStreamProvider{}
 		h, err := NewHost("self", nil, sp, cfg, extraCAs{})
 		require.NoError(t, err)
-		_, err = h.client.OpenStream(commhost.StreamInfo{RemotePeerAddress: "127.0.0.1:9999"}, t.Context())
+		_, err = h.client.OpenStream(t.Context(), commhost.StreamInfo{RemotePeerAddress: "127.0.0.1:9999"})
 		require.NoError(t, err)
 		return sp.config.ServerName
 	}

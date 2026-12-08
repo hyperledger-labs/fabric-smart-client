@@ -17,6 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 type MultipleListenersView struct {
@@ -68,7 +69,7 @@ func (c *MultipleListenersView) Call(viewCtx view.Context) (any, error) {
 
 			ctx, cancelFunc := context.WithCancel(viewCtx.Context())
 			cancels[i] = cancelFunc
-			_, err := viewCtx.RunView(chaincode.NewListenToEventsViewWithContext(ctx, "events", callBack))
+			_, err := viewservice.WrapContext(ctx, viewCtx).RunView(chaincode.NewListenToEventsView("events", callBack))
 			assert.NoError(err, "failed to listen to events")
 		}(i)
 	}

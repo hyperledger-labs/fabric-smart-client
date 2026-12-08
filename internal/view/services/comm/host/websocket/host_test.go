@@ -26,7 +26,7 @@ import (
 
 type failingStreamProvider struct{ noopStreamProvider }
 
-func (*failingStreamProvider) NewClientStream(host.StreamInfo, context.Context, host.PeerID, *tls.Config) (host.P2PStream, error) {
+func (*failingStreamProvider) NewClientStream(context.Context, host.StreamInfo, host.PeerID, *tls.Config) (host.P2PStream, error) {
 	return nil, errors.New("dial refused")
 }
 
@@ -43,6 +43,25 @@ func TestHostNewStream(t *testing.T) {
 
 	_, err = h.NewStream(t.Context(), host.StreamInfo{RemotePeerID: "peer"})
 	require.ErrorContains(t, err, "dial refused")
+}
+
+// ctxRecordingDiscovery records the context Lookup is called with.
+type ctxRecordingDiscovery struct{ ctx context.Context }
+
+func (d *ctxRecordingDiscovery) Lookup(ctx context.Context, _ host.PeerID) host.PeerIPAddress {
+	d.ctx = ctx
+	return ""
+}
+
+func TestHostNewStreamLooksUpUnderItsContext(t *testing.T) {
+	t.Parallel()
+	discovery := &ctxRecordingDiscovery{}
+	h, err := websocket.NewHost("self", discovery, &failingStreamProvider{}, &mockConfig{}, nil)
+	require.NoError(t, err)
+
+	_, err = h.NewStream(t.Context(), host.StreamInfo{RemotePeerID: "peer"})
+	require.Error(t, err)
+	require.Same(t, t.Context(), discovery.ctx)
 }
 
 func TestGetNewHostRequiresMutualTLS(t *testing.T) {

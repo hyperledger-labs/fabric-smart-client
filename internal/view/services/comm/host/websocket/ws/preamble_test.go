@@ -46,11 +46,11 @@ func TestPreambleExchange(t *testing.T) {
 	srv := startTestServer(t, newProvider(), serverTLS, func(s host.P2PStream) { streams <- s })
 	t.Cleanup(srv.Close)
 
-	s, err := newProvider().NewClientStream(host.StreamInfo{
+	s, err := newProvider().NewClientStream(t.Context(), host.StreamInfo{
 		RemotePeerID:      serverPeerID(t, serverTLS),
 		RemotePeerAddress: strings.TrimPrefix(srv.URL, "https://"),
 		SessionID:         "s",
-	}, t.Context(), clientID, clientTLS)
+	}, clientID, clientTLS)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	want := preamble.Local()
@@ -112,10 +112,10 @@ func TestClientChecksServerPreamble(t *testing.T) {
 	dial := func(srv *httptest.Server) (host.P2PStream, error) {
 		p := NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 		t.Cleanup(func() { _ = p.Close() })
-		return p.NewClientStream(host.StreamInfo{
+		return p.NewClientStream(t.Context(), host.StreamInfo{
 			RemotePeerID:      serverPeerID(t, serverTLS),
 			RemotePeerAddress: strings.TrimPrefix(srv.URL, "https://"),
-		}, t.Context(), clientID, clientTLS)
+		}, clientID, clientTLS)
 	}
 
 	other := newServer(http.Header{preambleHeader: []string{base64.StdEncoding.EncodeToString(encodedPreamble(t, preamble.FramingEpoch+1))}})

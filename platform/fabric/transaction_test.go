@@ -25,7 +25,6 @@ func TestTransactionOptions(t *testing.T) {
 		t.Parallel()
 		opts, err := CompileTransactionOptions(
 			WithCreator([]byte("creator")),
-			WithContext(t.Context()),
 			WithChannel("mychannel"),
 			WithNonce([]byte("nonce")),
 			WithTxID("txid1"),
@@ -33,7 +32,6 @@ func TestTransactionOptions(t *testing.T) {
 		)
 		require.NoError(t, err)
 		require.Equal(t, view.Identity("creator"), opts.Creator)
-		require.Equal(t, t.Context(), opts.Ctx)
 		require.Equal(t, "mychannel", opts.Channel)
 		require.Equal(t, []byte("nonce"), opts.Nonce)
 		require.Equal(t, "txid1", opts.TxID)
@@ -329,15 +327,15 @@ func TestTransactionManager(t *testing.T) {
 
 	tm := &TransactionManager{fns: fns}
 
-	tx, err := tm.NewTransaction(WithChannel("mychannel"))
+	tx, err := tm.NewTransaction(t.Context(), WithChannel("mychannel"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 
-	tx, err = tm.NewTransactionFromBytes([]byte("raw"), WithChannel("mychannel"))
+	tx, err = tm.NewTransactionFromBytes(t.Context(), []byte("raw"), WithChannel("mychannel"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 
-	tx, err = tm.NewTransactionFromEnvelopeBytes([]byte("raw"), WithChannel("mychannel"))
+	tx, err = tm.NewTransactionFromEnvelopeBytes(t.Context(), []byte("raw"), WithChannel("mychannel"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 
@@ -359,22 +357,22 @@ func TestTransactionManager(t *testing.T) {
 	// channel-lookup error unchanged, so assert on its distinctive message.
 	mfnsInner.ChannelReturns(nil, errors.New("channel unavailable"))
 
-	_, err = tm.NewTransaction(WithChannel("badchan"))
+	_, err = tm.NewTransaction(t.Context(), WithChannel("badchan"))
 	require.ErrorContains(t, err, "channel unavailable")
 
-	_, err = tm.NewTransactionFromBytes([]byte("raw"), WithChannel("badchan"))
+	_, err = tm.NewTransactionFromBytes(t.Context(), []byte("raw"), WithChannel("badchan"))
 	require.ErrorContains(t, err, "channel unavailable")
 
-	_, err = tm.NewTransactionFromEnvelopeBytes([]byte("raw"), WithChannel("badchan"))
+	_, err = tm.NewTransactionFromEnvelopeBytes(t.Context(), []byte("raw"), WithChannel("badchan"))
 	require.ErrorContains(t, err, "channel unavailable")
 
 	// test CompileTransactionOptions error: option errors propagate unchanged
 	badOpt := func(*TransactionOptions) error { return errors.New("bad opt") }
-	_, err = tm.NewTransaction(badOpt)
+	_, err = tm.NewTransaction(t.Context(), badOpt)
 	require.ErrorContains(t, err, "bad opt")
-	_, err = tm.NewTransactionFromBytes([]byte("raw"), badOpt)
+	_, err = tm.NewTransactionFromBytes(t.Context(), []byte("raw"), badOpt)
 	require.ErrorContains(t, err, "bad opt")
-	_, err = tm.NewTransactionFromEnvelopeBytes([]byte("raw"), badOpt)
+	_, err = tm.NewTransactionFromEnvelopeBytes(t.Context(), []byte("raw"), badOpt)
 	require.ErrorContains(t, err, "bad opt")
 }
 

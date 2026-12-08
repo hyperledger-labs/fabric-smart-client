@@ -473,33 +473,6 @@ func TestDeliveryLifecycle(t *testing.T) {
 	})
 }
 
-// TestDeliveryRunNilCtx covers Run substituting context.Background for a nil
-// context instead of panicking.
-func TestDeliveryRunNilCtx(t *testing.T) {
-	t.Parallel()
-	d := &Delivery{
-		stop:          make(chan struct{}),
-		bufferSize:    1,
-		NetworkName:   "testNet",
-		channel:       "testChannel",
-		client:        &mockPeerClient{},
-		tracer:        noop.NewTracerProvider().Tracer("test"),
-		channelConfig: &mockChannelConfig{},
-		ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
-		Services:      &mockServices{err: errors.New("err")},
-	}
-
-	// Stop may land before or after Run starts; either way Run must observe the
-	// published error rather than a nil one, so no synchronisation is needed.
-	go d.Stop(errors.New("done"))
-
-	// A literal nil would trip staticcheck's nil-context check, but a nil
-	// context value is exactly what this test exercises.
-	var nilCtx context.Context
-	err := d.Run(nilCtx)
-	require.ErrorContains(t, err, "done")
-}
-
 func TestDeliveryConnect(t *testing.T) {
 	t.Parallel()
 
@@ -623,7 +596,7 @@ func TestRunReceiver(t *testing.T) {
 		require.ErrorContains(t, d.stopError(), "context done")
 	})
 
-	t.Run("nil ctx", func(t *testing.T) {
+	t.Run("nil channel", func(t *testing.T) {
 		t.Parallel()
 		d := &Delivery{
 			NetworkName: "testNet",
@@ -631,7 +604,7 @@ func TestRunReceiver(t *testing.T) {
 			client:      &mockPeerClient{},
 		}
 		require.NotPanics(t, func() {
-			d.runReceiver(context.TODO(), nil)
+			d.runReceiver(t.Context(), nil)
 		})
 	})
 }

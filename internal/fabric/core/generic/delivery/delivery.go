@@ -281,17 +281,13 @@ func (d *Delivery) stopError() error {
 // Run streams blocks until the service is stopped, either by a call to Stop,
 // by the callback reporting an error or asking to stop, or by ctx being
 // cancelled. It blocks until then and returns the error that caused the
-// shutdown, or nil for a clean stop. A nil ctx is treated as
-// context.Background.
+// shutdown, or nil for a clean stop.
 //
 // The context handed to the callback derives from ctx and ends when ctx does or
 // when the service stops, whichever comes first, so a callback that retries a
 // block until its context ends cannot hold up Stop or node shutdown.
-func (d *Delivery) Run(ctx context.Context) error { //nolint:contextcheck // documented nil-ctx fallback above (nil is treated as context.Background), not an ignored inherited context
+func (d *Delivery) Run(ctx context.Context) error {
 	logger.Debugf("Running delivery service [%d]", ctr.Add(1))
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	// Cancelled once untilStop returns, which is after the service has stopped.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -369,7 +365,7 @@ func (d *Delivery) readBlocks(ch <-chan blockResponse) {
 // by every node at the same moment. Once a peer has been picked, the connection
 // state reads reconnecting for the whole wait. Stop and ctx cancellation end the wait immediately.
 func (d *Delivery) runReceiver(ctx context.Context, ch chan<- blockResponse) {
-	if ctx == nil || ch == nil {
+	if ch == nil {
 		return
 	}
 	var df DeliverStream

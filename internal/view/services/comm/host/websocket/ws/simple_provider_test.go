@@ -56,7 +56,7 @@ func TestSimpleProvider_Security(t *testing.T) { //nolint:paralleltest
 					SessionID:         "sess",
 				}
 
-				client, err := p.NewClientStream(info, t.Context(), srcID, clientTLSConfig)
+				client, err := p.NewClientStream(t.Context(), info, srcID, clientTLSConfig)
 				require.NoError(t, err)
 				defer func() { _ = client.Close() }()
 
@@ -132,7 +132,7 @@ func TestSimpleProviderStreamErrors(t *testing.T) {
 	require.NoError(t, dial().Close())
 	require.ErrorContains(t, <-errs, "failed to read meta info")
 
-	_, err := p.NewClientStream(host.StreamInfo{RemotePeerAddress: "127.0.0.1:1"}, t.Context(), srcID, clientTLSConfig)
+	_, err := p.NewClientStream(t.Context(), host.StreamInfo{RemotePeerAddress: "127.0.0.1:1"}, srcID, clientTLSConfig)
 	require.Error(t, err)
 }
 
@@ -195,7 +195,7 @@ func TestSimpleProviderClose(t *testing.T) { //nolint:paralleltest // goleak che
 	info := host.StreamInfo{RemotePeerID: serverPeerID(t, serverTLS), RemotePeerAddress: strings.TrimPrefix(srv.URL, "https://"), SessionID: "s1"}
 	open := func(p *SimpleProvider) host.P2PStream {
 		t.Helper()
-		c, err := p.NewClientStream(info, t.Context(), clientID, clientTLS)
+		c, err := p.NewClientStream(t.Context(), info, clientID, clientTLS)
 		require.NoError(t, err)
 		return c
 	}
@@ -217,7 +217,7 @@ func TestSimpleProviderClose(t *testing.T) { //nolint:paralleltest // goleak che
 	require.Error(t, err)
 	_, err = server.Read(make([]byte, 1))
 	require.Error(t, err)
-	_, err = p.NewClientStream(info, t.Context(), clientID, clientTLS)
+	_, err = p.NewClientStream(t.Context(), info, clientID, clientTLS)
 	require.ErrorContains(t, err, "provider is closed")
 
 	// The closed provider rejects new websockets.

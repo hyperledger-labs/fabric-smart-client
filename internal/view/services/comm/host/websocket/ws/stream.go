@@ -61,12 +61,12 @@ func (s *stream) Preamble() *preamble.Preamble { return s.preamble }
 // calls whose own contexts come and go. The stream's lifetime is instead governed by Close() (or
 // the connection erroring out); the <-ctx.Done() goroutine below is a safety net that in practice
 // is only ever triggered by Close()'s own s.cancel(), not by an external caller cancelling ctx.
-func NewWSStream(conn connection, ctx context.Context, info host.StreamInfo) *stream {
-	return newStreamWithLimit(conn, ctx, info, defaultMaxDelimitedPayloadSize)
+func NewWSStream(ctx context.Context, conn connection, info host.StreamInfo) *stream {
+	return newStreamWithLimit(ctx, conn, info, defaultMaxDelimitedPayloadSize)
 }
 
 // newStreamWithLimit is NewWSStream with an explicit cap on the size of a single sent payload.
-func newStreamWithLimit(conn connection, ctx context.Context, info host.StreamInfo, maxSendMsgSize int) *stream {
+func newStreamWithLimit(ctx context.Context, conn connection, info host.StreamInfo, maxSendMsgSize int) *stream {
 	ctx, cancel := context.WithCancel(ctx)
 	s := &stream{
 		ctx:          ctx,

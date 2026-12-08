@@ -233,7 +233,7 @@ func (*ChaincodeCertifier) CertifyInput(ctx context.Context, n *Namespace, id st
 		}
 		env, err := ch.Chaincode(cn).Endorse(CertificationFnc, id, n.tx.ID()).WithInvokerIdentity(
 			fns.IdentityProvider().DefaultIdentity(),
-		).WithContext(ctx).Call()
+		).Call(ctx)
 		if err != nil {
 			return errors.Wrapf(err, "failed asking certification to [%s,%s,%s] for [%s]", n.tx.Channel(), cn, cv, id)
 		}

@@ -122,7 +122,7 @@ func TestConnections(t *testing.T) { //nolint:tparallel,paralleltest
 					SessionID:         "testSessionID",
 				}
 
-				client, err := p.NewClientStream(infoWithInvalidHostAddress, t.Context(), srcID, clientTLSConfig)
+				client, err := p.NewClientStream(t.Context(), infoWithInvalidHostAddress, srcID, clientTLSConfig)
 				require.Error(t, err)
 				require.Nil(t, client)
 
@@ -234,7 +234,7 @@ func TestSendingOnClosedSubConnections(t *testing.T) { //nolint:paralleltest,tpa
 				ContextID:         "someContextID",
 				SessionID:         "someSessionID",
 			}
-			client, err := p.NewClientStream(info, ctx, srcID, clientTLSConfig)
+			client, err := p.NewClientStream(ctx, info, srcID, clientTLSConfig)
 			require.NoError(t, err)
 
 			// send ping
@@ -300,7 +300,7 @@ func TestRejectsPeerIDMismatch(t *testing.T) { //nolint:paralleltest,tparallel
 				SessionID:         "sess",
 			}
 
-			client, err := p.NewClientStream(info, t.Context(), host.PeerID("invalid-peer-id"), clientTLSConfig)
+			client, err := p.NewClientStream(t.Context(), info, host.PeerID("invalid-peer-id"), clientTLSConfig)
 			require.NoError(t, err)
 
 			require.Eventually(t, func() bool {
@@ -358,7 +358,7 @@ func TestRejectsTLS12ClientHandshake(t *testing.T) { //nolint:paralleltest
 		SessionID:         "sess",
 	}
 
-	client, err := p.NewClientStream(info, t.Context(), srcID, tls12ClientConfig)
+	client, err := p.NewClientStream(t.Context(), info, srcID, tls12ClientConfig)
 	require.Error(t, err)
 	require.Nil(t, client)
 	require.Contains(t, err.Error(), "protocol version not supported")
@@ -415,7 +415,7 @@ func clientRun(p *MultiplexedProvider, srvEndpoint string, dst host.PeerID, sess
 		ContextID:         "someContextID",
 		SessionID:         sessionID,
 	}
-	client, err := p.NewClientStream(info, ctx, src, config)
+	client, err := p.NewClientStream(ctx, info, src, config)
 	if err != nil {
 		errCh <- err
 		return

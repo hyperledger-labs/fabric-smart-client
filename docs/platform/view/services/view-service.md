@@ -400,9 +400,10 @@ func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (any, 
 - `WithViewCall(func)`: Execute a function instead of `view.Call`
 - `WithSameContext()`: Run in the parent view context instead of creating a
   child view context
-- `WithContext(ctx)`: Use the Go context `ctx` and run in the parent view
-  context (implies `WithSameContext()`)
-- `WithGoContext(ctx)`: Use the Go context `ctx` in a new child view context
+
+The view runs under the Go context of the view context it is run on. To run it
+under another one, such as a deadline for one step, run it on
+`WrapContext(ctx, viewCtx)` (see below).
 
 ### Helper functions
 
@@ -410,6 +411,13 @@ func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (any, 
 - `AsResponder(context, session, func)`: Temporarily act as a responder
 - `AsInitiatorCall(context, initiator, func)`: Temporarily act as an initiator
 - `RunCall(context, func)`: Execute a function as a view
+- `WrapContext(ctx, viewCtx)`: The view context `viewCtx` with `ctx` as its Go
+  context; `WrapContext(ctx, viewCtx).RunView(v)` runs `v` in a child context
+  under `ctx`. It panics if `viewCtx` is not a `ParentContext`.
+- `RunView(ctx, viewCtx, view, opts...)`: Run a view in a goroutine, in a child
+  context of `viewCtx` under `ctx`, or in `viewCtx` itself under `ctx` with
+  `WithSameContext()`. `viewCtx` must be a `ParentContext`;
+  otherwise, and when the view fails, `RunView` logs an error.
 
 ## Error handling
 

@@ -148,11 +148,50 @@ supplied options, the runtime may:
 - reuse the same FSC context;
 - create a child context;
 - override the default responder session;
-- override the initiator associated with the nested execution;
-- replace the underlying Go `context.Context`.
+- override the initiator associated with the nested execution.
 
 Nested execution does not bypass the runtime. The same lifecycle rules, tracing,
 error cleanup, and session semantics still apply.
+
+### Running a view under another Go context
+
+In the normal case a view runs the next one with `viewCtx.RunView(v)`. The
+nested view runs in a child context with the same Go context as the caller, so
+the request's deadline, cancellation and trace apply to it as well. No context
+is passed: the view context is the request, and `viewCtx.Context()` already
+returns its context.
+
+Sometimes a nested view needs a context of its own:
+
+- a deadline for one step rather than for the whole request, such as one
+  ping/pong round, or one attempt of an endorser that the caller replaces with
+  the next one when it does not answer in time;
+- a cancel of its own, such as a chaincode event listener that the caller stops
+  before the request ends;
+- work that must outlive the request, which runs on
+  `context.WithoutCancel(viewCtx.Context())` and keeps the trace.
+
+For these, wrap the view context with `WrapContext` from
+`platform/view/services/view` and run the view on the wrapper:
+
+```go
+ctx, cancel := context.WithTimeout(viewCtx.Context(), roundTimeout)
+defer cancel()
+
+res, err := viewservice.WrapContext(ctx, viewCtx).RunView(v)
+```
+
+The wrapper is the same view context with `ctx` as its Go context. `RunView`
+on it runs `v` in a child context, as on `viewCtx`, so `AsResponder`,
+`AsInitiator` and `WithSameContext` keep their meaning, and `v` sees `ctx` in
+`viewCtx.Context()`. Derive `ctx` from `viewCtx.Context()` unless the work is
+detached on purpose; a context from `context.Background()` loses the trace and
+outlives the request. `WrapContext` panics if the view context is not one the
+view manager created or derived; in a test, use `mock.ParentContext` rather
+than `mock.Context`.
+
+The [pingpong sample](../../../integration/fsc/pingpong/README.md) runs each
+round this way, in `runRound`.
 
 ### Session access
 
@@ -214,10 +253,9 @@ failure.
 A view may call `RunView` on its context from several goroutines at once, for
 example to send a message to several parties in parallel. Each call runs its
 view in a child context of its own, with its own error callbacks: a view that
-fails runs only the callbacks it registered. `WithSameContext()` and
-`WithContext(ctx)` run the view in the parent context instead, where a failing
-view also runs the callbacks of the views next to it, so concurrent views
-should not use them.
+fails runs only the callbacks it registered. `WithSameContext()` runs the view
+in the parent context instead, where a failing view also runs the callbacks of
+the views next to it, so concurrent views should not use it.
 
 The views share everything else in the context. Every party they talk to sees
 the context's identifier, and a party that knows it can open sessions that join
@@ -302,16 +340,13 @@ The public helpers are:
   the supplied view.
 - `WithSameContext()`: Reuses the current FSC context instead of creating a
   child context.
-- `WithContext(ctx)`: Reuses the current FSC context and replaces the underlying
-  Go `context.Context`.
-- `WithGoContext(ctx)`: Replaces the underlying Go `context.Context` and still
-  runs the nested view in a child context, so `AsResponder` and `AsInitiator`
-  keep their meaning.
+
+No option replaces the Go context; see
+[Running a view under another Go context](#running-a-view-under-another-go-context).
 
 Important semantics:
 
 - Options are applied in order.
-- `WithContext(ctx)` implies `WithSameContext()`.
 - If `WithViewCall(f)` is supplied, the runtime executes `f` instead of
   `view.Call(...)`.
 - `AsInitiator()` is only meaningful when the nested execution should behave as

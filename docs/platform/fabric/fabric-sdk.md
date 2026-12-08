@@ -89,8 +89,9 @@ namespace's endorsement policy, such as `OutOf(1, 'Org2MSP.member')`. Each
 endorser is a separate FSC node, with its own identity and database. For each
 transaction, the initiator endorses first: that signs the proposal the
 endorsers endorse, and a transaction without that signature cannot be ordered.
-It then asks one endorser at a time, each under a deadline of its own that it
-passes with `view.WithGoContext`. When the endorser is unavailable, it asks the
+It then asks one endorser at a time, each under a deadline of its own: it runs
+the view on `WrapContext(ctx, viewCtx)` of `platform/view/services/view` with
+that deadline. When the endorser is unavailable, it asks the
 next one with the same transaction. Unavailable means a rejection because the
 endorser drains or is busy (`session.ErrDraining`, `session.ErrBusy`), a closed
 session, the deadline (`context.DeadlineExceeded`, or `os.ErrDeadlineExceeded`

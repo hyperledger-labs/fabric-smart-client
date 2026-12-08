@@ -17,6 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 var logger = logging.MustGetLogger()
@@ -62,7 +63,7 @@ func (c *EventsView) Call(viewCtx view.Context) (any, error) {
 	// Test timeout
 	ctx, cancelFunc := context.WithTimeout(viewCtx.Context(), 10*time.Second)
 	defer cancelFunc()
-	_, err := viewCtx.RunView(chaincode.NewListenToEventsViewWithContext(ctx, "events", callBack))
+	_, err := viewservice.WrapContext(ctx, viewCtx).RunView(chaincode.NewListenToEventsView("events", callBack))
 	assert.NoError(err, "failed to listen to events")
 	wg.Wait()
 	assert.Error(eventError, "expected error to have happened")
@@ -76,7 +77,7 @@ func (c *EventsView) Call(viewCtx view.Context) (any, error) {
 	eventError = nil
 	ctx1, cancelFunc1 := context.WithTimeout(viewCtx.Context(), 1*time.Minute)
 	defer cancelFunc1()
-	_, err = viewCtx.RunView(chaincode.NewListenToEventsViewWithContext(ctx1, "events", callBack))
+	_, err = viewservice.WrapContext(ctx1, viewCtx).RunView(chaincode.NewListenToEventsView("events", callBack))
 	assert.NoError(err, "failed to listen to events")
 	_, err = viewCtx.RunView(
 		chaincode.NewInvokeView(

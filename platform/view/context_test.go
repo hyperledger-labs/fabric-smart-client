@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package view
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,10 +16,6 @@ import (
 
 func TestCompileRunViewOptions(t *testing.T) {
 	t.Parallel()
-	ctx1 := t.Context()
-	ctx2, cancel := context.WithCancel(ctx1)
-	t.Cleanup(cancel)
-
 	callFn := func(Context) (any, error) { return "ok", nil }
 	resetInitiator := func(o *RunViewOptions) error {
 		o.AsInitiator = false
@@ -43,7 +38,6 @@ func TestCompileRunViewOptions(t *testing.T) {
 				require.False(t, opts.AsInitiator)
 				require.Nil(t, opts.Call)
 				require.False(t, opts.SameContext)
-				require.Nil(t, opts.Ctx)
 			},
 		},
 		{
@@ -74,32 +68,21 @@ func TestCompileRunViewOptions(t *testing.T) {
 			},
 		},
 		{
-			name: "WithSameContext_Sets_Flag_Without_Ctx",
+			name: "WithSameContext_Sets_Flag",
 			opts: []RunViewOption{WithSameContext()},
 			check: func(t *testing.T, opts *RunViewOptions) {
 				t.Helper()
 				require.True(t, opts.SameContext)
-				require.Nil(t, opts.Ctx)
-			},
-		},
-		{
-			name: "WithContext_Sets_Both_SameContext_And_Ctx",
-			opts: []RunViewOption{WithContext(ctx1)},
-			check: func(t *testing.T, opts *RunViewOptions) {
-				t.Helper()
-				require.True(t, opts.SameContext)
-				require.Equal(t, ctx1, opts.Ctx)
 			},
 		},
 		{
 			name: "Multiple_Options_All_Applied_In_Order",
-			opts: []RunViewOption{AsInitiator(), WithViewCall(callFn), WithContext(ctx1)},
+			opts: []RunViewOption{AsInitiator(), WithViewCall(callFn), WithSameContext()},
 			check: func(t *testing.T, opts *RunViewOptions) {
 				t.Helper()
 				require.True(t, opts.AsInitiator)
 				require.NotNil(t, opts.Call)
 				require.True(t, opts.SameContext)
-				require.Equal(t, ctx1, opts.Ctx)
 			},
 		},
 		{
@@ -108,14 +91,6 @@ func TestCompileRunViewOptions(t *testing.T) {
 			check: func(t *testing.T, opts *RunViewOptions) {
 				t.Helper()
 				require.False(t, opts.AsInitiator)
-			},
-		},
-		{
-			name: "Later_WithContext_Overrides_Earlier",
-			opts: []RunViewOption{WithContext(ctx1), WithContext(ctx2)},
-			check: func(t *testing.T, opts *RunViewOptions) {
-				t.Helper()
-				require.Equal(t, ctx2, opts.Ctx)
 			},
 		},
 		{

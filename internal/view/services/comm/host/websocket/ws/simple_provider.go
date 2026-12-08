@@ -83,7 +83,7 @@ func (p *SimpleProvider) track(s *stream) error {
 // NewClientStream dials info.RemotePeerAddress on a new websocket and opens a stream on it.
 // When config is not nil, the server's verified TLS certificate must belong to
 // info.RemotePeerID, so the stream's RemotePeerID is authenticated; without TLS nothing is.
-func (p *SimpleProvider) NewClientStream(info host.StreamInfo, ctx context.Context, src host.PeerID, config *tls.Config) (host.P2PStream, error) {
+func (p *SimpleProvider) NewClientStream(ctx context.Context, info host.StreamInfo, src host.PeerID, config *tls.Config) (host.P2PStream, error) {
 	logger.Debugf("Creating new stream from [%s] to [%s@%s]...", src, info.RemotePeerID, info.RemotePeerAddress)
 	p.mu.Lock()
 	closed := p.closed
@@ -133,7 +133,7 @@ func (p *SimpleProvider) NewClientStream(info host.StreamInfo, ctx context.Conte
 	// otherwise tear down the connection out from under subsequent, unrelated calls that
 	// reuse the same stream. We only propagate the span, as a local parent, for tracing
 	// purposes.
-	s := NewWSStream(conn, trace.ContextWithSpanContext(context.Background(), spanContext), info)
+	s := NewWSStream(trace.ContextWithSpanContext(context.Background(), spanContext), conn, info)
 	if err := p.track(s); err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func (p *SimpleProvider) NewServerStream(writer http.ResponseWriter, request *ht
 	// Propagating the request context will not make a difference (see comment in SimpleProvider.NewClientStream)
 	spanContext := remoteSpanContext(&meta)
 	logger.Debugf("Accepted stream with remote span context: %v", spanContext)
-	s := NewWSStream(conn, trace.ContextWithRemoteSpanContext(context.Background(), spanContext), host.StreamInfo{
+	s := NewWSStream(trace.ContextWithRemoteSpanContext(context.Background(), spanContext), conn, host.StreamInfo{
 		RemotePeerID:      meta.PeerID,
 		RemotePeerAddress: request.RemoteAddr,
 		ContextID:         meta.ContextID,
