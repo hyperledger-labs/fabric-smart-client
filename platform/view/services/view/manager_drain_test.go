@@ -10,6 +10,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -105,17 +106,20 @@ func TestManagerDrain_CancelsInitiatorsAtDeadline(t *testing.T) {
 
 func TestManagerDrain_ReturnsAtDeadlineWhenViewIgnoresCancel(t *testing.T) {
 	t.Parallel()
-	m, _ := newResponderManager()
-	entered, release := make(chan struct{}), make(chan struct{})
-	defer close(release)
-	initiate(m, blockingView(entered, release, false))
-	<-entered
 
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	start := time.Now()
-	require.ErrorIs(t, m.Drain(ctx), context.DeadlineExceeded)
-	require.Less(t, time.Since(start), 2*time.Second, "the deadline plus the one-second grace")
+	synctest.Test(t, func(t *testing.T) {
+		m, _ := newResponderManager()
+		entered, release := make(chan struct{}), make(chan struct{})
+		defer close(release)
+		initiate(m, blockingView(entered, release, false))
+		<-entered
+
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		require.ErrorIs(t, m.Drain(ctx), context.DeadlineExceeded)
+		require.Equal(t, 50*time.Millisecond+time.Second, time.Since(start), "the deadline plus the one-second grace")
+	})
 }
 
 func TestManagerDrain_SetsGauge(t *testing.T) {

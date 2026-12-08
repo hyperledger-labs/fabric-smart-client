@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -1016,24 +1017,26 @@ func TestRunReceiver_StopDuringBackoffReturnsPromptly(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			attempts := make(chan struct{}, 8)
-			svcs := &mockFlakyServices{attempts: attempts}
-			svcs.failures.Store(1000) // never connects
-			d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
-			d.channelConfig = &slowChannelConfig{}
+			synctest.Test(t, func(t *testing.T) {
+				attempts := make(chan struct{}, 8)
+				svcs := &mockFlakyServices{attempts: attempts}
+				svcs.failures.Store(1000) // never connects
+				d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+				d.channelConfig = &slowChannelConfig{}
 
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			done := runReceiverAsync(ctx, d, make(chan blockResponse, 1))
-			<-attempts
-			time.Sleep(50 * time.Millisecond) // let the receiver enter the wait
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				done := runReceiverAsync(ctx, d, make(chan blockResponse, 1))
+				<-attempts
+				synctest.Wait() // the receiver is in the reconnect wait
 
-			tc.stop(d, cancel)
-			select {
-			case <-done:
-			case <-time.After(200 * time.Millisecond):
-				t.Fatal("runReceiver kept waiting for the reconnect delay after shutdown")
-			}
+				tc.stop(d, cancel)
+				select {
+				case <-done:
+				case <-time.After(200 * time.Millisecond):
+					t.Fatal("runReceiver kept waiting for the reconnect delay after shutdown")
+				}
+			})
 		})
 	}
 }

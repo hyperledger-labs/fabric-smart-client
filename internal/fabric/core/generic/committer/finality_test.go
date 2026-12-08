@@ -9,6 +9,7 @@ package committer
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/mock"
@@ -75,64 +76,72 @@ func TestFinalityManager_RemoveListener(t *testing.T) {
 
 func TestFinalityManager_Run(t *testing.T) {
 	t.Parallel()
-	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
-	vault := &MockVault{}
-	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 
-	ctx := t.Context()
+	synctest.Test(t, func(t *testing.T) {
+		listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
+		vault := &MockVault{}
+		manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 
-	manager.Run(ctx)
+		ctx := t.Context()
 
-	time.Sleep(2 * time.Second) // Wait for some time to let the goroutines run
+		manager.Run(ctx)
+
+		// Let the goroutines run; when the test ends and t.Context() is cancelled, the bubble
+		// fails the test if one of them is still blocked.
+		time.Sleep(2 * time.Second)
+	})
 }
 
 func TestFinalityManager_RunStatusListener(t *testing.T) {
 	t.Parallel()
-	event := driver.FinalityEvent{
-		TxID:              "txID",
-		ValidationCode:    1,
-		ValidationMessage: "message",
-	}
 
-	vault := &MockVault{}
-	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
-	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
-	manager.postStatuses = sets.New(1)
+	synctest.Test(t, func(t *testing.T) {
+		event := driver.FinalityEvent{
+			TxID:              "txID",
+			ValidationCode:    1,
+			ValidationMessage: "message",
+		}
 
-	// no listeners
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	manager.runStatusListener(ctx)
+		vault := &MockVault{}
+		listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
+		manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+		manager.postStatuses = sets.New(1)
 
-	// with listeners
-	vault.On("Statuses", []string{"txID"}).Return([]driver.TxValidationStatus{{
-		TxID:           "txID",
-		ValidationCode: 1,
-		Message:        "message",
-	}}, nil)
-	listener := &MockFinalityListener{}
-	listener.On("OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage).Once()
-	require.NoError(t, manager.AddListener("txID", listener))
+		// no listeners
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		manager.runStatusListener(ctx)
 
-	ctx, cancel = context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	go manager.runEventQueue(ctx)
-	manager.runStatusListener(ctx)
-	listener.AssertExpectations(t)
+		// with listeners
+		vault.On("Statuses", []string{"txID"}).Return([]driver.TxValidationStatus{{
+			TxID:           "txID",
+			ValidationCode: 1,
+			Message:        "message",
+		}}, nil)
+		listener := &MockFinalityListener{}
+		listener.On("OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage).Once()
+		require.NoError(t, manager.AddListener("txID", listener))
 
-	// Error case: Vault returns an error
-	vault.On("Statuses", []string{"txID"}).Return(nil, errors.New("some error"))
-	listener = &MockFinalityListener{}
-	listener.On("OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage)
-	require.NoError(t, manager.AddListener("txID", listener))
-	manager.listenerManager.(*finalityListenerManager).txIDListeners["txID"] = []driver.FinalityListener{listener}
+		ctx, cancel = context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		go manager.runEventQueue(ctx)
+		manager.runStatusListener(ctx)
+		listener.AssertExpectations(t)
 
-	ctx, cancel = context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	manager.runStatusListener(ctx)
-	listener.AssertNotCalled(t, "OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage)
+		// Error case: Vault returns an error
+		vault.On("Statuses", []string{"txID"}).Return(nil, errors.New("some error"))
+		listener = &MockFinalityListener{}
+		listener.On("OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage)
+		require.NoError(t, manager.AddListener("txID", listener))
+		manager.listenerManager.(*finalityListenerManager).txIDListeners["txID"] = []driver.FinalityListener{listener}
 
-	vault.AssertExpectations(t)
+		ctx, cancel = context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		manager.runStatusListener(ctx)
+		listener.AssertNotCalled(t, "OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage)
+
+		vault.AssertExpectations(t)
+	})
 }
 
 func TestFinalityManager_CloneListeners(t *testing.T) {
@@ -187,23 +196,25 @@ func (v *ctxCapturingVault) Statuses(ctx context.Context, _ ...driver.TxID) ([]d
 func TestFinalityManager_StatusListenerContextPropagates(t *testing.T) {
 	t.Parallel()
 
-	vault := &ctxCapturingVault{called: make(chan context.Context, 1)}
-	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
-	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
-	require.NoError(t, manager.AddListener("txID", &MockFinalityListener{}))
+	synctest.Test(t, func(t *testing.T) {
+		vault := &ctxCapturingVault{called: make(chan context.Context, 1)}
+		listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
+		manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+		require.NoError(t, manager.AddListener("txID", &MockFinalityListener{}))
 
-	loopCtx, cancelLoop := context.WithCancel(t.Context())
-	go manager.runStatusListener(loopCtx)
+		loopCtx, cancelLoop := context.WithCancel(t.Context())
+		go manager.runStatusListener(loopCtx)
 
-	var captured context.Context
-	select {
-	case captured = <-vault.called:
-	case <-time.After(5 * time.Second):
-		t.Fatal("vault.Statuses was never called")
-	}
+		var captured context.Context
+		select {
+		case captured = <-vault.called:
+		case <-time.After(5 * time.Second):
+			t.Fatal("vault.Statuses was never called")
+		}
 
-	cancelLoop()
-	require.Eventually(t, func() bool { return captured.Err() != nil }, 2*time.Second, 20*time.Millisecond,
-		"context passed to Statuses must be derived from the loop ctx, so that stopping the "+
-			"listener also aborts the vault query it is waiting on")
+		cancelLoop()
+		require.Eventually(t, func() bool { return captured.Err() != nil }, 2*time.Second, 20*time.Millisecond,
+			"context passed to Statuses must be derived from the loop ctx, so that stopping the "+
+				"listener also aborts the vault query it is waiting on")
+	})
 }

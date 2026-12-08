@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -228,31 +229,33 @@ func TestSessionCloseDeadlockPrevention(t *testing.T) { //nolint:paralleltest //
 	// let check that at the end of this test all our go routines are stopped
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	const bufferSize = 2
-	s := setupWithBufferSize(bufferSize)
-	var sess view.Session = s
+	synctest.Test(t, func(t *testing.T) {
+		const bufferSize = 2
+		s := setupWithBufferSize(bufferSize)
+		var sess view.Session = s
 
-	// Fill the buffers
-	msg := &view.Message{Payload: []byte("msg")}
-	for range bufferSize*2 + 1 {
-		s.enqueue(msg)
-	}
+		// Fill the buffers
+		msg := &view.Message{Payload: []byte("msg")}
+		for range bufferSize*2 + 1 {
+			s.enqueue(msg)
+		}
 
-	// NOBODY is reading from sess.Receive()
+		// NOBODY is reading from sess.Receive()
 
-	// Close() should not hang even if the consumer is not reading
-	done := make(chan struct{})
-	go func() {
-		sess.Close()
-		close(done)
-	}()
+		// Close() should not hang even if the consumer is not reading
+		done := make(chan struct{})
+		go func() {
+			sess.Close()
+			close(done)
+		}()
 
-	select {
-	case <-done:
-		// success
-	case <-time.After(5 * time.Second):
-		t.Fatal("TIMED OUT: sess.Close() hung because consumer is not reading!")
-	}
+		select {
+		case <-done:
+			// success
+		case <-time.After(5 * time.Second):
+			t.Fatal("TIMED OUT: sess.Close() hung because consumer is not reading!")
+		}
+	})
 }
 
 // TestMsgConnWriteFailureDoesNotRace checks that a failed write on a message connection

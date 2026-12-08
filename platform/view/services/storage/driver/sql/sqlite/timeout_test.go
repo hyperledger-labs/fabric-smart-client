@@ -9,7 +9,8 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"strings"
+	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -25,7 +26,12 @@ import (
 func TestKVSQueryTimeoutIsPerPersistence(t *testing.T) {
 	t.Parallel()
 
-	ds := tempDataSource(t, "kvs")
+	// The unbounded store waits busyTimeout for the lock on every attempt, the first and
+	// maxBusyRetries more, so a short busy wait keeps the test quick; it only has to be
+	// clearly longer than the bounded store's timeout.
+	const busyTimeout = 400 * time.Millisecond
+	file := filepath.Join(t.TempDir(), "kvs.sqlite")
+	ds := fmt.Sprintf("file:%s?_pragma=busy_timeout(%d)", file, busyTimeout.Milliseconds())
 	provider := NewDbProvider()
 	open := func(timeout time.Duration) driver.KeyValueStore {
 		cp := NewConfigProvider(drivertesting.MockConfig(Config{DataSource: ds, QueryTimeout: timeout}))
@@ -33,14 +39,14 @@ func TestKVSQueryTimeoutIsPerPersistence(t *testing.T) {
 		require.NoError(t, err)
 		return store
 	}
-	bounded := open(200 * time.Millisecond)
+	bounded := open(100 * time.Millisecond) // the smallest queryTimeout the configuration accepts
 	unbounded := open(0)
 	defer func() { _ = unbounded.Close() }()
 	require.NoError(t, unbounded.SetState(t.Context(), "ns", "k", []byte("v")))
 
-	// Another process holds the write lock longer than busy_timeout(1000) lets the
-	// unbounded store wait.
-	holder, err := sql.Open("sqlite", strings.Replace(ds, "busy_timeout(1000)", "journal_mode(WAL)", 1))
+	// Another process holds the write lock longer than busyTimeout lets the unbounded
+	// store wait.
+	holder, err := sql.Open("sqlite", "file:"+file+"?_pragma=journal_mode(WAL)")
 	require.NoError(t, err)
 	defer func() { _ = holder.Close() }()
 	tx, err := holder.Begin()
@@ -51,6 +57,6 @@ func TestKVSQueryTimeoutIsPerPersistence(t *testing.T) {
 
 	start := time.Now()
 	require.ErrorIs(t, bounded.SetState(context.Background(), "ns", "k", []byte("w")), context.DeadlineExceeded)
-	require.Less(t, time.Since(start), 900*time.Millisecond)
+	require.Less(t, time.Since(start), busyTimeout, "the bounded store gives up before SQLite's busy wait ends")
 	require.ErrorIs(t, unbounded.SetState(context.Background(), "ns", "k", []byte("w")), driver.SqlBusy)
 }
