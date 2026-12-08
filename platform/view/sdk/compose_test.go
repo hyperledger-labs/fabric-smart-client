@@ -43,7 +43,10 @@ func (m *installer) Install(*dig.Container, driver.ConfigService) error {
 // initializer is a module that implements Install and Init.
 type initializer struct{ installer }
 
-func (m *initializer) Init(*dig.Container) error {
+func (m *initializer) Init(ctx context.Context, _ *dig.Container) error {
+	if ctx.Value(callerCtxKey{}) == nil {
+		return errors.New("Init did not get the caller's context")
+	}
 	*m.log = append(*m.log, m.name+".Init")
 	return nil
 }
@@ -65,7 +68,22 @@ func (m *fullModule) record(phase string) error {
 
 func (m *fullModule) Start(context.Context, *dig.Container) error     { return m.record("Start") }
 func (m *fullModule) PostStart(context.Context, *dig.Container) error { return m.record("PostStart") }
-func (m *fullModule) Stop() error                                     { return m.record("Stop") }
+
+func (m *fullModule) Stop(ctx context.Context) error {
+	if ctx.Value(callerCtxKey{}) == nil {
+		return errors.New("Stop did not get the caller's context")
+	}
+	return m.record("Stop")
+}
+
+// callerCtxKey marks the context the tests pass to Install and Stop, so that each module can
+// check that Init and Stop get it.
+type callerCtxKey struct{}
+
+func callerCtx(t *testing.T) context.Context {
+	t.Helper()
+	return context.WithValue(t.Context(), callerCtxKey{}, true)
+}
 
 var (
 	_ driver.Initializer = (*fullModule)(nil)
@@ -80,10 +98,10 @@ func newFull(name string, log *[]string) *fullModule {
 
 func runAll(t *testing.T, s driver.SDK) {
 	t.Helper()
-	require.NoError(t, s.Install())
+	require.NoError(t, s.Install(callerCtx(t)))
 	require.NoError(t, s.Start(t.Context()))
 	require.NoError(t, s.PostStart(t.Context()))
-	require.NoError(t, s.Stop())
+	require.NoError(t, s.Stop(callerCtx(t)))
 }
 
 // Compose and the equivalent chain of Wrap run every phase in the same order: every Install
@@ -115,7 +133,7 @@ func TestWrapStopsAtFirstError(t *testing.T) {
 	b.failIn, b.err = "Start", errors.New("b failed")
 	s := sdk.Compose(newRegistry(t), newFull("a", &log), b)
 
-	require.NoError(t, s.Install())
+	require.NoError(t, s.Install(callerCtx(t)))
 	require.ErrorIs(t, s.Start(t.Context()), b.err)
 	require.NotContains(t, log, "a.Start")
 }
@@ -127,7 +145,7 @@ func TestWrapStopJoinsErrors(t *testing.T) {
 	a.failIn, a.err = "Stop", errors.New("a failed")
 	c.failIn, c.err = "Stop", errors.New("c failed")
 
-	err := sdk.Compose(newRegistry(t), a, b, c).Stop()
+	err := sdk.Compose(newRegistry(t), a, b, c).Stop(callerCtx(t))
 	require.ErrorIs(t, err, a.err)
 	require.ErrorIs(t, err, c.err)
 	require.Equal(t, []string{"c.Stop", "b.Stop", "a.Stop"}, log)

@@ -19,9 +19,10 @@ type (
 	StreamHash    = string
 )
 
-// GeneratorProvider provides the hosts and generates their PKs
+// GeneratorProvider provides the hosts and generates their PKs. An implementation that does
+// I/O to build a host, beyond reading local files, does it under ctx.
 type GeneratorProvider interface {
-	GetNewHost() (P2PHost, error)
+	GetNewHost(ctx context.Context) (P2PHost, error)
 }
 
 type StreamInfo struct {
@@ -41,8 +42,9 @@ type P2PHost interface {
 	// the same value that peers observe as StreamInfo.RemotePeerID (and, at the
 	// session level, as SessionInfo.RemotePKID) when talking to this node.
 	PeerID() PeerID
-	// Start starts a new server that accepts connection requests
-	Start(newStreamCallback func(stream P2PStream)) error
+	// Start starts a new server that accepts connection requests. ctx bounds what Start does
+	// before it returns, such as binding the listen address; the host serves until Close.
+	Start(ctx context.Context, newStreamCallback func(stream P2PStream)) error
 	// NewStream creates a new stream to info.RemotePeerID. A host dials info.RemotePeerAddress
 	// or an address it knows for the peer, depending on the implementation, and fails if it has
 	// none.

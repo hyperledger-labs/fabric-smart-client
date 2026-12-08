@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package server
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
@@ -40,7 +42,7 @@ func NewAccessControlChecker(identityProvider IdentityProvider, verifierProvider
 
 // Check checks if the given command is authorized: its creator must be the node's default
 // identity or one of the client identities, and the command signature must verify under it.
-func (a *AccessControlChecker) Check(sc *protos.SignedCommand, c *protos.Command) error {
+func (a *AccessControlChecker) Check(_ context.Context, sc *protos.SignedCommand, c *protos.Command) error {
 	// Is the creator recognized
 	validIdentities := append([]viewapi.Identity{a.IdentityProvider.DefaultIdentity()}, a.IdentityProvider.Clients()...)
 

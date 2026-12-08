@@ -33,7 +33,7 @@ func (*mockHost) PeerID() host.PeerID {
 	return "mock-peer"
 }
 
-func (*mockHost) Start(_ func(stream host.P2PStream)) error {
+func (*mockHost) Start(_ context.Context, _ func(stream host.P2PStream)) error {
 	return nil
 }
 
@@ -331,7 +331,7 @@ func TestConcurrentFirstSendsShareOneStream(t *testing.T) {
 	}
 	wg.Wait()
 	assert.Equal(t, int32(1), h.dials.Load())
-	p.Stop()
+	_ = p.Stop(context.Background())
 }
 
 func TestDispatcherSkipsLeaseOnClosingSession(t *testing.T) {

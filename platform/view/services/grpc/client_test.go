@@ -603,7 +603,7 @@ func TestSetMessageSize(t *testing.T) {
 	require.NoError(t, err, "failed to create test server")
 	testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	waitServerReady(t, address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
@@ -701,7 +701,7 @@ func TestClientConfigMessageSize(t *testing.T) {
 	require.NoError(t, err)
 	testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 	waitServerReady(t, address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
 	tests := []struct {
@@ -762,7 +762,7 @@ func TestCreateGRPCClientCarriesMessageSize(t *testing.T) {
 	require.NoError(t, err)
 	testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 	waitServerReady(t, address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
 	client, err := viewgrpc.CreateGRPCClient(&viewgrpc.ConnectionConfig{
@@ -899,6 +899,6 @@ func TestDynamicClientTLSLoading(t *testing.T) {
 	err = conn.Close()
 	require.NoError(t, err)
 
-	server.Stop()
+	_ = server.Stop(context.Background())
 	wg.Wait()
 }

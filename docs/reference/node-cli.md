@@ -77,7 +77,7 @@ An application without any of these commands runs the node directly:
 ```go
 ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 defer stop()
-if err := n.Install(); err != nil {
+if err := n.Install(ctx); err != nil {
     log.Fatal(err)
 }
 // register views here
@@ -86,12 +86,17 @@ if err := n.Start(ctx); err != nil {
 }
 <-ctx.Done()
 stop() // a second signal now ends the process instead of waiting for the drain
-n.Stop()
+if err := n.Stop(context.WithoutCancel(ctx)); err != nil {
+    log.Print(err)
+}
 ```
 
 `Start` runs `Install` itself when it has not run. Cancelling the context
 passed to `Start` does not stop the node: `Stop` drains running views first;
-see [shutdown](../platform/view/services/shutdown.md).
+see [shutdown](../platform/view/services/shutdown.md). The context passed to
+`Stop` bounds the shutdown: once it is done, `Stop` stops without waiting for
+running work. `Stop` returns the errors of the SDKs and, when its context ended
+before the SDKs had stopped, an error that wraps the context's error.
 `n.Migrate(ctx, checkOnly, opts...)` does what `node migrate` does, with
 `migrate.WithContract()`, `migrate.WithForgetOpeners(...)` and
 `migrate.WithSQLOutput(w)` in place of `--contract`, `--forget-opener` and

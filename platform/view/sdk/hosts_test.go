@@ -34,7 +34,7 @@ func installWithHost(t *testing.T, p2pType string, entries ...HostProviderEntry)
 	for _, e := range entries {
 		require.NoError(t, c.Provide(func() HostProviderEntry { return e }))
 	}
-	return c, s.Install()
+	return c, s.Install(t.Context())
 }
 
 func fakeEntry(p2pType string, p host.GeneratorProvider) HostProviderEntry {

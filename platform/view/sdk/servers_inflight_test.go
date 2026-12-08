@@ -48,8 +48,8 @@ func (h *inFlightHandler) handle(ctx context.Context) {
 }
 
 // stopThenCloseKVS stops the servers and then the KVS, as SDK.Stop does.
-func (h *inFlightHandler) stopThenCloseKVS(stop func()) {
-	stop()
+func (h *inFlightHandler) stopThenCloseKVS(stop func(context.Context) error) {
+	_ = stop(context.Background())
 	h.kvs.Stop()
 }
 
@@ -72,7 +72,7 @@ func TestServe_KVSOutlivesInFlightWebRequest(t *testing.T) { //nolint:parallelte
 		h.handle(r.Context())
 	}), false)
 
-	stop, err := startServe(nil, ws, operationsServer{}, nil, &grpcStoppedGate{})
+	stop, err := startServe(t.Context(), nil, ws, operationsServer{}, nil, &grpcStoppedGate{})
 	require.NoError(t, err)
 	go func() {
 		resp, err := http.Get("http://" + ws.Addr() + "/slow")
@@ -105,7 +105,7 @@ func TestServe_KVSOutlivesInFlightGRPCCall(t *testing.T) { //nolint:paralleltest
 	require.NoError(t, err)
 	testpb.RegisterEmptyServiceServer(gs.Server(), inFlightEmptyService{inFlightHandler: h})
 
-	stop, err := startServe(gs, newFakeServer(), operationsServer{}, nil, &grpcStoppedGate{})
+	stop, err := startServe(t.Context(), gs, newFakeServer(), operationsServer{}, nil, &grpcStoppedGate{})
 	require.NoError(t, err)
 	cc, err := grpc.NewClient(gs.Address(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)

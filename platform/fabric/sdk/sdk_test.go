@@ -45,7 +45,7 @@ fabric:
 	require.NoError(t, err)
 	s := compose(t, cfgProvider, &Module{})
 
-	require.NoError(t, s.Install())
+	require.NoError(t, s.Install(t.Context()))
 	require.NoError(t, s.Start(t.Context()))
 	require.NoError(t, s.PostStart(t.Context()))
 }
@@ -71,9 +71,9 @@ fabric:
 	require.Same(t, fnsProvider, m.running)
 
 	// Stop stops fnsProvider once.
-	require.NoError(t, m.Stop())
+	require.NoError(t, m.Stop(context.Background()))
 	require.Nil(t, m.running)
-	require.NoError(t, m.Stop())
+	require.NoError(t, m.Stop(context.Background()))
 }
 
 // postStartCounter is a module that counts its PostStart calls.
@@ -92,7 +92,7 @@ func TestSDK_PostStart_FabricDisabled_ForwardsOnce(t *testing.T) {
 	require.NoError(t, err)
 	below := &postStartCounter{}
 	s := compose(t, cfg, below, &Module{})
-	require.NoError(t, s.Install())
+	require.NoError(t, s.Install(t.Context()))
 	require.NoError(t, s.PostStart(t.Context()))
 	require.Equal(t, 1, below.n)
 }
@@ -105,7 +105,7 @@ func TestSDK_Install_FabricDisabled_ProvidesNothing(t *testing.T) {
 	require.NoError(t, err)
 	s := compose(t, cfg, &Module{})
 	c := s.Container()
-	require.NoError(t, s.Install())
+	require.NoError(t, s.Install(t.Context()))
 	require.Error(t, c.Invoke(func(*core.FSNProvider) {}))
 	require.Error(t, c.Invoke(func(sdk.StoreOpenerEntry) {}))
 }
@@ -118,7 +118,7 @@ type stopRecorder struct {
 
 func (*stopRecorder) Install(*dig.Container, vdriver.ConfigService) error { return nil }
 
-func (r *stopRecorder) Stop() error {
+func (r *stopRecorder) Stop(context.Context) error {
 	r.stopped = true
 	return r.err
 }
@@ -133,7 +133,7 @@ fabric:
 	below := &stopRecorder{err: errors.New("below failed")}
 	s := compose(t, cfgProvider, below, &Module{})
 
-	require.ErrorIs(t, s.Stop(), below.err)
+	require.ErrorIs(t, s.Stop(t.Context()), below.err)
 	require.True(t, below.stopped, "a module that never started still stops the module below")
 }
 

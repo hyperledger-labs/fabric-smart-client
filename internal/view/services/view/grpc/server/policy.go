@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package server
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
 
@@ -14,6 +16,6 @@ import (
 type YesPolicyChecker struct{}
 
 // Check checks if the given command is authorized. It always returns no error.
-func (YesPolicyChecker) Check(_ *protos.SignedCommand, _ *protos.Command) error {
+func (YesPolicyChecker) Check(_ context.Context, _ *protos.SignedCommand, _ *protos.Command) error {
 	return nil
 }

@@ -108,7 +108,7 @@ func startNode(b *testing.B, h host.P2PHost, id host.PeerID, address host.PeerIP
 	p, err := comm.NewNode(context.Background(), h, &disabled.Provider{})
 	require.NoError(b, err)
 	p.Start(context.Background())
-	b.Cleanup(p.Stop)
+	b.Cleanup(func() { _ = p.Stop(context.Background()) })
 	return &node{P2PNode: p, ID: id, Address: address}
 }
 
@@ -155,7 +155,7 @@ func setupLibP2P(b *testing.B, n int) []*node {
 	nodes := make([]*node, n)
 	for i, k := range keys {
 		cfg := &libp2pConfig{keyPath: k.keyPath, listen: fmt.Sprintf("/ip4/127.0.0.1/tcp/%d", ports[i])}
-		h, err := libp2p.NewHostGeneratorProvider(cfg, &disabled.Provider{}).GetNewHost()
+		h, err := libp2p.NewHostGeneratorProvider(cfg, &disabled.Provider{}).GetNewHost(b.Context())
 		require.NoError(b, err)
 		nodes[i] = startNode(b, h, h.PeerID(), cfg.listen)
 	}

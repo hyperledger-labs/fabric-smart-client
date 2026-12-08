@@ -61,7 +61,7 @@ func init() { migrate.RegisterSchemas("view", viewsql.Schemas) }
 // that running views can finish.
 type Module struct {
 	// stop stops what Start started; nil before Start succeeded.
-	stop func()
+	stop func(ctx context.Context) error
 }
 
 var (
@@ -200,7 +200,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 }
 
 // Init checks the listener configuration and registers the view services in the registry.
-func (*Module) Init(c *dig.Container) error {
+func (*Module) Init(_ context.Context, c *dig.Container) error {
 	// Check the listener configuration before Start constructs the servers: newGRPCServer
 	// binds its listener during construction, and a configuration that does not mean what
 	// it says must fail with nothing listening, with the check's own error rather than a
@@ -272,7 +272,7 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 				return
 			}
 			if in.GRPCServer != nil {
-				in.GRPCServer.Stop()
+				_ = in.GRPCServer.Stop(ctx) // the start error is the one to report
 			}
 			if in.KVS != nil {
 				in.KVS.Stop()
@@ -298,12 +298,12 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 		// cancelled with the node context can still send their replies.
 		commCtx, stopComm := context.WithCancel(context.WithoutCancel(ctx))
 		in.CommService.Start(commCtx)
-		defer func() { //nolint:contextcheck // Stop takes no context; commCtx is cancelled first
+		defer func() {
 			if err != nil {
 				// The P2P service's start binds the host; cancelling commCtx alone does not
 				// close it when the cancel wins the race to the comm service's start.
 				stopComm()
-				in.CommService.Stop()
+				_ = in.CommService.Stop(ctx) // the start error is the one to report
 			}
 		}()
 
@@ -311,37 +311,42 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 			return err
 		}
 
-		stopServers, err := startServe(in.GRPCServer, in.WebServer, in.OperationsServer, in.System, grpcGate)
+		stopServers, err := startServe(ctx, in.GRPCServer, in.WebServer, in.OperationsServer, in.System, grpcGate)
 		if err != nil {
 			return err
 		}
-		m.stop = func() { //nolint:contextcheck // Stop runs after the node context is cancelled, so it has none to pass
-			stopServers()
+		m.stop = func(ctx context.Context) error {
+			serversErr := stopServers(ctx)
 			logger.Info("comm service stopping...")
 			stopComm()
-			in.CommService.Stop()
+			commErr := errors.WithMessage(in.CommService.Stop(ctx), "failed stopping comm service")
 			if in.KVS != nil {
 				logger.Info("kvs stopping...")
 				in.KVS.Stop()
 			}
-			shutdownTracer(in.Tracer)
+			shutdownTracer(ctx, in.Tracer)
+			return errors.Join(serversErr, commErr)
 		}
 
 		return nil
 	})
 }
 
-// Stop stops the web, metrics, gRPC and operations servers, waiting within a bound for their
-// in-flight handlers, then the comm service, then the KVS, then shuts the tracer provider
-// down, exporting the spans it still holds within tracerShutdownTimeout. The node context
-// passed to Start is cancelled by then, so view-API calls and responders still running have
-// been cancelled. It does nothing for a module that has not started.
-func (m *Module) Stop() error {
-	if m.stop != nil {
-		m.stop()
-		m.stop = nil
+// Stop stops the web, metrics, gRPC and operations servers, waiting until ctx is done for
+// their in-flight handlers, then the comm service, then the KVS, then shuts the tracer
+// provider down, exporting the spans it still holds within tracerShutdownTimeout or until
+// ctx is done. A done ctx skips the waits but not the steps: every listener is still closed.
+// The node context passed to Start is cancelled by then, so view-API calls and responders
+// still running have been cancelled. It returns the errors of the servers and the comm
+// service, joined, such as those of a server whose handlers outlived ctx; every step runs
+// either way. It does nothing for a module that has not started.
+func (m *Module) Stop(ctx context.Context) error {
+	if m.stop == nil {
+		return nil
 	}
-	return nil
+	stop := m.stop
+	m.stop = nil
+	return stop(ctx)
 }
 
 // tracerShutdownTimeout bounds how long Stop waits for the tracer provider to export the
@@ -349,13 +354,13 @@ func (m *Module) Stop() error {
 const tracerShutdownTimeout = 5 * time.Second
 
 // shutdownTracer shuts tp down, if it can be, so the spans it still buffers are exported.
-func shutdownTracer(tp trace.TracerProvider) {
+func shutdownTracer(ctx context.Context, tp trace.TracerProvider) {
 	s, ok := tp.(interface{ Shutdown(context.Context) error })
 	if !ok {
 		return
 	}
 	logger.Info("tracer provider stopping...")
-	ctx, cancel := context.WithTimeout(context.Background(), tracerShutdownTimeout)
+	ctx, cancel := context.WithTimeout(ctx, tracerShutdownTimeout)
 	defer cancel()
 	if err := s.Shutdown(ctx); err != nil {
 		logger.Warnf("failed shutting down the tracer provider: %v", err)

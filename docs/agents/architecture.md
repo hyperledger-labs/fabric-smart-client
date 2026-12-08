@@ -4,7 +4,8 @@ Read [Architecture and Dependency Injection](../dev/architecture.md) first. When
 a change adds, wires or replaces a service:
 
 - Wire it in the platform module's `sdk/sdk.go`: provide and decorate in
-  `Install`, which never invokes; invoke and register in `Init`.
+  `Install`, which never invokes; invoke and register in `Init`, passing its
+  `ctx` to what takes one.
 - Treat a `viewsdk.Register` call in a platform SDK as API: views rely on it.
   After adding or removing one, run `go test ./internal/layout -update` and
   update the list in
@@ -18,9 +19,10 @@ a change adds, wires or replaces a service:
   literal belongs only in a struct tag.
 - Build a service whose constructor dials another system in the module's
   `Start` and register it there; never resolve it in `Install` or `Init`.
-- In `Stop`, stop only the module's own components; `sdk.Wrap` stops the
-  modules below afterwards. Never tear down in a goroutine waiting on
-  `ctx.Done()`.
+- In `Stop(ctx)`, stop only the module's own components; `sdk.Wrap` stops the
+  modules below afterwards. Wait for them only until `ctx` is done, and close
+  listeners even when it already is. Never tear down in a goroutine waiting on
+  the `Start` context's `ctx.Done()`.
 - Keep backend constructors free of side effects: the SDK constructs every
   backend in the group just to read its name.
 - Never add a field with security meaning to an existing view-API message; add a

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package node
 
 import (
+	"context"
 	"path"
 	"testing"
 
@@ -44,5 +45,5 @@ func BenchmarkAPI(b *testing.B) {
 		RunAPIBenchmark(b, vm, bm)
 	}
 
-	n.Stop()
+	_ = n.Stop(context.Background())
 }

@@ -24,7 +24,7 @@ type stubChecker struct {
 	calls int
 }
 
-func (s *stubChecker) Check(*protos.SignedCommand, *protos.Command) error {
+func (s *stubChecker) Check(context.Context, *protos.SignedCommand, *protos.Command) error {
 	s.calls++
 	return s.err
 }
@@ -70,4 +70,29 @@ func TestServer_PolicyDenial(t *testing.T) {
 			require.Equal(t, []string{"reason", "denied"}, rejected.WithArgsForCall(1))
 		})
 	}
+}
+
+type requestKey struct{}
+
+// ctxChecker records the request value of each context Check gets.
+type ctxChecker struct{ seen []any }
+
+func (c *ctxChecker) Check(ctx context.Context, _ *protos.SignedCommand, _ *protos.Command) error {
+	c.seen = append(c.seen, ctx.Value(requestKey{}))
+	return nil
+}
+
+// Check runs under the context of the request, on both transports.
+func TestServer_PolicyCheckerGetsRequestContext(t *testing.T) {
+	t.Parallel()
+	srv, _ := countingServer(t)
+	checker := &ctxChecker{}
+	srv.PolicyChecker = checker
+
+	_, err := srv.ProcessCommand(context.WithValue(t.Context(), requestKey{}, "unary"), buildSignedCommand(t, nil))
+	require.NoError(t, err)
+	stream := &fakeStreamServer{ctx: context.WithValue(t.Context(), requestKey{}, "stream"), sc: buildSignedCommand(t, nil)}
+	_ = srv.StreamCommand(stream)
+
+	require.Equal(t, []any{"unary", "stream"}, checker.seen)
 }

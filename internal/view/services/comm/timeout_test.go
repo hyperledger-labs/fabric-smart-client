@@ -207,7 +207,7 @@ func (*mockSenderTimeout) sendTo(_ context.Context, _ host.StreamInfo, _ proto.M
 
 type mockFailingHostProvider struct{}
 
-func (*mockFailingHostProvider) GetNewHost() (host.P2PHost, error) {
+func (*mockFailingHostProvider) GetNewHost(context.Context) (host.P2PHost, error) {
 	return &mockHostForTimeout{}, errors.New("simulated host creation failure")
 }
 
@@ -219,7 +219,7 @@ func (*mockHostForTimeout) PeerID() host.PeerID {
 	return "mock-peer"
 }
 
-func (*mockHostForTimeout) Start(_ func(stream host.P2PStream)) error {
+func (*mockHostForTimeout) Start(_ context.Context, _ func(stream host.P2PStream)) error {
 	return nil
 }
 

@@ -71,7 +71,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 }
 
 // Init registers the services that views look up in the registry.
-func (m *Module) Init(c *dig.Container) error {
+func (m *Module) Init(_ context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil
 	}

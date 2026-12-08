@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package server_test
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -79,7 +80,7 @@ func (f *tlsFixture) client(withClientCert bool) *http.Client {
 func newServer(t *testing.T, options server.Options) *server.Server {
 	t.Helper()
 	srv := server.NewServer(options)
-	t.Cleanup(func() { _ = srv.Stop() })
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 	return srv
 }
 

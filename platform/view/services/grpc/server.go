@@ -10,6 +10,7 @@ package grpc
 
 import (
 	"cmp"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"net"
@@ -22,9 +23,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
-
-// stopTimeout bounds how long Stop waits for in-flight handlers to return.
-var stopTimeout = 10 * time.Second
 
 type GRPCServer struct {
 	// Listen address for the server specified as hostname:port
@@ -272,23 +270,27 @@ func (gServer *GRPCServer) SetNotServing() {
 
 // Stop closes the listener and every connection, cancels the contexts of in-flight RPCs,
 // and returns once their handlers have returned, so callers can release resources the
-// handlers use. It waits at most 10s; handlers still running after that are logged and
-// left running.
-func (gServer *GRPCServer) Stop() {
+// handlers use. It waits until ctx is done; handlers still running then are left running,
+// and Stop returns an error wrapping ctx.Err(). With a ctx that is already done, it still
+// closes the listener, the connections close in the background, and it may return that
+// error even when no handler is running.
+func (gServer *GRPCServer) Stop(ctx context.Context) error {
 	gServer.certs.Stop()
 	done := make(chan struct{})
 	go func() {
 		gServer.server.Stop()
 		close(done)
 	}()
+	var err error
 	select {
 	case <-done:
-	case <-time.After(stopTimeout):
-		commLogger.Warnf("grpc server [%s]: in-flight handlers did not return within %s", gServer.address, stopTimeout)
+	case <-ctx.Done():
+		err = errors.Wrapf(ctx.Err(), "grpc server [%s]: stopped waiting for in-flight handlers", gServer.address)
 	}
 	// grpc.Server.Stop closes only the listeners it serves; a server stopped before Start
 	// would otherwise keep its address bound. Closing a served listener again is harmless.
 	_ = gServer.listener.Close()
+	return err
 }
 
 // internal function to add a PEM-encoded clientRootCA

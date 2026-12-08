@@ -65,7 +65,7 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 	// Pre-provide *operations.Options so that the module's Provide(operations.NewOptionsFromConfig) fails with duplicate provide
 	require.NoError(t, s.Container().Provide(func() *operations.Options { return nil }))
 
-	err := s.Install()
+	err := s.Install(t.Context())
 	require.Error(t, err)
 }
 
@@ -79,7 +79,7 @@ func TestSDK_Install_ParentError(t *testing.T) {
 	parentErr := errors.New("parent-install-failed")
 	s := Compose(registry, &failingModule{installErr: parentErr}, &Module{})
 
-	err := s.Install()
+	err := s.Install(t.Context())
 	require.ErrorIs(t, err, parentErr)
 }
 
@@ -96,7 +96,7 @@ fsc:
 
 	s := Compose(registry, &Module{})
 
-	err := s.Install()
+	err := s.Install(t.Context())
 	require.ErrorContains(t, err, "failed registering type")
 }
 
@@ -114,7 +114,7 @@ fsc:
 
 	s := Compose(registry, &Module{})
 
-	err := s.Install()
+	err := s.Install(t.Context())
 	require.ErrorContains(t, err, "configuration key [fsc.metrics.prometheus.tls] has been removed")
 	require.NotContains(t, err.Error(), "could not build arguments")
 }
@@ -130,7 +130,7 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 
 	s := Compose(registry, &Module{})
 
-	err := s.Install()
+	err := s.Install(t.Context())
 	require.ErrorContains(t, err, "fsc.web.address is not set")
 	require.NotContains(t, err.Error(), "could not build arguments")
 }
@@ -146,7 +146,7 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 
 	s := Compose(registry, &Module{})
 
-	err := s.Install()
+	err := s.Install(t.Context())
 	require.ErrorContains(t, err, "fsc.web.tls listener never requests a client certificate")
 	require.NotContains(t, err.Error(), "could not build arguments")
 }
@@ -188,7 +188,7 @@ func (*fakeViewService) RegisterStreamer(reflect.Type, viewgrpcserver.Streamer) 
 
 type fakeHostProvider struct{}
 
-func (*fakeHostProvider) GetNewHost() (host.P2PHost, error) {
+func (*fakeHostProvider) GetNewHost(context.Context) (host.P2PHost, error) {
 	return nil, errors.New("cannot get host")
 }
 

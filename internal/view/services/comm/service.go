@@ -86,12 +86,14 @@ func (s *Service) Start(ctx context.Context) {
 	}()
 }
 
-func (s *Service) Stop() {
+// Stop stops the P2P node, waiting for its teardown until ctx is done; see P2PNode.Stop. It
+// does nothing for a service that never initialized.
+func (s *Service) Stop(ctx context.Context) error {
 	if !s.initialized.Load() {
 		logger.Warnf("%s, cannot stop", ErrNotInitialized)
-		return
+		return nil
 	}
-	s.Node.Stop()
+	return s.Node.Stop(ctx)
 }
 
 func (s *Service) MasterSession() (view.Session, error) {
@@ -159,7 +161,7 @@ func (s *Service) init() error {
 		return ErrNotStarted
 	}
 
-	h, err := s.HostProvider.GetNewHost()
+	h, err := s.HostProvider.GetNewHost(s.ctx)
 	if err != nil {
 		return err
 	}

@@ -122,7 +122,7 @@ func BenchmarkYourViewAPI(b *testing.B) {
         Factory: yourWorkload.Factory,
     })
     require.NoError(b, err)
-    defer n.Stop()
+    defer func() { _ = n.Stop(context.Background()) }()
 
     vm, err := viewregistry.GetManager(n)
     require.NoError(b, err)
@@ -142,7 +142,7 @@ func BenchmarkYourViewAPIGRPC(b *testing.B) {
         Factory: yourWorkload.Factory,
     })
     require.NoError(b, err)
-    defer n.Stop()
+    defer func() { _ = n.Stop(context.Background()) }()
 
     node.RunAPIGRPCBenchmark(b, yourWorkload, clientConfPath, *numConn)
 }

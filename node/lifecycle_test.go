@@ -27,7 +27,7 @@ type countingSDK struct {
 	ctx      context.Context
 }
 
-func (s *countingSDK) Install() error                  { s.installs++; return nil }
+func (s *countingSDK) Install(context.Context) error   { s.installs++; return nil }
 func (s *countingSDK) Start(ctx context.Context) error { s.ctx = ctx; return nil }
 
 // Start does not install again after Install.
@@ -36,11 +36,11 @@ func TestNode_InstallThenStart(t *testing.T) {
 	n := newTestNode()
 	sdk := &countingSDK{}
 	require.NoError(t, n.InstallSDK(sdk))
-	require.NoError(t, n.Install())
-	require.NoError(t, n.Install())
+	require.NoError(t, n.Install(t.Context()))
+	require.NoError(t, n.Install(t.Context()))
 	require.NoError(t, n.Start(t.Context()))
 	require.Equal(t, 1, sdk.installs)
-	n.Stop()
+	require.NoError(t, n.Stop(t.Context()))
 }
 
 // Cancelling the context passed to Start does not end the node: only Stop does, after
@@ -54,7 +54,7 @@ func TestNode_StartContextCancelKeepsNode(t *testing.T) {
 	require.NoError(t, n.Start(ctx))
 	cancel()
 	require.NoError(t, sdk.ctx.Err())
-	n.Stop()
+	require.NoError(t, n.Stop(t.Context()))
 	require.ErrorIs(t, sdk.ctx.Err(), context.Canceled)
 }
 
@@ -64,7 +64,7 @@ func TestNode_MigrateAfterInstall(t *testing.T) {
 	n := newTestNode()
 	sdk := &countingSDK{}
 	require.NoError(t, n.InstallSDK(sdk))
-	require.NoError(t, n.Install())
+	require.NoError(t, n.Install(t.Context()))
 	require.Error(t, n.Migrate(t.Context(), false))
 	require.Equal(t, 1, sdk.installs)
 }
@@ -91,8 +91,8 @@ type storeSDK struct {
 	db *sql.DB
 }
 
-func (s *storeSDK) Install() error {
-	return migrate.Migrate(context.Background(), s.db, migrate.SQLite, "cli", contractStore{steps: 2})
+func (s *storeSDK) Install(ctx context.Context) error {
+	return migrate.Migrate(ctx, s.db, migrate.SQLite, "cli", contractStore{steps: 2})
 }
 
 // The options passed to Migrate reach the stores the SDKs open, and only for
@@ -150,7 +150,7 @@ func TestNode_StartPanicDoesNotStop(t *testing.T) {
 	require.NoError(t, n.InstallSDK(&panicStartSDK{}))
 	require.ErrorContains(t, n.Start(t.Context()), "start triggered panic")
 	require.Zero(t, d.drains.Load())
-	n.Stop()
+	require.NoError(t, n.Stop(t.Context()))
 	require.Equal(t, int32(1), d.drains.Load())
 }
 

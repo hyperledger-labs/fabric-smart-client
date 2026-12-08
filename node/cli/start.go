@@ -209,7 +209,9 @@ func startCmd(n fscNode, setup func() error) *cobra.Command {
 }
 
 // serve installs the node, runs setup, starts the node and stops it on SIGINT or SIGTERM; a
-// second signal skips the rest of the drain. It stops the node if a step fails.
+// second signal cancels the context of that Stop, which skips the rest of the drain and the
+// waits of the teardown. It stops the node if a step fails. The cancellation of ctx does not
+// reach Stop.
 func serve(ctx context.Context, n fscNode, setup func() error) error {
 	// config path
 	configPath := os.Getenv("FSCNODE_CFG_PATH")
@@ -248,8 +250,8 @@ func serve(ctx context.Context, n fscNode, setup func() error) error {
 		defer profiler.Stop()
 	}
 
-	// Not signal.NotifyContext: it reports only the first signal, and a second one must reach
-	// n.Stop to skip the rest of the drain.
+	// Not signal.NotifyContext: it reports only the first signal, and a second one must cancel
+	// the context of n.Stop.
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(signals)
@@ -258,7 +260,7 @@ func serve(ctx context.Context, n fscNode, setup func() error) error {
 		// Cobra's error printing is silenced; this line is the node's report of the
 		// failure.
 		logger.Errorf("Failed starting platform [%s]", err)
-		n.Stop()
+		stop(context.WithoutCancel(ctx), n)
 		return err
 	}
 
@@ -266,23 +268,31 @@ func serve(ctx context.Context, n fscNode, setup func() error) error {
 
 	<-signals
 	logger.Infof("Received signal, exiting...")
-	stopped := make(chan struct{})
-	defer close(stopped)
+	stopCtx, skip := context.WithCancel(context.WithoutCancel(ctx))
+	defer skip()
 	go func() {
 		select {
 		case <-signals:
-			logger.Infof("Received second signal, skipping the rest of the drain...")
-			n.Stop()
-		case <-stopped:
+			logger.Infof("Received second signal, stopping without waiting...")
+			skip()
+		case <-stopCtx.Done():
 		}
 	}()
-	n.Stop()
+	stop(stopCtx, n)
 
 	return nil
 }
 
+// stop stops n and logs what Stop reports. A shutdown that was cut short or left an SDK
+// failing does not change the exit code: the node was asked to stop and has stopped serving.
+func stop(ctx context.Context, n fscNode) {
+	if err := n.Stop(ctx); err != nil {
+		logger.Warnf("node stopped with errors: %s", err)
+	}
+}
+
 func start(ctx context.Context, n fscNode, setup func() error) error {
-	if err := n.Install(); err != nil {
+	if err := n.Install(ctx); err != nil {
 		return err
 	}
 	if setup != nil {

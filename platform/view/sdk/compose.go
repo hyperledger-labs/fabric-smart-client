@@ -46,10 +46,10 @@ type base struct {
 	cfg driver.ConfigService
 }
 
-func (*base) Install() error                        { return nil }
+func (*base) Install(context.Context) error         { return nil }
 func (*base) Start(context.Context) error           { return nil }
 func (*base) PostStart(context.Context) error       { return nil }
-func (*base) Stop() error                           { return nil }
+func (*base) Stop(context.Context) error            { return nil }
 func (s *base) Container() *dig.Container           { return s.c }
 func (s *base) ConfigService() driver.ConfigService { return s.cfg }
 
@@ -80,15 +80,15 @@ type wrapped struct {
 	m driver.Module
 }
 
-func (w *wrapped) Install() error {
+func (w *wrapped) Install(ctx context.Context) error {
 	if err := w.m.Install(w.Container(), w.ConfigService()); err != nil {
 		return err
 	}
-	if err := w.SDK.Install(); err != nil {
+	if err := w.SDK.Install(ctx); err != nil {
 		return err
 	}
 	if i, ok := w.m.(driver.Initializer); ok {
-		return i.Init(w.Container())
+		return i.Init(ctx, w.Container())
 	}
 	return nil
 }
@@ -112,10 +112,10 @@ func (w *wrapped) PostStart(ctx context.Context) error {
 	return nil
 }
 
-func (w *wrapped) Stop() error {
+func (w *wrapped) Stop(ctx context.Context) error {
 	var err error
 	if s, ok := w.m.(driver.Stopper); ok {
-		err = s.Stop()
+		err = s.Stop(ctx)
 	}
-	return errors.Join(err, w.SDK.Stop())
+	return errors.Join(err, w.SDK.Stop(ctx))
 }

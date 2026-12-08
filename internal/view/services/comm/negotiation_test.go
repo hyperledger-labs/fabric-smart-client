@@ -97,7 +97,7 @@ func newInitiatorSession(t *testing.T, peer *preamble.Preamble) (*NetworkStreamS
 	h := &preambleHost{pre: peer}
 	p, err := NewNode(t.Context(), h, &disabled.Provider{})
 	require.NoError(t, err)
-	t.Cleanup(p.Stop)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
 	s, err := p.NewSession("app/Initiator", "ctx", "addr", []byte("peer"))
 	require.NoError(t, err)
 	return s.(*NetworkStreamSession), h
@@ -211,7 +211,7 @@ func TestComponentAliasNegotiates(t *testing.T) {
 
 	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
 	require.NoError(t, err)
-	t.Cleanup(p.Stop)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
 	raw, err := preamble.EncodeVersions(map[string]uint32{"view": 1, fabricAlias: 2})
 	require.NoError(t, err)
 	r, err := p.NewResponderSession("aliased", "ctx", "addr", []byte("peer"), view.Identity("caller"), &view.Message{SessionID: "aliased", Versions: raw, Ctx: t.Context()})
@@ -240,7 +240,7 @@ func TestInitiatorChoosesHighest(t *testing.T) { //nolint:paralleltest
 	h = &preambleHost{pre: peer}
 	p, err := NewNode(t.Context(), h, &disabled.Provider{})
 	require.NoError(t, err)
-	t.Cleanup(p.Stop)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
 	byID, err := p.NewSessionWithID("agreed-id", "ctx", "addr", []byte("peer"))
 	require.NoError(t, err)
 	v, err = view.SessionVersion(t.Context(), byID, "iou")
@@ -262,7 +262,7 @@ func TestResponderVersions(t *testing.T) {
 	t.Parallel()
 	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
 	require.NoError(t, err)
-	t.Cleanup(p.Stop)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
 
 	newResponder := func(id string, versions map[string]uint32) view.Session {
 		var raw []byte

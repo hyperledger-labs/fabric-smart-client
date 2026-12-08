@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"context"
 	"crypto/tls"
 	"os"
 	"path/filepath"
@@ -55,11 +56,11 @@ fsc:
 	ws, err := newWebServer(p)
 	require.NoError(t, err)
 	require.NoError(t, ws.Start())
-	t.Cleanup(func() { _ = ws.Stop() })
+	t.Cleanup(func() { _ = ws.Stop(context.Background()) })
 	gs, err := newGRPCServer(p)
 	require.NoError(t, err)
 	go func() { _ = gs.Start() }()
-	t.Cleanup(gs.Stop)
+	t.Cleanup(func() { _ = gs.Stop(context.Background()) })
 
 	addrs := map[string]string{
 		"web":  ws.(*web.Server).Addr(),

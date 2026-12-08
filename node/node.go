@@ -67,12 +67,10 @@ type Node struct {
 	installed bool
 	migrated  bool
 
-	// stopMu guards stopped, drainCtx and skipDrain, which the first Stop call sets. stopped is
-	// closed when the shutdown has finished; skipDrain ends drainCtx, the drain's context.
-	stopMu    sync.Mutex
-	stopped   chan struct{}
-	drainCtx  context.Context
-	skipDrain context.CancelFunc
+	// stopMu guards stopped, which the first Stop call sets and closes when the shutdown has
+	// finished.
+	stopMu  sync.Mutex
+	stopped chan struct{}
 
 	// configErr is the error that loading the configuration failed with; see New.
 	configErr error
@@ -125,7 +123,7 @@ func (n *Node) ID() string {
 // registry the SDKs fill, before the node serves. Once it has succeeded, further calls do
 // nothing. After a failure, build a new node: a second call would install again the SDKs
 // that had succeeded.
-func (n *Node) Install() (err error) {
+func (n *Node) Install(ctx context.Context) (err error) {
 	if n.configErr != nil {
 		return n.configErr
 	}
@@ -143,7 +141,7 @@ func (n *Node) Install() (err error) {
 	}()
 	logger.Infof("installing sdks...")
 	for _, p := range n.sdks {
-		if err := p.Install(); err != nil {
+		if err := p.Install(ctx); err != nil {
 			return errors.Wrap(err, "failed installing platform")
 		}
 	}
@@ -159,9 +157,9 @@ func (n *Node) Install() (err error) {
 //
 //	if err := n.Start(ctx); err != nil { ... }
 //	<-ctx.Done()
-//	n.Stop()
+//	if err := n.Stop(context.WithoutCancel(ctx)); err != nil { ... }
 func (n *Node) Start(ctx context.Context) (err error) {
-	if err := n.Install(); err != nil {
+	if err := n.Install(ctx); err != nil {
 		return err
 	}
 	defer func() {
@@ -222,7 +220,7 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 		return errors.New("cannot migrate an installed or migrated node")
 	}
 	n.migrated = true
-	// The SDKs open stores inside Install, which takes no context, so the options reach
+	// The store providers that Install runs take no context, so the options reach
 	// them process-wide.
 	defer migrate.SetProcessOptions(opts...)()
 	c, ok := n.config.(interface{ ForceSkipCreateTable(skip bool) error })
@@ -234,7 +232,7 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 	}
 	var installErr error
 	for _, p := range n.sdks {
-		if err := p.Install(); err != nil {
+		if err := p.Install(ctx); err != nil {
 			if !checkOnly {
 				return errors.WithMessage(err, "failed installing sdk")
 			}
@@ -260,50 +258,55 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 //  1. it drains: the driver.Drainer in the registry refuses new work and waits for running views, for
 //     at most fsc.shutdown.drainTimeout;
 //  2. it cancels the node context passed to Start;
-//  3. it calls Stop on every SDK, in reverse install order,
-//     for at most fsc.shutdown.teardownTimeout in total. SDKs still stopping at the timeout are
-//     logged and left running.
+//  3. it calls Stop on every SDK, in reverse install order, passing them one context that ends
+//     at fsc.shutdown.teardownTimeout. Once it ends, the SDKs get one more second to release
+//     what they hold; SDKs still stopping then are logged and left running.
 //
-// A call while a shutdown runs skips the rest of its drain and waits for it to finish. Stop is
-// safe to call on a node that was never started or failed to start.
-func (n *Node) Stop() {
+// ctx bounds both waits: when it is done, the drain ends and the SDKs stop without waiting for
+// what they run, closing their listeners all the same. Stop returns the errors of the SDKs'
+// Stop, joined, and an error wrapping the teardown context's error when that context is done by
+// the time the SDKs have stopped, as it is when ctx was cancelled. A drain that does not
+// finish is logged, not returned.
+//
+// A call while a shutdown runs waits for it to finish and returns nil, or returns ctx.Err()
+// when its own ctx is done first. Stop is safe to call on a node that was never started or
+// failed to start.
+func (n *Node) Stop(ctx context.Context) error {
 	n.stopMu.Lock()
 	first := n.stopped == nil
 	if first {
 		n.stopped = make(chan struct{})
-		if d := drainTimeout(n.config); d > 0 {
-			n.drainCtx, n.skipDrain = context.WithTimeout(context.Background(), d)
-		} else {
-			// No drain: cancelled at once, without the grace a timed-out drain gets.
-			n.drainCtx, n.skipDrain = context.WithCancel(context.Background())
-			n.skipDrain()
-		}
-	} else {
-		logger.Infof("shutdown in progress, skipping the rest of the drain")
-		n.skipDrain()
 	}
 	stopped := n.stopped
 	n.stopMu.Unlock()
 
 	if !first {
-		<-stopped
-		return
+		logger.Infof("shutdown in progress, waiting for it")
+		select {
+		case <-stopped:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	defer close(stopped)
 	start := time.Now()
 
-	n.drain(n.drainCtx)
-	n.skipDrain()
+	n.drain(ctx, drainTimeout(n.config))
 
 	if n.cancel != nil {
 		n.cancel()
 	}
-	n.teardown(teardownTimeout(n.config))
+	teardownCtx, cancel := context.WithTimeout(ctx, teardownTimeout(n.config))
+	defer cancel()
+	err := n.teardown(teardownCtx)
 	logger.Infof("node stopped in %s", time.Since(start))
+	return err
 }
 
-// drain runs the driver.Drainer registered in the registry, if any. The Drainer logs its own progress.
-func (n *Node) drain(ctx context.Context) {
+// drain runs the driver.Drainer registered in the registry, if any, for at most timeout; 0
+// gives it a context that is already cancelled. The Drainer logs its own progress.
+func (n *Node) drain(ctx context.Context, timeout time.Duration) {
 	if n.registry == nil {
 		return
 	}
@@ -315,6 +318,15 @@ func (n *Node) drain(ctx context.Context) {
 	if !ok {
 		return
 	}
+	var cancel context.CancelFunc
+	if timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+	} else {
+		// No drain: cancelled at once, without the grace a timed-out drain gets.
+		ctx, cancel = context.WithCancel(ctx)
+		cancel()
+	}
+	defer cancel()
 	logger.Infof("draining running views...")
 	if err := d.Drain(ctx); err != nil {
 		logger.Warnf("draining running views...stopped before they finished: %s", err)
@@ -323,22 +335,39 @@ func (n *Node) drain(ctx context.Context) {
 	logger.Infof("draining running views...done")
 }
 
-// teardown stops the SDKs in reverse install order, within timeout.
-func (n *Node) teardown(timeout time.Duration) {
-	done := make(chan struct{})
+// releaseGrace is how long teardown waits, once ctx is done, for the SDKs to release what
+// they hold: with a done ctx they skip their waits, so they return soon.
+const releaseGrace = time.Second
+
+// teardown stops the SDKs in reverse install order, until ctx is done and then for at most
+// releaseGrace more. It returns the SDKs' errors joined, and an error wrapping ctx.Err() when
+// ctx is done by the time they have stopped; the errors of SDKs still stopping are lost.
+func (n *Node) teardown(ctx context.Context) error {
+	done := make(chan error, 1)
 	go func() {
-		defer close(done)
+		var errs []error
 		for _, v := range slices.Backward(n.sdks) {
-			if err := v.Stop(); err != nil {
+			if err := v.Stop(ctx); err != nil {
 				logger.Errorf("failed stopping sdk [%T]: %s", v, err)
+				errs = append(errs, errors.WithMessagef(err, "failed stopping sdk [%T]", v))
 			}
 		}
+		done <- errors.Join(errs...)
 	}()
+	var err error
 	select {
-	case <-done:
-	case <-time.After(timeout):
-		logger.Warnf("sdks did not stop within %s", timeout)
+	case err = <-done:
+	case <-ctx.Done():
+		select {
+		case err = <-done:
+		case <-time.After(releaseGrace):
+			logger.Warnf("sdks did not stop before the teardown ended: %s", ctx.Err())
+		}
 	}
+	if ctx.Err() != nil {
+		return errors.Join(errors.Wrap(ctx.Err(), "sdks did not stop before the teardown ended"), err)
+	}
+	return err
 }
 
 // InstallSDK adds an SDK to install and start with the others, after those added

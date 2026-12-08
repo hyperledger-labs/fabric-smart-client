@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -48,15 +49,15 @@ func startWithHandler(t *testing.T, h func(http.ResponseWriter, *http.Request)) 
 
 func stopAsync(s *Server) <-chan error {
 	stopped := make(chan error, 1)
-	go func() { stopped <- s.Stop() }()
+	go func() { stopped <- s.Stop(context.Background()) }()
 	return stopped
 }
 
-func setStopTimeouts(t *testing.T, grace, wait time.Duration) {
+func setGracePeriod(t *testing.T, grace time.Duration) {
 	t.Helper()
-	oldGrace, oldWait := shutdownGracePeriod, handlerWaitTimeout
-	shutdownGracePeriod, handlerWaitTimeout = grace, wait
-	t.Cleanup(func() { shutdownGracePeriod, handlerWaitTimeout = oldGrace, oldWait })
+	old := shutdownGracePeriod
+	shutdownGracePeriod = grace
+	t.Cleanup(func() { shutdownGracePeriod = old })
 }
 
 // http.Server.Shutdown does not track hijacked connections, so this covers the handler
@@ -81,20 +82,29 @@ func TestStopWaitsForHijackedHandler(t *testing.T) { //nolint:paralleltest // re
 	require.NoError(t, <-stopped)
 }
 
-func TestStopCancelsHandlersAfterGracePeriod(t *testing.T) { //nolint:paralleltest // overrides the stop timeouts
-	setStopTimeouts(t, 50*time.Millisecond, 5*time.Second)
+func TestStopCancelsHandlersAfterGracePeriod(t *testing.T) { //nolint:paralleltest // overrides the grace period
+	setGracePeriod(t, 50*time.Millisecond)
 	s := startWithHandler(t, func(_ http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	})
-	require.NoError(t, s.Stop())
+	require.NoError(t, s.Stop(t.Context()))
 }
 
-func TestStopGivesUpOnHandlerIgnoringCancellation(t *testing.T) { //nolint:paralleltest // overrides the stop timeouts
-	setStopTimeouts(t, 50*time.Millisecond, 50*time.Millisecond)
+// The deadline of the context caps the grace period too: Stop returns at the deadline, long
+// before the default grace period has passed.
+func TestStopGivesUpAtContextDeadline(t *testing.T) {
+	t.Parallel()
+
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	s := startWithHandler(t, func(http.ResponseWriter, *http.Request) { <-release })
-	require.ErrorContains(t, s.Stop(), "in-flight handlers did not return")
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err := s.Stop(ctx)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.ErrorContains(t, err, "in-flight handlers still running")
+	require.Less(t, time.Since(start), shutdownGracePeriod)
 }
 
 func TestStopRejectsRequestsOnceStopping(t *testing.T) {
@@ -105,4 +115,16 @@ func TestStopRejectsRequestsOnceStopping(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.httpServer.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+}
+
+// An idle server stopped with a context that is already done reports no error: no handler
+// is left running.
+func TestStopIdleWithDoneContext(t *testing.T) {
+	t.Parallel()
+
+	s := NewServer(Options{ListenAddress: "127.0.0.1:0"})
+	require.NoError(t, s.Start())
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.NoError(t, s.Stop(ctx))
 }

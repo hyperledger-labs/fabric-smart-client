@@ -61,7 +61,7 @@ func SetupNode(confPath string, factories ...NamedFactory) (*node.Node, error) {
 	}
 
 	// Register the factories before Start, so a client cannot reach the node before them.
-	if err := fsc.Install(); err != nil {
+	if err := fsc.Install(context.Background()); err != nil {
 		return nil, err
 	}
 	reg, err := view.GetRegistry(fsc)
@@ -75,7 +75,7 @@ func SetupNode(confPath string, factories ...NamedFactory) (*node.Node, error) {
 	}
 
 	if err := fsc.Start(context.Background()); err != nil {
-		fsc.Stop()
+		_ = fsc.Stop(context.Background())
 		return nil, err
 	}
 

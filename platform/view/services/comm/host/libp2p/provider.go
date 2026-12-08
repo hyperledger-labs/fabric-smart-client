@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package libp2p
 
 import (
+	"context"
+
 	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	viewmetrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
@@ -27,7 +29,7 @@ func NewHostGeneratorProvider(config libp2pConfig, provider viewmetrics.Provider
 }
 
 // GetNewHost creates a host with the key at config.PrivateKeyPath.
-func (p *hostGeneratorProvider) GetNewHost() (commhost.P2PHost, error) {
+func (p *hostGeneratorProvider) GetNewHost(context.Context) (commhost.P2PHost, error) {
 	logger.Debugf("libp2p: Generating new host, privateKeyPath [%s]...", p.config.PrivateKeyPath())
 	k, err := newCryptoPrivKeyFromMSP(p.config.PrivateKeyPath())
 	if err != nil {

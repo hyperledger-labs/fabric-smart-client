@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package comm
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -30,7 +31,7 @@ func TestLargeMessages(t *testing.T) {
 	h := &mockHost{}
 	p, err := NewNode(t.Context(), h, &disabled.Provider{})
 	require.NoError(t, err)
-	t.Cleanup(p.Stop)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
 
 	// 5MB Message
 	t.Run("5MB Payload", func(t *testing.T) {
@@ -150,7 +151,7 @@ func TestConcurrentSendAndClose(t *testing.T) { //nolint:paralleltest
 	h := &mockHost{}
 	p, err := NewNode(t.Context(), h, &disabled.Provider{})
 	require.NoError(t, err)
-	defer p.Stop()
+	defer func() { _ = p.Stop(context.Background()) }()
 
 	session, err := p.getOrCreateSession("stress-sess", "addr", "ctx", "view", nil, []byte("stress-peer"), nil, false)
 	require.NoError(t, err)
@@ -183,7 +184,7 @@ func TestRecipientOversizedRejection(t *testing.T) { //nolint:paralleltest
 	h := &mockHost{}
 	p, err := NewNode(t.Context(), h, &disabled.Provider{})
 	require.NoError(t, err)
-	defer p.Stop()
+	defer func() { _ = p.Stop(context.Background()) }()
 	// Create a mock stream that sends an 11MB length prefix
 	done := make(chan struct{})
 	ms := &mockOversizedStream{

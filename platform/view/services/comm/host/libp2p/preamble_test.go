@@ -74,7 +74,7 @@ func twoHosts(t *testing.T) (dialer, listener *host, accepted chan commhost.P2PS
 	dialer, _ = newHost(addrs[0])
 	listener, listenerID := newHost(addrs[1])
 	accepted = make(chan commhost.P2PStream, 1)
-	require.NoError(t, listener.Start(func(s commhost.P2PStream) { accepted <- s }))
+	require.NoError(t, listener.Start(t.Context(), func(s commhost.P2PStream) { accepted <- s }))
 
 	pid, err := peer.Decode(listenerID)
 	require.NoError(t, err)

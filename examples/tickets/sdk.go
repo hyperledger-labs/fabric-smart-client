@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package tickets
 
 import (
+	"context"
 	"encoding/pem"
 	"os"
 
@@ -34,7 +35,7 @@ func (*Module) Install(*dig.Container, driver.ConfigService) error { return nil 
 //     organization's own systems, the only callers /api accepts;
 //   - tickets.promoter: the promoter's node name (default "promoter");
 //   - tickets.demo: true enables the web page and the hold parameter.
-func (*Module) Init(c *dig.Container) error {
+func (*Module) Init(_ context.Context, c *dig.Container) error {
 	return c.Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr *view.Manager, cfg *config.Provider) error {
 		clients, err := readCerts(cfg.GetPath(ClientsKey))
 		if err != nil {

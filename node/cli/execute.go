@@ -30,9 +30,9 @@ import (
 // fscNode is what the commands use of a *node.Node.
 type fscNode interface {
 	ID() string
-	Install() error
+	Install(ctx context.Context) error
 	Start(ctx context.Context) error
-	Stop()
+	Stop(ctx context.Context) error
 	Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Option) error
 	Config() (driver.ConfigService, error)
 }

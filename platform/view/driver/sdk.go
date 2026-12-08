@@ -19,14 +19,20 @@ import (
 //
 // Install provides, decorates and then initializes every module, so that no module invokes
 // before every module has installed; Start listens and connects; PostStart runs once every
-// Start has returned; Stop releases what Start started.
+// Start has returned; Stop releases what Start started. Each phase does its I/O under the ctx
+// it is given.
+//
+// Stop returns once what Start started has stopped, or when ctx is done, whichever comes
+// first. With a ctx that is already done, it still releases what it can without waiting,
+// such as closing its listeners. What it still waits for when ctx is done goes on in the
+// background, and Stop returns an error that says so.
 type SDK interface {
 	// Install installs the SDK without starting it.
-	Install() error
+	Install(ctx context.Context) error
 	// Start starts what the SDK serves.
 	Start(ctx context.Context) error
 	PostStart(ctx context.Context) error
-	Stop() error
+	Stop(ctx context.Context) error
 	// Container returns the dig container the SDK provides its services into. SDKs
 	// nested in each other share one container.
 	Container() *dig.Container

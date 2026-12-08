@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,7 @@ type stubChecker struct {
 	calls int
 }
 
-func (s *stubChecker) Check(*protos.SignedCommand, *protos.Command) error {
+func (s *stubChecker) Check(context.Context, *protos.SignedCommand, *protos.Command) error {
 	s.calls++
 	return s.err
 }
@@ -53,7 +54,7 @@ func TestPolicyCheckers(t *testing.T) {
 			for _, err := range tc.errs {
 				cs = append(cs, &stubChecker{err: err})
 			}
-			err := cs.Check(signed, command)
+			err := cs.Check(t.Context(), signed, command)
 
 			var calls []int
 			for _, c := range cs {
@@ -68,13 +69,13 @@ func TestPolicyCheckers(t *testing.T) {
 // policySDK stands for an application SDK that wraps the view SDK and provides a policy checker.
 type policySDK struct{ driver.SDK }
 
-func (s *policySDK) Install() error {
+func (s *policySDK) Install(ctx context.Context) error {
 	if err := s.Container().Provide(func() PolicyCheckerEntry {
 		return PolicyCheckerEntry{Checker: server.YesPolicyChecker{}}
 	}); err != nil {
 		return err
 	}
-	return s.SDK.Install()
+	return s.SDK.Install(ctx)
 }
 
 // The view service's policy checker runs the access control checker first, then the checkers
@@ -94,7 +95,7 @@ func TestNewPolicyChecker(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c := dig.New()
-			require.NoError(t, tc.sdk(NewBase(c, mockRegistry(t))).Install())
+			require.NoError(t, tc.sdk(NewBase(c, mockRegistry(t))).Install(t.Context()))
 			require.NoError(t, c.Provide(func() *server.AccessControlChecker { return ac }))
 			require.NoError(t, c.Provide(newPolicyChecker))
 

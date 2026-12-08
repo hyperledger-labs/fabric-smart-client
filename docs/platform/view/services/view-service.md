@@ -511,7 +511,7 @@ other commands through:
 // as a string) -> the views it may call.
 type viewACL map[string][]string
 
-func (a viewACL) Check(_ *protos.SignedCommand, c *protos.Command) error {
+func (a viewACL) Check(_ context.Context, _ *protos.SignedCommand, c *protos.Command) error {
 	call := c.GetCallView()
 	if call == nil {
 		return nil // not a view call
@@ -545,6 +545,9 @@ Rules for a group checker:
   reports it wrapped in `view.ErrViewExecutionFailed`.
 - `Check` may be called concurrently. A command it accepts may still be refused
   by the replay check, so it must not assume an accepted command runs.
+- `Check` runs under the context of the request. A checker that does I/O, such
+  as reading an ACL store, passes that context on, so it stops when the client
+  goes away.
 
 The group is the supported extension point. A decorator of the
 `driver.PolicyChecker` binding (`platform/view/driver`) receives the SDK's

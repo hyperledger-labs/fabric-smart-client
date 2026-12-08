@@ -184,7 +184,7 @@ func (s *Server) ProcessCommand(ctx context.Context, sc *protos.SignedCommand) (
 		return s.MarshalErrorResponse(sc.Command, err)
 	}
 
-	err = s.checkPolicy(sc, command)
+	err = s.checkPolicy(ctx, sc, command)
 	if err != nil {
 		return s.MarshalErrorResponse(sc.Command, err)
 	}
@@ -276,7 +276,7 @@ func (s *Server) handleStreamCommand(sc *protos.SignedCommand, commandServer pro
 		return s.streamError(err, sc, commandServer)
 	}
 
-	err = s.checkPolicy(sc, command)
+	err = s.checkPolicy(ctx, sc, command)
 	if err != nil {
 		return s.streamError(err, sc, commandServer)
 	}
@@ -337,8 +337,8 @@ func (s *Server) ValidateHeader(header *protos.Header) error {
 }
 
 // checkPolicy runs the policy checker and counts a refusal that wraps view.ErrDenied.
-func (s *Server) checkPolicy(sc *protos.SignedCommand, c *protos.Command) error {
-	err := s.PolicyChecker.Check(sc, c)
+func (s *Server) checkPolicy(ctx context.Context, sc *protos.SignedCommand, c *protos.Command) error {
+	err := s.PolicyChecker.Check(ctx, sc, c)
 	if errors.Is(err, view.ErrDenied) {
 		s.metrics.RequestsRejected.With("reason", "denied").Add(1)
 	}

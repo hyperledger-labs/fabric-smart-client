@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package node
 
 import (
+	"context"
 	"path"
 	"testing"
 
@@ -44,5 +45,5 @@ func BenchmarkAPIGRPC(b *testing.B) {
 		RunAPIGRPCBenchmark(b, bm, clientConfPath, *numConn)
 	}
 
-	n.Stop()
+	_ = n.Stop(context.Background())
 }

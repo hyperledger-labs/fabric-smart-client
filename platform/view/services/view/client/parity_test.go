@@ -181,7 +181,7 @@ func newNode(t *testing.T, serverTLS grpc.SecureOptions) *node {
 	require.NoError(t, err)
 	protos.RegisterViewServiceServer(gs.Server(), svc)
 	go func() { _ = gs.Start() }()
-	t.Cleanup(gs.Stop)
+	t.Cleanup(func() { _ = gs.Stop(context.Background()) })
 
 	mux := http.NewServeMux()
 	mux.Handle(protos.ProcessCommandHTTPPath, web.NewProcessCommandHandler(svc, protos.DefaultHTTPMaxRecvMsgSize, time.Minute))

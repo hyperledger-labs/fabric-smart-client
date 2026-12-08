@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package websocket
 
 import (
+	"context"
 	"crypto/tls"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/routing"
@@ -50,7 +51,7 @@ func NewEndpointBasedProvider(config Config, endpointService endpointService, ro
 // identity and validating that mutual TLS is configured before constructing it. It returns an
 // error if the identity cannot be loaded, the TLS configuration is missing or not mutual, or the
 // host itself fails to build.
-func (p *endpointServiceBasedProvider) GetNewHost() (commhost.P2PHost, error) {
+func (p *endpointServiceBasedProvider) GetNewHost(context.Context) (commhost.P2PHost, error) {
 	raw, err := id.LoadIdentity(p.config.CertPath())
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to load identity in [%s]", p.config.CertPath())
@@ -104,8 +105,8 @@ func (h *hostWrapper) Addr() string {
 	return addrHost.Addr()
 }
 
-func (h *hostWrapper) Start(newStreamCallback func(stream commhost.P2PStream)) error {
-	if err := h.P2PHost.Start(newStreamCallback); err != nil {
+func (h *hostWrapper) Start(ctx context.Context, newStreamCallback func(stream commhost.P2PStream)) error {
+	if err := h.P2PHost.Start(ctx, newStreamCallback); err != nil {
 		return err
 	}
 

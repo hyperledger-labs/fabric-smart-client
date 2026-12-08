@@ -91,8 +91,8 @@ func (h *host) PeerID() commhost.PeerID {
 // address accepts connections as soon as Start returns, since the socket is bound and
 // listening by then. Start returns an error only if the address cannot be bound; a serve
 // failure later on is logged.
-func (h *host) Start(newStreamCallback func(stream commhost.P2PStream)) error {
-	if err := h.server.Listen(); err != nil {
+func (h *host) Start(ctx context.Context, newStreamCallback func(stream commhost.P2PStream)) error {
+	if err := h.server.Listen(ctx); err != nil {
 		return errors.Wrap(err, "failed to listen")
 	}
 	go func() {

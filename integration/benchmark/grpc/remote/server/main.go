@@ -71,7 +71,7 @@ func main() {
 	signal.Notify(ch, os.Interrupt)
 	<-ch
 
-	grpcSrv.Stop()
+	_ = grpcSrv.Stop(context.Background())
 }
 
 // makeSelfSignedCert generates a localhost self-signed cert using ECDSA P-256.

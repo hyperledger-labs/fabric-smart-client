@@ -54,7 +54,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	require.NoError(t, compose(t, cfgProvider, &Module{}).Install())
+	require.NoError(t, compose(t, cfgProvider, &Module{}).Install(t.Context()))
 }
 
 func TestSDK_Install_BelowError(t *testing.T) {
@@ -66,7 +66,7 @@ fabric:
 	require.NoError(t, err)
 	belowErr := errors.New("below-install-failed")
 	s := compose(t, cfgProvider, &failingModule{installErr: belowErr}, &Module{})
-	require.ErrorIs(t, s.Install(), belowErr)
+	require.ErrorIs(t, s.Install(t.Context()), belowErr)
 }
 
 func TestSDK_Start_FabricDisabled(t *testing.T) {
@@ -77,7 +77,7 @@ fabric:
 `))
 	require.NoError(t, err)
 	s := compose(t, cfgProvider, &Module{})
-	require.NoError(t, s.Install())
+	require.NoError(t, s.Install(t.Context()))
 	require.NoError(t, s.Start(t.Context()))
 }
 

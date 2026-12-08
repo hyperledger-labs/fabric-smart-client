@@ -33,10 +33,8 @@ func (s blockingEmptyService) EmptyCall(context.Context, *testpb.Empty) (*testpb
 	return &testpb.Empty{}, nil
 }
 
-func TestStopGivesUpOnHandlerIgnoringCancellation(t *testing.T) { //nolint:paralleltest // overrides stopTimeout
-	oldTimeout := stopTimeout
-	stopTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { stopTimeout = oldTimeout })
+func TestStopGivesUpAtContextDeadline(t *testing.T) {
+	t.Parallel()
 
 	s, err := NewGRPCServer("127.0.0.1:0", ServerConfig{})
 	require.NoError(t, err)
@@ -51,12 +49,15 @@ func TestStopGivesUpOnHandlerIgnoringCancellation(t *testing.T) { //nolint:paral
 	go func() { _, _ = testpb.NewEmptyServiceClient(cc).EmptyCall(t.Context(), &testpb.Empty{}) }()
 	<-svc.entered
 
-	stopped := make(chan struct{})
-	go func() { s.Stop(); close(stopped) }()
+	stopped := make(chan error, 1)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	go func() { stopped <- s.Stop(ctx) }()
 	select {
-	case <-stopped:
+	case err := <-stopped:
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	case <-time.After(5 * time.Second):
-		t.Fatal("Stop did not give up on a handler that ignores cancellation")
+		t.Fatal("Stop did not return at the deadline of its context")
 	}
 }
 
@@ -105,7 +106,7 @@ func TestNewGRPCServerVerifiesOfferedCert(t *testing.T) {
 		UseTLS: true, Certificate: cert, Key: key, ClientRootCAs: [][]byte{trusted.CertBytes()},
 	})
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	roots := x509.NewCertPool()
 	require.True(t, roots.AppendCertsFromPEM(ca))
@@ -149,7 +150,7 @@ func TestStopReleasesUnservedListener(t *testing.T) {
 	require.NoError(t, err)
 	addr := srv.Address()
 
-	srv.Stop()
+	_ = srv.Stop(context.Background())
 
 	l, err := net.Listen("tcp", addr)
 	require.NoError(t, err, "the address must be free after Stop")

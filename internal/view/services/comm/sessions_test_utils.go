@@ -35,9 +35,9 @@ func SessionsNodesTestRound(t *testing.T, initiator *HostNode, nodes []*HostNode
 		for _, wait := range waits {
 			wait()
 		}
-		initiator.Stop()
+		_ = initiator.Stop(context.Background())
 		for _, n := range nodes {
-			n.Stop()
+			_ = n.Stop(context.Background())
 		}
 	}()
 	for _, n := range nodes {

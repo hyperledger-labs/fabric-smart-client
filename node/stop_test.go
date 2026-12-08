@@ -12,7 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
 // recorder records lifecycle events in order.
@@ -33,13 +36,16 @@ func (r *recorder) get() []string {
 	return append([]string(nil), r.events...)
 }
 
-// stoppingSDK records Stop calls, and whether its Start context was cancelled by then.
+// stoppingSDK records Stop calls, and whether its Start context was cancelled by then. stop,
+// if set, runs in Stop with Stop's context, which stopCtx keeps.
 type stoppingSDK struct {
 	mockSDK
-	name string
-	rec  *recorder
-	stop func()
-	ctx  context.Context
+	name    string
+	rec     *recorder
+	stop    func(ctx context.Context)
+	ctx     context.Context
+	stopCtx context.Context
+	err     error
 }
 
 func (s *stoppingSDK) Start(ctx context.Context) error {
@@ -47,16 +53,17 @@ func (s *stoppingSDK) Start(ctx context.Context) error {
 	return nil
 }
 
-func (s *stoppingSDK) Stop() error {
+func (s *stoppingSDK) Stop(ctx context.Context) error {
+	s.stopCtx = ctx
 	if s.stop != nil {
-		s.stop()
+		s.stop(ctx)
 	}
 	if s.ctx.Err() == nil {
 		s.rec.add("stop " + s.name + " before cancel")
 		return nil
 	}
 	s.rec.add("stop " + s.name)
-	return nil
+	return s.err
 }
 
 // drainer records Drain, and blocks it until release is closed or ctx is done.
@@ -95,7 +102,7 @@ func TestNode_Stop_DrainsThenCancelsThenStopsInReverse(t *testing.T) {
 
 	stopped := make(chan struct{})
 	go func() {
-		n.Stop()
+		assert.NoError(t, n.Stop(t.Context()))
 		close(stopped)
 	}()
 	<-d.entered
@@ -107,7 +114,32 @@ func TestNode_Stop_DrainsThenCancelsThenStopsInReverse(t *testing.T) {
 	require.Equal(t, []string{"drain", "stop b", "stop a"}, rec.get())
 }
 
-func TestNode_Stop_SecondCallSkipsDrain(t *testing.T) {
+func TestNode_Stop_CancelledContextSkipsDrain(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{}
+	n := newTestNode()
+	d := newDrainer(rec)
+	require.NoError(t, n.RegisterService(d))
+	a := &stoppingSDK{name: "a", rec: rec}
+	require.NoError(t, n.InstallSDK(a))
+	require.NoError(t, n.Start(t.Context()))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- n.Stop(ctx) }()
+	<-d.entered
+	cancel()
+	select {
+	case err := <-stopped:
+		require.ErrorIs(t, err, context.Canceled, "Stop reports that it was cut short")
+	case <-time.After(5 * time.Second):
+		t.Fatal("Stop did not return once its context was cancelled")
+	}
+	require.Equal(t, []string{"drain", "drain cancelled", "stop a"}, rec.get())
+	require.ErrorIs(t, a.stopCtx.Err(), context.Canceled, "the SDKs get the cancelled context")
+}
+
+func TestNode_Stop_SecondCallWaitsForFirst(t *testing.T) {
 	t.Parallel()
 	rec := &recorder{}
 	n := newTestNode()
@@ -116,19 +148,21 @@ func TestNode_Stop_SecondCallSkipsDrain(t *testing.T) {
 	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "a", rec: rec}))
 	require.NoError(t, n.Start(t.Context()))
 
-	first := make(chan struct{})
-	go func() {
-		n.Stop()
-		close(first)
-	}()
+	go func() { _ = n.Stop(t.Context()) }()
 	<-d.entered
-	n.Stop() // returns only once the first call's shutdown has finished
+	second := make(chan struct{})
+	go func() {
+		assert.NoError(t, n.Stop(t.Context()))
+		close(second)
+	}()
 	select {
-	case <-first:
-	case <-time.After(time.Second):
-		t.Fatal("the first Stop did not return")
+	case <-second:
+		t.Fatal("the second Stop returned while the first was draining")
+	case <-time.After(100 * time.Millisecond):
 	}
-	require.Equal(t, []string{"drain", "drain cancelled", "stop a"}, rec.get())
+	close(d.release)
+	<-second
+	require.Equal(t, []string{"drain", "stop a"}, rec.get())
 }
 
 func TestNode_Stop_SDKWithoutStopperIsCancelled(t *testing.T) {
@@ -137,22 +171,62 @@ func TestNode_Stop_SDKWithoutStopperIsCancelled(t *testing.T) {
 	sdk := &countingSDK{}
 	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Start(t.Context()))
-	require.NotPanics(t, n.Stop)
+	require.NotPanics(t, func() { _ = n.Stop(t.Context()) })
 	require.ErrorIs(t, sdk.ctx.Err(), context.Canceled)
 }
 
-func TestNode_Stop_BoundedByteardownTimeout(t *testing.T) {
+// The SDKs get a context that ends at the teardown timeout, and Stop returns releaseGrace
+// later even if an SDK ignores it.
+func TestNode_Stop_BoundedByTeardownTimeout(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	n.config = fixedTimeouts{teardown: 50 * time.Millisecond}
 	release := make(chan struct{})
 	defer close(release)
-	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "stuck", rec: &recorder{}, stop: func() { <-release }}))
+	sawDeadline := make(chan error, 1)
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "stuck", rec: &recorder{}, stop: func(ctx context.Context) {
+		<-ctx.Done()
+		sawDeadline <- ctx.Err()
+		<-release // ignores the deadline from here on
+	}}))
 	require.NoError(t, n.Start(t.Context()))
 
 	start := time.Now()
-	n.Stop()
-	require.Less(t, time.Since(start), time.Second)
+	require.ErrorIs(t, n.Stop(t.Context()), context.DeadlineExceeded)
+	require.Less(t, time.Since(start), releaseGrace+time.Second)
+	require.ErrorIs(t, <-sawDeadline, context.DeadlineExceeded)
+}
+
+// The deadline of the caller's context bounds the teardown below the teardown timeout.
+func TestNode_Stop_BoundedByContextDeadline(t *testing.T) {
+	t.Parallel()
+	n := newTestNode()
+	release := make(chan struct{})
+	defer close(release)
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "stuck", rec: &recorder{}, stop: func(context.Context) { <-release }}))
+	require.NoError(t, n.Start(t.Context()))
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	require.ErrorIs(t, n.Stop(ctx), context.DeadlineExceeded)
+	require.Less(t, time.Since(start), releaseGrace+time.Second)
+}
+
+// Stop returns the errors of the SDKs' Stop, joined, after stopping every SDK.
+func TestNode_Stop_ReturnsSDKErrors(t *testing.T) {
+	t.Parallel()
+	rec := &recorder{}
+	n := newTestNode()
+	errA, errB := errors.New("a failed"), errors.New("b failed")
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "a", rec: rec, err: errA}))
+	require.NoError(t, n.InstallSDK(&stoppingSDK{name: "b", rec: rec, err: errB}))
+	require.NoError(t, n.Start(t.Context()))
+
+	err := n.Stop(t.Context())
+	require.ErrorIs(t, err, errA)
+	require.ErrorIs(t, err, errB)
+	require.Equal(t, []string{"stop b", "stop a"}, rec.get())
 }
 
 func TestShutdownTimeouts(t *testing.T) {

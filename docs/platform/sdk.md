@@ -121,7 +121,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 }
 
 // Optional: Init registers services, new or from a module below, so that views can get them.
-func (*Module) Init(c *dig.Container) error {
+func (*Module) Init(_ context.Context, c *dig.Container) error {
 	return viewsdk.Register[Service](c)
 }
 
