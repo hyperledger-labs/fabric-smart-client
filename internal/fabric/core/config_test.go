@@ -72,7 +72,7 @@ fabric:
 	require.NoError(t, err)
 	require.Empty(t, cfg.Names())
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network1:
     driver: generic
@@ -133,7 +133,7 @@ func TestAddNetwork_RejectsSecondDefault(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "default", cfg.DefaultName())
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network2:
     default: true
@@ -154,7 +154,7 @@ func TestAddNetwork_Valid(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic
@@ -185,7 +185,7 @@ func TestAddNetwork_RejectsCaseCollidingNetworks(t *testing.T) {
 		t.Error("validator must not run for a payload with colliding keys")
 		return nil
 	})
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   Network1:
     driver: driver-from-Network1
@@ -230,7 +230,7 @@ func TestAddNetwork_RejectsKeysOutsideNetworks(t *testing.T) {
 				t.Error("validator must not run for a payload with keys outside its networks")
 				return nil
 			})
-			require.EqualError(t, cfg.AddNetwork(t.Context(), []byte(tc.payload), validator), tc.wantErr)
+			require.EqualError(t, cfg.AddNetwork([]byte(tc.payload), validator), tc.wantErr)
 			assert.ElementsMatch(t, []string{"default"}, cfg.Names())
 			assert.Equal(t, "alice", p.GetString("fsc.id"))
 			assert.Equal(t, "generic", p.GetString("fabric.default.driver"))
@@ -245,7 +245,7 @@ func TestAddNetwork_AcceptsUnchangedEnabled(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	require.NoError(t, cfg.AddNetwork(t.Context(), []byte("fabric:\n  enabled: true\n  newnet:\n    driver: generic\n")))
+	require.NoError(t, cfg.AddNetwork([]byte("fabric:\n  enabled: true\n  newnet:\n    driver: generic\n")))
 	assert.ElementsMatch(t, []string{"default", "newnet"}, cfg.Names())
 }
 
@@ -282,7 +282,7 @@ func TestAddNetwork_RejectsNestedNetworks(t *testing.T) {
 			cfg, err := NewConfig(p)
 			require.NoError(t, err)
 
-			require.ErrorContains(t, cfg.AddNetwork(t.Context(), []byte(tc.payload)), tc.wantErr)
+			require.ErrorContains(t, cfg.AddNetwork([]byte(tc.payload)), tc.wantErr)
 			assert.ElementsMatch(t, []string{"default"}, cfg.Names())
 			assert.False(t, p.IsSet("fabric.default.tls.driver"))
 		})
@@ -295,7 +295,7 @@ func TestAddNetwork_RejectsExistingNetwork(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   default:
     driver: generic
@@ -320,9 +320,9 @@ func TestAddNetwork_RejectsBadNetworkName(t *testing.T) {
 			cfg, err := NewConfig(p)
 			require.NoError(t, err)
 
-			err = cfg.AddNetwork(t.Context(), []byte(`
+			err = cfg.AddNetwork([]byte(`
 fabric:
-  `+name+`:
+  ` + name + `:
     driver: generic
 `))
 			require.Error(t, err)
@@ -337,7 +337,7 @@ func TestAddNetwork_EmptyNetworkName(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   "":
     driver: generic
@@ -353,7 +353,7 @@ func TestAddNetwork_RejectsBadChannelName(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic
@@ -370,7 +370,7 @@ func TestAddNetwork_RejectsDuplicateChannelWithinNetwork(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic
@@ -389,7 +389,7 @@ func TestAddNetwork_AllowsSameChannelNameAcrossNetworks(t *testing.T) {
 	cfg, err := NewConfig(p)
 	require.NoError(t, err)
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic
@@ -417,7 +417,7 @@ func TestAddNetwork_RunsCustomValidators(t *testing.T) {
 		return nil
 	})
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic
@@ -431,7 +431,7 @@ fabric:
 	// the live tree must be left untouched
 	assert.ElementsMatch(t, []string{"default"}, cfg.Names())
 
-	err = cfg.AddNetwork(t.Context(), []byte(`
+	err = cfg.AddNetwork([]byte(`
 fabric:
   network3:
     driver: allowed-driver
@@ -448,7 +448,7 @@ func TestFSNProvider_AddNetwork(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(p, nil, nil)
 	require.NoError(t, err)
 
-	err = provider.AddNetwork(t.Context(), []byte(`
+	err = provider.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic
@@ -468,7 +468,7 @@ func TestFSNProvider_AddNetwork_RunsConfiguredValidators(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(p, nil, []NetworkConfigValidator{reject})
 	require.NoError(t, err)
 
-	err = provider.AddNetwork(t.Context(), []byte(`
+	err = provider.AddNetwork([]byte(`
 fabric:
   network2:
     driver: generic

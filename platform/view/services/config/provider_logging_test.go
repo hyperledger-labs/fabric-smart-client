@@ -76,7 +76,7 @@ func TestLoggingConfig(t *testing.T) { //nolint:paralleltest // changes the glob
 		raw := []byte("fabric:\n  enabled: true\n")
 		_, err := p.ProvideFromRaw(raw)
 		require.NoError(t, err)
-		require.NoError(t, p.MergeConfig(t.Context(), raw))
+		require.NoError(t, p.MergeConfig(raw))
 		assert.True(t, logger.IsEnabledFor(logging.DebugLevel))
 	})
 }

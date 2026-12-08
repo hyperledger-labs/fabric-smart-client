@@ -42,7 +42,7 @@ func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
 	fsnProvider, ok := provider.(*core.FSNProvider)
 	assert.True(ok, "expected *core.FSNProvider")
 
-	assert.NoError(fsnProvider.AddNetwork(viewCtx.Context(), v.Raw), "failed adding network [%s]", v.Network)
+	assert.NoError(fsnProvider.AddNetwork(v.Raw), "failed adding network [%s]", v.Network)
 
 	driverFNS, err := fsnProvider.FabricNetworkService(v.Network)
 	assert.NoError(err, "failed materializing fabric network service [%s]", v.Network)

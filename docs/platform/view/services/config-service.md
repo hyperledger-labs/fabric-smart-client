@@ -119,8 +119,8 @@ func (s *MyService) DoSomething(cp *config.Provider) {
 ### Merging configuration at runtime
 
 ```go
-func (s *MyService) UpdateConfig(ctx context.Context, cp *config.Provider, rawYaml []byte) {
-    err := cp.MergeConfig(ctx, rawYaml)
+func (s *MyService) UpdateConfig(cp *config.Provider, rawYaml []byte) {
+    err := cp.MergeConfig(rawYaml)
     if err != nil {
         // handle error
     }

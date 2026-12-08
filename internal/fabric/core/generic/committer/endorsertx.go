@@ -19,7 +19,7 @@ import (
 
 func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common.BlockMetadata, tx CommitTx) (*driver.FinalityEvent, error) {
 	logger.DebugfContext(ctx, "[%s] EndorserClient transaction received: %s", c.ChannelConfig.ID(), tx.TxID)
-	fabricValidationCode, event, err := MapFinalityEvent(ctx, block, tx.TxNum, tx.TxID)
+	fabricValidationCode, event, err := MapFinalityEvent(block, tx.TxNum, tx.TxID)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common
 	return event, nil
 }
 
-func MapFinalityEvent(_ context.Context, block *common.BlockMetadata, txNum driver.TxNum, txID string) (uint8, *driver.FinalityEvent, error) {
+func MapFinalityEvent(block *common.BlockMetadata, txNum driver.TxNum, txID string) (uint8, *driver.FinalityEvent, error) {
 	if len(block.Metadata) <= int(common.BlockMetadataIndex_TRANSACTIONS_FILTER) {
 		return 0, nil, errors.New("block metadata lacks transaction filter")
 	}

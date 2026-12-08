@@ -159,7 +159,7 @@ FSC driver exposes — and use:
   committer; subsequent listeners for the same txID piggyback on it. After
   dispatch, all listeners for the txID are automatically removed. Registering
   the same listener instance twice for one txID is a no-op.
-- `RemoveFinalityListener(txID, listener)`: unregisters a listener before
+- `RemoveFinalityListener(ctx, txID, listener)`: unregisters a listener before
   delivery. Safe to call for unknown txIDs, unregistered listeners, and
   listeners already delivered to.
 

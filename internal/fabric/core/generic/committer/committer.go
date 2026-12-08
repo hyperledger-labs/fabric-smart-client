@@ -206,7 +206,7 @@ func (c *Committer) runEventNotifiers(ctx context.Context) {
 			} else {
 				driverVC = driver.Invalid
 			}
-			c.notifyTxStatus(ctx, q.event.TxID, driverVC, q.event.ValidationMessage)
+			c.notifyTxStatus(q.ctx, q.event.TxID, driverVC, q.event.ValidationMessage) //nolint:contextcheck // q.ctx is the context of the commit that produced the event, carried across the queue
 			c.metrics.NotifyStatusDuration.Observe(time.Since(start).Seconds())
 		}
 	}

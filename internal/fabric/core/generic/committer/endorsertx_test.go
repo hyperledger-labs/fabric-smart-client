@@ -53,7 +53,7 @@ func TestMapFinalityEvent(t *testing.T) {
 
 	t.Run("missing tx filter metadata", func(t *testing.T) {
 		t.Parallel()
-		_, _, err := MapFinalityEvent(t.Context(), &common.BlockMetadata{Metadata: [][]byte{}}, 0, "tx1")
+		_, _, err := MapFinalityEvent(&common.BlockMetadata{Metadata: [][]byte{}}, 0, "tx1")
 		require.ErrorContains(t, err, "block metadata lacks transaction filter")
 	})
 
@@ -62,7 +62,7 @@ func TestMapFinalityEvent(t *testing.T) {
 		metadata := make([][]byte, int(common.BlockMetadataIndex_TRANSACTIONS_FILTER)+1)
 		metadata[common.BlockMetadataIndex_TRANSACTIONS_FILTER] = []byte{uint8(peer.TxValidationCode_VALID)}
 
-		code, event, err := MapFinalityEvent(t.Context(), &common.BlockMetadata{Metadata: metadata}, 0, "tx2")
+		code, event, err := MapFinalityEvent(&common.BlockMetadata{Metadata: metadata}, 0, "tx2")
 		require.NoError(t, err)
 		require.Equal(t, uint8(peer.TxValidationCode_VALID), code)
 		require.Equal(t, "tx2", event.TxID)
@@ -78,7 +78,7 @@ func TestMapFinalityEvent(t *testing.T) {
 	t.Run("metadata exactly at transactions filter index is rejected, not a panic", func(t *testing.T) {
 		t.Parallel()
 		metadata := make([][]byte, int(common.BlockMetadataIndex_TRANSACTIONS_FILTER))
-		_, _, err := MapFinalityEvent(t.Context(), &common.BlockMetadata{Metadata: metadata}, 0, "tx-boundary")
+		_, _, err := MapFinalityEvent(&common.BlockMetadata{Metadata: metadata}, 0, "tx-boundary")
 		require.ErrorContains(t, err, "block metadata lacks transaction filter")
 	})
 
@@ -90,7 +90,7 @@ func TestMapFinalityEvent(t *testing.T) {
 		metadata := make([][]byte, int(common.BlockMetadataIndex_TRANSACTIONS_FILTER)+1)
 		metadata[common.BlockMetadataIndex_TRANSACTIONS_FILTER] = []byte{uint8(peer.TxValidationCode_VALID)}
 
-		_, _, err := MapFinalityEvent(t.Context(), &common.BlockMetadata{Metadata: metadata}, 5, "tx-oob")
+		_, _, err := MapFinalityEvent(&common.BlockMetadata{Metadata: metadata}, 5, "tx-oob")
 		require.ErrorContains(t, err, "out of range")
 	})
 }

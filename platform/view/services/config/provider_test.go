@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -112,13 +111,10 @@ func testMerge(t *testing.T, p *Provider) {
 	t.Helper()
 	newKey := p.GetString("newKey")
 	assert.Empty(t, newKey)
-	wg := sync.WaitGroup{}
-	wg.Add(3)
-	p.OnMergeConfig(&mergeConfigHandler{wg: &wg})
 
 	merge1Raw, err := os.ReadFile("./testdata/merge1.yaml")
 	require.NoError(t, err)
-	require.NoError(t, p.MergeConfig(t.Context(), merge1Raw))
+	require.NoError(t, p.MergeConfig(merge1Raw))
 
 	newKey = p.GetString("newKey")
 	assert.Equal(t, "hello world", newKey)
@@ -128,14 +124,14 @@ func testMerge(t *testing.T, p *Provider) {
 	// add nested
 	merge2Raw, err := os.ReadFile("./testdata/merge2.yaml")
 	require.NoError(t, err)
-	require.NoError(t, p.MergeConfig(t.Context(), merge2Raw))
+	require.NoError(t, p.MergeConfig(merge2Raw))
 
 	networkName := p.GetString(Join("fabric", "network1", "name"))
 	assert.Equal(t, "pineapple", networkName)
 
 	merge3Raw, err := os.ReadFile("./testdata/merge3.yaml")
 	require.NoError(t, err)
-	require.NoError(t, p.MergeConfig(t.Context(), merge3Raw))
+	require.NoError(t, p.MergeConfig(merge3Raw))
 
 	networkName = p.GetString(Join("fabric", "network1", "name"))
 	assert.Equal(t, "pineapple", networkName)
@@ -149,8 +145,6 @@ func testMerge(t *testing.T, p *Provider) {
 	assert.Equal(t, "strawberry", s)
 
 	testBasics(t, p)
-
-	wg.Wait()
 }
 
 func testBasics(t *testing.T, p *Provider) {
@@ -176,14 +170,6 @@ func testBasics(t *testing.T, p *Provider) {
 	assert.Equal(t, "ds", db.Source)
 	assert.True(t, db.SkipPragmas)
 	assert.Equal(t, 0, db.MaxOpenConns)
-}
-
-type mergeConfigHandler struct {
-	wg *sync.WaitGroup
-}
-
-func (m *mergeConfigHandler) OnMergeConfig() {
-	m.wg.Done()
 }
 
 type mockProvider struct {
@@ -225,7 +211,7 @@ func TestInvalidYAML(t *testing.T) {
 
 	p, err := NewProvider("./testdata")
 	require.NoError(t, err)
-	require.Error(t, p.MergeConfig(t.Context(), raw))
+	require.Error(t, p.MergeConfig(raw))
 
 	_, err = p.ProvideFromRaw(raw)
 	require.ErrorContains(t, err, "failed to read configuration from raw")
@@ -293,7 +279,7 @@ func TestMergeConfigRejectsCollisionWithLoadedKeys(t *testing.T) {
 			t.Parallel()
 			p, err := (&Provider{}).ProvideFromRaw([]byte(tc.loaded))
 			require.NoError(t, err)
-			require.EqualError(t, p.MergeConfig(t.Context(), []byte(tc.merged)), tc.wantErr)
+			require.EqualError(t, p.MergeConfig([]byte(tc.merged)), tc.wantErr)
 			assert.Equal(t, "a", p.GetString("fsc.id"))
 		})
 	}
@@ -313,7 +299,7 @@ func TestProviderMore(t *testing.T) { //nolint:paralleltest // t.Setenv
 
 	// Test GetStringSlice
 	mergeSliceRaw := []byte("slice: [a, b, c]")
-	err = p.MergeConfig(t.Context(), mergeSliceRaw)
+	err = p.MergeConfig(mergeSliceRaw)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"a", "b", "c"}, p.GetStringSlice("slice"))
 
@@ -330,11 +316,6 @@ func TestProviderMore(t *testing.T) { //nolint:paralleltest // t.Setenv
 	p.fullPath = "/tmp/config/core.yaml"
 	assert.Equal(t, "/tmp/config/file.txt", p.TranslatePath("file.txt"))
 	assert.Empty(t, p.TranslatePath(""))
-
-	// Test MergeConfigEvent Message
-	event := &MergeConfigEvent{}
-	assert.Equal(t, MergeConfigEventTopic, event.Topic())
-	assert.Nil(t, event.Message())
 }
 
 func TestProviderError(t *testing.T) {
