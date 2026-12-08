@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -32,7 +33,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 
-	store, err := fvault.OpenSqliteVault("node", dir)
+	store, err := vaulttest.OpenSqliteVault("node", dir)
 	require.NoError(t, err)
 	v := vault.NewVault(fvault.NewCachedVault(store, 0), &disabled.Provider{}, noop.NewTracerProvider())
 	rws, err := v.NewRWSet(ctx, "tx1")
@@ -41,7 +42,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 	require.NoError(t, store.Close())
 
 	// Restart: the read-write set held in memory is gone, the Busy status is not.
-	store, err = fvault.OpenSqliteVault("node", dir)
+	store, err = vaulttest.OpenSqliteVault("node", dir)
 	require.NoError(t, err)
 	defer func() { _ = store.Close() }()
 	c := &Committer{

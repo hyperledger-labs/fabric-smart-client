@@ -128,7 +128,7 @@ opts := &Opts{
     TLSEnabled: true,
     ReplicationOpts: &integration.ReplicationOptions{
         ReplicationFactors: map[string]int{"node": 3},
-        SQLConfigs:         map[string]*postgres.ContainerConfig{ /* ... */ },
+        SQLConfigs:         map[string]*postgrestest.ContainerConfig{ /* ... */ },
     },
 }
 ```
@@ -156,7 +156,7 @@ misspelled one fails only when the node starts:
 NodeOptions: map[string][]node.Option{
     "borrower": {
         fabric.WithTablePrefix(common.DefaultPersistence, "borrower"),
-        fabric.WithPostgresPersistence("kvs", postgres.DefaultConfig(postgres.WithDBName("borrower-kvs-db"))),
+        fabric.WithPostgresPersistence("kvs", postgrestest.DefaultConfig(postgrestest.WithDBName("borrower-kvs-db"))),
         fabric.WithStorePersistence("fsc_kvs", "kvs"),
     },
     "lender": {fabric.WithPostgresTLS(common.DefaultPersistence)},
@@ -165,8 +165,9 @@ NodeOptions: map[string][]node.Option{
 
 The replicas variant of `integration/fabric/iou` exercises all four and checks
 the resulting tables with `iou.Tables` (`integration/fabric/common/iou`). A unit
-test that needs only a Postgres container with TLS can call `postgres.EnableTLS`
-on its `ContainerConfig` before `postgres.StartPostgres`.
+test that needs only a Postgres container with TLS can call
+`postgrestest.EnableTLS` on its `ContainerConfig` before
+`postgrestest.StartPostgres`.
 
 ### Raising the p2p message-size limits
 

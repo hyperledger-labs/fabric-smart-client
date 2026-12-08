@@ -46,6 +46,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	viewserviceclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
@@ -220,7 +221,7 @@ func (p *Platform) generatePostgresConfiguration() {
 	// search all unique postgres instances available in our topology
 	for _, peer := range p.Peers {
 		for n, pp := range peer.Options.GetPostgresPersistences() {
-			cfg, err := postgres.ConfigFromDataSource(pp.DataSource)
+			cfg, err := postgrestest.ConfigFromDataSource(pp.DataSource)
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 
 			// if we have seen this db already, we update the node's configuration; otherwise reserve a free port
@@ -319,14 +320,14 @@ func (p *Platform) postgresTLSDir(dbName string) string {
 // It sets Platform.cleanDB function to allow shutdown of all spawned databases. If an error occurs, we panic
 func startPostgres(p *Platform) {
 	// find all postgres databases we need to start via node configurations
-	configs := make(map[string]*postgres.ContainerConfig)
+	configs := make(map[string]*postgrestest.ContainerConfig)
 	tls := make(map[string]bool)
 	for _, node := range p.Peers {
 		for _, sqlOpts := range node.Options.GetPostgresPersistences() {
 			c, ok := configs[sqlOpts.DataSource]
 			if !ok {
 				var err error
-				c, err = postgres.ConfigFromDataSource(sqlOpts.DataSource)
+				c, err = postgrestest.ConfigFromDataSource(sqlOpts.DataSource)
 				gomega.Expect(err).ToNot(gomega.HaveOccurred())
 				configs[sqlOpts.DataSource] = c
 			}
@@ -334,7 +335,7 @@ func startPostgres(p *Platform) {
 				tls[sqlOpts.DataSource] = true
 				dir := p.postgresTLSDir(c.DBName)
 				gomega.Expect(os.MkdirAll(dir, 0o755)).To(gomega.Succeed())
-				_, err := postgres.EnableTLS(c, dir)
+				_, err := postgrestest.EnableTLS(c, dir)
 				gomega.Expect(err).ToNot(gomega.HaveOccurred())
 			}
 		}
@@ -350,7 +351,7 @@ func startPostgres(p *Platform) {
 		// database, so a database that fails to start still shows why.
 		l := postgresLogger{gexec.NewPrefixedWriter("["+c.DBName+"] ", ginkgo.GinkgoWriter)}
 		// we ignore the returned connection str
-		closeFunc, _, err := postgres.StartPostgres(context.TODO(), c, l)
+		closeFunc, _, err := postgrestest.StartPostgres(context.TODO(), c, l)
 		if err != nil {
 			// close all started instances
 			for _, f := range closeFuncs {
@@ -1168,7 +1169,7 @@ func PeerPortNames() []api.PortName {
 	return []api.PortName{ListenPort, P2PPort, WebPort}
 }
 
-// postgresLogger writes each line of a Postgres container, as postgres.StartPostgres
+// postgresLogger writes each line of a Postgres container, as postgrestest.StartPostgres
 // forwards it, to w.
 type postgresLogger struct{ w io.Writer }
 

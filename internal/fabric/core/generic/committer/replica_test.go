@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -92,7 +93,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 	newStore := func(t *testing.T, name string) cdriver.VaultStore {
 		t.Helper()
-		store, err := fvault.OpenMemoryVault(name)
+		store, err := vaulttest.OpenMemoryVault(name)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = store.Close() })
 		return store

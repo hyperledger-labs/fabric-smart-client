@@ -16,15 +16,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
-func TestMain(m *testing.M) { os.Exit(RunTests(m)) }
+func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
 
 // setupDB returns the data source of a new, empty database on the package's shared
 // Postgres container, dropped when tb finishes.
 func setupDB(tb testing.TB) string {
 	tb.Helper()
-	return NewTestDB(tb)
+	return postgrestest.NewTestDB(tb)
 }
 
 func TestPostgres(t *testing.T) {
@@ -49,11 +50,11 @@ func TestPostgres(t *testing.T) {
 func setupDBWithTLS(tb testing.TB) (pgConnStr, caPath string) {
 	tb.Helper()
 
-	cfg := ConfigFromEnv()
-	caPath, err := EnableTLS(cfg, tb.TempDir())
+	cfg := postgrestest.ConfigFromEnv()
+	caPath, err := postgrestest.EnableTLS(cfg, tb.TempDir())
 	require.NoError(tb, err)
 
-	terminate, pgConnStr, err := StartPostgres(tb.Context(), cfg, &testLogger{tb})
+	terminate, pgConnStr, err := postgrestest.StartPostgres(tb.Context(), cfg, &testLogger{tb})
 	if err != nil {
 		tb.Fatal(err)
 	}

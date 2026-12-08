@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 var _ = Describe("EndToEnd", func() {
@@ -45,14 +45,14 @@ var _ = Describe("EndToEnd", func() {
 					"borrower": 3,
 					"lender":   2,
 				},
-				SQLConfigs: map[string]*postgres.ContainerConfig{
-					"borrower": postgres.DefaultConfig(postgres.WithDBName("borrower-db")),
-					"lender":   postgres.DefaultConfig(postgres.WithDBName("lender-db")),
+				SQLConfigs: map[string]*postgrestest.ContainerConfig{
+					"borrower": postgrestest.DefaultConfig(postgrestest.WithDBName("borrower-db")),
+					"lender":   postgrestest.DefaultConfig(postgrestest.WithDBName("lender-db")),
 				},
 				NodeOptions: map[string][]node.Option{
 					"borrower": {
 						fabric.WithTablePrefix(common.DefaultPersistence, "borrower"),
-						fabric.WithPostgresPersistence(borrowerKVS, postgres.DefaultConfig(postgres.WithDBName("borrower-kvs-db"))),
+						fabric.WithPostgresPersistence(borrowerKVS, postgrestest.DefaultConfig(postgrestest.WithDBName("borrower-kvs-db"))),
 						fabric.WithStorePersistence("fsc_kvs", borrowerKVS),
 					},
 					"lender": {fabric.WithPostgresTLS(common.DefaultPersistence)},

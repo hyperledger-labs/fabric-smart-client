@@ -152,11 +152,26 @@ Helpers that other packages import cannot live in a `_test.go` file, so
 conformance suites, benchmark bodies, and node harnesses sit in plain `.go`
 files — where they would otherwise be counted as production code.
 
-**Name them `*_test_utils.go`.** That single convention is the whole mechanism:
-`scripts/filter-coverage.sh` matches the pattern and keeps them out of the
-coverage denominator, exactly as it already excludes mocks and fakes. Nothing
-enforces the name, and a misnamed helper is silently counted as production code
-— so apply the convention when you add one.
+Put them in a test-helper package. A helper that imports neither `testing` nor
+testify may instead stay in a `*_test_utils.go` file of its package:
+
+- A **test-helper package** is one whose last path element is `testing`,
+  `testpb`, or the parent's name followed by `test`, as in
+  `sql/postgres/postgrestest` and `storage/vault/vaulttest`. It is not part of
+  the API, it is linked only into the tests that import it, and
+  `scripts/filter-coverage.sh` leaves it out of the coverage denominator.
+- A **`*_test_utils.go` file** keeps a helper, such as a fixture builder, in
+  the package it helps test. `scripts/filter-coverage.sh` leaves the file out of
+  the denominator, but the helper is compiled into every binary that links the
+  package.
+
+`scripts/filter-coverage.sh` excludes both, exactly as it excludes mocks and
+fakes; a helper that follows neither convention is silently counted as
+production code. `TestProductionCodeImportsNoTestCode` in `internal/layout`
+fails when a non-test file outside a test-helper package imports `testing`,
+testify, the Docker client or a test-helper package;
+`internal/layout/testdata/test-imports-exceptions.txt` lists the cases left,
+and the list only shrinks.
 
 A file is test-only when nothing outside `_test.go` uses it. Importing `testing`
 or taking a `*testing.T/B/TB` is the clearest signal, but not the only one: a
@@ -190,21 +205,21 @@ runs its own `generate.go`.
 
 A Postgres unit test carries `Postgres` in its name: `make unit-tests` skips
 those tests, and `make unit-tests-postgres` runs only them. A test that needs
-empty tables gets a database of its own with `postgres.NewTestDB(tb)` of
-`platform/view/services/storage/driver/sql/postgres`, which returns its data
-source and drops the database when the test finishes. The databases share one
-container per test package, which the first `NewTestDB` call starts, so a
-package whose tests never call it starts none. The package's `TestMain` runs its
-tests through `RunTests`, which removes the container after them; `NewTestDB`
-fails a test whose package does not:
+empty tables gets a database of its own with `postgrestest.NewTestDB(tb)` of
+`platform/view/services/storage/driver/sql/postgres/postgrestest`, which
+returns its data source and drops the database when the test finishes. The
+databases share one container per test package, which the first `NewTestDB`
+call starts, so a package whose tests never call it starts none. The package's
+`TestMain` runs its tests through `RunTests`, which removes the container after
+them; `NewTestDB` fails a test whose package does not:
 
 ```go
-func TestMain(m *testing.M) { os.Exit(postgres.RunTests(m)) }
+func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
 ```
 
-`OpenTestPostgresVault(tb)` of `internal/fabric/services/storage/vault` opens a
-vault store on such a database, and that package's `RunTests` does the same for
-its callers.
+`OpenTestPostgresVault(tb)` of
+`internal/fabric/services/storage/vault/vaulttest` opens a vault store on such
+a database, and that package's `RunTests` does the same for its callers.
 
 Tables, `schema_versions` and advisory locks are separate per database, but the
 server is shared, so:
@@ -213,11 +228,12 @@ server is shared, so:
   roles belong to the server;
 - filter a query on `pg_stat_activity` on `datname = current_database()`.
 
-A test that needs a server of its own calls `postgres.StartPostgres`: one that
-binds certificates or scripts into the container (`TestPostgresWithTLS`), starts
-the server late or on a chosen port (`TestOpen_WaitsForDatabasePostgres`),
-stops, restarts or reconfigures it, and the fixtures tests. A test binary that
-is killed or panics leaves its container behind; remove it with `docker rm -f`.
+A test that needs a server of its own calls `postgrestest.StartPostgres`: one
+that binds certificates or scripts into the container (`TestPostgresWithTLS`),
+starts the server late or on a chosen port
+(`TestOpen_WaitsForDatabasePostgres`), stops, restarts or reconfigures it, and
+the fixtures tests. A test binary that is killed or panics leaves its container
+behind; remove it with `docker rm -f`.
 
 ## Fuzzing
 

@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -44,9 +44,9 @@ var _ = Describe("EndToEnd", func() {
 				"alice":  3,
 				"bob":    2,
 			},
-			SQLConfigs: map[string]*postgres.ContainerConfig{
-				"alice": postgres.DefaultConfig(postgres.WithDBName("alice-db")),
-				"bob":   postgres.DefaultConfig(postgres.WithDBName("bob-db")),
+			SQLConfigs: map[string]*postgrestest.ContainerConfig{
+				"alice": postgrestest.DefaultConfig(postgrestest.WithDBName("alice-db")),
+				"bob":   postgrestest.DefaultConfig(postgrestest.WithDBName("bob-db")),
 			},
 		})
 

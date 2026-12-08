@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // freePort returns a local TCP port that nothing listens on.
@@ -47,13 +48,13 @@ func TestOpen_FailsAfterTimeout(t *testing.T) {
 
 func TestOpen_WaitsForDatabasePostgres(t *testing.T) {
 	t.Parallel()
-	cfg := ConfigFromEnv()
+	cfg := postgrestest.ConfigFromEnv()
 	cfg.Port = freePort(t)
 
 	started := make(chan error, 1)
 	go func() {
 		time.Sleep(3 * time.Second)
-		terminate, _, err := StartPostgres(t.Context(), cfg, nil)
+		terminate, _, err := postgrestest.StartPostgres(t.Context(), cfg, nil)
 		if err == nil {
 			t.Cleanup(terminate)
 		}

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
+	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
@@ -23,7 +23,7 @@ import (
 func TestDriverAuditInfoPostgres(t *testing.T) {
 	t.Parallel()
 
-	d := NewDriver(multiplexed.MockTypeConfig(Persistence, Config{DataSource: setupDB(t)}))
+	d := NewDriver(drivertesting.MockTypeConfig(Persistence, Config{DataSource: setupDB(t)}))
 	s, err := d.NewAuditInfo("")
 	require.NoError(t, err)
 

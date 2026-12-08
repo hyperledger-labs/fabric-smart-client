@@ -4,7 +4,10 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package postgres
+// Package postgrestest starts Postgres containers for tests: one per test package, shared
+// through [NewTestDB], or one of a test's own through [StartPostgres]. Production code must not
+// import it, as it links the Docker client.
+package postgrestest
 
 import (
 	"bufio"
@@ -78,7 +81,7 @@ func (c *DbConfig) DataSource() string {
 }
 
 // DefaultConfig returns a Postgres container configuration. The configuration entries can be set via option parameters.
-func DefaultConfig(opts ...option) *ContainerConfig {
+func DefaultConfig(opts ...Option) *ContainerConfig {
 	cfg := &ContainerConfig{
 		Image:     defaultImage,
 		Container: defaultContainerName,
@@ -98,59 +101,60 @@ func DefaultConfig(opts ...option) *ContainerConfig {
 	return cfg
 }
 
-type option func(*ContainerConfig)
+// Option sets a field of a [ContainerConfig].
+type Option func(*ContainerConfig)
 
 // WithPort sets the Postgres port.
-func WithPort(port string) option {
+func WithPort(port string) Option {
 	return func(c *ContainerConfig) {
 		c.Port = port
 	}
 }
 
-// WithHost sets the Postgres port.
-func WithHost(host string) option {
+// WithHost sets the Postgres host.
+func WithHost(host string) Option {
 	return func(c *ContainerConfig) {
 		c.Host = host
 	}
 }
 
-// WithUser sets the Postgres port.
-func WithUser(user string) option {
+// WithUser sets the Postgres user.
+func WithUser(user string) Option {
 	return func(c *ContainerConfig) {
 		c.User = user
 	}
 }
 
-// WithPassword sets the Postgres port.
-func WithPassword(pw string) option {
+// WithPassword sets the Postgres password.
+func WithPassword(pw string) Option {
 	return func(c *ContainerConfig) {
 		c.Pass = pw
 	}
 }
 
 // WithDBName sets the Postgres dbname.
-func WithDBName(name string) option {
+func WithDBName(name string) Option {
 	return func(c *ContainerConfig) {
 		c.DBName = name
 	}
 }
 
-// WithContainerName sets the Postgres dbname.
-func WithContainerName(name string) option {
+// WithContainerName sets the container name.
+func WithContainerName(name string) Option {
 	return func(c *ContainerConfig) {
 		c.Container = name
 	}
 }
 
-// WithContainerImage sets the Postgres dbname.
-func WithContainerImage(name string) option {
+// WithContainerImage sets the container image.
+func WithContainerImage(name string) Option {
 	return func(c *ContainerConfig) {
 		c.Image = name
 	}
 }
 
 // WithBinds sets the Docker container binds.
-func WithBinds(binds ...string) option {
+func WithBinds(binds ...string) Option {
 	return func(c *ContainerConfig) {
 		c.Binds = append(c.Binds, binds...)
 	}
@@ -508,7 +512,7 @@ var testDBs atomic.Uint64
 // started one, and returns m's exit code. A package whose tests call NewTestDB calls it from
 // its TestMain:
 //
-//	func TestMain(m *testing.M) { os.Exit(postgres.RunTests(m)) }
+//	func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
 func RunTests(m *testing.M) int {
 	shared.mu.Lock()
 	shared.running = true
@@ -560,7 +564,7 @@ func sharedServer(tb testing.TB) (*DbConfig, *sql.DB) {
 	shared.mu.Lock()
 	defer shared.mu.Unlock()
 	if !shared.running {
-		tb.Fatal("postgres.NewTestDB needs the package's TestMain to run its tests with postgres.RunTests")
+		tb.Fatal("postgrestest.NewTestDB needs the package's TestMain to run its tests with postgrestest.RunTests")
 	}
 	if !shared.started {
 		shared.started = true

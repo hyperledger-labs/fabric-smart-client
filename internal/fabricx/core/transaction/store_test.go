@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 )
 
@@ -79,7 +80,7 @@ func TestEndorseTransactionServiceStoresFabricxTransactions(t *testing.T) {
 	first, retry := endorse("v1"), endorse("v1")
 	require.NotEqual(t, first, retry, "the two endorsements carry different signatures")
 
-	cp := multiplexed.MockTypeConfig(mem.Persistence, struct{}{})
+	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
 	store, err := endorsetx.NewStore[driver.Key](cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider())), t.Name())
 	require.NoError(t, err)
 	ets := transaction.NewEndorseTransactionService(store, "network", "channel")

@@ -10,7 +10,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
-func TestMain(m *testing.M) { os.Exit(postgres.RunTests(m)) }
+func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }

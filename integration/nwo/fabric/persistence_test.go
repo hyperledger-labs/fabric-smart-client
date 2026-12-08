@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // newDeleteVaultPlatform returns a platform with one FSC node named alice, configured by opts,
@@ -54,7 +54,7 @@ func TestDeleteVault_SharedPersistence(t *testing.T) {
 	t.Parallel()
 
 	for name, opt := range map[string]node.Option{
-		"postgres default": WithDefaultPostgresPersistence(postgres.DefaultConfig()),
+		"postgres default": WithDefaultPostgresPersistence(postgrestest.DefaultConfig()),
 		"named vault":      WithStorePersistence(network.VaultPersistenceKey, "default"),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestPostgresOptions(t *testing.T) {
 	t.Parallel()
 
 	o := &node.Options{}
-	cfg := postgres.DefaultConfig()
+	cfg := postgrestest.DefaultConfig()
 	require.NoError(t, o.Parse(
 		WithPostgresPersistence("second", cfg),
 		WithTablePrefix("second", "borrower"),

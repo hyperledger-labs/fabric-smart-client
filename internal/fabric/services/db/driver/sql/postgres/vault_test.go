@@ -24,6 +24,7 @@ import (
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
 
 // newPostgresVaultStore starts a postgres container and returns a VaultStore
@@ -43,7 +44,7 @@ func newPostgresVaultStore(tb testing.TB) *VaultStore {
 func newPostgresVaultStoreWithParams(tb testing.TB, params string) *VaultStore {
 	tb.Helper()
 
-	pgConnStr := postgres.NewTestDB(tb)
+	pgConnStr := postgrestest.NewTestDB(tb)
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{
 		DataSource: pgConnStr + " " + params,

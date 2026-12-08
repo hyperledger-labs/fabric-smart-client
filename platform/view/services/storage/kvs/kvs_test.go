@@ -21,9 +21,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
+	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs/mock"
@@ -164,7 +165,7 @@ func TestMemoryKVS(t *testing.T) {
 
 func TestSQLiteKVS(t *testing.T) {
 	t.Parallel()
-	cp := multiplexed.MockTypeConfig(sqlite.Persistence, sqlite.Config{
+	cp := drivertesting.MockTypeConfig(sqlite.Persistence, sqlite.Config{
 		DataSource:      fmt.Sprintf("file:%s.sqlite?_pragma=busy_timeout(1000)", path.Join(t.TempDir(), "sqlite_test")),
 		TablePrefix:     "",
 		SkipCreateTable: false,
@@ -180,10 +181,10 @@ func TestSQLiteKVS(t *testing.T) {
 func TestPostgresKVS(t *testing.T) {
 	t.Parallel()
 	t.Log("starting postgres")
-	pgConnStr := postgres.NewTestDB(t)
+	pgConnStr := postgrestest.NewTestDB(t)
 	t.Log("postgres ready")
 
-	cp := multiplexed.MockTypeConfig(postgres.Persistence, postgres.Config{
+	cp := drivertesting.MockTypeConfig(postgres.Persistence, postgres.Config{
 		DataSource:      pgConnStr,
 		TablePrefix:     "",
 		SkipCreateTable: false,

@@ -32,7 +32,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
-var update = flag.Bool("update", false, "rewrite testdata/public.txt and testdata/registered-services.txt, and drop the lines of testdata/layering-exceptions.txt that no longer hold")
+var update = flag.Bool("update", false, "rewrite testdata/public.txt and testdata/registered-services.txt, and drop the lines of testdata/layering-exceptions.txt and testdata/test-imports-exceptions.txt that no longer hold")
 
 const (
 	publicFile     = "testdata/public.txt"
