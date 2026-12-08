@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // ForgedLenderSignatureCreateIOUView exists for the suite only. It runs CreateIOUView, but forwards

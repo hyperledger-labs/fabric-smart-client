@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // TestService_UnsupportedVersionIsRejected checks that a first message stating a component

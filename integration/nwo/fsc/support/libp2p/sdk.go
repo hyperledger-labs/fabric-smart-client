@@ -13,8 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
@@ -24,7 +23,7 @@ import (
 
 // SDK is the view SDK with the libp2p Module on top.
 type SDK struct {
-	fscsdk.SDK
+	driver.SDK
 }
 
 // NewSDK returns the libp2p module on top of the view SDK.
@@ -33,8 +32,8 @@ func NewSDK(registry driver.Registry) *SDK {
 }
 
 // NewFrom returns the libp2p module on top of parent, which must include the view module.
-func NewFrom(parent fscsdk.SDK) *SDK {
-	return &SDK{SDK: fscsdk.Wrap(parent, Module{})}
+func NewFrom(parent driver.SDK) *SDK {
+	return &SDK{SDK: viewsdk.Wrap(parent, Module{})}
 }
 
 // Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p.

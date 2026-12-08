@@ -20,8 +20,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type transientStore struct {

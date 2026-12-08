@@ -13,7 +13,7 @@ import (
 	fabriccore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )

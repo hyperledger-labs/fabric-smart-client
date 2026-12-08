@@ -25,7 +25,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
@@ -34,7 +35,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // fakeDrain is a drainState whose drain the test starts with drain().
@@ -133,7 +133,7 @@ func startSDK(t *testing.T, deps sdkDeps) *SDK {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewFrom(fscsdk.NewBase(c, registry))
+	s := NewFrom(NewBase(c, registry))
 
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -169,7 +169,7 @@ func TestSDK_DrainSetsHealthNotServingAndGate(t *testing.T) {
 // networkSDK wraps the view SDK as the Fabric SDK does: its Stop stops a network provider,
 // which writes to the KVS, and then the SDK it wraps.
 type networkSDK struct {
-	fscsdk.SDK
+	driver.SDK
 	kvs      *kvs.KVS
 	writeErr error
 }
@@ -191,7 +191,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	c := dig.New()
 	registry := view.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(p))
-	viewSDK := NewFrom(fscsdk.NewBase(c, registry))
+	viewSDK := NewFrom(NewBase(c, registry))
 	outer := &networkSDK{SDK: viewSDK, kvs: kvsInst}
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -217,7 +217,7 @@ func TestSDK_StopBeforeStart(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	require.NoError(t, NewFrom(fscsdk.NewBase(c, registry)).Stop())
+	require.NoError(t, NewFrom(NewBase(c, registry)).Stop())
 }
 
 func TestDrainGate(t *testing.T) {
@@ -263,7 +263,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewFrom(fscsdk.NewBase(c, registry))
+	s := NewFrom(NewBase(c, registry))
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}
@@ -307,7 +307,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := providerFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewFrom(fscsdk.NewBase(c, registry))
+	s := NewFrom(NewBase(c, registry))
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}

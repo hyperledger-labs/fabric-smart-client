@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type CommLayer struct {

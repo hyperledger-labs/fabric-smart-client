@@ -13,7 +13,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
@@ -66,7 +66,7 @@ func TestPolicyCheckers(t *testing.T) {
 }
 
 // policySDK stands for an application SDK that wraps the view SDK and provides a policy checker.
-type policySDK struct{ fscsdk.SDK }
+type policySDK struct{ driver.SDK }
 
 func (s *policySDK) Install() error {
 	if err := s.Container().Provide(func() PolicyCheckerEntry {
@@ -85,16 +85,16 @@ func TestNewPolicyChecker(t *testing.T) {
 	ac := &server.AccessControlChecker{}
 	for _, tc := range []struct {
 		name string
-		sdk  func(fscsdk.SDK) fscsdk.SDK
+		sdk  func(driver.SDK) driver.SDK
 		want server.PolicyChecker
 	}{
-		{name: "no group checker", sdk: func(s fscsdk.SDK) fscsdk.SDK { return s }, want: policyCheckers{ac}},
-		{name: "nested SDK", sdk: func(s fscsdk.SDK) fscsdk.SDK { return &policySDK{SDK: s} }, want: policyCheckers{ac, server.YesPolicyChecker{}}},
+		{name: "no group checker", sdk: func(s driver.SDK) driver.SDK { return s }, want: policyCheckers{ac}},
+		{name: "nested SDK", sdk: func(s driver.SDK) driver.SDK { return &policySDK{SDK: s} }, want: policyCheckers{ac, server.YesPolicyChecker{}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c := dig.New()
-			require.NoError(t, tc.sdk(fscsdk.NewBase(c, mockRegistry(t))).Install())
+			require.NoError(t, tc.sdk(NewBase(c, mockRegistry(t))).Install())
 			require.NoError(t, c.Provide(func() *server.AccessControlChecker { return ac }))
 			require.NoError(t, c.Provide(newPolicyChecker))
 

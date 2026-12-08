@@ -1,21 +1,21 @@
 # The services the platform SDKs add to the service registry with
-# digutils.Register[T], as "<package> <type>", the type as the call writes it.
+# sdk.Register[T], as "<package> <type>", the type as the call writes it.
 # Views look these up through their context, so the list is part of the API:
 # dropping a line breaks every view that gets that service.
 # Regenerate with: go test ./internal/layout -update
-platform/fabric/sdk/dig *fabric.NetworkServiceProvider
-platform/fabric/sdk/dig state.VaultService
-platform/fabricx/sdk/dig *ledger.Provider
-platform/fabricx/sdk/dig finalityapi.ListenerManagerProvider
-platform/fabricx/sdk/dig queryservice.Provider
-platform/fabricx/sdk/dig state.Certifier
-platform/view/sdk/dig *comm.Service
-platform/view/sdk/dig *config.Provider
-platform/view/sdk/dig *endpoint.Service
-platform/view/sdk/dig *id.Provider
-platform/view/sdk/dig *kvs.KVS
-platform/view/sdk/dig *security.Rejections
-platform/view/sdk/dig *sig.Service
-platform/view/sdk/dig *view.Manager
-platform/view/sdk/dig *view.Registry
-platform/view/sdk/dig tracing.Provider
+platform/fabric/sdk *fabric.NetworkServiceProvider
+platform/fabric/sdk state.VaultService
+platform/fabricx/sdk *ledger.Provider
+platform/fabricx/sdk finalityapi.ListenerManagerProvider
+platform/fabricx/sdk queryservice.Provider
+platform/fabricx/sdk state.Certifier
+platform/view/sdk *comm.Service
+platform/view/sdk *config.Provider
+platform/view/sdk *endpoint.Service
+platform/view/sdk *id.Provider
+platform/view/sdk *kvs.KVS
+platform/view/sdk *security.Rejections
+platform/view/sdk *sig.Service
+platform/view/sdk *view.Manager
+platform/view/sdk *view.Registry
+platform/view/sdk tracing.Provider

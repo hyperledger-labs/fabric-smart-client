@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package responder
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type Factory struct {

@@ -19,11 +19,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 const (

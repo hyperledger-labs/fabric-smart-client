@@ -92,10 +92,9 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Service is a service of myapp that its views use.
@@ -112,11 +111,11 @@ func newService() Service { return &service{} }
 // SDK is the Fabric SDK with Module on top. nwo generates a node's main from this
 // type and its NewSDK function.
 type SDK struct {
-	sdk.SDK
+	driver.SDK
 }
 
 func NewSDK(registry driver.Registry) *SDK {
-	return &SDK{SDK: sdk.Wrap(fabricsdk.NewSDK(registry), &Module{})}
+	return &SDK{SDK: viewsdk.Wrap(fabricsdk.NewSDK(registry), &Module{})}
 }
 
 type Module struct{}
@@ -170,9 +169,9 @@ func GetService(sp driver.Provider) (Service, error) {
 }
 ```
 
-`sdk.Compose(registry, mods...)` builds an SDK from a flat list of modules, the
-module the others build on first, such as
-`sdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{})`.
+`viewsdk.Compose(registry, mods...)` builds an SDK from a flat list of modules,
+the module the others build on first, such as
+`viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{})`.
 Modules install top-down and initialize bottom-up, start top-down and
 post-start bottom-up, and stop top-down; [Modules and the
 SDK](../dev/architecture.md#modules-and-the-sdk) has the rules for each phase.

@@ -14,7 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // InjectNetwork carries the raw Fabric network configuration to inject at runtime into an FSC
@@ -51,7 +51,7 @@ func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
 	assert.NoError(err, "failed getting fabric network service [%s]", v.Network)
 
 	// (a) install the default RWSet processor, as the Fabric SDK does at startup for networks
-	// known at boot time (see platform/fabric/sdk/dig/sdk.go's registerDefaultProcessors).
+	// known at boot time (see platform/fabric/sdk/sdk.go's registerDefaultProcessors).
 	assert.NoError(
 		fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)),
 		"failed setting default RWSet processor for network [%s]", v.Network,

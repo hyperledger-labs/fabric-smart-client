@@ -13,7 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // QueryView returns the amount of the IOU with ID, a 0x-prefixed hex id, read from the contract

@@ -3,7 +3,7 @@
 Read [Architecture and Dependency Injection](../dev/architecture.md) first. When
 a change adds, wires or replaces a service:
 
-- Wire it in the platform module's `sdk/dig/sdk.go`: provide and decorate in
+- Wire it in the platform module's `sdk/sdk.go`: provide and decorate in
   `Install`, which never invokes; invoke and register in `Init`.
 - Treat a `digutils.Register` call in a platform SDK as API: views rely on it.
   After adding or removing one, run `go test ./internal/layout -update` and

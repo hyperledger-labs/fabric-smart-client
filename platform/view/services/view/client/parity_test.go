@@ -34,6 +34,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/web"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -43,7 +44,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // ecdsaID is a signing identity serialized as its PEM certificate, the form

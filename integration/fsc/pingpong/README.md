@@ -44,7 +44,7 @@ import (
   "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
   view2 "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-  "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+  "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 var logger = logging.MustGetLogger()
@@ -183,7 +183,7 @@ package pingpong
 
 import (
   "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-  "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+  "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // PongView waits for a single message and, depending on what it is, either answers with a pong
@@ -285,7 +285,7 @@ import (
   "encoding/json"
 
   "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-  "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+  "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // InitiatorViewFactory is the factory of Initiator views
@@ -402,7 +402,7 @@ import (
 	libp2psupport "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/support/libp2p"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
-	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 

@@ -9,8 +9,8 @@ package benchmark
 import (
 	"context"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type MockSigner struct {

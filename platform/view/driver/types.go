@@ -5,8 +5,9 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package driver defines the types that the view platform shares with the
-// platforms built on it: configuration, signers and verifiers, pagination, and
-// the key, value and transaction types.
+// platforms built on it: configuration, signers and verifiers, pagination, the
+// key, value and transaction types, and the contracts of an SDK and of the
+// modules it is built from ([SDK], [Module]).
 package driver
 
 type (

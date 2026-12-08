@@ -30,7 +30,7 @@ contracts. This section shows how a view uses them.
 
 A view is the unit of application logic in FSC.
 
-A view implements a [`Call()`](../../../platform/view/view/view.go) method with
+A view implements a [`Call()`](../../../platform/view/view.go) method with
 the general shape:
 
 ```go
@@ -153,7 +153,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
-	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
@@ -559,7 +559,7 @@ Less ideal examples:
 - embed raw database code in every view
 - spread identity resolution logic across unrelated files
 - mix transport, persistence, and domain logic in a single huge
-  [`Call()`](../../../platform/view/view/view.go)
+  [`Call()`](../../../platform/view/view.go)
 
 ### Use services for reusable logic
 
@@ -786,7 +786,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 endpoints := endpoint.GetService(sp)

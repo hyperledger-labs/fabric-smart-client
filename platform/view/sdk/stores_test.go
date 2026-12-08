@@ -19,7 +19,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -33,7 +32,7 @@ func TestStoreOpenerReachesEntriesProvidedBeforeInstall(t *testing.T) {
 	for _, want := range []error{nil, errors.New("open failed")} {
 		c := dig.New()
 		r := mockRegistry(t)
-		fscsdk.NewBase(c, r)
+		NewBase(c, r)
 		var opened int
 		require.NoError(t, c.Provide(func() StoreOpenerEntry {
 			return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error { opened++; return want })}

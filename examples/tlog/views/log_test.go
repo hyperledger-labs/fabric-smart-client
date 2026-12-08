@@ -21,8 +21,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/translog"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // signedRequest returns a protojson request for artifact whose signature

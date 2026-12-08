@@ -20,10 +20,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // libp2pKey bundles everything derived from a node's key-pair that the signed

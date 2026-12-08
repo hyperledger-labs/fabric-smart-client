@@ -84,7 +84,9 @@ absolute path of a checkout of the repository. nwo copies the node's generated
 builds it there without the race detector or coverage; a version needs the Go
 module proxy or network access. The generated `main` imports the packages of
 every view and SDK the topology registers for the node, so those packages must
-exist, with the same API, at `release`. A suite that runs nodes of the previous
+exist, with the same API, at `release`. The platform SDKs are the exception: a
+release that has them in `platform/<p>/sdk/dig`, as every release before v0.32
+does, gets a `main` that imports them there. A suite that runs nodes of the previous
 release therefore keeps its views in a package of its own that changes only
 compatibly, and fails with a clear message when `fsc.ReleaseHasPackage` reports
 that the release predates the package. `integration/fabric/mixedversion` runs at

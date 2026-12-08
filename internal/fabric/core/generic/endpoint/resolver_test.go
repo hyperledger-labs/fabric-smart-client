@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/endpoint/fake"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 func TestResolverGetIdentity_WithIdentityGetter(t *testing.T) {

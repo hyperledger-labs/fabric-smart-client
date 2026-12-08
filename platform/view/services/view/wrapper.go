@@ -9,7 +9,7 @@ package view
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // WrappedContext wraps an existing view context to provide a different context.Context.

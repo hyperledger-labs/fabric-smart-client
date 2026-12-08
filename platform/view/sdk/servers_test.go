@@ -22,11 +22,11 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 // fakeServer is a WebServer whose Start returns startErr and which records Start and Stop.

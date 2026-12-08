@@ -114,8 +114,8 @@ it before writing any documentation. The rules that matter most:
 - **New code**: platform code → `platform/<name>/`; libraries that import no
   platform code → `pkg/`; implementation that is not API → `internal/`. A new
   public package is a line in `internal/layout/testdata/public.txt`.
-- **DI**: each platform is a `driver.Module` in its `sdk/dig/sdk.go` (e.g.
-  `platform/view/sdk/dig/sdk.go`): provide in `Install`, register in `Init`;
+- **DI**: each platform is a `driver.Module` in its `sdk/sdk.go` (e.g.
+  `platform/view/sdk/sdk.go`): provide in `Install`, register in `Init`;
   `sdk.Wrap` and `sdk.Compose` run the phases.
 - **Mocks**: `counterfeiter` via `make generate-mocks`; every
   `//go:generate counterfeiter` directive passes

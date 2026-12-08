@@ -9,7 +9,7 @@ package views
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/client"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/iou/contract"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // CreateProposal is what the borrower sends the lender to start a create: the lender fills in

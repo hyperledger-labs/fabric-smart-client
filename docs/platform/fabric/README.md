@@ -14,7 +14,7 @@ communicating with Hyperledger Fabric networks.
 ## Use Fabric from a view
 
 A node talks to Fabric once it installs the Fabric
-[SDK](../../../platform/fabric/sdk/dig/sdk.go) in place of the view SDK. The
+[SDK](../../../platform/fabric/sdk/sdk.go) in place of the view SDK. The
 Fabric SDK builds on the view SDK, so the views and responders you register work
 as in the [Programming model guide](../view/programming-model.md). The SDK does
 nothing unless `fabric.enabled` is `true` in `core.yaml` (see
@@ -26,7 +26,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
-	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
@@ -73,7 +73,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // IOU is the state the transaction stores in the "iou" namespace.

@@ -9,7 +9,7 @@ package server
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // ViewManager models the view manager for the view service server.

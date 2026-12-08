@@ -9,8 +9,8 @@ import (
 	"context"
 	"sync"
 
+	viewa "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	viewa "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type ContextFactory struct {

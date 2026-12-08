@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package view
 
-import "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/factory.go -fake-name Factory . Factory
 

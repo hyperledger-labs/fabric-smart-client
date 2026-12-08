@@ -10,8 +10,8 @@ import (
 	"maps"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 type Config struct {

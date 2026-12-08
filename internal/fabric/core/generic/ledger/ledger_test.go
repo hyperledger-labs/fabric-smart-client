@@ -30,8 +30,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ledger/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
 )
 
 func setupTestLedger(t *testing.T) (*Ledger, *mock.ChaincodeManager, *mock.LocalMembership, *mock.ConfigService, *mock.TransactionManager) {

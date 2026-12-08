@@ -36,7 +36,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	ledger "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/rwset.go --fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet

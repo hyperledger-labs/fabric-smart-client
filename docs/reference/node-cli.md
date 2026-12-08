@@ -18,7 +18,7 @@ import (
 
     "github.com/hyperledger-labs/fabric-smart-client/node"
     "github.com/hyperledger-labs/fabric-smart-client/node/cli"
-    sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+    sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
     "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 

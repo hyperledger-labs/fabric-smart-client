@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 // Package states holds the ledger states of the trading demo.
 package states
 
-import "github.com/hyperledger-labs/fabric-smart-client/platform/view/view"
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 
 // Kind is a kind of goods.
 type Kind string

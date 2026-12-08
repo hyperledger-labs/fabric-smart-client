@@ -4,6 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package sdk is the Chaguar platform's SDK: [Module] wires the Chaguar platform driver,
+// and [SDK] wraps it around an SDK that includes the Fabric module.
 package sdk
 
 import (
@@ -16,19 +18,18 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk/dig"
+	fabric "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	fscsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/dig"
+	digutils "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // SDK is the Chaguar platform's SDK: the Chaguar Module on top of the SDK it is built from,
 // typically the Fabric SDK.
 type SDK struct {
-	fscsdk.SDK
+	vdriver.SDK
 }
 
 // NewSDK builds a Chaguar SDK on top of a fresh Fabric SDK for the given driver.Registry.
@@ -37,8 +38,8 @@ func NewSDK(registry vdriver.Registry) *SDK {
 }
 
 // NewFrom builds a Chaguar SDK on top of parent, which must include the Fabric module.
-func NewFrom(parent fscsdk.SDK) *SDK {
-	return &SDK{SDK: fscsdk.Wrap(parent, &Module{})}
+func NewFrom(parent vdriver.SDK) *SDK {
+	return &SDK{SDK: digutils.Wrap(parent, &Module{})}
 }
 
 // FabricEnabled reports whether the `fabric.enabled` configuration key is set.

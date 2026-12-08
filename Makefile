@@ -194,7 +194,7 @@ EXAMPLES_UNIT_PACKAGES = $$(go -C examples list ./... | grep -Ev '/examples(/[^/
 # `go list ./...`. Without stepping into them explicitly, the libp2p
 # host-conformance tests (shared with the websocket host) never run.
 EXTENSION_MODULES = platform/view/services/comm/host/libp2p
-GO_PACKAGES_SDK = $$(go list ./... | grep '/sdk/dig$$')
+GO_PACKAGES_SDK = $$(go list ./... | grep -E '/platform/(view|fabric|fabricx)/sdk$$')
 GO_TEST_PARAMS ?= -race -cover
 # go test starts packages in argument order. Listing the slowest first keeps one of them
 # from running alone at the end while the other slots idle. go test skips a package's
