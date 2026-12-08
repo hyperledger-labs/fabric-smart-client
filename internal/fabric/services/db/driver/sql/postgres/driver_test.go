@@ -126,7 +126,7 @@ func TestDriverStoreConstructors(t *testing.T) {
 		steps    int
 		newStore func(*Driver) (any, error)
 	}{
-		"EndorseTx": {2, func(d *Driver) (any, error) { return d.NewEndorseTx(t.Context(), "") }},
+		"EndorseTx": {3, func(d *Driver) (any, error) { return d.NewEndorseTx(t.Context(), "") }},
 		"Metadata":  {1, func(d *Driver) (any, error) { return d.NewMetadata(t.Context(), "") }},
 		"Envelope":  {1, func(d *Driver) (any, error) { return d.NewEnvelope(t.Context(), "") }},
 		"Vault":     {2, func(d *Driver) (any, error) { return d.NewVault(t.Context(), "") }},
@@ -161,7 +161,7 @@ func TestDriverStoreConstructors(t *testing.T) {
 func TestNewPersistenceWithOptsPassesParams(t *testing.T) {
 	t.Parallel()
 
-	dbs, _ := mockDB(t, false, 2)
+	dbs, _ := mockDB(t, false, 3)
 	p := &fakeDbProvider{dbs: dbs}
 	d := NewDriverWithDbProvider(validConfig(), p)
 

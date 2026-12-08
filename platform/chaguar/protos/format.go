@@ -13,9 +13,10 @@ SPDX-License-Identifier: Apache-2.0
 //
 // The init function also registers "fabricx", the name v0.31 nodes write and older stored
 // envelopes carry, as an alias of "chaguar" (fabric/protos.RegisterPlatformAlias), so that
-// envelopes and finality requests naming either decode on a Chaguar network. The preamble
-// component of the platform is named "fabricx" and read as "chaguar" too; the preamble package
-// holds both names.
+// envelopes and finality requests naming either decode on a Chaguar network, and step 3 of the
+// endorse-tx store renames stored "fabricx" transactions to "chaguar". The preamble component of
+// the platform is published as both "chaguar" and "fabricx"; the preamble package holds both
+// names.
 package protos
 
 import (

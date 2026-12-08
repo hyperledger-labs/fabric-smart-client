@@ -688,7 +688,7 @@ var _ = Describe("Fault Recovery with Fabric during a long Postgres outage", Ord
 		out := string(check.Err.Contents()) + string(check.Out.Contents())
 		for store, latest := range map[string]int{
 			"fsc_kvs": 1, "fsc_default_bind": 1, "fsc_default_sign": 1, "fsc_default_aud": 1,
-			"fsc_default_etx": 2, "fsc_default_meta": 1, "fsc_default_env": 1, "fsc_default__testchannel_vstate": 2,
+			"fsc_default_etx": 3, "fsc_default_meta": 1, "fsc_default_env": 1, "fsc_default__testchannel_vstate": 2,
 		} {
 			want := fmt.Sprintf("store [%s] is at version 0, binary expects %d; pending: step 1 [", store, latest)
 			Expect(strings.Contains(out, want)).To(BeTrue(), "store [%s] not listed as pending", store)

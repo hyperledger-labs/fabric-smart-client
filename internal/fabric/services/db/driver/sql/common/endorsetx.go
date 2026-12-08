@@ -9,8 +9,12 @@ package common
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
@@ -27,7 +31,12 @@ func NewEndorseTxStore(writeDB common.WriteDB, readDB *sql.DB, table string, err
 // envelopeStep is the contract step after which the store holds transactions as envelopes.
 const envelopeStep = 2
 
-// envelopePageSize is the number of rows the envelope step reads and rewrites at a time.
+// platformStep is the contract step that renames the platform of stored transactions to the
+// platform's current name.
+const platformStep = 3
+
+// envelopePageSize is the number of rows the envelope and platform steps read and rewrite at a
+// time.
 const envelopePageSize = 1000
 
 // EndorseTxStore is a write-once store of endorsed transactions by key. It stores a transaction
@@ -103,7 +112,11 @@ func (db *EndorseTxStore) StoreName() string { return db.p.StoreName() }
 // Steps returns the store's schema steps. Step 1 creates the table if it does not exist.
 // Step 2, a required contract step, rewrites every JSON transaction that converts (see
 // [toEnvelope]) as its envelope; binaries that read only JSON refuse the store afterwards, and
-// this binary refuses it before.
+// this binary refuses it before. Step 3, a contract step that this binary does not require,
+// renames the platform of stored transactions that name it by an alias (see
+// [EndorseTxStore.toCanonicalPlatforms]). It is a contract step so that it runs only once no
+// binary that writes the old name opens the store, and leaves no row with it behind; this
+// binary reads both names before and after it.
 func (db *EndorseTxStore) Steps() []migrate.Step {
 	return append(db.p.Steps(), migrate.Step{
 		Version:  envelopeStep,
@@ -111,6 +124,11 @@ func (db *EndorseTxStore) Steps() []migrate.Step {
 		Go:       db.toEnvelopes,
 		Contract: true,
 		Required: true,
+	}, migrate.Step{
+		Version:  platformStep,
+		Name:     "platforms by their current names",
+		Go:       db.toCanonicalPlatforms,
+		Contract: true,
 	})
 }
 
@@ -132,13 +150,7 @@ type envelopeRow struct {
 func (db *EndorseTxStore) toEnvelopes(ctx context.Context, q migrate.Execer) error {
 	table := db.p.StoreName()
 	read, converted, changed, failed, keyless, noFormat := 0, 0, 0, 0, 0, 0
-	// The first page has no lower bound, so that a row with the empty key is read too.
-	query, args := "SELECT key, data FROM "+table+" ORDER BY key LIMIT $1", []any{envelopePageSize} //nolint:gosec // table name comes from configuration
-	for {
-		page, err := readPage(ctx, q, query, args...)
-		if err != nil {
-			return errors.Wrapf(err, "failed reading [%s]", table)
-		}
+	err := forEachPage(ctx, q, table, func(page []envelopeRow) error {
 		for _, r := range page {
 			// toEnvelope checks this too; here it keeps non-JSON rows out of the failure count.
 			if len(r.data) == 0 || r.data[0] != '{' {
@@ -157,15 +169,11 @@ func (db *EndorseTxStore) toEnvelopes(ctx context.Context, q migrate.Execer) err
 				failed++
 				continue
 			}
-			res, err := q.ExecContext(ctx, "UPDATE "+table+" SET data = $1 WHERE key = $2 AND data = $3", env, r.key, r.data) //nolint:gosec // table name comes from configuration
+			ok, err := replaceIfSame(ctx, q, table, r, env)
 			if err != nil {
-				return errors.Wrapf(err, "failed rewriting key [%s] in [%s]", r.key, table)
+				return err
 			}
-			n, err := res.RowsAffected()
-			if err != nil {
-				return errors.Wrapf(err, "failed rewriting key [%s] in [%s]", r.key, table)
-			}
-			if n == 0 {
+			if !ok {
 				changed++
 				continue
 			}
@@ -173,16 +181,138 @@ func (db *EndorseTxStore) toEnvelopes(ctx context.Context, q migrate.Execer) err
 		}
 		read += len(page)
 		logger.Infof("store [%s]: read %d row(s), rewrote %d as envelopes, %d changed meanwhile and left as is, so far", table, read, converted, changed)
-		if len(page) < envelopePageSize {
-			break
-		}
-		query, args = "SELECT key, data FROM "+table+" WHERE key > $1 ORDER BY key LIMIT $2", []any{page[len(page)-1].key, envelopePageSize} //nolint:gosec // table name comes from configuration
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	if failed > 0 || keyless > 0 || noFormat > 0 {
 		logger.Warnf("store [%s]: %d JSON transaction(s) stay JSON: %d with no channel key, %d with no format registered for their platform, %d that do not convert to an envelope", table, failed+keyless+noFormat, keyless, noFormat, failed)
 	}
 	logger.Infof("store [%s]: rewrote %d transaction(s) as envelopes; %d changed meanwhile and were left as is", table, converted, changed)
 	return nil
+}
+
+// toCanonicalPlatforms renames the platform of every stored transaction that names it by an
+// alias (see protos.RegisterPlatformAlias) to the platform's driver name
+// (protos.CanonicalPlatform), as this binary writes it: the platform field of an envelope, and
+// the platform of the top-level channel key of a JSON transaction, which step 2 leaves as JSON
+// when it does not convert. It reads and rewrites as toEnvelopes does, in pages, and only rows
+// that still hold the bytes it read; the other fields of a row keep their values. Other rows,
+// and rows that do not decode, stay unchanged. A binary without a platform's alias registered
+// leaves the platform's rows as they are.
+func (db *EndorseTxStore) toCanonicalPlatforms(ctx context.Context, q migrate.Execer) error {
+	table := db.p.StoreName()
+	read, renamed, changed := 0, 0, 0
+	err := forEachPage(ctx, q, table, func(page []envelopeRow) error {
+		for _, r := range page {
+			data, ok := withCanonicalPlatform(r.data)
+			if !ok {
+				continue
+			}
+			ok, err := replaceIfSame(ctx, q, table, r, data)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				changed++
+				continue
+			}
+			renamed++
+		}
+		read += len(page)
+		logger.Infof("store [%s]: read %d row(s), renamed the platform of %d, %d changed meanwhile and left as is, so far", table, read, renamed, changed)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	logger.Infof("store [%s]: renamed the platform of %d transaction(s) to its current name; %d changed meanwhile and were left as is", table, renamed, changed)
+	return nil
+}
+
+// withCanonicalPlatform returns data, a stored transaction, with its platform renamed to
+// protos.CanonicalPlatform of it, and false if data names no platform by an alias or does not
+// decode. An envelope (first byte 0x0a) is marshaled again deterministically, keeping its other
+// fields and unknown ones. A JSON object (first byte '{') keeps the values of its other members;
+// it is encoded again by encoding/json, compact, with its members in key order and HTML
+// characters in strings escaped, so its bytes change beyond the platform.
+func withCanonicalPlatform(data []byte) ([]byte, bool) {
+	if len(data) == 0 {
+		return nil, false
+	}
+	switch data[0] {
+	case 0x0a:
+		env := &protos.TransactionEnvelope{}
+		if proto.Unmarshal(data, env) != nil {
+			return nil, false
+		}
+		p := protos.CanonicalPlatform(env.GetPlatform())
+		if p == env.GetPlatform() {
+			return nil, false
+		}
+		env.Platform = p
+		out, err := proto.MarshalOptions{Deterministic: true}.Marshal(env)
+		return out, err == nil
+	case '{':
+		var tx map[string]json.RawMessage
+		if json.Unmarshal(data, &tx) != nil || tx["Key"] == nil {
+			return nil, false
+		}
+		var key fdriver.ChannelKey
+		if json.Unmarshal(tx["Key"], &key) != nil {
+			return nil, false
+		}
+		p := protos.CanonicalPlatform(key.Platform)
+		if p == key.Platform {
+			return nil, false
+		}
+		key.Platform = p
+		raw, err := json.Marshal(&key)
+		if err != nil {
+			return nil, false
+		}
+		tx["Key"] = raw
+		out, err := json.Marshal(tx)
+		return out, err == nil
+	}
+	return nil, false
+}
+
+// forEachPage calls f with the rows of table in pages of envelopePageSize rows in key order.
+// Each page is read in full and its rows closed before f runs, as a connection runs one
+// statement at a time.
+func forEachPage(ctx context.Context, q migrate.Execer, table string, f func([]envelopeRow) error) error {
+	// The first page has no lower bound, so that a row with the empty key is read too.
+	query, args := "SELECT key, data FROM "+table+" ORDER BY key LIMIT $1", []any{envelopePageSize} //nolint:gosec // table name comes from configuration
+	for {
+		page, err := readPage(ctx, q, query, args...)
+		if err != nil {
+			return errors.Wrapf(err, "failed reading [%s]", table)
+		}
+		if err := f(page); err != nil {
+			return err
+		}
+		if len(page) < envelopePageSize {
+			return nil
+		}
+		query, args = "SELECT key, data FROM "+table+" WHERE key > $1 ORDER BY key LIMIT $2", []any{page[len(page)-1].key, envelopePageSize} //nolint:gosec // table name comes from configuration
+	}
+}
+
+// replaceIfSame writes data under r's key if the row still holds r.data, and reports false if
+// it no longer does: the steps never overwrite a value another node wrote after they read it
+// (on Postgres they run in READ COMMITTED without locking the table).
+func replaceIfSame(ctx context.Context, q migrate.Execer, table string, r envelopeRow, data []byte) (bool, error) {
+	res, err := q.ExecContext(ctx, "UPDATE "+table+" SET data = $1 WHERE key = $2 AND data = $3", data, r.key, r.data) //nolint:gosec // table name comes from configuration
+	if err != nil {
+		return false, errors.Wrapf(err, "failed rewriting key [%s] in [%s]", r.key, table)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, errors.Wrapf(err, "failed rewriting key [%s] in [%s]", r.key, table)
+	}
+	return n > 0, nil
 }
 
 // readPage runs query and returns all its rows, closed.

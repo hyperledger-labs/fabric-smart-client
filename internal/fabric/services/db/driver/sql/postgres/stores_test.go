@@ -78,10 +78,24 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 
 	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: ds}))
 	return common.EndorseTxContract{
-		Store:      common.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
-		DB:         rw.WriteDB,
-		Table:      unversioned.StoreName(),
-		Step:       unversioned.Steps()[1].Go,
+		Store:        common.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
+		DB:           rw.WriteDB,
+		Table:        unversioned.StoreName(),
+		Step:         unversioned.Steps()[1].Go,
+		PlatformStep: unversioned.Steps()[2].Go,
+		MigrateSteps: func(n int, opts ...migrate.Option) error {
+			// Its own pool: Migrate ties a store to one type per database handle, and an older
+			// binary is another process.
+			older, err := postgres.NewDbProvider().Get(t.Context(), postgres.Opts{DataSource: ds, MaxIdleConns: 2})
+			if err != nil {
+				return err
+			}
+			t.Cleanup(func() {
+				_ = older.WriteDB.Close()
+				_ = older.ReadDB.Close()
+			})
+			return migrate.Migrate(t.Context(), older.WriteDB, migrate.Postgres, "", common.FirstSteps(unversioned, n), opts...)
+		},
 		Concurrent: rw.WriteDB,
 		Contract: func() error {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.Postgres, "", unversioned, migrate.WithContract())
@@ -101,6 +115,16 @@ func TestEndorseTxStepKeepsConcurrentWritePostgres(t *testing.T) {
 func TestEndorseTxContractStepPostgres(t *testing.T) {
 	t.Parallel()
 	common.TestEndorseTxContractStep(t, openEndorseTxContract(t))
+}
+
+func TestEndorseTxPlatformContractPostgres(t *testing.T) {
+	t.Parallel()
+	common.TestEndorseTxPlatformContract(t, openEndorseTxContract(t))
+}
+
+func TestEndorseTxPlatformStepPostgres(t *testing.T) {
+	t.Parallel()
+	common.TestEndorseTxPlatformStep(t, openEndorseTxContract(t))
 }
 
 func TestEndorseTxWritesAfterContractPostgres(t *testing.T) {

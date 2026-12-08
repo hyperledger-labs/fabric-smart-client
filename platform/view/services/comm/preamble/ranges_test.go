@@ -47,15 +47,19 @@ func unregisterComponentAlias(name string) {
 	delete(aliases, name)
 }
 
-// A peer of a later release names the Chaguar component chaguar: every binary reads it as
-// fabricx, with or without the Chaguar platform.
+// A peer of v0.31 names the Chaguar component fabricx, a peer of v1 chaguar: every binary reads
+// either as the other, with or without the Chaguar platform.
 func TestBuiltInChaguarAlias(t *testing.T) {
 	t.Parallel()
-	peer := &Preamble{Ranges: []*ComponentRange{{Component: "chaguar", Min: 2, Max: 3}}}
-	require.Equal(t, Range{2, 3}, PeerRange(peer, "fabricx"))
-	v, ok := StatedVersion(map[string]uint32{"chaguar": 2}, "fabricx")
-	require.True(t, ok)
-	require.Equal(t, uint32(2), v)
+	for listed, read := range map[string]string{"chaguar": "fabricx", "fabricx": "chaguar"} {
+		peer := &Preamble{Ranges: []*ComponentRange{{Component: listed, Min: 2, Max: 3}}}
+		require.Equal(t, Range{2, 3}, PeerRange(peer, read))
+		v, ok := StatedVersion(map[string]uint32{listed: 2}, read)
+		require.True(t, ok)
+		require.Equal(t, uint32(2), v)
+	}
+	_, ok := ListedRange(&Preamble{Ranges: []*ComponentRange{{Component: "view", Min: 1, Max: 1}}}, "chaguar")
+	require.False(t, ok, "a peer that lists neither name")
 }
 
 // TestComponentAlias changes process-wide state, so it runs alone.
@@ -89,6 +93,7 @@ func TestFSCComponents(t *testing.T) {
 	require.Equal(t, []Component{
 		{Name: "view", Range: Range{1, 1}},
 		{Name: "fabric", Range: Range{2, 2}},
+		{Name: "chaguar", Range: Range{2, 2}},
 		{Name: "fabricx", Range: Range{2, 2}},
 	}, FSCComponents)
 }

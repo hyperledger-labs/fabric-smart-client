@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package p2p_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -31,9 +32,23 @@ func TestService_UnsupportedVersionIsRejected(t *testing.T) {
 	require.Zero(t, rt.cl.NewResponderSessionCallCount())
 	require.Eventually(t, func() bool { return rt.counter.count("reason=no_common_version") == 1 }, 5*time.Second, 5*time.Millisecond)
 
-	rt.sendMsg(&view.Message{ContextID: "ctx2", SessionID: "sess2", Caller: "hosted", Versions: versions(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2, "unknown": 9})})
+	rt.sendMsg(&view.Message{ContextID: "ctx2", SessionID: "sess2", Caller: "hosted", Versions: versions(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2, "unknown": 9})})
 	rt.wait(rt.runner.entered, "the responder to run")
 	require.Equal(t, 1, rt.cl.ReplyErrorCallCount())
+}
+
+// TestService_ChaguarStatedUnderEitherName checks that a first message stating the Chaguar
+// component only as fabricx, as a v0.31 initiator does, or only as chaguar, as a v1 initiator
+// does, gets a responder.
+func TestService_ChaguarStatedUnderEitherName(t *testing.T) {
+	t.Parallel()
+	rt := newRejectTest(t, 2)
+	for i, name := range []string{"fabricx", "chaguar"} {
+		id := fmt.Sprintf("sess%d", i)
+		rt.sendMsg(&view.Message{ContextID: id, SessionID: id, Caller: "hosted", Versions: versions(t, map[string]uint32{"view": 1, "fabric": 2, name: 2})})
+		rt.wait(rt.runner.entered, "the responder to run")
+	}
+	require.Zero(t, rt.cl.ReplyErrorCallCount())
 }
 
 func versions(t *testing.T, m map[string]uint32) []byte {

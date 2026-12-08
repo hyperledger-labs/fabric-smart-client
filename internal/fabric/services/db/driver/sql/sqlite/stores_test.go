@@ -77,10 +77,24 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 
 	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
 	return common.EndorseTxContract{
-		Store: common.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
-		DB:    rw.WriteDB,
-		Table: unversioned.StoreName(),
-		Step:  unversioned.Steps()[1].Go,
+		Store:        common.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
+		DB:           rw.WriteDB,
+		Table:        unversioned.StoreName(),
+		Step:         unversioned.Steps()[1].Go,
+		PlatformStep: unversioned.Steps()[2].Go,
+		MigrateSteps: func(n int, opts ...migrate.Option) error {
+			// Its own pool: Migrate ties a store to one type per database handle, and an older
+			// binary is another process.
+			older, err := sqlite.NewDbProvider().Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
+			if err != nil {
+				return err
+			}
+			t.Cleanup(func() {
+				_ = older.WriteDB.Close()
+				_ = older.ReadDB.Close()
+			})
+			return migrate.Migrate(t.Context(), older.WriteDB, migrate.SQLite, "", common.FirstSteps(unversioned, n), opts...)
+		},
 		Contract: func() error {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.SQLite, "", unversioned, migrate.WithContract())
 		},
@@ -99,6 +113,16 @@ func TestEndorseTxStepKeepsConcurrentWriteSQLite(t *testing.T) {
 func TestEndorseTxContractStepSQLite(t *testing.T) {
 	t.Parallel()
 	common.TestEndorseTxContractStep(t, openEndorseTxContract(t))
+}
+
+func TestEndorseTxPlatformContractSQLite(t *testing.T) {
+	t.Parallel()
+	common.TestEndorseTxPlatformContract(t, openEndorseTxContract(t))
+}
+
+func TestEndorseTxPlatformStepSQLite(t *testing.T) {
+	t.Parallel()
+	common.TestEndorseTxPlatformStep(t, openEndorseTxContract(t))
 }
 
 func TestEndorseTxWritesAfterContractSQLite(t *testing.T) {

@@ -15,10 +15,17 @@ warning per network that names it.
 A node writes `chaguar` in the `platform` field of the transaction envelopes
 and finality requests it sends and stores. It reads `fabricx`, the name v0.31
 nodes write and older stores hold, as `chaguar`; the `platform/chaguar/protos`
-package registers the alias with `protos.RegisterPlatformAlias`. The component
-of the platform in the comm preamble is named `fabricx`, and every node reads
-`chaguar` there too, so that it works next to nodes of a later release that
-publish `chaguar`.
+package registers the alias with `protos.RegisterPlatformAlias`. Contract step 3
+of the endorse-tx store renames `fabricx` to `chaguar` in the envelopes and JSON
+transactions it holds; it runs with `node migrate --contract` once no v0.31
+replica opens the store (see
+[Contract steps](../view/services/schema-migrations.md#contract-steps)).
+
+Every node publishes the component of the platform in the comm preamble as
+`chaguar` and as `fabricx`, with the same range, and states its version under
+both names; it reads a peer that lists or states either name. A v0.31 node finds
+`fabricx`, and a node of a later release that publishes only `chaguar` is read
+too (see [Format negotiation](../view/services/comm/readme.md#format-negotiation)).
 
 The Chaguar platform driver builds on the existing Fabric platform
 implementation and replaces only the components necessary for Chaguar-specific

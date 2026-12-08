@@ -175,11 +175,13 @@ func checkRows(t *testing.T, s fixtureStores) {
 
 // runContract runs the steps of the endorse-tx store and the vault with WithContract, as
 // node migrate --contract does: the current code refuses to open either while its contract
-// step is pending, as it is on a database a release before v0.28 wrote.
+// step is pending, as it is on a database a release before v0.28 wrote. It forgets the opener
+// rows of node "", which the fixture's release recorded, as an operator does once no replica
+// runs that release, so that a contract step the release lacks can run.
 func runContract(t *testing.T, db *sql.DB, d migrate.Dialect, stores ...migrate.Versioned) {
 	t.Helper()
 	for _, v := range stores {
-		require.NoError(t, migrate.Migrate(t.Context(), db, d, "", v, migrate.WithContract()))
+		require.NoError(t, migrate.Migrate(t.Context(), db, d, "", v, migrate.WithContract(), migrate.WithForgetOpeners("")))
 	}
 }
 
