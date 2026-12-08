@@ -152,26 +152,30 @@ Helpers that other packages import cannot live in a `_test.go` file, so
 conformance suites, benchmark bodies, and node harnesses sit in plain `.go`
 files — where they would otherwise be counted as production code.
 
-Put them in a test-helper package. A helper that imports neither `testing` nor
-testify may instead stay in a `*_test_utils.go` file of its package:
+Put them in a test-helper package. Under `internal/`, a helper may instead stay
+in a `*test_utils.go` file of its package:
 
 - A **test-helper package** is one whose last path element is `testing`,
   `testpb`, or the parent's name followed by `test`, as in
   `sql/postgres/postgrestest` and `storage/vault/vaulttest`. It is not part of
   the API, it is linked only into the tests that import it, and
   `scripts/filter-coverage.sh` leaves it out of the coverage denominator.
-- A **`*_test_utils.go` file** keeps a helper, such as a fixture builder, in
-  the package it helps test. `scripts/filter-coverage.sh` leaves the file out of
-  the denominator, but the helper is compiled into every binary that links the
-  package.
+- A **`*test_utils.go` file** keeps a helper, such as a fixture builder or a
+  conformance suite, in the package it helps test, and may import `testing` and
+  testify. `scripts/filter-coverage.sh` leaves the file out of the denominator,
+  but the helper is compiled into every binary that links the package. A public
+  package does not keep one, because what it exports is API: its test helpers
+  go in a test-helper package, as `sdk/sdktest` does for the view SDK. The
+  public packages that still do are the listed exceptions below.
 
 `scripts/filter-coverage.sh` excludes both, exactly as it excludes mocks and
 fakes; a helper that follows neither convention is silently counted as
 production code. `TestProductionCodeImportsNoTestCode` in `internal/layout`
 fails when a non-test file outside a test-helper package imports `testing`,
-testify, the Docker client or a test-helper package;
-`internal/layout/testdata/test-imports-exceptions.txt` lists the cases left,
-and the list only shrinks.
+testify, the Docker client or a test-helper package; it skips the
+`*test_utils.go` files under `internal/`.
+`internal/layout/testdata/test-imports-exceptions.txt` lists the public cases
+left, and the list only shrinks.
 
 A file is test-only when nothing outside `_test.go` uses it. Importing `testing`
 or taking a `*testing.T/B/TB` is the clearest signal, but not the only one: a
@@ -182,9 +186,10 @@ Do not rely on generic names either way —
 `platform/fabric/services/state/helpers.go` is production code despite the name.
 
 When a file mixes production code with a single test helper, it stays in the
-report, because excluding it would drop shipped code too. Prefer splitting
-such a helper out into a `*_test_utils.go` file, as `pkg/logging` does with
-`logging_test_utils.go`.
+report, because excluding it would drop shipped code too. Under `internal/`,
+split such a helper out into a `*test_utils.go` file; in a public package, move
+it to a test-helper package. `pkg/logging` keeps its test logger in
+`logging_test_utils.go`, one of the listed exceptions.
 
 ### Storage fixtures
 

@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -57,26 +57,12 @@ func (f *failingSDK) PostStart(ctx context.Context) error {
 	return f.SDK.PostStart(ctx)
 }
 
-// mockRegistry returns a registry holding a mockConfigService.
+// mockRegistry returns a registry holding an empty configuration.
 func mockRegistry(t *testing.T) *view.ServiceProvider {
 	t.Helper()
 	r := view.NewServiceProvider()
-	require.NoError(t, r.RegisterService(&mockConfigService{bools: map[string]bool{}, strings: map[string]string{}}))
+	require.NoError(t, r.RegisterService(configtest.ProviderFrom(t, "")))
 	return r
-}
-
-func TestWiring(t *testing.T) {
-	t.Parallel()
-	require.NoError(t, DryRunWiring(Identity[driver.SDK]()))
-}
-
-func TestWiring_WithOptions(t *testing.T) {
-	t.Parallel()
-	require.NoError(t, DryRunWiring(
-		Identity[driver.SDK](),
-		WithBool("test.bool", true),
-		WithString("test.string", "foo"),
-	))
 }
 
 func TestNewSDK(t *testing.T) {

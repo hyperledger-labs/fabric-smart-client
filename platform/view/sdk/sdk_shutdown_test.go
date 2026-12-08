@@ -23,8 +23,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"

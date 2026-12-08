@@ -250,16 +250,17 @@ for the trust and identity model.
 - `fsc` section → view platform; `fabric` section → Fabric.
 - Detailed examples: [`docs/configuration.md`](../configuration.md).
 - `docs/configuration.md` is pinned by reference tests built on
-  [`internal/view/configtest`](../../internal/view/configtest): each platform's
-  `TestReferenceConfiguration` (`platform/view/services/config`,
+  [`internal/view/services/config/configtest`](../../internal/view/services/config/configtest):
+  each platform's `TestReferenceConfiguration` (`platform/view/services/config`,
   `internal/fabric/core/generic/config`,
   `internal/fabricx/core/committer/config`) claims its sections, strictly
   decoding the ones read into a struct and listing the keys read one at a time;
   `TestReferenceResolvers` (`internal/view/services/endpoint`) checks
   `fsc.endpoint.resolvers`. A documented key that no test claims fails, and
-  `TestReferenceSectionsOwned` (`internal/view/configtest`) fails on a top-level
-  section with no owning test. Adding, renaming or removing a key means updating
-  the document and the reference test of the component that reads it.
+  `TestReferenceSectionsOwned` (in the same `configtest` package) fails on a
+  top-level section with no owning test. Adding, renaming or removing a key
+  means updating the document and the reference test of the component that
+  reads it.
 
 ## Security
 

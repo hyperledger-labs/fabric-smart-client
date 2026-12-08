@@ -21,18 +21,19 @@ import (
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/sdktest"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdk.DryRunWiring(NewFrom, sdk.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdktest.DryRunWiring(NewFrom, sdktest.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	assert.NoError(t, sdk.DryRunWiring(NewFrom, sdk.WithBool("fabric.enabled", false)))
+	assert.NoError(t, sdktest.DryRunWiring(NewFrom, sdktest.WithBool("fabric.enabled", false)))
 }
 
 func TestNewSDK(t *testing.T) {

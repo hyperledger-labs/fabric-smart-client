@@ -9,7 +9,7 @@ package endpoint
 import (
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 )
 
 // TestReferenceResolvers checks the fsc.endpoint.resolvers section of docs/configuration.md

@@ -98,7 +98,7 @@ func TestNewDriver(t *testing.T) {
 		KVS             *kvs.KVS
 		SignerInfoStore dbdriver.SignerInfoStore
 		AuditInfoStore  dbdriver.AuditInfoStore
-		ChannelProvider ChannelProvider
+		ChannelProvider channelProvider
 		IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
 	}{
 		MetricsProvider: &disabled.Provider{},
@@ -178,7 +178,7 @@ func newChannelProviderHarness(t *testing.T) *channelProviderHarness {
 	}
 }
 
-func (h *channelProviderHarness) buildChannelProvider() ChannelProvider {
+func (h *channelProviderHarness) buildChannelProvider() channelProvider {
 	return newChannelProvider(struct {
 		dig.In
 		ConfigProvider          config.Provider

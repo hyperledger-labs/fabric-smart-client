@@ -67,7 +67,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 	err := errors.Join(
 		// Register the new fabricx platform driver
 		c.Provide(newDriver, dig.Group("fabric-platform-drivers")),
-		c.Provide(newChannelProvider, dig.As(new(ChannelProvider))),
+		c.Provide(newChannelProvider, dig.As(new(channelProvider))),
 		c.Provide(config.NewProvider, dig.As(
 			new(config.ServiceConfigProvider),
 			new(finalityimpl.ServiceConfigProvider),
