@@ -50,10 +50,8 @@ func TestEnqueueFullQueue(t *testing.T) { //nolint:paralleltest
 		require.True(t, s.enqueue(msg1), "First enqueue should succeed")
 
 		// Fill middleCh to block the goroutine from reading
-		done := make(chan struct{})
 		go func() {
 			s.middleCh <- &view.Message{Payload: []byte("blocker")}
-			close(done)
 		}()
 		synctest.Wait()
 

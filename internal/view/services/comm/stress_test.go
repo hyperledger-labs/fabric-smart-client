@@ -71,7 +71,6 @@ func TestDroppedMessagesMetricValidation(t *testing.T) { //nolint:paralleltest
 		p, err := NewNode(t.Context(), h, metricsProvider)
 		require.NoError(t, err)
 		stopNode(t, p)
-		defer p.Stop()
 		p.Start(t.Context())
 
 		// 1. Test drop in dispatchMessages (master session full)

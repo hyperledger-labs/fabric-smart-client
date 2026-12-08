@@ -226,10 +226,10 @@ func TestSessionDeadlock(t *testing.T) { //nolint:paralleltest // goleak checks 
 }
 
 func TestSessionCloseDeadlockPrevention(t *testing.T) { //nolint:paralleltest // goleak checks every goroutine in the process
-	synctest.Test(t, func(t *testing.T) {
-		// let check that at the end of this test all our go routines are stopped
-		defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
+	// let check that at the end of this test all our go routines are stopped
+	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
+	synctest.Test(t, func(t *testing.T) {
 		const bufferSize = 2
 		s := setupWithBufferSize(bufferSize)
 		var sess view.Session = s

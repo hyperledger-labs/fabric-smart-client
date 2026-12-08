@@ -56,10 +56,8 @@ func TestSessionDeadlockDueToSlowReceiver(t *testing.T) { //nolint:paralleltest
 
 		// Now, we fill the middleCh with one message (the buffer size).
 		// This will block because the goroutine is not reading from middleCh (it's blocked on incoming).
-		done := make(chan struct{})
 		go func() {
 			s.middleCh <- &view.Message{Payload: []byte("msg2")}
-			close(done)
 		}()
 		// Wait a bit for the goroutine to start the send.
 		synctest.Wait()
@@ -112,10 +110,8 @@ func TestSessionDeadlockDueToMiddlewareChannelFull(t *testing.T) { //nolint:para
 
 		// Now, we fill the middleCh with one message (the buffer size).
 		// This will block because the goroutine is not reading from middleCh (it's blocked on incoming).
-		done := make(chan struct{})
 		go func() {
 			s.middleCh <- &view.Message{Payload: []byte("msg2")}
-			close(done)
 		}()
 		// Wait a bit for the goroutine to start the send.
 		synctest.Wait()
