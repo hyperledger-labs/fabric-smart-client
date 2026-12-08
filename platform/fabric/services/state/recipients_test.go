@@ -25,7 +25,6 @@ import (
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
@@ -104,7 +103,7 @@ func sign(t *testing.T, p ProofContext) []byte {
 // testKMS loads ownNodeID as the node identity.
 type testKMS struct{}
 
-func (testKMS) Load(kmsdriver.ConfigProvider) (view.Identity, kmsdriver.Signer, kmsdriver.Verifier, error) {
+func (testKMS) Load(cdriver.KMSConfigProvider) (view.Identity, cdriver.Signer, cdriver.Verifier, error) {
 	return ownNodeID, nil, nil, nil
 }
 

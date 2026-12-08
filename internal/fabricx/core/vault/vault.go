@@ -19,7 +19,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
@@ -63,7 +62,7 @@ type queryExecutor struct {
 
 // GetState retrieves the state for a specific namespace and key from the remote QueryService.
 // Returns nil if the key does not exist.
-func (qe *queryExecutor) GetState(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (*cdriver.VaultRead, error) {
+func (qe *queryExecutor) GetState(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey) (*fdriver.VaultRead, error) {
 	vaultValue, err := qe.qs.GetState(ctx, namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get state for namespace=%s, key=%s", namespace, key)
@@ -71,7 +70,7 @@ func (qe *queryExecutor) GetState(ctx context.Context, namespace cdriver.Namespa
 	if vaultValue == nil {
 		return nil, nil
 	}
-	return &cdriver.VaultRead{
+	return &fdriver.VaultRead{
 		Key:     key,
 		Raw:     vaultValue.Raw,
 		Version: vaultValue.Version,
@@ -81,7 +80,7 @@ func (qe *queryExecutor) GetState(ctx context.Context, namespace cdriver.Namespa
 // GetStateMetadata retrieves metadata for a specific namespace and key.
 // Since QueryService doesn't support direct metadata queries, this returns empty metadata
 // and the version from the state value.
-func (qe *queryExecutor) GetStateMetadata(ctx context.Context, namespace cdriver.Namespace, key cdriver.PKey) (cdriver.Metadata, cdriver.RawVersion, error) {
+func (qe *queryExecutor) GetStateMetadata(ctx context.Context, namespace fdriver.Namespace, key fdriver.PKey) (fdriver.Metadata, fdriver.RawVersion, error) {
 	// QueryService doesn't support metadata queries directly
 	// Return empty metadata and version from state
 	vaultValue, err := qe.qs.GetState(ctx, namespace, key)
@@ -97,7 +96,7 @@ func (qe *queryExecutor) GetStateMetadata(ctx context.Context, namespace cdriver
 // GetStateRange always returns an error: the committer's query service reads
 // states by key only. docs/platform/fabric-x/README.md describes how an
 // application lists states without range queries.
-func (*queryExecutor) GetStateRange(_ context.Context, _ cdriver.Namespace, _, _ cdriver.PKey) (cdriver.VersionedResultsIterator, error) {
+func (*queryExecutor) GetStateRange(_ context.Context, _ fdriver.Namespace, _, _ fdriver.PKey) (fdriver.VersionedResultsIterator, error) {
 	return nil, errors.New("GetStateRange not supported by VaultX QueryService")
 }
 
@@ -109,7 +108,7 @@ func (*queryExecutor) Done() error {
 
 // NewQueryExecutor creates a new query executor that wraps the QueryService.
 // The executor can be used to query state from the remote service.
-func (v *Vault) NewQueryExecutor(context.Context) (cdriver.QueryExecutor, error) {
+func (v *Vault) NewQueryExecutor(context.Context) (fdriver.QueryExecutor, error) {
 	return &queryExecutor{qs: v.queryService}, nil
 }
 
@@ -123,7 +122,7 @@ func (v *Vault) NewQueryExecutor(context.Context) (cdriver.QueryExecutor, error)
 // key can interleave. See GetState for what that produces. Callers that need a coherent
 // simulation must not mutate one RWSet from multiple goroutines.
 type rwSetWrapper struct {
-	txID cdriver.TxID          // Transaction ID
+	txID fdriver.TxID          // Transaction ID
 	rws  *fdriver.ReadWriteSet // Underlying read-write set
 	v    *Vault                // Parent vault for accessing query service
 
@@ -131,7 +130,7 @@ type rwSetWrapper struct {
 	// nsVersions holds the _meta version pinned for each namespace at the moment it first
 	// entered the RWSet, alongside the key read versions captured by GetState. Together
 	// they form one simulation snapshot.
-	nsVersions  map[cdriver.Namespace]cdriver.RawVersion
+	nsVersions  map[fdriver.Namespace]fdriver.RawVersion
 	cachedBytes []byte // Memoized serialization; Bytes() is pure, so this is only an optimization
 }
 
@@ -145,7 +144,7 @@ type rwSetWrapper struct {
 //
 // The lookup runs without holding r.mu, so a slow query service cannot stall unrelated
 // operations on this RWSet.
-func (r *rwSetWrapper) pinNamespace(ns cdriver.Namespace) error {
+func (r *rwSetWrapper) pinNamespace(ns fdriver.Namespace) error {
 	r.mu.Lock()
 	_, pinned := r.nsVersions[ns]
 	r.mu.Unlock()
@@ -165,7 +164,7 @@ func (r *rwSetWrapper) pinNamespace(ns cdriver.Namespace) error {
 }
 
 // pinNamespaceVersionLocked records version for ns unless a version is already pinned.
-func (r *rwSetWrapper) pinNamespaceVersionLocked(ns cdriver.Namespace, version cdriver.RawVersion) {
+func (r *rwSetWrapper) pinNamespaceVersionLocked(ns fdriver.Namespace, version fdriver.RawVersion) {
 	if _, pinned := r.nsVersions[ns]; !pinned {
 		r.nsVersions[ns] = version
 	}
@@ -183,23 +182,23 @@ func (r *rwSetWrapper) pinNamespaceVersionLocked(ns cdriver.Namespace, version c
 func (r *rwSetWrapper) IsValid() error {
 	r.mu.Lock()
 	// Copy the snapshot so the network query runs without holding the lock.
-	readsCopy := make(map[cdriver.Namespace]map[string]cdriver.RawVersion, len(r.rws.Reads))
+	readsCopy := make(map[fdriver.Namespace]map[string]fdriver.RawVersion, len(r.rws.Reads))
 	for ns, reads := range r.rws.Reads {
-		readsCopy[ns] = make(map[string]cdriver.RawVersion, len(reads))
+		readsCopy[ns] = make(map[string]fdriver.RawVersion, len(reads))
 		maps.Copy(readsCopy[ns], reads)
 	}
-	nsVersionsCopy := make(map[cdriver.Namespace]cdriver.RawVersion, len(r.nsVersions))
+	nsVersionsCopy := make(map[fdriver.Namespace]fdriver.RawVersion, len(r.nsVersions))
 	maps.Copy(nsVersionsCopy, r.nsVersions)
 	r.mu.Unlock()
 
 	// Build the batch as key sets. The RWSet's own reads and the pinned namespaces both
 	// contribute keys to _meta whenever the RWSet reads inside that namespace, so the two
 	// sources have to be merged rather than concatenated.
-	querySets := make(map[cdriver.Namespace]map[cdriver.PKey]struct{}, len(readsCopy)+1)
-	addKey := func(ns cdriver.Namespace, key cdriver.PKey) {
+	querySets := make(map[fdriver.Namespace]map[fdriver.PKey]struct{}, len(readsCopy)+1)
+	addKey := func(ns fdriver.Namespace, key fdriver.PKey) {
 		keys, ok := querySets[ns]
 		if !ok {
-			keys = make(map[cdriver.PKey]struct{})
+			keys = make(map[fdriver.PKey]struct{})
 			querySets[ns] = keys
 		}
 		keys[key] = struct{}{}
@@ -215,7 +214,7 @@ func (r *rwSetWrapper) IsValid() error {
 
 	// Every entry in querySets holds at least one key: the query service rejects a batch
 	// containing a namespace with none.
-	query := make(map[cdriver.Namespace][]cdriver.PKey, len(querySets))
+	query := make(map[fdriver.Namespace][]fdriver.PKey, len(querySets))
 	for ns, keys := range querySets {
 		query[ns] = slices.Collect(maps.Keys(keys))
 	}
@@ -261,8 +260,8 @@ func (r *rwSetWrapper) IsValid() error {
 // namespaceVersion reads the version of ns from the _meta namespace. A namespace with no
 // _meta entry is reported as version 0, matching how an unregistered namespace has always
 // been serialized.
-func (v *Vault) namespaceVersion(ns cdriver.Namespace) (cdriver.RawVersion, error) {
-	states, err := v.queryService.GetStates(context.Background(), map[cdriver.Namespace][]cdriver.PKey{
+func (v *Vault) namespaceVersion(ns fdriver.Namespace) (fdriver.RawVersion, error) {
+	states, err := v.queryService.GetStates(context.Background(), map[fdriver.Namespace][]fdriver.PKey{
 		metaNamespace: {ns},
 	})
 	if err != nil {
@@ -287,7 +286,7 @@ func (*rwSetWrapper) IsClosed() bool {
 // leaving the namespace key behind. That leftover has to go as well: Marshal ranges over
 // the write and read maps and demands a pinned version for every namespace it finds, so a
 // key that outlives its pin makes the next Bytes() fail.
-func (r *rwSetWrapper) Clear(ns cdriver.Namespace) error {
+func (r *rwSetWrapper) Clear(ns fdriver.Namespace) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rws.ReadSet.Clear(ns)
@@ -304,7 +303,7 @@ func (r *rwSetWrapper) Clear(ns cdriver.Namespace) error {
 }
 
 // AddReadAt adds a read dependency for the given namespace, key, and version to the read set.
-func (r *rwSetWrapper) AddReadAt(ns cdriver.Namespace, key string, version cdriver.RawVersion) error {
+func (r *rwSetWrapper) AddReadAt(ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
 	if err := r.pinNamespace(ns); err != nil {
 		return err
 	}
@@ -316,7 +315,7 @@ func (r *rwSetWrapper) AddReadAt(ns cdriver.Namespace, key string, version cdriv
 }
 
 // SetState sets the value for the given namespace and key in the write set.
-func (r *rwSetWrapper) SetState(namespace cdriver.Namespace, key cdriver.PKey, value cdriver.RawValue) error {
+func (r *rwSetWrapper) SetState(namespace fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
 	if err := r.pinNamespace(namespace); err != nil {
 		return err
 	}
@@ -346,7 +345,7 @@ func (r *rwSetWrapper) SetState(namespace cdriver.Namespace, key cdriver.PKey, v
 // if it was absent then. If a commit changed it since, GetState returns an error: the
 // caller acted on the earlier value, and replacing the recorded version would let IsValid
 // accept a simulation built on stale data.
-func (r *rwSetWrapper) GetState(namespace cdriver.Namespace, key cdriver.PKey, opts ...cdriver.GetStateOpt) (cdriver.RawValue, error) {
+func (r *rwSetWrapper) GetState(namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
 	// Check writes first
 	r.mu.Lock()
 	val, exists := r.rws.Writes[namespace][key]
@@ -356,12 +355,12 @@ func (r *rwSetWrapper) GetState(namespace cdriver.Namespace, key cdriver.PKey, o
 	}
 
 	// Check if we should look in storage
-	opt := cdriver.FromBoth
+	opt := fdriver.FromBoth
 	if len(opts) > 0 {
 		opt = opts[0]
 	}
 
-	if opt == cdriver.FromIntermediate {
+	if opt == fdriver.FromIntermediate {
 		return nil, nil
 	}
 
@@ -370,8 +369,8 @@ func (r *rwSetWrapper) GetState(namespace cdriver.Namespace, key cdriver.PKey, o
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get state for namespace=%s, key=%s", namespace, key)
 	}
-	var value cdriver.RawValue
-	var version cdriver.RawVersion // nil for a key that does not exist
+	var value fdriver.RawValue
+	var version fdriver.RawVersion // nil for a key that does not exist
 	if vaultValue != nil {
 		value, version = vaultValue.Raw, vaultValue.Version
 	}
@@ -396,7 +395,7 @@ func (r *rwSetWrapper) GetState(namespace cdriver.Namespace, key cdriver.PKey, o
 
 // GetDirectState accesses the state directly from the QueryService without checking the RWSet.
 // This allows accessing the query executor while having an RWSet open, avoiding nested locks.
-func (r *rwSetWrapper) GetDirectState(namespace cdriver.Namespace, key cdriver.PKey) (cdriver.RawValue, error) {
+func (r *rwSetWrapper) GetDirectState(namespace fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
 	vaultValue, err := r.v.queryService.GetState(context.Background(), namespace, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get direct state for namespace=%s, key=%s", namespace, key)
@@ -408,7 +407,7 @@ func (r *rwSetWrapper) GetDirectState(namespace cdriver.Namespace, key cdriver.P
 }
 
 // DeleteState marks a key for deletion by adding a nil value to the write set.
-func (r *rwSetWrapper) DeleteState(namespace cdriver.Namespace, key cdriver.PKey) error {
+func (r *rwSetWrapper) DeleteState(namespace fdriver.Namespace, key fdriver.PKey) error {
 	if err := r.pinNamespace(namespace); err != nil {
 		return err
 	}
@@ -421,7 +420,7 @@ func (r *rwSetWrapper) DeleteState(namespace cdriver.Namespace, key cdriver.PKey
 
 // GetStateMetadata retrieves metadata for a given namespace and key.
 // It checks the local metadata writes first, returning nil if not found.
-func (r *rwSetWrapper) GetStateMetadata(namespace cdriver.Namespace, key cdriver.PKey, opts ...cdriver.GetStateOpt) (cdriver.Metadata, error) {
+func (r *rwSetWrapper) GetStateMetadata(namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
 	// Check in-flight meta writes first.
 	r.mu.Lock()
 	meta, exists := r.rws.MetaWrites[namespace][key]
@@ -430,11 +429,11 @@ func (r *rwSetWrapper) GetStateMetadata(namespace cdriver.Namespace, key cdriver
 		return meta, nil
 	}
 
-	opt := cdriver.FromBoth
+	opt := fdriver.FromBoth
 	if len(opts) > 0 {
 		opt = opts[0]
 	}
-	if opt == cdriver.FromIntermediate || r.v.mds == nil {
+	if opt == fdriver.FromIntermediate || r.v.mds == nil {
 		return nil, nil
 	}
 
@@ -461,11 +460,11 @@ func (r *rwSetWrapper) GetStateMetadata(namespace cdriver.Namespace, key cdriver
 	if len(fm) == 0 {
 		return nil, nil
 	}
-	return cdriver.Metadata(fm), nil
+	return fdriver.Metadata(fm), nil
 }
 
 // SetStateMetadata sets metadata for a given namespace and key in the metadata write set.
-func (r *rwSetWrapper) SetStateMetadata(namespace cdriver.Namespace, key cdriver.PKey, metadata cdriver.Metadata) error {
+func (r *rwSetWrapper) SetStateMetadata(namespace fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
 	if err := r.pinNamespace(namespace); err != nil {
 		return err
 	}
@@ -478,7 +477,7 @@ func (r *rwSetWrapper) SetStateMetadata(namespace cdriver.Namespace, key cdriver
 
 // GetReadKeyAt returns the key of the i-th read in the specified namespace.
 // Returns an error if the index is out of bounds.
-func (r *rwSetWrapper) GetReadKeyAt(ns cdriver.Namespace, i int) (cdriver.PKey, error) {
+func (r *rwSetWrapper) GetReadKeyAt(ns fdriver.Namespace, i int) (fdriver.PKey, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	key, ok := r.rws.ReadSet.GetAt(ns, i)
@@ -490,7 +489,7 @@ func (r *rwSetWrapper) GetReadKeyAt(ns cdriver.Namespace, i int) (cdriver.PKey, 
 
 // GetReadVersion returns the version at which the key is read in the specified namespace.
 // Returns an error if the key is not read.
-func (r *rwSetWrapper) GetReadVersion(ns cdriver.Namespace, key cdriver.PKey) (cdriver.RawVersion, error) {
+func (r *rwSetWrapper) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawVersion, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	version, ok := r.rws.ReadSet.Get(ns, key)
@@ -503,7 +502,7 @@ func (r *rwSetWrapper) GetReadVersion(ns cdriver.Namespace, key cdriver.PKey) (c
 // GetReadAt returns the i-th read (key, value) in the specified namespace.
 // The value is loaded from the QueryService. Returns an error if the index is out of bounds
 // or if the value cannot be retrieved.
-func (r *rwSetWrapper) GetReadAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdriver.RawValue, error) {
+func (r *rwSetWrapper) GetReadAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
 	key, err := r.GetReadKeyAt(ns, i)
 	if err != nil {
 		return "", nil, err
@@ -523,7 +522,7 @@ func (r *rwSetWrapper) GetReadAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdr
 
 // GetWriteAt returns the i-th write (key, value) in the specified namespace.
 // Returns an error if the index is out of bounds.
-func (r *rwSetWrapper) GetWriteAt(ns cdriver.Namespace, i int) (cdriver.PKey, cdriver.RawValue, error) {
+func (r *rwSetWrapper) GetWriteAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	key, ok := r.rws.WriteSet.GetAt(ns, i)
@@ -535,25 +534,25 @@ func (r *rwSetWrapper) GetWriteAt(ns cdriver.Namespace, i int) (cdriver.PKey, cd
 }
 
 // NumReads returns the number of reads in the specified namespace.
-func (r *rwSetWrapper) NumReads(ns cdriver.Namespace) int {
+func (r *rwSetWrapper) NumReads(ns fdriver.Namespace) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return len(r.rws.Reads[ns])
 }
 
 // NumWrites returns the number of writes in the specified namespace.
-func (r *rwSetWrapper) NumWrites(ns cdriver.Namespace) int {
+func (r *rwSetWrapper) NumWrites(ns fdriver.Namespace) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return len(r.rws.Writes[ns])
 }
 
 // Namespaces returns all namespace labels present in this RWSet (reads, writes, or metadata).
-func (r *rwSetWrapper) Namespaces() []cdriver.Namespace {
+func (r *rwSetWrapper) Namespaces() []fdriver.Namespace {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	nss := make(map[cdriver.Namespace]struct{})
+	nss := make(map[fdriver.Namespace]struct{})
 	for ns := range r.rws.Reads {
 		nss[ns] = struct{}{}
 	}
@@ -570,7 +569,7 @@ func (r *rwSetWrapper) Namespaces() []cdriver.Namespace {
 // If namespaces are specified, only those namespaces will be appended.
 // Namespace versions come from the appended payload rather than from the vault's
 // snapshot, so the result re-serializes to the versions it arrived with.
-func (r *rwSetWrapper) AppendRWSet(raw []byte, nss ...cdriver.Namespace) error {
+func (r *rwSetWrapper) AppendRWSet(raw []byte, nss ...fdriver.Namespace) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	nsVersions, err := r.v.marshaller.Append(r.rws, raw, nss...)
@@ -620,7 +619,7 @@ func (*rwSetWrapper) Done() {
 // differ only there produce different transactions.
 // If namespaces are specified, only those namespaces are compared.
 // Returns an error if the RWSets are not equal or if the input is not an *rwSetWrapper.
-func (r *rwSetWrapper) Equals(rws any, nss ...cdriver.Namespace) error {
+func (r *rwSetWrapper) Equals(rws any, nss ...fdriver.Namespace) error {
 	other, ok := rws.(*rwSetWrapper)
 	if !ok {
 		return errors.Errorf("expected *rwSetWrapper, got %T", rws)
@@ -667,13 +666,13 @@ func (r *rwSetWrapper) Equals(rws any, nss ...cdriver.Namespace) error {
 
 // NewRWSet creates a new empty RWSet for the given transaction ID.
 // The returned wrapper owns the ReadWriteSet; the vault does not retain a reference to it.
-func (v *Vault) NewRWSet(_ context.Context, txID cdriver.TxID) (cdriver.RWSet, error) {
+func (v *Vault) NewRWSet(_ context.Context, txID fdriver.TxID) (fdriver.RWSet, error) {
 	rws := fdriver.EmptyRWSet()
 	return &rwSetWrapper{
 		txID:       txID,
 		rws:        &rws,
 		v:          v,
-		nsVersions: make(map[cdriver.Namespace]cdriver.RawVersion),
+		nsVersions: make(map[fdriver.Namespace]fdriver.RawVersion),
 	}, nil
 }
 
@@ -682,7 +681,7 @@ func (v *Vault) NewRWSet(_ context.Context, txID cdriver.TxID) (cdriver.RWSet, e
 // Namespace versions are taken from the serialized transaction, so re-serializing the
 // result reproduces the bytes it was built from — which is what lets an endorser sign
 // over the same digest the proposer produced.
-func (v *Vault) NewRWSetFromBytes(_ context.Context, txID cdriver.TxID, rwset []byte) (cdriver.RWSet, error) {
+func (v *Vault) NewRWSetFromBytes(_ context.Context, txID fdriver.TxID, rwset []byte) (fdriver.RWSet, error) {
 	rws, nsVersions, err := v.marshaller.RWSetFromBytes(rwset)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to unmarshal rwset")
@@ -698,7 +697,7 @@ func (v *Vault) NewRWSetFromBytes(_ context.Context, txID cdriver.TxID, rwset []
 // SetDiscarded is not supported: the fabricx wiring has no local commit pipeline
 // (see internal/fabricx/core/channel/provider.go). Reaching this method means the
 // vault was wired into a generic committer, which is a programming error.
-func (*Vault) SetDiscarded(context.Context, cdriver.TxID, string) error {
+func (*Vault) SetDiscarded(context.Context, fdriver.TxID, string) error {
 	panic("fabricx vault: SetDiscarded called; fabricx has no local commit pipeline")
 }
 
@@ -706,7 +705,7 @@ func (*Vault) SetDiscarded(context.Context, cdriver.TxID, string) error {
 // the two methods answer the same question the same way: a txID the committer does not yet know is
 // reported as Unknown ("not final yet") rather than as an error, which matters for callers polling
 // an in-flight transaction through the public vault facade (platform/fabric/vault.go).
-func (v *Vault) Status(ctx context.Context, txID cdriver.TxID) (fdriver.ValidationCode, string, error) {
+func (v *Vault) Status(ctx context.Context, txID fdriver.TxID) (fdriver.ValidationCode, string, error) {
 	statuses, err := v.Statuses(ctx, txID)
 	if err != nil {
 		return fdriver.Unknown, "", errors.Wrapf(err, "failed to get transaction status for txID=%s", txID)
@@ -722,15 +721,15 @@ func (v *Vault) Status(ctx context.Context, txID cdriver.TxID) (fdriver.Validati
 //
 // The committer stores one status per txID, that of the first envelope carrying it, and never
 // stores REJECTED_DUPLICATE_TX_ID, so a later copy of a transaction does not change its status.
-func (v *Vault) Statuses(ctx context.Context, txIDs ...cdriver.TxID) ([]cdriver.TxValidationStatus[fdriver.ValidationCode], error) {
+func (v *Vault) Statuses(ctx context.Context, txIDs ...fdriver.TxID) ([]fdriver.TxValidationStatus, error) {
 	codes, err := v.queryService.GetTransactionStatuses(ctx, txIDs)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get transaction statuses")
 	}
 
-	statuses := make([]cdriver.TxValidationStatus[fdriver.ValidationCode], len(txIDs))
+	statuses := make([]fdriver.TxValidationStatus, len(txIDs))
 	for i, txID := range txIDs {
-		statuses[i] = cdriver.TxValidationStatus[fdriver.ValidationCode]{
+		statuses[i] = fdriver.TxValidationStatus{
 			TxID:           txID,
 			ValidationCode: fdriver.Unknown, // omitted from the batched result => not final yet
 		}
@@ -745,21 +744,21 @@ func (v *Vault) Statuses(ctx context.Context, txIDs ...cdriver.TxID) ([]cdriver.
 // DiscardTx is not supported: the fabricx wiring has no local commit pipeline
 // (see internal/fabricx/core/channel/provider.go). Reaching this method means the
 // vault was wired into a generic committer, which is a programming error.
-func (*Vault) DiscardTx(context.Context, cdriver.TxID, string) error {
+func (*Vault) DiscardTx(context.Context, fdriver.TxID, string) error {
 	panic("fabricx vault: DiscardTx called; fabricx has no local commit pipeline")
 }
 
 // CommitTX is not supported: the fabricx wiring has no local commit pipeline
 // (see internal/fabricx/core/channel/provider.go). Reaching this method means the
 // vault was wired into a generic committer, which is a programming error.
-func (*Vault) CommitTX(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+func (*Vault) CommitTX(context.Context, fdriver.TxID, fdriver.BlockNum, fdriver.TxNum) error {
 	panic("fabricx vault: CommitTX called; fabricx has no local commit pipeline")
 }
 
 // InspectRWSet creates an ephemeral RWSet from bytes for inspection purposes.
 // If namespaces are specified, only those namespaces will be included.
 // The RWSet is not stored locally (ephemeral).
-func (v *Vault) InspectRWSet(_ context.Context, rwset []byte, namespaces ...cdriver.Namespace) (cdriver.RWSet, error) {
+func (v *Vault) InspectRWSet(_ context.Context, rwset []byte, namespaces ...fdriver.Namespace) (fdriver.RWSet, error) {
 	rws, nsVersions, err := v.marshaller.RWSetFromBytes(rwset, namespaces...)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to unmarshal rwset for inspection")
@@ -777,14 +776,14 @@ func (v *Vault) InspectRWSet(_ context.Context, rwset []byte, namespaces ...cdri
 // RWSExists is not supported: the fabricx wiring has no local commit pipeline
 // (see internal/fabricx/core/channel/provider.go). Reaching this method means the
 // vault was wired into a generic committer, which is a programming error.
-func (*Vault) RWSExists(context.Context, cdriver.TxID) bool {
+func (*Vault) RWSExists(context.Context, fdriver.TxID) bool {
 	panic("fabricx vault: RWSExists called; fabricx has no local commit pipeline")
 }
 
 // Match is not supported: the fabricx wiring has no local commit pipeline
 // (see internal/fabricx/core/channel/provider.go). Reaching this method means the
 // vault was wired into a generic committer, which is a programming error.
-func (*Vault) Match(context.Context, cdriver.TxID, []byte) error {
+func (*Vault) Match(context.Context, fdriver.TxID, []byte) error {
 	panic("fabricx vault: Match called; fabricx has no local commit pipeline")
 }
 

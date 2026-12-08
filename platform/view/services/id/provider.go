@@ -14,7 +14,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -43,10 +42,10 @@ type Provider struct {
 	endpointService EndpointService
 	defaultID       view.Identity
 	clients         []view.Identity
-	kms             kmsdriver.Driver
+	kms             driver.KMSDriver
 }
 
-func NewProvider(configProvider ConfigProvider, sigService SigService, endpointService EndpointService, kms kmsdriver.Driver) (*Provider, error) {
+func NewProvider(configProvider ConfigProvider, sigService SigService, endpointService EndpointService, kms driver.KMSDriver) (*Provider, error) {
 	p := &Provider{
 		configProvider:  configProvider,
 		sigService:      sigService,

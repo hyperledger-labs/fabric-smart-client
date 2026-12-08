@@ -9,11 +9,11 @@ package simple
 import (
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type eventHandler struct {
-	receiver events.Listener
+	receiver driver.Listener
 }
 
 type EventBus struct {
@@ -28,7 +28,7 @@ func NewEventBus() *EventBus {
 	}
 }
 
-func (e *EventBus) Publish(event events.Event) {
+func (e *EventBus) Publish(event driver.Event) {
 	if event == nil {
 		return
 	}
@@ -50,7 +50,7 @@ func (e *EventBus) Publish(event events.Event) {
 	}
 }
 
-func (e *EventBus) Subscribe(topic string, receiver events.Listener) {
+func (e *EventBus) Subscribe(topic string, receiver driver.Listener) {
 	if receiver == nil {
 		return
 	}
@@ -62,7 +62,7 @@ func (e *EventBus) Subscribe(topic string, receiver events.Listener) {
 	e.handlers[topic] = append(handlers, &eventHandler{receiver: receiver})
 }
 
-func (e *EventBus) Unsubscribe(topic string, receiver events.Listener) {
+func (e *EventBus) Unsubscribe(topic string, receiver driver.Listener) {
 	if receiver == nil {
 		return
 	}
@@ -99,7 +99,7 @@ func (e *EventBus) Unsubscribe(topic string, receiver events.Listener) {
 
 // findIndex returns the position of receiver in handlers.
 // Returns -1 if not found
-func findIndex(handlers []*eventHandler, receiver events.Listener) int {
+func findIndex(handlers []*eventHandler, receiver driver.Listener) int {
 	for i, h := range handlers {
 		if h.receiver == receiver {
 			return i

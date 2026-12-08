@@ -15,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // Reads go straight to the ledger, through Chaguar's query service. It reads a
@@ -32,7 +33,7 @@ func readStates(ctx context.Context, sp driver.Provider, keys ...string) (map[st
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the query service")
 	}
-	res, err := qs.GetStates(ctx, map[driver.Namespace][]driver.PKey{Namespace: keys})
+	res, err := qs.GetStates(ctx, map[dbdriver.Namespace][]dbdriver.PKey{Namespace: keys})
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading %d keys", len(keys))
 	}

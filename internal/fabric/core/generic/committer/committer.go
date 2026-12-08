@@ -21,17 +21,15 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/fabricutils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
@@ -53,8 +51,7 @@ var (
 )
 
 type (
-	FinalityEvent   = cdriver.FinalityEvent[driver.ValidationCode]
-	FinalityManager = committer.FinalityManager[driver.ValidationCode]
+	FinalityEvent = driver.FinalityEvent
 )
 
 type FabricFinality interface {
@@ -62,9 +59,9 @@ type FabricFinality interface {
 }
 
 type CommitTx struct {
-	BlkNum cdriver.BlockNum
-	TxNum  cdriver.TxNum
-	TxID   cdriver.TxID
+	BlkNum driver.BlockNum
+	TxNum  driver.TxNum
+	TxID   driver.TxID
 	Type   common.HeaderType
 
 	Raw      []byte
@@ -85,7 +82,7 @@ type Committer struct {
 
 	Vault              driver.Vault
 	EnvelopeService    driver.EnvelopeService
-	TransactionFilters *committer.AggregatedTransactionFilter
+	TransactionFilters *AggregatedTransactionFilter
 	// ProcessNamespaces lists the namespaces whose transactions the committer
 	// commits even when they are unknown to this node. After New, use only
 	// ProcessNamespace and GetProcessNamespace, which may run while blocks
@@ -114,11 +111,11 @@ type Committer struct {
 
 	events chan FinalityEvent
 
-	logger committer.Logger
+	logger Logger
 
 	// events
 	FinalityManager *FinalityManager
-	EventsPublisher events.Publisher
+	EventsPublisher vdriver.Publisher
 
 	Handlers      map[common.HeaderType]TransactionHandler
 	QuietNotifier bool
@@ -141,7 +138,7 @@ func New(
 	ledger driver.Ledger,
 	rwsetLoaderService driver.RWSetLoader,
 	processorManager driver.ProcessorManager,
-	eventsPublisher events.Publisher,
+	eventsPublisher vdriver.Publisher,
 	channelMembershipService driver.MembershipService,
 	orderingService OrderingService,
 	fabricFinality FabricFinality,
@@ -157,14 +154,14 @@ func New(
 		ChannelConfig:      channelConfig,
 		Vault:              vault,
 		EnvelopeService:    envelopeService,
-		TransactionFilters: committer.NewAggregatedTransactionFilter(),
+		TransactionFilters: NewAggregatedTransactionFilter(),
 		ProcessNamespaces:  []string{},
 		Ledger:             ledger,
 		RWSetLoaderService: rwsetLoaderService,
 		ProcessorManager:   processorManager,
 		MembershipService:  channelMembershipService,
 		OrderingService:    orderingService,
-		FinalityManager:    committer.NewFinalityManager[driver.ValidationCode](listenerManager, logger, vault, tracerProvider, channelConfig.FinalityEventQueueWorkers(), driver.Valid, driver.Invalid),
+		FinalityManager:    NewFinalityManager(listenerManager, logger, vault, tracerProvider, channelConfig.FinalityEventQueueWorkers(), driver.Valid, driver.Invalid),
 		EventsPublisher:    eventsPublisher,
 		FabricFinality:     fabricFinality,
 		TransactionManager: transactionManager,
@@ -219,7 +216,7 @@ func (c *Committer) runEventNotifiers(ctx context.Context) {
 	}
 }
 
-func (c *Committer) Status(ctx context.Context, txID cdriver.TxID) (driver.ValidationCode, string, error) {
+func (c *Committer) Status(ctx context.Context, txID driver.TxID) (driver.ValidationCode, string, error) {
 	vc, message, err := c.Vault.Status(ctx, txID)
 	if err != nil {
 		return driver.Unknown, "", err
@@ -814,7 +811,7 @@ func (c *Committer) listenTo(ctx context.Context, txID string, timeout time.Dura
 	return errors.Wrapf(driver.ErrFinalityTimeout, "failed to listen to transaction [%s] for timeout, last known status [%s]", txID, driver.StatusName(lastStatus))
 }
 
-func (c *Committer) applyConfigCommit(ctx context.Context, txID cdriver.TxID, blockNumber cdriver.BlockNum, seq cdriver.TxNum, envelope []byte) error {
+func (c *Committer) applyConfigCommit(ctx context.Context, txID driver.TxID, blockNumber driver.BlockNum, seq driver.TxNum, envelope []byte) error {
 	c.logger.Debugf("[Channel: %s] commit config transaction number [bn:%d][seq:%d]", c.ChannelConfig.ID(), blockNumber, seq)
 
 	rws, err := c.Vault.NewRWSet(ctx, txID)
@@ -1050,7 +1047,7 @@ func (c *Committer) filterUnknownEnvelope(ctx context.Context, txID string, enve
 	return status == driver.Busy, nil
 }
 
-func (c *Committer) extractStoredEnvelopeToVault(ctx context.Context, txID cdriver.TxID) error {
+func (c *Committer) extractStoredEnvelopeToVault(ctx context.Context, txID driver.TxID) error {
 	rws, _, err := c.RWSetLoaderService.GetRWSetFromEvn(ctx, txID)
 	// The endorser transaction would fail on the open set too; keep the cause.
 	if errors.HasCause(err, vault.ErrRWSetOpen) {
@@ -1067,7 +1064,7 @@ func (c *Committer) extractStoredEnvelopeToVault(ctx context.Context, txID cdriv
 	return nil
 }
 
-func (c *Committer) postProcessTx(ctx context.Context, txID cdriver.TxID) error {
+func (c *Committer) postProcessTx(ctx context.Context, txID driver.TxID) error {
 	if err := c.ProcessorManager.ProcessByID(ctx, c.ChannelConfig.ID(), txID); err != nil {
 		// This should generate a panic
 		return err

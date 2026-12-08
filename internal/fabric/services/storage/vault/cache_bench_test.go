@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 // benchTxIDs returns a fixed pool of transaction IDs, so the benchmark loops
@@ -95,7 +95,7 @@ func benchHotSet(b *testing.B, size, buffer int) {
 	ids := benchTxIDs(size * 8)
 
 	for i := range hot {
-		if err := s.SetStatuses(ctx, driver.Valid, "", ids[i]); err != nil {
+		if err := s.SetStatuses(ctx, driver.TxStatusValid, "", ids[i]); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -104,7 +104,7 @@ func benchHotSet(b *testing.B, size, buffer int) {
 	for i := 0; b.Loop(); i++ {
 		// One new txID arrives for every four reads of the hot set.
 		if i%5 == 4 {
-			if err := s.SetStatuses(ctx, driver.Valid, "", ids[hot+(i/5)%(len(ids)-hot)]); err != nil {
+			if err := s.SetStatuses(ctx, driver.TxStatusValid, "", ids[hot+(i/5)%(len(ids)-hot)]); err != nil {
 				b.Fatal(err)
 			}
 			continue
@@ -130,7 +130,7 @@ func benchStreaming(b *testing.B, size, buffer int) {
 	reads := 0
 	for i := 0; b.Loop(); i++ {
 		id := ids[i%len(ids)]
-		if err := s.SetStatuses(ctx, driver.Valid, "", id); err != nil {
+		if err := s.SetStatuses(ctx, driver.TxStatusValid, "", id); err != nil {
 			b.Fatal(err)
 		}
 		if _, err := s.GetTxStatus(ctx, id); err != nil {
@@ -162,7 +162,7 @@ func benchMixed(b *testing.B, size, buffer int) {
 	reads := 0
 	for i := 0; b.Loop(); i++ {
 		id := ids[i%len(ids)]
-		if err := s.SetStatuses(ctx, driver.Valid, "", id); err != nil {
+		if err := s.SetStatuses(ctx, driver.TxStatusValid, "", id); err != nil {
 			b.Fatal(err)
 		}
 		if i%8 == 0 {
@@ -201,7 +201,7 @@ func benchHotSetParallel(b *testing.B, size, buffer int) {
 	hot := max(size/10, 1)
 	ids := benchTxIDs(size * 8)
 
-	if err := backed.SetStatuses(ctx, driver.Valid, "", ids...); err != nil {
+	if err := backed.SetStatuses(ctx, driver.TxStatusValid, "", ids...); err != nil {
 		b.Fatal(err)
 	}
 	// Warm the cache with the hot set only.

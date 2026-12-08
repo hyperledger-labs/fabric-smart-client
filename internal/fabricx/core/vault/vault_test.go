@@ -25,7 +25,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 )
 
@@ -75,14 +74,14 @@ func TestVaultX_GetStateMetadataServesStoreOnMiss(t *testing.T) {
 	rws, err := v.NewRWSet(context.Background(), "tx1")
 	require.NoError(t, err)
 
-	meta, err := rws.GetStateMetadata("asset_transfer", origKey, driver.FromBoth)
+	meta, err := rws.GetStateMetadata("asset_transfer", origKey, fdriver.FromBoth)
 	require.NoError(t, err)
 	require.Equal(t, stored[fmKey], meta[fmKey])
 }
 
 // mockQueryService implements queryservice.QueryService for testing
 type mockQueryService struct {
-	states         map[driver.Namespace]map[driver.PKey]driver.VaultValue
+	states         map[fdriver.Namespace]map[fdriver.PKey]fdriver.VaultValue
 	txStatuses     map[string]int32
 	getStatesCount atomic.Int32
 	getStatesErr   error
@@ -92,17 +91,17 @@ type mockQueryService struct {
 	// queryMu guards lastGetStates, which records the shape of the most recent batch so
 	// tests can assert on how a query was assembled.
 	queryMu       sync.Mutex
-	lastGetStates map[driver.Namespace][]driver.PKey
+	lastGetStates map[fdriver.Namespace][]fdriver.PKey
 }
 
 func newMockQueryService() *mockQueryService {
 	return &mockQueryService{
-		states:     make(map[driver.Namespace]map[driver.PKey]driver.VaultValue),
+		states:     make(map[fdriver.Namespace]map[fdriver.PKey]fdriver.VaultValue),
 		txStatuses: make(map[string]int32),
 	}
 }
 
-func (m *mockQueryService) GetState(ctx context.Context, ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error) {
+func (m *mockQueryService) GetState(ctx context.Context, ns fdriver.Namespace, key fdriver.PKey) (*fdriver.VaultValue, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -116,13 +115,13 @@ func (m *mockQueryService) GetState(ctx context.Context, ns driver.Namespace, ke
 }
 
 // lastQuery returns the namespace/key map of the most recent GetStates call.
-func (m *mockQueryService) lastQuery() map[driver.Namespace][]driver.PKey {
+func (m *mockQueryService) lastQuery() map[fdriver.Namespace][]fdriver.PKey {
 	m.queryMu.Lock()
 	defer m.queryMu.Unlock()
 	return m.lastGetStates
 }
 
-func (m *mockQueryService) GetStates(_ context.Context, keys map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error) {
+func (m *mockQueryService) GetStates(_ context.Context, keys map[fdriver.Namespace][]fdriver.PKey) (map[fdriver.Namespace]map[fdriver.PKey]fdriver.VaultValue, error) {
 	m.getStatesCount.Add(1)
 	m.queryMu.Lock()
 	m.lastGetStates = keys
@@ -130,9 +129,9 @@ func (m *mockQueryService) GetStates(_ context.Context, keys map[driver.Namespac
 	if m.getStatesErr != nil {
 		return nil, m.getStatesErr
 	}
-	result := make(map[driver.Namespace]map[driver.PKey]driver.VaultValue)
+	result := make(map[fdriver.Namespace]map[fdriver.PKey]fdriver.VaultValue)
 	for ns, keyList := range keys {
-		result[ns] = make(map[driver.PKey]driver.VaultValue)
+		result[ns] = make(map[fdriver.PKey]fdriver.VaultValue)
 		for _, key := range keyList {
 			if val, ok := m.states[ns][key]; ok {
 				result[ns][key] = val
@@ -173,11 +172,11 @@ func (*mockQueryService) GetNamespacePolicies(context.Context) (*applicationpb.N
 	return nil, nil
 }
 
-func (m *mockQueryService) setState(ns driver.Namespace, key driver.PKey, value []byte, version uint64) {
+func (m *mockQueryService) setState(ns fdriver.Namespace, key fdriver.PKey, value []byte, version uint64) {
 	if _, ok := m.states[ns]; !ok {
-		m.states[ns] = make(map[driver.PKey]driver.VaultValue)
+		m.states[ns] = make(map[fdriver.PKey]fdriver.VaultValue)
 	}
-	m.states[ns][key] = driver.VaultValue{
+	m.states[ns][key] = fdriver.VaultValue{
 		Raw:     value,
 		Version: protowire.AppendVarint(nil, version),
 	}
@@ -389,13 +388,13 @@ func TestVaultX_Statuses(t *testing.T) {
 	require.Len(t, statuses, 3)
 
 	// Order matches the input, not the (unordered) map returned by the batched query.
-	require.Equal(t, driver.TxID("tx1"), statuses[0].TxID)
+	require.Equal(t, fdriver.TxID("tx1"), statuses[0].TxID)
 	require.Equal(t, fdriver.Valid, statuses[0].ValidationCode)
 
-	require.Equal(t, driver.TxID("tx3"), statuses[1].TxID)
+	require.Equal(t, fdriver.TxID("tx3"), statuses[1].TxID)
 	require.Equal(t, fdriver.Unknown, statuses[1].ValidationCode)
 
-	require.Equal(t, driver.TxID("tx2"), statuses[2].TxID)
+	require.Equal(t, fdriver.TxID("tx2"), statuses[2].TxID)
 	require.Equal(t, fdriver.Unknown, statuses[2].ValidationCode)
 }
 
@@ -589,8 +588,8 @@ func TestRWSet_Operations(t *testing.T) {
 	require.NoError(t, err)
 
 	namespaces := rws.Namespaces()
-	require.Contains(t, namespaces, driver.Namespace("ns1"))
-	require.Contains(t, namespaces, driver.Namespace("ns2"))
+	require.Contains(t, namespaces, fdriver.Namespace("ns1"))
+	require.Contains(t, namespaces, fdriver.Namespace("ns2"))
 
 	// Test GetDirectState
 	val, err := rws.GetDirectState("ns1", "existing")
@@ -598,7 +597,7 @@ func TestRWSet_Operations(t *testing.T) {
 	require.Equal(t, []byte("existing_value"), val)
 
 	// Test metadata operations
-	metadata := driver.Metadata{"meta1": []byte("metavalue1")}
+	metadata := fdriver.Metadata{"meta1": []byte("metavalue1")}
 	err = rws.SetStateMetadata("ns1", "key1", metadata)
 	require.NoError(t, err)
 
@@ -680,12 +679,12 @@ func TestRWSet_ConcurrentBytes(t *testing.T) {
 	for g := range goroutines {
 		eg.Go(func() error {
 			// Each goroutine gets its own RWSet, but they all share v.marshaller.
-			rws, err := v.NewRWSet(ctx, driver.TxID("tx"))
+			rws, err := v.NewRWSet(ctx, fdriver.TxID("tx"))
 			if err != nil {
 				return errors.Wrapf(err, "goroutine %d: NewRWSet", g)
 			}
 			// Vary the namespace per goroutine so the nsInfo maps differ between concurrent calls.
-			ns := driver.Namespace("ns1")
+			ns := fdriver.Namespace("ns1")
 			if g%2 == 0 {
 				ns = "ns2"
 			}
@@ -707,7 +706,7 @@ func TestRWSet_ConcurrentMutation(t *testing.T) {
 	v := vault.NewVault(qs, nil)
 	ctx := context.Background()
 
-	rws, err := v.NewRWSet(ctx, driver.TxID("tx"))
+	rws, err := v.NewRWSet(ctx, fdriver.TxID("tx"))
 	require.NoError(t, err)
 
 	var eg errgroup.Group

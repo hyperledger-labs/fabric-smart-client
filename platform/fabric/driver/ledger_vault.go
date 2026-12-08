@@ -4,13 +4,12 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package ledger
+package driver
 
 import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -45,10 +44,10 @@ type VaultMetadataValue struct {
 type TxStatusCode int32
 
 const (
-	Unknown TxStatusCode = iota
-	Valid
-	Invalid
-	Busy
+	TxStatusUnknown TxStatusCode = iota
+	TxStatusValid
+	TxStatusInvalid
+	TxStatusBusy
 )
 
 type TxStatus struct {
@@ -62,14 +61,14 @@ type (
 	TxStateIterator  = iterators.Iterator[*VaultRead]
 )
 
-type TxValidationStatus[V comparable] struct {
+type TxValidationStatus struct {
 	TxID           TxID
-	ValidationCode V
+	ValidationCode ValidationCode
 	Message        string
 }
 
-// Vault models a key value store that can be updated by committing rwsets
-type Vault[V comparable] interface {
+// BaseVault models a key value store that can be updated by committing rwsets
+type BaseVault interface {
 	// NewQueryExecutor gives handle to a query executor.
 	// A client can obtain more than one 'QueryExecutor's for parallel execution.
 	// Any synchronization should be performed at the implementation level if required
@@ -90,9 +89,9 @@ type Vault[V comparable] interface {
 
 	SetDiscarded(ctx context.Context, txID TxID, message string) error
 
-	Status(ctx context.Context, txID TxID) (V, string, error)
+	Status(ctx context.Context, txID TxID) (ValidationCode, string, error)
 
-	Statuses(ctx context.Context, txIDs ...TxID) ([]TxValidationStatus[V], error)
+	Statuses(ctx context.Context, txIDs ...TxID) ([]TxValidationStatus, error)
 
 	// DiscardTx discards the transaction with the given transaction id.
 	// If no error occurs, invoking Status on the same transaction id will return the Invalid flag.
@@ -101,16 +100,16 @@ type Vault[V comparable] interface {
 	CommitTX(ctx context.Context, txID TxID, block BlockNum, index TxNum) error
 }
 
-type MetaWrites map[Namespace]map[PKey]VaultMetadataValue
+type VaultMetaWrites map[Namespace]map[PKey]VaultMetadataValue
 
-type Writes map[Namespace]map[PKey]VaultValue
+type VaultWrites map[Namespace]map[PKey]VaultValue
 
 // TxWrites holds the state and metadata writes of one transaction.
 // An empty TxID marks writes that belong to no transaction.
 type TxWrites struct {
 	TxID       TxID
-	Writes     Writes
-	MetaWrites MetaWrites
+	Writes     VaultWrites
+	MetaWrites VaultMetaWrites
 }
 
 type VaultReader interface {
@@ -140,7 +139,7 @@ type VaultReader interface {
 	GetTxStatuses(ctx context.Context, txIDs ...TxID) (TxStatusIterator, error)
 
 	// GetAllTxStatuses returns the statuses of the all transactions in the vault
-	GetAllTxStatuses(ctx context.Context, pagination driver.Pagination) (*driver.PageIterator[*TxStatus], error)
+	GetAllTxStatuses(ctx context.Context, pagination dbdriver.Pagination) (*dbdriver.PageIterator[*TxStatus], error)
 }
 
 // LockedVaultReader is a VaultReader with a lock on some or all entries

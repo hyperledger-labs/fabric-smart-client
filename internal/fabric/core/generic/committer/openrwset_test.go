@@ -15,15 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	cvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // A responder on this node may hold a transaction's read-write set open when
@@ -116,24 +115,24 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 					},
 				},
 				ProcessorManager: &fake.ProcessorManager{
-					ProcessByIDFn: func(context.Context, string, cdriver.TxID) error {
+					ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 						openResponder(beforeCommit)
 						return nil
 					},
 				},
 				RWSetLoaderService: &fake.RWSetLoader{
-					InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
-						return &fake.RWSet{NamespacesList: []cdriver.Namespace{"ns"}}, nil, nil
+					InspectFromEnvFn: func(context.Context, driver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+						return &fake.RWSet{NamespacesList: []driver.Namespace{"ns"}}, nil, nil
 					},
 					// Stands in for decoding the block envelope into the vault.
-					GetFromEnvelopeFn: func(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+					GetFromEnvelopeFn: func(ctx context.Context, txID driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 						rws, err := v.NewRWSet(ctx, txID)
 						if err != nil {
 							return nil, nil, err
 						}
 						return rws, nil, rws.SetState("ns", "key", []byte("ordered"))
 					},
-					GetFromETxFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+					GetFromETxFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 						return nil, nil, errors.New("transaction does not exist")
 					},
 				},
@@ -159,7 +158,7 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 
 			require.NoError(t, c.Commit(ctx, &common.Block{Header: &common.BlockHeader{Number: 7}}))
 			require.Equal(t, 2, attempts)
-			require.ErrorIs(t, firstErr, cvault.ErrRWSetOpen)
+			require.ErrorIs(t, firstErr, vault.ErrRWSetOpen)
 
 			vc, _, err := c.Status(ctx, "tx1")
 			require.NoError(t, err)
@@ -183,6 +182,6 @@ type matchHook struct {
 	around func(match func() error) error
 }
 
-func (m *matchHook) Match(ctx context.Context, txID cdriver.TxID, rwsRaw []byte) error {
+func (m *matchHook) Match(ctx context.Context, txID driver.TxID, rwsRaw []byte) error {
 	return m.around(func() error { return m.Vault.Match(ctx, txID, rwsRaw) })
 }

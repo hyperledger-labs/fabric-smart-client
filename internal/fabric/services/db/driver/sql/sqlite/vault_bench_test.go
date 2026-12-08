@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 // BenchmarkVaultStoreLargeTx stores one transaction with 6000 writes per iteration,
@@ -34,7 +34,7 @@ func BenchmarkVaultStoreLargeTx(b *testing.B) {
 	i := 0
 	for b.Loop() {
 		i++
-		if err := store.Store(ctx, driver.TxWrites{TxID: fmt.Sprintf("tx%d", i), Writes: driver.Writes{"ns": kv}}); err != nil {
+		if err := store.Store(ctx, driver.TxWrites{TxID: fmt.Sprintf("tx%d", i), Writes: driver.VaultWrites{"ns": kv}}); err != nil {
 			b.Fatal(err)
 		}
 	}

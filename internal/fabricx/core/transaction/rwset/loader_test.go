@@ -20,7 +20,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 const (
@@ -35,7 +34,7 @@ var errSentinel = errors.New("sentinel")
 // version for ns1 and ns2, so RWSets over those namespaces can be serialized.
 func newTestVault() *vault.Vault {
 	qs := &qsmock.QueryService{}
-	qs.GetStatesReturns(map[cdriver.Namespace]map[cdriver.PKey]cdriver.VaultValue{
+	qs.GetStatesReturns(map[driver.Namespace]map[driver.PKey]driver.VaultValue{
 		"_meta": {
 			"ns1": {Version: vault.MarshalVersion(1)},
 			"ns2": {Version: vault.MarshalVersion(1)},
@@ -75,7 +74,7 @@ func buildEnvelopeFor(headerType cb.HeaderType, channel, txID string, data []byt
 // requireRWSetContent checks the namespaces, reads and writes of buildRWSetBytes.
 func requireRWSetContent(t *testing.T, rws driver.RWSet, readKey string) {
 	t.Helper()
-	require.ElementsMatch(t, []cdriver.Namespace{"ns1", "ns2"}, rws.Namespaces())
+	require.ElementsMatch(t, []driver.Namespace{"ns1", "ns2"}, rws.Namespaces())
 
 	require.Equal(t, 1, rws.NumReads("ns1"))
 	k, err := rws.GetReadKeyAt("ns1", 0)
@@ -408,7 +407,7 @@ func TestAnyKeyContains(t *testing.T) {
 	t.Run("read key errors are skipped", func(t *testing.T) {
 		t.Parallel()
 		rws := &txmock.RWSet{}
-		rws.NamespacesReturns([]cdriver.Namespace{"ns1"})
+		rws.NamespacesReturns([]driver.Namespace{"ns1"})
 		rws.NumReadsReturns(2)
 		rws.GetReadKeyAtReturnsOnCall(0, "initialized", errSentinel)
 		rws.GetReadKeyAtReturnsOnCall(1, "k", nil)

@@ -16,7 +16,7 @@ import (
 	rwsetfake "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset/fake"
 	rwsetmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 func TestEndorserTransactionHandlerLoad(t *testing.T) {
@@ -26,7 +26,7 @@ func TestEndorserTransactionHandlerLoad(t *testing.T) {
 		t.Parallel()
 		results := []byte("rwset-bytes")
 		_, payl, chdr, _, _, _ := buildTestEnvelope(t, cb.HeaderType_ENDORSER_TRANSACTION, results)
-		expectedRWS := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}}
+		expectedRWS := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}}
 		inspector := &rwsetmock.RWSetInspector{}
 		inspector.NewRWSetFromBytesReturns(expectedRWS, nil)
 
@@ -213,7 +213,7 @@ func TestLoaderGetRWSetFromEvn(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
 		env, _, chdr, _, _, _ := buildTestEnvelope(t, cb.HeaderType_ENDORSER_TRANSACTION, []byte("rwset"))
-		expectedRWS := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}}
+		expectedRWS := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}}
 		expectedTx := &rwsetfake.ProcessTransaction{IDValue: chdr.TxId, NetworkValue: "network", ChannelValue: "mychannel"}
 		handler := &rwsetmock.RWSetPayloadHandler{}
 		handler.LoadReturns(expectedRWS, expectedTx, nil)
@@ -313,7 +313,7 @@ func TestLoaderGetRWSetFromETx(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		expectedRWS := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}}
+		expectedRWS := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}}
 		expectedTx := &rwsetfake.Transaction{RWSetValue: expectedRWS}
 		transactionService := &rwsetfake.EndorserTransactionService{ExistsValue: true, Transaction: []byte("tx-bytes")}
 		transactionManager := &rwsetmock.TransactionManager{}
@@ -384,7 +384,7 @@ func TestLoaderGetInspectingRWSetFromEvn(t *testing.T) {
 		t.Parallel()
 		results := []byte("rwset")
 		env, _, chdr, _, _, _ := buildTestEnvelope(t, cb.HeaderType_ENDORSER_TRANSACTION, results)
-		expectedRWS := &rwsetfake.RWSet{NamespacesList: []cdriver.Namespace{"ns1"}}
+		expectedRWS := &rwsetfake.RWSet{NamespacesList: []driver.Namespace{"ns1"}}
 		inspector := &rwsetmock.RWSetInspector{}
 		inspector.InspectRWSetReturns(expectedRWS, nil)
 		loader := NewLoader(

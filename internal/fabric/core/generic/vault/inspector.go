@@ -8,7 +8,7 @@ package vault
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type Inspector struct {

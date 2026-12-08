@@ -17,7 +17,6 @@ pkg/utils/lazy
 pkg/utils/proto
 platform/fabric
 platform/fabric/driver
-platform/fabric/driver/ledger
 platform/fabric/protos
 platform/fabric/sdk
 platform/fabric/services/chaincode
@@ -37,10 +36,8 @@ platform/view/services/comm/preamble
 platform/view/services/comm/session
 platform/view/services/config
 platform/view/services/endpoint
-platform/view/services/events
 platform/view/services/grpc
 platform/view/services/id
-platform/view/services/id/kms/driver
 platform/view/services/metrics
 platform/view/services/metrics/connstate
 platform/view/services/metrics/disabled

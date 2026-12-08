@@ -13,7 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -50,7 +50,7 @@ func NewProcessorManager(
 	}
 }
 
-func (r *processorManager) ProcessByID(ctx context.Context, channel string, txID cdriver.TxID) error {
+func (r *processorManager) ProcessByID(ctx context.Context, channel string, txID dbdriver.TxID) error {
 	logger.DebugfContext(ctx, "process transaction [%s,%s]", channel, txID)
 	defer logger.DebugfContext(ctx, "Done process by id")
 

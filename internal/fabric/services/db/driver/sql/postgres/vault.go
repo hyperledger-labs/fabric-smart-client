@@ -14,7 +14,7 @@ import (
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -184,7 +184,7 @@ func (db *VaultStore) schema() string {
 		metadata BYTEA,
 		PRIMARY KEY (ns, pkey)
 	);`, db.tables.StatusTable,
-		driver.Unknown,
+		driver.TxStatusUnknown,
 		db.tables.StatusTable, db.tables.StatusTable,
 		db.tables.StateTable)
 }

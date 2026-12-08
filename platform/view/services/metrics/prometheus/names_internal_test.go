@@ -20,10 +20,6 @@ func TestInternalPackageKeepsMetricNamespace(t *testing.T) {
 	require.Equal(t, "fsc_fabric_core_generic", ns)
 	require.Equal(t, "committer", sub)
 
-	// The generic vault and committer under base/ have the names of the Fabric packages they serve.
-	ns, _ = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault", Replacers())
-	require.Equal(t, "fsc_fabric_core_generic", ns)
-
 	// A package right below internal/X has the namespace of X.
 	ns, sub = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/foo", Replacers())
 	require.Equal(t, "fsc_fabricx", ns)

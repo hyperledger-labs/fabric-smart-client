@@ -12,7 +12,7 @@ import (
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -85,7 +85,7 @@ func (s *cachedStore) forceGet(ctx context.Context, txID driver.TxID) (*driver.T
 	// Only a Valid status is cached: no replica changes it. Another replica sharing the backed
 	// store may commit a transaction at any time, even one this replica discarded, and only a
 	// reread sees it.
-	if txStatus.Code == driver.Valid {
+	if txStatus.Code == driver.TxStatusValid {
 		s.cache.Put(txID, &entry{Code: txStatus.Code, Message: txStatus.Message})
 	}
 	return txStatus, nil
@@ -99,7 +99,7 @@ func (s *cachedStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
 
 	for _, tx := range txs {
 		if tx.TxID != "" {
-			s.cache.Put(tx.TxID, &entry{Code: driver.Valid})
+			s.cache.Put(tx.TxID, &entry{Code: driver.TxStatusValid})
 		}
 	}
 	return nil
@@ -111,7 +111,7 @@ func (s *cachedStore) SetStatuses(ctx context.Context, code driver.TxStatusCode,
 		return err
 	}
 
-	if code != driver.Valid {
+	if code != driver.TxStatusValid {
 		// Only Valid is cached, see forceGet. A Busy code also leaves a Valid status in the
 		// backed store, which the next read caches again.
 		s.cache.Delete(txIDs...)

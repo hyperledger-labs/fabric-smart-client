@@ -13,14 +13,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
 
 var networkServiceProviderType = reflect.TypeFor[*NetworkServiceProvider]()
 
 // NetworkService models a Fabric Network
 type NetworkService struct {
-	subscriber events.Subscriber
+	subscriber vdriver.Subscriber
 	fns        driver.FabricNetworkService
 	name       string
 
@@ -28,7 +27,7 @@ type NetworkService struct {
 	channels     map[string]*Channel
 }
 
-func NewNetworkService(subscriber events.Subscriber, fns driver.FabricNetworkService, name string) *NetworkService {
+func NewNetworkService(subscriber vdriver.Subscriber, fns driver.FabricNetworkService, name string) *NetworkService {
 	return &NetworkService{subscriber: subscriber, fns: fns, name: name, channels: map[string]*Channel{}}
 }
 
@@ -109,12 +108,12 @@ func (n *NetworkService) ConfigService() *ConfigService {
 
 type NetworkServiceProvider struct {
 	fnsProvider     driver.FabricNetworkServiceProvider
-	subscriber      events.Subscriber
+	subscriber      vdriver.Subscriber
 	mutex           sync.RWMutex
 	networkServices map[string]*NetworkService
 }
 
-func NewNetworkServiceProvider(fnsProvider driver.FabricNetworkServiceProvider, subscriber events.Subscriber) *NetworkServiceProvider {
+func NewNetworkServiceProvider(fnsProvider driver.FabricNetworkServiceProvider, subscriber vdriver.Subscriber) *NetworkServiceProvider {
 	return &NetworkServiceProvider{fnsProvider: fnsProvider, subscriber: subscriber, networkServices: make(map[string]*NetworkService)}
 }
 

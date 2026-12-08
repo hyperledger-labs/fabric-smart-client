@@ -24,11 +24,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/fns"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx"
 	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -74,7 +73,7 @@ func newChannelProvider(in struct {
 	ConfigProvider          config.Provider
 	KVS                     *kvs.KVS
 	LedgerProvider          *ledger.Provider
-	Publisher               events.Publisher
+	Publisher               driver.Publisher
 	TracerProvider          trace.TracerProvider
 	MetricsProvider         metrics.Provider
 	QueryServiceProvider    queryservice.Provider
@@ -95,7 +94,7 @@ func newChannelProvider(in struct {
 		in.MetadataStore,
 		in.EndorseTxStore,
 		in.Drivers,
-		func(channelName string, configService fdriver.ConfigService, _ driver.VaultStore) (fdriver.Vault, error) {
+		func(channelName string, configService fdriver.ConfigService, _ fdriver.VaultStore) (fdriver.Vault, error) {
 			return vault.New(configService, channelName, in.QueryServiceProvider, in.MetadataStore)
 		},
 		channelConfigProvider,

@@ -19,7 +19,7 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 
-	commonvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
+	commonvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 )

@@ -20,7 +20,6 @@ import (
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -56,7 +55,7 @@ func (m *sequenceMembership) ConfigSequence() (uint64, error) {
 
 // replica builds a committer over store with its own membership service, as
 // each replica of a node sharing one vault has.
-func replica(store cdriver.VaultStore) (*Committer, *sequenceMembership) {
+func replica(store fdriver.VaultStore) (*Committer, *sequenceMembership) {
 	ms := &sequenceMembership{}
 	return &Committer{
 		logger:             logger,
@@ -67,7 +66,7 @@ func replica(store cdriver.VaultStore) (*Committer, *sequenceMembership) {
 		MembershipService:  ms,
 		DependencyResolver: NewSerialDependencyResolver(),
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+			ProcessByIDFn: func(context.Context, string, fdriver.TxID) error { return nil },
 		},
 	}, ms
 }
@@ -91,7 +90,7 @@ func requireSequence(t *testing.T, ms *sequenceMembership, want uint64) {
 func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 	t.Parallel()
 
-	newStore := func(t *testing.T, name string) cdriver.VaultStore {
+	newStore := func(t *testing.T, name string) fdriver.VaultStore {
 		t.Helper()
 		store, err := vaulttest.OpenMemoryVault(name)
 		require.NoError(t, err)

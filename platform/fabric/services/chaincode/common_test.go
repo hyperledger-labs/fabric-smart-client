@@ -12,21 +12,21 @@ import (
 	ledgermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ledger/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 )
 
 type dummySubscriber struct{}
 
-func (*dummySubscriber) Subscribe(_ string, _ events.Listener)   {}
-func (*dummySubscriber) Unsubscribe(_ string, _ events.Listener) {}
+func (*dummySubscriber) Subscribe(_ string, _ driver.Listener)   {}
+func (*dummySubscriber) Unsubscribe(_ string, _ driver.Listener) {}
 
 func setupMockContext(t *testing.T) (*mock.Context, *ledgermock.ChaincodeInvocation, *endorsermock.Envelope) {
 	t.Helper()
 	return setupMockContextWithSubscriber(t, &dummySubscriber{})
 }
 
-func setupMockContextWithSubscriber(t *testing.T, sub events.Subscriber) (*mock.Context, *ledgermock.ChaincodeInvocation, *endorsermock.Envelope) {
+func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*mock.Context, *ledgermock.ChaincodeInvocation, *endorsermock.Envelope) {
 	t.Helper()
 	mockCtx := &mock.Context{}
 	mockCtx.ContextReturns(t.Context())

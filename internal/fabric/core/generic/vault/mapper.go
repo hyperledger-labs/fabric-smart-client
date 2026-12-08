@@ -8,7 +8,7 @@ package vault
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type VersionBuilder interface {
@@ -29,8 +29,8 @@ func (m *rwSetMapper) mapTxWrites(inputs []commitInput) ([]driver.TxWrites, erro
 		m.logger.Debugf("input [%d] has [%d] writes", i, len(input.rws.Writes))
 		txs[i] = driver.TxWrites{
 			TxID:       input.txID,
-			Writes:     make(driver.Writes, len(input.rws.Writes)),
-			MetaWrites: make(driver.MetaWrites, len(input.rws.MetaWrites)),
+			Writes:     make(driver.VaultWrites, len(input.rws.Writes)),
+			MetaWrites: make(driver.VaultMetaWrites, len(input.rws.MetaWrites)),
 		}
 		for ns, ws := range input.rws.Writes {
 			vals, err := m.vb.VersionedValues(input.rws, ns, ws, input.block, input.indexInBloc)

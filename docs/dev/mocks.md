@@ -108,7 +108,7 @@ are two styles in the codebase.
 Use this when the test just needs the dependency to return a known value:
 
 ```go
-// internal/fabric/core/generic/base/vault/fake/qe.go
+// internal/fabric/core/generic/vault/fake/qe.go
 type QE struct {
     State    driver.VaultValue
     Metadata map[string][]byte

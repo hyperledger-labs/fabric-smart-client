@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
-	fabricdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	viewdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	commondriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
@@ -181,14 +181,14 @@ func TestNewVault_CRUD(t *testing.T) {
 	require.Nil(t, status)
 
 	// Write status
-	err = store.SetStatuses(ctx, fabricdriver.Valid, "ok", txID)
+	err = store.SetStatuses(ctx, driver.TxStatusValid, "ok", txID)
 	require.NoError(t, err)
 
 	// Read status
 	status, err = store.GetTxStatus(ctx, txID)
 	require.NoError(t, err)
 	require.NotNil(t, status)
-	require.Equal(t, fabricdriver.Valid, status.Code)
+	require.Equal(t, driver.TxStatusValid, status.Code)
 }
 
 func TestNewEndorseTx_MultipleInstances(t *testing.T) {

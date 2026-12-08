@@ -111,9 +111,12 @@ it before writing any documentation. The rules that matter most:
   (`errors.New/Errorf/Wrap/Wrapf/WithMessage/WithMessagef/Join`); do not build
   or wrap errors with `fmt.Errorf`.
 - **Logging**: `pkg/logging`.
-- **New code**: platform code → `platform/<name>/`; libraries that import no
-  platform code → `pkg/`; implementation that is not API → `internal/`. A new
-  public package is a line in `internal/layout/testdata/public.txt`.
+- **New code**: platform code → `platform/<name>/`, in the package kind
+  [What goes in which package](docs/dev/architecture.md#what-goes-in-which-package)
+  names (platform API, `driver/` contracts, `services/<name>/`, `sdk/`
+  wiring); libraries that import no platform code → `pkg/`; implementation
+  that is not API → `internal/`. A new public package is a line in
+  `internal/layout/testdata/public.txt`.
 - **DI**: each platform is a `driver.Module` in its `sdk/sdk.go` (e.g.
   `platform/view/sdk/sdk.go`): provide in `Install`, register in `Init`;
   `sdk.Wrap` and `sdk.Compose` run the phases.

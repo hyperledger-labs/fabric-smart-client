@@ -14,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 const tagNS = "tagns"
@@ -98,7 +98,7 @@ func TestGetFieldMappingReadsFromStateMetadata(t *testing.T) {
 
 	raw, err := json.Marshal(map[string][]byte{"_root_": []byte("preimage")})
 	require.NoError(t, err)
-	require.NoError(t, rwset.SetStateMetadata(tagNS, "id-1", cdriver.Metadata{mappingKey: raw}))
+	require.NoError(t, rwset.SetStateMetadata(tagNS, "id-1", driver.Metadata{mappingKey: raw}))
 
 	mapping, err := tx.getInputMapping(tagNS, "id-1", true)
 	require.NoError(t, err)

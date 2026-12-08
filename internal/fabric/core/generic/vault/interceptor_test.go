@@ -14,10 +14,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault/fake"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 func TestConcurrency(t *testing.T) {
@@ -145,7 +145,7 @@ func TestInterceptorIsValidUsesContext(t *testing.T) {
 
 	qe := &ctxQE{}
 	ctx := context.WithValue(t.Context(), ctxKey{}, "caller")
-	i := NewInterceptor[ValidationCode](logging.MustGetLogger(), ctx, EmptyRWSet(), qe, fake.TxStatusStore{}, "tx1", VCProvider, &marshaller{}, &BlockTxIndexVersionComparator{})
+	i := NewInterceptor(logging.MustGetLogger(), ctx, EmptyRWSet(), qe, fake.TxStatusStore{}, "tx1", VCProvider, &marshaller{}, &BlockTxIndexVersionComparator{})
 	require.NoError(t, i.AddReadAt("ns", "k1", []byte("v1")))
 
 	require.NoError(t, i.IsValid())
@@ -168,8 +168,8 @@ func TestInterceptorIsValidAbsentKey(t *testing.T) {
 	require.ErrorContains(t, deleted.IsValid(), "invalid read")
 }
 
-func newTestInterceptor(qe VersionedQueryExecutor) *Interceptor[ValidationCode] {
-	return NewInterceptor[ValidationCode](
+func newTestInterceptor(qe VersionedQueryExecutor) *Interceptor {
+	return NewInterceptor(
 		logging.MustGetLogger(),
 		context.Background(),
 		EmptyRWSet(),
@@ -395,7 +395,7 @@ func TestInterceptorIsValidWithoutQueryExecutor(t *testing.T) {
 func TestInterceptorEquals(t *testing.T) {
 	t.Parallel()
 
-	build := func() *Interceptor[ValidationCode] {
+	build := func() *Interceptor {
 		i := newTestInterceptor(fake.NewQE())
 		require.NoError(t, i.SetState("ns", "k1", []byte("v1")))
 		return i

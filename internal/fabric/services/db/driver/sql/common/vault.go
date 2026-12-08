@@ -23,9 +23,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -91,7 +90,7 @@ func (db *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID
 	// Ignore conflicts in case replicas create the same entry when receiving the envelope
 	query, params := newBuilder(db.placeholder).
 		WriteString("INSERT INTO " + db.tables.StatusTable + " (tx_id,code) VALUES ").
-		WriteTuples([]sqlbuild.Tuple{{txID, driver.Busy}}).
+		WriteTuples([]sqlbuild.Tuple{{txID, driver.TxStatusBusy}}).
 		WriteString(" ON CONFLICT DO NOTHING").
 		Build()
 	logger.Debug(query, params)
@@ -169,7 +168,7 @@ func (db *VaultStore) SetStatuses(ctx context.Context, code driver.TxStatusCode,
 		WriteString("INSERT INTO " + db.tables.StatusTable + " (tx_id,code,message) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code, message = EXCLUDED.message")
-	if code == driver.Busy {
+	if code == driver.TxStatusBusy {
 		db.keepValid(b)
 	}
 	query, params := b.Build()
@@ -200,7 +199,7 @@ func (db *VaultStore) SetStatusesBusy(txIDs []driver.TxID) (string, []any, error
 	}
 	rows := make([]sqlbuild.Tuple, len(txIDs))
 	for i, txID := range txIDs {
-		rows[i] = sqlbuild.Tuple{txID, driver.Busy}
+		rows[i] = sqlbuild.Tuple{txID, driver.TxStatusBusy}
 	}
 
 	b := newBuilder(db.placeholder).
@@ -215,14 +214,14 @@ func (db *VaultStore) SetStatusesBusy(txIDs []driver.TxID) (string, []any, error
 // keepValid restricts the ON CONFLICT DO UPDATE clause written to b to rows that are
 // not Valid.
 func (db *VaultStore) keepValid(b *sqlbuild.Builder) {
-	b.WriteString(" WHERE " + db.tables.StatusTable + ".code <> ").WriteParam(driver.Valid)
+	b.WriteString(" WHERE " + db.tables.StatusTable + ".code <> ").WriteParam(driver.TxStatusValid)
 }
 
 // UpsertStates builds one INSERT ... ON CONFLICT DO UPDATE statement that writes
 // writes and metaWrites to the state table, five parameters per row. It returns
 // ErrNoValues if there is nothing to write. A statement with more rows than the
 // database binds parameters for fails; WriteStates has no such limit.
-func (db *VaultStore) UpsertStates(writes driver.Writes, metaWrites driver.MetaWrites) (string, []any, error) {
+func (db *VaultStore) UpsertStates(writes driver.VaultWrites, metaWrites driver.VaultMetaWrites) (string, []any, error) {
 	states, err := db.convertStateRows(writes, metaWrites)
 	if err != nil {
 		return "", nil, err
@@ -243,7 +242,7 @@ const maxRowsPerUpsert = 200
 // statements of at most maxRowsPerUpsert rows, so a transaction with any number
 // of writes fits the database's parameter limit. Nothing to write is not an
 // error.
-func (db *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes driver.Writes, metaWrites driver.MetaWrites) error {
+func (db *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes driver.VaultWrites, metaWrites driver.VaultMetaWrites) error {
 	states, err := db.convertStateRows(writes, metaWrites)
 	if err != nil {
 		return errors.Wrap(err, "failed building upsert states query")
@@ -284,14 +283,14 @@ func TxIDs(txs []driver.TxWrites) []driver.TxID {
 // are not Valid in tx, so a later transaction overwrites an earlier one on the
 // same key. txIDs are the IDs of txs. Called after tx marked txIDs busy, the
 // read cannot go stale before tx ends. The maps of txs are not modified.
-func (db *VaultStore) PendingWrites(ctx context.Context, tx *sql.Tx, txs []driver.TxWrites, txIDs []driver.TxID) (driver.Writes, driver.MetaWrites, error) {
+func (db *VaultStore) PendingWrites(ctx context.Context, tx *sql.Tx, txs []driver.TxWrites, txIDs []driver.TxID) (driver.VaultWrites, driver.VaultMetaWrites, error) {
 	valid, err := db.validTxIDs(ctx, tx, txIDs)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	writes := driver.Writes{}
-	metaWrites := driver.MetaWrites{}
+	writes := driver.VaultWrites{}
+	metaWrites := driver.VaultMetaWrites{}
 	for _, t := range txs {
 		if valid[t.TxID] {
 			continue
@@ -322,7 +321,7 @@ func (db *VaultStore) validTxIDs(ctx context.Context, tx *sql.Tx, txIDs []driver
 
 	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT tx_id FROM " + db.tables.StatusTable).
-		WriteWhere(sqlbuild.And(sqlbuild.In("tx_id", txIDs...), sqlbuild.Eq("code", driver.Valid))).
+		WriteWhere(sqlbuild.And(sqlbuild.In("tx_id", txIDs...), sqlbuild.Eq("code", driver.TxStatusValid))).
 		Build()
 
 	rows, err := tx.QueryContext(ctx, query, params...)
@@ -349,13 +348,13 @@ func (db *VaultStore) validTxIDs(ctx context.Context, tx *sql.Tx, txIDs []driver
 func (db *VaultStore) SetStatusesValid(txIDs []driver.TxID) (string, []any, error) {
 	query, params := newBuilder(db.placeholder).
 		WriteString("UPDATE " + db.tables.StatusTable + " SET message = '', code = ").
-		WriteParam(driver.Valid).
+		WriteParam(driver.TxStatusValid).
 		WriteWhere(sqlbuild.In("tx_id", txIDs...)).
 		Build()
 	return query, params, nil
 }
 
-func (db *VaultStore) convertStateRows(writes driver.Writes, metaWrites driver.MetaWrites) ([]sqlbuild.Tuple, error) {
+func (db *VaultStore) convertStateRows(writes driver.VaultWrites, metaWrites driver.VaultMetaWrites) ([]sqlbuild.Tuple, error) {
 	states := make([]sqlbuild.Tuple, 0, len(writes))
 	for ns, write := range writes {
 		metaWrite, ok := metaWrites[ns]
@@ -498,7 +497,7 @@ func (db *txVaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID
 	return db.vr.GetTxStatuses(ctx, txIDs...)
 }
 
-func (db *txVaultReader) GetAllTxStatuses(ctx context.Context, p vdriver.Pagination) (*vdriver.PageIterator[*driver.TxStatus], error) {
+func (db *txVaultReader) GetAllTxStatuses(ctx context.Context, p dbdriver.Pagination) (*dbdriver.PageIterator[*driver.TxStatus], error) {
 	if err := db.setVaultReader(); err != nil {
 		return nil, err
 	}
@@ -626,7 +625,7 @@ func (db *vaultReader) GetLast(ctx context.Context) (*driver.TxStatus, error) {
 	// Select the row with the highest pos that is not Busy
 	it, err := db.queryStatus(ctx, sqlbuild.CondFunc(func(b *sqlbuild.Builder) {
 		b.WriteString("pos=(SELECT max(pos) FROM " + db.tables.StatusTable + " WHERE code!=").
-			WriteParam(driver.Busy).
+			WriteParam(driver.TxStatusBusy).
 			WriteString(")")
 	}), pagination.None())
 	if err != nil {
@@ -650,7 +649,7 @@ func (db *vaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID) 
 	return db.queryStatus(ctx, sqlbuild.In("tx_id", txIDs...), pagination.None())
 }
 
-func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p vdriver.Pagination) (*vdriver.PageIterator[*driver.TxStatus], error) {
+func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p dbdriver.Pagination) (*dbdriver.PageIterator[*driver.TxStatus], error) {
 	if p == nil {
 		return nil, errors.Errorf("invalid input pagination: %+v", p)
 	}
@@ -664,7 +663,7 @@ func (db *vaultReader) GetAllTxStatuses(ctx context.Context, p vdriver.Paginatio
 
 // queryStatus runs a SELECT on the status table filtered by the optional
 // where condition, applies pagination, and returns an iterator over the results.
-func (db *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition, p vdriver.Pagination) (driver.TxStatusIterator, error) {
+func (db *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition, p dbdriver.Pagination) (driver.TxStatusIterator, error) {
 	pag := pagination.Paging(p)
 	query, params := newBuilder(db.placeholder).
 		WriteString("SELECT tx_id, code, message FROM "+db.tables.StatusTable).

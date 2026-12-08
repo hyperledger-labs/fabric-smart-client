@@ -25,8 +25,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -302,7 +302,7 @@ func checkLogTransaction(viewCtx view.Context, tx *state.Transaction) error {
 		writes[key] = value
 	}
 
-	var readVersion cdriver.RawVersion
+	var readVersion driver.RawVersion
 	if slices.Contains(reads, SizeKey) {
 		if readVersion, err = rws.GetReadVersion(Namespace, SizeKey); err != nil {
 			return errors.Wrapf(err, "failed reading the read version of [%s]", SizeKey)
@@ -335,7 +335,7 @@ func checkLogTransaction(viewCtx view.Context, tx *state.Transaction) error {
 // reads: otherwise a proposer reading size at a newer version could get a
 // lagging endorser to approve writing an entry that already exists, and the
 // committer would accept it, since the read is current.
-func validateLogTx(commands, reads []string, readVersion, ledgerVersion cdriver.RawVersion, writes map[string][]byte, request []byte, ledgerSize uint64) error {
+func validateLogTx(commands, reads []string, readVersion, ledgerVersion driver.RawVersion, writes map[string][]byte, request []byte, ledgerSize uint64) error {
 	if len(commands) != 1 || commands[0] != logCommand {
 		return errors.Errorf("expected the single command [%s], got %v", logCommand, commands)
 	}

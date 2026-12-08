@@ -17,13 +17,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Finality struct {
-	TxID    cdriver.TxID
-	Network cdriver.Network
-	Channel cdriver.Channel
+	TxID    driver.TxID
+	Network string
+	Channel string
 }
 
 type finalityView struct {

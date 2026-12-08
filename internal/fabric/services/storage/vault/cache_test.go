@@ -15,8 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -50,7 +49,7 @@ func (m *mockVaultStore) Store(_ context.Context, txs ...driver.TxWrites) error 
 		return m.storeErr
 	}
 	for _, tx := range txs {
-		m.statuses[tx.TxID] = &driver.TxStatus{TxID: tx.TxID, Code: driver.Valid}
+		m.statuses[tx.TxID] = &driver.TxStatus{TxID: tx.TxID, Code: driver.TxStatusValid}
 	}
 	return nil
 }
@@ -90,7 +89,7 @@ func (*mockVaultStore) GetTxStatuses(_ context.Context, _ ...driver.TxID) (drive
 	return nil, nil
 }
 
-func (*mockVaultStore) GetAllTxStatuses(_ context.Context, _ vdriver.Pagination) (*vdriver.PageIterator[*driver.TxStatus], error) {
+func (*mockVaultStore) GetAllTxStatuses(_ context.Context, _ dbdriver.Pagination) (*dbdriver.PageIterator[*driver.TxStatus], error) {
 	return nil, nil
 }
 
@@ -115,12 +114,12 @@ func TestNotCachedStoreInvalidateIsNoop(t *testing.T) {
 func TestNotCachedStoreDelegatesToBacked(t *testing.T) {
 	t.Parallel()
 	backed := newMockVaultStore()
-	backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.Valid}
+	backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.TxStatusValid}
 	s := &notCachedStore{VaultStore: backed}
 
 	got, err := s.GetTxStatus(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.Equal(t, driver.Valid, got.Code)
+	require.Equal(t, driver.TxStatusValid, got.Code)
 }
 
 // --- cachedStore tests ---
@@ -134,11 +133,11 @@ func TestCachedStoreGetTxStatusCacheHit(t *testing.T) {
 	backed := newMockVaultStore()
 	s := newCachedTestStore(backed)
 	// Pre-populate cache
-	s.cache.Put("tx1", &entry{Code: driver.Valid, Message: "ok"})
+	s.cache.Put("tx1", &entry{Code: driver.TxStatusValid, Message: "ok"})
 
 	got, err := s.GetTxStatus(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.Equal(t, driver.Valid, got.Code)
+	require.Equal(t, driver.TxStatusValid, got.Code)
 	require.Equal(t, "ok", got.Message)
 	// backed should NOT have been called
 	require.Empty(t, backed.statuses)
@@ -147,17 +146,17 @@ func TestCachedStoreGetTxStatusCacheHit(t *testing.T) {
 func TestCachedStoreGetTxStatusCacheMissPopulatesCache(t *testing.T) {
 	t.Parallel()
 	backed := newMockVaultStore()
-	backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.Valid, Message: "from-backed"}
+	backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.TxStatusValid, Message: "from-backed"}
 	s := newCachedTestStore(backed)
 
 	got, err := s.GetTxStatus(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.Equal(t, driver.Valid, got.Code)
+	require.Equal(t, driver.TxStatusValid, got.Code)
 
 	// Cache should now have the entry
 	cached, ok := s.cache.Get("tx1")
 	require.True(t, ok)
-	require.Equal(t, driver.Valid, cached.Code)
+	require.Equal(t, driver.TxStatusValid, cached.Code)
 }
 
 func TestCachedStoreGetTxStatusMissNotFound(t *testing.T) {
@@ -172,8 +171,8 @@ func TestCachedStoreGetTxStatusMissNotFound(t *testing.T) {
 func TestCachedStoreInvalidateDeletesFromCache(t *testing.T) {
 	t.Parallel()
 	s := newCachedTestStore(newMockVaultStore())
-	s.cache.Put("tx1", &entry{Code: driver.Valid})
-	s.cache.Put("tx2", &entry{Code: driver.Valid})
+	s.cache.Put("tx1", &entry{Code: driver.TxStatusValid})
+	s.cache.Put("tx2", &entry{Code: driver.TxStatusValid})
 
 	s.Invalidate("tx1")
 
@@ -194,7 +193,7 @@ func TestCachedStoreStoreUpdatesCache(t *testing.T) {
 	for _, txID := range []driver.TxID{"tx1", "tx2"} {
 		e, ok := s.cache.Get(txID)
 		require.True(t, ok)
-		require.Equal(t, driver.Valid, e.Code)
+		require.Equal(t, driver.TxStatusValid, e.Code)
 	}
 }
 
@@ -218,22 +217,22 @@ func TestCachedStoreSetStatusesUpdatesCache(t *testing.T) {
 	backed := newMockVaultStore()
 	s := newCachedTestStore(backed)
 
-	require.NoError(t, s.SetStatuses(context.Background(), driver.Valid, "ok", "tx1", "tx2"))
+	require.NoError(t, s.SetStatuses(context.Background(), driver.TxStatusValid, "ok", "tx1", "tx2"))
 	for _, txID := range []driver.TxID{"tx1", "tx2"} {
 		e, ok := s.cache.Get(txID)
 		require.True(t, ok)
-		require.Equal(t, driver.Valid, e.Code)
+		require.Equal(t, driver.TxStatusValid, e.Code)
 		require.Equal(t, "ok", e.Message)
 	}
 
-	s.cache.Put("tx3", &entry{Code: driver.Valid})
-	require.NoError(t, s.SetStatuses(context.Background(), driver.Invalid, "bad tx", "tx1", "tx3"))
+	s.cache.Put("tx3", &entry{Code: driver.TxStatusValid})
+	require.NoError(t, s.SetStatuses(context.Background(), driver.TxStatusInvalid, "bad tx", "tx1", "tx3"))
 	for _, txID := range []driver.TxID{"tx1", "tx3"} {
 		_, ok := s.cache.Get(txID)
 		require.False(t, ok, "an Invalid status is not cached")
 		got, err := s.GetTxStatus(t.Context(), txID)
 		require.NoError(t, err)
-		require.Equal(t, driver.Invalid, got.Code)
+		require.Equal(t, driver.TxStatusInvalid, got.Code)
 		require.Equal(t, "bad tx", got.Message)
 	}
 }
@@ -242,9 +241,9 @@ func TestCachedStoreSetStatusesBusyRereadsBacked(t *testing.T) {
 	t.Parallel()
 	backed := newMockVaultStore()
 	s := newCachedTestStore(backed)
-	s.cache.Put("tx1", &entry{Code: driver.Valid})
+	s.cache.Put("tx1", &entry{Code: driver.TxStatusValid})
 
-	require.NoError(t, s.SetStatuses(t.Context(), driver.Busy, "", "tx1"))
+	require.NoError(t, s.SetStatuses(t.Context(), driver.TxStatusBusy, "", "tx1"))
 
 	before := backed.getCalls.Load()
 	_, err := s.GetTxStatus(t.Context(), "tx1")
@@ -257,8 +256,8 @@ func TestCachedStoreSetStatusesBusyRereadsBacked(t *testing.T) {
 // backing store on every call. A Valid status is served from the cache.
 func TestCachedStoreGetTxStatusCachesOnlyValid(t *testing.T) {
 	t.Parallel()
-	name := map[driver.TxStatusCode]string{driver.Unknown: "unknown", driver.Valid: "valid", driver.Invalid: "invalid", driver.Busy: "busy"}
-	for _, before := range []driver.TxStatusCode{driver.Busy, driver.Unknown, driver.Invalid} {
+	name := map[driver.TxStatusCode]string{driver.TxStatusUnknown: "unknown", driver.TxStatusValid: "valid", driver.TxStatusInvalid: "invalid", driver.TxStatusBusy: "busy"}
+	for _, before := range []driver.TxStatusCode{driver.TxStatusBusy, driver.TxStatusUnknown, driver.TxStatusInvalid} {
 		t.Run(name[before]+" to valid", func(t *testing.T) {
 			t.Parallel()
 			backed := newMockVaultStore()
@@ -274,16 +273,16 @@ func TestCachedStoreGetTxStatusCachesOnlyValid(t *testing.T) {
 			require.Equal(t, calls+1, backed.getCalls.Load(), "a status other than Valid is reread")
 
 			// Another replica commits the transaction.
-			backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.Valid, Message: "committed"}
+			backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.TxStatusValid, Message: "committed"}
 			got, err = s.GetTxStatus(t.Context(), "tx1")
 			require.NoError(t, err)
-			require.Equal(t, driver.Valid, got.Code)
+			require.Equal(t, driver.TxStatusValid, got.Code)
 			require.Equal(t, "committed", got.Message)
 
 			calls = backed.getCalls.Load()
 			got, err = s.GetTxStatus(t.Context(), "tx1")
 			require.NoError(t, err)
-			require.Equal(t, driver.Valid, got.Code)
+			require.Equal(t, driver.TxStatusValid, got.Code)
 			require.Equal(t, calls, backed.getCalls.Load(), "a Valid status is served from the cache")
 		})
 	}
@@ -295,7 +294,7 @@ func TestCachedStoreSetStatusesPropagatesError(t *testing.T) {
 	backed.setErr = errors.New("set error")
 	s := newCachedTestStore(backed)
 
-	err := s.SetStatuses(context.Background(), driver.Invalid, "bad", "tx1")
+	err := s.SetStatuses(context.Background(), driver.TxStatusInvalid, "bad", "tx1")
 	require.ErrorIs(t, err, backed.setErr)
 
 	_, ok := s.cache.Get("tx1")
@@ -307,18 +306,18 @@ func TestCachedStoreSetStatusesPropagatesError(t *testing.T) {
 func TestCachedStoreInvalidateFallsThroughToBacked(t *testing.T) {
 	t.Parallel()
 	backed := newMockVaultStore()
-	backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.Valid, Message: "from backed"}
+	backed.statuses["tx1"] = &driver.TxStatus{TxID: "tx1", Code: driver.TxStatusValid, Message: "from backed"}
 
 	s := &cachedStore{
 		VaultStore: backed,
 		cache:      cache.NewSecondChanceCache[driver.TxID, *entry](10, 1, nil),
 	}
 
-	s.cache.Put("tx1", &entry{Code: driver.Busy, Message: "stale"})
+	s.cache.Put("tx1", &entry{Code: driver.TxStatusBusy, Message: "stale"})
 	s.Invalidate("tx1")
 
 	got, err := s.GetTxStatus(context.Background(), "tx1")
 	require.NoError(t, err)
-	require.Equal(t, driver.Valid, got.Code)
+	require.Equal(t, driver.TxStatusValid, got.Code)
 	require.Equal(t, "from backed", got.Message)
 }

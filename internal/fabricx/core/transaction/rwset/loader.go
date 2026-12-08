@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -60,7 +60,7 @@ func (*Loader) AddHandlerProvider(cb.HeaderType, driver.RWSetPayloadHandlerProvi
 	return nil
 }
 
-func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID cdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
+func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID dbdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	span := trace.SpanFromContext(ctx)
 	span.AddEvent("start_get_rwset_from_evn")
 	defer span.AddEvent("end_get_rwset_from_evn")
@@ -102,7 +102,7 @@ func (c *Loader) GetRWSetFromEvn(ctx context.Context, txID cdriver.TxID) (driver
 	return rws, pt, nil
 }
 
-func (c *Loader) GetRWSetFromETx(ctx context.Context, txID cdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
+func (c *Loader) GetRWSetFromETx(ctx context.Context, txID dbdriver.TxID) (driver.RWSet, driver.ProcessTransaction, error) {
 	span := trace.SpanFromContext(ctx)
 	span.AddEvent("start_get_rwset_from_etx")
 	defer span.AddEvent("end_get_rwset_from_etx")
@@ -129,7 +129,7 @@ func (c *Loader) GetRWSetFromETx(ctx context.Context, txID cdriver.TxID) (driver
 	return rws, tx, nil
 }
 
-func (c *Loader) GetInspectingRWSetFromEvn(ctx context.Context, txID cdriver.TxID, envelopeRaw []byte) (driver.RWSet, driver.ProcessTransaction, error) {
+func (c *Loader) GetInspectingRWSetFromEvn(ctx context.Context, txID dbdriver.TxID, envelopeRaw []byte) (driver.RWSet, driver.ProcessTransaction, error) {
 	span := trace.SpanFromContext(ctx)
 	span.AddEvent("start_get_inspecting_rwset_from_evn")
 	defer span.AddEvent("end_get_inspecting_rwset_from_evn")
@@ -164,7 +164,7 @@ func (c *Loader) GetInspectingRWSetFromEvn(ctx context.Context, txID cdriver.TxI
 
 // unmarshalEnvelope parses raw and checks that it is a fabricx transaction envelope for
 // txID on the loader's channel.
-func (c *Loader) unmarshalEnvelope(txID cdriver.TxID, raw []byte) (*cb.Payload, *cb.ChannelHeader, error) {
+func (c *Loader) unmarshalEnvelope(txID dbdriver.TxID, raw []byte) (*cb.Payload, *cb.ChannelHeader, error) {
 	_, payl, chdr, err := fabricutils.UnmarshalTx(raw)
 	if err != nil {
 		return nil, nil, err

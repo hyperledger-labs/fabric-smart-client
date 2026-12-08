@@ -10,7 +10,7 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // FinalityListener is the interface that must be implemented to receive transaction status notifications
@@ -32,13 +32,13 @@ func NewCommitter(ch driver.Channel) *Committer {
 // holds no record of them, such as transactions it did not take part in. A node that
 // lost its vault replays the channel from the genesis block and rebuilds only the
 // transactions that a registered namespace or a transaction filter selects.
-func (c *Committer) ProcessNamespace(nss ...cdriver.Namespace) error {
+func (c *Committer) ProcessNamespace(nss ...dbdriver.Namespace) error {
 	return c.committer.ProcessNamespace(nss...)
 }
 
 // Status returns a validation code this committer bind to the passed transaction id, plus
 // a list of dependent transaction ids if they exist.
-func (c *Committer) Status(ctx context.Context, txID cdriver.TxID) (driver.ValidationCode, string, error) {
+func (c *Committer) Status(ctx context.Context, txID dbdriver.TxID) (driver.ValidationCode, string, error) {
 	return c.committer.Status(ctx, txID)
 }
 
@@ -46,12 +46,12 @@ func (c *Committer) Status(ctx context.Context, txID cdriver.TxID) (driver.Valid
 // If the status is already valid or invalid, the listener is called immediately.
 // When the listener is invoked, then it is also removed.
 // The transaction id must not be empty.
-func (c *Committer) AddFinalityListener(txID cdriver.TxID, listener FinalityListener) error {
+func (c *Committer) AddFinalityListener(txID dbdriver.TxID, listener FinalityListener) error {
 	return c.committer.AddFinalityListener(txID, listener)
 }
 
 // RemoveFinalityListener unregisters the passed listener.
-func (c *Committer) RemoveFinalityListener(txID cdriver.TxID, listener FinalityListener) error {
+func (c *Committer) RemoveFinalityListener(txID dbdriver.TxID, listener FinalityListener) error {
 	return c.committer.RemoveFinalityListener(txID, listener)
 }
 

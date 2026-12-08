@@ -12,7 +12,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic"
-	ccommitter "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/delivery"
 	gdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver"
@@ -30,9 +29,7 @@ import (
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
@@ -100,7 +97,7 @@ func NewChannelProvider(in struct {
 	EnvelopeKVS      driver.EnvelopeStore
 	MetadataKVS      driver.MetadataStore
 	EndorseTxKVS     driver.EndorseTxStore
-	Publisher        events.Publisher
+	Publisher        vdriver.Publisher
 	TracerProvider   tracing.Provider
 	Drivers          multiplexed.Driver
 	MetricsProvider  metrics.Provider
@@ -109,7 +106,7 @@ func NewChannelProvider(in struct {
 	HandlerProviders []RWSetPayloadHandlerProvider `group:"handler-providers"`
 },
 ) generic.ChannelProvider {
-	flmProvider := ccommitter.NewFinalityListenerManagerProvider[driver.ValidationCode](in.TracerProvider)
+	flmProvider := committer.NewFinalityListenerManagerProvider(in.TracerProvider)
 	channelConfigProvider := generic.NewChannelConfigProvider(in.ConfigProvider)
 	return generic.NewChannelProvider(
 		in.ConfigProvider,
@@ -117,7 +114,7 @@ func NewChannelProvider(in struct {
 		in.MetadataKVS,
 		in.EndorseTxKVS,
 		in.Drivers,
-		func(_ string, configService driver.ConfigService, vaultStore cdriver.VaultStore) (*vault.Vault, error) {
+		func(_ string, configService driver.ConfigService, vaultStore driver.VaultStore) (*vault.Vault, error) {
 			cachedVault := fvault.NewCachedVault(vaultStore, configService.VaultTXStoreCacheSize())
 			return vault.NewVault(cachedVault, in.MetricsProvider, in.TracerProvider), nil
 		},

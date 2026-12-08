@@ -13,7 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // probe is signed with the loaded signer and checked with the loaded
@@ -21,8 +21,8 @@ import (
 // before the node starts using them.
 var probe = []byte("fsc.identity key check")
 
-func NewDriver() driver.NamedDriver {
-	return driver.NamedDriver{
+func NewDriver() driver.NamedKMSDriver {
+	return driver.NamedKMSDriver{
 		Name:   "file",
 		Driver: &Driver{},
 	}
@@ -30,7 +30,7 @@ func NewDriver() driver.NamedDriver {
 
 type Driver struct{}
 
-func (*Driver) Load(configProvider driver.ConfigProvider) (view.Identity, driver.Signer, driver.Verifier, error) {
+func (*Driver) Load(configProvider driver.KMSConfigProvider) (view.Identity, driver.Signer, driver.Verifier, error) {
 	certPath := configProvider.GetPath("fsc.identity.cert.file")
 	keyPath := configProvider.GetPath("fsc.identity.key.file")
 

@@ -4,6 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package driver holds the storage contracts: the stores and their drivers, the
+// key-value store, pagination, isolation levels and the errors store drivers
+// return, and the key, value and transaction types stores are keyed by.
 package driver
 
 import (
@@ -46,11 +49,11 @@ var (
 
 // UnversionedRead is a key and the value stored under it, without a version.
 type UnversionedRead struct {
-	Key driver.PKey
-	Raw driver.RawValue
+	Key PKey
+	Raw RawValue
 }
 
-type UnversionedValue = driver.RawValue
+type UnversionedValue = RawValue
 
 // IsolationLevel is the isolation level of a database transaction.
 type IsolationLevel int
@@ -76,23 +79,23 @@ type SQLErrorWrapper interface {
 // KeyValueStore models a key-value storage place
 type KeyValueStore interface {
 	// SetState sets the given value for the given namespace, key, and version
-	SetState(ctx context.Context, namespace driver.Namespace, key driver.PKey, value UnversionedValue) error
+	SetState(ctx context.Context, namespace Namespace, key PKey, value UnversionedValue) error
 	// SetStates sets the given values for the given namespace, key, and version
-	SetStates(ctx context.Context, namespace driver.Namespace, kvs map[driver.PKey]UnversionedValue) map[driver.PKey]error
+	SetStates(ctx context.Context, namespace Namespace, kvs map[PKey]UnversionedValue) map[PKey]error
 	// GetState gets the value and version for given namespace and key
-	GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey) (UnversionedValue, error)
+	GetState(ctx context.Context, namespace Namespace, key PKey) (UnversionedValue, error)
 	// DeleteState deletes the given namespace and key
-	DeleteState(ctx context.Context, namespace driver.Namespace, key driver.PKey) error
+	DeleteState(ctx context.Context, namespace Namespace, key PKey) error
 	// DeleteStates deletes the given namespace and keys
-	DeleteStates(ctx context.Context, namespace driver.Namespace, keys ...driver.PKey) map[driver.PKey]error
+	DeleteStates(ctx context.Context, namespace Namespace, keys ...PKey) map[PKey]error
 	// GetStateRangeScanIterator returns an iterator that contains all the key-values between given key ranges.
 	// startKey is included in the results and endKey is excluded. An empty startKey refers to the first available key
 	// and an empty endKey refers to the last available key. For scanning all the keys, both the startKey and the endKey
 	// can be supplied as empty strings. However, a full scan should be used judiciously for performance reasons.
-	GetStateRangeScanIterator(ctx context.Context, namespace driver.Namespace, startKey, endKey driver.PKey) (iterators.Iterator[*UnversionedRead], error)
+	GetStateRangeScanIterator(ctx context.Context, namespace Namespace, startKey, endKey PKey) (iterators.Iterator[*UnversionedRead], error)
 	// GetStateSetIterator returns an iterator that contains all the values for the passed keys.
 	// The order is not respected.
-	GetStateSetIterator(ctx context.Context, ns driver.Namespace, keys ...driver.PKey) (iterators.Iterator[*UnversionedRead], error)
+	GetStateSetIterator(ctx context.Context, ns Namespace, keys ...PKey) (iterators.Iterator[*UnversionedRead], error)
 	// Close closes this persistence instance
 	Close() error
 	// BeginUpdate starts the session

@@ -9,14 +9,13 @@ package driver
 import (
 	"fmt"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type Key struct {
-	Network driver.Network
-	Channel driver.Channel
-	TxID    driver.TxID
+	Network string
+	Channel string
+	TxID    dbdriver.TxID
 }
 
 func (k Key) UniqueKey() string {

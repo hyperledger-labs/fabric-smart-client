@@ -15,14 +15,14 @@ import (
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 // newVaultWithNsVersion returns a real fabricx vault whose query service reports
 // version for the _meta entry of ns1.
 func newVaultWithNsVersion(version uint64) *vault.Vault {
 	qs := &qsmock.QueryService{}
-	qs.GetStatesReturns(map[cdriver.Namespace]map[cdriver.PKey]cdriver.VaultValue{
+	qs.GetStatesReturns(map[driver.Namespace]map[driver.PKey]driver.VaultValue{
 		"_meta": {"ns1": {Version: vault.MarshalVersion(version)}},
 	}, nil)
 	return vault.NewVault(qs, nil)

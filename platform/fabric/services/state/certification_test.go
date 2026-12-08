@@ -21,7 +21,7 @@ import (
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	emock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type transientStore struct {
@@ -377,15 +377,15 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 type testCertificationVault struct {
 	cert      []byte
 	certErr   error
-	nsCalled  cdriver.Namespace
-	keyCalled cdriver.PKey
+	nsCalled  driver.Namespace
+	keyCalled driver.PKey
 }
 
-func (*testCertificationVault) GetState(context.Context, cdriver.Namespace, cdriver.PKey, any) error {
+func (*testCertificationVault) GetState(context.Context, driver.Namespace, driver.PKey, any) error {
 	return nil
 }
 
-func (t *testCertificationVault) GetStateCertification(_ context.Context, namespace cdriver.Namespace, key cdriver.PKey) ([]byte, error) {
+func (t *testCertificationVault) GetStateCertification(_ context.Context, namespace driver.Namespace, key driver.PKey) ([]byte, error) {
 	t.nsCalled = namespace
 	t.keyCalled = key
 	if t.certErr != nil {
@@ -484,8 +484,8 @@ func TestCertificationViewCall(t *testing.T) {
 		out, err := v.Call(ctx)
 		require.NoError(t, err)
 		require.Equal(t, []byte("cert-bytes"), out)
-		require.Equal(t, cdriver.Namespace("assetns"), vault.nsCalled)
-		require.Equal(t, cdriver.PKey("asset1"), vault.keyCalled)
+		require.Equal(t, driver.Namespace("assetns"), vault.nsCalled)
+		require.Equal(t, driver.PKey("asset1"), vault.keyCalled)
 		require.Equal(t, "fns", vs.networkCalled)
 		require.Equal(t, "custom-channel", vs.channelCalled)
 	})

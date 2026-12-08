@@ -13,11 +13,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type mockChannelSubscriber struct {
-	events.Subscriber
+	vdriver.Subscriber
 }
 
 type mockChannelLedger struct {

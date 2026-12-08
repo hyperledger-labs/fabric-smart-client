@@ -20,7 +20,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabricx/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
@@ -62,7 +61,7 @@ type countingListener struct {
 	message atomic.Pointer[string]
 }
 
-func (l *countingListener) OnStatus(_ context.Context, _ driver.TxID, status int, message string) {
+func (l *countingListener) OnStatus(_ context.Context, _ fdriver.TxID, status int, message string) {
 	l.status.Store(int32(status))
 	l.message.Store(&message)
 	l.calls.Add(1)
@@ -75,15 +74,15 @@ type switchResolver struct {
 	message     atomic.Pointer[string]
 }
 
-func (r *switchResolver) Statuses(_ context.Context, txIDs ...driver.TxID) ([]driver.TxValidationStatus[fdriver.ValidationCode], error) {
+func (r *switchResolver) Statuses(_ context.Context, txIDs ...fdriver.TxID) ([]fdriver.TxValidationStatus, error) {
 	r.calls.Add(1)
 	var message string
 	if m := r.message.Load(); m != nil {
 		message = *m
 	}
-	out := make([]driver.TxValidationStatus[fdriver.ValidationCode], len(txIDs))
+	out := make([]fdriver.TxValidationStatus, len(txIDs))
 	for i, id := range txIDs {
-		out[i] = driver.TxValidationStatus[fdriver.ValidationCode]{TxID: id, ValidationCode: fdriver.ValidationCode(r.code.Load()), Message: message}
+		out[i] = fdriver.TxValidationStatus{TxID: id, ValidationCode: fdriver.ValidationCode(r.code.Load()), Message: message}
 	}
 	return out, nil
 }

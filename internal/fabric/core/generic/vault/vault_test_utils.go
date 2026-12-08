@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -36,15 +36,15 @@ const (
 )
 
 var VCProvider = driver.NewValidationCodeProvider(map[ValidationCode]driver.TxStatusCode{
-	valid:   driver.Valid,
-	invalid: driver.Invalid,
-	busy:    driver.Busy,
-	unknown: driver.Unknown,
+	valid:   driver.TxStatusValid,
+	invalid: driver.TxStatusInvalid,
+	busy:    driver.TxStatusBusy,
+	unknown: driver.TxStatusUnknown,
 })
 
 type artifactsProvider interface {
-	NewCachedVault(ddb fdbdriver.VaultStore) (*Vault[ValidationCode], error)
-	NewNonCachedVault(ddb fdbdriver.VaultStore) (*Vault[ValidationCode], error)
+	NewCachedVault(ddb fdbdriver.VaultStore) (*Vault, error)
+	NewNonCachedVault(ddb fdbdriver.VaultStore) (*Vault, error)
 	NewMarshaller() Marshaller
 	RemoveNils(items []driver.VaultRead) []driver.VaultRead
 }
@@ -146,7 +146,7 @@ func TTestInterceptorConcurrency(t *testing.T, ddb fdbdriver.VaultStore, vp arti
 		rws.Done()
 	}()
 
-	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k: {Raw: []byte("val"), Version: versionBlockTxNumToBytes(35, 1)},
 		},
@@ -173,7 +173,7 @@ func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb fdbdriver.VaultS
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k: {Raw: []byte("val"), Version: versionBlockTxNumToBytes(35, 1)},
 		},
@@ -190,7 +190,7 @@ func TTestInterceptorConcurrencyNoConsistency(t *testing.T, ddb fdbdriver.VaultS
 	require.NoError(t, err)
 	require.Nil(t, mv)
 
-	err = ddb.Store(context.Background(), driver.TxWrites{MetaWrites: driver.MetaWrites{
+	err = ddb.Store(context.Background(), driver.TxWrites{MetaWrites: driver.VaultMetaWrites{
 		ns: map[driver.PKey]driver.VaultMetadataValue{
 			mk: {
 				Version:  versionBlockTxNumToBytes(36, 1),
@@ -211,7 +211,7 @@ func TTestQueryExecutor(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProv
 	aVault, err := vp.NewNonCachedVault(ddb)
 	require.NoError(t, err)
 
-	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			"k2":   {Raw: []byte("k2_value"), Version: versionBlockTxNumToBytes(35, 1)},
 			"k3":   {Raw: []byte("k3_value"), Version: versionBlockTxNumToBytes(35, 2)},
@@ -282,7 +282,7 @@ func TTestShardLikeCommit(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsPr
 	k2 := "key2"
 
 	// Populate the DB with some data at some height
-	err := ddb.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err := ddb.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k1: {Raw: []byte("k1val"), Version: versionBlockTxNumToBytes(35, 1)},
 			k2: {Raw: []byte("k2val"), Version: versionBlockTxNumToBytes(37, 3)},
@@ -450,8 +450,8 @@ func TTestKeyEncoding(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsProvide
 	sibling := compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "bob")
 	keys := []driver.PKey{composite, childLetter, childDigit, sibling, "?0?Token?0?alice?0?", `\x41`}
 
-	writes := driver.Writes{ns: {}}
-	metaWrites := driver.MetaWrites{ns: {}}
+	writes := driver.VaultWrites{ns: {}}
+	metaWrites := driver.VaultMetaWrites{ns: {}}
 	for _, k := range keys {
 		writes[ns][k] = driver.VaultValue{Raw: []byte(k), Version: []byte("v")}
 		metaWrites[ns][k] = driver.VaultMetadataValue{Metadata: map[string][]byte{"k": []byte(k)}, Version: []byte("v")}
@@ -554,23 +554,23 @@ func TTestStoreSkipsValidTx(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsP
 
 	x := driver.TxWrites{
 		TxID:   "X",
-		Writes: driver.Writes{ns: {"K": {Raw: []byte("vX"), Version: versionBlockTxNumToBytes(10, 0)}}},
-		MetaWrites: driver.MetaWrites{ns: {"K": {
+		Writes: driver.VaultWrites{ns: {"K": {Raw: []byte("vX"), Version: versionBlockTxNumToBytes(10, 0)}}},
+		MetaWrites: driver.VaultMetaWrites{ns: {"K": {
 			Metadata: map[string][]byte{"owner": []byte("x")},
 			Version:  versionBlockTxNumToBytes(10, 0),
 		}}},
 	}
 	y := driver.TxWrites{
 		TxID:   "Y",
-		Writes: driver.Writes{ns: {"K": {Raw: []byte("vY"), Version: versionBlockTxNumToBytes(11, 0)}}},
-		MetaWrites: driver.MetaWrites{ns: {"K": {
+		Writes: driver.VaultWrites{ns: {"K": {Raw: []byte("vY"), Version: versionBlockTxNumToBytes(11, 0)}}},
+		MetaWrites: driver.VaultMetaWrites{ns: {"K": {
 			Metadata: map[string][]byte{"owner": []byte("y")},
 			Version:  versionBlockTxNumToBytes(11, 0),
 		}}},
 	}
 	z := driver.TxWrites{
 		TxID:   "Z",
-		Writes: driver.Writes{ns: {"K2": {Raw: []byte("vZ"), Version: versionBlockTxNumToBytes(12, 0)}}},
+		Writes: driver.VaultWrites{ns: {"K2": {Raw: []byte("vZ"), Version: versionBlockTxNumToBytes(12, 0)}}},
 	}
 	require.NoError(t, ddb.Store(ctx, x))
 	require.NoError(t, ddb.Store(ctx, y))
@@ -593,7 +593,7 @@ func TTestStoreSkipsValidTx(t *testing.T, ddb fdbdriver.VaultStore, _ artifactsP
 	for _, txID := range []driver.TxID{"X", "Y", "Z"} {
 		status, err := ddb.GetTxStatus(ctx, txID)
 		require.NoError(t, err)
-		require.Equal(t, driver.Valid, status.Code, txID)
+		require.Equal(t, driver.TxStatusValid, status.Code, txID)
 	}
 }
 
@@ -610,7 +610,7 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	// create DB and kvs
 	vault2, err := vp.NewNonCachedVault(ddb)
 	require.NoError(t, err)
-	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k1: {Raw: []byte("v1"), Version: versionBlockTxNumToBytes(35, 1)},
 		},
@@ -646,7 +646,7 @@ func TTestMerge(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider) {
 	rwsBytes, err := m.Marshal("pineapple", rwsb)
 	require.NoError(t, err)
 
-	rw := rws.(*Interceptor[ValidationCode]).RWs()
+	rw := rws.(*Interceptor).RWs()
 	err = rws.AppendRWSet(rwsBytes)
 	require.NoError(t, err)
 	require.Equal(t, NamespaceKeyedMetaWrites{
@@ -724,7 +724,7 @@ func TTestInspector(t *testing.T, ddb fdbdriver.VaultStore, vp artifactsProvider
 	// create DB and kvs
 	aVault, err := vp.NewNonCachedVault(ddb)
 	require.NoError(t, err)
-	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err = ddb.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k1: {Raw: []byte("v1"), Version: versionBlockTxNumToBytes(35, 1)},
 		},
@@ -791,22 +791,22 @@ func TTestRun(t *testing.T, db1, db2 fdbdriver.VaultStore, vp artifactsProvider)
 	txid := "txid1"
 
 	// create and populate 2 DBs
-	err := db1.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err := db1.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k1: {Raw: []byte("v1"), Version: versionBlockTxNumToBytes(35, 1)},
 		},
-	}, MetaWrites: driver.MetaWrites{
+	}, MetaWrites: driver.VaultMetaWrites{
 		ns: map[driver.PKey]driver.VaultMetadataValue{
 			k1Meta: {Metadata: map[string][]byte{"metakey": []byte("metavalue")}},
 		},
 	}})
 	require.NoError(t, err)
 
-	err = db2.Store(context.Background(), driver.TxWrites{Writes: driver.Writes{
+	err = db2.Store(context.Background(), driver.TxWrites{Writes: driver.VaultWrites{
 		ns: map[driver.PKey]driver.VaultValue{
 			k1: {Raw: []byte("v1"), Version: versionBlockTxNumToBytes(35, 1)},
 		},
-	}, MetaWrites: driver.MetaWrites{
+	}, MetaWrites: driver.VaultMetaWrites{
 		ns: map[driver.PKey]driver.VaultMetadataValue{
 			k1Meta: {Metadata: map[string][]byte{"metakey": []byte("metavalue")}},
 		},
@@ -1230,7 +1230,7 @@ func TTestLateRWSetKeepsValid(t *testing.T, ddb fdbdriver.VaultStore, vp artifac
 	// Read the store: the cached vault would answer Valid from its cache.
 	status, err := ddb.GetTxStatus(ctx, "late")
 	require.NoError(t, err)
-	require.Equal(t, driver.Valid, status.Code, "the store keeps it Valid")
+	require.Equal(t, driver.TxStatusValid, status.Code, "the store keeps it Valid")
 	qe, err := vault.NewQueryExecutor(ctx)
 	require.NoError(t, err)
 	read, err := qe.GetState(ctx, "ns", "key")

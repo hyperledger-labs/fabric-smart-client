@@ -33,7 +33,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -99,7 +98,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		),
 
 		// Events
-		c.Provide(simple.NewEventBus, dig.As(new(events.EventSystem), new(events.Publisher), new(events.Subscriber))),
+		c.Provide(simple.NewEventBus, dig.As(new(driver.EventSystem), new(driver.Publisher), new(driver.Subscriber))),
 
 		// Storage service
 		c.Provide(postgres.NewDbProviderWithMetrics),

@@ -21,8 +21,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -83,7 +81,7 @@ func TestReloadConfigTransactions(t *testing.T) {
 			logger: logger,
 			tracer: noop.NewTracerProvider().Tracer("test"),
 			Vault: &fake.VaultWithQuery{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
 				QE: &fake.QueryExecutor{},
@@ -112,7 +110,7 @@ func TestCommitConfig(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", stderrors.New("status-failed")
 				},
 			},
@@ -129,7 +127,7 @@ func TestCommitConfig(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -147,7 +145,7 @@ func TestCommitConfig(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
 			},
@@ -174,22 +172,22 @@ func TestCommitConfig(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-update-fail"},
 			Vault: &fake.Vault{
-				NewRWSetFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+				NewRWSetFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 					return &fake.RWSet{}, nil
 				},
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					statusCalls++
 					if statusCalls == 1 {
 						return fdriver.Unknown, "", nil
 					}
 					return fdriver.Busy, "", nil
 				},
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+				CommitTxFn: func(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error {
 					return nil
 				},
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 			MembershipService: &fake.MembershipService{
 				UpdateFn: func(*common.Envelope) error {
@@ -231,7 +229,7 @@ func TestCommitConfigKeysOnTheConfigSequence(t *testing.T) {
 		logger:        logger,
 		ChannelConfig: &fake.ChannelConfig{IDValue: "ch-seq"},
 		Vault: &fake.Vault{
-			StatusFn: func(_ context.Context, txID cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(_ context.Context, txID dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 				if txID == ConfigTXPrefix+"0" {
 					return fdriver.Valid, "", nil
 				}
@@ -241,16 +239,16 @@ func TestCommitConfigKeysOnTheConfigSequence(t *testing.T) {
 				}
 				return fdriver.Busy, "", nil
 			},
-			NewRWSetFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+			NewRWSetFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 				return &fake.RWSet{}, nil
 			},
-			CommitTxFn: func(_ context.Context, txID cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum) error {
+			CommitTxFn: func(_ context.Context, txID dbdriver.TxID, _ dbdriver.BlockNum, _ dbdriver.TxNum) error {
 				committedTxID = txID
 				return nil
 			},
 		},
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+			ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 		},
 		MembershipService: &fake.MembershipService{
 			UpdateFn: func(*common.Envelope) error {
@@ -282,7 +280,7 @@ func TestCommitConfigSkipsAConfigItAlreadyHas(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-replay"},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -381,19 +379,19 @@ func TestCommitConfigInternalSuccessPath(t *testing.T) {
 		logger:        logger,
 		ChannelConfig: &fake.ChannelConfig{IDValue: "ch5"},
 		Vault: &fake.Vault{
-			NewRWSetFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+			NewRWSetFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 				return rws, nil
 			},
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Busy, "", nil
 			},
-			CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+			CommitTxFn: func(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error {
 				committed = true
 				return nil
 			},
 		},
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+			ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 		},
 	}
 
@@ -412,7 +410,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 			logger: logger,
 			tracer: noop.NewTracerProvider().Tracer("test"),
 			Vault: &fake.VaultWithQuery{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
 				QE: &fake.QueryExecutor{},
@@ -430,7 +428,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 			logger: logger,
 			tracer: noop.NewTracerProvider().Tracer("test"),
 			Vault: &fake.VaultWithQuery{
-				StatusFn: func(_ context.Context, txID cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(_ context.Context, txID dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					if txID == "configtx_1" {
 						return fdriver.Busy, "", nil
 					}
@@ -462,15 +460,15 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{IDValue: "cfg-channel"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "cfg-net"},
 			Vault: &fake.VaultWithQuery{
-				StatusFn: func(_ context.Context, txID cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(_ context.Context, txID dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					if txID == "configtx_0" {
 						return fdriver.Valid, "", nil
 					}
 					return fdriver.Unknown, "", nil
 				},
 				QE: &fake.QueryExecutor{
-					GetStateFn: func(context.Context, cdriver.Namespace, cdriver.PKey) (*ledger.VaultRead, error) {
-						return &ledger.VaultRead{Raw: envRaw}, nil
+					GetStateFn: func(context.Context, dbdriver.Namespace, dbdriver.PKey) (*fdriver.VaultRead, error) {
+						return &fdriver.VaultRead{Raw: envRaw}, nil
 					},
 				},
 			},
@@ -502,7 +500,7 @@ func TestCommitConfigInternalErrorPaths(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "cfg-ch-err-1"},
 			Vault: &fake.Vault{
-				NewRWSetFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+				NewRWSetFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 					return nil, stderrors.New("new-rws-failed")
 				},
 			},
@@ -517,9 +515,9 @@ func TestCommitConfigInternalErrorPaths(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "cfg-ch-err-2"},
 			Vault: &fake.Vault{
-				NewRWSetFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+				NewRWSetFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 					return &fake.RWSet{
-						SetStateFn: func(cdriver.Namespace, cdriver.PKey, cdriver.RawValue) error {
+						SetStateFn: func(dbdriver.Namespace, dbdriver.PKey, dbdriver.RawValue) error {
 							return stderrors.New("setstate-failed")
 						},
 					}, nil
@@ -536,21 +534,21 @@ func TestCommitConfigInternalErrorPaths(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "cfg-ch"},
 			Vault: &fake.Vault{
-				NewRWSetFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+				NewRWSetFn: func(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 					return &fake.RWSet{}, nil
 				},
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+				CommitTxFn: func(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error {
 					return stderrors.New("vault-commit-failed")
 				},
-				DiscardTxFn: func(context.Context, cdriver.TxID, string) error {
+				DiscardTxFn: func(context.Context, dbdriver.TxID, string) error {
 					return nil
 				},
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 		}
 		err := c.applyConfigCommit(t.Context(), "configtx_4", 4, 4, []byte("env"))
@@ -575,7 +573,7 @@ type configVault struct {
 	busy      atomic.Bool
 }
 
-func (v *configVault) Status(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+func (v *configVault) Status(context.Context, dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 	switch {
 	case v.committed.Load():
 		return fdriver.Valid, "", nil
@@ -586,12 +584,12 @@ func (v *configVault) Status(context.Context, cdriver.TxID) (fdriver.ValidationC
 	}
 }
 
-func (v *configVault) NewRWSet(context.Context, cdriver.TxID) (fdriver.RWSet, error) {
+func (v *configVault) NewRWSet(context.Context, dbdriver.TxID) (fdriver.RWSet, error) {
 	v.busy.Store(true)
 	return &fake.RWSet{}, nil
 }
 
-func (v *configVault) CommitTX(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+func (v *configVault) CommitTX(context.Context, dbdriver.TxID, dbdriver.BlockNum, dbdriver.TxNum) error {
 	v.busy.Store(false)
 	v.committed.Store(true)
 	return nil
@@ -627,7 +625,7 @@ func TestCommitConfigAppliesBeforeRecording(t *testing.T) {
 				},
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 			OrderingService: &fake.OrderingService{
 				ConfigureFn: func(string, []*grpc.ConnectionConfig) error {

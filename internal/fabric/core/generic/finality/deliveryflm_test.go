@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/delivery"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 func TestDeliveryFLM(t *testing.T) {
@@ -54,7 +54,7 @@ func TestDeliveryFLM(t *testing.T) {
 		mockFL := &fake.FinalityListener{}
 		entry := &deliveryListenerEntry{l: mockFL}
 
-		require.Equal(t, cdriver.Namespace(""), entry.Namespace())
+		require.Equal(t, dbdriver.Namespace(""), entry.Namespace())
 
 		ctx := context.Background()
 		info := txInfo{txID: "tx1", status: driver.Valid, message: "ok"}

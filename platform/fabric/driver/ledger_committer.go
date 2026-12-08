@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package ledger
+package driver
 
 import "context"
 
@@ -15,7 +15,7 @@ type TransactionFilter interface {
 }
 
 // FinalityListener is the interface that must be implemented to receive transaction status notifications
-type FinalityListener[V comparable] interface {
+type FinalityListener interface {
 	// OnStatus is called when the status of a transaction changes, or it is already valid or invalid.
 	//
 	// WARNING: OnStatus MUST observe ctx.Done() and return promptly. Nothing can force a
@@ -28,8 +28,8 @@ type FinalityListener[V comparable] interface {
 	//
 	//   - fabricx (internal/fabricx/core/finality) invokes it from handlerWorkers
 	//     goroutines, on a context carrying a handlerTimeout deadline.
-	//   - the generic committer (internal/fabric/core/generic/base/committer) drains its
+	//   - the generic committer (internal/fabric/core/generic/committer) drains its
 	//     event queue with eventQueueWorkers goroutines and calls listeners
 	//     synchronously from them.
-	OnStatus(ctx context.Context, txID TxID, status V, statusMessage string)
+	OnStatus(ctx context.Context, txID TxID, status ValidationCode, statusMessage string)
 }

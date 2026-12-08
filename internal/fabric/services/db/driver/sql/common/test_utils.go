@@ -26,7 +26,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -449,7 +448,7 @@ func TestEndorseTxWritesAfterContract(t *testing.T, c EndorseTxContract) {
 // and open the vault as a node does.
 type VaultContract struct {
 	// Store reads and writes the tables without opening them through Migrate.
-	Store cdriver.VaultStore
+	Store fdriver.VaultStore
 	// DB reads the state table directly, bypassing the store.
 	DB    *sql.DB
 	Table string
@@ -484,17 +483,17 @@ func requireSameMetadata(t *testing.T, want, got map[string][]byte, msg string) 
 // storeGobMetadata stores each key of kv in ns through c.Store, with the value ns+"/"+key, and
 // replaces its metadata with the gob encoding of kv[key], the form a vault wrote before its
 // contract step.
-func storeGobMetadata(t *testing.T, c VaultContract, ns cdriver.Namespace, kv map[cdriver.PKey]map[string][]byte) {
+func storeGobMetadata(t *testing.T, c VaultContract, ns fdriver.Namespace, kv map[fdriver.PKey]map[string][]byte) {
 	t.Helper()
 	ctx := t.Context()
 	// Store calls of 100 keys each run fewer, smaller statements than one call of 2500.
 	for chunk := range slices.Chunk(slices.Sorted(maps.Keys(kv)), 100) {
-		writes, metaWrites := cdriver.Writes{ns: {}}, cdriver.MetaWrites{ns: {}}
+		writes, metaWrites := fdriver.VaultWrites{ns: {}}, fdriver.VaultMetaWrites{ns: {}}
 		for _, k := range chunk {
-			writes[ns][k] = cdriver.VaultValue{Raw: []byte(ns + "/" + k), Version: []byte("v")}
-			metaWrites[ns][k] = cdriver.VaultMetadataValue{Version: []byte("v")}
+			writes[ns][k] = fdriver.VaultValue{Raw: []byte(ns + "/" + k), Version: []byte("v")}
+			metaWrites[ns][k] = fdriver.VaultMetadataValue{Version: []byte("v")}
 		}
-		require.NoError(t, c.Store.Store(ctx, cdriver.TxWrites{Writes: writes, MetaWrites: metaWrites}))
+		require.NoError(t, c.Store.Store(ctx, fdriver.TxWrites{Writes: writes, MetaWrites: metaWrites}))
 	}
 	tx, err := c.DB.BeginTx(ctx, nil)
 	require.NoError(t, err)
@@ -551,15 +550,15 @@ func TestVaultMetadataContractStep(t *testing.T, c VaultContract) {
 	const n = 2500
 	// edge sorts last on the first page (index 999), so the keyset cursor of the second page
 	// carries a key with U+0000.
-	edge := cdriver.PKey("k00995\x00edge")
-	keys := []cdriver.PKey{"\x00Token\x00alice\x00", "end" + string(utf8.MaxRune), "", edge}
+	edge := fdriver.PKey("k00995\x00edge")
+	keys := []fdriver.PKey{"\x00Token\x00alice\x00", "end" + string(utf8.MaxRune), "", edge}
 	for i := range n - len(keys) {
 		keys = append(keys, fmt.Sprintf("k%05d", i))
 	}
-	sorted := append([]cdriver.PKey(nil), keys...)
+	sorted := append([]fdriver.PKey(nil), keys...)
 	sort.Strings(sorted)
 	require.Equal(t, edge, sorted[metadataPageSize-1], "the edge key ends the first page")
-	want := map[cdriver.Namespace]map[cdriver.PKey]map[string][]byte{"ns": {}, "ns-b": {
+	want := map[fdriver.Namespace]map[fdriver.PKey]map[string][]byte{"ns": {}, "ns-b": {
 		"k1":        {"a": []byte("b1")},
 		"empty-val": {"e": []byte{}, "f": []byte("f")},
 		"empty-map": {},
@@ -571,7 +570,7 @@ func TestVaultMetadataContractStep(t *testing.T, c VaultContract) {
 	for ns, kv := range want {
 		storeGobMetadata(t, c, ns, kv)
 	}
-	require.NoError(t, c.Store.Store(ctx, cdriver.TxWrites{Writes: cdriver.Writes{"ns-b": {"no-meta": {Raw: []byte("val"), Version: []byte("v")}}}}))
+	require.NoError(t, c.Store.Store(ctx, fdriver.TxWrites{Writes: fdriver.VaultWrites{"ns-b": {"no-meta": {Raw: []byte("val"), Version: []byte("v")}}}}))
 	for _, ns := range []string{"ns", "ns-b"} {
 		for _, m := range rawMetadata(t, c, ns) {
 			if len(m) > 0 {
@@ -606,7 +605,7 @@ func TestVaultMetadataContractStep(t *testing.T, c VaultContract) {
 	}
 	require.Equal(t, 1, gobRows, "only the row protobuf refuses stays gob")
 
-	require.NoError(t, c.Store.Store(ctx, cdriver.TxWrites{Writes: cdriver.Writes{"new": {"k": {Raw: []byte("val"), Version: []byte("v")}}}, MetaWrites: cdriver.MetaWrites{"new": {"k": {Metadata: map[string][]byte{"x": []byte("y")}, Version: []byte("v")}}}}))
+	require.NoError(t, c.Store.Store(ctx, fdriver.TxWrites{Writes: fdriver.VaultWrites{"new": {"k": {Raw: []byte("val"), Version: []byte("v")}}}, MetaWrites: fdriver.VaultMetaWrites{"new": {"k": {Metadata: map[string][]byte{"x": []byte("y")}, Version: []byte("v")}}}}))
 	raw := rawMetadata(t, c, "new")
 	require.Len(t, raw, 1)
 	require.Equal(t, byte(0x0a), raw[0][0], "new writes are protobuf")
@@ -614,7 +613,7 @@ func TestVaultMetadataContractStep(t *testing.T, c VaultContract) {
 	require.NoError(t, err)
 	require.Equal(t, map[string][]byte{"x": []byte("y")}, got)
 
-	err = c.Store.Store(ctx, cdriver.TxWrites{MetaWrites: cdriver.MetaWrites{"new": {"bad": {Metadata: map[string][]byte{"\xff": []byte("v")}, Version: []byte("v")}}}})
+	err = c.Store.Store(ctx, fdriver.TxWrites{MetaWrites: fdriver.VaultMetaWrites{"new": {"bad": {Metadata: map[string][]byte{"\xff": []byte("v")}, Version: []byte("v")}}}})
 	require.ErrorContains(t, err, `[new:bad]`)
 	require.ErrorContains(t, err, `metadata key ["\xff"] is not valid UTF-8`)
 }
@@ -635,8 +634,8 @@ func gobMetadata(t *testing.T, m map[string][]byte) []byte {
 func TestVaultMetadataStepKeepsConcurrentWrite(t *testing.T, c VaultContract) {
 	t.Helper()
 	ctx := t.Context()
-	keys := []cdriver.PKey{"k1", "k2", "k3"}
-	kv := map[cdriver.PKey]map[string][]byte{}
+	keys := []fdriver.PKey{"k1", "k2", "k3"}
+	kv := map[fdriver.PKey]map[string][]byte{}
 	for i, k := range keys {
 		kv[k] = vaultMetadataOf(i)
 	}
@@ -669,20 +668,20 @@ func TestVaultMetadataStepKeepsConcurrentWrite(t *testing.T, c VaultContract) {
 // TestVaultStoreManyWrites stores one transaction with more writes than either
 // backend accepts parameters in one statement (32766 on SQLite, 65535 on
 // Postgres, five per write), and reads back its status and every write.
-func TestVaultStoreManyWrites(t *testing.T, store cdriver.VaultStore) {
+func TestVaultStoreManyWrites(t *testing.T, store fdriver.VaultStore) {
 	t.Helper()
 	ctx := t.Context()
 
 	const n = 65535/5 + 1
-	kv := make(map[cdriver.PKey]cdriver.VaultValue, n)
+	kv := make(map[fdriver.PKey]fdriver.VaultValue, n)
 	for i := range n {
-		kv[fmt.Sprintf("k%06d", i)] = cdriver.VaultValue{Raw: []byte("v"), Version: []byte("1")}
+		kv[fmt.Sprintf("k%06d", i)] = fdriver.VaultValue{Raw: []byte("v"), Version: []byte("1")}
 	}
-	require.NoError(t, store.Store(ctx, cdriver.TxWrites{TxID: "tx1", Writes: cdriver.Writes{"ns": kv}}))
+	require.NoError(t, store.Store(ctx, fdriver.TxWrites{TxID: "tx1", Writes: fdriver.VaultWrites{"ns": kv}}))
 
 	st, err := store.GetTxStatus(ctx, "tx1")
 	require.NoError(t, err)
-	require.Equal(t, cdriver.Valid, st.Code)
+	require.Equal(t, fdriver.TxStatusValid, st.Code)
 
 	it, err := store.GetStateRange(ctx, "ns", "", "")
 	require.NoError(t, err)
@@ -690,7 +689,7 @@ func TestVaultStoreManyWrites(t *testing.T, store cdriver.VaultStore) {
 	require.NoError(t, err)
 	require.Len(t, reads, n)
 	for _, r := range reads {
-		got := cdriver.VaultValue{Raw: r.Raw, Version: r.Version}
+		got := fdriver.VaultValue{Raw: r.Raw, Version: r.Version}
 		require.Equal(t, kv[r.Key], got, "state of [%s]", r.Key)
 	}
 }

@@ -23,14 +23,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/fabricx/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type stubTransactionFactory struct {
-	newTransaction func(ctx context.Context, channel string, nonce, creator []byte, txID cdriver.TxID, rawRequest []byte) (driver.Transaction, error)
+	newTransaction func(ctx context.Context, channel string, nonce, creator []byte, txID dbdriver.TxID, rawRequest []byte) (driver.Transaction, error)
 }
 
-func (s *stubTransactionFactory) NewTransaction(ctx context.Context, channel string, nonce, creator []byte, txID cdriver.TxID, rawRequest []byte) (driver.Transaction, error) {
+func (s *stubTransactionFactory) NewTransaction(ctx context.Context, channel string, nonce, creator []byte, txID dbdriver.TxID, rawRequest []byte) (driver.Transaction, error) {
 	return s.newTransaction(ctx, channel, nonce, creator, txID, rawRequest)
 }
 
@@ -110,12 +110,12 @@ func TestManagerNewTransaction(t *testing.T) {
 		expectedTx := &Transaction{TTxID: "tx1", TChannel: "ch1"}
 
 		factory := &stubTransactionFactory{
-			newTransaction: func(gotCtx context.Context, channel string, gotNonce, gotCreator []byte, txID cdriver.TxID, gotRawRequest []byte) (driver.Transaction, error) {
+			newTransaction: func(gotCtx context.Context, channel string, gotNonce, gotCreator []byte, txID dbdriver.TxID, gotRawRequest []byte) (driver.Transaction, error) {
 				require.Equal(t, ctx, gotCtx)
 				require.Equal(t, "ch1", channel)
 				require.Equal(t, nonce, gotNonce)
 				require.Equal(t, []byte(creator), gotCreator)
-				require.Equal(t, cdriver.TxID("tx1"), txID)
+				require.Equal(t, dbdriver.TxID("tx1"), txID)
 				require.Equal(t, rawRequest, gotRawRequest)
 				return expectedTx, nil
 			},
@@ -146,7 +146,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 		t.Parallel()
 		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
-			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
+			newTransaction: func(context.Context, string, []byte, []byte, dbdriver.TxID, []byte) (driver.Transaction, error) {
 				return nil, assertErr("boom")
 			},
 		})
@@ -160,7 +160,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 		t.Parallel()
 		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
-			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
+			newTransaction: func(context.Context, string, []byte, []byte, dbdriver.TxID, []byte) (driver.Transaction, error) {
 				return &Transaction{fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
 			},
 		})
@@ -175,7 +175,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 		t.Parallel()
 		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
-			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
+			newTransaction: func(context.Context, string, []byte, []byte, dbdriver.TxID, []byte) (driver.Transaction, error) {
 				return &Transaction{TNetwork: "local", fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
 			},
 		})
@@ -212,7 +212,7 @@ func endorsedFabricxTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 	require.NoError(t, err)
 	m = NewManager(nil)
 	m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
-		newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
+		newTransaction: func(context.Context, string, []byte, []byte, dbdriver.TxID, []byte) (driver.Transaction, error) {
 			return &Transaction{fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
 		},
 	})
@@ -283,7 +283,7 @@ func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {
 		t.Parallel()
 		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
-			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
+			newTransaction: func(context.Context, string, []byte, []byte, dbdriver.TxID, []byte) (driver.Transaction, error) {
 				return nil, assertErr("boom")
 			},
 		})
@@ -297,7 +297,7 @@ func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {
 		t.Parallel()
 		m := NewManager(nil)
 		m.AddTransactionFactory(driver.EndorserTransaction, &stubTransactionFactory{
-			newTransaction: func(context.Context, string, []byte, []byte, cdriver.TxID, []byte) (driver.Transaction, error) {
+			newTransaction: func(context.Context, string, []byte, []byte, dbdriver.TxID, []byte) (driver.Transaction, error) {
 				return &Transaction{fns: &mock.FabricNetworkService{ChannelStub: func(string) (driver.Channel, error) { return nil, nil }}}, nil
 			},
 		})

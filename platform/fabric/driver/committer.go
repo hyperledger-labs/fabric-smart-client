@@ -12,8 +12,6 @@ import (
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
-
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 // ValidationCode of transaction
@@ -27,11 +25,11 @@ const (
 	Unknown                // Transaction is unknown
 )
 
-var ValidationCodeProvider = driver.NewValidationCodeProvider(map[ValidationCode]driver.TxStatusCode{
-	Valid:   driver.Valid,
-	Invalid: driver.Invalid,
-	Busy:    driver.Busy,
-	Unknown: driver.Unknown,
+var ValidationCodes = NewValidationCodeProvider(map[ValidationCode]TxStatusCode{
+	Valid:   TxStatusValid,
+	Invalid: TxStatusInvalid,
+	Busy:    TxStatusBusy,
+	Unknown: TxStatusUnknown,
 })
 
 // ValidationFlags is the per-transaction validation code vector carried in a block's
@@ -83,13 +81,6 @@ func (t *TransactionStatusChanged) Message() any {
 	return t
 }
 
-// FinalityListener is the interface that must be implemented to receive transaction status notifications
-type FinalityListener = driver.FinalityListener[ValidationCode]
-
-// TransactionFilter is used to filter unknown transactions.
-// If the filter accepts, the transaction is processed by the commit pipeline anyway.
-type TransactionFilter = driver.TransactionFilter
-
 // Committer models the committer service
 type Committer interface {
 	Start(ctx context.Context) error
@@ -98,7 +89,7 @@ type Committer interface {
 	// holds no record of them, such as transactions it did not take part in. A node that
 	// lost its vault replays the channel from the genesis block and rebuilds only the
 	// transactions that a registered namespace or a transaction filter selects.
-	ProcessNamespace(nss ...driver.Namespace) error
+	ProcessNamespace(nss ...Namespace) error
 
 	// AddTransactionFilter adds a new transaction filter to this commit pipeline.
 	// The transaction filter is used to check if an unknown transaction needs to be processed anyway
@@ -106,7 +97,7 @@ type Committer interface {
 
 	// Status returns a validation code this committer bind to the passed transaction id, plus
 	// a list of dependent transaction ids if they exist.
-	Status(ctx context.Context, txID driver.TxID) (ValidationCode, string, error)
+	Status(ctx context.Context, txID TxID) (ValidationCode, string, error)
 
 	// AddFinalityListener registers a listener for transaction status for the passed transaction id.
 	// If the status is already valid or invalid, the listener is called immediately.
@@ -123,7 +114,7 @@ type Committer interface {
 	// Invalid. If the block marks it valid, the committer commits it and the
 	// status becomes Valid, unless its ordered read-write set does not match the
 	// stored envelope.
-	DiscardTx(ctx context.Context, txID driver.TxID, message string) error
+	DiscardTx(ctx context.Context, txID TxID, message string) error
 
-	CommitTX(ctx context.Context, txID driver.TxID, block driver.BlockNum, indexInBlock driver.TxNum, envelope *common.Envelope) error
+	CommitTX(ctx context.Context, txID TxID, block BlockNum, indexInBlock TxNum, envelope *common.Envelope) error
 }

@@ -17,12 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	commoncommitter "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -54,29 +52,29 @@ func TestForgedEnvelopeDoesNotDiscardValidOne(t *testing.T) {
 		ConfigService:     &fake.ConfigService{NetworkNameValue: "fabric"},
 		ProcessNamespaces: []string{"tracked-ns"},
 		Vault: &fake.Vault{
-			StatusFn: func(_ context.Context, id cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(_ context.Context, id dbdriver.TxID) (fdriver.ValidationCode, string, error) {
 				if vc, ok := status[id]; ok {
 					return vc, "", nil
 				}
 				return fdriver.Unknown, "", nil
 			},
-			SetDiscardedFn: func(_ context.Context, id cdriver.TxID, _ string) error {
+			SetDiscardedFn: func(_ context.Context, id dbdriver.TxID, _ string) error {
 				status[id] = fdriver.Invalid
 				return nil
 			},
-			DiscardTxFn: func(_ context.Context, id cdriver.TxID, _ string) error {
+			DiscardTxFn: func(_ context.Context, id dbdriver.TxID, _ string) error {
 				delete(loaded, id)
 				status[id] = fdriver.Invalid
 				return nil
 			},
-			RWSExistsFn: func(_ context.Context, id cdriver.TxID) bool { return loaded[id] != nil },
-			MatchFn: func(_ context.Context, id cdriver.TxID, results []byte) error {
+			RWSExistsFn: func(_ context.Context, id dbdriver.TxID) bool { return loaded[id] != nil },
+			MatchFn: func(_ context.Context, id dbdriver.TxID, results []byte) error {
 				if !bytes.Equal(loaded[id], results) {
 					return errors.New("rwsets differ")
 				}
 				return nil
 			},
-			CommitTxFn: func(_ context.Context, id cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum) error {
+			CommitTxFn: func(_ context.Context, id dbdriver.TxID, _ dbdriver.BlockNum, _ dbdriver.TxNum) error {
 				if loaded[id] == nil {
 					return errors.Errorf("read-write set for [%s] could not be found", id)
 				}
@@ -95,10 +93,10 @@ func TestForgedEnvelopeDoesNotDiscardValidOne(t *testing.T) {
 			},
 		},
 		RWSetLoaderService: &fake.RWSetLoader{
-			InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
-				return &fake.RWSet{NamespacesList: []cdriver.Namespace{"tracked-ns"}}, nil, nil
+			InspectFromEnvFn: func(context.Context, dbdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				return &fake.RWSet{NamespacesList: []dbdriver.Namespace{"tracked-ns"}}, nil, nil
 			},
-			GetFromEnvelopeFn: func(_ context.Context, id cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			GetFromEnvelopeFn: func(_ context.Context, id dbdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				loaded[id] = stored[id]
 				return &fake.RWSet{}, nil, nil
 			},
@@ -108,7 +106,7 @@ func TestForgedEnvelopeDoesNotDiscardValidOne(t *testing.T) {
 				return &fake.ProcessedTransaction{ResultsBytes: mustMarshalProto(t, &common.Envelope{Payload: payload})}, int32(common.HeaderType_ENDORSER_TRANSACTION), nil
 			},
 		},
-		TransactionFilters: commoncommitter.NewAggregatedTransactionFilter(),
+		TransactionFilters: NewAggregatedTransactionFilter(),
 		ProcessorManager:   &fake.ProcessorManager{},
 		EventsPublisher:    &fake.Publisher{},
 	}
@@ -214,7 +212,7 @@ func TestCommitBlockSkipsShadowedEnvelope(t *testing.T) {
 		Metadata: &common.BlockMetadata{Metadata: metadata},
 	}
 
-	var handled []cdriver.TxNum
+	var handled []dbdriver.TxNum
 	c := &Committer{
 		logger:             logger,
 		ChannelConfig:      &fake.ChannelConfig{IDValue: "ch", CommitParallelismValue: 1},
@@ -230,6 +228,6 @@ func TestCommitBlockSkipsShadowedEnvelope(t *testing.T) {
 		},
 	}
 	require.NoError(t, c.commitBlockOnce(t.Context(), block))
-	require.Equal(t, []cdriver.TxNum{1}, handled)
+	require.Equal(t, []dbdriver.TxNum{1}, handled)
 	require.Len(t, c.events, 1)
 }

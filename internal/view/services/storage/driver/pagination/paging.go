@@ -10,7 +10,7 @@ import (
 	"fmt"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // pageable is implemented by every pagination in this package. Dispatching

@@ -13,7 +13,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 type TransientMap map[string][]byte
@@ -47,7 +46,7 @@ func (m TransientMap) SetState(key string, state any) error {
 	return nil
 }
 
-func (m TransientMap) GetState(key driver.PKey, state any) error {
+func (m TransientMap) GetState(key fdriver.PKey, state any) error {
 	value, ok := m[key]
 	if !ok {
 		return errors.Errorf("transient map key [%s] does not exists", key)
@@ -60,10 +59,10 @@ func (m TransientMap) GetState(key driver.PKey, state any) error {
 }
 
 type RWSet struct {
-	driver.RWSet
+	fdriver.RWSet
 }
 
-func NewRWSet(rws driver.RWSet) *RWSet {
+func NewRWSet(rws fdriver.RWSet) *RWSet {
 	return &RWSet{RWSet: rws}
 }
 
@@ -109,18 +108,18 @@ func newVault(ch fdriver.Channel) *Vault {
 	}
 }
 
-func (c *Vault) NewQueryExecutor(ctx context.Context) (driver.QueryExecutor, error) {
+func (c *Vault) NewQueryExecutor(ctx context.Context) (fdriver.QueryExecutor, error) {
 	return c.vault.NewQueryExecutor(ctx)
 }
 
-func (c *Vault) Status(ctx context.Context, id driver.TxID) (fdriver.ValidationCode, string, error) {
+func (c *Vault) Status(ctx context.Context, id fdriver.TxID) (fdriver.ValidationCode, string, error) {
 	return c.vault.Status(ctx, id)
 }
 
 // NewRWSet returns a RWSet for this ledger.
 // A client may obtain more than one such simulator; they are made unique
 // by way of the supplied txid
-func (c *Vault) NewRWSet(ctx context.Context, txID driver.TxID) (*RWSet, error) {
+func (c *Vault) NewRWSet(ctx context.Context, txID fdriver.TxID) (*RWSet, error) {
 	rws, err := c.vault.NewRWSet(ctx, txID)
 	if err != nil {
 		return nil, err
@@ -132,7 +131,7 @@ func (c *Vault) NewRWSet(ctx context.Context, txID driver.TxID) (*RWSet, error) 
 // from the passed bytes.
 // A client may obtain more than one such simulator; they are made unique
 // by way of the supplied txid
-func (c *Vault) NewRWSetFromBytes(ctx context.Context, txid driver.TxID, rwset []byte) (*RWSet, error) {
+func (c *Vault) NewRWSetFromBytes(ctx context.Context, txid fdriver.TxID, rwset []byte) (*RWSet, error) {
 	rws, err := c.vault.NewRWSetFromBytes(ctx, txid, rwset)
 	if err != nil {
 		return nil, err
@@ -143,7 +142,7 @@ func (c *Vault) NewRWSetFromBytes(ctx context.Context, txid driver.TxID, rwset [
 // InspectRWSet returns an ephemeral RWSet for this ledger whose content is unmarshalled
 // from the passed bytes.
 // If namespaces is not empty, the returned RWSet will be filtered by the passed namespaces
-func (c *Vault) InspectRWSet(ctx context.Context, rwset []byte, namespaces ...driver.Namespace) (*RWSet, error) {
+func (c *Vault) InspectRWSet(ctx context.Context, rwset []byte, namespaces ...fdriver.Namespace) (*RWSet, error) {
 	rws, err := c.vault.InspectRWSet(ctx, rwset, namespaces...)
 	if err != nil {
 		return nil, err
@@ -151,14 +150,14 @@ func (c *Vault) InspectRWSet(ctx context.Context, rwset []byte, namespaces ...dr
 	return &RWSet{RWSet: rws}, nil
 }
 
-func (c *Vault) StoreEnvelope(ctx context.Context, id driver.TxID, env []byte) error {
+func (c *Vault) StoreEnvelope(ctx context.Context, id fdriver.TxID, env []byte) error {
 	return c.envelopeService.StoreEnvelope(ctx, id, env)
 }
 
-func (c *Vault) StoreTransaction(ctx context.Context, id driver.TxID, raw []byte) error {
+func (c *Vault) StoreTransaction(ctx context.Context, id fdriver.TxID, raw []byte) error {
 	return c.transactionService.StoreTransaction(ctx, id, raw)
 }
 
-func (c *Vault) StoreTransient(ctx context.Context, id driver.TxID, tm TransientMap) error {
+func (c *Vault) StoreTransient(ctx context.Context, id fdriver.TxID, tm TransientMap) error {
 	return c.metadataService.StoreTransient(ctx, id, fdriver.TransientMap(tm))
 }

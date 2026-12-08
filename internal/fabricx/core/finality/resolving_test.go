@@ -17,30 +17,29 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
 )
 
 // recordingListener captures the single status it is given.
 type recordingListener struct {
-	got chan driver.TxValidationStatus[fdriver.ValidationCode]
+	got chan fdriver.TxValidationStatus
 }
 
 func newRecordingListener() *recordingListener {
-	return &recordingListener{got: make(chan driver.TxValidationStatus[fdriver.ValidationCode], 4)}
+	return &recordingListener{got: make(chan fdriver.TxValidationStatus, 4)}
 }
 
-func (l *recordingListener) OnStatus(_ context.Context, txID driver.TxID, vc fdriver.ValidationCode, msg string) {
-	l.got <- driver.TxValidationStatus[fdriver.ValidationCode]{TxID: txID, ValidationCode: vc, Message: msg}
+func (l *recordingListener) OnStatus(_ context.Context, txID fdriver.TxID, vc fdriver.ValidationCode, msg string) {
+	l.got <- fdriver.TxValidationStatus{TxID: txID, ValidationCode: vc, Message: msg}
 }
 
-func (l *recordingListener) await(t *testing.T) driver.TxValidationStatus[fdriver.ValidationCode] {
+func (l *recordingListener) await(t *testing.T) fdriver.TxValidationStatus {
 	t.Helper()
 	select {
 	case st := <-l.got:
 		return st
 	case <-time.After(2 * time.Second):
 		t.Fatal("listener was never invoked")
-		return driver.TxValidationStatus[fdriver.ValidationCode]{}
+		return fdriver.TxValidationStatus{}
 	}
 }
 
@@ -58,7 +57,7 @@ func newFakeInner() *fakeInner {
 	}
 }
 
-func (f *fakeInner) AddFinalityListener(_ driver.TxID, l fabric.FinalityListener) error {
+func (f *fakeInner) AddFinalityListener(_ fdriver.TxID, l fabric.FinalityListener) error {
 	if f.addErr != nil {
 		return f.addErr
 	}
@@ -66,7 +65,7 @@ func (f *fakeInner) AddFinalityListener(_ driver.TxID, l fabric.FinalityListener
 	return nil
 }
 
-func (f *fakeInner) RemoveFinalityListener(_ driver.TxID, l fabric.FinalityListener) error {
+func (f *fakeInner) RemoveFinalityListener(_ fdriver.TxID, l fabric.FinalityListener) error {
 	f.removed <- l
 	return nil
 }
@@ -80,14 +79,14 @@ type stubResolver struct {
 	calls int
 }
 
-func (s *stubResolver) Statuses(_ context.Context, txIDs ...driver.TxID) ([]driver.TxValidationStatus[fdriver.ValidationCode], error) {
+func (s *stubResolver) Statuses(_ context.Context, txIDs ...fdriver.TxID) ([]fdriver.TxValidationStatus, error) {
 	s.calls++
 	if s.err != nil {
 		return nil, s.err
 	}
-	out := make([]driver.TxValidationStatus[fdriver.ValidationCode], len(txIDs))
+	out := make([]fdriver.TxValidationStatus, len(txIDs))
 	for i, id := range txIDs {
-		out[i] = driver.TxValidationStatus[fdriver.ValidationCode]{TxID: id, ValidationCode: s.code, Message: s.msg}
+		out[i] = fdriver.TxValidationStatus{TxID: id, ValidationCode: s.code, Message: s.msg}
 	}
 	return out, nil
 }

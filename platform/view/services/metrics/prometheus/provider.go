@@ -54,8 +54,6 @@ var (
 		"github.com_hyperledger-labs_fabric-smart-client_internal_view":    "fsc_view",
 		"github.com_hyperledger-labs_fabric-smart-client_internal_fabric":  "fsc_fabric",
 		"github.com_hyperledger-labs_fabric-smart-client_internal_fabricx": "fsc_fabricx",
-		// The generic vault and committer have the names of the Fabric packages they serve.
-		"github.com_hyperledger-labs_fabric-smart-client_internal_fabric_core_generic_base": "fsc_fabric_core_generic",
 	}
 )
 

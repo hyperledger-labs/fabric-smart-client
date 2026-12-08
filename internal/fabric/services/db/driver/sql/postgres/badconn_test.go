@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 )
@@ -66,7 +66,7 @@ func TestVaultStoreStoreBadConnAfterQueryTimeout(t *testing.T) {
 	t.Parallel()
 	store := newBadConnVaultStore(t, true, 50*time.Millisecond)
 
-	err := store.Store(t.Context(), driver.TxWrites{TxID: "tx1", Writes: driver.Writes{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
+	err := store.Store(t.Context(), driver.TxWrites{TxID: "tx1", Writes: driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	require.NotErrorIs(t, err, dbdriver.ErrConnectionLost)
 }
@@ -76,7 +76,7 @@ func TestVaultStoreStoreBadConnIsConnectionLost(t *testing.T) {
 	t.Parallel()
 	store := newBadConnVaultStore(t, false, time.Minute)
 
-	err := store.Store(t.Context(), driver.TxWrites{TxID: "tx1", Writes: driver.Writes{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
+	err := store.Store(t.Context(), driver.TxWrites{TxID: "tx1", Writes: driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
 	require.ErrorIs(t, err, dbdriver.ErrConnectionLost)
 	require.NotErrorIs(t, err, context.DeadlineExceeded)
 }

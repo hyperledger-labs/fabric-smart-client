@@ -19,7 +19,7 @@ import (
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
@@ -74,13 +74,13 @@ func TestPostgresVaultStore(t *testing.T) {
 	ctx := t.Context()
 
 	txIDs := []driver.TxID{"tx1", "tx2"}
-	writes := driver.Writes{
+	writes := driver.VaultWrites{
 		"ns1": {
 			"k1": driver.VaultValue{Raw: []byte("v1"), Version: []byte("ver1")},
 			"k2": driver.VaultValue{Raw: []byte("v2"), Version: []byte("ver2")},
 		},
 	}
-	metaWrites := driver.MetaWrites{
+	metaWrites := driver.VaultMetaWrites{
 		"ns1": {
 			"k1": driver.VaultMetadataValue{
 				Version:  []byte("ver1"),
@@ -99,7 +99,7 @@ func TestPostgresVaultStore(t *testing.T) {
 		status, err := r.GetTxStatus(ctx, txID)
 		require.NoError(t, err)
 		require.NotNil(t, status)
-		require.Equal(t, driver.Valid, status.Code)
+		require.Equal(t, driver.TxStatusValid, status.Code)
 	}
 
 	state, err := r.GetState(ctx, "ns1", "k1")
@@ -146,7 +146,7 @@ func TestPostgresVaultStoreStatusesOnly(t *testing.T) {
 	status, err := r.GetTxStatus(ctx, "txOnly")
 	require.NoError(t, err)
 	require.NotNil(t, status)
-	require.Equal(t, driver.Valid, status.Code)
+	require.Equal(t, driver.TxStatusValid, status.Code)
 	require.NoError(t, r.Done())
 }
 
@@ -156,7 +156,7 @@ func TestPostgresVaultStoreWritesOnly(t *testing.T) {
 	store := newPostgresVaultStore(t)
 	ctx := t.Context()
 
-	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.Writes{
+	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{
 		"ns2": {"k9": driver.VaultValue{Raw: []byte("v9"), Version: []byte("ver9")}},
 	}}))
 
@@ -178,7 +178,7 @@ func TestPostgresVaultStoreUpsert(t *testing.T) {
 	ctx := t.Context()
 
 	write := func(raw, version string) error {
-		return store.Store(ctx, driver.TxWrites{Writes: driver.Writes{
+		return store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{
 			"ns3": {"k1": driver.VaultValue{Raw: []byte(raw), Version: []byte(version)}},
 		}})
 	}
@@ -204,8 +204,8 @@ func TestPostgresVaultStoreRecommitIsIdempotent(t *testing.T) {
 	store := newPostgresVaultStore(t)
 	ctx := t.Context()
 
-	writes := driver.Writes{"ns": {"k": driver.VaultValue{Raw: []byte("v"), Version: []byte("ver")}}}
-	metaWrites := driver.MetaWrites{"ns": {"k": driver.VaultMetadataValue{
+	writes := driver.VaultWrites{"ns": {"k": driver.VaultValue{Raw: []byte("v"), Version: []byte("ver")}}}
+	metaWrites := driver.VaultMetaWrites{"ns": {"k": driver.VaultMetadataValue{
 		Version:  []byte("ver"),
 		Metadata: map[string][]byte{"m": []byte("meta")},
 	}}}
@@ -218,7 +218,7 @@ func TestPostgresVaultStoreRecommitIsIdempotent(t *testing.T) {
 		return n
 	}
 	require.Equal(t, 2, count("SELECT count(*) FROM "+store.tables.StatusTable))
-	require.Equal(t, 2, count("SELECT count(*) FROM "+store.tables.StatusTable+" WHERE code = $1", driver.Valid))
+	require.Equal(t, 2, count("SELECT count(*) FROM "+store.tables.StatusTable+" WHERE code = $1", driver.TxStatusValid))
 	require.Equal(t, 1, count("SELECT count(*) FROM "+store.tables.StateTable))
 
 	r, err := store.NewGlobalLockVaultReader(ctx)
@@ -246,7 +246,7 @@ func TestPostgresVaultStoreConnectionLost(t *testing.T) {
 	lock, err := store.writeDB.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	defer func() { _ = lock.Rollback() }()
-	_, err = lock.ExecContext(ctx, "INSERT INTO "+store.tables.StatusTable+" (tx_id, code) VALUES ('tx1', $1)", driver.Busy)
+	_, err = lock.ExecContext(ctx, "INSERT INTO "+store.tables.StatusTable+" (tx_id, code) VALUES ('tx1', $1)", driver.TxStatusBusy)
 	require.NoError(t, err)
 
 	done := make(chan error, 1)
@@ -371,7 +371,7 @@ func TestPostgresVaultStoreConvertsTextKeys(t *testing.T) {
 
 	// The plain key spelling out the composite key's escapes is now its own row.
 	forged := legacyEscape(textKeys[0])
-	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.Writes{"ns": {forged: {Raw: []byte("forged"), Version: []byte("v2")}}}}))
+	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{"ns": {forged: {Raw: []byte("forged"), Version: []byte("v2")}}}}))
 	read, err := store.GetState(ctx, "ns", textKeys[0])
 	require.NoError(t, err)
 	require.Equal(t, driver.RawValue(textKeys[0]), read.Raw)
@@ -390,7 +390,7 @@ func TestPostgresVaultStoreRangeIsSorted(t *testing.T) {
 	ctx := t.Context()
 	// One Store per key, so the rows are laid out in this order.
 	for _, k := range []driver.PKey{"k3", "k2", "k111", "k1"} {
-		require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.Writes{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
+		require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
 	}
 
 	it, err := store.GetStateRange(ctx, "ns", "k1", "k3")
@@ -498,7 +498,7 @@ func TestPostgresVaultStoreReordersPrimaryKey(t *testing.T) {
 	store := newPostgresVaultStore(t)
 	ctx := t.Context()
 	recreateStateTable(t, store, "CONSTRAINT vault_state_old_pk PRIMARY KEY (pkey, ns)")
-	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.Writes{
+	require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{
 		"ns-a": {
 			"k2":                 {Raw: []byte("a2"), Version: []byte("v")},
 			"k1":                 {Raw: []byte("a1"), Version: []byte("v")},
@@ -543,7 +543,7 @@ func TestPostgresVaultStoreRangePlanUsesNamespaceKey(t *testing.T) {
 	ctx := t.Context()
 	for _, ns := range []string{"ns-a", "ns-b"} {
 		for _, k := range []string{"k1", "k2", "k3"} {
-			require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.Writes{
+			require.NoError(t, store.Store(ctx, driver.TxWrites{Writes: driver.VaultWrites{
 				ns: {k: {Raw: []byte(k), Version: []byte("v")}},
 			}}))
 		}

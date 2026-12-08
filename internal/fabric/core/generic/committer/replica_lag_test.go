@@ -14,14 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	cvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault/vaulttest"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // Replicas of a node share one vault store. A replica whose delivery lags behind still
@@ -91,7 +90,7 @@ func TestLateReplicaCommitKeepsLatestKey(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{},
 			Vault:         v,
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 		}
 	}
@@ -132,7 +131,7 @@ func TestLateReplicaCommitKeepsLatestKey(t *testing.T) {
 	vr, err := qe.GetState(ctx, "ns", "K")
 	require.NoError(t, err)
 	require.Equal(t, []byte("vY"), vr.Raw)
-	require.Equal(t, cvault.BlockTxIndexToBytes(11, 0), vr.Version)
+	require.Equal(t, vault.BlockTxIndexToBytes(11, 0), vr.Version)
 }
 
 // A replica that discarded a transaction reports it Valid once another replica commits it:

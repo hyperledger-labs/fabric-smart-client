@@ -10,7 +10,7 @@ import (
 	"context"
 	"encoding/binary"
 
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type QE struct {

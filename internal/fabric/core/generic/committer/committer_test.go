@@ -20,11 +20,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	commoncommitter "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/base/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer/fake"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 func TestProcessNamespaceAndGetProcessNamespace(t *testing.T) {
@@ -55,7 +54,7 @@ func TestProcessNamespaceConcurrent(t *testing.T) {
 func TestAddTransactionFilter(t *testing.T) {
 	t.Parallel()
 
-	c := &Committer{TransactionFilters: commoncommitter.NewAggregatedTransactionFilter()}
+	c := &Committer{TransactionFilters: NewAggregatedTransactionFilter()}
 	require.NoError(t, c.AddTransactionFilter(&fake.Filter{AcceptValue: true}))
 
 	ok, err := c.TransactionFilters.Accept("tx1", []byte("env"))
@@ -69,7 +68,7 @@ func TestStatusUnknownWithoutStoredEnvelope(t *testing.T) {
 	c := &Committer{
 		logger: logger,
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Unknown, "", nil
 			},
 		},
@@ -90,7 +89,7 @@ func TestStatusUnknownWithStoredEnvelopeBecomesBusy(t *testing.T) {
 	rws := &fake.RWSet{}
 	c := &Committer{
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Unknown, "", nil
 			},
 		},
@@ -98,7 +97,7 @@ func TestStatusUnknownWithStoredEnvelopeBecomesBusy(t *testing.T) {
 			ExistsFn: func(context.Context, string) bool { return true },
 		},
 		RWSetLoaderService: &fake.RWSetLoader{
-			GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return rws, nil, nil
 			},
 		},
@@ -118,14 +117,14 @@ func TestDiscardTxUnknownAndNoEnvelopeSetsDiscarded(t *testing.T) {
 	c := &Committer{
 		logger: logger,
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Unknown, "", nil
 			},
-			SetDiscardedFn: func(context.Context, cdriver.TxID, string) error {
+			SetDiscardedFn: func(context.Context, driver.TxID, string) error {
 				calledSetDiscarded = true
 				return nil
 			},
-			DiscardTxFn: func(context.Context, cdriver.TxID, string) error {
+			DiscardTxFn: func(context.Context, driver.TxID, string) error {
 				calledDiscard = true
 				return nil
 			},
@@ -144,17 +143,17 @@ func TestFilterUnknownEnvelopeSelectsByNamespace(t *testing.T) {
 	t.Parallel()
 
 	rws := &fake.RWSet{
-		NamespacesList: []cdriver.Namespace{"ns1"},
+		NamespacesList: []driver.Namespace{"ns1"},
 	}
 	c := &Committer{
 		logger:            logger,
 		ProcessNamespaces: []string{"ns1"},
 		RWSetLoaderService: &fake.RWSetLoader{
-			InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			InspectFromEnvFn: func(context.Context, driver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return rws, nil, nil
 			},
 		},
-		TransactionFilters: commoncommitter.NewAggregatedTransactionFilter(),
+		TransactionFilters: NewAggregatedTransactionFilter(),
 	}
 
 	ok, err := c.filterUnknownEnvelope(t.Context(), "tx1", []byte("env"))
@@ -167,8 +166,8 @@ func TestFilterUnknownEnvelopeSelectsByInitializedRead(t *testing.T) {
 	t.Parallel()
 
 	rws := &fake.RWSet{
-		NamespacesList: []cdriver.Namespace{"nsX"},
-		ReadKeys: map[cdriver.Namespace][]string{
+		NamespacesList: []driver.Namespace{"nsX"},
+		ReadKeys: map[driver.Namespace][]string{
 			"nsX": {"asset_initialized_flag"},
 		},
 	}
@@ -176,11 +175,11 @@ func TestFilterUnknownEnvelopeSelectsByInitializedRead(t *testing.T) {
 		logger:            logger,
 		ProcessNamespaces: []string{"other"},
 		RWSetLoaderService: &fake.RWSetLoader{
-			InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			InspectFromEnvFn: func(context.Context, driver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return rws, nil, nil
 			},
 		},
-		TransactionFilters: commoncommitter.NewAggregatedTransactionFilter(),
+		TransactionFilters: NewAggregatedTransactionFilter(),
 	}
 
 	ok, err := c.filterUnknownEnvelope(t.Context(), "tx2", []byte("env"))
@@ -192,22 +191,22 @@ func TestFilterUnknownEnvelopeFallsBackToBusyStatus(t *testing.T) {
 	t.Parallel()
 
 	rws := &fake.RWSet{
-		NamespacesList: []cdriver.Namespace{"nsX"},
-		ReadKeys:       map[cdriver.Namespace][]string{"nsX": {}},
+		NamespacesList: []driver.Namespace{"nsX"},
+		ReadKeys:       map[driver.Namespace][]string{"nsX": {}},
 	}
 	c := &Committer{
 		logger: logger,
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Busy, "", nil
 			},
 		},
 		RWSetLoaderService: &fake.RWSetLoader{
-			InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			InspectFromEnvFn: func(context.Context, driver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return rws, nil, nil
 			},
 		},
-		TransactionFilters: commoncommitter.NewAggregatedTransactionFilter(),
+		TransactionFilters: NewAggregatedTransactionFilter(),
 	}
 
 	ok, err := c.filterUnknownEnvelope(t.Context(), "tx3", []byte("env"))
@@ -221,10 +220,10 @@ func TestExtractStoredEnvelopeToVaultFallsBackToETx(t *testing.T) {
 	doneFromETx := &fake.RWSet{}
 	c := &Committer{
 		RWSetLoaderService: &fake.RWSetLoader{
-			GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return nil, nil, stderrors.New("from-envelope-failed")
 			},
-			GetFromETxFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			GetFromETxFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return doneFromETx, nil, nil
 			},
 		},
@@ -240,7 +239,7 @@ func TestPostProcessTx(t *testing.T) {
 	c := &Committer{
 		ChannelConfig: &fake.ChannelConfig{IDValue: "chan1"},
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error {
+			ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 				return nil
 			},
 		},
@@ -359,7 +358,7 @@ func TestIsFinalForKnownStatuses(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -373,7 +372,7 @@ func TestIsFinalForKnownStatuses(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
 			},
@@ -393,10 +392,10 @@ func TestListenToReportsInvalidTransaction(t *testing.T) {
 		return &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return vc, "", nil
 				},
-				SetDiscardedFn: func(context.Context, cdriver.TxID, string) error { return nil },
+				SetDiscardedFn: func(context.Context, driver.TxID, string) error { return nil },
 			},
 			EnvelopeService: &fake.EnvelopeService{},
 			tracer:          noop.NewTracerProvider().Tracer("test"),
@@ -463,16 +462,16 @@ func TestCommitTXBusyPath(t *testing.T) {
 		logger:        logger,
 		ChannelConfig: &fake.ChannelConfig{IDValue: "testchannel"},
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Busy, "", nil
 			},
-			CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+			CommitTxFn: func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error {
 				committed = true
 				return nil
 			},
 		},
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error {
+			ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 				return nil
 			},
 		},
@@ -515,21 +514,21 @@ func TestAddAndRemoveFinalityListener(t *testing.T) {
 	t.Parallel()
 
 	lm := &fake.ListenerManager{}
-	fm := commoncommitter.NewFinalityManager[fdriver.ValidationCode](lm, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid)
+	fm := NewFinalityManager(lm, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid)
 	c := &Committer{FinalityManager: fm}
 
 	listener := &fake.FinalityListener{}
 	require.NoError(t, c.AddFinalityListener("tx20", listener))
-	require.Equal(t, cdriver.TxID("tx20"), lm.AddedTx)
+	require.Equal(t, driver.TxID("tx20"), lm.AddedTx)
 
 	require.NoError(t, c.RemoveFinalityListener("tx20", listener))
-	require.Equal(t, cdriver.TxID("tx20"), lm.RemovedTx)
+	require.Equal(t, driver.TxID("tx20"), lm.RemovedTx)
 }
 
 func TestRunEventNotifiersProcessesQueue(t *testing.T) {
 	t.Parallel()
 
-	publisher := &fake.Publisher{PublishedC: make(chan events.Event, 2)}
+	publisher := &fake.Publisher{PublishedC: make(chan cdriver.Event, 2)}
 	lm := &fake.ListenerManager{}
 	c := &Committer{
 		logger:          logger,
@@ -537,7 +536,7 @@ func TestRunEventNotifiersProcessesQueue(t *testing.T) {
 		ChannelConfig:   &fake.ChannelConfig{IDValue: "ch-run"},
 		EventsPublisher: publisher,
 		metrics:         NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
-		FinalityManager: commoncommitter.NewFinalityManager[fdriver.ValidationCode](lm, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid),
+		FinalityManager: NewFinalityManager(lm, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid),
 		listeners:       map[string][]chan FinalityEvent{},
 		events:          make(chan FinalityEvent, 1),
 	}
@@ -584,7 +583,7 @@ func TestCommitUnknownStoredEnvelopePath(t *testing.T) {
 		logger:        logger,
 		ChannelConfig: &fake.ChannelConfig{IDValue: "ch-unknown"},
 		Vault: &fake.Vault{
-			CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+			CommitTxFn: func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error {
 				committed = true
 				return nil
 			},
@@ -593,12 +592,12 @@ func TestCommitUnknownStoredEnvelopePath(t *testing.T) {
 			ExistsFn: func(context.Context, string) bool { return true },
 		},
 		RWSetLoaderService: &fake.RWSetLoader{
-			GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				return rws, nil, nil
 			},
 		},
 		ProcessorManager: &fake.ProcessorManager{
-			ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+			ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 		},
 	}
 
@@ -634,7 +633,7 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
 			},
@@ -646,14 +645,14 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 				},
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				InspectFromEnvFn: func(context.Context, driver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return &fake.RWSet{
-						NamespacesList: []cdriver.Namespace{"ns-other"},
-						ReadKeys:       map[cdriver.Namespace][]string{"ns-other": {}},
+						NamespacesList: []driver.Namespace{"ns-other"},
+						ReadKeys:       map[driver.Namespace][]string{"ns-other": {}},
 					}, nil, nil
 				},
 			},
-			TransactionFilters: commoncommitter.NewAggregatedTransactionFilter(),
+			TransactionFilters: NewAggregatedTransactionFilter(),
 		}
 		err := c.commitUnknown(t.Context(), "tx25", 1, 1, &common.Envelope{})
 		require.NoError(t, err)
@@ -670,11 +669,11 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 			ChannelConfig:     &fake.ChannelConfig{IDValue: "ch-unknown2"},
 			ProcessNamespaces: []string{"ns-include"},
 			Vault: &fake.Vault{
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+				CommitTxFn: func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error {
 					committed = true
 					return nil
 				},
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool {
+				RWSExistsFn: func(context.Context, driver.TxID) bool {
 					return false
 				},
 			},
@@ -686,10 +685,10 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 				},
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				InspectFromEnvFn: func(context.Context, cdriver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
-					return &fake.RWSet{NamespacesList: []cdriver.Namespace{"ns-include"}}, nil, nil
+				InspectFromEnvFn: func(context.Context, driver.TxID, []byte) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+					return &fake.RWSet{NamespacesList: []driver.Namespace{"ns-include"}}, nil, nil
 				},
-				GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return done, nil, nil
 				},
 			},
@@ -699,7 +698,7 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 				},
 			},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 		}
 
@@ -716,7 +715,7 @@ func TestStart(t *testing.T) {
 
 	c := &Committer{
 		logger:          logger,
-		FinalityManager: commoncommitter.NewFinalityManager[fdriver.ValidationCode](&fake.ListenerManager{}, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid),
+		FinalityManager: NewFinalityManager(&fake.ListenerManager{}, logger, nil, noop.NewTracerProvider(), 1, fdriver.Valid, fdriver.Invalid),
 		metrics:         NewMetrics(noop.NewTracerProvider(), &fake.MetricsProvider{}, "testNet", "testChannel"),
 		listeners:       map[string][]chan FinalityEvent{},
 		events:          make(chan FinalityEvent, 1),
@@ -736,7 +735,7 @@ func TestIsFinalUnknownRemotePaths(t *testing.T) {
 			ConfigService: &fake.ConfigService{PeerAddress: "peerA"},
 			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1, FinalityUnknownTimeout: 0},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
 			},
@@ -756,7 +755,7 @@ func TestIsFinalUnknownRemotePaths(t *testing.T) {
 			ConfigService: &fake.ConfigService{PeerAddress: "peerB"},
 			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1, FinalityUnknownTimeout: 0},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					calls++
 					return fdriver.Unknown, "", nil
 				},
@@ -890,7 +889,7 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", stderrors.New("status-failed")
 				},
 			},
@@ -904,7 +903,7 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
 			},
@@ -912,10 +911,10 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 				ExistsFn: func(context.Context, string) bool { return true },
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return nil, nil, stderrors.New("env-failed")
 				},
-				GetFromETxFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				GetFromETxFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return nil, nil, stderrors.New("etx-failed")
 				},
 			},
@@ -930,11 +929,11 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool { return true },
-				DiscardTxFn: func(context.Context, cdriver.TxID, string) error {
+				RWSExistsFn: func(context.Context, driver.TxID) bool { return true },
+				DiscardTxFn: func(context.Context, driver.TxID, string) error {
 					discarded = true
 					return nil
 				},
@@ -950,14 +949,14 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				SetDiscardedFn: func(context.Context, cdriver.TxID, string) error {
+				SetDiscardedFn: func(context.Context, driver.TxID, string) error {
 					setDiscarded = true
 					return nil
 				},
-				DiscardTxFn: func(context.Context, cdriver.TxID, string) error {
+				DiscardTxFn: func(context.Context, driver.TxID, string) error {
 					return stderrors.New("read-write set could not be found")
 				},
 			},
@@ -972,10 +971,10 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 			c := &Committer{
 				logger: logger,
 				Vault: &fake.Vault{
-					StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+					StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 						return vc, "", nil
 					},
-					SetDiscardedFn: func(context.Context, cdriver.TxID, string) error {
+					SetDiscardedFn: func(context.Context, driver.TxID, string) error {
 						return stderrors.New("unexpected status write")
 					},
 				},
@@ -989,11 +988,11 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool { return true },
-				DiscardTxFn: func(context.Context, cdriver.TxID, string) error {
+				RWSExistsFn: func(context.Context, driver.TxID) bool { return true },
+				DiscardTxFn: func(context.Context, driver.TxID, string) error {
 					return stderrors.New("write-failed")
 				},
 			},
@@ -1006,10 +1005,10 @@ func TestDiscardTxAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
-				SetDiscardedFn: func(context.Context, cdriver.TxID, string) error {
+				SetDiscardedFn: func(context.Context, driver.TxID, string) error {
 					return stderrors.New("write-failed")
 				},
 			},
@@ -1026,7 +1025,7 @@ func TestCommitTXAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", stderrors.New("status-failed")
 				},
 			},
@@ -1040,7 +1039,7 @@ func TestCommitTXAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -1054,7 +1053,7 @@ func TestCommitTXAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
 			},
@@ -1068,7 +1067,7 @@ func TestCommitTXAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
 			},
@@ -1090,7 +1089,7 @@ func TestCommitTXAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.ValidationCode(99), "", nil
 				},
 			},
@@ -1107,7 +1106,7 @@ func TestCommitEndorserTransactionSkipsTxCommittedByAnotherReplica(t *testing.T)
 	c := &Committer{
 		logger: logger,
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				reads++
 				if reads == 1 {
 					return fdriver.Busy, "", nil
@@ -1125,23 +1124,23 @@ func TestCommitEndorserTransactionSkipsTxCommittedByAnotherReplica(t *testing.T)
 // another replica sharing the vault commits the transaction in between. It maps
 // a read-write set when one is loaded or opened and unmaps it on CommitTX, as
 // the generic vault does.
-func replicaVault() (*fake.Vault, map[cdriver.TxID]bool) {
-	mapped := map[cdriver.TxID]bool{}
+func replicaVault() (*fake.Vault, map[driver.TxID]bool) {
+	mapped := map[driver.TxID]bool{}
 	reads := 0
 	return &fake.Vault{
-		StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+		StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 			reads++
 			if reads == 1 {
 				return fdriver.Unknown, "", nil
 			}
 			return fdriver.Valid, "", nil
 		},
-		NewRWSetFn: func(_ context.Context, txID cdriver.TxID) (fdriver.RWSet, error) {
+		NewRWSetFn: func(_ context.Context, txID driver.TxID) (fdriver.RWSet, error) {
 			mapped[txID] = true
 			return &fake.RWSet{}, nil
 		},
-		RWSExistsFn: func(_ context.Context, txID cdriver.TxID) bool { return mapped[txID] },
-		CommitTxFn: func(_ context.Context, txID cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum) error {
+		RWSExistsFn: func(_ context.Context, txID driver.TxID) bool { return mapped[txID] },
+		CommitTxFn: func(_ context.Context, txID driver.TxID, _ driver.BlockNum, _ driver.TxNum) error {
 			delete(mapped, txID)
 			return nil
 		},
@@ -1159,7 +1158,7 @@ func TestCommitEndorserTransactionReleasesRWSetAfterStatusRace(t *testing.T) {
 		Vault:           v,
 		EnvelopeService: &fake.EnvelopeService{ExistsFn: func(context.Context, string) bool { return true }},
 		RWSetLoaderService: &fake.RWSetLoader{
-			GetFromEnvelopeFn: func(ctx context.Context, txID cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+			GetFromEnvelopeFn: func(ctx context.Context, txID driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 				rws, err := v.NewRWSet(ctx, txID)
 				return rws, nil, err
 			},
@@ -1193,7 +1192,7 @@ func TestCommitTXOfTxCommittedByAnotherReplicaIgnoresReleaseFailure(t *testing.T
 	v, mapped := replicaVault()
 	mapped["tx1"] = true
 	commits := 0
-	v.CommitTxFn = func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+	v.CommitTxFn = func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error {
 		commits++
 		return stderrors.New("store-failed")
 	}
@@ -1244,8 +1243,8 @@ func TestCommitAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool { return false },
-				MatchFn: func(context.Context, cdriver.TxID, []byte) error {
+				RWSExistsFn: func(context.Context, driver.TxID) bool { return false },
+				MatchFn: func(context.Context, driver.TxID, []byte) error {
 					return stderrors.New("mismatch")
 				},
 			},
@@ -1253,7 +1252,7 @@ func TestCommitAdditionalBranches(t *testing.T) {
 				ExistsFn: func(context.Context, string) bool { return true },
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return &fake.RWSet{}, nil, nil
 				},
 			},
@@ -1272,7 +1271,7 @@ func TestCommitAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool { return true },
+				RWSExistsFn: func(context.Context, driver.TxID) bool { return true },
 			},
 			EnvelopeService: &fake.EnvelopeService{
 				StoreEnvelopeFn: func(context.Context, string, any) error {
@@ -1294,13 +1293,13 @@ func TestCommitAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger: logger,
 			Vault: &fake.Vault{
-				RWSExistsFn: func(context.Context, cdriver.TxID) bool { return true },
+				RWSExistsFn: func(context.Context, driver.TxID) bool { return true },
 			},
 			EnvelopeService: &fake.EnvelopeService{
 				StoreEnvelopeFn: func(context.Context, string, any) error { return nil },
 			},
 			RWSetLoaderService: &fake.RWSetLoader{
-				GetFromEnvelopeFn: func(context.Context, cdriver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
+				GetFromEnvelopeFn: func(context.Context, driver.TxID) (fdriver.RWSet, fdriver.ProcessTransaction, error) {
 					return nil, nil, stderrors.New("rws-failed")
 				},
 			},
@@ -1320,7 +1319,7 @@ func TestCommitAdditionalBranches(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-commit-post"},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error {
+				ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 					return stderrors.New("process-failed")
 				},
 			},
@@ -1336,10 +1335,10 @@ func TestCommitAdditionalBranches(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-commit-vault"},
 			ProcessorManager: &fake.ProcessorManager{
-				ProcessByIDFn: func(context.Context, string, cdriver.TxID) error { return nil },
+				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 			Vault: &fake.Vault{
-				CommitTxFn: func(context.Context, cdriver.TxID, cdriver.BlockNum, cdriver.TxNum) error {
+				CommitTxFn: func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error {
 					return stderrors.New("vault-commit-failed")
 				},
 			},
@@ -1360,7 +1359,7 @@ func TestListenToAdditionalBranches(t *testing.T) {
 			listeners:      map[string][]chan FinalityEvent{},
 			pollingTimeout: 10 * time.Millisecond,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", nil
 				},
 			},
@@ -1379,7 +1378,7 @@ func TestListenToAdditionalBranches(t *testing.T) {
 			listeners:      map[string][]chan FinalityEvent{},
 			pollingTimeout: 5 * time.Millisecond,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Valid, "", nil
 				},
 			},
@@ -1396,7 +1395,7 @@ func TestListenToAdditionalBranches(t *testing.T) {
 			listeners:      map[string][]chan FinalityEvent{},
 			pollingTimeout: 5 * time.Millisecond,
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Invalid, "", nil
 				},
 			},
@@ -1416,7 +1415,7 @@ func TestIsFinalAdditionalBranches(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Unknown, "", stderrors.New("status-down")
 				},
 			},
@@ -1431,7 +1430,7 @@ func TestIsFinalAdditionalBranches(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{FinalityRetries: 1},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.ValidationCode(99), "", nil
 				},
 			},
@@ -1449,7 +1448,7 @@ func TestIsFinalAdditionalBranches(t *testing.T) {
 				WaitForEventTimeout: 50 * time.Millisecond,
 			},
 			Vault: &fake.Vault{
-				StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+				StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 					return fdriver.Busy, "", nil
 				},
 			},
@@ -1473,7 +1472,7 @@ func TestIsFinal_BusyTimesOutWithStatus(t *testing.T) {
 			WaitForEventTimeout: 20 * time.Millisecond,
 		},
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Busy, "", nil
 			},
 		},
@@ -1507,7 +1506,7 @@ func TestIsFinal_BusyRetriesSleep(t *testing.T) {
 			WaitForEventTimeout:    10 * time.Millisecond,
 		},
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				statusCalls++
 				return fdriver.Busy, "", nil
 			},
@@ -1541,7 +1540,7 @@ func TestIsFinal_BusyRetryStopsOnCancel(t *testing.T) {
 			FinalityUnknownTimeout: time.Minute,
 		},
 		Vault: &fake.Vault{
-			StatusFn: func(context.Context, cdriver.TxID) (fdriver.ValidationCode, string, error) {
+			StatusFn: func(context.Context, driver.TxID) (fdriver.ValidationCode, string, error) {
 				return fdriver.Busy, "", nil
 			},
 		},

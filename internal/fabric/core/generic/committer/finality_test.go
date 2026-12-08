@@ -18,16 +18,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type MockVault struct {
 	mock.Mock
 }
 
-func (m *MockVault) Statuses(_ context.Context, ids ...driver.TxID) ([]driver.TxValidationStatus[int], error) {
+func (m *MockVault) Statuses(_ context.Context, ids ...driver.TxID) ([]driver.TxValidationStatus, error) {
 	args := m.Called(ids)
-	return args.Get(0).([]driver.TxValidationStatus[int]), args.Error(1)
+	return args.Get(0).([]driver.TxValidationStatus), args.Error(1)
 }
 
 type MockFinalityListener struct {
@@ -40,9 +40,9 @@ func (m *MockFinalityListener) OnStatus(_ context.Context, txID driver.TxID, sta
 
 func TestFinalityManager_AddListener(t *testing.T) {
 	t.Parallel()
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
 	vault := &MockVault{}
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	listener := &MockFinalityListener{}
 
 	err := manager.AddListener("txID", listener)
@@ -58,9 +58,9 @@ func TestFinalityManager_AddListener(t *testing.T) {
 
 func TestFinalityManager_RemoveListener(t *testing.T) {
 	t.Parallel()
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
 	vault := &MockVault{}
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	listener := &MockFinalityListener{}
 
 	require.NoError(t, manager.AddListener("txID", listener))
@@ -75,9 +75,9 @@ func TestFinalityManager_RemoveListener(t *testing.T) {
 
 func TestFinalityManager_Run(t *testing.T) {
 	t.Parallel()
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
 	vault := &MockVault{}
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 
 	ctx := t.Context()
 
@@ -88,15 +88,15 @@ func TestFinalityManager_Run(t *testing.T) {
 
 func TestFinalityManager_RunStatusListener(t *testing.T) {
 	t.Parallel()
-	event := driver.FinalityEvent[int]{
+	event := driver.FinalityEvent{
 		TxID:              "txID",
 		ValidationCode:    1,
 		ValidationMessage: "message",
 	}
 
 	vault := &MockVault{}
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	manager.postStatuses = sets.New(1)
 
 	// no listeners
@@ -105,7 +105,7 @@ func TestFinalityManager_RunStatusListener(t *testing.T) {
 	manager.runStatusListener(ctx)
 
 	// with listeners
-	vault.On("Statuses", []string{"txID"}).Return([]driver.TxValidationStatus[int]{{
+	vault.On("Statuses", []string{"txID"}).Return([]driver.TxValidationStatus{{
 		TxID:           "txID",
 		ValidationCode: 1,
 		Message:        "message",
@@ -125,7 +125,7 @@ func TestFinalityManager_RunStatusListener(t *testing.T) {
 	listener = &MockFinalityListener{}
 	listener.On("OnStatus", event.TxID, event.ValidationCode, event.ValidationMessage)
 	require.NoError(t, manager.AddListener("txID", listener))
-	manager.listenerManager.(*finalityListenerManager[int]).txIDListeners["txID"] = []driver.FinalityListener[int]{listener}
+	manager.listenerManager.(*finalityListenerManager).txIDListeners["txID"] = []driver.FinalityListener{listener}
 
 	ctx, cancel = context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
@@ -137,9 +137,9 @@ func TestFinalityManager_RunStatusListener(t *testing.T) {
 
 func TestFinalityManager_CloneListeners(t *testing.T) {
 	t.Parallel()
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
 	vault := &MockVault{}
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	listener := &MockFinalityListener{}
 	require.NoError(t, manager.AddListener("txID", listener))
 
@@ -150,11 +150,11 @@ func TestFinalityManager_CloneListeners(t *testing.T) {
 
 func TestFinalityManager_Dispatch_PanicRecovery(t *testing.T) {
 	t.Parallel()
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
 	vault := &MockVault{}
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	listener := &MockFinalityListener{}
-	event := driver.FinalityEvent[int]{
+	event := driver.FinalityEvent{
 		Ctx:            t.Context(),
 		TxID:           "txID",
 		ValidationCode: 1,
@@ -176,7 +176,7 @@ type ctxCapturingVault struct {
 	called chan context.Context
 }
 
-func (v *ctxCapturingVault) Statuses(ctx context.Context, _ ...driver.TxID) ([]driver.TxValidationStatus[int], error) {
+func (v *ctxCapturingVault) Statuses(ctx context.Context, _ ...driver.TxID) ([]driver.TxValidationStatus, error) {
 	select {
 	case v.called <- ctx:
 	default:
@@ -188,8 +188,8 @@ func TestFinalityManager_StatusListenerContextPropagates(t *testing.T) {
 	t.Parallel()
 
 	vault := &ctxCapturingVault{called: make(chan context.Context, 1)}
-	listenerManager := newFinalityListenerManager[int](logging.MustGetLogger(), &noop.Tracer{})
-	manager := NewFinalityManager[int](listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
+	listenerManager := newFinalityListenerManager(logging.MustGetLogger(), &noop.Tracer{})
+	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	require.NoError(t, manager.AddListener("txID", &MockFinalityListener{}))
 
 	loopCtx, cancelLoop := context.WithCancel(t.Context())

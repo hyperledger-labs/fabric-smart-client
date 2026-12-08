@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -380,7 +380,7 @@ func TestContractAndSBEHandlers(t *testing.T) {
 		h := &contractMetaHandler{}
 		require.NoError(t, h.StoreMeta(tx.Namespace, &House{}, "assetns", "k1", &addOutputOptions{contract: "my-contract"}))
 
-		meta, err := rwset.GetStateMetadata("assetns", "k1", cdriver.FromIntermediate)
+		meta, err := rwset.GetStateMetadata("assetns", "k1", driver.FromIntermediate)
 		require.NoError(t, err)
 		require.Equal(t, []byte("my-contract"), meta["contract"])
 	})

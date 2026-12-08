@@ -19,7 +19,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -27,7 +26,7 @@ var logger = logging.MustGetLogger()
 
 type mds struct {
 	metadataKVS driver.MetadataStore
-	key         func(cdriver.TxID) driver.Key
+	key         func(dbdriver.TxID) driver.Key
 }
 
 func NewMetadataService(metadataKVS driver.MetadataStore, network, channel string) *mds {
@@ -68,7 +67,7 @@ func (s *mds) GetFieldMapping(ctx context.Context, ns, key string, valueDigest [
 
 type envs struct {
 	envelopeKVS driver.EnvelopeStore
-	key         func(cdriver.TxID) driver.Key
+	key         func(dbdriver.TxID) driver.Key
 }
 
 func NewEnvelopeService(envelopeKVS driver.EnvelopeStore, network, channel string) *envs {
@@ -100,7 +99,7 @@ func (s *envs) LoadEnvelope(ctx context.Context, txid string) ([]byte, error) {
 
 type ets struct {
 	endorseTxKVS driver.EndorseTxStore
-	key          func(cdriver.TxID) driver.Key
+	key          func(dbdriver.TxID) driver.Key
 }
 
 func NewEndorseTransactionService(endorseTxKVS driver.EndorseTxStore, network, channel string) *ets {
@@ -195,8 +194,8 @@ func (s *ets) LoadTransaction(ctx context.Context, txid string) ([]byte, error) 
 	return s.endorseTxKVS.GetEndorseTx(ctx, s.key(txid))
 }
 
-func keyMapper(network, channel string) func(txID cdriver.TxID) driver.Key {
-	return func(txID cdriver.TxID) driver.Key {
+func keyMapper(network, channel string) func(txID dbdriver.TxID) driver.Key {
+	return func(txID dbdriver.TxID) driver.Key {
 		return driver.Key{Network: network, Channel: channel, TxID: txID}
 	}
 }

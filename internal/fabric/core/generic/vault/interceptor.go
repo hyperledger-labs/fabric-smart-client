@@ -11,20 +11,20 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	driver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver/ledger"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type VersionedQueryExecutor interface {
-	GetStateMetadata(ctx context.Context, namespace, key string) (driver.Metadata, driver.RawVersion, error)
-	GetState(ctx context.Context, namespace, key string) (*driver.VaultRead, error)
+	GetStateMetadata(ctx context.Context, namespace, key string) (fdriver.Metadata, fdriver.RawVersion, error)
+	GetState(ctx context.Context, namespace, key string) (*fdriver.VaultRead, error)
 	Done() error
 }
 
 type VersionComparator interface {
-	Equal(v1, v2 driver.RawVersion) bool
+	Equal(v1, v2 fdriver.RawVersion) bool
 }
 
-type Interceptor[V driver.ValidationCode] struct {
+type Interceptor struct {
 	logger            Logger
 	qe                VersionedQueryExecutor
 	vaultStore        TxStatusStore
@@ -32,26 +32,26 @@ type Interceptor[V driver.ValidationCode] struct {
 	marshaller        Marshaller
 	versionComparator VersionComparator
 	closed            bool
-	txID              driver.TxID
+	txID              fdriver.TxID
 	ctx               context.Context
-	vcProvider        driver.ValidationCodeProvider[V] // TODO
+	vcProvider        fdriver.ValidationCodeProvider // TODO
 	sync.RWMutex
 }
 
-func NewInterceptor[V driver.ValidationCode](
+func NewInterceptor(
 	logger Logger,
 	ctx context.Context,
 	rwSet ReadWriteSet,
 	qe VersionedQueryExecutor,
 	vaultStore TxStatusStore,
-	txID driver.TxID,
-	vcProvider driver.ValidationCodeProvider[V],
+	txID fdriver.TxID,
+	vcProvider fdriver.ValidationCodeProvider,
 	marshaller Marshaller,
 	versionComparator VersionComparator,
-) *Interceptor[V] {
+) *Interceptor {
 	logger.Debugf("new interceptor [%s]", txID)
 
-	return &Interceptor[V]{
+	return &Interceptor{
 		logger:            logger,
 		ctx:               ctx,
 		txID:              txID,
@@ -67,7 +67,7 @@ func NewInterceptor[V driver.ValidationCode](
 // IsValid reports an error if a key in the read set is no longer at the version it was
 // read at; a key that is absent from storage has no version. It reads storage under the
 // context the interceptor was created with.
-func (i *Interceptor[V]) IsValid() error {
+func (i *Interceptor) IsValid() error {
 	i.RLock()
 	defer i.RUnlock()
 	if i.qe == nil {
@@ -79,7 +79,7 @@ func (i *Interceptor[V]) IsValid() error {
 			if err != nil {
 				return err
 			}
-			var vaultVersion driver.RawVersion
+			var vaultVersion fdriver.RawVersion
 			if vv != nil {
 				vaultVersion = vv.Version
 			}
@@ -91,7 +91,7 @@ func (i *Interceptor[V]) IsValid() error {
 	return nil
 }
 
-func (i *Interceptor[V]) Clear(ns string) error {
+func (i *Interceptor) Clear(ns string) error {
 	if i.IsClosed() {
 		return errors.New("this instance was closed")
 	}
@@ -103,12 +103,12 @@ func (i *Interceptor[V]) Clear(ns string) error {
 	return nil
 }
 
-func (i *Interceptor[V]) AddReadAt(ns driver.Namespace, key string, version Version) error {
+func (i *Interceptor) AddReadAt(ns fdriver.Namespace, key string, version Version) error {
 	i.rws.ReadSet.Add(ns, key, version)
 	return nil
 }
 
-func (i *Interceptor[V]) GetReadKeyAt(ns string, pos int) (string, error) {
+func (i *Interceptor) GetReadKeyAt(ns string, pos int) (string, error) {
 	if i.IsClosed() {
 		return "", errors.New("this instance was closed")
 	}
@@ -121,7 +121,7 @@ func (i *Interceptor[V]) GetReadKeyAt(ns string, pos int) (string, error) {
 	return key, nil
 }
 
-func (i *Interceptor[V]) GetReadVersion(ns driver.Namespace, key driver.PKey) (driver.RawVersion, error) {
+func (i *Interceptor) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawVersion, error) {
 	if i.IsClosed() {
 		return nil, errors.New("this instance was closed")
 	}
@@ -134,7 +134,7 @@ func (i *Interceptor[V]) GetReadVersion(ns driver.Namespace, key driver.PKey) (d
 	return version, nil
 }
 
-func (i *Interceptor[V]) GetReadAt(ns string, pos int) (string, []byte, error) {
+func (i *Interceptor) GetReadAt(ns string, pos int) (string, []byte, error) {
 	if i.IsClosed() {
 		return "", nil, errors.New("this instance was closed")
 	}
@@ -144,7 +144,7 @@ func (i *Interceptor[V]) GetReadAt(ns string, pos int) (string, []byte, error) {
 		return "", nil, errors.Errorf("no read at position %d for namespace %s", pos, ns)
 	}
 
-	val, err := i.GetState(ns, key, driver.FromStorage)
+	val, err := i.GetState(ns, key, fdriver.FromStorage)
 	if err != nil {
 		return "", nil, err
 	}
@@ -152,7 +152,7 @@ func (i *Interceptor[V]) GetReadAt(ns string, pos int) (string, []byte, error) {
 	return key, val, nil
 }
 
-func (i *Interceptor[V]) GetWriteAt(ns string, pos int) (string, []byte, error) {
+func (i *Interceptor) GetWriteAt(ns string, pos int) (string, []byte, error) {
 	if i.IsClosed() {
 		return "", nil, errors.New("this instance was closed")
 	}
@@ -165,15 +165,15 @@ func (i *Interceptor[V]) GetWriteAt(ns string, pos int) (string, []byte, error) 
 	return key, i.rws.WriteSet.Get(ns, key), nil
 }
 
-func (i *Interceptor[V]) NumReads(ns string) int {
+func (i *Interceptor) NumReads(ns string) int {
 	return len(i.rws.Reads[ns])
 }
 
-func (i *Interceptor[V]) NumWrites(ns string) int {
+func (i *Interceptor) NumWrites(ns string) int {
 	return len(i.rws.Writes[ns])
 }
 
-func (i *Interceptor[V]) Namespaces() []string {
+func (i *Interceptor) Namespaces() []string {
 	mergedMaps := map[string]struct{}{}
 
 	for ns := range i.rws.Reads {
@@ -191,7 +191,7 @@ func (i *Interceptor[V]) Namespaces() []string {
 	return namespaces
 }
 
-func (i *Interceptor[V]) DeleteState(namespace, key string) error {
+func (i *Interceptor) DeleteState(namespace, key string) error {
 	if i.IsClosed() {
 		return errors.New("this instance was closed")
 	}
@@ -199,7 +199,7 @@ func (i *Interceptor[V]) DeleteState(namespace, key string) error {
 	return i.SetState(namespace, key, nil)
 }
 
-func (i *Interceptor[V]) SetState(namespace, key string, value []byte) error {
+func (i *Interceptor) SetState(namespace, key string, value []byte) error {
 	if i.IsClosed() {
 		return errors.New("this instance was closed")
 	}
@@ -208,7 +208,7 @@ func (i *Interceptor[V]) SetState(namespace, key string, value []byte) error {
 	return i.rws.WriteSet.Add(namespace, key, value)
 }
 
-func (i *Interceptor[V]) SetStateMetadata(namespace, key string, value map[string][]byte) error {
+func (i *Interceptor) SetStateMetadata(namespace, key string, value map[string][]byte) error {
 	if i.IsClosed() {
 		return errors.New("this instance was closed")
 	}
@@ -216,8 +216,8 @@ func (i *Interceptor[V]) SetStateMetadata(namespace, key string, value map[strin
 	return i.rws.MetaWriteSet.Add(namespace, key, value)
 }
 
-func (i *Interceptor[V]) SetStateMetadatas(ns driver.Namespace, kvs map[driver.PKey]driver.Metadata) map[driver.PKey]error {
-	errs := make(map[driver.PKey]error)
+func (i *Interceptor) SetStateMetadatas(ns fdriver.Namespace, kvs map[fdriver.PKey]fdriver.Metadata) map[fdriver.PKey]error {
+	errs := make(map[fdriver.PKey]error)
 	for pkey, value := range kvs {
 		if err := i.SetStateMetadata(ns, pkey, value); err != nil {
 			errs[pkey] = err
@@ -226,7 +226,7 @@ func (i *Interceptor[V]) SetStateMetadatas(ns driver.Namespace, kvs map[driver.P
 	return errs
 }
 
-func (i *Interceptor[V]) GetStateMetadata(namespace, key string, opts ...driver.GetStateOpt) (map[string][]byte, error) {
+func (i *Interceptor) GetStateMetadata(namespace, key string, opts ...fdriver.GetStateOpt) (map[string][]byte, error) {
 	if i.IsClosed() {
 		return nil, errors.New("this instance was closed")
 	}
@@ -235,13 +235,13 @@ func (i *Interceptor[V]) GetStateMetadata(namespace, key string, opts ...driver.
 		return nil, errors.Errorf("a single getoption is supported, %d provided", len(opts))
 	}
 
-	opt := driver.FromStorage
+	opt := fdriver.FromStorage
 	if len(opts) == 1 {
 		opt = opts[0]
 	}
 
 	switch opt {
-	case driver.FromStorage:
+	case fdriver.FromStorage:
 		i.RLock()
 		if i.qe == nil {
 			i.RUnlock()
@@ -266,23 +266,23 @@ func (i *Interceptor[V]) GetStateMetadata(namespace, key string, opts ...driver.
 
 		return val, nil
 
-	case driver.FromIntermediate:
+	case fdriver.FromIntermediate:
 		return i.rws.MetaWriteSet.Get(namespace, key), nil
 
-	case driver.FromBoth:
-		val, err := i.GetStateMetadata(namespace, key, driver.FromIntermediate)
+	case fdriver.FromBoth:
+		val, err := i.GetStateMetadata(namespace, key, fdriver.FromIntermediate)
 		if err != nil || val != nil || i.rws.WriteSet.In(namespace, key) {
 			return val, err
 		}
 
-		return i.GetStateMetadata(namespace, key, driver.FromStorage)
+		return i.GetStateMetadata(namespace, key, fdriver.FromStorage)
 
 	default:
 		return nil, errors.Errorf("invalid get option %+v", opts)
 	}
 }
 
-func (i *Interceptor[V]) GetState(namespace driver.Namespace, key driver.PKey, opts ...driver.GetStateOpt) ([]byte, error) {
+func (i *Interceptor) GetState(namespace fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) ([]byte, error) {
 	if i.IsClosed() {
 		return nil, errors.New("this instance was closed")
 	}
@@ -291,13 +291,13 @@ func (i *Interceptor[V]) GetState(namespace driver.Namespace, key driver.PKey, o
 		return nil, errors.Errorf("a single getoption is supported, %d provided", len(opts))
 	}
 
-	opt := driver.FromStorage
+	opt := fdriver.FromStorage
 	if len(opts) == 1 {
 		opt = opts[0]
 	}
 
 	switch opt {
-	case driver.FromStorage:
+	case fdriver.FromStorage:
 		i.RLock()
 		if i.qe == nil {
 			i.RUnlock()
@@ -326,16 +326,16 @@ func (i *Interceptor[V]) GetState(namespace driver.Namespace, key driver.PKey, o
 		}
 		return vv.Raw, nil
 
-	case driver.FromIntermediate:
+	case fdriver.FromIntermediate:
 		return i.rws.WriteSet.Get(namespace, key), nil
 
-	case driver.FromBoth:
-		val, err := i.GetState(namespace, key, driver.FromIntermediate)
+	case fdriver.FromBoth:
+		val, err := i.GetState(namespace, key, fdriver.FromIntermediate)
 		if err != nil || val != nil || i.rws.WriteSet.In(namespace, key) {
 			return val, err
 		}
 
-		return i.GetState(namespace, key, driver.FromStorage)
+		return i.GetState(namespace, key, fdriver.FromStorage)
 
 	default:
 		return nil, errors.Errorf("invalid get option %+v", opts)
@@ -345,7 +345,7 @@ func (i *Interceptor[V]) GetState(namespace driver.Namespace, key driver.PKey, o
 // GetDirectState reads the value straight from storage, bypassing the read set.
 // A key that is absent from storage yields a nil value and no error, matching
 // GetState's FromStorage option.
-func (i *Interceptor[V]) GetDirectState(namespace driver.Namespace, key string) ([]byte, error) {
+func (i *Interceptor) GetDirectState(namespace fdriver.Namespace, key string) ([]byte, error) {
 	if i.IsClosed() {
 		return nil, errors.New("this instance was closed")
 	}
@@ -368,7 +368,7 @@ func (i *Interceptor[V]) GetDirectState(namespace driver.Namespace, key string) 
 	return vv.Raw, nil
 }
 
-func (i *Interceptor[V]) AppendRWSet(raw []byte, nss ...string) error {
+func (i *Interceptor) AppendRWSet(raw []byte, nss ...string) error {
 	if i.IsClosed() {
 		return errors.New("this instance was closed")
 	}
@@ -376,13 +376,13 @@ func (i *Interceptor[V]) AppendRWSet(raw []byte, nss ...string) error {
 	return i.marshaller.Append(&i.rws, raw, nss...)
 }
 
-func (i *Interceptor[V]) Bytes() ([]byte, error) {
+func (i *Interceptor) Bytes() ([]byte, error) {
 	return i.marshaller.Marshal(i.txID, &i.rws)
 }
 
-func (i *Interceptor[V]) Equals(other any, nss ...string) error {
+func (i *Interceptor) Equals(other any, nss ...string) error {
 	switch o := other.(type) {
-	case *Interceptor[V]:
+	case *Interceptor:
 		if err := i.rws.Reads.Equals(o.rws.Reads, nss...); err != nil {
 			return errors.Wrap(err, "reads do not match")
 		}
@@ -408,7 +408,7 @@ func (i *Interceptor[V]) Equals(other any, nss ...string) error {
 	return nil
 }
 
-func (i *Interceptor[V]) Done() {
+func (i *Interceptor) Done() {
 	i.logger.Debugf("Done with [%s], closed [%v]", i.txID, i.IsClosed())
 	i.Lock()
 	defer i.Unlock()
@@ -422,7 +422,7 @@ func (i *Interceptor[V]) Done() {
 	}
 }
 
-func (i *Interceptor[V]) Reopen(qe VersionedQueryExecutor) error {
+func (i *Interceptor) Reopen(qe VersionedQueryExecutor) error {
 	i.logger.Debugf("Reopen with [%s], closed [%v]", i.txID, i.IsClosed())
 	if !i.IsClosed() {
 		return errors.New("already open")
@@ -434,12 +434,12 @@ func (i *Interceptor[V]) Reopen(qe VersionedQueryExecutor) error {
 	return nil
 }
 
-func (i *Interceptor[V]) IsClosed() bool {
+func (i *Interceptor) IsClosed() bool {
 	i.RLock()
 	defer i.RUnlock()
 	return i.closed
 }
 
-func (i *Interceptor[V]) RWs() *ReadWriteSet {
+func (i *Interceptor) RWs() *ReadWriteSet {
 	return &i.rws
 }

@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -131,7 +130,7 @@ func TestNewPageWithNonKeysetPagination(t *testing.T) {
 	offsetPagination, err := Offset(0, 10)
 	require.NoError(t, err)
 
-	for name, p := range map[string]driver.Pagination{
+	for name, p := range map[string]dbdriver.Pagination{
 		"offset": offsetPagination,
 		"empty":  Empty(),
 		"none":   None(),

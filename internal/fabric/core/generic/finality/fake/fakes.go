@@ -18,8 +18,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	cdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type Committer struct {
@@ -27,11 +27,11 @@ type Committer struct {
 }
 
 func (*Committer) Start(_ context.Context) error { return nil }
-func (*Committer) ProcessNamespace(_ ...cdriver.Namespace) error {
+func (*Committer) ProcessNamespace(_ ...driver.Namespace) error {
 	return nil
 }
 func (*Committer) AddTransactionFilter(_ fdriver.TransactionFilter) error { return nil }
-func (*Committer) Status(_ context.Context, _ cdriver.TxID) (fdriver.ValidationCode, string, error) {
+func (*Committer) Status(_ context.Context, _ driver.TxID) (fdriver.ValidationCode, string, error) {
 	return 0, "", nil
 }
 
@@ -45,11 +45,11 @@ func (m *Committer) RemoveFinalityListener(txID string, listener fdriver.Finalit
 	return args.Error(0)
 }
 
-func (*Committer) DiscardTx(_ context.Context, _ cdriver.TxID, _ string) error {
+func (*Committer) DiscardTx(_ context.Context, _ driver.TxID, _ string) error {
 	return nil
 }
 
-func (*Committer) CommitTX(_ context.Context, _ cdriver.TxID, _ cdriver.BlockNum, _ cdriver.TxNum, _ *common.Envelope) error {
+func (*Committer) CommitTX(_ context.Context, _ driver.TxID, _ driver.BlockNum, _ driver.TxNum, _ *common.Envelope) error {
 	return nil
 }
 

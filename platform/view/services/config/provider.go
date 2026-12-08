@@ -29,7 +29,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
 )
 
 const (
@@ -59,7 +58,7 @@ type OnMergeConfigEventHandler interface {
 // configured paths are resolved relative to the configuration file.
 type Provider struct {
 	Backend     *koanf.Koanf
-	eventSystem events.EventSystem
+	eventSystem driver.EventSystem
 
 	mergeConfigMutex sync.Mutex
 	fullPath         string
@@ -456,7 +455,7 @@ type eventListener struct {
 }
 
 // OnReceive is called when a merge configuration event is received.
-func (e *eventListener) OnReceive(_ events.Event) {
+func (e *eventListener) OnReceive(_ driver.Event) {
 	e.handler.OnMergeConfig()
 }
 

@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 )
 
@@ -94,14 +94,14 @@ func TestEventsView(t *testing.T) {
 }
 
 type mockSubscriber struct {
-	listener events.Listener
+	listener vdriver.Listener
 }
 
-func (m *mockSubscriber) Subscribe(_ string, listener events.Listener) {
+func (m *mockSubscriber) Subscribe(_ string, listener vdriver.Listener) {
 	m.listener = listener
 }
 
-func (*mockSubscriber) Unsubscribe(_ string, _ events.Listener) {}
+func (*mockSubscriber) Unsubscribe(_ string, _ vdriver.Listener) {}
 
 type mockEvent struct {
 	topic string

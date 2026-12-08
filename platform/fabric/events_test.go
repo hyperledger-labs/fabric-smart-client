@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/events"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 const (
@@ -29,17 +29,17 @@ const (
 )
 
 type mockSubscriber struct {
-	listener events.Listener
+	listener vdriver.Listener
 	m        sync.RWMutex
 }
 
-func (m *mockSubscriber) Subscribe(_ string, listener events.Listener) {
+func (m *mockSubscriber) Subscribe(_ string, listener vdriver.Listener) {
 	m.m.Lock()
 	defer m.m.Unlock()
 	m.listener = listener
 }
 
-func (m *mockSubscriber) Unsubscribe(_ string, _ events.Listener) {
+func (m *mockSubscriber) Unsubscribe(_ string, _ vdriver.Listener) {
 	m.m.Lock()
 	defer m.m.Unlock()
 	m.listener = nil
