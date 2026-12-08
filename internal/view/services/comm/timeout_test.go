@@ -9,6 +9,7 @@ package comm
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -26,45 +27,44 @@ import (
 func TestEnqueueFullQueue(t *testing.T) { //nolint:paralleltest
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	// enqueue drops a message for a full queue without blocking, and leaves closing to the dispatcher.
-	s := &NetworkStreamSession{
-		node:            &mockSenderTimeout{},
-		endpointID:      []byte("endpointID"),
-		endpointAddress: "endpointAddress",
-		contextID:       "contextID",
-		sessionID:       "sessionID",
-		caller:          []byte("caller"),
-		callerViewID:    "callerViewID",
-		incoming:        make(chan *view.Message), // unbuffered
-		streams:         make(map[*streamHandler]struct{}),
-		middleCh:        make(chan *view.Message, 1), // buffered size 1
-		closing:         make(chan struct{}),
-		closed:          make(chan struct{}),
-	}
-	var sess view.Session = s
+	synctest.Test(t, func(t *testing.T) {
+		// enqueue drops a message for a full queue without blocking, and leaves closing to the dispatcher.
+		s := &NetworkStreamSession{
+			node:            &mockSenderTimeout{},
+			endpointID:      []byte("endpointID"),
+			endpointAddress: "endpointAddress",
+			contextID:       "contextID",
+			sessionID:       "sessionID",
+			caller:          []byte("caller"),
+			callerViewID:    "callerViewID",
+			incoming:        make(chan *view.Message), // unbuffered
+			streams:         make(map[*streamHandler]struct{}),
+			middleCh:        make(chan *view.Message, 1), // buffered size 1
+			closing:         make(chan struct{}),
+			closed:          make(chan struct{}),
+		}
+		var sess view.Session = s
 
-	// Start the session by enqueuing a message (fills incoming channel, blocks goroutine)
-	msg1 := &view.Message{Payload: []byte("msg1")}
-	require.True(t, s.enqueue(msg1), "First enqueue should succeed")
+		// Start the session by enqueuing a message (fills incoming channel, blocks goroutine)
+		msg1 := &view.Message{Payload: []byte("msg1")}
+		require.True(t, s.enqueue(msg1), "First enqueue should succeed")
 
-	// Fill middleCh to block the goroutine from reading
-	done := make(chan struct{})
-	go func() {
-		s.middleCh <- &view.Message{Payload: []byte("blocker")}
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(50 * time.Millisecond):
-	}
+		// Fill middleCh to block the goroutine from reading
+		done := make(chan struct{})
+		go func() {
+			s.middleCh <- &view.Message{Payload: []byte("blocker")}
+			close(done)
+		}()
+		synctest.Wait()
 
-	start := time.Now()
-	require.False(t, s.enqueue(&view.Message{Payload: []byte("msg2")}), "Enqueue on a full queue should fail")
-	require.Less(t, time.Since(start), 500*time.Millisecond, "Enqueue should not block")
-	require.False(t, s.isClosed(), "Enqueue should not close the session")
+		start := time.Now()
+		require.False(t, s.enqueue(&view.Message{Payload: []byte("msg2")}), "Enqueue on a full queue should fail")
+		require.Less(t, time.Since(start), 500*time.Millisecond, "Enqueue should not block")
+		require.False(t, s.isClosed(), "Enqueue should not close the session")
 
-	sess.Close()
-	require.False(t, s.enqueue(&view.Message{Payload: []byte("msg3")}), "Enqueue on closed session should return false")
+		sess.Close()
+		require.False(t, s.enqueue(&view.Message{Payload: []byte("msg3")}), "Enqueue on closed session should return false")
+	})
 }
 
 func TestCloseAsyncRefusesLaterMessages(t *testing.T) { //nolint:paralleltest
@@ -88,103 +88,110 @@ func TestCloseAsyncRefusesLaterMessages(t *testing.T) { //nolint:paralleltest
 func TestCloseWaitsForCloseAsync(t *testing.T) { //nolint:paralleltest
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	p, err := NewNode(context.Background(), &mockHost{}, &disabled.Provider{})
-	require.NoError(t, err)
-	s := &NetworkStreamSession{
-		node:     p,
-		incoming: make(chan *view.Message), // unbuffered, never read
-		streams:  make(map[*streamHandler]struct{}),
-		middleCh: make(chan *view.Message, 1),
-		closing:  make(chan struct{}),
-		closed:   make(chan struct{}),
-	}
-	sh := &streamHandler{stream: &mockStream{ctx: t.Context()}, node: p}
-	require.True(t, sh.tryLease())
-	s.streams[sh] = struct{}{}
+	synctest.Test(t, func(t *testing.T) {
+		p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
+		require.NoError(t, err)
+		stopNode(t, p)
+		s := &NetworkStreamSession{
+			node:     p,
+			incoming: make(chan *view.Message), // unbuffered, never read
+			streams:  make(map[*streamHandler]struct{}),
+			middleCh: make(chan *view.Message, 1),
+			closing:  make(chan struct{}),
+			closed:   make(chan struct{}),
+		}
+		sh := &streamHandler{stream: &mockStream{ctx: t.Context()}, node: p}
+		require.True(t, sh.tryLease())
+		s.streams[sh] = struct{}{}
 
-	// Undelivered messages keep the background close draining.
-	require.True(t, s.enqueue(&view.Message{Payload: []byte("msg1")}))
-	require.Eventually(t, func() bool { return len(s.middleCh) == 0 }, time.Second, time.Millisecond)
-	require.True(t, s.enqueue(&view.Message{Payload: []byte("msg2")}))
-	s.closeAsync()
-	s.Close()
+		// Undelivered messages keep the background close draining.
+		require.True(t, s.enqueue(&view.Message{Payload: []byte("msg1")}))
+		synctest.Wait()
+		require.Empty(t, s.middleCh)
+		require.True(t, s.enqueue(&view.Message{Payload: []byte("msg2")}))
+		s.closeAsync()
+		s.Close()
 
-	require.True(t, s.isClosed())
-	assert.Zero(t, sh.refCtr.Load(), "Close returned before the streams were released")
+		require.True(t, s.isClosed())
+		assert.Zero(t, sh.refCtr.Load(), "Close returned before the streams were released")
+	})
 }
 
 func TestDrainTimeoutOnClose(t *testing.T) { //nolint:paralleltest
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	// Test that drain timeout works when closing session with blocked consumer
-	s := &NetworkStreamSession{
-		node:            &mockSenderTimeout{},
-		endpointID:      []byte("endpointID"),
-		endpointAddress: "endpointAddress",
-		contextID:       "contextID",
-		sessionID:       "sessionID",
-		caller:          []byte("caller"),
-		callerViewID:    "callerViewID",
-		incoming:        make(chan *view.Message), // unbuffered
-		streams:         make(map[*streamHandler]struct{}),
-		middleCh:        make(chan *view.Message, 1),
-		closing:         make(chan struct{}),
-		closed:          make(chan struct{}),
-	}
-	var sess view.Session = s
+	synctest.Test(t, func(t *testing.T) {
+		// Test that drain timeout works when closing session with blocked consumer
+		s := &NetworkStreamSession{
+			node:            &mockSenderTimeout{},
+			endpointID:      []byte("endpointID"),
+			endpointAddress: "endpointAddress",
+			contextID:       "contextID",
+			sessionID:       "sessionID",
+			caller:          []byte("caller"),
+			callerViewID:    "callerViewID",
+			incoming:        make(chan *view.Message), // unbuffered
+			streams:         make(map[*streamHandler]struct{}),
+			middleCh:        make(chan *view.Message, 1),
+			closing:         make(chan struct{}),
+			closed:          make(chan struct{}),
+		}
+		var sess view.Session = s
 
-	// Enqueue a message
-	msg1 := &view.Message{Payload: []byte("msg1")}
-	require.True(t, s.enqueue(msg1), "First enqueue should succeed")
+		// Enqueue a message
+		msg1 := &view.Message{Payload: []byte("msg1")}
+		require.True(t, s.enqueue(msg1), "First enqueue should succeed")
 
-	// Close the session while there's a message in the queue and no consumer
-	done := make(chan struct{})
-	go func() {
-		sess.Close()
-		close(done)
-	}()
+		// Close the session while there's a message in the queue and no consumer
+		done := make(chan struct{})
+		go func() {
+			sess.Close()
+			close(done)
+		}()
 
-	// Wait for close to complete - should not hang due to drain timeout
-	select {
-	case <-done:
-		// success
-	case <-time.After(2 * time.Second):
-		t.Error("Close took too long - possibly blocked on drain timeout")
-	}
+		// Wait for close to complete - should not hang due to drain timeout
+		select {
+		case <-done:
+			// success
+		case <-time.After(2 * time.Second):
+			t.Error("Close took too long - possibly blocked on drain timeout")
+		}
 
-	// Verify session is closed
-	require.True(t, s.isClosed(), "Session should be closed")
-	_ = sess
+		// Verify session is closed
+		require.True(t, s.isClosed(), "Session should be closed")
+		_ = sess
+	})
 }
 
 func TestServiceStartRetryDelay(t *testing.T) { //nolint:paralleltest
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	// Test that service startup retries with appropriate delay
-	// We'll mock the HostProvider to always fail
-	failingHostProvider := &mockFailingHostProvider{}
-	endpointService := &mockEndpointService{}
-	configService := &mockConfigService{}
-	metricsProvider := &disabled.Provider{}
+	synctest.Test(t, func(t *testing.T) {
+		// Test that service startup retries with appropriate delay
+		// We'll mock the HostProvider to always fail
+		failingHostProvider := &mockFailingHostProvider{}
+		endpointService := &mockEndpointService{}
+		configService := &mockConfigService{}
+		metricsProvider := &disabled.Provider{}
 
-	service, err := NewService(failingHostProvider, endpointService, configService, metricsProvider)
-	require.NoError(t, err, "Should be able to create service even with failing host provider")
+		service, err := NewService(failingHostProvider, endpointService, configService, metricsProvider)
+		require.NoError(t, err, "Should be able to create service even with failing host provider")
 
-	// Start the service in a goroutine and stop it quickly
-	ctx, cancel := context.WithCancel(t.Context())
-	go service.Start(ctx)
+		// Start the service in a goroutine and stop it quickly
+		ctx, cancel := context.WithCancel(t.Context())
+		go service.Start(ctx)
 
-	// Give it a moment to start the retry loop
-	time.Sleep(50 * time.Millisecond)
+		// Let it enter the retry loop
+		synctest.Wait()
 
-	// Cancel the context to stop the service
-	cancel()
+		// Cancel the context to stop the service; the bubble fails the test if its goroutine
+		// does not return.
+		cancel()
+		synctest.Wait()
 
-	// Wait a bit for the goroutine to finish
-	time.Sleep(200 * time.Millisecond)
-
-	// The test passes if we didn't panic or hang
-	_ = service
+		// The test passes if we didn't panic or hang
+		_ = service
+	})
 }
 
 // Mock implementations for timeout tests

@@ -307,31 +307,36 @@ func TestReconnect_ResolvedTxNotifiedOnce(t *testing.T) {
 	})
 }
 
+// A listener whose transaction is still pending when the stream goes down is settled by
+// its TTL during the outage, exactly once, and is not notified again by the next stream.
+// The test runs in a synctest bubble, so the TTL and the sweep run on the fake clock.
 func TestReconnect_TTLStillExpires(t *testing.T) {
 	t.Parallel()
-	nlm, _ := setupTest(t)
-	nlm.listenerTTL = 100 * time.Millisecond
-	nlm.sweepInterval = 20 * time.Millisecond
-	fn := newFakeNotifier()
-	s1, _ := startReconnecting(t, nlm, fn)
+	synctest.Test(t, func(t *testing.T) {
+		nlm, _ := setupTest(t)
+		nlm.listenerTTL = 100 * time.Millisecond
+		nlm.sweepInterval = 20 * time.Millisecond
+		fn := newFakeNotifier()
+		s1 := runInBubble(t, nlm, fn)
 
-	l := &countingListener{}
-	require.NoError(t, nlm.AddFinalityListener("tx1", l))
-	s1.requested(t, "tx1")
+		l := &countingListener{}
+		require.NoError(t, nlm.AddFinalityListener("tx1", l))
+		s1.requested(t, "tx1")
 
-	fn.setOpenErr(errors.New("committer down"))
-	s1.fail()
-	require.Eventually(t, func() bool { return l.calls.Load() == 1 }, timeout, tick,
-		"the TTL must settle the listener while the stream is down")
-	time.Sleep(300 * time.Millisecond) // the outage lasts well past the TTL
-	require.Equal(t, int32(1), l.calls.Load(), "the TTL settles exactly once")
-	require.Equal(t, int32(fdriver.Unknown), l.status.Load())
+		fn.setOpenErr(errors.New("committer down"))
+		s1.fail()
+		time.Sleep(3 * nlm.listenerTTL) // the outage lasts well past the TTL
+		synctest.Wait()
+		require.Equal(t, int32(1), l.calls.Load(), "the TTL settles the listener exactly once while the stream is down")
+		require.Equal(t, int32(fdriver.Unknown), l.status.Load())
 
-	fn.setOpenErr(nil)
-	s2 := fn.next(t)
-	s2.respond(t, committed("tx1"))
-	time.Sleep(shortWait)
-	require.Equal(t, int32(1), l.calls.Load(), "an expired listener is not notified again")
+		// The backoff has grown during the outage; the bubble's clock runs to the reconnect.
+		fn.setOpenErr(nil)
+		s2 := <-fn.opened
+		s2.respond(t, committed("tx1"))
+		synctest.Wait()
+		require.Equal(t, int32(1), l.calls.Load(), "an expired listener is not notified again")
+	})
 }
 
 func TestShutdown_SettlesUnknown(t *testing.T) {

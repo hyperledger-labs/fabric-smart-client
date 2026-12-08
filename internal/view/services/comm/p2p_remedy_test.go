@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -67,80 +68,83 @@ func (*mockHost) StreamHash(_ host.StreamInfo) host.StreamHash {
 }
 
 func TestDispatcherDoS(t *testing.T) { //nolint:paralleltest
-	require.NoError(t, logging.Init(logging.Config{
-		LogSpec: "fsc.view.services.comm=error",
-	}))
+	synctest.Test(t, func(t *testing.T) {
+		require.NoError(t, logging.Init(logging.Config{
+			LogSpec: "fsc.view.services.comm=error",
+		}))
 
-	smallBuffer := 2
-	h := &mockHost{}
-	p, err := NewNode(context.Background(), h, &disabled.Provider{})
-	require.NoError(t, err)
+		smallBuffer := 2
+		h := &mockHost{}
+		p, err := NewNode(t.Context(), h, &disabled.Provider{})
+		require.NoError(t, err)
+		stopNode(t, p)
 
-	// Create sessions MANUALLY to avoid the race in getOrCreateSession -> tryStart
-	// we need these sessions to have small buffers
-	createSession := func(id string, peerID []byte) *NetworkStreamSession {
-		return &NetworkStreamSession{
-			node:            p,
-			endpointID:      peerID,
-			endpointAddress: "addr",
-			contextID:       "ctx",
-			sessionID:       id,
-			callerViewID:    "view",
-			incoming:        make(chan *view.Message, smallBuffer),
-			streams:         make(map[*streamHandler]struct{}),
-			middleCh:        make(chan *view.Message, smallBuffer),
-			closing:         make(chan struct{}),
-			closed:          make(chan struct{}),
+		// Create sessions MANUALLY to avoid the race in getOrCreateSession -> tryStart
+		// we need these sessions to have small buffers
+		createSession := func(id string, peerID []byte) *NetworkStreamSession {
+			return &NetworkStreamSession{
+				node:            p,
+				endpointID:      peerID,
+				endpointAddress: "addr",
+				contextID:       "ctx",
+				sessionID:       id,
+				callerViewID:    "view",
+				incoming:        make(chan *view.Message, smallBuffer),
+				streams:         make(map[*streamHandler]struct{}),
+				middleCh:        make(chan *view.Message, smallBuffer),
+				closing:         make(chan struct{}),
+				closed:          make(chan struct{}),
+			}
 		}
-	}
 
-	// sessionSlow's consumer never drains it.
-	sessionSlow := createSession("slow", []byte("slow-peer"))
-	sessionFast := createSession("fast", []byte("fast-peer"))
+		// sessionSlow's consumer never drains it.
+		sessionSlow := createSession("slow", []byte("slow-peer"))
+		sessionFast := createSession("fast", []byte("fast-peer"))
 
-	p.sessionsMutex.Lock()
-	p.sessions[computeInternalSessionID("slow", []byte("slow-peer"))] = sessionSlow
-	p.sessions[computeInternalSessionID("fast", []byte("fast-peer"))] = sessionFast
-	p.sessionsMutex.Unlock()
+		p.sessionsMutex.Lock()
+		p.sessions[computeInternalSessionID("slow", []byte("slow-peer"))] = sessionSlow
+		p.sessions[computeInternalSessionID("fast", []byte("fast-peer"))] = sessionFast
+		p.sessionsMutex.Unlock()
 
-	// NOW start them
-	sessionSlow.tryStart()
-	sessionFast.tryStart()
+		// NOW start them
+		sessionSlow.tryStart()
+		sessionFast.tryStart()
 
-	sh := &streamHandler{stream: &mockStream{ctx: t.Context()}, node: p}
-	p.Start(t.Context())
+		sh := &streamHandler{stream: &mockStream{ctx: t.Context()}, node: p}
+		p.Start(t.Context())
 
-	capacity := smallBuffer + 1 + smallBuffer
-	for i := 0; i < capacity+1; i++ {
+		capacity := smallBuffer + 1 + smallBuffer
+		for i := 0; i < capacity+1; i++ {
+			p.incomingMessages <- &messageWithStream{
+				message: &view.Message{
+					SessionID: "slow",
+					FromPKID:  []byte("slow-peer"),
+					Payload:   fmt.Appendf(nil, "slow-%d", i),
+				},
+				stream: sh,
+			}
+		}
+
 		p.incomingMessages <- &messageWithStream{
 			message: &view.Message{
-				SessionID: "slow",
-				FromPKID:  []byte("slow-peer"),
-				Payload:   fmt.Appendf(nil, "slow-%d", i),
+				SessionID: "fast",
+				FromPKID:  []byte("fast-peer"),
+				Payload:   []byte("fast-msg"),
 			},
 			stream: sh,
 		}
-	}
 
-	p.incomingMessages <- &messageWithStream{
-		message: &view.Message{
-			SessionID: "fast",
-			FromPKID:  []byte("fast-peer"),
-			Payload:   []byte("fast-msg"),
-		},
-		stream: sh,
-	}
-
-	start := time.Now()
-	select {
-	case msg := <-sessionFast.Receive():
-		assert.Equal(t, "fast-msg", string(msg.Payload))
-		assert.Less(t, time.Since(start), 500*time.Millisecond, "fast session held up by slow session")
-	case <-time.After(2 * time.Second):
-		t.Fatal("TIMED OUT: Fast session blocked by slow session!")
-	}
-	// The overflow closes the slow session.
-	assert.Eventually(t, sessionSlow.isClosed, 3*time.Second, 10*time.Millisecond)
+		start := time.Now()
+		select {
+		case msg := <-sessionFast.Receive():
+			assert.Equal(t, "fast-msg", string(msg.Payload))
+			assert.Less(t, time.Since(start), 500*time.Millisecond, "fast session held up by slow session")
+		case <-time.After(2 * time.Second):
+			t.Fatal("TIMED OUT: Fast session blocked by slow session!")
+		}
+		// The overflow closes the slow session.
+		assert.Eventually(t, sessionSlow.isClosed, 3*time.Second, 10*time.Millisecond)
+	})
 }
 
 func TestMasterSessionDoSProtection(t *testing.T) { //nolint:paralleltest

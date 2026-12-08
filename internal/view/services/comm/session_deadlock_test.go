@@ -9,7 +9,7 @@ package comm
 import (
 	"context"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
@@ -24,118 +24,116 @@ import (
 func TestSessionDeadlockDueToSlowReceiver(t *testing.T) { //nolint:paralleltest
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	// Create a session with unbuffered incoming channel to block the goroutine on send.
-	// middleCh is buffered with size 1.
-	s := &NetworkStreamSession{
-		node:            &mockSenderDeadlock{},
-		endpointID:      []byte("endpointID"),
-		endpointAddress: "endpointAddress",
-		contextID:       "contextID",
-		sessionID:       "sessionID",
-		caller:          []byte("caller"),
-		callerViewID:    "callerViewID",
-		incoming:        make(chan *view.Message), // unbuffered
-		streams:         make(map[*streamHandler]struct{}),
-		middleCh:        make(chan *view.Message, 1),
-		closing:         make(chan struct{}),
-		closed:          make(chan struct{}),
-	}
-	// Hide the implementation behind the session interface.
-	var sess view.Session = s
+	synctest.Test(t, func(t *testing.T) {
+		// Create a session with unbuffered incoming channel to block the goroutine on send.
+		// middleCh is buffered with size 1.
+		s := &NetworkStreamSession{
+			node:            &mockSenderDeadlock{},
+			endpointID:      []byte("endpointID"),
+			endpointAddress: "endpointAddress",
+			contextID:       "contextID",
+			sessionID:       "sessionID",
+			caller:          []byte("caller"),
+			callerViewID:    "callerViewID",
+			incoming:        make(chan *view.Message), // unbuffered
+			streams:         make(map[*streamHandler]struct{}),
+			middleCh:        make(chan *view.Message, 1),
+			closing:         make(chan struct{}),
+			closed:          make(chan struct{}),
+		}
+		// Hide the implementation behind the session interface.
+		var sess view.Session = s
 
-	// Start the session by enqueuing a message.
-	msg1 := &view.Message{Payload: []byte("msg1")}
-	ok := s.enqueue(msg1)
-	require.True(t, ok, "First enqueue should succeed")
+		// Start the session by enqueuing a message.
+		msg1 := &view.Message{Payload: []byte("msg1")}
+		ok := s.enqueue(msg1)
+		require.True(t, ok, "First enqueue should succeed")
 
-	// Now, the goroutine has received msg1 from middleCh and is blocked on sending to incoming
-	// because incoming is unbuffered and we are not reading from the session's Receive() channel.
+		// Now, the goroutine has received msg1 from middleCh and is blocked on sending to incoming
+		// because incoming is unbuffered and we are not reading from the session's Receive() channel.
 
-	// The middleCh is now empty because the goroutine consumed msg1.
+		// The middleCh is now empty because the goroutine consumed msg1.
 
-	// Now, we fill the middleCh with one message (the buffer size).
-	// This will block because the goroutine is not reading from middleCh (it's blocked on incoming).
-	done := make(chan struct{})
-	go func() {
-		s.middleCh <- &view.Message{Payload: []byte("msg2")}
-		close(done)
-	}()
-	// Wait a bit for the goroutine to start the send.
-	select {
-	case <-done:
-	case <-time.After(50 * time.Millisecond):
-	}
+		// Now, we fill the middleCh with one message (the buffer size).
+		// This will block because the goroutine is not reading from middleCh (it's blocked on incoming).
+		done := make(chan struct{})
+		go func() {
+			s.middleCh <- &view.Message{Payload: []byte("msg2")}
+			close(done)
+		}()
+		// Wait a bit for the goroutine to start the send.
+		synctest.Wait()
 
-	// Now, try to enqueue one more message. It must fail without blocking: the goroutine is
-	// not reading from middleCh (it's blocked on sending to incoming) and middleCh is full.
-	msg := &view.Message{Payload: []byte("msg")}
-	ok = s.enqueue(msg)
-	require.False(t, ok, "Enqueue should fail due to full middleCh and blocked goroutine")
-	require.False(t, s.isClosed(), "Enqueue should not close the session")
+		// Now, try to enqueue one more message. It must fail without blocking: the goroutine is
+		// not reading from middleCh (it's blocked on sending to incoming) and middleCh is full.
+		msg := &view.Message{Payload: []byte("msg")}
+		ok = s.enqueue(msg)
+		require.False(t, ok, "Enqueue should fail due to full middleCh and blocked goroutine")
+		require.False(t, s.isClosed(), "Enqueue should not close the session")
 
-	// Closing does not deadlock on the blocked goroutine.
-	sess.Close()
-	require.False(t, s.enqueue(&view.Message{Payload: []byte("msg3")}), "Enqueue on closed session should return false")
-	_ = sess
+		// Closing does not deadlock on the blocked goroutine.
+		sess.Close()
+		require.False(t, s.enqueue(&view.Message{Payload: []byte("msg3")}), "Enqueue on closed session should return false")
+		_ = sess
+	})
 }
 
 func TestSessionDeadlockDueToMiddlewareChannelFull(t *testing.T) { //nolint:paralleltest
 	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
 
-	// Create a session with unbuffered incoming channel to block the goroutine on send.
-	// middleCh is buffered with size 1.
-	s := &NetworkStreamSession{
-		node:            &mockSenderDeadlock{},
-		endpointID:      []byte("endpointID"),
-		endpointAddress: "endpointAddress",
-		contextID:       "contextID",
-		sessionID:       "sessionID",
-		caller:          []byte("caller"),
-		callerViewID:    "callerViewID",
-		incoming:        make(chan *view.Message), // unbuffered
-		streams:         make(map[*streamHandler]struct{}),
-		middleCh:        make(chan *view.Message, 1),
-		closing:         make(chan struct{}),
-		closed:          make(chan struct{}),
-	}
-	var sess view.Session = s
+	synctest.Test(t, func(t *testing.T) {
+		// Create a session with unbuffered incoming channel to block the goroutine on send.
+		// middleCh is buffered with size 1.
+		s := &NetworkStreamSession{
+			node:            &mockSenderDeadlock{},
+			endpointID:      []byte("endpointID"),
+			endpointAddress: "endpointAddress",
+			contextID:       "contextID",
+			sessionID:       "sessionID",
+			caller:          []byte("caller"),
+			callerViewID:    "callerViewID",
+			incoming:        make(chan *view.Message), // unbuffered
+			streams:         make(map[*streamHandler]struct{}),
+			middleCh:        make(chan *view.Message, 1),
+			closing:         make(chan struct{}),
+			closed:          make(chan struct{}),
+		}
+		var sess view.Session = s
 
-	// Start the session by enqueuing a message.
-	msg1 := &view.Message{Payload: []byte("msg1")}
-	ok := s.enqueue(msg1)
-	require.True(t, ok, "First enqueue should succeed")
+		// Start the session by enqueuing a message.
+		msg1 := &view.Message{Payload: []byte("msg1")}
+		ok := s.enqueue(msg1)
+		require.True(t, ok, "First enqueue should succeed")
 
-	// Now, the goroutine has received msg1 from middleCh and is blocked on sending to incoming
-	// because incoming is unbuffered and we are not reading from the session's Receive() channel.
+		// Now, the goroutine has received msg1 from middleCh and is blocked on sending to incoming
+		// because incoming is unbuffered and we are not reading from the session's Receive() channel.
 
-	// The middleCh is now empty because the goroutine consumed msg1.
+		// The middleCh is now empty because the goroutine consumed msg1.
 
-	// Now, we fill the middleCh with one message (the buffer size).
-	// This will block because the goroutine is not reading from middleCh (it's blocked on incoming).
-	done := make(chan struct{})
-	go func() {
-		s.middleCh <- &view.Message{Payload: []byte("msg2")}
-		close(done)
-	}()
-	// Wait a bit for the goroutine to start the send.
-	select {
-	case <-done:
-	case <-time.After(50 * time.Millisecond):
-	}
+		// Now, we fill the middleCh with one message (the buffer size).
+		// This will block because the goroutine is not reading from middleCh (it's blocked on incoming).
+		done := make(chan struct{})
+		go func() {
+			s.middleCh <- &view.Message{Payload: []byte("msg2")}
+			close(done)
+		}()
+		// Wait a bit for the goroutine to start the send.
+		synctest.Wait()
 
-	// Now, the middleCh is full (has msg2) and the goroutine is blocked on sending to incoming.
+		// Now, the middleCh is full (has msg2) and the goroutine is blocked on sending to incoming.
 
-	// Now, we try to enqueue one more message. It must fail without blocking: the goroutine is
-	// not reading from middleCh (it's blocked on sending to incoming) and middleCh is full.
-	msg := &view.Message{Payload: []byte("msg")}
-	ok = s.enqueue(msg)
-	require.False(t, ok, "Enqueue should fail due to full middleCh and blocked goroutine")
-	require.False(t, s.isClosed(), "Enqueue should not close the session")
+		// Now, we try to enqueue one more message. It must fail without blocking: the goroutine is
+		// not reading from middleCh (it's blocked on sending to incoming) and middleCh is full.
+		msg := &view.Message{Payload: []byte("msg")}
+		ok = s.enqueue(msg)
+		require.False(t, ok, "Enqueue should fail due to full middleCh and blocked goroutine")
+		require.False(t, s.isClosed(), "Enqueue should not close the session")
 
-	// Closing does not deadlock on the blocked goroutine.
-	sess.Close()
-	require.False(t, s.enqueue(&view.Message{Payload: []byte("msg3")}), "Enqueue on closed session should return false")
-	_ = sess
+		// Closing does not deadlock on the blocked goroutine.
+		sess.Close()
+		require.False(t, s.enqueue(&view.Message{Payload: []byte("msg3")}), "Enqueue on closed session should return false")
+		_ = sess
+	})
 }
 
 func TestSessionRecoverAfterClose(t *testing.T) { //nolint:paralleltest

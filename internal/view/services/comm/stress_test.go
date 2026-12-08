@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -61,83 +62,86 @@ func runLargeMessageTest(t *testing.T, p *P2PNode, size int) {
 // TestDroppedMessagesMetricValidation verifies that the DroppedMessages metric
 // correctly tracks messages lost due to buffer saturation.
 func TestDroppedMessagesMetricValidation(t *testing.T) { //nolint:paralleltest
-	require.NoError(t, logging.Init(logging.Config{LogSpec: "error"}))
+	synctest.Test(t, func(t *testing.T) {
+		require.NoError(t, logging.Init(logging.Config{LogSpec: "error"}))
 
-	// Create a node with a custom metrics provider to inspect the counter
-	metricsProvider := &mockMetricsProvider{counter: &mockCounter{}}
-	h := &mockHost{}
-	p, err := NewNode(t.Context(), h, metricsProvider)
-	require.NoError(t, err)
-	defer p.Stop()
-	p.Start(t.Context())
+		// Create a node with a custom metrics provider to inspect the counter
+		metricsProvider := &mockMetricsProvider{counter: &mockCounter{}}
+		h := &mockHost{}
+		p, err := NewNode(t.Context(), h, metricsProvider)
+		require.NoError(t, err)
+		stopNode(t, p)
+		defer p.Stop()
+		p.Start(t.Context())
 
-	// 1. Test drop in dispatchMessages (master session full)
-	masterSess := &NetworkStreamSession{
-		node:            p,
-		endpointID:      []byte{},
-		endpointAddress: "",
-		contextID:       "",
-		sessionID:       masterSession,
-		incoming:        make(chan *view.Message),
-		streams:         make(map[*streamHandler]struct{}),
-		middleCh:        make(chan *view.Message),
-		closing:         make(chan struct{}),
-		closed:          make(chan struct{}),
-	}
-	p.sessionsMutex.Lock()
-	p.sessions[computeInternalSessionID(masterSession, []byte{})] = masterSess
-	p.sessionsMutex.Unlock()
-	// Close it to force drop in dispatchMessages
-	masterSess.isClosing.Store(true)
-	close(masterSess.closed)
+		// 1. Test drop in dispatchMessages (master session full)
+		masterSess := &NetworkStreamSession{
+			node:            p,
+			endpointID:      []byte{},
+			endpointAddress: "",
+			contextID:       "",
+			sessionID:       masterSession,
+			incoming:        make(chan *view.Message),
+			streams:         make(map[*streamHandler]struct{}),
+			middleCh:        make(chan *view.Message),
+			closing:         make(chan struct{}),
+			closed:          make(chan struct{}),
+		}
+		p.sessionsMutex.Lock()
+		p.sessions[computeInternalSessionID(masterSession, []byte{})] = masterSess
+		p.sessionsMutex.Unlock()
+		// Close it to force drop in dispatchMessages
+		masterSess.isClosing.Store(true)
+		close(masterSess.closed)
 
-	startDrops := metricsProvider.counter.val.Load()
+		startDrops := metricsProvider.counter.val.Load()
 
-	// Send a message for an unknown session to trigger dispatcher drop
-	p.incomingMessages <- &messageWithStream{
-		message: &view.Message{SessionID: "unknown"},
-		stream:  &streamHandler{},
-	}
+		// Send a message for an unknown session to trigger dispatcher drop
+		p.incomingMessages <- &messageWithStream{
+			message: &view.Message{SessionID: "unknown"},
+			stream:  &streamHandler{},
+		}
 
-	assert.Eventually(t, func() bool {
-		return metricsProvider.counter.val.Load() > startDrops
-	}, 2*time.Second, 10*time.Millisecond, "DroppedMessages metric did not increment in dispatcher")
+		assert.Eventually(t, func() bool {
+			return metricsProvider.counter.val.Load() > startDrops
+		}, 2*time.Second, 10*time.Millisecond, "DroppedMessages metric did not increment in dispatcher")
 
-	// 2. Test drop in dispatchMessages (session full)
-	session := &NetworkStreamSession{
-		node:            p,
-		endpointID:      []byte("peer2"),
-		endpointAddress: "addr",
-		contextID:       "ctx",
-		sessionID:       "drop-test-2",
-		incoming:        make(chan *view.Message), // UNBUFFERED - will block tryStart
-		streams:         make(map[*streamHandler]struct{}),
-		middleCh:        make(chan *view.Message, 1),
-		closing:         make(chan struct{}),
-		closed:          make(chan struct{}),
-	}
-	p.sessionsMutex.Lock()
-	p.sessions[computeInternalSessionID("drop-test-2", []byte("peer2"))] = session
-	p.sessionsMutex.Unlock()
+		// 2. Test drop in dispatchMessages (session full)
+		session := &NetworkStreamSession{
+			node:            p,
+			endpointID:      []byte("peer2"),
+			endpointAddress: "addr",
+			contextID:       "ctx",
+			sessionID:       "drop-test-2",
+			incoming:        make(chan *view.Message), // UNBUFFERED - will block tryStart
+			streams:         make(map[*streamHandler]struct{}),
+			middleCh:        make(chan *view.Message, 1),
+			closing:         make(chan struct{}),
+			closed:          make(chan struct{}),
+		}
+		p.sessionsMutex.Lock()
+		p.sessions[computeInternalSessionID("drop-test-2", []byte("peer2"))] = session
+		p.sessionsMutex.Unlock()
 
-	// Start tryStart - it will immediately block trying to move messages from middleCh to incoming
-	session.tryStart()
+		// Start tryStart - it will immediately block trying to move messages from middleCh to incoming
+		session.tryStart()
 
-	// Fill middleCh (size 1) once tryStart holds clog-1, blocked on session.incoming
-	session.middleCh <- &view.Message{Payload: []byte("clog-1")}
-	require.Eventually(t, func() bool { return len(session.middleCh) == 0 }, time.Second, time.Millisecond)
-	session.middleCh <- &view.Message{Payload: []byte("clog-2")}
+		// Fill middleCh (size 1) once tryStart holds clog-1, blocked on session.incoming
+		session.middleCh <- &view.Message{Payload: []byte("clog-1")}
+		require.Eventually(t, func() bool { return len(session.middleCh) == 0 }, time.Second, time.Millisecond)
+		session.middleCh <- &view.Message{Payload: []byte("clog-2")}
 
-	startDrops = metricsProvider.counter.val.Load()
-	p.incomingMessages <- &messageWithStream{
-		message: &view.Message{SessionID: "drop-test-2", FromPKID: []byte("peer2"), Payload: []byte("msg")},
-		stream:  &streamHandler{stream: &mockStream{ctx: t.Context()}, node: p},
-	}
+		startDrops = metricsProvider.counter.val.Load()
+		p.incomingMessages <- &messageWithStream{
+			message: &view.Message{SessionID: "drop-test-2", FromPKID: []byte("peer2"), Payload: []byte("msg")},
+			stream:  &streamHandler{stream: &mockStream{ctx: t.Context()}, node: p},
+		}
 
-	assert.Eventually(t, func() bool {
-		return metricsProvider.counter.val.Load() == startDrops+1
-	}, 2*time.Second, 10*time.Millisecond, "DroppedMessages metric did not increment once in dispatcher")
-	assert.Eventually(t, session.isClosed, 3*time.Second, 10*time.Millisecond, "full session not closed")
+		assert.Eventually(t, func() bool {
+			return metricsProvider.counter.val.Load() == startDrops+1
+		}, 2*time.Second, 10*time.Millisecond, "DroppedMessages metric did not increment once in dispatcher")
+		assert.Eventually(t, session.isClosed, 3*time.Second, 10*time.Millisecond, "full session not closed")
+	})
 }
 
 // TestConcurrentSendAndClose ensures no panics occur when closing a session
