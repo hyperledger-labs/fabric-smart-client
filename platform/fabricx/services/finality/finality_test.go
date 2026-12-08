@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package finality_test
 
 import (
+	"context"
 	"reflect"
 	"testing"
 
@@ -21,8 +22,13 @@ import (
 
 type fakeManager struct{}
 
-func (fakeManager) AddFinalityListener(driver.TxID, fabric.FinalityListener) error    { return nil }
-func (fakeManager) RemoveFinalityListener(driver.TxID, fabric.FinalityListener) error { return nil }
+func (fakeManager) AddFinalityListener(context.Context, driver.TxID, fabric.FinalityListener) error {
+	return nil
+}
+
+func (fakeManager) RemoveFinalityListener(context.Context, driver.TxID, fabric.FinalityListener) error {
+	return nil
+}
 
 type fakeProvider struct {
 	network, channel string

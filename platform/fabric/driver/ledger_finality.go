@@ -17,13 +17,14 @@ type ListenerManagerProvider interface {
 type ListenerManager interface {
 	AddListener(txID TxID, toAdd FinalityListener) error
 	RemoveListener(txID TxID, toRemove FinalityListener)
-	InvokeListeners(event FinalityEvent)
+	// InvokeListeners notifies the listeners of event.TxID under ctx, the context of the
+	// commit that produced event.
+	InvokeListeners(ctx context.Context, event FinalityEvent)
 	TxIDs() []TxID
 }
 
 // FinalityEvent contains information about the finality of a given transaction
 type FinalityEvent struct {
-	Ctx               context.Context
 	TxID              TxID
 	ValidationCode    ValidationCode
 	ValidationMessage string

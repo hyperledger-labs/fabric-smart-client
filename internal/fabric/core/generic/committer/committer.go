@@ -105,7 +105,7 @@ type Committer struct {
 	// no lock.
 	configCaughtUp bool
 
-	events chan driver.FinalityEvent
+	events chan queuedEvent
 
 	logger Logger
 
@@ -116,7 +116,7 @@ type Committer struct {
 	Handlers      map[common.HeaderType]TransactionHandler
 	QuietNotifier bool
 
-	listeners      map[string][]chan driver.FinalityEvent
+	listeners      map[string][]chan queuedEvent
 	mutex          sync.Mutex
 	pollingTimeout time.Duration
 
@@ -166,10 +166,10 @@ func New(
 		metrics:            NewMetrics(tracerProvider, metricsProvider, configService.NetworkName(), channelConfig.ID()),
 		tracer:             tracerProvider.Tracer("committer", tracing.WithMetricsOpts(tracing.MetricsOpts{})),
 		logger:             logger.Named(fmt.Sprintf("[%s:%s]", configService.NetworkName(), channelConfig.ID())),
-		listeners:          map[string][]chan driver.FinalityEvent{},
+		listeners:          map[string][]chan queuedEvent{},
 		Handlers:           map[common.HeaderType]TransactionHandler{},
 		pollingTimeout:     channelConfig.CommitterPollingTimeout(),
-		events:             make(chan driver.FinalityEvent, 2000),
+		events:             make(chan queuedEvent, 2000),
 	}
 	s.Handlers[common.HeaderType_CONFIG] = s.HandleConfig
 	s.Handlers[common.HeaderType_ENDORSER_TRANSACTION] = s.HandleEndorserTransaction
@@ -189,24 +189,24 @@ func (c *Committer) runEventNotifiers(ctx context.Context) {
 		case <-ctx.Done():
 			c.logger.Infof("committer stopped")
 			return
-		case event := <-c.events:
+		case q := <-c.events:
 			c.metrics.EventQueueLength.Add(-1)
 			start := time.Now()
-			c.notifyFinality(event)
+			c.notifyFinality(q.ctx, q.event) //nolint:contextcheck // q.ctx is the context of the commit that produced the event, carried across the queue
 			c.metrics.NotifyFinalityDuration.Observe(time.Since(start).Seconds())
 
 			start = time.Now()
-			c.FinalityManager.Post(event)
+			c.FinalityManager.Post(q.ctx, q.event) //nolint:contextcheck // q.ctx is the context of the commit that produced the event, carried across the queue
 			c.metrics.PostFinalityDuration.Observe(time.Since(start).Seconds())
 
 			start = time.Now()
 			var driverVC driver.ValidationCode
-			if event.ValidationCode == driver.Valid {
+			if q.event.ValidationCode == driver.Valid {
 				driverVC = driver.Valid
 			} else {
 				driverVC = driver.Invalid
 			}
-			c.notifyTxStatus(event.TxID, driverVC, event.ValidationMessage)
+			c.notifyTxStatus(ctx, q.event.TxID, driverVC, q.event.ValidationMessage)
 			c.metrics.NotifyStatusDuration.Observe(time.Since(start).Seconds())
 		}
 	}
@@ -328,11 +328,11 @@ func (c *Committer) releaseRWSet(ctx context.Context, txID string, block driver.
 	}
 }
 
-func (c *Committer) AddFinalityListener(txID string, listener driver.FinalityListener) error {
+func (c *Committer) AddFinalityListener(_ context.Context, txID string, listener driver.FinalityListener) error {
 	return c.FinalityManager.AddListener(txID, listener)
 }
 
-func (c *Committer) RemoveFinalityListener(txID string, listener driver.FinalityListener) error {
+func (c *Committer) RemoveFinalityListener(_ context.Context, txID string, listener driver.FinalityListener) error {
 	c.FinalityManager.RemoveListener(txID, listener)
 	return nil
 }
@@ -593,7 +593,7 @@ func (c *Committer) commitTxs(ctx context.Context, parallelizableTxGroups Parall
 					span.AddEvent("call_finality_notifiers")
 					c.metrics.HandlerDuration.With("status", "successful").Observe(time.Since(start).Seconds())
 					start := time.Now()
-					c.events <- *event
+					c.events <- queuedEvent{ctx: ctx, event: *event}
 					c.metrics.EventQueueDuration.Observe(time.Since(start).Seconds())
 					c.metrics.EventQueueLength.Add(1)
 					span.End()
@@ -694,20 +694,20 @@ func (c *Committer) GetProcessNamespace() []string {
 	return slices.Clone(c.ProcessNamespaces)
 }
 
-func (c *Committer) addListener(txID string, ch chan driver.FinalityEvent) {
+func (c *Committer) addListener(txID string, ch chan queuedEvent) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
 	ls, ok := c.listeners[txID]
 	if !ok {
-		ls = []chan driver.FinalityEvent{}
+		ls = []chan queuedEvent{}
 		c.listeners[txID] = ls
 	}
 	ls = append(ls, ch)
 	c.listeners[txID] = ls
 }
 
-func (c *Committer) deleteListener(txID string, ch chan driver.FinalityEvent) {
+func (c *Committer) deleteListener(txID string, ch chan queuedEvent) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
@@ -724,7 +724,7 @@ func (c *Committer) deleteListener(txID string, ch chan driver.FinalityEvent) {
 	}
 }
 
-func (c *Committer) notifyFinality(event driver.FinalityEvent) {
+func (c *Committer) notifyFinality(ctx context.Context, event driver.FinalityEvent) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
@@ -733,15 +733,15 @@ func (c *Committer) notifyFinality(event driver.FinalityEvent) {
 	}
 
 	listeners := c.listeners[event.TxID]
-	c.logger.DebugfContext(event.Ctx, "Notify the finality of [%s] to [%d] listeners, event: [%v]", event.TxID, len(listeners), event)
+	c.logger.DebugfContext(ctx, "Notify the finality of [%s] to [%d] listeners, event: [%v]", event.TxID, len(listeners), event)
 	for _, listener := range listeners {
-		listener <- event
+		listener <- queuedEvent{ctx: ctx, event: event}
 	}
 }
 
 // notifyChaincodeListeners notifies the chaincode event to the registered chaincode listeners.
-func (c *Committer) notifyChaincodeListeners(event *driver.ChaincodeEvent) {
-	c.EventsPublisher.Publish(event)
+func (c *Committer) notifyChaincodeListeners(ctx context.Context, event *driver.ChaincodeEvent) {
+	c.EventsPublisher.Publish(ctx, event)
 }
 
 // listenTo waits up to timeout for the finality of txID. lastStatus is the vault
@@ -756,7 +756,7 @@ func (c *Committer) listenTo(ctx context.Context, txID string, timeout time.Dura
 
 	// notice that adding the listener can happen after the event we are looking for has already happened
 	// therefore we need to check more often before the timeout happens
-	ch := make(chan driver.FinalityEvent, 100)
+	ch := make(chan queuedEvent, 100)
 	c.addListener(txID, ch)
 	defer c.deleteListener(txID, ch)
 
@@ -772,12 +772,12 @@ func (c *Committer) listenTo(ctx context.Context, txID string, timeout time.Dura
 		case <-ctx.Done():
 			timeout.Stop()
 			stop = true
-		case event := <-ch:
+		case q := <-ch:
 			span.AddEvent("receive_channel_result")
-			span.AddLink(trace.LinkFromContext(event.Ctx))                                                //nolint:contextcheck // event.Ctx is the finality event's own originating context (from the block-commit pipeline that produced it), linked here only for trace correlation; listenTo's own ctx (used above for ctx.Done()) is unrelated to when/how the tx was actually committed
-			c.logger.DebugfContext(event.Ctx, "Got an answer to finality of [%s]: [%s]", txID, event.Err) //nolint:contextcheck // same as above: log against the event's originating context for correlation, not listenTo's ctx
+			span.AddLink(trace.LinkFromContext(q.ctx))                                                  //nolint:contextcheck // q.ctx is the finality event's own originating context (from the block-commit pipeline that produced it), linked here only for trace correlation; listenTo's own ctx (used above for ctx.Done()) is unrelated to when/how the tx was actually committed
+			c.logger.DebugfContext(q.ctx, "Got an answer to finality of [%s]: [%s]", txID, q.event.Err) //nolint:contextcheck // same as above: log against the event's originating context for correlation, not listenTo's ctx
 			timeout.Stop()
-			return event.Err
+			return q.event.Err
 		case <-timeout.C:
 			span.AddEvent("check_vault_status")
 			timeout.Stop()
@@ -1068,18 +1068,18 @@ func (c *Committer) postProcessTx(ctx context.Context, txID driver.TxID) error {
 	return nil
 }
 
-func (c *Committer) notifyTxStatus(txID string, vc driver.ValidationCode, message string) {
+func (c *Committer) notifyTxStatus(ctx context.Context, txID string, vc driver.ValidationCode, message string) {
 	// We publish two events here:
 	// 1. The first will be caught by the listeners that are listening for any transaction id.
 	// 2. The second will be caught by the listeners that are listening for the specific transaction id.
 	sb, topic := compose.CreateTxTopic(c.ConfigService.NetworkName(), c.ChannelConfig.ID(), "")
-	c.EventsPublisher.Publish(&driver.TransactionStatusChanged{
+	c.EventsPublisher.Publish(ctx, &driver.TransactionStatusChanged{
 		ThisTopic:         topic,
 		TxID:              txID,
 		VC:                vc,
 		ValidationMessage: message,
 	})
-	c.EventsPublisher.Publish(&driver.TransactionStatusChanged{
+	c.EventsPublisher.Publish(ctx, &driver.TransactionStatusChanged{
 		ThisTopic:         compose.AppendAttributesOrPanic(sb, txID),
 		TxID:              txID,
 		VC:                vc,

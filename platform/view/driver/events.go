@@ -6,6 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package driver
 
+import "context"
+
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/listener.go -fake-name Listener . Listener
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/event.go -fake-name Event . Event
 
@@ -20,13 +22,13 @@ type Subscriber interface {
 // Publisher publishes events to the listeners of their topic.
 type Publisher interface {
 	// Publish hands event to the listeners subscribed to its topic.
-	Publish(event Event)
+	Publish(ctx context.Context, event Event)
 }
 
 // Listener receives the events of the topics it is subscribed to.
 type Listener interface {
 	// OnReceive is called with each event published on a subscribed topic.
-	OnReceive(event Event)
+	OnReceive(ctx context.Context, event Event)
 }
 
 // Event is a message published on a topic.

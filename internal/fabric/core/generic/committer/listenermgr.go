@@ -80,8 +80,8 @@ func (c *finalityListenerManager) RemoveListener(txID fdriver.TxID, toRemove fdr
 	}
 }
 
-func (c *finalityListenerManager) InvokeListeners(event fdriver.FinalityEvent) {
-	newCtx, span := c.tracer.Start(event.Ctx, "dispatch")
+func (c *finalityListenerManager) InvokeListeners(ctx context.Context, event fdriver.FinalityEvent) {
+	newCtx, span := c.tracer.Start(ctx, "dispatch")
 	defer span.End()
 	listeners := c.cloneListeners(event.TxID)
 	// c.logger.Debugf("dispatch event [%s][%d][%d]", event.TxID, event.Code, len(listeners))

@@ -68,7 +68,7 @@ func TestAddFinalityListenerRecoversAfterStreamFailure(t *testing.T) {
 	// stuck forever.
 	done := make(chan error, 1)
 	go func() {
-		done <- nlm.AddFinalityListener("victim-tx", &mockListener{})
+		done <- nlm.AddFinalityListener(t.Context(), "victim-tx", &mockListener{})
 	}()
 
 	select {
@@ -90,7 +90,7 @@ func TestAddFinalityListenerRecoversAfterStreamFailure(t *testing.T) {
 	// dead stream -- must also complete promptly.
 	removeDone := make(chan struct{})
 	go func() {
-		_ = nlm.RemoveFinalityListener("unrelated-tx", &mockListener{})
+		_ = nlm.RemoveFinalityListener(t.Context(), "unrelated-tx", &mockListener{})
 		close(removeDone)
 	}()
 

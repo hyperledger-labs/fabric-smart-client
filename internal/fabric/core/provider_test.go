@@ -466,7 +466,7 @@ func TestAddNetwork_RejectsEmptyChannelName(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(newTestProvider(t, baseYAML), nil, nil)
 	require.NoError(t, err)
 
-	err = provider.AddNetwork([]byte(`
+	err = provider.AddNetwork(t.Context(), []byte(`
 fabric:
   other:
     driver: generic

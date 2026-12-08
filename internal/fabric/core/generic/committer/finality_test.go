@@ -164,7 +164,6 @@ func TestFinalityManager_Dispatch_PanicRecovery(t *testing.T) {
 	manager := NewFinalityManager(listenerManager, logging.MustGetLogger(), vault, noop.NewTracerProvider(), 10)
 	listener := &MockFinalityListener{}
 	event := driver.FinalityEvent{
-		Ctx:            t.Context(),
 		TxID:           "txID",
 		ValidationCode: 1,
 	}
@@ -174,7 +173,7 @@ func TestFinalityManager_Dispatch_PanicRecovery(t *testing.T) {
 		panic("listener panic")
 	})
 	require.NotPanics(t, func() {
-		manager.listenerManager.InvokeListeners(event)
+		manager.listenerManager.InvokeListeners(t.Context(), event)
 	})
 	listener.AssertExpectations(t)
 }

@@ -99,7 +99,7 @@ func TestGetChaincodeEventsReturnsReadError(t *testing.T) {
 	t.Parallel()
 
 	c := &Committer{logger: logger}
-	err := c.GetChaincodeEvents(&common.Envelope{Payload: []byte("bad-payload")}, 1)
+	err := c.GetChaincodeEvents(t.Context(), &common.Envelope{Payload: []byte("bad-payload")}, 1)
 	require.ErrorContains(t, err, "error reading chaincode event")
 }
 
@@ -117,7 +117,7 @@ func TestGetChaincodeEventsPublishesChaincodeEvent(t *testing.T) {
 		EventName:   "created",
 		Payload:     []byte("payload"),
 	})
-	err := c.GetChaincodeEvents(env, 9)
+	err := c.GetChaincodeEvents(t.Context(), env, 9)
 	require.NoError(t, err)
 	require.Len(t, pub.Events, 1)
 
@@ -292,7 +292,7 @@ func TestDiscardEndorserTransactionKnownStatuses(t *testing.T) {
 				},
 			},
 		}
-		event := &fdriver.FinalityEvent{Ctx: t.Context(), TxID: "tx-unknown", ValidationCode: fdriver.Invalid, ValidationMessage: "bad"}
+		event := &fdriver.FinalityEvent{TxID: "tx-unknown", ValidationCode: fdriver.Invalid, ValidationMessage: "bad"}
 		require.NoError(t, c.DiscardEndorserTransaction(t.Context(), "tx-unknown", 13, []byte("not an envelope"), event))
 		require.True(t, setDiscarded)
 		require.Error(t, event.Err)

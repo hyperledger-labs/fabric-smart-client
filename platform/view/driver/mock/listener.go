@@ -6,13 +6,14 @@ SPDX-License-Identifier: Apache-2.0
 package mock
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Listener struct {
-	OnReceiveStub        func(driver.Event)
+	OnReceiveStub        func(context.Context, driver.Event)
 	onReceiveMutex       sync.RWMutex
 	onReceiveArgsForCall []ListenerOnReceiveArgs
 	invocations          map[string][][]interface{}
@@ -22,17 +23,18 @@ type Listener struct {
 
 // ListenerOnReceiveArgs holds the arguments of one call to OnReceive.
 type ListenerOnReceiveArgs struct {
-	Arg1 driver.Event
+	Arg1 context.Context
+	Arg2 driver.Event
 }
 
-func (fake *Listener) OnReceive(arg1 driver.Event) {
+func (fake *Listener) OnReceive(arg1 context.Context, arg2 driver.Event) {
 	fake.onReceiveMutex.Lock()
-	fake.onReceiveArgsForCall = append(fake.onReceiveArgsForCall, ListenerOnReceiveArgs{arg1})
+	fake.onReceiveArgsForCall = append(fake.onReceiveArgsForCall, ListenerOnReceiveArgs{arg1, arg2})
 	stub := fake.OnReceiveStub
-	fake.recordInvocation("OnReceive", []interface{}{arg1})
+	fake.recordInvocation("OnReceive", []interface{}{arg1, arg2})
 	fake.onReceiveMutex.Unlock()
 	if stub != nil {
-		stub(arg1)
+		stub(arg1, arg2)
 	}
 }
 
@@ -42,17 +44,17 @@ func (fake *Listener) OnReceiveCallCount() int {
 	return len(fake.onReceiveArgsForCall)
 }
 
-func (fake *Listener) OnReceiveCalls(stub func(driver.Event)) {
+func (fake *Listener) OnReceiveCalls(stub func(context.Context, driver.Event)) {
 	fake.onReceiveMutex.Lock()
 	defer fake.onReceiveMutex.Unlock()
 	fake.OnReceiveStub = stub
 }
 
-func (fake *Listener) OnReceiveArgsForCall(i int) driver.Event {
+func (fake *Listener) OnReceiveArgsForCall(i int) (context.Context, driver.Event) {
 	fake.onReceiveMutex.RLock()
 	defer fake.onReceiveMutex.RUnlock()
 	argsForCall := fake.onReceiveArgsForCall[i]
-	return argsForCall.Arg1
+	return argsForCall.Arg1, argsForCall.Arg2
 }
 
 func (fake *Listener) OnReceiveArgs() []ListenerOnReceiveArgs {

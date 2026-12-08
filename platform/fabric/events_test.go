@@ -45,13 +45,13 @@ func (m *mockSubscriber) Unsubscribe(_ string, _ vdriver.Listener) {
 	m.listener = nil
 }
 
-func (m *mockSubscriber) Publish(_ string, event *driver.ChaincodeEvent) {
+func (m *mockSubscriber) Publish(ctx context.Context, _ string, event *driver.ChaincodeEvent) {
 	m.m.RLock()
 	l := m.listener
 	m.m.RUnlock()
 
 	if l != nil {
-		l.OnReceive(event)
+		l.OnReceive(ctx, event)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestEventListener(t *testing.T) {
 			case <-stopPublisher:
 				return
 			default:
-				subscriber.Publish("testChaincode", msg)
+				subscriber.Publish(t.Context(), "testChaincode", msg)
 				time.Sleep(publicationSnooze)
 			}
 		}
@@ -140,7 +140,7 @@ func TestEventServiceMultipleClose(t *testing.T) {
 
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		subscriber.Publish("testChaincode", msg1)
+		subscriber.Publish(t.Context(), "testChaincode", msg1)
 		listener.CloseChaincodeEvents()
 	})
 
@@ -180,7 +180,7 @@ func TestEventListenerDeadlock(t *testing.T) {
 	msg2 := &driver.ChaincodeEvent{Payload: []byte("msg2")}
 
 	// we publish and then consume
-	subscriber.Publish("testChaincode", msg1)
+	subscriber.Publish(t.Context(), "testChaincode", msg1)
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		require.Len(ct, ch, 1)
 		require.Equal(ct, msg1, <-ch)
@@ -189,7 +189,7 @@ func TestEventListenerDeadlock(t *testing.T) {
 
 	// next up, we fill our event buffer by publishing msg1
 	for range customBufferLen {
-		subscriber.Publish("testChaincode", msg1)
+		subscriber.Publish(t.Context(), "testChaincode", msg1)
 	}
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		// out channel should be full now
@@ -203,7 +203,7 @@ func TestEventListenerDeadlock(t *testing.T) {
 	// Publish returns.
 	var published atomic.Bool
 	go func() {
-		subscriber.Publish("testChaincode", msg1)
+		subscriber.Publish(t.Context(), "testChaincode", msg1)
 		published.Store(true)
 	}()
 	require.Eventually(t, published.Load, timeout, tick)
@@ -214,7 +214,7 @@ func TestEventListenerDeadlock(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		// the pipeline is full, so this producer stays blocked
-		subscriber.Publish("testChaincode", msg2)
+		subscriber.Publish(t.Context(), "testChaincode", msg2)
 		published2.Store(true)
 	})
 
@@ -247,4 +247,32 @@ func isClosed(ch <-chan *driver.ChaincodeEvent) bool {
 	default:
 	}
 	return false
+}
+
+// OnReceive waits to hand an event over for at most recvTimeout, and no longer than the
+// publisher's context lets it: a cancelled context ends the wait at once.
+func TestEventListenerOnReceiveHonorsContext(t *testing.T) {
+	t.Parallel()
+	listener := &EventListener{
+		chaincodeName: "testChaincode",
+		subscriber:    &mockSubscriber{},
+		eventCh:       make(chan *driver.ChaincodeEvent),
+		middleCh:      make(chan *driver.ChaincodeEvent), // nobody reads it, so the hand-over waits
+		closing:       make(chan struct{}),
+		closed:        make(chan struct{}),
+		recvTimeout:   time.Hour,
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	done := make(chan struct{})
+	go func() {
+		listener.OnReceive(ctx, &driver.ChaincodeEvent{Payload: []byte("msg")})
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("OnReceive kept waiting after the publisher's context was cancelled")
+	}
 }

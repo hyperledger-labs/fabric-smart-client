@@ -75,8 +75,8 @@ func NewFabricNetworkServiceProvider(configService DynamicConfigService, namedDr
 //
 // The configuration is checked against the built-in Fabric naming rules for networks and
 // channels, and against every NetworkConfigValidator this provider was configured with.
-func (p *FSNProvider) AddNetwork(raw []byte) error {
-	return p.config.AddNetwork(raw, p.validators...)
+func (p *FSNProvider) AddNetwork(ctx context.Context, raw []byte) error {
+	return p.config.AddNetwork(ctx, raw, p.validators...)
 }
 
 // Start instantiates every configured Fabric network and starts the committer and delivery

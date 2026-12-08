@@ -109,7 +109,7 @@ func (e *EventListener) CloseChaincodeEvents() {
 
 // OnReceive pushes events to the listener.
 // The event is dropped, if it cannot be delivered to the event channel before the recvTimeout is fired.
-func (e *EventListener) OnReceive(event vdriver.Event) {
+func (e *EventListener) OnReceive(ctx context.Context, event vdriver.Event) {
 	if event == nil {
 		return
 	}
@@ -119,7 +119,7 @@ func (e *EventListener) OnReceive(event vdriver.Event) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), e.recvTimeout)
+	ctx, cancel := context.WithTimeout(ctx, e.recvTimeout)
 	defer cancel()
 
 	// we check if our event listener is already closed

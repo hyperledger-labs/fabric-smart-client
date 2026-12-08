@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package config
 
 import (
+	"context"
 	"io/fs"
 	"maps"
 	"os"
@@ -212,7 +213,7 @@ func (p *Provider) ConfigFileUsed() string {
 // returns an error, and leaves the configuration unchanged, if a key of the raw configuration
 // and a key already loaded flatten onto the same path, such as `fsc.id` and `fsc: {id: ...}`.
 // It does not apply the logging keys: the logging configuration stays as [NewProvider] set it.
-func (p *Provider) MergeConfig(raw []byte) error {
+func (p *Provider) MergeConfig(ctx context.Context, raw []byte) error {
 	// only one writer at the time
 	p.mergeConfigMutex.Lock()
 	defer p.mergeConfigMutex.Unlock()
@@ -234,7 +235,7 @@ func (p *Provider) MergeConfig(raw []byte) error {
 	}
 
 	// notify the listener
-	p.eventSystem.Publish(&MergeConfigEvent{})
+	p.eventSystem.Publish(ctx, &MergeConfigEvent{})
 
 	return nil
 }
@@ -455,7 +456,7 @@ type eventListener struct {
 }
 
 // OnReceive is called when a merge configuration event is received.
-func (e *eventListener) OnReceive(_ driver.Event) {
+func (e *eventListener) OnReceive(_ context.Context, _ driver.Event) {
 	e.handler.OnMergeConfig()
 }
 

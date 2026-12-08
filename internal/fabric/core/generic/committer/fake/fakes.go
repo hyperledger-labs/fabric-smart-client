@@ -109,7 +109,7 @@ type Publisher struct {
 	PublishedC chan driver.Event
 }
 
-func (p *Publisher) Publish(event driver.Event) {
+func (p *Publisher) Publish(_ context.Context, event driver.Event) {
 	p.Events = append(p.Events, event)
 	if p.PublishedC != nil {
 		p.PublishedC <- event
@@ -403,7 +403,7 @@ func (m *ListenerManager) RemoveListener(txID fdriver.TxID, _ fdriver.FinalityLi
 	m.RemovedTx = txID
 }
 
-func (*ListenerManager) InvokeListeners(fdriver.FinalityEvent) {}
+func (*ListenerManager) InvokeListeners(context.Context, fdriver.FinalityEvent) {}
 
 func (*ListenerManager) TxIDs() []fdriver.TxID { return nil }
 

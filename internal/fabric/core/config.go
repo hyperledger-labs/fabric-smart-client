@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package core
 
 import (
+	"context"
 	"maps"
 	"regexp"
 	"slices"
@@ -34,7 +35,7 @@ type ConfigProvider interface {
 type DynamicConfigProvider interface {
 	ConfigProvider
 	// MergeConfig merges the given raw yaml configuration into the current configuration.
-	MergeConfig(raw []byte) error
+	MergeConfig(ctx context.Context, raw []byte) error
 	// ProvideFromRaw returns a new, independent provider whose configuration is loaded
 	// from the given raw yaml representation.
 	ProvideFromRaw(raw []byte) (*viewconfig.Provider, error)
@@ -45,7 +46,7 @@ type DynamicConfigProvider interface {
 type DynamicConfigService interface {
 	vdriver.ConfigService
 	// MergeConfig merges the given raw yaml configuration into the current configuration.
-	MergeConfig(raw []byte) error
+	MergeConfig(ctx context.Context, raw []byte) error
 	// ProvideFromRaw returns a new, independent provider whose configuration is loaded
 	// from the given raw yaml representation.
 	ProvideFromRaw(raw []byte) (*viewconfig.Provider, error)
@@ -232,7 +233,7 @@ func (f NetworkConfigValidatorFunc) Validate(networkName string, configProvider 
 // "default") is also rejected if doing so would leave more than one network marked as default.
 // Any additional validators are run, per incoming network, after the built-in checks and before
 // anything is merged.
-func (c *Config) AddNetwork(raw []byte, validators ...NetworkConfigValidator) error {
+func (c *Config) AddNetwork(ctx context.Context, raw []byte, validators ...NetworkConfigValidator) error {
 	temp, err := c.provider.ProvideFromRaw(raw)
 	if err != nil {
 		return errors.Wrap(err, "failed parsing fabric configuration")
@@ -272,7 +273,7 @@ func (c *Config) AddNetwork(raw []byte, validators ...NetworkConfigValidator) er
 		return errors.Errorf("multiple fabric networks are set as default: %v", defaults)
 	}
 
-	if err := c.provider.MergeConfig(raw); err != nil {
+	if err := c.provider.MergeConfig(ctx, raw); err != nil {
 		return errors.Wrap(err, "failed merging fabric configuration")
 	}
 

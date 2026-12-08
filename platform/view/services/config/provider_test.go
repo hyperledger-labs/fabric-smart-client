@@ -118,7 +118,7 @@ func testMerge(t *testing.T, p *Provider) {
 
 	merge1Raw, err := os.ReadFile("./testdata/merge1.yaml")
 	require.NoError(t, err)
-	require.NoError(t, p.MergeConfig(merge1Raw))
+	require.NoError(t, p.MergeConfig(t.Context(), merge1Raw))
 
 	newKey = p.GetString("newKey")
 	assert.Equal(t, "hello world", newKey)
@@ -128,14 +128,14 @@ func testMerge(t *testing.T, p *Provider) {
 	// add nested
 	merge2Raw, err := os.ReadFile("./testdata/merge2.yaml")
 	require.NoError(t, err)
-	require.NoError(t, p.MergeConfig(merge2Raw))
+	require.NoError(t, p.MergeConfig(t.Context(), merge2Raw))
 
 	networkName := p.GetString(Join("fabric", "network1", "name"))
 	assert.Equal(t, "pineapple", networkName)
 
 	merge3Raw, err := os.ReadFile("./testdata/merge3.yaml")
 	require.NoError(t, err)
-	require.NoError(t, p.MergeConfig(merge3Raw))
+	require.NoError(t, p.MergeConfig(t.Context(), merge3Raw))
 
 	networkName = p.GetString(Join("fabric", "network1", "name"))
 	assert.Equal(t, "pineapple", networkName)
@@ -225,7 +225,7 @@ func TestInvalidYAML(t *testing.T) {
 
 	p, err := NewProvider("./testdata")
 	require.NoError(t, err)
-	require.Error(t, p.MergeConfig(raw))
+	require.Error(t, p.MergeConfig(t.Context(), raw))
 
 	_, err = p.ProvideFromRaw(raw)
 	require.ErrorContains(t, err, "failed to read configuration from raw")
@@ -293,7 +293,7 @@ func TestMergeConfigRejectsCollisionWithLoadedKeys(t *testing.T) {
 			t.Parallel()
 			p, err := (&Provider{}).ProvideFromRaw([]byte(tc.loaded))
 			require.NoError(t, err)
-			require.EqualError(t, p.MergeConfig([]byte(tc.merged)), tc.wantErr)
+			require.EqualError(t, p.MergeConfig(t.Context(), []byte(tc.merged)), tc.wantErr)
 			assert.Equal(t, "a", p.GetString("fsc.id"))
 		})
 	}
@@ -313,7 +313,7 @@ func TestProviderMore(t *testing.T) { //nolint:paralleltest // t.Setenv
 
 	// Test GetStringSlice
 	mergeSliceRaw := []byte("slice: [a, b, c]")
-	err = p.MergeConfig(mergeSliceRaw)
+	err = p.MergeConfig(t.Context(), mergeSliceRaw)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"a", "b", "c"}, p.GetStringSlice("slice"))
 

@@ -49,14 +49,14 @@ type removeFinalityListenerCall struct {
 	listener fdriver.FinalityListener
 }
 
-func (m *mockListenerManager) AddFinalityListener(txID driver.TxID, listener fdriver.FinalityListener) error {
+func (m *mockListenerManager) AddFinalityListener(_ context.Context, txID driver.TxID, listener fdriver.FinalityListener) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.addCalls = append(m.addCalls, addFinalityListenerCall{txID: txID, listener: listener})
 	return m.addErr
 }
 
-func (m *mockListenerManager) RemoveFinalityListener(txID driver.TxID, listener fdriver.FinalityListener) error {
+func (m *mockListenerManager) RemoveFinalityListener(_ context.Context, txID driver.TxID, listener fdriver.FinalityListener) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.removeCalls = append(m.removeCalls, removeFinalityListenerCall{txID: txID, listener: listener})
@@ -401,7 +401,7 @@ func TestCommitterService_IsFinal_WithFinalityService(t *testing.T) {
 func TestCommitterService_AddFinalityListener_NilService(t *testing.T) {
 	t.Parallel()
 	cs := &committerService{finalityService: nil}
-	require.NoError(t, cs.AddFinalityListener("tx1", nil))
+	require.NoError(t, cs.AddFinalityListener(t.Context(), "tx1", nil))
 }
 
 func TestCommitterService_AddFinalityListener_WithAdapter(t *testing.T) {
@@ -410,7 +410,7 @@ func TestCommitterService_AddFinalityListener_WithAdapter(t *testing.T) {
 	fs := &finalityServiceAdapter{manager: mgr}
 	cs := &committerService{finalityService: fs}
 
-	require.NoError(t, cs.AddFinalityListener("tx-add", nil))
+	require.NoError(t, cs.AddFinalityListener(t.Context(), "tx-add", nil))
 	require.Equal(t, 1, mgr.AddCallsCount())
 	assert.Equal(t, "tx-add", mgr.GetAddCall(0).txID)
 }
@@ -418,7 +418,7 @@ func TestCommitterService_AddFinalityListener_WithAdapter(t *testing.T) {
 func TestCommitterService_RemoveFinalityListener_NilService(t *testing.T) {
 	t.Parallel()
 	cs := &committerService{finalityService: nil}
-	require.NoError(t, cs.RemoveFinalityListener("tx1", nil))
+	require.NoError(t, cs.RemoveFinalityListener(t.Context(), "tx1", nil))
 }
 
 func TestCommitterService_RemoveFinalityListener_WithAdapter(t *testing.T) {
@@ -427,7 +427,7 @@ func TestCommitterService_RemoveFinalityListener_WithAdapter(t *testing.T) {
 	fs := &finalityServiceAdapter{manager: mgr}
 	cs := &committerService{finalityService: fs}
 
-	require.NoError(t, cs.RemoveFinalityListener("tx-rm", nil))
+	require.NoError(t, cs.RemoveFinalityListener(t.Context(), "tx-rm", nil))
 	require.Equal(t, 1, mgr.RemoveCallsCount())
 	assert.Equal(t, "tx-rm", mgr.GetRemoveCall(0).txID)
 }
@@ -435,13 +435,13 @@ func TestCommitterService_RemoveFinalityListener_WithAdapter(t *testing.T) {
 func TestCommitterService_AddFinalityListener_NonAdapterFinality(t *testing.T) {
 	t.Parallel()
 	cs := &committerService{finalityService: &plainFinality{}}
-	require.NoError(t, cs.AddFinalityListener("tx1", nil))
+	require.NoError(t, cs.AddFinalityListener(t.Context(), "tx1", nil))
 }
 
 func TestCommitterService_RemoveFinalityListener_NonAdapterFinality(t *testing.T) {
 	t.Parallel()
 	cs := &committerService{finalityService: &plainFinality{}}
-	require.NoError(t, cs.RemoveFinalityListener("tx1", nil))
+	require.NoError(t, cs.RemoveFinalityListener(t.Context(), "tx1", nil))
 }
 
 // plainFinality is a dummy Finality implementation for testing the non-adapter path.

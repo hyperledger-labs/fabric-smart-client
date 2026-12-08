@@ -104,13 +104,13 @@ func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error
 	}
 
 	// Register the listener
-	if err := f.manager.AddFinalityListener(txID, listener); err != nil {
+	if err := f.manager.AddFinalityListener(ctx, txID, listener); err != nil {
 		return errors.Wrapf(err, "failed to add finality listener for transaction [%s]", txID)
 	}
 
 	// Ensure cleanup: remove the listener when we're done
 	defer func() {
-		if err := f.manager.RemoveFinalityListener(txID, listener); err != nil {
+		if err := f.manager.RemoveFinalityListener(ctx, txID, listener); err != nil {
 			logger.Warnf("failed to remove finality listener for transaction [%s]: %v", txID, err)
 		}
 	}()
@@ -237,19 +237,19 @@ func (*committerService) Status(_ context.Context, _ fdriver.TxID) (fdriver.Vali
 	return 0, "", nil
 }
 
-func (n *committerService) AddFinalityListener(txID string, listener fdriver.FinalityListener) error {
+func (n *committerService) AddFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
 	if n.finalityService != nil {
 		if lm, ok := n.finalityService.(*finalityServiceAdapter); ok {
-			return lm.manager.AddFinalityListener(txID, listener)
+			return lm.manager.AddFinalityListener(ctx, txID, listener)
 		}
 	}
 	return nil
 }
 
-func (n *committerService) RemoveFinalityListener(txID string, listener fdriver.FinalityListener) error {
+func (n *committerService) RemoveFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
 	if n.finalityService != nil {
 		if lm, ok := n.finalityService.(*finalityServiceAdapter); ok {
-			return lm.manager.RemoveFinalityListener(txID, listener)
+			return lm.manager.RemoveFinalityListener(ctx, txID, listener)
 		}
 	}
 	return nil

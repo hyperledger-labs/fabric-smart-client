@@ -88,11 +88,11 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 
 	logger.Infof("Setup finality listener for txID=%v", tx.ID())
 	listener := views.NewFinalityListener(tx.ID())
-	if err = lm.AddFinalityListener(tx.ID(), listener); err != nil {
+	if err = lm.AddFinalityListener(viewCtx.Context(), tx.ID(), listener); err != nil {
 		return nil, err
 	}
 	defer func() {
-		if err := lm.RemoveFinalityListener(tx.ID(), listener); err != nil {
+		if err := lm.RemoveFinalityListener(viewCtx.Context(), tx.ID(), listener); err != nil {
 			logger.Warnf("failed to remove finality listener for txID=%v: %v", tx.ID(), err)
 		}
 	}()

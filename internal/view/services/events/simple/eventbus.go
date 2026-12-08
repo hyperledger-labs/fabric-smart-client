@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package simple
 
 import (
+	"context"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -28,7 +29,7 @@ func NewEventBus() *EventBus {
 	}
 }
 
-func (e *EventBus) Publish(event driver.Event) {
+func (e *EventBus) Publish(ctx context.Context, event driver.Event) {
 	if event == nil {
 		return
 	}
@@ -46,7 +47,7 @@ func (e *EventBus) Publish(event driver.Event) {
 
 	// call all receivers
 	for _, sub := range cloned {
-		sub.receiver.OnReceive(event)
+		sub.receiver.OnReceive(ctx, event)
 	}
 }
 

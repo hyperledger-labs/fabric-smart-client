@@ -153,7 +153,7 @@ and channel.
 Register through the channel's committer — `ch.Committer()`, the same API every
 FSC driver exposes — and use:
 
-- `AddFinalityListener(txID, listener)`: registers a `FinalityListener` whose
+- `AddFinalityListener(ctx, txID, listener)`: registers a `FinalityListener` whose
   `OnStatus` callback fires once when the transaction reaches finality. Only the
   first listener for a given txID triggers a subscription request to the
   committer; subsequent listeners for the same txID piggyback on it. After

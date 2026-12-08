@@ -96,7 +96,7 @@ func TestReconnect_PendingListenersSurvive(t *testing.T) {
 	s1, _ := startReconnecting(t, nlm, fn)
 
 	l := &countingListener{}
-	require.NoError(t, nlm.AddFinalityListener("tx1", l))
+	require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", l))
 	s1.requested(t, "tx1")
 
 	s1.fail()
@@ -140,7 +140,7 @@ func TestReconnect_ReRequestsPending(t *testing.T) {
 	// More than one request's worth, so the re-request is split into batches.
 	const n = maxTxIDsPerRequest + 5
 	for i := range n {
-		require.NoError(t, nlm.AddFinalityListener("tx"+strconv.Itoa(i), &countingListener{}))
+		require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx"+strconv.Itoa(i), &countingListener{}))
 	}
 	s1.requestedAll(t, n)
 
@@ -164,7 +164,7 @@ func TestReconnect_AddDuringOutageIsRequestedOnReconnect(t *testing.T) {
 	require.Eventually(t, func() bool { return (*nlm.streamCtx.Load()).Err() != nil }, timeout, tick)
 
 	l := &countingListener{}
-	require.NoError(t, nlm.AddFinalityListener("tx1", l), "registration during an outage is kept, not rejected")
+	require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", l), "registration during an outage is kept, not rejected")
 
 	fn.setOpenErr(nil)
 	s2 := fn.next(t)
@@ -182,7 +182,7 @@ func TestReconnect_AddBeforeFirstStreamDoesNotBlock(t *testing.T) {
 	go func() { _ = nlm.run(t.Context()) }()
 
 	done := make(chan error, 1)
-	go func() { done <- nlm.AddFinalityListener("tx1", &countingListener{}) }()
+	go func() { done <- nlm.AddFinalityListener(t.Context(), "tx1", &countingListener{}) }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)
@@ -215,7 +215,7 @@ func TestReconnect_UsesNewClientAfterStreamFailure(t *testing.T) {
 
 	sA := fnA.next(t)
 	require.Eventually(t, func() bool { return nlm.streamCtx.Load() != nil }, timeout, tick)
-	require.NoError(t, nlm.AddFinalityListener("tx1", &countingListener{}))
+	require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", &countingListener{}))
 	sA.requested(t, "tx1")
 
 	sA.fail()
@@ -268,7 +268,7 @@ func TestReconnect_RetriesFailingClientFactory(t *testing.T) {
 	nlm.reconnectMaxDelay = 50 * time.Millisecond
 	go func() { _ = nlm.run(t.Context()) }()
 
-	require.NoError(t, nlm.AddFinalityListener("tx1", &countingListener{}))
+	require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", &countingListener{}))
 	fn.next(t).requested(t, "tx1")
 	require.Equal(t, int32(3), calls.Load(), "the stream opens on the first call that returns a client")
 }
@@ -288,7 +288,7 @@ func TestReconnect_ResolvedTxNotifiedOnce(t *testing.T) {
 		resolver.code.Store(int32(fdriver.Unknown))
 		rlm := NewResolvingListenerManager(nlm, resolver)
 		l := &countingListener{}
-		require.NoError(t, rlm.AddFinalityListener("tx1", l))
+		require.NoError(t, rlm.AddFinalityListener(t.Context(), "tx1", l))
 		<-s1.requests
 
 		s1.fail()
@@ -320,7 +320,7 @@ func TestReconnect_TTLStillExpires(t *testing.T) {
 		s1 := runInBubble(t, nlm, fn)
 
 		l := &countingListener{}
-		require.NoError(t, nlm.AddFinalityListener("tx1", l))
+		require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", l))
 		s1.requested(t, "tx1")
 
 		fn.setOpenErr(errors.New("committer down"))
@@ -346,13 +346,13 @@ func TestShutdown_SettlesUnknown(t *testing.T) {
 	s1, stop := startReconnecting(t, nlm, fn)
 
 	l := &countingListener{}
-	require.NoError(t, nlm.AddFinalityListener("tx1", l))
+	require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", l))
 	s1.requested(t, "tx1")
 
 	stop()
 	require.Equal(t, int32(1), l.calls.Load())
 	require.Equal(t, int32(fdriver.Unknown), l.status.Load())
-	require.ErrorContains(t, nlm.AddFinalityListener("tx2", &countingListener{}), "notification stream unavailable",
+	require.ErrorContains(t, nlm.AddFinalityListener(t.Context(), "tx2", &countingListener{}), "notification stream unavailable",
 		"a stopped manager rejects registrations")
 }
 
@@ -378,7 +378,7 @@ func TestProvider_ManagerKeptAfterStreamFailure(t *testing.T) {
 	require.Same(t, held, again, "the provider keeps the manager across stream failures")
 
 	l := &countingListener{}
-	require.NoError(t, held.AddFinalityListener("tx1", l))
+	require.NoError(t, held.AddFinalityListener(t.Context(), "tx1", l))
 	s2.requested(t, "tx1")
 	s2.respond(t, committed("tx1"))
 	require.Eventually(t, func() bool { return l.calls.Load() == 1 }, timeout, tick)
@@ -391,7 +391,7 @@ func TestRejectedSubscriptionSettlesUnknown(t *testing.T) {
 	s1, _ := startReconnecting(t, nlm, fn)
 
 	l := &countingListener{}
-	require.NoError(t, nlm.AddFinalityListener("tx1", l))
+	require.NoError(t, nlm.AddFinalityListener(t.Context(), "tx1", l))
 	s1.requested(t, "tx1")
 	s1.respond(t, &committerpb.NotificationResponse{RejectedTxIds: &committerpb.RejectedTxIds{
 		TxIds: []string{"tx1"}, Reason: "active tx IDs limit reached",
@@ -446,7 +446,7 @@ func TestReconnect_ResolvesTxCommittedDuringOutage(t *testing.T) {
 				rlm := NewResolvingListenerManager(nlm, resolver)
 
 				l := &countingListener{}
-				require.NoError(t, rlm.AddFinalityListener("tx1", l))
+				require.NoError(t, rlm.AddFinalityListener(t.Context(), "tx1", l))
 				require.Equal(t, []string{"tx1"}, (<-s1.requests).GetTxStatusRequest().GetTxIds())
 
 				if !reconnect {
@@ -489,7 +489,7 @@ func TestReconnect_DoesNotResolveWhileStreamIsUp(t *testing.T) {
 		rlm := NewResolvingListenerManager(nlm, resolver)
 
 		l := &countingListener{}
-		require.NoError(t, rlm.AddFinalityListener("tx1", l))
+		require.NoError(t, rlm.AddFinalityListener(t.Context(), "tx1", l))
 		<-s1.requests
 		require.Equal(t, int32(1), resolver.calls.Load(), "registration resolves once")
 

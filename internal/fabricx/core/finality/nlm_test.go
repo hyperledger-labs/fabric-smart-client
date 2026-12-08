@@ -393,7 +393,7 @@ func TestNotificationListenerManager(t *testing.T) {
 
 		// add a listener
 		ml := &mockListener{}
-		err := nlm.AddFinalityListener("tx_send_check", ml)
+		err := nlm.AddFinalityListener(ctx, "tx_send_check", ml)
 		require.NoError(t, err)
 
 		// verify Send was called
@@ -422,7 +422,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		ml := &mockListener{}
 
 		// 1. Add the first listener (should trigger a Send)
-		err := nlm.AddFinalityListener(targetTxID, ml)
+		err := nlm.AddFinalityListener(ctx, targetTxID, ml)
 		require.NoError(t, err)
 
 		require.Eventually(t, func() bool {
@@ -430,7 +430,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		}, timeout, tick, "First AddFinalityListener call did not trigger Send")
 
 		// 2. Add the SAME listener instance again (should be rejected internally)
-		err = nlm.AddFinalityListener(targetTxID, ml)
+		err = nlm.AddFinalityListener(ctx, targetTxID, ml)
 		require.NoError(t, err, "Duplicate AddFinalityListener call should return nil.")
 
 		time.Sleep(shortWait)
@@ -461,7 +461,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		ml2 := &mockListener{txID: "2"}
 
 		// 1. Add ml1 (Should trigger Send)
-		err := nlm.AddFinalityListener(targetTxID, ml1)
+		err := nlm.AddFinalityListener(ctx, targetTxID, ml1)
 		require.NoError(t, err)
 
 		require.Eventually(t, func() bool {
@@ -469,7 +469,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		}, timeout, tick, "First AddFinalityListener call did not trigger Send")
 
 		// 2. Add ml2 (Should NOT trigger a second Send)
-		err = nlm.AddFinalityListener(targetTxID, ml2)
+		err = nlm.AddFinalityListener(ctx, targetTxID, ml2)
 		require.NoError(t, err)
 
 		time.Sleep(shortWait)
@@ -509,7 +509,7 @@ func TestNotificationListenerManager(t *testing.T) {
 
 		runManager(t, nlm)
 
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, &mockListener{}))
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, &mockListener{}))
 		first, ok := expiryOf(nlm, targetTxID)
 		require.True(t, ok, "entry should exist after the first registration")
 		require.False(t, first.IsZero(), "a deadline must be stamped when listenerTTL is set")
@@ -518,7 +518,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		// out. Otherwise a txID that keeps attracting listeners could stay in the map
 		// indefinitely -- the exact unbounded growth this change exists to prevent.
 		time.Sleep(2 * tick) // ensure a later Now() would produce a different deadline
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, &mockListener{}))
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, &mockListener{}))
 
 		second, ok := expiryOf(nlm, targetTxID)
 		require.True(t, ok, "entry should still exist")
@@ -540,7 +540,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		runManager(t, nlm)
 
 		// try to add a nil listener
-		err := nlm.AddFinalityListener("tx_nil_check", nil)
+		err := nlm.AddFinalityListener(ctx, "tx_nil_check", nil)
 
 		// assert that the function returned the specific error
 		require.Error(t, err)
@@ -565,7 +565,7 @@ func TestNotificationListenerManager(t *testing.T) {
 
 		// an empty txID must be rejected: no notification could ever match it, so
 		// the entry would never be removed
-		err := nlm.AddFinalityListener("", &mockListener{})
+		err := nlm.AddFinalityListener(ctx, "", &mockListener{})
 
 		require.Error(t, err)
 		require.EqualError(t, err, "tx id must be not empty",
@@ -700,9 +700,9 @@ func TestNotificationListenerManager(t *testing.T) {
 
 		ml := &mockListener{}
 
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml), "Setup: failed to add listener")
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml), "Setup: failed to add listener")
 
-		err := nlm.RemoveFinalityListener(targetTxID, ml)
+		err := nlm.RemoveFinalityListener(ctx, targetTxID, ml)
 		require.NoError(t, err, "RemoveFinalityListener should succeed")
 
 		// map entry must be deleted
@@ -728,14 +728,14 @@ func TestNotificationListenerManager(t *testing.T) {
 		ml1 := &mockListener{}
 		ml2 := &mockListener{}
 
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml1), "Setup: failed to add ml1")
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml2), "Setup: failed to add ml2")
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml1), "Setup: failed to add ml1")
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml2), "Setup: failed to add ml2")
 
 		setupListeners, setupExists := listenersFor(nlm, targetTxID)
 		require.True(t, setupExists, "Setup: entry should exist")
 		require.Len(t, setupListeners, 2, "Setup: Expected 2 listeners")
 
-		err := nlm.RemoveFinalityListener(targetTxID, ml1)
+		err := nlm.RemoveFinalityListener(ctx, targetTxID, ml1)
 		require.NoError(t, err, "RemoveFinalityListener for ml1 should succeed")
 
 		// map entry must still exist and contain only ml2
@@ -746,7 +746,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		require.Equal(t, ml2, handlers[0], "The remaining listener must be ml2")
 
 		// remove the last listener (ml2)
-		err = nlm.RemoveFinalityListener(targetTxID, ml2)
+		err = nlm.RemoveFinalityListener(ctx, targetTxID, ml2)
 		require.NoError(t, err, "RemoveFinalityListener for ml2 should succeed")
 
 		nlm.handlersMu.RLock()
@@ -769,8 +769,8 @@ func TestNotificationListenerManager(t *testing.T) {
 		runManager(t, nlm)
 
 		ml1, ml2 := &mockListener{}, &mockListener{}
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml1))
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml2))
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml1))
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml2))
 
 		before, ok := expiryOf(nlm, targetTxID)
 		require.True(t, ok)
@@ -778,7 +778,7 @@ func TestNotificationListenerManager(t *testing.T) {
 
 		// Removing one listener must not reset or extend the deadline for the ones
 		// still waiting: their entry should expire when it always would have.
-		require.NoError(t, nlm.RemoveFinalityListener(targetTxID, ml1))
+		require.NoError(t, nlm.RemoveFinalityListener(ctx, targetTxID, ml1))
 
 		after, ok := expiryOf(nlm, targetTxID)
 		require.True(t, ok, "entry should survive while ml2 is still registered")
@@ -806,8 +806,8 @@ func TestNotificationListenerManager(t *testing.T) {
 		ml2 := &mockListener{}
 		ml3Nonexistent := &mockListener{}
 
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml1), "Setup: failed to add ml1")
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml2), "Setup: failed to add ml2")
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml1), "Setup: failed to add ml1")
+		require.NoError(t, nlm.AddFinalityListener(ctx, targetTxID, ml2), "Setup: failed to add ml2")
 
 		// assert initial state
 		setupListeners, setupExists := listenersFor(nlm, targetTxID)
@@ -815,7 +815,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		require.Len(t, setupListeners, 2, "Setup: Expected 2 listeners")
 
 		// attempt to remove ml3 which was never added
-		err := nlm.RemoveFinalityListener(targetTxID, ml3Nonexistent)
+		err := nlm.RemoveFinalityListener(ctx, targetTxID, ml3Nonexistent)
 		require.NoError(t, err, "Attempt to remove non-existent listener should return nil")
 
 		// map must be unchanged (still 2 listeners)
@@ -843,7 +843,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		ml := &mockListener{}
 
 		// remove a listener for a TxID that was never added
-		err := nlm.RemoveFinalityListener("tx_does_not_exist", ml)
+		err := nlm.RemoveFinalityListener(ctx, "tx_does_not_exist", ml)
 		require.NoError(t, err, "Attempt to remove listener for non-existent TxID should return nil")
 
 		nlm.handlersMu.RLock()
@@ -864,7 +864,7 @@ func TestNotificationListenerManager(t *testing.T) {
 		runManager(t, nlm)
 
 		// try to remove a nil listener
-		err := nlm.RemoveFinalityListener("tx_nil_check", nil)
+		err := nlm.RemoveFinalityListener(ctx, "tx_nil_check", nil)
 
 		require.Error(t, err)
 		require.EqualError(t, err, "listener nil", "Should return 'listener nil' error for a nil listener")
@@ -1133,7 +1133,7 @@ func TestSweepExpired(t *testing.T) {
 		// Register through the real API and set NO deadline by hand: the entry must
 		// expire purely because AddFinalityListener stamped it. This is what proves
 		// the leak is actually fixed in production, not just in the sweeper.
-		require.NoError(t, nlm.AddFinalityListener(targetTxID, ml))
+		require.NoError(t, nlm.AddFinalityListener(t.Context(), targetTxID, ml))
 
 		require.EventuallyWithT(t, func(collect *assert.CollectT) {
 			txID, status := ml.getStatus()
@@ -1261,4 +1261,23 @@ func TestParseResponseNamesTheStatus(t *testing.T) {
 	}})
 	require.Equal(t, txStatus{code: fdriver.Valid, message: "COMMITTED"}, res["tx-ok"])
 	require.Equal(t, txStatus{code: fdriver.Invalid, message: "REJECTED_DUPLICATE_TX_ID"}, res["tx-dup"])
+}
+
+// A registration that waits to hand its request to the notification stream ends when its
+// context does, and leaves no registration behind.
+func TestAddFinalityListenerCancelledWhileWaiting(t *testing.T) {
+	t.Parallel()
+	nlm, _ := setupTest(t)
+	// A live stream whose request loop is not running: the request cannot be handed over.
+	streamCtx := t.Context()
+	nlm.streamCtx.Store(&streamCtx)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := nlm.AddFinalityListener(ctx, "tx1", &countingListener{})
+	require.ErrorIs(t, err, context.Canceled)
+
+	nlm.handlersMu.Lock()
+	defer nlm.handlersMu.Unlock()
+	require.NotContains(t, nlm.handlers, driver.TxID("tx1"), "the registration is undone")
 }

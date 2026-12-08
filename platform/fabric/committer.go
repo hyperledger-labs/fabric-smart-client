@@ -46,13 +46,13 @@ func (c *Committer) Status(ctx context.Context, txID dbdriver.TxID) (driver.Vali
 // If the status is already valid or invalid, the listener is called immediately.
 // When the listener is invoked, then it is also removed.
 // The transaction id must not be empty.
-func (c *Committer) AddFinalityListener(txID dbdriver.TxID, listener FinalityListener) error {
-	return c.committer.AddFinalityListener(txID, listener)
+func (c *Committer) AddFinalityListener(ctx context.Context, txID dbdriver.TxID, listener FinalityListener) error {
+	return c.committer.AddFinalityListener(ctx, txID, listener)
 }
 
 // RemoveFinalityListener unregisters the passed listener.
-func (c *Committer) RemoveFinalityListener(txID dbdriver.TxID, listener FinalityListener) error {
-	return c.committer.RemoveFinalityListener(txID, listener)
+func (c *Committer) RemoveFinalityListener(ctx context.Context, txID dbdriver.TxID, listener FinalityListener) error {
+	return c.committer.RemoveFinalityListener(ctx, txID, listener)
 }
 
 // AddTransactionFilter adds a new transaction filter to this commit pipeline.

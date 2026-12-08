@@ -550,9 +550,10 @@ func parseResponse(resp *committerpb.NotificationResponse) map[string]txStatus {
 
 // AddFinalityListener registers a listener to be notified when the transaction with the
 // given txID reaches finality. While the notification stream is down the registration
-// is kept and requested once the stream is back. It fails only for invalid arguments or
-// once the manager has stopped.
-func (n *notificationListenerManager) AddFinalityListener(txID driver.TxID, listener fabric.FinalityListener) error {
+// is kept and requested once the stream is back. It fails for invalid arguments, once the
+// manager has stopped, and when ctx ends while the request waits for the stream; the
+// registration is then undone.
+func (n *notificationListenerManager) AddFinalityListener(ctx context.Context, txID driver.TxID, listener fabric.FinalityListener) error {
 	if listener == nil {
 		return errors.New("listener nil")
 	}
@@ -600,12 +601,15 @@ func (n *notificationListenerManager) AddFinalityListener(txID driver.TxID, list
 	select {
 	case n.requestQueue <- n.newRequest(txID):
 	case <-(*sc).Done():
+	case <-ctx.Done():
+		delete(n.handlers, txID)
+		return errors.Wrapf(ctx.Err(), "registering listener for txID=%s", txID)
 	}
 	return nil
 }
 
 // RemoveFinalityListener unregisters a previously registered listener for the given txID.
-func (n *notificationListenerManager) RemoveFinalityListener(txID string, listener fabric.FinalityListener) error {
+func (n *notificationListenerManager) RemoveFinalityListener(_ context.Context, txID string, listener fabric.FinalityListener) error {
 	if listener == nil {
 		return errors.New("listener nil")
 	}
