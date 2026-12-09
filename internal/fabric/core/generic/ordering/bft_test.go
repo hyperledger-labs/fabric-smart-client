@@ -283,6 +283,55 @@ func TestBFTBroadcaster_Broadcast_ColdStartReachesEveryOrderer(t *testing.T) {
 	})
 }
 
+// slowDialServices dials instantly except to the orderer at slow, whose dial ends
+// when release is closed, or fails with the dial context's error first, as a
+// real gRPC dial does.
+type slowDialServices struct {
+	slow    string
+	release chan struct{}
+}
+
+func (s slowDialServices) NewOrdererClient(cc grpc.ConnectionConfig) (services.OrdererClient, error) {
+	if cc.Address != s.slow {
+		return fakeClient{}, nil
+	}
+	return slowDialClient{release: s.release}, nil
+}
+
+type slowDialClient struct {
+	fakeClient
+	release chan struct{}
+}
+
+func (c slowDialClient) OrdererClient(ctx context.Context) (ab.AtomicBroadcastClient, error) {
+	select {
+	case <-c.release:
+		return fakeAB{}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// An orderer whose stream is still being opened when the threshold is met still
+// gets the envelope: the end of the attempt does not cancel the dial.
+func TestBFTBroadcaster_Broadcast_SlowDialReachesOrdererAfterReturn(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		orderers := []*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
+		cfg := &fake.ConfigService{PoolSizeValue: 1, RetriesValue: 1, OrderersValue: orderers}
+		release := make(chan struct{})
+		b := NewBFTBroadcaster(cfg, slowDialServices{slow: "o4", release: release}, newTestMetrics())
+
+		require.NoError(t, b.Broadcast(t.Context(), &common.Envelope{}))
+		synctest.Wait()
+		require.Empty(t, b.ordererState("o4").pool, "o4 is still dialing")
+
+		close(release)
+		synctest.Wait()
+		require.Len(t, b.ordererState("o4").pool, 1, "o4 accepted the envelope and pooled its connection")
+	})
+}
+
 // After the attempt ended, getConnection still reuses an idle connection or
 // opens one on a free slot. Only waiting for a slot is skipped.
 func TestBFTBroadcaster_GetConnectionAfterAttemptEnded(t *testing.T) {
