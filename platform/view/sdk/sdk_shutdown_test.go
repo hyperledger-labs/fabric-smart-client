@@ -104,8 +104,14 @@ func (h *handlerServer) get(t *testing.T, path string) int {
 	return h.serve(t, path).Code
 }
 
+// helperT is a *testing.T or the *assert.CollectT of an EventuallyWithT.
+type helperT interface {
+	require.TestingT
+	Helper()
+}
+
 // readyReason returns the reason /readyz reports, or "" when it reports ready.
-func (h *handlerServer) readyReason(t *testing.T) string {
+func (h *handlerServer) readyReason(t helperT) string {
 	t.Helper()
 	rec := h.serve(t, "/readyz")
 	if rec.Code == http.StatusOK {
@@ -116,7 +122,7 @@ func (h *handlerServer) readyReason(t *testing.T) string {
 	return body.Reason
 }
 
-func (h *handlerServer) serve(t *testing.T, path string) *httptest.ResponseRecorder {
+func (h *handlerServer) serve(t helperT, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	h.mu.Lock()
 	handler := h.handlers[path]

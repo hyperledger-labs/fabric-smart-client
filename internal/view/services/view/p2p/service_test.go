@@ -946,7 +946,10 @@ func TestService_BusyRejectionFreesItsSlot(t *testing.T) {
 	rt.wait(rt.runner.entered, "a1 to run")
 	for i := range 3 { // each busy rejection must free its slot, or the later ones are dropped
 		rt.sendMsg(&view.Message{ContextID: fmt.Sprint("b", i), SessionID: fmt.Sprint("b", i), Caller: "hosted"})
-		require.Eventually(t, func() bool { return rt.cl.ReplyErrorCallCount() == i+1 }, 5*time.Second, 5*time.Millisecond)
+		// The slot is freed after the reply is sent, so wait for both before the next message.
+		require.Eventually(t, func() bool {
+			return rt.cl.ReplyErrorCallCount() == i+1 && p2p.PendingRejections(rt.service, "peer") == 0
+		}, 5*time.Second, 5*time.Millisecond)
 	}
 	for i := range 3 {
 		_, _, payload := rt.cl.ReplyErrorArgsForCall(i)

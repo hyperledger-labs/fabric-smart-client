@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 )
@@ -105,7 +106,11 @@ func TestService_UnstatedVersionIsVersionOne(t *testing.T) { //nolint:parallelte
 	}
 	rt.ch <- unstated("old")
 
-	require.Eventually(t, func() bool { return rt.cl.ReplyErrorCallCount() == 1 }, 5*time.Second, 5*time.Millisecond)
+	// The rejection frees its slot after the reply is sent; the next message from the peer
+	// needs that slot.
+	require.Eventually(t, func() bool {
+		return rt.cl.ReplyErrorCallCount() == 1 && p2p.PendingRejections(rt.service, "peer") == 0
+	}, 5*time.Second, 5*time.Millisecond)
 	_, _, payload := rt.cl.ReplyErrorArgsForCall(0)
 	require.Equal(t, "no_common_version: fabric 1 not in [2, 2]", string(payload))
 	require.Zero(t, rt.cl.NewResponderSessionCallCount())

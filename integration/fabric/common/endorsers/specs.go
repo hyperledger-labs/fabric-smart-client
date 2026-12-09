@@ -78,7 +78,12 @@ func Specs(s *integration.TestSuite) {
 		// most its drain timeout (fsc.shutdown.drainTimeout, 30 s by default).
 		held := endorse(s.II, 300, endorsersOf(s.II)[:1])
 		gomega.Expect(held.Err).NotTo(gomega.HaveOccurred())
-		contexts := faultrecovery.MetricSum(s.II, Endorsers[0], faultrecovery.ViewContexts)
+		// The responder of that endorsement may still hold its context for a moment after
+		// alice's view returns, so the wait below starts from zero.
+		viewContexts := func(g gomega.Gomega) float64 {
+			return faultrecovery.MetricSumG(g, s.II, Endorsers[0], faultrecovery.ViewContexts)
+		}
+		gomega.Eventually(viewContexts, viewTimeout, 100*time.Millisecond).Should(gomega.BeZero())
 		waited := make(chan error, 1)
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), viewTimeout)
@@ -86,9 +91,7 @@ func Specs(s *integration.TestSuite) {
 			_, err := s.II.Client(Endorsers[0]).CallView(ctx, "finality", common.JSONMarshall(&cviews.Finality{TxID: held.TxID}))
 			waited <- err
 		}()
-		gomega.Eventually(func() float64 {
-			return faultrecovery.MetricSum(s.II, Endorsers[0], faultrecovery.ViewContexts)
-		}, viewTimeout, 100*time.Millisecond).Should(gomega.BeNumerically(">", contexts), "the finality wait runs on [%s]", Endorsers[0])
+		gomega.Eventually(viewContexts, viewTimeout, 100*time.Millisecond).Should(gomega.BeNumerically(">", 0), "the finality wait runs on [%s]", Endorsers[0])
 		stopped := make(chan struct{})
 		go func() {
 			defer ginkgo.GinkgoRecover()

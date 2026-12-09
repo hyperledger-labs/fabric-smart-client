@@ -326,8 +326,8 @@ var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnF
 		// its third commit after the cut is x's or a later one.
 		deliveryProxies.Heal(held.UniqueName)
 		faultrecovery.ExpectConnectionInUse(s.II, held.ID(), delivery, connstate.Connected, time.Minute)
-		Eventually(func() float64 {
-			return faultrecovery.MetricSum(s.II, held.ID(), blockCommits)
+		Eventually(func(g Gomega) float64 {
+			return faultrecovery.MetricSumG(g, s.II, held.ID(), blockCommits)
 		}, faultrecovery.RecoveryTimeout, time.Second).Should(BeNumerically(">=", blocks+3))
 		for _, r := range []string{held.ID(), other.ID()} {
 			faultrecovery.ExpectSettledKey(s.II, r, y, key, 2)
@@ -495,16 +495,16 @@ var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnF
 
 	It("closes the responder session when an initiator replica dies", func() {
 		// Either bob replica may hold alice.1's session, so the gauges are summed over both.
-		Eventually(func() float64 {
-			return bobSum(s.II, faultrecovery.ViewContexts)
+		Eventually(func(g Gomega) float64 {
+			return bobSum(g, s.II, faultrecovery.ViewContexts)
 		}, time.Minute, time.Second).Should(BeZero())
 		// A session left over from an earlier spec closes on its own sessionStreamGrace (5 s)
 		// after its stream died, so the baseline is a count that holds for 10 s.
 		var sessions float64
 		Eventually(func(g Gomega) {
-			sessions = bobSum(s.II, faultrecovery.Sessions)
-			g.Consistently(func() float64 {
-				return bobSum(s.II, faultrecovery.Sessions)
+			sessions = bobSum(g, s.II, faultrecovery.Sessions)
+			g.Consistently(func(g Gomega) float64 {
+				return bobSum(g, s.II, faultrecovery.Sessions)
 			}, 10*time.Second, time.Second).Should(Equal(sessions))
 		}, time.Minute, time.Second).Should(Succeed())
 
@@ -513,18 +513,18 @@ var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnF
 			defer GinkgoRecover()
 			echo <- faultrecovery.AwaitEcho(s.II, s.II.Client("fsc.alice.1"))
 		}()
-		Eventually(func() float64 {
-			return bobSum(s.II, faultrecovery.ViewContexts)
+		Eventually(func(g Gomega) float64 {
+			return bobSum(g, s.II, faultrecovery.ViewContexts)
 		}, time.Minute, 100*time.Millisecond).Should(BeNumerically(">", 0))
 		// Bob registers the responder session before it creates the responder's context.
-		Expect(bobSum(s.II, faultrecovery.Sessions)).To(Equal(sessions + 1))
+		Expect(bobSum(Default, s.II, faultrecovery.Sessions)).To(Equal(sessions + 1))
 		s.II.KillFSCNode("alice.1")
 		DeferCleanup(s.II.StartFSCNode, "alice.1")
 		Eventually(echo, time.Minute).Should(Receive(HaveOccurred()))
 
 		Eventually(func(g Gomega) {
-			g.Expect(bobSum(s.II, faultrecovery.ViewContexts)).To(BeZero())
-			g.Expect(bobSum(s.II, faultrecovery.Sessions)).To(Equal(sessions))
+			g.Expect(bobSum(g, s.II, faultrecovery.ViewContexts)).To(BeZero())
+			g.Expect(bobSum(g, s.II, faultrecovery.Sessions)).To(Equal(sessions))
 		}, faultrecovery.SessionCloseTimeout, time.Second).Should(Succeed())
 		Expect(faultrecovery.SubmitAndWaitFinalFrom(s.II, "fsc.alice.0", 1)).To(HaveLen(1))
 	})
@@ -559,8 +559,8 @@ var _ = Describe("Fault Recovery with Fabric and replicas", Ordered, ContinueOnF
 			during[i] = faultrecovery.Order(s.II, tx)
 		}
 		for _, r := range bobReplicas {
-			Eventually(func() float64 {
-				return faultrecovery.MetricSum(s.II, r, commitRetries)
+			Eventually(func(g Gomega) float64 {
+				return faultrecovery.MetricSumG(g, s.II, r, commitRetries)
 			}, time.Minute, time.Second).Should(BeNumerically(">", retries[r]), "commit retries on [%s]", r)
 		}
 		// The sleep is the rest of the outage: nothing signals that it has lasted long enough.
@@ -596,11 +596,12 @@ func expectHealthyCommits(ii *integration.Infrastructure, failures map[string]fl
 	}
 }
 
-// bobSum returns the sum of the counter or gauge name over bob's replicas.
-func bobSum(ii *integration.Infrastructure, name string) float64 {
+// bobSum returns the sum of the counter or gauge name over bob's replicas, asserting
+// each scrape through g.
+func bobSum(g Gomega, ii *integration.Infrastructure, name string) float64 {
 	var sum float64
 	for _, r := range bobReplicas {
-		sum += faultrecovery.MetricSum(ii, r, name)
+		sum += faultrecovery.MetricSumG(g, ii, r, name)
 	}
 	return sum
 }
@@ -652,11 +653,11 @@ var _ = Describe("Fault Recovery with Fabric during a long Postgres outage", Ord
 
 		// Bob keeps retrying its block past the one-second budget instead of stopping
 		// delivery.
-		Eventually(func() float64 {
-			return faultrecovery.MetricSum(s.II, "bob", commitRetries)
+		Eventually(func(g Gomega) float64 {
+			return faultrecovery.MetricSumG(g, s.II, "bob", commitRetries)
 		}, time.Minute, time.Second).Should(BeNumerically(">", retries+1))
 		Consistently(func(g Gomega) {
-			g.Expect(faultrecovery.MetricSum(s.II, "bob", commitFailures)).To(Equal(failures))
+			g.Expect(faultrecovery.MetricSumG(g, s.II, "bob", commitFailures)).To(Equal(failures))
 			families, err := s.II.WebClient("bob").Metrics()
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(fsc.ParseConnectionState(families, delivery)).To(HaveEach(connstate.Connected))
@@ -755,11 +756,11 @@ var _ = Describe("Fault Recovery with Fabric during a long Postgres outage", Ord
 
 		// Bob keeps retrying its block past the one-second budget while no host
 		// accepts writes.
-		Eventually(func() float64 {
-			return faultrecovery.MetricSum(s.II, "bob", commitRetries)
+		Eventually(func(g Gomega) float64 {
+			return faultrecovery.MetricSumG(g, s.II, "bob", commitRetries)
 		}, time.Minute, time.Second).Should(BeNumerically(">", retries+1))
-		Consistently(func() float64 {
-			return faultrecovery.MetricSum(s.II, "bob", commitFailures)
+		Consistently(func(g Gomega) float64 {
+			return faultrecovery.MetricSumG(g, s.II, "bob", commitFailures)
 		}, 10*time.Second, time.Second).Should(Equal(failures))
 
 		faultrecovery.Promote(standby)

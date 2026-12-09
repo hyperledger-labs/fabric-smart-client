@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
@@ -390,7 +391,9 @@ func TestSDK_ReadinessGRPCStoppedAfterDraining(t *testing.T) { //nolint:parallel
 	require.Empty(t, ws.readyReason(t))
 
 	gs.serveErr <- errors.New("accept: too many open files")
-	require.Eventually(t, func() bool { return ws.readyReason(t) == "grpc server stopped" }, 5*time.Second, 10*time.Millisecond)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Equal(c, "grpc server stopped", ws.readyReason(c))
+	}, 5*time.Second, 10*time.Millisecond)
 
 	d.drain()
 	require.Equal(t, "draining", ws.readyReason(t))
