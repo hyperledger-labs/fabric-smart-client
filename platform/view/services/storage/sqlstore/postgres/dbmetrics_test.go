@@ -147,20 +147,21 @@ func testDBMonitorExportsMetrics(t *testing.T, dsn string) {
 	_, err = NewDBProviderWithMetrics(connstate.NewMetrics(pp), pp).Get(t.Context(), Opts{DataSource: dsn, MaxOpenConns: 2, MaxIdleConns: 2})
 	require.NoError(t, err)
 
-	families := map[string]*dto.MetricFamily{}
-	require.Eventually(t, func() bool {
+	// The monitor sets the pool gauges one after another, and a series exists only after
+	// its first Set, so every series is part of the condition.
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		mfs, err := prom.DefaultGatherer.Gather()
-		require.NoError(t, err)
+		require.NoError(c, err)
+		families := map[string]*dto.MetricFamily{}
 		for _, mf := range mfs {
 			families[mf.GetName()] = mf
 		}
-		return gaugeValue(families["fsc_connection_state"], "endpoint", label) == float64(connstate.Connected) &&
-			gaugeValue(families["fsc_database_open_connections"], "data_source", label) >= 1
+		assert.InDelta(c, float64(connstate.Connected), gaugeValue(families["fsc_connection_state"], "endpoint", label), 0, "fsc_connection_state")
+		assert.GreaterOrEqual(c, gaugeValue(families["fsc_database_open_connections"], "data_source", label), 1.0, "fsc_database_open_connections")
+		for _, name := range []string{"fsc_database_in_use", "fsc_database_idle", "fsc_database_wait_count", "fsc_database_wait_duration_seconds"} {
+			assert.GreaterOrEqual(c, gaugeValue(families[name], "data_source", label), 0.0, name)
+		}
 	}, 5*time.Second, 50*time.Millisecond)
-
-	for _, name := range []string{"fsc_database_in_use", "fsc_database_idle", "fsc_database_wait_count", "fsc_database_wait_duration_seconds"} {
-		assert.GreaterOrEqual(t, gaugeValue(families[name], "data_source", label), 0.0, name)
-	}
 }
 
 // gaugeValue returns the value of the series of mf whose label name equals value, or -1.
