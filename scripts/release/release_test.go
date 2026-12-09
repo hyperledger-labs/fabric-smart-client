@@ -564,8 +564,6 @@ func TestCheck(t *testing.T) {
 	require.ErrorContains(t, check(dir, r), "docs/upgrade/releases/v1.0.0-rc1.json differs from v1.0.0-rc1")
 }
 
-// TestRefnodeReportsEveryGoldenStore fails when a store has golden steps but the reference binary
-// does not report it, so its steps would be missing from the release data.
 // TestMergify checks the backport rules of each release: the two highest minors from v0.29.0
 // on, whatever the patches.
 func TestMergify(t *testing.T) {
