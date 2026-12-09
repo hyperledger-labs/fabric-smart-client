@@ -42,6 +42,16 @@ type Organization struct {
 	Users         int        `yaml:"users,omitempty"`
 	UserSpecs     []UserSpec `yaml:"Specs,omitempty"`
 	CA            *CA        `yaml:"ca,omitempty"`
+	// PublicKeyAlgorithm is the signing-key algorithm of the organization's
+	// signing CA, peers and users, the Admin and its FSC nodes' identities
+	// included: "ecdsa" (the default when empty), "mldsa44", "mldsa65" or
+	// "mldsa87". Orderer organizations stay ECDSA, and cryptogen rejects ML-DSA
+	// for an HSM peer or user.
+	PublicKeyAlgorithm string `yaml:"public_key_algorithm,omitempty"`
+	// TLSPublicKeyAlgorithm is the TLS-key algorithm of the organization's TLS
+	// CA, peers and users, with the same values. An ML-DSA TLS certificate needs
+	// TLS 1.3.
+	TLSPublicKeyAlgorithm string `yaml:"tls_public_key_algorithm,omitempty"`
 }
 
 type CA struct {

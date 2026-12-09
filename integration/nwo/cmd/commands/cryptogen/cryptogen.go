@@ -8,6 +8,7 @@ package cryptogen
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"os"
@@ -60,20 +61,30 @@ type NodeSpec struct {
 	PostalCode         string   `yaml:"PostalCode"`
 	SANS               []string `yaml:"SANS"`
 	HSM                bool     `yaml:"HSM"`
-	// PublicKeyAlgorithm selects the signing-key algorithm for a peer node
-	// (see csp.GeneratePrivateKey); it is read only for PeerOrgs specs. The
-	// CA, orderers and users always sign with ECDSA.
+	// PublicKeyAlgorithm selects the signing-key algorithm (see
+	// csp.GeneratePrivateKey) of a PeerOrgs peer spec, of a user built from
+	// UsersSpec, or, on a PeerOrgs CA spec, of the signing CA. Orderer orgs
+	// always use ECDSA.
 	PublicKeyAlgorithm string `yaml:"PublicKeyAlgorithm"`
+	// TLSPublicKeyAlgorithm selects the algorithm of the TLS key in the same
+	// way; on a PeerOrgs CA spec it selects the TLS CA's key.
+	TLSPublicKeyAlgorithm string `yaml:"TLSPublicKeyAlgorithm"`
 }
 
 type UserSpec struct {
 	Name string `yaml:"Name"`
 	HSM  bool   `yaml:"HSM"`
+	// PublicKeyAlgorithm overrides UsersSpec.PublicKeyAlgorithm for this user.
+	PublicKeyAlgorithm string `yaml:"PublicKeyAlgorithm"`
 }
 
 type UsersSpec struct {
 	Count int        `yaml:"Count"`
 	Specs []UserSpec `yaml:"Specs"`
+	// PublicKeyAlgorithm and TLSPublicKeyAlgorithm select the signing-key and
+	// TLS-key algorithms of every user, the Admin included, as for NodeSpec.
+	PublicKeyAlgorithm    string `yaml:"PublicKeyAlgorithm"`
+	TLSPublicKeyAlgorithm string `yaml:"TLSPublicKeyAlgorithm"`
 }
 
 type OrgSpec struct {
@@ -244,17 +255,47 @@ func getConfig() (*Config, error) {
 	return config, nil
 }
 
-// validatePeerPublicKeyAlgorithms rejects an unknown PublicKeyAlgorithm on a
-// peer org's node specs. Users, the CA, and orderer specs always sign with
-// ECDSA and never read this field.
+// validatePeerPublicKeyAlgorithms rejects an unknown PublicKeyAlgorithm or
+// TLSPublicKeyAlgorithm on a peer org's CA, node and user specs, and an ML-DSA
+// signing key on an HSM spec. Orderer specs always use ECDSA and never read
+// these fields.
 func validatePeerPublicKeyAlgorithms(config *Config) error {
+	check := func(field, alg string, hsm bool, kind, name string) error {
+		if err := csp.ValidateAlgorithm(alg); err != nil {
+			return errors.Errorf(
+				"unsupported %s %q for %s %q, must be one of: %q, %q, %q, %q",
+				field, alg, kind, name, csp.ECDSA, csp.MLDSA44, csp.MLDSA65, csp.MLDSA87,
+			)
+		}
+		if hsm && alg != "" && alg != csp.ECDSA {
+			return errors.Errorf("%s %q for %s %q is not supported with HSM", field, alg, kind, name)
+		}
+		return nil
+	}
 	for _, org := range config.PeerOrgs {
 		for _, spec := range org.Specs {
-			if err := csp.ValidateAlgorithm(spec.PublicKeyAlgorithm); err != nil {
-				return errors.Errorf(
-					"unsupported PublicKeyAlgorithm %q for peer %q, must be one of: %q, %q, %q, %q",
-					spec.PublicKeyAlgorithm, spec.Hostname, csp.ECDSA, csp.MLDSA44, csp.MLDSA65, csp.MLDSA87,
-				)
+			if err := check("PublicKeyAlgorithm", spec.PublicKeyAlgorithm, spec.HSM, "peer", spec.Hostname); err != nil {
+				return err
+			}
+			if err := check("TLSPublicKeyAlgorithm", spec.TLSPublicKeyAlgorithm, false, "peer", spec.Hostname); err != nil {
+				return err
+			}
+		}
+		if err := check("PublicKeyAlgorithm", org.CA.PublicKeyAlgorithm, false, "the CA of org", org.Name); err != nil {
+			return err
+		}
+		if err := check("TLSPublicKeyAlgorithm", org.CA.TLSPublicKeyAlgorithm, false, "the CA of org", org.Name); err != nil {
+			return err
+		}
+		if err := check("PublicKeyAlgorithm", org.Users.PublicKeyAlgorithm, false, "the users of org", org.Name); err != nil {
+			return err
+		}
+		if err := check("TLSPublicKeyAlgorithm", org.Users.TLSPublicKeyAlgorithm, false, "the users of org", org.Name); err != nil {
+			return err
+		}
+		for _, user := range org.Users.Specs {
+			if err := check("PublicKeyAlgorithm", cmp.Or(user.PublicKeyAlgorithm, org.Users.PublicKeyAlgorithm), user.HSM, "user", user.Name); err != nil {
+				return err
 			}
 		}
 	}
@@ -401,13 +442,13 @@ func generatePeerOrg(baseDir string, orgSpec OrgSpec) {
 	usersDir := filepath.Join(orgDir, "users")
 	adminCertsDir := filepath.Join(mspDir, "admincerts")
 	// generate signing CA
-	signCA, err := ca.NewCA(caDir, orgName, orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode)
+	signCA, err := ca.NewCA(caDir, orgName, orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode, orgSpec.CA.PublicKeyAlgorithm)
 	if err != nil {
 		fmt.Printf("Error generating signCA for org %s:\n%v\n", orgName, err)
 		os.Exit(1)
 	}
 	// generate TLS CA
-	tlsCA, err := ca.NewCA(tlsCADir, orgName, "tls"+orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode)
+	tlsCA, err := ca.NewCA(tlsCADir, orgName, "tls"+orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode, orgSpec.CA.TLSPublicKeyAlgorithm)
 	if err != nil {
 		fmt.Printf("Error generating tlsCA for org %s:\n%v\n", orgName, err)
 		os.Exit(1)
@@ -426,15 +467,19 @@ func generatePeerOrg(baseDir string, orgSpec OrgSpec) {
 	if len(orgSpec.Users.Specs) != 0 {
 		for j := 0; j < len(orgSpec.Users.Specs); j++ {
 			user := NodeSpec{
-				CommonName: fmt.Sprintf("%s@%s", orgSpec.Users.Specs[j].Name, orgName),
-				HSM:        orgSpec.Users.Specs[j].HSM,
+				CommonName:            fmt.Sprintf("%s@%s", orgSpec.Users.Specs[j].Name, orgName),
+				HSM:                   orgSpec.Users.Specs[j].HSM,
+				PublicKeyAlgorithm:    cmp.Or(orgSpec.Users.Specs[j].PublicKeyAlgorithm, orgSpec.Users.PublicKeyAlgorithm),
+				TLSPublicKeyAlgorithm: orgSpec.Users.TLSPublicKeyAlgorithm,
 			}
 			users = append(users, user)
 		}
 	} else {
 		for j := 1; j <= orgSpec.Users.Count; j++ {
 			user := NodeSpec{
-				CommonName: fmt.Sprintf("%s%d@%s", userBaseName, j, orgName),
+				CommonName:            fmt.Sprintf("%s%d@%s", userBaseName, j, orgName),
+				PublicKeyAlgorithm:    orgSpec.Users.PublicKeyAlgorithm,
+				TLSPublicKeyAlgorithm: orgSpec.Users.TLSPublicKeyAlgorithm,
 			}
 			users = append(users, user)
 		}
@@ -442,8 +487,10 @@ func generatePeerOrg(baseDir string, orgSpec OrgSpec) {
 
 	// add an admin user
 	adminUser := NodeSpec{
-		isAdmin:    true,
-		CommonName: fmt.Sprintf("%s@%s", adminBaseName, orgName),
+		isAdmin:               true,
+		CommonName:            fmt.Sprintf("%s@%s", adminBaseName, orgName),
+		PublicKeyAlgorithm:    orgSpec.Users.PublicKeyAlgorithm,
+		TLSPublicKeyAlgorithm: orgSpec.Users.TLSPublicKeyAlgorithm,
 	}
 
 	users = append(users, adminUser)
@@ -506,13 +553,13 @@ func generateNodes(baseDir string, nodes []NodeSpec, signCA, tlsCA *ca.CA, nodeT
 			if node.isAdmin && nodeOUs {
 				currentNodeType = msp.ADMIN
 			}
-			// PublicKeyAlgorithm is read only for peer specs; the CA, users
-			// and orderers always sign with ECDSA.
-			alg := ""
-			if nodeType == msp.PEER {
-				alg = node.PublicKeyAlgorithm
+			// The key algorithms are read only for peers and users; orderers
+			// always use ECDSA.
+			alg, tlsAlg := "", ""
+			if nodeType == msp.PEER || nodeType == msp.CLIENT {
+				alg, tlsAlg = node.PublicKeyAlgorithm, node.TLSPublicKeyAlgorithm
 			}
-			err := msp.GenerateLocalMSP(nodeDir, node.CommonName, node.SANS, signCA, tlsCA, currentNodeType, nodeOUs, node.HSM, nil, alg)
+			err := msp.GenerateLocalMSP(nodeDir, node.CommonName, node.SANS, signCA, tlsCA, currentNodeType, nodeOUs, node.HSM, nil, alg, tlsAlg)
 			if err != nil {
 				fmt.Printf("Error generating local MSP for %v:\n%v\n", node, err)
 				os.Exit(1)
@@ -539,13 +586,13 @@ func generateOrdererOrg(baseDir string, orgSpec OrgSpec) {
 	usersDir := filepath.Join(orgDir, "users")
 	adminCertsDir := filepath.Join(mspDir, "admincerts")
 	// generate signing CA
-	signCA, err := ca.NewCA(caDir, orgName, orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode)
+	signCA, err := ca.NewCA(caDir, orgName, orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode, "")
 	if err != nil {
 		fmt.Printf("Error generating signCA for org %s:\n%v\n", orgName, err)
 		os.Exit(1)
 	}
 	// generate TLS CA
-	tlsCA, err := ca.NewCA(tlsCADir, orgName, "tls"+orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode)
+	tlsCA, err := ca.NewCA(tlsCADir, orgName, "tls"+orgSpec.CA.CommonName, orgSpec.CA.Country, orgSpec.CA.Province, orgSpec.CA.Locality, orgSpec.CA.OrganizationalUnit, orgSpec.CA.StreetAddress, orgSpec.CA.PostalCode, "")
 	if err != nil {
 		fmt.Printf("Error generating tlsCA for org %s:\n%v\n", orgName, err)
 		os.Exit(1)

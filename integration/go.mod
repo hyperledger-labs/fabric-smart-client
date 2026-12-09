@@ -9,7 +9,7 @@ replace (
 )
 
 require (
-	github.com/Chaguar/common v0.2.17
+	github.com/Chaguar/common v0.2.18
 	github.com/IBM/idemix v0.4.0
 	github.com/containerd/errdefs v1.0.0
 	github.com/hyperledger-labs/fabric-smart-client v0.31.0

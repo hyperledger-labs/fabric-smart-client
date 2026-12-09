@@ -8,6 +8,8 @@ package ca_test
 
 import (
 	"crypto/ecdsa"
+	"crypto/mldsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"net"
 	"os"
@@ -57,6 +59,7 @@ func TestLoadCertificateECDSA(t *testing.T) {
 		testOrganizationalUnit,
 		testStreetAddress,
 		testPostalCode,
+		"",
 	)
 	require.NoError(t, err, "Error generating CA")
 
@@ -117,6 +120,7 @@ func TestNewCA(t *testing.T) {
 		testOrganizationalUnit,
 		testStreetAddress,
 		testPostalCode,
+		"",
 	)
 	require.NoError(t, err, "Error generating CA")
 	require.NotNil(t, rootCA, "Failed to return CA")
@@ -165,6 +169,7 @@ func TestGenerateSignCertificate(t *testing.T) {
 		testOrganizationalUnit,
 		testStreetAddress,
 		testPostalCode,
+		"",
 	)
 	require.NoError(t, err, "Error generating CA")
 
@@ -210,7 +215,7 @@ func TestGenerateSignCertificate(t *testing.T) {
 	require.Error(t, err, "Empty CA should not be able to sign")
 }
 
-// TestSignCertificateMLDSALeaf verifies that an ECDSA CA (CAs stay ECDSA)
+// TestSignCertificateMLDSALeaf verifies that an ECDSA CA
 // can sign a leaf certificate for an ML-DSA public key, and that the
 // resulting certificate verifies against the CA's own certificate.
 func TestSignCertificateMLDSALeaf(t *testing.T) {
@@ -232,6 +237,7 @@ func TestSignCertificateMLDSALeaf(t *testing.T) {
 		testOrganizationalUnit,
 		testStreetAddress,
 		testPostalCode,
+		"",
 	)
 	require.NoError(t, err, "Error generating CA")
 
@@ -239,6 +245,27 @@ func TestSignCertificateMLDSALeaf(t *testing.T) {
 	require.NoError(t, err, "Failed to sign ML-DSA leaf certificate")
 	require.Equal(t, x509.MLDSA, cert.PublicKeyAlgorithm)
 
+	require.NoError(t, cert.CheckSignatureFrom(rootCA.SignCert))
+}
+
+// TestNewCAMLDSA verifies that an ML-DSA CA writes a self-signed ML-DSA
+// certificate whose SKI is the SHA-256 of the public key, and signs leaves
+// that verify against it.
+func TestNewCAMLDSA(t *testing.T) {
+	t.Parallel()
+	certDir := t.TempDir()
+
+	rootCA, err := ca.NewCA(filepath.Join(t.TempDir(), "ca"), testCAName, testCAName, testCountry, testProvince, testLocality, testOrganizationalUnit, testStreetAddress, testPostalCode, csp.MLDSA65)
+	require.NoError(t, err)
+	require.Equal(t, x509.MLDSA, rootCA.SignCert.PublicKeyAlgorithm)
+	require.NoError(t, rootCA.SignCert.CheckSignatureFrom(rootCA.SignCert))
+	ski := sha256.Sum256(rootCA.Signer.Public().(*mldsa.PublicKey).Bytes())
+	require.Equal(t, ski[:], rootCA.SignCert.SubjectKeyId)
+
+	leafSigner, err := csp.GeneratePrivateKey(certDir, csp.ECDSA)
+	require.NoError(t, err)
+	cert, err := rootCA.SignCertificate(certDir, testName, nil, nil, leafSigner.Public(), x509.KeyUsageDigitalSignature, []x509.ExtKeyUsage{}, 0)
+	require.NoError(t, err)
 	require.NoError(t, cert.CheckSignatureFrom(rootCA.SignCert))
 }
 

@@ -18,6 +18,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	mspdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
 )
@@ -180,25 +182,76 @@ func TestGetSigningIdentityProductionPath(t *testing.T) {
 	}
 }
 
-// TestGetSigningIdentityAdminMLDSARejected covers the opposite of
-// TestGetSigningIdentityProductionPath: NodeOUs is off (no config.yaml) and
-// admincerts/ holds an ML-DSA certificate (the signer's own leaf cert, reused
-// as the admin cert). postSetupV1 (mspimplsetup.go) validates every admin
-// cert's public key algorithm against supportedPublicKeyAlgorithms, which
-// only gains ML-DSA at MSP version 3 (setupV3); at the MSP version FSC loads
-// (MSPv1_0), that validation rejects the ML-DSA admin cert and
-// GetSigningIdentity fails naming the unsupported algorithm.
-func TestGetSigningIdentityAdminMLDSARejected(t *testing.T) {
+// TestGetSigningIdentityAdminMLDSA covers a folder without NodeOUs whose
+// admincerts/ holds an ML-DSA certificate (the signer's own leaf cert, as
+// cryptogen writes it for a user). MSPv1_0 accepts only ECDSA admin
+// certificates, so LoadLocalMSPAt loads such a folder at MSPv3_0; the
+// identity signs and verifies.
+func TestGetSigningIdentityAdminMLDSA(t *testing.T) {
 	t.Parallel()
 	dir := writeSignerMSPWithCA(t, testAlgECDSA, testAlgMLDSA)
-
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "admincerts"), 0o755))
 	copyFile(t, filepath.Join(dir, "signcerts", "cert.pem"), filepath.Join(dir, "admincerts", "admin.pem"))
 
-	_, err := GetSigningIdentity(dir, "", "Org1MSP", nil)
-	require.Error(t, err)
-	require.ErrorContains(t, err, "ML-DSA")
-	require.ErrorContains(t, err, "not supported")
+	signingID, err := GetSigningIdentity(dir, "", "Org1MSP", nil)
+	require.NoError(t, err)
+	msg := []byte("ML-DSA admin cert")
+	sig, err := signingID.Sign(msg)
+	require.NoError(t, err)
+	require.NoError(t, signingID.Verify(msg, sig))
+
+	_, err = LoadVerifyingMSPAt(dir, "Org1MSP", BCCSPType)
+	require.NoError(t, err)
+}
+
+// TestGetSigningIdentityNodeOUsMLDSA covers an ML-DSA folder with a NodeOUs
+// config.yaml and no admincerts, as cryptogen writes it with NodeOUs on. The
+// version choice ignores config.yaml, so the folder loads at MSPv1_0, and its
+// signer signs.
+func TestGetSigningIdentityNodeOUsMLDSA(t *testing.T) {
+	t.Parallel()
+	dir := writeSignerMSPWithCA(t, testAlgMLDSA, testAlgMLDSA)
+	ou := func(name string) string {
+		return "  " + name + "OUIdentifier:\n    Certificate: cacerts/ca.pem\n    OrganizationalUnitIdentifier: " + strings.ToLower(name) + "\n"
+	}
+	nodeOUs := "NodeOUs:\n  Enable: true\n" + ou("Client") + ou("Peer") + ou("Admin") + ou("Orderer")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(nodeOUs), 0o644))
+
+	conf, err := msp.GetVerifyingMspConfig(dir, "Org1MSP", BCCSPType)
+	require.NoError(t, err)
+	require.EqualValues(t, msp.MSPv1_0, localMSPVersion(conf))
+
+	signingID, err := GetSigningIdentity(dir, "", "Org1MSP", nil)
+	require.NoError(t, err)
+	msg := []byte("ML-DSA with NodeOUs")
+	sig, err := signingID.Sign(msg)
+	require.NoError(t, err)
+	require.NoError(t, signingID.Verify(msg, sig))
+}
+
+// TestLocalMSPVersion pins which folders leave MSPv1_0: only those with an
+// admin certificate that is not ECDSA.
+func TestLocalMSPVersion(t *testing.T) {
+	t.Parallel()
+	ecdsaDir := writeSignerMSPWithCA(t, testAlgECDSA, testAlgECDSA)
+	mldsaDir := writeSignerMSPWithCA(t, testAlgMLDSA, testAlgMLDSA)
+	withAdmin := func(dir string) string {
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "admincerts"), 0o755))
+		copyFile(t, filepath.Join(dir, "signcerts", "cert.pem"), filepath.Join(dir, "admincerts", "admin.pem"))
+		return dir
+	}
+	for name, tc := range map[string]struct {
+		dir  string
+		want msp.MSPVersion
+	}{
+		"no admincerts, ML-DSA CA and signer": {mldsaDir, msp.MSPv1_0},
+		"ECDSA admin cert":                    {withAdmin(ecdsaDir), msp.MSPv1_0},
+		"ML-DSA admin cert":                   {withAdmin(writeSignerMSPWithCA(t, testAlgECDSA, testAlgMLDSA)), msp.MSPv3_0},
+	} {
+		conf, err := msp.GetVerifyingMspConfig(tc.dir, "Org1MSP", BCCSPType)
+		require.NoError(t, err, name)
+		require.Equal(t, tc.want, localMSPVersion(conf), name)
+	}
 }
 
 const (

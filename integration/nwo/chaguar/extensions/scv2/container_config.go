@@ -15,7 +15,7 @@ import (
 
 // DefaultCommitterImage is the image nwo runs for the committer and orderer containers
 // unless WithCommitterImage sets another one.
-const DefaultCommitterImage = "ghcr.io/chaguar/committer-test-node:1.0.8"
+const DefaultCommitterImage = "ghcr.io/chaguar/committer-test-node:1.0.9"
 
 type containerConfig struct {
 	ChannelName           string

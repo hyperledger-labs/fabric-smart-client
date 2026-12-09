@@ -1169,9 +1169,7 @@ In order to use a hardware HSM for x.509 identities, you have to build the
 application with `CGO_ENABLED=1 go build -tags pkcs11` and configure the PKCS11
 settings as described above. The PKCS11 BCCSP does not support ML-DSA, so an
 MSP identity signing with ML-DSA fails at startup under a PKCS11 BCCSP; use the
-SW BCCSP for it instead. Under SW, the MSP folder (`path` above) must also use
-NodeOUs or have ECDSA admin certificates: FSC loads the local MSP at version
-1.0, which rejects an ML-DSA admin certificate. See
+SW BCCSP for it instead. See
 [Signature schemes and post-quantum cryptography](cryptography.md) for where
 ML-DSA is supported.
 

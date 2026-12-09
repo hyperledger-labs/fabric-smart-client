@@ -597,8 +597,8 @@ gioui.org v0.0.0-20210308172011-57750fc8a0a6/go.mod h1:RSH6KIUZ0p2xy5zHDxgAM4zum
 git.sr.ht/~sbinet/gg v0.3.1/go.mod h1:KGYtlADtqsqANL9ueOFkWymvzUvLMQllU5Ixo+8v3pc=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
 github.com/BurntSushi/xgb v0.0.0-20160522181843-27f122750802/go.mod h1:IVnqGOEym/WlBOVXweHU+Q+/VP0lqqI8lqeDx9IjBqo=
-github.com/Chaguar/common v0.2.17 h1:sSOugj+7s40fzkTwET2F4Gz9lq4+b9u4IrsuDEJcJXw=
-github.com/Chaguar/common v0.2.17/go.mod h1:dxIzFr8yma9bVkmrSEhN9YlxvMMQPPddATn48l+UmqI=
+github.com/Chaguar/common v0.2.18 h1:Kfu/55O/tEJ3j80alAw4OMiTw95fjhlq47cXB6LEWtw=
+github.com/Chaguar/common v0.2.18/go.mod h1:dxIzFr8yma9bVkmrSEhN9YlxvMMQPPddATn48l+UmqI=
 github.com/DATA-DOG/go-sqlmock v1.5.2 h1:OcvFkGmslmlZibjAjaHm3L//6LiuBgolP7OputlJIzU=
 github.com/DATA-DOG/go-sqlmock v1.5.2/go.mod h1:88MAG/4G7SMwSE3CeA0ZKzrT5CiOU3OJ+JlNzwDqpNU=
 github.com/IBM/idemix v0.4.0 h1:jbj5uknFzowpdgHaPKNpCYAAu1vJq3RV1bYwNEZPi+Q=

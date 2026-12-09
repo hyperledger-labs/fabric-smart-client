@@ -30,7 +30,7 @@ option has a default, so a standard test needs none of them.
 
 | Method                                | Default                                                                    | Description                                                                                                                   |
 | ------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `WithCommitterImage(image string)`    | `ghcr.io/chaguar/committer-test-node:1.0.8` (`scv2.DefaultCommitterImage`) | Docker image for every committer container and the orderer container.                                                         |
+| `WithCommitterImage(image string)`    | `ghcr.io/chaguar/committer-test-node:1.0.9` (`scv2.DefaultCommitterImage`) | Docker image for every committer container and the orderer container.                                                         |
 | `WithCommitterEnv(key, value string)` | _(see below)_                                                              | Set an environment variable of every committer container; an empty value removes a default.                                   |
 | `WithOrdererEnv(key, value string)`   | _(see below)_                                                              | Set an environment variable of the mock orderer container, such as `SC_ORDERER_BLOCK_SIZE`; an empty value removes a default. |
 

@@ -239,9 +239,22 @@ The node option `fsc.WithPublicKeyAlgorithm(alg)` sets the signing-key
 algorithm cryptogen generates for the node's identity
 (`fsc.identity.cert.file`/`key.file`), the same key its WebSocket transport
 presents for mutual TLS. `alg` is `ecdsa`, `mldsa44`, `mldsa65` or `mldsa87`;
-leaving it unset defaults to `ecdsa`. The Fabric and Chaguar platforms have no
-equivalent knob, so a node's Fabric or Chaguar identity stays ECDSA regardless
-of this setting.
+leaving it unset defaults to `ecdsa`. It does not change the node's Fabric or
+Chaguar identity.
+
+The `PublicKeyAlgorithm` field of a Fabric or Chaguar topology organization
+(`topology.Organization`) takes the same values and sets the signing-key
+algorithm of the organization's signing CA, peers and users, the `Admin`
+included. An FSC node's MSP identity is a user of its organization, so the
+field decides its algorithm. `TLSPublicKeyAlgorithm` does the same for the TLS
+CA and the TLS keys of those peers and users; an ML-DSA TLS certificate needs
+TLS 1.3. Orderer organizations stay ECDSA. cryptogen rejects ML-DSA for an HSM
+peer or user, so keep HSM identities in an ECDSA organization.
+
+Fabric peers reject ML-DSA identities. On Chaguar, `integration/chaguar/iou`
+has a variant whose organizations use `mldsa65`; see
+[Signature schemes and post-quantum cryptography](../../cryptography.md) for
+what the network accepts.
 
 ### Choosing a p2p comm type
 
