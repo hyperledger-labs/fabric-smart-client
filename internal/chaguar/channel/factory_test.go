@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -152,12 +153,20 @@ type mockListenerManagerProvider struct {
 	mu      sync.Mutex
 	manager finality.Manager
 	err     error
+	calls   int
 }
 
 func (m *mockListenerManagerProvider) Manager(string) (finality.Manager, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.calls++
 	return m.manager, m.err
+}
+
+func (m *mockListenerManagerProvider) Calls() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.calls
 }
 
 type stubLocalMembership struct {
@@ -239,7 +248,7 @@ func TestNewChannel_UnconfiguredChannel(t *testing.T) {
 		return &stubVault{}, nil
 	}
 
-	ch, err := p.NewChannel(newTestNetwork(), newTestNetwork().configService, "typo", false)
+	ch, err := p.NewChannel(t.Context(), newTestNetwork(), newTestNetwork().configService, "typo", false)
 	require.ErrorContains(t, err, "channel [typo] is not configured under fabric.testnet.channels")
 	assert.Nil(t, ch)
 	assert.False(t, built, "no part of the channel is built")
@@ -254,7 +263,7 @@ func TestNewChannel_FailingVault(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating vault for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -268,7 +277,7 @@ func TestNewChannel_FailingRWSetLoader(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating RWSetLoader for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -282,7 +291,7 @@ func TestNewChannel_FailingLedger(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating ledger for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -296,7 +305,7 @@ func TestNewChannel_FailingDelivery(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating delivery for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -305,12 +314,47 @@ func TestNewChannel_FailingListenerManager(t *testing.T) {
 	t.Parallel()
 
 	p := defaultTestProvider(&stubVault{}, &stubDelivery{}, &cmock.QueryService{}, &mockListenerManager{})
-	p.finalityManagerProvider = &mockListenerManagerProvider{err: assert.AnError}
+	lmProv := &mockListenerManagerProvider{err: assert.AnError}
+	p.finalityManagerProvider = lmProv
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
-	require.ErrorContains(t, err, "failed creating listener manager of network [testnet] for channel [mychannel]")
-	assert.Nil(t, ch)
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
+	require.NoError(t, err)
+	assert.Zero(t, lmProv.Calls())
+
+	const want = "failed creating listener manager of network [testnet] for channel [mychannel]"
+	require.ErrorContains(t, ch.Finality().IsFinal(t.Context(), "tx1"), want)
+	require.ErrorContains(t, ch.Committer().Start(t.Context()), want)
+	assert.Equal(t, 2, lmProv.Calls())
+
+	chImpl, ok := ch.(*channel)
+	require.True(t, ok)
+	assert.False(t, chImpl.Monitor.IsRunning())
+	require.NoError(t, ch.Close())
+}
+
+func TestNewChannel_IsFinalBeforeStart(t *testing.T) {
+	t.Parallel()
+
+	lm := &mockListenerManager{}
+	p := defaultTestProvider(&stubVault{}, &stubDelivery{}, &cmock.QueryService{}, lm)
+	lmProv := &mockListenerManagerProvider{manager: lm}
+	p.finalityManagerProvider = lmProv
+
+	nw := newTestNetwork()
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ch.Close() })
+	assert.Zero(t, lmProv.Calls())
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- ch.Finality().IsFinal(t.Context(), "tx1") }()
+	require.Eventually(t, func() bool { return lm.AddCallsCount() == 1 }, time.Second, time.Millisecond)
+	lm.GetAddCall(0).listener.OnStatus(t.Context(), "tx1", fdriver.Valid, "")
+	require.NoError(t, <-errCh)
+
+	require.NoError(t, ch.Committer().Start(t.Context()))
+	assert.Equal(t, 1, lmProv.Calls())
 }
 
 func TestNewChannel_FailingConfigMonitor(t *testing.T) {
@@ -320,8 +364,8 @@ func TestNewChannel_FailingConfigMonitor(t *testing.T) {
 	p.queryServiceProvider = &mockQueryServiceProvider{err: assert.AnError}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
-	require.ErrorContains(t, err, "failed starting channel config monitor for channel [mychannel]")
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
+	require.ErrorContains(t, err, "failed creating channel config monitor for channel [mychannel]")
 	assert.Nil(t, ch)
 }
 
@@ -335,14 +379,23 @@ func TestNewChannel_SuccessAndClose(t *testing.T) {
 	lm := &mockListenerManager{}
 
 	p := defaultTestProvider(v, d, qs, lm)
+	lmProv := &mockListenerManagerProvider{manager: lm}
+	p.finalityManagerProvider = lmProv
 	nw := newTestNetwork()
 
-	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	assert.Equal(t, "mychannel", ch.Name())
 	assert.Equal(t, v, ch.Vault())
 	assert.NotNil(t, ch.Finality())
+	assert.Zero(t, lmProv.Calls())
+	assert.Zero(t, qs.GetConfigTransactionCallCount())
+
+	require.NoError(t, ch.Committer().Start(t.Context()))
+	assert.Equal(t, 1, lmProv.Calls())
+	require.Eventually(t, func() bool { return qs.GetConfigTransactionCallCount() > 0 }, time.Second, time.Millisecond)
+	require.Error(t, ch.Committer().Start(t.Context()), "a second Start must not start a second monitor loop")
 
 	// Close the channel and assert resources are released
 	require.NoError(t, ch.Close())
@@ -373,7 +426,7 @@ func TestNewChannel_NoBlockCommitPath(t *testing.T) {
 		return &stubDelivery{}, nil
 	}
 
-	ch, err := p.NewChannel(newTestNetwork(), newTestNetwork().configService, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), newTestNetwork(), newTestNetwork().configService, "mychannel", false)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ch.Close() })
 
@@ -400,7 +453,7 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		p := defaultTestProvider(v, d, qs, lm)
 		nw := newTestNetwork()
 
-		ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+		ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 		require.NoError(t, err)
 
 		err = ch.Close()
@@ -409,7 +462,7 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		assert.True(t, d.IsStopped())
 	})
 
-	t.Run("monitor stop error", func(t *testing.T) {
+	t.Run("never started", func(t *testing.T) {
 		t.Parallel()
 
 		v := &stubVault{}
@@ -421,16 +474,10 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		p := defaultTestProvider(v, d, qs, lm)
 		nw := newTestNetwork()
 
-		ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
+		ch, err := p.NewChannel(t.Context(), nw, nw.configService, "mychannel", false)
 		require.NoError(t, err)
 
-		chImpl, ok := ch.(*channel)
-		require.True(t, ok)
-		// Stop monitor first so that subsequent Close encounters "monitor is not running" error
-		require.NoError(t, chImpl.Monitor.Stop())
-
-		err = ch.Close()
-		require.ErrorContains(t, err, "monitor is not running")
+		require.NoError(t, ch.Close())
 		assert.True(t, v.IsClosed())
 		assert.True(t, d.IsStopped())
 	})

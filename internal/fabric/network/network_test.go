@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package network
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -54,7 +55,10 @@ func newTestNetwork(t *testing.T, channels map[string]*stubChannel) (*Network, *
 
 	var allocated []string
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(_ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
+		func(ctx context.Context, _ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			allocated = append(allocated, name)
 
 			return channels[name], nil
@@ -71,8 +75,7 @@ func TestNetworkClose_OnlyOpenedChannels(t *testing.T) {
 
 	opened, unopened := &stubChannel{}, &stubChannel{}
 	n, allocated := newTestNetwork(t, map[string]*stubChannel{"a": opened, "b": unopened})
-	_, err := n.Channel("a")
-	require.NoError(t, err)
+	require.NoError(t, n.Open(t.Context(), "a"))
 
 	require.NoError(t, n.Close())
 
@@ -90,8 +93,7 @@ func TestNetworkClose_ChannelCloseFails(t *testing.T) {
 	healthy := &stubChannel{}
 	n, _ := newTestNetwork(t, map[string]*stubChannel{"a": failing, "b": healthy})
 	for _, name := range []string{"a", "b"} {
-		_, err := n.Channel(name)
-		require.NoError(t, err)
+		require.NoError(t, n.Open(t.Context(), name))
 	}
 
 	require.ErrorContains(t, n.Close(), "close exploded")
@@ -106,8 +108,7 @@ func TestNetworkClose_KeepsClosedChannels(t *testing.T) {
 
 	ch := &stubChannel{}
 	n, allocated := newTestNetwork(t, map[string]*stubChannel{"a": ch})
-	_, err := n.Channel("a")
-	require.NoError(t, err)
+	require.NoError(t, n.Open(t.Context(), "a"))
 	var late driver.Channel
 	ch.onClose = func() { late, _ = n.Channel("a") }
 
@@ -125,7 +126,7 @@ func TestNetworkClose_WaitsForChannelBeingOpened(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	ch := &stubChannel{}
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(driver.FabricNetworkService, config.Network, string, bool) (driver.Channel, error) {
+		func(context.Context, driver.FabricNetworkService, config.Network, string, bool) (driver.Channel, error) {
 			close(entered)
 			<-release
 			return ch, nil
@@ -134,8 +135,7 @@ func TestNetworkClose_WaitsForChannelBeingOpened(t *testing.T) {
 
 	opened := make(chan error, 1)
 	go func() {
-		_, err := n.Channel("a")
-		opened <- err
+		opened <- n.Open(t.Context(), "a")
 	}()
 	<-entered
 
@@ -161,7 +161,7 @@ func TestNetworkChannel_BuildsDoNotBlockOtherChannels(t *testing.T) {
 	t.Cleanup(func() { close(release) }) // frees the slow open if the test fails first
 	var opened []string
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(_ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
+		func(ctx context.Context, _ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
 			if name == "slow" {
 				close(entered)
 				<-release
@@ -174,15 +174,13 @@ func TestNetworkChannel_BuildsDoNotBlockOtherChannels(t *testing.T) {
 
 	slowDone := make(chan error, 1)
 	go func() {
-		_, err := n.Channel("slow")
-		slowDone <- err
+		slowDone <- n.Open(t.Context(), "slow")
 	}()
 	<-entered
 
 	fastDone := make(chan error, 1)
 	go func() {
-		_, err := n.Channel("fast")
-		fastDone <- err
+		fastDone <- n.Open(t.Context(), "fast")
 	}()
 	select {
 	case err := <-fastDone:
@@ -193,6 +191,7 @@ func TestNetworkChannel_BuildsDoNotBlockOtherChannels(t *testing.T) {
 	release <- struct{}{}
 	require.NoError(t, <-slowDone)
 
+	require.NoError(t, n.Open(t.Context(), "fast"), "opening an open channel does nothing")
 	first, err := n.Channel("fast")
 	require.NoError(t, err)
 	again, err := n.Channel("fast")
@@ -202,4 +201,34 @@ func TestNetworkChannel_BuildsDoNotBlockOtherChannels(t *testing.T) {
 	require.NoError(t, err)
 	assert.Same(t, first, byDefault, "the default channel shares the instance of its name")
 	assert.Equal(t, []string{"fast"}, opened)
+}
+
+// Channel looks channels up: a configured channel that is not open fails with "is not open", and
+// one that is not configured fails too. No lookup opens a channel.
+func TestNetworkChannel_LooksUp(t *testing.T) {
+	t.Parallel()
+
+	n, allocated := newTestNetwork(t, map[string]*stubChannel{"a": {}, "b": {}})
+
+	_, err := n.Channel("b")
+	require.EqualError(t, err, "channel [b] is not open")
+	_, err = n.Channel("x")
+	require.EqualError(t, err, "channel [x] is not configured on network [net]")
+	assert.Empty(t, *allocated)
+}
+
+// A cancelled context fails Open, which leaves the channel closed, and a later Open opens it.
+func TestNetworkOpen_CancelledContext(t *testing.T) {
+	t.Parallel()
+
+	n, allocated := newTestNetwork(t, map[string]*stubChannel{"a": {}})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	require.ErrorIs(t, n.Open(ctx, "a"), context.Canceled)
+	_, err := n.Channel("a")
+	require.EqualError(t, err, "channel [a] is not open")
+
+	require.NoError(t, n.Open(t.Context(), "a"))
+	assert.Equal(t, []string{"a"}, *allocated)
 }

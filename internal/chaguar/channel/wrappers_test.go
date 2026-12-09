@@ -360,10 +360,40 @@ func TestCommitterService_Delegating_Methods(t *testing.T) {
 
 	ctx := t.Context()
 
-	require.NoError(t, cs.ReloadConfigTransactions())
+	require.NoError(t, cs.ReloadConfigTransactions(ctx))
 	require.NoError(t, cs.Commit(ctx, &cb.Block{}))
 	require.NoError(t, cs.Start(ctx))
 	require.NoError(t, cs.ProcessNamespace())
+}
+
+func TestFinalityServiceAdapter_Get_RetriesUntilSuccess(t *testing.T) {
+	t.Parallel()
+	mgr := &mockListenerManager{}
+	calls := 0
+	adapter := &finalityServiceAdapter{newManager: func() (finality.Manager, error) {
+		calls++
+		if calls == 1 {
+			return nil, assert.AnError
+		}
+		return mgr, nil
+	}}
+
+	require.ErrorIs(t, adapter.IsFinal(t.Context(), "tx1"), assert.AnError)
+	m, err := adapter.get()
+	require.NoError(t, err)
+	assert.Same(t, mgr, m)
+	_, err = adapter.get()
+	require.NoError(t, err)
+	assert.Equal(t, 2, calls)
+}
+
+func TestCommitterService_Listeners_ManagerError(t *testing.T) {
+	t.Parallel()
+	fs := &finalityServiceAdapter{newManager: func() (finality.Manager, error) { return nil, assert.AnError }}
+	cs := &committerService{finalityService: fs}
+	require.ErrorIs(t, cs.AddFinalityListener(t.Context(), "tx1", nil), assert.AnError)
+	require.ErrorIs(t, cs.RemoveFinalityListener(t.Context(), "tx1", nil), assert.AnError)
+	require.ErrorIs(t, cs.Start(t.Context()), assert.AnError)
 }
 
 func TestCommitterService_IsFinal_NilFinalityService(t *testing.T) {
@@ -487,7 +517,7 @@ func (dummyServices) OrdererClient(_ grpcconn.ConnectionConfig) (peerclient.Orde
 	return nil, nil
 }
 
-// --- startChannelConfigMonitor tests ---
+// --- newChannelConfigMonitor tests ---
 
 type mockQueryServiceProvider struct {
 	mu  sync.Mutex
@@ -523,19 +553,19 @@ func (s *stubFNS) ConfigService() driver.ConfigService     { return s.configServ
 func (s *stubFNS) OrderingService() driver.Ordering        { return s.orderingService }
 func (s *stubFNS) LocalMembership() driver.LocalMembership { return s.localMembership }
 
-func TestStartChannelConfigMonitor_QueryServiceError(t *testing.T) {
+func TestNewChannelConfigMonitor_QueryServiceError(t *testing.T) {
 	t.Parallel()
 
 	qsProvider := &mockQueryServiceProvider{err: assert.AnError}
 	nw := &stubFNS{name: "testnet"}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to get query service for channel")
 	assert.Nil(t, monitor)
 }
 
-func TestStartChannelConfigMonitor_NewConfigError(t *testing.T) {
+func TestNewChannelConfigMonitor_NewConfigError(t *testing.T) {
 	t.Parallel()
 
 	mockCS := &fdrivermock.ConfigService{}
@@ -551,12 +581,12 @@ func TestStartChannelConfigMonitor_NewConfigError(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to create channel config monitor config")
 	assert.Nil(t, monitor)
 }
 
-func TestStartChannelConfigMonitor_NewMonitorError(t *testing.T) {
+func TestNewChannelConfigMonitor_NewMonitorError(t *testing.T) {
 	t.Parallel()
 
 	mockCS := &fdrivermock.ConfigService{}
@@ -569,12 +599,12 @@ func TestStartChannelConfigMonitor_NewMonitorError(t *testing.T) {
 	memService := &stubMembershipService{}
 
 	// Channel name empty causes NewChannelConfigMonitor to fail
-	monitor, err := startChannelConfigMonitor(nw, nw.configService, "", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to create channel config monitor for channel []")
 	assert.Nil(t, monitor)
 }
 
-func TestStartChannelConfigMonitor_SuccessAndStop(t *testing.T) {
+func TestNewChannelConfigMonitor_NotStarted(t *testing.T) {
 	t.Parallel()
 
 	mockCS := &fdrivermock.ConfigService{}
@@ -594,14 +624,11 @@ func TestStartChannelConfigMonitor_SuccessAndStop(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
+	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
 	require.NoError(t, err)
 	require.NotNil(t, monitor)
-	assert.True(t, monitor.IsRunning())
-
-	// Stop cleanly to avoid leaking goroutines
-	require.NoError(t, monitor.Stop())
 	assert.False(t, monitor.IsRunning())
+	assert.Zero(t, mockQS.GetConfigTransactionCallCount())
 }
 
 // --- ResolvingListenerManager compile-time check ---
