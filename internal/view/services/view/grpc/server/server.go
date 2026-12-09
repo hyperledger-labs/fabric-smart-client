@@ -22,10 +22,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 const successLabel tracing.LabelName = "success"
@@ -213,7 +214,7 @@ func (s *Server) ProcessCommand(ctx context.Context, sc *protos.SignedCommand) (
 	if ok {
 		payload, err = p(ctx, command)
 	} else {
-		err = errors.Wrapf(view.ErrCommandNotRecognized, "command type not recognized: %T", reflect.TypeOf(command.GetPayload()))
+		err = errors.Wrapf(viewservice.ErrCommandNotRecognized, "command type not recognized: %T", reflect.TypeOf(command.GetPayload()))
 	}
 	if errors.Is(err, ErrAbortedByShutdown) {
 		// A status, not an error response, so that the client tells it from a failed view.
@@ -298,7 +299,7 @@ func (s *Server) handleStreamCommand(sc *protos.SignedCommand, commandServer pro
 		logger.DebugfContext(ctx, "got a streamer for [%s], invoke it...", reflect.TypeOf(command.GetPayload()))
 		err = streamer(sc, command, commandServer, s.Marshaller)
 	default:
-		err = errors.Wrapf(view.ErrCommandNotRecognized, "stream command type not recognized: %T", reflect.TypeOf(command.GetPayload()))
+		err = errors.Wrapf(viewservice.ErrCommandNotRecognized, "stream command type not recognized: %T", reflect.TypeOf(command.GetPayload()))
 	}
 	if errors.Is(err, ErrAbortedByShutdown) {
 		return err
@@ -314,23 +315,23 @@ func (s *Server) handleStreamCommand(sc *protos.SignedCommand, commandServer pro
 // timestamp within the server's time window of the local clock.
 func (s *Server) ValidateHeader(header *protos.Header) error {
 	if header == nil {
-		return errors.WithMessage(view.ErrCommandHeaderInvalid, "command header is required")
+		return errors.WithMessage(viewservice.ErrCommandHeaderInvalid, "command header is required")
 	}
 
 	if err := header.GetTimestamp().CheckValid(); err != nil {
-		return errors.WithMessagef(view.ErrCommandHeaderInvalid, "valid timestamp is required in header: %s", err)
+		return errors.WithMessagef(viewservice.ErrCommandHeaderInvalid, "valid timestamp is required in header: %s", err)
 	}
 	if skew := time.Since(header.GetTimestamp().AsTime()).Abs(); skew > s.timeWindow {
 		s.metrics.RequestsRejected.With("reason", "stale").Add(1)
-		return errors.WithMessagef(view.ErrCommandHeaderInvalid, "timestamp is [%s] away from local time, more than the allowed [%s]", skew, s.timeWindow)
+		return errors.WithMessagef(viewservice.ErrCommandHeaderInvalid, "timestamp is [%s] away from local time, more than the allowed [%s]", skew, s.timeWindow)
 	}
 
 	if len(header.Nonce) == 0 {
-		return errors.WithMessage(view.ErrCommandHeaderInvalid, "nonce is required in header")
+		return errors.WithMessage(viewservice.ErrCommandHeaderInvalid, "nonce is required in header")
 	}
 
 	if len(header.Creator) == 0 {
-		return errors.WithMessage(view.ErrCommandHeaderInvalid, "creator is required in header")
+		return errors.WithMessage(viewservice.ErrCommandHeaderInvalid, "creator is required in header")
 	}
 
 	return nil
@@ -372,7 +373,7 @@ func (s *Server) freeSlot() {
 func (s *Server) checkReplay(sc *protos.SignedCommand) error {
 	if !s.accepted.accept(sha256.Sum256(sc.Command), time.Now()) {
 		s.metrics.RequestsRejected.With("reason", "replay").Add(1)
-		return errors.WithMessage(view.ErrCommandHeaderInvalid, "command already processed")
+		return errors.WithMessage(viewservice.ErrCommandHeaderInvalid, "command already processed")
 	}
 	return nil
 }

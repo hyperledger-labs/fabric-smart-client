@@ -12,16 +12,16 @@ import (
 
 func TestGetRandomBytes(t *testing.T) {
 	t.Parallel()
-	b, err := GetRandomBytes(32)
+	b, err := getRandomBytes(32)
 	require.NoError(t, err)
 	require.Len(t, b, 32)
 }
 
 func TestGetRandomBytesUniqueness(t *testing.T) {
 	t.Parallel()
-	b1, err := GetRandomBytes(24)
+	b1, err := getRandomBytes(24)
 	require.NoError(t, err)
-	b2, err := GetRandomBytes(24)
+	b2, err := getRandomBytes(24)
 	require.NoError(t, err)
 	require.NotEqual(t, b1, b2)
 }
@@ -30,7 +30,7 @@ func TestGetRandomNonce(t *testing.T) {
 	t.Parallel()
 	nonce, err := GetRandomNonce()
 	require.NoError(t, err)
-	require.Len(t, nonce, NonceSize)
+	require.Len(t, nonce, nonceSize)
 }
 
 func TestGetRandomNonceUniqueness(t *testing.T) {
@@ -44,7 +44,7 @@ func TestGetRandomNonceUniqueness(t *testing.T) {
 
 func TestGetRandomBytesZeroLen(t *testing.T) {
 	t.Parallel()
-	b, err := GetRandomBytes(0)
+	b, err := getRandomBytes(0)
 	require.NoError(t, err)
 	require.Empty(t, b)
 }

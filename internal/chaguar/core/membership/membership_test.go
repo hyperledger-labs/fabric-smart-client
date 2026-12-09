@@ -30,7 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
@@ -151,12 +151,12 @@ func (m *mockResources) ConfigtxValidator() configtx.Validator        { return m
 
 type mockConfigService struct {
 	fdriver.ConfigService
-	networkTLS        grpc.SecureOptions
+	networkTLS        grpcconn.SecureOptions
 	clientConnTimeout time.Duration
 }
 
-func (m *mockConfigService) NetworkClientTLS() grpc.SecureOptions { return m.networkTLS }
-func (m *mockConfigService) ClientConnTimeout() time.Duration     { return m.clientConnTimeout }
+func (m *mockConfigService) NetworkClientTLS() grpcconn.SecureOptions { return m.networkTLS }
+func (m *mockConfigService) ClientConnTimeout() time.Duration         { return m.clientConnTimeout }
 
 // --- helpers ---
 
@@ -628,7 +628,7 @@ func TestService_OrdererConfig(t *testing.T) {
 			ordCfgOK: true,
 		})
 		configuredCA := []byte("configured-ca")
-		networkTLS := grpc.SecureOptions{
+		networkTLS := grpcconn.SecureOptions{
 			UseTLS:            true,
 			RequireClientCert: true,
 			ServerRootCAs:     [][]byte{configuredCA},

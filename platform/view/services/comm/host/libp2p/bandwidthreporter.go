@@ -24,11 +24,11 @@ func newReporter(m *metrics) *metricsReporter {
 }
 
 func (r *metricsReporter) LogSentMessageStream(size int64, proto protocol.ID, p peer.ID) {
-	r.m.BytesSent.With(PeerId, p.String(), ProtocolId, string(proto)).Add(float64(size))
+	r.m.BytesSent.With(PeerID, p.String(), ProtocolID, string(proto)).Add(float64(size))
 }
 
 func (r *metricsReporter) LogRecvMessageStream(size int64, proto protocol.ID, p peer.ID) {
-	r.m.BytesReceived.With(PeerId, p.String(), ProtocolId, string(proto)).Add(float64(size))
+	r.m.BytesReceived.With(PeerID, p.String(), ProtocolID, string(proto)).Add(float64(size))
 }
 
 func (*metricsReporter) LogSentMessage(int64) {}

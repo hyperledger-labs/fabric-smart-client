@@ -24,7 +24,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/goleak"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 func TestSimpleProvider_Security(t *testing.T) { //nolint:paralleltest

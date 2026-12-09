@@ -204,7 +204,7 @@ peer can start:
   [Endpoint service](services/endpoint.md), which also says what removing a node
   does to sessions already open.
 - **Who may start a responder**: a responder registered with
-  `view.WithAuthorizer` runs only for the nodes its authorizer accepts; a
+  `viewservice.WithAuthorizer` runs only for the nodes its authorizer accepts; a
   refusal is counted as the security rejection `unauthorized`. See
   [Authorizing responders](programming-model.md#authorizing-responders).
 - **How many responders run**: `fsc.p2p.maxRespondersPerPeer` bounds the

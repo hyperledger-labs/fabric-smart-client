@@ -18,8 +18,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // websocketTLSKey is the configuration subtree holding this host's transport TLS.
@@ -187,8 +187,8 @@ type config struct {
 	identityCertPath string
 	// serverTLS and clientTLS carry the resolved TRANSPORT material for the inbound and
 	// outbound directions.
-	serverTLS          grpc.SecureOptions
-	clientTLS          grpc.SecureOptions
+	serverTLS          grpcconn.SecureOptions
+	clientTLS          grpcconn.SecureOptions
 	maxSubConns        int
 	maxRecvMsgSize     int
 	maxSendMsgSize     int
@@ -284,7 +284,7 @@ func (c *config) ServerTLSConfig(caPoolProvider ExtraCAPoolProvider) (*tls.Confi
 	return newServerTLSConfig(clientRootCAPool, c.serverTLS, caPoolProvider)
 }
 
-func newClientTLSConfig(serverRootCAPool *x509.CertPool, opts grpc.SecureOptions) (*tls.Config, error) {
+func newClientTLSConfig(serverRootCAPool *x509.CertPool, opts grpcconn.SecureOptions) (*tls.Config, error) {
 	if serverRootCAPool == nil && len(opts.Certificate) == 0 && len(opts.Key) == 0 {
 		return nil, nil
 	}
@@ -327,7 +327,7 @@ func newClientTLSConfig(serverRootCAPool *x509.CertPool, opts grpc.SecureOptions
 	return tlsConfig, nil
 }
 
-func newServerTLSConfig(clientRootCAPool *x509.CertPool, opts grpc.SecureOptions, caPoolProvider ExtraCAPoolProvider) (*tls.Config, error) {
+func newServerTLSConfig(clientRootCAPool *x509.CertPool, opts grpcconn.SecureOptions, caPoolProvider ExtraCAPoolProvider) (*tls.Config, error) {
 	clientAuthRequired := opts.RequireClientCert
 	if clientRootCAPool == nil && len(opts.Certificate) == 0 && len(opts.Key) == 0 && caPoolProvider == nil {
 		return nil, nil

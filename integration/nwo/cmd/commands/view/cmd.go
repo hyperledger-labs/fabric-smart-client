@@ -18,8 +18,8 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 var (
@@ -153,7 +153,7 @@ func invoke(ctx context.Context) error {
 	if err != nil {
 		return errors.Wrapf(err, "failed reading peer CA certificate [%s]", config.TLSConfig.PeerCACertPath)
 	}
-	tlsOpts := grpc.SecureOptions{UseTLS: true, ServerRootCAs: [][]byte{caPEM}}
+	tlsOpts := grpcconn.SecureOptions{UseTLS: true, ServerRootCAs: [][]byte{caPEM}}
 
 	// --tlsCert/--tlsKey were previously collected and then never read, so a peer enforcing
 	// client authentication rejected the CLI however they were set. Both are needed: a
@@ -171,7 +171,7 @@ func invoke(ctx context.Context) error {
 		tlsOpts.RequireClientCert = true
 	}
 
-	cc := &grpc.ConnectionConfig{
+	cc := &grpcconn.ConnectionConfig{
 		Address:           config.Address,
 		ConnectionTimeout: 10 * time.Second,
 		TLS:               tlsOpts,

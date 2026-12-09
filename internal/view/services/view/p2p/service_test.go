@@ -22,12 +22,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	endpointmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 )
 
 type viewManagerMock struct {
@@ -39,7 +38,7 @@ type viewManagerMock struct {
 	DefaultIdentityFunc         func() view.Identity
 }
 
-func (m *viewManagerMock) ResponderForCaller(_, caller string) (view.View, view.Identity, viewservice.ResponderAuthorizer, error) {
+func (m *viewManagerMock) ResponderForCaller(_, caller string) (view.View, view.Identity, view.ResponderAuthorizer, error) {
 	if m.ExistResponderForCallerFunc != nil {
 		v, id, err := m.ExistResponderForCallerFunc(caller)
 		return v, id, nil, err
@@ -399,11 +398,11 @@ func (r *blockingRunner) RunView(viewCtx view.Context, _ view.View) (any, error)
 // through, rather than assuming it.
 type leakTestDeps struct {
 	responder  view.View
-	authorizer viewservice.ResponderAuthorizer
+	authorizer view.ResponderAuthorizer
 	respCtx    *mock.Context
 }
 
-func (d *leakTestDeps) ResponderForCaller(_, _ string) (view.View, view.Identity, viewservice.ResponderAuthorizer, error) {
+func (d *leakTestDeps) ResponderForCaller(_, _ string) (view.View, view.Identity, view.ResponderAuthorizer, error) {
 	return d.responder, nil, d.authorizer, nil
 }
 
@@ -839,7 +838,7 @@ func (p *metricsProvider) NewCounter(o metrics.CounterOpts) metrics.Counter {
 // unknownViewDeps hosts a responder only for the caller "hosted".
 type unknownViewDeps struct{ freshContextDeps }
 
-func (d *unknownViewDeps) ResponderForCaller(_, caller string) (view.View, view.Identity, viewservice.ResponderAuthorizer, error) {
+func (d *unknownViewDeps) ResponderForCaller(_, caller string) (view.View, view.Identity, view.ResponderAuthorizer, error) {
 	if caller != "hosted" {
 		return nil, nil, nil, errors.New("no view found initiatable by [" + caller + "]")
 	}
@@ -860,7 +859,7 @@ func newRejectTest(t *testing.T, limit int, opts ...p2p.Option) *rejectTest {
 }
 
 // newAuthorizedRejectTest is newRejectTest with authorizer on the "hosted" responder.
-func newAuthorizedRejectTest(t *testing.T, limit int, authorizer viewservice.ResponderAuthorizer, opts ...p2p.Option) *rejectTest {
+func newAuthorizedRejectTest(t *testing.T, limit int, authorizer view.ResponderAuthorizer, opts ...p2p.Option) *rejectTest {
 	t.Helper()
 	rt := &rejectTest{
 		limitTest: &limitTest{

@@ -12,7 +12,7 @@ import (
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
 	fsccli "github.com/hyperledger-labs/fabric-smart-client/node/cli"
 
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	fsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	fake "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/fake"
 	another "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/fake/another"

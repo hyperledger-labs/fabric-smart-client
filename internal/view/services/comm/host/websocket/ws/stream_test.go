@@ -25,7 +25,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/ws"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/io"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 const testMaxMessageSize = 10 * 1024 * 1024

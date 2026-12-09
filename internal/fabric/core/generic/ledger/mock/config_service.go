@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -60,14 +60,14 @@ type ConfigService struct {
 	clientConnTimeoutReturnsOnCall map[int]struct {
 		result1 time.Duration
 	}
-	ClientKeepAliveConfigStub        func() *grpc.ClientKeepAliveConfig
+	ClientKeepAliveConfigStub        func() *grpcconn.ClientKeepAliveConfig
 	clientKeepAliveConfigMutex       sync.RWMutex
 	clientKeepAliveConfigArgsForCall []struct{}
 	clientKeepAliveConfigReturns     struct {
-		result1 *grpc.ClientKeepAliveConfig
+		result1 *grpcconn.ClientKeepAliveConfig
 	}
 	clientKeepAliveConfigReturnsOnCall map[int]struct {
-		result1 *grpc.ClientKeepAliveConfig
+		result1 *grpcconn.ClientKeepAliveConfig
 	}
 	ConfigFileUsedStub        func() string
 	configFileUsedMutex       sync.RWMutex
@@ -168,14 +168,14 @@ type ConfigService struct {
 	isSetReturnsOnCall map[int]struct {
 		result1 bool
 	}
-	NetworkClientTLSStub        func() grpc.SecureOptions
+	NetworkClientTLSStub        func() grpcconn.SecureOptions
 	networkClientTLSMutex       sync.RWMutex
 	networkClientTLSArgsForCall []struct{}
 	networkClientTLSReturns     struct {
-		result1 grpc.SecureOptions
+		result1 grpcconn.SecureOptions
 	}
 	networkClientTLSReturnsOnCall map[int]struct {
-		result1 grpc.SecureOptions
+		result1 grpcconn.SecureOptions
 	}
 	NetworkNameStub        func() string
 	networkNameMutex       sync.RWMutex
@@ -195,32 +195,32 @@ type ConfigService struct {
 	ordererConnectionPoolSizeReturnsOnCall map[int]struct {
 		result1 int
 	}
-	OrderersStub        func() []*grpc.ConnectionConfig
+	OrderersStub        func() []*grpcconn.ConnectionConfig
 	orderersMutex       sync.RWMutex
 	orderersArgsForCall []struct{}
 	orderersReturns     struct {
-		result1 []*grpc.ConnectionConfig
+		result1 []*grpcconn.ConnectionConfig
 	}
 	orderersReturnsOnCall map[int]struct {
-		result1 []*grpc.ConnectionConfig
+		result1 []*grpcconn.ConnectionConfig
 	}
-	PickOrdererStub        func() *grpc.ConnectionConfig
+	PickOrdererStub        func() *grpcconn.ConnectionConfig
 	pickOrdererMutex       sync.RWMutex
 	pickOrdererArgsForCall []struct{}
 	pickOrdererReturns     struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}
 	pickOrdererReturnsOnCall map[int]struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}
-	PickPeerStub        func(driver.PeerFunctionType) *grpc.ConnectionConfig
+	PickPeerStub        func(driver.PeerFunctionType) *grpcconn.ConnectionConfig
 	pickPeerMutex       sync.RWMutex
 	pickPeerArgsForCall []ConfigServicePickPeerArgs
 	pickPeerReturns     struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}
 	pickPeerReturnsOnCall map[int]struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}
 	RawSubtreeStub        func(string) (map[string]any, bool)
 	rawSubtreeMutex       sync.RWMutex
@@ -245,7 +245,7 @@ type ConfigService struct {
 	ReportFailureStub            func(string)
 	reportFailureMutex           sync.RWMutex
 	reportFailureArgsForCall     []ConfigServiceReportFailureArgs
-	SetConfigOrderersStub        func([]*grpc.ConnectionConfig) error
+	SetConfigOrderersStub        func([]*grpcconn.ConnectionConfig) error
 	setConfigOrderersMutex       sync.RWMutex
 	setConfigOrderersArgsForCall []ConfigServiceSetConfigOrderersArgs
 	setConfigOrderersReturns     struct {
@@ -362,7 +362,7 @@ type ConfigServiceReportFailureArgs struct {
 
 // ConfigServiceSetConfigOrderersArgs holds the arguments of one call to SetConfigOrderers.
 type ConfigServiceSetConfigOrderersArgs struct {
-	Arg1 []*grpc.ConnectionConfig
+	Arg1 []*grpcconn.ConnectionConfig
 }
 
 // ConfigServiceTranslatePathArgs holds the arguments of one call to TranslatePath.
@@ -651,7 +651,7 @@ func (fake *ConfigService) ClientConnTimeoutReturnsOnCall(i int, result1 time.Du
 	}{result1}
 }
 
-func (fake *ConfigService) ClientKeepAliveConfig() *grpc.ClientKeepAliveConfig {
+func (fake *ConfigService) ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig {
 	fake.clientKeepAliveConfigMutex.Lock()
 	ret, specificReturn := fake.clientKeepAliveConfigReturnsOnCall[len(fake.clientKeepAliveConfigArgsForCall)]
 	fake.clientKeepAliveConfigArgsForCall = append(fake.clientKeepAliveConfigArgsForCall, struct{}{})
@@ -674,32 +674,32 @@ func (fake *ConfigService) ClientKeepAliveConfigCallCount() int {
 	return len(fake.clientKeepAliveConfigArgsForCall)
 }
 
-func (fake *ConfigService) ClientKeepAliveConfigCalls(stub func() *grpc.ClientKeepAliveConfig) {
+func (fake *ConfigService) ClientKeepAliveConfigCalls(stub func() *grpcconn.ClientKeepAliveConfig) {
 	fake.clientKeepAliveConfigMutex.Lock()
 	defer fake.clientKeepAliveConfigMutex.Unlock()
 	fake.ClientKeepAliveConfigStub = stub
 }
 
-func (fake *ConfigService) ClientKeepAliveConfigReturns(result1 *grpc.ClientKeepAliveConfig) {
+func (fake *ConfigService) ClientKeepAliveConfigReturns(result1 *grpcconn.ClientKeepAliveConfig) {
 	fake.clientKeepAliveConfigMutex.Lock()
 	defer fake.clientKeepAliveConfigMutex.Unlock()
 	fake.ClientKeepAliveConfigStub = nil
 	fake.clientKeepAliveConfigReturns = struct {
-		result1 *grpc.ClientKeepAliveConfig
+		result1 *grpcconn.ClientKeepAliveConfig
 	}{result1}
 }
 
-func (fake *ConfigService) ClientKeepAliveConfigReturnsOnCall(i int, result1 *grpc.ClientKeepAliveConfig) {
+func (fake *ConfigService) ClientKeepAliveConfigReturnsOnCall(i int, result1 *grpcconn.ClientKeepAliveConfig) {
 	fake.clientKeepAliveConfigMutex.Lock()
 	defer fake.clientKeepAliveConfigMutex.Unlock()
 	fake.ClientKeepAliveConfigStub = nil
 	if fake.clientKeepAliveConfigReturnsOnCall == nil {
 		fake.clientKeepAliveConfigReturnsOnCall = make(map[int]struct {
-			result1 *grpc.ClientKeepAliveConfig
+			result1 *grpcconn.ClientKeepAliveConfig
 		})
 	}
 	fake.clientKeepAliveConfigReturnsOnCall[i] = struct {
-		result1 *grpc.ClientKeepAliveConfig
+		result1 *grpcconn.ClientKeepAliveConfig
 	}{result1}
 }
 
@@ -1395,7 +1395,7 @@ func (fake *ConfigService) IsSetReturnsOnCall(i int, result1 bool) {
 	}{result1}
 }
 
-func (fake *ConfigService) NetworkClientTLS() grpc.SecureOptions {
+func (fake *ConfigService) NetworkClientTLS() grpcconn.SecureOptions {
 	fake.networkClientTLSMutex.Lock()
 	ret, specificReturn := fake.networkClientTLSReturnsOnCall[len(fake.networkClientTLSArgsForCall)]
 	fake.networkClientTLSArgsForCall = append(fake.networkClientTLSArgsForCall, struct{}{})
@@ -1418,32 +1418,32 @@ func (fake *ConfigService) NetworkClientTLSCallCount() int {
 	return len(fake.networkClientTLSArgsForCall)
 }
 
-func (fake *ConfigService) NetworkClientTLSCalls(stub func() grpc.SecureOptions) {
+func (fake *ConfigService) NetworkClientTLSCalls(stub func() grpcconn.SecureOptions) {
 	fake.networkClientTLSMutex.Lock()
 	defer fake.networkClientTLSMutex.Unlock()
 	fake.NetworkClientTLSStub = stub
 }
 
-func (fake *ConfigService) NetworkClientTLSReturns(result1 grpc.SecureOptions) {
+func (fake *ConfigService) NetworkClientTLSReturns(result1 grpcconn.SecureOptions) {
 	fake.networkClientTLSMutex.Lock()
 	defer fake.networkClientTLSMutex.Unlock()
 	fake.NetworkClientTLSStub = nil
 	fake.networkClientTLSReturns = struct {
-		result1 grpc.SecureOptions
+		result1 grpcconn.SecureOptions
 	}{result1}
 }
 
-func (fake *ConfigService) NetworkClientTLSReturnsOnCall(i int, result1 grpc.SecureOptions) {
+func (fake *ConfigService) NetworkClientTLSReturnsOnCall(i int, result1 grpcconn.SecureOptions) {
 	fake.networkClientTLSMutex.Lock()
 	defer fake.networkClientTLSMutex.Unlock()
 	fake.NetworkClientTLSStub = nil
 	if fake.networkClientTLSReturnsOnCall == nil {
 		fake.networkClientTLSReturnsOnCall = make(map[int]struct {
-			result1 grpc.SecureOptions
+			result1 grpcconn.SecureOptions
 		})
 	}
 	fake.networkClientTLSReturnsOnCall[i] = struct {
-		result1 grpc.SecureOptions
+		result1 grpcconn.SecureOptions
 	}{result1}
 }
 
@@ -1551,7 +1551,7 @@ func (fake *ConfigService) OrdererConnectionPoolSizeReturnsOnCall(i int, result1
 	}{result1}
 }
 
-func (fake *ConfigService) Orderers() []*grpc.ConnectionConfig {
+func (fake *ConfigService) Orderers() []*grpcconn.ConnectionConfig {
 	fake.orderersMutex.Lock()
 	ret, specificReturn := fake.orderersReturnsOnCall[len(fake.orderersArgsForCall)]
 	fake.orderersArgsForCall = append(fake.orderersArgsForCall, struct{}{})
@@ -1574,36 +1574,36 @@ func (fake *ConfigService) OrderersCallCount() int {
 	return len(fake.orderersArgsForCall)
 }
 
-func (fake *ConfigService) OrderersCalls(stub func() []*grpc.ConnectionConfig) {
+func (fake *ConfigService) OrderersCalls(stub func() []*grpcconn.ConnectionConfig) {
 	fake.orderersMutex.Lock()
 	defer fake.orderersMutex.Unlock()
 	fake.OrderersStub = stub
 }
 
-func (fake *ConfigService) OrderersReturns(result1 []*grpc.ConnectionConfig) {
+func (fake *ConfigService) OrderersReturns(result1 []*grpcconn.ConnectionConfig) {
 	fake.orderersMutex.Lock()
 	defer fake.orderersMutex.Unlock()
 	fake.OrderersStub = nil
 	fake.orderersReturns = struct {
-		result1 []*grpc.ConnectionConfig
+		result1 []*grpcconn.ConnectionConfig
 	}{result1}
 }
 
-func (fake *ConfigService) OrderersReturnsOnCall(i int, result1 []*grpc.ConnectionConfig) {
+func (fake *ConfigService) OrderersReturnsOnCall(i int, result1 []*grpcconn.ConnectionConfig) {
 	fake.orderersMutex.Lock()
 	defer fake.orderersMutex.Unlock()
 	fake.OrderersStub = nil
 	if fake.orderersReturnsOnCall == nil {
 		fake.orderersReturnsOnCall = make(map[int]struct {
-			result1 []*grpc.ConnectionConfig
+			result1 []*grpcconn.ConnectionConfig
 		})
 	}
 	fake.orderersReturnsOnCall[i] = struct {
-		result1 []*grpc.ConnectionConfig
+		result1 []*grpcconn.ConnectionConfig
 	}{result1}
 }
 
-func (fake *ConfigService) PickOrderer() *grpc.ConnectionConfig {
+func (fake *ConfigService) PickOrderer() *grpcconn.ConnectionConfig {
 	fake.pickOrdererMutex.Lock()
 	ret, specificReturn := fake.pickOrdererReturnsOnCall[len(fake.pickOrdererArgsForCall)]
 	fake.pickOrdererArgsForCall = append(fake.pickOrdererArgsForCall, struct{}{})
@@ -1626,36 +1626,36 @@ func (fake *ConfigService) PickOrdererCallCount() int {
 	return len(fake.pickOrdererArgsForCall)
 }
 
-func (fake *ConfigService) PickOrdererCalls(stub func() *grpc.ConnectionConfig) {
+func (fake *ConfigService) PickOrdererCalls(stub func() *grpcconn.ConnectionConfig) {
 	fake.pickOrdererMutex.Lock()
 	defer fake.pickOrdererMutex.Unlock()
 	fake.PickOrdererStub = stub
 }
 
-func (fake *ConfigService) PickOrdererReturns(result1 *grpc.ConnectionConfig) {
+func (fake *ConfigService) PickOrdererReturns(result1 *grpcconn.ConnectionConfig) {
 	fake.pickOrdererMutex.Lock()
 	defer fake.pickOrdererMutex.Unlock()
 	fake.PickOrdererStub = nil
 	fake.pickOrdererReturns = struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}{result1}
 }
 
-func (fake *ConfigService) PickOrdererReturnsOnCall(i int, result1 *grpc.ConnectionConfig) {
+func (fake *ConfigService) PickOrdererReturnsOnCall(i int, result1 *grpcconn.ConnectionConfig) {
 	fake.pickOrdererMutex.Lock()
 	defer fake.pickOrdererMutex.Unlock()
 	fake.PickOrdererStub = nil
 	if fake.pickOrdererReturnsOnCall == nil {
 		fake.pickOrdererReturnsOnCall = make(map[int]struct {
-			result1 *grpc.ConnectionConfig
+			result1 *grpcconn.ConnectionConfig
 		})
 	}
 	fake.pickOrdererReturnsOnCall[i] = struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}{result1}
 }
 
-func (fake *ConfigService) PickPeer(arg1 driver.PeerFunctionType) *grpc.ConnectionConfig {
+func (fake *ConfigService) PickPeer(arg1 driver.PeerFunctionType) *grpcconn.ConnectionConfig {
 	fake.pickPeerMutex.Lock()
 	ret, specificReturn := fake.pickPeerReturnsOnCall[len(fake.pickPeerArgsForCall)]
 	fake.pickPeerArgsForCall = append(fake.pickPeerArgsForCall, ConfigServicePickPeerArgs{arg1})
@@ -1678,7 +1678,7 @@ func (fake *ConfigService) PickPeerCallCount() int {
 	return len(fake.pickPeerArgsForCall)
 }
 
-func (fake *ConfigService) PickPeerCalls(stub func(driver.PeerFunctionType) *grpc.ConnectionConfig) {
+func (fake *ConfigService) PickPeerCalls(stub func(driver.PeerFunctionType) *grpcconn.ConnectionConfig) {
 	fake.pickPeerMutex.Lock()
 	defer fake.pickPeerMutex.Unlock()
 	fake.PickPeerStub = stub
@@ -1699,26 +1699,26 @@ func (fake *ConfigService) PickPeerArgs() []ConfigServicePickPeerArgs {
 	return args
 }
 
-func (fake *ConfigService) PickPeerReturns(result1 *grpc.ConnectionConfig) {
+func (fake *ConfigService) PickPeerReturns(result1 *grpcconn.ConnectionConfig) {
 	fake.pickPeerMutex.Lock()
 	defer fake.pickPeerMutex.Unlock()
 	fake.PickPeerStub = nil
 	fake.pickPeerReturns = struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}{result1}
 }
 
-func (fake *ConfigService) PickPeerReturnsOnCall(i int, result1 *grpc.ConnectionConfig) {
+func (fake *ConfigService) PickPeerReturnsOnCall(i int, result1 *grpcconn.ConnectionConfig) {
 	fake.pickPeerMutex.Lock()
 	defer fake.pickPeerMutex.Unlock()
 	fake.PickPeerStub = nil
 	if fake.pickPeerReturnsOnCall == nil {
 		fake.pickPeerReturnsOnCall = make(map[int]struct {
-			result1 *grpc.ConnectionConfig
+			result1 *grpcconn.ConnectionConfig
 		})
 	}
 	fake.pickPeerReturnsOnCall[i] = struct {
-		result1 *grpc.ConnectionConfig
+		result1 *grpcconn.ConnectionConfig
 	}{result1}
 }
 
@@ -1897,10 +1897,10 @@ func (fake *ConfigService) ReportFailureArgs() []ConfigServiceReportFailureArgs 
 	return args
 }
 
-func (fake *ConfigService) SetConfigOrderers(arg1 []*grpc.ConnectionConfig) error {
-	var arg1Copy []*grpc.ConnectionConfig
+func (fake *ConfigService) SetConfigOrderers(arg1 []*grpcconn.ConnectionConfig) error {
+	var arg1Copy []*grpcconn.ConnectionConfig
 	if arg1 != nil {
-		arg1Copy = make([]*grpc.ConnectionConfig, len(arg1))
+		arg1Copy = make([]*grpcconn.ConnectionConfig, len(arg1))
 		copy(arg1Copy, arg1)
 	}
 	fake.setConfigOrderersMutex.Lock()
@@ -1925,13 +1925,13 @@ func (fake *ConfigService) SetConfigOrderersCallCount() int {
 	return len(fake.setConfigOrderersArgsForCall)
 }
 
-func (fake *ConfigService) SetConfigOrderersCalls(stub func([]*grpc.ConnectionConfig) error) {
+func (fake *ConfigService) SetConfigOrderersCalls(stub func([]*grpcconn.ConnectionConfig) error) {
 	fake.setConfigOrderersMutex.Lock()
 	defer fake.setConfigOrderersMutex.Unlock()
 	fake.SetConfigOrderersStub = stub
 }
 
-func (fake *ConfigService) SetConfigOrderersArgsForCall(i int) []*grpc.ConnectionConfig {
+func (fake *ConfigService) SetConfigOrderersArgsForCall(i int) []*grpcconn.ConnectionConfig {
 	fake.setConfigOrderersMutex.RLock()
 	defer fake.setConfigOrderersMutex.RUnlock()
 	argsForCall := fake.setConfigOrderersArgsForCall[i]

@@ -19,7 +19,7 @@ func main() {
 	}
 
 	cli.Execute(n, func() error {
-		registry, err := viewregistry.GetRegistry(n)
+		registry, err := viewservice.GetRegistry(n)
 		if err != nil {
 			return err
 		}
@@ -37,8 +37,8 @@ func main() {
 `views` is the `views` subpackage of `integration/fabric/common/iou`, in the
 separate `github.com/hyperledger-labs/fabric-smart-client/integration` module,
 so treat it as an example to copy rather than a package to import. `node` is
-the node runtime, `cli` its command line (`node/cli`), `viewregistry` is
-`platform/view/services/view`, and `fabricsdk` is `platform/fabric/sdk`.
+the node runtime, `cli` its command line (`node/cli`), `viewservice` is
+`platform/view/services/viewservice`, and `fabricsdk` is `platform/fabric/sdk`.
 
 A module does not declare the modules it needs. The caller lists them: the
 view module first, then Fabric, then Chaguar, then the application's own. A

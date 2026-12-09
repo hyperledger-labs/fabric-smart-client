@@ -18,7 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type ConfigService struct {

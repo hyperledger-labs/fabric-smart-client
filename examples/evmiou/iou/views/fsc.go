@@ -23,7 +23,7 @@ func checkLenderID(ctx context.Context, ep *endpoint.Service, borrowerID, lender
 	if err != nil {
 		return errors.Wrap(err, "the lender's FSC identity is unknown")
 	}
-	if resolver.GetId().Equal(borrowerID) {
+	if resolver.GetID().Equal(borrowerID) {
 		return errors.New("the lender's FSC identity is the borrower's")
 	}
 

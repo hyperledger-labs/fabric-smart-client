@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type VaultConstructor = func(
@@ -186,7 +186,7 @@ type orderingServiceAdapter struct {
 	os fdriver.Ordering
 }
 
-func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grpc.ConnectionConfig) error {
+func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error {
 	// Cast to *ordering.ChannelConfigMonitor which has the Configure method
 	orderingService, ok := a.os.(*ordering.Service)
 	if !ok {

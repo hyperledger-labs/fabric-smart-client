@@ -314,12 +314,12 @@ path:
   one a responder sends with `SendError`, wraps nothing; a responder view's
   refusal matches only that refusal (see
   [Refusals with a reason](#refusals-with-a-reason)). The receive helpers in
-  that package (`ReadMessage`, `ReadFirstMessage`,
-  `ReadFirstMessageOrPanic` and the JSON session's `Receive`) return these
-  errors. The reason is what the remote node claims: a responder can send the
-  same text with `SendError`, so treat it as a hint for retrying or reporting,
-  not as proof that a check ran. The view API carries a remote view's error as
-  text, so a client of a view that failed this way matches the text.
+  that package (`ReadMessage`, `ReadFirstMessage` and the JSON session's
+  `Receive`) return these errors. The reason is what the remote node claims: a
+  responder can send the same text with `SendError`, so treat it as a hint for
+  retrying or reporting, not as proof that a check ran. The view API carries a
+  remote view's error as text, so a client of a view that failed this way
+  matches the text.
 - **Redial after `draining`**: An initiator whose session gets a `draining:`
   reply retires its cached connections to that peer (`host.RetiringHost`; on
   WebSocket, the multiplexed WebSocket). Sessions already open on them keep

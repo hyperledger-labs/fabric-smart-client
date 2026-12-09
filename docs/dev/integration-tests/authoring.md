@@ -379,7 +379,7 @@ fscTopology.AddNodeByName("org1").
 ```
 
 The generated `main.go` registers it with `RegisterResponderWithOptions` and
-`view.WithProtocol`, using the name the initiator's `Protocol()` returns.
+`viewservice.WithProtocol`, using the name the initiator's `Protocol()` returns.
 `RegisterProtocolResponder` panics if the initiator declares no name or an
 empty part, and a node fails at startup if it registers one name for two
 initiator types. A node built at an FSC release before v0.28 cannot use it: the

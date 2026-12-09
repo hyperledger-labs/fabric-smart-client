@@ -15,15 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
-// Aliases of the OpenTelemetry option and attribute types, so callers can use
-// this package without importing go.opentelemetry.io/otel/trace and attribute.
-type (
-	SpanStartOption = trace.SpanStartOption
-	SpanEndOption   = trace.SpanEndOption
-	EventOption     = trace.EventOption
-	KeyValue        = attribute.KeyValue
-)
-
 // Aliases of the OpenTelemetry option and attribute constructors.
 var (
 	WithAttributes = trace.WithAttributes
@@ -35,8 +26,8 @@ var (
 // tracer declared in its MetricsOpts.
 type labels map[string]string
 
-// NewLabels returns labels for the given keys, each set to the empty value.
-func NewLabels(keys []string) labels {
+// newLabels returns labels for the given keys, each set to the empty value.
+func newLabels(keys []string) labels {
 	ls := make(labels, len(keys))
 	for _, k := range keys {
 		ls[k] = ""
@@ -82,7 +73,7 @@ type span struct {
 
 // End ends the backing span, applies the end attributes to the labels, and
 // records the operation and its duration since the span started.
-func (s *span) End(options ...SpanEndOption) {
+func (s *span) End(options ...trace.SpanEndOption) {
 	s.Span.End(options...)
 
 	c := trace.NewSpanEndConfig(options...)
@@ -95,7 +86,7 @@ func (s *span) End(options ...SpanEndOption) {
 
 // SetAttributes sets the attributes on the backing span and applies them to the
 // labels recorded when the span ends.
-func (s *span) SetAttributes(kv ...KeyValue) {
+func (s *span) SetAttributes(kv ...attribute.KeyValue) {
 	s.Span.SetAttributes(kv...)
 
 	s.labels.Append(kv...)
@@ -103,11 +94,11 @@ func (s *span) SetAttributes(kv ...KeyValue) {
 
 // newSpan returns a span over backingSpan whose labels are labelNames, set from
 // the start attributes in opts.
-func newSpan(backingSpan trace.Span, labelNames []LabelName, operations metrics.Counter, delay metrics.Histogram, opts ...SpanStartOption) *span {
+func newSpan(backingSpan trace.Span, labelNames []LabelName, operations metrics.Counter, delay metrics.Histogram, opts ...trace.SpanStartOption) *span {
 	c := trace.NewSpanStartConfig(opts...)
 	s := &span{
 		Span:       backingSpan,
-		labels:     NewLabels(labelNames),
+		labels:     newLabels(labelNames),
 		start:      time.Now(),
 		operations: operations,
 		duration:   delay,

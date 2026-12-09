@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ordering/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 	metricsdisabled "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -45,7 +45,7 @@ type fakeCFTServices struct {
 	broadcastError      error
 }
 
-func (f *fakeCFTServices) NewOrdererClient(grpc.ConnectionConfig) (services.OrdererClient, error) {
+func (f *fakeCFTServices) NewOrdererClient(grpcconn.ConnectionConfig) (services.OrdererClient, error) {
 	if f.shouldFailClient {
 		if f.clientError != nil {
 			return nil, f.clientError
@@ -203,7 +203,7 @@ func TestCFTBroadcaster_Broadcast_Success(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     3,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		m := newTestMetrics()
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, m)
@@ -218,7 +218,7 @@ func TestCFTBroadcaster_Broadcast_Success(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     3,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		m := newTestMetrics()
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, m)
@@ -257,7 +257,7 @@ func TestCFTBroadcaster_Broadcast_Failures(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     2,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		services := &fakeCFTServices{
 			shouldFailClient: true,
@@ -276,7 +276,7 @@ func TestCFTBroadcaster_Broadcast_Failures(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     2,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		services := &fakeCFTServices{
 			shouldFailStream: true,
@@ -301,7 +301,7 @@ func TestCFTBroadcaster_Broadcast_Retries(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     3,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, newTestMetrics())
@@ -330,7 +330,7 @@ func TestCFTBroadcaster_Broadcast_Retries(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     2,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		services := &fakeCFTServices{
 			shouldFailClient: true,
@@ -352,7 +352,7 @@ func TestCFTBroadcaster_Broadcast_RetryWaitHonorsContext(t *testing.T) {
 		RetriesValue:       3,
 		RetryIntervalValue: time.Hour,
 		NetworkNameValue:   "test-network",
-		OrderersValue:      []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+		OrderersValue:      []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 	}
 	b := NewCFTBroadcaster(cfg, &fakeCFTServices{shouldFailClient: true, clientError: errors.New("connection refused")}, nil)
 
@@ -384,7 +384,7 @@ func TestCFTBroadcaster_Broadcast_ReportsFailures(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     2,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}}
 	}
 
@@ -444,7 +444,7 @@ func TestCFTBroadcaster_Broadcast_ZeroRetries(t *testing.T) {
 		PoolSizeValue:    4,
 		RetriesValue:     0,
 		NetworkNameValue: "test-network",
-		OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+		OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 	}
 	b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -477,7 +477,7 @@ func TestCFTBroadcaster_Broadcast_OrdererRejection(t *testing.T) {
 				PoolSizeValue:    4,
 				RetriesValue:     3,
 				NetworkNameValue: "test-network",
-				OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+				OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 			}
 			services := &fakeCFTServices{}
 			b := NewCFTBroadcaster(cfg, services, newTestMetrics())
@@ -507,7 +507,7 @@ func TestCFTBroadcaster_GetConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    4,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -529,7 +529,7 @@ func TestCFTBroadcaster_GetConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    4,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -558,7 +558,7 @@ func TestCFTBroadcaster_GetConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    4,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		services := &fakeCFTServices{
 			shouldFailClient: true,
@@ -576,7 +576,7 @@ func TestCFTBroadcaster_GetConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    4,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		services := &fakeCFTServices{
 			shouldFailStream: true,
@@ -608,7 +608,7 @@ func TestCFTBroadcaster_GetConnection_SemaphoreNotLeakedOnFailure(t *testing.T) 
 			NetworkNameValue: "test-network",
 		}
 		if hasOrderer {
-			cfg.OrderersValue = []*grpc.ConnectionConfig{{Address: "orderer-1"}}
+			cfg.OrderersValue = []*grpcconn.ConnectionConfig{{Address: "orderer-1"}}
 		}
 		return NewCFTBroadcaster(cfg, services, nil)
 	}
@@ -670,7 +670,7 @@ func TestCFTBroadcaster_DiscardConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    4,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -760,7 +760,7 @@ func TestCFTBroadcaster_ReleaseConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    4,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -779,7 +779,7 @@ func TestCFTBroadcaster_ReleaseConnection(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    poolSize,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -820,7 +820,7 @@ func TestCFTBroadcaster_ConcurrentBroadcasts(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     3,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, newTestMetrics())
 
@@ -846,7 +846,7 @@ func TestCFTBroadcaster_ConcurrentBroadcasts(t *testing.T) {
 		cfg := &fake.ConfigService{
 			PoolSizeValue:    poolSize,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, nil)
 
@@ -899,7 +899,7 @@ func TestCFTBroadcaster_ConnectionLifecycle(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     3,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{}, newTestMetrics())
 
@@ -925,7 +925,7 @@ func TestCFTBroadcaster_ConnectionLifecycle(t *testing.T) {
 			PoolSizeValue:    4,
 			RetriesValue:     2,
 			NetworkNameValue: "test-network",
-			OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+			OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 		}
 		b := NewCFTBroadcaster(cfg, &fakeCFTServices{shouldFailClient: true}, nil)
 
@@ -944,7 +944,7 @@ func TestCFTBroadcast_BrokenConnectionReportsReconnecting(t *testing.T) {
 		PoolSizeValue:    1,
 		RetriesValue:     2,
 		NetworkNameValue: "test-network",
-		OrderersValue:    []*grpc.ConnectionConfig{{Address: "orderer-1"}},
+		OrderersValue:    []*grpcconn.ConnectionConfig{{Address: "orderer-1"}},
 	}
 	connState, rec := connstatetest.NewMetrics()
 	m := newTestMetrics()

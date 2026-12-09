@@ -24,10 +24,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ordering/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 )
 
 // fakeBroadcastStream is a Broadcast-interface stub with per-instance outcomes.
@@ -72,7 +72,7 @@ func (g *gatedStream) CloseSend() error {
 // tests exercise the acquire/pool machinery without real network I/O.
 type fakeServices struct{}
 
-func (fakeServices) NewOrdererClient(grpc.ConnectionConfig) (services.OrdererClient, error) {
+func (fakeServices) NewOrdererClient(grpcconn.ConnectionConfig) (services.OrdererClient, error) {
 	return fakeClient{}, nil
 }
 
@@ -108,7 +108,7 @@ type fakeRetryServices struct {
 	shouldFail func() bool
 }
 
-func (f *fakeRetryServices) NewOrdererClient(grpc.ConnectionConfig) (services.OrdererClient, error) {
+func (f *fakeRetryServices) NewOrdererClient(grpcconn.ConnectionConfig) (services.OrdererClient, error) {
 	if f.shouldFail() {
 		return nil, errors.New("connection failed")
 	}
@@ -138,10 +138,10 @@ func TestBFTBroadcaster_DiscardsFailedConnectionsOnPartialFailureSuccess(t *test
 // newPrefilledBFT returns a BFT broadcaster for one orderer per stream. Each
 // orderer's pool holds one connection on its stream, which takes one of its
 // poolSize slots, so Broadcast reuses it instead of asking services.
-func newPrefilledBFT(poolSize int, services Services, streams ...Broadcast) (*BFTBroadcaster, []*grpc.ConnectionConfig) {
-	orderers := make([]*grpc.ConnectionConfig, len(streams))
+func newPrefilledBFT(poolSize int, services Services, streams ...Broadcast) (*BFTBroadcaster, []*grpcconn.ConnectionConfig) {
+	orderers := make([]*grpcconn.ConnectionConfig, len(streams))
 	for i := range streams {
-		orderers[i] = &grpc.ConnectionConfig{Address: fmt.Sprintf("o%d", i+1)}
+		orderers[i] = &grpcconn.ConnectionConfig{Address: fmt.Sprintf("o%d", i+1)}
 	}
 	cfg := &fake.ConfigService{PoolSizeValue: poolSize, RetriesValue: 1, OrderersValue: orderers}
 	b := NewBFTBroadcaster(cfg, services, newTestMetrics())
@@ -271,7 +271,7 @@ func TestBFTBroadcaster_Broadcast_WaitingSendExitsAfterReturn(t *testing.T) {
 func TestBFTBroadcaster_Broadcast_ColdStartReachesEveryOrderer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		orderers := []*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
+		orderers := []*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
 		cfg := &fake.ConfigService{PoolSizeValue: 1, RetriesValue: 1, OrderersValue: orderers}
 		b := NewBFTBroadcaster(cfg, fakeServices{}, newTestMetrics())
 
@@ -291,7 +291,7 @@ type slowDialServices struct {
 	release chan struct{}
 }
 
-func (s slowDialServices) NewOrdererClient(cc grpc.ConnectionConfig) (services.OrdererClient, error) {
+func (s slowDialServices) NewOrdererClient(cc grpcconn.ConnectionConfig) (services.OrdererClient, error) {
 	if cc.Address != s.slow {
 		return fakeClient{}, nil
 	}
@@ -317,7 +317,7 @@ func (c slowDialClient) OrdererClient(ctx context.Context) (ab.AtomicBroadcastCl
 func TestBFTBroadcaster_Broadcast_SlowDialReachesOrdererAfterReturn(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		orderers := []*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
+		orderers := []*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
 		cfg := &fake.ConfigService{PoolSizeValue: 1, RetriesValue: 1, OrderersValue: orderers}
 		release := make(chan struct{})
 		b := NewBFTBroadcaster(cfg, slowDialServices{slow: "o4", release: release}, newTestMetrics())
@@ -336,7 +336,7 @@ func TestBFTBroadcaster_Broadcast_SlowDialReachesOrdererAfterReturn(t *testing.T
 // opens one on a free slot. Only waiting for a slot is skipped.
 func TestBFTBroadcaster_GetConnectionAfterAttemptEnded(t *testing.T) {
 	t.Parallel()
-	to := &grpc.ConnectionConfig{Address: "o1"}
+	to := &grpcconn.ConnectionConfig{Address: "o1"}
 	ended := func(t *testing.T) context.Context {
 		t.Helper()
 		ctx, cancel := context.WithCancel(t.Context())
@@ -385,7 +385,7 @@ func TestBFTBroadcaster_GetConnectionHonorsContextCancellation(t *testing.T) {
 
 	const poolSize = 4
 	b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: poolSize}, fakeServices{}, newTestMetrics())
-	to := &grpc.ConnectionConfig{Address: "orderer-0"}
+	to := &grpcconn.ConnectionConfig{Address: "orderer-0"}
 
 	// Exhaust the target: create poolSize connections and keep them checked
 	// out, so the next getConnection can neither reuse nor create.
@@ -462,7 +462,7 @@ func TestBFTBroadcaster_Broadcast_Success(t *testing.T) {
 
 	t.Run("all orderers succeed", func(t *testing.T) {
 		t.Parallel()
-		orderers := []*grpc.ConnectionConfig{
+		orderers := []*grpcconn.ConnectionConfig{
 			{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 		}
 		cfg := &fake.ConfigService{
@@ -478,7 +478,7 @@ func TestBFTBroadcaster_Broadcast_Success(t *testing.T) {
 
 	t.Run("meets threshold with one failure", func(t *testing.T) {
 		t.Parallel()
-		orderers := []*grpc.ConnectionConfig{
+		orderers := []*grpcconn.ConnectionConfig{
 			{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 		}
 		cfg := &fake.ConfigService{
@@ -507,7 +507,7 @@ func TestBFTBroadcaster_Broadcast_Success(t *testing.T) {
 
 	t.Run("meets threshold with f failures", func(t *testing.T) {
 		t.Parallel()
-		orderers := []*grpc.ConnectionConfig{
+		orderers := []*grpcconn.ConnectionConfig{
 			{Address: "o1"},
 			{Address: "o2"},
 			{Address: "o3"},
@@ -552,14 +552,14 @@ func TestBFTBroadcaster_Broadcast_Failures(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		orderers     []*grpc.ConnectionConfig
+		orderers     []*grpcconn.ConnectionConfig
 		streams      map[string]*fakeBroadcastStream
 		retries      int
 		errorMessage string
 	}{
 		{
 			name: "not enough orderers",
-			orderers: []*grpc.ConnectionConfig{
+			orderers: []*grpcconn.ConnectionConfig{
 				{Address: "o1"}, {Address: "o2"}, {Address: "o3"},
 			},
 			streams:      nil,
@@ -568,7 +568,7 @@ func TestBFTBroadcaster_Broadcast_Failures(t *testing.T) {
 		},
 		{
 			name: "below threshold failures",
-			orderers: []*grpc.ConnectionConfig{
+			orderers: []*grpcconn.ConnectionConfig{
 				{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 			},
 			streams: map[string]*fakeBroadcastStream{
@@ -582,7 +582,7 @@ func TestBFTBroadcaster_Broadcast_Failures(t *testing.T) {
 		},
 		{
 			name: "all orderers fail",
-			orderers: []*grpc.ConnectionConfig{
+			orderers: []*grpcconn.ConnectionConfig{
 				{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 			},
 			streams: map[string]*fakeBroadcastStream{
@@ -596,7 +596,7 @@ func TestBFTBroadcaster_Broadcast_Failures(t *testing.T) {
 		},
 		{
 			name: "non-success status codes",
-			orderers: []*grpc.ConnectionConfig{
+			orderers: []*grpcconn.ConnectionConfig{
 				{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 			},
 			streams: map[string]*fakeBroadcastStream{
@@ -643,7 +643,7 @@ func TestBFTBroadcaster_Broadcast_Retries(t *testing.T) {
 
 	t.Run("succeeds on retry after initial failures", func(t *testing.T) {
 		t.Parallel()
-		orderers := []*grpc.ConnectionConfig{
+		orderers := []*grpcconn.ConnectionConfig{
 			{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 		}
 		cfg := &fake.ConfigService{
@@ -680,7 +680,7 @@ func TestBFTBroadcaster_Broadcast_RetryWaitHonorsContext(t *testing.T) {
 		PoolSizeValue:      4,
 		RetriesValue:       3,
 		RetryIntervalValue: time.Hour,
-		OrderersValue: []*grpc.ConnectionConfig{
+		OrderersValue: []*grpcconn.ConnectionConfig{
 			{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 		},
 	}
@@ -703,7 +703,7 @@ func TestBFTBroadcaster_GetConnection(t *testing.T) {
 	t.Run("reuses pooled connection", func(t *testing.T) {
 		t.Parallel()
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: 4}, fakeServices{}, newTestMetrics())
-		to := &grpc.ConnectionConfig{Address: "orderer-1"}
+		to := &grpcconn.ConnectionConfig{Address: "orderer-1"}
 
 		// Create and pool a connection
 		conn1, err := b.getConnection(t.Context(), to)
@@ -719,7 +719,7 @@ func TestBFTBroadcaster_GetConnection(t *testing.T) {
 	t.Run("creates new connection when pool empty", func(t *testing.T) {
 		t.Parallel()
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: 4}, fakeServices{}, newTestMetrics())
-		to := &grpc.ConnectionConfig{Address: "orderer-2"}
+		to := &grpcconn.ConnectionConfig{Address: "orderer-2"}
 
 		conn, err := b.getConnection(t.Context(), to)
 		require.NoError(t, err)
@@ -731,7 +731,7 @@ func TestBFTBroadcaster_GetConnection(t *testing.T) {
 		t.Parallel()
 		const poolSize = 2
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: poolSize}, fakeServices{}, newTestMetrics())
-		to := &grpc.ConnectionConfig{Address: "orderer-3"}
+		to := &grpcconn.ConnectionConfig{Address: "orderer-3"}
 
 		// Exhaust all slots
 		for range poolSize {
@@ -756,7 +756,7 @@ func TestBFTBroadcaster_CreateConnection(t *testing.T) {
 	t.Run("creates valid connection", func(t *testing.T) {
 		t.Parallel()
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: 4}, fakeServices{}, newTestMetrics())
-		to := &grpc.ConnectionConfig{Address: "orderer-1"}
+		to := &grpcconn.ConnectionConfig{Address: "orderer-1"}
 
 		conn, err := b.createConnection(t.Context(), to)
 		require.NoError(t, err)
@@ -781,7 +781,7 @@ func TestBFTBroadcaster_DiscardConnection(t *testing.T) {
 			name: "discards connection and releases slot",
 			setupConn: func(t *testing.T, b *BFTBroadcaster) *Connection {
 				t.Helper()
-				to := &grpc.ConnectionConfig{Address: "orderer-1"}
+				to := &grpcconn.ConnectionConfig{Address: "orderer-1"}
 				conn, err := b.getConnection(t.Context(), to)
 				require.NoError(t, err)
 				return conn
@@ -842,7 +842,7 @@ func TestBFTBroadcaster_ReleaseConnection(t *testing.T) {
 	t.Run("returns connection to pool", func(t *testing.T) {
 		t.Parallel()
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: 4}, fakeServices{}, newTestMetrics())
-		to := &grpc.ConnectionConfig{Address: "orderer-1"}
+		to := &grpcconn.ConnectionConfig{Address: "orderer-1"}
 
 		conn, err := b.getConnection(t.Context(), to)
 		require.NoError(t, err)
@@ -859,7 +859,7 @@ func TestBFTBroadcaster_ReleaseConnection(t *testing.T) {
 		t.Parallel()
 		const poolSize = 2
 		b := NewBFTBroadcaster(&fake.ConfigService{PoolSizeValue: poolSize}, fakeServices{}, newTestMetrics())
-		to := &grpc.ConnectionConfig{Address: "orderer-1"}
+		to := &grpcconn.ConnectionConfig{Address: "orderer-1"}
 
 		state := b.ordererState(to.Address)
 
@@ -960,7 +960,7 @@ func TestBFTBroadcaster_ThresholdCalculation(t *testing.T) {
 func TestBFTBroadcaster_ConcurrentBroadcasts(t *testing.T) {
 	t.Parallel()
 
-	orderers := []*grpc.ConnectionConfig{
+	orderers := []*grpcconn.ConnectionConfig{
 		{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"},
 	}
 	cfg := &fake.ConfigService{
@@ -992,7 +992,7 @@ func TestBFTBroadcaster_ConcurrentBroadcasts(t *testing.T) {
 func TestBFTBroadcast_BrokenConnectionReportsReconnecting(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		orderers := []*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
+		orderers := []*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
 		cfg := &fake.ConfigService{PoolSizeValue: 1, RetriesValue: 1, OrderersValue: orderers, NetworkNameValue: "test-network"}
 		connState, rec := connstatetest.NewMetrics()
 		m := newTestMetrics()
@@ -1018,7 +1018,7 @@ func TestBFTBroadcast_BrokenConnectionReportsReconnecting(t *testing.T) {
 func TestBFTBroadcast_CountsOrderedTransactions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		orderers := []*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
+		orderers := []*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
 		cfg := &fake.ConfigService{PoolSizeValue: 1, RetriesValue: 1, OrderersValue: orderers, NetworkNameValue: "test-network"}
 		counter := &mock.Counter{}
 		counter.WithReturns(counter)

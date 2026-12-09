@@ -23,7 +23,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
@@ -383,7 +383,7 @@ func TestDeliveryLifecycle(t *testing.T) {
 			stop:          make(chan struct{}),
 			tracer:        tracerProvider.Tracer("test"),
 			channelConfig: &mockChannelConfig{},
-			ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			Services:      &mockServices{err: errors.New("err")},
 		}
 
@@ -479,7 +479,7 @@ func TestDeliveryConnect(t *testing.T) {
 	t.Run("NewPeerClient fails", func(t *testing.T) {
 		t.Parallel()
 		d := &Delivery{
-			ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			Services:      &mockServices{err: errors.New("peer client error")},
 			NetworkName:   "testNet",
 			channel:       "testChannel",
@@ -494,7 +494,7 @@ func TestDeliveryConnect(t *testing.T) {
 	t.Run("NewDeliverClient succeeds but NewDeliver fails", func(t *testing.T) {
 		t.Parallel()
 		d := &Delivery{
-			ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			Services: &mockServices{
 				peerClient: &mockPeerClient{
 					deliverErr: errors.New("deliver err"),
@@ -515,7 +515,7 @@ func TestDeliveryConnect(t *testing.T) {
 	t.Run("DeliverSend fails", func(t *testing.T) {
 		t.Parallel()
 		d := &Delivery{
-			ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			Services: &mockServices{
 				peerClient: &mockPeerClient{
 					deliverCli: &mockDeliverClientRPC{
@@ -544,7 +544,7 @@ func TestDeliveryConnect(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
 		d := &Delivery{
-			ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			Services: &mockServices{
 				peerClient: &mockPeerClient{
 					deliverCli: &mockDeliverClientRPC{
@@ -579,7 +579,7 @@ func TestRunReceiver(t *testing.T) {
 		d := &Delivery{
 			tracer:        tracerProvider.Tracer("test"),
 			stop:          make(chan struct{}),
-			ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			Services:      &mockServices{err: errors.New("err")},
 			channelConfig: &mockChannelConfig{},
 		}
@@ -616,7 +616,7 @@ func TestRunReceiverResponses(t *testing.T) {
 	readChan := make(chan struct{}, 5)
 
 	d := &Delivery{
-		ConfigService: &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+		ConfigService: &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 		Services: &mockServices{
 			peerClient: &mockPeerClient{
 				deliverCli: &mockDeliverClientRPC{
@@ -712,7 +712,7 @@ func TestRunReceiverReconnects(t *testing.T) {
 		bufferSize:      1,
 		tracer:          noop.NewTracerProvider().Tracer("test"),
 		channelConfig:   &mockChannelConfig{},
-		ConfigService:   &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+		ConfigService:   &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 		Services:        svcs,
 		LocalMembership: &mockLocalMembership{id: &mockSigningIdentity{}},
 		vault:           &mockVault{},
@@ -766,14 +766,14 @@ type mockPeerSequence struct {
 	peers []string
 }
 
-func (m *mockPeerSequence) PickPeer(driver.PeerFunctionType) *grpc.ConnectionConfig {
+func (m *mockPeerSequence) PickPeer(driver.PeerFunctionType) *grpcconn.ConnectionConfig {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	addr := m.peers[0]
 	if len(m.peers) > 1 {
 		m.peers = m.peers[1:]
 	}
-	return &grpc.ConnectionConfig{Address: addr}
+	return &grpcconn.ConnectionConfig{Address: addr}
 }
 
 func (*mockPeerSequence) ReportFailure(string) {}
@@ -817,7 +817,7 @@ func TestRunReceiver_ReportsReconnectThenConnected(t *testing.T) {
 		stream: &mockDeliverStream{recvChan: recvChan},
 	}}}
 	svcs.failures.Store(1)
-	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 
 	done := runReceiverAsync(t.Context(), d, make(chan blockResponse, 1))
 	require.Eventually(t, func() bool {
@@ -854,7 +854,7 @@ func TestRunReceiver_ReportsBrokenStream(t *testing.T) {
 		stream: &mockDeliverStream{recvChan: recvChan, recvErrChan: recvErrChan},
 	}}}
 	cs := &reportingConfigService{
-		peerConf: &grpc.ConnectionConfig{Address: "peerA"},
+		peerConf: &grpcconn.ConnectionConfig{Address: "peerA"},
 		reports:  make(chan string, 1),
 	}
 	d, _ := newConnStateDelivery(t, cs, svcs)
@@ -878,7 +878,7 @@ func TestRunReceiver_CallbackErrorReportsStopped(t *testing.T) {
 	svcs := &mockServices{peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{
 		stream: &mockDeliverStream{recvChan: recvChan},
 	}}}
-	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 	d.callback = func(context.Context, *cb.Block) (bool, error) { return false, errors.New("committer degraded") }
 
 	recvChan <- &pb.DeliverResponse{Type: &pb.DeliverResponse_Block{Block: &cb.Block{
@@ -910,7 +910,7 @@ func TestRunReceiver_ContextCancelReportsDisconnected(t *testing.T) {
 	svcs := &mockServices{peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{
 		stream: &mockDeliverStream{recvChan: recvChan},
 	}}}
-	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := runReceiverAsync(ctx, d, make(chan blockResponse, 1))
@@ -960,7 +960,7 @@ func TestBlockScan_ReportsNoConnectionState(t *testing.T) {
 	close(recvChan)
 	m, rec := connstatetest.NewMetrics()
 	svc, err := NewService("testChannel", &mockChannelConfig{}, "testNet", &mockLocalMembership{id: &mockSigningIdentity{}},
-		&mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}},
+		&mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}},
 		&mockServices{peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{stream: &mockDeliverStream{recvChan: recvChan}}}},
 		&mockLedger{}, &mockVault{}, &mockTransactionManager{}, nil, noop.NewTracerProvider(), m, nil)
 	require.NoError(t, err)
@@ -994,7 +994,7 @@ func TestRunReceiver_StopDuringBackoffReturnsPromptly(t *testing.T) {
 				attempts := make(chan struct{}, 8)
 				svcs := &mockFlakyServices{attempts: attempts}
 				svcs.failures.Store(1000) // never connects
-				d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+				d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 				d.channelConfig = &slowChannelConfig{}
 
 				ctx, cancel := context.WithCancel(t.Context())
@@ -1045,7 +1045,7 @@ func TestRunReceiver_BackoffRestartsAfterBlock(t *testing.T) {
 		stream: &redeliverStream{},
 	}}}
 	svcs.failures.Store(2)
-	d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+	d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 	// A threshold no stream here reaches, so only blocks decide progress.
 	d.channelConfig = &slowChannelConfig{}
 
@@ -1121,7 +1121,7 @@ func TestRunReceiver_LongLivedStreamReconnectsAtOnce(t *testing.T) {
 	svcs := &mockFlakyServices{attempts: attempts, peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{
 		stream: &idleStream{hold: 20 * time.Millisecond}, // past mockChannelConfig's 10ms
 	}}}
-	d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+	d, _ := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 	var draws atomic.Int32
 	d.newBackoff = func() func() time.Duration {
 		return func() time.Duration { draws.Add(1); return time.Hour }
@@ -1152,7 +1152,7 @@ func TestRunReceiver_WaitReportsReconnecting(t *testing.T) {
 	svcs := &mockServices{peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{
 		stream: &mockDeliverStream{recvChan: recvChan, recvErrChan: recvErrChan},
 	}}}
-	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+	d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 	// A threshold no stream here reaches, so every break waits.
 	d.channelConfig = &slowChannelConfig{}
 	// The first wait ends at once, the second parks the receiver.
@@ -1204,7 +1204,7 @@ func TestRun_CallbackContextEndsWithDelivery(t *testing.T) {
 			svcs := &mockServices{peerClient: &mockPeerClient{deliverCli: &mockDeliverClientRPC{
 				stream: &mockDeliverStream{recvChan: recvChan},
 			}}}
-			d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peerA"}}, svcs)
+			d, rec := newConnStateDelivery(t, &mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peerA"}}, svcs)
 
 			blocked, returned := make(chan struct{}), make(chan struct{})
 			d.callback = func(ctx context.Context, _ *cb.Block) (bool, error) {

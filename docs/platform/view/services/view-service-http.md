@@ -3,7 +3,7 @@
 The view service is reachable on two transports: gRPC on the `fsc.grpc` listener
 and HTTP on the `fsc.web` listener. The HTTP binding carries the same messages
 as the gRPC service (`ViewService` in
-`platform/view/services/view/grpc/server/protos`), encoded as
+`platform/view/services/viewservice/protos`), encoded as
 [protojson](https://protobuf.dev/programming-guides/json/), and its handlers
 call the same `protos.ViewServiceServer` instance that serves gRPC.
 Authentication, authorization, the binding to the client TLS certificate, replay
@@ -13,12 +13,13 @@ replay on the other.
 
 ## Go client
 
-`platform/view/services/view/client` speaks both transports with the same API,
-results and errors; `Config.Transport` selects one (`TransportGRPC` when empty):
+`platform/view/services/viewservice/client` speaks both transports with the same
+API, results and errors; `Config.Transport` selects one (`TransportGRPC` when
+empty):
 
 ```go
 c, err := client.NewClient(&client.Config{
-	ConnectionConfig: &grpc.ConnectionConfig{Address: "node:20002", TLS: tlsOpts},
+	ConnectionConfig: &grpcconn.ConnectionConfig{Address: "node:20002", TLS: tlsOpts},
 	Transport:        client.TransportHTTP,
 }, signer, tracerProvider)
 res, err := c.CallView(ctx, "myView", input)

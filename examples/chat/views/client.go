@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 var logger = logging.MustGetLogger()
@@ -191,7 +191,7 @@ func RegisterClient(sp driver.Provider, inbox *Inbox) error {
 // registerResponders registers the responders for channel messages, which only server may
 // start, and for direct messages.
 func registerResponders(registry *viewservice.Registry, inbox *Inbox, server view.Identity) error {
-	if err := registry.RegisterResponderWithOptions(&Deliver{inbox: inbox}, &Push{}, viewservice.WithAuthorizer(viewservice.AllowIdentities(server))); err != nil {
+	if err := registry.RegisterResponderWithOptions(&Deliver{inbox: inbox}, &Push{}, viewservice.WithAuthorizer(view.AllowIdentities(server))); err != nil {
 		return err
 	}
 	return registry.RegisterResponder(&ReceiveDM{inbox: inbox}, &DM{})

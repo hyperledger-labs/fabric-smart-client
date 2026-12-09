@@ -24,7 +24,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // --- Peer and deliver client mocks ---
@@ -168,10 +168,10 @@ func (m *mockDeliverStream) Recv() (*pb.DeliverResponse, error) {
 
 type mockConfigService struct {
 	driver.ConfigService
-	peerConf *grpc.ConnectionConfig
+	peerConf *grpcconn.ConnectionConfig
 }
 
-func (m *mockConfigService) PickPeer(driver.PeerFunctionType) *grpc.ConnectionConfig {
+func (m *mockConfigService) PickPeer(driver.PeerFunctionType) *grpcconn.ConnectionConfig {
 	return m.peerConf
 }
 
@@ -182,7 +182,7 @@ type mockServices struct {
 	err        error
 }
 
-func (m *mockServices) NewPeerClient(grpc.ConnectionConfig) (services.PeerClient, error) {
+func (m *mockServices) NewPeerClient(grpcconn.ConnectionConfig) (services.PeerClient, error) {
 	return m.peerClient, m.err
 }
 
@@ -196,7 +196,7 @@ type mockFlakyServices struct {
 	attempts   chan struct{}
 }
 
-func (m *mockFlakyServices) NewPeerClient(grpc.ConnectionConfig) (services.PeerClient, error) {
+func (m *mockFlakyServices) NewPeerClient(grpcconn.ConnectionConfig) (services.PeerClient, error) {
 	if m.attempts != nil {
 		select {
 		case m.attempts <- struct{}{}:
@@ -332,7 +332,7 @@ func newTestService(t *testing.T, opts testServiceOpts) *Service {
 		&mockChannelConfig{},
 		"testNet",
 		&mockLocalMembership{id: &mockSigningIdentity{}},
-		&mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+		&mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 		&mockServices{peerClient: pc},
 		ledger,
 		&mockVault{},

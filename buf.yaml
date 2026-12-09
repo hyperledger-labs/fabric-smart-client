@@ -14,6 +14,11 @@ breaking:
     - FILE
   # v0.32 moves the P2P messages from platform/view/services/comm to
   # internal/view/services/comm, with the same proto package and messages, so the
-  # wire format is unchanged. Remove after v0.32.0.
+  # wire format is unchanged. It also moves the view service protos from
+  # platform/view/services/view/grpc/server/protos to
+  # platform/view/services/viewservice/protos, keeping `package protos;`, so the
+  # gRPC method paths are unchanged. Remove after v0.32.0.
   ignore:
     - platform/view/services/comm/messages.proto
+    - platform/view/services/view/grpc/server/protos/commands.proto
+    - platform/view/services/view/grpc/server/protos/service.proto

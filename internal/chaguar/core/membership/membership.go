@@ -29,7 +29,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var logger = logging.MustGetLogger()
@@ -236,7 +236,7 @@ func (s *Service) GetMSPIDs() ([]string, error) {
 	return mspIDs, nil
 }
 
-func (s *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+func (s *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 	res, err := s.config.Get()
 	if err != nil {
 		return "", nil, err
@@ -252,7 +252,7 @@ func (s *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.Connec
 	networkTLS := cs.NetworkClientTLS()
 	connectionTimeout := cs.ClientConnTimeout()
 
-	var newOrderers []*grpc.ConnectionConfig
+	var newOrderers []*grpcconn.ConnectionConfig
 	orgs := oc.Organizations()
 	for _, org := range orgs {
 		m := org.MSP()
@@ -278,7 +278,7 @@ func (s *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.Connec
 			endpointTLS := networkTLS
 			endpointTLS.ServerRootCAs = append(
 				slices.Clone(networkTLS.ServerRootCAs), tlsRootCerts...)
-			newOrderers = append(newOrderers, &grpc.ConnectionConfig{
+			newOrderers = append(newOrderers, &grpcconn.ConnectionConfig{
 				Address:           ep.Endpoint,
 				ConnectionTimeout: connectionTimeout,
 				TLS:               endpointTLS,

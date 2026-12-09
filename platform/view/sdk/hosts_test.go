@@ -14,11 +14,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 type stubHostProvider struct{ host.GeneratorProvider }
@@ -27,7 +27,7 @@ type stubHostProvider struct{ host.GeneratorProvider }
 // is not empty, those host provider entries provided before the view module installs.
 func installWithHost(t *testing.T, p2pType string, entries ...HostProviderEntry) (*dig.Container, error) {
 	t.Helper()
-	registry := view.NewServiceProvider()
+	registry := viewservice.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(configtest.ProviderFrom(t, "fsc:\n  p2p:\n    type: "+p2pType+"\n")))
 	s := Compose(registry, &Module{})
 	c := s.Container()

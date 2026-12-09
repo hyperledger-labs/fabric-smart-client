@@ -15,11 +15,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
@@ -115,11 +115,11 @@ func TestGetIdentity(t *testing.T) {
 
 		resolver, _, err := service.Resolver(t.Context(), view.Identity(label))
 		require.NoError(t, err)
-		require.Equal(t, []byte("alice_id"), resolver.ID)
+		require.Equal(t, []byte("alice_id"), []byte(resolver.GetID()))
 
 		resolver, err = service.GetResolver(t.Context(), view.Identity(label))
 		require.NoError(t, err)
-		require.Equal(t, []byte("alice_id"), resolver.ID)
+		require.Equal(t, []byte("alice_id"), []byte(resolver.GetID()))
 	}
 
 	// not found
@@ -455,7 +455,7 @@ func newBindingTestService(t *testing.T) (*endpoint.Service, driver.BindingStore
 	svc, err := endpoint.NewService(store)
 	require.NoError(t, err)
 	p := &countingProvider{}
-	svc.SetRejections(security.NewRejections(p))
+	security.SetEndpointRejections(svc, security.NewRejections(p))
 
 	for _, name := range []string{"alice", "bob"} {
 		_, err = svc.AddResolver(name, "org1", "", map[string]string{string(endpoint.P2PPort): name + ":1"}, nil, view.Identity(name))
@@ -639,6 +639,6 @@ func TestAddResolver_Organization(t *testing.T) {
 	for id, want := range map[string]string{"alice_id": "org1", "alice_fabric_id": "org1", "bob_id": ""} {
 		r, err := service.GetResolver(t.Context(), view.Identity(id))
 		require.NoError(t, err)
-		assert.Equal(t, want, r.Organization, id)
+		assert.Equal(t, want, endpoint.InfoOf(r).Organization, id)
 	}
 }

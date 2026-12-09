@@ -55,7 +55,7 @@ one of four kinds, and its path says which:
   `internal/<platform>/services/<name>`. Something stateless is not a service:
   a new contract goes to the driver package, a new helper to `pkg/` or
   `internal/`. A few stateless libraries are still public under `services/`,
-  such as `platform/view/services/grpc`, `comm/preamble` and
+  such as `platform/view/services/grpcconn`, `comm/preamble` and
   `metrics/disabled`.
 - **The SDK package**, `platform/<platform>/sdk`, is wiring only: the SDK type
   and its lifecycle, its dig registrations, and the entry types of extension
@@ -204,8 +204,8 @@ looks them up in the registry. The platform SDKs register these, and a view may
 rely on them on any node that runs the SDK:
 
 - view SDK: `*comm.Service`, `*config.Provider`, `*endpoint.Service`,
-  `*id.Provider`, `*kvs.KVS`, `*security.Rejections`, `*sig.Service`,
-  `tracing.Provider`, `*view.Manager`, `*view.Registry`.
+  `*id.Provider`, `*kvs.KVS`, `*sig.Service`, `tracing.Provider`,
+  `viewservice.Manager`, `*viewservice.Registry`.
 - Fabric SDK: `*fabric.NetworkServiceProvider`, `state.VaultService`.
 - Chaguar SDK: `finality.ListenerManagerProvider`, `queryservice.Provider`,
   `*ledger.Provider`, `state.Certifier`.

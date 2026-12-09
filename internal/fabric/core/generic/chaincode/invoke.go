@@ -26,7 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type Invoke struct {
@@ -40,7 +40,7 @@ type Invoke struct {
 	EndorsersMSPIDs                []string
 	ImplicitCollectionMSPIDs       []string
 	EndorsersFromMyOrg             bool
-	EndorsersByConnConfig          []*grpc.ConnectionConfig
+	EndorsersByConnConfig          []*grpcconn.ConnectionConfig
 	DiscoveredEndorsersByEndpoints []string
 	Function                       string
 	Args                           []any
@@ -252,7 +252,7 @@ func (i *Invoke) WithSignerIdentity(id view.Identity) driver.ChaincodeInvocation
 	return i
 }
 
-func (i *Invoke) WithEndorsersByConnConfig(ccs ...*grpc.ConnectionConfig) driver.ChaincodeInvocation {
+func (i *Invoke) WithEndorsersByConnConfig(ccs ...*grpcconn.ConnectionConfig) driver.ChaincodeInvocation {
 	i.EndorsersByConnConfig = ccs
 	return i
 }
@@ -351,7 +351,7 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 		// anchor.
 		peerTLS := i.Chaincode.ConfigService.NetworkClientTLS()
 		peerTLS.ServerRootCAs = append(slices.Clone(peerTLS.ServerRootCAs), peer.TLSRootCerts...)
-		peerClient, err := i.Chaincode.Services.NewPeerClient(grpc.ConnectionConfig{
+		peerClient, err := i.Chaincode.Services.NewPeerClient(grpcconn.ConnectionConfig{
 			Address: peer.Endpoint,
 			TLS:     peerTLS,
 		})

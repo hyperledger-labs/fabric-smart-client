@@ -23,11 +23,12 @@ import (
 	viewclient "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/view"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // grpcBufferSize is used to increase the grpc read and write buffer sizes from default 32k to 128k
@@ -64,7 +65,7 @@ func SetupNode(confPath string, factories ...NamedFactory) (*node.Node, error) {
 	if err := fsc.Install(context.Background()); err != nil {
 		return nil, err
 	}
-	reg, err := view.GetRegistry(fsc)
+	reg, err := viewservice.GetRegistry(fsc)
 	if err != nil {
 		return nil, err
 	}
@@ -102,16 +103,16 @@ func SetupClient(confPath string) (*benchmark.ViewClient, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	cc := &grpc.ConnectionConfig{
+	cc := &grpcconn.ConnectionConfig{
 		Address:           config.Address,
 		ConnectionTimeout: 10 * time.Second,
-		TLS: grpc.SecureOptions{
+		TLS: grpcconn.SecureOptions{
 			UseTLS:        true,
 			ServerRootCAs: [][]byte{caPEM},
 		},
 	}
 
-	grpcClient, err := grpc.CreateGRPCClient(cc)
+	grpcClient, err := grpcconn.NewClient(cc.ClientConfig())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -129,7 +130,7 @@ func SetupClient(confPath string) (*benchmark.ViewClient, func(), error) {
 	}
 
 	tlsCert := grpcClient.Certificate()
-	tlsCertHash, err := grpc.GetTLSCertHash(&tlsCert)
+	tlsCertHash, err := grpcconn.GetTLSCertHash(&tlsCert)
 	if err != nil {
 		return nil, nil, err
 	}

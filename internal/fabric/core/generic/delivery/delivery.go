@@ -25,7 +25,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -73,7 +73,7 @@ type Vault interface {
 // Services provides the peer clients that Delivery connects through.
 type Services interface {
 	// NewPeerClient returns a client for the peer described by cc.
-	NewPeerClient(cc grpc.ConnectionConfig) (services.PeerClient, error)
+	NewPeerClient(cc grpcconn.ConnectionConfig) (services.PeerClient, error)
 }
 
 // Delivery streams blocks from a Fabric peer's Deliver service and invokes a

@@ -9,7 +9,7 @@ package server
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // YesPolicyChecker is a policy checker that always returns no error.

@@ -13,8 +13,8 @@ import (
 	"github.com/tedsuo/ifrit/grouper"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 type (
@@ -69,11 +69,11 @@ type Context interface {
 
 	AddIdentityAlias(name, alias string)
 	TopologyByName(name string) Topology
-	SetConnectionConfig(name string, cc *grpc.ConnectionConfig)
+	SetConnectionConfig(name string, cc *grpcconn.ConnectionConfig)
 	SetClientSigningIdentity(name string, id client.SigningIdentity)
 	SetAdminSigningIdentity(name string, id client.SigningIdentity)
 	SetViewIdentity(name string, cert []byte)
-	ConnectionConfig(name string) *grpc.ConnectionConfig
+	ConnectionConfig(name string) *grpcconn.ConnectionConfig
 	ClientSigningIdentity(name string) client.SigningIdentity
 	SetViewClient(name string, c RemoteViewClient)
 	SetWebClient(name string, c WebClient)

@@ -27,7 +27,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/signing_identity.go -fake-name SigningIdentity github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigningIdentity

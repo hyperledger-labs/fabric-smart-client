@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // ServerName is the name of the chat server node.
@@ -205,7 +205,7 @@ func whoIs(ctx view.Context, id view.Identity) (name, org string, err error) {
 	if err != nil {
 		return "", "", errors.Wrapf(err, "unknown node [%s]", id)
 	}
-	return r.Name, r.Organization, nil
+	return r.GetName(), r.GetOrganization(), nil
 }
 
 // exchange opens a session from v to party, sends out, and waits for the Reply.

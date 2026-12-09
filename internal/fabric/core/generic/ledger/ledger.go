@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 const (
@@ -113,7 +113,7 @@ func (c *Ledger) GetTransactionByID(ctx context.Context, txID string) (driver.Pr
 // rule of committer.ShadowedEnvelopes: only a valid endorser transaction
 // shadows. Only that block needs checking: Fabric flags an envelope carrying
 // txID in a later block DUPLICATE_TXID.
-func (c *Ledger) shadowingTransaction(ctx context.Context, peerConnConf *grpc.ConnectionConfig, txID string) (driver.ProcessedTransaction, error) {
+func (c *Ledger) shadowingTransaction(ctx context.Context, peerConnConf *grpcconn.ConnectionConfig, txID string) (driver.ProcessedTransaction, error) {
 	raw, err := c.queryPeer(ctx, peerConnConf, GetBlockByTxID, txID)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed fetching block of transaction [%s]", txID)
@@ -180,7 +180,7 @@ func (c *Ledger) queryChaincode(ctx context.Context, function string, param any)
 	return c.queryPeer(ctx, peerConnConf, function, param)
 }
 
-func (c *Ledger) pickQueryPeer() (*grpc.ConnectionConfig, error) {
+func (c *Ledger) pickQueryPeer() (*grpcconn.ConnectionConfig, error) {
 	peerConnConf := c.ConfigService.PickPeer(driver.PeerForQuery)
 	if peerConnConf == nil {
 		return nil, errors.New("no peer configured for query")
@@ -190,7 +190,7 @@ func (c *Ledger) pickQueryPeer() (*grpc.ConnectionConfig, error) {
 
 // queryPeer runs function of the query system chaincode on the peer of
 // peerConnConf under ctx.
-func (c *Ledger) queryPeer(ctx context.Context, peerConnConf *grpc.ConnectionConfig, function string, param any) ([]byte, error) {
+func (c *Ledger) queryPeer(ctx context.Context, peerConnConf *grpcconn.ConnectionConfig, function string, param any) ([]byte, error) {
 	params := []any{c.ChannelName}
 	if param != nil {
 		params = append(params, param)

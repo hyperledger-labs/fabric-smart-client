@@ -22,20 +22,21 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/events/simple"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/kms/driver/file"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
+	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	viewendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
@@ -44,7 +45,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -99,7 +100,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(viewendpoint.NewService),
 		c.Provide(
 			Identity[*viewendpoint.Service](),
-			dig.As(new(comm.EndpointService), new(id.EndpointService), new(endpoint.Backend), new(view.EndpointService), new(p2p.EndpointService)),
+			dig.As(new(comm.EndpointService), new(id.EndpointService), new(endpoint.Backend), new(internalview.EndpointService), new(p2p.EndpointService)),
 		),
 		c.Provide(endpoint.NewResolversLoader),
 
@@ -109,18 +110,19 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(file.NewDriver, dig.Group(KMSDriversGroup)),
 		c.Provide(
 			Identity[*id.Provider](),
-			dig.As(new(endpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(view.IdentityProvider), new(p2p.IdentityProvider)),
+			dig.As(new(endpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(internalview.IdentityProvider), new(p2p.IdentityProvider)),
 		),
 
 		// View Manager
-		c.Provide(view.NewRegistry),
-		c.Provide(view.NewMetrics),
-		c.Provide(view.NewContextFactory),
-		c.Provide(view.NewManager),
-		c.Provide(view.NewDefaultRunner),
+		c.Provide(viewservice.NewRegistry),
+		c.Provide(Identity[*viewservice.Registry](), dig.As(new(internalview.Registry))),
+		c.Provide(internalview.NewMetrics),
+		c.Provide(internalview.NewContextFactory),
+		c.Provide(internalview.NewManager),
+		c.Provide(internalview.NewDefaultRunner),
 		c.Provide(
-			Identity[*view.Manager](),
-			dig.As(new(viewgrpcserver.ViewManager), new(p2p.ViewManager), new(drainState), new(p2p.DrainState)),
+			Identity[*internalview.Manager](),
+			dig.As(new(viewservice.Manager), new(viewgrpcserver.ViewManager), new(p2p.ViewManager), new(drainState), new(p2p.DrainState)),
 		),
 		c.Provide(p2p.NewDefaultRunner),
 		// A closure, because dig does not fill variadic parameters such as NewService's options.
@@ -149,14 +151,14 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		) (*comm.Service, error) {
 			return comm.NewService(hostProvider, endpointService, configService, metricsProvider)
 		}),
-		c.Provide(Identity[*comm.Service](), dig.As(new(p2p.CommLayer), new(view.SessionFactory))),
+		c.Provide(Identity[*comm.Service](), dig.As(new(p2p.CommLayer), new(internalview.SessionFactory))),
 
 		// Sig Service
 		c.Provide(sig.NewDeserializer),
 		c.Provide(sig.NewService),
 		c.Provide(
 			Identity[*sig.Service](),
-			dig.As(new(view.LocalIdentityChecker), new(viewgrpcserver.VerifierProvider), new(viewgrpcserver.SignerProvider), new(id.SigService)),
+			dig.As(new(internalview.LocalIdentityChecker), new(viewgrpcserver.VerifierProvider), new(viewgrpcserver.SignerProvider), new(id.SigService)),
 		),
 
 		// Tracing
@@ -222,15 +224,15 @@ func (*Module) Init(_ context.Context, c *dig.Container) error {
 		Register[*security.Rejections](c),
 		Register[*sig.Service](c),
 		Register[tracing.Provider](c),
-		Register[*view.Manager](c),
-		Register[*view.Registry](c),
+		Register[viewservice.Manager](c),
+		Register[*viewservice.Registry](c),
 	)
 	if err != nil {
 		return err
 	}
 
 	// Bind and BindProven report refused and conflicting bindings to the node's rejections counter.
-	if err := c.Invoke(func(s *viewendpoint.Service, rj *security.Rejections) { s.SetRejections(rj) }); err != nil {
+	if err := c.Invoke(func(s *viewendpoint.Service, rj *security.Rejections) { security.SetEndpointRejections(s, rj) }); err != nil {
 		return err
 	}
 

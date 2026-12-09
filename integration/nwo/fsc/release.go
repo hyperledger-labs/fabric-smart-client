@@ -118,6 +118,7 @@ var movedPackages = []struct{ current, old string }{
 	{"platform/view/sdk", "platform/view/sdk/dig"},
 	{"platform/fabric/sdk", "platform/fabric/sdk/dig"},
 	{"platform/chaguar/sdk", "platform/fabricx/sdk/dig"},
+	{"platform/view/services/viewservice", "platform/view/services/view"},
 }
 
 // legacyPlatforms are the platform modules a release before v0.32 builds, in the order a

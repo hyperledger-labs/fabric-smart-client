@@ -6,6 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package metrics
 
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider . Provider
+
 // A Provider is an abstraction for a metrics provider. It is a factory for
 // Counter, Gauge, and Histogram meters.
 type Provider interface {
@@ -16,6 +18,8 @@ type Provider interface {
 	// NewHistogram creates a new instance of a Histogram.
 	NewHistogram(HistogramOpts) Histogram
 }
+
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/counter.go -fake-name Counter . Counter
 
 // A Counter represents a monotonically increasing value.
 type Counter interface {
@@ -50,6 +54,8 @@ type CounterOpts struct {
 	// will be used to populate the documentation.
 	LabelHelp map[string]string
 }
+
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/gauge.go -fake-name Gauge . Gauge
 
 // A Gauge is a meter that expresses the current value of some metric.
 type Gauge interface {
@@ -87,6 +93,8 @@ type GaugeOpts struct {
 	// will be used to populate the documentation.
 	LabelHelp map[string]string
 }
+
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/histogram.go -fake-name Histogram . Histogram
 
 // A Histogram is a meter that records an observed value into quantized
 // buckets.

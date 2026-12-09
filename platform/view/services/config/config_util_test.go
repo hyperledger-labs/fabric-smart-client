@@ -20,6 +20,8 @@ import (
 	"github.com/knadh/koanf/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 )
 
 type TestStruct struct {
@@ -66,7 +68,7 @@ test:
 	require.NoError(t, err)
 
 	var ts TestStruct
-	err = EnhancedExactUnmarshal(k, "test", &ts)
+	err = enhancedExactUnmarshal(k, "test", &ts)
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"a", "b", "c"}, ts.Slice)
@@ -77,7 +79,7 @@ test:
 	assert.Equal(t, 10*time.Second, ts.Duration)
 
 	// Test errors
-	err = EnhancedExactUnmarshal(k, "test", ts) // Not a pointer
+	err = enhancedExactUnmarshal(k, "test", ts) // Not a pointer
 	require.Error(t, err)
 }
 
@@ -98,7 +100,7 @@ test:
 		Size2 uint32
 		Size3 uint32
 	}
-	err = EnhancedExactUnmarshal(k, "test", &ts)
+	err = enhancedExactUnmarshal(k, "test", &ts)
 	require.Error(t, err) // size3 overflows
 	assert.Contains(t, err.Error(), "overflows uint32")
 }
@@ -107,24 +109,24 @@ func TestCustomDecodeHook(t *testing.T) {
 	t.Parallel()
 	str := reflect.TypeFor[string]()
 
-	_, err := customDecodeHook(str, str, 42)
+	_, err := configparse.CustomDecodeHook(str, str, 42)
 	require.ErrorContains(t, err, "unexpected data type")
 
-	out, err := customDecodeHook(str, str, "[a, b ,c]")
+	out, err := configparse.CustomDecodeHook(str, str, "[a, b ,c]")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"a", "b", "c"}, out)
 
 	for _, in := range []string{"[]", "[ ]"} {
-		out, err = customDecodeHook(str, str, in)
+		out, err = configparse.CustomDecodeHook(str, str, in)
 		require.NoError(t, err)
 		assert.Equal(t, []string{}, out, in)
 	}
 
-	out, err = customDecodeHook(str, str, "plain")
+	out, err = configparse.CustomDecodeHook(str, str, "plain")
 	require.NoError(t, err)
 	assert.Equal(t, "plain", out)
 
-	out, err = customDecodeHook(reflect.TypeFor[int](), str, 42)
+	out, err = configparse.CustomDecodeHook(reflect.TypeFor[int](), str, 42)
 	require.NoError(t, err)
 	assert.Equal(t, 42, out)
 }
@@ -240,6 +242,6 @@ func TestPemBlocksFromFileDecodeHook(t *testing.T) {
 func TestStrictUnmarshalSubtreeNonPointer(t *testing.T) {
 	t.Parallel()
 	var out struct{ A string }
-	err := StrictUnmarshalSubtree(map[string]any{"a": "b"}, out)
+	err := configparse.StrictUnmarshalSubtree(map[string]any{"a": "b"}, out)
 	require.ErrorContains(t, err, "failed building strict decoder")
 }

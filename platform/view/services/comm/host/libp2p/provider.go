@@ -9,7 +9,7 @@ package libp2p
 import (
 	"context"
 
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	viewmetrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 

@@ -12,7 +12,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type ChaincodeInvocation struct {
@@ -60,7 +60,7 @@ type ChaincodeInvocation struct {
 	withDiscoveredEndorsersByEndpointsReturnsOnCall map[int]struct {
 		result1 driver.ChaincodeInvocation
 	}
-	WithEndorsersByConnConfigStub        func(...*grpc.ConnectionConfig) driver.ChaincodeInvocation
+	WithEndorsersByConnConfigStub        func(...*grpcconn.ConnectionConfig) driver.ChaincodeInvocation
 	withEndorsersByConnConfigMutex       sync.RWMutex
 	withEndorsersByConnConfigArgsForCall []ChaincodeInvocationWithEndorsersByConnConfigArgs
 	withEndorsersByConnConfigReturns     struct {
@@ -179,7 +179,7 @@ type ChaincodeInvocationWithDiscoveredEndorsersByEndpointsArgs struct {
 
 // ChaincodeInvocationWithEndorsersByConnConfigArgs holds the arguments of one call to WithEndorsersByConnConfig.
 type ChaincodeInvocationWithEndorsersByConnConfigArgs struct {
-	Arg1 []*grpc.ConnectionConfig
+	Arg1 []*grpcconn.ConnectionConfig
 }
 
 // ChaincodeInvocationWithEndorsersByMSPIDsArgs holds the arguments of one call to WithEndorsersByMSPIDs.
@@ -503,10 +503,10 @@ func (fake *ChaincodeInvocation) WithDiscoveredEndorsersByEndpointsReturnsOnCall
 	}{result1}
 }
 
-func (fake *ChaincodeInvocation) WithEndorsersByConnConfig(arg1 ...*grpc.ConnectionConfig) driver.ChaincodeInvocation {
-	var arg1Copy []*grpc.ConnectionConfig
+func (fake *ChaincodeInvocation) WithEndorsersByConnConfig(arg1 ...*grpcconn.ConnectionConfig) driver.ChaincodeInvocation {
+	var arg1Copy []*grpcconn.ConnectionConfig
 	if arg1 != nil {
-		arg1Copy = make([]*grpc.ConnectionConfig, len(arg1))
+		arg1Copy = make([]*grpcconn.ConnectionConfig, len(arg1))
 		copy(arg1Copy, arg1)
 	}
 	fake.withEndorsersByConnConfigMutex.Lock()
@@ -531,13 +531,13 @@ func (fake *ChaincodeInvocation) WithEndorsersByConnConfigCallCount() int {
 	return len(fake.withEndorsersByConnConfigArgsForCall)
 }
 
-func (fake *ChaincodeInvocation) WithEndorsersByConnConfigCalls(stub func(...*grpc.ConnectionConfig) driver.ChaincodeInvocation) {
+func (fake *ChaincodeInvocation) WithEndorsersByConnConfigCalls(stub func(...*grpcconn.ConnectionConfig) driver.ChaincodeInvocation) {
 	fake.withEndorsersByConnConfigMutex.Lock()
 	defer fake.withEndorsersByConnConfigMutex.Unlock()
 	fake.WithEndorsersByConnConfigStub = stub
 }
 
-func (fake *ChaincodeInvocation) WithEndorsersByConnConfigArgsForCall(i int) []*grpc.ConnectionConfig {
+func (fake *ChaincodeInvocation) WithEndorsersByConnConfigArgsForCall(i int) []*grpcconn.ConnectionConfig {
 	fake.withEndorsersByConnConfigMutex.RLock()
 	defer fake.withEndorsersByConnConfigMutex.RUnlock()
 	argsForCall := fake.withEndorsersByConnConfigArgsForCall[i]

@@ -4,8 +4,6 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package endpoint_test contains tests for the endpoint service package,
-// including tests for PKI operations, service functionality, and resolver management.
 package endpoint_test
 
 import (

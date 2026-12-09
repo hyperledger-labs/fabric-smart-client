@@ -4,14 +4,14 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package config loads the node configuration from core.yaml and the environment, and exposes
+// it through Provider to the node's services.
 package config
 
 import (
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +24,7 @@ import (
 	koanfbytes "github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -31,14 +32,14 @@ import (
 )
 
 const (
-	CmdRoot = "core"
+	cmdRoot = "core"
 	// IDKey is the key to retrieve the FSC id
 	IDKey = "fsc.id"
 	// EnvCorePrefix is the prefix for the env variables
 	EnvCorePrefix = "CORE_"
 )
 
-const OfficialPath = "/etc/hyperledger-labs/fabric-smart-client-node"
+const officialPath = "/etc/hyperledger-labs/fabric-smart-client-node"
 
 // ErrNotFound is wrapped by NewProvider when no configuration file exists in any searched path.
 var ErrNotFound = errors.New("could not find config file")
@@ -116,7 +117,7 @@ func (p *Provider) GetStringSlice(key string) []string {
 
 // UnmarshalKey unmarshals the configuration value associated with the given key into the raw value.
 func (p *Provider) UnmarshalKey(key string, rawVal any) error {
-	return EnhancedExactUnmarshal(p.Backend, strings.ToLower(key), rawVal)
+	return enhancedExactUnmarshal(p.Backend, strings.ToLower(key), rawVal)
 }
 
 // IsSet returns true if the given key is set in the configuration.
@@ -148,7 +149,7 @@ func (p *Provider) GetPath(key string) string {
 		return ""
 	}
 
-	return TranslatePath(filepath.Dir(p.fullPath), path)
+	return translatePath(filepath.Dir(p.fullPath), path)
 }
 
 // TranslatePath returns the translated path.
@@ -157,7 +158,7 @@ func (p *Provider) TranslatePath(path string) string {
 		return ""
 	}
 
-	return TranslatePath(filepath.Dir(p.fullPath), path)
+	return translatePath(filepath.Dir(p.fullPath), path)
 }
 
 // GetString returns the string value associated with the given key.
@@ -200,13 +201,13 @@ func (p *Provider) MergeConfig(raw []byte) error {
 
 	// Load the raw config into a temporary koanf
 	tmp := koanf.New(".")
-	if err := tmp.Load(koanfbytes.Provider(raw), LowercaseParser{Parser: koanfyaml.Parser()}); err != nil {
+	if err := tmp.Load(koanfbytes.Provider(raw), configparse.LowercaseParser{Parser: koanfyaml.Parser()}); err != nil {
 		return err
 	}
 	// The parser checks raw on its own; a dotted key can still collide with a loaded one.
 	merged := p.Backend.Raw()
 	koanfmaps.Merge(tmp.Raw(), merged)
-	if err := checkFlatPaths(merged); err != nil {
+	if err := configparse.CheckFlatPaths(merged); err != nil {
 		return err
 	}
 	// Load the merged map into p.Backend
@@ -261,8 +262,8 @@ func (p *Provider) loadFromPath(path string) error {
 
 	var loadErr error
 	for _, pth := range paths {
-		fullPath := filepath.Join(pth, CmdRoot+".yaml")
-		loadErr = p.Backend.Load(koanffile.Provider(fullPath), LowercaseParser{Parser: koanfyaml.Parser()})
+		fullPath := filepath.Join(pth, cmdRoot+".yaml")
+		loadErr = p.Backend.Load(koanffile.Provider(fullPath), configparse.LowercaseParser{Parser: koanfyaml.Parser()})
 		if errors.Is(loadErr, fs.ErrNotExist) {
 			continue
 		}
@@ -279,7 +280,7 @@ func (p *Provider) loadFromPath(path string) error {
 	}
 	if loadErr != nil {
 		return errors.Wrapf(ErrNotFound, "make sure that FSCNODE_CFG_PATH is set to a path "+
-			"which contains %s.yaml", CmdRoot)
+			"which contains %s.yaml", cmdRoot)
 	}
 	if err := p.setupEnv(); err != nil {
 		return err
@@ -294,7 +295,7 @@ func (p *Provider) loadFromPath(path string) error {
 
 func (p *Provider) loadFromRaw(raw []byte) error {
 	p.Backend = koanf.New(".")
-	if err := p.Backend.Load(koanfbytes.Provider(raw), LowercaseParser{Parser: koanfyaml.Parser()}); err != nil {
+	if err := p.Backend.Load(koanfbytes.Provider(raw), configparse.LowercaseParser{Parser: koanfyaml.Parser()}); err != nil {
 		return errors.Wrapf(err, "failed to read configuration from raw [%s]", logging.SHA256Base64(raw))
 	}
 	return p.setupEnv()
@@ -350,7 +351,7 @@ func (p *Provider) setupEnv() error {
 		return err
 	}
 	// The environment is loaded on top of the file, so a variable can collide with a dotted key in it.
-	if err := checkFlatPaths(p.Backend.Raw()); err != nil {
+	if err := configparse.CheckFlatPaths(p.Backend.Raw()); err != nil {
 		return errors.WithMessagef(err, "failed applying %s environment variables", EnvCorePrefix)
 	}
 	return nil
@@ -358,7 +359,7 @@ func (p *Provider) setupEnv() error {
 
 // initConfigPaths returns the directories searched for core.yaml, in order: only
 // FSCNODE_CFG_PATH if it is set, otherwise confPath, if not empty, the working directory,
-// and OfficialPath if it exists. It fails if FSCNODE_CFG_PATH names no directory.
+// and officialPath if it exists. It fails if FSCNODE_CFG_PATH names no directory.
 func (*Provider) initConfigPaths(confPath string) ([]string, error) {
 	var paths []string
 
@@ -379,29 +380,18 @@ func (*Provider) initConfigPaths(confPath string) ([]string, error) {
 		// If we get here, we should use the default paths in priority order:
 		//
 		// *) CWD
-		// *) OfficialPath
+		// *) officialPath
 
 		// CWD
 		paths = append(paths, "./")
 
 		// And finally, the official path
-		if dirExists(OfficialPath) {
-			paths = append(paths, OfficialPath)
+		if dirExists(officialPath) {
+			paths = append(paths, officialPath)
 		}
 	}
 
 	return paths, nil
-}
-
-// SetConfigPath sets the configuration path.
-func (p *Provider) SetConfigPath(path string) error {
-	fp, err := filepath.Abs(path)
-	if err != nil {
-		return err
-	}
-	p.fullPath = fp
-
-	return nil
 }
 
 func dirExists(path string) bool {
@@ -412,125 +402,11 @@ func dirExists(path string) bool {
 	return fi.IsDir()
 }
 
-// TranslatePath joins the base path and the given path if the given path is relative.
-func TranslatePath(base, p string) string {
+// translatePath joins the base path and the given path if the given path is relative.
+func translatePath(base, p string) string {
 	if filepath.IsAbs(p) {
 		return p
 	}
 
 	return filepath.Join(base, p)
-}
-
-// LowercaseParser wraps an existing parser to lowercase all keys. Keys that differ only in
-// case, and keys that koanf flattens onto the same path, are rejected, as they would otherwise
-// collapse into one key holding either value.
-type LowercaseParser struct {
-	koanf.Parser
-}
-
-// Unmarshal unmarshals the configuration into a map and lowercases the keys.
-func (l LowercaseParser) Unmarshal(b []byte) (map[string]any, error) {
-	m, err := l.Parser.Unmarshal(b)
-	if err != nil {
-		return nil, err
-	}
-	// A map with any non-string key decodes as map[any]any, which koanf converts later.
-	koanfmaps.IntfaceKeysToStrings(m)
-	out, err := lowercaseMapKeys(m, "")
-	if err != nil {
-		return nil, err
-	}
-	if err := checkFlatPaths(m); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// checkFlatPaths rejects keys that koanf, which joins nesting levels with ".", flattens onto
-// the same path, such as `fsc.id: a` next to `fsc: {id: b}`, or onto a path and a path nested
-// under it, such as `a.b: 1` next to `a: {b: {c: 2}}`, or two maps onto the same path, such as
-// `a.b: {c: 1}` next to `a: {b: {d: 2}}`. Lists are not flattened, so their elements are not
-// checked.
-func checkFlatPaths(m map[string]any) error {
-	written := map[string][]string{} // lowercased flattened path -> paths as written
-	parents := map[string][]string{} // the same, for non-empty maps
-	collectFlatPaths(m, "", "", written, parents)
-	for _, path := range slices.Sorted(maps.Keys(written)) {
-		if w := written[path]; len(w) > 1 {
-			slices.Sort(w)
-			return errors.Errorf("configuration keys [%s] and [%s] collide after flattening", w[0], w[1])
-		}
-		for i := range len(path) {
-			if path[i] != '.' {
-				continue
-			}
-			if parent, ok := written[path[:i]]; ok {
-				return errors.Errorf("configuration keys [%s] and [%s] collide after flattening", parent[0], written[path][0])
-			}
-		}
-	}
-	// Keys are unique at each level, so a map path recorded twice comes from a dotted key.
-	for _, path := range slices.Sorted(maps.Keys(parents)) {
-		if w := parents[path]; len(w) > 1 {
-			slices.Sort(w)
-			return errors.Errorf("configuration keys [%s] and [%s] collide after flattening", w[0], w[1])
-		}
-	}
-	return nil
-}
-
-// collectFlatPaths records the flattened path of every value in m, as koanf.Flatten computes it,
-// in written, and of every non-empty map in parents. Paths as written quote dotted keys, so
-// `fsc.id: a` is recorded as `"fsc.id"` and `fsc: {id: b}` as `fsc.id`.
-func collectFlatPaths(m map[string]any, lowerPrefix, prefix string, written, parents map[string][]string) {
-	for key, val := range m {
-		path := lowerPrefix + strings.ToLower(key)
-		asWritten := prefix + key
-		if strings.Contains(key, ".") {
-			asWritten = prefix + strconv.Quote(key)
-		}
-		if nested, ok := val.(map[string]any); ok && len(nested) > 0 {
-			parents[path] = append(parents[path], asWritten)
-			collectFlatPaths(nested, path+".", asWritten+".", written, parents)
-			continue
-		}
-		written[path] = append(written[path], asWritten)
-	}
-}
-
-// lowercaseMapKeys recursively converts all map keys to lowercase. path locates m in the
-// configuration, as written, and names the keys in the error returned when two of them collide.
-func lowercaseMapKeys(m map[string]any, path string) (map[string]any, error) {
-	out := make(map[string]any, len(m))
-	originals := make(map[string]string, len(m))
-	for key, val := range m {
-		lowerKey := strings.ToLower(key)
-		if other, ok := originals[lowerKey]; ok {
-			return nil, errors.Errorf("configuration keys [%s%s] and [%s%s] collide after lowercasing", path, min(key, other), path, max(key, other))
-		}
-		originals[lowerKey] = key
-		lowerVal, err := lowercaseValue(val, path+key)
-		if err != nil {
-			return nil, err
-		}
-		out[lowerKey] = lowerVal
-	}
-	return out, nil
-}
-
-// lowercaseValue lowercases the keys of every map nested in val, descending into lists.
-func lowercaseValue(val any, path string) (any, error) {
-	switch v := val.(type) {
-	case map[string]any:
-		return lowercaseMapKeys(v, path+".")
-	case []any:
-		for i, nested := range v {
-			lowerNested, err := lowercaseValue(nested, path+"["+strconv.Itoa(i)+"]")
-			if err != nil {
-				return nil, err
-			}
-			v[i] = lowerNested
-		}
-	}
-	return val, nil
 }

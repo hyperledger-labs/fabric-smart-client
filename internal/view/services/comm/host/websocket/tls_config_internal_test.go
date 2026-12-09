@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type extraCAs [][]byte
@@ -34,30 +34,30 @@ func TestTLSConfigBuildersRejectBadMaterial(t *testing.T) {
 	require.NoError(t, err)
 
 	// GetNewHost relies on (nil, nil) to refuse a host without TLS.
-	cfg, err := newClientTLSConfig(nil, grpc.SecureOptions{})
+	cfg, err := newClientTLSConfig(nil, grpcconn.SecureOptions{})
 	require.NoError(t, err)
 	require.Nil(t, cfg)
-	cfg, err = newServerTLSConfig(nil, grpc.SecureOptions{}, nil)
+	cfg, err = newServerTLSConfig(nil, grpcconn.SecureOptions{}, nil)
 	require.NoError(t, err)
 	require.Nil(t, cfg)
 
-	for name, build := range map[string]func(*x509.CertPool, grpc.SecureOptions) (*tls.Config, error){
+	for name, build := range map[string]func(*x509.CertPool, grpcconn.SecureOptions) (*tls.Config, error){
 		"client": newClientTLSConfig,
-		"server": func(pool *x509.CertPool, opts grpc.SecureOptions) (*tls.Config, error) {
+		"server": func(pool *x509.CertPool, opts grpcconn.SecureOptions) (*tls.Config, error) {
 			return newServerTLSConfig(pool, opts, nil)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := build(x509.NewCertPool(), grpc.SecureOptions{Certificate: cert})
+			_, err := build(x509.NewCertPool(), grpcconn.SecureOptions{Certificate: cert})
 			require.ErrorContains(t, err, "both "+name+" key and cert must be set")
 
-			_, err = build(x509.NewCertPool(), grpc.SecureOptions{Certificate: []byte("junk"), Key: []byte("junk")})
+			_, err = build(x509.NewCertPool(), grpcconn.SecureOptions{Certificate: []byte("junk"), Key: []byte("junk")})
 			require.ErrorContains(t, err, "failed to load "+name+" x509 certificates")
 
 			base := x509.NewCertPool()
-			cfg, err := build(base, grpc.SecureOptions{Certificate: cert, Key: key, RequireClientCert: true})
+			cfg, err := build(base, grpcconn.SecureOptions{Certificate: cert, Key: key, RequireClientCert: true})
 			require.NoError(t, err)
 			if name == "server" {
 				require.Same(t, base, cfg.ClientCAs)
@@ -91,7 +91,7 @@ func TestClientTLSConfigPresentsConfiguredCertificate(t *testing.T) {
 	t.Parallel()
 	certPEM, key, err := GenerateTestCert("node")
 	require.NoError(t, err)
-	cfg, err := newClientTLSConfig(x509.NewCertPool(), grpc.SecureOptions{Certificate: certPEM, Key: key})
+	cfg, err := newClientTLSConfig(x509.NewCertPool(), grpcconn.SecureOptions{Certificate: certPEM, Key: key})
 	require.NoError(t, err)
 	require.Equal(t, uint16(tls.VersionTLS13), cfg.MinVersion)
 	require.Equal(t, uint16(tls.VersionTLS13), cfg.MaxVersion)
@@ -113,8 +113,8 @@ func TestServerTLSConfigClientAuth(t *testing.T) {
 	require.NoError(t, err)
 	otherCA, _, err := GenerateTestCert("other")
 	require.NoError(t, err)
-	opts := func(required bool) grpc.SecureOptions {
-		return grpc.SecureOptions{Certificate: cert, Key: key, RequireClientCert: required}
+	opts := func(required bool) grpcconn.SecureOptions {
+		return grpcconn.SecureOptions{Certificate: cert, Key: key, RequireClientCert: required}
 	}
 
 	t.Run("not required", func(t *testing.T) {

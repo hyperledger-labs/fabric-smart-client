@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/client"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // raftIsLeaderMetric is the gauge an etcdraft orderer sets to 1 for every
@@ -68,8 +68,8 @@ func (n *Network) WaitForRaftLeader(channel string, orderers ...*topology.Ordere
 // issued by a CA it trusts, whether or not its listener requires client
 // authentication, so the orderer's own TLS material serves as trust anchor and
 // as client certificate.
-func (n *Network) ordererOperationsConfig(o *topology.Orderer) *grpc.ConnectionConfig {
-	cc := &grpc.ConnectionConfig{Address: n.OrdererAddress(o, OperationsPort), ConnectionTimeout: time.Second}
+func (n *Network) ordererOperationsConfig(o *topology.Orderer) *grpcconn.ConnectionConfig {
+	cc := &grpcconn.ConnectionConfig{Address: n.OrdererAddress(o, OperationsPort), ConnectionTimeout: time.Second}
 	if !n.TLSEnabled {
 		return cc
 	}
@@ -78,7 +78,7 @@ func (n *Network) ordererOperationsConfig(o *topology.Orderer) *grpc.ConnectionC
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		return raw
 	}
-	cc.TLS = grpc.SecureOptions{
+	cc.TLS = grpcconn.SecureOptions{
 		UseTLS:            true,
 		ServerRootCAs:     [][]byte{read("ca.crt")},
 		Certificate:       read("server.crt"),

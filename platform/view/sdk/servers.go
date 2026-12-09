@@ -21,12 +21,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -204,7 +204,7 @@ func newOperationsServer(configProvider driver.ConfigService, webServer WebServe
 func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
 	s, err := grpcserver.New(c)
 	if err != nil {
-		return nil, err // an untyped nil, not a nil *grpc.GRPCServer in the interface
+		return nil, err // an untyped nil, not a nil *grpcconn.Server in the interface
 	}
 	return s, nil
 }

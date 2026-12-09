@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -323,7 +323,7 @@ func TestApplyConfigUpdates(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch2"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "net1"},
 			MembershipService: &fake.MembershipService{
-				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 					return "", nil, stderrors.New("orderer-config-failed")
 				},
 			},
@@ -340,7 +340,7 @@ func TestApplyConfigUpdates(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch3"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "net1"},
 			MembershipService: &fake.MembershipService{
-				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 					return "raft", nil, nil
 				},
 			},
@@ -352,13 +352,13 @@ func TestApplyConfigUpdates(t *testing.T) {
 	t.Run("configure orderers", func(t *testing.T) {
 		t.Parallel()
 		ordering := &fake.OrderingService{}
-		endpoints := []*grpc.ConnectionConfig{{Address: "orderer1:7050"}}
+		endpoints := []*grpcconn.ConnectionConfig{{Address: "orderer1:7050"}}
 		c := &Committer{
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch4"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "net1"},
 			MembershipService: &fake.MembershipService{
-				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 					return "raft", endpoints, nil
 				},
 			},
@@ -449,7 +449,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 		require.NoError(t, err)
 
 		ordering := &fake.OrderingService{
-			ConfigureFn: func(string, []*grpc.ConnectionConfig) error {
+			ConfigureFn: func(string, []*grpcconn.ConnectionConfig) error {
 				configureCalled = true
 				return nil
 			},
@@ -477,8 +477,8 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 					updateCalled = true
 					return nil
 				},
-				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
-					return "raft", []*grpc.ConnectionConfig{{Address: "orderer1:7050"}}, nil
+				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+					return "raft", []*grpcconn.ConnectionConfig{{Address: "orderer1:7050"}}, nil
 				},
 			},
 			OrderingService: ordering,
@@ -620,15 +620,15 @@ func TestCommitConfigAppliesBeforeRecording(t *testing.T) {
 					updateCalls.Add(1)
 					return nil
 				},
-				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
-					return "etcdraft", []*grpc.ConnectionConfig{{Address: "orderer:7050"}}, nil
+				OrdererConfigFn: func(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+					return "etcdraft", []*grpcconn.ConnectionConfig{{Address: "orderer:7050"}}, nil
 				},
 			},
 			ProcessorManager: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, dbdriver.TxID) error { return nil },
 			},
 			OrderingService: &fake.OrderingService{
-				ConfigureFn: func(string, []*grpc.ConnectionConfig) error {
+				ConfigureFn: func(string, []*grpcconn.ConnectionConfig) error {
 					// Fail the first attempt transiently, as a dial would, then succeed.
 					if configureCalls.Add(1) == 1 {
 						return errors.Wrap(dbdriver.ErrBusy, "orderer connection busy")

@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var logger = logging.MustGetLogger()
@@ -39,7 +39,7 @@ type MembershipService interface {
 	Update(env *cb.Envelope) error
 
 	// OrdererConfig extracts orderer configuration from the current channel config
-	OrdererConfig(cs driver.ConfigService) (string, []*grpc.ConnectionConfig, error)
+	OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
 }
 
 // OrderingService defines the interface for updating ordering service configuration
@@ -47,7 +47,7 @@ type MembershipService interface {
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/ordering_service.go -fake-name OrderingService . OrderingService
 type OrderingService interface {
 	// Configure updates the ordering service with new consensus type and orderer endpoints
-	Configure(consensusType string, orderers []*grpc.ConnectionConfig) error
+	Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error
 }
 
 // ChannelConfigMonitor implements the monitor

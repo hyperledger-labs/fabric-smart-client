@@ -26,7 +26,7 @@ import (
 	qsmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/queryservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
@@ -268,7 +268,7 @@ func TestConfigurationUpdate(t *testing.T) {
 		configService := &mock.ConfigService{}
 
 		envelope := &cb.Envelope{Payload: []byte("test")}
-		orderers := []*grpc.ConnectionConfig{{Address: "orderer1:7050"}}
+		orderers := []*grpcconn.ConnectionConfig{{Address: "orderer1:7050"}}
 
 		// First call returns version 1, second call returns version 2, then keep returning version 2
 		callCount := 0

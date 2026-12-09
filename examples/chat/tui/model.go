@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // logoutTimeout bounds the logout on quitting, so that a hung server cannot keep the
@@ -28,7 +28,7 @@ import (
 const logoutTimeout = 2 * time.Second
 
 // Run shows the chat of user me until the user quits. It logs in first and logs out last.
-func Run(mgr *viewservice.Manager, inbox *views.Inbox, me string) error {
+func Run(mgr viewservice.Manager, inbox *views.Inbox, me string) error {
 	input := textinput.New()
 	input.Placeholder = "type a message or /join <channel>"
 	input.Focus()
@@ -50,7 +50,7 @@ func Run(mgr *viewservice.Manager, inbox *views.Inbox, me string) error {
 type job func(send func(tea.Msg))
 
 type model struct {
-	mgr      *viewservice.Manager
+	mgr      viewservice.Manager
 	inbox    *views.Inbox
 	me, org  string
 	channels []string

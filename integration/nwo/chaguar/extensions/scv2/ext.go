@@ -21,7 +21,7 @@ import (
 	fabrictopology "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var logger = logging.MustGetLogger()
@@ -154,7 +154,7 @@ func (c *committer) addSCPeer() {
 // endpointTemplate carries the CONFIGURATION of one endpoint, which is what an extension
 // writes into a node's core.yaml.
 //
-// Deliberately not grpc.ConnectionConfig: that type holds RESOLVED TLS — bytes already read
+// Deliberately not grpcconn.ConnectionConfig: that type holds RESOLVED TLS — bytes already read
 // from disk — whereas a template has to emit the paths the node will resolve for itself.
 type endpointTemplate struct {
 	Address           string
@@ -198,7 +198,7 @@ func generateExtensions(e *Extension, addr func(*committer) string, t *template.
 		for _, c := range e.committersOf(fscPeer.Organization) {
 			endpoint := endpointTemplate{
 				Address:           addr(c),
-				ConnectionTimeout: grpc.DefaultConnectionTimeout,
+				ConnectionTimeout: grpcconn.DefaultConnectionTimeout,
 			}
 			if n.TLSEnabled {
 				tlsDir := n.PeerLocalTLSDir(fscPeer)

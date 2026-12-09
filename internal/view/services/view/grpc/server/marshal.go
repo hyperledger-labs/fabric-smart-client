@@ -15,8 +15,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // UnmarshalCommand unmarshals a Command message.
@@ -34,7 +34,7 @@ type TimeFunc func() time.Time
 
 // SignerProvider models the signer provider for the view service.
 type SignerProvider interface {
-	GetSigner(identity view.Identity) (sig.Signer, error)
+	GetSigner(identity view.Identity) (driver.Signer, error)
 }
 
 // ResponseMarshaler produces SignedCommandResponse.

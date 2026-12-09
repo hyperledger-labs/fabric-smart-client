@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // mockTransaction implements the Transaction interface for testing
@@ -234,7 +234,7 @@ func TestService_Configure(t *testing.T) {
 			fakeServices{},
 		)
 
-		orderers := []*grpc.ConnectionConfig{
+		orderers := []*grpcconn.ConnectionConfig{
 			{Address: "orderer1:7050"},
 			{Address: "orderer2:7050"},
 		}
@@ -249,7 +249,7 @@ func TestService_Configure(t *testing.T) {
 		t.Parallel()
 		service := newTestService()
 
-		orderers := []*grpc.ConnectionConfig{
+		orderers := []*grpcconn.ConnectionConfig{
 			{Address: "orderer1:7050"},
 		}
 

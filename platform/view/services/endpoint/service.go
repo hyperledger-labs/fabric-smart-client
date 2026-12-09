@@ -4,6 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package endpoint keeps the node's view of other parties: their identities, network
+// addresses, aliases and public-key IDs, and the bindings between ephemeral and long-term
+// identities.
 package endpoint
 
 import (
@@ -15,11 +18,11 @@ import (
 	"sync/atomic"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -72,41 +75,39 @@ type ResolverInfo struct {
 	PKI          []byte
 }
 
-// Resolver wraps ResolverInfo with additional management fields including
-// a lock for thread-safe PKI operations.
+// Resolver is a party the Service knows: its identity, network addresses and aliases, and the
+// public-key ID the Service derives from the identity on first use.
 //
-// Once a Resolver is registered with a Service, the Service never modifies its
-// ResolverInfo fields other than PKI, which PKILock guards. UpdateResolver registers an
-// updated copy instead, so the fields of a Resolver returned by GetResolver or Resolver,
-// other than PKI, can be read without locking but do not reflect later updates. Read PKI
-// through Service.PkiResolve.
+// Once a Resolver is registered with a Service, the Service never modifies it except to set
+// the public-key ID. UpdateResolver registers an updated copy instead, so a Resolver returned
+// by GetResolver or Resolver does not reflect later updates. Read the public-key ID through
+// Service.PkiResolve.
 type Resolver struct {
-	ResolverInfo
-	PKILock sync.RWMutex
+	info    ResolverInfo
+	pkiLock sync.RWMutex // guards info.PKI
 	// identities are further identities of the party, from local configuration or the node's
 	// own, that AddResolver and AddLocalIdentities register. They are indexed like ID, are
 	// never stored, and are guarded by the Service's resolversMutex.
 	identities []view.Identity
 }
 
-// GetName returns the name of the resolver.
-func (r *Resolver) GetName() string { return r.Name }
+// NewResolver returns a Resolver for info, as the Service builds one when it registers info.
+func NewResolver(info ResolverInfo) *Resolver { return &Resolver{info: info} }
 
-// GetId returns the identity associated with this resolver.
-//
-//nolint:revive // var-naming: renaming this exported method is an API break; see follow-up
-func (r *Resolver) GetId() view.Identity { return r.ID }
+// GetName returns the name of the resolver.
+func (r *Resolver) GetName() string { return r.info.Name }
+
+// GetID returns the identity associated with this resolver.
+func (r *Resolver) GetID() view.Identity { return r.info.ID }
+
+// GetOrganization returns the organization the node belongs to, empty if none is configured.
+func (r *Resolver) GetOrganization() string { return r.info.Organization }
 
 // GetAddress returns the address for the specified port name.
-func (r *Resolver) GetAddress(port PortName) string { return r.Addresses[port] }
+func (r *Resolver) GetAddress(port PortName) string { return r.info.Addresses[port] }
 
 // GetAddresses returns all addresses mapped by port name.
-func (r *Resolver) GetAddresses() map[PortName]string { return r.Addresses }
-
-// GetIdentity returns the identity associated with this resolver.
-func (r *Resolver) GetIdentity() (view.Identity, error) {
-	return r.ID, nil
-}
+func (r *Resolver) GetAddresses() map[PortName]string { return r.info.Addresses }
 
 // BindingStore is an alias for driver.BindingStore, so that the package mocks it locally.
 //
@@ -159,10 +160,10 @@ func (r *Service) Resolve(ctx context.Context, id view.Identity) (view.Identity,
 	if resolver == nil {
 		return nil, nil, raw, nil
 	}
-	logger.DebugfContext(ctx, "resolved [%s] to [%s] with ports [%v]", id, resolver.GetId(), resolver.GetAddresses())
+	logger.DebugfContext(ctx, "resolved [%s] to [%s] with ports [%v]", id, resolver.GetID(), resolver.GetAddresses())
 	out := map[PortName]string{}
 	maps.Copy(out, resolver.GetAddresses())
-	return resolver.GetId(), out, raw, nil
+	return resolver.GetID(), out, raw, nil
 }
 
 // GetResolver returns the resolver of id: the resolver the index holds under id, or else the
@@ -276,9 +277,16 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	return nil
 }
 
-// SetRejections sets the counter Bind, BindProven, AddResolver and AddLocalIdentities report
-// refused and conflicting bindings to. Without one, the reports are discarded.
-func (r *Service) SetRejections(rj *security.Rejections) { r.rejectionsCounter.Store(rj) }
+// The view SDK sets, through security.SetEndpointRejections, the counter Bind, BindProven,
+// AddResolver and AddLocalIdentities report refused and conflicting bindings to. Without one,
+// the reports are discarded.
+func init() {
+	security.SetEndpointRejections = func(service any, rj *security.Rejections) {
+		if s, ok := service.(*Service); ok {
+			s.rejectionsCounter.Store(rj)
+		}
+	}
+}
 
 func (r *Service) rejections() *security.Rejections {
 	if rj := r.rejectionsCounter.Load(); rj != nil {
@@ -306,7 +314,7 @@ func (r *Service) splitBindable(longTerm view.Identity, ephemeralIDs []view.Iden
 			continue
 		}
 		// resolversMap also indexes names, aliases and addresses, so match the resolver's ID
-		if res, ok := r.resolversMap[string(id)]; ok && len(id) != 0 && id.Equal(res.ID) {
+		if res, ok := r.resolversMap[string(id)]; ok && len(id) != 0 && id.Equal(res.info.ID) {
 			refused = append(refused, id)
 			continue
 		}
@@ -355,7 +363,7 @@ func (r *Service) longTermOf(ctx context.Context, id view.Identity) view.Identit
 	resolver, ok := r.localResolver(id)
 	r.resolversMutex.RUnlock()
 	if ok {
-		return resolver.ID
+		return resolver.info.ID
 	}
 	lt, err := r.bindingKVS.GetLongTerm(ctx, id)
 	if err != nil {
@@ -374,7 +382,7 @@ func (r *Service) canonical(id view.Identity) view.Identity {
 	r.resolversMutex.RLock()
 	defer r.resolversMutex.RUnlock()
 	if resolver, ok := r.localResolver(id); ok {
-		return resolver.ID
+		return resolver.info.ID
 	}
 	return id
 }
@@ -384,7 +392,7 @@ func (r *Service) canonical(id view.Identity) view.Identity {
 // the resolver index also holds, are not identities. The caller must hold resolversMutex.
 func (r *Service) localResolver(id view.Identity) (*Resolver, bool) {
 	resolver, ok := r.resolversMap[string(id)]
-	if ok && (id.Equal(resolver.ID) || slices.Contains(resolver.Aliases, string(id)) || slices.ContainsFunc(resolver.identities, id.Equal)) {
+	if ok && (id.Equal(resolver.info.ID) || slices.Contains(resolver.info.Aliases, string(id)) || slices.ContainsFunc(resolver.identities, id.Equal)) {
 		return resolver, true
 	}
 	return nil, false
@@ -404,7 +412,7 @@ func (r *Service) GetIdentity(label string, pkID []byte) (view.Identity, error) 
 		key = string(pkID)
 	}
 	if resolver, ok := r.resolversMap[key]; ok && len(key) != 0 {
-		return resolver.GetIdentity()
+		return resolver.info.ID, nil
 	}
 
 	return nil, errors.Wrapf(ErrNotFound, "identity not found at [%s,%s]", label, view.Identity(pkID))
@@ -424,8 +432,8 @@ func (r *Service) IdentityByName(name string) (view.Identity, error) {
 	// scan rather than index, since another resolver's alias may have taken the name's key;
 	// backwards, so the resolver added last wins
 	for _, resolver := range slices.Backward(r.resolvers) {
-		if resolver.Name == name {
-			return resolver.ID, nil
+		if resolver.info.Name == name {
+			return resolver.info.ID, nil
 		}
 	}
 	return nil, errors.Wrapf(ErrNotFound, "no resolver called [%s]", name)
@@ -463,15 +471,15 @@ func (r *Service) UpdateResolver(
 	r.resolversMutex.Lock()
 	old, ok := r.resolversMap[name]
 	if ok {
-		old.PKILock.RLock()
-		updated := &Resolver{ResolverInfo: old.ResolverInfo}
-		old.PKILock.RUnlock()
-		updated.Addresses = ports
-		updated.Aliases = slices.Clone(old.Aliases)
+		old.pkiLock.RLock()
+		updated := &Resolver{info: old.info}
+		old.pkiLock.RUnlock()
+		updated.info.Addresses = ports
+		updated.info.Aliases = slices.Clone(old.info.Aliases)
 		updated.identities = slices.Clone(old.identities)
 		for _, alias := range aliases {
-			if len(alias) != 0 && !slices.Contains(updated.Aliases, alias) {
-				updated.Aliases = append(updated.Aliases, alias)
+			if len(alias) != 0 && !slices.Contains(updated.info.Aliases, alias) {
+				updated.info.Aliases = append(updated.info.Aliases, alias)
 			}
 		}
 
@@ -480,9 +488,9 @@ func (r *Service) UpdateResolver(
 		// RemoveResolver and UpdateResolver change both together under the write lock, so
 		// the index is never -1
 		r.resolvers[slices.Index(r.resolvers, old)] = updated
-		r.indexResolver(updated, updated.PKI)
+		r.indexResolver(updated, updated.info.PKI)
 		r.resolversMutex.Unlock()
-		return updated.ID, nil
+		return updated.info.ID, nil
 	}
 	r.resolversMutex.Unlock()
 
@@ -528,20 +536,20 @@ func (r *Service) AddResolver(
 	// clashing aliases?
 	r.resolversMutex.RLock()
 	for _, alias := range aliases {
-		if existing, ok := r.resolversMap[alias]; ok && existing.Name != name {
-			logger.Warnf("alias [%s] already defined by resolver [%s]", alias, existing.Name)
+		if existing, ok := r.resolversMap[alias]; ok && existing.info.Name != name {
+			logger.Warnf("alias [%s] already defined by resolver [%s]", alias, existing.info.Name)
 		}
 	}
 	r.resolversMutex.RUnlock()
 
-	newResolver := &Resolver{
+	newResolver := &Resolver{info: ResolverInfo{
 		Name:         name,
 		Domain:       domain,
 		Organization: organization,
 		Addresses:    ports,
 		Aliases:      aliases,
 		ID:           id,
-	}
+	}}
 	pkiID := r.PkiResolve(newResolver)
 
 	r.resolversMutex.Lock()
@@ -554,8 +562,8 @@ func (r *Service) AddResolver(
 	}
 	refused, conflicts := r.attach(resolver, ids)
 	r.resolversMutex.Unlock()
-	r.reportAttach(context.Background(), resolver.ID, refused, conflicts)
-	return resolver.ID, nil
+	r.reportAttach(context.Background(), resolver.info.ID, refused, conflicts)
+	return resolver.info.ID, nil
 }
 
 // AddLocalIdentities registers ids, which the node knows to belong to longTerm because they
@@ -571,7 +579,7 @@ func (r *Service) AddResolver(
 func (r *Service) AddLocalIdentities(ctx context.Context, longTerm view.Identity, ids ...view.Identity) error {
 	r.resolversMutex.Lock()
 	resolver, ok := r.resolversMap[string(longTerm)]
-	if !ok || !longTerm.Equal(resolver.ID) {
+	if !ok || !longTerm.Equal(resolver.info.ID) {
 		r.resolversMutex.Unlock()
 		return errors.Wrapf(ErrNotFound, "no resolver has [%s]", longTerm)
 	}
@@ -595,7 +603,7 @@ func (r *Service) attach(resolver *Resolver, ids []view.Identity) (refused, conf
 			resolver.identities = append(resolver.identities, id)
 			r.resolversMap[string(id)] = resolver
 		case other == resolver:
-		case id.Equal(other.ID):
+		case id.Equal(other.info.ID):
 			refused++
 		default:
 			conflicts++
@@ -707,14 +715,14 @@ func (r *Service) Resolvers() []ResolverInfo {
 	r.resolversMutex.RLock()
 	defer r.resolversMutex.RUnlock()
 
-	// PKI is written under PKILock, not resolversMutex. Copy each resolver while
+	// PKI is written under pkiLock, not resolversMutex. Copy each resolver while
 	// holding that lock so the copy does not race with PkiResolve. The lock order
-	// is resolversMutex then PKILock.
+	// is resolversMutex then pkiLock.
 	var res []ResolverInfo
 	for _, resolver := range r.resolvers {
-		resolver.PKILock.RLock()
-		res = append(res, resolver.ResolverInfo)
-		resolver.PKILock.RUnlock()
+		resolver.pkiLock.RLock()
+		res = append(res, resolver.info)
+		resolver.pkiLock.RUnlock()
 	}
 	return res
 }
@@ -731,29 +739,29 @@ func (r *Service) appendResolver(newResolver *Resolver, pkiID []byte) {
 // keys. Empty keys are skipped, and a resolver without a name is indexed by neither name
 // nor name.domain. The caller must hold resolversMutex for writing.
 func (r *Service) indexResolver(newResolver *Resolver, pkiID []byte) {
-	if len(newResolver.Name) != 0 {
+	if len(newResolver.info.Name) != 0 {
 		// by name
-		r.resolversMap[newResolver.Name] = newResolver
+		r.resolversMap[newResolver.info.Name] = newResolver
 		// by name + domain
-		r.resolversMap[newResolver.Name+"."+newResolver.Domain] = newResolver
+		r.resolversMap[newResolver.info.Name+"."+newResolver.info.Domain] = newResolver
 	}
 	// by alias
-	for _, alias := range newResolver.Aliases {
+	for _, alias := range newResolver.info.Aliases {
 		if len(alias) != 0 {
 			r.resolversMap[alias] = newResolver
 		}
 	}
 
 	// by addresses
-	for _, address := range newResolver.Addresses {
+	for _, address := range newResolver.info.Addresses {
 		if len(address) != 0 {
 			r.resolversMap[address] = newResolver
 		}
 	}
 
 	// by id
-	if len(newResolver.ID) != 0 {
-		r.resolversMap[string(newResolver.ID)] = newResolver
+	if len(newResolver.info.ID) != 0 {
+		r.resolversMap[string(newResolver.info.ID)] = newResolver
 	}
 	for _, id := range newResolver.identities {
 		// an identity another resolver has taken since stays with it
@@ -777,19 +785,19 @@ func (r *Service) unindexResolver(resolver *Resolver) {
 // PkiResolve extracts and caches the PKI ID for a resolver.
 // It uses double-checked locking to ensure thread-safe lazy initialization.
 func (r *Service) PkiResolve(resolver *Resolver) []byte {
-	resolver.PKILock.RLock()
-	if len(resolver.PKI) != 0 {
-		resolver.PKILock.RUnlock()
-		return resolver.PKI
+	resolver.pkiLock.RLock()
+	if len(resolver.info.PKI) != 0 {
+		resolver.pkiLock.RUnlock()
+		return resolver.info.PKI
 	}
-	resolver.PKILock.RUnlock()
+	resolver.pkiLock.RUnlock()
 
-	resolver.PKILock.Lock()
-	defer resolver.PKILock.Unlock()
-	if len(resolver.PKI) == 0 {
-		resolver.PKI = r.ExtractPKI(resolver.ID)
+	resolver.pkiLock.Lock()
+	defer resolver.pkiLock.Unlock()
+	if len(resolver.info.PKI) == 0 {
+		resolver.info.PKI = r.ExtractPKI(resolver.info.ID)
 	}
-	return resolver.PKI
+	return resolver.info.PKI
 }
 
 // resolver attempts to find a resolver for the given identity, checking both

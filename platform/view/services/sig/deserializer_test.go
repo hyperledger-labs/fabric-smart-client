@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
 )
 
@@ -50,25 +51,25 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 
 	tests := []struct {
 		name               string
-		setupDeserializers func() []Deserializer
+		setupDeserializers func() []driver.SigDeserializer
 		expectedErr        string
 		expectVerifier     bool
 		expectedCallCounts []int
 	}{
 		{
 			name: "success on first deserializer",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				verifier := &mock.Verifier{}
 				des := &mock.Deserializer{}
 				des.DeserializeVerifierReturns(verifier, nil)
-				return []Deserializer{des}
+				return []driver.SigDeserializer{des}
 			},
 			expectVerifier:     true,
 			expectedCallCounts: []int{1},
 		},
 		{
 			name: "first fails, second succeeds",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("first error"))
 
@@ -76,36 +77,36 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 				des2 := &mock.Deserializer{}
 				des2.DeserializeVerifierReturns(verifier, nil)
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 			expectVerifier:     true,
 			expectedCallCounts: []int{1, 1},
 		},
 		{
 			name: "all deserializers fail",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("error 1"))
 
 				des2 := &mock.Deserializer{}
 				des2.DeserializeVerifierReturns(nil, errors.New("error 2"))
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 			expectedErr:        "failed deserialization",
 			expectedCallCounts: []int{1, 1},
 		},
 		{
 			name: "no deserializers",
-			setupDeserializers: func() []Deserializer {
-				return []Deserializer{}
+			setupDeserializers: func() []driver.SigDeserializer {
+				return []driver.SigDeserializer{}
 			},
 			expectedErr:        "failed deserialization",
 			expectedCallCounts: []int{},
 		},
 		{
 			name: "multiple deserializers, third succeeds",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("error 1"))
 
@@ -119,7 +120,7 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 				des4 := &mock.Deserializer{}
 				// des4 should not be called
 
-				return []Deserializer{des1, des2, des3, des4}
+				return []driver.SigDeserializer{des1, des2, des3, des4}
 			},
 			expectVerifier:     true,
 			expectedCallCounts: []int{1, 1, 1, 0},
@@ -168,25 +169,25 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 
 	tests := []struct {
 		name               string
-		setupDeserializers func() []Deserializer
+		setupDeserializers func() []driver.SigDeserializer
 		expectedErr        string
 		expectSigner       bool
 		expectedCallCounts []int
 	}{
 		{
 			name: "success on first deserializer",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				signer := &mock.Signer{}
 				des := &mock.Deserializer{}
 				des.DeserializeSignerReturns(signer, nil)
-				return []Deserializer{des}
+				return []driver.SigDeserializer{des}
 			},
 			expectSigner:       true,
 			expectedCallCounts: []int{1},
 		},
 		{
 			name: "first fails, second succeeds",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeSignerReturns(nil, errors.New("first error"))
 
@@ -194,29 +195,29 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 				des2 := &mock.Deserializer{}
 				des2.DeserializeSignerReturns(signer, nil)
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 			expectSigner:       true,
 			expectedCallCounts: []int{1, 1},
 		},
 		{
 			name: "all deserializers fail",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeSignerReturns(nil, errors.New("error 1"))
 
 				des2 := &mock.Deserializer{}
 				des2.DeserializeSignerReturns(nil, errors.New("error 2"))
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 			expectedErr:        "failed signer deserialization",
 			expectedCallCounts: []int{1, 1},
 		},
 		{
 			name: "no deserializers",
-			setupDeserializers: func() []Deserializer {
-				return []Deserializer{}
+			setupDeserializers: func() []driver.SigDeserializer {
+				return []driver.SigDeserializer{}
 			},
 			expectedErr:        "failed signer deserialization",
 			expectedCallCounts: []int{},
@@ -267,53 +268,53 @@ func TestMultiplexDeserializer_Info(t *testing.T) {
 
 	tests := []struct {
 		name               string
-		setupDeserializers func() []Deserializer
+		setupDeserializers func() []driver.SigDeserializer
 		expectedErr        string
 		expectedInfo       string
 		expectedCallCounts []int
 	}{
 		{
 			name: "success on first deserializer",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des := &mock.Deserializer{}
 				des.InfoReturns("identity-info", nil)
-				return []Deserializer{des}
+				return []driver.SigDeserializer{des}
 			},
 			expectedInfo:       "identity-info",
 			expectedCallCounts: []int{1},
 		},
 		{
 			name: "first fails, second succeeds",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.InfoReturns("", errors.New("first error"))
 
 				des2 := &mock.Deserializer{}
 				des2.InfoReturns("second-identity-info", nil)
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 			expectedInfo:       "second-identity-info",
 			expectedCallCounts: []int{1, 1},
 		},
 		{
 			name: "all deserializers fail",
-			setupDeserializers: func() []Deserializer {
+			setupDeserializers: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.InfoReturns("", errors.New("error 1"))
 
 				des2 := &mock.Deserializer{}
 				des2.InfoReturns("", errors.New("error 2"))
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 			expectedErr:        "failed info deserialization",
 			expectedCallCounts: []int{1, 1},
 		},
 		{
 			name: "no deserializers",
-			setupDeserializers: func() []Deserializer {
-				return []Deserializer{}
+			setupDeserializers: func() []driver.SigDeserializer {
+				return []driver.SigDeserializer{}
 			},
 			expectedErr:        "failed info deserialization",
 			expectedCallCounts: []int{},
@@ -460,14 +461,14 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 	tests := []struct {
 		name     string
 		testFunc func(*MultiplexDeserializer) (any, error)
-		setup    func() []Deserializer
+		setup    func() []driver.SigDeserializer
 	}{
 		{
 			name: "DeserializeVerifier returns first success",
 			testFunc: func(md *MultiplexDeserializer) (any, error) {
 				return md.DeserializeVerifier([]byte("test"))
 			},
-			setup: func() []Deserializer {
+			setup: func() []driver.SigDeserializer {
 				verifier1 := &mock.Verifier{}
 				des1 := &mock.Deserializer{}
 				des1.DeserializeVerifierReturns(verifier1, nil)
@@ -476,7 +477,7 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				des2 := &mock.Deserializer{}
 				des2.DeserializeVerifierReturns(verifier2, nil)
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 		},
 		{
@@ -484,7 +485,7 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 			testFunc: func(md *MultiplexDeserializer) (any, error) {
 				return md.DeserializeSigner([]byte("test"))
 			},
-			setup: func() []Deserializer {
+			setup: func() []driver.SigDeserializer {
 				signer1 := &mock.Signer{}
 				des1 := &mock.Deserializer{}
 				des1.DeserializeSignerReturns(signer1, nil)
@@ -493,7 +494,7 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				des2 := &mock.Deserializer{}
 				des2.DeserializeSignerReturns(signer2, nil)
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 		},
 		{
@@ -501,14 +502,14 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 			testFunc: func(md *MultiplexDeserializer) (any, error) {
 				return md.Info([]byte("test"), []byte("audit"))
 			},
-			setup: func() []Deserializer {
+			setup: func() []driver.SigDeserializer {
 				des1 := &mock.Deserializer{}
 				des1.InfoReturns("first-info", nil)
 
 				des2 := &mock.Deserializer{}
 				des2.InfoReturns("second-info", nil)
 
-				return []Deserializer{des1, des2}
+				return []driver.SigDeserializer{des1, des2}
 			},
 		},
 	}

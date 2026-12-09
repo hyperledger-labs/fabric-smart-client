@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 func TestMetricsClient(t *testing.T) {
@@ -33,7 +33,7 @@ func TestMetricsClient(t *testing.T) {
 	}))
 	t.Cleanup(ts.Close)
 
-	c, err := NewMetricsClient(&grpc.ConnectionConfig{Address: strings.TrimPrefix(ts.URL, "http://")})
+	c, err := NewMetricsClient(&grpcconn.ConnectionConfig{Address: strings.TrimPrefix(ts.URL, "http://")})
 	require.NoError(t, err)
 	m, err := c.Metrics()
 	require.NoError(t, err)
@@ -47,7 +47,7 @@ func TestMetricsClientNon200(t *testing.T) {
 	}))
 	t.Cleanup(ts.Close)
 
-	c, err := NewMetricsClient(&grpc.ConnectionConfig{Address: strings.TrimPrefix(ts.URL, "http://")})
+	c, err := NewMetricsClient(&grpcconn.ConnectionConfig{Address: strings.TrimPrefix(ts.URL, "http://")})
 	require.NoError(t, err)
 	_, err = c.Metrics()
 	require.ErrorContains(t, err, "401")
@@ -134,7 +134,7 @@ func TestMetricsClientMutualTLS(t *testing.T) {
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
 
-	cc, err := selfConnection(strings.TrimPrefix(ts.URL, "https://"), grpc.SecureOptions{UseTLS: true, Certificate: kp.Cert, Key: kp.Key})
+	cc, err := selfConnection(strings.TrimPrefix(ts.URL, "https://"), grpcconn.SecureOptions{UseTLS: true, Certificate: kp.Cert, Key: kp.Key})
 	require.NoError(t, err)
 	c, err := NewMetricsClient(cc)
 	require.NoError(t, err)

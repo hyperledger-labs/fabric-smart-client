@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // TestReferenceConfiguration checks the fabric section of docs/configuration.md against the
@@ -44,7 +44,7 @@ func TestReferenceConfiguration(t *testing.T) {
 	)
 
 	r.Decode(network+".tls", &tlsconfig.ClientTLS{})
-	r.Decode(network+".keepalive", &grpc.ClientKeepAliveConfig{}, "connectionTimeout")
+	r.Decode(network+".keepalive", &grpcconn.ClientKeepAliveConfig{}, "connectionTimeout")
 	r.DecodeEndpoints(network + ".orderers")
 	r.DecodeEndpoints(network + ".peers")
 	r.DecodeEach(network+".channels", func() any { return &config.Channel{} })

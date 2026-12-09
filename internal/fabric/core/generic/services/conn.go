@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type StatefulClient struct {
@@ -126,26 +126,26 @@ func NewCachingClientFactory(configService driver.ConfigService, signer driver.S
 
 	return &CachingClientFactory{
 		cachePeer: lazy.NewProviderWithKeyMapper(
-			func(cc grpc.ConnectionConfig) string { return cc.Address },
+			func(cc grpcconn.ConnectionConfig) string { return cc.Address },
 			f.NewPeerClient,
 		),
 		cacheOrderer: lazy.NewProviderWithKeyMapper(
-			func(cc grpc.ConnectionConfig) string { return cc.Address },
+			func(cc grpcconn.ConnectionConfig) string { return cc.Address },
 			f.NewOrdererClient,
 		),
 	}
 }
 
 type CachingClientFactory struct {
-	cachePeer    lazy.Provider[grpc.ConnectionConfig, PeerClient]
-	cacheOrderer lazy.Provider[grpc.ConnectionConfig, OrdererClient]
+	cachePeer    lazy.Provider[grpcconn.ConnectionConfig, PeerClient]
+	cacheOrderer lazy.Provider[grpcconn.ConnectionConfig, OrdererClient]
 }
 
-func (cep *CachingClientFactory) NewPeerClient(cc grpc.ConnectionConfig) (PeerClient, error) {
+func (cep *CachingClientFactory) NewPeerClient(cc grpcconn.ConnectionConfig) (PeerClient, error) {
 	return cep.cachePeer.Get(cc)
 }
 
-func (cep *CachingClientFactory) NewOrdererClient(cc grpc.ConnectionConfig) (OrdererClient, error) {
+func (cep *CachingClientFactory) NewOrdererClient(cc grpcconn.ConnectionConfig) (OrdererClient, error) {
 	return cep.cacheOrderer.Get(cc)
 }
 
@@ -161,7 +161,7 @@ func newFactory(configService driver.ConfigService, signer driver.Signer) *GRPCC
 	}
 }
 
-func (c *GRPCClientFactory) NewPeerClient(cc grpc.ConnectionConfig) (PeerClient, error) {
+func (c *GRPCClientFactory) NewPeerClient(cc grpcconn.ConnectionConfig) (PeerClient, error) {
 	cl, err := c.newClient(cc)
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (c *GRPCClientFactory) NewPeerClient(cc grpc.ConnectionConfig) (PeerClient,
 	return NewClientWrapper(cl), nil
 }
 
-func (c *GRPCClientFactory) NewOrdererClient(cc grpc.ConnectionConfig) (OrdererClient, error) {
+func (c *GRPCClientFactory) NewOrdererClient(cc grpcconn.ConnectionConfig) (OrdererClient, error) {
 	cl, err := c.newClient(cc)
 	if err != nil {
 		return nil, err
@@ -179,7 +179,7 @@ func (c *GRPCClientFactory) NewOrdererClient(cc grpc.ConnectionConfig) (OrdererC
 	return NewClientWrapper(cl), nil
 }
 
-func (c *GRPCClientFactory) newClient(cc grpc.ConnectionConfig) (*GRPCClient, error) {
+func (c *GRPCClientFactory) newClient(cc grpcconn.ConnectionConfig) (*GRPCClient, error) {
 	logger.Debugf("Creating new peer GRPCClient for address [%s]", cc.Address)
 
 	// An entry's connectionTimeout overrides the network keepalive value. Zero means
@@ -187,12 +187,12 @@ func (c *GRPCClientFactory) newClient(cc grpc.ConnectionConfig) (*GRPCClient, er
 	// still falls back to the package default.
 	timeout := cmp.Or(cc.ConnectionTimeout, c.ConfigService.ClientConnTimeout())
 	if timeout <= 0 {
-		timeout = grpc.DefaultConnectionTimeout
+		timeout = grpcconn.DefaultConnectionTimeout
 	}
 	// cc.TLS is already resolved: inherited per field from the network's tls block, with every
 	// configured file read and validated. The keypair and the client-auth switch used to be
 	// assembled here from three separate accessors.
-	clientConfig := grpc.ClientConfig{
+	clientConfig := grpcconn.ClientConfig{
 		SecOpts:         cc.TLS,
 		KeepAliveConfig: c.ConfigService.ClientKeepAliveConfig(),
 		Timeout:         timeout,
@@ -200,7 +200,7 @@ func (c *GRPCClientFactory) newClient(cc grpc.ConnectionConfig) (*GRPCClient, er
 		MaxSendMsgSize:  cc.MaxSendMsgSize,
 	}
 
-	gClient, err := grpc.NewGRPCClient(clientConfig)
+	gClient, err := grpcconn.NewClient(clientConfig)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to create Client from config")
 	}

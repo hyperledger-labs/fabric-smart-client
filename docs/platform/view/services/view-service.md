@@ -709,20 +709,20 @@ The view service uses structured logging:
 
 ## Code references
 
-| Component                          | File Path                                    |
-| :--------------------------------- | :------------------------------------------- |
-| View Manager                       | `platform/view/services/view/manager.go`     |
-| View Context                       | `platform/view/services/view/context.go`     |
-| Context Factory                    | `platform/view/services/view/context.go`     |
-| Child Context                      | `platform/view/services/view/child.go`       |
-| View Registry                      | `platform/view/services/view/registry.go`    |
-| Session Manager                    | `platform/view/services/view/sessions.go`    |
-| View Execution                     | `platform/view/services/view/view.go`        |
-| Service Provider                   | `platform/view/services/view/sp.go`          |
-| P2P Service                        | `internal/view/services/view/p2p/service.go` |
-| Error Definitions                  | `platform/view/services/view/errors.go`      |
-| Remote view service (gRPC)         | `internal/view/services/view/grpc/server/`   |
-| Remote view service (HTTP binding) | `internal/view/services/view/web/`           |
+| Component                          | File Path                                        |
+| :--------------------------------- | :----------------------------------------------- |
+| View Manager                       | `internal/view/services/view/manager.go`         |
+| View Context                       | `internal/view/services/view/context.go`         |
+| Context Factory                    | `internal/view/services/view/context.go`         |
+| Child Context                      | `internal/view/services/view/child.go`           |
+| View Registry                      | `platform/view/services/viewservice/registry.go` |
+| Session Manager                    | `internal/view/services/view/sessions.go`        |
+| View Execution                     | `internal/view/services/view/run.go`             |
+| Service Provider                   | `internal/view/services/view/sp.go`              |
+| P2P Service                        | `internal/view/services/view/p2p/service.go`     |
+| Error Definitions                  | `platform/view/errors.go`                        |
+| Remote view service (gRPC)         | `internal/view/services/view/grpc/server/`       |
+| Remote view service (HTTP binding) | `internal/view/services/view/web/`               |
 
 ## Related documentation
 

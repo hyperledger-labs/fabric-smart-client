@@ -8,23 +8,22 @@ package libp2p
 
 import viewmetrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 
+// Metric label names.
 const (
-	//nolint:revive // var-naming: renaming this exported const is an API break; see follow-up
-	PeerId = "peer"
-	//nolint:revive // var-naming: renaming this exported const is an API break; see follow-up
-	ProtocolId = "protocol"
+	PeerID     = "peer"
+	ProtocolID = "protocol"
 )
 
 var (
 	bytesSent = viewmetrics.CounterOpts{
 		Name:       "bytes_sent",
 		Help:       "The amount of data sent.",
-		LabelNames: []string{PeerId, ProtocolId},
+		LabelNames: []string{PeerID, ProtocolID},
 	}
 	bytesReceived = viewmetrics.CounterOpts{
 		Name:       "bytes_received",
 		Help:       "The amount of data received.",
-		LabelNames: []string{PeerId, ProtocolId},
+		LabelNames: []string{PeerID, ProtocolID},
 	}
 	rejectedStreams = viewmetrics.CounterOpts{
 		Name:       "rejected_streams",

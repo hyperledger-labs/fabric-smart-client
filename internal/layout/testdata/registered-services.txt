@@ -15,7 +15,7 @@ platform/view/sdk *id.Provider
 platform/view/sdk *kvs.KVS
 platform/view/sdk *security.Rejections
 platform/view/sdk *sig.Service
-platform/view/sdk *view.Manager
-platform/view/sdk *view.Registry
 platform/view/sdk *viewendpoint.Service
+platform/view/sdk *viewservice.Registry
 platform/view/sdk tracing.Provider
+platform/view/sdk viewservice.Manager

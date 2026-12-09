@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // mockSDK is a minimal driver.SDK for testing; PostStart and Stop do nothing.
@@ -72,7 +72,7 @@ func (*panicSDK) Install(context.Context) error { panic("test panic") }
 func newTestNode() *Node {
 	return &Node{
 		sdks:     []driver.SDK{},
-		registry: view.NewServiceProvider(),
+		registry: viewservice.NewServiceProvider(),
 		id:       "test-node",
 	}
 }

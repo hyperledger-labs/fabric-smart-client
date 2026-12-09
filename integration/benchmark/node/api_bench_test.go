@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // BenchmarkAPI exercises the ViewAPI
@@ -37,7 +37,7 @@ func BenchmarkAPI(b *testing.B) {
 	n, err := SetupNode(nodeConfPath, fcs...)
 	require.NoError(b, err)
 
-	vm, err := view.GetManager(n)
+	vm, err := viewservice.GetManager(n)
 	require.NoError(b, err)
 
 	// run all workloads via direct view API

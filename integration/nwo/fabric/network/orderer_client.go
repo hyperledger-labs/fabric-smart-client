@@ -17,7 +17,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // Broadcast sends given env to Broadcast API of specified orderer.
@@ -89,11 +89,11 @@ func Deliver(n *Network, o *topology.Orderer, env *common.Envelope) (*common.Blo
 	return blk, nil
 }
 
-func createOrdererGRPCClient(n *Network, o *topology.Orderer) (*grpc.Client, error) {
-	config := grpc.ClientConfig{}
+func createOrdererGRPCClient(n *Network, o *topology.Orderer) (*grpcconn.Client, error) {
+	config := grpcconn.ClientConfig{}
 	config.Timeout = 5 * time.Second
 
-	secOpts := grpc.SecureOptions{
+	secOpts := grpcconn.SecureOptions{
 		UseTLS:            true,
 		RequireClientCert: false,
 	}
@@ -106,7 +106,7 @@ func createOrdererGRPCClient(n *Network, o *topology.Orderer) (*grpc.Client, err
 	secOpts.ServerRootCAs = [][]byte{caPEM}
 	config.SecOpts = secOpts
 
-	grpcClient, err := grpc.NewGRPCClient(config)
+	grpcClient, err := grpcconn.NewClient(config)
 	if err != nil {
 		return nil, err
 	}

@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	// NonceSize is the default NonceSize
-	NonceSize = 24
+	// nonceSize is the default nonceSize
+	nonceSize = 24
 )
 
-// GetRandomBytes returns n random looking bytes
-func GetRandomBytes(n int) ([]byte, error) {
+// getRandomBytes returns n random looking bytes
+func getRandomBytes(n int) ([]byte, error) {
 	key := make([]byte, n)
 
 	// TODO: rand could fill less bytes then n
@@ -30,7 +30,7 @@ func GetRandomBytes(n int) ([]byte, error) {
 	return key, nil
 }
 
-// GetRandomNonce returns a random byte array of length NonceSize
+// GetRandomNonce returns 24 random bytes.
 func GetRandomNonce() ([]byte, error) {
-	return GetRandomBytes(NonceSize)
+	return getRandomBytes(nonceSize)
 }

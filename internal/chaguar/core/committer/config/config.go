@@ -12,7 +12,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // DefaultRequestTimeout is the default timeout for gRPC requests.
@@ -75,7 +75,7 @@ type Config struct {
 	// It is the shared ConnectionConfig rather than a Fabric-x type of its own: address,
 	// connection timeout, resolved TLS and message size are the same four things a Fabric
 	// peer or orderer endpoint configures, under the same yaml keys.
-	Endpoints []grpc.ConnectionConfig `yaml:"endpoints,omitempty"`
+	Endpoints []grpcconn.ConnectionConfig `yaml:"endpoints,omitempty"`
 	// RequestTimeout is the timeout for gRPC requests. For the query service it is the
 	// deadline of each query, and a non-positive value falls back to DefaultRequestTimeout.
 	// For the notification service it is sent to the committer as the subscription timeout,
@@ -110,7 +110,7 @@ type Config struct {
 	// reset. It is nil, and no ping is sent, unless KeepAlive.Time is positive. The
 	// committer rejects pings more often than its enforcement policy allows (60 s by
 	// default), so Time must not be below that.
-	KeepAlive *grpc.ClientKeepAliveConfig `yaml:"keepalive,omitempty"`
+	KeepAlive *grpcconn.ClientKeepAliveConfig `yaml:"keepalive,omitempty"`
 }
 
 // normalizeKeepAlive clears c.KeepAlive unless its Time is positive: gRPC raises a zero
@@ -143,7 +143,7 @@ type ServiceBackend interface {
 // network's tls block. Fabric-x committer services require TLS 1.3, so a deployment that
 // configures no minVersion gets 1.3 here rather than the shared 1.2 floor other gRPC clients
 // fall back to.
-func resolveEndpointTLS(backend ServiceBackend, key string, endpoints []grpc.ConnectionConfig) error {
+func resolveEndpointTLS(backend ServiceBackend, key string, endpoints []grpcconn.ConnectionConfig) error {
 	resolved, err := tlsconfig.ResolveEndpointClients(backend, "tls", key+".endpoints", len(endpoints))
 	if err != nil {
 		return err

@@ -6,6 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package view
 
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/view.go -fake-name View . View
+
 // View wraps a callable function.
 type View interface {
 	// Call invokes the View on input the passed argument.

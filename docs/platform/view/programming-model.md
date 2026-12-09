@@ -155,7 +155,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 func main() {
@@ -168,7 +168,7 @@ func main() {
 	}
 
 	cli.Execute(n, func() error {
-		registry, err := viewregistry.GetRegistry(n)
+		registry, err := viewservice.GetRegistry(n)
 		if err != nil {
 			return err
 		}
@@ -451,8 +451,8 @@ when `fsc.view.remote.enabled` is `true`, on the transports
 `fsc.view.remote.backends` lists, and it accepts only commands signed by the
 node's own identity or by one listed in `fsc.view.remote.clients` (see
 [Remote view API access control](services/view-service.md#remote-view-api-access-control)).
-The Go client in `platform/view/services/view/client` calls the `init` view of
-the node above:
+The Go client in `platform/view/services/viewservice/client` calls the `init`
+view of the node above:
 
 ```go
 caPEM, err := os.ReadFile("tls/ca.crt") // the CA of the node's TLS certificate
@@ -463,14 +463,14 @@ signer, err := client.NewX509SigningIdentity("client/cert.pem", "client/key.pem"
 if err != nil {
 	return nil, err
 }
-tracerProvider, err := tracing.NewProviderFromConfig(tracing.NoOp)
+tracerProvider, err := tracing.NewProviderFromConfig(tracing.Config{Provider: tracing.None})
 if err != nil {
 	return nil, err
 }
 c, err := client.NewClient(&client.Config{
-	ConnectionConfig: &grpc.ConnectionConfig{
+	ConnectionConfig: &grpcconn.ConnectionConfig{
 		Address: "localhost:20000", // fsc.grpc.address
-		TLS:     grpc.SecureOptions{UseTLS: true, ServerRootCAs: [][]byte{caPEM}},
+		TLS:     grpcconn.SecureOptions{UseTLS: true, ServerRootCAs: [][]byte{caPEM}},
 	},
 }, signer, tracerProvider)
 if err != nil {
@@ -487,9 +487,9 @@ context bounds the whole stream, so keep it alive until the stream's `Result`
 returns.
 
 If the node requires client certificates (`clientAuthRequired`), also set
-`Certificate`, `Key` and `RequireClientCert` in `grpc.SecureOptions`.
+`Certificate`, `Key` and `RequireClientCert` in `grpcconn.SecureOptions`.
 
-`grpc` is `platform/view/services/grpc` and `tracing` is
+`grpcconn` is `platform/view/services/grpcconn` and `tracing` is
 `platform/view/services/tracing`.
 [View service over HTTP](services/view-service-http.md) describes the HTTP
 transport of the same client, and `fsccli view` calls a view from the shell (see
@@ -770,16 +770,19 @@ responder. A responder registered with an authorizer runs only for the nodes the
 authorizer accepts. `view.AllowIdentities` admits a fixed set of nodes:
 
 ```go
-import "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+import (
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+)
 
 // alice and bob are the FSC node identities that may start the responder.
-registry, err := view.GetRegistry(sp)
+registry, err := viewservice.GetRegistry(sp)
 if err != nil {
 	return err
 }
 err = registry.RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
-	view.WithAuthorizer(view.AllowIdentities(alice, bob)),
+	viewservice.WithAuthorizer(view.AllowIdentities(alice, bob)),
 )
 ```
 
@@ -795,24 +798,24 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 endpoints, err := endpoint.GetService(sp)
 if err != nil {
 	return err
 }
-registry, err := view.GetRegistry(sp)
+registry, err := viewservice.GetRegistry(sp)
 if err != nil {
 	return err
 }
 err = registry.RegisterResponderWithOptions(
 	&Responder{}, &Initiator{},
-	view.WithAuthorizer(view.AuthorizerFunc(func(ctx context.Context, caller viewapi.Identity) error {
+	viewservice.WithAuthorizer(view.AuthorizerFunc(func(ctx context.Context, caller view.Identity) error {
 		r, err := endpoints.GetResolver(ctx, caller)
-		if err != nil || r.Organization != "org1" {
+		if err != nil || r.GetOrganization() != "org1" {
 			return errors.Wrapf(view.ErrDenied, "node [%s] is not in org1", caller)
 		}
 		return nil
@@ -861,12 +864,12 @@ the type path. The initiator view declares the name by implementing
 // Protocol implements view.ProtocolView.
 func (*Initiator) Protocol() (component, name string) { return "iou", "create" }
 
-registry, err := view.GetRegistry(sp)
+registry, err := viewservice.GetRegistry(sp)
 if err != nil {
 	return err
 }
 err = registry.RegisterResponderWithOptions(
-	&Responder{}, &Initiator{}, view.WithProtocol("iou", "create"),
+	&Responder{}, &Initiator{}, viewservice.WithProtocol("iou", "create"),
 )
 ```
 

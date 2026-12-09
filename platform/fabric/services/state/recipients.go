@@ -14,13 +14,13 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 )
 
 // RecipientData carries a recipient identity and the sender's proof that it
@@ -525,7 +525,7 @@ func initiatorNodes(viewCtx view.Context, session view.Session, party view.Ident
 	} else {
 		var r *endpoint.Resolver
 		if r, err = es.GetResolver(viewCtx.Context(), party); err == nil {
-			other = r.GetId()
+			other = r.GetID()
 		}
 	}
 	if err != nil {

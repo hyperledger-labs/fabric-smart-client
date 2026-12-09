@@ -18,8 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // A view the node's shutdown cancelled ends the unary call with an Aborted status, not an
@@ -37,7 +36,7 @@ func TestProcessCommandAborted(t *testing.T) {
 
 func TestViewErr_CancelledByShutdownIsAborted(t *testing.T) {
 	t.Parallel()
-	err := viewErr(t.Context(), "v", errors.Wrap(view.ErrCancelledByShutdown, "submit"))
+	err := viewErr(t.Context(), "v", errors.Wrap(viewapi.ErrCancelledByShutdown, "submit"))
 	require.Equal(t, codes.Aborted, status.Code(err))
 }
 

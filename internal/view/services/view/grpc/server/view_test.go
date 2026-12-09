@@ -18,8 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // --- fakes ---
@@ -597,6 +596,6 @@ func TestViewHandlerReportsTheViewsOwnDeadlineError(t *testing.T) {
 	cancel() // the client went away; the view returns its own deadline error
 
 	_, err := srv.processors[reflect.TypeFor[*protos.Command_CallView]()](ctx, cmd)
-	require.ErrorIs(t, err, view.ErrViewExecutionFailed)
+	require.ErrorIs(t, err, viewapi.ErrViewExecutionFailed)
 	require.NotErrorIs(t, err, ErrViewTimedOut)
 }

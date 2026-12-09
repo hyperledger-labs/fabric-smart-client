@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config/mock"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 func TestNewNotificationServiceConfig(t *testing.T) {
@@ -28,7 +28,7 @@ func TestNewNotificationServiceConfig(t *testing.T) {
 		fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "notificationService" {
 				if cfg, ok := rawVal.(**config.Config); ok {
-					(*cfg).Endpoints = []grpc.ConnectionConfig{{Address: "test-address"}}
+					(*cfg).Endpoints = []grpcconn.ConnectionConfig{{Address: "test-address"}}
 					(*cfg).RequestTimeout = 10 * time.Second
 				}
 			}
@@ -202,7 +202,7 @@ func TestNewQueryServiceConfig(t *testing.T) {
 		fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "queryService" {
 				if cfg, ok := rawVal.(**config.Config); ok {
-					(*cfg).Endpoints = []grpc.ConnectionConfig{{Address: "test-address"}}
+					(*cfg).Endpoints = []grpcconn.ConnectionConfig{{Address: "test-address"}}
 					(*cfg).RequestTimeout = 10 * time.Second
 				}
 			}
@@ -259,7 +259,7 @@ func TestQueryServiceConfigCarriesMessageSize(t *testing.T) {
 	fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 		if key == "queryService" {
 			if cfg, ok := rawVal.(**config.Config); ok {
-				(*cfg).Endpoints = []grpc.ConnectionConfig{{
+				(*cfg).Endpoints = []grpcconn.ConnectionConfig{{
 					Address:        "test-address",
 					MaxRecvMsgSize: 200 * 1024 * 1024,
 				}}
@@ -285,7 +285,7 @@ func TestEndpointTLSDefaultsToTLS13(t *testing.T) {
 	fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 		if key == "queryService" {
 			if cfg, ok := rawVal.(**config.Config); ok {
-				(*cfg).Endpoints = []grpc.ConnectionConfig{{Address: "test-address"}}
+				(*cfg).Endpoints = []grpcconn.ConnectionConfig{{Address: "test-address"}}
 			}
 		}
 		return nil
@@ -306,7 +306,7 @@ func TestEndpointTLSHonorsExplicitMinVersion(t *testing.T) {
 	fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 		if key == "queryService" {
 			if cfg, ok := rawVal.(**config.Config); ok {
-				(*cfg).Endpoints = []grpc.ConnectionConfig{{Address: "test-address"}}
+				(*cfg).Endpoints = []grpcconn.ConnectionConfig{{Address: "test-address"}}
 			}
 		}
 		return nil
@@ -344,7 +344,7 @@ func TestKeepAlive(t *testing.T) {
 		t.Run(service+" reads keepalive", func(t *testing.T) {
 			t.Parallel()
 			cfg := load(t, "  keepalive:\n    time: 60s\n    timeout: 10s\n    permit-without-stream: true\n")
-			require.Equal(t, &grpc.ClientKeepAliveConfig{Time: time.Minute, Timeout: 10 * time.Second, PermitWithoutStream: true}, cfg.KeepAlive)
+			require.Equal(t, &grpcconn.ClientKeepAliveConfig{Time: time.Minute, Timeout: 10 * time.Second, PermitWithoutStream: true}, cfg.KeepAlive)
 		})
 		t.Run(service+" without keepalive sends no pings", func(t *testing.T) {
 			t.Parallel()

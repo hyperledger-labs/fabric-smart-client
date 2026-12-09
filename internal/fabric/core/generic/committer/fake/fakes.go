@@ -15,7 +15,7 @@ import (
 
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -32,12 +32,12 @@ func (s *ConfigService) NetworkName() string {
 	return s.NetworkNameValue
 }
 
-func (s *ConfigService) PickPeer(fdriver.PeerFunctionType) *grpc.ConnectionConfig {
+func (s *ConfigService) PickPeer(fdriver.PeerFunctionType) *grpcconn.ConnectionConfig {
 	addr := s.PeerAddress
 	if addr == "" {
 		addr = "peer0.test.net:7051"
 	}
-	return &grpc.ConnectionConfig{Address: addr}
+	return &grpcconn.ConnectionConfig{Address: addr}
 }
 
 type ChannelConfig struct {
@@ -442,7 +442,7 @@ func (q *QueryExecutor) Done() error {
 
 type MembershipService struct {
 	fdriver.MembershipService
-	OrdererConfigFn  func(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error)
+	OrdererConfigFn  func(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
 	UpdateFn         func(*common.Envelope) error
 	ConfigSequenceFn func() (uint64, error)
 }
@@ -455,7 +455,7 @@ func (m *MembershipService) ConfigSequence() (uint64, error) {
 	return m.ConfigSequenceFn()
 }
 
-func (m *MembershipService) OrdererConfig(cs fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+func (m *MembershipService) OrdererConfig(cs fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 	if m.OrdererConfigFn == nil {
 		return "", nil, nil
 	}
@@ -471,12 +471,12 @@ func (m *MembershipService) Update(env *common.Envelope) error {
 
 type OrderingService struct {
 	ConsensusType string
-	Endpoints     []*grpc.ConnectionConfig
+	Endpoints     []*grpcconn.ConnectionConfig
 	Err           error
-	ConfigureFn   func(string, []*grpc.ConnectionConfig) error
+	ConfigureFn   func(string, []*grpcconn.ConnectionConfig) error
 }
 
-func (s *OrderingService) Configure(consensusType string, orderers []*grpc.ConnectionConfig) error {
+func (s *OrderingService) Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error {
 	s.ConsensusType = consensusType
 	s.Endpoints = orderers
 	if s.ConfigureFn != nil {

@@ -29,24 +29,21 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // TracerType names a tracing backend.
 type TracerType string
 
 const (
+	// None records and exports nothing. A span with a parent is the parent's span; a root
+	// span gets new IDs, which context-aware log lines carry (see [logging.Logger]).
 	None        TracerType = "none"
 	Otlp        TracerType = "otlp"
 	File        TracerType = "file"
 	Console     TracerType = "console"
 	ServiceName            = "FSC"
 )
-
-// NoOp is the configuration for tracing that records and exports nothing. A span with a
-// parent is the parent's span; a root span gets new IDs, which context-aware log lines
-// carry (see [logging.Logger]).
-var NoOp = Config{Provider: None}
 
 // Config is the node's tracing configuration, read from fsc.tracing.
 type Config struct {
@@ -81,7 +78,7 @@ type OtlpConfig struct {
 	//
 	// TLS is opt-in here. A collector reached over loopback needs none, and requiring it
 	// would break every existing tracing setup, so an absent block still means plaintext.
-	TLS grpc.SecureOptions `yaml:"-"`
+	TLS grpcconn.SecureOptions `yaml:"-"`
 }
 
 var logger = logging.MustGetLogger()

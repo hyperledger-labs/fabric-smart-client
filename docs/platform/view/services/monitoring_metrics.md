@@ -35,8 +35,8 @@ The activation conditions are:
   tracers
 
 Not every family is emitted by the FSC node itself. The caller-process families
-are `fsc_view_services_view_client_client_*` and
-`fsc_view_services_view_client_node_view_client_*`.
+are `fsc_view_services_viewservice_client_client_*` and
+`fsc_view_services_viewservice_client_node_view_client_*`.
 
 ## Scope and conventions
 
@@ -90,7 +90,7 @@ Explicit overrides are used in the following places:
   `fsc_fabric_core_generic_ordering_ordered_transactions`
 - `platform/view/services/metrics/connstate/connstate.go` registers the
   `fsc_connection_*` families
-- `platform/view/services/view/metrics.go` registers `fsc_shutdown_draining`
+- `internal/view/services/view/metrics.go` registers `fsc_shutdown_draining`
 - `platform/view/sdk/servers.go` registers `fsc_tls_cert_not_after`
 - `platform/view/services/storage/sqlstore/postgres/dbmetrics.go` registers
   the `fsc_database_*` families
@@ -113,17 +113,17 @@ wrapper registers the metric family under the tracing package.
 The node-facing families are exported by an FSC node when
 `fsc.metrics.provider = prometheus`. These include:
 
-- the explicit metric families, except `fsc_view_services_grpc_conn_*` (see
-  [Known gaps](#known-gaps)) and the families of the communication transport the
-  node does not use (libp2p or WebSocket)
-- all trace-derived families except `fsc_view_services_view_client_client_*` and
-  `fsc_view_services_view_client_node_view_client_*`
+- the explicit metric families, except the families of the communication
+  transport the node does not use (libp2p or WebSocket)
+- all trace-derived families except
+  `fsc_view_services_viewservice_client_client_*` and
+  `fsc_view_services_viewservice_client_node_view_client_*`
 
 The two caller-process families are exported only by the process that creates
 those tracers:
 
-- `fsc_view_services_view_client_client_*`
-- `fsc_view_services_view_client_node_view_client_*`
+- `fsc_view_services_viewservice_client_client_*`
+- `fsc_view_services_viewservice_client_node_view_client_*`
 
 When validating the catalog from an FSC node's `/metrics` endpoint, those two
 caller-process families are expected to be absent unless the node process itself
@@ -151,9 +151,9 @@ present a client certificate.
 - if the node participates in Fabric transaction execution, expect the Fabric
   ordering, committer, delivery, vault, and finality-manager families listed in
   this catalog
-- do not expect `fsc_view_services_view_client_client_*` or
-  `fsc_view_services_view_client_node_view_client_*` on the node unless the node
-  process itself is the tracer owner
+- do not expect `fsc_view_services_viewservice_client_client_*` or
+  `fsc_view_services_viewservice_client_node_view_client_*` on the node unless
+  the node process itself is the tracer owner
 
 If a family is absent, check the matching runtime condition first: communication
 transport, ingress path, Fabric execution path, or caller-process ownership.
@@ -182,7 +182,7 @@ initialized by `platform/view/services/metrics/operations/system.go`.
 Alert on `fsc_tls_cert_not_after - time()` falling below the renewal margin. A
 failed reload leaves the value unchanged, so a renewed certificate that is
 refused still shows up as an approaching expiry. The gauge is set by
-`platform/view/services/grpc/certreloader.go`.
+`platform/view/services/grpcconn/certreloader.go`.
 
 ### View runtime
 
@@ -195,8 +195,8 @@ The `contexts` gauge tracks the size of the manager's internal context registry.
 It increases when initiator or responder contexts are created or registered, and
 decreases when they are deleted.
 
-Primary implementation: `platform/view/services/view/metrics.go`, updated
-through the view manager in `platform/view/services/view/manager.go`.
+Primary implementation: `internal/view/services/view/metrics.go`, updated
+through the view manager in `internal/view/services/view/manager.go`.
 
 ### Comm service
 
@@ -314,20 +314,6 @@ Operational notes:
 
 Primary implementation: `internal/view/services/view/grpc/server/metrics.go`,
 updated in `internal/view/services/view/grpc/server/server.go`.
-
-### gRPC connection metrics
-
-| Metric                                 | Type    | Labels | Description                        |
-| -------------------------------------- | ------- | ------ | ---------------------------------- |
-| `fsc_view_services_grpc_conn_opened`   | counter | none   | Number of gRPC connections opened. |
-| `fsc_view_services_grpc_conn_closed`   | counter | none   | Number of gRPC connections closed. |
-
-These counters are implemented by FSC's custom gRPC server stats handler. The
-handler itself is tested, but the default runtime wires the gRPC server through
-OpenTelemetry's server handler. See [Known gaps](#known-gaps).
-
-Primary implementation: `platform/view/services/grpc/metrics.go`, with the
-custom stats handler in `platform/view/services/grpc/serverstatshandler.go`.
 
 ### Connection state
 
@@ -580,7 +566,7 @@ Operational notes:
   kinds count one per refused or conflicting ephemeral. Peer and txID are never
   counter labels.
 
-Primary implementation: `platform/view/services/security/rejections.go`, updated
+Primary implementation: `internal/view/services/security/rejections.go`, updated
 from `platform/fabric/services/endorser/validate.go`,
 `platform/fabric/services/endorser/endorsement.go`,
 `internal/fabric/core/generic/committer/committer.go`,
@@ -617,12 +603,12 @@ default Prometheus histogram buckets.
 
 ### View and API tracers
 
-| Metric Base                                       | Labels                              | Description                                                                                                                                                    |
-| ------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsc_view_services_view_calls`                    | `success`, `view`, `initiator_view` | Local view execution spans created by the view runtime around each view invocation started by the FSC view manager.                                            |
-| `fsc_view_services_view_grpc_server_view_service` | `success`                           | View gRPC service tracer declared by the gRPC server package. It never starts a span, so this family is never emitted.                                         |
-| `fsc_view_services_view_client_client`            | none                                | Outbound view service invocation tracer, over gRPC or HTTP. This family is emitted by the caller process, not by the remote FSC node that handles the request. |
-| `fsc_view_services_view_client_node_view_client`  | `fid`                               | Local client tracer used when a node invokes a view through the in-process local client helper.                                                                |
+| Metric Base                                             | Labels                              | Description                                                                                                                                                    |
+| ------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fsc_view_services_view_calls`                          | `success`, `view`, `initiator_view` | Local view execution spans created by the view runtime around each view invocation started by the FSC view manager.                                            |
+| `fsc_view_services_view_grpc_server_view_service`       | `success`                           | View gRPC service tracer declared by the gRPC server package. It never starts a span, so this family is never emitted.                                         |
+| `fsc_view_services_viewservice_client_client`           | none                                | Outbound view service invocation tracer, over gRPC or HTTP. This family is emitted by the caller process, not by the remote FSC node that handles the request. |
+| `fsc_view_services_viewservice_client_node_view_client` | `fid`                               | Local client tracer used when a node invokes a view through the in-process local client helper.                                                                |
 
 Each metric base above exports:
 
@@ -631,9 +617,9 @@ Each metric base above exports:
 
 Primary implementation:
 
-- `platform/view/services/view/context.go`
-- `platform/view/services/view/client/client.go`
-- `platform/view/services/view/client/local.go`
+- `internal/view/services/view/context.go`
+- `platform/view/services/viewservice/client/client.go`
+- `platform/view/services/viewservice/client/local.go`
 - `internal/view/services/view/grpc/server/server.go`
 - `internal/view/services/view/grpc/server/view.go`
 
@@ -717,14 +703,11 @@ The following families have implementation caveats:
   but never starts a span, so these families are never emitted.
 - `fsc_view_services_comm_host_websocket_ws_closed_subconns`: the counter family
   is declared but never incremented, so it stays at zero.
-- `fsc_view_services_grpc_conn_opened` and
-  `fsc_view_services_grpc_conn_closed`: FSC's custom handler for these
-  counters is tested, but the default runtime wiring uses OpenTelemetry's gRPC
-  server handler instead of the FSC-specific one.
-- `fsc_view_services_view_client_client_*`: these are caller-process metrics.
-  The standard integration harness creates its external view clients with
-  `tracing.NewProviderFromConfig(...)`, not with the metrics-wrapping tracing
-  provider, so these families are not expected on the FSC node's `/metrics`.
-- `fsc_view_services_view_client_node_view_client_*`: these are emitted only
-  when the in-process local client helper is used inside the node. They are not
-  part of the normal external gRPC or web ingress path.
+- `fsc_view_services_viewservice_client_client_*`: these are caller-process
+  metrics. The standard integration harness creates its external view clients
+  with `tracing.NewProviderFromConfig(...)`, not with the metrics-wrapping
+  tracing provider, so these families are not expected on the FSC node's
+  `/metrics`.
+- `fsc_view_services_viewservice_client_node_view_client_*`: these are emitted
+  only when the in-process local client helper is used inside the node. They are
+  not part of the normal external gRPC or web ingress path.
