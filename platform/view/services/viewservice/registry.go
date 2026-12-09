@@ -23,7 +23,8 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// ResponderOption configures a responder registration.
+// ResponderOption configures a responder registration. The options are the ones this
+// package provides; callers combine them but cannot define their own.
 type ResponderOption func(*responderEntry)
 
 // WithAuthorizer sets the authorizer that must accept the remote node before the responder
