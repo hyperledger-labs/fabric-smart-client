@@ -147,7 +147,7 @@ func RunTest(n *integration.Infrastructure) {
 
 func NewTestSuite(commType nwofsc.P2PCommunicationType) *TestSuite {
 	return &TestSuite{integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(integration.IOUPort.StartPortForNode(), testDataPath, simple.Topology(&simple.SDK{}, commType)...)
+		ii, err := integration.New(integration.IOUPort.StartPortForNode(), testDataPath, simple.Topology(commType)...)
 		if err != nil {
 			return nil, err
 		}

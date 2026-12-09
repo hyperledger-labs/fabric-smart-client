@@ -15,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/nwo/evm"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Topology returns an EVM network whose IOU contract approvers are approver1 and approver2 and
@@ -41,7 +42,7 @@ func Topology() []api.Topology {
 		RegisterResponder(&views.CreateIOUResponderView{}, &views.ForgedLenderSignatureCreateIOUView{}).
 		RegisterResponder(&views.UpdateIOUResponderView{}, &views.UpdateIOUView{}).
 		RegisterViewFactory("query", &views.QueryViewFactory{})
-	fscTopology.AddSDKWithExtensions(&iou.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &iou.Module{})
 
 	return []api.Topology{evmTopology, fscTopology}
 }

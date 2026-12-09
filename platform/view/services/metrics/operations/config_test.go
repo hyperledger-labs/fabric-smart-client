@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
@@ -59,7 +60,7 @@ func TestNewOptionsFromConfigRejectsNonBoolClientAuth(t *testing.T) {
 			p := configtest.ProviderFrom(t, "fsc:\n  metrics:\n    clientAuthRequired: "+v+"\n")
 			_, err := NewOptionsFromConfig(p)
 			require.ErrorContains(t, err, "invalid fsc.metrics.clientAuthRequired")
-			_, _, err = ClientAuth(p)
+			_, _, err = opsconfig.ClientAuth(p)
 			require.ErrorContains(t, err, "invalid fsc.metrics.clientAuthRequired")
 		})
 	}
@@ -98,7 +99,7 @@ func TestClientAuthOnListener(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := configtest.ProviderFrom(t, "fsc:\n"+tc.yaml)
-			got, warning, err := ClientAuth(p)
+			got, warning, err := opsconfig.ClientAuth(p)
 			opts, optsErr := NewOptionsFromConfig(p)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)

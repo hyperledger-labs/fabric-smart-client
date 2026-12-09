@@ -4,8 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package sdk is the Fabric platform's SDK: [Module] wires the Fabric services, and [SDK]
-// wraps it around the SDK it builds on, typically the view SDK.
+// Package sdk is the Fabric platform's SDK: [Module] wires the Fabric services. A node
+// composes it on top of the view module: viewsdk.Compose(r, &viewsdk.Module{}, &Module{}).
 package sdk
 
 import (
@@ -40,27 +40,6 @@ var logger = logging.MustGetLogger()
 // A binary that links the Fabric module reports its stores, as `version --json` does, without
 // installing any SDK.
 func init() { migrate.RegisterSchemas("fabric", fabricsql.Schemas) }
-
-// SDK is the Fabric platform's SDK: the Fabric Module on top of the SDK it is built from,
-// typically the view SDK.
-type SDK struct {
-	vdriver.SDK
-}
-
-// NewSDK builds a Fabric SDK on top of a fresh view SDK for the given driver.Registry.
-func NewSDK(registry vdriver.Registry) *SDK {
-	return NewFrom(viewsdk.NewSDK(registry))
-}
-
-// NewFrom builds a Fabric SDK on top of an already-constructed vdriver.SDK.
-func NewFrom(parent vdriver.SDK) *SDK {
-	return &SDK{SDK: viewsdk.Wrap(parent, &Module{})}
-}
-
-// FabricEnabled reports whether the `fabric.enabled` configuration key is set.
-func (p *SDK) FabricEnabled() bool {
-	return p.ConfigService().GetBool("fabric.enabled")
-}
 
 // Module wires the Fabric platform's dig providers and drives the lifecycle of the resulting
 // *core.FSNProvider. With `fabric.enabled` off it provides nothing and every phase does

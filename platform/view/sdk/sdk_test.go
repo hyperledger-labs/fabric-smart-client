@@ -18,6 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -31,31 +32,19 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
-type failingSDK struct {
-	driver.SDK
+// failingModule is a module whose Install or PostStart fails with the error set.
+type failingModule struct {
 	installErr   error
 	postStartErr error
 }
 
-func (f *failingSDK) Install() error {
-	if f.installErr != nil {
-		return f.installErr
-	}
-	return f.SDK.Install()
-}
-
-func (f *failingSDK) PostStart(ctx context.Context) error {
-	if f.postStartErr != nil {
-		return f.postStartErr
-	}
-	return f.SDK.PostStart(ctx)
-}
+func (f *failingModule) Install(*dig.Container, driver.ConfigService) error { return f.installErr }
+func (f *failingModule) PostStart(context.Context, *dig.Container) error    { return f.postStartErr }
 
 // mockRegistry returns a registry holding an empty configuration.
 func mockRegistry(t *testing.T) *view.ServiceProvider {
@@ -65,30 +54,16 @@ func mockRegistry(t *testing.T) *view.ServiceProvider {
 	return r
 }
 
-func TestNewSDK(t *testing.T) {
-	t.Parallel()
-
-	registry := view.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
-	require.NoError(t, registry.RegisterService(cfg))
-
-	s := NewSDK(registry)
-	require.NotNil(t, s)
-	require.NotNil(t, s.Container())
-}
-
 func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
-	// Pre-provide *operations.Options so that p.Container().Provide(operations.NewOptionsFromConfig) fails with duplicate provide
-	require.NoError(t, c.Provide(func() *operations.Options { return nil }))
-
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
+	// Pre-provide *operations.Options so that the module's Provide(operations.NewOptionsFromConfig) fails with duplicate provide
+	require.NoError(t, s.Container().Provide(func() *operations.Options { return nil }))
 
 	err := s.Install()
 	require.Error(t, err)
@@ -97,13 +72,12 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 func TestSDK_Install_ParentError(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-install-failed")
-	s := NewFrom(&failingSDK{SDK: NewBase(c, registry), installErr: parentErr})
+	s := Compose(registry, &failingModule{installErr: parentErr}, &Module{})
 
 	err := s.Install()
 	require.ErrorIs(t, err, parentErr)
@@ -112,7 +86,6 @@ func TestSDK_Install_ParentError(t *testing.T) {
 func TestSDK_Install_RegistrationError(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, `
 fsc:
@@ -121,7 +94,7 @@ fsc:
 `)
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
 
 	err := s.Install()
 	require.ErrorContains(t, err, "failed registering type")
@@ -130,7 +103,6 @@ fsc:
 func TestSDK_Install_RemovedKeys(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, `
 fsc:
@@ -140,7 +112,7 @@ fsc:
 `)
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
 
 	err := s.Install()
 	require.ErrorContains(t, err, "configuration key [fsc.metrics.prometheus.tls] has been removed")
@@ -152,12 +124,11 @@ fsc:
 func TestSDK_Install_MissingWebAddress(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
 
 	err := s.Install()
 	require.ErrorContains(t, err, "fsc.web.address is not set")
@@ -169,12 +140,11 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
 
 	err := s.Install()
 	require.ErrorContains(t, err, "fsc.web.tls listener never requests a client certificate")
@@ -184,12 +154,11 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 func TestSDK_Start_MissingDependencies(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
 
 	// Invoke in Start requires GRPCServer, ViewManager, etc., which have not been installed
 	err := s.Start(t.Context())
@@ -228,7 +197,7 @@ func (*fakeHostProvider) GetNewHost() (host.P2PHost, error) {
 type sdkDeps struct {
 	grpcServer GRPCServer
 	remote     viewgrpcserver.RemoteConfig
-	backends   []Backend
+	backends   []backend
 	kvs        *kvs.KVS
 	drain      drainState
 	webServer  WebServer
@@ -272,7 +241,7 @@ func wireSDKDeps(t *testing.T, c *dig.Container, tp tracerProviders, commMock p2
 		c.Provide(func() *connstate.Metrics { return connstate.NewMetrics(&disabled.Provider{}) }),
 	))
 	for _, b := range d.backends {
-		require.NoError(t, c.Provide(func() Backend { return b }, dig.Group(BackendsGroup)))
+		require.NoError(t, c.Provide(func() backend { return b }, dig.Group(backendsGroup)))
 	}
 	if d.drain != nil {
 		require.NoError(t, c.Provide(func() drainState { return d.drain }))
@@ -287,12 +256,12 @@ func wireSDKDeps(t *testing.T, c *dig.Container, tp tracerProviders, commMock p2
 func TestSDK_Start_P2PFailure(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
+	c := s.Container()
 
 	commLayerErr := errors.New("p2p-master-session-failure")
 	commMock := &p2pmock.CommLayer{}
@@ -309,7 +278,6 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 func TestSDK_Start_And_PostStart_Success(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, `
 fsc:
@@ -318,7 +286,8 @@ fsc:
 `)
 	require.NoError(t, registry.RegisterService(cfg))
 
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
+	c := s.Container()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -342,13 +311,12 @@ fsc:
 func TestSDK_PostStart_ParentError(t *testing.T) {
 	t.Parallel()
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-poststart-failed")
-	s := NewFrom(&failingSDK{SDK: NewBase(c, registry), postStartErr: parentErr})
+	s := Compose(registry, &failingModule{postStartErr: parentErr}, &Module{})
 
 	err := s.PostStart(t.Context())
 	require.ErrorIs(t, err, parentErr)
@@ -368,7 +336,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 			name: "backend mount fails",
 			deps: sdkDeps{
 				remote:   viewgrpcserver.RemoteConfig{Enabled: true, Backends: []string{"grpc", "broken"}},
-				backends: []Backend{&fakeBackend{name: "broken", err: errors.New("no route")}},
+				backends: []backend{&fakeBackend{name: "broken", err: errors.New("no route")}},
 			},
 			wantErr: "failed mounting backend [broken]",
 		},
@@ -385,11 +353,11 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c := dig.New()
 			registry := view.NewServiceProvider()
 			cfg := configtest.ProviderFrom(t, "")
 			require.NoError(t, registry.RegisterService(cfg))
-			s := NewFrom(NewBase(c, registry))
+			s := Compose(registry, &Module{})
+			c := s.Container()
 
 			commMock := &p2pmock.CommLayer{}
 			if tc.p2pErr != nil {

@@ -19,9 +19,9 @@ import (
 	"github.com/onsi/gomega"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
@@ -253,6 +253,13 @@ type SDKEntry struct {
 	Type string
 }
 
+// ModuleEntry is a module of the generated main: Type is the module's Go type as
+// "<package path>.<name>", Expr its Go expression.
+type ModuleEntry struct {
+	Type string
+	Expr string
+}
+
 type Alias struct {
 	Original string
 	Alias    string
@@ -263,6 +270,7 @@ type Synthesizer struct {
 	Imports    []string         `yaml:"Imports,omitempty"`
 	Factories  []FactoryEntry   `yaml:"Factories,omitempty"`
 	SDKs       []SDKEntry       `yaml:"SDKs,omitempty"`
+	Modules    []ModuleEntry    `yaml:"Modules,omitempty"`
 	Responders []ResponderEntry `yaml:"Responders,omitempty"`
 }
 
@@ -324,9 +332,36 @@ func (n *Node) SetExecutable(executablePath string) *Node {
 	return n
 }
 
+// AddModules adds mods on top of the modules added before. The generated main installs one
+// SDK, viewsdk.Compose(n, mods...) of every module added, the first at the bottom: list the
+// view module first. A module is rendered as the zero value of its type, by pointer if mods
+// holds a pointer. AddModules panics if the node has SDKs added with AddSDK or
+// AddSDKWithBase, since two view stacks would bind the same ports.
+func (n *Node) AddModules(mods ...driver.Module) *Node {
+	if len(mods) == 0 {
+		return n
+	}
+	if len(n.SDKs) != 0 && len(n.Modules) == 0 {
+		panic(fmt.Sprintf("node [%s] has SDKs: AddModules cannot add a second view stack", n.Name))
+	}
+	for _, m := range mods {
+		t := reflect.Indirect(reflect.ValueOf(m)).Type()
+		n.Modules = append(n.Modules, ModuleEntry{Type: t.PkgPath() + "." + t.Name(), Expr: n.literal(m)})
+	}
+	exprs := make([]string, len(n.Modules))
+	for i, m := range n.Modules {
+		exprs[i] = m.Expr
+	}
+	compose := n.addImport(reflect.TypeFor[viewsdk.Module]().PkgPath()) + ".Compose"
+	n.SDKs = []SDKEntry{{Type: compose + "(" + strings.Join(append([]string{"n"}, exprs...), ", ") + ")"}}
+	return n
+}
+
 // AddSDK adds a reference to the passed SDK. AddSDK expects to find a constructor named
-// 'New' followed by the type name of the passed reference.
-func (n *Node) AddSDK(sdk node.SDK) *Node {
+// 'New' followed by the type name of the passed reference. It panics if the node has modules
+// (see AddModules).
+func (n *Node) AddSDK(sdk driver.SDK) *Node {
+	n.noModules()
 	sdkType := reflect.Indirect(reflect.ValueOf(sdk)).Type()
 
 	alias := n.addImport(sdkType.PkgPath())
@@ -337,7 +372,10 @@ func (n *Node) AddSDK(sdk node.SDK) *Node {
 	return n
 }
 
-func (n *Node) AddSDKWithBase(base node.SDK, sdks ...node.SDK) *Node {
+// AddSDKWithBase adds base with sdks on top, each built with the NewFrom of its package. It
+// panics if the node has modules (see AddModules).
+func (n *Node) AddSDKWithBase(base driver.SDK, sdks ...driver.SDK) *Node {
+	n.noModules()
 	elements := make([]SDKElement, len(sdks))
 
 	for idx, sdk := range sdks {
@@ -362,6 +400,12 @@ func (n *Node) AddSDKWithBase(base node.SDK, sdks ...node.SDK) *Node {
 	}
 	n.SDKs = append(n.SDKs, SDKEntry{Type: current})
 	return n
+}
+
+func (n *Node) noModules() {
+	if len(n.Modules) != 0 {
+		panic(fmt.Sprintf("node [%s] has modules: AddSDK cannot add a second view stack", n.Name))
+	}
 }
 
 // RegisterViewFactory registers factory under id in the generated main.

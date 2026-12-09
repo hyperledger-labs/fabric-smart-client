@@ -141,7 +141,8 @@ A typical FSC application has these pieces:
 - optional application services
 - optional Fabric integration
 
-At startup, the application creates a node and installs SDKs.
+At startup, the application creates a node and installs one SDK composed from
+the platform modules it needs.
 
 A minimal node structure looks like this:
 
@@ -158,8 +159,11 @@ import (
 )
 
 func main() {
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(viewsdk.NewSDK(n)); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 
@@ -181,14 +185,14 @@ func main() {
 
 `Initiator`, `Responder` and `InitiatorViewFactory` are the views of the
 sections below. The node runtime is provided by
-[`node.NewFromConfPath`](../../../node/node.go), and
+[`node.New`](../../../node/node.go), and
 [`cli.Execute`](../../../node/cli/execute.go) runs the command line. Its setup
-function runs on `node start` once the SDKs are installed and before the node
+function runs on `node start` once the SDK is installed and before the node
 accepts sessions or view calls, so every view it registers is there for the
 first one.
 
-If the application also needs Fabric capabilities, it installs the Fabric SDK in
-the same startup flow, as
+If the application also needs Fabric capabilities, it adds the Fabric module to
+the same `Compose` call, as
 [Use Fabric from a view](../fabric/README.md#use-fabric-from-a-view) shows. For
 Chaguar, see
 [Use Chaguar from a view](../chaguar/README.md#use-chaguar-from-a-view).

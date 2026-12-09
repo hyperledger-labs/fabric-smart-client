@@ -857,18 +857,19 @@ func (p *Platform) GenerateCmd(output io.Writer, node *nwonode.Replica) string {
 		defer func() { _ = main.Close() }()
 	}
 
-	gomega.Expect(p.renderMain(output, node, p.Topology.Templates.NodeTemplate(), treeModule())).NotTo(gomega.HaveOccurred())
+	gomega.Expect(p.renderMain(output, node, p.Topology.Templates.NodeTemplate(), treeModule(), false)).NotTo(gomega.HaveOccurred())
 	return p.NodeCmdPackage(node)
 }
 
 // renderMain writes the main of node, from the node template text, to output. The template
 // imports FSC packages below {{ FSC }}, the module path fsc of the FSC root module the main is
-// built against.
-func (p *Platform) renderMain(output io.Writer, node *nwonode.Replica, text, fsc string) error {
+// built against; with legacy, its LegacyNode is true, for a release before v0.32.
+func (p *Platform) renderMain(output io.Writer, node *nwonode.Replica, text, fsc string, legacy bool) error {
 	t, err := template.New("node").Funcs(template.FuncMap{
 		"FSC":         func() string { return fsc },
 		"Alias":       func(s string) string { return node.Node.Alias(s) },
 		"InstallView": func() bool { return len(node.Node.Responders) != 0 || len(node.Node.Factories) != 0 },
+		"LegacyNode":  func() bool { return legacy },
 	}).Parse(text)
 	if err != nil {
 		return err

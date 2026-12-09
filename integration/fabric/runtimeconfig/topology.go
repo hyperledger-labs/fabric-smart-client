@@ -16,6 +16,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -97,7 +99,7 @@ func Topology(opts *Opts) []api.Topology {
 	monitoringTopology.EnableOTLP()
 
 	// Add app-specific SDK to FSC Nodes
-	fscTopology.AddSDK(&SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, Module{})
 
 	return []api.Topology{
 		fabricTopology,

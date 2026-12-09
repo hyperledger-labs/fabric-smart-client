@@ -9,13 +9,14 @@ SPDX-License-Identifier: Apache-2.0
 package iouhsm
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou/views"
 	cviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 func Topology() []api.Topology {
@@ -57,7 +58,7 @@ func Topology() []api.Topology {
 		RegisterViewFactory("finality", &cviews.FinalityViewFactory{})
 
 	// Add app-specific SDK to FSC Nodes
-	fscTopology.AddSDK(&iou.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

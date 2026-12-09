@@ -4,8 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package sdk is the Chaguar platform's SDK: [Module] wires the Chaguar platform driver,
-// and [SDK] wraps it around an SDK that includes the Fabric module.
+// Package sdk is the Chaguar platform's SDK: [Module] wires the Chaguar platform driver. A
+// node composes it on top of the view and Fabric modules:
+// viewsdk.Compose(r, &viewsdk.Module{}, &fabricsdk.Module{}, &Module{}).
 package sdk
 
 import (
@@ -20,32 +21,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
-
-// SDK is the Chaguar platform's SDK: the Chaguar Module on top of the SDK it is built from,
-// typically the Fabric SDK.
-type SDK struct {
-	vdriver.SDK
-}
-
-// NewSDK builds a Chaguar SDK on top of a fresh Fabric SDK for the given driver.Registry.
-func NewSDK(registry vdriver.Registry) *SDK {
-	return NewFrom(sdk.NewSDK(registry))
-}
-
-// NewFrom builds a Chaguar SDK on top of parent, which must include the Fabric module.
-func NewFrom(parent vdriver.SDK) *SDK {
-	return &SDK{SDK: viewsdk.Wrap(parent, &Module{})}
-}
-
-// FabricEnabled reports whether the `fabric.enabled` configuration key is set.
-func (p *SDK) FabricEnabled() bool {
-	return p.ConfigService().GetBool("fabric.enabled")
-}
 
 // Module extends the Fabric module with the Chaguar platform driver. With `fabric.enabled` off
 // it provides nothing and every phase does nothing.

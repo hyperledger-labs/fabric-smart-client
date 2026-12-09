@@ -14,7 +14,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 const (
@@ -23,7 +25,7 @@ const (
 	Namespace    = "simple"
 )
 
-func Topology(sdk node.SDK, commType fsc.P2PCommunicationType, replicationOpts *integration.ReplicationOptions) []api.Topology {
+func Topology(commType fsc.P2PCommunicationType, replicationOpts *integration.ReplicationOptions) []api.Topology {
 	fabricTopology := nwochaguar.NewDefaultTopology()
 
 	// 3 orgs are needed so that the multiendorsement test can update the namespace
@@ -58,7 +60,7 @@ func Topology(sdk node.SDK, commType fsc.P2PCommunicationType, replicationOpts *
 		RegisterViewFactory("create", &simpleviews.CreateViewFactory{}).
 		RegisterViewFactory("query", &simpleviews.QueryViewFactory{})
 
-	fscTopology.AddSDK(sdk)
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})
 
 	return []api.Topology{
 		fabricTopology,

@@ -20,12 +20,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/benchmark"
 	benchviews "github.com/hyperledger-labs/fabric-smart-client/integration/benchmark/views"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
 
@@ -233,7 +233,7 @@ func WithClientECDSASigner(certPath, keyPath string) ClientOption {
 	}
 }
 
-// setupServer create a grpc server using the grpc server impl in `platform/view/services/view/grpc/server`
+// setupServer create a grpc server using the grpc server impl in `internal/view/services/view/grpc/server`
 func setupServer(tb testing.TB, opts ...ServerOption) string {
 	tb.Helper()
 

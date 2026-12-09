@@ -128,13 +128,13 @@ func (h *handlerServer) serve(t *testing.T, path string) *httptest.ResponseRecor
 }
 
 // startSDK starts a view SDK with deps and returns it.
-func startSDK(t *testing.T, deps sdkDeps) *SDK {
+func startSDK(t *testing.T, deps sdkDeps) driver.SDK {
 	t.Helper()
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
+	c := s.Container()
 
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -189,10 +189,10 @@ func TestSDK_StopOrder(t *testing.T) {
 	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
 	require.NoError(t, err)
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(p))
-	viewSDK := NewFrom(NewBase(c, registry))
+	viewSDK := Compose(registry, &Module{})
+	c := viewSDK.Container()
 	outer := &networkSDK{SDK: viewSDK, kvs: kvsInst}
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
@@ -214,11 +214,10 @@ func TestSDK_StopOrder(t *testing.T) {
 
 func TestSDK_StopBeforeStart(t *testing.T) {
 	t.Parallel()
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	require.NoError(t, NewFrom(NewBase(c, registry)).Stop())
+	require.NoError(t, Compose(registry, &Module{}).Stop())
 }
 
 func TestDrainGate(t *testing.T) {
@@ -258,13 +257,13 @@ func (*closeHost) StreamHash(host.StreamInfo) host.StreamHash { return "" }
 func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	t.Parallel()
 	h := &closeHost{closed: make(chan struct{})}
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
+	c := s.Container()
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}
@@ -304,11 +303,11 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	exporter := keptSpans{tracetest.NewInMemoryExporter()}
 	base := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter, sdktrace.WithBatchTimeout(time.Hour)))
 
-	c := dig.New()
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	s := NewFrom(NewBase(c, registry))
+	s := Compose(registry, &Module{})
+	c := s.Container()
 	sess := &viewmock.Session{}
 	sess.ReceiveReturns(make(chan *viewapi.Message))
 	commMock := &p2pmock.CommLayer{}

@@ -52,8 +52,11 @@ func GenerateConfig(testdataDir string) error {
 }
 
 func SetupNode(confPath string, factories ...NamedFactory) (*node.Node, error) {
-	fsc := node.NewFromConfPath(confPath)
-	if err := fsc.InstallSDK(viewsdk.NewSDK(fsc)); err != nil {
+	fsc, err := node.New(confPath)
+	if err != nil {
+		return nil, err
+	}
+	if err := fsc.InstallSDK(viewsdk.Compose(fsc, &viewsdk.Module{})); err != nil {
 		return nil, err
 	}
 

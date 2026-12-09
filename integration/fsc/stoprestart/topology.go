@@ -33,7 +33,7 @@ func Topology(commType fsc.P2PCommunicationType) []api.Topology {
 		RegisterResponder(&Responder{}, &Initiator{}).
 		AddOptions(fsc.WithAlias("bob_alias"))
 
-	topology.AddSDKWithExtensions(&viewsdk.SDK{}, &libp2psupport.SDK{})
+	topology.AddModules(&viewsdk.Module{}, libp2psupport.Module{})
 
 	monitoringTopology := monitoring.NewTopology()
 	monitoringTopology.EnableOTLP()

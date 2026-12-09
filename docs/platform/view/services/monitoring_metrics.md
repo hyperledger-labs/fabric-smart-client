@@ -312,8 +312,8 @@ Operational notes:
 - `command` is the Go type of the command payload, for example
   `*protos.Command_CallView`.
 
-Primary implementation: `platform/view/services/view/grpc/server/metrics.go`,
-updated in `platform/view/services/view/grpc/server/server.go`.
+Primary implementation: `internal/view/services/view/grpc/server/metrics.go`,
+updated in `internal/view/services/view/grpc/server/server.go`.
 
 ### gRPC connection metrics
 
@@ -634,8 +634,8 @@ Primary implementation:
 - `platform/view/services/view/context.go`
 - `platform/view/services/view/client/client.go`
 - `platform/view/services/view/client/local.go`
-- `platform/view/services/view/grpc/server/server.go`
-- `platform/view/services/view/grpc/server/view.go`
+- `internal/view/services/view/grpc/server/server.go`
+- `internal/view/services/view/grpc/server/view.go`
 
 ### Comm and transport tracers
 

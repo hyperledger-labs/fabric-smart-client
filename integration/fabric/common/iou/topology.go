@@ -16,6 +16,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	libp2psupport "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/support/libp2p"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -85,8 +87,7 @@ func Topology(opts *Opts) []api.Topology {
 	monitoringTopology.EnablePrometheusGrafana()
 	monitoringTopology.EnableOTLP()
 
-	// Add app-specific SDK to FSC Nodes
-	fscTopology.AddSDKWithExtensions(&SDK{}, &libp2psupport.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, libp2psupport.Module{})
 
 	return []api.Topology{
 		fabricTopology,

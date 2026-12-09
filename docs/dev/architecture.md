@@ -9,12 +9,10 @@ platform/
 └── chaguar/   # Chaguar integration (same structure as fabric/)
 ```
 
-Each platform has an `sdk/sdk.go` that wires services with
-[uber/dig](https://github.com/uber-go/dig). SDKs compose hierarchically:
-
-```text
-NewBase → ViewSDK → FabricSDK → ChaguarSDK → Application SDK
-```
+Each platform has an `sdk/sdk.go` whose `Module` wires its services with
+[uber/dig](https://github.com/uber-go/dig). A node composes the modules it
+needs, the view module first, then Fabric, then Chaguar, then the
+application's own ([Modules and the SDK](#modules-and-the-sdk)).
 
 A platform depends on the platforms below it, never on those built on it: no
 package under `platform/fabric/` imports `platform/chaguar/`. Where Fabric code
@@ -145,9 +143,12 @@ list of modules, the module the others build on first:
 n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{}, &my.Module{}))
 ```
 
-`sdk.Wrap(parent, m)` puts one module on top of an existing SDK; the
-`NewSDK(registry)` and `NewFrom(parent)` constructors of the platform SDKs are
-one-liners over `Compose` and `Wrap`. The SDK runs the phases in this order:
+A module does not declare the modules it needs below it; the caller lists
+them. A module keeps state between the phases, so each SDK gets its own module
+values. `sdk.Wrap(parent, m)` puts one module on top of an SDK that someone
+else built, such as a hand-written SDK; `Compose(r, a, b)` is
+`Wrap(Wrap(NewBase(dig.New(), r), a), b)`. The SDK runs the phases in this
+order:
 
 | Phase | Allowed | Order |
 | --- | --- | --- |
@@ -188,7 +189,8 @@ still supported. It reaches the container and the configuration through
 SDK's `Install`, and invokes after it.
 
 - Use `dig.In` structs to inject multiple dependencies; `dig.Group(...)` for
-  collections (e.g. storage drivers register into the `db-drivers` group).
+  collections (e.g. storage drivers register into `viewsdk.DBDriversGroup`;
+  [Extension points](../platform/sdk.md#extension-points) lists the groups).
 - Dependencies are resolved automatically via constructor injection.
 - `Provide` only records a constructor. dig calls it the first time something
   resolves its type: an `Invoke`, the resolution of a constructor that
@@ -239,11 +241,10 @@ func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 
 Modules start top-down, so this runs before the view module's `Start`, which
 starts the comm layer and the servers: a responder or a view-API call cannot
-run before the service is registered. A hand-written SDK registers it before
-calling the embedded SDK's `Start`, as the EVM IOU example
-(`examples/evmiou/iou/sdk.go`) does. An SDK installed next to the view SDK,
-instead of on top of it, starts after the servers are up and cannot close this
-window.
+run before the service is registered, as in the EVM IOU example
+(`examples/evmiou/iou/sdk.go`). An SDK installed with its own `InstallSDK`
+call, instead of composed with the view module, starts after the servers are
+up and cannot close this window.
 
 Work that needs the services of the modules below, such as looking up a
 Fabric network, goes in `Init` or later: every module has installed by then.
@@ -276,56 +277,18 @@ SDKs need not pass it through.
 ## Listeners and view transports
 
 The view SDK (`platform/view/sdk`) owns the `fsc.grpc.enabled`,
-`fsc.web.enabled` and `fsc.view.remote.enabled` flags: a disabled listener's
-constructor is never called, whatever implementation is installed, and with the
-remote view API disabled no backend is mounted.
-
-**Replacing a listener.** The `fsc.grpc` and `fsc.web` listeners are the
-`GRPCServer` and `WebServer` interfaces, built by a `GRPCServerConstructor` and
-a `WebServerConstructor`. Decorate the constructor in a module's `Install`.
-The decorator returns a constructor, not a server, so the built-in listener is
-never built and never binds a port, and the view module still calls the
-replacement only when the listener is enabled:
-
-```go
-c.Decorate(func(viewsdk.GRPCServerConstructor) viewsdk.GRPCServerConstructor {
-    return mygrpc.New // func(driver.ConfigService) (viewsdk.GRPCServer, error)
-})
-```
-
-A replacement must expose the connection's TLS state to handlers as the built-in
-listeners do (the view service binds commands to a verified client certificate),
-and `Stop` must wait for in-flight handlers. `SDK.Start` calls a `WebServer`'s
-`Start` inline, so it must return once the listener serves, or with the error
-that prevents it; a `GRPCServer`'s `Start` serves until `Stop`, in a goroutine
-of its own.
-
-**Adding a view transport.** The remote view API is mounted by `Backend`s,
-collected from the `view-remote-backends` dig group. `SDK.Start` mounts the ones
-`fsc.view.remote.backends` lists, in list order, and fails on a listed name no
-backend has. Provide one and list its name:
-
-```go
-p.Container().Provide(newNATSBackend, dig.Group(viewsdk.BackendsGroup))
-```
-
-```yaml
-fsc:
-  view:
-    remote:
-      enabled: true
-      backends: [grpc, nats]
-```
-
-The SDK constructs every backend in the group to read its name, so a backend's
-constructor must be free of side effects; `Mount` acquires what the transport
-needs and returns an error if a prerequisite, such as its listener, is missing.
+`fsc.web.enabled` and `fsc.view.remote.enabled` flags: a disabled listener is
+never built, and with the remote view API disabled no backend is mounted. The
+remote view API is mounted by backends, one per transport;
+`fsc.view.remote.backends` lists the ones to mount, in order. The listeners and
+the backends are internal to the view module: an application configures them
+through `fsc.grpc`, `fsc.web` and `fsc.view.remote`.
 
 **Restricting who calls which view.** Every command on the remote view API
-passes the `server.PolicyChecker` the view SDK provides: the built-in signature
-and client check, then every checker in the `fsc-view-policy-checkers` dig
-group. Provide one from a module's `Install`; a refusal wraps
-`view.ErrDenied`. Details and an ACL example:
+passes the `driver.PolicyChecker` the view SDK provides: the built-in signature
+and client check, then every checker in `viewsdk.PolicyCheckersGroup`. Provide
+one from a module's `Install`; a refusal wraps `view.ErrDenied`. Details and an
+ACL example:
 [View Service](../platform/view/services/view-service.md#remote-view-api-access-control).
 
 ```go
@@ -358,7 +321,7 @@ rebuilding a store. `NotReady` runs on every probe and must not block.
 `/healthz` and the gRPC health service ignore these gates.
 
 ```go
-p.Container().Provide(func() viewsdk.ReadinessGateEntry { return viewsdk.ReadinessGateEntry{Gate: myGate} })
+c.Provide(func() viewsdk.ReadinessGateEntry { return viewsdk.ReadinessGateEntry{Gate: myGate} })
 ```
 
 ## Multi-network support

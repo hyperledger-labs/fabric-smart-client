@@ -16,6 +16,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Topology returns Fabric with Org1 and Org2, the namespace endorsed by any one member of
@@ -30,5 +32,8 @@ func Topology() []api.Topology {
 	// Org2 approves its definition.
 	fabricTopology.SetNamespaceApproverOrgs("Org2")
 	fabricTopology.AddNamespace(fviews.Namespace, endorsers.Policy)
-	return []api.Topology{fabricTopology, endorsers.FSCTopology(&fabricsdk.SDK{}, &fsdk.SDK{})}
+	return []api.Topology{fabricTopology, endorsers.FSCTopology(
+		[]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}},
+		[]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}, fsdk.Module{}},
+	)}
 }

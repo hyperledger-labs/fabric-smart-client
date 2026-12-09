@@ -15,6 +15,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Topology returns Fabric-x with Org1 and Org2, the namespace endorsed by any one member of
@@ -25,5 +28,8 @@ func Topology() []api.Topology {
 	// On Fabric-x the approver only deploys the namespace, so it need not be in the policy.
 	chaguarTopology.SetNamespaceApproverOrgs("Org1")
 	chaguarTopology.AddNamespace(fviews.Namespace, endorsers.Policy)
-	return []api.Topology{chaguarTopology, endorsers.FSCTopology(&chaguarsdk.SDK{}, &chaguarsdk.SDK{})}
+	return []api.Topology{chaguarTopology, endorsers.FSCTopology(
+		[]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}},
+		[]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}},
+	)}
 }

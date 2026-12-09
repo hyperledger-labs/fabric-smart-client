@@ -57,6 +57,5 @@ platform/view/services/storage/kvs
 platform/view/services/tracing
 platform/view/services/view
 platform/view/services/view/client
-platform/view/services/view/grpc/server
 platform/view/services/view/grpc/server/protos
 platform/view/services/web/server

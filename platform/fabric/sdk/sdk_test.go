@@ -28,27 +28,12 @@ import (
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring(NewFrom, sdktest.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&sdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	assert.NoError(t, sdktest.DryRunWiring(NewFrom, sdktest.WithBool("fabric.enabled", false)))
-}
-
-func TestNewSDK(t *testing.T) {
-	t.Parallel()
-	registry := view.NewServiceProvider()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: false
-`))
-	require.NoError(t, err)
-	require.NoError(t, registry.RegisterService(cfgProvider))
-
-	s := NewSDK(registry)
-	require.NotNil(t, s)
-	assert.False(t, s.FabricEnabled())
+	assert.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&sdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", false)))
 }
 
 func TestSDK_Lifecycle_FabricDisabled(t *testing.T) {
@@ -58,9 +43,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := newBase(t, dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-	assert.False(t, s.FabricEnabled())
+	s := compose(t, cfgProvider, &Module{})
 
 	require.NoError(t, s.Install())
 	require.NoError(t, s.Start(t.Context()))
@@ -93,24 +76,25 @@ fabric:
 	require.NoError(t, m.Stop())
 }
 
-// postStartCounter is a wrapped SDK that counts its PostStart calls.
-type postStartCounter struct {
-	vdriver.SDK
-	n int
+// postStartCounter is a module that counts its PostStart calls.
+type postStartCounter struct{ n int }
+
+func (*postStartCounter) Install(*dig.Container, vdriver.ConfigService) error { return nil }
+func (c *postStartCounter) PostStart(context.Context, *dig.Container) error {
+	c.n++
+	return nil
 }
 
-func (c *postStartCounter) PostStart(context.Context) error { c.n++; return nil }
-
-// With Fabric disabled, PostStart runs the wrapped SDK's PostStart once.
+// With Fabric disabled, PostStart runs the PostStart of the module below once.
 func TestSDK_PostStart_FabricDisabled_ForwardsOnce(t *testing.T) {
 	t.Parallel()
 	cfg, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
 	require.NoError(t, err)
-	parent := &postStartCounter{SDK: newBase(t, dig.New(), cfg)}
-	s := NewFrom(parent)
+	below := &postStartCounter{}
+	s := compose(t, cfg, below, &Module{})
 	require.NoError(t, s.Install())
 	require.NoError(t, s.PostStart(t.Context()))
-	require.Equal(t, 1, parent.n)
+	require.Equal(t, 1, below.n)
 }
 
 // With Fabric disabled, Install provides nothing, so the view SDK's store openers do not
@@ -119,36 +103,38 @@ func TestSDK_Install_FabricDisabled_ProvidesNothing(t *testing.T) {
 	t.Parallel()
 	cfg, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
 	require.NoError(t, err)
-	c := dig.New()
-	require.NoError(t, NewFrom(newBase(t, c, cfg)).Install())
+	s := compose(t, cfg, &Module{})
+	c := s.Container()
+	require.NoError(t, s.Install())
 	require.Error(t, c.Invoke(func(*core.FSNProvider) {}))
 	require.Error(t, c.Invoke(func(sdk.StoreOpenerEntry) {}))
 }
 
-// stopRecorder is a wrapped SDK that records its Stop.
+// stopRecorder is a module that records its Stop.
 type stopRecorder struct {
-	vdriver.SDK
 	stopped bool
 	err     error
 }
+
+func (*stopRecorder) Install(*dig.Container, vdriver.ConfigService) error { return nil }
 
 func (r *stopRecorder) Stop() error {
 	r.stopped = true
 	return r.err
 }
 
-func TestSDK_Stop_StopsWrappedSDK(t *testing.T) {
+func TestSDK_Stop_StopsModuleBelow(t *testing.T) {
 	t.Parallel()
 	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	wrapped := &stopRecorder{SDK: newBase(t, dig.New(), cfgProvider), err: errors.New("wrapped failed")}
-	s := NewFrom(wrapped)
+	below := &stopRecorder{err: errors.New("below failed")}
+	s := compose(t, cfgProvider, below, &Module{})
 
-	require.ErrorIs(t, s.Stop(), wrapped.err)
-	require.True(t, wrapped.stopped, "an SDK that never started still stops the SDK it wraps")
+	require.ErrorIs(t, s.Stop(), below.err)
+	require.True(t, below.stopped, "a module that never started still stops the module below")
 }
 
 func TestModule_PostStart_StartError(t *testing.T) {
@@ -367,10 +353,10 @@ func TestRegisterDefaultProcessors_SetDefaultProcessorError(t *testing.T) {
 // registerRWSetLoaderHandlerProviders tests
 // ---------------------------------------------------------------------------
 
-// newBase returns the base SDK of a node whose registry holds cfg.
-func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) vdriver.SDK {
+// compose returns the SDK of mods on a node whose registry holds cfg.
+func compose(t *testing.T, cfg *viewconfig.Provider, mods ...vdriver.Module) vdriver.SDK {
 	t.Helper()
 	r := view.NewServiceProvider()
 	require.NoError(t, r.RegisterService(cfg))
-	return sdk.NewBase(c, r)
+	return sdk.Compose(r, mods...)
 }

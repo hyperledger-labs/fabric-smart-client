@@ -12,12 +12,12 @@ import (
 	"slices"
 
 	"github.com/onsi/gomega"
+	"go.uber.org/dig"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -52,45 +52,28 @@ var contractProbeSteps = []migrate.Step{
 	}},
 }
 
-// ContractProbeSDK is the Fabric SDK plus the contract probe store, which it opens on a
-// node that sets contractProbeStepsKey: from `node migrate` through the store openers,
-// and at start, so that the node records itself in the openers table and runs the
-// probe's pending steps like every FSC store.
-type ContractProbeSDK struct {
-	vdriver.SDK
-}
+// ContractProbeModule adds the contract probe store, which it opens on a node that sets
+// contractProbeStepsKey: from `node migrate` through the store openers, and at start, so
+// that the node records itself in the openers table and runs the probe's pending steps like
+// every FSC store. It goes on top of the view and Fabric modules.
+type ContractProbeModule struct{}
 
-// NewContractProbeSDK returns a ContractProbeSDK on top of a fresh Fabric SDK for
-// registry. nwo calls it from the generated main of each FSC node in the topology.
-func NewContractProbeSDK(registry vdriver.Registry) *ContractProbeSDK {
-	return &ContractProbeSDK{SDK: sdk.NewSDK(registry)}
-}
-
-// Install registers the probe with the store openers that `node migrate` calls, then
-// installs the Fabric SDK. The entry goes in first: the view SDK collects the store openers
-// when it installs.
-func (p *ContractProbeSDK) Install() error {
-	err := p.Container().Provide(func() viewsdk.StoreOpenerEntry {
+// Install registers the probe with the store openers that `node migrate` calls.
+func (ContractProbeModule) Install(c *dig.Container, _ vdriver.ConfigService) error {
+	return c.Provide(func() viewsdk.StoreOpenerEntry {
 		return viewsdk.StoreOpenerEntry{Opener: viewsdk.StoreOpenerFunc(func(ctx context.Context) error {
-			return p.openContractProbe(ctx)
+			return openContractProbeIn(ctx, c)
 		})}
 	})
-	if err != nil {
-		return err
-	}
-	return p.SDK.Install()
 }
 
-// Start starts the Fabric SDK and opens the probe.
-func (p *ContractProbeSDK) Start(ctx context.Context) error {
-	if err := p.SDK.Start(ctx); err != nil {
-		return err
-	}
-	return p.openContractProbe(ctx)
+// Start opens the probe.
+func (ContractProbeModule) Start(ctx context.Context, c *dig.Container) error {
+	return openContractProbeIn(ctx, c)
 }
 
-func (p *ContractProbeSDK) openContractProbe(ctx context.Context) error {
-	return p.Container().Invoke(func(config driver.Config, dbProvider postgres.DbProvider) error {
+func openContractProbeIn(ctx context.Context, c *dig.Container) error {
+	return c.Invoke(func(config driver.Config, dbProvider postgres.DbProvider) error {
 		return openContractProbe(ctx, config, dbProvider)
 	})
 }

@@ -20,25 +20,27 @@ import (
 	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Topology returns Fabric-x with two organizations, each running a committer (see
 // Org2Committer), and the FSC nodes of faultrecovery.FSCTopology with the given Postgres
 // database prefix.
 func Topology(dbPrefix string) []api.Topology {
-	return []api.Topology{chaguarTopology(), faultrecovery.FSCTopology(&chaguarsdk.SDK{}, dbPrefix)}
+	return []api.Topology{chaguarTopology(), faultrecovery.FSCTopology(dbPrefix, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})}
 }
 
 // ReplicatedTopology returns the network of Topology with the FSC nodes of
 // faultrecovery.ReplicatedFSCTopology.
 func ReplicatedTopology(dbPrefix string) []api.Topology {
-	return []api.Topology{chaguarTopology(), faultrecovery.ReplicatedFSCTopology(&chaguarsdk.SDK{}, dbPrefix)}
+	return []api.Topology{chaguarTopology(), faultrecovery.ReplicatedFSCTopology(dbPrefix, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})}
 }
 
 // RotationTopology returns the network of Topology with the FSC nodes of
 // faultrecovery.RotationFSCTopology.
 func RotationTopology(dbPrefix string) []api.Topology {
-	return []api.Topology{chaguarTopology(), faultrecovery.RotationFSCTopology(&chaguarsdk.SDK{}, dbPrefix)}
+	return []api.Topology{chaguarTopology(), faultrecovery.RotationFSCTopology(dbPrefix, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})}
 }
 
 // CommitterFailoverTopology returns the network of Topology with a second committer in Org2,
@@ -47,7 +49,7 @@ func RotationTopology(dbPrefix string) []api.Topology {
 func CommitterFailoverTopology(dbPrefix string) []api.Topology {
 	fabricTopology := chaguarTopology()
 	fabricTopology.AddCommitter("Org2")
-	return []api.Topology{fabricTopology, faultrecovery.FSCTopology(&chaguarsdk.SDK{}, dbPrefix)}
+	return []api.Topology{fabricTopology, faultrecovery.FSCTopology(dbPrefix, &viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})}
 }
 
 // Org2Committer is the committer of Org2, which bob and charlie use; alice uses Org1's.

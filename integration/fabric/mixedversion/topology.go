@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
@@ -70,7 +70,7 @@ func newTopology(replicatedApprover bool) []api.Topology {
 		RegisterViewFactory("broadcast", &views.BroadcastViewFactory{}).
 		RegisterViewFactory("update", &views.UpdateViewFactory{}).
 		RegisterViewFactory("query", &views.QueryViewFactory{})
-	fscTopology.AddSDK(&sdk.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }
@@ -83,6 +83,6 @@ func PingPongTopology() []api.Topology {
 	t.P2PCommunicationType = fsc.WebSocket
 	t.AddNodeByName("initiator").RegisterViewFactory("init", &pingpong.InitiatorViewFactory{})
 	t.AddNodeByName("responder").RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{})
-	t.AddSDK(&viewsdk.SDK{})
+	t.AddModules(&viewsdk.Module{})
 	return []api.Topology{t}
 }

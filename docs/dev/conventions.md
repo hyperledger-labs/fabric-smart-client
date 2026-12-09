@@ -202,7 +202,7 @@ the default (`info`) should see:
 
 ## Storage drivers
 
-Registered into the `db-drivers` DI group (view stores) and the
+Registered into the `fsc-db-drivers` DI group (view stores) and the
 `fabric-db-drivers` group (Fabric stores):
 
 - **SQLite** (`modernc.org/sqlite`) — development.

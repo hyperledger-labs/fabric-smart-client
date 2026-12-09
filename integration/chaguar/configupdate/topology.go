@@ -12,7 +12,6 @@ import (
 	configviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/configupdate/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
 )
 
 // AllNodes names the FSC nodes in [Topology]. Each runs its own channel config monitor and
@@ -26,8 +25,8 @@ var AllNodes = []string{"borrower", "lender", "approver1", "approver2"}
 // is: the iou namespace requires unanimous endorsement by Org1, and approver1 is its only
 // member, so every IOU call in a spec must go through approver1. approver2 belongs to Org2
 // and exists to be asserted on, not to endorse.
-func Topology(sdk node.SDK, commType fsc.P2PCommunicationType, replicationOpts *integration.ReplicationOptions) []api.Topology {
-	topologies := iou.Topology(sdk, commType, replicationOpts)
+func Topology(commType fsc.P2PCommunicationType, replicationOpts *integration.ReplicationOptions) []api.Topology {
+	topologies := iou.Topology(commType, replicationOpts)
 
 	for _, t := range topologies {
 		fscTopology, ok := t.(*fsc.Topology)

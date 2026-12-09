@@ -9,13 +9,14 @@ package configupdate
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/configupdate/views"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou"
 	iouviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/iou/views"
 	cviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 type Opts struct {
@@ -76,7 +77,7 @@ func Topology(opts *Opts) []api.Topology {
 		RegisterViewFactory("finality", &cviews.FinalityViewFactory{}).
 		RegisterViewFactory("configseq", &views.ConfigSequenceViewFactory{})
 
-	fscTopology.AddSDK(&iou.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{})
 
 	return []api.Topology{
 		fabricTopology,

@@ -8,7 +8,6 @@ package fsc
 
 import (
 	"bytes"
-	"context"
 	"os"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -21,20 +20,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/foo/initiator"
 	testdatainitiator "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/initiator"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/testdata/responder"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
-type DummySDK struct{}
+type DummySDK struct{ driver.SDK }
 
 func NewDummySDK() *DummySDK {
 	return &DummySDK{}
-}
-
-func (*DummySDK) Install() error {
-	panic("implement me")
-}
-
-func (*DummySDK) Start(_ context.Context) error {
-	panic("implement me")
 }
 
 var _ = Describe("EndToEnd", func() {

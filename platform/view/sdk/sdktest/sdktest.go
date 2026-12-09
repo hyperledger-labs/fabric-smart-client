@@ -4,8 +4,7 @@ Copyright IBM Corp All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package sdktest checks the dig wiring of an SDK built on the view SDK without starting a
-// node.
+// Package sdktest checks the dig wiring of a list of modules without starting a node.
 package sdktest
 
 import (
@@ -32,11 +31,12 @@ func WithString(key, value string) Option {
 	return func(c *configService) { c.strings[key] = value }
 }
 
-// DryRunWiring installs and starts decorator(view SDK) in a dig container in dry-run mode,
-// so dig checks that every constructor's dependencies can be satisfied, without calling the
-// constructors. It reports missing dependencies, duplicate provisions and cycles. The SDK
-// sees a configuration that is empty apart from the values opts set.
-func DryRunWiring[S driver.SDK](decorator func(driver.SDK) S, opts ...Option) error {
+// DryRunWiring installs and starts the SDK of mods, composed as sdk.Compose composes them, the
+// first at the bottom, in a dig container in dry-run mode, so dig checks that every
+// constructor's dependencies can be satisfied, without calling the constructors. It reports
+// missing dependencies, duplicate provisions and cycles. List the view module first, as a
+// node does. The SDK sees a configuration that is empty apart from the values opts set.
+func DryRunWiring(mods []driver.Module, opts ...Option) error {
 	config := &configService{strings: map[string]string{}, bools: map[string]bool{}}
 	for _, opt := range opts {
 		opt(config)
@@ -45,7 +45,10 @@ func DryRunWiring[S driver.SDK](decorator func(driver.SDK) S, opts ...Option) er
 	if err := provider.RegisterService(config); err != nil {
 		return err
 	}
-	s := decorator(sdk.NewFrom(sdk.NewBase(dig.New(dig.DryRun(true)), provider)))
+	s := sdk.NewBase(dig.New(dig.DryRun(true)), provider)
+	for _, m := range mods {
+		s = sdk.Wrap(s, m)
+	}
 	if err := s.Install(); err != nil {
 		return err
 	}

@@ -18,8 +18,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // ChaincodeTopology returns a Fabric network whose two organizations run the
@@ -53,7 +54,7 @@ func ChaincodeTopology() []api.Topology {
 			RegisterViewFactory("AgreeToBuy", &ccviews.AgreeToBuyViewFactory{}).
 			RegisterViewFactory("Transfer", &ccviews.TransferViewFactory{})
 	}
-	fscTopology.AddSDK(&fabricsdk.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }
@@ -77,7 +78,7 @@ func FabricTopology(replicationOpts *integration.ReplicationOptions) []api.Topol
 
 	fscTopology := fsc.NewTopology()
 	addViewNodes(fscTopology, replicationOpts)
-	fscTopology.AddSDK(&fabricsdk.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }
@@ -96,7 +97,7 @@ func ChaguarTopology() []api.Topology {
 	fscTopology.P2PCommunicationType = fsc.WebSocket
 	fscTopology.SetLogging("grpc=error:fsc.platform.chaguar=debug:info", "")
 	addViewNodes(fscTopology, integration.NoReplication)
-	fscTopology.AddSDK(&sdk.SDK{})
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

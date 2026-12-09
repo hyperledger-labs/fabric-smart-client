@@ -40,7 +40,7 @@ type TestSuite struct {
 
 func NewTestSuite(commType nwofsc.P2PCommunicationType, nodeOpts *integration.ReplicationOptions) *TestSuite {
 	return &TestSuite{integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(integration.IOUPort.StartPortForNode(), "", iou.Topology(&iou.SDK{}, commType, nodeOpts)...)
+		ii, err := integration.New(integration.IOUPort.StartPortForNode(), "", iou.Topology(commType, nodeOpts)...)
 		if err != nil {
 			return nil, err
 		}

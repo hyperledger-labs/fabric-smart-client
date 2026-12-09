@@ -407,8 +407,11 @@ import (
 )
 
 func main() {
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(libp2psupport.NewFrom(viewsdk.NewSDK(n))); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, libp2psupport.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
@@ -448,7 +451,10 @@ import (
 )
 
 func main() {
-	n := fscnode.NewFromConfPath("")
+	n, err := fscnode.New("")
+	if err != nil {
+		panic(err)
+	}
 	fsccli.Execute(n, func() error {
 		s, err := n.GetService(reflect.TypeFor[*viewregistry.Registry]())
 		if err != nil {
@@ -463,8 +469,9 @@ func main() {
 }
 ```
 
-SDKs added with `AddSDK` show up as `n.InstallSDK(...)` calls before
-`fsccli.Execute`.
+Modules added with `AddModules` show up as one
+`n.InstallSDK(viewsdk.Compose(n, ...))` call before `fsccli.Execute`, and SDKs
+added with `AddSDK` as one `n.InstallSDK(...)` call each.
 
 ### Bootstrap these networks
 

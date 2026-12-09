@@ -22,7 +22,10 @@ import (
 )
 
 func main() {
-	n := fscnode.NewFromConfPath("")
+	n, err := fscnode.New("")
+	if err != nil {
+		panic(err)
+	}
 	n.InstallSDK(fsc.NewDummySDK(n))
 	
 	n.InstallSDK(fake.NewSDK(n))

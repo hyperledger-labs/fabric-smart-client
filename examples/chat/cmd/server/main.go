@@ -16,8 +16,11 @@ import (
 )
 
 func main() {
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(viewsdk.NewSDK(n)); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {

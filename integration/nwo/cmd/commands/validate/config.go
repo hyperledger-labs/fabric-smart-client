@@ -11,11 +11,11 @@ import (
 	"strings"
 
 	fabriccore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -39,7 +39,11 @@ func (r Report) String() string {
 func ValidateConfig(confPath string) (Report, error) {
 	report := Report{}
 
-	n, err := node.NewFromConfPathE(confPath)
+	n, err := node.New(confPath)
+	if err == nil {
+		// New falls back to an empty configuration when none is found; Config reports it.
+		_, err = n.Config()
+	}
 	if err != nil {
 		return report, errors.Wrap(err, "invalid node configuration")
 	}
@@ -71,7 +75,7 @@ func ValidateConfig(confPath string) (Report, error) {
 			report.Checks = append(report.Checks, fmt.Sprintf("validated %s server configuration", surface))
 		}
 	}
-	_, warning, err := operations.ClientAuth(configService)
+	_, warning, err := opsconfig.ClientAuth(configService)
 	if err != nil {
 		return report, errors.Wrap(err, "invalid fsc.metrics configuration")
 	}

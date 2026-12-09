@@ -11,7 +11,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
@@ -24,49 +23,28 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
-type failingSDK struct {
-	driver.SDK
+// failingModule is a module whose Install or Start fails with the error set.
+type failingModule struct {
 	installErr error
 	startErr   error
 }
 
-func (f *failingSDK) Install() error {
-	if f.installErr != nil {
-		return f.installErr
-	}
-	return f.SDK.Install()
-}
+func (f *failingModule) Install(*dig.Container, driver.ConfigService) error { return f.installErr }
+func (f *failingModule) Start(context.Context, *dig.Container) error        { return f.startErr }
 
-func (f *failingSDK) Start(ctx context.Context) error {
-	if f.startErr != nil {
-		return f.startErr
-	}
-	return f.SDK.Start(ctx)
+// modules returns a node's modules; a module keeps state, so each stack gets its own.
+func modules() []driver.Module {
+	return []driver.Module{&sdk.Module{}, &fabricsdk.Module{}, &Module{}}
 }
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring(func(sdk driver.SDK) *SDK { return NewFrom(fabricsdk.NewFrom(sdk)) }, sdktest.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdktest.DryRunWiring(modules(), sdktest.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring(func(sdk driver.SDK) *SDK { return NewFrom(fabricsdk.NewFrom(sdk)) }, sdktest.WithBool("fabric.enabled", false)))
-}
-
-func TestNewSDK(t *testing.T) {
-	t.Parallel()
-	registry := view.NewServiceProvider()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
-fabric:
-  enabled: false
-`))
-	require.NoError(t, err)
-	require.NoError(t, registry.RegisterService(cfgProvider))
-
-	s := NewSDK(registry)
-	require.NotNil(t, s)
-	assert.False(t, s.FabricEnabled())
+	require.NoError(t, sdktest.DryRunWiring(modules(), sdktest.WithBool("fabric.enabled", false)))
 }
 
 func TestSDK_Install_FabricDisabled(t *testing.T) {
@@ -76,27 +54,19 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	baseSDK := newBase(t, dig.New(), cfgProvider)
-	s := NewFrom(baseSDK)
-	assert.False(t, s.FabricEnabled())
-
-	require.NoError(t, s.Install())
+	require.NoError(t, compose(t, cfgProvider, &Module{}).Install())
 }
 
-func TestSDK_Install_ParentError(t *testing.T) {
+func TestSDK_Install_BelowError(t *testing.T) {
 	t.Parallel()
 	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	baseSDK := newBase(t, dig.New(), cfgProvider)
-	parentErr := errors.New("parent-install-failed")
-	s := NewFrom(&failingSDK{SDK: baseSDK, installErr: parentErr})
-	assert.True(t, s.FabricEnabled())
-
-	err = s.Install()
-	require.ErrorIs(t, err, parentErr)
+	belowErr := errors.New("below-install-failed")
+	s := compose(t, cfgProvider, &failingModule{installErr: belowErr}, &Module{})
+	require.ErrorIs(t, s.Install(), belowErr)
 }
 
 func TestSDK_Start_FabricDisabled(t *testing.T) {
@@ -106,7 +76,7 @@ fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	s := NewFrom(newBase(t, dig.New(), cfgProvider))
+	s := compose(t, cfgProvider, &Module{})
 	require.NoError(t, s.Install())
 	require.NoError(t, s.Start(t.Context()))
 }
@@ -124,25 +94,25 @@ func TestModule_Start_Success(t *testing.T) {
 	require.NoError(t, (&Module{enabled: true}).Start(t.Context(), c))
 }
 
-// The module starts before the SDK it wraps, and a failure of that SDK's Start is returned.
-func TestSDK_Start_ParentError(t *testing.T) {
+// The module starts before the module below it, and a failure of that module's Start is
+// returned.
+func TestSDK_Start_BelowError(t *testing.T) {
 	t.Parallel()
 	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	c := dig.New()
-	require.NoError(t, c.Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
-	parentErr := errors.New("parent-start-failed")
-	s := sdk.Wrap(&failingSDK{SDK: newBase(t, c, cfgProvider), startErr: parentErr}, &Module{enabled: true})
-	require.ErrorIs(t, s.Start(t.Context()), parentErr)
+	belowErr := errors.New("below-start-failed")
+	s := compose(t, cfgProvider, &failingModule{startErr: belowErr}, &Module{enabled: true})
+	require.NoError(t, s.Container().Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
+	require.ErrorIs(t, s.Start(t.Context()), belowErr)
 }
 
-// newBase returns the base SDK of a node whose registry holds cfg.
-func newBase(t *testing.T, c *dig.Container, cfg *viewconfig.Provider) driver.SDK {
+// compose returns the SDK of mods on a node whose registry holds cfg.
+func compose(t *testing.T, cfg *viewconfig.Provider, mods ...driver.Module) driver.SDK {
 	t.Helper()
 	r := view.NewServiceProvider()
 	require.NoError(t, r.RegisterService(cfg))
-	return sdk.NewBase(c, r)
+	return sdk.Compose(r, mods...)
 }

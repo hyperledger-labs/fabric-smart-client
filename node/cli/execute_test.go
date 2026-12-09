@@ -25,7 +25,8 @@ import (
 // Execute names the root command after the binary, so help, completion and version show
 // that name.
 func TestExecuteNamesRootAfterBinary(t *testing.T) { //nolint:paralleltest // sets os.Args and os.Stdout
-	n := node.NewFromConfPath(t.TempDir())
+	n, err := node.New(t.TempDir())
+	require.NoError(t, err)
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -77,7 +78,7 @@ func TestCommandsUnderCustomRoot(t *testing.T) {
 	root.SetArgs([]string{"node", "migrate"})
 	root.SetErr(io.Discard)
 	require.Equal(t, ExitFailed, ExitCode(root.Execute()))
-	require.Len(t, Commands(node.NewFromConfPath(t.TempDir()), nil), 2)
+	require.Len(t, Commands(newNode(t), nil), 2)
 }
 
 func TestExitCode(t *testing.T) {
@@ -91,7 +92,8 @@ func TestExitCode(t *testing.T) {
 // commands that need the configuration fail with the error that loading it gave.
 func TestNoConfigFile(t *testing.T) {
 	t.Parallel()
-	n := node.NewFromConfPath(t.TempDir())
+	n, err := node.New(t.TempDir())
+	require.NoError(t, err)
 	root := &cobra.Command{Use: "app"}
 	root.AddCommand(Commands(n, nil)...)
 	root.SetOut(&bytes.Buffer{})
@@ -103,4 +105,11 @@ func TestNoConfigFile(t *testing.T) {
 		root.SetArgs(args)
 		require.ErrorIs(t, root.Execute(), config.ErrNotFound, "%v", args)
 	}
+}
+
+func newNode(t *testing.T) *node.Node {
+	t.Helper()
+	n, err := node.New(t.TempDir())
+	require.NoError(t, err)
+	return n
 }

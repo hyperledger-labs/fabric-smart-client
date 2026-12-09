@@ -15,12 +15,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/node"
+	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 // Topology returns a Chaguar network with one log node per org, org1..org3.
 // Every log transaction needs the endorsement of all three orgs.
-func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
+func Topology(commType fsc.P2PCommunicationType) []api.Topology {
 	fabricTopology := nwochaguar.NewDefaultTopology()
 	fabricTopology.AddOrganizationsByName("Org1", "Org2", "Org3")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
@@ -50,7 +52,7 @@ func Topology(sdk node.SDK, commType fsc.P2PCommunicationType) []api.Topology {
 			RegisterViewFactory("checkpoint", &views.CheckpointViewFactory{})
 	}
 
-	fscTopology.AddSDK(sdk)
+	fscTopology.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}, &Module{})
 
 	return []api.Topology{fabricTopology, fscTopology}
 }

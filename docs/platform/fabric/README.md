@@ -13,10 +13,10 @@ communicating with Hyperledger Fabric networks.
 
 ## Use Fabric from a view
 
-A node talks to Fabric once it installs the Fabric
-[SDK](../../../platform/fabric/sdk/sdk.go) in place of the view SDK. The
-Fabric SDK builds on the view SDK, so the views and responders you register work
-as in the [Programming model guide](../view/programming-model.md). The SDK does
+A node talks to Fabric once it composes the Fabric
+[module](../../../platform/fabric/sdk/sdk.go) on top of the view module. The
+views and responders you register work as in the
+[Programming model guide](../view/programming-model.md). The Fabric module does
 nothing unless `fabric.enabled` is `true` in `core.yaml` (see
 [configuration](configuration.md)).
 
@@ -27,12 +27,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 func main() {
-	n := node.NewFromConfPath("")
-	if err := n.InstallSDK(fabricsdk.NewSDK(n)); err != nil {
+	n, err := node.New("")
+	if err != nil {
+		log.Fatalf("failed creating node: %v", err)
+	}
+	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
