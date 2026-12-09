@@ -44,7 +44,10 @@ type bftOrdererState struct {
 // An orderer whose send has not started when the attempt ends still gets the
 // envelope if it has an idle stream in its pool or a free slot to open one. If
 // it has neither, it is skipped: waiting for a slot would compete with the
-// next attempt or broadcast and send the envelope late.
+// next attempt or broadcast and send the envelope late. A stream is opened
+// without the cancellation of the attempt or of the caller's context, bounded
+// by the orderer client's connection timeout, so an orderer that is still
+// dialing when the threshold is met gets the envelope too.
 //
 // It counts each envelope that reaches the threshold in OrderedTransactions, and
 // reports the state of each orderer: connected when a stream is opened and
@@ -205,6 +208,9 @@ func (o *BFTBroadcaster) Broadcast(ctx context.Context, env *common.Envelope) er
 	return errors.New("failed to send transaction to the ordering service")
 }
 
+// getConnection returns an idle stream of to, or opens one on a free slot,
+// waiting for either until ctx ends. A stream is opened without ctx's
+// cancellation; see the type's godoc.
 func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionConfig) (*Connection, error) {
 	state := o.ordererState(to.Address)
 
@@ -216,7 +222,7 @@ func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionC
 
 	select {
 	case <-state.slots:
-		return o.createConnectionWithSlot(ctx, to, state)
+		return o.createConnectionWithSlot(context.WithoutCancel(ctx), to, state)
 	default:
 	}
 
@@ -224,7 +230,7 @@ func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionC
 	case connection := <-state.pool:
 		return connection, nil
 	case <-state.slots:
-		return o.createConnectionWithSlot(ctx, to, state)
+		return o.createConnectionWithSlot(context.WithoutCancel(ctx), to, state)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
