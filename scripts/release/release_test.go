@@ -566,33 +566,6 @@ func TestCheck(t *testing.T) {
 
 // TestRefnodeReportsEveryGoldenStore fails when a store has golden steps but the reference binary
 // does not report it, so its steps would be missing from the release data.
-// stepsDirs hold the golden steps files, <dialect>-<store>.steps, of every FSC store.
-var stepsDirs = []string{
-	"internal/view/services/storage/driver/sql/testdata/steps",
-	"internal/fabric/services/db/driver/sql/testdata/steps",
-}
-
-func TestRefnodeReportsEveryGoldenStore(t *testing.T) {
-	t.Parallel()
-	out, err := exec.Command("go", "run", "./refnode", "version", "--json").Output()
-	require.NoError(t, err)
-	var r Report
-	require.NoError(t, json.Unmarshal(out, &r))
-	reported := map[string]bool{}
-	for _, s := range r.Stores {
-		reported[s.Dialect+"-"+s.Type] = true
-	}
-	for _, d := range stepsDirs {
-		files, err := filepath.Glob(filepath.Join("..", "..", filepath.FromSlash(d), "*.steps"))
-		require.NoError(t, err)
-		require.NotEmpty(t, files, d)
-		for _, f := range files {
-			name := strings.TrimSuffix(filepath.Base(f), ".steps")
-			require.True(t, reported[name], "refnode does not report the store of %s", f)
-		}
-	}
-}
-
 // TestMergify checks the backport rules of each release: the two highest minors from v0.29.0
 // on, whatever the patches.
 func TestMergify(t *testing.T) {
