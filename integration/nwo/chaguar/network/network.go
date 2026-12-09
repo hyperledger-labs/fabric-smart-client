@@ -38,6 +38,10 @@ const (
 	// namespaces to become visible through the SC query service.
 	namespacePropagationTimeout = 30 * time.Second
 
+	// namespaceListTimeout bounds one namespace list, well below namespacePropagationTimeout,
+	// so a hung list leaves time for the poll to retry.
+	namespaceListTimeout = 10 * time.Second
+
 	// QueryServicePortName is the port name for the fabric-x committer query service
 	QueryServicePortName = "QueryService"
 )
@@ -268,8 +272,8 @@ func createNSCommon(n *Network, chaincode *topology.ChannelChaincode) fxconfig.N
 	}
 }
 
-// TryListInstalledNames is ListInstalledNames that returns its error instead of
-// asserting, so gomega.Eventually can poll it and retry on an error.
+// TryListInstalledNames returns its errors instead of asserting, so gomega.Eventually
+// can poll it and retry on an error.
 //
 // It returns the namespaces, at their version, that every committer lists. Each committer
 // fetches blocks from the orderer at its own pace, and an FSC node reads namespaces from
@@ -327,20 +331,16 @@ func (n *Network) tryListInstalledNamesOn(committerNode *topology.Peer) ([]Names
 	if err != nil {
 		return nil, err
 	}
-	gomega.Eventually(sess, n.EventuallyTimeout).Should(gexec.Exit())
+	select {
+	case <-sess.Exited:
+	case <-time.After(namespaceListTimeout):
+		sess.Kill()
+		return nil, errors.Errorf("namespace list did not exit within %s", namespaceListTimeout)
+	}
 	if sess.ExitCode() != 0 {
 		return nil, errors.Errorf("namespace list returned non-zero exit code %d: %s", sess.ExitCode(), string(sess.Err.Contents()))
 	}
 	return parseNamespaceList(string(sess.Out.Contents())), nil
-}
-
-// ListInstalledNames returns the namespaces every committer's query service lists.
-// It panics (via gomega assertions) on any error. For polling use inside
-// gomega.Eventually, use TryListInstalledNames instead.
-func (n *Network) ListInstalledNames() []Namespace {
-	namespaces, err := n.TryListInstalledNames()
-	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "failed to list namespaces")
-	return namespaces
 }
 
 type Namespace struct {

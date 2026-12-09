@@ -678,9 +678,7 @@ func startBlockedEcho(ctx context.Context, ii *integration.Infrastructure, c api
 			gomega.StopTrying("echo returned before the responder of [" + replica + "] blocked").Wrap(err).Now()
 		default:
 		}
-		families, err := ii.WebClient(replica).Metrics()
-		g.Expect(err).NotTo(gomega.HaveOccurred())
-		return sumFamily(families, ViewContexts)
+		return MetricSumG(g, ii, replica, ViewContexts)
 	}, pollTimeout, 100*time.Millisecond).Should(gomega.BeNumerically(">", 0))
 	return echo
 }
