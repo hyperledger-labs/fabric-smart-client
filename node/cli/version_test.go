@@ -79,8 +79,8 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 	for _, c := range r.Components {
 		components[c.Name] = c
 	}
-	require.Len(t, components, 4)
-	for _, name := range []string{"view", "fabric", "fabricx"} {
+	require.Len(t, components, 5)
+	for _, name := range []string{"view", "fabric", "chaguar", "fabricx"} {
 		require.Contains(t, components, name)
 	}
 	require.Equal(t, component{Name: "iou", Min: 1, Max: 2}, components["iou"])
@@ -116,7 +116,7 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 	for key := range contract {
 		wantContract[key] = false
 	}
-	for _, key := range []string{"postgres-vault 2", "sqlite-vault 2", "postgres-endorsetx 2", "sqlite-endorsetx 2"} {
+	for _, key := range []string{"postgres-vault 2", "sqlite-vault 2", "postgres-endorsetx 2", "sqlite-endorsetx 2", "postgres-endorsetx 3", "sqlite-endorsetx 3"} {
 		wantContract[key] = true
 	}
 	require.Equal(t, wantContract, contract)

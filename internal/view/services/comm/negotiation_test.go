@@ -107,11 +107,11 @@ func peerWith(ranges ...*preamble.ComponentRange) *preamble.Preamble {
 	return &preamble.Preamble{FramingEpoch: preamble.FramingEpoch, Ranges: ranges}
 }
 
-// currentFabric are the fabric and fabricx ranges of a peer of this release.
-var currentFabric = []*preamble.ComponentRange{{Component: "fabric", Min: 2, Max: 2}, {Component: "fabricx", Min: 2, Max: 2}}
+// currentFabric are the fabric, chaguar and fabricx ranges of a peer of this release.
+var currentFabric = []*preamble.ComponentRange{{Component: "fabric", Min: 2, Max: 2}, {Component: "chaguar", Min: 2, Max: 2}, {Component: "fabricx", Min: 2, Max: 2}}
 
-// TestInitiatorNegotiates runs against the default components: view at {1, 1}, fabric and
-// fabricx at {2, 2}; the peer's range decides the version and whether one overlaps.
+// TestInitiatorNegotiates runs against the default components: view at {1, 1}, fabric, chaguar
+// and fabricx at {2, 2}; the peer's range decides the version and whether one overlaps.
 func TestInitiatorNegotiates(t *testing.T) {
 	t.Parallel()
 
@@ -126,7 +126,7 @@ func TestInitiatorNegotiates(t *testing.T) {
 		require.Len(t, packets, 2)
 		for _, p := range packets {
 			require.Equal(t, "pingpong/ping", p.GetProtocol())
-			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2}, statedVersions(t, p))
+			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2}, statedVersions(t, p))
 		}
 		require.Equal(t, []byte("one"), packets[0].GetPayload(), "payload bytes are unchanged")
 	})
@@ -175,20 +175,50 @@ func TestInitiatorNegotiates(t *testing.T) {
 	})
 }
 
-// A peer that lists the Chaguar component as chaguar, the name a later release publishes, gets
-// the messages of a binary without the Chaguar platform: the alias is built in.
+// The Chaguar component negotiates version 2 with a peer that lists it as fabricx only (v0.31),
+// under both names (this release) and as chaguar only (v1), in a binary with or without the
+// Chaguar platform: the aliases are built in. The initiator states both names, and a responder
+// reads a version stated under either.
 func TestChaguarComponentNegotiates(t *testing.T) {
 	t.Parallel()
-	s, h := newInitiatorSession(t, peerWith(
-		&preamble.ComponentRange{Component: "view", Min: 1, Max: 1},
-		&preamble.ComponentRange{Component: "fabric", Min: 2, Max: 2},
-		&preamble.ComponentRange{Component: "chaguar", Min: 2, Max: 2},
-	))
-	s.SetProtocol("pingpong/ping")
-	require.NoError(t, s.Send(t.Context(), []byte("x")))
-	packets := h.packets(t)
-	require.Len(t, packets, 1)
-	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2}, statedVersions(t, packets[0]))
+	for name, chaguar := range map[string][]*preamble.ComponentRange{
+		"v0.31": {{Component: "fabricx", Min: 2, Max: 2}},
+		"both":  {{Component: "chaguar", Min: 2, Max: 2}, {Component: "fabricx", Min: 2, Max: 2}},
+		"v1":    {{Component: "chaguar", Min: 2, Max: 2}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, h := newInitiatorSession(t, peerWith(append([]*preamble.ComponentRange{
+				{Component: "view", Min: 1, Max: 1},
+				{Component: "fabric", Min: 2, Max: 2},
+			}, chaguar...)...))
+			for _, c := range []string{"chaguar", "fabricx"} {
+				v, err := view.SessionVersion(t.Context(), s, c)
+				require.NoError(t, err)
+				require.Equal(t, uint32(2), v, c)
+			}
+			s.SetProtocol("pingpong/ping")
+			require.NoError(t, s.Send(t.Context(), []byte("x")))
+			packets := h.packets(t)
+			require.Len(t, packets, 1)
+			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2}, statedVersions(t, packets[0]))
+		})
+	}
+
+	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
+	for _, stated := range []string{"fabricx", "chaguar"} {
+		raw, err := preamble.EncodeVersions(map[string]uint32{"view": 1, "fabric": 2, stated: 2})
+		require.NoError(t, err)
+		r, err := p.NewResponderSession("stated-"+stated, "ctx", "addr", []byte("peer"), view.Identity("caller"), &view.Message{SessionID: "stated-" + stated, Versions: raw, Ctx: t.Context()})
+		require.NoError(t, err)
+		for _, c := range []string{"chaguar", "fabricx"} {
+			v, err := view.SessionVersion(t.Context(), r, c)
+			require.NoError(t, err)
+			require.Equal(t, uint32(2), v, "%s stated as %s", c, stated)
+		}
+	}
 }
 
 // fabricAlias is a name a peer may use for the fabric component.
@@ -207,7 +237,7 @@ func TestComponentAliasNegotiates(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, uint32(2), v)
 	require.NoError(t, s.Send(t.Context(), nil))
-	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2}, statedVersions(t, h.packets(t)[0]), "the initiator states its own names")
+	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2}, statedVersions(t, h.packets(t)[0]), "the initiator states its own names")
 
 	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
 	require.NoError(t, err)

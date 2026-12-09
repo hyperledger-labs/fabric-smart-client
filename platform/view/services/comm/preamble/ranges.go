@@ -25,8 +25,8 @@ type Range struct{ Min, Max uint32 }
 func (r Range) Contains(v uint32) bool { return r.Min <= v && v <= r.Max }
 
 // Component is a named part of a binary that owns wire formats, with the range of their
-// versions the binary supports. FSC owns view, fabric and fabricx; an application adds its own
-// for its own protocols.
+// versions the binary supports. FSC owns view, fabric and chaguar, which it also publishes as
+// fabricx; an application adds its own for its own protocols.
 type Component struct {
 	Name  string
 	Range Range
@@ -38,11 +38,14 @@ type Component struct {
 var DefaultRange = Range{Min: 1, Max: 1}
 
 // FSCComponents are the components FSC owns, at the ranges this release supports. The
-// component fabricx belongs to the Chaguar platform, and is also read as chaguar (see
-// RegisterComponentAlias).
+// component chaguar belongs to the Chaguar platform. It is listed a second time as fabricx, its
+// name up to v0.31, with the same range, so that a v0.31 peer, which looks for fabricx only,
+// finds it in the preamble and in the stated versions. Each of the two names is an alias of the
+// other (see RegisterComponentAlias), so this binary also reads a peer that lists one of them.
 var FSCComponents = []Component{
 	{Name: "view", Range: Range{1, 1}},
 	{Name: "fabric", Range: Range{2, 2}},
+	{Name: "chaguar", Range: Range{2, 2}},
 	{Name: "fabricx", Range: Range{2, 2}},
 }
 
@@ -127,21 +130,31 @@ func LocalRange(name string) (Range, bool) {
 	return Range{}, false
 }
 
-// PeerRange returns the range for the named component in p, a peer's preamble, or else the
-// range p lists for the component's alias (see RegisterComponentAlias). A nil p, or one that
-// lists neither, yields DefaultRange.
+// PeerRange returns the range p, a peer's preamble, lists for the named component (see
+// ListedRange), and DefaultRange if p is nil or lists neither the name nor its alias.
 func PeerRange(p *Preamble, name string) Range {
+	if r, ok := ListedRange(p, name); ok {
+		return r
+	}
+	return DefaultRange
+}
+
+// ListedRange returns the range for the named component in p, a peer's preamble, or else the
+// range p lists for the component's alias (see RegisterComponentAlias), and false if p is nil
+// or lists neither.
+func ListedRange(p *Preamble, name string) (Range, bool) {
 	alias, hasAlias := componentAlias(name)
-	r := DefaultRange
+	var r Range
+	found := false
 	for _, c := range p.GetRanges() {
 		switch {
 		case c.GetComponent() == name:
-			return Range{Min: c.GetMin(), Max: c.GetMax()}
+			return Range{Min: c.GetMin(), Max: c.GetMax()}, true
 		case hasAlias && c.GetComponent() == alias:
-			r = Range{Min: c.GetMin(), Max: c.GetMax()}
+			r, found = Range{Min: c.GetMin(), Max: c.GetMax()}, true
 		}
 	}
-	return r
+	return r, found
 }
 
 // StatedVersion returns the version versions, the ones an initiator stated, holds for the named
@@ -161,18 +174,19 @@ var (
 	// aliasMu guards aliases.
 	aliasMu sync.RWMutex
 	// aliases holds the alias of each component that has one, by component name. The Chaguar
-	// platform's component is published as fabricx and read as chaguar too, the name a later
-	// release publishes. The alias is built in, not registered by the Chaguar platform, because
-	// every binary publishes the component, with or without the platform, and an initiator
-	// sends nothing to a peer whose range for one of its components it cannot read.
-	aliases = map[string]string{"fabricx": "chaguar"}
+	// platform's component is published as both chaguar and fabricx, and each name is the
+	// other's alias: a v0.31 peer lists only fabricx, and a later release only chaguar. The
+	// aliases are built in, not registered by the Chaguar platform, because every binary
+	// publishes the component, with or without the platform, and an initiator sends nothing to
+	// a peer whose range for one of its components it cannot read.
+	aliases = map[string]string{"chaguar": "fabricx", "fabricx": "chaguar"}
 )
 
 // RegisterComponentAlias makes alias another name of the component name: a peer that lists or
 // states alias, and not name, is read as listing or stating name. It lets a component's name
 // change across releases while nodes of both run side by side; this binary keeps publishing and
-// stating name. The owner of the component registers it, before the node starts; the alias
-// chaguar of fabricx is built in. It panics if alias is invalid (see SetComponents) or equals
+// stating name. The owner of the component registers it, before the node starts; the aliases
+// of chaguar and fabricx are built in. It panics if alias is invalid (see SetComponents) or equals
 // name, name already has an alias, or alias is already one: two parts of a binary claiming one
 // name is a programming error.
 func RegisterComponentAlias(alias, name string) {

@@ -50,7 +50,9 @@ func TestCheckPeers(t *testing.T) {
 		p.Ranges[1] = &preamble.ComponentRange{Component: "fabric", Min: 2, Max: 3}
 	})
 	withoutView := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[1:] })
-	withoutFabricx := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[:2] })
+	withoutChaguar := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[:2] })
+	v031 := encoded(t, func(p *preamble.Preamble) { p.Ranges = append(p.Ranges[:2], p.Ranges[3]) })
+	v1 := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[:3] })
 
 	for name, tc := range map[string]struct {
 		peers map[string][]byte // nil value: no preamble; missing from replies: unreachable
@@ -60,7 +62,9 @@ func TestCheckPeers(t *testing.T) {
 		"overlapping":         {map[string][]byte{"a": same, "b": overlap}, 0, "fabric: local [2,2] peer [2,3]: uses 2"},
 		"no preamble":         {map[string][]byte{"a": nil}, ExitIncompatible, "no preamble, it runs an FSC release without version ranges\n  view: local [1,1], not announced by the peer, so [1,1]: uses 1\n  fabric: local [2,2], not announced by the peer, so [1,1]: no overlap"},
 		"not announced, at 1": {map[string][]byte{"a": withoutView}, 0, "view: local [1,1], not announced by the peer, so [1,1]: uses 1"},
-		"not announced":       {map[string][]byte{"a": withoutFabricx}, ExitIncompatible, "fabricx: local [2,2], not announced by the peer, so [1,1]: no overlap"},
+		"not announced":       {map[string][]byte{"a": withoutChaguar}, ExitIncompatible, "chaguar: local [2,2], not announced by the peer, so [1,1]: no overlap"},
+		"v0.31, only fabricx": {map[string][]byte{"a": v031}, 0, "chaguar: local [2,2] peer [2,2]: uses 2\n  fabricx: local [2,2] peer [2,2]: uses 2"},
+		"v1, only chaguar":    {map[string][]byte{"a": v1}, 0, "chaguar: local [2,2] peer [2,2]: uses 2\n  fabricx: local [2,2] peer [2,2]: uses 2"},
 		"disjoint":            {map[string][]byte{"a": same, "b": disjoint}, ExitIncompatible, "fabric: local [2,2] peer [3,4]: no overlap"},
 		"other epoch":         {map[string][]byte{"a": otherEpoch}, ExitIncompatible, "peer framing epoch 2, local 1"},
 		"unreachable":         {map[string][]byte{"a": same, "down": nil}, ExitFailed, "peer [down] at [down:1]: unreachable"},
