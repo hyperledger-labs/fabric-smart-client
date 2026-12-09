@@ -250,10 +250,15 @@ up and cannot close this window.
 
 Work that needs the services of the modules below, such as looking up a
 Fabric network, goes in `Init` or later: every module has installed by then.
-Work that needs the networks running goes in `PostStart`, because the Fabric
-module starts delivery and the committer in its `PostStart`, which runs before
-the `PostStart` of the modules above it. A view that runs before that work is
-done must cope without it.
+The Fabric module opens every configured channel in its `Init`, under the
+`Init` context: it opens the channel's stores and replays its configuration,
+and starts nothing. A module above it therefore finds the channels open in its
+own `Init` and `Start`, and configures them there before blocks arrive, for
+example with `ProcessNamespace` on a channel's committer. Work that needs the
+networks running goes in `PostStart`, because the Fabric module starts
+delivery and the committer in its `PostStart`, which runs before the
+`PostStart` of the modules above it. A view that runs before that work is done
+must cope without it.
 
 ## Lifecycle and shutdown
 

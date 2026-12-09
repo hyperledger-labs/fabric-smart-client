@@ -66,6 +66,7 @@ fabric:
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
 	require.NoError(t, err)
 	m := &Module{enabled: true, fnsProvider: fnsProvider}
+	require.NoError(t, fnsProvider.Open(t.Context()), "Init opens the networks before PostStart")
 
 	require.NoError(t, m.PostStart(t.Context(), dig.New()))
 	require.Same(t, fnsProvider, m.running)

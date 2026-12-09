@@ -41,9 +41,10 @@ type FSNProvider struct {
 	drivers       map[string]driver.Driver
 	validators    []NetworkConfigValidator
 
-	// startMutex orders Start and AddNetwork; startCtx is the context Start was given,
-	// nil until then.
+	// startMutex orders Open, Start and AddNetwork. opened reports that Open has run;
+	// startCtx is the context Start was given, nil until then.
 	startMutex sync.Mutex
+	opened     bool
 	startCtx   context.Context //nolint:containedctx // the node context the committers and deliveries of added networks run under
 	setup      func(network string) error
 }
@@ -53,9 +54,9 @@ type channelOpener interface {
 	Open(ctx context.Context, channel string) error
 }
 
-// SetNetworkSetup makes Start and AddNetwork call setup with the name of each network before
+// SetNetworkSetup makes Open and AddNetwork call setup with the name of each network before
 // they open its channels, for what the network needs before blocks arrive, such as its default
-// processor. Call it before Start.
+// processor. Call it before Open.
 func (p *FSNProvider) SetNetworkSetup(setup func(network string) error) {
 	p.startMutex.Lock()
 	defer p.startMutex.Unlock()
@@ -86,10 +87,11 @@ func NewFabricNetworkServiceProvider(configService DynamicConfigService, namedDr
 }
 
 // AddNetwork validates the given raw yaml configuration and, if it describes one or more new
-// Fabric networks, merges it into the live configuration tree. Once Start has run, it then
-// starts each new network as Start does: it opens its channels under ctx and starts their
-// committers and deliveries under the context Start was given, which outlives ctx. Before
-// Start, Start starts the new networks with the others.
+// Fabric networks, merges it into the live configuration tree. Each new network then catches
+// up with the others: once Open has run, AddNetwork opens its channels under ctx as Open does;
+// once Start has run, it also starts their committers and deliveries under the context Start
+// was given, which outlives ctx. Before Open, Open and Start take the new networks with the
+// others.
 //
 // The configuration is checked against the built-in Fabric naming rules for networks and
 // channels, and against every NetworkConfigValidator this provider was configured with.
@@ -100,28 +102,50 @@ func (p *FSNProvider) AddNetwork(ctx context.Context, raw []byte) error {
 	if err := p.config.AddNetwork(raw, p.validators...); err != nil {
 		return err
 	}
-	if p.startCtx == nil {
-		return nil
-	}
 	for _, name := range p.config.Names() {
 		if slices.Contains(before, name) {
 			continue
 		}
-		if err := p.startNetwork(ctx, p.startCtx, name); err != nil {
-			return err
+		if p.opened {
+			if err := p.openNetwork(ctx, name); err != nil {
+				return err
+			}
+		}
+		if p.startCtx != nil {
+			if err := p.startNetwork(p.startCtx, name); err != nil { //nolint:contextcheck // the committers and deliveries outlive ctx and run until the node stops
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// Start starts every configured Fabric network: it runs the network setup, opens each
-// configured channel under ctx, and starts the channel's committer and delivery service, which
-// run until ctx ends or the channel closes.
-func (p *FSNProvider) Start(ctx context.Context) error {
+// Open opens every configured Fabric network: it runs the network setup and opens each
+// configured channel under ctx, which opens the channel's stores and replays its configuration.
+// It starts nothing, so it runs in the Fabric module's Init: a module above it finds the
+// channels open from its own Init on, and can configure them before Start delivers blocks.
+func (p *FSNProvider) Open(ctx context.Context) error {
 	p.startMutex.Lock()
 	defer p.startMutex.Unlock()
 	for _, name := range p.config.Names() {
-		if err := p.startNetwork(ctx, ctx, name); err != nil {
+		if err := p.openNetwork(ctx, name); err != nil {
+			return err
+		}
+	}
+	p.opened = true
+	return nil
+}
+
+// Start starts the committer and delivery service of every channel Open opened, which run until
+// ctx ends or the channel closes.
+func (p *FSNProvider) Start(ctx context.Context) error {
+	p.startMutex.Lock()
+	defer p.startMutex.Unlock()
+	if !p.opened {
+		return errors.New("fabric networks not open; call Open before Start")
+	}
+	for _, name := range p.config.Names() {
+		if err := p.startNetwork(ctx, name); err != nil {
 			return err
 		}
 	}
@@ -129,12 +153,11 @@ func (p *FSNProvider) Start(ctx context.Context) error {
 	return nil
 }
 
-// startNetwork runs the setup of network, opens its channels under ctx, and starts their
-// committers and deliveries under run.
-func (p *FSNProvider) startNetwork(ctx, run context.Context, name string) error {
+// openNetwork runs the setup of network and opens its channels under ctx.
+func (p *FSNProvider) openNetwork(ctx context.Context, name string) error {
 	fns, err := p.FabricNetworkService(name)
 	if err != nil {
-		return errors.Wrapf(err, "failed to start fabric network service [%s]", name)
+		return errors.Wrapf(err, "failed to open fabric network service [%s]", name)
 	}
 	if p.setup != nil {
 		if err := p.setup(name); err != nil {
@@ -149,16 +172,27 @@ func (p *FSNProvider) startNetwork(ctx, run context.Context, name string) error 
 		if err := opener.Open(ctx, channelName); err != nil {
 			return errors.WithMessagef(err, "failed to open channel [%s] for fabric network service [%s]", channelName, name)
 		}
+	}
+	return nil
+}
+
+// startNetwork starts the committer and delivery service of each channel of network under ctx.
+func (p *FSNProvider) startNetwork(ctx context.Context, name string) error {
+	fns, err := p.FabricNetworkService(name)
+	if err != nil {
+		return errors.Wrapf(err, "failed to start fabric network service [%s]", name)
+	}
+	for _, channelName := range fns.ConfigService().ChannelIDs() {
 		ch, err := fns.Channel(channelName)
 		if err != nil {
 			return errors.Wrapf(err, "failed to get channel [%s] for fabric network service [%s]", channelName, name)
 		}
 		logger.Debugf("start fabric [%s:%s]'s commit service...", name, channelName)
-		if err := ch.Committer().Start(run); err != nil { //nolint:contextcheck // run outlives ctx: the committer runs until the node stops
+		if err := ch.Committer().Start(ctx); err != nil {
 			return errors.WithMessagef(err, "failed to start committer on channel [%s] for fabric network service [%s]", channelName, name)
 		}
 		logger.Debugf("start fabric [%s:%s]'s delivery service...", name, channelName)
-		if err := ch.Delivery().Start(run); err != nil { //nolint:contextcheck // as for the committer
+		if err := ch.Delivery().Start(ctx); err != nil {
 			return errors.WithMessagef(err, "failed to start delivery on channel [%s] for fabric network service [%s]", channelName, name)
 		}
 	}
