@@ -144,7 +144,7 @@ func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
 }
 
 // startChannelConfigMonitor creates and starts the channel configuration monitor
-func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, channelMembershipService fdriver.MembershipService, qsProvider queryservice.Provider) (*channelconfig.ChannelConfigMonitor, error) {
+func startChannelConfigMonitor(ctx context.Context, nw fdriver.FabricNetworkService, channel string, channelMembershipService fdriver.MembershipService, qsProvider queryservice.Provider) (*channelconfig.ChannelConfigMonitor, error) {
 	// Get query service for this channel
 	qs, err := qsProvider.Get(nw.Name(), channel)
 	if err != nil {
@@ -174,7 +174,8 @@ func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, 
 	}
 
 	// Start the monitor
-	if err := monitor.Start(context.Background()); err != nil {
+	// The monitor runs until Stop, so it keeps ctx's values but not its cancellation.
+	if err := monitor.Start(context.WithoutCancel(ctx)); err != nil {
 		return nil, errors.Wrapf(err, "failed to start channel config monitor for channel [%s]", channel)
 	}
 
@@ -213,7 +214,7 @@ func (n *committerService) IsFinal(ctx context.Context, txID string) error {
 	return nil
 }
 
-func (*committerService) ReloadConfigTransactions() error {
+func (*committerService) ReloadConfigTransactions(context.Context) error {
 	return nil
 }
 

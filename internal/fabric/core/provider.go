@@ -10,6 +10,7 @@ import (
 	"context"
 	"io"
 	"maps"
+	"slices"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
@@ -39,6 +40,26 @@ type FSNProvider struct {
 	networks      map[string]driver.FabricNetworkService
 	drivers       map[string]driver.Driver
 	validators    []NetworkConfigValidator
+
+	// startMutex orders Start and AddNetwork; startCtx is the context Start was given,
+	// nil until then.
+	startMutex sync.Mutex
+	startCtx   context.Context //nolint:containedctx // the node context the committers and deliveries of added networks run under
+	setup      func(network string) error
+}
+
+// channelOpener is the part of a driver.FabricNetworkService that opens its channels.
+type channelOpener interface {
+	Open(ctx context.Context, channel string) error
+}
+
+// SetNetworkSetup makes Start and AddNetwork call setup with the name of each network before
+// they open its channels, for what the network needs before blocks arrive, such as its default
+// processor. Call it before Start.
+func (p *FSNProvider) SetNetworkSetup(setup func(network string) error) {
+	p.startMutex.Lock()
+	defer p.startMutex.Unlock()
+	p.setup = setup
 }
 
 // NewFabricNetworkServiceProvider builds an FSNProvider from configService (scanned once, at
@@ -65,45 +86,82 @@ func NewFabricNetworkServiceProvider(configService DynamicConfigService, namedDr
 }
 
 // AddNetwork validates the given raw yaml configuration and, if it describes one or more new
-// Fabric networks, merges it into the live configuration tree, making the new network(s)
-// available to subsequent calls to FabricNetworkService. It does not start any committer or
-// delivery service for the new network(s): those are (lazily) created and started the first
-// time FabricNetworkService is called for the new network name.
+// Fabric networks, merges it into the live configuration tree. Once Start has run, it then
+// starts each new network as Start does: it opens its channels under ctx and starts their
+// committers and deliveries under the context Start was given, which outlives ctx. Before
+// Start, Start starts the new networks with the others.
 //
 // The configuration is checked against the built-in Fabric naming rules for networks and
 // channels, and against every NetworkConfigValidator this provider was configured with.
-func (p *FSNProvider) AddNetwork(raw []byte) error {
-	return p.config.AddNetwork(raw, p.validators...)
-}
-
-// Start instantiates every configured Fabric network and starts the committer and delivery
-// service of each of its channels. It does not start any network added afterwards via
-// AddNetwork; those are instead lazily started via FabricNetworkService/newFNS materialization
-// on first access, without their committer/delivery being started automatically.
-func (p *FSNProvider) Start(ctx context.Context) error {
-	// What's the default network?
-	// TODO: add listener to fabric service when a channel is opened.
+func (p *FSNProvider) AddNetwork(ctx context.Context, raw []byte) error {
+	p.startMutex.Lock()
+	defer p.startMutex.Unlock()
+	before := p.config.Names()
+	if err := p.config.AddNetwork(raw, p.validators...); err != nil {
+		return err
+	}
+	if p.startCtx == nil {
+		return nil
+	}
 	for _, name := range p.config.Names() {
-		fns, err := p.FabricNetworkService(name)
-		if err != nil {
-			return errors.Wrapf(err, "failed to start fabric network service [%s]", name)
+		if slices.Contains(before, name) {
+			continue
 		}
-		for _, channelName := range fns.ConfigService().ChannelIDs() {
-			ch, err := fns.Channel(channelName)
-			if err != nil {
-				return errors.Wrapf(err, "failed to get channel [%s] for fabric network service [%s]", channelName, name)
-			}
-			logger.Debugf("start fabric [%s:%s]'s commit service...", name, channelName)
-			if err := ch.Committer().Start(ctx); err != nil {
-				return errors.WithMessagef(err, "failed to start committer on channel [%s] for fabric network service [%s]", channelName, name)
-			}
-			logger.Debugf("start fabric [%s:%s]'s delivery service...", name, channelName)
-			if err := ch.Delivery().Start(ctx); err != nil {
-				return errors.WithMessagef(err, "failed to start delivery on channel [%s] for fabric network service [%s]", channelName, name)
-			}
+		if err := p.startNetwork(ctx, p.startCtx, name); err != nil {
+			return err
 		}
 	}
+	return nil
+}
 
+// Start starts every configured Fabric network: it runs the network setup, opens each
+// configured channel under ctx, and starts the channel's committer and delivery service, which
+// run until ctx ends or the channel closes.
+func (p *FSNProvider) Start(ctx context.Context) error {
+	p.startMutex.Lock()
+	defer p.startMutex.Unlock()
+	for _, name := range p.config.Names() {
+		if err := p.startNetwork(ctx, ctx, name); err != nil {
+			return err
+		}
+	}
+	p.startCtx = ctx
+	return nil
+}
+
+// startNetwork runs the setup of network, opens its channels under ctx, and starts their
+// committers and deliveries under run.
+func (p *FSNProvider) startNetwork(ctx, run context.Context, name string) error {
+	fns, err := p.FabricNetworkService(name)
+	if err != nil {
+		return errors.Wrapf(err, "failed to start fabric network service [%s]", name)
+	}
+	if p.setup != nil {
+		if err := p.setup(name); err != nil {
+			return errors.WithMessagef(err, "failed setting up fabric network service [%s]", name)
+		}
+	}
+	opener, ok := fns.(channelOpener)
+	if !ok {
+		return errors.Errorf("fabric network service [%s] of type [%T] cannot open channels", name, fns)
+	}
+	for _, channelName := range fns.ConfigService().ChannelIDs() {
+		if err := opener.Open(ctx, channelName); err != nil {
+			return errors.WithMessagef(err, "failed to open channel [%s] for fabric network service [%s]", channelName, name)
+		}
+		ch, err := fns.Channel(channelName)
+		if err != nil {
+			return errors.Wrapf(err, "failed to get channel [%s] for fabric network service [%s]", channelName, name)
+		}
+		logger.Debugf("start fabric [%s:%s]'s commit service...", name, channelName)
+		if err := ch.Committer().Start(run); err != nil { //nolint:contextcheck // run outlives ctx: the committer runs until the node stops
+			return errors.WithMessagef(err, "failed to start committer on channel [%s] for fabric network service [%s]", channelName, name)
+		}
+		logger.Debugf("start fabric [%s:%s]'s delivery service...", name, channelName)
+		if err := ch.Delivery().Start(run); err != nil { //nolint:contextcheck // as for the committer
+			return errors.WithMessagef(err, "failed to start delivery on channel [%s] for fabric network service [%s]", channelName, name)
+		}
+	}
 	return nil
 }
 

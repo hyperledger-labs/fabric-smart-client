@@ -105,18 +105,20 @@ func (m *Module) Init(_ context.Context, c *dig.Container) error {
 	)
 }
 
-// Start sets the default processor of the networks known at startup.
+// Start makes the network provider set the default processor of each network before it opens
+// the network's channels, at PostStart and when a network is added at runtime.
 func (m *Module) Start(_ context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil
 	}
-	if err := c.Invoke(registerDefaultProcessors); err != nil {
-		return err
-	}
-	return c.Invoke(func(fnsProvider *core.FSNProvider) { m.fnsProvider = fnsProvider })
+	return c.Invoke(func(fnsProvider *core.FSNProvider, nsp *fabric.NetworkServiceProvider) {
+		fnsProvider.SetNetworkSetup(func(name string) error { return setDefaultProcessor(nsp, name) })
+		m.fnsProvider = fnsProvider
+	})
 }
 
-// PostStart starts the Fabric networks, and with them delivery and the committer.
+// PostStart starts the Fabric networks: it opens their channels under ctx, and with them starts
+// delivery and the committer.
 func (m *Module) PostStart(ctx context.Context, _ *dig.Container) error {
 	if !m.enabled {
 		logger.Infof("Fabric platform not enabled, skipping start")
@@ -144,19 +146,17 @@ func (m *Module) Stop(context.Context) error {
 	return errors.WithMessage(p.Stop(), "failed stopping fabric network service provider")
 }
 
-// registerDefaultProcessors sets the default state processor of every configured Fabric
-// network, built on that network.
-func registerDefaultProcessors(cfg *core.Config, nsp *fabric.NetworkServiceProvider) error {
-	for _, name := range cfg.Names() {
-		fns, err := nsp.FabricNetworkService(name)
-		if err != nil {
-			return errors.Wrapf(err, "failed getting fabric network [%s]", name)
-		}
-		// The processor looks up channels and transaction metadata on the network it is
-		// built on, so each network gets one built on itself.
-		if err := fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)); err != nil {
-			return errors.Wrapf(err, "failed setting state processor for fabric network [%s]", name)
-		}
+// setDefaultProcessor sets the default state processor of the Fabric network name, built on
+// that network.
+func setDefaultProcessor(nsp *fabric.NetworkServiceProvider, name string) error {
+	fns, err := nsp.FabricNetworkService(name)
+	if err != nil {
+		return errors.Wrapf(err, "failed getting fabric network [%s]", name)
+	}
+	// The processor looks up channels and transaction metadata on the network it is built on,
+	// so each network gets one built on itself.
+	if err := fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)); err != nil {
+		return errors.Wrapf(err, "failed setting state processor for fabric network [%s]", name)
 	}
 	return nil
 }

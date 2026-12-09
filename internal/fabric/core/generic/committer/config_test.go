@@ -71,7 +71,7 @@ func TestReloadConfigTransactions(t *testing.T) {
 		}
 		c.Vault = &fake.VaultWithQueryErr{Vault: fake.Vault{}, Err: stderrors.New("qe-failed")}
 
-		err := c.ReloadConfigTransactions()
+		err := c.ReloadConfigTransactions(t.Context())
 		require.ErrorContains(t, err, "failed getting query executor")
 	})
 
@@ -88,7 +88,7 @@ func TestReloadConfigTransactions(t *testing.T) {
 			},
 		}
 
-		err := c.ReloadConfigTransactions()
+		err := c.ReloadConfigTransactions(t.Context())
 		require.NoError(t, err)
 	})
 }
@@ -416,7 +416,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 				QE: &fake.QueryExecutor{},
 			},
 		}
-		err := c.ReloadConfigTransactions()
+		err := c.ReloadConfigTransactions(t.Context())
 		require.ErrorContains(t, err, "invalid configtx")
 	})
 
@@ -437,7 +437,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 				QE: &fake.QueryExecutor{},
 			},
 		}
-		require.NoError(t, c.ReloadConfigTransactions())
+		require.NoError(t, c.ReloadConfigTransactions(t.Context()))
 	})
 
 	t.Run("loads valid config block and applies updates", func(t *testing.T) {
@@ -484,7 +484,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 			OrderingService: ordering,
 		}
 
-		err = c.ReloadConfigTransactions()
+		err = c.ReloadConfigTransactions(t.Context())
 		require.NoError(t, err)
 		require.True(t, updateCalled)
 		require.True(t, configureCalled)

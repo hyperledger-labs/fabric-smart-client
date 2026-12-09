@@ -47,6 +47,16 @@ type stubFNS struct {
 	configService driver.ConfigService
 	channels      map[string]driver.Channel
 	channelErr    error
+	openErr       error
+	// events records the calls Start makes, in order: "setup", "open <channel>".
+	events *[]string
+}
+
+func (f *stubFNS) Open(_ context.Context, channel string) error {
+	if f.events != nil {
+		*f.events = append(*f.events, "open "+channel)
+	}
+	return f.openErr
 }
 
 func (f *stubFNS) ConfigService() driver.ConfigService { return f.configService }
@@ -99,11 +109,13 @@ type stubCommitter struct {
 	driver.Committer
 
 	started bool
+	ctx     context.Context //nolint:containedctx // records the context Start was given
 	err     error
 }
 
-func (c *stubCommitter) Start(context.Context) error {
+func (c *stubCommitter) Start(ctx context.Context) error {
 	c.started = true
+	c.ctx = ctx
 
 	return c.err
 }
@@ -275,6 +287,107 @@ func TestStart_ChannelFails(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no such channel")
+}
+
+// Start runs the network setup, then opens each channel, then starts it.
+func TestStart_SetupThenOpen(t *testing.T) {
+	t.Parallel()
+
+	fns, ch := newStubFNS("default-channel")
+	var events []string
+	fns.events = &events
+	p := newProviderWithDriver(t, &stubDriver{fns: fns})
+	p.SetNetworkSetup(func(network string) error {
+		events = append(events, "setup "+network)
+		return nil
+	})
+
+	require.NoError(t, p.Start(t.Context()))
+	assert.Equal(t, []string{"setup default", "open default-channel"}, events)
+	assert.True(t, ch.committer.started)
+}
+
+// A channel that fails to open fails Start before its committer starts.
+func TestStart_OpenFails(t *testing.T) {
+	t.Parallel()
+
+	fns, ch := newStubFNS("default-channel")
+	fns.openErr = errors.New("open exploded")
+
+	err := newProviderWithDriver(t, &stubDriver{fns: fns}).Start(t.Context())
+
+	require.ErrorContains(t, err, "open exploded")
+	assert.False(t, ch.committer.started)
+}
+
+// A failing network setup fails Start before any channel opens.
+func TestStart_SetupFails(t *testing.T) {
+	t.Parallel()
+
+	fns, _ := newStubFNS("default-channel")
+	var events []string
+	fns.events = &events
+	p := newProviderWithDriver(t, &stubDriver{fns: fns})
+	p.SetNetworkSetup(func(string) error { return errors.New("setup exploded") })
+
+	require.ErrorContains(t, p.Start(t.Context()), "setup exploded")
+	assert.Empty(t, events)
+}
+
+// Before Start, AddNetwork only adds the configuration; Start then starts the new network with
+// the others. After Start, AddNetwork starts the new network itself: it opens its channels and
+// starts them under the context Start was given, not the one AddNetwork was given.
+func TestAddNetwork_StartsTheNetwork(t *testing.T) {
+	t.Parallel()
+
+	const added = `
+fabric:
+  network2:
+    driver: generic
+    channels:
+      - Name: mychannel
+`
+	t.Run("before Start", func(t *testing.T) {
+		t.Parallel()
+		fns, ch := newStubFNS("mychannel")
+		var events []string
+		fns.events = &events
+		p := newProviderWithDriver(t, &stubDriver{fns: fns})
+
+		require.NoError(t, p.AddNetwork(t.Context(), []byte(added)))
+		assert.Empty(t, events, "nothing opens before Start")
+		assert.False(t, ch.committer.started)
+
+		require.NoError(t, p.Start(t.Context()))
+		assert.ElementsMatch(t, []string{"open mychannel", "open mychannel"}, events, "Start opens both networks, which share the stub")
+	})
+
+	t.Run("after Start", func(t *testing.T) {
+		t.Parallel()
+		fns, ch := newStubFNS("mychannel")
+		var events []string
+		fns.events = &events
+		d := &stubDriver{fns: fns}
+		p := newProviderWithDriver(t, d)
+		p.SetNetworkSetup(func(network string) error {
+			events = append(events, "setup "+network)
+			return nil
+		})
+		type key struct{}
+		node := context.WithValue(t.Context(), key{}, "node")
+		require.NoError(t, p.Start(node))
+		events = nil
+
+		view, cancel := context.WithCancel(t.Context())
+		require.NoError(t, p.AddNetwork(view, []byte(added)))
+		cancel()
+
+		assert.Equal(t, []string{"setup network2", "open mychannel"}, events, "only the new network starts")
+		assert.Equal(t, []string{"default", "network2"}, d.newCalls)
+		require.NotNil(t, ch.committer.ctx)
+		assert.Equal(t, "node", ch.committer.ctx.Value(key{}), "the committer runs under the node context")
+		require.NoError(t, ch.committer.ctx.Err(), "the end of AddNetwork's context does not stop the committer")
+	})
 }
 
 // TestStart_NetworkFails checks a network that cannot be instantiated is reported.
@@ -466,7 +579,7 @@ func TestAddNetwork_RejectsEmptyChannelName(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(newTestProvider(t, baseYAML), nil, nil)
 	require.NoError(t, err)
 
-	err = provider.AddNetwork([]byte(`
+	err = provider.AddNetwork(t.Context(), []byte(`
 fabric:
   other:
     driver: generic

@@ -448,7 +448,7 @@ func TestFSNProvider_AddNetwork(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(p, nil, nil)
 	require.NoError(t, err)
 
-	err = provider.AddNetwork([]byte(`
+	err = provider.AddNetwork(t.Context(), []byte(`
 fabric:
   network2:
     driver: generic
@@ -468,7 +468,7 @@ func TestFSNProvider_AddNetwork_RunsConfiguredValidators(t *testing.T) {
 	provider, err := NewFabricNetworkServiceProvider(p, nil, []NetworkConfigValidator{reject})
 	require.NoError(t, err)
 
-	err = provider.AddNetwork([]byte(`
+	err = provider.AddNetwork(t.Context(), []byte(`
 fabric:
   network2:
     driver: generic

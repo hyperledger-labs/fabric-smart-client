@@ -359,7 +359,7 @@ func TestCommitterService_Delegating_Methods(t *testing.T) {
 
 	ctx := t.Context()
 
-	require.NoError(t, cs.ReloadConfigTransactions())
+	require.NoError(t, cs.ReloadConfigTransactions(ctx))
 	require.NoError(t, cs.Commit(ctx, &common.Block{}))
 	require.NoError(t, cs.Start(ctx))
 	require.NoError(t, cs.ProcessNamespace())
@@ -537,7 +537,7 @@ func TestStartChannelConfigMonitor_QueryServiceError(t *testing.T) {
 	nw := &stubFNS{name: "testnet"}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, "mychannel", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(t.Context(), nw, "mychannel", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to get query service for channel")
 	assert.Nil(t, monitor)
 }
@@ -558,7 +558,7 @@ func TestStartChannelConfigMonitor_NewConfigError(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, "mychannel", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(t.Context(), nw, "mychannel", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to create channel config monitor config")
 	assert.Nil(t, monitor)
 }
@@ -576,7 +576,7 @@ func TestStartChannelConfigMonitor_NewMonitorError(t *testing.T) {
 	memService := &stubMembershipService{}
 
 	// Channel name empty causes NewChannelConfigMonitor to fail
-	monitor, err := startChannelConfigMonitor(nw, "", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(t.Context(), nw, "", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to create channel config monitor for channel []")
 	assert.Nil(t, monitor)
 }
@@ -601,7 +601,7 @@ func TestStartChannelConfigMonitor_SuccessAndStop(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, "mychannel", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(t.Context(), nw, "mychannel", memService, qsProvider)
 	require.NoError(t, err)
 	require.NotNil(t, monitor)
 	assert.True(t, monitor.IsRunning())

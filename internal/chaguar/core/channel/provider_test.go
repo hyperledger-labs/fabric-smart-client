@@ -228,7 +228,7 @@ func TestNewChannel_FailingVault(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating vault for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -242,7 +242,7 @@ func TestNewChannel_FailingRWSetLoader(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating RWSetLoader for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -256,7 +256,7 @@ func TestNewChannel_FailingLedger(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating ledger for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -270,7 +270,7 @@ func TestNewChannel_FailingDelivery(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating delivery for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -282,7 +282,7 @@ func TestNewChannel_FailingListenerManager(t *testing.T) {
 	p.listenerManagerProvider = &mockListenerManagerProvider{err: assert.AnError}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating listener manager for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -294,7 +294,7 @@ func TestNewChannel_FailingConfigMonitor(t *testing.T) {
 	p.queryServiceProvider = &mockQueryServiceProvider{err: assert.AnError}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.ErrorContains(t, err, "failed starting channel config monitor for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -311,7 +311,7 @@ func TestNewChannel_SuccessAndClose(t *testing.T) {
 	p := defaultTestProvider(v, d, qs, lm)
 	nw := newTestNetwork()
 
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	assert.Equal(t, "mychannel", ch.Name())
@@ -347,7 +347,7 @@ func TestNewChannel_NoBlockCommitPath(t *testing.T) {
 		return &stubDelivery{}, nil
 	}
 
-	ch, err := p.NewChannel(newTestNetwork(), "mychannel", false)
+	ch, err := p.NewChannel(t.Context(), newTestNetwork(), "mychannel", false)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ch.Close() })
 
@@ -374,7 +374,7 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		p := defaultTestProvider(v, d, qs, lm)
 		nw := newTestNetwork()
 
-		ch, err := p.NewChannel(nw, "mychannel", false)
+		ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 		require.NoError(t, err)
 
 		err = ch.Close()
@@ -395,7 +395,7 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		p := defaultTestProvider(v, d, qs, lm)
 		nw := newTestNetwork()
 
-		ch, err := p.NewChannel(nw, "mychannel", false)
+		ch, err := p.NewChannel(t.Context(), nw, "mychannel", false)
 		require.NoError(t, err)
 
 		chImpl, ok := ch.(*channel)

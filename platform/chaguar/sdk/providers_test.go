@@ -263,7 +263,7 @@ func TestNewChannelProvider(t *testing.T) {
 			channelProvider := h.buildChannelProvider()
 			require.NotNil(t, channelProvider)
 
-			ch, err := channelProvider.NewChannel(h.fnsMock, "default-channel", false)
+			ch, err := channelProvider.NewChannel(t.Context(), h.fnsMock, "default-channel", false)
 			if tt.expectedErr != "" {
 				require.ErrorContains(t, err, tt.expectedErr)
 				require.Nil(t, ch)

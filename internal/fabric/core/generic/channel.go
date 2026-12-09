@@ -22,7 +22,7 @@ import (
 type CommitterService interface {
 	driver.Finality
 	driver.Committer
-	ReloadConfigTransactions() error
+	ReloadConfigTransactions(ctx context.Context) error
 	Commit(ctx context.Context, block *common.Block) error
 }
 
@@ -73,8 +73,9 @@ type Channel struct {
 	keyWaiters int
 }
 
-func (c *Channel) Init() error {
-	if err := c.CommitterService.ReloadConfigTransactions(); err != nil {
+// Init replays the channel's configuration transactions under ctx.
+func (c *Channel) Init(ctx context.Context) error {
+	if err := c.CommitterService.ReloadConfigTransactions(ctx); err != nil {
 		return errors.WithMessage(err, "failed reloading config transactions")
 	}
 	return nil

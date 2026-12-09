@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package channel
 
 import (
+	"context"
+
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/channel/config"
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic"
@@ -74,7 +76,10 @@ func NewProvider(
 	}
 }
 
-func (p *provider) NewChannel(nw fdriver.FabricNetworkService, channelName string, _ bool) (fdriver.Channel, error) {
+// NewChannel builds the Chaguar channel channelName of nw. A Chaguar channel opens no store of
+// its own: its vault reads through the query service. The channel configuration monitor it
+// starts keeps ctx's values but not its cancellation, and stops when the channel closes.
+func (p *provider) NewChannel(ctx context.Context, nw fdriver.FabricNetworkService, channelName string, _ bool) (fdriver.Channel, error) {
 	vault, err := p.newVault(channelName, nw.ConfigService(), nil)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating vault for channel [%s]", channelName)
@@ -131,7 +136,7 @@ func (p *provider) NewChannel(nw fdriver.FabricNetworkService, channelName strin
 		CommitterService:         &committerService{finalityService: finalityService},
 	}
 
-	monitor, err := startChannelConfigMonitor(nw, channelName, channelMembershipService, p.queryServiceProvider)
+	monitor, err := startChannelConfigMonitor(ctx, nw, channelName, channelMembershipService, p.queryServiceProvider)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed starting channel config monitor for channel [%s]", channelName)
 	}
