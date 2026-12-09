@@ -23,8 +23,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 // Idemix test MSPs with distinct issuers, under
@@ -38,7 +38,7 @@ const (
 // idemixProvider returns an idemix MSP with the credential in dir, named mspID.
 func idemixProvider(t *testing.T, dir, mspID string) *idemix.Provider {
 	t.Helper()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	store, err := d.NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(store, "", kvs.DefaultCacheSize)
@@ -147,7 +147,7 @@ func TestRespondExchange_IdemixRelabelledMSPRefused(t *testing.T) { //nolint:par
 	provider := idemixProvider(t, issuer1, "OrgA")
 	local := sig.NewMultiplexDeserializer()
 	local.AddDeserializer(provider)
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	auditInfo, err := d.NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 	signerInfo, err := d.NewSignerInfo(t.Context(), "")

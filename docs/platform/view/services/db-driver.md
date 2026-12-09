@@ -122,10 +122,10 @@ The first open of a `dataSource` uses the context of that call; a failed open is
 not kept, and the next call opens the pool again.
 
 The SQL drivers build every store with a `PersistenceConstructor` of
-`platform/view/services/storage/driver/sql/common`:
+`platform/view/services/storage/sqlstore`:
 
 ```go
-type PersistenceConstructor[V common.DBObject] func(dbs *common.RWDB, table TableName) (V, error)
+type PersistenceConstructor[V DBObject] func(dbs *RWDB, table TableName) (V, error)
 ```
 
 `table` is bound to the persistence's `tablePrefix` and `tableNameParams`. A
@@ -194,7 +194,7 @@ fsc:
 ```
 
 The drivers resolve a persistence name to its `fsc.persistences.<name>` block
-through `platform/view/services/storage/driver/common/config.go`.
+through `driver.Persistences` of `platform/view/services/storage/driver`.
 
 `CORE_FSC_PERSISTENCES_<NAME>_OPTS_<KEY>` overrides a persistence option. Write
 each `_` of the name as `__`:
@@ -214,7 +214,7 @@ level.
 
 After building a store, every driver constructor (sqlite, postgres and memory,
 for both the view and the fabric stores) passes it to `migrate.CreateSchema` in
-`platform/view/services/storage/driver/sql/common/migrate`:
+`platform/view/services/storage/sqlstore/migrate`:
 
 - a store that implements `migrate.Versioned` is brought up to date by
   `migrate.Migrate`, which runs its pending steps and records the store's
@@ -232,7 +232,7 @@ inside the step's transaction; both change nothing on a table that already has
 the current layout. `CreateSchema(ctx)` on an FSC store still creates the tables
 and runs the same probes, without recording a version.
 
-The constructors pass the options from `sqlcommon.MigrateOptions`:
+The constructors pass the options from `sqlstore.MigrateOptions`:
 `migrate.WithNode` with the node's `fsc.id`, which every open records in
 `<prefix>_schema_openers` (see
 [Database layout](database-layout.md#schema-openers-table)), and
@@ -320,7 +320,7 @@ func init() {
 	migrate.RegisterSchemas("orders", func() []migrate.Schema {
 		return []migrate.Schema{
 			migrate.NewSchema("orders", migrate.Postgres, func() (migrate.Versioned, error) {
-				return NewOrderStore(&drivercommon.RWDB{}, defaultTables)
+				return NewOrderStore(&sqlstore.RWDB{}, defaultTables)
 			}),
 		}
 	})

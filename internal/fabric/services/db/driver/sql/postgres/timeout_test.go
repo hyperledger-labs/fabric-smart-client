@@ -17,9 +17,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
 // TestPostgresVaultStoreQueryTimeout checks that queryTimeout ends a batch commit
@@ -30,8 +30,8 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	t.Parallel()
 
 	dsn := postgrestest.NewTestDB(t)
-	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: dsn, QueryTimeout: 200 * time.Millisecond}))
-	store, err := postgres.NewPersistenceWithOpts(t.Context(), cp, postgres.NewDbProvider(), "", NewVaultStore)
+	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: dsn, QueryTimeout: 200 * time.Millisecond}))
+	store, err := postgres.NewPersistence(t.Context(), cp, postgres.NewDBProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	writes := driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}
@@ -69,7 +69,7 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 }
 
 // TestPostgresVaultStoreLockTimeoutIsBusy checks that a server-side lock_timeout
-// is reported as dbdriver.SqlBusy, which the committer retries.
+// is reported as dbdriver.ErrBusy, which the committer retries.
 func TestPostgresVaultStoreLockTimeoutIsBusy(t *testing.T) {
 	t.Parallel()
 
@@ -81,5 +81,5 @@ func TestPostgresVaultStoreLockTimeoutIsBusy(t *testing.T) {
 	require.NoError(t, err)
 
 	err = store.Store(t.Context(), driver.TxWrites{TxID: "tx", Writes: driver.VaultWrites{"ns": {"k": {Raw: []byte("v"), Version: []byte("1")}}}})
-	require.ErrorIs(t, err, dbdriver.SqlBusy)
+	require.ErrorIs(t, err, dbdriver.ErrBusy)
 }

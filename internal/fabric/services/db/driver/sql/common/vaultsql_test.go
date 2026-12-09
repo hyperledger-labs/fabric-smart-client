@@ -17,11 +17,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
 )
 
 // idKey binds keys unchanged, so the asserted args are the raw values.
@@ -47,7 +47,7 @@ func newVaultMock(t *testing.T) (*common.VaultStore, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mockDB, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	require.NoError(t, err)
-	store := common.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, isoMapper{}, 0, sqlcommon.DollarPlaceholder)
+	store := common.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, isoMapper{}, 0, isqlstore.DollarPlaceholder)
 	return store, mockDB
 }
 
@@ -89,7 +89,7 @@ func TestVaultSQL_SetStatuses_WrapsError(t *testing.T) {
 	mockDB.ExpectExec("INSERT INTO status").WillReturnError(errors.New("connection reset by peer"))
 	wrapper := &mock.SQLErrorWrapper{}
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(dbdriver.ErrConnectionLost, err.Error()) }
-	store := common.NewVaultStore(db, db, vaultTables, wrapper, idKey, isoMapper{}, 0, sqlcommon.DollarPlaceholder)
+	store := common.NewVaultStore(db, db, vaultTables, wrapper, idKey, isoMapper{}, 0, isqlstore.DollarPlaceholder)
 
 	err = store.SetStatuses(context.Background(), driver.TxStatusInvalid, "msg", "tx1")
 	require.ErrorIs(t, err, dbdriver.ErrConnectionLost)

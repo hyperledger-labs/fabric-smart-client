@@ -38,11 +38,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
@@ -83,11 +83,11 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(simple.NewEventBus, dig.As(new(driver.EventSystem), new(driver.Publisher), new(driver.Subscriber))),
 
 		// Storage service
-		c.Provide(postgres.NewDbProviderWithMetrics),
+		c.Provide(postgres.NewDBProviderWithMetrics),
 		c.Provide(postgres.NewNamedDriver, dig.Group(DBDriversGroup)),
-		c.Provide(sqlite.NewDbProvider),
+		c.Provide(sqlite.NewDBProvider),
 		c.Provide(sqlite.NewNamedDriver, dig.Group(DBDriversGroup)),
-		c.Provide(mem.NewNamedDriver, dig.Group(DBDriversGroup)),
+		c.Provide(memory.NewNamedDriver, dig.Group(DBDriversGroup)),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(kvs.NewFromConfig),
 		c.Provide(newBindingStore),
@@ -160,10 +160,9 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		),
 
 		// Tracing
-		c.Provide(func(o *operations.Options) operations.OperationsLogger {
-			return operations.NewOperationsLogger(o.Logger)
+		c.Provide(func(o *operations.Options) operations.Logger {
+			return operations.NewLogger(o.Logger)
 		}),
-		c.Provide(Identity[operations.OperationsLogger](), dig.As(new(operations.Logger))),
 		c.Provide(operations.NewOptionsFromConfig),
 		c.Provide(operations.NewOperationSystem),
 		c.Provide(newTracerProvider),

@@ -10,23 +10,22 @@ import (
 	"database/sql"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 type EndorseTxStore struct {
 	*common.EndorseTxStore
 }
 
-func NewEndorseTxStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*EndorseTxStore, error) {
+func NewEndorseTxStore(dbs *sqlstore.RWDB, table sqlstore.TableName) (*EndorseTxStore, error) {
 	name, err := table("etx")
 	if err != nil {
 		return nil, err
 	}
-	return buildEndorseTxStore(dbs.ReadDB, dbs.WriteDB, name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+	return buildEndorseTxStore(dbs.ReadDB, dbs.WriteDB, name, sqlstore.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
-func buildEndorseTxStore(readDB, writeDB *sql.DB, table string, timeout sqlcommon.QueryTimeout) *EndorseTxStore {
-	return &EndorseTxStore{EndorseTxStore: common.NewEndorseTxStore(writeDB, readDB, table, &postgres.ErrorMapper{}, timeout)}
+func buildEndorseTxStore(readDB, writeDB *sql.DB, table string, timeout sqlstore.QueryTimeout) *EndorseTxStore {
+	return &EndorseTxStore{EndorseTxStore: common.NewEndorseTxStore(writeDB, readDB, table, &ipostgres.ErrorMapper{}, timeout)}
 }

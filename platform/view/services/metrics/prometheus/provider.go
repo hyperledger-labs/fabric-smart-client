@@ -37,8 +37,8 @@ type cacheEntry struct {
 
 const (
 	// callerSkipFrames represents the number of stack frames to skip when determining
-	// the calling package name. This skips: (1) GetPackageName itself, (2) the method
-	// calling GetPackageName (e.g., NewCounter/NewGauge/NewHistogram), and (3) the
+	// the calling package name. This skips: (1) getPackageName itself, (2) the method
+	// calling getPackageName (e.g., NewCounter/NewGauge/NewHistogram), and (3) the
 	// applyNamespaceSubsystem method, to reach the actual caller that initiated the
 	// metrics creation.
 	callerSkipFrames = 3
@@ -72,15 +72,15 @@ func RegisterReplacer(s, replaceWith string) {
 	replacers[s] = replaceWith
 }
 
-// Replacers returns a copy of the registered replacers.
-func Replacers() map[string]string {
+// copyReplacers returns a copy of the registered replacers.
+func copyReplacers() map[string]string {
 	replacersMutex.RLock()
 	defer replacersMutex.RUnlock()
 	return maps.Clone(replacers)
 }
 
 func (*Provider) applyNamespaceSubsystem(namespace, subsystem *string) {
-	ns, ss := parseFullPkgName(GetPackageName(), Replacers())
+	ns, ss := parseFullPkgName(getPackageName(), copyReplacers())
 	if len(*namespace) == 0 {
 		*namespace = ns
 	}
@@ -145,7 +145,7 @@ func (p *Provider) NewHistogram(o metrics.HistogramOpts) metrics.Histogram {
 	return &histogram{hv: hv}
 }
 
-// GetPackageName returns the package path of the caller callerSkipFrames stack
+// getPackageName returns the package path of the caller callerSkipFrames stack
 // frames above its own, an offset fixed to the metric constructor chain that
 // reaches it. It supplies the default namespace and subsystem for metrics that
 // leave those fields empty.
@@ -154,14 +154,14 @@ func (p *Provider) NewHistogram(o metrics.HistogramOpts) metrics.Histogram {
 // returned unchanged: there is no package path to strip. It panics if the frame
 // cannot be found or resolved to a function, which a caller at a different stack
 // depth than the constructor chain can hit.
-func GetPackageName() string {
+func getPackageName() string {
 	pc, _, _, ok := runtime.Caller(callerSkipFrames)
 	if !ok {
-		panic("GetPackageName: unable to retrieve caller information using runtime.Caller")
+		panic("getPackageName: unable to retrieve caller information using runtime.Caller")
 	}
 	fn := runtime.FuncForPC(pc)
 	if fn == nil {
-		panic(fmt.Sprintf("GetPackageName: unable to retrieve function for PC: %v", pc))
+		panic(fmt.Sprintf("getPackageName: unable to retrieve function for PC: %v", pc))
 	}
 	fullFuncName := fn.Name()
 	lastSlash := strings.LastIndex(fullFuncName, "/")

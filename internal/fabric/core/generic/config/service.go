@@ -24,7 +24,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
 const (
@@ -132,7 +131,7 @@ func NewService(configService driver.Configuration, name string, defaultConfig b
 		return nil, errors.WithMessagef(err, "invalid fabric.%schannels", prefix)
 	}
 
-	vaultPersistence, err := common.GetPersistenceName(configService, fmt.Sprintf("fabric.%svault.persistence", prefix))
+	vaultPersistence, err := dbdriver.GetPersistenceName(configService, fmt.Sprintf("fabric.%svault.persistence", prefix))
 	if err != nil {
 		return nil, err
 	}

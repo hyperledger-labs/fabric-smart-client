@@ -22,8 +22,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 const (
@@ -34,7 +34,7 @@ func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix 
 	cp := &mock.ConfigProvider{}
 	cp.IsSetReturns(false)
 
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix 
 func TestIdemixTypeFolder(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	cp, err := config.NewProvider("./testdata/idemixtypefolder")
 	require.NoError(t, err)
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -83,7 +83,7 @@ func TestRegisterX509LocalMSP(t *testing.T) {
 	cp := &mock.ConfigProvider{}
 	cp.IsSetReturns(false)
 
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -109,7 +109,7 @@ func TestX509TypeFolder(t *testing.T) { //nolint:paralleltest // TestRefresh add
 	cp, err := config.NewProvider("./testdata/x509typefolder")
 	require.NoError(t, err)
 
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -133,7 +133,7 @@ func TestRefresh(t *testing.T) {
 	cp, err := config.NewProvider("./testdata/x509typefolder")
 	require.NoError(t, err)
 
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -212,7 +212,7 @@ func setup(t *testing.T) (mspManager, *mock.SignerService, *mock.BinderService, 
 	cp.IsSetReturns(false)
 	cp.GetStringReturns("default_msp")
 
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)

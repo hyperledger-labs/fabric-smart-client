@@ -8,11 +8,10 @@ SPDX-License-Identifier: Apache-2.0
 package sql
 
 import (
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // Schemas returns the steps of every view store in both dialects, read from stores built on an
@@ -20,19 +19,19 @@ import (
 // so the steps are those of a node without a table prefix and match testdata/steps. The memory
 // driver uses the SQLite stores.
 func Schemas() []migrate.Schema {
-	table, err := sqlcommon.NewTableName("")
+	table, err := sqlstore.NewTableName("")
 	if err != nil {
 		panic(err) // the default formatter accepts the empty prefix
 	}
-	dbs := &drivercommon.RWDB{}
+	dbs := &sqlstore.RWDB{}
 	return []migrate.Schema{
-		migrate.NewSchema("kvs", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewKeyValueStore(dbs, table) }),
-		migrate.NewSchema("binding", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewBindingStore(dbs, table) }),
-		migrate.NewSchema("signerinfo", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewSignerInfoStore(dbs, table) }),
-		migrate.NewSchema("auditinfo", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewAuditInfoStore(dbs, table) }),
-		migrate.NewSchema("kvs", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewKeyValueStore(dbs, table) }),
-		migrate.NewSchema("binding", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewBindingStore(dbs, table) }),
-		migrate.NewSchema("signerinfo", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewSignerInfoStore(dbs, table) }),
-		migrate.NewSchema("auditinfo", migrate.Postgres, func() (migrate.Versioned, error) { return postgres.NewAuditInfoStore(dbs, table) }),
+		migrate.NewSchema("kvs", migrate.SQLite, func() (migrate.Versioned, error) { return isqlite.NewKeyValueStore(dbs, table) }),
+		migrate.NewSchema("binding", migrate.SQLite, func() (migrate.Versioned, error) { return isqlite.NewBindingStore(dbs, table) }),
+		migrate.NewSchema("signerinfo", migrate.SQLite, func() (migrate.Versioned, error) { return isqlite.NewSignerInfoStore(dbs, table) }),
+		migrate.NewSchema("auditinfo", migrate.SQLite, func() (migrate.Versioned, error) { return isqlite.NewAuditInfoStore(dbs, table) }),
+		migrate.NewSchema("kvs", migrate.Postgres, func() (migrate.Versioned, error) { return ipostgres.NewKeyValueStore(dbs, table) }),
+		migrate.NewSchema("binding", migrate.Postgres, func() (migrate.Versioned, error) { return ipostgres.NewBindingStore(dbs, table) }),
+		migrate.NewSchema("signerinfo", migrate.Postgres, func() (migrate.Versioned, error) { return ipostgres.NewSignerInfoStore(dbs, table) }),
+		migrate.NewSchema("auditinfo", migrate.Postgres, func() (migrate.Versioned, error) { return ipostgres.NewAuditInfoStore(dbs, table) }),
 	}
 }

@@ -10,21 +10,22 @@ import (
 	"context"
 	"database/sql"
 
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // NewEnvelopeStore returns an envelope store over table, reading through readDB
 // and writing through writeDB. Its queries use $N placeholders, which both
 // SQLite and Postgres accept.
-func NewEnvelopeStore(writeDB common.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout common.QueryTimeout) *EnvelopeStore {
-	return &EnvelopeStore{p: common.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
+func NewEnvelopeStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout) *EnvelopeStore {
+	return &EnvelopeStore{p: isqlstore.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
 }
 
 // EnvelopeStore is a write-once store of transaction envelopes by key.
 type EnvelopeStore struct {
-	p *common.SimpleKeyDataStore
+	p *isqlstore.SimpleKeyDataStore
 }
 
 func (db *EnvelopeStore) GetEnvelope(ctx context.Context, key string) ([]byte, error) {

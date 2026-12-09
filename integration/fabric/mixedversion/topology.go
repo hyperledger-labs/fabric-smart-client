@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
 // Topology returns a Fabric network with Org1 and Org2, and the FSC nodes approver

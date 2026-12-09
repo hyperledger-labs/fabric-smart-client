@@ -28,11 +28,13 @@ import (
 
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // Network and channel of the vault, the table-name parameters a Fabric node
@@ -52,34 +54,34 @@ func main() {
 
 	sqlitePath := filepath.Join(out, "fsc.sqlite")
 	_ = os.Remove(sqlitePath)
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: "file:" + sqlitePath}))
-	dbp := sqlite.NewDbProvider()
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: "file:" + sqlitePath}))
+	dbp := sqlite.NewDBProvider()
 	fail(write(ctx,
 		func() (stores, error) {
 			var s stores
 			var err error
-			if s.kvs, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewKeyValueStore); err != nil {
+			if s.kvs, err = sqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewKeyValueStore); err != nil {
 				return s, err
 			}
-			if s.bind, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewBindingStore, "default"); err != nil {
+			if s.bind, err = sqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewBindingStore, "default"); err != nil {
 				return s, err
 			}
-			if s.sign, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewSignerInfoStore, "default"); err != nil {
+			if s.sign, err = sqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewSignerInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.aud, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", sqlite.NewAuditInfoStore, "default"); err != nil {
+			if s.aud, err = sqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewAuditInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.etx, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewEndorseTxStore, "default"); err != nil {
+			if s.etx, err = sqlite.NewPersistence(ctx, cp, dbp, "", fsqlite.NewEndorseTxStore, "default"); err != nil {
 				return s, err
 			}
-			if s.meta, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewMetadataStore, "default"); err != nil {
+			if s.meta, err = sqlite.NewPersistence(ctx, cp, dbp, "", fsqlite.NewMetadataStore, "default"); err != nil {
 				return s, err
 			}
-			if s.env, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewEnvelopeStore, "default"); err != nil {
+			if s.env, err = sqlite.NewPersistence(ctx, cp, dbp, "", fsqlite.NewEnvelopeStore, "default"); err != nil {
 				return s, err
 			}
-			s.vault, err = sqlite.NewPersistenceWithOpts(ctx, cp, dbp, "", fsqlite.NewVaultStore, network, channel)
+			s.vault, err = sqlite.NewPersistence(ctx, cp, dbp, "", fsqlite.NewVaultStore, network, channel)
 			return s, err
 		}))
 	db, err := sql.Open("sqlite", "file:"+sqlitePath)
@@ -94,34 +96,34 @@ func main() {
 	terminate, ds, err := postgrestest.StartPostgres(ctx, postgrestest.ConfigFromEnv(), nil)
 	fail(err)
 	defer terminate()
-	pcp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: ds}))
-	pdbp := postgres.NewDbProvider()
+	pcp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: ds}))
+	pdbp := postgres.NewDBProvider()
 	fail(write(ctx,
 		func() (stores, error) {
 			var s stores
 			var err error
-			if s.kvs, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewKeyValueStore); err != nil {
+			if s.kvs, err = postgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewKeyValueStore); err != nil {
 				return s, err
 			}
-			if s.bind, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewBindingStore, "default"); err != nil {
+			if s.bind, err = postgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewBindingStore, "default"); err != nil {
 				return s, err
 			}
-			if s.sign, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewSignerInfoStore, "default"); err != nil {
+			if s.sign, err = postgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewSignerInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.aud, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", postgres.NewAuditInfoStore, "default"); err != nil {
+			if s.aud, err = postgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewAuditInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.etx, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewEndorseTxStore, "default"); err != nil {
+			if s.etx, err = postgres.NewPersistence(ctx, pcp, pdbp, "", fpostgres.NewEndorseTxStore, "default"); err != nil {
 				return s, err
 			}
-			if s.meta, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewMetadataStore, "default"); err != nil {
+			if s.meta, err = postgres.NewPersistence(ctx, pcp, pdbp, "", fpostgres.NewMetadataStore, "default"); err != nil {
 				return s, err
 			}
-			if s.env, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewEnvelopeStore, "default"); err != nil {
+			if s.env, err = postgres.NewPersistence(ctx, pcp, pdbp, "", fpostgres.NewEnvelopeStore, "default"); err != nil {
 				return s, err
 			}
-			s.vault, err = postgres.NewPersistenceWithOpts(ctx, pcp, pdbp, "", fpostgres.NewVaultStore, network, channel)
+			s.vault, err = postgres.NewPersistence(ctx, pcp, pdbp, "", fpostgres.NewVaultStore, network, channel)
 			return s, err
 		}))
 	pg, err := sql.Open("pgx", ds)

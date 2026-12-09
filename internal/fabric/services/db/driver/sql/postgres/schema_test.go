@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
 // pgCatalog describes the columns, constraints and indexes of every table whose
@@ -64,35 +64,35 @@ func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	t.Parallel()
 
 	pgConnStr := postgrestest.NewTestDB(t)
-	dbp := postgres.NewDbProvider()
+	dbp := postgres.NewDBProvider()
 
 	// Prefix "mig": every store opened through the drivers, which migrate it.
-	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: pgConnStr, TablePrefix: "mig"}))
-	var stores []drivercommon.DBObject
-	for _, open := range []func() (drivercommon.DBObject, error){
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewKeyValueStore)
+	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: pgConnStr, TablePrefix: "mig"}))
+	var stores []sqlstore.DBObject
+	for _, open := range []func() (sqlstore.DBObject, error){
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewKeyValueStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewBindingStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewBindingStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewSignerInfoStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewSignerInfoStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewAuditInfoStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewAuditInfoStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewEndorseTxStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", NewEndorseTxStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewMetadataStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", NewMetadataStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewEnvelopeStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", NewEnvelopeStore)
 		},
-		func() (drivercommon.DBObject, error) {
-			return postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", NewVaultStore)
+		func() (sqlstore.DBObject, error) {
+			return postgres.NewPersistence(t.Context(), cp, dbp, "", NewVaultStore)
 		},
 	} {
 		p, err := open()
@@ -103,17 +103,17 @@ func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	// Prefix "cre": every store built directly and prepared with CreateSchema.
 	dbs, err := dbp.Get(t.Context(), postgres.Opts{DataSource: pgConnStr})
 	require.NoError(t, err)
-	table, err := sqlcommon.NewTableName("cre")
+	table, err := sqlstore.NewTableName("cre")
 	require.NoError(t, err)
-	for _, build := range []func() (drivercommon.DBObject, error){
-		func() (drivercommon.DBObject, error) { return postgres.NewKeyValueStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return postgres.NewBindingStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return postgres.NewSignerInfoStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return postgres.NewAuditInfoStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return NewEndorseTxStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return NewMetadataStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return NewEnvelopeStore(dbs, table) },
-		func() (drivercommon.DBObject, error) { return NewVaultStore(dbs, table) },
+	for _, build := range []func() (sqlstore.DBObject, error){
+		func() (sqlstore.DBObject, error) { return ipostgres.NewKeyValueStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return ipostgres.NewBindingStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return ipostgres.NewSignerInfoStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return ipostgres.NewAuditInfoStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return NewEndorseTxStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return NewMetadataStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return NewEnvelopeStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return NewVaultStore(dbs, table) },
 	} {
 		p, err := build()
 		require.NoError(t, err)

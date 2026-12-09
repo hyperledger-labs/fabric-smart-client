@@ -13,19 +13,20 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // NewEndorseTxStore returns an endorsement-transaction store over table, reading
 // through readDB and writing through writeDB. Its queries use $N placeholders,
 // which both SQLite and Postgres accept.
-func NewEndorseTxStore(writeDB common.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout common.QueryTimeout) *EndorseTxStore {
-	return &EndorseTxStore{p: common.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
+func NewEndorseTxStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout) *EndorseTxStore {
+	return &EndorseTxStore{p: isqlstore.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
 }
 
 // envelopeStep is the contract step after which the store holds transactions as envelopes.
@@ -44,7 +45,7 @@ const envelopePageSize = 1000
 // contract step 2 has run. Readers also accept the JSON transactions stored before the step
 // and those that do not convert.
 type EndorseTxStore struct {
-	p *common.SimpleKeyDataStore
+	p *isqlstore.SimpleKeyDataStore
 }
 
 func (db *EndorseTxStore) GetEndorseTx(ctx context.Context, key string) ([]byte, error) {

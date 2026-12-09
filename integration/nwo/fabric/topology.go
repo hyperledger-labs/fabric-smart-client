@@ -14,7 +14,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
 var (
@@ -192,7 +191,7 @@ type DataSourceProvider interface {
 // WithDefaultPostgresPersistence makes config the database of the node's default persistence,
 // which holds every store that names no other persistence. A nil config leaves the node as is.
 func WithDefaultPostgresPersistence(config DataSourceProvider) node.Option {
-	return WithPostgresPersistence(common.DefaultPersistence, config)
+	return WithPostgresPersistence(driver.DefaultPersistence, config)
 }
 
 // WithPostgresPersistence defines the Postgres persistence name with config as its database. nwo
@@ -250,7 +249,7 @@ func updatePostgresPersistence(name driver.PersistenceName, update func(*node.SQ
 // removes.
 func WithDefaultSqlitePersistence() node.Option {
 	return func(o *node.Options) error {
-		o.PutPersistenceKey(node.PersistenceKey(common.DefaultPersistence))
+		o.PutPersistenceKey(node.PersistenceKey(driver.DefaultPersistence))
 		o.PutPersistenceKey(network.VaultPersistenceKey)
 		return nil
 	}

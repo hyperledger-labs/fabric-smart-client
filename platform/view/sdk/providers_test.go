@@ -17,16 +17,16 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
-func newMuxDriver(p vdriver.ConfigService, drivers ...dbdriver.NamedDriver) multiplexed.Driver {
+func newMuxDriver(p vdriver.ConfigService, drivers ...dbdriver.NamedDriver[dbdriver.Driver]) multiplexed.Driver {
 	return newMultiplexedDriver(struct {
 		dig.In
 		Config  vdriver.ConfigService
-		Drivers []dbdriver.NamedDriver `group:"fsc-db-drivers"`
+		Drivers []dbdriver.NamedDriver[dbdriver.Driver] `group:"fsc-db-drivers"`
 	}{
 		Config:  p,
 		Drivers: drivers,
@@ -82,7 +82,7 @@ func TestNewMultiplexedDriver(t *testing.T) {
 	t.Parallel()
 
 	p := configtest.ProviderFrom(t, "")
-	namedDriver := mem.NewNamedDriver(sqlite.NewDbProvider())
+	namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
 	d := newMuxDriver(p, namedDriver)
 	assert.NotNil(t, d)
 }

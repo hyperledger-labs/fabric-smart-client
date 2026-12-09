@@ -30,9 +30,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/mock"
@@ -186,7 +186,7 @@ func (n *networkSDK) Stop(ctx context.Context) error {
 func TestSDK_StopOrder(t *testing.T) {
 	t.Parallel()
 	p := configtest.ProviderFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
+	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 
 	registry := view.NewServiceProvider()

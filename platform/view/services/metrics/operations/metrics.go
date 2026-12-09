@@ -36,7 +36,7 @@ type disabledHistogramsProvider struct {
 	disabledProvider *disabled.Provider
 }
 
-func NewDisabledHistogram(provider metrics.Provider) *disabledHistogramsProvider {
+func newDisabledHistogram(provider metrics.Provider) *disabledHistogramsProvider {
 	return &disabledHistogramsProvider{
 		Provider:         provider,
 		disabledProvider: &disabled.Provider{},

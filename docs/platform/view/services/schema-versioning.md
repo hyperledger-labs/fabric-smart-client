@@ -82,7 +82,7 @@ fixed table names, since steps embed them:
 
 ```go
 func TestOrderStoreSteps(t *testing.T) {
-	s, err := NewOrderStore(&drivercommon.RWDB{}, "orders")
+	s, err := NewOrderStore(&sqlstore.RWDB{}, "orders")
 	require.NoError(t, err)
 	migratetest.CheckSteps(t, "testdata/steps/orders.steps", s.Steps())
 }
@@ -158,11 +158,11 @@ A store built through the FSC constructors is migrated automatically. A store an
 application builds with its own constructor calls
 `migrate.CreateSchema(ctx, writeDB, dialect, tablePrefix, store, opts...)` in
 place of `CreateSchema(ctx)`, with `opts` from the persistence's
-`ConfigProvider.MigrateOptions(skipCreateTable)`, as the FSC constructors do. On
+`ConfigReader.MigrateOptions(skipCreateTable)`, as the FSC constructors do. On
 SQLite, pass the single-connection write pool. To honor the persistence's
 `queryTimeout`, derive each statement's context with
-`sqlcommon.QueryTimeout(cfg.QueryTimeout).Context(ctx)`, and close an iterator
-of rows with `sqlcommon.NewWrappedIteratorWithCancel`, so that the deadline
+`sqlstore.QueryTimeout(cfg.QueryTimeout).Context(ctx)`, and close an iterator
+of rows with `sqlstore.NewWrappedIteratorWithCancel`, so that the deadline
 lasts until the rows are read.
 
 A table that several stores use is versioned by one of them, its owner: only the

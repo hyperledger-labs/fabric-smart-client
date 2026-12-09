@@ -53,7 +53,7 @@ type System struct {
 	metrics.Provider
 
 	Server          Server
-	logger          OperationsLogger
+	logger          Logger
 	options         Options
 	collectorTicker *time.Ticker
 	sendTicker      *time.Ticker
@@ -63,7 +63,7 @@ type System struct {
 // NewOperationSystem registers the operations endpoints on server and initialises the
 // metrics provider. It returns an error if the configured provider cannot be initialised;
 // an unknown provider disables metrics with a warning rather than failing.
-func NewOperationSystem(server Server, l OperationsLogger, metricsProvider metrics.Provider, o *Options) (*System, error) {
+func NewOperationSystem(server Server, l Logger, metricsProvider metrics.Provider, o *Options) (*System, error) {
 	system := &System{
 		Server:  server,
 		logger:  l,

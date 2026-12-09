@@ -63,7 +63,7 @@ func newTestSystem(t *testing.T, o *Options, provider metrics.Provider) (*System
 	server := &fakeServer{}
 	logger := &recordingLogger{}
 
-	system, err := NewOperationSystem(server, NewOperationsLogger(logger), provider, o)
+	system, err := NewOperationSystem(server, NewLogger(logger), provider, o)
 	require.NoError(t, err)
 	require.NotNil(t, system)
 
@@ -191,7 +191,7 @@ func TestVersionGauge(t *testing.T) {
 func TestNewDisabledHistogram(t *testing.T) {
 	t.Parallel()
 
-	provider := NewDisabledHistogram(&prometheus.Provider{})
+	provider := newDisabledHistogram(&prometheus.Provider{})
 	require.NotNil(t, provider)
 
 	histogram := provider.NewHistogram(metrics.HistogramOpts{
@@ -209,16 +209,15 @@ func TestNewDisabledHistogram(t *testing.T) {
 	}), "non-histogram metrics still come from the wrapped provider")
 }
 
-// TestNewOperationsLogger checks a nil logger falls back to the default rather
+// TestNewLogger checks a nil logger falls back to the default rather
 // than panicking on first use.
-func TestNewOperationsLogger(t *testing.T) {
+func TestNewLogger(t *testing.T) {
 	t.Parallel()
 
 	logger := &recordingLogger{}
-	require.Equal(t, logger, NewOperationsLogger(logger).Logger)
+	require.Equal(t, Logger(logger), NewLogger(logger))
 
-	fallback := NewOperationsLogger(nil)
+	fallback := NewLogger(nil)
 	require.NotNil(t, fallback)
-	require.NotNil(t, fallback.Logger)
 	require.NotPanics(t, func() { fallback.Info("logging through the fallback") })
 }

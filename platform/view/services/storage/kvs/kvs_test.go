@@ -20,14 +20,13 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/key_value_store.go -fake-name KeyValueStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.KeyValueStore
@@ -159,20 +158,20 @@ func testParallelWrites(t *testing.T, drv dbdriver.Driver) {
 
 func TestMemoryKVS(t *testing.T) {
 	t.Parallel()
-	testRound(t, mem.NewDriver())
-	testParallelWrites(t, mem.NewDriver())
+	testRound(t, memory.NewDriver())
+	testParallelWrites(t, memory.NewDriver())
 }
 
 func TestSQLiteKVS(t *testing.T) {
 	t.Parallel()
-	cp := drivertesting.MockTypeConfig(sqlite.Persistence, sqlite.Config{
+	cp := drivertest.MockTypeConfig(sqlite.Persistence, sqlite.Config{
 		DataSource:      fmt.Sprintf("file:%s.sqlite?_pragma=busy_timeout(1000)", path.Join(t.TempDir(), "sqlite_test")),
 		TablePrefix:     "",
 		SkipCreateTable: false,
 		SkipPragmas:     false,
 		MaxOpenConns:    0,
-		MaxIdleConns:    common.CopyPtr(2),
-		MaxIdleTime:     common.CopyPtr(time.Minute),
+		MaxIdleConns:    new(2),
+		MaxIdleTime:     new(time.Minute),
 	})
 	testRound(t, sqlite.NewDriver(cp))
 	testParallelWrites(t, sqlite.NewDriver(cp))
@@ -184,14 +183,14 @@ func TestPostgresKVS(t *testing.T) {
 	pgConnStr := postgrestest.NewTestDB(t)
 	t.Log("postgres ready")
 
-	cp := drivertesting.MockTypeConfig(postgres.Persistence, postgres.Config{
+	cp := drivertest.MockTypeConfig(postgres.Persistence, postgres.Config{
 		DataSource:      pgConnStr,
 		TablePrefix:     "",
 		SkipCreateTable: false,
 
 		MaxOpenConns: 50,
-		MaxIdleConns: common.CopyPtr(10),
-		MaxIdleTime:  common.CopyPtr(time.Minute),
+		MaxIdleConns: new(10),
+		MaxIdleTime:  new(time.Minute),
 	})
 
 	testRound(t, postgres.NewDriver(cp))
@@ -982,68 +981,6 @@ func TestKVS_Stop(t *testing.T) {
 }
 
 // Concurrent operations are thoroughly tested by testParallelWrites with real databases (100 goroutines)
-
-func TestCacheSizeFromConfig(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name           string
-		setupMock      func(*mock.ConfigProvider)
-		expectedSize   int
-		expectedErrMsg string
-	}{
-		{
-			name: "cache size not set - use default",
-			setupMock: func(m *mock.ConfigProvider) {
-				m.IsSetReturns(false)
-			},
-			expectedSize: kvs.DefaultCacheSize,
-		},
-		{
-			name: "valid cache size",
-			setupMock: func(m *mock.ConfigProvider) {
-				m.IsSetReturns(true)
-				m.GetIntReturns(200)
-			},
-			expectedSize: 200,
-		},
-		{
-			name: "zero cache size - error",
-			setupMock: func(m *mock.ConfigProvider) {
-				m.IsSetReturns(true)
-				m.GetIntReturns(0)
-			},
-			expectedSize:   kvs.DefaultCacheSize,
-			expectedErrMsg: "expect value >= 1, actual 0",
-		},
-		{
-			name: "negative cache size - error",
-			setupMock: func(m *mock.ConfigProvider) {
-				m.IsSetReturns(true)
-				m.GetIntReturns(-1)
-			},
-			expectedSize:   kvs.DefaultCacheSize,
-			expectedErrMsg: "expect value >= 1, actual -1",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			mockConfig := &mock.ConfigProvider{}
-			tt.setupMock(mockConfig)
-
-			size, err := kvs.CacheSizeFromConfig(mockConfig)
-
-			require.Equal(t, tt.expectedSize, size)
-			if tt.expectedErrMsg != "" {
-				require.Error(t, err)
-				require.Contains(t, err.Error(), tt.expectedErrMsg)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
-}
 
 func TestKVS_CacheInvalidation(t *testing.T) {
 	t.Parallel()

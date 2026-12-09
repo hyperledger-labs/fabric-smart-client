@@ -29,7 +29,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 type mockEndpointService struct {
@@ -324,7 +324,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	aliceCfg, aliceCert := newTestNode(t, "alice")
 	bobCfg, bobCert := newTestNode(t, "bob")
 
-	bindings, err := mem.NewDriver().NewBinding(t.Context(), "")
+	bindings, err := memory.NewDriver().NewBinding(t.Context(), "")
 	require.NoError(t, err)
 	es, err := endpoint.NewService(bindings)
 	require.NoError(t, err)

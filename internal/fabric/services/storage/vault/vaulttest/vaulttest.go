@@ -21,24 +21,24 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/mock"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	viewpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
-	viewsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
+	dbpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	dbsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // OpenMemoryVault returns a vault store on an in-memory SQLite database; params name its tables.
 func OpenMemoryVault(ctx context.Context, params ...string) (driver.VaultStore, error) {
-	return vault.NewStore(ctx, "", multiplexed.NewDriver(&mock.ConfigProvider{}, mem.NewNamedDriver(viewsqlite.NewDbProvider())), params...)
+	return vault.NewStore(ctx, "", multiplexed.NewDriver(&mock.Config{}, mem.NewNamedDriver(dbsqlite.NewDBProvider())), params...)
 }
 
 // OpenSqliteVault returns a vault store on the SQLite file key.sqlite in tempDir.
 func OpenSqliteVault(ctx context.Context, key, tempDir string) (driver.VaultStore, error) {
-	cp := viewsqlite.NewConfigProvider(drivertesting.MockConfig(viewsqlite.Config{
+	cp := dbsqlite.NewConfigReader(drivertest.MockConfig(dbsqlite.Config{
 		DataSource: fmt.Sprintf("%s.sqlite", path.Join(tempDir, key)),
 	}))
-	return viewsqlite.NewPersistenceWithOpts(ctx, cp, viewsqlite.NewDbProvider(), "", sqlite.NewVaultStore)
+	return dbsqlite.NewPersistence(ctx, cp, dbsqlite.NewDBProvider(), "", sqlite.NewVaultStore)
 }
 
 // RunTests runs m through postgrestest.RunTests, for a package whose tests call
@@ -54,11 +54,11 @@ func RunTests(m *testing.M) int {
 // database dropped when tb finishes.
 func OpenTestPostgresVault(tb testing.TB) driver.VaultStore {
 	tb.Helper()
-	cp := viewpostgres.NewConfigProvider(drivertesting.MockConfig(viewpostgres.Config{
+	cp := dbpostgres.NewConfigReader(drivertest.MockConfig(dbpostgres.Config{
 		DataSource:   postgrestest.NewTestDB(tb),
 		MaxOpenConns: 50,
 	}))
-	store, err := viewpostgres.NewPersistenceWithOpts(tb.Context(), cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
+	store, err := dbpostgres.NewPersistence(tb.Context(), cp, dbpostgres.NewDBProvider(), "", postgres.NewVaultStore)
 	if err != nil {
 		tb.Fatalf("opening the Postgres vault: %v", err)
 	}
@@ -76,11 +76,11 @@ func OpenPostgresVault(ctx context.Context, name string) (driver.VaultStore, fun
 		return nil, nil, err
 	}
 
-	cp := viewpostgres.NewConfigProvider(drivertesting.MockConfig(viewpostgres.Config{
+	cp := dbpostgres.NewConfigReader(drivertest.MockConfig(dbpostgres.Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))
-	persistence, err := viewpostgres.NewPersistenceWithOpts(ctx, cp, viewpostgres.NewDbProvider(), "", postgres.NewVaultStore)
+	persistence, err := dbpostgres.NewPersistence(ctx, cp, dbpostgres.NewDBProvider(), "", postgres.NewVaultStore)
 	if err != nil {
 		terminate()
 		return nil, nil, err

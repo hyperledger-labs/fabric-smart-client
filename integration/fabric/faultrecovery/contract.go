@@ -21,10 +21,9 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 )
 
 const (
@@ -73,7 +72,7 @@ func (ContractProbeModule) Start(ctx context.Context, c *dig.Container) error {
 }
 
 func openContractProbeIn(ctx context.Context, c *dig.Container) error {
-	return c.Invoke(func(config driver.Config, dbProvider postgres.DbProvider) error {
+	return c.Invoke(func(config driver.Config, dbProvider postgres.DBProvider) error {
 		return openContractProbe(ctx, config, dbProvider)
 	})
 }
@@ -116,7 +115,7 @@ func (contractProbe) CreateSchema(context.Context) error {
 // openContractProbe opens, under ctx, the contract probe store with the steps the node's
 // contractProbeStepsKey sets, through the default Postgres persistence. It does nothing
 // when the key is unset.
-func openContractProbe(ctx context.Context, config driver.Config, dbProvider postgres.DbProvider) error {
+func openContractProbe(ctx context.Context, config driver.Config, dbProvider postgres.DBProvider) error {
 	if !config.IsSet(contractProbeStepsKey) {
 		return nil
 	}
@@ -127,8 +126,8 @@ func openContractProbe(ctx context.Context, config driver.Config, dbProvider pos
 	if n < 1 || n > len(contractProbeSteps) {
 		return errors.Errorf("%s must be between 1 and %d, got %d", contractProbeStepsKey, len(contractProbeSteps), n)
 	}
-	cp := postgres.NewConfigProvider(drivercommon.NewConfig(config))
-	_, err := postgres.NewPersistenceWithOpts(ctx, cp, dbProvider, "", func(*drivercommon.RWDB, sqlcommon.TableName) (contractProbe, error) {
+	cp := postgres.NewConfigReader(driver.NewPersistences(config))
+	_, err := postgres.NewPersistence(ctx, cp, dbProvider, "", func(*sqlstore.RWDB, sqlstore.TableName) (contractProbe, error) {
 		return contractProbe{n: n}, nil
 	})
 	return errors.WithMessage(err, "failed to open the contract probe store")

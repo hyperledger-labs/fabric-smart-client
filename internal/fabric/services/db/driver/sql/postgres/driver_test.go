@@ -14,13 +14,11 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/mock"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 )
 
 // errFake stands in for any failure the driver only passes through. It is a
@@ -30,12 +28,12 @@ var errFake = errors.New("fake failure")
 // fakeDbProvider hands out a pre-built RWDB instead of dialling a server, so the
 // driver surface is exercised without a database. A nil err yields dbs.
 type fakeDbProvider struct {
-	dbs  *drivercommon.RWDB
+	dbs  *sqlstore.RWDB
 	err  error
 	opts []postgres.Opts
 }
 
-func (p *fakeDbProvider) Get(_ context.Context, o postgres.Opts) (*drivercommon.RWDB, error) {
+func (p *fakeDbProvider) Get(_ context.Context, o postgres.Opts) (*sqlstore.RWDB, error) {
 	p.opts = append(p.opts, o)
 	if p.err != nil {
 		return nil, p.err
@@ -48,13 +46,13 @@ func (p *fakeDbProvider) Get(_ context.Context, o postgres.Opts) (*drivercommon.
 // Every store is recorded at version 1 in the versions table, so opening one
 // reads its row and runs no schema step: these tests assert on construction,
 // not on DDL.
-func mockDB(t *testing.T, checkOnly bool, steps int) (*drivercommon.RWDB, sqlmock.Sqlmock) {
+func mockDB(t *testing.T, checkOnly bool, steps int) (*sqlstore.RWDB, sqlmock.Sqlmock) {
 	t.Helper()
 	db, m, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	expectMigrated(m, checkOnly, steps)
-	return &drivercommon.RWDB{ReadDB: db, WriteDB: db}, m
+	return &sqlstore.RWDB{ReadDB: db, WriteDB: db}, m
 }
 
 // expectMigrated expects the read of a store's row in the versions table,
@@ -80,7 +78,7 @@ func expectMigrated(m sqlmock.Sqlmock, checkOnly bool, steps int) {
 // validConfig builds a Config the driver accepts: GetOpts only requires a
 // non-empty data source, and no connection is made to it.
 func validConfig() dbdriver.Config {
-	cp := &mock.ConfigProvider{}
+	cp := &mock.Config{}
 	cp.UnmarshalKeyCalls(func(_ string, val any) error {
 		o, ok := val.(*postgres.Config)
 		if !ok {
@@ -95,7 +93,7 @@ func validConfig() dbdriver.Config {
 // emptyConfig leaves the data source empty, which GetOpts rejects. It is the
 // cheapest way to reach every constructor's config-failure branch.
 func emptyConfig() dbdriver.Config {
-	return &mock.ConfigProvider{}
+	return &mock.Config{}
 }
 
 func TestNewNamedDriver(t *testing.T) {
@@ -103,20 +101,20 @@ func TestNewNamedDriver(t *testing.T) {
 
 	nd := NewNamedDriver(validConfig(), &fakeDbProvider{})
 	require.Equal(t, Persistence, nd.Name)
-	require.Equal(t, driver.PersistenceType("postgres"), nd.Name)
+	require.Equal(t, dbdriver.PersistenceType("postgres"), nd.Name)
 	require.NotNil(t, nd.Driver)
 }
 
-func TestNewDriverWithDbProvider(t *testing.T) {
+func TestNewDriverWithDBProvider(t *testing.T) {
 	t.Parallel()
 
 	p := &fakeDbProvider{}
-	d := NewDriverWithDbProvider(validConfig(), p)
+	d := NewDriverWithDBProvider(validConfig(), p)
 	require.NotNil(t, d.cp)
 	require.Same(t, p, d.dbProvider)
 }
 
-// The four store constructors share NewPersistenceWithOpts, so they are covered
+// The four store constructors share NewPersistence, so they are covered
 // as a table over the Driver methods rather than one test each.
 func TestDriverStoreConstructors(t *testing.T) {
 	t.Parallel()
@@ -134,7 +132,7 @@ func TestDriverStoreConstructors(t *testing.T) {
 		t.Run(name+"/valid", func(t *testing.T) {
 			t.Parallel()
 			dbs, _ := mockDB(t, false, tc.steps)
-			s, err := tc.newStore(NewDriverWithDbProvider(validConfig(), &fakeDbProvider{dbs: dbs}))
+			s, err := tc.newStore(NewDriverWithDBProvider(validConfig(), &fakeDbProvider{dbs: dbs}))
 			require.NoError(t, err)
 			require.NotNil(t, s)
 		})
@@ -142,14 +140,14 @@ func TestDriverStoreConstructors(t *testing.T) {
 		t.Run(name+"/invalid config", func(t *testing.T) {
 			t.Parallel()
 			dbs, _ := mockDB(t, false, tc.steps)
-			_, err := tc.newStore(NewDriverWithDbProvider(emptyConfig(), &fakeDbProvider{dbs: dbs}))
+			_, err := tc.newStore(NewDriverWithDBProvider(emptyConfig(), &fakeDbProvider{dbs: dbs}))
 			require.ErrorContains(t, err, "missing data source")
 		})
 
 		t.Run(name+"/db open failure", func(t *testing.T) {
 			t.Parallel()
 			p := &fakeDbProvider{err: errFake}
-			_, err := tc.newStore(NewDriverWithDbProvider(validConfig(), p))
+			_, err := tc.newStore(NewDriverWithDBProvider(validConfig(), p))
 			require.ErrorContains(t, err, "error opening db")
 			require.ErrorIs(t, err, errFake)
 		})
@@ -158,12 +156,12 @@ func TestDriverStoreConstructors(t *testing.T) {
 
 // The params passed to a Driver method become the table-name parameters, and
 // reach the provider as Opts.TableNameParams.
-func TestNewPersistenceWithOptsPassesParams(t *testing.T) {
+func TestNewPersistencePassesParams(t *testing.T) {
 	t.Parallel()
 
 	dbs, _ := mockDB(t, false, 3)
 	p := &fakeDbProvider{dbs: dbs}
-	d := NewDriverWithDbProvider(validConfig(), p)
+	d := NewDriverWithDBProvider(validConfig(), p)
 
 	_, err := d.NewEndorseTx(t.Context(), "", "chan", "ns")
 	require.NoError(t, err)
@@ -176,10 +174,10 @@ func TestNewPersistenceWithOptsPassesParams(t *testing.T) {
 // reads its row in the versions table and records the opener, and a store with a step pending fails
 // with migrate.ErrPending. The mock fails any statement it does not expect, and
 // ExpectationsWereMet confirms that nothing else ran.
-func TestNewPersistenceWithOptsSkipCreateTable(t *testing.T) {
+func TestNewPersistenceSkipCreateTable(t *testing.T) {
 	t.Parallel()
 
-	cp := &mock.ConfigProvider{}
+	cp := &mock.Config{}
 	cp.UnmarshalKeyCalls(func(_ string, val any) error {
 		o, ok := val.(*postgres.Config)
 		if !ok {
@@ -193,7 +191,7 @@ func TestNewPersistenceWithOptsSkipCreateTable(t *testing.T) {
 	t.Run("up to date", func(t *testing.T) {
 		t.Parallel()
 		dbs, m := mockDB(t, true, 2)
-		store, err := NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: dbs}).NewVault(t.Context(), "")
+		store, err := NewDriverWithDBProvider(cp, &fakeDbProvider{dbs: dbs}).NewVault(t.Context(), "")
 		require.NoError(t, err)
 		require.NotNil(t, store)
 		require.NoError(t, m.ExpectationsWereMet())
@@ -207,16 +205,16 @@ func TestNewPersistenceWithOptsSkipCreateTable(t *testing.T) {
 		m.ExpectQuery("SELECT to_regclass").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 		// The vault has a contract step, so Migrate checks whether its table exists.
 		m.ExpectQuery("SELECT to_regclass").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
-		_, err = NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: &drivercommon.RWDB{ReadDB: db, WriteDB: db}}).NewVault(t.Context(), "")
+		_, err = NewDriverWithDBProvider(cp, &fakeDbProvider{dbs: &sqlstore.RWDB{ReadDB: db, WriteDB: db}}).NewVault(t.Context(), "")
 		require.ErrorIs(t, err, migrate.ErrPending)
 		require.NoError(t, m.ExpectationsWereMet())
 	})
 }
 
-func TestNewPersistenceWithOptsBadTablePrefix(t *testing.T) {
+func TestNewPersistenceBadTablePrefix(t *testing.T) {
 	t.Parallel()
 
-	cp := &mock.ConfigProvider{}
+	cp := &mock.Config{}
 	cp.UnmarshalKeyCalls(func(_ string, val any) error {
 		o, ok := val.(*postgres.Config)
 		if !ok {
@@ -229,21 +227,21 @@ func TestNewPersistenceWithOptsBadTablePrefix(t *testing.T) {
 	})
 
 	dbs, _ := mockDB(t, false, 2)
-	d := NewDriverWithDbProvider(cp, &fakeDbProvider{dbs: dbs})
+	d := NewDriverWithDBProvider(cp, &fakeDbProvider{dbs: dbs})
 
 	_, err := d.NewEndorseTx(t.Context(), "")
 	require.ErrorContains(t, err, "illegal character in table prefix")
 }
 
 // A constructor error propagates unwrapped, and stops CreateSchema from running.
-func TestNewPersistenceWithOptsConstructorError(t *testing.T) {
+func TestNewPersistenceConstructorError(t *testing.T) {
 	t.Parallel()
 
 	dbs, _ := mockDB(t, false, 2)
-	d := NewDriverWithDbProvider(validConfig(), &fakeDbProvider{dbs: dbs})
+	d := NewDriverWithDBProvider(validConfig(), &fakeDbProvider{dbs: dbs})
 
-	_, err := postgres.NewPersistenceWithOpts(t.Context(), d.cp, d.dbProvider, "",
-		func(*drivercommon.RWDB, sqlcommon.TableName) (*VaultStore, error) { return nil, errFake })
+	_, err := postgres.NewPersistence(t.Context(), d.cp, d.dbProvider, "",
+		func(*sqlstore.RWDB, sqlstore.TableName) (*VaultStore, error) { return nil, errFake })
 	require.ErrorIs(t, err, errFake)
 }
 
@@ -254,28 +252,28 @@ func TestNewPersistenceWithOptsConstructorError(t *testing.T) {
 func TestBuildStores(t *testing.T) {
 	t.Parallel()
 
-	table, err := sqlcommon.NewTableName("test", "chan")
+	table, err := sqlstore.NewTableName("test", "chan")
 	require.NoError(t, err)
 
 	// Every store here reads through SimpleKeyDataStore, so one read is enough
 	// to reveal which table it was given.
 	for name, read := range map[string]struct {
 		table string
-		get   func(*drivercommon.RWDB) error
+		get   func(*sqlstore.RWDB) error
 	}{
-		"EndorseTx": {"test_chan_etx", func(dbs *drivercommon.RWDB) error {
+		"EndorseTx": {"test_chan_etx", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEndorseTxStore(dbs, table)
 			require.NoError(t, err)
 			_, err = s.GetEndorseTx(context.Background(), "k")
 			return err
 		}},
-		"Envelope": {"test_chan_env", func(dbs *drivercommon.RWDB) error {
+		"Envelope": {"test_chan_env", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEnvelopeStore(dbs, table)
 			require.NoError(t, err)
 			_, err = s.GetEnvelope(context.Background(), "k")
 			return err
 		}},
-		"Metadata": {"test_chan_meta", func(dbs *drivercommon.RWDB) error {
+		"Metadata": {"test_chan_meta", func(dbs *sqlstore.RWDB) error {
 			s, err := NewMetadataStore(dbs, table)
 			require.NoError(t, err)
 			_, err = s.GetMetadata(context.Background(), "k")
@@ -293,7 +291,7 @@ func TestBuildStores(t *testing.T) {
 				WithArgs("k").
 				WillReturnRows(sqlmock.NewRows([]string{"data"}).AddRow([]byte("v")))
 
-			require.NoError(t, read.get(&drivercommon.RWDB{ReadDB: db, WriteDB: db}))
+			require.NoError(t, read.get(&sqlstore.RWDB{ReadDB: db, WriteDB: db}))
 			// The exact-match expectation above only fails the read; this is
 			// what fails the test if the store queried a different table.
 			require.NoError(t, m.ExpectationsWereMet())
@@ -321,50 +319,50 @@ func TestBuildStores(t *testing.T) {
 func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 	t.Parallel()
 
-	table, err := sqlcommon.NewTableName("test", "chan")
+	table, err := sqlstore.NewTableName("test", "chan")
 	require.NoError(t, err)
 
 	for name, tc := range map[string]struct {
 		table string
-		get   func(*drivercommon.RWDB) error
-		put   func(*drivercommon.RWDB) error
+		get   func(*sqlstore.RWDB) error
+		put   func(*sqlstore.RWDB) error
 	}{
-		"EndorseTx": {"test_chan_etx", func(dbs *drivercommon.RWDB) error {
+		"EndorseTx": {"test_chan_etx", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEndorseTxStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			_, err = s.GetEndorseTx(context.Background(), "k")
 			return err
-		}, func(dbs *drivercommon.RWDB) error {
+		}, func(dbs *sqlstore.RWDB) error {
 			s, err := NewEndorseTxStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			return s.PutEndorseTx(context.Background(), "k", []byte("v"))
 		}},
-		"Envelope": {"test_chan_env", func(dbs *drivercommon.RWDB) error {
+		"Envelope": {"test_chan_env", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEnvelopeStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			_, err = s.GetEnvelope(context.Background(), "k")
 			return err
-		}, func(dbs *drivercommon.RWDB) error {
+		}, func(dbs *sqlstore.RWDB) error {
 			s, err := NewEnvelopeStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			return s.PutEnvelope(context.Background(), "k", []byte("v"))
 		}},
-		"Metadata": {"test_chan_meta", func(dbs *drivercommon.RWDB) error {
+		"Metadata": {"test_chan_meta", func(dbs *sqlstore.RWDB) error {
 			s, err := NewMetadataStore(dbs, table)
 			if err != nil {
 				return err
 			}
 			_, err = s.GetMetadata(context.Background(), "k")
 			return err
-		}, func(dbs *drivercommon.RWDB) error {
+		}, func(dbs *sqlstore.RWDB) error {
 			s, err := NewMetadataStore(dbs, table)
 			if err != nil {
 				return err
@@ -383,7 +381,7 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = writeDB.Close() })
 
-			dbs := &drivercommon.RWDB{ReadDB: readDB, WriteDB: writeDB}
+			dbs := &sqlstore.RWDB{ReadDB: readDB, WriteDB: writeDB}
 
 			// A read must go to the read pool. An unexpected call on either mock
 			// fails the call itself, so a read sent to writeMock errors here.

@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 func TestNewFromConfig(t *testing.T) {
@@ -29,7 +29,7 @@ fsc:
     cache:
       size: 100
 `)
-		namedDriver := mem.NewNamedDriver(sqlite.NewDbProvider())
+		namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
 		muxDriver := multiplexed.NewDriver(p, namedDriver)
 
 		kvsInst, err := NewFromConfig(p, muxDriver)
@@ -45,7 +45,7 @@ fsc:
     cache:
       size: -5
 `)
-		namedDriver := mem.NewNamedDriver(sqlite.NewDbProvider())
+		namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
 		muxDriver := multiplexed.NewDriver(p, namedDriver)
 
 		_, err := NewFromConfig(p, muxDriver)

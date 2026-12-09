@@ -10,17 +10,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 )
 
-type OperationsLogger interface {
-	Logger
-}
-
-type operationsLogger struct {
-	Logger
-}
-
-func NewOperationsLogger(l Logger) *operationsLogger {
+// NewLogger returns l, or the package's default logger if l is nil.
+func NewLogger(l Logger) Logger {
 	if l == nil {
-		l = logging.MustGetLogger()
+		return logging.MustGetLogger()
 	}
-	return &operationsLogger{Logger: l}
+	return l
 }

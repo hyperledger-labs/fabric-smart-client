@@ -30,7 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 func TestCollectEndorsementsView(t *testing.T) {
@@ -1035,7 +1035,7 @@ func TestEndorsement_HijackerEndorsementRefused(t *testing.T) {
 	ownerNode, malloryNode := view.Identity("owner-node"+u), view.Identity("mallory-node"+u)
 	x, m := view.Identity("x"+u), view.Identity("m"+u)
 
-	store, err := mem.NewDriver().NewBinding(t.Context(), "", "hijack")
+	store, err := memory.NewDriver().NewBinding(t.Context(), "", "hijack")
 	require.NoError(t, err)
 	endpointService, err := endpoint.NewService(store)
 	require.NoError(t, err)

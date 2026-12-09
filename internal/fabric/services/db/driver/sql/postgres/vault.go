@@ -13,12 +13,12 @@ import (
 
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 type VaultStore struct {
@@ -30,18 +30,18 @@ type VaultStore struct {
 
 // NewVaultStore creates a postgres-backed VaultStore for the given
 // read/write database and table names.
-func NewVaultStore(dbs *drivercommon.RWDB, table common.TableName) (*VaultStore, error) {
+func NewVaultStore(dbs *sqlstore.RWDB, table sqlstore.TableName) (*VaultStore, error) {
 	tables, err := fsqlcommon.NewVaultTables(table)
 	if err != nil {
 		return nil, err
 	}
-	return buildVaultStore(dbs.ReadDB, dbs.WriteDB, tables, common.QueryTimeout(dbs.QueryTimeout)), nil
+	return buildVaultStore(dbs.ReadDB, dbs.WriteDB, tables, sqlstore.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
 // buildVaultStore is the internal constructor.
-func buildVaultStore(readDB, writeDB *sql.DB, tables fsqlcommon.VaultTables, timeout common.QueryTimeout) *VaultStore {
+func buildVaultStore(readDB, writeDB *sql.DB, tables fsqlcommon.VaultTables, timeout sqlstore.QueryTimeout) *VaultStore {
 	return &VaultStore{
-		VaultStore: fsqlcommon.NewVaultStore(writeDB, readDB, tables, &postgres.ErrorMapper{}, encodeKey, postgres.IsolationLevels, timeout, common.DollarPlaceholder),
+		VaultStore: fsqlcommon.NewVaultStore(writeDB, readDB, tables, &ipostgres.ErrorMapper{}, encodeKey, ipostgres.IsolationLevels, timeout, isqlstore.DollarPlaceholder),
 		tables:     tables,
 		writeDB:    writeDB,
 	}
@@ -61,9 +61,9 @@ func encodeKey(k driver.PKey) any { return []byte(k) }
 // after a connection lost during COMMIT, when the outcome is unknown. The query
 // timeout bounds the transaction as a whole, COMMIT included; when it expires,
 // the error wraps context.DeadlineExceeded, also when pgx reports the
-// connection it closed. Database errors are mapped by postgres.ErrorMapper.
+// connection it closed. Database errors are mapped by ipostgres.ErrorMapper.
 func (db *VaultStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
-	return (&postgres.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
+	return (&ipostgres.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
 }
 
 func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err error) {
@@ -128,13 +128,13 @@ func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err e
 // blocks, and again under ACCESS EXCLUSIVE, so replicas sharing the database
 // perform each change once.
 func (db *VaultStore) CreateSchema(ctx context.Context) error {
-	if err := common.InitSchema(ctx, db.writeDB, db.schema()); err != nil {
+	if err := sqlstore.InitSchema(ctx, db.writeDB, db.schema()); err != nil {
 		return err
 	}
 	if err := db.inTx(ctx, db.convertTextKeysTx); err != nil {
 		return err
 	}
-	return postgres.ReorderPrimaryKey(ctx, db.writeDB, db.tables.StateTable)
+	return ipostgres.ReorderPrimaryKey(ctx, db.writeDB, db.tables.StateTable)
 }
 
 // StoreName returns the state table name; it identifies the vault in the
@@ -156,7 +156,7 @@ func (db *VaultStore) Steps() []migrate.Step {
 			if err := db.convertTextKeysTx(ctx, q); err != nil {
 				return err
 			}
-			return postgres.ReorderPrimaryKeyTx(ctx, q, db.tables.StateTable)
+			return ipostgres.ReorderPrimaryKeyTx(ctx, q, db.tables.StateTable)
 		},
 	}, {
 		Version:  2,

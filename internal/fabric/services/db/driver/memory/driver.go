@@ -12,32 +12,30 @@ import (
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	viewsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	dbsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
-const Persistence vdriver.PersistenceType = "memory"
+const Persistence driver.PersistenceType = "memory"
 
 type Driver struct {
-	dbProvider viewsqlite.DbProvider
+	dbProvider dbsqlite.DBProvider
 }
 
-func NewNamedDriver(dbProvider viewsqlite.DbProvider) fdbdriver.NamedDriver {
+func NewNamedDriver(dbProvider dbsqlite.DBProvider) fdbdriver.NamedDriver {
 	return fdbdriver.NamedDriver{
 		Name:   Persistence,
-		Driver: NewDriverWithDbProvider(dbProvider),
+		Driver: NewDriverWithDBProvider(dbProvider),
 	}
 }
 
 func NewDriver() *Driver {
-	return NewDriverWithDbProvider(viewsqlite.NewDbProvider())
+	return NewDriverWithDBProvider(dbsqlite.NewDBProvider())
 }
 
-func NewDriverWithDbProvider(dbProvider viewsqlite.DbProvider) *Driver {
+func NewDriverWithDBProvider(dbProvider dbsqlite.DBProvider) *Driver {
 	return &Driver{dbProvider: dbProvider}
 }
 
@@ -59,6 +57,6 @@ func (d *Driver) NewVault(ctx context.Context, _ driver.PersistenceName, params 
 
 // newPersistence constructs a V backed by an in-memory sqlite database, using params to compute
 // its table names.
-func newPersistence[V common.DBObject](ctx context.Context, dbProvider viewsqlite.DbProvider, constructor sqlcommon.PersistenceConstructor[V], params ...string) (V, error) {
-	return viewsqlite.NewPersistence(ctx, dbProvider, mem.Op.GetOpts(params...), 0, constructor)
+func newPersistence[V sqlstore.DBObject](ctx context.Context, dbProvider dbsqlite.DBProvider, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
+	return dbsqlite.NewPersistenceWithOpts(ctx, dbProvider, memory.Opts(params...), 0, constructor)
 }

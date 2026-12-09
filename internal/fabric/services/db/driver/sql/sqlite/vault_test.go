@@ -13,11 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // GetStateRange returns keys sorted in byte order even when SQLite returns
@@ -58,11 +59,11 @@ func TestVaultStoreWritesQuestionPlaceholders(t *testing.T) {
 
 func openSQLiteVault(tb testing.TB, dataSource string, skipCreate bool) *VaultStore {
 	tb.Helper()
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{
 		DataSource:      dataSource,
 		SkipCreateTable: skipCreate,
 	}))
-	store, err := sqlite.NewPersistenceWithOpts(tb.Context(), cp, sqlite.NewDbProvider(), "", NewVaultStore)
+	store, err := sqlite.NewPersistence(tb.Context(), cp, sqlite.NewDBProvider(), "", NewVaultStore)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = store.Close() })
 	return store
@@ -99,7 +100,7 @@ func rangeKeys(t *testing.T, it iterators.Iterator[*driver.VaultRead]) []driver.
 
 func requireSQLitePrimaryKey(t *testing.T, store *VaultStore, want string) {
 	t.Helper()
-	got, err := sqlite.PrimaryKeyColumns(t.Context(), store.readDB, store.tables.StateTable)
+	got, err := isqlite.PrimaryKeyColumns(t.Context(), store.readDB, store.tables.StateTable)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
 }
@@ -193,8 +194,8 @@ func TestVaultStoreMigratesOldLayout(t *testing.T) {
 	_, err := store.writeDB.ExecContext(ctx, "DROP TABLE fsc_schema_versions")
 	require.NoError(t, err)
 
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
-	_, err = sqlite.NewPersistenceWithOpts(t.Context(), cp, sqlite.NewDbProvider(), "", NewVaultStore)
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: ds}))
+	_, err = sqlite.NewPersistence(t.Context(), cp, sqlite.NewDBProvider(), "", NewVaultStore)
 	require.ErrorIs(t, err, migrate.ErrPending)
 	requireSQLitePrimaryKey(t, store, "ns,pkey")
 	requireState(t, store, "ns-a", "k1", "a1")

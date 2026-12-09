@@ -10,23 +10,22 @@ import (
 	"database/sql"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 type MetadataStore struct {
 	*common.MetadataStore
 }
 
-func NewMetadataStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*MetadataStore, error) {
+func NewMetadataStore(dbs *sqlstore.RWDB, table sqlstore.TableName) (*MetadataStore, error) {
 	name, err := table("meta")
 	if err != nil {
 		return nil, err
 	}
-	return buildMetadataStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), name, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+	return buildMetadataStore(dbs.ReadDB, isqlite.NewRetryWriteDB(dbs.WriteDB), name, sqlstore.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
-func buildMetadataStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, table string, timeout sqlcommon.QueryTimeout) *MetadataStore {
-	return &MetadataStore{MetadataStore: common.NewMetadataStore(writeDB, readDB, table, &sqlite.ErrorMapper{}, timeout)}
+func buildMetadataStore(readDB *sql.DB, writeDB sqlstore.WriteDB, table string, timeout sqlstore.QueryTimeout) *MetadataStore {
+	return &MetadataStore{MetadataStore: common.NewMetadataStore(writeDB, readDB, table, &isqlite.ErrorMapper{}, timeout)}
 }

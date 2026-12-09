@@ -13,12 +13,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 type VaultStore struct {
@@ -26,20 +26,20 @@ type VaultStore struct {
 
 	tables  common.VaultTables
 	readDB  *sql.DB
-	writeDB sqlcommon.WriteDB
+	writeDB sqlstore.WriteDB
 }
 
-func NewVaultStore(dbs *drivercommon.RWDB, table sqlcommon.TableName) (*VaultStore, error) {
+func NewVaultStore(dbs *sqlstore.RWDB, table sqlstore.TableName) (*VaultStore, error) {
 	tables, err := common.NewVaultTables(table)
 	if err != nil {
 		return nil, err
 	}
-	return buildVaultStore(dbs.ReadDB, sqlite.NewRetryWriteDB(dbs.WriteDB), tables, sqlcommon.QueryTimeout(dbs.QueryTimeout)), nil
+	return buildVaultStore(dbs.ReadDB, isqlite.NewRetryWriteDB(dbs.WriteDB), tables, sqlstore.QueryTimeout(dbs.QueryTimeout)), nil
 }
 
-func buildVaultStore(readDB *sql.DB, writeDB sqlcommon.WriteDB, tables common.VaultTables, timeout sqlcommon.QueryTimeout) *VaultStore {
+func buildVaultStore(readDB *sql.DB, writeDB sqlstore.WriteDB, tables common.VaultTables, timeout sqlstore.QueryTimeout) *VaultStore {
 	return &VaultStore{
-		VaultStore: common.NewVaultStore(writeDB, readDB, tables, &sqlite.ErrorMapper{}, encodeKey, sqlite.IsolationLevels, timeout, sqlcommon.QuestionPlaceholder),
+		VaultStore: common.NewVaultStore(writeDB, readDB, tables, &isqlite.ErrorMapper{}, encodeKey, isqlite.IsolationLevels, timeout, isqlstore.QuestionPlaceholder),
 		tables:     tables,
 		readDB:     readDB,
 		writeDB:    writeDB,
@@ -55,13 +55,13 @@ func encodeKey(k driver.PKey) any { return k }
 // as a whole by the store's query timeout. The writes go in statements of a
 // bounded number of rows (see common.VaultStore.WriteStates), so their number
 // is not limited by SQLite's parameter limit. Database errors are mapped by
-// sqlite.ErrorMapper.
+// isqlite.ErrorMapper.
 func (db *VaultStore) Store(ctx context.Context, txs ...driver.TxWrites) error {
 	if len(txs) == 0 {
 		logger.DebugfContext(ctx, "Nothing to write")
 		return nil
 	}
-	return (&sqlite.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
+	return (&isqlite.ErrorMapper{}).WrapError(db.storeTx(ctx, txs))
 }
 
 func (db *VaultStore) storeTx(ctx context.Context, txs []driver.TxWrites) (err error) {
@@ -128,10 +128,10 @@ const stateColumns = "ns TEXT NOT NULL, pkey TEXT NOT NULL, val BYTEA DEFAULT ''
 // is read once before that transaction, so an upgraded table is left alone,
 // and again after a write lock, so replicas sharing the file rebuild it once.
 func (db *VaultStore) CreateSchema(ctx context.Context) error {
-	if err := sqlcommon.InitSchema(ctx, db.writeDB, db.schema()); err != nil {
+	if err := sqlstore.InitSchema(ctx, db.writeDB, db.schema()); err != nil {
 		return err
 	}
-	return sqlite.ReorderPrimaryKey(ctx, db.readDB, db.writeDB, db.tables.StateTable, stateColumns, "ns, pkey, val, kversion, metadata")
+	return isqlite.ReorderPrimaryKey(ctx, db.readDB, db.writeDB, db.tables.StateTable, stateColumns, "ns, pkey, val, kversion, metadata")
 }
 
 // StoreName returns the state table name; it identifies the vault in the
@@ -149,7 +149,7 @@ func (db *VaultStore) Steps() []migrate.Step {
 		Name:    "create tables",
 		SQL:     []string{db.schema()},
 		Go: func(ctx context.Context, q migrate.Execer) error {
-			return sqlite.ReorderPrimaryKeyTx(ctx, q, db.tables.StateTable, stateColumns, "ns, pkey, val, kversion, metadata")
+			return isqlite.ReorderPrimaryKeyTx(ctx, q, db.tables.StateTable, stateColumns, "ns, pkey, val, kversion, metadata")
 		},
 	}, {
 		Version:  2,

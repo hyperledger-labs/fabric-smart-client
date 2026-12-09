@@ -15,8 +15,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
+	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
 var _ = Describe("EndToEnd", func() {
@@ -51,11 +51,11 @@ var _ = Describe("EndToEnd", func() {
 				},
 				NodeOptions: map[string][]node.Option{
 					"borrower": {
-						fabric.WithTablePrefix(common.DefaultPersistence, "borrower"),
+						fabric.WithTablePrefix(dbdriver.DefaultPersistence, "borrower"),
 						fabric.WithPostgresPersistence(borrowerKVS, postgrestest.DefaultConfig(postgrestest.WithDBName("borrower-kvs-db"))),
 						fabric.WithStorePersistence("fsc_kvs", borrowerKVS),
 					},
-					"lender": {fabric.WithPostgresTLS(common.DefaultPersistence)},
+					"lender": {fabric.WithPostgresTLS(dbdriver.DefaultPersistence)},
 				},
 			},
 		)
@@ -117,16 +117,16 @@ func (s *TestSuite) TestSucceededWithReplicas() {
 
 	// The borrower's vault and other stores are in its prefixed default database, its KVS in
 	// the second one. Each database also holds the versions and openers tables of the stores it serves.
-	borrowerTables := iou.Tables(s.II, "borrower.0", common.DefaultPersistence)
+	borrowerTables := iou.Tables(s.II, "borrower.0", dbdriver.DefaultPersistence)
 	gomega.Expect(borrowerTables).To(gomega.ContainElement(gomega.HavePrefix("borrower_default__testchannel_vstate")))
 	gomega.Expect(borrowerTables).To(gomega.HaveEach(gomega.HavePrefix("borrower_")))
 	gomega.Expect(borrowerTables).NotTo(gomega.ContainElement(gomega.HaveSuffix("_kvs")))
 	gomega.Expect(iou.Tables(s.II, "borrower.0", borrowerKVS)).To(gomega.ConsistOf("fsc_kvs", "fsc_schema_versions", "fsc_schema_openers"))
-	gomega.Expect(iou.Tables(s.II, "lender.0", common.DefaultPersistence)).To(gomega.ContainElement("fsc_kvs"))
+	gomega.Expect(iou.Tables(s.II, "lender.0", dbdriver.DefaultPersistence)).To(gomega.ContainElement("fsc_kvs"))
 
 	// The lender's database also accepts plaintext, so check that every TCP connection to it, the
 	// replicas' and this test's own, uses TLS.
-	total, tls := iou.Connections(s.II, "lender.0", common.DefaultPersistence)
+	total, tls := iou.Connections(s.II, "lender.0", dbdriver.DefaultPersistence)
 	gomega.Expect(total).To(gomega.BeNumerically(">", 0))
 	gomega.Expect(tls).To(gomega.Equal(total), "every lender connection uses TLS")
 }

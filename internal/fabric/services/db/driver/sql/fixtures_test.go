@@ -27,15 +27,17 @@ import (
 
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // releaseDirRe matches the name of a release's fixture directory under testdata.
@@ -116,7 +118,7 @@ func readFixture(t *testing.T, dir, file string) []byte {
 // fixtureStores is one store of every FSC store type, opened at HEAD.
 type fixtureStores struct {
 	kvs interface {
-		GetState(context.Context, driver.Namespace, driver.PKey) (dbdriver.UnversionedValue, error)
+		GetState(context.Context, driver.Namespace, driver.PKey) (dbdriver.RawValue, error)
 	}
 	bind interface {
 		GetLongTerm(context.Context, view.Identity) (view.Identity, error)
@@ -146,7 +148,7 @@ func checkRows(t *testing.T, s fixtureStores) {
 	for _, ns := range []driver.Namespace{"ns-a", "ns-b"} {
 		got, err := s.kvs.GetState(ctx, ns, "k1")
 		require.NoError(t, err)
-		assert.Equal(t, dbdriver.UnversionedValue("kvs-"+ns), got)
+		assert.Equal(t, dbdriver.RawValue("kvs-"+ns), got)
 	}
 	lt, err := s.bind.GetLongTerm(ctx, view.Identity("ephemeral"))
 	require.NoError(t, err)
@@ -186,9 +188,9 @@ func runContract(t *testing.T, db *sql.DB, d migrate.Dialect, stores ...migrate.
 }
 
 // tableNames returns the TableName of the stores opened with params.
-func tableNames(t *testing.T, params ...string) sqlcommon.TableName {
+func tableNames(t *testing.T, params ...string) sqlstore.TableName {
 	t.Helper()
-	table, err := sqlcommon.NewTableName("", params...)
+	table, err := sqlstore.NewTableName("", params...)
 	require.NoError(t, err)
 	return table
 }
@@ -223,26 +225,26 @@ func TestFixturesSQLite(t *testing.T) {
 			require.Zero(t, n, "the fixture must hold no triggers or views: they run SQL when the test opens it")
 			require.NoError(t, db.Close())
 
-			cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: "file:" + path}))
-			dbp := sqlite.NewDbProvider()
+			cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: "file:" + path}))
+			dbp := sqlite.NewDBProvider()
 			rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: "file:" + path})
 			require.NoError(t, err)
 			runContract(t, rw.WriteDB, migrate.SQLite,
 				must(fsqlite.NewEndorseTxStore(rw, tableNames(t, "default")))(t),
 				must(fsqlite.NewVaultStore(rw, tableNames(t, "net", "ch")))(t))
 			var s fixtureStores
-			s.kvs = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewKeyValueStore))(t)
-			s.bind = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewBindingStore, "default"))(t)
-			s.sign = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewSignerInfoStore, "default"))(t)
-			s.aud = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", sqlite.NewAuditInfoStore, "default"))(t)
-			s.etx = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore, "default"))(t)
-			s.meta = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewMetadataStore, "default"))(t)
-			s.env = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEnvelopeStore, "default"))(t)
-			s.vault = must(sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewVaultStore, "net", "ch"))(t)
+			s.kvs = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewKeyValueStore))(t)
+			s.bind = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewBindingStore, "default"))(t)
+			s.sign = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewSignerInfoStore, "default"))(t)
+			s.aud = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewAuditInfoStore, "default"))(t)
+			s.etx = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore, "default"))(t)
+			s.meta = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", fsqlite.NewMetadataStore, "default"))(t)
+			s.env = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", fsqlite.NewEnvelopeStore, "default"))(t)
+			s.vault = must(sqlite.NewPersistence(t.Context(), cp, dbp, "", fsqlite.NewVaultStore, "net", "ch"))(t)
 			checkRows(t, s)
 
 			for _, table := range []string{"fsc_kvs", "fsc_net__ch_vstate"} {
-				cols, err := sqlite.PrimaryKeyColumns(t.Context(), rw.ReadDB, table)
+				cols, err := isqlite.PrimaryKeyColumns(t.Context(), rw.ReadDB, table)
 				require.NoError(t, err)
 				assert.Equal(t, "ns,pkey", cols, table)
 			}
@@ -359,28 +361,28 @@ func TestPostgresFixtures(t *testing.T) {
 			terminate, ds, err := postgrestest.StartPostgres(t.Context(), postgrestest.ConfigFromEnv(), nil)
 			require.NoError(t, err)
 			t.Cleanup(terminate)
-			dbp := postgres.NewDbProvider()
+			dbp := postgres.NewDBProvider()
 			rw, err := dbp.Get(t.Context(), postgres.Opts{DataSource: ds})
 			require.NoError(t, err)
 			restorePostgres(t, rw.WriteDB, fixture)
 
-			cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{DataSource: ds}))
+			cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: ds}))
 			runContract(t, rw.WriteDB, migrate.Postgres,
 				must(fpostgres.NewEndorseTxStore(rw, tableNames(t, "default")))(t),
 				must(fpostgres.NewVaultStore(rw, tableNames(t, "net", "ch")))(t))
 			var s fixtureStores
-			s.kvs = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewKeyValueStore))(t)
-			s.bind = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewBindingStore, "default"))(t)
-			s.sign = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewSignerInfoStore, "default"))(t)
-			s.aud = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", postgres.NewAuditInfoStore, "default"))(t)
-			s.etx = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewEndorseTxStore, "default"))(t)
-			s.meta = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewMetadataStore, "default"))(t)
-			s.env = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewEnvelopeStore, "default"))(t)
-			s.vault = must(postgres.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fpostgres.NewVaultStore, "net", "ch"))(t)
+			s.kvs = must(postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewKeyValueStore))(t)
+			s.bind = must(postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewBindingStore, "default"))(t)
+			s.sign = must(postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewSignerInfoStore, "default"))(t)
+			s.aud = must(postgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewAuditInfoStore, "default"))(t)
+			s.etx = must(postgres.NewPersistence(t.Context(), cp, dbp, "", fpostgres.NewEndorseTxStore, "default"))(t)
+			s.meta = must(postgres.NewPersistence(t.Context(), cp, dbp, "", fpostgres.NewMetadataStore, "default"))(t)
+			s.env = must(postgres.NewPersistence(t.Context(), cp, dbp, "", fpostgres.NewEnvelopeStore, "default"))(t)
+			s.vault = must(postgres.NewPersistence(t.Context(), cp, dbp, "", fpostgres.NewVaultStore, "net", "ch"))(t)
 			checkRows(t, s)
 
 			for _, table := range []string{"fsc_kvs", "fsc_net__ch_vstate"} {
-				_, cols, err := postgres.PrimaryKey(t.Context(), rw.ReadDB, table)
+				_, cols, err := ipostgres.PrimaryKey(t.Context(), rw.ReadDB, table)
 				require.NoError(t, err)
 				assert.Equal(t, "ns,pkey", cols, table)
 			}

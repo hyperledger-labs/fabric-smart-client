@@ -45,7 +45,7 @@ func TestNewOptionsFromConfig(t *testing.T) {
 			require.Equal(t, "prometheus", opts.Metrics.Provider)
 			require.Equal(t, "1.0.0", opts.Version)
 			require.Equal(t, tc.want, opts.RequireClientCert)
-			require.NotNil(t, NewOperationsLogger(opts.Logger))
+			require.NotNil(t, NewLogger(opts.Logger))
 		})
 	}
 }
@@ -174,7 +174,7 @@ func TestLogspecClientAuth(t *testing.T) { //nolint:paralleltest // mutates the 
 			srv := web.NewServer(web.Options{ListenAddress: "127.0.0.1:0", TLS: tlsOpts})
 			require.NoError(t, srv.Start())
 			t.Cleanup(func() { _ = srv.Stop(context.Background()) })
-			_, err = NewOperationSystem(srv, NewOperationsLogger(opts.Logger), &disabled.Provider{}, opts)
+			_, err = NewOperationSystem(srv, NewLogger(opts.Logger), &disabled.Provider{}, opts)
 			require.NoError(t, err)
 
 			// The client trusts the server and presents a certificate only when clientCert is set.

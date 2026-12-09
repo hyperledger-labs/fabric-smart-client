@@ -179,7 +179,7 @@ func classify(err error) failureClass {
 	// Storage contention and busy-write faults are the canonical transient case.
 	// Both are mapped from each backend's native codes by the SQL error wrappers,
 	// so matching the sentinels covers every driver.
-	if errors.Is(err, dbdriver.DeadlockDetected) || errors.Is(err, dbdriver.SqlBusy) {
+	if errors.Is(err, dbdriver.ErrDeadlock) || errors.Is(err, dbdriver.ErrBusy) {
 		return classRetry
 	}
 

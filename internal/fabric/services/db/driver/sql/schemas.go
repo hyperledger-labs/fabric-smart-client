@@ -10,9 +10,8 @@ package sql
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // Schemas returns the steps of every Fabric store in both dialects, read from stores built on an
@@ -21,11 +20,11 @@ import (
 // driver uses the SQLite stores. Go parts of a step, such as the vault's key conversion, are not
 // part of a step's hash.
 func Schemas() []migrate.Schema {
-	table, err := sqlcommon.NewTableName("")
+	table, err := sqlstore.NewTableName("")
 	if err != nil {
 		panic(err) // the default formatter accepts the empty prefix
 	}
-	dbs := &drivercommon.RWDB{}
+	dbs := &sqlstore.RWDB{}
 	return []migrate.Schema{
 		migrate.NewSchema("endorsetx", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewEndorseTxStore(dbs, table) }),
 		migrate.NewSchema("metadata", migrate.SQLite, func() (migrate.Versioned, error) { return sqlite.NewMetadataStore(dbs, table) }),
