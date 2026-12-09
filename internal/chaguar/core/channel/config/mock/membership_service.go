@@ -10,22 +10,22 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/channel/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 )
 
 type MembershipService struct {
-	OrdererConfigStub        func(driver.ConfigService) (string, []*grpc.ConnectionConfig, error)
+	OrdererConfigStub        func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
 	ordererConfigMutex       sync.RWMutex
 	ordererConfigArgsForCall []MembershipServiceOrdererConfigArgs
 	ordererConfigReturns     struct {
 		result1 string
-		result2 []*grpc.ConnectionConfig
+		result2 []*grpcconn.ConnectionConfig
 		result3 error
 	}
 	ordererConfigReturnsOnCall map[int]struct {
 		result1 string
-		result2 []*grpc.ConnectionConfig
+		result2 []*grpcconn.ConnectionConfig
 		result3 error
 	}
 	UpdateStub        func(*common.Envelope) error
@@ -52,7 +52,7 @@ type MembershipServiceUpdateArgs struct {
 	Arg1 *common.Envelope
 }
 
-func (fake *MembershipService) OrdererConfig(arg1 driver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+func (fake *MembershipService) OrdererConfig(arg1 driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 	fake.ordererConfigMutex.Lock()
 	ret, specificReturn := fake.ordererConfigReturnsOnCall[len(fake.ordererConfigArgsForCall)]
 	fake.ordererConfigArgsForCall = append(fake.ordererConfigArgsForCall, MembershipServiceOrdererConfigArgs{arg1})
@@ -75,7 +75,7 @@ func (fake *MembershipService) OrdererConfigCallCount() int {
 	return len(fake.ordererConfigArgsForCall)
 }
 
-func (fake *MembershipService) OrdererConfigCalls(stub func(driver.ConfigService) (string, []*grpc.ConnectionConfig, error)) {
+func (fake *MembershipService) OrdererConfigCalls(stub func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)) {
 	fake.ordererConfigMutex.Lock()
 	defer fake.ordererConfigMutex.Unlock()
 	fake.OrdererConfigStub = stub
@@ -96,31 +96,31 @@ func (fake *MembershipService) OrdererConfigArgs() []MembershipServiceOrdererCon
 	return args
 }
 
-func (fake *MembershipService) OrdererConfigReturns(result1 string, result2 []*grpc.ConnectionConfig, result3 error) {
+func (fake *MembershipService) OrdererConfigReturns(result1 string, result2 []*grpcconn.ConnectionConfig, result3 error) {
 	fake.ordererConfigMutex.Lock()
 	defer fake.ordererConfigMutex.Unlock()
 	fake.OrdererConfigStub = nil
 	fake.ordererConfigReturns = struct {
 		result1 string
-		result2 []*grpc.ConnectionConfig
+		result2 []*grpcconn.ConnectionConfig
 		result3 error
 	}{result1, result2, result3}
 }
 
-func (fake *MembershipService) OrdererConfigReturnsOnCall(i int, result1 string, result2 []*grpc.ConnectionConfig, result3 error) {
+func (fake *MembershipService) OrdererConfigReturnsOnCall(i int, result1 string, result2 []*grpcconn.ConnectionConfig, result3 error) {
 	fake.ordererConfigMutex.Lock()
 	defer fake.ordererConfigMutex.Unlock()
 	fake.OrdererConfigStub = nil
 	if fake.ordererConfigReturnsOnCall == nil {
 		fake.ordererConfigReturnsOnCall = make(map[int]struct {
 			result1 string
-			result2 []*grpc.ConnectionConfig
+			result2 []*grpcconn.ConnectionConfig
 			result3 error
 		})
 	}
 	fake.ordererConfigReturnsOnCall[i] = struct {
 		result1 string
-		result2 []*grpc.ConnectionConfig
+		result2 []*grpcconn.ConnectionConfig
 		result3 error
 	}{result1, result2, result3}
 }

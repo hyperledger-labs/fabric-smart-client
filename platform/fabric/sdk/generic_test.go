@@ -21,15 +21,15 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset"
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
@@ -133,9 +133,9 @@ func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.D
 // fakeOrdering implements both driver.Ordering and committer.OrderingService.
 type fakeOrdering struct{}
 
-func (*fakeOrdering) Broadcast(context.Context, any) error             { return nil }
-func (*fakeOrdering) SetConsensusType(string) error                    { return nil }
-func (*fakeOrdering) Configure(string, []*grpc.ConnectionConfig) error { return nil }
+func (*fakeOrdering) Broadcast(context.Context, any) error                 { return nil }
+func (*fakeOrdering) SetConsensusType(string) error                        { return nil }
+func (*fakeOrdering) Configure(string, []*grpcconn.ConnectionConfig) error { return nil }
 
 // fakeSigningIdentity implements driver.SigningIdentity.
 type fakeSigningIdentity struct{}

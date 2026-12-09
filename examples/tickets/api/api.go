@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 var logger = logging.MustGetLogger()
@@ -47,7 +47,7 @@ type Config struct {
 
 type handlers struct {
 	sp      driver.Provider
-	mgr     *view.Manager
+	mgr     viewservice.Manager
 	clients [][]byte
 	name    string
 	// promoter reports whether this node is the promoter.
@@ -58,7 +58,7 @@ type handlers struct {
 // Mount registers the API on ws: the read routes on every node, event
 // management on the promoter, buying on the resellers, and in demo mode the
 // web page.
-func Mount(ws WebServer, sp driver.Provider, mgr *view.Manager, cfg Config) {
+func Mount(ws WebServer, sp driver.Provider, mgr viewservice.Manager, cfg Config) {
 	h := &handlers{sp: sp, mgr: mgr, clients: cfg.Clients, name: cfg.Name, promoter: cfg.Name == cfg.Promoter, demo: cfg.Demo}
 	route := func(pattern string, f http.HandlerFunc) { ws.RegisterHandler(pattern, h.auth(f), true) }
 

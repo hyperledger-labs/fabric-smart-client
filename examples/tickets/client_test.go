@@ -20,8 +20,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwoclient "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/client"
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 // restClient calls one node's REST API the way an existing system would: over
@@ -48,14 +48,14 @@ func newNodeCertClient(ii *integration.Infrastructure, node string) *restClient 
 }
 
 // clientCert returns the PEM client certificate and key of node's
-// organization system (see issueClientCerts), as grpc.SecureOptions holds them.
-func clientCert(ii *integration.Infrastructure, node string) grpc.SecureOptions {
+// organization system (see issueClientCerts), as grpcconn.SecureOptions holds them.
+func clientCert(ii *integration.Infrastructure, node string) grpcconn.SecureOptions {
 	dir := ii.FscPlatform.NodeDir(replica(ii, node))
 	cert, err := os.ReadFile(filepath.Join(dir, clientCertFile))
 	Expect(err).NotTo(HaveOccurred())
 	key, err := os.ReadFile(filepath.Join(dir, clientKeyFile))
 	Expect(err).NotTo(HaveOccurred())
-	return grpc.SecureOptions{Certificate: cert, Key: key}
+	return grpcconn.SecureOptions{Certificate: cert, Key: key}
 }
 
 // newCertlessClient trusts the node's server certificate but presents none of
@@ -68,7 +68,7 @@ func newCertlessClient(ii *integration.Infrastructure, node string) *restClient 
 	return &restClient{HTTPClient: c}
 }
 
-func connection(ii *integration.Infrastructure, node string) *grpc.ConnectionConfig {
+func connection(ii *integration.Infrastructure, node string) *grpcconn.ConnectionConfig {
 	cc, err := nwoclient.NewWebConnectionConfigFromFSC(ii.FscPlatform.NodeDir(replica(ii, node)))
 	Expect(err).NotTo(HaveOccurred())
 	return cc

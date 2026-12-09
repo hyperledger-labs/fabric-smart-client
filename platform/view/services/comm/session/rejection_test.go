@@ -106,15 +106,6 @@ func TestReceiveHelpersReturnRejectionError(t *testing.T) {
 		_, _, err := ReadFirstMessage(&mockContext{s: rejection()})
 		check(t, err)
 	})
-	t.Run("ReadFirstMessageOrPanic", func(t *testing.T) {
-		t.Parallel()
-		defer func() {
-			err, ok := recover().(error)
-			require.True(t, ok)
-			check(t, err)
-		}()
-		ReadFirstMessageOrPanic(&mockContext{s: rejection()})
-	})
 	t.Run("json ReceiveRaw", func(t *testing.T) {
 		t.Parallel()
 		_, err := newJSONSession(rejection(), t.Context()).ReceiveRaw()

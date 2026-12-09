@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 )
 
@@ -41,10 +41,10 @@ func (f *fakeEndpointService) GetResolver(context.Context, view.Identity) (*endp
 }
 
 func resolverWith(name, p2pAddress string) *endpoint.Resolver {
-	return &endpoint.Resolver{
+	return endpoint.NewResolver(endpoint.ResolverInfo{
 		Name:      name,
 		Addresses: map[endpoint.PortName]string{endpoint.P2PPort: p2pAddress},
-	}
+	})
 }
 
 // --- selection strategies ---

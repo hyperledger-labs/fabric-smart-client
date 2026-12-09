@@ -14,7 +14,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // ServiceConfigProvider provides gRPC configuration for a given network. Satisfied by
@@ -76,7 +76,7 @@ func (c *ClientProvider) QueryServiceClient(network, skip string) (*grpc.ClientC
 }
 
 // dial turns a per-network config lookup into the connection factory lazy.Provider caches.
-// Each endpoint's ClientConfig, with AsyncConnect set, goes through NewGRPCClient then
+// Each endpoint's ClientConfig, with AsyncConnect set, goes through grpcconn.NewClient then
 // NewConnection, which gives the committer's services TLS version selection and
 // message-size configuration through the shared client.
 //
@@ -103,7 +103,7 @@ func dial(loadCfg func(string) (*Config, error)) func(string) ([]*grpc.ClientCon
 			// Without blocking, an endpoint that is down at startup still gets a conn that gRPC keeps retrying.
 			clientCfg.AsyncConnect = true
 			clientCfg.KeepAliveConfig = cfg.KeepAlive
-			client, err := viewgrpc.NewGRPCClient(clientCfg)
+			client, err := viewgrpc.NewClient(clientCfg)
 			if err != nil {
 				errs = append(errs, errors.Wrapf(err, "failed creating grpc client for [%s]", endpoint.Address))
 				continue

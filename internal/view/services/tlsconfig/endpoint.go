@@ -8,7 +8,7 @@ package tlsconfig
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // ResolveEndpointClient resolves one endpoint's client-side TLS, inheriting per field from the
@@ -17,15 +17,15 @@ import (
 //
 // The child arrives as a map rather than a key because an array element has no addressable key:
 // koanf flattens nested maps but not slice elements, so "orderers.0.tls" does not exist.
-func ResolveEndpointClient(src Source, parentKey string, child map[string]any) (grpc.SecureOptions, error) {
+func ResolveEndpointClient(src Source, parentKey string, child map[string]any) (grpcconn.SecureOptions, error) {
 	parentRaw, _ := src.RawSubtree(parentKey)
 	parent, err := decode[ClientTLS](parentKey, parentRaw)
 	if err != nil {
-		return grpc.SecureOptions{}, err
+		return grpcconn.SecureOptions{}, err
 	}
 	own, err := decode[ClientTLS](parentKey+"[].tls", child)
 	if err != nil {
-		return grpc.SecureOptions{}, err
+		return grpcconn.SecureOptions{}, err
 	}
 	return buildClient(src, parentKey, mergeClient(parent, own))
 }
@@ -51,14 +51,14 @@ type ArraySource interface {
 // decoded endpoints means the two reads of the same array disagree, and continuing would hand
 // the trailing endpoints the network block in place of their own, stricter one: a silently
 // weakened connection. That is an error. Surplus raw entries cannot misalign the ones used.
-func ResolveEndpointClients(src ArraySource, parentKey, arrayKey string, n int) ([]grpc.SecureOptions, error) {
+func ResolveEndpointClients(src ArraySource, parentKey, arrayKey string, n int) ([]grpcconn.SecureOptions, error) {
 	raw := src.RawSubtrees(arrayKey)
 	if len(raw) > 0 && len(raw) < n {
 		return nil, errors.Errorf(
 			"[%s] holds %d configured entries but %d endpoints were decoded; the raw and "+
 				"decoded reads of the same array disagree", arrayKey, len(raw), n)
 	}
-	out := make([]grpc.SecureOptions, n)
+	out := make([]grpcconn.SecureOptions, n)
 	for i := range n {
 		var own map[string]any
 		if i < len(raw) {

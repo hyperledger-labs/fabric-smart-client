@@ -19,7 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -137,7 +137,7 @@ func (o *BFTBroadcaster) Broadcast(ctx context.Context, env *common.Envelope) er
 		errs = nil
 
 		for _, orderer := range orderers {
-			go func(orderer *grpc.ConnectionConfig) {
+			go func(orderer *grpcconn.ConnectionConfig) {
 				logger.DebugfContext(ctx, "get connection to [%s]", orderer.Address)
 				connection, err := o.getConnection(attemptCtx, orderer)
 				if err != nil {
@@ -211,7 +211,7 @@ func (o *BFTBroadcaster) Broadcast(ctx context.Context, env *common.Envelope) er
 // getConnection returns an idle stream of to, or opens one on a free slot,
 // waiting for either until ctx ends. A stream is opened without ctx's
 // cancellation; see the type's godoc.
-func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionConfig) (*Connection, error) {
+func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpcconn.ConnectionConfig) (*Connection, error) {
 	state := o.ordererState(to.Address)
 
 	select {
@@ -236,7 +236,7 @@ func (o *BFTBroadcaster) getConnection(ctx context.Context, to *grpc.ConnectionC
 	}
 }
 
-func (o *BFTBroadcaster) createConnectionWithSlot(ctx context.Context, to *grpc.ConnectionConfig, state *bftOrdererState) (*Connection, error) {
+func (o *BFTBroadcaster) createConnectionWithSlot(ctx context.Context, to *grpcconn.ConnectionConfig, state *bftOrdererState) (*Connection, error) {
 	connection, err := o.createConnection(ctx, to)
 	if err != nil {
 		o.releaseSlot(state)
@@ -246,7 +246,7 @@ func (o *BFTBroadcaster) createConnectionWithSlot(ctx context.Context, to *grpc.
 }
 
 // createConnection dials to under ctx. The connection outlives ctx.
-func (o *BFTBroadcaster) createConnection(ctx context.Context, to *grpc.ConnectionConfig) (*Connection, error) {
+func (o *BFTBroadcaster) createConnection(ctx context.Context, to *grpcconn.ConnectionConfig) (*Connection, error) {
 	client, err := o.ClientFactory.NewOrdererClient(*to)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating orderer client for %s", to.Address)
@@ -300,7 +300,7 @@ func (o *BFTBroadcaster) discardConnection(connection *Connection) {
 	}
 }
 
-func (o *BFTBroadcaster) releaseConnection(connection *Connection, to *grpc.ConnectionConfig) {
+func (o *BFTBroadcaster) releaseConnection(connection *Connection, to *grpcconn.ConnectionConfig) {
 	state := o.ordererState(to.Address)
 	select {
 	case state.pool <- connection:

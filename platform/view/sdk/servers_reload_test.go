@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -64,7 +64,7 @@ fsc:
 
 	addrs := map[string]string{
 		"web":  ws.(*web.Server).Addr(),
-		"grpc": gs.(*viewgrpc.GRPCServer).Address(),
+		"grpc": gs.(*viewgrpc.Server).Address(),
 	}
 	before := servedLeaf(t, addrs["web"])
 

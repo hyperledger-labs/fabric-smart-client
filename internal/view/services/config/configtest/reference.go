@@ -34,9 +34,10 @@ import (
 	"github.com/knadh/koanf/v2"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // Network is the name of the Fabric network documented in the reference.
@@ -66,7 +67,7 @@ func Load(t *testing.T) *Reference {
 	require.NotNil(t, m, "%s has no yaml block", doc)
 
 	k := koanf.New(".")
-	require.NoError(t, k.Load(koanfbytes.Provider(m[1]), config.LowercaseParser{Parser: koanfyaml.Parser()}))
+	require.NoError(t, k.Load(koanfbytes.Provider(m[1]), configparse.LowercaseParser{Parser: koanfyaml.Parser()}))
 	return &Reference{Provider: &config.Provider{Backend: k}, t: t, covered: map[string]bool{}}
 }
 
@@ -75,7 +76,7 @@ func Load(t *testing.T) *Reference {
 // section that is covered otherwise, such as the free-form options of an array element.
 func (r *Reference) Check(key string, raw map[string]any, out any) {
 	r.t.Helper()
-	require.NoError(r.t, config.StrictUnmarshalSubtree(raw, out), "%s does not match %T", key, out)
+	require.NoError(r.t, configparse.StrictUnmarshalSubtree(raw, out), "%s does not match %T", key, out)
 }
 
 // Decode strictly decodes the subtree at key into out and covers every leaf it decoded. The
@@ -104,7 +105,7 @@ func (r *Reference) DecodeEach(key string, newOut func() any) {
 	r.decodeElems(key, r.RawSubtrees(key), newOut)
 }
 
-// DecodeEndpoints is [Reference.DecodeEach] for an array of grpc.ConnectionConfig. An
+// DecodeEndpoints is [Reference.DecodeEach] for an array of grpcconn.ConnectionConfig. An
 // element's tls block is decoded as client TLS, the way tlsconfig.ResolveEndpointClients
 // resolves it, and is left out of the element's decode.
 func (r *Reference) DecodeEndpoints(key string) {
@@ -116,7 +117,7 @@ func (r *Reference) DecodeEndpoints(key string) {
 			delete(raw, "tls")
 		}
 	}
-	r.decodeElems(key, elems, func() any { return &grpc.ConnectionConfig{} })
+	r.decodeElems(key, elems, func() any { return &grpcconn.ConnectionConfig{} })
 }
 
 func (r *Reference) decodeElems(key string, elems []map[string]any, newOut func() any) {

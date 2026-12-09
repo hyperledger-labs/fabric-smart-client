@@ -35,11 +35,11 @@ import (
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 var _ = Describe("EndToEnd", func() {
@@ -147,13 +147,13 @@ var _ = Describe("EndToEnd", func() {
 			ip, err := id.GetProvider(initiator)
 			Expect(err).NotTo(HaveOccurred())
 			denied := id.CanonicalIdentity(ip.DefaultIdentity())
-			refuse := view.AuthorizerFunc(func(_ context.Context, caller viewapi.Identity) error {
+			refuse := viewapi.AuthorizerFunc(func(_ context.Context, caller viewapi.Identity) error {
 				if bytes.Equal(id.CanonicalIdentity(caller), denied) {
-					return errors.Wrapf(view.ErrDenied, "node [%s]", caller)
+					return errors.Wrapf(viewapi.ErrDenied, "node [%s]", caller)
 				}
 				return nil
 			})
-			Expect(registryOf(responder).RegisterResponderWithOptions(&pingpong.Responder{}, &pingpong.Initiator{}, view.WithAuthorizer(refuse))).To(Succeed())
+			Expect(registryOf(responder).RegisterResponderWithOptions(&pingpong.Responder{}, &pingpong.Initiator{}, viewservice.WithAuthorizer(refuse))).To(Succeed())
 			time.Sleep(3 * time.Second)
 
 			start := time.Now()
@@ -353,7 +353,7 @@ func (a viewACL) Check(_ context.Context, _ *protos.SignedCommand, c *protos.Com
 	if !limited || slices.Contains(allowed, call.GetFid()) {
 		return nil
 	}
-	return errors.Wrapf(view.ErrDenied, "view [%s] not allowed", call.GetFid())
+	return errors.Wrapf(viewapi.ErrDenied, "view [%s] not allowed", call.GetFid())
 }
 
 const testdataDir = "./testdata"
@@ -649,8 +649,8 @@ func notAfterOf(pair fsc.TLSPair) time.Time {
 }
 
 // registryOf returns the view registry of sp.
-func registryOf(sp driver.Provider) *view.Registry {
-	r, err := view.GetRegistry(sp)
+func registryOf(sp driver.Provider) *viewservice.Registry {
+	r, err := viewservice.GetRegistry(sp)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	return r
 }

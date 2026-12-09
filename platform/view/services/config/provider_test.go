@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 )
 
@@ -48,7 +49,8 @@ func TestProvideFromRaw(t *testing.T) {
 	require.NoError(t, err)
 	newProvider, err := p.ProvideFromRaw(raw)
 	require.NoError(t, err)
-	require.NoError(t, newProvider.SetConfigPath("./testdata/core.yaml"))
+	newProvider.fullPath, err = filepath.Abs("./testdata/core.yaml")
+	require.NoError(t, err)
 
 	// newProvider should pass the same tests as p
 	testBasics(t, newProvider)
@@ -357,7 +359,7 @@ env:
 
 func TestLowercaseParserRejectsCollidingKeys(t *testing.T) {
 	t.Parallel()
-	parser := LowercaseParser{Parser: koanfyaml.Parser()}
+	parser := configparse.LowercaseParser{Parser: koanfyaml.Parser()}
 
 	for _, tc := range []struct {
 		name    string
@@ -408,7 +410,7 @@ func TestLowercaseParserRejectsCollidingKeys(t *testing.T) {
 
 func TestLowercaseParserRejectsFlattenedCollisions(t *testing.T) {
 	t.Parallel()
-	parser := LowercaseParser{Parser: koanfyaml.Parser()}
+	parser := configparse.LowercaseParser{Parser: koanfyaml.Parser()}
 
 	for _, tc := range []struct {
 		name    string
@@ -458,7 +460,7 @@ func TestLowercaseParserRejectsFlattenedCollisions(t *testing.T) {
 
 func TestLowercaseParserLowercasesKeys(t *testing.T) {
 	t.Parallel()
-	m, err := LowercaseParser{Parser: koanfyaml.Parser()}.Unmarshal([]byte("Fabric:\n  Net:\n    Channels:\n      - Name: a\n"))
+	m, err := configparse.LowercaseParser{Parser: koanfyaml.Parser()}.Unmarshal([]byte("Fabric:\n  Net:\n    Channels:\n      - Name: a\n"))
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"fabric": map[string]any{"net": map[string]any{"channels": []any{map[string]any{"name": "a"}}}}}, m)
 }

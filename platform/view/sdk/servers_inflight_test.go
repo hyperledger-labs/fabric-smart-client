@@ -17,8 +17,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/testpb"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn/testpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
@@ -101,7 +101,7 @@ func (s inFlightEmptyService) EmptyCall(ctx context.Context, _ *testpb.Empty) (*
 // running after grpc.Server.Stop cancelled its context and closed its connection.
 func TestServe_KVSOutlivesInFlightGRPCCall(t *testing.T) { //nolint:paralleltest // relies on shutdown timing
 	h := newInFlightHandler(t)
-	gs, err := viewgrpc.NewGRPCServer("127.0.0.1:0", viewgrpc.ServerConfig{})
+	gs, err := viewgrpc.NewServer("127.0.0.1:0", viewgrpc.ServerConfig{})
 	require.NoError(t, err)
 	testpb.RegisterEmptyServiceServer(gs.Server(), inFlightEmptyService{inFlightHandler: h})
 

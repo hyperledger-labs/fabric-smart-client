@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // TestDeliverOnlyFromServer checks that the client registers its channel-message responder
@@ -22,14 +22,14 @@ func TestDeliverOnlyFromServer(t *testing.T) {
 	registry := viewservice.NewRegistry()
 	require.NoError(t, registerResponders(registry, NewInbox(), view.Identity("server")))
 
-	responder, _, auth, err := registry.ResponderForCaller("", viewservice.GetIdentifier(&Push{}))
+	responder, _, auth, err := registry.ResponderForCaller("", view.GetIdentifier(&Push{}))
 	require.NoError(t, err)
 	require.IsType(t, &Deliver{}, responder)
 	require.NotNil(t, auth)
 	require.NoError(t, auth.Authorize(t.Context(), view.Identity("server")))
-	require.ErrorIs(t, auth.Authorize(t.Context(), view.Identity("bob")), viewservice.ErrDenied)
+	require.ErrorIs(t, auth.Authorize(t.Context(), view.Identity("bob")), view.ErrDenied)
 
-	_, _, auth, err = registry.ResponderForCaller("", viewservice.GetIdentifier(&DM{}))
+	_, _, auth, err = registry.ResponderForCaller("", view.GetIdentifier(&DM{}))
 	require.NoError(t, err)
 	require.Nil(t, auth, "any client may send a direct message")
 }

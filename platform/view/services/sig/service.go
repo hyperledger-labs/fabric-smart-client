@@ -4,6 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package sig provides the signature service: it keeps the signers and verifiers registered
+// for identities and deserializes identities into verifiers.
 package sig
 
 import (
@@ -21,33 +23,27 @@ import (
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-type Verifier = driver.Verifier
-
-type Signer = driver.Signer
-
-type VerifierEntry struct {
+type verifierEntry struct {
 	Verifier   driver.Verifier
 	DebugStack []byte
 }
 
-type SignerEntry = driver.SignerEntry
-
 type Service struct {
-	deserializer Deserializer
+	deserializer driver.SigDeserializer
 	signerKVS    dbdriver.SignerInfoStore
 	auditInfoKVS dbdriver.AuditInfoStore
 
 	mutex     sync.RWMutex
-	signers   map[string]SignerEntry
-	verifiers map[string]VerifierEntry
+	signers   map[string]driver.SignerEntry
+	verifiers map[string]verifierEntry
 }
 
-func NewService(deserializer Deserializer, auditInfoKVS dbdriver.AuditInfoStore, signerKVS dbdriver.SignerInfoStore) *Service {
+func NewService(deserializer driver.SigDeserializer, auditInfoKVS dbdriver.AuditInfoStore, signerKVS dbdriver.SignerInfoStore) *Service {
 	return &Service{
 		signerKVS:    signerKVS,
 		auditInfoKVS: auditInfoKVS,
-		signers:      map[string]SignerEntry{},
-		verifiers:    map[string]VerifierEntry{},
+		signers:      map[string]driver.SignerEntry{},
+		verifiers:    map[string]verifierEntry{},
 		deserializer: deserializer,
 	}
 }
@@ -62,7 +58,7 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 	}
 
 	idHash := identity.UniqueID()
-	entry := SignerEntry{Signer: signer}
+	entry := driver.SignerEntry{Signer: signer}
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
@@ -94,7 +90,7 @@ func (o *Service) RegisterVerifier(identity view.Identity, verifier driver.Verif
 	}
 
 	idHash := identity.UniqueID()
-	entry := VerifierEntry{Verifier: verifier}
+	entry := verifierEntry{Verifier: verifier}
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
@@ -180,7 +176,7 @@ func (o *Service) GetSigner(identity view.Identity) (driver.Signer, error) {
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed deserializing identity for signer [%s]", identity)
 		}
-		newEntry := SignerEntry{Signer: signer}
+		newEntry := driver.SignerEntry{Signer: signer}
 		if logger.IsEnabledFor(logging.DebugLevel) {
 			newEntry.DebugStack = debug.Stack()
 		}
@@ -205,7 +201,7 @@ func (o *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
 		return nil, err
 	}
 
-	newEntry := VerifierEntry{Verifier: verifier}
+	newEntry := verifierEntry{Verifier: verifier}
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		newEntry.DebugStack = debug.Stack()
 	}

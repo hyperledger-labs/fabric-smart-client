@@ -42,13 +42,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring/otlp"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	viewserviceclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	viewserviceclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 var logger = logging.MustGetLogger()
@@ -247,10 +247,10 @@ func (p *Platform) setIdentities(address string, peer *nwonode.Replica) {
 	caPath := path.Join(p.NodeLocalTLSDir(peer.Peer), "ca.crt")
 	caPEM, err := os.ReadFile(caPath)
 	gomega.Expect(err).ToNot(gomega.HaveOccurred(), "failed reading %s", caPath)
-	cc := &grpc.ConnectionConfig{
+	cc := &grpcconn.ConnectionConfig{
 		Address:           address,
 		ConnectionTimeout: 10 * time.Minute,
-		TLS: grpc.SecureOptions{
+		TLS: grpcconn.SecureOptions{
 			UseTLS:        true,
 			ServerRootCAs: [][]byte{caPEM},
 		},

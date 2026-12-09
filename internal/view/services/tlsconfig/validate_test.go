@@ -13,17 +13,17 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
-type resolveFn func(Source) (grpc.SecureOptions, error)
+type resolveFn func(Source) (grpcconn.SecureOptions, error)
 
 func server(key string) resolveFn {
-	return func(s Source) (grpc.SecureOptions, error) { return ResolveServer(s, "fsc.tls", key) }
+	return func(s Source) (grpcconn.SecureOptions, error) { return ResolveServer(s, "fsc.tls", key) }
 }
 
 func client(key string) resolveFn {
-	return func(s Source) (grpc.SecureOptions, error) { return ResolveClient(s, key) }
+	return func(s Source) (grpcconn.SecureOptions, error) { return ResolveClient(s, key) }
 }
 
 func TestValidate(t *testing.T) {
@@ -40,7 +40,7 @@ func TestValidate(t *testing.T) {
 		at      string
 		resolve func(string) resolveFn
 		wantErr []string
-		check   func(*testing.T, grpc.SecureOptions)
+		check   func(*testing.T, grpcconn.SecureOptions)
 	}{{
 		name:    "enabled without a keypair is an error naming the block",
 		at:      "fsc.grpc.tls",
@@ -84,7 +84,7 @@ func TestValidate(t *testing.T) {
 		},
 		// Resolution loads the bytes; TLSConfig rejects the non-PEM CA. Both run before a
 		// listener binds, which is the guarantee that matters.
-		check: func(t *testing.T, so grpc.SecureOptions) {
+		check: func(t *testing.T, so grpcconn.SecureOptions) {
 			t.Helper()
 			_, err := so.TLSConfig()
 			require.ErrorContains(t, err, "not a valid PEM block")
@@ -96,7 +96,7 @@ func TestValidate(t *testing.T) {
 		at:      "fsc.grpc.tls",
 		resolve: server,
 		subtree: map[string]any{"enabled": false, "cert": file(cert), "key": file(key)},
-		check: func(t *testing.T, so grpc.SecureOptions) {
+		check: func(t *testing.T, so grpcconn.SecureOptions) {
 			t.Helper()
 			require.False(t, so.UseTLS)
 		},
@@ -108,7 +108,7 @@ func TestValidate(t *testing.T) {
 		subtree: map[string]any{
 			"enabled": true, "cert": file(cert), "key": file(key), "clientrootcas": files(ca),
 		},
-		check: func(t *testing.T, so grpc.SecureOptions) {
+		check: func(t *testing.T, so grpcconn.SecureOptions) {
 			t.Helper()
 			require.False(t, so.RequireClientCert)
 			require.Len(t, so.ClientRootCAs, 1)

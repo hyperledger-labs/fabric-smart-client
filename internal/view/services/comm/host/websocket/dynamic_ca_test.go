@@ -26,7 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/routing"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/ws"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
@@ -92,7 +92,7 @@ func (m *mockEndpointService) GetResolver(_ context.Context, id view.Identity) (
 	defer m.mu.RUnlock()
 	for _, r := range m.resolvers {
 		if string(r.ID) == string(id) || r.Name == string(id) {
-			return &endpoint.Resolver{ResolverInfo: r}, nil
+			return endpoint.NewResolver(r), nil
 		}
 	}
 	return nil, fmt.Errorf("not found")
@@ -149,7 +149,7 @@ func TestDynamicCA(t *testing.T) {
 	actualAddr := h.(interface{ Addr() string }).Addr()
 	res, err := epService.GetResolver(t.Context(), []byte(h.(interface{ ID() string }).ID()))
 	require.NoError(t, err)
-	require.Equal(t, actualAddr, res.Addresses[endpoint.P2PPort])
+	require.Equal(t, actualAddr, res.GetAddresses()[endpoint.P2PPort])
 
 	// 1. Try to connect with client cert - should fail because it's not in server's root CAs
 	clientTLSConfig := &tls.Config{

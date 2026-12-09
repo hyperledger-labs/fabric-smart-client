@@ -40,7 +40,7 @@ func TestTemplatesTakeTheModulePath(t *testing.T) {
 		var out strings.Builder
 		require.NoError(t, p.renderMain(&out, replica, text, "example.com/fsc/v2", false))
 		assert.Contains(t, out.String(), `fscnode "example.com/fsc/v2/node"`)
-		assert.Contains(t, out.String(), `viewregistry "example.com/fsc/v2/platform/view/services/view"`)
+		assert.Contains(t, out.String(), `viewregistry "example.com/fsc/v2/platform/view/services/viewservice"`)
 		// The views keep their own import paths; only the template's imports move.
 		assert.NotContains(t, out.String(), `"`+fscModule+`/node`)
 		assert.NotContains(t, out.String(), `"`+fscModule+`/platform/`)
@@ -121,6 +121,7 @@ func TestSDKImportsAt(t *testing.T) {
 	sdk "` + fscModule + `/platform/view/sdk"
 	sdk1 "` + fscModule + `/platform/fabric/sdk"
 	sdk2 "` + fscModule + `/platform/chaguar/sdk"
+	viewregistry "` + fscModule + `/platform/view/services/viewservice"
 	views "` + fscModule + `/integration/fabric/mixedversion/views"
 )`)
 	old, current := t.TempDir(), t.TempDir()
@@ -135,6 +136,7 @@ func TestSDKImportsAt(t *testing.T) {
 		"/platform/view/sdk\"", "/platform/view/sdk/dig\"",
 		"/platform/fabric/sdk\"", "/platform/fabric/sdk/dig\"",
 		"/platform/chaguar/sdk\"", "/platform/fabricx/sdk/dig\"",
+		"/platform/view/services/viewservice\"", "/platform/view/services/view\"",
 	).Replace(string(src)), string(got))
 
 	got, err = sdkImportsAt(current, src)

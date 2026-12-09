@@ -141,7 +141,7 @@ func (n *rotatedNode) checkResolves(t *testing.T) {
 	} {
 		r, err := n.es.GetResolver(ctx, c.id)
 		if assert.NoError(t, err, "GetResolver(%s)", c.what) {
-			assert.Equal(t, c.longTerm, view.Identity(r.ID), "GetResolver(%s)", c.what)
+			assert.Equal(t, c.longTerm, r.GetID(), "GetResolver(%s)", c.what)
 		}
 		if !c.id.Equal(c.longTerm) {
 			assert.True(t, n.es.IsBoundTo(ctx, c.id, c.longTerm), "IsBoundTo(%s, its view identity)", c.what)

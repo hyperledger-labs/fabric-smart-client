@@ -17,7 +17,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // Regression coverage for a bug where Scan/ScanFromBlock indexed straight
@@ -104,7 +104,7 @@ func TestServiceLifecycle(t *testing.T) {
 			nil, // channelConfig
 			"testNet",
 			&mockLocalMembership{id: &mockSigningIdentity{}},
-			&mockConfigService{peerConf: &grpc.ConnectionConfig{Address: "peer1"}},
+			&mockConfigService{peerConf: &grpcconn.ConnectionConfig{Address: "peer1"}},
 			&mockServices{},
 			&mockLedger{},
 			&mockVault{},

@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var logger = logging.MustGetLogger()
@@ -209,6 +209,6 @@ type OrdererClientFactory struct {
 	*services.ClientFactory
 }
 
-func (o *OrdererClientFactory) NewOrdererClient(cc grpc.ConnectionConfig) (services.OrdererClient, error) {
+func (o *OrdererClientFactory) NewOrdererClient(cc grpcconn.ConnectionConfig) (services.OrdererClient, error) {
 	return o.ClientFactory.NewOrdererClient(cc)
 }

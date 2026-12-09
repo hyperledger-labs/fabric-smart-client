@@ -9,7 +9,7 @@ package driver
 import (
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -98,13 +98,13 @@ type ConfigService interface {
 	// declare it.
 	Channel(name string) ChannelConfig
 	ChannelIDs() []string
-	Orderers() []*grpc.ConnectionConfig
-	SetConfigOrderers([]*grpc.ConnectionConfig) error
-	PickOrderer() *grpc.ConnectionConfig
+	Orderers() []*grpcconn.ConnectionConfig
+	SetConfigOrderers([]*grpcconn.ConnectionConfig) error
+	PickOrderer() *grpcconn.ConnectionConfig
 	BroadcastNumRetries() int
 	BroadcastRetryInterval() time.Duration
 	OrdererConnectionPoolSize() int
-	PickPeer(funcType PeerFunctionType) *grpc.ConnectionConfig
+	PickPeer(funcType PeerFunctionType) *grpcconn.ConnectionConfig
 	// ReportFailure marks the peer or orderer at address as failed so that PickPeer and
 	// PickOrderer avoid it for a cooldown period.
 	ReportFailure(address string)
@@ -112,9 +112,9 @@ type ConfigService interface {
 	VaultPersistenceName() dbdriver.PersistenceName
 	VaultTXStoreCacheSize() int
 	ClientConnTimeout() time.Duration
-	ClientKeepAliveConfig() *grpc.ClientKeepAliveConfig
+	ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig
 	// NetworkClientTLS returns the resolved client-side TLS every connection this network
 	// dials inherits from. Trust anchors discovered from a channel's MSPs are appended to a
 	// copy of its ServerRootCAs; they augment the configured pool rather than replacing it.
-	NetworkClientTLS() grpc.SecureOptions
+	NetworkClientTLS() grpcconn.SecureOptions
 }

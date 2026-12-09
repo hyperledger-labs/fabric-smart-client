@@ -11,9 +11,10 @@ import (
 	"cmp"
 	"os"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 )
 
@@ -33,16 +34,16 @@ type Source interface {
 
 // ResolveServer resolves the server half of key, inheriting per field from parentKey. This is
 // the only surface with a parent block: every listener may inherit from fsc.tls.
-func ResolveServer(src Source, parentKey, key string) (grpc.SecureOptions, error) {
+func ResolveServer(src Source, parentKey, key string) (grpcconn.SecureOptions, error) {
 	parentRaw, _ := src.RawSubtree(parentKey)
 	parent, err := decode[ServerTLS](parentKey, parentRaw)
 	if err != nil {
-		return grpc.SecureOptions{}, err
+		return grpcconn.SecureOptions{}, err
 	}
 	childRaw, _ := src.RawSubtree(key)
 	child, err := decode[ServerTLS](key, childRaw)
 	if err != nil {
-		return grpc.SecureOptions{}, err
+		return grpcconn.SecureOptions{}, err
 	}
 	return buildServer(src, key, mergeServer(parent, child), false)
 }
@@ -52,11 +53,11 @@ func ResolveServer(src Source, parentKey, key string) (grpc.SecureOptions, error
 // There is no parent key: a client block is either a surface's own (fsc.tracing.otlp.tls) or
 // the network block that per-endpoint blocks inherit from, and neither inherits from anything
 // itself. Endpoints do the merging, through [ResolveEndpointClient].
-func ResolveClient(src Source, key string) (grpc.SecureOptions, error) {
+func ResolveClient(src Source, key string) (grpcconn.SecureOptions, error) {
 	raw, _ := src.RawSubtree(key)
 	c, err := decode[ClientTLS](key, raw)
 	if err != nil {
-		return grpc.SecureOptions{}, err
+		return grpcconn.SecureOptions{}, err
 	}
 	return buildClient(src, key, c)
 }
@@ -76,7 +77,7 @@ func ResolveClient(src Source, key string) (grpc.SecureOptions, error) {
 // It returns an error when the identity keypair is not configured, when the block sets enabled,
 // clientAuthRequired or clientAuthEnabled to false, or when cert or clientCert names a file
 // whose first certificate is not the identity certificate.
-func ResolveWebsocketP2P(src Source, key string, identityCert, identityKey *File) (server, client grpc.SecureOptions, err error) {
+func ResolveWebsocketP2P(src Source, key string, identityCert, identityKey *File) (server, client grpcconn.SecureOptions, err error) {
 	raw, _ := src.RawSubtree(key)
 	t, err := decode[TLS](key, raw)
 	if err != nil {
@@ -147,7 +148,7 @@ func decode[T any](key string, raw map[string]any) (T, error) {
 	if len(raw) == 0 {
 		return out, nil
 	}
-	if err := config.StrictUnmarshalSubtree(raw, &out); err != nil {
+	if err := configparse.StrictUnmarshalSubtree(raw, &out); err != nil {
 		return out, errors.Wrapf(err, "invalid TLS configuration under [%s]", key)
 	}
 	return out, nil
@@ -156,8 +157,8 @@ func decode[T any](key string, raw map[string]any) (T, error) {
 // buildServer loads and validates the server direction. dynamicClientRootCAs records that
 // trust anchors arrive at handshake time rather than from configuration, which makes the
 // "clientAuthRequired with an empty pool" check unsound: it holds only for a static pool.
-func buildServer(src Source, key string, s ServerTLS, dynamicClientRootCAs bool) (grpc.SecureOptions, error) {
-	out := grpc.SecureOptions{
+func buildServer(src Source, key string, s ServerTLS, dynamicClientRootCAs bool) (grpcconn.SecureOptions, error) {
+	out := grpcconn.SecureOptions{
 		UseTLS:            deref(s.Enabled, false),
 		RequireClientCert: deref(s.ClientAuthRequired, false),
 		MinVersion:        deref(s.MinVersion, 0),
@@ -179,8 +180,8 @@ func buildServer(src Source, key string, s ServerTLS, dynamicClientRootCAs bool)
 	return out, validateServer(key, out, dynamicClientRootCAs)
 }
 
-func buildClient(src Source, key string, c ClientTLS) (grpc.SecureOptions, error) {
-	out := grpc.SecureOptions{
+func buildClient(src Source, key string, c ClientTLS) (grpcconn.SecureOptions, error) {
+	out := grpcconn.SecureOptions{
 		UseTLS:             deref(c.Enabled, false),
 		ServerNameOverride: deref(c.ServerNameOverride, ""),
 		MinVersion:         deref(c.MinVersion, 0),

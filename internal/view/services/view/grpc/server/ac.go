@@ -11,9 +11,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // IdentityProvider models the identity provider for the view service.
@@ -26,7 +26,7 @@ type IdentityProvider interface {
 
 // VerifierProvider models the verifier provider for the view service.
 type VerifierProvider interface {
-	GetVerifier(identity viewapi.Identity) (sig.Verifier, error)
+	GetVerifier(identity viewapi.Identity) (driver.Verifier, error)
 }
 
 // AccessControlChecker is responsible for performing policy based access control checks.
@@ -55,7 +55,7 @@ func (a *AccessControlChecker) Check(_ context.Context, sc *protos.SignedCommand
 	}
 
 	if !found {
-		return errors.Wrapf(view.ErrIdentityNotRecognized, "identity [%s] not recognized", viewapi.Identity(c.Header.Creator))
+		return errors.Wrapf(viewservice.ErrIdentityNotRecognized, "identity [%s] not recognized", viewapi.Identity(c.Header.Creator))
 	}
 
 	verifier, err := a.VerifierProvider.GetVerifier(c.Header.Creator)

@@ -4,8 +4,6 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package endpoint_test contains comprehensive tests for the endpoint service,
-// including tests for binding, resolver management, PKI extraction, and concurrency.
 package endpoint_test
 
 import (
@@ -206,8 +204,8 @@ func TestUpdateResolver(t *testing.T) {
 		resolver, err := service.GetResolver(context.Background(), view.Identity(id))
 		require.NoError(t, err)
 		// localhost resolves to either IPv4 or IPv6
-		assert.Contains(t, []string{"localhost:9090", "127.0.0.1:9090", "[::1]:9090"}, resolver.Addresses[endpoint.P2PPort])
-		assert.Contains(t, []string{"localhost:9091", "127.0.0.1:9091", "[::1]:9091"}, resolver.Addresses[endpoint.ViewPort])
+		assert.Contains(t, []string{"localhost:9090", "127.0.0.1:9090", "[::1]:9090"}, resolver.GetAddresses()[endpoint.P2PPort])
+		assert.Contains(t, []string{"localhost:9091", "127.0.0.1:9091", "[::1]:9091"}, resolver.GetAddresses()[endpoint.ViewPort])
 	})
 
 	t.Run("update adds new aliases", func(t *testing.T) {
@@ -241,7 +239,7 @@ func TestUpdateResolver(t *testing.T) {
 		// Verify new alias works
 		resolver, err := service.GetResolver(context.Background(), view.Identity("bob-new-alias"))
 		require.NoError(t, err)
-		assert.Equal(t, id, resolver.ID)
+		assert.Equal(t, id, []byte(resolver.GetID()))
 	})
 
 	t.Run("update reindexes addresses and records new aliases", func(t *testing.T) {
@@ -347,7 +345,7 @@ func TestUpdateResolver(t *testing.T) {
 		// Verify the resolver was added
 		resolver, err := service.GetResolver(context.Background(), view.Identity(id))
 		require.NoError(t, err)
-		assert.Equal(t, "charlie", resolver.Name)
+		assert.Equal(t, "charlie", resolver.GetName())
 	})
 }
 
@@ -584,20 +582,20 @@ func TestResolverMethods(t *testing.T) {
 	t.Parallel()
 	t.Run("GetName", func(t *testing.T) {
 		t.Parallel()
-		resolver := &endpoint.Resolver{
+		resolver := endpoint.NewResolver(endpoint.ResolverInfo{
 			Name: "test-name",
-		}
+		})
 		assert.Equal(t, "test-name", resolver.GetName())
 	})
 
 	t.Run("GetAddress", func(t *testing.T) {
 		t.Parallel()
-		resolver := &endpoint.Resolver{
+		resolver := endpoint.NewResolver(endpoint.ResolverInfo{
 			Addresses: map[endpoint.PortName]string{
 				endpoint.P2PPort:  "localhost:8080",
 				endpoint.ViewPort: "localhost:8081",
 			},
-		}
+		})
 		assert.Equal(t, "localhost:8080", resolver.GetAddress(endpoint.P2PPort))
 		assert.Equal(t, "localhost:8081", resolver.GetAddress(endpoint.ViewPort))
 		assert.Empty(t, resolver.GetAddress(endpoint.ListenPort))
@@ -824,7 +822,7 @@ func TestEdgeCases(t *testing.T) {
 
 		resolver, err := service.GetResolver(context.Background(), id)
 		require.NoError(t, err)
-		assert.Empty(t, resolver.Addresses)
+		assert.Empty(t, resolver.GetAddresses())
 	})
 
 	t.Run("resolver with nil aliases", func(t *testing.T) {
@@ -846,7 +844,7 @@ func TestEdgeCases(t *testing.T) {
 
 		resolver, err := service.GetResolver(context.Background(), id)
 		require.NoError(t, err)
-		assert.Nil(t, resolver.Aliases)
+		assert.Nil(t, endpoint.InfoOf(resolver).Aliases)
 	})
 
 	t.Run("resolver with empty string aliases", func(t *testing.T) {
@@ -873,6 +871,6 @@ func TestEdgeCases(t *testing.T) {
 		// Valid alias should work
 		resolver, err := service.GetResolver(context.Background(), view.Identity("valid-alias"))
 		require.NoError(t, err)
-		assert.Equal(t, id, resolver.ID)
+		assert.Equal(t, id, []byte(resolver.GetID()))
 	})
 }

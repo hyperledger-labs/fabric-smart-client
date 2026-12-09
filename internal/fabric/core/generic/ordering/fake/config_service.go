@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type ConfigService struct {
 	driver.ConfigService
-	OrderersValue    []*grpc.ConnectionConfig
+	OrderersValue    []*grpcconn.ConnectionConfig
 	PoolSizeValue    int
 	RetriesValue     int
 	NetworkNameValue string
@@ -23,7 +23,7 @@ type ConfigService struct {
 	RetryIntervalValue time.Duration
 }
 
-func (c *ConfigService) SetConfigOrderers(orderers []*grpc.ConnectionConfig) error {
+func (c *ConfigService) SetConfigOrderers(orderers []*grpcconn.ConnectionConfig) error {
 	c.OrderersValue = orderers
 	return nil
 }
@@ -44,11 +44,11 @@ func (c *ConfigService) NetworkName() string {
 	return c.NetworkNameValue
 }
 
-func (c *ConfigService) Orderers() []*grpc.ConnectionConfig {
+func (c *ConfigService) Orderers() []*grpcconn.ConnectionConfig {
 	return c.OrderersValue
 }
 
-func (c *ConfigService) PickOrderer() *grpc.ConnectionConfig {
+func (c *ConfigService) PickOrderer() *grpcconn.ConnectionConfig {
 	if len(c.OrderersValue) > 0 {
 		return c.OrderersValue[0]
 	}

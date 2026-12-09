@@ -43,7 +43,7 @@ import (
   "github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
   "github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-  view2 "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+  "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
   "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -109,7 +109,7 @@ func runRound(viewCtx view.Context, v view.View) (any, error) {
   ctx, cancel := context.WithTimeout(viewCtx.Context(), roundTimeout)
   defer cancel()
 
-  return view2.WrapContext(ctx, viewCtx).RunView(v)
+  return viewservice.WrapContext(ctx, viewCtx).RunView(v)
 }
 
 func ping(viewCtx view.Context, responder view.Identity) (any, error) {
@@ -403,7 +403,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 func main() {
@@ -416,7 +416,7 @@ func main() {
 	}
 	cli.Execute(n, func() error {
 		// Here, register view factories and responders as needed
-		registry, err := view.GetRegistry(n)
+		registry, err := viewservice.GetRegistry(n)
 		if err != nil {
 			return err
 		}
@@ -446,7 +446,7 @@ import (
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
 	fsccli "github.com/hyperledger-labs/fabric-smart-client/node/cli"
 
-	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	pingpong "github.com/hyperledger-labs/fabric-smart-client/integration/fsc/pingpong"
 )
 
@@ -456,11 +456,11 @@ func main() {
 		panic(err)
 	}
 	fsccli.Execute(n, func() error {
-		s, err := n.GetService(reflect.TypeFor[*viewregistry.Registry]())
+		s, err := n.GetService(reflect.TypeFor[*viewservice.Registry]())
 		if err != nil {
 			return err
 		}
-		registry := s.(*viewregistry.Registry)
+		registry := s.(*viewservice.Registry)
 		if err := registry.RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{}); err != nil {
 			return err
 		}

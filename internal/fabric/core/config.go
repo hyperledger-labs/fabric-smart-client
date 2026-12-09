@@ -17,6 +17,7 @@ import (
 	koanfyaml "github.com/knadh/koanf/parsers/yaml"
 
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -305,7 +306,7 @@ func checkNestedNetworks(names []string) error {
 // checkNetworksOnly rejects keys of raw other than the network sections under `fabric`, except
 // a `fabric.enabled` equal to its live value.
 func checkNetworksOnly(raw []byte, live ConfigProvider) error {
-	m, err := viewconfig.LowercaseParser{Parser: koanfyaml.Parser()}.Unmarshal(raw)
+	m, err := configparse.LowercaseParser{Parser: koanfyaml.Parser()}.Unmarshal(raw)
 	if err != nil {
 		return errors.Wrap(err, "failed parsing fabric configuration")
 	}

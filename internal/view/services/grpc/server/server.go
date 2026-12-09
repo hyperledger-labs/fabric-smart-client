@@ -16,14 +16,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 const keepAliveKey = "fsc.grpc.keepalive"
 
 // New builds the node's gRPC listener from fsc.grpc. The returned server has already bound
 // its listen address.
-func New(c driver.ConfigService) (*viewgrpc.GRPCServer, error) {
+func New(c driver.ConfigService) (*viewgrpc.Server, error) {
 	addr, err := tlsconfig.ListenAddress(c, "fsc.grpc")
 	if err != nil {
 		return nil, err
@@ -32,7 +32,7 @@ func New(c driver.ConfigService) (*viewgrpc.GRPCServer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return viewgrpc.NewGRPCServer(addr, serverConfig)
+	return viewgrpc.NewServer(addr, serverConfig)
 }
 
 // NewServerConfig returns the gRPC server configuration read from fsc.grpc, with TLS

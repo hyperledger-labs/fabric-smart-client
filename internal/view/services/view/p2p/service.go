@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -22,8 +23,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 var logger = logging.MustGetLogger()
@@ -97,7 +96,7 @@ type ViewManager interface {
 	// ResponderForCaller returns the responder view for the given protocol name or, if it has
 	// none, for the caller view ID, the identity it runs as (none for the default one), and its
 	// authorizer (nil to accept every peer).
-	ResponderForCaller(protocol, caller string) (view.View, view.Identity, viewservice.ResponderAuthorizer, error)
+	ResponderForCaller(protocol, caller string) (view.View, view.Identity, view.ResponderAuthorizer, error)
 	// NewResponderContext returns a context used to respond to an invocation, and the func that
 	// releases it once the responder returns.
 	NewResponderContext(ctx context.Context, contextID string, session view.Session, me, remote view.Identity) (view.Context, func(), error)
@@ -492,7 +491,7 @@ func sanitizeDetail(detail string) string {
 // verified; FromEndpoint is the connection's source address, which the peer chooses. If
 // authorizer is set, it must accept the caller first, within authorizeTimeout; otherwise msg is
 // rejected before any view context or session exists for it.
-func (s *Service) handleMessage(ctx context.Context, msg *view.Message, responder view.View, id view.Identity, authorizer viewservice.ResponderAuthorizer) {
+func (s *Service) handleMessage(ctx context.Context, msg *view.Message, responder view.View, id view.Identity, authorizer view.ResponderAuthorizer) {
 	logger.DebugfContext(ctx, "Will call responder view for context [%s]", msg.ContextID)
 	caller, err := s.endpointService.GetIdentity("", msg.FromPKID)
 	if err != nil {
@@ -517,12 +516,12 @@ func (s *Service) handleMessage(ctx context.Context, msg *view.Message, responde
 }
 
 // authorize reports whether authorizer accepts caller, and rejects msg if it does not.
-func (s *Service) authorize(ctx context.Context, msg *view.Message, authorizer viewservice.ResponderAuthorizer, caller view.Identity) bool {
+func (s *Service) authorize(ctx context.Context, msg *view.Message, authorizer view.ResponderAuthorizer, caller view.Identity) bool {
 	err := s.callAuthorizer(ctx, authorizer, caller)
 	switch {
 	case err == nil:
 		return true
-	case errors.Is(err, viewservice.ErrDenied):
+	case errors.Is(err, view.ErrDenied):
 		s.securityRejections.Report(ctx, security.KindUnauthorized, caller, "", "responder "+msg.Caller+" refused the caller")
 		s.reject(ctx, msg, rejectUnauthorized, "caller may not start this view")
 	default:
@@ -534,7 +533,7 @@ func (s *Service) authorize(ctx context.Context, msg *view.Message, authorizer v
 
 // callAuthorizer calls authorizer within authorizeTimeout and returns its error, or an error if
 // it panics: the authorizer is application code and runs outside respond's recover.
-func (s *Service) callAuthorizer(ctx context.Context, authorizer viewservice.ResponderAuthorizer, caller view.Identity) (err error) {
+func (s *Service) callAuthorizer(ctx context.Context, authorizer view.ResponderAuthorizer, caller view.Identity) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			logger.Errorf("responder authorizer triggered panic: %s\n%s\n", r, debug.Stack())

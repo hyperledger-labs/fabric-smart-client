@@ -20,7 +20,7 @@ import (
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/sdktest"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // failingModule is a module whose Install or Start fails with the error set.
@@ -112,7 +112,7 @@ fabric:
 // compose returns the SDK of mods on a node whose registry holds cfg.
 func compose(t *testing.T, cfg *viewconfig.Provider, mods ...driver.Module) driver.SDK {
 	t.Helper()
-	r := view.NewServiceProvider()
+	r := viewservice.NewServiceProvider()
 	require.NoError(t, r.RegisterService(cfg))
 	return sdk.Compose(r, mods...)
 }

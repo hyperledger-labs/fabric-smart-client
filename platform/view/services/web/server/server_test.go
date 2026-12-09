@@ -22,7 +22,7 @@ import (
 	"github.com/tedsuo/ifrit"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations/fakes"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
@@ -52,7 +52,7 @@ func newTLSFixture(t *testing.T) *tlsFixture {
 		ca: ca,
 		options: server.Options{
 			ListenAddress: "127.0.0.1:0",
-			TLS: grpc.SecureOptions{
+			TLS: grpcconn.SecureOptions{
 				UseTLS:            true,
 				Certificate:       serverKeyPair.Cert,
 				Key:               serverKeyPair.Key,

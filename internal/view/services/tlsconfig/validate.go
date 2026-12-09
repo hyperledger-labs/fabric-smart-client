@@ -12,7 +12,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var logger = logging.MustGetLogger()
@@ -21,7 +21,7 @@ var logger = logging.MustGetLogger()
 // the decoder reads `reloadInterval: 30` as 30ns, which would re-read the files continuously.
 const minReloadInterval = time.Second
 
-func validateServer(key string, so grpc.SecureOptions, dynamicClientRootCAs bool) error {
+func validateServer(key string, so grpcconn.SecureOptions, dynamicClientRootCAs bool) error {
 	if so.ReloadInterval != 0 && so.ReloadInterval < minReloadInterval {
 		return errors.Errorf("[%s] reloadInterval [%s] must be 0 (off) or at least %s, "+
 			"written with a unit such as 30s", key, so.ReloadInterval, minReloadInterval)
@@ -46,7 +46,7 @@ func validateServer(key string, so grpc.SecureOptions, dynamicClientRootCAs bool
 	return nil
 }
 
-func validateClient(key string, so grpc.SecureOptions, cert, keyFile *File) error {
+func validateClient(key string, so grpcconn.SecureOptions, cert, keyFile *File) error {
 	// Exactly one half of the keypair is always a mistake, whether or not clientAuthEnabled
 	// ends up true. Checked even when TLS is off, because it is a typo either way.
 	certSet := cert != nil && cert.File != ""

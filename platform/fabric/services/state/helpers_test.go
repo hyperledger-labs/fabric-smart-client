@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // helpersProvider serves vs as the vault service and nsp as the fabric network service provider.
@@ -106,7 +106,7 @@ func TestGetVaultForChannel(t *testing.T) {
 // registry keeps both entries and returns the first.
 func TestGetVaultService_RegisteredTwice(t *testing.T) {
 	t.Parallel()
-	registry := view.NewServiceProvider()
+	registry := viewservice.NewServiceProvider()
 	vs := &testCertificationVaultService{}
 	require.NoError(t, registry.RegisterService(vs))
 	require.NoError(t, registry.RegisterService(vs))

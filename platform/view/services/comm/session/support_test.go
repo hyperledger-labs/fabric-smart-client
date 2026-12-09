@@ -94,17 +94,6 @@ func TestReadMessageNilChannel(t *testing.T) {
 	require.EqualError(t, err, "session receive channel is nil")
 }
 
-func TestReadFirstMessageOrPanicClosedChannel(t *testing.T) {
-	t.Parallel()
-	ch := make(chan *view.Message)
-	close(ch)
-
-	ctx := &mockContext{s: &mockSession{ch: ch}}
-	require.PanicsWithValue(t, "session receive channel is closed", func() {
-		_ = ReadFirstMessageOrPanic(ctx)
-	})
-}
-
 func TestReadMessageSuccess(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message, 1)
@@ -171,49 +160,12 @@ func TestReadFirstMessageNilMessage(t *testing.T) {
 	require.Contains(t, err.Error(), "received message is nil")
 }
 
-func TestReadFirstMessageOrPanicSuccess(t *testing.T) {
-	t.Parallel()
-	ch := make(chan *view.Message, 1)
-	ch <- &view.Message{Payload: []byte("panic-test"), Status: view.OK}
-	ctx := &mockContext{s: &mockSession{ch: ch}}
-	payload := ReadFirstMessageOrPanic(ctx)
-	require.Equal(t, []byte("panic-test"), payload)
-}
-
-func TestReadFirstMessageOrPanicNilMessage(t *testing.T) {
-	t.Parallel()
-	ch := make(chan *view.Message, 1)
-	ch <- nil
-	ctx := &mockContext{s: &mockSession{ch: ch}}
-	require.PanicsWithValue(t, "received message is nil", func() {
-		ReadFirstMessageOrPanic(ctx)
-	})
-}
-
-func TestReadFirstMessageOrPanicErrorMessage(t *testing.T) {
-	t.Parallel()
-	ch := make(chan *view.Message, 1)
-	ch <- &view.Message{Payload: []byte("err"), Status: view.ERROR}
-	ctx := &mockContext{s: &mockSession{ch: ch}}
-	require.Panics(t, func() {
-		ReadFirstMessageOrPanic(ctx)
-	})
-}
-
 func TestReadFirstMessageNilChannel(t *testing.T) {
 	t.Parallel()
 	ctx := &mockContext{s: &mockSession{ch: nil}}
 	_, _, err := ReadFirstMessage(ctx)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "session receive channel is nil")
-}
-
-func TestReadFirstMessageOrPanicNilChannel(t *testing.T) {
-	t.Parallel()
-	ctx := &mockContext{s: &mockSession{ch: nil}}
-	require.PanicsWithValue(t, "session receive channel is nil", func() {
-		ReadFirstMessageOrPanic(ctx)
-	})
 }
 
 // A view waiting for a reply must end as soon as its caller cancels it, not when its own
@@ -247,14 +199,4 @@ func TestReadFirstMessageReturnsWhenContextEnds(t *testing.T) {
 	_, _, err := ReadFirstMessage(&mockContext{s: &mockSession{ch: make(chan *view.Message)}, ctx: ctx})
 	require.ErrorIs(t, err, context.Canceled)
 	require.Less(t, time.Since(start), time.Second, "the read waited for its 30 s timer instead of the context")
-}
-
-func TestReadFirstMessageOrPanicPanicsWhenContextEnds(t *testing.T) {
-	t.Parallel()
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	require.PanicsWithError(t, "stopped waiting for the first message: context canceled", func() {
-		ReadFirstMessageOrPanic(&mockContext{s: &mockSession{ch: make(chan *view.Message)}, ctx: ctx})
-	})
 }

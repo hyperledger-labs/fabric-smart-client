@@ -16,25 +16,25 @@ import (
 	googlegrpc "google.golang.org/grpc"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // GRPCClient represents a grpc-based client for communicating with a peer
 type GRPCClient struct {
-	Client  *grpc.Client
+	Client  *grpcconn.Client
 	address string
 	signer  discovery.Signer
 	connect func(context.Context) (*googlegrpc.ClientConn, error)
 }
 
-func NewGRPCClient(client *grpc.Client, address string, signer discovery.Signer) *GRPCClient {
+func NewGRPCClient(client *grpcconn.Client, address string, signer discovery.Signer) *GRPCClient {
 	return newClient(client, address, signer, func(ctx context.Context) (*googlegrpc.ClientConn, error) {
 		// The server name to verify against travels in the client's SecureOptions.
 		return client.NewConnection(ctx, address)
 	})
 }
 
-func newClient(c *grpc.Client, address string, signer discovery.Signer, connect func(context.Context) (*googlegrpc.ClientConn, error)) *GRPCClient {
+func newClient(c *grpcconn.Client, address string, signer discovery.Signer, connect func(context.Context) (*googlegrpc.ClientConn, error)) *GRPCClient {
 	return &GRPCClient{
 		Client:  c,
 		address: address,

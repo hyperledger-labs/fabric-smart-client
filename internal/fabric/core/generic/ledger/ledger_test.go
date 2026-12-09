@@ -31,7 +31,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 func setupTestLedger(t *testing.T) (*Ledger, *mock.ChaincodeManager, *mock.LocalMembership, *mock.ConfigService, *mock.TransactionManager) {
@@ -98,7 +98,7 @@ func TestGetLedgerInfo(t *testing.T) {
 
 			mockCM.ChaincodeReturns(mockCC)
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
-			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
+			mockCS.PickPeerReturns(&grpcconn.ConnectionConfig{Address: "peer0:7051"})
 
 			info, err := l.GetLedgerInfo(t.Context())
 			if tt.wantErr {
@@ -156,7 +156,7 @@ func TestGetTransactionByID(t *testing.T) {
 
 			mockCM.ChaincodeReturns(mockCC)
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
-			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
+			mockCS.PickPeerReturns(&grpcconn.ConnectionConfig{Address: "peer0:7051"})
 
 			mockPT := &mock.ProcessedTransaction{}
 			mockTM.NewProcessedTransactionReturns(mockPT, nil)
@@ -278,7 +278,7 @@ func TestGetTransactionByIDShadowed(t *testing.T) {
 			t.Parallel()
 			l, mockCM, mockLM, mockCS, mockTM := setupTestLedger(t)
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
-			queryPeer := &grpc.ConnectionConfig{Address: "peer0:7051"}
+			queryPeer := &grpcconn.ConnectionConfig{Address: "peer0:7051"}
 			mockCS.PickPeerReturns(queryPeer)
 
 			// Each qscc function gets its own invocation.
@@ -287,8 +287,8 @@ func TestGetTransactionByIDShadowed(t *testing.T) {
 			mockCC := &mock.Chaincode{}
 			mockCC.NewInvocationStub = func(function string, _ ...any) driver.ChaincodeInvocation {
 				inv := &mock.ChaincodeInvocation{}
-				inv.WithEndorsersByConnConfigStub = func(ccs ...*grpc.ConnectionConfig) driver.ChaincodeInvocation {
-					require.Equal(t, []*grpc.ConnectionConfig{queryPeer}, ccs)
+				inv.WithEndorsersByConnConfigStub = func(ccs ...*grpcconn.ConnectionConfig) driver.ChaincodeInvocation {
+					require.Equal(t, []*grpcconn.ConnectionConfig{queryPeer}, ccs)
 					return inv
 				}
 				inv.WithSignerIdentityReturns(inv)
@@ -442,7 +442,7 @@ func TestGetBlockNumberByTxID(t *testing.T) {
 
 			mockCM.ChaincodeReturns(mockCC)
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
-			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
+			mockCS.PickPeerReturns(&grpcconn.ConnectionConfig{Address: "peer0:7051"})
 
 			res, err := l.GetBlockNumberByTxID(t.Context(), "tx1")
 			if tt.wantErr {
@@ -509,7 +509,7 @@ func TestGetBlockByNumber(t *testing.T) {
 
 			mockCM.ChaincodeReturns(mockCC)
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
-			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
+			mockCS.PickPeerReturns(&grpcconn.ConnectionConfig{Address: "peer0:7051"})
 
 			res, err := l.GetBlockByNumber(t.Context(), 10)
 			if tt.wantErr {
@@ -766,7 +766,7 @@ func TestLedger_cancelledContext(t *testing.T) {
 			mockCC.NewInvocationReturns(mockInvocation)
 			mockCM.ChaincodeReturns(mockCC)
 			mockLM.DefaultIdentityReturns(view.Identity("alice"))
-			mockCS.PickPeerReturns(&grpc.ConnectionConfig{Address: "peer0:7051"})
+			mockCS.PickPeerReturns(&grpcconn.ConnectionConfig{Address: "peer0:7051"})
 
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()

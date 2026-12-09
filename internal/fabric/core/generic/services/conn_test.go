@@ -22,7 +22,7 @@ import (
 
 	dclient "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type fakeEndorserClient struct {
@@ -135,7 +135,7 @@ type fakeConfigService struct {
 
 func (f *fakeConfigService) ClientConnTimeout() time.Duration { return f.timeout }
 
-func (*fakeConfigService) ClientKeepAliveConfig() *grpc.ClientKeepAliveConfig { return nil }
+func (*fakeConfigService) ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig { return nil }
 
 type fakeSigner struct{}
 
@@ -312,21 +312,21 @@ func TestCachingClientFactory(t *testing.T) {
 
 	f := NewCachingClientFactory(&fakeConfigService{}, fakeSigner{})
 
-	p1, err := f.NewPeerClient(grpc.ConnectionConfig{Address: "peer0:7051"})
+	p1, err := f.NewPeerClient(grpcconn.ConnectionConfig{Address: "peer0:7051"})
 	require.NoError(t, err)
-	p2, err := f.NewPeerClient(grpc.ConnectionConfig{Address: "peer0:7051", ConnectionTimeout: time.Minute})
+	p2, err := f.NewPeerClient(grpcconn.ConnectionConfig{Address: "peer0:7051", ConnectionTimeout: time.Minute})
 	require.NoError(t, err)
-	p3, err := f.NewPeerClient(grpc.ConnectionConfig{Address: "peer1:7051"})
+	p3, err := f.NewPeerClient(grpcconn.ConnectionConfig{Address: "peer1:7051"})
 	require.NoError(t, err)
 	require.Same(t, p1, p2, "configs with the same address share a client")
 	require.NotSame(t, p1, p3)
 	require.Equal(t, "peer1:7051", p3.Address())
 
-	o1, err := f.NewOrdererClient(grpc.ConnectionConfig{Address: "peer0:7051"})
+	o1, err := f.NewOrdererClient(grpcconn.ConnectionConfig{Address: "peer0:7051"})
 	require.NoError(t, err)
-	o2, err := f.NewOrdererClient(grpc.ConnectionConfig{Address: "peer0:7051"})
+	o2, err := f.NewOrdererClient(grpcconn.ConnectionConfig{Address: "peer0:7051"})
 	require.NoError(t, err)
-	o3, err := f.NewOrdererClient(grpc.ConnectionConfig{Address: "orderer:7050"})
+	o3, err := f.NewOrdererClient(grpcconn.ConnectionConfig{Address: "orderer:7050"})
 	require.NoError(t, err)
 	require.Same(t, o1, o2)
 	require.NotSame(t, o1, o3)
@@ -338,15 +338,15 @@ func TestClientFactory(t *testing.T) {
 
 	f := NewClientFactory(&fakeConfigService{timeout: time.Second}, fakeSigner{})
 
-	pc, err := f.NewPeerClient(grpc.ConnectionConfig{Address: "peer0:7051"})
+	pc, err := f.NewPeerClient(grpcconn.ConnectionConfig{Address: "peer0:7051"})
 	require.NoError(t, err)
 	require.Equal(t, "peer0:7051", pc.Address())
-	oc, err := f.NewOrdererClient(grpc.ConnectionConfig{Address: "orderer:7050"})
+	oc, err := f.NewOrdererClient(grpcconn.ConnectionConfig{Address: "orderer:7050"})
 	require.NoError(t, err)
 	require.Equal(t, "orderer:7050", oc.Address())
 
 	// Mutual TLS without a keypair cannot build a gRPC client.
-	badTLS := grpc.ConnectionConfig{Address: "peer1:7051", TLS: grpc.SecureOptions{UseTLS: true, RequireClientCert: true}}
+	badTLS := grpcconn.ConnectionConfig{Address: "peer1:7051", TLS: grpcconn.SecureOptions{UseTLS: true, RequireClientCert: true}}
 	_, err = f.NewPeerClient(badTLS)
 	require.ErrorContains(t, err, "failed to create Client from config")
 	_, err = f.NewOrdererClient(badTLS)
@@ -358,21 +358,21 @@ func TestPerEntryConnectionTimeout(t *testing.T) {
 
 	f := newFactory(&fakeConfigService{timeout: 10 * time.Second}, fakeSigner{})
 
-	peer, err := f.NewPeerClient(grpc.ConnectionConfig{
+	peer, err := f.NewPeerClient(grpcconn.ConnectionConfig{
 		Address:           "peer0:7051",
 		ConnectionTimeout: time.Minute,
 	})
 	require.NoError(t, err)
 	require.Equal(t, time.Minute, clientTimeout(t, peer))
 
-	orderer, err := f.NewOrdererClient(grpc.ConnectionConfig{Address: "orderer:7050"})
+	orderer, err := f.NewOrdererClient(grpcconn.ConnectionConfig{Address: "orderer:7050"})
 	require.NoError(t, err)
 	require.Equal(t, 10*time.Second, clientTimeout(t, orderer))
 
 	fallback := newFactory(&fakeConfigService{}, fakeSigner{})
-	unset, err := fallback.NewPeerClient(grpc.ConnectionConfig{Address: "peer1:7051"})
+	unset, err := fallback.NewPeerClient(grpcconn.ConnectionConfig{Address: "peer1:7051"})
 	require.NoError(t, err)
-	require.Equal(t, grpc.DefaultConnectionTimeout, clientTimeout(t, unset))
+	require.Equal(t, grpcconn.DefaultConnectionTimeout, clientTimeout(t, unset))
 }
 
 func clientTimeout(t *testing.T, c any) time.Duration {

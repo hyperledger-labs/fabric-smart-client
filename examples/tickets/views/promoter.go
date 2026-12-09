@@ -201,7 +201,7 @@ func (*SaleResponderView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	seat, err := checkAgainstLedger(viewCtx, sale, resolver.Name)
+	seat, err := checkAgainstLedger(viewCtx, sale, resolver.GetName())
 	if err != nil {
 		return nil, errors.WithMessagef(err, "refused sale [%s]", tx.ID())
 	}

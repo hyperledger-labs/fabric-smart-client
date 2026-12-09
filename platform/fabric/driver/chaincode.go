@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // TxIDComponents are the inputs of a txID.
@@ -42,7 +42,7 @@ type ChaincodeInvocation interface {
 
 	WithTxID(id TxIDComponents) ChaincodeInvocation
 
-	WithEndorsersByConnConfig(ccs ...*grpc.ConnectionConfig) ChaincodeInvocation
+	WithEndorsersByConnConfig(ccs ...*grpcconn.ConnectionConfig) ChaincodeInvocation
 
 	WithImplicitCollections(mspIDs ...string) ChaincodeInvocation
 

@@ -19,7 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // Module adds the example's REST API and web page, mounted on the node's web listener. It
@@ -36,7 +36,7 @@ func (*Module) Install(*dig.Container, driver.ConfigService) error { return nil 
 //   - tickets.promoter: the promoter's node name (default "promoter");
 //   - tickets.demo: true enables the web page and the hold parameter.
 func (*Module) Init(_ context.Context, c *dig.Container) error {
-	return c.Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr *view.Manager, cfg *config.Provider) error {
+	return c.Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr viewservice.Manager, cfg *config.Provider) error {
 		clients, err := readCerts(cfg.GetPath(ClientsKey))
 		if err != nil {
 			return errors.WithMessagef(err, "failed reading [%s]", ClientsKey)

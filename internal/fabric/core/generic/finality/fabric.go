@@ -17,11 +17,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type Services interface {
-	NewPeerClient(cc grpc.ConnectionConfig) (services.PeerClient, error)
+	NewPeerClient(cc grpcconn.ConnectionConfig) (services.PeerClient, error)
 }
 
 type FabricFinality struct {

@@ -4,6 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package id provides the node's own identities: the default identity and the client
+// identities from the configuration, and helpers to load and canonicalize them.
 package id
 
 import (

@@ -40,31 +40,6 @@ func TestReadPemFile(t *testing.T) {
 	})
 }
 
-func TestGetCertFromPem(t *testing.T) {
-	t.Parallel()
-
-	t.Run("nil input returns error", func(t *testing.T) {
-		t.Parallel()
-		_, err := getCertFromPem(nil)
-		require.ErrorContains(t, err, "nil idBytes")
-	})
-
-	t.Run("invalid pem bytes returns error", func(t *testing.T) {
-		t.Parallel()
-		_, err := getCertFromPem([]byte("bad pem bytes"))
-		require.ErrorContains(t, err, "could not decode pem bytes")
-	})
-
-	t.Run("non certificate pem returns parse error", func(t *testing.T) {
-		t.Parallel()
-		raw, err := os.ReadFile(filepath.Join("testdata", "default", "keystore", "priv_sk"))
-		require.NoError(t, err)
-
-		_, certErr := getCertFromPem(raw)
-		require.ErrorContains(t, certErr, "failed to parse x509 cert")
-	})
-}
-
 func TestLoadIdentityFailurePaths(t *testing.T) {
 	t.Parallel()
 

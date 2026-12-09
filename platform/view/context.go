@@ -81,6 +81,8 @@ type SpanStarter interface {
 	StartSpanFrom(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span)
 }
 
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/context.go -fake-name Context . Context
+
 // Context gives a view information about the environment in which it is in execution
 type Context interface {
 	SpanStarter

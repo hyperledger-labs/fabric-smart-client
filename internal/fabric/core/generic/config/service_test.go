@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -61,23 +61,23 @@ func TestNewService_defaultsAndOrderers(t *testing.T) {
 
 	// orderers: return a slice with one connection config. Their TLS is resolved from the
 	// network block through tlsconfig now, not carried on flat fields.
-	orderers := []*grpc.ConnectionConfig{{Address: "o:7050"}}
+	orderers := []*grpcconn.ConnectionConfig{{Address: "o:7050"}}
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
 		// support both key formats used across tests
 		switch key {
 		case "fabric.mynet.orderers", "fabric.mynetorderers":
-			p, ok := rawVal.(*[]*grpc.ConnectionConfig)
+			p, ok := rawVal.(*[]*grpcconn.ConnectionConfig)
 			if !ok {
 				return nil
 			}
 			*p = orderers
 			return nil
 		case "fabric.mynet.peers", "fabric.mynetpeers":
-			p, ok := rawVal.(*[]*grpc.ConnectionConfig)
+			p, ok := rawVal.(*[]*grpcconn.ConnectionConfig)
 			if !ok {
 				return nil
 			}
-			*p = []*grpc.ConnectionConfig{{Address: "p:7051", Usage: "query"}}
+			*p = []*grpcconn.ConnectionConfig{{Address: "p:7051", Usage: "query"}}
 			return nil
 		case "fabric.mynet.channels", "fabric.mynetchannels":
 			p, ok := rawVal.(*[]*config.Channel)
@@ -239,7 +239,7 @@ func TestCommitterFinalityUnknownTXTimeout(t *testing.T) {
 	})
 }
 
-func newServiceWithPeers(t *testing.T, peers []*grpc.ConnectionConfig) *config.Service {
+func newServiceWithPeers(t *testing.T, peers []*grpcconn.ConnectionConfig) *config.Service {
 	t.Helper()
 	m := &mock.Configuration{}
 	m.IsSetReturnsOnCall(0, true) // fabric.network present for NewService
@@ -248,7 +248,7 @@ func newServiceWithPeers(t *testing.T, peers []*grpc.ConnectionConfig) *config.S
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
 		switch key {
 		case "fabric.test.peers", "fabric.testpeers":
-			p, ok := rawVal.(*[]*grpc.ConnectionConfig)
+			p, ok := rawVal.(*[]*grpcconn.ConnectionConfig)
 			if !ok {
 				return nil
 			}
@@ -275,7 +275,7 @@ func newServiceWithPeers(t *testing.T, peers []*grpc.ConnectionConfig) *config.S
 func TestCreatePeerMapAndPickPeer(t *testing.T) {
 	t.Parallel()
 
-	svc := newServiceWithPeers(t, []*grpc.ConnectionConfig{
+	svc := newServiceWithPeers(t, []*grpcconn.ConnectionConfig{
 		{Address: "p1", Usage: "query"},
 		{Address: "p2", Usage: "delivery"},
 	})
@@ -291,7 +291,7 @@ func TestCreatePeerMapAndPickPeer(t *testing.T) {
 func TestPickPeer_SkipsCoolingDown(t *testing.T) {
 	t.Parallel()
 
-	svc := newServiceWithPeers(t, []*grpc.ConnectionConfig{
+	svc := newServiceWithPeers(t, []*grpcconn.ConnectionConfig{
 		{Address: "A", Usage: "delivery"},
 		{Address: "B", Usage: "delivery"},
 	})
@@ -304,7 +304,7 @@ func TestPickPeer_SkipsCoolingDown(t *testing.T) {
 func TestPickPeer_AllCoolingFallsBack(t *testing.T) {
 	t.Parallel()
 
-	svc := newServiceWithPeers(t, []*grpc.ConnectionConfig{
+	svc := newServiceWithPeers(t, []*grpcconn.ConnectionConfig{
 		{Address: "A", Usage: "delivery"},
 		{Address: "B", Usage: "delivery"},
 	})
@@ -322,7 +322,7 @@ func TestPickPeer_AllCoolingFallsBack(t *testing.T) {
 func TestPickPeer_CooldownExpires(t *testing.T) {
 	t.Parallel()
 
-	svc := newServiceWithPeers(t, []*grpc.ConnectionConfig{
+	svc := newServiceWithPeers(t, []*grpcconn.ConnectionConfig{
 		{Address: "A", Usage: "delivery"},
 		{Address: "B", Usage: "delivery"},
 	})
@@ -350,7 +350,7 @@ func TestPickOrderer_nilAndSetConfigOrderers(t *testing.T) {
 	require.Nil(t, svc.PickOrderer())
 
 	// set orderers and ensure pick returns one (via SetConfigOrderers)
-	newOrderers := []*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}
+	newOrderers := []*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}
 	require.NoError(t, svc.SetConfigOrderers(newOrderers))
 	picked := svc.PickOrderer()
 	require.NotNil(t, picked)
@@ -362,11 +362,11 @@ func TestSetConfigOrderers_keepsReturnedSliceIntact(t *testing.T) {
 	t.Parallel()
 	svc := newServiceWithPeers(t, nil)
 
-	require.NoError(t, svc.SetConfigOrderers([]*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}))
-	require.NoError(t, svc.SetConfigOrderers([]*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}))
+	require.NoError(t, svc.SetConfigOrderers([]*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}))
+	require.NoError(t, svc.SetConfigOrderers([]*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}))
 	inFlight := svc.Orderers()
 
-	require.NoError(t, svc.SetConfigOrderers([]*grpc.ConnectionConfig{{Address: "o3"}, {Address: "o4"}}))
+	require.NoError(t, svc.SetConfigOrderers([]*grpcconn.ConnectionConfig{{Address: "o3"}, {Address: "o4"}}))
 
 	require.Equal(t, "o1", inFlight[0].Address)
 	require.Equal(t, "o2", inFlight[1].Address)
@@ -382,7 +382,7 @@ func TestSetConfigOrderers_concurrentWithReaders(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range 100 {
-			assert.NoError(t, svc.SetConfigOrderers([]*grpc.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}))
+			assert.NoError(t, svc.SetConfigOrderers([]*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}}))
 		}
 	}()
 	for range 100 {
@@ -524,8 +524,8 @@ func TestService_MoreCases(t *testing.T) {
 		m.IsSetStub = setsAllButRejectedKeys
 		m.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "fabric.mynet.peers" {
-				p := rawVal.(*[]*grpc.ConnectionConfig)
-				*p = []*grpc.ConnectionConfig{
+				p := rawVal.(*[]*grpcconn.ConnectionConfig)
+				*p = []*grpcconn.ConnectionConfig{
 					{Address: "p1", Usage: ""},
 					{Address: "p2", Usage: "UNKNOWN"}, // should log warning and be ignored for typed mapping
 				}
@@ -663,7 +663,7 @@ func TestKeepAliveAccessors(t *testing.T) {
 	tests := []struct {
 		name        string
 		keepalive   string
-		wantConfig  *grpc.ClientKeepAliveConfig
+		wantConfig  *grpcconn.ClientKeepAliveConfig
 		wantTimeout time.Duration
 	}{
 		{
@@ -676,7 +676,7 @@ func TestKeepAliveAccessors(t *testing.T) {
       time: 2m
       timeout: 20s
       permit-without-stream: true`,
-			wantConfig:  &grpc.ClientKeepAliveConfig{Time: 2 * time.Minute, Timeout: 20 * time.Second, PermitWithoutStream: true},
+			wantConfig:  &grpcconn.ClientKeepAliveConfig{Time: 2 * time.Minute, Timeout: 20 * time.Second, PermitWithoutStream: true},
 			wantTimeout: 10 * time.Second,
 		},
 		{

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 func TestNetworkService(t *testing.T) {
@@ -146,7 +146,7 @@ func TestFabricNetworkFreeFunctions(t *testing.T) {
 	// GetFabricNetworkNames finds the networks through the *NetworkServiceProvider
 	// that the Fabric SDK registers, with nothing else in the registry.
 	mfnsProv.NamesReturns([]string{"net1", "net2"})
-	registry := view.NewServiceProvider()
+	registry := viewservice.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(provider))
 	names, err := GetFabricNetworkNames(registry)
 	require.NoError(t, err)

@@ -23,10 +23,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 const (
@@ -255,9 +255,9 @@ func setupServer(tb testing.TB, opts ...ServerOption) string {
 	require.NotNil(tb, tm)
 
 	// setup server
-	grpcSrv, err := grpc.NewGRPCServer("localhost:0", grpc.ServerConfig{
+	grpcSrv, err := grpcconn.NewServer("localhost:0", grpcconn.ServerConfig{
 		ConnectionTimeout: 0,
-		SecOpts: grpc.SecureOptions{
+		SecOpts: grpcconn.SecureOptions{
 			Certificate: certPEM,
 			Key:         keyPEM,
 			UseTLS:      true,
@@ -298,7 +298,7 @@ func setupServer(tb testing.TB, opts ...ServerOption) string {
 	return grpcSrv.Address()
 }
 
-// setupClient create a grpc client using the grpc client impl in `platform/view/services/view/client`
+// setupClient create a grpc client using the grpc client impl in `platform/view/services/viewservice/client`
 func setupClient(tb testing.TB, srvEndpoint string, opts ...ClientOption) (*benchmark.ViewClient, func()) {
 	tb.Helper()
 
@@ -313,8 +313,8 @@ func setupClient(tb testing.TB, srvEndpoint string, opts ...ClientOption) (*benc
 	signerIdentity, err := cfg.signer.Serialize()
 	require.NoError(tb, err)
 
-	grpcClient, err := grpc.NewGRPCClient(grpc.ClientConfig{
-		SecOpts: grpc.SecureOptions{
+	grpcClient, err := grpcconn.NewClient(grpcconn.ClientConfig{
+		SecOpts: grpcconn.SecureOptions{
 			ServerRootCAs: [][]byte{certPEM},
 			UseTLS:        true,
 		},
@@ -329,7 +329,7 @@ func setupClient(tb testing.TB, srvEndpoint string, opts ...ClientOption) (*benc
 	require.NotNil(tb, conn)
 
 	tlsCert := grpcClient.Certificate()
-	tlsCertHash, err := grpc.GetTLSCertHash(&tlsCert)
+	tlsCertHash, err := grpcconn.GetTLSCertHash(&tlsCert)
 	require.NoError(tb, err)
 
 	cli := &benchmark.ViewClient{

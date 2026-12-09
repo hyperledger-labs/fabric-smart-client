@@ -17,20 +17,18 @@ import (
 
 var logger = logging.MustGetLogger()
 
-type Deserializer = driver.SigDeserializer
-
 type MultiplexDeserializer struct {
 	deserializersMutex sync.RWMutex
-	deserializers      []Deserializer
+	deserializers      []driver.SigDeserializer
 }
 
 func NewMultiplexDeserializer() *MultiplexDeserializer {
 	return &MultiplexDeserializer{
-		deserializers: []Deserializer{},
+		deserializers: []driver.SigDeserializer{},
 	}
 }
 
-func (d *MultiplexDeserializer) AddDeserializer(newD Deserializer) {
+func (d *MultiplexDeserializer) AddDeserializer(newD driver.SigDeserializer) {
 	d.deserializersMutex.Lock()
 	d.deserializers = append(d.deserializers, newD)
 	d.deserializersMutex.Unlock()
@@ -93,15 +91,15 @@ func (d *MultiplexDeserializer) Info(raw, auditInfo []byte) (string, error) {
 	return "", errors.Errorf("failed info deserialization [%v]", errs)
 }
 
-func (d *MultiplexDeserializer) threadSafeCopyDeserializers() []Deserializer {
+func (d *MultiplexDeserializer) threadSafeCopyDeserializers() []driver.SigDeserializer {
 	d.deserializersMutex.RLock()
-	res := make([]Deserializer, len(d.deserializers))
+	res := make([]driver.SigDeserializer, len(d.deserializers))
 	copy(res, d.deserializers)
 	d.deserializersMutex.RUnlock()
 	return res
 }
 
-func NewDeserializer() (Deserializer, error) {
+func NewDeserializer() (driver.SigDeserializer, error) {
 	des := NewMultiplexDeserializer()
 	des.AddDeserializer(&x509.Deserializer{})
 	return des, nil

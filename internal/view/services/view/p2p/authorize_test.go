@@ -15,11 +15,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
-	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )
 
 // securityProvider hands out counter for the security rejections counter.
@@ -35,27 +34,27 @@ func (p *securityProvider) NewCounter(metrics.CounterOpts) metrics.Counter { ret
 // context or responder session exists, with the given payload, and counts the reason.
 func TestService_Authorizer(t *testing.T) {
 	t.Parallel()
-	denied := viewservice.AuthorizerFunc(func(context.Context, view.Identity) error {
-		return errors.Join(errors.New("not on the list"), viewservice.ErrDenied)
+	denied := view.AuthorizerFunc(func(context.Context, view.Identity) error {
+		return errors.Join(errors.New("not on the list"), view.ErrDenied)
 	})
 	for _, tc := range []struct {
 		name       string
 		peer       string
-		authorizer viewservice.ResponderAuthorizer
+		authorizer view.ResponderAuthorizer
 		reply      string // empty: the responder runs
 		security   float64
 	}{
 		{name: "no authorizer", authorizer: nil},
-		{name: "accepted", authorizer: viewservice.AuthorizerFunc(func(context.Context, view.Identity) error { return nil })},
+		{name: "accepted", authorizer: view.AuthorizerFunc(func(context.Context, view.Identity) error { return nil })},
 		{name: "denied", authorizer: denied, reply: "unauthorized: caller may not start this view", security: 1},
-		{name: "failed", authorizer: viewservice.AuthorizerFunc(func(context.Context, view.Identity) error {
+		{name: "failed", authorizer: view.AuthorizerFunc(func(context.Context, view.Identity) error {
 			return errors.New("db down: secret detail")
 		}), reply: "authorizer_error: authorizer failed"},
-		{name: "timed out", authorizer: viewservice.AuthorizerFunc(func(ctx context.Context, _ view.Identity) error {
+		{name: "timed out", authorizer: view.AuthorizerFunc(func(ctx context.Context, _ view.Identity) error {
 			<-ctx.Done()
 			return ctx.Err()
 		}), reply: "authorizer_error: authorizer failed"},
-		{name: "panicked", authorizer: viewservice.AuthorizerFunc(func(context.Context, view.Identity) error {
+		{name: "panicked", authorizer: view.AuthorizerFunc(func(context.Context, view.Identity) error {
 			panic("boom")
 		}), reply: "authorizer_error: authorizer failed"},
 		{name: "unknown caller", peer: "stranger", authorizer: denied, reply: "authorizer_error: authorizer failed"},
@@ -95,7 +94,7 @@ func TestService_Authorizer(t *testing.T) {
 func TestService_AuthorizerGetsResolvedCaller(t *testing.T) {
 	t.Parallel()
 	got := make(chan view.Identity, 1)
-	rt := newAuthorizedRejectTest(t, 10, viewservice.AuthorizerFunc(func(_ context.Context, caller view.Identity) error {
+	rt := newAuthorizedRejectTest(t, 10, view.AuthorizerFunc(func(_ context.Context, caller view.Identity) error {
 		got <- caller
 		return nil
 	}))
@@ -112,7 +111,7 @@ func TestService_AuthorizerGetsResolvedCaller(t *testing.T) {
 func TestService_AuthorizerHoldsResponderSlot(t *testing.T) {
 	t.Parallel()
 	entered, unblock := make(chan struct{}, 10), make(chan struct{})
-	rt := newAuthorizedRejectTest(t, 1, viewservice.AuthorizerFunc(func(context.Context, view.Identity) error {
+	rt := newAuthorizedRejectTest(t, 1, view.AuthorizerFunc(func(context.Context, view.Identity) error {
 		entered <- struct{}{}
 		<-unblock
 		return nil

@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -131,7 +131,7 @@ func connState(m *metrics.Metrics) *connstate.Metrics {
 }
 
 type Services interface {
-	NewOrdererClient(cc grpc.ConnectionConfig) (services.OrdererClient, error)
+	NewOrdererClient(cc grpcconn.ConnectionConfig) (services.OrdererClient, error)
 }
 
 // Broadcast defines the interface that abstracts grpc calls to broadcast transactions to orderer

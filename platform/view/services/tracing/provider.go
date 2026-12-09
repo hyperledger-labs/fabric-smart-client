@@ -4,6 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package tracing builds the node's OpenTelemetry tracer provider from its configuration and
+// records, per tracer, an operations counter and a duration histogram.
 package tracing
 
 import (

@@ -9,11 +9,11 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/channel/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type OrderingService struct {
-	ConfigureStub        func(string, []*grpc.ConnectionConfig) error
+	ConfigureStub        func(string, []*grpcconn.ConnectionConfig) error
 	configureMutex       sync.RWMutex
 	configureArgsForCall []OrderingServiceConfigureArgs
 	configureReturns     struct {
@@ -30,13 +30,13 @@ type OrderingService struct {
 // OrderingServiceConfigureArgs holds the arguments of one call to Configure.
 type OrderingServiceConfigureArgs struct {
 	Arg1 string
-	Arg2 []*grpc.ConnectionConfig
+	Arg2 []*grpcconn.ConnectionConfig
 }
 
-func (fake *OrderingService) Configure(arg1 string, arg2 []*grpc.ConnectionConfig) error {
-	var arg2Copy []*grpc.ConnectionConfig
+func (fake *OrderingService) Configure(arg1 string, arg2 []*grpcconn.ConnectionConfig) error {
+	var arg2Copy []*grpcconn.ConnectionConfig
 	if arg2 != nil {
-		arg2Copy = make([]*grpc.ConnectionConfig, len(arg2))
+		arg2Copy = make([]*grpcconn.ConnectionConfig, len(arg2))
 		copy(arg2Copy, arg2)
 	}
 	fake.configureMutex.Lock()
@@ -61,13 +61,13 @@ func (fake *OrderingService) ConfigureCallCount() int {
 	return len(fake.configureArgsForCall)
 }
 
-func (fake *OrderingService) ConfigureCalls(stub func(string, []*grpc.ConnectionConfig) error) {
+func (fake *OrderingService) ConfigureCalls(stub func(string, []*grpcconn.ConnectionConfig) error) {
 	fake.configureMutex.Lock()
 	defer fake.configureMutex.Unlock()
 	fake.ConfigureStub = stub
 }
 
-func (fake *OrderingService) ConfigureArgsForCall(i int) (string, []*grpc.ConnectionConfig) {
+func (fake *OrderingService) ConfigureArgsForCall(i int) (string, []*grpcconn.ConnectionConfig) {
 	fake.configureMutex.RLock()
 	defer fake.configureMutex.RUnlock()
 	argsForCall := fake.configureArgsForCall[i]

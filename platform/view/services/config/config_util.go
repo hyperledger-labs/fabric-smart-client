@@ -18,38 +18,12 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/knadh/koanf/v2"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // byteSizeRegexp matches byte sizes such as "10mb", "5 GB" or "3k".
 var byteSizeRegexp = regexp.MustCompile(`^([0-9]+)\s*(?i)([kmg])b?$`)
-
-// customDecodeHook parses strings of the format "[thing1, thing2, thing3]" into string
-// slices, trimming whitespace around each element. "[]" decodes to an empty slice.
-func customDecodeHook(f, _ reflect.Type, data any) (any, error) {
-	if f.Kind() != reflect.String {
-		return data, nil
-	}
-
-	raw, ok := data.(string)
-	if !ok {
-		return nil, errors.Errorf("unexpected data type [%T]", data)
-	}
-	l := len(raw)
-	if l > 1 && raw[0] == '[' && raw[l-1] == ']' {
-		inner := strings.TrimSpace(raw[1 : l-1])
-		if inner == "" {
-			return []string{}, nil
-		}
-		slice := strings.Split(inner, ",")
-		for i, v := range slice {
-			slice[i] = strings.TrimSpace(v)
-		}
-		return slice, nil
-	}
-
-	return data, nil
-}
 
 // byteSizeDecodeHook parses strings like "10mb", "5gb" into uint32 bytes.
 func byteSizeDecodeHook(f, t reflect.Kind, data any) (any, error) {
@@ -165,10 +139,10 @@ func pemBlocksFromFileDecodeHook(f, t reflect.Kind, data any) (any, error) {
 	return result, nil
 }
 
-// EnhancedExactUnmarshal is intended to unmarshal a config file into a structure
+// enhancedExactUnmarshal is intended to unmarshal a config file into a structure
 // producing error when extraneous variables are introduced and supporting
 // the time.Duration type
-func EnhancedExactUnmarshal(v *koanf.Koanf, key string, output any) error {
+func enhancedExactUnmarshal(v *koanf.Koanf, key string, output any) error {
 	oType := reflect.TypeOf(output)
 	if oType.Kind() != reflect.Pointer {
 		return errors.New("supplied output argument must be a pointer to a struct but is not pointer")
@@ -180,7 +154,7 @@ func EnhancedExactUnmarshal(v *koanf.Koanf, key string, output any) error {
 		WeaklyTypedInput: true,
 		DecodeHook: mapstructure.ComposeDecodeHookFunc(
 			mapstructure.StringToTimeDurationHookFunc(),
-			customDecodeHook,
+			configparse.CustomDecodeHook,
 			byteSizeDecodeHook,
 			stringFromFileDecodeHook,
 			pemBlocksFromFileDecodeHook,
@@ -190,27 +164,4 @@ func EnhancedExactUnmarshal(v *koanf.Koanf, key string, output any) error {
 		DecoderConfig: config,
 		Tag:           "yaml",
 	})
-}
-
-// StrictUnmarshalSubtree decodes a raw configuration subtree into output, returning an error
-// that names any key with no corresponding field. Unlike [EnhancedExactUnmarshal] it does
-// not read files: a `{file: ...}` map decodes to the path, not to the file's contents.
-func StrictUnmarshalSubtree(raw map[string]any, output any) error {
-	// ErrorUnused is scoped here rather than set globally, which would reject every SDK
-	// extension section. The file-reading hooks are omitted because they call os.ReadFile
-	// before TranslatePath has run, which breaks relative paths.
-	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
-		ErrorUnused:      true,
-		Result:           output,
-		WeaklyTypedInput: true,
-		TagName:          "yaml",
-		DecodeHook: mapstructure.ComposeDecodeHookFunc(
-			mapstructure.StringToTimeDurationHookFunc(),
-			customDecodeHook,
-		),
-	})
-	if err != nil {
-		return errors.Wrap(err, "failed building strict decoder")
-	}
-	return decoder.Decode(raw)
 }

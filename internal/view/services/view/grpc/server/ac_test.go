@@ -13,10 +13,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 type acIdentityProvider struct {
@@ -28,11 +28,11 @@ func (p *acIdentityProvider) DefaultIdentity() viewapi.Identity { return p.defau
 func (p *acIdentityProvider) Clients() []viewapi.Identity       { return p.clients }
 
 type acVerifierProvider struct {
-	verifier sig.Verifier
+	verifier driver.Verifier
 	err      error
 }
 
-func (p *acVerifierProvider) GetVerifier(viewapi.Identity) (sig.Verifier, error) {
+func (p *acVerifierProvider) GetVerifier(viewapi.Identity) (driver.Verifier, error) {
 	return p.verifier, p.err
 }
 
@@ -77,7 +77,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
 		err := checker.Check(t.Context(), signed, command("stranger"))
-		require.ErrorIs(t, err, view.ErrIdentityNotRecognized)
+		require.ErrorIs(t, err, viewservice.ErrIdentityNotRecognized)
 		require.Zero(t, verifier.VerifyCallCount())
 	})
 

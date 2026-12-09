@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // NewConfigFromProperties builds a configuration from file paths, reading each one eagerly.
@@ -67,11 +67,11 @@ func NewConfigFromProperties(listenAddress, privateKeyPath, certPath string, ser
 	return &config{
 		listenAddress:    listenAddress,
 		identityCertPath: certPath,
-		serverTLS: grpc.SecureOptions{
+		serverTLS: grpcconn.SecureOptions{
 			UseTLS: true, Certificate: cert, Key: key,
 			RequireClientCert: clientAuthRequired, ClientRootCAs: clientRootCAsRaw,
 		},
-		clientTLS: grpc.SecureOptions{
+		clientTLS: grpcconn.SecureOptions{
 			UseTLS: true, Certificate: cert, Key: key,
 			ServerRootCAs: serverRootCAsRaw,
 		},

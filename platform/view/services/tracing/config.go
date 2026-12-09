@@ -61,17 +61,17 @@ func RegisterReplacer(s, replaceWith string) {
 	replacers[s] = replaceWith
 }
 
-// Replacers returns a snapshot of the registered replacer map. The returned
+// replacersSnapshot returns a snapshot of the registered replacer map. The returned
 // map is a copy: callers can read or mutate it freely without affecting the
 // internal state or racing with concurrent RegisterReplacer calls.
-func Replacers() map[string]string {
+func replacersSnapshot() map[string]string {
 	replacersMutex.RLock()
 	defer replacersMutex.RUnlock()
 	return maps.Clone(replacers)
 }
 
 func WithMetricsOpts(o MetricsOpts) trace.TracerOption {
-	namespace, subsystem := parseFullPkgName(GetPackageName(), Replacers())
+	namespace, subsystem := parseFullPkgName(getPackageName(), replacersSnapshot())
 	if len(o.Namespace) == 0 {
 		o.Namespace = namespace
 	}
@@ -100,14 +100,14 @@ func extractMetricsOpts(attrs attribute.Set) MetricsOpts {
 	return o
 }
 
-func GetPackageName() string {
+func getPackageName() string {
 	pc, _, _, ok := runtime.Caller(2)
 	if !ok {
-		panic("GetPackageName: unable to retrieve caller information using runtime.Caller")
+		panic("getPackageName: unable to retrieve caller information using runtime.Caller")
 	}
 	fn := runtime.FuncForPC(pc)
 	if fn == nil {
-		panic(fmt.Sprintf("GetPackageName: unable to retrieve function for PC: %v", pc))
+		panic(fmt.Sprintf("getPackageName: unable to retrieve function for PC: %v", pc))
 	}
 	fullFuncName := fn.Name()
 	lastSlash := strings.LastIndex(fullFuncName, "/")

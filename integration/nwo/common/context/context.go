@@ -10,8 +10,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 var logger = logging.MustGetLogger()
@@ -44,7 +44,7 @@ type NWOContext struct {
 	ViewCLIs                map[string]api.ViewClient
 	ViewIdentities          map[string]view.Identity
 	ViewIdentityAliases     map[string][]string
-	ConnectionConfigs       map[string]*grpc.ConnectionConfig
+	ConnectionConfigs       map[string]*grpcconn.ConnectionConfig
 	ClientSigningIdentities map[string]SigningIdentity
 	AdminSigningIdentities  map[string]SigningIdentity
 
@@ -66,7 +66,7 @@ func New(rootDir string, portCounter uint16, builder api.Builder, topologies ...
 		ViewCLIs:                map[string]api.ViewClient{},
 		ViewIdentities:          map[string]view.Identity{},
 		ViewIdentityAliases:     map[string][]string{},
-		ConnectionConfigs:       map[string]*grpc.ConnectionConfig{},
+		ConnectionConfigs:       map[string]*grpcconn.ConnectionConfig{},
 		ClientSigningIdentities: map[string]SigningIdentity{},
 		AdminSigningIdentities:  map[string]SigningIdentity{},
 		portsByPeerID:           map[string]api.Ports{},
@@ -124,7 +124,7 @@ func (c *NWOContext) ReservePort() uint16 {
 	return c.PortCounter - 1
 }
 
-func (c *NWOContext) SetConnectionConfig(name string, cc *grpc.ConnectionConfig) {
+func (c *NWOContext) SetConnectionConfig(name string, cc *grpcconn.ConnectionConfig) {
 	c.ConnectionConfigs[name] = cc
 }
 
@@ -140,7 +140,7 @@ func (c *NWOContext) SetViewIdentity(name string, cert []byte) {
 	c.ViewIdentities[name] = cert
 }
 
-func (c *NWOContext) ConnectionConfig(name string) *grpc.ConnectionConfig {
+func (c *NWOContext) ConnectionConfig(name string) *grpcconn.ConnectionConfig {
 	return c.ConnectionConfigs[name]
 }
 

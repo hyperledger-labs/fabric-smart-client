@@ -28,7 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func main() {
 		log.Fatalf("failed installing SDK: %v", err)
 	}
 	cli.Execute(n, func() error {
-		registry, err := view.GetRegistry(n)
+		registry, err := viewservice.GetRegistry(n)
 		if err != nil {
 			return err
 		}

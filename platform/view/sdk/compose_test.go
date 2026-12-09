@@ -16,15 +16,15 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 type configService struct{ driver.ConfigService }
 
 // newRegistry returns a registry holding a configuration, as a node's registry does.
-func newRegistry(t *testing.T) *view.ServiceProvider {
+func newRegistry(t *testing.T) *viewservice.ServiceProvider {
 	t.Helper()
-	r := view.NewServiceProvider()
+	r := viewservice.NewServiceProvider()
 	require.NoError(t, r.RegisterService(&configService{}))
 	return r
 }

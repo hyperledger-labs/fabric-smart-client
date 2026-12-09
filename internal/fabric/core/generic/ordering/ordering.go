@@ -18,7 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type ConsensusType = string
@@ -160,7 +160,7 @@ func (o *Service) SetConsensusType(consensusType ConsensusType) error {
 	})
 }
 
-func (o *Service) Configure(consensusType string, orderers []*grpc.ConnectionConfig) error {
+func (o *Service) Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error {
 	if err := o.SetConsensusType(consensusType); err != nil {
 		return errors.WithMessage(err, "failed to set consensus type from channel config")
 	}

@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config"
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/queryservice"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )

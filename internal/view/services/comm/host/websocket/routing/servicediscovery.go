@@ -11,7 +11,7 @@ import (
 	"math/rand"
 	"sync/atomic"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 // SelectionStrategy picks one address of a non-empty slice. The strategies in

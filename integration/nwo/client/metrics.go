@@ -19,8 +19,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
-	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 // maxMetricsErrorBody bounds the body of a non-200 response quoted in an error.
@@ -32,11 +32,11 @@ const metricsTimeout = 10 * time.Second
 
 // MetricsClient reads an FSC node's metrics from its operations endpoint (/metrics). It
 // reaches the listener over HTTP the way the view client's HTTP transport does, from a
-// grpc.ConnectionConfig.
+// grpcconn.ConnectionConfig.
 type MetricsClient struct{ http *viewclient.HTTPClient }
 
 // NewMetricsClient returns a MetricsClient for the listener cc describes.
-func NewMetricsClient(cc *grpc.ConnectionConfig) (*MetricsClient, error) {
+func NewMetricsClient(cc *grpcconn.ConnectionConfig) (*MetricsClient, error) {
 	c, err := viewclient.NewHTTPClient(cc)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (c *MetricsClient) Metrics() (map[string]*dto.MetricFamily, error) {
 // the endpoint requires the latter unless fsc.metrics.clientAuthRequired is false. On a
 // listener of its own, that certificate must chain to the listener's clientRootCAs and
 // allow client authentication.
-func NewMetricsClientConfigFromFSC(confDir string) (*grpc.ConnectionConfig, error) {
+func NewMetricsClientConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, error) {
 	configProvider, err := config.NewProvider(confDir)
 	if err != nil {
 		return nil, err
@@ -98,15 +98,15 @@ func NewMetricsClientConfigFromFSC(confDir string) (*grpc.ConnectionConfig, erro
 // selfConnection turns a node listener's server TLS into the client connection the node's
 // own tooling uses to reach it: the server certificate doubles as the trust anchor and as
 // the client certificate.
-func selfConnection(addr string, server grpc.SecureOptions) (*grpc.ConnectionConfig, error) {
-	cc := &grpc.ConnectionConfig{Address: addr}
+func selfConnection(addr string, server grpcconn.SecureOptions) (*grpcconn.ConnectionConfig, error) {
+	cc := &grpcconn.ConnectionConfig{Address: addr}
 	if !server.UseTLS {
 		return cc, nil
 	}
 	if len(server.Certificate) == 0 {
 		return nil, errors.New("TLS is enabled but no certificate is configured")
 	}
-	cc.TLS = grpc.SecureOptions{
+	cc.TLS = grpcconn.SecureOptions{
 		UseTLS:            true,
 		ServerRootCAs:     [][]byte{server.Certificate},
 		RequireClientCert: true,

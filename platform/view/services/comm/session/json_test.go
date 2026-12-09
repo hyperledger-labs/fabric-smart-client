@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-func newTestJSONSession(t *testing.T, ch chan *view.Message) *jsonSession {
+func newTestJSONSession(t *testing.T, ch chan *view.Message) *JSONSession {
 	t.Helper()
 	s := &mockSession{ch: ch}
 	return newJSONSession(s, t.Context())
@@ -162,16 +162,6 @@ func TestJSONSession_ReceiveRaw(t *testing.T) {
 	raw, err := js.ReceiveRaw()
 	require.NoError(t, err)
 	require.Equal(t, []byte("raw"), raw)
-}
-
-func TestNewFromSession(t *testing.T) {
-	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
-	require.NoError(t, err)
-	msgCh := make(chan *view.Message, 1)
-	ctx := &mockContext{s: &mockSession{ch: msgCh}}
-	js := NewFromSession(ctx, ch.LeftSession())
-	require.NotNil(t, js)
 }
 
 func TestJSON(t *testing.T) {

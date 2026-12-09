@@ -13,9 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // stubChecker returns err and counts its calls.
@@ -41,7 +42,7 @@ func TestServer_PolicyDenial(t *testing.T) {
 		counted bool
 	}{
 		{name: "denied", err: denied(), counted: true},
-		{name: "unauthenticated", err: errors.Wrap(view.ErrIdentityNotRecognized, "stranger")},
+		{name: "unauthenticated", err: errors.Wrap(viewservice.ErrIdentityNotRecognized, "stranger")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

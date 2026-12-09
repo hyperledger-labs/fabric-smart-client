@@ -17,8 +17,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
 // ErrViewTimedOut is the error a view call ends with when the view outlives the view
@@ -67,7 +67,7 @@ func (s *viewHandler) callView(ctx context.Context, command *protos.Command) (an
 
 	f, err := s.viewManager.NewView(fid, input)
 	if err != nil {
-		return nil, errors.Wrapf(view.ErrViewInstantiationFailed, "failed instantiating view [%s]: %v", fid, err)
+		return nil, errors.Wrapf(viewservice.ErrViewInstantiationFailed, "failed instantiating view [%s]: %v", fid, err)
 	}
 	logger.DebugfContext(ctx, "Initiate new view")
 	ctx, cancel := s.withTimeout(ctx)
@@ -103,7 +103,7 @@ func (s *viewHandler) streamCallView(sc *protos.SignedCommand, command *protos.C
 
 	f, err := s.viewManager.NewView(fid, input)
 	if err != nil {
-		return errors.Wrapf(view.ErrViewInstantiationFailed, "failed instantiating view [%s]: %v", fid, err)
+		return errors.Wrapf(viewservice.ErrViewInstantiationFailed, "failed instantiating view [%s]: %v", fid, err)
 	}
 	if t, ok := s.viewManager.(tracker); ok {
 		defer t.Track()()
@@ -112,7 +112,7 @@ func (s *viewHandler) streamCallView(sc *protos.SignedCommand, command *protos.C
 	defer cancel()
 	viewCtx, err := s.viewManager.InitiateContext(ctx, f)
 	if err != nil {
-		return errors.Wrapf(view.ErrViewExecutionFailed, "failed running view [%s]: %v", fid, err)
+		return errors.Wrapf(viewapi.ErrViewExecutionFailed, "failed running view [%s]: %v", fid, err)
 	}
 	mutable, ok := viewCtx.(viewapi.MutableContext)
 	if !ok {
@@ -126,8 +126,8 @@ func (s *viewHandler) streamCallView(sc *protos.SignedCommand, command *protos.C
 
 	result, err := viewCtx.RunView(f)
 	if err != nil {
-		if errors.Is(context.Cause(viewCtx.Context()), view.ErrCancelledByShutdown) { //nolint:contextcheck // the view's own context carries the shutdown cause
-			err = view.ErrCancelledByShutdown
+		if errors.Is(context.Cause(viewCtx.Context()), viewapi.ErrCancelledByShutdown) { //nolint:contextcheck // the view's own context carries the shutdown cause
+			err = viewapi.ErrCancelledByShutdown
 		}
 		s.viewManager.DeleteContext(viewCtx.ID())
 		return viewErr(ctx, fid, err)
@@ -167,16 +167,16 @@ func (s *viewHandler) withTimeout(ctx context.Context) (context.Context, context
 // ctx's deadline (the view timeout, or an earlier deadline the client set) is a timeout; a
 // view that fails with a deadline error of its own while ctx is live reports that failure.
 //
-// A view the node's shutdown cancelled (view.ErrCancelledByShutdown) is ErrAbortedByShutdown,
+// A view the node's shutdown cancelled (viewapi.ErrCancelledByShutdown) is ErrAbortedByShutdown,
 // which the server returns as a gRPC Aborted status rather than an error response.
 func viewErr(ctx context.Context, fid string, err error) error {
-	if errors.Is(err, view.ErrCancelledByShutdown) {
+	if errors.Is(err, viewapi.ErrCancelledByShutdown) {
 		return ErrAbortedByShutdown
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return ErrViewTimedOut
 	}
-	return errors.Wrapf(view.ErrViewExecutionFailed, "failed running view [%s]: %v", fid, err)
+	return errors.Wrapf(viewapi.ErrViewExecutionFailed, "failed running view [%s]: %v", fid, err)
 }
 
 type Stream struct {

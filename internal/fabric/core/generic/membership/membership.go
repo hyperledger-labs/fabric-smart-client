@@ -20,7 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // configuration is the channel configuration in force together with the
@@ -190,7 +190,7 @@ func (c *Service) IsIdemixMSP(mspID string) (bool, error) {
 	return false, nil
 }
 
-func (c *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+func (c *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 	res, err := c.config.Get()
 	if err != nil {
 		return "", nil, err
@@ -208,7 +208,7 @@ func (c *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.Connec
 	networkTLS := cs.NetworkClientTLS()
 	connectionTimeout := cs.ClientConnTimeout()
 
-	var newOrderers []*grpc.ConnectionConfig
+	var newOrderers []*grpcconn.ConnectionConfig
 	orgs := oc.Organizations()
 	for _, org := range orgs {
 		m := org.MSP()
@@ -222,7 +222,7 @@ func (c *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpc.Connec
 			endpointTLS := networkTLS
 			endpointTLS.ServerRootCAs = append(
 				slices.Clone(networkTLS.ServerRootCAs), tlsRootCerts...)
-			newOrderers = append(newOrderers, &grpc.ConnectionConfig{
+			newOrderers = append(newOrderers, &grpcconn.ConnectionConfig{
 				Address:           endpoint,
 				ConnectionTimeout: connectionTimeout,
 				TLS:               endpointTLS,

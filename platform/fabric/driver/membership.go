@@ -12,7 +12,7 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // GetIdentityFunc returns an identity and its audit information. An idemix
@@ -137,5 +137,5 @@ type MembershipService interface {
 	// current channel configuration, with the TLS settings from cs applied. It
 	// fails if the configuration carries no orderer section, and reports
 	// ErrNotInitialized or ErrConfigRejected while none is in force.
-	OrdererConfig(cs ConfigService) (string, []*grpc.ConnectionConfig, error)
+	OrdererConfig(cs ConfigService) (string, []*grpcconn.ConnectionConfig, error)
 }

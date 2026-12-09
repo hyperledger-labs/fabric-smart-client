@@ -4,6 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
+// Package server is the node's HTTP(S) server: the listener its web handlers, health checks
+// and websocket streams are served on.
 package server
 
 import (
@@ -19,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/server/middleware"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var logger = logging.MustGetLogger()
@@ -31,7 +33,7 @@ type Options struct {
 	ListenAddress string
 	// TLS is the resolved server-side TLS for this listener. Resolution, validation and
 	// file loading all happen in internal/view/services/tlsconfig before it gets here.
-	TLS grpc.SecureOptions
+	TLS grpcconn.SecureOptions
 }
 
 // Server is an HTTP(S) listener serving the handlers registered on it.
@@ -42,7 +44,7 @@ type Server struct {
 	addr       string
 	// certs serves the listener's TLS certificate; nil without TLS. It is built by
 	// NewServer so the certificate's expiry can be reported before Start.
-	certs *grpc.CertReloader
+	certs *grpcconn.CertReloader
 
 	// cancelRequests cancels the base context every request context derives from.
 	cancelRequests context.CancelFunc
@@ -66,7 +68,7 @@ func NewServer(o Options) *Server {
 	}
 	if o.TLS.UseTLS {
 		// On error certs stays nil and listen reports the same error from TLSConfig.
-		server.certs, _ = grpc.NewCertReloader(o.TLS)
+		server.certs, _ = grpcconn.NewCertReloader(o.TLS)
 	}
 
 	server.initializeServer()
@@ -76,7 +78,7 @@ func NewServer(o Options) *Server {
 
 // CertReloader returns the reloader serving the listener's TLS certificate, or nil when TLS
 // is disabled or its keypair does not parse.
-func (s *Server) CertReloader() *grpc.CertReloader {
+func (s *Server) CertReloader() *grpcconn.CertReloader {
 	return s.certs
 }
 

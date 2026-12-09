@@ -10,11 +10,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type Services struct {
-	NewPeerClientStub        func(grpc.ConnectionConfig) (services.PeerClient, error)
+	NewPeerClientStub        func(grpcconn.ConnectionConfig) (services.PeerClient, error)
 	newPeerClientMutex       sync.RWMutex
 	newPeerClientArgsForCall []ServicesNewPeerClientArgs
 	newPeerClientReturns     struct {
@@ -32,10 +32,10 @@ type Services struct {
 
 // ServicesNewPeerClientArgs holds the arguments of one call to NewPeerClient.
 type ServicesNewPeerClientArgs struct {
-	Arg1 grpc.ConnectionConfig
+	Arg1 grpcconn.ConnectionConfig
 }
 
-func (fake *Services) NewPeerClient(arg1 grpc.ConnectionConfig) (services.PeerClient, error) {
+func (fake *Services) NewPeerClient(arg1 grpcconn.ConnectionConfig) (services.PeerClient, error) {
 	fake.newPeerClientMutex.Lock()
 	ret, specificReturn := fake.newPeerClientReturnsOnCall[len(fake.newPeerClientArgsForCall)]
 	fake.newPeerClientArgsForCall = append(fake.newPeerClientArgsForCall, ServicesNewPeerClientArgs{arg1})
@@ -58,13 +58,13 @@ func (fake *Services) NewPeerClientCallCount() int {
 	return len(fake.newPeerClientArgsForCall)
 }
 
-func (fake *Services) NewPeerClientCalls(stub func(grpc.ConnectionConfig) (services.PeerClient, error)) {
+func (fake *Services) NewPeerClientCalls(stub func(grpcconn.ConnectionConfig) (services.PeerClient, error)) {
 	fake.newPeerClientMutex.Lock()
 	defer fake.newPeerClientMutex.Unlock()
 	fake.NewPeerClientStub = stub
 }
 
-func (fake *Services) NewPeerClientArgsForCall(i int) grpc.ConnectionConfig {
+func (fake *Services) NewPeerClientArgsForCall(i int) grpcconn.ConnectionConfig {
 	fake.newPeerClientMutex.RLock()
 	defer fake.newPeerClientMutex.RUnlock()
 	argsForCall := fake.newPeerClientArgsForCall[i]

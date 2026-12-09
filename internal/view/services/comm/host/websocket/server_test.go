@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 func TestWithRecovery(t *testing.T) {

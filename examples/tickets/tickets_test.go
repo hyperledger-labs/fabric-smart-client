@@ -25,7 +25,7 @@ import (
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 var _ = Describe("EndToEnd", func() {

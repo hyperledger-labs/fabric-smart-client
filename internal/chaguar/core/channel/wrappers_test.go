@@ -26,7 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -490,7 +490,7 @@ func (*dummyOrdering) SetConsensusType(string) error        { return nil }
 
 type dummyServices struct{}
 
-func (dummyServices) NewOrdererClient(_ grpc.ConnectionConfig) (services.OrdererClient, error) {
+func (dummyServices) NewOrdererClient(_ grpcconn.ConnectionConfig) (services.OrdererClient, error) {
 	return nil, nil
 }
 
@@ -513,7 +513,7 @@ type stubMembershipService struct {
 }
 
 func (*stubMembershipService) Update(*common.Envelope) error { return nil }
-func (*stubMembershipService) OrdererConfig(fdriver.ConfigService) (string, []*grpc.ConnectionConfig, error) {
+func (*stubMembershipService) OrdererConfig(fdriver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
 	return "", nil, nil
 }
 

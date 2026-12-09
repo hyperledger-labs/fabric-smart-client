@@ -26,7 +26,9 @@ type Message struct {
 	FromPKID     []byte // PK identifier of the caller
 	Status       int32  // Message Status (OK, ERROR)
 	Payload      []byte // Payload
-	Ctx          context.Context
+	// Ctx is the context of the stream the message arrived on, as an http.Request carries the
+	// context of its request; nil on the messages of a session between views in one process.
+	Ctx context.Context
 	// Protocol is the stable protocol name "<component>/<name>" the session's initiator states,
 	// empty if its view declares none or the message comes from a responder.
 	Protocol string
@@ -76,6 +78,8 @@ type SessionInfo struct {
 func (i *SessionInfo) String() string {
 	return fmt.Sprintf("session info [%s,%s,%s,%s,%s,%v]", i.ID, i.Caller, i.CallerViewID, i.RemoteEndpoint, i.RemotePKID, i.Closed)
 }
+
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/session.go -fake-name Session . Session
 
 // Session encapsulates a communication channel to an endpoint
 type Session interface {

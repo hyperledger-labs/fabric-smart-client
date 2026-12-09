@@ -27,7 +27,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/benchmark/grpc/remote"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/benchmark/grpc/remote/workload"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 var workloadProcessors = map[string]workload.ServerFunc{
@@ -42,9 +42,9 @@ func main() {
 		panic(err)
 	}
 
-	grpcSrv, err := grpc.NewGRPCServer("0.0.0.0:8099", grpc.ServerConfig{
+	grpcSrv, err := grpcconn.NewServer("0.0.0.0:8099", grpcconn.ServerConfig{
 		ConnectionTimeout: 0,
-		SecOpts: grpc.SecureOptions{
+		SecOpts: grpcconn.SecureOptions{
 			Certificate: certPEM,
 			Key:         keyPEM,
 			UseTLS:      true,

@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/committer/config/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 func TestConfigProvider_NotificationServiceConfig(t *testing.T) {
@@ -29,7 +29,7 @@ func TestConfigProvider_NotificationServiceConfig(t *testing.T) {
 		fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "notificationService" {
 				if cfg, ok := rawVal.(**config.Config); ok {
-					(*cfg).Endpoints = []grpc.ConnectionConfig{{Address: "localhost:1234"}}
+					(*cfg).Endpoints = []grpcconn.ConnectionConfig{{Address: "localhost:1234"}}
 					(*cfg).RequestTimeout = 10 * time.Second
 				}
 			}
@@ -83,7 +83,7 @@ func TestConfigProvider_QueryServiceConfig(t *testing.T) {
 		fakeConfigService.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "queryService" {
 				if cfg, ok := rawVal.(**config.Config); ok {
-					(*cfg).Endpoints = []grpc.ConnectionConfig{{Address: "localhost:5678"}}
+					(*cfg).Endpoints = []grpcconn.ConnectionConfig{{Address: "localhost:5678"}}
 					(*cfg).RequestTimeout = 15 * time.Second
 				}
 			}

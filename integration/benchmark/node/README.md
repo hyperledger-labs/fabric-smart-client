@@ -8,7 +8,7 @@ FSC's exported benchmark infrastructure from an external repository.
 Your view must satisfy two interfaces from FSC:
 
 - [`view.View`](../../../platform/view/view.go) : the view logic itself
-- [`viewregistry.Factory`](../../../platform/view/services/view/registry.go) :
+- [`view.Factory`](../../../platform/view/factory.go) :
   creates new instances of your view
 
 ```go
@@ -124,7 +124,7 @@ func BenchmarkYourViewAPI(b *testing.B) {
     require.NoError(b, err)
     defer func() { _ = n.Stop(context.Background()) }()
 
-    vm, err := viewregistry.GetManager(n)
+    vm, err := viewservice.GetManager(n)
     require.NoError(b, err)
 
     node.RunAPIBenchmark(b, vm, yourWorkload)

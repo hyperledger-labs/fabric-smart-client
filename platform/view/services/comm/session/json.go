@@ -20,43 +20,41 @@ const defaultReceiveTimeout = 10 * time.Second
 
 var logger = logging.MustGetLogger()
 
-type Session = view.Session
-
-type jsonSession struct {
-	s   Session
+// JSONSession sends and receives JSON-encoded values on a session, under the go context of the
+// view context it was made from.
+type JSONSession struct {
+	s   view.Session
 	ctx context.Context
 }
 
 // NewJSON returns the session from caller to party, obtained from viewCtx, wrapped in a JSON session.
 // Pass viewCtx.Initiator() as caller to use the session of the view initiator.
-func NewJSON(viewCtx view.Context, caller view.View, party view.Identity) (*jsonSession, error) {
+func NewJSON(viewCtx view.Context, caller view.View, party view.Identity) (*JSONSession, error) {
 	s, err := viewCtx.GetSession(caller, party)
 	if err != nil {
 		return nil, err
 	}
-	return NewFromSession(viewCtx, s), nil
-}
-
-// NewFromSession wraps an existing session in a JSON session bound to the context of viewCtx.
-func NewFromSession(viewCtx view.Context, session Session) *jsonSession {
-	return newJSONSession(session, viewCtx.Context())
+	return newJSONSession(s, viewCtx.Context()), nil
 }
 
 // JSON wraps the session of viewCtx in a JSON session.
-func JSON(viewCtx view.Context) *jsonSession {
+func JSON(viewCtx view.Context) *JSONSession {
 	return newJSONSession(viewCtx.Session(), viewCtx.Context())
 }
 
-func newJSONSession(s Session, ctx context.Context) *jsonSession {
+func newJSONSession(s view.Session, ctx context.Context) *JSONSession {
 	logger.DebugfContext(ctx, "Open json session to [%s]", logging.Eval(s.Info))
-	return &jsonSession{s: s, ctx: ctx}
+	return &JSONSession{s: s, ctx: ctx}
 }
 
-func (j *jsonSession) Receive(state any) error {
+// Receive unmarshals the next message into state; ReceiveWithTimeout with a 10s timeout.
+func (j *JSONSession) Receive(state any) error {
 	return j.ReceiveWithTimeout(state, defaultReceiveTimeout)
 }
 
-func (j *jsonSession) ReceiveWithTimeout(state any, d time.Duration) error {
+// ReceiveWithTimeout unmarshals into state the next message received within d. An error reply
+// returns RejectionError's error.
+func (j *JSONSession) ReceiveWithTimeout(state any, d time.Duration) error {
 	raw, err := j.ReceiveRawWithTimeout(d)
 	if err != nil {
 		return err
@@ -68,11 +66,14 @@ func (j *jsonSession) ReceiveWithTimeout(state any, d time.Duration) error {
 	return nil
 }
 
-func (j *jsonSession) ReceiveRaw() ([]byte, error) {
+// ReceiveRaw returns the payload of the next message; ReceiveRawWithTimeout with a 10s timeout.
+func (j *JSONSession) ReceiveRaw() ([]byte, error) {
 	return j.ReceiveRawWithTimeout(defaultReceiveTimeout)
 }
 
-func (j *jsonSession) ReceiveRawWithTimeout(d time.Duration) ([]byte, error) {
+// ReceiveRawWithTimeout returns the payload of the next message received within d, or before
+// the go context of the session ends. An error reply returns RejectionError's error.
+func (j *JSONSession) ReceiveRawWithTimeout(d time.Duration) ([]byte, error) {
 	timeout := time.NewTimer(d)
 	defer timeout.Stop()
 
@@ -98,7 +99,8 @@ func (j *jsonSession) ReceiveRawWithTimeout(d time.Duration) ([]byte, error) {
 	return raw, nil
 }
 
-func (j *jsonSession) Send(ctx context.Context, state any) error {
+// Send sends state, marshalled to JSON.
+func (j *JSONSession) Send(ctx context.Context, state any) error {
 	v, err := json.Marshal(state)
 	if err != nil {
 		return err
@@ -107,20 +109,24 @@ func (j *jsonSession) Send(ctx context.Context, state any) error {
 	return j.s.Send(ctx, v)
 }
 
-func (j *jsonSession) SendRaw(ctx context.Context, raw []byte) error {
+// SendRaw sends raw as it is.
+func (j *JSONSession) SendRaw(ctx context.Context, raw []byte) error {
 	logger.DebugfContext(ctx, "json session, send raw message [%s]", logging.SHA256Base64(raw))
 	return j.s.Send(ctx, raw)
 }
 
-func (j *jsonSession) SendError(ctx context.Context, err string) error {
+// SendError sends err as an error reply.
+func (j *JSONSession) SendError(ctx context.Context, err string) error {
 	logger.DebugfContext(ctx, "json session, send error: %s", err)
 	return j.s.SendError(ctx, []byte(err))
 }
 
-func (j *jsonSession) Session() Session {
+// Session returns the wrapped session.
+func (j *JSONSession) Session() view.Session {
 	return j.s
 }
 
-func (j *jsonSession) Info() view.SessionInfo {
+// Info returns the info of the wrapped session.
+func (j *JSONSession) Info() view.SessionInfo {
 	return j.s.Info()
 }

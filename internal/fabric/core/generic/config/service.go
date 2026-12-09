@@ -22,7 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -53,7 +53,7 @@ type Service struct {
 	driver.Configuration
 	// networkTLS is the resolved client-side TLS of fabric.<network>.tls, the trust anchors
 	// and credentials every connection this network dials inherits from.
-	networkTLS grpc.SecureOptions
+	networkTLS grpcconn.SecureOptions
 
 	name   string
 	driver string
@@ -63,8 +63,8 @@ type Service struct {
 	// orderersMu guards orderers. SetConfigOrderers replaces the slice rather than writing
 	// into it, so a slice Orderers returned stays valid while the caller ranges over it.
 	orderersMu       sync.RWMutex
-	orderers         []*grpc.ConnectionConfig
-	peerMapping      map[driver.PeerFunctionType][]*grpc.ConnectionConfig
+	orderers         []*grpcconn.ConnectionConfig
+	peerMapping      map[driver.PeerFunctionType][]*grpcconn.ConnectionConfig
 	channels         map[string]*Channel
 	defaultChannel   string
 	vaultPersistence dbdriver.PersistenceName
@@ -106,14 +106,14 @@ func NewService(configService driver.Configuration, name string, defaultConfig b
 		return nil, errors.WithMessagef(err, "invalid TLS configuration under %s", networkTLSKey)
 	}
 
-	orderers, err := readItems[*grpc.ConnectionConfig](configService, prefix, "orderers")
+	orderers, err := readItems[*grpcconn.ConnectionConfig](configService, prefix, "orderers")
 	if err != nil {
 		return nil, err
 	}
 	if err := resolveEndpointTLS(configService, networkTLSKey, prefix, "orderers", orderers); err != nil {
 		return nil, err
 	}
-	peers, err := readItems[*grpc.ConnectionConfig](configService, prefix, "peers")
+	peers, err := readItems[*grpcconn.ConnectionConfig](configService, prefix, "peers")
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func (s *Service) NetworkName() string {
 // TLSClientAuthRequired, TLSServerHostOverride, TLSClientKeyFile and TLSClientCertFile: seven
 // accessors that each read one field of the same block, with the ordering.* pair shadowing
 // two of them.
-func (s *Service) NetworkClientTLS() grpc.SecureOptions {
+func (s *Service) NetworkClientTLS() grpcconn.SecureOptions {
 	return s.networkTLS
 }
 
@@ -191,11 +191,11 @@ func (s *Service) ClientConnTimeout() time.Duration {
 // fabric.<network>.keepalive. It returns nil, which disables keepalive pings, when
 // keepalive.time is unset or not positive, or the section fails to decode. A zero time
 // must not reach grpc.WithKeepaliveParams, which raises it to a 10s ping interval.
-func (s *Service) ClientKeepAliveConfig() *grpc.ClientKeepAliveConfig {
+func (s *Service) ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig {
 	if s.GetDuration("keepalive.time") <= 0 {
 		return nil
 	}
-	c := &grpc.ClientKeepAliveConfig{}
+	c := &grpcconn.ClientKeepAliveConfig{}
 	if err := s.UnmarshalKey("keepalive", c); err != nil {
 		logger.Errorf("failed to unmarshal keepalive config [%s]", err)
 		return nil
@@ -205,7 +205,7 @@ func (s *Service) ClientKeepAliveConfig() *grpc.ClientKeepAliveConfig {
 
 // Orderers returns the configured orderers followed by those from the channel config. The
 // returned slice is never modified; a later SetConfigOrderers does not affect it.
-func (s *Service) Orderers() []*grpc.ConnectionConfig {
+func (s *Service) Orderers() []*grpcconn.ConnectionConfig {
 	s.orderersMu.RLock()
 	defer s.orderersMu.RUnlock()
 	return s.orderers
@@ -346,7 +346,7 @@ func (s *Service) OrdererConnectionPoolSize() int {
 // SetConfigOrderers replaces the orderers learned from the channel config, keeping those
 // configured for the network in front of them. It is safe to call concurrently with Orderers
 // and PickOrderer.
-func (s *Service) SetConfigOrderers(orderers []*grpc.ConnectionConfig) error {
+func (s *Service) SetConfigOrderers(orderers []*grpcconn.ConnectionConfig) error {
 	s.orderersMu.Lock()
 	defer s.orderersMu.Unlock()
 	s.orderers = slices.Concat(s.orderers[:s.configuredOrderers], orderers)
@@ -357,14 +357,14 @@ func (s *Service) SetConfigOrderers(orderers []*grpc.ConnectionConfig) error {
 
 // PickOrderer returns a random orderer, skipping those in failure cooldown (see
 // ReportFailure). It returns nil if no orderer is configured.
-func (s *Service) PickOrderer() *grpc.ConnectionConfig {
+func (s *Service) PickOrderer() *grpcconn.ConnectionConfig {
 	return s.pick(s.Orderers())
 }
 
 // PickPeer returns a random peer serving ft, or any peer if none is configured for ft,
 // skipping those in failure cooldown (see ReportFailure). It returns nil if no peer is
 // configured.
-func (s *Service) PickPeer(ft driver.PeerFunctionType) *grpc.ConnectionConfig {
+func (s *Service) PickPeer(ft driver.PeerFunctionType) *grpcconn.ConnectionConfig {
 	source, ok := s.peerMapping[ft]
 	if !ok {
 		source = s.peerMapping[driver.PeerForAnything]
@@ -388,12 +388,12 @@ func (s *Service) IsChannelQuiet(name string) bool {
 
 // pick returns a random entry of connections that is not in failure cooldown, falling back
 // to any entry when all are. It returns nil for an empty slice.
-func (s *Service) pick(connections []*grpc.ConnectionConfig) *grpc.ConnectionConfig {
+func (s *Service) pick(connections []*grpcconn.ConnectionConfig) *grpcconn.ConnectionConfig {
 	if len(connections) == 0 {
 		return nil
 	}
 
-	var candidates []*grpc.ConnectionConfig
+	var candidates []*grpcconn.ConnectionConfig
 	now := s.now()
 
 	s.mu.Lock()
@@ -447,7 +447,7 @@ func createChannelMap(channels []*Channel) (map[string]*Channel, string, error) 
 
 // resolveEndpointTLS resolves each endpoint's client-side TLS, inheriting per field from the
 // network's tls block.
-func resolveEndpointTLS(configService driver.Configuration, networkTLSKey, prefix, key string, endpoints []*grpc.ConnectionConfig) error {
+func resolveEndpointTLS(configService driver.Configuration, networkTLSKey, prefix, key string, endpoints []*grpcconn.ConnectionConfig) error {
 	resolved, err := tlsconfig.ResolveEndpointClients(configService, networkTLSKey,
 		fmt.Sprintf("fabric.%s%s", prefix, key), len(endpoints))
 	if err != nil {
@@ -459,8 +459,8 @@ func resolveEndpointTLS(configService driver.Configuration, networkTLSKey, prefi
 	return nil
 }
 
-func createPeerMap(peers []*grpc.ConnectionConfig) map[driver.PeerFunctionType][]*grpc.ConnectionConfig {
-	peerMapping := map[driver.PeerFunctionType][]*grpc.ConnectionConfig{}
+func createPeerMap(peers []*grpcconn.ConnectionConfig) map[driver.PeerFunctionType][]*grpcconn.ConnectionConfig {
+	peerMapping := map[driver.PeerFunctionType][]*grpcconn.ConnectionConfig{}
 	for _, peerCC := range peers {
 		if funcType, ok := funcTypeMap[strings.ToLower(peerCC.Usage)]; ok {
 			peerMapping[funcType] = append(peerMapping[funcType], peerCC)

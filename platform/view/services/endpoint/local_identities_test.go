@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -224,5 +224,5 @@ func requireResolvesTo(t *testing.T, svc *endpoint.Service, id view.Identity, na
 	t.Helper()
 	r, err := svc.GetResolver(t.Context(), id)
 	require.NoError(t, err, "GetResolver(%s)", id)
-	require.Equal(t, name, r.Name, "GetResolver(%s)", id)
+	require.Equal(t, name, r.GetName(), "GetResolver(%s)", id)
 }

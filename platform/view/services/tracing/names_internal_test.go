@@ -16,14 +16,14 @@ import (
 // drops the internal prefix as it drops the platform prefix.
 func TestInternalPackageKeepsTracerNamespace(t *testing.T) {
 	t.Parallel()
-	ns, _ := parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer", Replacers())
+	ns, _ := parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer", replacersSnapshot())
 	require.Equal(t, "fsc_fabric_core_generic", ns)
 
 	// A package right below internal/X has the namespace of X.
-	ns, _ = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/foo", Replacers())
+	ns, _ = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/foo", replacersSnapshot())
 	require.Equal(t, "fsc_chaguar", ns)
 
 	// Other internal/ trees have no platform/ counterpart, so they keep the full path.
-	ns, _ = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache", Replacers())
+	ns, _ = parseFullPkgName("github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache", replacersSnapshot())
 	require.NotEqual(t, "fsc_utils", ns)
 }

@@ -13,7 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
@@ -52,7 +52,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.grpc.maxSendMsgSize",
 	)
 	r.Decode("fsc.grpc.tls", &tlsconfig.ServerTLS{})
-	r.Decode("fsc.grpc.keepalive", &grpc.ServerKeepAliveConfig{})
+	r.Decode("fsc.grpc.keepalive", &grpcconn.ServerKeepAliveConfig{})
 
 	r.Read(
 		"fsc.p2p.type",

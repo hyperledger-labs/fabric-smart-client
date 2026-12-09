@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
 )
 
 const subtreeYAML = `
@@ -61,11 +63,11 @@ func TestStrictUnmarshalSubtreeRejectsUnknownKey(t *testing.T) {
 	}
 
 	var ok target
-	require.NoError(t, StrictUnmarshalSubtree(map[string]any{"enabled": true}, &ok))
+	require.NoError(t, configparse.StrictUnmarshalSubtree(map[string]any{"enabled": true}, &ok))
 	require.True(t, *ok.Enabled)
 
 	var bad target
-	err := StrictUnmarshalSubtree(map[string]any{"enabldd": true}, &bad)
+	err := configparse.StrictUnmarshalSubtree(map[string]any{"enabldd": true}, &bad)
 	require.ErrorContains(t, err, "enabldd")
 }
 
@@ -82,7 +84,7 @@ func TestStrictUnmarshalSubtreeDoesNotReadFiles(t *testing.T) {
 	}
 
 	var got target
-	err := StrictUnmarshalSubtree(map[string]any{
+	err := configparse.StrictUnmarshalSubtree(map[string]any{
 		"cert": map[string]any{"file": "does-not-exist.crt"},
 	}, &got)
 	require.NoError(t, err, "decoding must not touch the filesystem")

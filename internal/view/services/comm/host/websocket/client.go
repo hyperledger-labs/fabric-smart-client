@@ -15,7 +15,7 @@ import (
 	"slices"
 	"sync"
 
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host"
+	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 type clientStreamProvider interface {

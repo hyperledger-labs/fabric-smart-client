@@ -27,7 +27,7 @@ import (
 	{{ end }}fscnode "{{ FSC }}/node"
 	fsccli "{{ FSC }}/node/cli"
 
-	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/view"{{ end }}
+	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/viewservice"{{ end }}
 	{{- range .Imports }}
 	{{ Alias . }} "{{ . }}"{{ end }}
 )
@@ -79,7 +79,7 @@ package main
 import (
 	fscnode "{{ FSC }}/node"
 
-	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/view"{{ end }}
+	{{ if InstallView }}viewregistry "{{ FSC }}/platform/view/services/viewservice"{{ end }}
 	{{- range .Imports }}
 	{{ Alias . }} "{{ . }}"{{ end }}
 )

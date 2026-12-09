@@ -175,7 +175,7 @@ func TestService_RegisterVerifier(t *testing.T) {
 			verifier: &mock.Verifier{},
 			preRegister: func(s *Service) {
 				existingVerifier := &mock.Verifier{}
-				s.verifiers[identity.UniqueID()] = VerifierEntry{Verifier: existingVerifier}
+				s.verifiers[identity.UniqueID()] = verifierEntry{Verifier: existingVerifier}
 			},
 			expectInCache: true,
 		},
@@ -616,7 +616,7 @@ func TestService_GetVerifier(t *testing.T) {
 		{
 			name: "verifier in cache",
 			preRegister: func(s *Service) {
-				s.verifiers[identity.UniqueID()] = VerifierEntry{Verifier: &mock.Verifier{}}
+				s.verifiers[identity.UniqueID()] = verifierEntry{Verifier: &mock.Verifier{}}
 			},
 			setupDeserializer: func(_ *mock.Deserializer) {
 				// should not be called
@@ -692,7 +692,7 @@ func TestService_LookupVerifier(t *testing.T) {
 	deserializer := &mock.Deserializer{}
 	deserializer.DeserializeVerifierReturns(&mock.Verifier{}, nil)
 	service := NewService(deserializer, &mock.AuditInfoStore{}, &mock.SignerInfoStore{})
-	service.verifiers[cached.UniqueID()] = VerifierEntry{Verifier: cachedVerifier}
+	service.verifiers[cached.UniqueID()] = verifierEntry{Verifier: cachedVerifier}
 
 	v, err := service.LookupVerifier(cached)
 	require.NoError(t, err)

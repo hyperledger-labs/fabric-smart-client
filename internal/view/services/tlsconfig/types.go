@@ -46,7 +46,7 @@ type Files struct {
 // MinVersion and MaxVersion are crypto/tls version constants: 771 is TLS 1.2 and 772 is
 // TLS 1.3. Absent means the default range, 771 to 772, that each listener applies on its
 // own: fsc.web and fsc.metrics through SecureOptions.TLSConfig, fsc.grpc through
-// NewGRPCServerFromListener in grpc/server.go.
+// newServerFromListener in grpcconn/server.go.
 //
 // ReloadInterval is how often the listener re-reads its cert and key files, as a duration
 // string such as 30s; absent or 0 never re-reads them, so rotating the certificate needs a

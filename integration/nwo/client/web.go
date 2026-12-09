@@ -16,9 +16,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
+	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 // WebClient calls an FSC node's views through the view service's HTTP binding, reads the
@@ -117,7 +117,7 @@ func (c *WebClient) Ready() error {
 // exactly as the listener inherits it. Reading fsc.web.tls.enabled directly would report
 // false for a node that inherits the field, and the client would then dial plaintext against
 // a TLS listener.
-func NewWebConnectionConfigFromFSC(confDir string) (*grpc.ConnectionConfig, error) {
+func NewWebConnectionConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, error) {
 	configProvider, err := config.NewProvider(confDir)
 	if err != nil {
 		return nil, err
