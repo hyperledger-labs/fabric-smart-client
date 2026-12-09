@@ -69,7 +69,16 @@ func (s *TestSuite) TestDrains() {
 		Expect(err).NotTo(HaveOccurred())
 		res <- r
 	}()
-	time.Sleep(stoprestart.SlowResponderDelay / 3) // the responder runs
+	// The responder holds a view context on bob while it runs.
+	Eventually(func(g Gomega) float64 {
+		families, err := s.II.WebClient("bob").Metrics()
+		g.Expect(err).NotTo(HaveOccurred())
+		var contexts float64
+		for _, m := range families["fsc_view_services_view_contexts"].GetMetric() {
+			contexts += m.GetGauge().GetValue()
+		}
+		return contexts
+	}, stoprestart.SlowResponderDelay, 100*time.Millisecond).Should(BeNumerically(">", 0), "bob's responder runs")
 
 	s.II.StopFSCNode("bob")
 	Eventually(res, 2*stoprestart.SlowResponderDelay).Should(Receive(WithTransform(common.JSONUnmarshalString, BeEquivalentTo("OK"))))

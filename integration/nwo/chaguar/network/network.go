@@ -192,7 +192,7 @@ func (n *Network) PostRun(load bool) {
 	}
 
 	// List all deployed namespaces and verify they are available on every committer.
-	gomega.Eventually(n.tryListInstalledNames).WithTimeout(namespacePropagationTimeout).ProbeEvery(2 * time.Second).Should(gomega.ContainElements(expNss))
+	gomega.Eventually(n.TryListInstalledNames).WithTimeout(namespacePropagationTimeout).ProbeEvery(2 * time.Second).Should(gomega.ContainElements(expNss))
 	logger.Infof("Post execution [%s]...done.", n.Prefix)
 }
 
@@ -268,15 +268,14 @@ func createNSCommon(n *Network, chaincode *topology.ChannelChaincode) fxconfig.N
 	}
 }
 
-// tryListInstalledNames is a polling-safe variant of ListInstalledNames.
-// It returns an error instead of panicking, making it safe to use inside
-// gomega.Eventually for retrying.
+// TryListInstalledNames is ListInstalledNames that returns its error instead of
+// asserting, so gomega.Eventually can poll it and retry on an error.
 //
 // It returns the namespaces, at their version, that every committer lists. Each committer
 // fetches blocks from the orderer at its own pace, and an FSC node reads namespaces from
 // its own organization's committer, so a namespace counts as deployed only once all of
 // them have it.
-func (n *Network) tryListInstalledNames() ([]Namespace, error) {
+func (n *Network) TryListInstalledNames() ([]Namespace, error) {
 	committers := n.committerPeers()
 	if len(committers) == 0 {
 		return nil, errors.New("no committer peer found")
@@ -337,9 +336,9 @@ func (n *Network) tryListInstalledNamesOn(committerNode *topology.Peer) ([]Names
 
 // ListInstalledNames returns the namespaces every committer's query service lists.
 // It panics (via gomega assertions) on any error. For polling use inside
-// gomega.Eventually, use tryListInstalledNames instead.
+// gomega.Eventually, use TryListInstalledNames instead.
 func (n *Network) ListInstalledNames() []Namespace {
-	namespaces, err := n.tryListInstalledNames()
+	namespaces, err := n.TryListInstalledNames()
 	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "failed to list namespaces")
 	return namespaces
 }

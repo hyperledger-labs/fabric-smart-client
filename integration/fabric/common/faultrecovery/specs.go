@@ -389,8 +389,8 @@ func ClientSpecs(s *integration.TestSuite) {
 			gomega.Expect(status.Code(err)).To(gomega.Equal(codes.Canceled))
 			// The leak check after the spec proves bob freed the responder's view context;
 			// this states it where the spec is about it.
-			gomega.Eventually(func() float64 {
-				return MetricSum(s.II, "bob", ViewContexts)
+			gomega.Eventually(func(g gomega.Gomega) float64 {
+				return MetricSumG(g, s.II, "bob", ViewContexts)
 			}, SessionCloseTimeout, 100*time.Millisecond).Should(gomega.BeZero(), "bob's responder still holds its view context")
 		})
 	}
@@ -421,8 +421,8 @@ func ViewSpecs(s *integration.TestSuite) {
 		var err error
 		gomega.Eventually(failed, SessionCloseTimeout).Should(gomega.Receive(&err))
 		gomega.Expect(err).To(gomega.HaveOccurred(), "the endorse view succeeded with charlie dead")
-		gomega.Eventually(func() float64 {
-			return MetricSum(s.II, "bob", ViewContexts)
+		gomega.Eventually(func(g gomega.Gomega) float64 {
+			return MetricSumG(g, s.II, "bob", ViewContexts)
 		}, SessionCloseTimeout, 100*time.Millisecond).Should(gomega.BeZero(), "bob's responder still holds its view context")
 
 		s.II.StartFSCNode("charlie")
@@ -485,8 +485,8 @@ func FailoverSpecs(s *integration.TestSuite, conn fsc.Connection, proxies func()
 		// The replica that lost the connection is still up and closes its half on its own:
 		// the responder's view context is released, and ShareNetwork's leak check holds the
 		// Sessions and ViewContexts gauges of every replica to their baseline after the spec.
-		gomega.Eventually(func() float64 {
-			return MetricSum(s.II, held.ID(), ViewContexts)
+		gomega.Eventually(func(g gomega.Gomega) float64 {
+			return MetricSumG(g, s.II, held.ID(), ViewContexts)
 		}, SessionCloseTimeout, 100*time.Millisecond).Should(gomega.BeZero())
 
 		// Alice dials the balancer again, and the round robin may hand her to either replica.
@@ -511,7 +511,7 @@ func FailoverSpecs(s *integration.TestSuite, conn fsc.Connection, proxies func()
 		// is ordered: neither a status held read while endorsing nor one resolved when the
 		// view starts answers it.
 		tx := Endorse(s.II, 1)
-		viewContexts := func() float64 { return MetricSum(s.II, held.ID(), ViewContexts) }
+		viewContexts := func(g gomega.Gomega) float64 { return MetricSumG(g, s.II, held.ID(), ViewContexts) }
 		gomega.Eventually(viewContexts, SessionCloseTimeout, 100*time.Millisecond).Should(gomega.BeZero())
 		final := StartFinality(s.II, held.ID(), tx.TxID)
 		// The view context shows the finality view runs; it waits for the tx right after.
@@ -549,8 +549,8 @@ func FailoverSpecs(s *integration.TestSuite, conn fsc.Connection, proxies func()
 		gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("session receive channel is closed")))
 		// No message of the failed view reaches the survivor: it would open a responder
 		// context for it.
-		gomega.Consistently(func() float64 {
-			return MetricSum(s.II, survivor.ID(), ViewContexts)
+		gomega.Consistently(func(g gomega.Gomega) float64 {
+			return MetricSumG(g, s.II, survivor.ID(), ViewContexts)
 		}, 2*time.Second, 100*time.Millisecond).Should(gomega.BeZero())
 
 		gomega.Expect(Echo(s.II, false)).To(gomega.Succeed())
@@ -661,8 +661,8 @@ func BlockedEchoWithContext(ctx context.Context, ii *integration.Infrastructure,
 func startBlockedEcho(ctx context.Context, ii *integration.Infrastructure, c api.ViewClient, node, replica string) <-chan error {
 	// On a shared network the previous spec's responder may still hold its context for
 	// a moment after its view ends, so the baseline waits for it.
-	gomega.EventuallyWithOffset(2, func() float64 {
-		return MetricSum(ii, replica, ViewContexts)
+	gomega.EventuallyWithOffset(2, func(g gomega.Gomega) float64 {
+		return MetricSumG(g, ii, replica, ViewContexts)
 	}, pollTimeout, 100*time.Millisecond).Should(gomega.BeZero())
 	echo := make(chan error, 1)
 	go func() {

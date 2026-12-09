@@ -337,6 +337,14 @@ func MetricSum(ii *integration.Infrastructure, node, name string) float64 {
 	return sumFamily(families, name)
 }
 
+// MetricSumG is MetricSum for a polled function: it asserts the scrape through g, so a
+// failed scrape is retried.
+func MetricSumG(g gomega.Gomega, ii *integration.Infrastructure, node, name string) float64 {
+	families, err := ii.WebClient(node).Metrics()
+	g.Expect(err).NotTo(gomega.HaveOccurred(), "metrics of [%s]", node)
+	return sumFamily(families, name)
+}
+
 // sumFamily returns the sum of every series of the counter or gauge family name in
 // families, or for a histogram the number of observations; zero if families has none.
 func sumFamily(families map[string]*dto.MetricFamily, name string) float64 {
