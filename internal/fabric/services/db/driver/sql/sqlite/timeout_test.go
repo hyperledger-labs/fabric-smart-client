@@ -17,16 +17,16 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 const testQueryTimeout = 500 * time.Millisecond
 
 func openTimeoutVault(t *testing.T, dataSource string) *VaultStore {
 	t.Helper()
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: dataSource, QueryTimeout: testQueryTimeout}))
-	store, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, sqlite.NewDbProvider(), "", NewVaultStore)
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: dataSource, QueryTimeout: testQueryTimeout}))
+	store, err := sqlite.NewPersistence(t.Context(), cp, sqlite.NewDBProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	return store
@@ -72,7 +72,7 @@ func TestVaultStoreStoreMapsBusy(t *testing.T) {
 	holdWriteLock(t, path, store.tables.StateTable)
 
 	err := store.Store(t.Context(), driver.TxWrites{TxID: "tx", Writes: timeoutWrites})
-	require.ErrorIs(t, err, dbdriver.SqlBusy)
+	require.ErrorIs(t, err, dbdriver.ErrBusy)
 }
 
 // An iterator keeps its statement's deadline after the query function returned:

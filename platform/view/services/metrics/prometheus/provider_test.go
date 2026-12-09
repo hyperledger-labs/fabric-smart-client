@@ -308,19 +308,6 @@ func TestProvider(t *testing.T) {
 	})
 }
 
-// Go's main package has no path separator in its fully qualified function name
-// ("main.main"), so a binary that creates a metric directly from main reaches
-// GetPackageName with a slash-free frame. Called straight from a test function,
-// GetPackageName resolves to runtime.goexit, which is slash-free for the same
-// reason.
-func TestGetPackageNameWithoutPathSeparator(t *testing.T) {
-	t.Parallel()
-
-	name := prometheus.GetPackageName()
-	require.NotEmpty(t, name)
-	require.NotContains(t, name, "/")
-}
-
 // newProvider points prom.DefaultRegisterer at a fresh registry until t ends
 // and returns a provider that registers into it, together with a function
 // returning the registry's metrics in the text exposition format.
@@ -407,15 +394,4 @@ type countingRegisterer struct {
 func (r *countingRegisterer) Register(c prom.Collector) error {
 	r.registrations.Add(1)
 	return r.Registerer.Register(c)
-}
-
-// TestReplacers_ReturnsCopy checks a caller cannot change the registered replacers
-// through the returned map.
-func TestReplacers_ReturnsCopy(t *testing.T) {
-	t.Parallel()
-
-	snapshot := prometheus.Replacers()
-	snapshot["injected-key"] = "injected-value"
-
-	assert.NotContains(t, prometheus.Replacers(), "injected-key")
 }

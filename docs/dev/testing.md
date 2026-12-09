@@ -157,8 +157,8 @@ in a `*test_utils.go` file of its package:
 
 - A **test-helper package** is one whose last path element is `testing`,
   `testpb`, or the parent's name followed by `test`, as in
-  `sql/postgres/postgrestest` and `storage/vault/vaulttest`. It is not part of
-  the API, it is linked only into the tests that import it, and
+  `sqlstore/postgres/postgrestest` and `storage/vault/vaulttest`. It is not
+  part of the API, it is linked only into the tests that import it, and
   `scripts/filter-coverage.sh` leaves it out of the coverage denominator.
 - A **`*test_utils.go` file** keeps a helper, such as a fixture builder or a
   conformance suite, in the package it helps test, and may import `testing` and
@@ -211,7 +211,7 @@ runs its own `generate.go`.
 A Postgres unit test carries `Postgres` in its name: `make unit-tests` skips
 those tests, and `make unit-tests-postgres` runs only them. A test that needs
 empty tables gets a database of its own with `postgrestest.NewTestDB(tb)` of
-`platform/view/services/storage/driver/sql/postgres/postgrestest`, which
+`platform/view/services/storage/sqlstore/postgres/postgrestest`, which
 returns its data source and drops the database when the test finishes. The
 databases share one container per test package, which the first `NewTestDB`
 call starts, so a package whose tests never call it starts none. The package's

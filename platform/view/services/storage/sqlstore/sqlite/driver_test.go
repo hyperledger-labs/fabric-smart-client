@@ -1,0 +1,202 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package sqlite
+
+import (
+	"context"
+	"fmt"
+	"path"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlstoretest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+)
+
+// tempDataSource returns a data source for a fresh database file under t's temp dir.
+func tempDataSource(t *testing.T, name string) string {
+	t.Helper()
+
+	return fmt.Sprintf("file:%s.sqlite?_pragma=busy_timeout(1000)", path.Join(t.TempDir(), name))
+}
+
+// driverConfig returns a driver.Config whose persistence options unmarshal to c.
+func driverConfig(c Config) *mock.Config {
+	cp := &mock.Config{}
+	cp.UnmarshalKeyCalls(func(_ string, v any) error {
+		if ptr, ok := v.(*Config); ok {
+			*ptr = c
+		}
+		return nil
+	})
+
+	return cp
+}
+
+// TestDriverKVS runs the shared key-value suite against stores built through NewDriver, so
+// the config path, the DB provider and NewPersistence are exercised end to end.
+func TestDriverKVS(t *testing.T) {
+	t.Parallel()
+
+	ds := tempDataSource(t, "kvs")
+
+	sqlstoretest.TestCases(t, func(string) (driver.KeyValueStore, error) {
+		// A fresh driver per store, as the Postgres test does, so each case gets its own
+		// connection: the suite closes every store it is given.
+		return NewDriver(driverConfig(Config{DataSource: ds})).NewKVS(t.Context(), "")
+	}, func(p driver.KeyValueStore) *isqlstore.KeyValueStore {
+		return p.(*isqlite.KeyValueStore).KeyValueStore
+	})
+}
+
+// TestDriverBinding runs the shared binding suites against a store built through NewDriver.
+func TestDriverBinding(t *testing.T) {
+	t.Parallel()
+
+	d := NewDriver(driverConfig(Config{DataSource: tempDataSource(t, "binding")}))
+
+	s, err := d.NewBinding(t.Context(), "")
+	require.NoError(t, err)
+
+	store, ok := s.(*isqlite.BindingStore)
+	require.True(t, ok, "driver returns the sqlite binding store")
+
+	sqlstoretest.TestPutBindingsMultipleEphemeralsCommon(t, store.BindingStore)
+	sqlstoretest.TestManyManyPutBindingsCommon(t, store.BindingStore)
+}
+
+// TestNewNamedDriver checks the driver registers under the sqlite persistence type.
+// A cancelled context fails the store constructor. The failed open is not
+// kept, so the next call with a live context opens the store.
+func TestNewPersistence_CancelledContext(t *testing.T) {
+	t.Parallel()
+	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: "file:" + filepath.Join(t.TempDir(), "kvs.db")}))
+	dbp := NewDBProvider()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := NewPersistence(ctx, cp, dbp, "", isqlite.NewKeyValueStore)
+	require.ErrorIs(t, err, context.Canceled)
+
+	s, err := NewPersistence(t.Context(), cp, dbp, "", isqlite.NewKeyValueStore)
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+}
+
+func TestNewNamedDriver(t *testing.T) {
+	t.Parallel()
+
+	nd := NewNamedDriver(driverConfig(Config{DataSource: tempDataSource(t, "named")}), NewDBProvider())
+
+	assert.Equal(t, Persistence, nd.Name)
+	assert.NotNil(t, nd.Driver)
+}
+
+// TestDriverReportsMissingDataSource checks a config without a data source is reported by
+// every store constructor rather than opening a database.
+func TestDriverReportsMissingDataSource(t *testing.T) {
+	t.Parallel()
+
+	d := NewDriver(driverConfig(Config{}))
+
+	_, err := d.NewKVS(t.Context(), "")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "missing data source")
+}
+
+// schemaStore records how NewPersistence prepared its schema.
+type schemaStore struct {
+	table        string
+	createSchema int
+}
+
+func (s *schemaStore) CreateSchema(context.Context) error { s.createSchema++; return nil }
+
+// versionedSchemaStore is a schemaStore whose schema migrate.Migrate manages.
+type versionedSchemaStore struct{ *schemaStore }
+
+func (s versionedSchemaStore) StoreName() string { return s.table }
+func (s versionedSchemaStore) Steps() []migrate.Step {
+	return []migrate.Step{{Version: 1, Name: "create", SQL: []string{"CREATE TABLE " + s.table + " (id INT)"}}}
+}
+
+// newGenericStore is a constructor generic over DBObject, as applications such
+// as Panurus write them; it must keep compiling against NewPersistence.
+func newGenericStore[V sqlstore.DBObject](wrap func(*schemaStore) V) sqlstore.PersistenceConstructor[V] {
+	return func(_ *sqlstore.RWDB, table sqlstore.TableName) (V, error) {
+		name, err := table("kvs")
+		if err != nil {
+			var zero V
+			return zero, err
+		}
+		return wrap(&schemaStore{table: name}), nil
+	}
+}
+
+// TestNewPersistenceSchema checks how NewPersistence prepares a
+// store's schema: a plain DBObject gets CreateSchema, a migrate.Versioned store
+// gets its steps and a row in the versions table, and SkipCreateTable runs
+// neither and refuses a Versioned store with steps pending.
+func TestNewPersistenceSchema(t *testing.T) {
+	t.Parallel()
+
+	open := func(t *testing.T, c Config, wrap func(*schemaStore) sqlstore.DBObject) sqlstore.DBObject {
+		t.Helper()
+		p, err := NewPersistence(t.Context(), NewConfigReader(drivertest.MockConfig(c)), NewDBProvider(), "", newGenericStore(wrap))
+		require.NoError(t, err)
+		return p
+	}
+	plain := func(s *schemaStore) sqlstore.DBObject { return s }
+	versioned := func(s *schemaStore) sqlstore.DBObject { return versionedSchemaStore{s} }
+
+	t.Run("plain store gets CreateSchema", func(t *testing.T) {
+		t.Parallel()
+		p := open(t, Config{DataSource: tempDataSource(t, "plain")}, plain)
+		assert.Equal(t, 1, p.(*schemaStore).createSchema)
+	})
+
+	t.Run("SkipCreateTable skips CreateSchema", func(t *testing.T) {
+		t.Parallel()
+		p := open(t, Config{DataSource: tempDataSource(t, "skip"), SkipCreateTable: true}, plain)
+		assert.Zero(t, p.(*schemaStore).createSchema)
+	})
+
+	t.Run("versioned store is migrated", func(t *testing.T) {
+		t.Parallel()
+		ds := tempDataSource(t, "versioned")
+		p := open(t, Config{DataSource: ds, TablePrefix: "App"}, versioned)
+		assert.Zero(t, p.(versionedSchemaStore).createSchema)
+
+		dbs, err := NewDBProvider().Get(t.Context(), Opts{DataSource: ds})
+		require.NoError(t, err)
+		var version int
+		require.NoError(t, dbs.ReadDB.QueryRow("SELECT version FROM app_schema_versions WHERE store = 'app_kvs'").Scan(&version))
+		assert.Equal(t, 1, version)
+	})
+
+	t.Run("SkipCreateTable refuses a pending store", func(t *testing.T) {
+		t.Parallel()
+		ds := tempDataSource(t, "versionedskip")
+		_, err := NewPersistence(t.Context(), NewConfigReader(drivertest.MockConfig(Config{DataSource: ds, SkipCreateTable: true})), NewDBProvider(), "", newGenericStore(versioned))
+		require.ErrorIs(t, err, migrate.ErrPending)
+
+		dbs, err := NewDBProvider().Get(t.Context(), Opts{DataSource: ds})
+		require.NoError(t, err)
+		var n int
+		require.NoError(t, dbs.ReadDB.QueryRow("SELECT count(*) FROM sqlite_master WHERE name LIKE '%schema_versions'").Scan(&n))
+		assert.Zero(t, n)
+	})
+}

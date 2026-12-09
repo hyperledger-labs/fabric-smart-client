@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 // TestDeserializeRejectsEIDExtension checks that the provider accepts its own standard
@@ -23,7 +23,7 @@ import (
 func TestDeserializeRejectsEIDExtension(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	conf, err := fabricmsp.GetLocalMspConfigWithType("./testdata/idemix", nil, "idemix", "idemix")
 	require.NoError(t, err)
-	backend, err := mem.NewDriver().NewKVS(t.Context(), "")
+	backend, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(backend, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)

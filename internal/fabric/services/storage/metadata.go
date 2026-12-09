@@ -14,13 +14,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
 // NewMetadataStore constructs the transient-map store keyed by fdriver.Key, using the
 // persistence configured under "fsc.metadata.persistence" and resolved through d and opened under ctx.
 func NewMetadataStore(ctx context.Context, cp driver.Config, d multiplexed.Driver, params ...string) (*metadataStore, error) {
-	name, err := common.GetPersistenceName(cp, "fsc.metadata.persistence")
+	name, err := driver.GetPersistenceName(cp, "fsc.metadata.persistence")
 	if err != nil {
 		return nil, err
 	}

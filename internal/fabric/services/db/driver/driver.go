@@ -10,17 +10,36 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-type NamedDriver = vdriver.NamedDriver[Driver]
+type NamedDriver = dbdriver.NamedDriver[Driver]
 
-type EndorseTxStore = dbdriver.EndorseTxStore[string]
+// MetadataStore stores transaction metadata by key. The first value written
+// under a key wins; a later PutMetadata returns nil and keeps it.
+type MetadataStore interface {
+	GetMetadata(ctx context.Context, key string) ([]byte, error)
+	ExistMetadata(ctx context.Context, key string) (bool, error)
+	PutMetadata(ctx context.Context, key string, transientMap []byte) error
+}
 
-type MetadataStore = dbdriver.MetadataStore[string, []byte]
+// EnvelopeStore stores transaction envelopes by key. It is write-once:
+// PutEnvelope with the bytes already stored returns nil, and with different
+// bytes returns an error wrapping [dbdriver.ErrConflict] and keeps the stored value.
+type EnvelopeStore interface {
+	GetEnvelope(ctx context.Context, key string) ([]byte, error)
+	ExistsEnvelope(ctx context.Context, key string) (bool, error)
+	PutEnvelope(ctx context.Context, key string, env []byte) error
+}
 
-type EnvelopeStore = dbdriver.EnvelopeStore[string]
+// EndorseTxStore stores endorsed transactions by key. It is write-once with
+// the same semantics as [EnvelopeStore]; a caller that may store a re-signed
+// copy of the same transaction compares the two records on conflict.
+type EndorseTxStore interface {
+	GetEndorseTx(ctx context.Context, key string) ([]byte, error)
+	ExistsEndorseTx(ctx context.Context, key string) (bool, error)
+	PutEndorseTx(ctx context.Context, key string, etx []byte) error
+}
 
 type Driver interface {
 	// NewEndorseTx returns a new EndorseTxStore for the passed data source and config

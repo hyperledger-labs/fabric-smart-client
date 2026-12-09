@@ -1193,8 +1193,8 @@ The driver has been tested with the following sql drivers:
 In theory you can use any
 [sql driver](https://github.com/golang/go/wiki/SQLDrivers) if you import it in
 your application. To try a new sql driver, add a test next to
-`platform/view/services/storage/driver/sql/sqlite/sql_test.go` and
-`platform/view/services/storage/driver/sql/postgres/sql_test.go`.
+`platform/view/services/storage/sqlstore/sqlite/sql_test.go` and
+`platform/view/services/storage/sqlstore/postgres/sql_test.go`.
 
 Each example below is a persistence block under `fsc.persistences`, selected by
 a store through its `persistence` key (for example
@@ -1387,7 +1387,7 @@ exercise database operations outside the committer.
   verified against that host's name, unless `server_name` is set: then every
   host's certificate must match `server_name`. The unit tests
   `TestCreateTLSConnConfigMultiHost` and `TestTLSConnConfigConnectsToSecondHost`
-  in `platform/view/services/storage/driver/sql/postgres` cover this.
+  in `platform/view/services/storage/sqlstore/postgres` cover this.
 - The database metrics label a pool with the first host of the `dataSource`,
   whichever host it is connected to (see `data_source` in
   [Monitoring Metrics](./platform/view/services/monitoring_metrics.md)).
@@ -1522,7 +1522,7 @@ How it relates to the database's own limits:
 - Postgres' `statement_timeout` and `lock_timeout`, set on the role or in the
   `dataSource` (`... statement_timeout=30000`), bound a statement on the server,
   but not a host that stops answering. A statement they end is reported as
-  `SqlBusy` (see [Postgres errors](#postgres-errors)), which the committer
+  `ErrBusy` (see [Postgres errors](#postgres-errors)), which the committer
   retries.
 
 Stores of other modules, such as Panurus' token stores, decode the same `opts`
@@ -1544,8 +1544,8 @@ The Postgres driver maps server and connection errors onto the sentinels in
   [Failover to a new primary](#failover-to-a-new-primary) and `commit_retries`
   in
   [monitoring](platform/view/services/monitoring_metrics.md#fabric-committer)).
-- `UniqueKeyViolation` (`23505`), `DeadlockDetected` (`40P01`).
-- `SqlBusy`: `40001` (serialization_failure), `55P03` (lock_not_available, an
+- `ErrUniqueKeyViolation` (`23505`), `ErrDeadlock` (`40P01`).
+- `ErrBusy`: `40001` (serialization_failure), `55P03` (lock_not_available, an
   expired `lock_timeout`) and `57014` (query_canceled, an expired
   `statement_timeout` or a `pg_cancel_backend`). The committer retries it within
   `committer.retries`.

@@ -24,12 +24,6 @@ func CreateCompositeKeyOrPanic(objectType string, attributes []string) string {
 	return compose.CreateCompositeKeyOrPanic(&strings.Builder{}, objectType, attributes...)
 }
 
-// CreateRangeKeysForPartialCompositeKey returns the start and end keys of a range scan
-// over all composite keys that begin with objectType and attributes.
-func CreateRangeKeysForPartialCompositeKey(objectType string, attributes []string) (startKey, endKey string, err error) {
-	return compose.CreateRangeKeysForPartialCompositeKey(objectType, attributes...)
-}
-
 // SplitCompositeKey splits a composite key built by CreateCompositeKey into its
 // objectType and attributes. It returns an error if compositeKey is not such a key.
 func SplitCompositeKey(compositeKey string) (string, []string, error) {

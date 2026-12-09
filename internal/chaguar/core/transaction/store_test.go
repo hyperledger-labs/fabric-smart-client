@@ -22,8 +22,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // ecdsaSerializableSigner signs with a P-256 key. ECDSA signatures are
@@ -79,8 +79,8 @@ func TestEndorseTransactionServiceStoresChaguarTransactions(t *testing.T) {
 	first, retry := endorse("v1"), endorse("v1")
 	require.NotEqual(t, first, retry, "the two endorsements carry different signatures")
 
-	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
-	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider())), t.Name())
+	cp := drivertest.MockTypeConfig(mem.Persistence, struct{}{})
+	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider())), t.Name())
 	require.NoError(t, err)
 	ets := transaction.NewEndorseTransactionService(store, "network", "channel")
 	ctx := t.Context()

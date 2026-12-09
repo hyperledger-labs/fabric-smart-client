@@ -37,13 +37,15 @@ one of four kinds, and its path says which:
   methods, and the error sentinels the contracts document. It holds no service
   and no node state. `platform/view/driver` holds the
   configuration, signer, service registry, event, KMS, module and SDK
-  contracts and the `NamedDriver` and `PersistenceType` that store drivers are
-  selected by;
+  contracts;
   `platform/fabric/driver` holds the Fabric contracts and the ledger contracts
   that Fabric and Chaguar share. A subsystem with pluggable implementations of
   its own keeps its contracts next to them in `services/<name>/driver`, as
   storage does in `platform/view/services/storage/driver`, which also holds
-  the key, value and transaction types that stores are keyed by.
+  the `NamedDriver` and `PersistenceType` that store drivers are selected by
+  and the key, value and transaction types that stores are keyed by. The
+  storage drivers themselves are in `storage/memory`, `storage/multiplexed`
+  and `storage/sqlstore`.
 - **A service**, `platform/<platform>/services/<name>`, is a component with
   node-lifetime state that the SDK builds once per node and that others look
   up: configuration, endpoints, signers, identities, the view manager. Its

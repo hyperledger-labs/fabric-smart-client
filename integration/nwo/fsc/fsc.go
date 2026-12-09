@@ -44,10 +44,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	viewserviceclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/client"
 )
@@ -688,7 +687,7 @@ func (p *Platform) GenerateCoreConfig(peer *nwonode.Replica) {
 func StorePersistences(o *nwonode.Options, platform string) map[string]driver.PersistenceName {
 	stores := map[string]driver.PersistenceName{}
 	for key, name := range GetPersistenceNames(o, o.GetAllPersistenceKeys()...) {
-		if store, ok := strings.CutPrefix(string(key), platform+"_"); ok && name != drivercommon.DefaultPersistence {
+		if store, ok := strings.CutPrefix(string(key), platform+"_"); ok && name != driver.DefaultPersistence {
 			stores[store] = name
 		}
 	}
@@ -746,8 +745,8 @@ func SqlitePath(storages string, prefix nwonode.PersistenceKey) string {
 }
 
 func sqliteName(prefix nwonode.PersistenceKey) driver.PersistenceName {
-	if driver.PersistenceName(prefix) == drivercommon.DefaultPersistence {
-		return drivercommon.DefaultPersistence
+	if driver.PersistenceName(prefix) == driver.DefaultPersistence {
+		return driver.DefaultPersistence
 	}
 	return driver.PersistenceName(fmt.Sprintf("%s_persistence", prefix))
 }

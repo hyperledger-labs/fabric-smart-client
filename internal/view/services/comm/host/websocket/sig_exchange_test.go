@@ -19,7 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 // TestSignedSessionExchange wires the comm stack together with the endpoint and
@@ -61,7 +61,7 @@ func newWebsocketSignedParty(
 	remoteCert := mustReadFile(t, remoteTLS.cert)
 
 	// --- endpoint service ---------------------------------------------------
-	drv := mem.NewDriver()
+	drv := memory.NewDriver()
 	bindingStore, err := drv.NewBinding(t.Context(), "")
 	require.NoError(t, err)
 	es, err := endpoint.NewService(bindingStore)

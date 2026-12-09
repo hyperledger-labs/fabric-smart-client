@@ -17,7 +17,7 @@ import (
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // uniqueTable returns a table-name parameter that is unique on every call. The memory driver
@@ -40,9 +40,9 @@ func TestNewDriver_NotNil(t *testing.T) {
 	require.NotNil(t, d)
 }
 
-func TestNewDriverWithDbProvider_NotNil(t *testing.T) {
+func TestNewDriverWithDBProvider_NotNil(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriverWithDbProvider(sqlite.NewDbProvider())
+	d := mem.NewDriverWithDBProvider(sqlite.NewDBProvider())
 	require.NotNil(t, d)
 }
 

@@ -18,7 +18,7 @@ import (
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 // badConnConnector opens connections whose statements fail with
@@ -56,7 +56,7 @@ func newBadConnVaultStore(t *testing.T, waitForCtx bool, timeout time.Duration) 
 	t.Helper()
 	db := sql.OpenDB(badConnConnector{waitForCtx: waitForCtx})
 	t.Cleanup(func() { _ = db.Close() })
-	return buildVaultStore(db, db, fsqlcommon.VaultTables{StateTable: "state", StatusTable: "status"}, common.QueryTimeout(timeout))
+	return buildVaultStore(db, db, fsqlcommon.VaultTables{StateTable: "state", StatusTable: "status"}, sqlstore.QueryTimeout(timeout))
 }
 
 // A statement that the query timeout ends can fail with driver.ErrBadConn

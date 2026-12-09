@@ -76,7 +76,7 @@ type SQLOpts struct {
 }
 
 type PersistenceOpts struct {
-	Type driver.PersistenceType
+	Type dbdriver.PersistenceType
 	SQL  *SQLOpts
 }
 

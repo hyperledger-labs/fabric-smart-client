@@ -167,80 +167,6 @@ func TestCreateCompositeKeyOrPanic(t *testing.T) {
 	}
 }
 
-func TestCreateRangeKeysForPartialCompositeKey(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name          string
-		objectType    string
-		attributes    []string
-		expectedStart string
-		expectedEnd   string
-		expectError   bool
-		errorMsg      string
-	}{
-		{
-			name:          "valid range with single attribute",
-			objectType:    "user",
-			attributes:    []string{"alice"},
-			expectedStart: "\x00user\x00alice\x00",
-			expectedEnd:   "\x00user\x00alice\x00" + "\U0010FFFF",
-			expectError:   false,
-		},
-		{
-			name:          "valid range with multiple attributes",
-			objectType:    "asset",
-			attributes:    []string{"type1", "id123"},
-			expectedStart: "\x00asset\x00type1\x00id123\x00",
-			expectedEnd:   "\x00asset\x00type1\x00id123\x00" + "\U0010FFFF",
-			expectError:   false,
-		},
-		{
-			name:          "valid range with no attributes",
-			objectType:    "config",
-			attributes:    []string{},
-			expectedStart: "\x00config\x00",
-			expectedEnd:   "\x00config\x00" + "\U0010FFFF",
-			expectError:   false,
-		},
-		{
-			name:        "invalid objectType",
-			objectType:  "test\x00",
-			attributes:  []string{"attr"},
-			expectError: true,
-			errorMsg:    "U+0000",
-		},
-		{
-			name:        "invalid attribute",
-			objectType:  "user",
-			attributes:  []string{"valid", "invalid\x00"},
-			expectError: true,
-			errorMsg:    "U+0000",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			startKey, endKey, err := CreateRangeKeysForPartialCompositeKey(tt.objectType, tt.attributes)
-
-			if tt.expectError {
-				require.Error(t, err)
-				if tt.errorMsg != "" {
-					require.Contains(t, err.Error(), tt.errorMsg)
-				}
-				require.Empty(t, startKey)
-				require.Empty(t, endKey)
-			} else {
-				require.NoError(t, err)
-				require.Equal(t, tt.expectedStart, startKey)
-				require.Equal(t, tt.expectedEnd, endKey)
-				// Verify that endKey is greater than startKey
-				require.Greater(t, endKey, startKey)
-			}
-		})
-	}
-}
-
 func TestSplitCompositeKey(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -383,53 +309,6 @@ func TestCompositeKeyRoundTrip(t *testing.T) {
 			// Verify round trip
 			require.Equal(t, tt.objectType, objectType)
 			require.Equal(t, tt.attributes, attributes)
-		})
-	}
-}
-
-func TestRangeKeysContainment(t *testing.T) {
-	t.Parallel()
-	// Create a partial composite key for "user" with attribute "alice"
-	startKey, endKey, err := CreateRangeKeysForPartialCompositeKey("user", []string{"alice"})
-	require.NoError(t, err)
-
-	tests := []struct {
-		name      string
-		key       string
-		shouldFit bool
-	}{
-		{
-			name:      "exact match",
-			key:       "\x00user\x00alice\x00",
-			shouldFit: true,
-		},
-		{
-			name:      "key with additional attribute",
-			key:       "\x00user\x00alice\x00extra\x00",
-			shouldFit: true,
-		},
-		{
-			name:      "different user",
-			key:       "\x00user\x00bob\x00",
-			shouldFit: false,
-		},
-		{
-			name:      "different object type",
-			key:       "\x00asset\x00alice\x00",
-			shouldFit: false,
-		},
-		{
-			name:      "prefix of alice",
-			key:       "\x00user\x00ali\x00",
-			shouldFit: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			inRange := tt.key >= startKey && tt.key < endKey
-			require.Equal(t, tt.shouldFit, inRange)
 		})
 	}
 }

@@ -18,20 +18,21 @@ import (
 
 	fsqlcommon "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
 // newPostgresVaultStore starts a postgres container and returns a VaultStore
 // whose schema has been created against it. The container is terminated through
 // testing.Cleanup.
 //
-// It goes through NewPersistenceWithOpts rather than buildVaultStore so that
+// It goes through NewPersistence rather than buildVaultStore so that
 // CreateSchema runs the same way it does in production.
 func newPostgresVaultStore(tb testing.TB) *VaultStore {
 	tb.Helper()
@@ -46,10 +47,10 @@ func newPostgresVaultStoreWithParams(tb testing.TB, params string) *VaultStore {
 
 	pgConnStr := postgrestest.NewTestDB(tb)
 
-	cp := postgres.NewConfigProvider(drivertesting.MockConfig(postgres.Config{
+	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{
 		DataSource: pgConnStr + " " + params,
 	}))
-	store, err := postgres.NewPersistenceWithOpts(tb.Context(), cp, postgres.NewDbProvider(), "", NewVaultStore)
+	store, err := postgres.NewPersistence(tb.Context(), cp, postgres.NewDBProvider(), "", NewVaultStore)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = store.Close() })
 
@@ -484,7 +485,7 @@ func recreateStateTable(t *testing.T, store *VaultStore, primaryKey string) {
 
 func requirePrimaryKey(t *testing.T, store *VaultStore, want string) {
 	t.Helper()
-	_, got, err := postgres.PrimaryKey(t.Context(), store.writeDB, store.tables.StateTable)
+	_, got, err := ipostgres.PrimaryKey(t.Context(), store.writeDB, store.tables.StateTable)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
 }

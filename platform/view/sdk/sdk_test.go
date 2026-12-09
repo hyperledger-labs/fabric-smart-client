@@ -27,9 +27,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
@@ -372,7 +372,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 
 			gs := &fakeGRPCServer{}
 			tc.deps.grpcServer = gs
-			kvsInst, err := kvs.NewFromConfig(cfg, newMuxDriver(cfg, mem.NewNamedDriver(sqlite.NewDbProvider())))
+			kvsInst, err := kvs.NewFromConfig(cfg, newMuxDriver(cfg, memory.NewNamedDriver(sqlite.NewDBProvider())))
 			require.NoError(t, err)
 			tc.deps.kvs = kvsInst
 			if tc.deps.backends != nil {

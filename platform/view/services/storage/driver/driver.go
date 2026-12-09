@@ -14,23 +14,19 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var (
-	// UniqueKeyViolation happens when we try to insert a record with a conflicting unique key (e.g. replicas)
-	//nolint:revive // error-naming: renaming this exported error var to the ErrFoo form is an API break; see follow-up
-	UniqueKeyViolation = errors.New("unique key violation")
-	// DeadlockDetected happens when two transactions are taking place at the same time and interact with the same rows
-	//nolint:revive // error-naming: renaming this exported error var to the ErrFoo form is an API break; see follow-up
-	DeadlockDetected = errors.New("deadlock detected")
-	// SqlBusy means the database rejected or cancelled the statement because of a
+	// ErrUniqueKeyViolation happens when we try to insert a record with a conflicting unique key (e.g. replicas)
+	ErrUniqueKeyViolation = errors.New("unique key violation")
+	// ErrDeadlock happens when two transactions are taking place at the same time and interact with the same rows
+	ErrDeadlock = errors.New("deadlock detected")
+	// ErrBusy means the database rejected or cancelled the statement because of a
 	// concurrent transaction, such as a write lock held by another connection or a
 	// read snapshot made stale by another commit, or because a server-side limit
 	// such as Postgres' statement_timeout or lock_timeout expired. Re-running the
 	// statement or transaction may succeed.
-	//nolint:revive // var-naming: renaming this exported error var is an API break; see follow-up
-	SqlBusy = errors.New("sql is busy")
+	ErrBusy = errors.New("sql is busy")
 	// ErrConnectionLost means the connection to the database broke or could not be
 	// opened: a dropped socket, a server shutdown or restart, a primary failover.
 	// The statement may or may not have been applied, so it is retryable only
@@ -52,8 +48,6 @@ type UnversionedRead struct {
 	Key PKey
 	Raw RawValue
 }
-
-type UnversionedValue = RawValue
 
 // IsolationLevel is the isolation level of a database transaction.
 type IsolationLevel int
@@ -79,11 +73,11 @@ type SQLErrorWrapper interface {
 // KeyValueStore models a key-value storage place
 type KeyValueStore interface {
 	// SetState sets the given value for the given namespace, key, and version
-	SetState(ctx context.Context, namespace Namespace, key PKey, value UnversionedValue) error
+	SetState(ctx context.Context, namespace Namespace, key PKey, value RawValue) error
 	// SetStates sets the given values for the given namespace, key, and version
-	SetStates(ctx context.Context, namespace Namespace, kvs map[PKey]UnversionedValue) map[PKey]error
+	SetStates(ctx context.Context, namespace Namespace, kvs map[PKey]RawValue) map[PKey]error
 	// GetState gets the value and version for given namespace and key
-	GetState(ctx context.Context, namespace Namespace, key PKey) (UnversionedValue, error)
+	GetState(ctx context.Context, namespace Namespace, key PKey) (RawValue, error)
 	// DeleteState deletes the given namespace and key
 	DeleteState(ctx context.Context, namespace Namespace, key PKey) error
 	// DeleteStates deletes the given namespace and keys
@@ -113,13 +107,15 @@ type PersistenceConfig interface {
 	// Corresponds to fsc.persistences.{{persistence_name}}.type.
 	// It returns an error if a non-empty name has no config or if the config sets no type.
 	// It returns an empty type only for an empty name when no default config is defined.
-	GetDriverType(PersistenceName) (driver.PersistenceType, error)
+	GetDriverType(PersistenceName) (PersistenceType, error)
 
 	// UnmarshalDriverOpts retrieves the persistence options of a specific persistence config
 	// The actual options may vary depending on the persistence type
 	// Corresponds to fsc.persistences.{{persistence_name}}.opts
 	UnmarshalDriverOpts(name PersistenceName, v any) error
 }
+
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/config.go -fake-name Config . Config
 
 // Config provides access to the underlying configuration
 type Config interface {
@@ -129,7 +125,15 @@ type Config interface {
 	UnmarshalKey(key string, rawVal any) error
 }
 
-type NamedDriver = driver.NamedDriver[Driver]
+// PersistenceType is the type of a persistence, such as memory, sqlite or
+// postgres: the value of fsc.persistences.<name>.type.
+type PersistenceType string
+
+// NamedDriver is a driver D registered for the persistences of type Name.
+type NamedDriver[D any] struct {
+	Name   PersistenceType
+	Driver D
+}
 
 type Driver interface {
 	// NewKVS returns a new KeyValueStore for the passed data source and config
@@ -141,24 +145,3 @@ type Driver interface {
 	// NewAuditInfo returns a new AuditInfoStore for the passed data source and config
 	NewAuditInfo(context.Context, PersistenceName, ...string) (AuditInfoStore, error)
 }
-
-// Change notifications. The stores of FSC send none; these types are for a store that
-// implements them on its own, such as one built on Postgres LISTEN/NOTIFY.
-type (
-	// ColumnKey is the name of a column of a changed row.
-	ColumnKey = string
-	// TriggerCallback receives one change: the operation and the changed row's column
-	// values by column name.
-	TriggerCallback func(Operation, map[ColumnKey]string)
-	// Operation is the kind of change a TriggerCallback receives.
-	Operation int
-)
-
-// The operations a TriggerCallback receives. Unknown is a change the store could not
-// classify.
-const (
-	Unknown Operation = iota
-	Delete
-	Insert
-	Update
-)

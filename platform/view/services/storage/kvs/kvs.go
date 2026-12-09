@@ -13,6 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -26,10 +27,8 @@ const (
 	DefaultCacheSize   = 100
 )
 
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
-
-// ConfigProvider models the DB configuration provider
-type ConfigProvider interface {
+// configProvider is the configuration cacheSizeFromConfig reads.
+type configProvider interface {
 	// UnmarshalKey takes a single key and unmarshals it into a Struct
 	UnmarshalKey(key string, rawVal any) error
 	// IsSet checks to see if the key has been set in any of the data locations
@@ -224,7 +223,7 @@ func (o *KVS) Delete(ctx context.Context, id string) error {
 // composite keys, as built by CreateCompositeKey, that start with prefix and attrs.
 // The caller must close the returned Iterator.
 func (o *KVS) GetByPartialCompositeID(ctx context.Context, prefix string, attrs []string) (Iterator, error) {
-	startKey, endKey, err := CreateRangeKeysForPartialCompositeKey(prefix, attrs)
+	startKey, endKey, err := compose.CreateRangeKeysForPartialCompositeKey(prefix, attrs...)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building composite key")
 	}
@@ -287,13 +286,13 @@ func (i *it) Next(state any) (string, error) {
 	return i.next.Key, json.Unmarshal(i.next.Raw, state)
 }
 
-// CacheSizeFromConfig returns the KVS cache size from current configuration.
+// cacheSizeFromConfig returns the KVS cache size from current configuration.
 // Returns DefaultCacheSize, if no configuration found.
 // Returns an error and DefaultCacheSize, if the loaded value from configuration
 // is invalid (must be >= 1). The cache holds a fixed number of slots and needs
 // at least one to evict into, and there is no separate way to disable it, so a
 // configured 0 is a misconfiguration rather than a request to turn it off.
-func CacheSizeFromConfig(cp ConfigProvider) (int, error) {
+func cacheSizeFromConfig(cp configProvider) (int, error) {
 	if !cp.IsSet(cacheSizeConfigKey) {
 		// no cache size configure, let's use default
 		return DefaultCacheSize, nil

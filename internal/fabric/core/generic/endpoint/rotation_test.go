@@ -28,8 +28,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 // The node's own MSP, loaded by the MSP service at startup.
@@ -107,7 +107,7 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	require.NoError(t, err)
 	require.NoError(t, resolvers.LoadResolvers())
 
-	kvsStore, err := mem.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -221,7 +221,7 @@ func newRotationStore(t *testing.T) driver.BindingStore {
 		}
 		return r
 	}, strings.ReplaceAll(utils.GenerateUUID(), "-", ""))
-	store, err := mem.NewDriver().NewBinding(t.Context(), "", "rotation", table)
+	store, err := memory.NewDriver().NewBinding(t.Context(), "", "rotation", table)
 	require.NoError(t, err)
 	return store
 }

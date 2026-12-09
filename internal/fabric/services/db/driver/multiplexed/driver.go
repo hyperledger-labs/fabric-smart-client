@@ -12,26 +12,24 @@ import (
 
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	vmultiplexed "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 )
 
 func NewDriver(config dbdriver.Config, ds ...fdbdriver.NamedDriver) Driver {
-	drivers := make(map[vdriver.PersistenceType]fdbdriver.Driver, len(ds))
+	drivers := make(map[dbdriver.PersistenceType]fdbdriver.Driver, len(ds))
 	for _, d := range ds {
 		drivers[d.Name] = d.Driver
 	}
 	return Driver{
 		drivers:  drivers,
-		config:   common.NewConfig(config),
+		config:   dbdriver.NewPersistences(config),
 		fellBack: &atomic.Bool{},
 	}
 }
 
 type Driver struct {
-	drivers  map[vdriver.PersistenceType]fdbdriver.Driver
+	drivers  map[dbdriver.PersistenceType]fdbdriver.Driver
 	config   dbdriver.PersistenceConfig
 	fellBack *atomic.Bool
 }
@@ -73,5 +71,5 @@ func (d Driver) NewVault(ctx context.Context, name dbdriver.PersistenceName, par
 }
 
 func (d Driver) getDriver(name dbdriver.PersistenceName) (fdbdriver.Driver, error) {
-	return vmultiplexed.GetDriverTracked(d.config, d.drivers, name, d.fellBack)
+	return multiplexed.GetDriverTracked(d.config, d.drivers, name, d.fellBack)
 }

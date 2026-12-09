@@ -16,7 +16,7 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -49,7 +49,7 @@ type tracerProviders struct {
 func newMultiplexedDriver(in struct {
 	dig.In
 	Config  vdriver.ConfigService
-	Drivers []dbdriver.NamedDriver `group:"fsc-db-drivers"`
+	Drivers []dbdriver.NamedDriver[dbdriver.Driver] `group:"fsc-db-drivers"`
 },
 ) multiplexed.Driver {
 	return multiplexed.NewDriver(in.Config, in.Drivers...)

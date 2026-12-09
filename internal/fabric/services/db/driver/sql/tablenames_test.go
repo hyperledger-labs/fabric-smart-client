@@ -14,11 +14,10 @@ import (
 
 	fpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // TestTableNames pins the table name of every view and Fabric store in both
@@ -27,57 +26,57 @@ import (
 func TestTableNames(t *testing.T) {
 	t.Parallel()
 
-	type ctor = func(*drivercommon.RWDB, sqlcommon.TableName) (migrate.Versioned, error)
+	type ctor = func(*sqlstore.RWDB, sqlstore.TableName) (migrate.Versioned, error)
 	stores := map[string]map[string]ctor{
 		"sqlite": {
-			"kvs": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return sqlite.NewKeyValueStore(d, n)
+			"kvs": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return isqlite.NewKeyValueStore(d, n)
 			},
-			"bind": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return sqlite.NewBindingStore(d, n)
+			"bind": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return isqlite.NewBindingStore(d, n)
 			},
-			"sign": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return sqlite.NewSignerInfoStore(d, n)
+			"sign": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return isqlite.NewSignerInfoStore(d, n)
 			},
-			"aud": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return sqlite.NewAuditInfoStore(d, n)
+			"aud": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return isqlite.NewAuditInfoStore(d, n)
 			},
-			"etx": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"etx": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fsqlite.NewEndorseTxStore(d, n)
 			},
-			"meta": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"meta": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fsqlite.NewMetadataStore(d, n)
 			},
-			"env": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"env": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fsqlite.NewEnvelopeStore(d, n)
 			},
-			"vault": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"vault": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fsqlite.NewVaultStore(d, n)
 			},
 		},
 		"postgres": {
-			"kvs": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return postgres.NewKeyValueStore(d, n)
+			"kvs": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return ipostgres.NewKeyValueStore(d, n)
 			},
-			"bind": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return postgres.NewBindingStore(d, n)
+			"bind": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return ipostgres.NewBindingStore(d, n)
 			},
-			"sign": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return postgres.NewSignerInfoStore(d, n)
+			"sign": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return ipostgres.NewSignerInfoStore(d, n)
 			},
-			"aud": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
-				return postgres.NewAuditInfoStore(d, n)
+			"aud": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
+				return ipostgres.NewAuditInfoStore(d, n)
 			},
-			"etx": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"etx": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fpostgres.NewEndorseTxStore(d, n)
 			},
-			"meta": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"meta": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fpostgres.NewMetadataStore(d, n)
 			},
-			"env": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"env": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fpostgres.NewEnvelopeStore(d, n)
 			},
-			"vault": func(d *drivercommon.RWDB, n sqlcommon.TableName) (migrate.Versioned, error) {
+			"vault": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return fpostgres.NewVaultStore(d, n)
 			},
 		},
@@ -98,11 +97,11 @@ func TestTableNames(t *testing.T) {
 			"etx": "p_a__b_etx", "meta": "p_a__b_meta", "env": "p_a__b_env", "vault": "p_a__b_vstate",
 		}, "p_a__b_vstatus"},
 	} {
-		table, err := sqlcommon.NewTableName(tc.prefix, tc.params...)
+		table, err := sqlstore.NewTableName(tc.prefix, tc.params...)
 		require.NoError(t, err)
 		for dialect, ctors := range stores {
 			for store, newStore := range ctors {
-				s, err := newStore(&drivercommon.RWDB{}, table)
+				s, err := newStore(&sqlstore.RWDB{}, table)
 				require.NoError(t, err)
 				require.Equal(t, tc.names[store], s.StoreName(), "%s %s prefix [%s]", dialect, store, tc.prefix)
 				if store == "vault" {

@@ -33,8 +33,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 // --- minimal mocks ---
@@ -886,21 +886,21 @@ func (s *idemixSignerSerializer) Serialize() ([]byte, error) {
 
 func newSignerInfo(t *testing.T) driver.SignerInfoStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewSignerInfo(t.Context(), "")
+	s, err := memory.NewDriver().NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
 
 func newAuditInfo(t *testing.T) driver.AuditInfoStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewAuditInfo(t.Context(), "")
+	s, err := memory.NewDriver().NewAuditInfo(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }
 
 func newKVS(t *testing.T) driver.KeyValueStore {
 	t.Helper()
-	s, err := mem.NewDriver().NewKVS(t.Context(), "")
+	s, err := memory.NewDriver().NewKVS(t.Context(), "")
 	require.NoError(t, err)
 	return s
 }

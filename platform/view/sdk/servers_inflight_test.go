@@ -19,9 +19,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc/testpb"
-	mem "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/memory"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -36,7 +36,7 @@ type inFlightHandler struct {
 func newInFlightHandler(t *testing.T) *inFlightHandler {
 	t.Helper()
 	p := configtest.ProviderFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, mem.NewNamedDriver(sqlite.NewDbProvider())))
+	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 	return &inFlightHandler{kvs: kvsInst, entered: make(chan struct{}), release: make(chan struct{}), err: make(chan error, 1)}
 }

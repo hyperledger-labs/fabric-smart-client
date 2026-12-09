@@ -36,7 +36,7 @@ const (
 // drivers of the same name a persistence gets is undefined.
 type DBDriverEntry struct {
 	dig.Out
-	Driver dbdriver.NamedDriver `group:"fsc-db-drivers"`
+	Driver dbdriver.NamedDriver[dbdriver.Driver] `group:"fsc-db-drivers"`
 }
 
 // KMSDriverEntry provides a KMS driver into KMSDriversGroup. The node uses the driver whose

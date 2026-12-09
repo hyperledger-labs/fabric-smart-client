@@ -209,7 +209,7 @@ POSTGRES_TEST_PKGS = $$(go list -f '{{.ImportPath}} {{.Dir}}' $(TEST_PKGS) | whi
 
 # Instrument every package under the root module so that coverage is credited
 # even when a package is exercised only by tests living in another package
-# (e.g. the exported helpers in .../sql/common used by the sqlite/postgres tests).
+# (e.g. the helpers in .../sqlstore/sqlstoretest used by the sqlite/postgres tests).
 # Kept separate from GO_TEST_PARAMS because CI overrides GO_TEST_PARAMS wholesale.
 GO_COVERPKG ?= -coverpkg=./...
 

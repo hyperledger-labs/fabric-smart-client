@@ -90,7 +90,7 @@ func TestRetryBlockTransient(t *testing.T) {
 		c.commitBlock = func(context.Context, *common.Block) error {
 			// Fail twice with a wrapped deadlock, as the vault would, then succeed.
 			if calls.Add(1) <= 2 {
-				return errors.Wrap(dbdriver.DeadlockDetected, "failed committing tx")
+				return errors.Wrap(dbdriver.ErrDeadlock, "failed committing tx")
 			}
 			return nil
 		}
@@ -111,7 +111,7 @@ func TestRetryBlockTransient(t *testing.T) {
 		}}
 		c.commitBlock = func(context.Context, *common.Block) error {
 			attempts.Add(1)
-			return dbdriver.DeadlockDetected
+			return dbdriver.ErrDeadlock
 		}
 
 		require.Error(t, c.Commit(t.Context(), testBlock(21)))
@@ -138,7 +138,7 @@ func TestRetryBlockTransient(t *testing.T) {
 		c := newRetryCommitter(t)
 		c.commitBlock = func(context.Context, *common.Block) error {
 			calls.Add(1)
-			return errors.Wrap(dbdriver.SqlBusy, "still busy")
+			return errors.Wrap(dbdriver.ErrBusy, "still busy")
 		}
 
 		err := c.Commit(t.Context(), testBlock(9))
@@ -155,7 +155,7 @@ func TestRetryBlockTransient(t *testing.T) {
 		// Asserted with ErrorIs, not by message: the escalation has to keep the
 		// cause matchable for a caller branching on it, and a substring check
 		// passes just as well when the cause has been flattened into text.
-		require.ErrorIs(t, err, dbdriver.SqlBusy,
+		require.ErrorIs(t, err, dbdriver.ErrBusy,
 			"the original cause must stay machine-readable")
 	})
 
@@ -183,7 +183,7 @@ func TestRetryBlockTransient(t *testing.T) {
 		c := newRetryCommitter(t)
 		c.commitBlock = func(context.Context, *common.Block) error {
 			calls.Add(1)
-			return dbdriver.DeadlockDetected
+			return dbdriver.ErrDeadlock
 		}
 
 		var counted []string
@@ -236,14 +236,14 @@ func TestRetryBlockTransient(t *testing.T) {
 		c := newRetryCommitter(t)
 		c.commitBlock = func(context.Context, *common.Block) error {
 			cancel() // the caller gives up while a transient fault is in progress
-			return errors.Wrap(dbdriver.DeadlockDetected, "vault contention")
+			return errors.Wrap(dbdriver.ErrDeadlock, "vault contention")
 		}
 
 		err := c.Commit(ctx, testBlock(25))
 
 		require.Error(t, err)
 		require.ErrorIs(t, err, context.Canceled, "why we stopped")
-		require.ErrorIs(t, err, dbdriver.DeadlockDetected, "what was failing")
+		require.ErrorIs(t, err, dbdriver.ErrDeadlock, "what was failing")
 		require.ErrorContains(t, err, "vault contention")
 		// The escalation must survive carrying a retryable cause: classify checks
 		// ErrRetriesExhausted first so the deadlock cannot pull this back to retry.
@@ -316,13 +316,13 @@ func TestRetryBlockTransient(t *testing.T) {
 			if calls.Add(1) <= testCommitRetries {
 				return dbdriver.ErrConnectionLost
 			}
-			return dbdriver.DeadlockDetected
+			return dbdriver.ErrDeadlock
 		}
 
 		err := c.Commit(t.Context(), testBlock(37))
 
 		require.ErrorIs(t, err, ErrRetriesExhausted)
-		require.ErrorIs(t, err, dbdriver.DeadlockDetected)
+		require.ErrorIs(t, err, dbdriver.ErrDeadlock)
 		require.Equal(t, int32(2*testCommitRetries+1), calls.Load())
 	})
 
@@ -333,7 +333,7 @@ func TestRetryBlockTransient(t *testing.T) {
 		c.ChannelConfig = &fake.ChannelConfig{IDValue: "testChannel", Retries: 0}
 		c.commitBlock = func(context.Context, *common.Block) error {
 			calls.Add(1)
-			return dbdriver.DeadlockDetected
+			return dbdriver.ErrDeadlock
 		}
 
 		require.Error(t, c.Commit(t.Context(), testBlock(15)))

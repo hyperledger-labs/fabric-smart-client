@@ -14,10 +14,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/common"
 	fsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/sqlite"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // TestKeyDataStoresSQLite runs common.TestKeyDataStore for each key-data store
@@ -27,8 +27,8 @@ func TestKeyDataStoresSQLite(t *testing.T) {
 	t.Parallel()
 
 	dataSource := "file:" + filepath.Join(t.TempDir(), "stores.sqlite") + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: dataSource}))
-	dbProvider := sqlite.NewDbProvider()
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: dataSource}))
+	dbProvider := sqlite.NewDBProvider()
 
 	for name, tc := range map[string]struct {
 		open   func(*testing.T) common.KeyDataStore
@@ -36,19 +36,19 @@ func TestKeyDataStoresSQLite(t *testing.T) {
 	}{
 		"Envelope": {strict: true, open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", fsqlite.NewEnvelopeStore)
+			s, err := sqlite.NewPersistence(t.Context(), cp, dbProvider, "", fsqlite.NewEnvelopeStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetEnvelope, Exists: s.ExistsEnvelope, Put: s.PutEnvelope}
 		}},
 		"EndorseTx": {strict: true, open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", fsqlite.NewEndorseTxStore)
+			s, err := sqlite.NewPersistence(t.Context(), cp, dbProvider, "", fsqlite.NewEndorseTxStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetEndorseTx, Exists: s.ExistsEndorseTx, Put: s.PutEndorseTx}
 		}},
 		"Metadata": {open: func(t *testing.T) common.KeyDataStore {
 			t.Helper()
-			s, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbProvider, "", fsqlite.NewMetadataStore)
+			s, err := sqlite.NewPersistence(t.Context(), cp, dbProvider, "", fsqlite.NewMetadataStore)
 			require.NoError(t, err)
 			return common.KeyDataStore{Get: s.GetMetadata, Exists: s.ExistMetadata, Put: s.PutMetadata}
 		}},
@@ -66,16 +66,16 @@ func TestKeyDataStoresSQLite(t *testing.T) {
 func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 	t.Helper()
 	ds := "file:" + filepath.Join(t.TempDir(), "etx.sqlite")
-	dbp := sqlite.NewDbProvider()
+	dbp := sqlite.NewDBProvider()
 	rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
-	table, err := sqlcommon.NewTableName("")
+	table, err := sqlstore.NewTableName("")
 	require.NoError(t, err)
 	unversioned, err := fsqlite.NewEndorseTxStore(rw, table)
 	require.NoError(t, err)
 	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: ds}))
 	return common.EndorseTxContract{
 		Store:        common.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
 		DB:           rw.WriteDB,
@@ -85,7 +85,7 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 		MigrateSteps: func(n int, opts ...migrate.Option) error {
 			// Its own pool: Migrate ties a store to one type per database handle, and an older
 			// binary is another process.
-			older, err := sqlite.NewDbProvider().Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
+			older, err := sqlite.NewDBProvider().Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
 			if err != nil {
 				return err
 			}
@@ -99,7 +99,7 @@ func openEndorseTxContract(t *testing.T) common.EndorseTxContract {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.SQLite, "", unversioned, migrate.WithContract())
 		},
 		Open: func() error {
-			_, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore)
+			_, err := sqlite.NewPersistence(t.Context(), cp, dbp, "", fsqlite.NewEndorseTxStore)
 			return err
 		},
 	}
@@ -135,16 +135,16 @@ func TestEndorseTxWritesAfterContractSQLite(t *testing.T) {
 func openVaultContract(t *testing.T) common.VaultContract {
 	t.Helper()
 	ds := "file:" + filepath.Join(t.TempDir(), "vault.sqlite")
-	dbp := sqlite.NewDbProvider()
+	dbp := sqlite.NewDBProvider()
 	rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: ds, MaxIdleConns: 2})
 	require.NoError(t, err)
-	table, err := sqlcommon.NewTableName("")
+	table, err := sqlstore.NewTableName("")
 	require.NoError(t, err)
 	unversioned, err := fsqlite.NewVaultStore(rw, table)
 	require.NoError(t, err)
 	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
-	cp := sqlite.NewConfigProvider(drivertesting.MockConfig(sqlite.Config{DataSource: ds}))
+	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: ds}))
 	return common.VaultContract{
 		Store: unversioned,
 		DB:    rw.WriteDB,
@@ -154,7 +154,7 @@ func openVaultContract(t *testing.T) common.VaultContract {
 			return migrate.Migrate(t.Context(), rw.WriteDB, migrate.SQLite, "", unversioned, migrate.WithContract())
 		},
 		Open: func() error {
-			_, err := sqlite.NewPersistenceWithOpts(t.Context(), cp, dbp, "", fsqlite.NewVaultStore)
+			_, err := sqlite.NewPersistence(t.Context(), cp, dbp, "", fsqlite.NewVaultStore)
 			return err
 		},
 	}

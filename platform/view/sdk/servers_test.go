@@ -114,7 +114,7 @@ func TestStartServe_StartFailureReturnsError(t *testing.T) {
 func TestStartServe_StopsEveryServer(t *testing.T) {
 	t.Parallel()
 	ws, own, gs := newFakeServer(), newFakeServer(), newServingGRPCServer()
-	opsSystem, err := operations.NewOperationSystem(ws, operations.NewOperationsLogger(nil), &disabled.Provider{}, &operations.Options{Version: "1.0.0"})
+	opsSystem, err := operations.NewOperationSystem(ws, operations.NewLogger(nil), &disabled.Provider{}, &operations.Options{Version: "1.0.0"})
 	require.NoError(t, err)
 	gate := &grpcStoppedGate{}
 

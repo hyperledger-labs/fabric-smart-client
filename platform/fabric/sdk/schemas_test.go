@@ -16,12 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fabricpg "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	drivercommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	viewpg "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
 func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
@@ -146,15 +145,15 @@ func TestPostgresSQLScriptMatchesMigrate(t *testing.T) {
 // schema lists build them.
 func postgresStoreNames(t *testing.T) map[string]string {
 	t.Helper()
-	table, err := sqlcommon.NewTableName("")
+	table, err := sqlstore.NewTableName("")
 	require.NoError(t, err)
-	dbs := &drivercommon.RWDB{}
+	dbs := &sqlstore.RWDB{}
 	names := map[string]string{}
 	for store, newStore := range map[string]func() (migrate.Versioned, error){
-		"kvs":        func() (migrate.Versioned, error) { return viewpg.NewKeyValueStore(dbs, table) },
-		"binding":    func() (migrate.Versioned, error) { return viewpg.NewBindingStore(dbs, table) },
-		"signerinfo": func() (migrate.Versioned, error) { return viewpg.NewSignerInfoStore(dbs, table) },
-		"auditinfo":  func() (migrate.Versioned, error) { return viewpg.NewAuditInfoStore(dbs, table) },
+		"kvs":        func() (migrate.Versioned, error) { return ipostgres.NewKeyValueStore(dbs, table) },
+		"binding":    func() (migrate.Versioned, error) { return ipostgres.NewBindingStore(dbs, table) },
+		"signerinfo": func() (migrate.Versioned, error) { return ipostgres.NewSignerInfoStore(dbs, table) },
+		"auditinfo":  func() (migrate.Versioned, error) { return ipostgres.NewAuditInfoStore(dbs, table) },
 		"endorsetx":  func() (migrate.Versioned, error) { return fabricpg.NewEndorseTxStore(dbs, table) },
 		"metadata":   func() (migrate.Versioned, error) { return fabricpg.NewMetadataStore(dbs, table) },
 		"envelope":   func() (migrate.Versioned, error) { return fabricpg.NewEnvelopeStore(dbs, table) },

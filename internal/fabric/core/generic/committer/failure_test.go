@@ -28,8 +28,8 @@ func TestClassify(t *testing.T) {
 		want failureClass
 	}{
 		{"nil is none", nil, classNone},
-		{"deadlock is retryable", dbdriver.DeadlockDetected, classRetry},
-		{"sql busy is retryable", dbdriver.SqlBusy, classRetry},
+		{"deadlock is retryable", dbdriver.ErrDeadlock, classRetry},
+		{"sql busy is retryable", dbdriver.ErrBusy, classRetry},
 		{"connection lost is retryable", dbdriver.ErrConnectionLost, classRetry},
 		{"wrapped connection lost is retryable", errors.Wrapf(dbdriver.ErrConnectionLost, "failed writing txids"), classRetry},
 		{"open read-write set is retryable", errors.Wrapf(vault.ErrRWSetOpen, "rwset already exists for [tx1]"), classRetry},
@@ -44,13 +44,13 @@ func TestClassify(t *testing.T) {
 		// commitTxs and the handlers wrap every error on the way up, so
 		// classification has to survive wrapping or production would only ever
 		// see classDegrade.
-		{"wrapped deadlock is retryable", errors.Wrap(dbdriver.DeadlockDetected, "failed committing tx"), classRetry},
-		{"deeply wrapped deadlock is retryable", errors.Wrap(errors.Wrap(dbdriver.DeadlockDetected, "inner"), "outer"), classRetry},
+		{"wrapped deadlock is retryable", errors.Wrap(dbdriver.ErrDeadlock, "failed committing tx"), classRetry},
+		{"deeply wrapped deadlock is retryable", errors.Wrap(errors.Wrap(dbdriver.ErrDeadlock, "inner"), "outer"), classRetry},
 		{"wrapped config rejection degrades", errors.Wrap(driver.ErrConfigRejected, "failed updating membership"), classDegrade},
 		{"wrapped fatal is fatal", errors.Wrap(ErrFatalCommit, "vault unreconcilable"), classFatal},
 		// Fatal outranks a retryable cause it happens to travel with, so a node
 		// that cannot trust its state never spins retrying instead.
-		{"fatal outranks retryable", errors.Wrapf(ErrFatalCommit, "after %v", dbdriver.DeadlockDetected), classFatal},
+		{"fatal outranks retryable", errors.Wrapf(ErrFatalCommit, "after %v", dbdriver.ErrDeadlock), classFatal},
 		{"retries exhausted degrades", ErrRetriesExhausted, classDegrade},
 		// An exhausted budget keeps the transient error that caused it reachable,
 		// which is what makes the check order in classify load-bearing: testing
@@ -58,12 +58,12 @@ func TestClassify(t *testing.T) {
 		// re-commit the block forever.
 		{
 			"exhausted outranks the transient cause it carries",
-			errors.Join(ErrRetriesExhausted, dbdriver.DeadlockDetected),
+			errors.Join(ErrRetriesExhausted, dbdriver.ErrDeadlock),
 			classDegrade,
 		},
 		{
 			"exhausted outranks a wrapped transient cause",
-			errors.Wrap(errors.Join(ErrRetriesExhausted, errors.Wrap(dbdriver.SqlBusy, "still busy")), "block [1] failed"),
+			errors.Wrap(errors.Join(ErrRetriesExhausted, errors.Wrap(dbdriver.ErrBusy, "still busy")), "block [1] failed"),
 			classDegrade,
 		},
 		// Fatal still outranks exhaustion, so a node that cannot trust its state

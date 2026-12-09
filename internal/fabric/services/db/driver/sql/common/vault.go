@@ -20,14 +20,15 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 var logger = logging.MustGetLogger()
@@ -39,7 +40,7 @@ type VaultTables struct {
 
 // NewVaultTables names the vault's tables with table: suffix "vstate" for the
 // states and "vstatus" for the transaction statuses.
-func NewVaultTables(table common.TableName) (VaultTables, error) {
+func NewVaultTables(table sqlstore.TableName) (VaultTables, error) {
 	state, err := table("vstate")
 	if err != nil {
 		return VaultTables{}, err
@@ -63,7 +64,7 @@ type KeyEncoder func(driver.PKey) any
 // converts each state key before it is bound to a query; stored keys are scanned
 // back into strings unchanged. timeout bounds each statement; a backend's Store
 // applies it to its whole write transaction.
-func NewVaultStore(writeDB common.WriteDB, readDB *sql.DB, tables VaultTables, errorWrapper dbdriver.SQLErrorWrapper, encodeKey KeyEncoder, il common.IsolationLevelMapper, timeout common.QueryTimeout, placeholder common.Placeholder) *VaultStore {
+func NewVaultStore(writeDB sqlstore.WriteDB, readDB *sql.DB, tables VaultTables, errorWrapper dbdriver.SQLErrorWrapper, encodeKey KeyEncoder, il sqlstore.IsolationLevelMapper, timeout sqlstore.QueryTimeout, placeholder isqlstore.Placeholder) *VaultStore {
 	return &VaultStore{
 		vaultReader: &vaultReader{
 			readDB:       readDB,
@@ -90,12 +91,12 @@ type VaultStore struct {
 	tables       VaultTables
 	errorWrapper dbdriver.SQLErrorWrapper
 	readDB       *sql.DB
-	writeDB      common.WriteDB
+	writeDB      sqlstore.WriteDB
 	GlobalLock   sync.RWMutex
-	il           common.IsolationLevelMapper
+	il           sqlstore.IsolationLevelMapper
 	// Timeout bounds each statement of the store, and the write transaction of a
 	// backend's Store as a whole.
-	Timeout common.QueryTimeout
+	Timeout sqlstore.QueryTimeout
 }
 
 func (db *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID, isolationLevel dbdriver.IsolationLevel) (driver.LockedVaultReader, error) {
@@ -530,8 +531,8 @@ type vaultReader struct {
 	encodeKey    KeyEncoder
 	tables       VaultTables
 	errorWrapper dbdriver.SQLErrorWrapper
-	timeout      common.QueryTimeout
-	placeholder  common.Placeholder
+	timeout      sqlstore.QueryTimeout
+	placeholder  isqlstore.Placeholder
 }
 
 // queryRows runs query on readDB and returns an iterator over its rows decoded by
@@ -543,7 +544,7 @@ func queryRows[V any](ctx context.Context, db *vaultReader, query string, params
 		cancel()
 		return nil, db.errorWrapper.WrapError(err)
 	}
-	return common.NewWrappedIteratorWithCancel(rows, func(v *V) error { return scan(rows, v) }, db.errorWrapper, cancel), nil
+	return sqlstore.NewWrappedIteratorWithCancel(rows, func(v *V) error { return scan(rows, v) }, db.errorWrapper, cancel), nil
 }
 
 func scanVaultRead(rows *sql.Rows, r *driver.VaultRead) error {
@@ -859,8 +860,8 @@ func readMetadataPage(ctx context.Context, q migrate.Execer, query string, args 
 }
 
 // newBuilder returns an empty statement builder that writes placeholders in style p.
-func newBuilder(p common.Placeholder) *sqlbuild.Builder {
-	if p == common.QuestionPlaceholder {
+func newBuilder(p isqlstore.Placeholder) *sqlbuild.Builder {
+	if p == isqlstore.QuestionPlaceholder {
 		return sqlbuild.NewWith(sqlbuild.Question)
 	}
 	return sqlbuild.New()

@@ -220,7 +220,7 @@ returns rows in whatever order the plan produces.
 ### Schema migrations
 
 A store whose schema changes implements `migrate.Versioned`
-(`platform/view/services/storage/driver/sql/common/migrate`) and adds a new
+(`platform/view/services/storage/sqlstore/migrate`) and adds a new
 `Step` for every change; the driver constructors run pending steps through
 `migrate.CreateSchema`. Every FSC store is versioned; its step 1 creates the
 tables as `CreateSchema` does. Never edit, reorder or remove a released step,

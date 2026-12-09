@@ -15,7 +15,8 @@ on:
     paths:
       - '.github/workflows/fixtures.yml'
       - 'internal/fabric/services/db/driver/sql/**'
-      - 'platform/view/services/storage/driver/sql/**'
+      - 'platform/view/services/storage/sqlstore/**'
+      - 'internal/view/services/storage/sqlstore/**'
       - 'internal/view/services/storage/driver/sql/**'
 
 concurrency:

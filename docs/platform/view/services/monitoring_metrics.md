@@ -92,7 +92,7 @@ Explicit overrides are used in the following places:
   `fsc_connection_*` families
 - `platform/view/services/view/metrics.go` registers `fsc_shutdown_draining`
 - `platform/view/sdk/servers.go` registers `fsc_tls_cert_not_after`
-- `platform/view/services/storage/driver/sql/postgres/dbmetrics.go` registers
+- `platform/view/services/storage/sqlstore/postgres/dbmetrics.go` registers
   the `fsc_database_*` families
 
 ### Labels
@@ -406,7 +406,7 @@ updated in `internal/fabric/core/generic/delivery/delivery.go`,
 `internal/fabric/core/generic/ordering/`,
 `internal/chaguar/core/finality/nlm.go`,
 `internal/chaguar/core/committer/queryservice/query.go` and
-`platform/view/services/storage/driver/sql/postgres/dbmetrics.go`.
+`platform/view/services/storage/sqlstore/postgres/dbmetrics.go`.
 
 ### Database pool
 
@@ -430,7 +430,7 @@ that cannot be parsed is labeled `unknown`. Pools whose data sources differ only
 in user or connection options share the label and therefore one series.
 
 Primary implementation:
-`platform/view/services/storage/driver/sql/postgres/dbmetrics.go`.
+`platform/view/services/storage/sqlstore/postgres/dbmetrics.go`.
 
 ### Fabric ordering
 

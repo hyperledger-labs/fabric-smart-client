@@ -13,13 +13,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common"
 )
 
 // NewEnvelopeStore constructs the EnvelopeStore keyed by fdriver.Key, using the persistence configured
 // under "fsc.envelope.persistence" and resolved through d and opened under ctx.
 func NewEnvelopeStore(ctx context.Context, cp driver.Config, d multiplexed.Driver, params ...string) (*envelopeStore, error) {
-	name, err := common.GetPersistenceName(cp, "fsc.envelope.persistence")
+	name, err := driver.GetPersistenceName(cp, "fsc.envelope.persistence")
 	if err != nil {
 		return nil, err
 	}

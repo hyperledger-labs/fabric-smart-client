@@ -26,10 +26,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	drivertesting "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/common/testing"
-	sqlcommon "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // ecdsaSigner signs with a P-256 key. ECDSA signatures are randomized, so two
@@ -52,8 +52,8 @@ func (s *ecdsaSigner) Sign(message []byte) ([]byte, error) {
 // in-memory SQLite persistence.
 func newRealEndorseTxStore(t *testing.T) driver.EndorseTxStore {
 	t.Helper()
-	cp := drivertesting.MockTypeConfig(mem.Persistence, struct{}{})
-	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDbProvider()))
+	cp := drivertest.MockTypeConfig(mem.Persistence, struct{}{})
+	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider()))
 	s, err := storage.NewEndorseTxStore(t.Context(), cp, d, t.Name())
 	require.NoError(t, err)
 	return s
@@ -219,15 +219,15 @@ func TestStoreTransactionAcrossContractStep(t *testing.T) {
 
 	// The table exists before the store is versioned, so its contract step is pending.
 	ds := "file:" + filepath.Join(t.TempDir(), "etx.sqlite")
-	dbp := sqlite.NewDbProvider()
+	dbp := sqlite.NewDBProvider()
 	rw, err := dbp.Get(t.Context(), sqlite.Opts{DataSource: ds})
 	require.NoError(t, err)
-	table, err := sqlcommon.NewTableName("")
+	table, err := sqlstore.NewTableName("")
 	require.NoError(t, err)
 	raw, err := fsqlite.NewEndorseTxStore(rw, table)
 	require.NoError(t, err)
 	require.NoError(t, raw.CreateSchema(t.Context()))
-	cp := drivertesting.MockTypeConfig(fsqlite.Persistence, sqlite.Config{DataSource: ds})
+	cp := drivertest.MockTypeConfig(fsqlite.Persistence, sqlite.Config{DataSource: ds})
 	open := func() (driver.EndorserTransactionService, error) {
 		s, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, dbp)))
 		if err != nil {
