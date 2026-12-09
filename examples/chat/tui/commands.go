@@ -10,7 +10,7 @@ package tui
 import (
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Kind is what a line typed by the user asks for.

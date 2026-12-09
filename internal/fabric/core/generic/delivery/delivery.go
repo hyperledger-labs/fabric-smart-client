@@ -22,8 +22,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -318,7 +318,7 @@ func (d *Delivery) readBlocks(ch <-chan blockResponse) {
 			// The callback's context ends only when the service stops or the
 			// node shuts down, so an error it caused is a shutdown, not a
 			// rejected block, and must not leave the connection state stopped.
-			if err != nil && b.ctx.Err() != nil && errors.HasCause(err, b.ctx.Err()) {
+			if err != nil && b.ctx.Err() != nil && errors.Is(err, b.ctx.Err()) {
 				logger.Debugf("callback for block [%d] on [%s:%s] ended with its context: [%v]",
 					b.block.Header.Number, d.NetworkName, d.channel, err)
 				d.stopWith(err, connstate.Disconnected)

@@ -18,7 +18,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // apiPasses are the builds whose Go API a patch keeps: the default build, and the build with

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"

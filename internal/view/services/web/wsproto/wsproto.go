@@ -16,8 +16,8 @@ import (
 	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Write sends m as one text frame.

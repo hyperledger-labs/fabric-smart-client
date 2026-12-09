@@ -18,7 +18,7 @@ import (
 
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // fscModule is the root module of the FSC releases buildAtRelease builds, and

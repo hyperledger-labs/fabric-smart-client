@@ -2,7 +2,6 @@
 # non-test files of a package that is not a test helper, as "package -> imported" paths,
 # FSC packages module-relative. This list may only shrink: go test ./internal/layout -update
 # drops the lines that no longer hold and never adds one.
-pkg/logging -> testing
 platform/view/services/storage/driver/sql/common -> github.com/stretchr/testify/assert
 platform/view/services/storage/driver/sql/common -> github.com/stretchr/testify/require
 platform/view/services/storage/driver/sql/common -> testing

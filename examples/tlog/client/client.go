@@ -28,7 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/translog"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Client is a transparency-log client: it signs artifacts with Key, logs

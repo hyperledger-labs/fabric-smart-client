@@ -7,7 +7,7 @@
   names: the platform package, `driver/`, `services/<name>/` or `sdk/`
 - **Integration tests** → `integration/<platform-name>/<test-name>/`
 - **Libraries that import no platform code** → `pkg/` (for example
-  `pkg/utils/`)
+  `pkg/errors/`)
 - **Implementation that is not API**, shared across platforms or modules →
   `internal/`; see [Module layout](architecture.md#module-layout)
 - **Network orchestration** → `integration/nwo/`
@@ -46,7 +46,7 @@ anywhere in it. CI runs `make license-headers` on every pull request.
 
 ## Error handling
 
-Use `github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors`. Do
+Use `github.com/hyperledger-labs/fabric-smart-client/pkg/errors`. Do
 **not** build or wrap errors with `fmt.Errorf` (downstream projects such as
 Panurus enforce this too).
 
@@ -172,7 +172,7 @@ deliberate, the `//nolint:contextcheck` comment says why.
 - Handle an error or return it, not both: do not log an error and then return
   it, because the caller handles, wraps, logs or recovers from it. If the log
   line carries context the error lacks, move it into the error with
-  `errors.Wrap` or `errors.Wrapf` from `pkg/utils/errors`. Keep the line where
+  `errors.Wrap` or `errors.Wrapf` from `pkg/errors`. Keep the line where
   it reports a different event than the error, or where nobody else would log
   the failure (a goroutine, a callback whose error is dropped, a handler, a
   caller that recovers silently); in that second case, add a short comment

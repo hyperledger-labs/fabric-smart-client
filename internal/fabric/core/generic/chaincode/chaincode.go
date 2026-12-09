@@ -12,8 +12,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/services"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )

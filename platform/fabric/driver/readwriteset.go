@@ -8,12 +8,12 @@ package driver
 
 import (
 	"bytes"
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/keys"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -78,7 +78,7 @@ func (w *MetaWriteSet) Clear(ns string) {
 type NamespaceWrites map[driver.PKey]driver.RawValue
 
 func (r NamespaceWrites) Keys() []string {
-	return maps.Keys(r)
+	return slices.AppendSeq(make([]string, 0, len(r)), maps.Keys(r))
 }
 
 func (r NamespaceWrites) Equals(o NamespaceWrites) error {
@@ -235,11 +235,17 @@ func valuesEqual(a, b []byte) error {
 }
 
 func getKeys[V any](m map[driver.Namespace]V, nss ...driver.Namespace) []string {
-	metaWriteNamespaces := maps.Keys(m)
+	metaWriteNamespaces := slices.AppendSeq(make([]string, 0, len(m)), maps.Keys(m))
 	if len(nss) == 0 {
 		return metaWriteNamespaces
 	}
-	return slices.Intersection(nss, metaWriteNamespaces)
+	var res []string
+	for _, ns := range metaWriteNamespaces {
+		if slices.Contains(nss, ns) {
+			res = append(res, ns)
+		}
+	}
+	return res
 }
 
 // EmptyRWSet returns a read-write set with no reads, writes or metadata writes.

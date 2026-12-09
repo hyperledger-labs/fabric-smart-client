@@ -18,7 +18,7 @@ import (
 	dcli "github.com/moby/moby/client"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // fakeLogsClient embeds the (nil) interface so it satisfies dcli.APIClient; only

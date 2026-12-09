@@ -32,7 +32,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 // BatchTimeoutKey is the key of the BatchTimeout value in the channel config's Orderer group.

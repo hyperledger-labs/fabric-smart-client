@@ -14,7 +14,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // WriteBytesToPackage writes a file to a tar stream with the contents as provided via the raw parameter.

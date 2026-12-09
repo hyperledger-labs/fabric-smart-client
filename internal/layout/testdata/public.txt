@@ -5,16 +5,11 @@
 # module's API. Regenerate with: go test ./internal/layout -update
 node
 node/cli
-node/cli/profile
+pkg/collections/iterators
+pkg/collections/sets
+pkg/errors
+pkg/lazy
 pkg/logging
-pkg/utils/cache
-pkg/utils/collections/iterators
-pkg/utils/collections/maps
-pkg/utils/collections/sets
-pkg/utils/collections/slices
-pkg/utils/errors
-pkg/utils/lazy
-pkg/utils/proto
 platform/chaguar
 platform/chaguar/protos
 platform/chaguar/sdk

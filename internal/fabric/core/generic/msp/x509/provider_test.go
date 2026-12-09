@@ -20,7 +20,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	mspdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 func TestProvider_IsRemote(t *testing.T) {

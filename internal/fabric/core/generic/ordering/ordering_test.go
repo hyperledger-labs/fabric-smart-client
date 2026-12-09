@@ -17,7 +17,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ordering/fake"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"

@@ -12,7 +12,7 @@ import (
 	"github.com/hyperledger/fabric-lib-go/bccsp/sw"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Identity refers to the creator of a tx;

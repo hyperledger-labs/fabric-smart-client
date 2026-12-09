@@ -11,7 +11,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/tls"
-	stderrors "errors"
 	"io"
 	"net"
 	"net/http"
@@ -26,10 +25,10 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	webclient "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/client"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/wsproto"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view/grpc/server/protos"
 )
@@ -221,7 +220,7 @@ func (c *wsCommandClient) Recv() (*protos.SignedCommandResponse, error) {
 func (c *wsCommandClient) read(m proto.Message) error {
 	err := wsproto.Read(c.conn, m)
 	var ce *websocket.CloseError
-	if !stderrors.As(err, &ce) {
+	if !errors.As(err, &ce) {
 		return c.ctxErr(err)
 	}
 	switch {

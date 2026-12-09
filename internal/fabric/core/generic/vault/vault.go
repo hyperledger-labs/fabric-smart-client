@@ -9,17 +9,16 @@ package vault
 import (
 	"bytes"
 	"context"
+	"slices"
 	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/storage/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/slices"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -138,7 +137,15 @@ func (db *Vault) UnmapInterceptor(txID fdriver.TxID) (TxInterceptor, error) {
 }
 
 func (db *Vault) unmapInterceptors(txIDs ...fdriver.TxID) (map[fdriver.TxID]TxInterceptor, error) {
-	result, notFound := maps.SubMap(db.interceptors, txIDs...)
+	result := make(map[fdriver.TxID]TxInterceptor, len(txIDs))
+	var notFound []fdriver.TxID
+	for _, txID := range txIDs {
+		if i, ok := db.interceptors[txID]; ok {
+			result[txID] = i
+		} else {
+			notFound = append(notFound, txID)
+		}
+	}
 
 	if len(notFound) > 0 {
 		return nil, errors.Errorf("read-write set for txids [%v] could not be found", notFound)
@@ -181,7 +188,7 @@ func (db *Vault) commitTXs(txs []txCommitIndex) []error {
 	interceptors, err := db.unmapInterceptors(txIDs...)
 	db.interceptorsLock.Unlock()
 	if err != nil {
-		return slices.Repeat(errors.Wrapf(err, "failed to unmap interceptor for [%v]", txIDs), len(txs))
+		return slices.Repeat([]error{errors.Wrapf(err, "failed to unmap interceptor for [%v]", txIDs)}, len(txs))
 	}
 
 	inputs := make([]commitInput, len(txs))
@@ -194,10 +201,10 @@ func (db *Vault) commitTXs(txs []txCommitIndex) []error {
 	// connection) are retried by the committer, within its retry budget.
 	if err := db.commitRWs(ctx, inputs...); err != nil {
 		db.vaultStore.Invalidate(txIDs...)
-		return slices.Repeat(err, len(txs))
+		return slices.Repeat([]error{err}, len(txs))
 	}
 	db.metrics.CommitDuration.Observe(time.Since(start).Seconds() / float64(len(txs)))
-	return slices.Repeat[error](nil, len(txs))
+	return make([]error, len(txs))
 }
 
 func (db *Vault) commitRWs(ctx context.Context, inputs ...commitInput) error {

@@ -22,7 +22,8 @@ import (
 	"go.uber.org/zap/zapcore"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/names"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/internal/zaplog"
 )
 
 // Logger writes log lines under a logger name.
@@ -43,7 +44,7 @@ import (
 // line reports the caller of the Logger method, which for a wrapper is the wrapper.
 //
 // Logger is implemented by FSC, and methods may be added to it. To write a test double,
-// embed a Logger, for example one from [NewTestLogger], and override the methods the test
+// embed a Logger, for example one from loggingtest.NewTestLogger, and override the methods the test
 // needs. The other methods go to the embedded Logger, so it must be set:
 //
 //	type countingLogger struct {
@@ -53,7 +54,7 @@ import (
 //
 //	func (l *countingLogger) Debugf(string, ...any) { l.debugs++ }
 //
-//	l, _ := logging.NewTestLogger(t)
+//	l, _ := loggingtest.NewTestLogger(t)
 //	fake := &countingLogger{Logger: l}
 //
 // Named and With return the embedded Logger's result, without the overrides.
@@ -148,6 +149,10 @@ func newLogger(name string, attrs []slog.Attr, root *backend) *logger {
 		return h.WithAttrs(append([]slog.Attr{slog.String(loggerAttr, l.name)}, l.attrs...))
 	}}
 	return l
+}
+
+func init() {
+	zaplog.NewLogger = func(core zapcore.Core) any { return newZapLogger(core, "") }
 }
 
 // newZapLogger returns a logger named name that writes to core through zapslog, with no

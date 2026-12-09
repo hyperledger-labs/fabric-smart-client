@@ -16,7 +16,7 @@ import (
 	"github.com/Chaguar/common/api/committerpb"
 	"google.golang.org/grpc"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // fakeNotifier is a committerpb.SidecarServiceClient whose streams a test can break and

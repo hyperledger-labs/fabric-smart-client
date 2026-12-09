@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -164,7 +164,7 @@ func classify(err error) failureClass {
 
 	// Fatal is checked first: a wrapped fatal cause outranks anything else the
 	// error might also match.
-	if errors.HasCause(err, ErrFatalCommit) {
+	if errors.Is(err, ErrFatalCommit) {
 		return classFatal
 	}
 
@@ -172,14 +172,14 @@ func classify(err error) failureClass {
 	// defensive: an exhausted budget deliberately keeps the transient error that
 	// caused it matchable, so testing for contention first would classify the
 	// escalated failure as retryable again and re-commit the block forever.
-	if errors.HasCause(err, ErrRetriesExhausted) {
+	if errors.Is(err, ErrRetriesExhausted) {
 		return classDegrade
 	}
 
 	// Storage contention and busy-write faults are the canonical transient case.
 	// Both are mapped from each backend's native codes by the SQL error wrappers,
 	// so matching the sentinels covers every driver.
-	if errors.HasCause(err, dbdriver.DeadlockDetected) || errors.HasCause(err, dbdriver.SqlBusy) {
+	if errors.Is(err, dbdriver.DeadlockDetected) || errors.Is(err, dbdriver.SqlBusy) {
 		return classRetry
 	}
 
@@ -190,7 +190,7 @@ func classify(err error) failureClass {
 	// that is safe, and the vault store's writes are upserts. retryBlock retries
 	// it until the context ends rather than within the contention budget,
 	// because how long the database stays away says nothing about the block.
-	if errors.HasCause(err, dbdriver.ErrConnectionLost) {
+	if errors.Is(err, dbdriver.ErrConnectionLost) {
 		return classRetry
 	}
 
@@ -199,7 +199,7 @@ func classify(err error) failureClass {
 	// attempt under a fresh one can succeed. retryBlock re-checks the context
 	// before each attempt, so a genuinely cancelled caller stops rather than
 	// spending the budget.
-	if errors.HasCause(err, context.DeadlineExceeded) || errors.HasCause(err, context.Canceled) {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return classRetry
 	}
 
@@ -207,7 +207,7 @@ func classify(err error) failureClass {
 	// finished with the transaction, typically a responder handling a late
 	// request for it. The view closes the set when it ends, so a later attempt
 	// finds it closed. One never closed exhausts the budget.
-	if errors.HasCause(err, vault.ErrRWSetOpen) {
+	if errors.Is(err, vault.ErrRWSetOpen) {
 		return classRetry
 	}
 
@@ -219,7 +219,7 @@ func classify(err error) failureClass {
 	// no behaviour. It is kept because it is the case both #1624 and #1731 are
 	// about, and a reader deciding how a rejected configuration is treated should
 	// find it stated rather than inferred from a default.
-	if errors.HasCause(err, driver.ErrConfigRejected) {
+	if errors.Is(err, driver.ErrConfigRejected) {
 		return classDegrade
 	}
 

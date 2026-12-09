@@ -224,7 +224,7 @@ To keep the feedback loop fast while working on a single package, scope the
 root-module run with `TEST_PKGS`:
 
 ```bash
-TEST_PKGS=./pkg/utils/... make unit-tests-root
+TEST_PKGS=./pkg/collections/... make unit-tests-root
 TEST_PKGS=./platform/view/sdk go test -race -cover ./platform/view/sdk
 ```
 
@@ -362,7 +362,7 @@ findings against files outside the tree you are linting. The giveaway is a path
 that leaves your working directory:
 
 ```text
-../other-worktree/node/cli/profile/profile_test.go:119:1: ...
+../other-worktree/internal/utils/profile/profile_test.go:119:1: ...
 ```
 
 Those findings are stale, not real. Clear the cache and re-run:

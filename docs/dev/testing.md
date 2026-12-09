@@ -24,7 +24,7 @@ Scope every run to what you changed:
 make unit-tests                                             # all unit tests except root-module Postgres tests
 make unit-tests-root                                        # only the root module
 go test -run TestMyTest ./platform/view/...                  # one test
-TEST_PKGS=./pkg/utils/... make unit-tests-root              # one package tree
+TEST_PKGS=./pkg/collections/... make unit-tests-root        # one package tree
 ```
 
 > [!TIP]
@@ -66,8 +66,8 @@ The log of a package that fails starts with the seed of its order, as in
 failing package with the same seed:
 
 ```bash
-GO_TEST_SHUFFLE=-shuffle=1733461820415826000 TEST_PKGS=./pkg/utils/lazy make unit-tests-root
-go test -shuffle=1733461820415826000 --skip '(Postgres)' ./pkg/utils/lazy
+GO_TEST_SHUFFLE=-shuffle=1733461820415826000 TEST_PKGS=./pkg/lazy make unit-tests-root
+go test -shuffle=1733461820415826000 --skip '(Postgres)' ./pkg/lazy
 ```
 
 Do not narrow the replay with `-run TestMyTest`: the failing test then runs
@@ -188,8 +188,8 @@ Do not rely on generic names either way —
 When a file mixes production code with a single test helper, it stays in the
 report, because excluding it would drop shipped code too. Under `internal/`,
 split such a helper out into a `*test_utils.go` file; in a public package, move
-it to a test-helper package. `pkg/logging` keeps its test logger in
-`logging_test_utils.go`, one of the listed exceptions.
+it to a test-helper package, as `pkg/logging/loggingtest` does for the test
+logger.
 
 ### Storage fixtures
 

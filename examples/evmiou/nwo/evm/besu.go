@@ -20,8 +20,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/client"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/docker"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
 var logger = logging.MustGetLogger()

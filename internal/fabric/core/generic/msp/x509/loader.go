@@ -15,8 +15,8 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 )
 
 const (

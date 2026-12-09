@@ -9,13 +9,13 @@ package id
 import (
 	"testing"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 )
 
 // RecordLogs replaces the package logger for t and returns the recorder.
-func RecordLogs(t *testing.T) *logging.Recorder {
+func RecordLogs(t *testing.T) *loggingtest.Recorder {
 	t.Helper()
-	l, r := logging.NewTestLogger(t)
+	l, r := loggingtest.NewTestLogger(t)
 	old := logger
 	logger = l
 	t.Cleanup(func() { logger = old })

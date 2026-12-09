@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 // This file fuzzes the byte-deserialization entry points that a remote, untrusted

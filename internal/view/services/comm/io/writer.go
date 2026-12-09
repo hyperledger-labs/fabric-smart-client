@@ -10,8 +10,8 @@ import (
 	"encoding/binary"
 	"io"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // dataWriter writes delimited messages as byte arrays

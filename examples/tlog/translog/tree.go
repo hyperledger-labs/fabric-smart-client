@@ -9,7 +9,7 @@ package translog
 import (
 	"golang.org/x/mod/sumdb/tlog"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Tree is an append-only Merkle tree over log entry leaves, hashed and

@@ -16,7 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -77,7 +77,7 @@ type ErrorMapper struct{}
 // context.DeadlineExceeded is returned unchanged, although it is a net.Error,
 // because the context expired and not the connection.
 func (*ErrorMapper) WrapError(err error) error {
-	if err == nil || stderrors.Is(err, context.Canceled) {
+	if err == nil || errors.Is(err, context.Canceled) {
 		return err
 	}
 	_, isConnect := stderrors.AsType[*pgconn.ConnectError](err)
@@ -95,7 +95,7 @@ func (*ErrorMapper) WrapError(err error) error {
 	if isConnect {
 		return errors.Wrapf(driver.ErrConnectionLost, "%s", err)
 	}
-	if stderrors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
 	if isConnectionLost(err) {
@@ -111,7 +111,7 @@ func (*ErrorMapper) WrapError(err error) error {
 func hasConnectionLostCode(err error) bool {
 	switch e := err.(type) { //nolint:errorlint // walks the tree itself; errors.As stops at the first match
 	case *pgconn.PgError:
-		return stderrors.Is(errorMap[e.Code], driver.ErrConnectionLost)
+		return errors.Is(errorMap[e.Code], driver.ErrConnectionLost)
 	case interface{ Unwrap() []error }:
 		return slices.ContainsFunc(e.Unwrap(), hasConnectionLostCode)
 	case interface{ Unwrap() error }:
@@ -122,9 +122,9 @@ func hasConnectionLostCode(err error) bool {
 
 func isConnectionLost(err error) bool {
 	var netErr net.Error
-	return stderrors.As(err, &netErr) ||
-		stderrors.Is(err, pgconn.ErrConnClosed) ||
-		stderrors.Is(err, sqldriver.ErrBadConn) ||
-		stderrors.Is(err, io.EOF) ||
-		stderrors.Is(err, io.ErrUnexpectedEOF)
+	return errors.As(err, &netErr) ||
+		errors.Is(err, pgconn.ErrConnClosed) ||
+		errors.Is(err, sqldriver.ErrBadConn) ||
+		errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF)
 }

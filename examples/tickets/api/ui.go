@@ -17,7 +17,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/states"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // The web UI: server-rendered pages that call the same views as the API.

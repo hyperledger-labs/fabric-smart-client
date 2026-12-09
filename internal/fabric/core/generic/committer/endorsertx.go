@@ -12,7 +12,7 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -35,7 +35,7 @@ func (c *Committer) HandleEndorserTransaction(ctx context.Context, block *common
 			c.logger.DebugfContext(ctx, "Processed transaction")
 			return event, nil
 		}
-		if !errors.HasCause(err, ErrDiscardTX) {
+		if !errors.Is(err, ErrDiscardTX) {
 			return nil, errors.Wrapf(err, "failed committing transaction [%s]", event.TxID)
 		}
 		// in this case, we will discard the transaction

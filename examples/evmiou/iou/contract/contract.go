@@ -23,7 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/client"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/crypto"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/evmiou/evm/eip712"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // wordLen is the size in bytes of an ABI word (a 256-bit slot).

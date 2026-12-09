@@ -27,6 +27,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 )
 
 // fakeServerStream is a grpc.ServerStream that only carries a context.
@@ -41,7 +42,7 @@ func (f *fakeServerStream) Context() context.Context { return f.ctx }
 // records the call.
 func TestUnaryServerInterceptor(t *testing.T) {
 	t.Parallel()
-	logger, r := logging.NewTestLogger(t)
+	logger, r := loggingtest.NewTestLogger(t)
 	handlerErr := status.Error(codes.PermissionDenied, "nope")
 
 	for _, tc := range []struct {
@@ -78,7 +79,7 @@ func TestUnaryServerInterceptor(t *testing.T) {
 // line records the call; a non-status error is reported as Unknown.
 func TestStreamServerInterceptor(t *testing.T) {
 	t.Parallel()
-	logger, r := logging.NewTestLogger(t)
+	logger, r := loggingtest.NewTestLogger(t)
 	stream := &fakeServerStream{ctx: t.Context()}
 	handlerErr := errors.New("stream failed")
 

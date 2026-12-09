@@ -351,7 +351,7 @@ Worked examples live in
 ## Where FSC sits in the ecosystem
 
 - **[Panurus](https://github.com/LFDT-Panurus/panurus)** is a token layer built
-  on top of FSC. It uses FSC's view/session model and FSC's `pkg/utils/errors`.
+  on top of FSC. It uses FSC's view/session model and FSC's `pkg/errors`.
 - **[Chaguar Committer](https://github.com/Chaguar/committer)** is
   the validation/commit service the `chaguar` platform submits transactions to.
   It is a separate Go codebase with its own conventions; FSC shares its wire

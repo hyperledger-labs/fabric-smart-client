@@ -19,8 +19,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	viewservice "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
 )

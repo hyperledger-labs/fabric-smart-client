@@ -11,12 +11,12 @@ import (
 	"database/sql"
 	"fmt"
 	stdmaps "maps"
+	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/maps"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 )
@@ -129,7 +129,7 @@ func (db *KeyValueStore) DeleteState(ctx context.Context, ns driver.Namespace, k
 
 func (db *KeyValueStore) DeleteStates(ctx context.Context, namespace driver.Namespace, keys ...driver.PKey) map[driver.PKey]error {
 	if len(namespace) == 0 {
-		return maps.RepeatValue(keys, errors.New("ns or key is empty"))
+		return repeatValue(keys, errors.New("ns or key is empty"))
 	}
 	query, params := newBuilder(db.placeholder).
 		WriteString("DELETE FROM " + db.table).
@@ -195,7 +195,7 @@ func (db *KeyValueStore) upsertStates(ctx context.Context, ns driver.Namespace, 
 	ctx, cancel := db.timeout.Context(ctx)
 	defer cancel()
 	if _, execErr := db.writeDB.ExecContext(ctx, query, params...); execErr != nil {
-		return maps.RepeatValue(maps.Keys(vals), errors.Wrap(db.errorWrapper.WrapError(execErr), "could not upsert"))
+		return repeatValue(slices.Collect(stdmaps.Keys(vals)), errors.Wrap(db.errorWrapper.WrapError(execErr), "could not upsert"))
 	}
 	return nil
 }
@@ -232,4 +232,12 @@ func (db *KeyValueStore) schema() string {
 		val BYTEA NOT NULL DEFAULT '',
 		PRIMARY KEY (ns, pkey)
 	);`, db.table)
+}
+
+func repeatValue[K comparable, V any](keys []K, val V) map[K]V {
+	res := make(map[K]V, len(keys))
+	for _, k := range keys {
+		res[k] = val
+	}
+	return res
 }

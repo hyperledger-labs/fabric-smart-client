@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"modernc.org/sqlite"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -82,7 +82,7 @@ func TestWrapErrorLeavesUnmappedCodes(t *testing.T) {
 // logs a warning, except SQLITE_ERROR, which never gets a sentinel. It swaps
 // the package logger, so it does not run in parallel.
 func TestWrapErrorWarnsForUnmappedCodesButSQLiteError(t *testing.T) { //nolint:paralleltest // swaps the package logger
-	l, r := logging.NewTestLogger(t)
+	l, r := loggingtest.NewTestLogger(t)
 	old := logger
 	logger = l
 	t.Cleanup(func() { logger = old })

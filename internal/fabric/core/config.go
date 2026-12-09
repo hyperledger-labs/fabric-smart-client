@@ -17,7 +17,7 @@ import (
 	koanfyaml "github.com/knadh/koanf/parsers/yaml"
 
 	genericconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"

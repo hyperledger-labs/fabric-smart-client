@@ -107,7 +107,7 @@ it before writing any documentation. The rules that matter most:
 
 ## Conventions in one line
 
-- **Errors**: use `pkg/utils/errors`
+- **Errors**: use `pkg/errors`
   (`errors.New/Errorf/Wrap/Wrapf/WithMessage/WithMessagef/Join`); do not build
   or wrap errors with `fmt.Errorf`.
 - **Logging**: `pkg/logging`.

@@ -12,7 +12,7 @@ import (
 	"crypto/x509"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // TLSConfig returns a [tls.Config] for these options, or (nil, nil) when UseTLS is false.

@@ -19,7 +19,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 func TestGetPayloads(t *testing.T) {

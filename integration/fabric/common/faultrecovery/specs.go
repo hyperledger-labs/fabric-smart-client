@@ -23,7 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/view"
@@ -345,7 +345,10 @@ func ClientSpecs(s *integration.TestSuite) {
 		},
 		{
 			"web", func() api.ViewClient { return s.II.WebClient("alice") },
-			gomega.WithTransform(func(err error) bool { return errors.HasType(err, &url.Error{}) }, gomega.BeTrue()),
+			gomega.WithTransform(func(err error) bool {
+				var ue *url.Error
+				return errors.As(err, &ue)
+			}, gomega.BeTrue()),
 		},
 	}
 	for _, cl := range clients {

@@ -7,12 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 package sqlite
 
 import (
-	stderrors "errors"
-
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -38,7 +36,7 @@ type ErrorMapper struct{}
 // unchanged, with its context, when it is not a SQLite error or its code is not mapped.
 func (*ErrorMapper) WrapError(err error) error {
 	var sqliteErr *sqlite.Error
-	if !stderrors.As(err, &sqliteErr) {
+	if !errors.As(err, &sqliteErr) {
 		return err
 	}
 	mappedErr := sentinelFor(sqliteErr.Code())
@@ -60,7 +58,7 @@ func (*ErrorMapper) WrapError(err error) error {
 // folder does not exist or is not writable, or because the path names a folder.
 func isCantOpen(err error) bool {
 	var sqliteErr *sqlite.Error
-	return stderrors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_CANTOPEN
+	return errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_CANTOPEN
 }
 
 // sentinelFor returns the sentinel that code maps to, or nil when none does.

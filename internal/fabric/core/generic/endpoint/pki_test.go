@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	x509msp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 func TestPublicKeyExtractorExtractPublicKey_InvalidSerializedIdentity(t *testing.T) {

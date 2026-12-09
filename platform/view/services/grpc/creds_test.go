@@ -16,7 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpc"
 )
 
@@ -38,7 +38,7 @@ func TestCreds(t *testing.T) {
 
 	config := grpc.NewTLSConfig(tlsConfig)
 
-	logger, recorder := logging.NewTestLogger(t)
+	logger, recorder := loggingtest.NewTestLogger(t)
 
 	creds := grpc.NewServerTransportCredentials(config, logger)
 	_, _, err = creds.ClientHandshake(t.Context(), "", nil)

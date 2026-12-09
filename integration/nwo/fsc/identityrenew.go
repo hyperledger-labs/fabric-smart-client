@@ -14,7 +14,7 @@ import (
 	"time"
 
 	nwonode "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // RenewNodeIdentity rotates peer's FSC identity, as an operator does: it writes a new key, and a

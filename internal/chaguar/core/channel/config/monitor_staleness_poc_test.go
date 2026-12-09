@@ -16,7 +16,7 @@ import (
 
 	channelconfig "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/channel/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/channel/config/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 )
 

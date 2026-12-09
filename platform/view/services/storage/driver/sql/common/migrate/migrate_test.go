@@ -24,8 +24,8 @@ import (
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/common/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/sql/postgres/postgrestest"
 )
@@ -1136,13 +1136,13 @@ func (d *dyingStep) block(ctx context.Context, q migrate.Execer) error {
 func (d *dyingStep) unblock() { d.once.Do(func() { close(d.release) }) }
 
 // logged reports whether a recorded entry contains sub.
-func logged(logs *logging.Recorder, sub string) bool {
+func logged(logs *loggingtest.Recorder, sub string) bool {
 	return slices.ContainsFunc(logs.Entries(), func(e string) bool { return strings.Contains(e, sub) })
 }
 
 // kill waits until another migrator logs that it waits for the first run's
 // backend, then ends that backend.
-func (d *dyingStep) kill(t *testing.T, admin *sql.DB, logs *logging.Recorder) {
+func (d *dyingStep) kill(t *testing.T, admin *sql.DB, logs *loggingtest.Recorder) {
 	t.Helper()
 	require.Eventually(t, func() bool {
 		return logged(logs, fmt.Sprintf("held by pid %d (", d.pid))

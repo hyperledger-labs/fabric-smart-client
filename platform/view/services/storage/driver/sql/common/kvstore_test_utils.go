@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -70,7 +70,7 @@ func TTestDuplicate(t *testing.T, _ *sql.DB, writeDB WriteDB, errorWrapper drive
 
 	_, err = tx.ExecContext(t.Context(), query, ns, "key", []byte("test 2"))
 	require.Error(t, err, "should fail on duplicate")
-	require.True(t, errors.HasCause(errorWrapper.WrapError(err), driver.UniqueKeyViolation), "should be a unique-key violation")
+	require.True(t, errors.Is(errorWrapper.WrapError(err), driver.UniqueKeyViolation), "should be a unique-key violation")
 
 	err = tx.Rollback()
 	require.NoError(t, err, "should rollback")

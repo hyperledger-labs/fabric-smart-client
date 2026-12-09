@@ -18,7 +18,7 @@ import (
 
 	rwsetfake "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
-	pkgproto "github.com/hyperledger-labs/fabric-smart-client/pkg/utils/proto"
+	pkgproto "github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 )
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/transaction_manager.go --fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager

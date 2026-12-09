@@ -13,7 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/utils/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // SignerConfig defines the configuration of a signer.
@@ -43,7 +43,7 @@ type Config struct {
 func ConfigFromFile(file string) (Config, error) {
 	configData, err := os.ReadFile(file)
 	if err != nil {
-		return Config{}, errors.WithStack(err)
+		return Config{}, errors.Wrapf(err, "failed to read [%s]", file)
 	}
 	config := Config{}
 
