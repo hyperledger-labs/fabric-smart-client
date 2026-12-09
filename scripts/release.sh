@@ -5,7 +5,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # release.sh prepare|pr|publish cuts a release of FSC in three steps: a minor vX.Y.0
-# from main, or a patch vX.Y.Z from its release branch release-X.Y.
+# from main, a patch vX.Y.Z from its release branch release-X.Y, or a release
+# candidate vX.0.0-rcN of a new major version from main.
 # docs/dev/releasing.md describes the steps, a release from a fork, and what to do
 # by hand when one of them stops.
 #
@@ -21,9 +22,9 @@
 #                 tags and GitHub release, and notes that link to it.
 #   REMOTE        the git remote of RELEASE_REPO; upstream for the main repository,
 #                 origin for a fork.
-#   VERSION       the version prepare picks, vX.Y.Z; by default the next minor
-#                 after the main repository's latest release. publish takes it
-#                 when more than one release is untagged.
+#   VERSION       the version prepare picks, vX.Y.Z or vX.0.0-rcN; by default the
+#                 next minor after the main repository's latest release. publish
+#                 takes it when more than one release is untagged.
 #   DRY_RUN=1     do every local step and check, and print what would be written to
 #                 GitHub instead of writing it.
 #   YES=1         answer every question with yes.
@@ -42,7 +43,8 @@ MAIN_URL=${RELEASE_MAIN_URL:-https://github.com/${MAIN_REPO}.git}
 RELEASES=docs/upgrade/releases
 MERGIFY=.mergify.yml
 FIXTURES=internal/fabric/services/db/driver/sql/testdata
-SEMVER='^v[0-9]+\.[0-9]+\.[0-9]+$'
+# A release: vX.Y.Z, or a release candidate vX.0.0-rcN.
+SEMVER='^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$'
 
 die() { echo "release: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
@@ -81,9 +83,19 @@ check_remote() {
 
 check_clean() { [[ -z "$(git status --porcelain)" ]] || die "the working tree is not clean"; }
 
-# base prints the branch release $1 is cut from: main for a minor, release-X.Y for a patch.
+# candidate tells whether release $1 is a release candidate.
+candidate() { [[ "$1" == *-rc* ]]; }
+
+# minor_of prints vX.Y of release $1, the second half of its upgrade guide's name.
+minor_of() {
+    local v=${1%%-*}
+    echo "${v%.*}"
+}
+
+# base prints the branch release $1 is cut from: main for a minor and a release candidate,
+# release-X.Y for a patch.
 base() {
-    [[ "$1" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || die "invalid version $1"
+    [[ "$1" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc[0-9]+)?$ ]] || die "invalid version $1"
     if [[ "${BASH_REMATCH[3]}" == 0 ]]; then echo main; else echo "release-${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"; fi
 }
 
@@ -112,7 +124,7 @@ fetch() {
 tagged() { git ls-remote --exit-code -q --tags "$REMOTE" "refs/tags/$1" >/dev/null; }
 
 # previous_release prints the release $1 follows: vX.Y.(Z-1) for a patch, vX.(Y-1).0 for a
-# minor.
+# minor, and the highest final minor below vX.0.0 for a release candidate.
 previous_release() { go run ./scripts/release previous --version "$1"; }
 
 # check_api fails unless revision $2 keeps the Go API of release $1, as a patch must: it
@@ -127,11 +139,12 @@ report() { go run ./scripts/release/refnode version --json > "$TMP/report.json";
 
 # notes checks the release data against $TMP/report.json and writes to $2 the notes of
 # release $1 whose release commit has parent $3, with the changelog GitHub generates now
-# for the PRs merged up to $3. prepare, publish and the Release check workflow all pass
-# the commit the release PR is based on.
+# for the PRs merged up to $3, since the previous release candidate or else the previous
+# release. prepare, publish and the Release check workflow all pass the commit the release
+# PR is based on.
 notes() {
     local previous target=$3
-    previous=$(previous_release "$1")
+    previous=$(go run ./scripts/release changelog-base --version "$1")
     go run ./scripts/release check --report "$TMP/report.json"
     # GitHub resolves the previous tag in the repository it generates the notes in, and only
     # the main repository has the release tags. A fork's notes list the PRs merged into the
@@ -184,11 +197,16 @@ prepare() {
     # when any stored host or account does.
     gh auth status -h github.com -a >/dev/null 2>&1 || die "gh is not logged in to github.com; run gh auth login -h github.com"
     fetch
-    local version previous b
+    local version previous b minor=""
     version=${VERSION:-$(go run ./scripts/release bump)}
-    b=$(base "$version" 2>/dev/null) || die "a release is vX.Y.Z (got: $version)"
-    # A minor writes storage fixtures, which run Postgres; a patch has none.
-    [[ "$b" != main ]] || docker info >/dev/null 2>&1 || die "Docker is not running; the storage fixtures need it"
+    # A version with a suffix is a release candidate, or nothing.
+    [[ "$version" != *-* ]] || go run ./scripts/release candidate --version "$version"
+    b=$(base "$version" 2>/dev/null) || die "a release is vX.Y.Z or vX.0.0-rcN (got: $version)"
+    # A minor, a final major included, is a step in the upgrade path: it gets storage
+    # fixtures and backport rules. A patch and a release candidate get neither.
+    [[ "$b" != main ]] || candidate "$version" || minor=1
+    # The storage fixtures run Postgres.
+    [[ -z "$minor" ]] || docker info >/dev/null 2>&1 || die "Docker is not running; the storage fixtures need it"
     git rev-parse -q --verify "$REMOTE/$b^{commit}" >/dev/null ||
         die "$REMOTE has no branch $b; create it as docs/dev/releasing.md, Creating a release branch, shows"
     ! tagged "$version" || die "$version is tagged already"
@@ -201,8 +219,8 @@ prepare() {
     previous=$(previous_release "$version")
     if [[ "$b" == main ]]; then
         local guide
-        guide=$(git ls-tree --name-only "$REMOTE/main" docs/upgrade/ | grep -- "-to-${version%.0}\.md$" | head -n1 || true)
-        [[ -n "$guide" ]] || die "$REMOTE/main has no upgrade guide docs/upgrade/v…-to-${version%.0}.md"
+        guide=$(git ls-tree --name-only "$REMOTE/main" docs/upgrade/ | grep -- "-to-$(minor_of "$version")\.md$" | head -n1 || true)
+        [[ -n "$guide" ]] || die "$REMOTE/main has no upgrade guide docs/upgrade/v…-to-$(minor_of "$version").md"
         say "the upgrade guide of $version is $guide"
         # The reset below would drop changes to the guide that the release PR carries.
         if git rev-parse -q --verify "refs/heads/release/$version" >/dev/null &&
@@ -238,10 +256,10 @@ prepare() {
     go run ./scripts/release data --version "$version" --report "$TMP/report.json" > "$RELEASES/$version.json"
     requires "$version"
     # A minor changes the supported minors, and so the backport rules; a patch leaves them.
-    [[ "$b" != main ]] || go run ./scripts/release mergify > "$MERGIFY"
+    [[ -z "$minor" ]] || go run ./scripts/release mergify > "$MERGIFY"
     notes "$version" "$RELEASES/$version.md" "$(git rev-parse HEAD)"
     git add "$RELEASES/$version.json" "$RELEASES/$version.md" "$MERGIFY"
-    if [[ "$b" == main ]]; then
+    if [[ -n "$minor" ]]; then
         say "storage fixtures"
         make pull-images-database >/dev/null
         "$FIXTURES/generate.sh" --local "$version"
@@ -258,15 +276,17 @@ pr() {
     check_remote
     local branch version b
     branch=$(git branch --show-current)
-    [[ "$branch" =~ ^release/(v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || die "check out release/vX.Y.Z first (on ${branch:-a detached HEAD})"
+    [[ "$branch" =~ ^release/(v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?)$ ]] || die "check out release/vX.Y.Z or release/vX.0.0-rcN first (on ${branch:-a detached HEAD})"
     version=${BASH_REMATCH[1]}
     b=$(base "$version")
     [[ -z "$(git status --porcelain | grep -v '^[AM] ')" ]] ||
         die "the tree has changes that are not staged; the release PR adds only what make release-prepare staged"
-    # The release files: the data, the notes and the go.mod requires, and for a minor its
-    # storage fixtures, backport rules and changes to its upgrade guide.
+    # The release files: the data, the notes and the go.mod requires, for a minor and a
+    # release candidate changes to its upgrade guide, and for a minor its storage fixtures
+    # and backport rules.
     local other files="${RELEASES}/${version}\.(json|md)|(.+/)?go\.mod"
-    [[ "$b" != main ]] || files+="|${FIXTURES}/${version}/.+|\.mergify\.yml|docs/upgrade/v[0-9]+\.[0-9]+-to-${version%.0}\.md"
+    [[ "$b" != main ]] || files+="|docs/upgrade/v[0-9]+\.[0-9]+-to-$(minor_of "$version")\.md"
+    [[ "$b" != main ]] || candidate "$version" || files+="|${FIXTURES}/${version}/.+|\.mergify\.yml"
     other=$(git diff --cached --name-only | grep -v -E "^(${files})$" || true)
     [[ -z "$other" ]] || die "staged files that are not part of the release: $other"
     if git diff --cached --quiet; then
@@ -309,8 +329,9 @@ ours() { [[ "$REPO" == "$MAIN_REPO" ]] || ! git rev-parse -q --verify "refs/tags
 released() {
     local ref v
     for ref in $(git for-each-ref --format='%(refname)' "refs/remotes/$REMOTE/main" "refs/remotes/$REMOTE/release-*"); do
-        git ls-tree --name-only "$ref" "$RELEASES/" | sed -n 's|.*/\(v[0-9.]*\)\.json$|\1|p'
-    done | { grep -E "$SEMVER" || true; } | sort -u -V | while read -r v; do
+        git ls-tree --name-only "$ref" "$RELEASES/" | sed -n 's|.*/\(v[0-9a-z.-]*\)\.json$|\1|p'
+    # sort -V puts vX.0.0 before vX.0.0-rc1; with ~ for -, a candidate sorts first.
+    done | { grep -E "$SEMVER" || true; } | sed 's/-rc/~rc/' | sort -u -V | sed 's/~rc/-rc/' | while read -r v; do
         if ours "$v"; then echo "$v"; fi
     done
 }
@@ -335,7 +356,7 @@ untagged() {
 
 publish() {
     local version commit subject base
-    if [[ "${DRY_RUN:-}" == 1 && "$(git branch --show-current)" =~ ^release/(v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+    if [[ "${DRY_RUN:-}" == 1 && "$(git branch --show-current)" =~ ^release/(v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?)$ ]]; then
         # Before the merge: check the release branch, staged or committed, as if it had
         # been squash-merged onto the commit it starts from.
         version=${BASH_REMATCH[1]}
@@ -397,7 +418,8 @@ publish() {
     say "checking the release data and notes against this commit"
     check_notes "$version" "$(git rev-parse "$commit^")"
     tests_passed "$commit"
-    [[ "$version" == *.0 ]] || check_api "$(previous_release "$version")" "$commit"
+    # A patch keeps the Go API of its minor; a release candidate starts a new major.
+    [[ "$version" == *.0 ]] || candidate "$version" || check_api "$(previous_release "$version")" "$commit"
 
     ./scripts/tag-release.sh --dry "$version"
     confirm "Push these tags to $REMOTE ($(git remote get-url "$REMOTE"))? This cannot be undone."
@@ -417,12 +439,14 @@ publish() {
 
 # release creates, for a minor, the backport labels of Mergify configuration $3, and then the
 # GitHub release $1 with notes $2: a run stopped before the GitHub release is run again. A
-# patch is never marked Latest: a newer minor may be out.
+# patch is never marked Latest: a newer minor may be out. A release candidate is a GitHub
+# pre-release, and never Latest either.
 release() {
-    local latest=true
+    local latest=true pre=""
     [[ "$1" =~ \.0$ ]] || latest=false
+    ! candidate "$1" || pre=--prerelease
     [[ "$latest" == false ]] || backport_labels "$1" "$3"
-    write gh release create "$1" -R "$REPO" --verify-tag --title "$1" --notes-file "$2" --latest="$latest"
+    write gh release create "$1" -R "$REPO" --verify-tag --title "$1" --notes-file "$2" --latest="$latest" ${pre:+"$pre"}
     [[ "$REPO" == "$MAIN_REPO" ]] && echo "Announce the release in #fabric-smart-client on the LFDT Discord."
     return 0
 }
@@ -469,13 +493,13 @@ case "${1:-}" in
     publish) publish ;;
     # check-notes VERSION BASE: what the Release check workflow runs on a release PR.
     check-notes)
-        [[ $# -eq 3 ]] || die "usage: $0 check-notes vX.Y.Z <base commit>"
+        [[ $# -eq 3 ]] || die "usage: $0 check-notes vX.Y.Z|vX.0.0-rcN <base commit>"
         [[ "$REPO" == "$MAIN_REPO" ]] || fetch_main_repo
         check_notes "$2" "$3"
         ;;
     # requires VERSION: the go.mod part of prepare, for a release by hand.
     requires)
-        [[ $# -eq 2 && "$2" =~ $SEMVER ]] || die "usage: $0 requires vX.Y.Z"
+        [[ $# -eq 2 && "$2" =~ $SEMVER ]] || die "usage: $0 requires vX.Y.Z|vX.0.0-rcN"
         requires "$2"
         ;;
     *) echo "usage: $0 prepare|pr|publish" >&2; exit 2 ;;

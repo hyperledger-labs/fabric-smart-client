@@ -59,7 +59,7 @@ jobs:
           base=$(git merge-base HEAD^1 HEAD^2)
           for f in $(git diff --name-only --diff-filter=d "$base" HEAD^2 -- "$releases/v*.md"); do
             v=$(basename "$f" .md)
-            [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || continue
             git rev-parse -q --verify "refs/tags/$v" >/dev/null && continue
             YES=1 ./scripts/release.sh check-notes "$v" "$base"
           done

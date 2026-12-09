@@ -62,6 +62,18 @@ func TestTagRelease(t *testing.T) {
 		require.Contains(t, out, "git push upstream")
 	})
 
+	t.Run("tags a release candidate", func(t *testing.T) {
+		t.Parallel()
+		dir, _ := tagRepo(t, false)
+		commit(t, dir, map[string]string{releasesDir + "/v1.0.0-rc1.json": "{}\n"})
+		out, err := tagRelease(dir, "v1.0.0-rc1")
+		require.NoError(t, err, out)
+		require.ElementsMatch(t, []string{"v1.0.0-rc1", "sub/v1.0.0-rc1"}, tags(t, dir))
+		out, err = tagRelease(dir, "v1.1.0-rc1")
+		require.Error(t, err)
+		require.Contains(t, out, "vMAJOR.0.0-rcN")
+	})
+
 	t.Run("refuses a commit without the release data", func(t *testing.T) {
 		t.Parallel()
 		dir, _ := tagRepo(t, false)

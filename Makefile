@@ -100,8 +100,9 @@ generate-protos: ## Delete all protoc-generated files and regenerate via compile
 	@./scripts/find-protos.sh --delete
 	./scripts/compile_proto.sh
 
-# The latest release tag. A proto file that is new since then has nothing to compare against.
-BUF_AGAINST ?= $(shell git describe --tags --abbrev=0 --match 'v*')
+# The latest final release tag, not a release candidate. A proto file that is new since then
+# has nothing to compare against.
+BUF_AGAINST ?= $(shell git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*')
 
 .PHONY: buf-breaking
 buf-breaking: ## Check that the FSC protos (buf.yaml) only add to what $(BUF_AGAINST) has

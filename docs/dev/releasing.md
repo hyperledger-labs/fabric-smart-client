@@ -2,12 +2,19 @@
 
 This guide is for maintainers. It lists the steps to cut a minor release of
 Fabric Smart Client (FSC), seven steps and about two hours, most of it waiting
-for CI, or a patch release, and how fixes reach a release branch.
+for CI, a patch release, or a release candidate of a new major version, and how
+fixes reach a release branch.
 
 ## How FSC is released
 
-- A minor `vX.Y.0` is cut from `main`, which develops the next minor. There are
-  no pre-releases.
+- A minor `vX.Y.0` is cut from `main`, which develops the next minor.
+- A new major version `vX.0.0` (X ≥ 1) is first cut as _release candidates_
+  `vX.0.0-rc1`, `vX.0.0-rc2` and so on, all from `main`, so that Panurus and the
+  mixed-version suites can try its breaking changes before they are final.
+  Breaking changes may land until the last candidate, which its tracking issue
+  names; after it, `main` takes only fixes until `vX.0.0`. A minor or a patch
+  has no release candidates. See
+  [Cutting a release candidate](#cutting-a-release-candidate).
 - A patch `vX.Y.Z` is cut from the _release branch_ `release-X.Y`, which starts
   at the `vX.Y.0` tag when the first fix for that minor needs a backport, and
   not before. A patch carries fixes and dependency updates only: no feature,
@@ -347,6 +354,44 @@ new version range in the
 [stream preamble](../platform/view/services/comm/readme.md#stream-preamble), so
 nodes of different major versions keep talking to each other.
 
+## Cutting a release candidate
+
+A release candidate `v1.0.0-rc1` follows the same steps as a minor, from
+`main`:
+
+- `make release-prepare VERSION=v1.0.0-rc1` starts `release/v1.0.0-rc1` from
+  `upstream/main`. `VERSION` is required: without it, `make release-prepare`
+  prepares the next minor. It refuses a candidate of a minor or a patch
+  (`v1.1.0-rc1`), a candidate whose number is not the next one (`v1.0.0-rc2`
+  before `v1.0.0-rc1`), and any candidate once `v1.0.0` is tagged.
+- All candidates and `v1.0.0` share one upgrade guide, measured against the
+  last final release: for v1.0.0 after v0.32.0, `docs/upgrade/v0.32-to-v1.0.md`.
+  It grows with each candidate, and each candidate's release PR may change it,
+  as a minor's may. The release data and the schema checks compare with the
+  same final release.
+- A candidate's changelog lists the PRs merged since the previous candidate,
+  and the first one's since the last final release. The changelog of `v1.0.0`
+  lists everything since the last final release, so it repeats what the
+  candidates listed.
+- A candidate is not a step in the upgrade path: it gets the release data and
+  notes in `docs/upgrade/releases/v1.0.0-rc1.{json,md}`, but no storage
+  fixtures, no change to `.mergify.yml` and no backport labels, so it needs no
+  Docker. It has no release branch, and fixes between candidates are not
+  backported.
+- `make release-publish` tags it like a minor and creates a GitHub pre-release,
+  never marked as the latest release. Anything that looks for the latest
+  release, such as the next minor, the API check, the fixtures workflow and the
+  mixed-version suites, keeps finding the latest final release.
+
+`v1.0.0` itself is cut from `main` as a minor, with fixtures and backport rules,
+once all of these hold:
+
+- Panurus builds and passes its tests against the last candidate.
+- Both mixed-version suites pass against the previous final release.
+- No issue that blocks the release is open.
+
+There is no minimum time between the last candidate and `v1.0.0`.
+
 ## Backports
 
 A fix reaches a supported minor as a _backport_: a cherry-pick of its squash
@@ -568,6 +613,9 @@ make release-publish
   is generated in the main repository: it lists the PRs merged there up to the
   latest commit of its `main` that the fork's release is based on. The fork's
   own commits are not in it.
+- The changelog of a second release candidate starts at the first one, whose
+  tag is only in the fork, where GitHub does not look for it. In a fork,
+  rehearse only the first candidate of a major version.
 - `Release check` skips the release notes in a fork: the token of the fork's CI
   cannot generate notes in the main repository. `make release-publish` checks
   them from your machine.
@@ -585,13 +633,13 @@ main repository.
 The steps take these settings, all optional, as environment variables or on the
 `make` command line:
 
-| Setting        | Meaning                                                                                                                                       | Default                                     |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `VERSION`      | the version `make release-prepare` prepares, `vX.Y.0` or a patch `vX.Y.Z`; `make release-publish` takes it when several releases are untagged | the next minor after the latest release tag |
-| `DRY_RUN=1`    | do every local step and check, and print what would be written to GitHub; see [Trying a release first](#trying-a-release-first)               | off                                         |
-| `RELEASE_REPO` | the repository to release in, `owner/name`; see [Releasing from a fork](#releasing-from-a-fork)                                               | `hyperledger-labs/fabric-smart-client`      |
-| `REMOTE`       | the git remote of `RELEASE_REPO`                                                                                                              | `upstream`, or `origin` for a fork          |
-| `YES=1`        | answer every question with yes, including the tag push of `make release-publish`                                                              | off                                         |
+| Setting        | Meaning                                                                                                                                                                         | Default                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `VERSION`      | the version `make release-prepare` prepares, `vX.Y.0`, a patch `vX.Y.Z` or a release candidate `vX.0.0-rcN`; `make release-publish` takes it when several releases are untagged | the next minor after the latest release tag |
+| `DRY_RUN=1`    | do every local step and check, and print what would be written to GitHub; see [Trying a release first](#trying-a-release-first)                                                 | off                                         |
+| `RELEASE_REPO` | the repository to release in, `owner/name`; see [Releasing from a fork](#releasing-from-a-fork)                                                                                 | `hyperledger-labs/fabric-smart-client`      |
+| `REMOTE`       | the git remote of `RELEASE_REPO`                                                                                                                                                | `upstream`, or `origin` for a fork          |
+| `YES=1`        | answer every question with yes, including the tag push of `make release-publish`                                                                                                | off                                         |
 
 ## Without the scripts
 
@@ -634,8 +682,9 @@ The steps by hand, for when a script stops and you cannot fix the cause:
    commit.
    The dry run lists one tag per module; `PUSH=upstream` creates the tags and
    pushes exactly these, all or none. `make tag-release` takes `DRY=1`, not
-   `DRY_RUN=1`. It refuses a version that is not `vMAJOR.MINOR.PATCH`, a tag
-   that exists, and a commit without the release data.
+   `DRY_RUN=1`. It refuses a version that is neither `vMAJOR.MINOR.PATCH` nor
+   a release candidate `vMAJOR.0.0-rcN`, a tag that exists, and a commit
+   without the release data.
 
    ```bash
    git fetch upstream
@@ -657,5 +706,9 @@ The steps by hand, for when a script stops and you cannot fix the cause:
    gh label create backport/0.29 -R hyperledger-labs/fabric-smart-client \
      --description "Backport to release-0.29 once merged to main"
    ```
+
+   A release candidate skips the fixtures, `.mergify.yml` and the labels, and
+   its GitHub release takes `--prerelease --latest=false`; its changelog starts
+   at the previous candidate (`go run ./scripts/release changelog-base`).
 
 Remove the worktree with `cd .. && git worktree remove fsc-release`.

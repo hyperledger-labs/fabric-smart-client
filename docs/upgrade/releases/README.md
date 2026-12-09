@@ -99,3 +99,10 @@ A patch `vX.Y.Z` follows `vX.Y.(Z-1)`, and a minor `vX.Y.0` follows
 changelog starts from that predecessor. The files of a patch are on its release
 branch `release-X.Y` and at its tag, not on `main`, so `check` on `main` skips
 the patch's tag.
+
+A release candidate `vX.0.0-rcN` of a new major version has both files too,
+which `check` covers like a minor's. Its data is measured against the final
+release `vX.0.0` follows, so its `upgrade.guide` is the guide of `vX.0.0`, and
+its changelog starts from the previous candidate, or from that final release
+for `rc1`. `mergify` ignores it: a candidate gets no backport rule. See
+[Cutting a release candidate](../../dev/releasing.md#cutting-a-release-candidate).

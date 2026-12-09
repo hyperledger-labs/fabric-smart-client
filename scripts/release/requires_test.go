@@ -17,8 +17,9 @@ import (
 )
 
 // TestModulesRequireLatestRelease checks that every go.mod of the repository requires each FSC
-// module at the latest release with data in the tree, as make release-prepare sets it: a
-// released module then names a version of FSC that resolves without its replace lines.
+// module at the latest release with data in the tree, a release candidate included, as make
+// release-prepare sets it: a released module then names a version of FSC that resolves without
+// its replace lines.
 func TestModulesRequireLatestRelease(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..")
@@ -26,7 +27,7 @@ func TestModulesRequireLatestRelease(t *testing.T) {
 	require.NoError(t, err)
 	var latest semver
 	for _, f := range data {
-		if v, ok := parseVersion(strings.TrimSuffix(filepath.Base(f), ".json")); ok && v.compare(latest) > 0 {
+		if v, ok := parseRelease(strings.TrimSuffix(filepath.Base(f), ".json")); ok && v.compare(latest) > 0 {
 			latest = v
 		}
 	}
