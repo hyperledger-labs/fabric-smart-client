@@ -147,8 +147,9 @@ func testDBMonitorExportsMetrics(t *testing.T, dsn string) {
 	_, err = NewDBProviderWithMetrics(connstate.NewMetrics(pp), pp).Get(t.Context(), Opts{DataSource: dsn, MaxOpenConns: 2, MaxIdleConns: 2})
 	require.NoError(t, err)
 
-	// The monitor sets the pool gauges one after another, and a series exists only after
-	// its first Set, so every series is part of the condition.
+	// A series exists only after its first Set, and a gather reads each collector on its
+	// own, so seeing one series does not imply the others: every series is part of the
+	// condition.
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		mfs, err := prom.DefaultGatherer.Gather()
 		require.NoError(c, err)
