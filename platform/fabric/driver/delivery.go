@@ -42,10 +42,13 @@ type Delivery interface {
 
 	// Scan iterates over all transactions in block starting from the block containing the passed transaction id.
 	// If txID is empty, the iterations starts from the first block.
-	// On each transaction, the callback function is invoked.
+	// On each transaction, the callback function is invoked. It is not invoked for an invalid
+	// envelope shadowed by a valid one with the same txID in its block, nor for an invalid
+	// transaction that does not parse; a valid transaction that does not parse ends the scan
+	// with an error.
 	Scan(ctx context.Context, txID TxID, callback DeliveryCallback) error
 
 	// ScanFromBlock iterates over all transactions in block starting from the block with the passed number.
-	// On each transaction, the callback function is invoked.
+	// On each transaction, the callback function is invoked, with the exceptions Scan lists.
 	ScanFromBlock(ctx context.Context, block BlockNum, callback DeliveryCallback) error
 }

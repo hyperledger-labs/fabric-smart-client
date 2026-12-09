@@ -165,9 +165,10 @@ func (c *Service) ScanBlockFrom(ctx context.Context, block driver.BlockNum, call
 
 // Scan delivers the transactions committed after txID to callback, one at a
 // time and in block order, skipping any whose header type this Service was not
-// configured to accept, and any invalid envelope shadowed by a valid one with
-// the same txID in its block (see committer.ShadowedEnvelopes). Passing an
-// empty txID starts from the genesis block.
+// configured to accept, any invalid envelope shadowed by a valid one with
+// the same txID in its block (see committer.ShadowedEnvelopes), and any invalid
+// transaction that does not parse. A valid transaction that does not parse ends
+// the scan with an error. Passing an empty txID starts from the genesis block.
 func (c *Service) Scan(ctx context.Context, txID string, callback driver.DeliveryCallback) error {
 	return c.scanTransactions(ctx, &fakeVault{txID: txID}, callback)
 }
@@ -180,8 +181,8 @@ func (c *Service) ScanFromBlock(ctx context.Context, block driver.BlockNum, call
 
 // scanTransactions runs a block scan seeded by vault, unmarshalling each
 // transaction in every delivered block and invoking callback for it, skipping
-// any whose header type this Service was not configured to accept and any
-// shadowed envelope.
+// any whose header type this Service was not configured to accept, any
+// shadowed envelope, and any invalid transaction that does not parse.
 func (c *Service) scanTransactions(ctx context.Context, vault *fakeVault, callback driver.DeliveryCallback) error {
 	return c.runBlockScan(ctx, vault,
 		func(_ context.Context, block *common.Block) (bool, error) {
@@ -195,9 +196,17 @@ func (c *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 					continue
 				}
 
+				// Fabric keeps invalid transactions in the block, including ones it
+				// could not parse either. Skip such a transaction instead of failing
+				// the block; only a VALID one that does not parse is an error.
+				valid := pb.TxValidationCode(validationCode) == pb.TxValidationCode_VALID
 				_, _, channelHeader, err := fabricutils.UnmarshalTx(tx)
 				if err != nil {
-					return false, errors.Wrapf(err, "[%s] unmarshal tx failed", c.channel)
+					if !valid {
+						logger.Debugf("skipping unparsable invalid tx [%d,%d]: %v", block.Header.Number, i, err)
+						continue
+					}
+					return false, errors.Wrapf(err, "[%s] unmarshal valid tx [%d,%d] failed", c.channel, block.Header.Number, i)
 				}
 
 				if !c.acceptedHeaderTypes.Contains(common.HeaderType(channelHeader.Type)) {
@@ -205,7 +214,11 @@ func (c *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 				}
 				ptx, err := c.transactionManager.NewProcessedTransactionFromEnvelopeRaw(tx)
 				if err != nil {
-					return false, err
+					if !valid {
+						logger.Debugf("skipping unparsable invalid tx [%s] in block [%d]: %v", channelHeader.TxId, block.Header.Number, err)
+						continue
+					}
+					return false, errors.Wrapf(err, "[%s] parse valid tx [%s] at [%d,%d] failed", c.channel, channelHeader.TxId, block.Header.Number, i)
 				}
 
 				stop, err := callback(&processedTransaction{

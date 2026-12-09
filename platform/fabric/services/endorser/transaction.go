@@ -37,6 +37,9 @@ func (t *Transaction) Channel() string {
 	return t.Transaction.Channel()
 }
 
+// FunctionAndParameters returns the chaincode function and its arguments as strings.
+// Both can be empty for a transaction read from an envelope, see
+// driver.Transaction.Function.
 func (t *Transaction) FunctionAndParameters() (string, []string) {
 	var params []string
 	for _, parameter := range t.Transaction.Parameters() {
@@ -50,10 +53,14 @@ func (t *Transaction) SetProposal(chaincode, version, function string, params ..
 	t.Transaction.SetProposal(chaincode, version, function, params...)
 }
 
+// Chaincode returns the name and version of the chaincode the transaction invokes. Both
+// can be empty for a transaction read from an envelope, see driver.Transaction.Chaincode.
 func (t *Transaction) Chaincode() (name, version string) {
 	return t.Transaction.Chaincode(), t.Transaction.ChaincodeVersion()
 }
 
+// Parameters returns the arguments after the function. It can be empty, see
+// driver.Transaction.Parameters.
 func (t *Transaction) Parameters() [][]byte {
 	return t.Transaction.Parameters()
 }

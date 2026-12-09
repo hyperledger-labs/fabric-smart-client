@@ -15,6 +15,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
+// UnpackedEnvelope is an endorser transaction envelope read by
+// UnpackEnvelopeFromPayloadAndCHHeader.
+// ChaincodeName, ChaincodeVersion, Input, Function and Args come from the
+// transaction's invocation spec, which Fabric's committer does not read: for a VALID
+// transaction they can be empty, and Input nil.
+//
 // TODO: remove this and merge with that in transaction
 type UnpackedEnvelope struct {
 	NetworkID         string
@@ -62,10 +68,11 @@ func UnpackEnvelope(networkID string, env *common.Envelope) (*UnpackedEnvelope, 
 
 // UnpackEnvelopeFromPayloadAndCHHeader extracts an UnpackedEnvelope from an already
 // unmarshaled payload and channel header. payl and chdr may come from an untrusted
-// source (a peer-supplied block or envelope), so every nested field it reads —
-// Transaction.Actions, the ChaincodeInvocationSpec's ChaincodeSpec/Input/ChaincodeId/Args,
-// and the ChaincodeActionPayload's Action — is validated before use; a malformed value
-// yields an error instead of an index-out-of-range or nil-pointer panic.
+// source (a peer-supplied block or envelope), so every nested field it reads is checked
+// before use and a malformed value yields an error instead of a panic. It requires what
+// Fabric's committer requires of an endorser transaction (a Transaction with an action,
+// its ChaincodeActionPayload with an Action, the ProposalResponsePayload and its
+// ChaincodeAction) and no more: the invocation spec is optional, see UnpackedEnvelope.
 func UnpackEnvelopeFromPayloadAndCHHeader(networkID string, payl *common.Payload, chdr *common.ChannelHeader) (*UnpackedEnvelope, error) {
 	// validate the payload type
 	if common.HeaderType(chdr.Type) != common.HeaderType_ENDORSER_TRANSACTION {
@@ -90,26 +97,7 @@ func UnpackEnvelopeFromPayloadAndCHHeader(networkID string, payl *common.Payload
 	if err != nil {
 		return nil, errors.Wrap(err, "VSCC error: GetChaincodeActionPayload failed")
 	}
-	cpp, err := protoutil.UnmarshalChaincodeProposalPayload(actionPayload.ChaincodeProposalPayload)
-	if err != nil {
-		return nil, errors.Wrap(err, "VSCC error: GetChaincodeProposalPayload failed")
-	}
-	cis, err := protoutil.UnmarshalChaincodeInvocationSpec(cpp.Input)
-	if err != nil {
-		return nil, errors.Wrap(err, "VSCC error: UnmarshalChaincodeInvocationSpec failed")
-	}
-	if cis.ChaincodeSpec == nil {
-		return nil, errors.New("chaincode invocation spec did not contain chaincode spec")
-	}
-	if cis.ChaincodeSpec.Input == nil {
-		return nil, errors.New("chaincode input did not contain any input")
-	}
-	if len(cis.ChaincodeSpec.Input.Args) == 0 {
-		return nil, errors.New("chaincode input has no arguments")
-	}
-	if cis.ChaincodeSpec.ChaincodeId == nil {
-		return nil, errors.New("chaincode invocation spec did not contain chaincode id")
-	}
+	spec := chaincodeSpec(actionPayload.ChaincodeProposalPayload)
 
 	if actionPayload.Action == nil {
 		return nil, errors.New("VSCC error: chaincode action payload has no action")
@@ -129,9 +117,14 @@ func UnpackEnvelopeFromPayloadAndCHHeader(networkID string, payl *common.Payload
 		return nil, err
 	}
 
+	var function string
 	var args []string
-	for i := 1; i < len(cis.ChaincodeSpec.Input.Args); i++ {
-		args = append(args, string(cis.ChaincodeSpec.Input.Args[i]))
+	for i, arg := range spec.GetInput().GetArgs() {
+		if i == 0 {
+			function = string(arg)
+			continue
+		}
+		args = append(args, string(arg))
 	}
 
 	var proposalResponses []*peer.ProposalResponse
@@ -147,13 +140,13 @@ func UnpackEnvelopeFromPayloadAndCHHeader(networkID string, payl *common.Payload
 		NetworkID:         networkID,
 		TxID:              chdr.TxId,
 		Ch:                chdr.ChannelId,
-		ChaincodeName:     cis.ChaincodeSpec.ChaincodeId.Name,
-		ChaincodeVersion:  cis.ChaincodeSpec.ChaincodeId.Version,
-		Input:             cis.ChaincodeSpec.Input,
+		ChaincodeName:     spec.GetChaincodeId().GetName(),
+		ChaincodeVersion:  spec.GetChaincodeId().GetVersion(),
+		Input:             spec.GetInput(),
 		Nonce:             sdr.Nonce,
 		Creator:           sdr.Creator,
 		Results:           respPayload.Results,
-		Function:          string(cis.ChaincodeSpec.Input.Args[0]),
+		Function:          function,
 		Args:              args,
 		ChannelHeader:     chdr,
 		SignatureHeader:   sdr,
@@ -175,4 +168,20 @@ func (u *UnpackedEnvelope) Channel() string {
 
 func (u *UnpackedEnvelope) FunctionAndParameters() (string, []string) {
 	return u.Function, u.Args
+}
+
+// chaincodeSpec returns the ChaincodeSpec of the invocation spec in the marshaled
+// ChaincodeProposalPayload cpp, or nil if cpp or its invocation spec does not parse
+// or carries none. Fabric's committer only hashes cpp and never reads the invocation
+// spec, so a VALID transaction may carry any of these shapes.
+func chaincodeSpec(cpp []byte) *peer.ChaincodeSpec {
+	payload, err := protoutil.UnmarshalChaincodeProposalPayload(cpp)
+	if err != nil {
+		return nil
+	}
+	cis, err := protoutil.UnmarshalChaincodeInvocationSpec(payload.Input)
+	if err != nil {
+		return nil
+	}
+	return cis.ChaincodeSpec
 }

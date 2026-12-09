@@ -30,9 +30,10 @@ import (
 // corpus entries:
 //   - empty ChaincodeInput.Args -> now returns an error instead of panicking on
 //     Args[0], see TestUnpackSignedProposal_EmptyArgsReturnsError,
-//     TestTransaction_SetFromBytesReturnsErrorOnEmptyChaincodeArgs,
-//     TestUnpackEnvelopePayload_EmptyArgsReturnsError,
-//     TestTransaction_SetFromEnvelopeBytesReturnsErrorOnEmptyChaincodeArgs.
+//     TestTransaction_SetFromBytesReturnsErrorOnEmptyChaincodeArgs.
+//     UnpackEnvelopePayload and SetFromEnvelopeBytes accept it, as Fabric does, see
+//     TestUnpackEnvelopePayload_FabricAcceptedInvocationSpec and
+//     TestTransaction_SetFromEnvelopeBytesAcceptsEmptyChaincodeArgs.
 //   - empty/header-less envelope payload -> now returns an error instead of a nil
 //     pointer dereference in UnpackEnvelopePayload, see
 //     TestUnpackEnvelopePayload_NilHeaderReturnsError.
@@ -91,10 +92,7 @@ func FuzzUnpackEnvelopeFromBytes(f *testing.F) {
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		upe, _, err := transaction.UnpackEnvelopeFromBytes(raw)
 		if err == nil {
-			// UnpackEnvelopeFromBytes gives the same no-zero-ed-fields guarantee as
-			// UnpackSignedProposal.
-			require.NotNil(t, upe.Input)
-			require.NotEmpty(t, upe.Input.Args)
+			// The invocation spec is optional: Fabric's committer never reads it.
 			require.NotNil(t, upe.ChannelHeader)
 			require.NotNil(t, upe.SignatureHeader)
 		}

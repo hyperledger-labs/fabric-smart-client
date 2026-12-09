@@ -110,43 +110,6 @@ func TestUnpackEnvelopeFromPayloadAndCHHeader_MalformedTransaction(t *testing.T)
 			wantErr: "transaction has no actions",
 		},
 		{
-			name: "nil chaincode spec",
-			actions: []*pb.TransactionAction{{
-				Payload: buildActionPayload(t, &pb.ChaincodeInvocationSpec{}, buildValidEndorsedAction(t)),
-			}},
-			wantErr: "did not contain chaincode spec",
-		},
-		{
-			name: "nil chaincode input",
-			actions: []*pb.TransactionAction{{
-				Payload: buildActionPayload(t, &pb.ChaincodeInvocationSpec{
-					ChaincodeSpec: &pb.ChaincodeSpec{ChaincodeId: &pb.ChaincodeID{Name: "mycc"}},
-				}, buildValidEndorsedAction(t)),
-			}},
-			wantErr: "did not contain any input",
-		},
-		{
-			name: "empty args",
-			actions: []*pb.TransactionAction{{
-				Payload: buildActionPayload(t, &pb.ChaincodeInvocationSpec{
-					ChaincodeSpec: &pb.ChaincodeSpec{
-						ChaincodeId: &pb.ChaincodeID{Name: "mycc"},
-						Input:       &pb.ChaincodeInput{},
-					},
-				}, buildValidEndorsedAction(t)),
-			}},
-			wantErr: "no arguments",
-		},
-		{
-			name: "nil chaincode id",
-			actions: []*pb.TransactionAction{{
-				Payload: buildActionPayload(t, &pb.ChaincodeInvocationSpec{
-					ChaincodeSpec: &pb.ChaincodeSpec{Input: &pb.ChaincodeInput{Args: [][]byte{[]byte("invoke")}}},
-				}, buildValidEndorsedAction(t)),
-			}},
-			wantErr: "did not contain chaincode id",
-		},
-		{
 			name: "nil action",
 			actions: []*pb.TransactionAction{{
 				Payload: buildActionPayload(t, buildValidCIS(), nil),
@@ -162,6 +125,51 @@ func TestUnpackEnvelopeFromPayloadAndCHHeader_MalformedTransaction(t *testing.T)
 			_, err := UnpackEnvelopeFromPayloadAndCHHeader("test-network", payl, chdr)
 			require.Error(t, err)
 			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
+}
+
+// Fabric's committer only hashes the ChaincodeProposalPayload and never reads the
+// invocation spec, so a VALID transaction may carry any spec, or one that does not
+// parse. Its results must still be readable.
+func TestUnpackEnvelopeFromPayloadAndCHHeader_FabricAcceptedInvocationSpec(t *testing.T) {
+	t.Parallel()
+
+	withCPP := func(t *testing.T, cpp []byte) []byte {
+		t.Helper()
+		return mustMarshalProto(t, &pb.ChaincodeActionPayload{ChaincodeProposalPayload: cpp, Action: buildValidEndorsedAction(t)})
+	}
+	withCIS := func(cis *pb.ChaincodeInvocationSpec) func(*testing.T) []byte {
+		return func(t *testing.T) []byte { t.Helper(); return buildActionPayload(t, cis, buildValidEndorsedAction(t)) }
+	}
+	cases := []struct {
+		name          string
+		actionPayload func(*testing.T) []byte
+		wantChaincode string
+	}{
+		{"empty args", withCIS(&pb.ChaincodeInvocationSpec{ChaincodeSpec: &pb.ChaincodeSpec{ChaincodeId: &pb.ChaincodeID{Name: "mycc"}, Input: &pb.ChaincodeInput{}}}), "mycc"},
+		{"nil chaincode id", withCIS(&pb.ChaincodeInvocationSpec{ChaincodeSpec: &pb.ChaincodeSpec{Input: &pb.ChaincodeInput{Args: [][]byte{[]byte("invoke")}}}}), ""},
+		{"nil input", withCIS(&pb.ChaincodeInvocationSpec{ChaincodeSpec: &pb.ChaincodeSpec{ChaincodeId: &pb.ChaincodeID{Name: "mycc"}}}), "mycc"},
+		{"nil chaincode spec", withCIS(&pb.ChaincodeInvocationSpec{}), ""},
+		{"bad invocation spec", func(t *testing.T) []byte {
+			t.Helper()
+			return withCPP(t, mustMarshalProto(t, &pb.ChaincodeProposalPayload{Input: []byte("invalid")}))
+		}, ""},
+		{"bad chaincode proposal payload", func(t *testing.T) []byte { t.Helper(); return withCPP(t, []byte("invalid")) }, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			actions := []*pb.TransactionAction{{Payload: tc.actionPayload(t)}}
+			payl, chdr := buildPayloadShell(t, cb.HeaderType_ENDORSER_TRANSACTION, buildTransactionData(t, actions))
+			var (
+				upe *UnpackedEnvelope
+				err error
+			)
+			require.NotPanics(t, func() { upe, err = UnpackEnvelopeFromPayloadAndCHHeader("test-network", payl, chdr) })
+			require.NoError(t, err)
+			require.Equal(t, []byte("results"), upe.Results)
+			require.Equal(t, tc.wantChaincode, upe.ChaincodeName)
 		})
 	}
 }

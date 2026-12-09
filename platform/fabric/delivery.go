@@ -41,7 +41,10 @@ func (d *Delivery) ScanBlockFrom(ctx context.Context, block uint64, callback Blo
 
 // Scan iterates over all transactions in block starting from the block containing the passed transaction id.
 // If txID is empty, the iterations starts from the first block.
-// On each transaction, the callback function is invoked.
+// On each transaction, the callback function is invoked. It is not invoked for an invalid
+// envelope shadowed by a valid one with the same txID in its block, nor for an invalid
+// transaction that does not parse; a valid transaction that does not parse ends the scan
+// with an error.
 func (d *Delivery) Scan(ctx context.Context, txID string, callback DeliveryCallback) error {
 	return d.delivery.Scan(ctx, txID, func(tx driver.ProcessedTransaction) (bool, error) {
 		return callback(&ProcessedTransaction{
@@ -51,7 +54,7 @@ func (d *Delivery) Scan(ctx context.Context, txID string, callback DeliveryCallb
 }
 
 // ScanFromBlock iterates over all transactions in block starting from the block with the passed number.
-// On each transaction, the callback function is invoked.
+// On each transaction, the callback function is invoked, with the exceptions Scan lists.
 func (d *Delivery) ScanFromBlock(ctx context.Context, block uint64, callback DeliveryCallback) error {
 	return d.delivery.ScanFromBlock(ctx, block, func(tx driver.ProcessedTransaction) (bool, error) {
 		return callback(&ProcessedTransaction{

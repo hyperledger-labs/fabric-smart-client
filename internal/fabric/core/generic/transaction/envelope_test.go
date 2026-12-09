@@ -163,40 +163,66 @@ func TestEnvelope(t *testing.T) {
 	require.Equal(t, "txid", e2.TxID())
 }
 
-// TestUnpackEnvelopePayload_EmptyArgsReturnsError demonstrates that
-// UnpackEnvelopePayload now rejects a zero-argument ChaincodeInvocationSpec with an
-// error instead of panicking on the unchecked `cis.ChaincodeSpec.Input.Args[0]` index
-// (envelope.go).
-//
-// This is directly responder-reachable: both platform/fabric/services/endorser/flow.go
-// and platform/fabric/services/state/transaction.go's receiveTransactionView.Call read a
-// raw []byte payload off an inbound P2P session and pass it straight into
-// NewTransactionFromEnvelopeBytes / SetFromEnvelopeBytes. A remote peer sending an
-// envelope whose ChaincodeInput has an empty Args slice must get a rejected
-// transaction, not a crashed responder goroutine.
-func TestUnpackEnvelopePayload_EmptyArgsReturnsError(t *testing.T) {
+// TestUnpackEnvelopePayload_FabricAcceptedInvocationSpec checks that
+// UnpackEnvelopePayload reads a transaction whatever its invocation spec, even one
+// that does not parse. Fabric's committer only hashes the ChaincodeProposalPayload
+// and never reads the invocation spec, so such a transaction can be committed as
+// VALID and appear in any block.
+func TestUnpackEnvelopePayload_FabricAcceptedInvocationSpec(t *testing.T) {
 	t.Parallel()
 
-	env := createEnvelopeWithArgs(t, [][]byte{})
-	payloadBytes := env.Payload
-
-	_, _, err := transaction.UnpackEnvelopePayload(payloadBytes)
-	require.Error(t, err, "UnpackEnvelopePayload must reject a zero-argument ChaincodeInvocationSpec")
+	malformed := []byte("invalid")
+	cases := map[string]func(*envelopeMsgs){
+		"empty args":                     func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input.Args = nil },
+		"nil chaincode id":               func(m *envelopeMsgs) { m.cis.ChaincodeSpec.ChaincodeId = nil },
+		"nil input":                      func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input = nil },
+		"nil chaincode spec":             func(m *envelopeMsgs) { m.cis.ChaincodeSpec = nil },
+		"bad invocation spec":            func(m *envelopeMsgs) { m.cpp.Input = malformed },
+		"bad chaincode proposal payload": func(m *envelopeMsgs) { m.actionPayload.ChaincodeProposalPayload = malformed },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var (
+				upe *transaction.UnpackedEnvelope
+				err error
+			)
+			require.NotPanics(t, func() { upe, _, err = transaction.UnpackEnvelopePayload(buildEnvelopePayload(t, mutate)) })
+			require.NoError(t, err)
+			require.Equal(t, []byte("results"), upe.Results)
+		})
+	}
 }
 
-// TestTransaction_SetFromEnvelopeBytesReturnsErrorOnEmptyChaincodeArgs proves the fix is
-// reachable through the exact production call chain used by the responder views:
-// Transaction.SetFromEnvelopeBytes -> transaction.NewEnvelopeFromEnv/UnpackEnvelopePayload.
-func TestTransaction_SetFromEnvelopeBytesReturnsErrorOnEmptyChaincodeArgs(t *testing.T) {
+// TestTransaction_SetFromEnvelopeBytesAcceptsEmptyChaincodeArgs checks the call chain
+// the responder views use, Transaction.SetFromEnvelopeBytes -> UnpackEnvelopePayload,
+// on an envelope whose invocation spec names no function: Fabric commits such a
+// transaction, so it is read with an empty function and no parameters, without a panic.
+func TestTransaction_SetFromEnvelopeBytesAcceptsEmptyChaincodeArgs(t *testing.T) {
 	t.Parallel()
 
-	env := createEnvelopeWithArgs(t, [][]byte{})
-	envBytes, err := proto.Marshal(env)
-	require.NoError(t, err)
+	cases := map[string]func(*envelopeMsgs){
+		"empty args":                     func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input.Args = nil },
+		"nil input":                      func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input = nil },
+		"bad chaincode proposal payload": func(m *envelopeMsgs) { m.actionPayload.ChaincodeProposalPayload = []byte("invalid") },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			envBytes, err := proto.Marshal(&common.Envelope{Payload: buildEnvelopePayload(t, mutate)})
+			require.NoError(t, err)
 
-	tx := &transaction.Transaction{}
-	err = tx.SetFromEnvelopeBytes(envBytes)
-	require.Error(t, err, "SetFromEnvelopeBytes must reject a zero-argument ChaincodeInvocationSpec")
+			channelProvider := &mock.ChannelProvider{}
+			channelProvider.ChannelReturns(&mock.Channel{}, nil)
+			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &mock.SignerService{}).
+				NewTransaction(t.Context(), "channel", nil, nil, "", nil)
+			require.NoError(t, err)
+			require.NotPanics(t, func() { err = tx.SetFromEnvelopeBytes(envBytes) })
+			require.NoError(t, err)
+			require.Empty(t, tx.Function())
+			require.Empty(t, tx.Parameters())
+		})
+	}
 }
 
 // TestUnpackEnvelopePayload_NilHeaderReturnsError demonstrates the fix for a
@@ -299,36 +325,6 @@ func TestUnpackEnvelopePayload_MalformedInput(t *testing.T) {
 			mutate:   func(m *envelopeMsgs) { m.tx.Actions[0].Payload = malformed },
 			wantType: endorserTx,
 			wantErr:  "VSCC error: GetChaincodeActionPayload failed",
-		},
-		{
-			name:     "bad chaincode proposal payload",
-			mutate:   func(m *envelopeMsgs) { m.actionPayload.ChaincodeProposalPayload = malformed },
-			wantType: endorserTx,
-			wantErr:  "VSCC error: GetChaincodeProposalPayload failed",
-		},
-		{
-			name:     "bad invocation spec",
-			mutate:   func(m *envelopeMsgs) { m.cpp.Input = malformed },
-			wantType: endorserTx,
-			wantErr:  "VSCC error: UnmarshalChaincodeInvocationSpec failed",
-		},
-		{
-			name:     "nil chaincode spec",
-			mutate:   func(m *envelopeMsgs) { m.cis.ChaincodeSpec = nil },
-			wantType: endorserTx,
-			wantErr:  "chaincode invocation spec did not contain chaincode spec",
-		},
-		{
-			name:     "nil input",
-			mutate:   func(m *envelopeMsgs) { m.cis.ChaincodeSpec.Input = nil },
-			wantType: endorserTx,
-			wantErr:  "chaincode input did not contain any input",
-		},
-		{
-			name:     "nil chaincode id",
-			mutate:   func(m *envelopeMsgs) { m.cis.ChaincodeSpec.ChaincodeId = nil },
-			wantType: endorserTx,
-			wantErr:  "chaincode invocation spec did not contain chaincode id",
 		},
 		{
 			name:     "nil action",
