@@ -16,6 +16,9 @@ type ProcessTransaction interface {
 	Network() string
 	Channel() string
 	ID() string
+	// FunctionAndParameters returns the chaincode function and its arguments as strings.
+	// For a transaction read from a committed block both can be empty: Fabric's committer
+	// does not require the invocation spec to name a function.
 	FunctionAndParameters() (string, []string)
 }
 

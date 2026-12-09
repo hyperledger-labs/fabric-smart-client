@@ -263,15 +263,13 @@ func (t *Transaction) SetFromBytes(raw []byte) error {
 
 // SetFromEnvelopeBytes populates the transaction from a marshalled endorser transaction envelope.
 // It fails if the endorsements do not sign the envelope's proposal, so the function and
-// arguments read from the envelope are covered by its endorsements, and if the envelope's
-// chaincode input names no function.
+// arguments read from the envelope are covered by its endorsements. The function,
+// parameters and chaincode are empty if the envelope's invocation spec does not name
+// them, which Fabric does not require.
 func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	upe, _, err := UnpackEnvelopeFromBytes(raw)
 	if err != nil {
 		return err
-	}
-	if len(upe.Input.Args) == 0 {
-		return errors.New("chaincode input has no arguments")
 	}
 	if !bytes.Equal(upe.ProposalHash, upe.EndorsedProposalHash) {
 		return errors.New("envelope proposal hash does not match the endorsed proposal hash")
@@ -282,10 +280,10 @@ func (t *Transaction) SetFromEnvelopeBytes(raw []byte) error {
 	t.TChannel = upe.Ch
 	t.TChaincode = upe.ChaincodeName
 	t.TChaincodeVersion = upe.ChaincodeVersion
-	t.TFunction = string(upe.Input.Args[0])
+	t.TFunction = upe.Function
 	t.TParameters = [][]byte{}
-	for i := 1; i < len(upe.Input.Args); i++ {
-		t.TParameters = append(t.TParameters, upe.Input.Args[i])
+	if args := upe.Input.GetArgs(); len(args) > 1 {
+		t.TParameters = append(t.TParameters, args[1:]...)
 	}
 	t.TChannel = upe.ChannelHeader.ChannelId
 	if len(t.TCreator) == 0 {

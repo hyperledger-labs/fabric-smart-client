@@ -1764,31 +1764,37 @@ func TestTransactionSetFromEnvelopeBytesEndorserTransaction(t *testing.T) {
 		require.ErrorContains(t, tx.SetFromEnvelopeBytes(raw), "get channel [channel1]")
 	})
 
-	// The generic unpacker accepts an invocation spec without arguments, as Fabric
-	// does, but a counterparty's envelope must name a function.
-	t.Run("rejects an envelope without arguments", func(t *testing.T) {
-		t.Parallel()
-		signer := &testSerializableSigner{creator: creator, signRes: []byte("sig")}
-		cis := &peer.ChaincodeInvocationSpec{ChaincodeSpec: &peer.ChaincodeSpec{
-			ChaincodeId: &peer.ChaincodeID{Name: "cc"},
-			Input:       &peer.ChaincodeInput{},
-		}}
-		prop, _, err := protoutil.CreateChaincodeProposalWithTxIDNonceAndTransient(
-			"tx-env", common.HeaderType_ENDORSER_TRANSACTION, "channel1", cis, []byte("nonce"), creator, nil)
-		require.NoError(t, err)
-		resp, err := protoutil.CreateProposalResponse(prop.Header, prop.Payload,
-			&peer.Response{Status: 200}, []byte("results"), nil, cis.ChaincodeSpec.ChaincodeId, signer)
-		require.NoError(t, err)
-		env, err := protoutil.CreateSignedTx(prop, signer, resp)
-		require.NoError(t, err)
-		envRaw, err := proto.Marshal(env)
-		require.NoError(t, err)
+	// Fabric's committer never reads the invocation spec, so the generic unpacker
+	// accepts one without arguments or input, and the transaction reads them as empty.
+	for name, input := range map[string]*peer.ChaincodeInput{"empty args": {}, "nil input": nil} {
+		t.Run("accepts an envelope with "+name, func(t *testing.T) {
+			t.Parallel()
+			signer := &testSerializableSigner{creator: creator, signRes: []byte("sig")}
+			cis := &peer.ChaincodeInvocationSpec{ChaincodeSpec: &peer.ChaincodeSpec{
+				ChaincodeId: &peer.ChaincodeID{Name: "cc"},
+				Input:       input,
+			}}
+			prop, _, err := protoutil.CreateChaincodeProposalWithTxIDNonceAndTransient(
+				"tx-env", common.HeaderType_ENDORSER_TRANSACTION, "channel1", cis, []byte("nonce"), creator, nil)
+			require.NoError(t, err)
+			resp, err := protoutil.CreateProposalResponse(prop.Header, prop.Payload,
+				&peer.Response{Status: 200}, []byte("results"), nil, cis.ChaincodeSpec.ChaincodeId, signer)
+			require.NoError(t, err)
+			env, err := protoutil.CreateSignedTx(prop, signer, resp)
+			require.NoError(t, err)
+			envRaw, err := proto.Marshal(env)
+			require.NoError(t, err)
 
-		tx := &Transaction{fns: &mock.FabricNetworkService{}}
-		var setErr error
-		require.NotPanics(t, func() { setErr = tx.SetFromEnvelopeBytes(envRaw) })
-		require.ErrorContains(t, setErr, "chaincode input has no arguments")
-	})
+			fakeFNS := &mock.FabricNetworkService{}
+			fakeFNS.ChannelReturns(&mock.Channel{}, nil)
+			tx := &Transaction{fns: fakeFNS}
+			require.NotPanics(t, func() { err = tx.SetFromEnvelopeBytes(envRaw) })
+			require.NoError(t, err)
+			require.Equal(t, "cc", tx.Chaincode())
+			require.Empty(t, tx.Function())
+			require.Empty(t, tx.Parameters())
+		})
+	}
 
 	// The generic unpacker accepts only endorser transactions, so the
 	// HeaderType_MESSAGE envelope this package assembles for ordering is rejected.

@@ -206,7 +206,7 @@ func (c *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 						logger.Debugf("skipping unparsable invalid tx [%d,%d]: %v", block.Header.Number, i, err)
 						continue
 					}
-					return false, errors.Wrapf(err, "[%s] unmarshal tx failed", c.channel)
+					return false, errors.Wrapf(err, "[%s] unmarshal valid tx [%d,%d] failed", c.channel, block.Header.Number, i)
 				}
 
 				if !c.acceptedHeaderTypes.Contains(common.HeaderType(channelHeader.Type)) {
@@ -218,7 +218,7 @@ func (c *Service) scanTransactions(ctx context.Context, vault *fakeVault, callba
 						logger.Debugf("skipping unparsable invalid tx [%s] in block [%d]: %v", channelHeader.TxId, block.Header.Number, err)
 						continue
 					}
-					return false, err
+					return false, errors.Wrapf(err, "[%s] parse valid tx [%s] at [%d,%d] failed", c.channel, channelHeader.TxId, block.Header.Number, i)
 				}
 
 				stop, err := callback(&processedTransaction{

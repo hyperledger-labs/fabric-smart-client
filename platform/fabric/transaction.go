@@ -233,18 +233,24 @@ func (t *Transaction) ChannelKey(ctx context.Context) (*driver.ChannelKey, error
 	return keyed.ChannelKey(ctx)
 }
 
+// Function returns the chaincode function the transaction invokes. It can be empty for
+// a transaction read from an envelope, see driver.Transaction.Function.
 func (t *Transaction) Function() string {
 	return t.tx.Function()
 }
 
+// Parameters returns the arguments after the function. It can be empty, see Function.
 func (t *Transaction) Parameters() [][]byte {
 	return t.tx.Parameters()
 }
 
+// Chaincode returns the name of the chaincode the transaction invokes. It can be empty
+// for a transaction read from an envelope, see driver.Transaction.Chaincode.
 func (t *Transaction) Chaincode() string {
 	return t.tx.Chaincode()
 }
 
+// ChaincodeVersion returns the chaincode version. It can be empty, see Chaincode.
 func (t *Transaction) ChaincodeVersion() string {
 	return t.tx.ChaincodeVersion()
 }

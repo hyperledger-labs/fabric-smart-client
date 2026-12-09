@@ -109,10 +109,21 @@ type Transaction interface {
 	ID() string
 	Network() string
 	Channel() string
+	// Function returns the chaincode function the transaction invokes. Fabric does not
+	// require a committed transaction to name one, so for a transaction read from an
+	// envelope (SetFromEnvelopeBytes) it can be empty; a caller that dispatches on the
+	// function must check it.
 	Function() string
+	// Parameters returns the arguments after the function. It can be empty, see Function.
 	Parameters() [][]byte
+	// FunctionAndParameters returns Function, and Parameters as strings.
 	FunctionAndParameters() (string, []string)
+	// Chaincode returns the name of the chaincode the transaction invokes, as its
+	// invocation spec states it. Like Function, it can be empty for a transaction read
+	// from an envelope.
 	Chaincode() string
+	// ChaincodeVersion returns the chaincode version the invocation spec states. It can be
+	// empty, see Chaincode.
 	ChaincodeVersion() string
 	Results() ([]byte, error)
 	From(payload Transaction) (err error)
