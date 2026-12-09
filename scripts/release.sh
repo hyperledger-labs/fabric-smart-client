@@ -9,7 +9,8 @@
 # docs/dev/releasing.md describes the steps, a release from a fork, and what to do
 # by hand when one of them stops.
 #
-#   prepare  generate the release files on release/vX.Y.Z, staged
+#   prepare  generate the release files on release/vX.Y.Z, staged, and set the FSC
+#            modules every go.mod requires to vX.Y.Z
 #   pr       commit them, push the branch, open or update the release PR
 #   publish  check the merged release commit, tag it, push the tags, create the
 #            GitHub release and, for a minor, the backport labels
@@ -155,6 +156,26 @@ check_notes() {
         die "the notes of $1 are not what GitHub generates for ${2:0:9} now; prepare the release again"
 }
 
+# requires sets every FSC module that a tracked go.mod requires to version $1 and stages the
+# go.mod files. Go ignores replace in a dependency, so only a real version lets a released
+# module resolve FSC; the replace lines stay, and the checkout still builds against itself.
+# examples is not released but gets it too: go mod tidy there follows integration.
+requires() {
+    local root f mods
+    root=$(sed -n 's/^module //p' go.mod)
+    for f in $(git ls-files -- go.mod '*/go.mod'); do
+        mods=$(awk -v root="$root" -v v="$1" '
+            $1 == "require" && $2 == "(" { block = 1; next }
+            block && $1 == ")" { block = 0; next }
+            { p = $1 == "require" ? $2 : (block ? $1 : "") }
+            p == root || index(p, root "/") == 1 { printf " -require=%s@%s", p, v }' "$f")
+        [[ -n "$mods" ]] || continue
+        # shellcheck disable=SC2086 # one word per -require flag
+        go mod edit $mods "$f"
+        git add "$f"
+    done
+}
+
 prepare() {
     [[ -z "$(git status --porcelain)" ]] ||
         die "the working tree is not clean; to prepare again, remove the staged release files as docs/dev/releasing.md, Stopping or abandoning a release, shows"
@@ -212,9 +233,10 @@ prepare() {
     confirm "Prepare $version (after $previous) on release/$version from $REMOTE/$b?"
 
     git switch -q -C "release/$version" "$REMOTE/$b"
-    say "release data, backport rules and notes"
+    say "release data, FSC requires, backport rules and notes"
     report
     go run ./scripts/release data --version "$version" --report "$TMP/report.json" > "$RELEASES/$version.json"
+    requires "$version"
     # A minor changes the supported minors, and so the backport rules; a patch leaves them.
     [[ "$b" != main ]] || go run ./scripts/release mergify > "$MERGIFY"
     notes "$version" "$RELEASES/$version.md" "$(git rev-parse HEAD)"
@@ -241,9 +263,9 @@ pr() {
     b=$(base "$version")
     [[ -z "$(git status --porcelain | grep -v '^[AM] ')" ]] ||
         die "the tree has changes that are not staged; the release PR adds only what make release-prepare staged"
-    # The release files: the data and the notes, and for a minor its storage fixtures,
-    # backport rules and changes to its upgrade guide.
-    local other files="${RELEASES}/${version}\.(json|md)"
+    # The release files: the data, the notes and the go.mod requires, and for a minor its
+    # storage fixtures, backport rules and changes to its upgrade guide.
+    local other files="${RELEASES}/${version}\.(json|md)|(.+/)?go\.mod"
     [[ "$b" != main ]] || files+="|${FIXTURES}/${version}/.+|\.mergify\.yml|docs/upgrade/v[0-9]+\.[0-9]+-to-${version%.0}\.md"
     other=$(git diff --cached --name-only | grep -v -E "^(${files})$" || true)
     [[ -z "$other" ]] || die "staged files that are not part of the release: $other"
@@ -450,6 +472,11 @@ case "${1:-}" in
         [[ $# -eq 3 ]] || die "usage: $0 check-notes vX.Y.Z <base commit>"
         [[ "$REPO" == "$MAIN_REPO" ]] || fetch_main_repo
         check_notes "$2" "$3"
+        ;;
+    # requires VERSION: the go.mod part of prepare, for a release by hand.
+    requires)
+        [[ $# -eq 2 && "$2" =~ $SEMVER ]] || die "usage: $0 requires vX.Y.Z"
+        requires "$2"
         ;;
     *) echo "usage: $0 prepare|pr|publish" >&2; exit 2 ;;
 esac

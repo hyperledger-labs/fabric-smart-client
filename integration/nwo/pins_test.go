@@ -52,6 +52,8 @@ func TestImagePins(t *testing.T) {
 	workflow, err := os.ReadFile("../../.github/workflows/golangci-lint.yml")
 	require.NoError(t, err)
 	versions := regexp.MustCompile(`(?m)^\s+version:\s+(\S+)$`).FindAllStringSubmatch(string(workflow), -1)
-	require.Len(t, versions, 1, "golangci-lint.yml should set version: once")
-	require.Equal(t, pins["GOLANGCI_LINT_VERSION"], versions[0][1], "GOLANGCI_LINT_VERSION does not match version: in golangci-lint.yml")
+	require.NotEmpty(t, versions, "golangci-lint.yml sets no version:")
+	for _, v := range versions {
+		require.Equal(t, pins["GOLANGCI_LINT_VERSION"], v[1], "GOLANGCI_LINT_VERSION does not match version: in golangci-lint.yml")
+	}
 }

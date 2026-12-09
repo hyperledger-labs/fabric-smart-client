@@ -15,8 +15,8 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/cyberphone/json-canonicalization v0.0.0-20261011152517-32a48195b9b2
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
-	github.com/hyperledger-labs/fabric-smart-client v0.0.0-00010101000000-000000000000
-	github.com/hyperledger-labs/fabric-smart-client/integration v0.0.0-00010101000000-000000000000
+	github.com/hyperledger-labs/fabric-smart-client v0.31.0
+	github.com/hyperledger-labs/fabric-smart-client/integration v0.31.0
 	github.com/hyperledger/fabric-chaincode-go/v2 v2.3.1-0.20260831054443-83a556592560
 	github.com/hyperledger/fabric-contract-api-go/v2 v2.2.4
 	github.com/hyperledger/fabric-protos-go-apiv2 v0.3.7
@@ -99,7 +99,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
-	github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/cc/query v0.0.0-00010101000000-000000000000 // indirect
+	github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/cc/query v0.31.0 // indirect
 	github.com/hyperledger/fabric-amcl v0.0.0-20230602173724-9e02669dceb2 // indirect
 	github.com/hyperledger/fabric-lib-go v1.1.6 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect

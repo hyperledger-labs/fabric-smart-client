@@ -166,7 +166,7 @@ make checks
 
 | Target                 | What it does                                                                                 |
 | ---------------------- | -------------------------------------------------------------------------------------------- |
-| `make lint`            | `golangci-lint run` in every module                                                          |
+| `make lint`            | `golangci-lint run` in every module, then again with `--build-tags pkcs11` (see below)       |
 | `make lint-auto-fix`   | the same, with `--fix` to apply what `golangci-lint` can fix itself                          |
 | `make lint-fmt`        | `golangci-lint fmt`, applying the formatter configuration CI enforces                        |
 | `make go-fix`          | reports the modernizations `go fix` suggests, without applying them                          |
@@ -177,6 +177,12 @@ make checks
 | `make docs-lint-fix`   | applies the fixes markdownlint can make itself; it does not wrap lines                       |
 
 Run `make list-go-modules` to see which modules these targets cover.
+
+Some files of the root and `integration` modules build only with the `pkcs11`
+build tag, and a `disabled.go` next to them builds only without it. A single
+`golangci-lint` run sees one set or the other, so `make lint`,
+`make lint-auto-fix` and CI lint these two modules a second time with
+`--build-tags pkcs11`.
 
 > [!NOTE]
 > Checking formatting by path — `gofmt -l platform integration` — also

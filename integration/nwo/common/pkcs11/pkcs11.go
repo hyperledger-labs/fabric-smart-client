@@ -141,7 +141,7 @@ func skiMapper(p11Opts config.PKCS11) func([]byte) []byte {
 // DERToPublicKey unmarshals a der to public key
 func DERToPublicKey(raw []byte) (pub interface{}, err error) {
 	if len(raw) == 0 {
-		return nil, errors.New("Invalid DER. It must be different from nil.")
+		return nil, errors.New("invalid DER: it must not be empty")
 	}
 	key, err := x509.ParsePKIXPublicKey(raw)
 	return key, err

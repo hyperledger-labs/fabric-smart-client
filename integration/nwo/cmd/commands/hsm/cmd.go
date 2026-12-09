@@ -38,7 +38,7 @@ func newListHSMSlots() *cobra.Command {
 		Use:   "show-slots",
 		Short: "Show HSM Slots.",
 		Long:  `Show HSM Slots.`,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(*cobra.Command, []string) error {
 			lib, pin, label, err := pkcs11.FindPKCS11Lib()
 			if err != nil {
 				return err

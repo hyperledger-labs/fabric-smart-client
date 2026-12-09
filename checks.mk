@@ -74,16 +74,19 @@ GO_MODULE_DIRS = $(shell git ls-files \
 	| grep -vx tools \
 	| sort)
 
-# run a command in every module, reporting every module that fails rather
-# than stopping at the first
-define in_all_modules
+# run command $(2) in each module of $(1), reporting every module that fails
+# rather than stopping at the first
+define in_modules
 	rc=0; \
-	for dir in $(GO_MODULE_DIRS); do \
+	for dir in $(1); do \
 		echo "  -> $$dir"; \
-		(cd $$dir && $(1)) || rc=1; \
+		(cd $$dir && $(2)) || rc=1; \
 	done; \
 	exit $$rc
 endef
+
+# run a command in every module
+in_all_modules = $(call in_modules,$(GO_MODULE_DIRS),$(1))
 
 .PHONY: list-go-modules
 list-go-modules: ## List the go modules covered by `make checks`
@@ -94,15 +97,24 @@ list-go-modules: ## List the go modules covered by `make checks`
 # lines), misses issues on untouched lines of touched files, and disagrees with
 # what CI enforces. It also saves no time, since golangci-lint analyses
 # everything either way and only filters the report.
+#
+# A second pass lints the files that build only with the pkcs11 build tag; the
+# first pass sees their disabled.go stand-ins instead. Only the modules in
+# PKCS11_MODULE_DIRS have such files.
+PKCS11_MODULE_DIRS = . integration
+
 .PHONY: lint
 lint: ## Run linter
 	@echo "Running Go Linters..."
 	@$(call in_all_modules,golangci-lint run --color=always --timeout=4m)
+	@echo "Running Go Linters with the pkcs11 build tag..."
+	@$(call in_modules,$(PKCS11_MODULE_DIRS),golangci-lint run --color=always --timeout=4m --build-tags pkcs11)
 
 .PHONY: lint-auto-fix
 lint-auto-fix: ## Run linter with auto-fix
 	@echo "Running Go Linters with auto-fix..."
 	@$(call in_all_modules,golangci-lint run --color=always --timeout=4m --fix)
+	@$(call in_modules,$(PKCS11_MODULE_DIRS),golangci-lint run --color=always --timeout=4m --build-tags pkcs11 --fix)
 
 .PHONY: lint-fmt
 lint-fmt: ## Run golangci-lint fmt in every module
