@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package tlog
 
 import (
+	"context"
+
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tlog/views"
@@ -25,6 +27,6 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 }
 
 // Init registers the LogService.
-func (*Module) Init(c *dig.Container) error {
+func (*Module) Init(_ context.Context, c *dig.Container) error {
 	return viewsdk.Register[*views.LogService](c)
 }

@@ -29,7 +29,7 @@ type fakeHostProvider struct {
 	callCount    atomic.Int32
 }
 
-func (f *fakeHostProvider) GetNewHost() (host.P2PHost, error) {
+func (f *fakeHostProvider) GetNewHost(context.Context) (host.P2PHost, error) {
 	f.callCount.Add(1)
 	return f.hostToReturn, f.errToReturn
 }
@@ -106,7 +106,7 @@ func TestService_BeforeStart(t *testing.T) {
 	t.Run("Stop is a no-op", func(t *testing.T) {
 		t.Parallel()
 		// Should not panic.
-		svc.Stop()
+		_ = svc.Stop(context.Background())
 	})
 }
 

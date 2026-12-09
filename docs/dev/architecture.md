@@ -153,10 +153,10 @@ order:
 | Phase | Allowed | Order |
 | --- | --- | --- |
 | `Install(c, cfg)` | `Provide`, `Decorate`; never `Invoke` | top-down |
-| `Init(c)` | `Invoke`: build services, open stores, load identities, fill the registry; no listening, no connections, no goroutines that outlive the call | bottom-up |
+| `Init(ctx, c)` | `Invoke`: build services, open stores, load identities, fill the registry; no listening, no connections, no goroutines that outlive the call | bottom-up |
 | `Start(ctx, c)` | listen, connect, start goroutines | top-down |
 | `PostStart(ctx, c)` | after every `Start` | bottom-up |
-| `Stop()` | stop the module's own components | top-down |
+| `Stop(ctx)` | stop the module's own components, waiting for them until `ctx` is done | top-down |
 
 Every module installs before any initializes, so a decoration is in place
 before anything is built. `Install` takes the configuration because modules
@@ -174,7 +174,7 @@ func (Module) Install(c *dig.Container, _ driver.ConfigService) error {
     )
 }
 
-func (Module) Init(c *dig.Container) error {
+func (Module) Init(_ context.Context, c *dig.Container) error {
     return viewsdk.Register[*Service](c)
 }
 
@@ -265,8 +265,13 @@ SDK, in install order; each SDK runs its modules' phases in the order above.
    module registers the view manager,
    which refuses new work and waits for running views.
 2. It cancels the `ctx` passed to `Start`.
-3. It calls `Stop()` on every SDK in reverse install order, bounded by
-   `fsc.shutdown.teardownTimeout`.
+3. It calls `Stop(ctx)` on every SDK in reverse install order, with one context
+   that ends at `fsc.shutdown.teardownTimeout`.
+
+The `ctx` passed to `Node.Stop` bounds both waits. When it is done, the drain
+ends and each module stops without waiting for its in-flight work, but still
+closes its listeners. A `Stop` that waits for its components selects on
+`ctx.Done()`.
 
 Modules stop top-down, so what a module uses (the KVS, comm, the servers of the
 view module) is still running while it stops. Do not tear down in a

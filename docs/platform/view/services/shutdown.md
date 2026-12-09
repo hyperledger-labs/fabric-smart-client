@@ -33,19 +33,33 @@ node's binary one node at a time relies on this; see
    view's context is cancelled only by this step or by its caller, not when the
    view returns, so work a view leaves running keeps its caller's context.
 4. The node context is cancelled, which cancels the responders still running,
-   and `Stop()` is called on every SDK in reverse install order, for at most
-   `fsc.shutdown.teardownTimeout` in total. With the usual
+   and `Stop(ctx)` is called on every SDK in reverse install order, with one
+   context that ends at `fsc.shutdown.teardownTimeout`. With the usual
    `viewsdk.Compose(n, &viewsdk.Module{}, &fabricsdk.Module{})` this stops the
    Fabric networks (delivery and committer) first, then the view module's web,
    metrics, gRPC and
    operations servers, then the comm service, then the KVS, then the tracer
    provider, which exports the spans it still holds within five seconds. The
    comm service runs on a context of its own until then, so cancelled
-   responders can still send their replies. An SDK still stopping at the
-   timeout is logged and left running.
+   responders can still send their replies. Each server waits for its in-flight
+   handlers until the context ends; the web listener first gives them five
+   seconds before it cancels their contexts. Once the context ends, the SDKs get
+   one more second to release what they hold; an SDK still stopping then is
+   logged and left running.
 
-A second SIGTERM or SIGINT, or a second `Node.Stop` call, skips the rest of the
-drain and goes on with the teardown.
+The context passed to `Node.Stop` bounds the whole shutdown. When it is
+cancelled, the drain ends at once and the view SDK stops without waiting for
+in-flight work: the servers close their listeners, the comm service closes its
+host in the background, and the KVS and the tracer provider stop. The Fabric
+SDK closes its networks without a context, so a slow close there can use up the
+one-second grace before the view SDK runs. `node start` cancels the context on
+a second SIGTERM or SIGINT. A second `Node.Stop` call waits for the first to
+finish, or until its own context is done.
+
+`Node.Stop` returns the errors the SDKs' `Stop` returned, joined, and an error
+that wraps the context's error when the context ended before the SDKs had
+stopped. `node start` logs that error as a warning; the exit code stays 0. A
+drain that does not finish is logged, not returned.
 
 ```yaml
 fsc:
@@ -54,8 +68,9 @@ fsc:
     # typically the finality timeout. 0 cancels running initiator views at once, without the
     # one-second grace; unset or negative is 30s.
     drainTimeout: 30s
-    # How long the SDKs may take to stop. 0 does not wait: Node.Stop returns while the SDKs,
-    # the KVS included, are still stopping. Unset or negative is 30s.
+    # How long the SDKs may take to stop. 0 gives them a context that is already done: they
+    # stop without waiting for in-flight work, and Node.Stop waits at most one second for
+    # them. Unset or negative is 30s.
     teardownTimeout: 30s
 ```
 

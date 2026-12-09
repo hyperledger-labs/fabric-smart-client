@@ -29,8 +29,8 @@ type fakeNode struct {
 	installErr, startErr, migrateErr, cfgErr error
 	cfg                                      driver.ConfigService
 	events                                   chan string
-	// stop, if set, runs in Stop.
-	stop      func()
+	// stop, if set, runs in Stop with Stop's context.
+	stop      func(ctx context.Context)
 	checkOnly []bool
 	opts      [][]migrate.Option
 }
@@ -38,14 +38,15 @@ type fakeNode struct {
 func newFakeNode() *fakeNode { return &fakeNode{events: make(chan string, 16)} }
 
 func (n *fakeNode) ID() string                            { n.events <- "id"; return "test-id" }
-func (n *fakeNode) Install() error                        { n.events <- "install"; return n.installErr }
+func (n *fakeNode) Install(context.Context) error         { n.events <- "install"; return n.installErr }
 func (n *fakeNode) Start(context.Context) error           { n.events <- "start"; return n.startErr }
 func (n *fakeNode) Config() (driver.ConfigService, error) { return n.cfg, n.cfgErr }
-func (n *fakeNode) Stop() {
+func (n *fakeNode) Stop(ctx context.Context) error {
 	n.events <- "stop"
 	if n.stop != nil {
-		n.stop()
+		n.stop(ctx)
 	}
+	return nil
 }
 
 func (n *fakeNode) Migrate(_ context.Context, checkOnly bool, opts ...migrate.Option) error {
@@ -163,7 +164,7 @@ func TestServe_ProfilerEnabled(t *testing.T) { //nolint:paralleltest
 }
 
 // A config path that is a regular file makes the profiler's MkdirAll fail, so
-// serve() bails out on profiler.Start() before ever reaching n.Install().
+// serve() bails out on profiler.Start() before ever reaching n.Install(t.Context()).
 func TestServe_ProfilerStartError(t *testing.T) { //nolint:paralleltest
 	file := filepath.Join(t.TempDir(), "not-a-dir")
 	require.NoError(t, os.WriteFile(file, nil, 0o644))
@@ -181,23 +182,18 @@ func TestServe_HappyPath(t *testing.T) { //nolint:paralleltest // signals the pr
 	require.NoError(t, serve(t.Context(), n, nil))
 }
 
-// A second signal while the first Stop still drains calls Stop again, which skips the rest
-// of the drain.
-func TestServe_SecondSignalSkipsDrain(t *testing.T) { //nolint:paralleltest // signals the process
+// A second signal while Stop still runs cancels Stop's context, which ends its waits.
+func TestServe_SecondSignalCancelsStop(t *testing.T) { //nolint:paralleltest // signals the process
 	n := newFakeNode()
-	release := make(chan struct{})
 	var calls atomic.Int32
-	n.stop = func() {
-		if calls.Add(1) == 1 {
-			_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
-			<-release // the first Stop drains until the second one arrives
-			return
-		}
-		close(release)
+	n.stop = func(ctx context.Context) {
+		calls.Add(1)
+		_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+		<-ctx.Done() // Stop waits until the second signal arrives
 	}
 	waitThenSignal(t, n)
 	require.NoError(t, serve(t.Context(), n, nil))
-	require.Equal(t, int32(2), calls.Load())
+	require.Equal(t, int32(1), calls.Load())
 }
 
 // --check selects checkOnly; --contract and --forget-opener become migrate options.

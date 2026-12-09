@@ -574,7 +574,7 @@ func (cm *Manager) Drain(ctx context.Context) error {
 	cm.cancelShutdown(ErrCancelledByShutdown)
 	// Give the cancelled views a moment to return, so that the view service still answers
 	// them with Aborted before the node stops its servers. A drain cancelled rather than timed
-	// out, by a second Stop or fsc.shutdown.drainTimeout: 0, skips it.
+	// out, by the caller of Node.Stop or fsc.shutdown.drainTimeout: 0, skips it.
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		select {
 		case <-idle:

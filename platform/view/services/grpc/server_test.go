@@ -480,7 +480,7 @@ func TestNewGRPCServer(t *testing.T) {
 
 	// start the server
 	go func() { _ = srv.Start() }()
-	defer srv.Stop()
+	defer func() { _ = srv.Stop(context.Background()) }()
 
 	waitServerReady(t, testAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
@@ -515,7 +515,7 @@ func TestNewGRPCServerFromListener(t *testing.T) {
 
 	// start the server
 	go func() { _ = srv.Start() }()
-	defer srv.Stop()
+	defer func() { _ = srv.Stop(context.Background()) }()
 
 	waitServerReady(t, testAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
@@ -558,7 +558,7 @@ func TestNewSecureGRPCServer(t *testing.T) {
 
 	// start the server
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	// create the client credentials
 	certPool := x509.NewCertPool()
@@ -636,7 +636,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		})
 		require.NoError(t, err)
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		// MinVersion raised to the package's default ceiling must not make
 		// validateVersionRange see an inverted range.
@@ -682,7 +682,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		})
 		require.NoError(t, err)
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		// A default client (no MinVersion/MaxVersion set) negotiates the highest
 		// version both ends support, 1.3 on both the client's side and the
@@ -708,7 +708,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		})
 		require.NoError(t, err)
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		conn, err := tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
@@ -738,7 +738,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		})
 		require.NoError(t, err)
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		_, err = tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
@@ -766,7 +766,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		})
 		require.NoError(t, err)
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		// signaturetest's self-signed certificate carries no SAN and no validity window
 		// (see signaturetest.NewKeyPair), so the client pins it by its raw bytes instead of
@@ -819,7 +819,7 @@ func TestNewGRPCServerVersionRange(t *testing.T) {
 		})
 		require.NoError(t, err)
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		conn, err := tls.Dial("tcp", testAddress, &tls.Config{
 			RootCAs:    certPool,
@@ -892,7 +892,7 @@ func TestVerifyCertificateCallback(t *testing.T) {
 	})
 	require.NoError(t, err)
 	go func() { _ = gRPCServer.Start() }()
-	t.Cleanup(gRPCServer.Stop)
+	t.Cleanup(func() { _ = gRPCServer.Stop(context.Background()) })
 
 	t.Run("Success path", func(t *testing.T) {
 		t.Parallel()
@@ -934,7 +934,7 @@ func TestWithSignedRootCertificates(t *testing.T) {
 
 	// start the server
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	// create a CertPool
 	certPoolServer, err := createCertPool([][]byte{certPEMBlock})
@@ -987,7 +987,7 @@ func TestWithSignedIntermediateCertificates(t *testing.T) {
 
 	// start the server
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	// create a CertPool
 	certPoolServer, err := createCertPool([][]byte{certPEMBlock})
@@ -1037,7 +1037,7 @@ func runMutualAuth(t *testing.T, servers []testServer, trustedClients, unTrusted
 		// register the GRPC test server and start the GRPCServer
 		testpb.RegisterEmptyServiceServer(srv.Server(), &emptyServiceServer{})
 		go func() { _ = srv.Start() }()
-		t.Cleanup(srv.Stop)
+		t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 		// should be ready
 		waitServerReady(t, srvAddr, grpc.WithTransportCredentials(credentials.NewTLS(trustedClients[0])))
@@ -1142,7 +1142,7 @@ func TestSetClientRootCAs(t *testing.T) {
 	// register the GRPC test server and start the GRPCServer
 	testpb.RegisterEmptyServiceServer(srv.Server(), &emptyServiceServer{})
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	// Org1
 	clientConfigOrg1 := testOrgs[0].trustedClients([][]byte{})[0]
@@ -1226,7 +1226,7 @@ func TestUpdateTLSCert(t *testing.T) {
 	testpb.RegisterEmptyServiceServer(srv.Server(), &emptyServiceServer{})
 
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	certPool := x509.NewCertPool()
 	certPool.AppendCertsFromPEM(ca.CertBytes())
@@ -1388,7 +1388,7 @@ func TestServerInterceptors(t *testing.T) {
 	require.NoError(t, err, "failed to create gRPC server")
 	testpb.RegisterEmptyServiceServer(srv.Server(), &emptyServiceServer{})
 	go func() { _ = srv.Start() }()
-	t.Cleanup(srv.Stop)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 
 	_, err = invokeEmptyCall(
 		lis.Addr().String(),
@@ -1454,7 +1454,7 @@ func TestServerConfigMessageSize(t *testing.T) {
 			require.NoError(t, err)
 			testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 			go func() { _ = srv.Start() }()
-			t.Cleanup(srv.Stop)
+			t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 			waitServerReady(t, address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
 			conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package libp2p
 
 import (
+	"context"
 	"testing"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
@@ -24,7 +25,7 @@ func (n node) Address() string { return n.HostNode.Address }
 func TestSessionTwoParties(t *testing.T) {
 	t.Parallel()
 	a, b := setupTwoNodes(t)
-	defer a.Stop()
-	defer b.Stop()
+	defer func() { _ = a.Stop(context.Background()) }()
+	defer func() { _ = b.Stop(context.Background()) }()
 	io.SessionTwoParties(t, node{a}, node{b})
 }

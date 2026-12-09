@@ -28,7 +28,7 @@ type mockSDK struct {
 	started    bool
 }
 
-func (m *mockSDK) Install() error {
+func (m *mockSDK) Install(context.Context) error {
 	if m.installErr != nil {
 		return m.installErr
 	}
@@ -45,7 +45,7 @@ func (m *mockSDK) Start(_ context.Context) error {
 }
 
 func (*mockSDK) PostStart(context.Context) error     { return nil }
-func (*mockSDK) Stop() error                         { return nil }
+func (*mockSDK) Stop(context.Context) error          { return nil }
 func (*mockSDK) Container() *dig.Container           { return nil }
 func (*mockSDK) ConfigService() driver.ConfigService { return nil }
 
@@ -67,7 +67,7 @@ func (m *mockSDKWithPostStart) PostStart(_ context.Context) error {
 // panicSDK panics during Install to test panic recovery.
 type panicSDK struct{ mockSDK }
 
-func (*panicSDK) Install() error { panic("test panic") }
+func (*panicSDK) Install(context.Context) error { panic("test panic") }
 
 func newTestNode() *Node {
 	return &Node{
@@ -86,7 +86,7 @@ type storeOpenerSDK struct {
 	err     error
 }
 
-func (s *storeOpenerSDK) Install() error {
+func (s *storeOpenerSDK) Install(context.Context) error {
 	return s.n.RegisterService(storeOpenerFunc(func(context.Context) error {
 		var opts struct{ SkipCreateTable bool }
 		if err := s.n.config.(*config.Provider).UnmarshalKey("fsc.persistences.mydb.opts", &opts); err != nil {
@@ -141,8 +141,8 @@ type failingInstallSDK struct {
 	err error
 }
 
-func (s *failingInstallSDK) Install() error {
-	if err := s.storeOpenerSDK.Install(); err != nil {
+func (s *failingInstallSDK) Install(ctx context.Context) error {
+	if err := s.storeOpenerSDK.Install(ctx); err != nil {
 		return err
 	}
 	return s.err
@@ -236,14 +236,14 @@ func TestNode_Stop(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	require.NoError(t, n.Start(t.Context()))
-	require.NotPanics(t, n.Stop)
+	require.NotPanics(t, func() { _ = n.Stop(t.Context()) })
 }
 
 func TestNode_Stop_BeforeStart(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
 	// Stop without Start must not panic (cancel is nil)
-	require.NotPanics(t, n.Stop)
+	require.NotPanics(t, func() { _ = n.Stop(t.Context()) })
 }
 
 func TestNode_InstallSDK_BeforeInstall(t *testing.T) {
@@ -256,7 +256,7 @@ func TestNode_InstallSDK_BeforeInstall(t *testing.T) {
 func TestNode_InstallSDK_AfterInstall(t *testing.T) {
 	t.Parallel()
 	n := newTestNode()
-	require.NoError(t, n.Install())
+	require.NoError(t, n.Install(t.Context()))
 	err := n.InstallSDK(&mockSDK{})
 	require.Error(t, err)
 }

@@ -293,7 +293,7 @@ func setupServer(tb testing.TB, opts ...ServerOption) string {
 	go func() {
 		_ = grpcSrv.Start()
 	}()
-	tb.Cleanup(grpcSrv.Stop)
+	tb.Cleanup(func() { _ = grpcSrv.Stop(context.Background()) })
 
 	return grpcSrv.Address()
 }

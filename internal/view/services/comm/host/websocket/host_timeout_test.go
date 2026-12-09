@@ -37,7 +37,7 @@ func TestHostStartFailsOnInvalidAddress(t *testing.T) { //nolint:paralleltest
 	)
 	require.NoError(t, err)
 
-	require.ErrorContains(t, host.Start(func(commhost.P2PStream) {}), "failed to listen")
+	require.ErrorContains(t, host.Start(t.Context(), func(commhost.P2PStream) {}), "failed to listen")
 }
 
 // TestHostStartAcceptsConnectionsAtOnce checks that the listen address accepts a
@@ -55,7 +55,7 @@ func TestHostStartAcceptsConnectionsAtOnce(t *testing.T) { //nolint:paralleltest
 	require.NoError(t, err)
 	defer func() { _ = h.Close() }()
 
-	require.NoError(t, h.Start(func(commhost.P2PStream) {}))
+	require.NoError(t, h.Start(t.Context(), func(commhost.P2PStream) {}))
 
 	conn, err := net.DialTimeout("tcp", h.Addr(), time.Second)
 	require.NoError(t, err)
@@ -80,7 +80,7 @@ func TestHostStartFailsOnBoundAddress(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	require.ErrorContains(t, h.Start(func(commhost.P2PStream) {}), "failed to listen")
+	require.ErrorContains(t, h.Start(t.Context(), func(commhost.P2PStream) {}), "failed to listen")
 }
 
 // TestNewHostPropagatesClientTLSConfigError checks that a client TLS config error is

@@ -111,7 +111,9 @@ func (h *host) PeerID() commhost.PeerID {
 
 // Start registers the handlers for incoming streams on both view protocols. It connects to no
 // peer.
-func (h *host) Start(newStreamCallback func(stream commhost.P2PStream)) error {
+func (h *host) Start(ctx context.Context, newStreamCallback func(stream commhost.P2PStream)) error {
+	// The handlers run after Start returns, so they keep ctx's values but not its cancellation.
+	ctx = context.WithoutCancel(ctx)
 	handler := func(s network.Stream) {
 		logger.Debugf("libp2p: received new incoming stream from peer [%s] on [%s]", s.Conn().RemotePeer().String(), s.Protocol())
 		id := uuid.NewString()
@@ -124,7 +126,7 @@ func (h *host) Start(newStreamCallback func(stream commhost.P2PStream)) error {
 				SessionID:         id,
 			},
 		}
-		if err := h.openPreamble(context.Background(), st); err != nil {
+		if err := h.openPreamble(ctx, st); err != nil {
 			// The stream handler has no caller to return to; this line is the only report.
 			logger.Warnf("libp2p: refusing stream with peer [%s]: %v", st.RemotePeerID(), err)
 			return

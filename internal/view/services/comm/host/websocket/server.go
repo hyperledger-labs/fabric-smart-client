@@ -27,8 +27,8 @@ type server struct {
 	corsAllowedOrigins []string
 }
 
-func (s *server) Listen() error {
-	l, err := net.Listen("tcp", s.srv.Addr)
+func (s *server) Listen(ctx context.Context) error {
+	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.srv.Addr)
 	if err != nil {
 		return errors.Wrapf(err, "failed to listen on [%s]", s.srv.Addr)
 	}

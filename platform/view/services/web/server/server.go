@@ -24,12 +24,8 @@ import (
 
 var logger = logging.MustGetLogger()
 
-var (
-	// shutdownGracePeriod bounds how long Stop lets in-flight handlers run undisturbed.
-	shutdownGracePeriod = 5 * time.Second
-	// handlerWaitTimeout bounds how long Stop waits for handlers once their contexts are cancelled.
-	handlerWaitTimeout = 10 * time.Second
-)
+// shutdownGracePeriod bounds how long Stop lets in-flight handlers run undisturbed.
+var shutdownGracePeriod = 5 * time.Second
 
 type Options struct {
 	ListenAddress string
@@ -50,9 +46,12 @@ type Server struct {
 
 	// cancelRequests cancels the base context every request context derives from.
 	cancelRequests context.CancelFunc
-	// mu guards stopping and orders handlers.Add before handlers.Wait.
+	// mu guards stopping and running, and orders handlers.Add before handlers.Wait.
 	mu       sync.Mutex
 	stopping bool
+	// running is the number of handlers counted in handlers, so Stop knows without waiting
+	// when none is left.
+	running int
 	// handlers counts running handlers, including those that hijacked their connection
 	// (streaming views), which http.Server.Shutdown neither waits for nor closes. A handler
 	// that hands its connection to another goroutine and returns is no longer counted.
@@ -81,6 +80,9 @@ func (s *Server) CertReloader() *grpc.CertReloader {
 	return s.certs
 }
 
+// Run is an ifrit runner: it starts the server, closes ready, and stops the server on the
+// first signal. It stops with no deadline, so a handler that ignores cancellation keeps Run
+// from returning; call Stop with a context to bound the wait.
 func (s *Server) Run(signals <-chan os.Signal, ready chan<- struct{}) error {
 	err := s.Start()
 	if err != nil {
@@ -90,7 +92,8 @@ func (s *Server) Run(signals <-chan os.Signal, ready chan<- struct{}) error {
 	close(ready)
 
 	<-signals
-	return s.Stop()
+	// An ifrit runner gets no context; the signal is all it has.
+	return s.Stop(context.Background())
 }
 
 func (s *Server) Start() error {
@@ -109,21 +112,27 @@ func (s *Server) Start() error {
 }
 
 // Stop closes the listener and returns once every in-flight handler has returned, so
-// callers can release resources the handlers use. Handlers first get a grace period of 5s
-// to finish; the contexts of those still running are then cancelled, and Stop waits up to
-// 10s more. It returns an error when handlers are still running after that; they are left
-// running.
-func (s *Server) Stop() error {
+// callers can release resources the handlers use. Handlers first get a grace period of 5s,
+// or until ctx is done if that comes first, to finish; the contexts of those still running
+// are then cancelled, and Stop waits for them until ctx is done. It returns an error
+// wrapping ctx.Err() when handlers are still running then; they are left running. With a
+// ctx that is already done, Stop closes the listener and cancels the handlers without
+// waiting; with no handler running, it returns nil.
+func (s *Server) Stop(ctx context.Context) error {
 	s.certs.Stop()
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
+	graceCtx, cancel := context.WithTimeout(ctx, shutdownGracePeriod)
 	defer cancel()
 	// Shutdown's error only reports connections still active at the deadline; the
 	// handler wait below covers those and the hijacked ones it does not track.
-	_ = s.httpServer.Shutdown(ctx)
+	_ = s.httpServer.Shutdown(graceCtx)
 
 	s.mu.Lock()
 	s.stopping = true
+	idle := s.running == 0
 	s.mu.Unlock()
+	if idle {
+		return nil
+	}
 	done := make(chan struct{})
 	go func() {
 		s.handlers.Wait()
@@ -133,15 +142,15 @@ func (s *Server) Stop() error {
 	select {
 	case <-done:
 		return nil
-	case <-ctx.Done():
+	case <-graceCtx.Done():
 	}
-	logger.Warnf("in-flight handlers still running after %s, cancelling their contexts", shutdownGracePeriod)
+	logger.Warnf("in-flight handlers still running after the grace period, cancelling their contexts")
 	s.cancelRequests()
 	select {
 	case <-done:
 		return nil
-	case <-time.After(handlerWaitTimeout):
-		return errors.Errorf("in-flight handlers did not return within %s of cancelling their contexts", handlerWaitTimeout)
+	case <-ctx.Done():
+		return errors.Wrap(ctx.Err(), "in-flight handlers still running")
 	}
 }
 
@@ -156,8 +165,14 @@ func (s *Server) track(h http.Handler) http.Handler {
 			return
 		}
 		s.handlers.Add(1)
+		s.running++
 		s.mu.Unlock()
-		defer s.handlers.Done()
+		defer func() {
+			s.mu.Lock()
+			s.running--
+			s.mu.Unlock()
+			s.handlers.Done()
+		}()
 		h.ServeHTTP(w, r)
 	})
 }

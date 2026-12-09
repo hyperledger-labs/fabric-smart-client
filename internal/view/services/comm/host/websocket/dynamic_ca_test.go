@@ -136,10 +136,10 @@ func TestDynamicCA(t *testing.T) {
 	streamProvider := ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 	provider := websocket.NewEndpointBasedProvider(config, epService, discovery, streamProvider)
 
-	h, err := provider.GetNewHost()
+	h, err := provider.GetNewHost(t.Context())
 	require.NoError(t, err)
 
-	err = h.Start(func(stream host.P2PStream) {
+	err = h.Start(t.Context(), func(stream host.P2PStream) {
 		_ = stream.Close()
 	})
 	require.NoError(t, err)
@@ -206,7 +206,7 @@ func TestGetNewHostPropagatesTLSConfigErrors(t *testing.T) {
 	streamProvider := ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
 	provider := websocket.NewEndpointBasedProvider(config, epService, discovery, streamProvider)
 
-	_, err = provider.GetNewHost()
+	_, err = provider.GetNewHost(t.Context())
 	require.ErrorContains(t, err, "failed to build client TLS config")
 }
 
@@ -255,7 +255,7 @@ func startTestHost(t *testing.T, name string, cfg websocket.Config, cas websocke
 	t.Helper()
 	h, err := websocket.NewHost(name, nil, newTestStreamProvider(), cfg, cas)
 	require.NoError(t, err)
-	require.NoError(t, h.Start(func(stream host.P2PStream) { _ = stream.Close() }))
+	require.NoError(t, h.Start(t.Context(), func(stream host.P2PStream) { _ = stream.Close() }))
 	t.Cleanup(func() { _ = h.Close() })
 	return h
 }
@@ -331,12 +331,12 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	require.NoError(t, es.AddPublicKeyExtractor(&comm.PKExtractor{}))
 	es.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
 	discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst())
-	bobHost, err := websocket.NewEndpointBasedProvider(bobCfg, es, discovery, newTestStreamProvider()).GetNewHost()
+	bobHost, err := websocket.NewEndpointBasedProvider(bobCfg, es, discovery, newTestStreamProvider()).GetNewHost(t.Context())
 	require.NoError(t, err)
 	bob, err := comm.NewNode(t.Context(), bobHost, &disabled.Provider{})
 	require.NoError(t, err)
 	bob.Start(t.Context())
-	t.Cleanup(bob.Stop)
+	t.Cleanup(func() { _ = bob.Stop(context.Background()) })
 	master, err := bob.MasterSession()
 	require.NoError(t, err)
 
@@ -350,7 +350,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 		n, err := comm.NewNode(t.Context(), h, &disabled.Provider{})
 		require.NoError(t, err)
 		n.Start(t.Context())
-		t.Cleanup(n.Stop)
+		t.Cleanup(func() { _ = n.Stop(context.Background()) })
 		return n
 	}
 	open := func(alice *comm.P2PNode, contextID string) (view.Session, error) {

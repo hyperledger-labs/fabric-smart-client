@@ -27,9 +27,11 @@ import (
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
-// fakeServer is a WebServer whose Start returns startErr and which records Start and Stop.
+// fakeServer is a WebServer whose Start returns startErr, whose Stop returns stopErr, and
+// which records Start and Stop.
 type fakeServer struct {
 	startErr  error
+	stopErr   error
 	startedFl atomic.Bool
 	stoppedFl atomic.Bool
 }
@@ -43,9 +45,9 @@ func (f *fakeServer) Start() error {
 	return f.startErr
 }
 
-func (f *fakeServer) Stop() error {
+func (f *fakeServer) Stop(context.Context) error {
 	f.stoppedFl.Store(true)
-	return nil
+	return f.stopErr
 }
 
 func (f *fakeServer) started() bool { return f.startedFl.Load() }
@@ -74,11 +76,12 @@ func (g *servingGRPCServer) Start() error {
 	}
 }
 
-func (g *servingGRPCServer) Stop() {
+func (g *servingGRPCServer) Stop(context.Context) error {
 	g.stopOnce.Do(func() {
 		g.stoppedFl.Store(true)
 		close(g.stopCh)
 	})
+	return nil
 }
 
 func TestStartServe_StartFailureReturnsError(t *testing.T) {
@@ -88,7 +91,7 @@ func TestStartServe_StartFailureReturnsError(t *testing.T) {
 	t.Run("web server", func(t *testing.T) {
 		t.Parallel()
 		ws, own, gs := &fakeServer{startErr: boom}, newFakeServer(), newServingGRPCServer()
-		stop, err := startServe(gs, ws, operationsServer{Own: own}, nil, &grpcStoppedGate{})
+		stop, err := startServe(t.Context(), gs, ws, operationsServer{Own: own}, nil, &grpcStoppedGate{})
 		require.ErrorIs(t, err, boom)
 		require.ErrorContains(t, err, "failed starting web server")
 		require.Nil(t, stop)
@@ -101,7 +104,7 @@ func TestStartServe_StartFailureReturnsError(t *testing.T) {
 	t.Run("metrics server", func(t *testing.T) {
 		t.Parallel()
 		ws, own := newFakeServer(), &fakeServer{startErr: boom}
-		_, err := startServe(nil, ws, operationsServer{Own: own}, nil, &grpcStoppedGate{})
+		_, err := startServe(t.Context(), nil, ws, operationsServer{Own: own}, nil, &grpcStoppedGate{})
 		require.ErrorIs(t, err, boom)
 		require.ErrorContains(t, err, "failed starting metrics server")
 		require.True(t, ws.stopped(), "the web server that started is stopped")
@@ -115,12 +118,13 @@ func TestStartServe_StopsEveryServer(t *testing.T) {
 	require.NoError(t, err)
 	gate := &grpcStoppedGate{}
 
-	stop, err := startServe(gs, ws, operationsServer{WebServer: ws, Own: own}, opsSystem, gate)
+	stop, err := startServe(t.Context(), gs, ws, operationsServer{WebServer: ws, Own: own}, opsSystem, gate)
 	require.NoError(t, err)
 	require.True(t, ws.started())
 	require.True(t, own.started())
-	stop()
-	stop() // a second call returns at once
+	own.stopErr = errors.New("metrics server stuck")
+	require.ErrorIs(t, stop(t.Context()), own.stopErr, "stop returns the servers' errors")
+	require.NoError(t, stop(t.Context()), "a second call returns at once")
 
 	require.True(t, ws.stopped())
 	require.True(t, own.stopped())
@@ -134,9 +138,9 @@ func TestStartServe_StopsEveryServer(t *testing.T) {
 func TestStartServe_GRPCFailureReportsNotReady(t *testing.T) {
 	t.Parallel()
 	gs, gate := newServingGRPCServer(), &grpcStoppedGate{}
-	stop, err := startServe(gs, newFakeServer(), operationsServer{}, nil, gate)
+	stop, err := startServe(t.Context(), gs, newFakeServer(), operationsServer{}, nil, gate)
 	require.NoError(t, err)
-	defer stop()
+	defer func() { _ = stop(t.Context()) }()
 
 	gs.serveErr <- errors.New("accept: too many open files")
 	require.Eventually(t, func() bool { _, notReady := gate.NotReady(); return notReady }, 5*time.Second, 10*time.Millisecond)
@@ -321,7 +325,7 @@ func TestMountHealth(t *testing.T) {
 	require.NoError(t, err)
 	mountHealth(ws, cs, nil)
 	require.NoError(t, ws.Start())
-	t.Cleanup(func() { _ = ws.Stop() })
+	t.Cleanup(func() { _ = ws.Stop(context.Background()) })
 	addr := ws.(*web.Server).Addr()
 	for path, want := range map[string]int{
 		"/healthz": http.StatusOK,
@@ -382,7 +386,7 @@ func TestSDK_ReadinessGRPCStoppedAfterDraining(t *testing.T) { //nolint:parallel
 	gs := newServingGRPCServer()
 	ws := newHandlerServer()
 	s := startSDK(t, sdkDeps{drain: d, grpcServer: gs, webServer: ws})
-	t.Cleanup(func() { _ = s.Stop() })
+	t.Cleanup(func() { _ = s.Stop(context.Background()) })
 	require.Empty(t, ws.readyReason(t))
 
 	gs.serveErr <- errors.New("accept: too many open files")
@@ -399,7 +403,7 @@ func TestSDK_ReadinessGateEntry(t *testing.T) { //nolint:paralleltest // reads p
 	gate := notReadyGate("tms not loaded")
 	ws := newHandlerServer()
 	s := startSDK(t, sdkDeps{webServer: ws, readinessGates: []web.ReadinessGate{gate}})
-	t.Cleanup(func() { _ = s.Stop() })
+	t.Cleanup(func() { _ = s.Stop(context.Background()) })
 
 	require.Equal(t, "tms not loaded", ws.readyReason(t))
 	gate.ready.Store(true)

@@ -95,7 +95,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 }
 
 // Init registers the services that views look up in the registry.
-func (m *Module) Init(c *dig.Container) error {
+func (m *Module) Init(_ context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil
 	}
@@ -133,8 +133,9 @@ func (m *Module) PostStart(ctx context.Context, _ *dig.Container) error {
 }
 
 // Stop stops the Fabric networks, and with them delivery and the committer. Modules stop
-// top-down, so the KVS and the other services of the view module outlive them.
-func (m *Module) Stop() error {
+// top-down, so the KVS and the other services of the view module outlive them. The networks
+// close without a context, so ctx does not bound it; Node.Stop's teardown timeout does.
+func (m *Module) Stop(context.Context) error {
 	if m.running == nil {
 		return nil
 	}

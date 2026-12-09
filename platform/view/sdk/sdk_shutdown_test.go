@@ -156,7 +156,7 @@ func TestSDK_DrainSetsHealthNotServingAndGate(t *testing.T) {
 	gs := &healthGRPCServer{fakeGRPCServer: &fakeGRPCServer{}}
 	ws := newHandlerServer()
 	s := startSDK(t, sdkDeps{drain: d, grpcServer: gs, webServer: ws})
-	t.Cleanup(func() { _ = s.Stop() })
+	t.Cleanup(func() { _ = s.Stop(context.Background()) })
 
 	// Assert on the reason, not only the status: a parallel test opening a SQLite store can
 	// make the process-wide migrating gate report 503 at any time.
@@ -175,9 +175,9 @@ type networkSDK struct {
 	writeErr error
 }
 
-func (n *networkSDK) Stop() error {
-	n.writeErr = n.kvs.Put(context.Background(), "flushed", "v")
-	return n.SDK.Stop()
+func (n *networkSDK) Stop(ctx context.Context) error {
+	n.writeErr = n.kvs.Put(ctx, "flushed", "v")
+	return n.SDK.Stop(ctx)
 }
 
 // Node.Stop cancels the node context and then calls Stop on the outermost SDK. A network
@@ -205,11 +205,11 @@ func TestSDK_StopOrder(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	require.NoError(t, outer.Start(ctx))
 	cancel() // as Node.Stop does before the teardown
-	require.NoError(t, outer.Stop())
+	require.NoError(t, outer.Stop(context.Background()))
 
 	require.NoError(t, outer.writeErr, "the KVS is open while the network provider stops")
 	require.Error(t, kvsInst.Put(context.Background(), "k", "v"), "the view SDK closes the KVS last")
-	require.NoError(t, viewSDK.Stop(), "a second Stop does nothing")
+	require.NoError(t, viewSDK.Stop(context.Background()), "a second Stop does nothing")
 }
 
 func TestSDK_StopBeforeStart(t *testing.T) {
@@ -217,7 +217,7 @@ func TestSDK_StopBeforeStart(t *testing.T) {
 	registry := view.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
-	require.NoError(t, Compose(registry, &Module{}).Stop())
+	require.NoError(t, Compose(registry, &Module{}).Stop(context.Background()))
 }
 
 func TestDrainGate(t *testing.T) {
@@ -246,11 +246,11 @@ type closeHost struct {
 	once   sync.Once
 }
 
-func (*closeHost) PeerID() host.PeerID                        { return "me" }
-func (*closeHost) Start(func(host.P2PStream)) error           { return nil }
-func (h *closeHost) Close() error                             { h.once.Do(func() { close(h.closed) }); return nil }
-func (h *closeHost) GetNewHost() (host.P2PHost, error)        { return h, nil }
-func (*closeHost) StreamHash(host.StreamInfo) host.StreamHash { return "" }
+func (*closeHost) PeerID() host.PeerID                                { return "me" }
+func (*closeHost) Start(context.Context, func(host.P2PStream)) error  { return nil }
+func (h *closeHost) Close() error                                     { h.once.Do(func() { close(h.closed) }); return nil }
+func (h *closeHost) GetNewHost(context.Context) (host.P2PHost, error) { return h, nil }
+func (*closeHost) StreamHash(host.StreamInfo) host.StreamHash         { return "" }
 
 // The comm layer outlives the node context: responders cancelled with it can still reply, and
 // only Stop, after the servers, closes the host.
@@ -282,7 +282,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 		t.Fatal("the node context closed the comm host before Stop")
 	case <-time.After(200 * time.Millisecond):
 	}
-	require.NoError(t, s.Stop())
+	require.NoError(t, s.Stop(context.Background()))
 	select {
 	case <-h.closed:
 	case <-time.After(5 * time.Second):
@@ -324,7 +324,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	require.Empty(t, exporter.GetSpans(), "the span waits in the batch processor")
 
 	cancel()
-	require.NoError(t, s.Stop())
+	require.NoError(t, s.Stop(context.Background()))
 	spans := exporter.GetSpans()
 	require.Len(t, spans, 1)
 	require.Equal(t, "last-op", spans[0].Name)

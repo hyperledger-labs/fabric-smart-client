@@ -54,7 +54,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 			verifier := &mock.Verifier{}
 			checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
-			require.NoError(t, checker.Check(signed, command(creator)))
+			require.NoError(t, checker.Check(t.Context(), signed, command(creator)))
 			require.Equal(t, 1, verifier.VerifyCallCount())
 			msg, sigma := verifier.VerifyArgsForCall(0)
 			require.Equal(t, signed.Command, msg)
@@ -68,7 +68,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 			&acIdentityProvider{defaultID: viewapi.Identity("default")},
 			&acVerifierProvider{verifier: &mock.Verifier{}},
 		)
-		require.NoError(t, checker.Check(signed, command("default")))
+		require.NoError(t, checker.Check(t.Context(), signed, command("default")))
 	})
 
 	t.Run("rejects unknown creator", func(t *testing.T) {
@@ -76,7 +76,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 		verifier := &mock.Verifier{}
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
-		err := checker.Check(signed, command("stranger"))
+		err := checker.Check(t.Context(), signed, command("stranger"))
 		require.ErrorIs(t, err, view.ErrIdentityNotRecognized)
 		require.Zero(t, verifier.VerifyCallCount())
 	})
@@ -85,7 +85,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 		t.Parallel()
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{err: errors.New("no verifier")})
 
-		err := checker.Check(signed, command("client1"))
+		err := checker.Check(t.Context(), signed, command("client1"))
 		require.ErrorContains(t, err, "failed getting verifier")
 		require.ErrorContains(t, err, "no verifier")
 	})
@@ -96,7 +96,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 		verifier.VerifyReturns(errors.New("bad signature"))
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
-		err := checker.Check(signed, command("client1"))
+		err := checker.Check(t.Context(), signed, command("client1"))
 		require.ErrorContains(t, err, "failed verifying signature")
 		require.ErrorContains(t, err, "bad signature")
 	})

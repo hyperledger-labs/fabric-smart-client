@@ -121,8 +121,8 @@ func SignedSessionExchangeTestRound(t *testing.T, alice, bob *SignedExchangePart
 
 	alice.Node.Start(ctx)
 	bob.Node.Start(ctx)
-	defer alice.Node.Stop()
-	defer bob.Node.Stop()
+	defer func() { _ = alice.Node.Stop(context.Background()) }()
+	defer func() { _ = bob.Node.Stop(context.Background()) }()
 
 	const (
 		aliceMsg = "hello bob, signed by alice"

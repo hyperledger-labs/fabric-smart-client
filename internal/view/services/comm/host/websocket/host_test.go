@@ -73,7 +73,9 @@ func TestGetNewHostRequiresMutualTLS(t *testing.T) {
 	require.NoError(t, os.WriteFile(certFile, certPEM, 0o600))
 	require.NoError(t, os.WriteFile(keyFile, keyPEM, 0o600))
 
-	newProvider := func(cfg websocket.Config) interface{ GetNewHost() (host.P2PHost, error) } {
+	newProvider := func(cfg websocket.Config) interface {
+		GetNewHost(context.Context) (host.P2PHost, error)
+	} {
 		es := &mockEndpointService{}
 		discovery := routing.NewServiceDiscovery(routing.NewEndpointServiceIDRouter(es), routing.AlwaysFirst())
 		sp := ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0)
@@ -81,14 +83,14 @@ func TestGetNewHostRequiresMutualTLS(t *testing.T) {
 		return websocket.NewEndpointBasedProvider(cfg, es, discovery, sp)
 	}
 
-	_, err = newProvider(&mockConfig{certPath: certFile}).GetNewHost()
+	_, err = newProvider(&mockConfig{certPath: certFile}).GetNewHost(t.Context())
 	require.ErrorContains(t, err, "requires TLS and mutual TLS configuration")
 
 	cfg, err := websocket.NewConfigFromProperties("127.0.0.1:0", keyFile, certFile, nil, nil, false, 0, nil)
 	require.NoError(t, err)
-	_, err = newProvider(cfg).GetNewHost()
+	_, err = newProvider(cfg).GetNewHost(t.Context())
 	require.ErrorContains(t, err, "requires mutual TLS (client certificates)")
 
-	_, err = newProvider(&mockConfig{certPath: filepath.Join(dir, "missing.crt")}).GetNewHost()
+	_, err = newProvider(&mockConfig{certPath: filepath.Join(dir, "missing.crt")}).GetNewHost(t.Context())
 	require.ErrorContains(t, err, "failed to load identity")
 }

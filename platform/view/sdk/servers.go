@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"context"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -35,20 +36,23 @@ const webMaxRecvMsgSizeKey = "fsc.web.maxRecvMsgSize"
 
 // WebServer is the fsc.web listener. Components mount HTTP handlers on it; secure handlers
 // require a verified client certificate. The SDK starts and stops it with the node: Start
-// returns once the listener serves, or with the error that prevents it.
+// returns once the listener serves, or with the error that prevents it; Stop returns once
+// in-flight handlers have returned, or with an error when ctx is done first, and closes the
+// listener even when ctx is already done.
 type WebServer interface {
 	RegisterHandler(s string, handler http.Handler, secure bool)
 	Start() error
-	Stop() error
+	Stop(ctx context.Context) error
 }
 
 // GRPCServer is the fsc.grpc listener. Components register gRPC services on it before the
 // SDK starts it with the node. Start serves until Stop and returns an error if it stops
-// serving otherwise; Stop returns once in-flight handlers have returned.
+// serving otherwise; Stop returns once in-flight handlers have returned, or with an error when
+// ctx is done first, and closes the listener even when ctx is already done.
 type GRPCServer interface {
 	grpc.ServiceRegistrar
 	Start() error
-	Stop()
+	Stop(ctx context.Context) error
 }
 
 // nopWebServer is the fsc.web listener of a node with fsc.web.enabled false: it mounts
@@ -57,7 +61,7 @@ type nopWebServer struct{}
 
 func (nopWebServer) RegisterHandler(string, http.Handler, bool) {}
 func (nopWebServer) Start() error                               { return nil }
-func (nopWebServer) Stop() error                                { return nil }
+func (nopWebServer) Stop(context.Context) error                 { return nil }
 
 // webServerConstructor builds the fsc.web listener from the node's configuration. The SDK
 // calls it only when fsc.web.enabled is true. A constructor returns an error or a usable
@@ -207,49 +211,45 @@ func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
 
 // startServe starts the web server, the metrics server when the operations endpoints have
 // a listener of their own, and the operations system, in that order; each Start returns once
-// it serves. On the first error it calls stop and returns the error, wrapped with the
+// it serves. On the first error it calls stop with ctx and returns the error, wrapped with the
 // server's name. Then it serves the gRPC server, if any, in a goroutine. An error from it
 // before stop is called is logged and makes grpcGate report the node not ready.
 //
 // stop stops every server, started or not, and returns once their in-flight handlers have
-// returned, within the bound of each server's Stop, so the caller can then release what the
-// handlers use. stop runs once; later calls return at once.
-func startServe(grpcServer GRPCServer, webServer WebServer, ops operationsServer, operationsSystem *operations.System, grpcGate *grpcStoppedGate) (stop func(), err error) {
+// returned or ctx is done, so the caller can then release what the handlers use, and returns
+// the servers' errors joined. stop runs once; later calls return nil at once.
+func startServe(ctx context.Context, grpcServer GRPCServer, webServer WebServer, ops operationsServer, operationsSystem *operations.System, grpcGate *grpcStoppedGate) (stop func(ctx context.Context) error, err error) {
 	var stopping atomic.Bool
-	stop = sync.OnceFunc(func() {
-		stopping.Store(true)
-
-		logger.Info("web server stopping...")
-		if err := webServer.Stop(); err != nil {
-			logger.Errorf("failed stopping web server [%s]", err)
-		}
-		logger.Info("web server stopping...done")
-
-		if ops.Own != nil {
-			logger.Info("metrics server stopping...")
-			if err := ops.Own.Stop(); err != nil {
-				logger.Errorf("failed stopping metrics server [%s]", err)
+	var once sync.Once
+	stop = func(ctx context.Context) error {
+		var errs []error
+		stopOne := func(name string, f func() error) {
+			logger.Infof("%s stopping...", name)
+			if err := f(); err != nil {
+				logger.Errorf("failed stopping %s [%s]", name, err)
+				errs = append(errs, errors.WithMessagef(err, "failed stopping %s", name))
 			}
-			logger.Info("metrics server stopping...done")
+			logger.Infof("%s stopping...done", name)
 		}
-
-		if grpcServer != nil {
-			logger.Info("grpc server stopping...")
-			grpcServer.Stop()
-			logger.Info("grpc server stopping...done")
-		}
-
-		if operationsSystem != nil {
-			logger.Infof("operations system stopping...")
-			if err := operationsSystem.Stop(); err != nil {
-				logger.Errorf("failed stopping operations system [%s]", err)
+		once.Do(func() {
+			stopping.Store(true)
+			stopOne("web server", func() error { return webServer.Stop(ctx) })
+			if ops.Own != nil {
+				stopOne("metrics server", func() error { return ops.Own.Stop(ctx) })
 			}
-		}
-	})
+			if grpcServer != nil {
+				stopOne("grpc server", func() error { return grpcServer.Stop(ctx) })
+			}
+			if operationsSystem != nil {
+				stopOne("operations system", operationsSystem.Stop)
+			}
+		})
+		return errors.Join(errs...)
+	}
 
 	logger.Info("starting web server...")
 	if err := webServer.Start(); err != nil {
-		stop()
+		_ = stop(ctx) // the start error is the one to report
 		return nil, errors.Wrap(err, "failed starting web server")
 	}
 	// Started only when it is a listener of our own; otherwise the web server serves these
@@ -257,14 +257,14 @@ func startServe(grpcServer GRPCServer, webServer WebServer, ops operationsServer
 	if ops.Own != nil {
 		logger.Info("starting metrics server...")
 		if err := ops.Own.Start(); err != nil {
-			stop()
+			_ = stop(ctx) // the start error is the one to report
 			return nil, errors.Wrap(err, "failed starting metrics server")
 		}
 	}
 	if operationsSystem != nil {
 		logger.Info("starting operations system...")
 		if err := operationsSystem.Start(); err != nil {
-			stop()
+			_ = stop(ctx) // the start error is the one to report
 			return nil, errors.Wrap(err, "failed starting operations system")
 		}
 	}
@@ -355,9 +355,9 @@ type ReadinessGateEntry struct {
 // order and returns the first error without running the rest.
 type policyCheckers []driver.PolicyChecker
 
-func (cs policyCheckers) Check(sc *protos.SignedCommand, c *protos.Command) error {
+func (cs policyCheckers) Check(ctx context.Context, sc *protos.SignedCommand, c *protos.Command) error {
 	for _, checker := range cs {
-		if err := checker.Check(sc, c); err != nil {
+		if err := checker.Check(ctx, sc, c); err != nil {
 			return err
 		}
 	}

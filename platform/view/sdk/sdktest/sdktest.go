@@ -49,10 +49,11 @@ func DryRunWiring(mods []driver.Module, opts ...Option) error {
 	for _, m := range mods {
 		s = sdk.Wrap(s, m)
 	}
-	if err := s.Install(); err != nil {
+	ctx := context.Background()
+	if err := s.Install(ctx); err != nil {
 		return err
 	}
-	return s.Start(context.Background())
+	return s.Start(ctx)
 }
 
 type configService struct {

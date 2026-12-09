@@ -24,9 +24,9 @@ type Module interface {
 // Initializer is a Module that builds its services once every module has installed: it invokes,
 // opens stores, loads identities and registers services in the registry. Init does not listen,
 // connect or start goroutines that outlive the call. Modules initialize bottom-up, the module
-// the others build on first.
+// the others build on first. Init does its I/O under ctx.
 type Initializer interface {
-	Init(c *dig.Container) error
+	Init(ctx context.Context, c *dig.Container) error
 }
 
 // Starter is a Module that listens, connects or starts goroutines. Modules start top-down, so
@@ -42,9 +42,11 @@ type PostStarter interface {
 }
 
 // Stopper is a Module that stops its own components. Modules stop top-down. Stop does nothing
-// for a module that has not started.
+// for a module that has not started. It waits for its components until ctx is done, as
+// SDK.Stop does; the modules of an SDK share one ctx, so a module that runs out of time
+// leaves the modules below it a done ctx.
 type Stopper interface {
-	Stop() error
+	Stop(ctx context.Context) error
 }
 
 // StoreOpener opens every store an SDK uses, so that opening them prepares their schema. The

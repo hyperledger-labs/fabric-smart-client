@@ -57,9 +57,9 @@ var _ = Describe("EndToEnd", func() {
 
 		AfterEach(func() {
 			// Stop the ii
-			initiator.Stop()
+			_ = initiator.Stop(context.Background())
 			if responder != nil {
-				responder.Stop()
+				_ = responder.Stop(context.Background())
 			}
 			time.Sleep(5 * time.Second)
 		})
@@ -344,7 +344,7 @@ func (m aclModule) Install(c *dig.Container, _ driver.ConfigService) error {
 // viewACL maps a creator to the views it may call. It governs view calls only.
 type viewACL map[string][]string
 
-func (a viewACL) Check(_ *protos.SignedCommand, c *protos.Command) error {
+func (a viewACL) Check(_ context.Context, _ *protos.SignedCommand, c *protos.Command) error {
 	call := c.GetCallView()
 	if call == nil {
 		return nil

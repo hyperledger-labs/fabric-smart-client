@@ -152,7 +152,7 @@ func (m *Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	...
 }
 
-func (m *Module) Init(c *dig.Container) error {
+func (m *Module) Init(_ context.Context, c *dig.Container) error {
 	return viewsdk.Register[NewService1](c)
 }
 ```

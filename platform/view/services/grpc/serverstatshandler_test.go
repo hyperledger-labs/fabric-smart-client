@@ -12,6 +12,7 @@ package grpc_test
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics.Provider
 
 import (
+	"context"
 	"net"
 	"testing"
 	"time"
@@ -81,7 +82,7 @@ func TestConnMetricsGRPCServer(t *testing.T) {
 
 	// start the server
 	go func() { _ = srv.Start() }()
-	defer srv.Stop()
+	defer func() { _ = srv.Stop(context.Background()) }()
 
 	// test grpc connection counts
 	require.Equal(t, 0, openConn.AddCallCount())

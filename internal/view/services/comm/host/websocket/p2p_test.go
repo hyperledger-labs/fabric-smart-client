@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package websocket_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -85,8 +86,8 @@ func TestMTLSCallerIdentityBinding(t *testing.T) {
 	ctx := t.Context()
 	initiator.Start(ctx)
 	node.Start(ctx)
-	defer initiator.Stop()
-	defer node.Stop()
+	defer func() { _ = initiator.Stop(context.Background()) }()
+	defer func() { _ = node.Stop(context.Background()) }()
 
 	session, err := initiator.NewSession("caller-view", "ctx", node.Address, []byte(node.ID))
 	require.NoError(t, err)
@@ -141,7 +142,7 @@ func setupTwoNodes(t *testing.T) (node1, node2 *comm.HostNode) {
 	aliceHost, err := newStaticRouteHostProvider(&routing.StaticIDRouter{
 		aliceID: []host.PeerIPAddress{aliceAddress},
 		otherID: []host.PeerIPAddress{otherAddress},
-	}, aliceConfig).GetNewHost()
+	}, aliceConfig).GetNewHost(t.Context())
 	require.NoError(t, err)
 	aliceNode, err := comm.NewNode(t.Context(), aliceHost, &disabled.Provider{})
 	require.NoError(t, err)
@@ -159,7 +160,7 @@ func setupTwoNodes(t *testing.T) (node1, node2 *comm.HostNode) {
 	other, err := newStaticRouteHostProvider(&routing.StaticIDRouter{
 		aliceID: []host.PeerIPAddress{aliceAddress},
 		otherID: []host.PeerIPAddress{otherAddress},
-	}, otherConfig).GetNewHost()
+	}, otherConfig).GetNewHost(t.Context())
 	require.NoError(t, err)
 	otherNode, err := comm.NewNode(t.Context(), other, &disabled.Provider{})
 	require.NoError(t, err)
@@ -258,7 +259,7 @@ func setupThreeNodes(t *testing.T) (alice, node1, node2 *comm.HostNode) {
 		aliceID: []host.PeerIPAddress{aliceAddress},
 		node1ID: []host.PeerIPAddress{node1Address},
 		node2ID: []host.PeerIPAddress{node2Address},
-	}, aliceConfig).GetNewHost()
+	}, aliceConfig).GetNewHost(t.Context())
 	require.NoError(t, err)
 	aliceNode, err := comm.NewNode(t.Context(), aliceHost, &disabled.Provider{})
 	require.NoError(t, err)
@@ -277,7 +278,7 @@ func setupThreeNodes(t *testing.T) (alice, node1, node2 *comm.HostNode) {
 		aliceID: []host.PeerIPAddress{aliceAddress},
 		node1ID: []host.PeerIPAddress{node1Address},
 		node2ID: []host.PeerIPAddress{node2Address},
-	}, node1Config).GetNewHost()
+	}, node1Config).GetNewHost(t.Context())
 	require.NoError(t, err)
 	node1Node, err := comm.NewNode(t.Context(), node1Host, &disabled.Provider{})
 	require.NoError(t, err)
@@ -296,7 +297,7 @@ func setupThreeNodes(t *testing.T) (alice, node1, node2 *comm.HostNode) {
 		aliceID: []host.PeerIPAddress{aliceAddress},
 		node1ID: []host.PeerIPAddress{node1Address},
 		node2ID: []host.PeerIPAddress{node2Address},
-	}, node2Config).GetNewHost()
+	}, node2Config).GetNewHost(t.Context())
 	require.NoError(t, err)
 	node2Node, err := comm.NewNode(t.Context(), node2Host, &disabled.Provider{})
 	require.NoError(t, err)
@@ -433,8 +434,8 @@ func TestSessionWithIdentityCertificatesWithoutSANs(t *testing.T) {
 	aliceNode, bobNode := setupTwoNodesFromTLS(t, tlsFiles.alice, tlsFiles.bob, tlsFiles.caCert)
 	aliceNode.Start(ctx)
 	bobNode.Start(ctx)
-	defer aliceNode.Stop()
-	defer bobNode.Stop()
+	defer func() { _ = aliceNode.Stop(context.Background()) }()
+	defer func() { _ = bobNode.Stop(context.Background()) }()
 
 	session, err := aliceNode.NewSession("alice-view", "ctx", bobNode.Address, []byte(bobNode.ID))
 	require.NoError(t, err)
@@ -458,8 +459,8 @@ func TestSessionInfoSecurityGuarantees(t *testing.T) {
 	aliceNode, bobNode := setupTwoNodesFromTLS(t, allTLSFiles.alice, allTLSFiles.bob, allTLSFiles.caCert)
 	aliceNode.Start(ctx)
 	bobNode.Start(ctx)
-	defer aliceNode.Stop()
-	defer bobNode.Stop()
+	defer func() { _ = aliceNode.Stop(context.Background()) }()
+	defer func() { _ = bobNode.Stop(context.Background()) }()
 
 	// Alice initiates a session to Bob
 	session, err := aliceNode.NewSession("alice-view", "ctx-1", bobNode.Address, []byte(bobNode.ID))
@@ -496,13 +497,13 @@ func TestSessionInfoSecurityGuarantees(t *testing.T) {
 	charlieHost, err := newStaticRouteHostProvider(&routing.StaticIDRouter{
 		charlieID:  []host.PeerIPAddress{charlieAddresses[0]},
 		bobNode.ID: []host.PeerIPAddress{bobNode.Address},
-	}, charlieConfig).GetNewHost()
+	}, charlieConfig).GetNewHost(t.Context())
 	require.NoError(t, err)
 
 	charlieP2PNode, err := comm.NewNode(t.Context(), charlieHost, &disabled.Provider{})
 	require.NoError(t, err)
 	charlieP2PNode.Start(ctx)
-	defer charlieP2PNode.Stop()
+	defer func() { _ = charlieP2PNode.Stop(context.Background()) }()
 
 	// Charlie tries to hijack
 	charlieSession, err := charlieP2PNode.NewResponderSession(msg.SessionID, msg.ContextID, bobNode.Address, []byte(bobNode.ID), nil, nil)
@@ -602,13 +603,13 @@ func setupTwoNodesFromTLS(t *testing.T, alice, bob nodeTLSFiles, caCert string) 
 	}
 	aliceConfig, err := websocket.NewConfigFromProperties(aliceAddr, alice.key, alice.cert, []string{caCert}, []string{caCert}, true, 100, nil)
 	require.NoError(t, err)
-	aliceH, err := newStaticRouteHostProvider(routes, aliceConfig).GetNewHost()
+	aliceH, err := newStaticRouteHostProvider(routes, aliceConfig).GetNewHost(t.Context())
 	require.NoError(t, err)
 	aliceP2P, err := comm.NewNode(t.Context(), aliceH, &disabled.Provider{})
 	require.NoError(t, err)
 	bobConfig, err := websocket.NewConfigFromProperties(bobAddr, bob.key, bob.cert, []string{caCert}, []string{caCert}, true, 100, nil)
 	require.NoError(t, err)
-	bobH, err := newStaticRouteHostProvider(routes, bobConfig).GetNewHost()
+	bobH, err := newStaticRouteHostProvider(routes, bobConfig).GetNewHost(t.Context())
 	require.NoError(t, err)
 	bobP2P, err := comm.NewNode(t.Context(), bobH, &disabled.Provider{})
 	require.NoError(t, err)
@@ -632,7 +633,7 @@ func (*staticRoutHostProvider) ExtraCAs() [][]byte {
 	return nil
 }
 
-func (p *staticRoutHostProvider) GetNewHost() (host.P2PHost, error) {
+func (p *staticRoutHostProvider) GetNewHost(context.Context) (host.P2PHost, error) {
 	nodeID, _ := p.routes.ReverseLookup(p.config.ListenAddress())
 	discovery := routing.NewServiceDiscovery(p.routes, routing.RoundRobin())
 	return websocket.NewHost(nodeID, discovery, ws.NewMultiplexedProvider(noop.NewTracerProvider(), &disabled.Provider{}, 0), p.config, p)

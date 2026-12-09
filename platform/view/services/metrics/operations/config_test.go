@@ -8,6 +8,7 @@ package operations
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"net/http"
@@ -172,7 +173,7 @@ func TestLogspecClientAuth(t *testing.T) { //nolint:paralleltest // mutates the 
 			require.NoError(t, err)
 			srv := web.NewServer(web.Options{ListenAddress: "127.0.0.1:0", TLS: tlsOpts})
 			require.NoError(t, srv.Start())
-			t.Cleanup(func() { _ = srv.Stop() })
+			t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 			_, err = NewOperationSystem(srv, NewOperationsLogger(opts.Logger), &disabled.Provider{}, opts)
 			require.NoError(t, err)
 

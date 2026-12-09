@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package server
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -67,7 +68,7 @@ fsc:
 		srv, err := New(p)
 		require.NoError(t, err)
 		require.NotNil(t, srv)
-		defer srv.Stop()
+		defer func() { _ = srv.Stop(context.Background()) }()
 	})
 }
 

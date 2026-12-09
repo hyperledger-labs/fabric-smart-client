@@ -66,12 +66,14 @@ type P2PNode struct {
 	sessions         map[string]*NetworkStreamSession
 	// selfClosed maps the registry key of each session that closed on its own to when it closed,
 	// see closedSessionTTL. Guarded by sessionsMutex.
-	selfClosed                 map[string]time.Time
-	handlersWg                 sync.WaitGroup
-	dispatchWg                 sync.WaitGroup
-	ctx                        context.Context
-	cancel                     context.CancelFunc
-	isStopping                 bool
+	selfClosed map[string]time.Time
+	handlersWg sync.WaitGroup
+	dispatchWg sync.WaitGroup
+	ctx        context.Context
+	cancel     context.CancelFunc
+	isStopping bool
+	// stopped is closed once the teardown that the first Stop begins has finished.
+	stopped                    chan struct{}
 	m                          *Metrics
 	numWorkers                 int
 	incomingMessagesBufferSize int
@@ -105,7 +107,7 @@ func NewNodeWithConfig(ctx context.Context, h host.P2PHost, metricsProvider metr
 		streams:                    make(map[host.StreamHash][]*streamHandler),
 		sessions:                   make(map[string]*NetworkStreamSession),
 		selfClosed:                 make(map[string]time.Time),
-		isStopping:                 false,
+		stopped:                    make(chan struct{}),
 		ctx:                        nodeCtx,
 		cancel:                     cancel,
 		m:                          newMetrics(metricsProvider),
@@ -118,7 +120,7 @@ func NewNodeWithConfig(ctx context.Context, h host.P2PHost, metricsProvider metr
 	if sh, ok := h.(host.SharedStreamsHost); ok {
 		p.sharedStreams = sh.SharedStreams()
 	}
-	if err := h.Start(p.handleIncomingStream); err != nil {
+	if err := h.Start(ctx, p.handleIncomingStream); err != nil {
 		cancel()
 		return nil, err
 	}
@@ -134,19 +136,34 @@ func (p *P2PNode) Start(ctx context.Context) {
 	}
 	go func() {
 		<-ctx.Done()
-		p.Stop()
+		_ = p.Stop(ctx) // ctx is done: begins the teardown without waiting for it
 	}()
 }
 
-func (p *P2PNode) Stop() {
+// Stop stops the node: it cancels the node context, closes the host and every stream, and
+// waits for the stream handlers and the dispatch workers to return. It returns once they
+// have or when ctx is done, whichever comes first; the teardown goes on in the background
+// then, and Stop returns an error wrapping ctx.Err(). Every call waits for the one teardown
+// that the first call, or the cancellation of the context passed to Start, begins.
+func (p *P2PNode) Stop(ctx context.Context) error {
 	p.streamsMutex.Lock()
-	if p.isStopping {
-		p.streamsMutex.Unlock()
-		return
+	if !p.isStopping {
+		p.isStopping = true
+		// The teardown outlives ctx: a Stop that gives up waiting leaves it running.
+		go p.teardown(context.WithoutCancel(ctx))
 	}
-	p.isStopping = true
 	p.streamsMutex.Unlock()
 
+	select {
+	case <-p.stopped:
+		return nil
+	case <-ctx.Done():
+		return errors.Wrap(ctx.Err(), "stopped waiting for the p2p node teardown")
+	}
+}
+
+func (p *P2PNode) teardown(ctx context.Context) {
+	defer close(p.stopped)
 	p.cancel()
 
 	_ = p.host.Close()
@@ -154,7 +171,7 @@ func (p *P2PNode) Stop() {
 	p.streamsMutex.Lock()
 	for _, streams := range p.streams {
 		for _, stream := range streams {
-			stream.close(context.Background())
+			stream.close(ctx)
 		}
 	}
 	p.streamsMutex.Unlock()

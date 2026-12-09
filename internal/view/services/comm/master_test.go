@@ -29,7 +29,7 @@ import (
 
 // --- tests ---
 
-// stopNode tears a test node down completely. P2PNode.Stop() cancels the node
+// stopNode tears a test node down completely. P2PNode.Stop cancels the node
 // context, closes the host and closes streams, but it never walks p.sessions --
 // sessions close only through Session.Close or on their own. Without
 // closing every session below, every session's tryStart goroutine outlives the
@@ -43,7 +43,7 @@ func stopNode(t *testing.T, p *P2PNode) {
 			defer session.closeInternal()
 		}
 		p.sessionsMutex.Unlock()
-		p.Stop()
+		_ = p.Stop(context.Background())
 	})
 }
 

@@ -95,8 +95,8 @@ func TestSimultaneousDial(t *testing.T) {
 	ctx := t.Context()
 	a.Start(ctx)
 	b.Start(ctx)
-	defer a.Stop()
-	defer b.Stop()
+	defer func() { _ = a.Stop(context.Background()) }()
+	defer func() { _ = b.Stop(context.Background()) }()
 
 	sa, err := a.NewResponderSession("s", "c", b.Address, []byte(b.ID), nil, nil)
 	require.NoError(t, err)
@@ -132,8 +132,8 @@ func TestReplyAfterConnectionClosed(t *testing.T) {
 	ctx := t.Context()
 	a.Start(ctx)
 	z.Start(ctx)
-	defer a.Stop()
-	defer z.Stop()
+	defer func() { _ = a.Stop(context.Background()) }()
+	defer func() { _ = z.Stop(context.Background()) }()
 
 	master, err := z.MasterSession()
 	require.NoError(t, err)
@@ -170,8 +170,8 @@ func TestSessionChurn_NoLostReplies(t *testing.T) {
 	ctx := context.Background()
 	a.Start(ctx)
 	z.Start(ctx)
-	defer a.Stop()
-	defer z.Stop()
+	defer func() { _ = a.Stop(context.Background()) }()
+	defer func() { _ = z.Stop(context.Background()) }()
 
 	master, err := z.MasterSession()
 	require.NoError(t, err)
@@ -215,7 +215,7 @@ func TestSessionClosedWhenPeerDies(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	alice, bob := setupTwoNodes(t)
-	defer alice.Stop()
+	defer func() { _ = alice.Stop(context.Background()) }()
 
 	alice.Start(ctx)
 	bob.Start(ctx)
@@ -233,7 +233,7 @@ func TestSessionClosedWhenPeerDies(t *testing.T) {
 		t.Fatal("bob did not receive alice's first message")
 	}
 
-	bob.Stop()
+	_ = bob.Stop(context.Background())
 
 	// sessionStreamGrace (5s) plus 10s of slack. Created once, so messages
 	// drained before the close do not restart the timer.

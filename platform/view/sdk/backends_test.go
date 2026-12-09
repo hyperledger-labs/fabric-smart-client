@@ -8,6 +8,7 @@ package sdk
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -32,8 +33,8 @@ type fakeGRPCServer struct {
 func (f *fakeGRPCServer) RegisterService(desc *grpc.ServiceDesc, _ any) {
 	f.services = append(f.services, desc.ServiceName)
 }
-func (*fakeGRPCServer) Start() error { return nil }
-func (f *fakeGRPCServer) Stop()      { f.stopped++ }
+func (*fakeGRPCServer) Start() error                 { return nil }
+func (f *fakeGRPCServer) Stop(context.Context) error { f.stopped++; return nil }
 
 // recordingWebServer records the patterns registered on it and whether they were secure.
 type recordingWebServer struct {
@@ -47,8 +48,8 @@ func (r *recordingWebServer) RegisterHandler(p string, h http.Handler, secure bo
 	}
 	r.secure[p], r.handlers[p] = secure, h
 }
-func (*recordingWebServer) Start() error { return nil }
-func (*recordingWebServer) Stop() error  { return nil }
+func (*recordingWebServer) Start() error               { return nil }
+func (*recordingWebServer) Stop(context.Context) error { return nil }
 
 // fakeBackend counts its mounts and fails Mount with err.
 type fakeBackend struct {
@@ -157,7 +158,7 @@ type muxWebServer struct{ mux *http.ServeMux }
 
 func (m *muxWebServer) RegisterHandler(p string, h http.Handler, _ bool) { m.mux.Handle(p, h) }
 func (*muxWebServer) Start() error                                       { return nil }
-func (*muxWebServer) Stop() error                                        { return nil }
+func (*muxWebServer) Stop(context.Context) error                         { return nil }
 
 func TestMountBackends(t *testing.T) {
 	t.Parallel()

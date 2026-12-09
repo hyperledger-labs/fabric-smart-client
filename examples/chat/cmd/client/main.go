@@ -67,7 +67,8 @@ func runTUI() error {
 	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{})); err != nil {
 		return errors.Wrap(err, "failed installing SDK")
 	}
-	defer n.Stop() // also after a failed Start, to release what it started
+	// Also after a failed Start, to release what it started.
+	defer func() { _ = n.Stop(context.Background()) }()
 	if err := n.Start(context.Background()); err != nil {
 		return errors.Wrap(err, "failed starting node")
 	}

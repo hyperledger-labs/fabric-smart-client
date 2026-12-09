@@ -71,8 +71,8 @@ func P2PLayerTestRound(t *testing.T, initiator, responder *HostNode) {
 
 	wg.Wait()
 
-	initiator.Stop()
-	responder.Stop()
+	_ = initiator.Stop(context.Background())
+	_ = responder.Stop(context.Background())
 }
 
 // SessionsTestRound opens one session from initiator to responder and checks
@@ -129,8 +129,8 @@ func SessionsTestRound(t *testing.T, initiator, responder *HostNode) {
 
 	wg.Wait()
 
-	initiator.Stop()
-	responder.Stop()
+	_ = initiator.Stop(context.Background())
+	_ = responder.Stop(context.Background())
 }
 
 func SessionsForMPCTestRound(t *testing.T, initiator, responder *HostNode) {
@@ -170,8 +170,8 @@ func SessionsForMPCTestRound(t *testing.T, initiator, responder *HostNode) {
 
 	wg.Wait()
 
-	initiator.Stop()
-	responder.Stop()
+	_ = initiator.Stop(context.Background())
+	_ = responder.Stop(context.Background())
 }
 
 // SessionsMultipleMessagesTestRound opens 100 sessions from initiator to
@@ -305,8 +305,8 @@ func SessionsMultipleMessagesTestRound(t *testing.T, initiator, responder *HostN
 	wg.Wait()
 	responderWg.Wait()
 
-	initiator.Stop()
-	responder.Stop()
+	_ = initiator.Stop(context.Background())
+	_ = responder.Stop(context.Background())
 }
 
 // messages returns what the initiator of a session round sends on the session
