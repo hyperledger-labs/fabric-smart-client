@@ -3,7 +3,7 @@ module github.com/hyperledger-labs/fabric-smart-client
 go 1.27.4
 
 require (
-	github.com/Chaguar/common v0.2.17
+	github.com/Chaguar/common v0.2.18
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/IBM/idemix v0.4.0
 	github.com/IBM/mathlib v0.4.0

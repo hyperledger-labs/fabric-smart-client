@@ -10,7 +10,7 @@ replace (
 )
 
 require (
-	github.com/Chaguar/common v0.2.17
+	github.com/Chaguar/common v0.2.18
 	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/cyberphone/json-canonicalization v0.0.0-20261011152517-32a48195b9b2

@@ -9,8 +9,8 @@
 FABRIC_VERSION ?= 3.1.4
 FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
-CHAGUAR_TOOLS_VERSION ?= v1.0.4
-CHAGUAR_COMMITTER_VERSION ?= 1.0.8
+CHAGUAR_TOOLS_VERSION ?= v1.0.5
+CHAGUAR_COMMITTER_VERSION ?= 1.0.9
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
@@ -78,9 +78,8 @@ install-fabric-bins: ## Install fabric binaries in $(FABRIC_BINARY_BASE)
 	}
 
 .PHONY: install-chaguar-tools
-# The Chaguar tools module still declares the path github.com/hyperledger/fabric-x.
 install-chaguar-tools: ## Install the Chaguar tools in $(CHAGUAR_BINS)
-	@env GOBIN=$(CHAGUAR_BINS) go install $(addprefix github.com/hyperledger/fabric-x/tools/,$(addsuffix @$(CHAGUAR_TOOLS_VERSION),fxconfig configtxgen cryptogen))
+	@env GOBIN=$(CHAGUAR_BINS) go install $(addprefix github.com/Chaguar/chaguar/tools/,$(addsuffix @$(CHAGUAR_TOOLS_VERSION),fxconfig configtxgen cryptogen))
 
 .PHONY: install-softhsm
 install-softhsm: ## Install softhsm

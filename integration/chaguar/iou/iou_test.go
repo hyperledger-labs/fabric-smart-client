@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package iou_test
 
 import (
+	"slices"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/iou"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
@@ -26,7 +28,21 @@ const (
 
 var _ = Describe("EndToEnd", func() {
 	Describe("IOU Life Cycle", Label(nwofsc.WebSocket), func() {
-		s := NewTestSuite(nwofsc.WebSocket, integration.NoReplication)
+		s := newTestSuite(func() []api.Topology { return iou.Topology(nwofsc.WebSocket, integration.NoReplication) })
+		BeforeEach(s.Setup)
+		AfterEach(s.TearDown)
+
+		It("rejects an IOU without the approver the namespace policy requires, then creates and updates one", s.TestSucceeded)
+	})
+
+	// The peers, users and FSC nodes of Org1-Org3, the Admins that create the
+	// namespace with fxconfig included, sign and authenticate TLS with ML-DSA-65.
+	// The committer verifies ML-DSA endorsements against the MSP-rule iou
+	// namespace policy, and its sidecar serves an ML-DSA TLS certificate.
+	Describe("IOU Life Cycle with ML-DSA identities", Label(nwofsc.WebSocket), func() {
+		s := newTestSuite(func() []api.Topology {
+			return withPublicKeyAlgorithm("mldsa65", iou.Topology(nwofsc.WebSocket, integration.NoReplication))
+		})
 		BeforeEach(s.Setup)
 		AfterEach(s.TearDown)
 
@@ -34,13 +50,32 @@ var _ = Describe("EndToEnd", func() {
 	})
 })
 
+// withPublicKeyAlgorithm sets alg as signing and TLS key algorithm, for CAs
+// and members alike, on the application organizations Org1-Org3 of the
+// Chaguar topology in topologies and returns topologies.
+func withPublicKeyAlgorithm(alg string, topologies []api.Topology) []api.Topology {
+	for _, t := range topologies {
+		if ct, ok := t.(*nwochaguar.Topology); ok {
+			for _, org := range ct.Organizations {
+				if slices.Contains([]string{"Org1", "Org2", "Org3"}, org.Name) {
+					org.PublicKeyAlgorithm = alg
+					org.TLSPublicKeyAlgorithm = alg
+				}
+			}
+		}
+	}
+	return topologies
+}
+
 type TestSuite struct {
 	*integration.TestSuite
 }
 
-func NewTestSuite(commType nwofsc.P2PCommunicationType, nodeOpts *integration.ReplicationOptions) *TestSuite {
+// newTestSuite builds the topologies on every Setup, so no run reuses objects a
+// previous one mutated.
+func newTestSuite(topologies func() []api.Topology) *TestSuite {
 	return &TestSuite{integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(integration.IOUPort.StartPortForNode(), "", iou.Topology(commType, nodeOpts)...)
+		ii, err := integration.New(integration.IOUPort.StartPortForNode(), "", topologies()...)
 		if err != nil {
 			return nil, err
 		}

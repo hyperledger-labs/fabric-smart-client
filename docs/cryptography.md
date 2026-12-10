@@ -53,10 +53,10 @@ FSC loads, signs with and verifies ML-DSA MSP identities, in
 - The ECDSA low-S sanitizing of a certificate follows the algorithm that signed
   it. An ML-DSA leaf certificate issued by an ECDSA CA is sanitized; a
   certificate signed by an ML-DSA CA is not.
-- FSC loads its own local MSP at MSP version 1.0, which rejects ML-DSA admin
-  certificates. An ML-DSA signer therefore loads from an MSP folder that uses
-  NodeOUs or has ECDSA admin certificates. The signer certificate itself can be
-  ML-DSA.
+- FSC loads its own local MSP at MSP version 1.0, or at version 3 when one of
+  its admin certificates is not ECDSA. Version 1.0 loads a folder with ML-DSA
+  CAs and signers but rejects ML-DSA admin certificates; version 3 loads all
+  three.
 
 ### PKCS#11 and HSMs
 
@@ -70,17 +70,22 @@ Nodes on FSC releases before v0.31 reject ML-DSA identities. Upgrade every node
 of a network before giving any node an ML-DSA identity; see
 [Upgrading from v0.30 to v0.31](upgrade/v0.30-to-v0.31.md).
 
-Neither ledger that FSC targets accepts ML-DSA identities:
+Fabric peers reject ML-DSA identities. A Chaguar network accepts them in
+namespaces with an MSP rule, with committer 1.0.9 or later:
 
-- Fabric peers reject them.
-- FSC pins `github.com/Chaguar/common` v0.2.15, whose MSP has no ML-DSA, so the
-  Chaguar membership of FSC rejects ML-DSA MSP identities.
-- The Chaguar committer does not verify ML-DSA endorsements. Namespace policies
-  with a threshold rule support ECDSA, EDDSA and BLS; policies with an MSP rule
-  go through a Chaguar common MSP that has no ML-DSA.
+- The Chaguar membership of FSC and the committer validate ML-DSA MSP
+  identities and verify their endorsements. Chaguar builds every channel MSP
+  at version 3 or later, the version that accepts ML-DSA, so the channel needs
+  no `V3_0` capability.
+- `fxconfig` of the Chaguar tools v1.0.5 or later creates and updates
+  namespaces with an ML-DSA MSP identity, over TLS with ML-DSA certificates.
+- Namespaces with a threshold rule take no ML-DSA key. The committer verifies
+  ML-DSA threshold endorsements, but `fxconfig` v1.0.5 creates threshold
+  policies for ECDSA keys only.
+- The committer serves and accepts ML-DSA TLS certificates over TLS 1.3, and so
+  do FSC's connections to it.
 
-ML-DSA MSP identities are therefore not usable on a Fabric or a Chaguar network.
-ML-DSA works end to end for FSC node identities between FSC nodes, with
+ML-DSA also works end to end for FSC node identities between FSC nodes, with
 sessions over the WebSocket host.
 
 | Identity or component                    | ML-DSA                                   |
@@ -92,7 +97,9 @@ sessions over the WebSocket host.
 | FSC MSP identities, SW BCCSP             | yes, at channel MSP version 3            |
 | FSC MSP identities, PKCS11 BCCSP         | no, the node fails at startup            |
 | Fabric peers                             | no                                       |
-| Chaguar membership in FSC and committer  | no                                       |
+| Chaguar, namespace with an MSP rule      | yes, with committer 1.0.9 or later       |
+| Chaguar, namespace with a threshold rule | no, `fxconfig` takes ECDSA keys only     |
+| Chaguar, TLS to the committer            | yes, over TLS 1.3                        |
 | Idemix identities                        | no, pairing-based and not post-quantum   |
 | FSC releases before v0.31                | no, they reject ML-DSA identities        |
 
@@ -123,9 +130,10 @@ disables the hybrid key exchanges.
 ## Test networks
 
 The integration test harness `nwo` gives an FSC node an ML-DSA identity with
-`fsc.WithPublicKeyAlgorithm` (`mldsa44`, `mldsa65` or `mldsa87`). CAs, users and
-TLS certificates stay ECDSA, and `nwo` has no option for Fabric or Chaguar MSP
-identities. See
+`fsc.WithPublicKeyAlgorithm` (`mldsa44`, `mldsa65` or `mldsa87`). For Fabric
+and Chaguar MSP identities, the `PublicKeyAlgorithm` and `TLSPublicKeyAlgorithm`
+fields of a topology organization set the signing and TLS keys of its CAs, peers
+and users. Orderers stay ECDSA. See
 [Choosing a node's identity key algorithm](dev/integration-tests/authoring.md#choosing-a-nodes-identity-key-algorithm).
 
 ## Out of scope

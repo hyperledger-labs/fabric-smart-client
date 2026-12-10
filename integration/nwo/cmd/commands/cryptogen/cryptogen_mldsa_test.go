@@ -106,11 +106,121 @@ PeerOrgs:
 	require.Equal(t, x509.ECDSA, peer1Cert.PublicKeyAlgorithm, "peer1 should have an ECDSA signing identity")
 }
 
+func TestGetConfigRejectsUnknownUserPublicKeyAlgorithm(t *testing.T) { //nolint:paralleltest // mutates the package-level genConfigFile
+	withGenConfigFile(t, writeConfigFile(t, `
+PeerOrgs:
+  - Name: Org1
+    Domain: org1.example.com
+    Users:
+      Specs:
+        - Name: alice
+          PublicKeyAlgorithm: foo
+`))
+
+	_, err := getConfig()
+	require.ErrorContains(t, err, "foo")
+	require.ErrorContains(t, err, "alice")
+}
+
+func TestGetConfigRejectsMLDSAWithHSM(t *testing.T) { //nolint:paralleltest // mutates the package-level genConfigFile
+	withGenConfigFile(t, writeConfigFile(t, `
+PeerOrgs:
+  - Name: Org1
+    Domain: org1.example.com
+    Users:
+      PublicKeyAlgorithm: mldsa65
+      Specs:
+        - Name: alice
+          HSM: true
+`))
+
+	_, err := getConfig()
+	require.ErrorContains(t, err, "not supported with HSM")
+	require.ErrorContains(t, err, "alice")
+}
+
+func TestGetConfigRejectsUnknownTLSPublicKeyAlgorithm(t *testing.T) { //nolint:paralleltest // mutates the package-level genConfigFile
+	withGenConfigFile(t, writeConfigFile(t, `
+PeerOrgs:
+  - Name: Org1
+    Domain: org1.example.com
+    Users:
+      TLSPublicKeyAlgorithm: bar
+`))
+
+	_, err := getConfig()
+	require.ErrorContains(t, err, `unsupported TLSPublicKeyAlgorithm "bar"`)
+}
+
+// TestGeneratePeerOrgUserPublicKeyAlgorithms checks that Users.PublicKeyAlgorithm
+// and Users.TLSPublicKeyAlgorithm reach every user, the Admin included, that a
+// named user spec can override the signing algorithm, and that a peer spec's
+// TLSPublicKeyAlgorithm sets its TLS key.
+func TestGeneratePeerOrgUserPublicKeyAlgorithms(t *testing.T) { //nolint:paralleltest // mutates the package-level genConfigFile
+	withGenConfigFile(t, writeConfigFile(t, `
+PeerOrgs:
+  - Name: Org1
+    Domain: org1.example.com
+    CA:
+      PublicKeyAlgorithm: mldsa44
+    Specs:
+      - Hostname: peer0
+        TLSPublicKeyAlgorithm: mldsa65
+      - Hostname: peer1
+    Users:
+      PublicKeyAlgorithm: mldsa65
+      TLSPublicKeyAlgorithm: mldsa65
+      Specs:
+        - Name: alice
+        - Name: bob
+          PublicKeyAlgorithm: ecdsa
+`))
+
+	config, err := getConfig()
+	require.NoError(t, err)
+	orgSpec := &config.PeerOrgs[0]
+	require.NoError(t, renderOrgSpec(orgSpec, "peer"))
+
+	baseDir := t.TempDir()
+	generatePeerOrg(baseDir, *orgSpec)
+
+	orgDir := filepath.Join(baseDir, "peerOrganizations", orgSpec.Domain)
+	usersDir := filepath.Join(orgDir, "users")
+	require.Equal(t, x509.MLDSA, loadSignCert(t, usersDir, "alice@org1.example.com").PublicKeyAlgorithm)
+	require.Equal(t, x509.ECDSA, loadSignCert(t, usersDir, "bob@org1.example.com").PublicKeyAlgorithm)
+	require.Equal(t, x509.MLDSA, loadSignCert(t, usersDir, "Admin@org1.example.com").PublicKeyAlgorithm)
+	// The ML-DSA signing CA issues ML-DSA and ECDSA members alike.
+	signCA := loadCert(t, filepath.Join(orgDir, "ca", "ca.org1.example.com-cert.pem"))
+	require.Equal(t, x509.MLDSA, signCA.PublicKeyAlgorithm)
+	for _, user := range []string{"alice", "bob"} {
+		require.NoError(t, loadSignCert(t, usersDir, user+"@org1.example.com").CheckSignatureFrom(signCA), user)
+	}
+	// The ML-DSA TLS certificates are issued by the org's ECDSA TLS CA.
+	tlsCA := loadCert(t, filepath.Join(orgDir, "tlsca", "tlsca.org1.example.com-cert.pem"))
+	require.Equal(t, x509.ECDSA, tlsCA.PublicKeyAlgorithm)
+	for _, user := range []string{"alice", "bob", "Admin"} {
+		cert := loadCert(t, filepath.Join(usersDir, user+"@org1.example.com", "tls", "client.crt"))
+		require.Equal(t, x509.MLDSA, cert.PublicKeyAlgorithm, user)
+		require.NoError(t, cert.CheckSignatureFrom(tlsCA), user)
+	}
+
+	peersDir := filepath.Join(orgDir, "peers")
+	require.Equal(t, x509.ECDSA, loadSignCert(t, peersDir, "peer0.org1.example.com").PublicKeyAlgorithm)
+	peer0TLS := loadCert(t, filepath.Join(peersDir, "peer0.org1.example.com", "tls", "server.crt"))
+	require.Equal(t, x509.MLDSA, peer0TLS.PublicKeyAlgorithm)
+	require.NoError(t, peer0TLS.CheckSignatureFrom(tlsCA))
+	require.Equal(t, x509.ECDSA, loadCert(t, filepath.Join(peersDir, "peer1.org1.example.com", "tls", "server.crt")).PublicKeyAlgorithm)
+}
+
 func loadSignCert(t *testing.T, peersDir, commonName string) *x509.Certificate {
 	t.Helper()
-	path := filepath.Join(peersDir, commonName, "msp", "signcerts", commonName+"-cert.pem")
+	return loadCert(t, filepath.Join(peersDir, commonName, "msp", "signcerts", commonName+"-cert.pem"))
+}
+
+func loadCert(t *testing.T, path string) *x509.Certificate {
+	t.Helper()
 	raw, err := os.ReadFile(path)
-	require.NoError(t, err, "failed to read signing cert at %s", path)
+	require.NoError(t, err, "failed to read cert at %s", path)
 	block, _ := pem.Decode(raw)
 	require.NotNil(t, block, "expected PEM content in %s", path)
 	cert, err := x509.ParseCertificate(block.Bytes)

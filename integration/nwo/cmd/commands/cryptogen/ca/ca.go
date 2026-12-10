@@ -9,6 +9,7 @@ package ca
 import (
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -59,7 +60,8 @@ type CA struct {
 }
 
 // NewCA creates an instance of CA and saves the signing key pair in
-// baseDir/name
+// baseDir/name. alg selects the CA key algorithm as in
+// csp.GeneratePrivateKey; "" means ECDSA.
 func NewCA(
 	baseDir,
 	org,
@@ -69,7 +71,8 @@ func NewCA(
 	locality,
 	orgUnit,
 	streetAddress,
-	postalCode string,
+	postalCode,
+	alg string,
 ) (*CA, error) {
 	var ca *CA
 
@@ -78,12 +81,10 @@ func NewCA(
 		return nil, err
 	}
 
-	signer, err := csp.GeneratePrivateKey(baseDir, csp.ECDSA)
+	signer, err := csp.GeneratePrivateKey(baseDir, alg)
 	if err != nil {
 		return nil, err
 	}
-	// GeneratePrivateKey(_, csp.ECDSA) always returns an *csp.ECDSASigner.
-	priv := signer.(*csp.ECDSASigner).PrivateKey
 
 	template := x509Template()
 	// this is a CA
@@ -102,7 +103,7 @@ func NewCA(
 	subject.CommonName = name
 
 	template.Subject = subject
-	ski, err := computeSKI(priv)
+	ski, err := computeSKI(signer.Public())
 	if err != nil {
 		return nil, err
 	}
@@ -113,8 +114,8 @@ func NewCA(
 		name,
 		&template,
 		&template,
-		&priv.PublicKey,
-		priv,
+		signer.Public(),
+		signer,
 	)
 	if err != nil {
 		return nil, err
@@ -259,16 +260,22 @@ func (ca *CA) SignCertificate(baseDir, name string, orgUnits, alternateNames []s
 	return cert, nil
 }
 
-// compute Subject Key Identifier
-func computeSKI(privKey *ecdsa.PrivateKey) ([]byte, error) {
-	// Marshall the public key
-	pk, err := privKey.PublicKey.ECDH()
-	if err != nil {
-		return nil, err
+// computeSKI returns the SHA-256 of the encoded public key: the uncompressed
+// point for ECDSA, the FIPS 204 encoding for ML-DSA.
+func computeSKI(pub crypto.PublicKey) ([]byte, error) {
+	var raw []byte
+	switch k := pub.(type) {
+	case *ecdsa.PublicKey:
+		pk, err := k.ECDH()
+		if err != nil {
+			return nil, err
+		}
+		raw = pk.Bytes()
+	case *mldsa.PublicKey:
+		raw = k.Bytes()
+	default:
+		return nil, errors.Errorf("unsupported CA public key type %T", pub)
 	}
-	raw := pk.Bytes()
-
-	// Hash it
 	hash := sha256.Sum256(raw)
 	return hash[:], nil
 }
@@ -335,9 +342,9 @@ func x509Template() x509.Certificate {
 	return x509
 }
 
-// genCertificateECDSA generates a signed X509 certificate using an ECDSA
-// signer (the CA stays ECDSA); pub is the public key of the certificate
-// being signed and need not be ECDSA.
+// genCertificateECDSA generates an X509 certificate signed by priv, an ECDSA
+// or ML-DSA signer, and writes it to baseDir/name-cert.pem; pub is the public
+// key of the certificate being signed and need not match priv's algorithm.
 func genCertificateECDSA(
 	baseDir,
 	name string,

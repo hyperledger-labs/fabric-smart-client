@@ -32,12 +32,21 @@ OrdererOrgs:{{ range .OrdererOrgs }}
 {{- end }}
 
 PeerOrgs:{{ range .PeerOrgs }}
+{{- $alg := .PublicKeyAlgorithm }}
+{{- $tlsAlg := .TLSPublicKeyAlgorithm }}
 - Name: {{ .Name }}
   Domain: {{ .Domain }}
   EnableNodeOUs: {{ .EnableNodeOUs }}
-  {{- if .CA }}
-  CA:{{ if .CA.Hostname }}
-    hostname: {{ .CA.Hostname }}
+  {{- if or .CA $alg $tlsAlg }}
+  CA:
+    {{- if $alg }}
+    PublicKeyAlgorithm: {{ $alg }}
+    {{- end }}
+    {{- if $tlsAlg }}
+    TLSPublicKeyAlgorithm: {{ $tlsAlg }}
+    {{- end }}
+    {{- if and .CA .CA.Hostname }}
+    Hostname: {{ .CA.Hostname }}
     SANS:
     - 0.0.0.0
     - localhost
@@ -48,6 +57,12 @@ PeerOrgs:{{ range .PeerOrgs }}
   {{- end }}
   Users:
     Count: {{ .Users }}
+    {{- if $alg }}
+    PublicKeyAlgorithm: {{ $alg }}
+    {{- end }}
+    {{- if $tlsAlg }}
+    TLSPublicKeyAlgorithm: {{ $tlsAlg }}
+    {{- end }}
     {{- if len .UserSpecs }}
     Specs: {{ range .UserSpecs }}
     - Name: {{ .Name }}
@@ -56,6 +71,12 @@ PeerOrgs:{{ range .PeerOrgs }}
     {{- end }}
   Specs:{{ range $w.PeersInOrg .Name }}
   - Hostname: {{ .Name }}
+    {{- if $alg }}
+    PublicKeyAlgorithm: {{ $alg }}
+    {{- end }}
+    {{- if $tlsAlg }}
+    TLSPublicKeyAlgorithm: {{ $tlsAlg }}
+    {{- end }}
     SANS:
     {{- with $host := $w.PeerHost . }}
     {{- if $host }}

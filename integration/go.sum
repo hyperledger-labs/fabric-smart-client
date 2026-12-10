@@ -2,8 +2,8 @@ filippo.io/bigmod v0.1.1-0.20260103110540-f8a47775ebe5 h1:JA0fFr+kxpqTdxR9LOBiTW
 filippo.io/bigmod v0.1.1-0.20260103110540-f8a47775ebe5/go.mod h1:OjOXDNlClLblvXdwgFFOQFJEocLhhtai8vGLy0JCZlI=
 filippo.io/keygen v1.0.0 h1:u0/Fhxlgz3uPv+XxhfgTq3BJt5VesIPM5ue/OuG7qjQ=
 filippo.io/keygen v1.0.0/go.mod h1:9nnw1SlYHYuPSo/3wjQzNjSbeHlq2NsKo5iEtfJPWP0=
-github.com/Chaguar/common v0.2.17 h1:sSOugj+7s40fzkTwET2F4Gz9lq4+b9u4IrsuDEJcJXw=
-github.com/Chaguar/common v0.2.17/go.mod h1:dxIzFr8yma9bVkmrSEhN9YlxvMMQPPddATn48l+UmqI=
+github.com/Chaguar/common v0.2.18 h1:Kfu/55O/tEJ3j80alAw4OMiTw95fjhlq47cXB6LEWtw=
+github.com/Chaguar/common v0.2.18/go.mod h1:dxIzFr8yma9bVkmrSEhN9YlxvMMQPPddATn48l+UmqI=
 github.com/DATA-DOG/go-sqlmock v1.5.2 h1:OcvFkGmslmlZibjAjaHm3L//6LiuBgolP7OputlJIzU=
 github.com/DATA-DOG/go-sqlmock v1.5.2/go.mod h1:88MAG/4G7SMwSE3CeA0ZKzrT5CiOU3OJ+JlNzwDqpNU=
 github.com/IBM/idemix v0.4.0 h1:jbj5uknFzowpdgHaPKNpCYAAu1vJq3RV1bYwNEZPi+Q=

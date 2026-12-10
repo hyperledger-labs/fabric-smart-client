@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package msp
 
 import (
+	"cmp"
 	"crypto"
 	"crypto/x509"
 	"encoding/pem"
@@ -43,11 +44,12 @@ var nodeOUMap = map[int]string{
 	ORDERER: ORDEREROU,
 }
 
-// GenerateLocalMSP generates a local MSP identity in baseDir. alg selects
-// the signing key algorithm (see csp.GeneratePrivateKey); the TLS key is
-// always ECDSA. An ML-DSA alg with hsm is an error: the PKCS#11 path stays
+// GenerateLocalMSP generates a local MSP identity in baseDir. alg and tlsAlg
+// select the algorithms of the signing key and the TLS key (see
+// csp.GeneratePrivateKey); empty means ECDSA. The TLS key is always a software
+// key. An ML-DSA alg with hsm is an error: the PKCS#11 path stays
 // ECDSA.
-func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA, nodeType int, nodeOUs, hsm bool, pk crypto.PublicKey, alg string) error {
+func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA, nodeType int, nodeOUs, hsm bool, pk crypto.PublicKey, alg, tlsAlg string) error {
 	if hsm && alg != "" && alg != csp.ECDSA {
 		return errors.Errorf("ML-DSA key algorithm %q is not supported with HSM", alg)
 	}
@@ -151,8 +153,7 @@ func GenerateLocalMSP(baseDir, name string, sans []string, signCA, tlsCA *ca.CA,
 		Generate the TLS artifacts in the TLS folder
 	*/
 
-	// generate private key; the TLS key is always ECDSA
-	tlsSigner, err := csp.GeneratePrivateKey(tlsDir, csp.ECDSA)
+	tlsSigner, err := csp.GeneratePrivateKey(tlsDir, cmp.Or(tlsAlg, csp.ECDSA))
 	if err != nil {
 		return err
 	}

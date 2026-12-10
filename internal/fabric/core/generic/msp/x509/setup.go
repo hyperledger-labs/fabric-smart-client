@@ -79,10 +79,7 @@ func LoadLocalMSPAt(dir, keyStorePath, id, mspType string, bccspConfig *config.B
 		return nil, errors.WithMessagef(err, "failed to get bccsp from config [%v]", bccspConfig)
 	}
 
-	mspOpts := &msp.BCCSPNewOpts{
-		Version: msp.MSPv1_0,
-	}
-	thisMSP, err := msp.New(mspOpts, cp)
+	thisMSP, err := msp.New(&msp.BCCSPNewOpts{Version: localMSPVersion(conf)}, cp)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed to create new BCCSPMSP instance at [%s]", dir)
 	}
@@ -109,10 +106,7 @@ func LoadVerifyingMSPAt(dir, id, mspType string) (msp.MSP, error) {
 		return nil, errors.WithMessage(err, "failed to get bccsp")
 	}
 
-	mspOpts := &msp.BCCSPNewOpts{
-		Version: msp.MSPv1_0,
-	}
-	thisMSP, err := msp.New(mspOpts, cp)
+	thisMSP, err := msp.New(&msp.BCCSPNewOpts{Version: localMSPVersion(conf)}, cp)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed to create new BCCSPMSP instance at [%s]", dir)
 	}
@@ -121,6 +115,27 @@ func LoadVerifyingMSPAt(dir, id, mspType string) (msp.MSP, error) {
 		return nil, errors.WithMessagef(err, "failed to setup the new BCCSPMSP instance at [%s]", dir)
 	}
 	return thisMSP, nil
+}
+
+// localMSPVersion returns the MSP version to load a local MSP folder at:
+// MSPv1_0, unless an admin certificate in conf is not ECDSA. MSPv1_0 accepts
+// only ECDSA admin certificates, so such a folder loads at MSPv3_0, which
+// accepts ML-DSA. Other folders keep MSPv1_0, because later versions enforce
+// NodeOUs and reject some folders MSPv1_0 loads. A config or certificate it
+// cannot parse yields MSPv1_0, and the MSP setup reports the error.
+func localMSPVersion(conf *msppb.MSPConfig) msp.MSPVersion {
+	fabricConf := &msppb.FabricMSPConfig{}
+	if err := proto.Unmarshal(conf.GetConfig(), fabricConf); err != nil {
+		return msp.MSPv1_0
+	}
+	for _, raw := range fabricConf.GetAdmins() {
+		if block, _ := pem.Decode(raw); block != nil {
+			if cert, err := x509.ParseCertificate(block.Bytes); err == nil && cert.PublicKeyAlgorithm != x509.ECDSA {
+				return msp.MSPv3_0
+			}
+		}
+	}
+	return msp.MSPv1_0
 }
 
 // refusePKCS11MLDSA returns an error if the MSP's signer certificate at dir
