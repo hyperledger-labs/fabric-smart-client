@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 // Package views holds the initiator view of the endorsers suites: an app that spreads its
 // transactions over several endorser nodes, any one of which satisfies the namespace's
 // endorsement policy, and moves on to the next one when an endorser is unavailable. The
-// Fabric and Fabric-x suites share it. The transaction, its ordering and the responder are
+// Fabric and Chaguar suites share it. The transaction, its ordering and the responder are
 // those of the faultrecovery views.
 package views
 

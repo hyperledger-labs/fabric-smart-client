@@ -168,7 +168,7 @@ func (t *Transaction) From(tx driver.Transaction) (err error) {
 // SetFromBytes populates the transaction from its JSON encoding. When the transaction carries
 // a signed proposal, txID, nonce, creator, function and arguments are read from it. SetFromBytes
 // fails if a proposal response names a different transaction ID, or if the transaction carries
-// proposal responses without a signed proposal. A Fabric-x proposal response carries no proposal
+// proposal responses without a signed proposal. A Chaguar proposal response carries no proposal
 // hash, so the txID is its only binding to the signed proposal. SetFromBytes does not validate
 // data received from a peer; use endorser.ValidateReceived.
 func (t *Transaction) SetFromBytes(raw []byte) error {
@@ -691,7 +691,7 @@ func (t *Transaction) getProposalResponse(ctx context.Context, signer driver.Sig
 		return nil, errors.Wrap(err, "getting the signer's identity")
 	}
 
-	// convert serialized identity to the msppb.Identity expected by Fabric-X
+	// convert serialized identity to the msppb.Identity expected by Chaguar
 	signerIdentity, err := toEndorserIdentityWithCertID(creator)
 	if err != nil {
 		return nil, errors.Wrap(err, "converting signer identity to msp identity")
@@ -776,7 +776,7 @@ func toMSPSignerIdentityWithCertificateID(identity view.Identity, idemixMSP func
 
 // toEndorserIdentityWithCertID converts a serialized MSP identity to an
 // msppb.Identity that uses a SHA-256 hash of the DER-encoded certificate as the
-// creator. This matches the cached-identity format expected by Fabric-X committers,
+// creator. This matches the cached-identity format expected by Chaguar committers,
 // which look up the identity by cert hash rather than the full certificate bytes.
 // The hash must be consistent with the IdentityIdentifierHashFunction configured
 // in the committer's MSP (default: SHA-256 of cert.Raw).
@@ -792,7 +792,7 @@ func toEndorserIdentityWithCertID(identity view.Identity) (*msppb.Identity, erro
 // pemToMSPIdentity decodes a PEM-encoded X.509 certificate and constructs an
 // msppb.Identity that identifies the signer by a SHA-256 hash of the
 // DER-encoded certificate bytes (hex-encoded). The returned Identity uses the
-// cached-identity (certificate-ID) format expected by Fabric-X committers and
+// cached-identity (certificate-ID) format expected by Chaguar committers and
 // contains no raw certificate bytes, keeping the SignatureHeader compact.
 //
 // id is the MSP identifier string (e.g. "Org1MSP").

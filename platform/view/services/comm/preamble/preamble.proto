@@ -41,7 +41,7 @@ message ComponentVersion {
 // ComponentRange is the range of versions of one component's wire formats a binary supports.
 message ComponentRange {
   // component names the part of the binary that owns the formats, such as "view", "fabric",
-  // "fabricx", or an application's component.
+  // "chaguar", or an application's component.
   string component = 1;
   // min is the lowest version this binary uses on the wire.
   uint32 min = 2;

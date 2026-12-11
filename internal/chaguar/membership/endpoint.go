@@ -29,9 +29,9 @@ type endpoint struct {
 	Endpoint string
 }
 
-// parseEndpoint parses the fabric-x channel-config endpoint format
+// parseEndpoint parses the Chaguar channel-config endpoint format
 // `id=<group>,(broadcast|deliver),<host>:<port>` as emitted by the official
-// fabric-x ansible collection and fabric-x-tool config-builder. A plain
+// Chaguar ansible collection and the config-builder of the Chaguar tools. A plain
 // `<host>:<port>` value is accepted and treated as broadcast with ID=0 for
 // backward compatibility.
 func parseEndpoint(str string) (*endpoint, error) {

@@ -19,7 +19,7 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// newVaultWithNsVersion returns a real fabricx vault whose query service reports
+// newVaultWithNsVersion returns a real Chaguar vault whose query service reports
 // version for the _meta entry of ns1.
 func newVaultWithNsVersion(version uint64) *vault.Vault {
 	qs := &cmock.QueryService{}

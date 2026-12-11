@@ -4,7 +4,7 @@ This example is a small economy of four producers who trade goods through a
 market. A mine produces gold and a forest produces wood. A refinery turns gold
 into bars and a mill turns wood into planks. Each producer is an FSC node, and
 so is the market. The goods and coins are recorded on a Chaguar ledger.
-Chaguar, formerly Fabric-x, is a ledger built from Hyperledger Fabric with its
+Chaguar is a ledger built from Hyperledger Fabric with its
 own transaction processing; FSC runs on it through the
 [Chaguar platform](../../docs/platform/chaguar/README.md).
 

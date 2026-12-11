@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -356,11 +357,11 @@ func TestTestedWith(t *testing.T) {
 	got, err := testedWith([]byte(testGoMod), []byte(testMakefile))
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{
-		"fabric":             "3.1.4",
-		"fabric_x_committer": "1.0.7",
-		"fabric_x_tools":     "v1.0.3",
-		"go":                 "1.27.3",
-		"postgres":           "16.2",
+		"chaguar_committer": "1.0.7",
+		"chaguar_tools":     "v1.0.3",
+		"fabric":            "3.1.4",
+		"go":                "1.27.3",
+		"postgres":          "16.2",
 	}, got)
 
 	_, err = testedWith([]byte(testGoMod), []byte("FABRIC_VERSION ?= 3.1.4\n"))
@@ -488,6 +489,17 @@ func TestNotes(t *testing.T) {
 	require.Contains(t, got, "| Go | Hyperledger Fabric | Chaguar committer | Chaguar tools | PostgreSQL |\n|---|---|---|---|---|\n| 1.27.3 | 3.1.4 | 1.0.7 | v1.0.3 | 16.2 |\n")
 	// The changelog follows unchanged.
 	require.True(t, strings.HasSuffix(got, strings.TrimSpace(string(changelog))+"\n"))
+
+	// Data released before v0.32 names the Chaguar versions by their old keys.
+	old := d
+	old.TestedWith = maps.Clone(d.TestedWith)
+	for key, was := range oldKeys {
+		old.TestedWith[was] = old.TestedWith[key]
+		delete(old.TestedWith, key)
+	}
+	got, err = notes(dir, mainRepo, old, string(changelog))
+	require.NoError(t, err)
+	golden(t, "v0.29.0.md", []byte(got))
 
 	// A minor without a guide is refused, not linked to the repository root.
 	d.Upgrade.Guide = ""

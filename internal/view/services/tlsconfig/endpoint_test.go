@@ -89,8 +89,9 @@ func TestResolveEndpointClientsRejectsShortRawArray(t *testing.T) {
 	require.True(t, got[1].UseTLS)
 }
 
-// TestResolveEndpointClientVersionRange is the configuration half of the TLS 1.3 requirement
-// that Fabric-x's committer clients used to express by forking their own credentials builder.
+// TestResolveEndpointClientVersionRange checks that an endpoint inherits the TLS version range
+// of the network's tls block, can override it per endpoint, and leaves it unset when neither
+// sets it.
 func TestResolveEndpointClientVersionRange(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

@@ -31,7 +31,7 @@ func (t *Transaction) createSCEnvelope() (*cb.Envelope, error) {
 		return nil, errors.Wrapf(err, "merge proposal response endorsements for tx [%s]", t.ID())
 	}
 
-	logger.Debugf("fabricx transaction [txID=%s] namespaces=%d endorsements=%d", t.ID(), len(tx.GetNamespaces()), len(tx.GetEndorsements()))
+	logger.Debugf("Chaguar transaction [txID=%s] namespaces=%d endorsements=%d", t.ID(), len(tx.GetNamespaces()), len(tx.GetEndorsements()))
 
 	// marshall transaction
 	rawTx, err := proto.Marshal(tx)

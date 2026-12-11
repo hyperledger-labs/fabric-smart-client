@@ -15,7 +15,7 @@ package tlsconfig
 //
 // which covers every renamed field of the server and client templates (clientAuthRequired,
 // serverHostOverride, rootCert, rootCertFile, serverRootCAs) and every per-endpoint key of a
-// Fabric network or Fabric-x service (tlsEnabled, tlsDisabled, tlsClientSideAuth,
+// Fabric network or Chaguar service (tlsEnabled, tlsDisabled, tlsClientSideAuth,
 // tlsRootCertFile, rootCerts, and the flat clientKey/clientCert) — those sit inside array
 // elements, where the decode rejects them as an unknown field or as a string where a map is
 // expected.

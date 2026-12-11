@@ -19,8 +19,8 @@ import (
 )
 
 // TestReferenceConfiguration checks the fabric section of docs/configuration.md against the
-// Fabric platform code that reads it. Fabric-x sections inside the network block are checked
-// by the Fabric-x platform's reference test.
+// Fabric platform code that reads it. Chaguar sections inside the network block are checked
+// by the Chaguar platform's reference test.
 func TestReferenceConfiguration(t *testing.T) {
 	t.Parallel()
 	r := configtest.Load(t)

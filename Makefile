@@ -321,7 +321,7 @@ INTEGRATION_TARGETS += fabric-iou-libp2p
 INTEGRATION_TARGETS += fabric-iouhsm
 INTEGRATION_TARGETS += fabric-runtimeconfig
 INTEGRATION_TARGETS += fabric-twonets
-# A Fabric and a Fabric-x network on the same nodes; needs the Fabric-x binaries too.
+# A Fabric and a Chaguar network on the same nodes; needs the Chaguar binaries too.
 INTEGRATION_TARGETS += fabric-mixednets
 
 ## chaguar section
