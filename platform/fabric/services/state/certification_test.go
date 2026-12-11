@@ -69,9 +69,10 @@ func (*stubCertifier) VerifyInputCertificationAt(context.Context, *Namespace, in
 func TestResolveCertifierUsesRegistered(t *testing.T) {
 	t.Parallel()
 
-	// When a Certifier is registered on the provider, it is resolved (not the default).
+	// A Certifier registered on the provider overrides the injected platform default.
 	registered := &stubCertifier{}
 	tx, _, _ := newTestStateTransaction("assetns")
+	tx.certifier = &ChaincodeCertifier{}
 	tx.Provider = &mockServiceProvider{
 		getFn: func(v any) (any, error) {
 			if rt, ok := v.(reflect.Type); ok && rt == reflect.TypeFor[Certifier]() {
@@ -83,6 +84,20 @@ func TestResolveCertifierUsesRegistered(t *testing.T) {
 
 	c := tx.resolveCertifier()
 	require.Same(t, registered, c)
+}
+
+func TestResolveCertifierUsesInjectedWithoutLookup(t *testing.T) {
+	t.Parallel()
+
+	injected := &stubCertifier{}
+	tx, _, _ := newTestStateTransaction("assetns")
+	tx.certifier = injected
+	tx.Provider = &mockServiceProvider{
+		getFn: func(any) (any, error) { return nil, errors.New("not found") },
+	}
+
+	c := tx.resolveCertifier()
+	require.Same(t, injected, c)
 }
 
 // newCertifierNamespace builds a Namespace whose input at index 0 reads `committed` from the

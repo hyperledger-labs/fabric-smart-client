@@ -48,21 +48,23 @@ type Namespace struct {
 	codec           Codec
 	metaHandlers    []MetaHandler
 	certifiedInputs map[string][]byte
+	// certifier is the platform certifier captured when the namespace was created.
+	// resolveCertifier prefers a Certifier a view registered on the provider over this.
+	certifier Certifier
 }
 
 func NewNamespace(tx *endorser.Transaction, forceSBE bool) *Namespace {
-	return &Namespace{
-		tx:    tx,
-		codec: &JSONCodec{},
-		metaHandlers: []MetaHandler{
-			&sbeMetaHandler{forceSBE: forceSBE},
-			&contractMetaHandler{},
-		},
-		certifiedInputs: map[string][]byte{},
-	}
+	return newNamespace(tx, "", forceSBE, certifierFromProvider(providerOf(tx)))
 }
 
 func NewNamespaceForName(tx *endorser.Transaction, ns string, forceSBE bool) *Namespace {
+	return newNamespace(tx, ns, forceSBE, certifierFromProvider(providerOf(tx)))
+}
+
+func newNamespace(tx *endorser.Transaction, ns string, forceSBE bool, certifier Certifier) *Namespace {
+	if certifier == nil {
+		certifier = &ChaincodeCertifier{}
+	}
 	return &Namespace{
 		tx:    tx,
 		ns:    ns,
@@ -72,6 +74,7 @@ func NewNamespaceForName(tx *endorser.Transaction, ns string, forceSBE bool) *Na
 			&contractMetaHandler{},
 		},
 		certifiedInputs: map[string][]byte{},
+		certifier:       certifier,
 	}
 }
 

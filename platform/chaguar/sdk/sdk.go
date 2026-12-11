@@ -61,10 +61,10 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(finalityimpl.NewListenerManagerProvider),
 		c.Provide(viewsdk.Identity[*finalityimpl.Provider](), dig.As(new(finality.ListenerManagerProvider))),
 		c.Provide(queryserviceimpl.NewProvider, dig.As(new(queryservice.Provider))),
-		// On FabricX the committer QueryService serves authoritative reads, so state
+		// On Chaguar the committer QueryService serves authoritative reads, so state
 		// inputs are certified by trusting the vault's committed read rather than by
-		// chaincode endorsement. Register the trusted-read certifier as the state
-		// Certifier; the state package resolves it per network.
+		// chaincode endorsement. Provide the trusted-read certifier as the state
+		// Certifier; state.NewTransaction snapshots it onto each namespace.
 		c.Provide(func() state.Certifier { return &state.TrustedReadCertifier{} }),
 	)
 	return err
