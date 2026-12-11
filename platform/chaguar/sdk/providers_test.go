@@ -242,13 +242,6 @@ func TestNewChannelProvider(t *testing.T) {
 			},
 			expectedErr: "failed creating delivery for channel [default-channel]",
 		},
-		{
-			name: "listener manager creation error",
-			customize: func(h *channelProviderHarness) {
-				h.listenerManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
-			},
-			expectedErr: "failed creating listener manager for channel [default-channel]",
-		},
 	}
 
 	for _, tt := range tests {
@@ -263,7 +256,7 @@ func TestNewChannelProvider(t *testing.T) {
 			channelProvider := h.buildChannelProvider()
 			require.NotNil(t, channelProvider)
 
-			ch, err := channelProvider.NewChannel(h.fnsMock, "default-channel", false)
+			ch, err := channelProvider.NewChannel(t.Context(), h.fnsMock, "default-channel", false)
 			if tt.expectedErr != "" {
 				require.ErrorContains(t, err, tt.expectedErr)
 				require.Nil(t, ch)
@@ -284,4 +277,18 @@ func TestNewChannelProvider(t *testing.T) {
 			require.NotNil(t, ch.RWSetLoader())
 		})
 	}
+
+	// The channel resolves its listener manager when its committer starts, so a failing
+	// listener manager provider fails Start, not the open.
+	t.Run("listener manager creation error", func(t *testing.T) {
+		t.Parallel()
+
+		h := newChannelProviderHarness(t)
+		h.listenerManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
+		ch, err := h.buildChannelProvider().NewChannel(t.Context(), h.fnsMock, "default-channel", false)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, ch.Close()) })
+
+		require.ErrorContains(t, ch.Committer().Start(t.Context()), "failed creating listener manager for channel [default-channel]")
+	})
 }

@@ -85,7 +85,8 @@ func (m *Module) Init(_ context.Context, c *dig.Container) error {
 }
 
 // Start wires the finality listener manager provider with the node context, which is cancelled
-// when the node stops. It runs before the Fabric module's Start, which opens the networks.
+// when the node stops. It runs before the Fabric module's PostStart, which starts the channels:
+// a Chaguar channel gets its listener manager when its committer starts.
 func (m *Module) Start(ctx context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil

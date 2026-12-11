@@ -7,13 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
-	"context"
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -28,10 +25,10 @@ type InjectNetwork struct {
 	Network string
 }
 
-// InjectNetworkView adds a Fabric network to the local, already-running FSC node at runtime, and
-// performs the additional wiring (default RWSet processor, per-channel RWSet handler provider,
-// and committer/delivery start) that the Fabric SDK would otherwise perform at node startup for
-// networks known at boot time.
+// InjectNetworkView adds a Fabric network to the local, already-running FSC node at runtime.
+// FSNProvider.AddNetwork starts it as the node starts the networks known at boot: it installs
+// the network's default RWSet processor, opens its channels under the view's context, and
+// starts their committer and delivery services under the node's context.
 type InjectNetworkView struct {
 	InjectNetwork
 }
@@ -42,35 +39,7 @@ func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
 	fsnProvider, ok := provider.(*core.FSNProvider)
 	assert.True(ok, "expected *core.FSNProvider")
 
-	assert.NoError(fsnProvider.AddNetwork(v.Raw), "failed adding network [%s]", v.Network)
-
-	driverFNS, err := fsnProvider.FabricNetworkService(v.Network)
-	assert.NoError(err, "failed materializing fabric network service [%s]", v.Network)
-
-	fns, err := fabric.GetFabricNetworkService(viewCtx, v.Network)
-	assert.NoError(err, "failed getting fabric network service [%s]", v.Network)
-
-	// (a) install the default RWSet processor, as the Fabric SDK does at startup for networks
-	// known at boot time (see platform/fabric/sdk/sdk.go's registerDefaultProcessors).
-	assert.NoError(
-		fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)),
-		"failed setting default RWSet processor for network [%s]", v.Network,
-	)
-
-	// (b) for every channel of the newly added network, start the committer and delivery
-	// services, as internal/fabric/core.FSNProvider.Start does for networks configured at
-	// startup. Opening the channel adds the RWSet handler providers to its loader. The network
-	// was added after the node's lifecycle context was created, so a detached context is used
-	// for the committer/delivery goroutines.
-	ctx := context.Background()
-	for _, channelName := range driverFNS.ConfigService().ChannelIDs() {
-		ch, err := driverFNS.Channel(channelName)
-		assert.NoError(err, "failed getting channel [%s] for network [%s]", channelName, v.Network)
-
-		assert.NoError(ch.Committer().Start(ctx), "failed starting committer for channel [%s]", channelName)
-		assert.NoError(ch.Delivery().Start(ctx), "failed starting delivery for channel [%s]", channelName)
-	}
-
+	assert.NoError(fsnProvider.AddNetwork(viewCtx.Context(), v.Raw), "failed adding network [%s]", v.Network)
 	return "OK", nil
 }
 

@@ -8,6 +8,7 @@ package channel
 
 import (
 	"context"
+	"sync"
 
 	"github.com/Chaguar/common/api/committerpb"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -56,15 +57,39 @@ type MembershipConstructor func(channelName string) fdriver.MembershipService
 
 const armaConsensusType = "arma"
 
-// finalityServiceAdapter adapts finality.ListenerManager to implement driver.Finality
+// finalityServiceAdapter adapts finality.ListenerManager to implement driver.Finality.
+// It gets the manager from newManager on first use and keeps it once newManager succeeds;
+// a failed attempt is retried on the next use.
 type finalityServiceAdapter struct {
+	newManager func() (finality.ListenerManager, error)
+
+	mu      sync.Mutex
 	manager finality.ListenerManager
+}
+
+func (f *finalityServiceAdapter) get() (finality.ListenerManager, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.manager != nil {
+		return f.manager, nil
+	}
+	m, err := f.newManager()
+	if err != nil {
+		return nil, err
+	}
+	f.manager = m
+	return m, nil
 }
 
 // IsFinal implements driver.Finality: it registers a finality listener for txID
 // and waits for its status. An Invalid status returns an error wrapping
 // fdriver.ErrTransactionInvalid, unless the committer reported a duplicate txID.
 func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error {
+	manager, err := f.get()
+	if err != nil {
+		return err
+	}
+
 	// Create a channel to receive the finality notification
 	done := make(chan struct {
 		status int
@@ -104,13 +129,13 @@ func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error
 	}
 
 	// Register the listener
-	if err := f.manager.AddFinalityListener(ctx, txID, listener); err != nil {
+	if err := manager.AddFinalityListener(ctx, txID, listener); err != nil {
 		return errors.Wrapf(err, "failed to add finality listener for transaction [%s]", txID)
 	}
 
 	// Ensure cleanup: remove the listener when we're done
 	defer func() {
-		if err := f.manager.RemoveFinalityListener(ctx, txID, listener); err != nil {
+		if err := manager.RemoveFinalityListener(ctx, txID, listener); err != nil {
 			logger.Warnf("failed to remove finality listener for transaction [%s]: %v", txID, err)
 		}
 	}()
@@ -143,8 +168,8 @@ func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
 	return 0, nil
 }
 
-// startChannelConfigMonitor creates and starts the channel configuration monitor
-func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, channelMembershipService fdriver.MembershipService, qsProvider queryservice.Provider) (*channelconfig.ChannelConfigMonitor, error) {
+// newChannelConfigMonitor creates the channel configuration monitor without starting it.
+func newChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, channelMembershipService fdriver.MembershipService, qsProvider queryservice.Provider) (*channelconfig.ChannelConfigMonitor, error) {
 	// Get query service for this channel
 	qs, err := qsProvider.Get(nw.Name(), channel)
 	if err != nil {
@@ -173,11 +198,6 @@ func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, 
 		return nil, errors.Wrapf(err, "failed to create channel config monitor for channel [%s]", channel)
 	}
 
-	// Start the monitor
-	if err := monitor.Start(context.Background()); err != nil {
-		return nil, errors.Wrapf(err, "failed to start channel config monitor for channel [%s]", channel)
-	}
-
 	return monitor, nil
 }
 
@@ -200,10 +220,12 @@ func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grp
 	return orderingService.Configure(consensusType, orderers)
 }
 
-// committerService implements the driver.Committer interface to offer only the finality service.
+// committerService implements the driver.Committer interface to offer only the finality service
+// and to start the channel configuration monitor.
 // The rest is not implemented because not needed by fabric-x
 type committerService struct {
 	finalityService fdriver.Finality
+	monitor         *channelconfig.ChannelConfigMonitor
 }
 
 func (n *committerService) IsFinal(ctx context.Context, txID string) error {
@@ -213,7 +235,7 @@ func (n *committerService) IsFinal(ctx context.Context, txID string) error {
 	return nil
 }
 
-func (*committerService) ReloadConfigTransactions() error {
+func (*committerService) ReloadConfigTransactions(context.Context) error {
 	return nil
 }
 
@@ -221,7 +243,20 @@ func (*committerService) Commit(_ context.Context, _ *common.Block) error {
 	return nil
 }
 
-func (*committerService) Start(_ context.Context) error {
+// Start gets the finality listener manager and starts the channel configuration monitor,
+// which runs until ctx is done or the channel closes. Start fails if the monitor already runs.
+func (n *committerService) Start(ctx context.Context) error {
+	if lm, ok := n.finalityService.(*finalityServiceAdapter); ok {
+		if _, err := lm.get(); err != nil {
+			return err
+		}
+	}
+	if n.monitor == nil {
+		return nil
+	}
+	if err := n.monitor.Start(ctx); err != nil {
+		return errors.Wrap(err, "failed to start channel config monitor")
+	}
 	return nil
 }
 
@@ -240,7 +275,11 @@ func (*committerService) Status(_ context.Context, _ fdriver.TxID) (fdriver.Vali
 func (n *committerService) AddFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
 	if n.finalityService != nil {
 		if lm, ok := n.finalityService.(*finalityServiceAdapter); ok {
-			return lm.manager.AddFinalityListener(ctx, txID, listener)
+			manager, err := lm.get()
+			if err != nil {
+				return err
+			}
+			return manager.AddFinalityListener(ctx, txID, listener)
 		}
 	}
 	return nil
@@ -249,7 +288,11 @@ func (n *committerService) AddFinalityListener(ctx context.Context, txID string,
 func (n *committerService) RemoveFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
 	if n.finalityService != nil {
 		if lm, ok := n.finalityService.(*finalityServiceAdapter); ok {
-			return lm.manager.RemoveFinalityListener(ctx, txID, listener)
+			manager, err := lm.get()
+			if err != nil {
+				return err
+			}
+			return manager.RemoveFinalityListener(ctx, txID, listener)
 		}
 	}
 	return nil

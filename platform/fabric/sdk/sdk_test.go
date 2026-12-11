@@ -66,6 +66,7 @@ fabric:
 	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
 	require.NoError(t, err)
 	m := &Module{enabled: true, fnsProvider: fnsProvider}
+	require.NoError(t, fnsProvider.Open(t.Context()), "Init opens the networks before PostStart")
 
 	require.NoError(t, m.PostStart(t.Context(), dig.New()))
 	require.Same(t, fnsProvider, m.running)
@@ -225,7 +226,7 @@ fabric:
 }
 
 // ---------------------------------------------------------------------------
-// registerDefaultProcessors tests
+// setDefaultProcessor tests
 // ---------------------------------------------------------------------------
 
 // processTx is a transaction on a channel, handed to a state processor.
@@ -262,7 +263,8 @@ func requireOwnProcessor(t *testing.T, name string, n *netWithProcessor) {
 	require.Equal(t, "ch-"+name, n.fns.ChannelArgsForCall(0))
 }
 
-// registerOn runs registerDefaultProcessors on cfg; nets are the networks the provider knows.
+// registerOn runs setDefaultProcessor on every network of cfg, as the network provider's setup
+// does when it starts them; nets are the networks the provider knows.
 func registerOn(t *testing.T, cfg *core.Config, nets map[string]*netWithProcessor) error {
 	t.Helper()
 	fnsp := &endorsermock.FabricNetworkServiceProvider{}
@@ -275,7 +277,13 @@ func registerOn(t *testing.T, cfg *core.Config, nets map[string]*netWithProcesso
 		}
 		return nil, errors.New("unknown network")
 	}
-	return registerDefaultProcessors(cfg, fabric.NewNetworkServiceProvider(fnsp, nil))
+	nsp := fabric.NewNetworkServiceProvider(fnsp, nil)
+	for _, name := range cfg.Names() {
+		if err := setDefaultProcessor(nsp, name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // A node that starts with no Fabric networks, and adds them at runtime, registers nothing.

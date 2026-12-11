@@ -20,6 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset"
 	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
+	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -115,6 +116,12 @@ func (f *fakeDBDriver) NewVault(context.Context, dbdriver.PersistenceName, ...st
 // the newMultiplexedDriver dig constructor.
 func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.Driver {
 	t.Helper()
+	return multiplexedDriverOver(t, cfg, &fakeDBDriver{})
+}
+
+// multiplexedDriverOver builds a multiplexed driver that serves the memory persistence with db.
+func multiplexedDriverOver(t *testing.T, cfg *viewconfig.Provider, db fdbdriver.Driver) multiplexed.Driver {
+	t.Helper()
 	return newMultiplexedDriver(struct {
 		dig.In
 		Config  vdriver.ConfigService
@@ -124,7 +131,7 @@ func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.D
 		Drivers: []fdbdriver.NamedDriver{
 			{
 				Name:   "memory",
-				Driver: &fakeDBDriver{},
+				Driver: db,
 			},
 		},
 	})
@@ -266,7 +273,7 @@ func TestNewGenericChannelProvider(t *testing.T) {
 	fnsMock.TransactionManagerReturns(tmMock)
 	fnsMock.SignerServiceReturns(nil)
 
-	ch, err := channelProvider.NewChannel(fnsMock, "default-channel", false)
+	ch, err := channelProvider.NewChannel(t.Context(), fnsMock, "default-channel", false)
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	t.Cleanup(func() {
@@ -284,13 +291,10 @@ func TestNewGenericChannelProvider(t *testing.T) {
 		"already defined")
 }
 
-// TestNewGenericChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
-// the network's OrderingService does not implement committer.OrderingService.
-func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
-	t.Parallel()
-
-	cfg := fabricEnabledConfigWithNetwork(t)
-	d := fakeMultiplexedDriver(t, cfg)
+// newTestChannelProvider builds the generic channel provider of the testnet network over d,
+// and returns it with the network's configuration.
+func newTestChannelProvider(t *testing.T, cfg *viewconfig.Provider, d multiplexed.Driver) (generic.ChannelProvider, driver.ConfigService) {
+	t.Helper()
 
 	endorseTxStore, err := newEndorseTxStore(cfg, d)
 	require.NoError(t, err)
@@ -330,6 +334,29 @@ func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
 		MetricsProvider: &disabled.Provider{},
 	})
 	require.NotNil(t, channelProvider)
+	return channelProvider, confService
+}
+
+// closeRecordingVaultStore is a vault store that records whether it was closed.
+type closeRecordingVaultStore struct {
+	fakeVaultStore
+	closed bool
+}
+
+func (s *closeRecordingVaultStore) Close() error {
+	s.closed = true
+	return nil
+}
+
+// TestNewGenericChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
+// the network's OrderingService does not implement committer.OrderingService, and closes the
+// vault store it opened.
+func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
+	t.Parallel()
+
+	cfg := fabricEnabledConfigWithNetwork(t)
+	vaultStore := &closeRecordingVaultStore{}
+	channelProvider, confService := newTestChannelProvider(t, cfg, multiplexedDriverOver(t, cfg, &fakeDBDriver{vaultStore: vaultStore}))
 
 	lmMock := &endorsermock.LocalMembership{}
 	lmMock.DefaultSigningIdentityReturns(&fakeSigningIdentity{})
@@ -340,7 +367,28 @@ func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
 	fnsMock.OrderingServiceReturns(&endorsermock.Ordering{})
 	fnsMock.LocalMembershipReturns(lmMock)
 
-	ch, err := channelProvider.NewChannel(fnsMock, "default-channel", false)
+	ch, err := channelProvider.NewChannel(t.Context(), fnsMock, "default-channel", false)
 	require.ErrorContains(t, err, "ordering service is not a committer.OrderingService")
+	require.Nil(t, ch)
+	require.True(t, vaultStore.closed, "the failed open closes the vault store")
+}
+
+// TestNewGenericChannelProvider_CancelledContext verifies that NewChannel opens the vault store
+// under its context: over the memory driver, a cancelled context fails the schema creation.
+func TestNewGenericChannelProvider_CancelledContext(t *testing.T) {
+	t.Parallel()
+
+	cfg := fabricEnabledConfigWithNetwork(t)
+	channelProvider, confService := newTestChannelProvider(t, cfg, multiplexedDriverOver(t, cfg, mem.NewDriver()))
+
+	fnsMock := &endorsermock.FabricNetworkService{}
+	fnsMock.NameReturns("testnet")
+	fnsMock.ConfigServiceReturns(confService)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	ch, err := channelProvider.NewChannel(ctx, fnsMock, "default-channel", false)
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "failed creating vault store for channel [default-channel]")
 	require.Nil(t, ch)
 }

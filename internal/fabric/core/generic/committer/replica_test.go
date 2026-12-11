@@ -127,7 +127,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 		// B restarts and loads configuration 0 only.
 		b, msB := replica(store)
-		require.NoError(t, b.ReloadConfigTransactions())
+		require.NoError(t, b.ReloadConfigTransactions(t.Context()))
 		requireSequence(t, msB, 0)
 
 		// A's retry marks configuration 1 Valid, then B's delivery replays it.
@@ -160,7 +160,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 		// B restarts and loads configuration 0, the latest one recorded.
 		b, msB := replica(store)
-		require.NoError(t, b.ReloadConfigTransactions())
+		require.NoError(t, b.ReloadConfigTransactions(t.Context()))
 		requireSequence(t, msB, 0)
 
 		// While B's delivery cannot reach a peer, A commits configuration 1 in

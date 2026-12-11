@@ -80,7 +80,7 @@ type DeliveryConstructor func(
 type MembershipConstructor func(channelName string) *membership.Service
 
 type ChannelProvider interface {
-	NewChannel(nw driver.FabricNetworkService, name string, quiet bool) (driver.Channel, error)
+	NewChannel(ctx context.Context, nw driver.FabricNetworkService, name string, quiet bool) (driver.Channel, error)
 }
 
 type provider struct {
@@ -131,18 +131,27 @@ func NewChannelProvider(
 	}
 }
 
-func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string, quiet bool) (driver.Channel, error) {
+// NewChannel opens the channel channelName of nw under ctx: it opens the vault store, which
+// creates or migrates its schema, and replays the configuration transactions. On failure it
+// closes the vault store.
+func (p *provider) NewChannel(ctx context.Context, nw driver.FabricNetworkService, channelName string, quiet bool) (_ driver.Channel, err error) {
 	// Channel configuration
 	channelConfig, err := p.channelConfigProvider.GetChannelConfig(nw.Name(), channelName)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed getting channel config for [%s]", channelName)
 	}
 
-	// The channel opens on its first lookup, which takes no context until #2841.
-	vaultStore, err := fvault.NewStore(context.Background(), nw.ConfigService().VaultPersistenceName(), p.drivers, nw.Name(), channelName)
+	vaultStore, err := fvault.NewStore(ctx, nw.ConfigService().VaultPersistenceName(), p.drivers, nw.Name(), channelName)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating vault store for channel [%s]", channelName)
 	}
+	defer func() {
+		if err != nil {
+			if closeErr := vaultStore.Close(); closeErr != nil {
+				logger.Warnf("failed closing vault store of channel [%s:%s]: %s", nw.Name(), channelName, closeErr)
+			}
+		}
+	}()
 
 	vault, err := p.newVault(channelName, nw.ConfigService(), vaultStore)
 	if err != nil {
@@ -181,9 +190,9 @@ func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string
 		return nil, errors.Wrapf(err, "failed creating RWSetLoader for channel [%s]", channelName)
 	}
 
-	// The channel has no higher-level context to derive from today, so its
-	// lifetime is rooted here at context.Background(); cancelled in Close().
-	channelCtx, channelCancel := context.WithCancel(context.Background())
+	// The channel outlives ctx, which bounds only the open: its lifetime keeps ctx's values
+	// but not its cancellation, and ends in Close.
+	channelCtx, channelCancel := context.WithCancel(context.WithoutCancel(ctx))
 
 	chaincodeManagerService := chaincode.NewManager(
 		channelCtx,
@@ -263,7 +272,7 @@ func (p *provider) NewChannel(nw driver.FabricNetworkService, channelName string
 		CommitterService:         committerService,
 		cancel:                   channelCancel,
 	}
-	if err := c.Init(); err != nil {
+	if err := c.Init(ctx); err != nil {
 		channelCancel()
 		return nil, errors.Wrapf(err, "failed initializing Channel [%s]", channelName)
 	}

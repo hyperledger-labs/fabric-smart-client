@@ -32,8 +32,8 @@ func (c *Committer) HandleConfig(ctx context.Context, _ *common.BlockMetadata, t
 // ReloadConfigTransactions applies the configurations recorded in the vault, in
 // sequence order up to the first one that is not Valid, so that the channel
 // starts with the configuration in force before block delivery begins.
-func (c *Committer) ReloadConfigTransactions() error {
-	return c.loadConfigs(context.Background(), 0)
+func (c *Committer) ReloadConfigTransactions(ctx context.Context) error {
+	return c.loadConfigs(ctx, 0)
 }
 
 // catchUpConfig applies the configurations recorded in the vault from the one

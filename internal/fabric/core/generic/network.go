@@ -7,7 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package generic
 
 import (
+	"context"
 	"maps"
+	"slices"
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/metrics"
@@ -23,7 +25,9 @@ import (
 
 var logger = logging.MustGetLogger()
 
-type NewChannelFunc = func(network driver.FabricNetworkService, name string, quiet bool) (driver.Channel, error)
+// NewChannelFunc opens the channel name of network under ctx: it opens the channel's stores and
+// replays its configuration. On failure it releases what it opened.
+type NewChannelFunc = func(ctx context.Context, network driver.FabricNetworkService, name string, quiet bool) (driver.Channel, error)
 
 type Network struct {
 	name   string
@@ -44,6 +48,9 @@ type Network struct {
 	NewChannel   NewChannelFunc
 	ChannelMap   map[string]driver.Channel
 	ChannelMutex sync.RWMutex
+	// openMutex serializes Open, which builds a channel without holding ChannelMutex, so a
+	// lookup never waits for a channel being opened.
+	openMutex sync.Mutex
 }
 
 func NewNetwork(
@@ -76,47 +83,51 @@ func (f *Network) Driver() string {
 	return f.driver
 }
 
-func (f *Network) Channel(name string) (driver.Channel, error) {
-	logger.Debugf("Getting Channel [%s]", name)
-
+// Open opens the channel name, or the default channel when name is empty, under ctx, unless it
+// is open already. The node opens every configured channel when it starts; Channel, Ledger and
+// Committer only look channels up. A failed open leaves the channel closed, so a later Open
+// tries again.
+func (f *Network) Open(ctx context.Context, name string) error {
 	if len(name) == 0 {
 		name = f.ConfigService().DefaultChannel()
-		logger.Debugf("Resorting to default Channel [%s]", name)
 	}
+	f.openMutex.Lock()
+	defer f.openMutex.Unlock()
+	f.ChannelMutex.RLock()
+	_, ok := f.ChannelMap[name]
+	f.ChannelMutex.RUnlock()
+	if ok {
+		return nil
+	}
+	ch, err := f.NewChannel(ctx, f, name, f.ConfigService().IsChannelQuiet(name))
+	if err != nil {
+		return errors.Wrapf(err, "failed opening channel [%s:%s]", f.name, name)
+	}
+	f.ChannelMutex.Lock()
+	f.ChannelMap[name] = ch
+	f.ChannelMutex.Unlock()
+	return nil
+}
 
-	chanQuiet := f.ConfigService().IsChannelQuiet(name)
-
-	// first check the cache
+// Channel returns the open channel name, or the default channel when name is empty. A
+// configured channel that is not open fails with "channel [name] is not open".
+func (f *Network) Channel(name string) (driver.Channel, error) {
+	if len(name) == 0 {
+		name = f.ConfigService().DefaultChannel()
+	}
 	f.ChannelMutex.RLock()
 	ch, ok := f.ChannelMap[name]
 	f.ChannelMutex.RUnlock()
 	if ok {
-		logger.Debugf("Returning Channel for [%s]", name)
 		return ch, nil
 	}
-
-	// create Channel and store in cache
-	f.ChannelMutex.Lock()
-	defer f.ChannelMutex.Unlock()
-
-	ch, ok = f.ChannelMap[name]
-	if !ok {
-		logger.Debugf("Channel [%s] not found, allocate resources", name)
-		var err error
-		ch, err = f.NewChannel(f, name, chanQuiet)
-		if err != nil {
-			return nil, errors.Wrap(err, "error allocating channel")
-		}
-		f.ChannelMap[name] = ch
-		logger.Debugf("Channel [%s] not found, created", name)
+	if slices.Contains(f.ConfigService().ChannelIDs(), name) {
+		return nil, errors.Errorf("channel [%s] is not open", name)
 	}
-
-	logger.Debugf("Returning Channel for [%s]", name)
-	return ch, nil
+	return nil, errors.Errorf("channel [%s] is not configured on network [%s]", name, f.name)
 }
 
-// Close closes every channel this network has opened so far. Channels that were configured
-// but never opened are not created. A failure to close one channel does not prevent closing
+// Close closes every channel this network has opened. A failure to close one channel does not prevent closing
 // the others; the failures are returned joined.
 func (f *Network) Close() error {
 	f.ChannelMutex.RLock()
