@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
@@ -154,19 +154,19 @@ func TestCheckTLSConfig(t *testing.T) {
 
 	t.Run("rejected removed keys", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   metrics:
     prometheus:
       tls: true
 `)
-		err := CheckTLSConfig(p)
+		err := CheckTLSConfig(cs)
 		require.ErrorContains(t, err, "configuration key [fsc.metrics.prometheus.tls] has been removed")
 	})
 
 	t.Run("invalid grpc tls", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   grpc:
     enabled: true
@@ -176,13 +176,13 @@ fsc:
         files:
           - non-existent-ca.crt
 `)
-		err := CheckTLSConfig(p)
+		err := CheckTLSConfig(cs)
 		require.ErrorContains(t, err, "invalid fsc.grpc TLS configuration")
 	})
 
 	t.Run("invalid web tls", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   grpc:
     enabled: false
@@ -194,25 +194,25 @@ fsc:
         files:
           - non-existent-ca.crt
 `)
-		err := CheckTLSConfig(p)
+		err := CheckTLSConfig(cs)
 		require.ErrorContains(t, err, "invalid fsc.web TLS configuration")
 	})
 
 	t.Run("both disabled succeeds", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   grpc:
     enabled: false
   web:
     enabled: false
 `)
-		require.NoError(t, CheckTLSConfig(p))
+		require.NoError(t, CheckTLSConfig(cs))
 	})
 
 	t.Run("both enabled with valid tls succeeds", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   tls:
     enabled: true
@@ -235,7 +235,7 @@ fsc:
       enabled: true
       backends: [grpc, web]
 `)
-		require.NoError(t, CheckTLSConfig(p))
+		require.NoError(t, CheckTLSConfig(cs))
 	})
 
 	for _, tc := range []struct{ name, address, wantErr string }{
@@ -248,20 +248,20 @@ fsc:
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// A node serving gRPC configures the remote view API on it.
-			p := configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: true"+tc.address+
+			cs := configtest.ServiceFrom(t, "fsc:\n  grpc:\n    enabled: true"+tc.address+
 				"\n  view:\n    remote:\n      enabled: true\n      backends: [grpc]\n  metrics:\n    clientAuthRequired: false\n")
 			if tc.wantErr == "" {
-				require.NoError(t, CheckTLSConfig(p))
+				require.NoError(t, CheckTLSConfig(cs))
 				return
 			}
-			require.ErrorContains(t, CheckTLSConfig(p), tc.wantErr)
+			require.ErrorContains(t, CheckTLSConfig(cs), tc.wantErr)
 		})
 	}
 
 	t.Run("grpc disabled ignores a malformed address", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, "fsc:\n  grpc:\n    enabled: false\n    address: 20000\n  metrics:\n    clientAuthRequired: false\n")
-		require.NoError(t, CheckTLSConfig(p))
+		cs := configtest.ServiceFrom(t, "fsc:\n  grpc:\n    enabled: false\n    address: 20000\n  metrics:\n    clientAuthRequired: false\n")
+		require.NoError(t, CheckTLSConfig(cs))
 	})
 
 	for _, tc := range []struct{ name, address, wantErr string }{
@@ -271,12 +271,12 @@ fsc:
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true"+tc.address+"\n  metrics:\n    clientAuthRequired: false\n")
+			cs := configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true"+tc.address+"\n  metrics:\n    clientAuthRequired: false\n")
 			if tc.wantErr == "" {
-				require.NoError(t, CheckTLSConfig(p))
+				require.NoError(t, CheckTLSConfig(cs))
 				return
 			}
-			require.ErrorContains(t, CheckTLSConfig(p), tc.wantErr)
+			require.ErrorContains(t, CheckTLSConfig(cs), tc.wantErr)
 		})
 	}
 
@@ -288,12 +288,12 @@ fsc:
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n"+tc.metrics)
+			cs := configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n"+tc.metrics)
 			if tc.wantErr == "" {
-				require.NoError(t, CheckTLSConfig(p))
+				require.NoError(t, CheckTLSConfig(cs))
 				return
 			}
-			require.ErrorContains(t, CheckTLSConfig(p), tc.wantErr)
+			require.ErrorContains(t, CheckTLSConfig(cs), tc.wantErr)
 		})
 	}
 }
@@ -322,7 +322,7 @@ func TestMountHealth(t *testing.T) {
 	cs := connstate.NewMetrics(&disabled.Provider{})
 	cs.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connecting)
 
-	ws, err := newWebServer(configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n"))
+	ws, err := newWebServer(configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n"))
 	require.NoError(t, err)
 	mountHealth(ws, cs, nil)
 	require.NoError(t, ws.Start())
@@ -415,7 +415,7 @@ func TestSDK_ReadinessGateEntry(t *testing.T) { //nolint:paralleltest // reads p
 
 func TestCheckTLSConfigRejectsNegativeWebMaxRecvMsgSize(t *testing.T) {
 	t.Parallel()
-	err := CheckTLSConfig(configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n    maxRecvMsgSize: -1\n"))
+	err := CheckTLSConfig(configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n    maxRecvMsgSize: -1\n"))
 	require.ErrorContains(t, err, "fsc.web.maxRecvMsgSize")
 }
 
@@ -423,7 +423,7 @@ func TestCheckTLSConfigRejectsNegativeWebMaxRecvMsgSize(t *testing.T) {
 // node with nothing listening; validate runs the same check.
 func TestCheckTLSConfigRejectsRemovedViewTimeout(t *testing.T) {
 	t.Parallel()
-	err := CheckTLSConfig(configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n    viewTimeout: 10s\n"))
+	err := CheckTLSConfig(configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n    viewTimeout: 10s\n"))
 	require.ErrorContains(t, err, "fsc.web.viewtimeout")
 	require.ErrorContains(t, err, "fsc.view.remote.timeout")
 }
@@ -431,7 +431,7 @@ func TestCheckTLSConfigRejectsRemovedViewTimeout(t *testing.T) {
 func TestNewViewServiceServer(t *testing.T) {
 	t.Parallel()
 
-	tp, err := newTracerProvider(&disabled.Provider{}, configtest.ProviderFrom(t, ""))
+	tp, err := newTracerProvider(&disabled.Provider{}, configtest.ServiceFrom(t, ""))
 	require.NoError(t, err)
 
 	t.Run("with the default time window", func(t *testing.T) {

@@ -19,9 +19,9 @@ import (
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
-	p, err := vconfig.NewProvider("./testdata")
+	cs, err := vconfig.NewService("./testdata")
 	require.NoError(t, err)
-	svc, err := config.NewService(p, "default", true)
+	svc, err := config.NewService(cs, "default", true)
 	require.NoError(t, err)
 	msps, err := svc.MSPs()
 	require.NoError(t, err)

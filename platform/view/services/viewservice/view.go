@@ -9,7 +9,7 @@ package viewservice
 import (
 	"context"
 
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -28,7 +28,7 @@ func Initiate(viewCtx view.Context, initiator view.View) (any, error) {
 // viewCtx's, so that WrapContext(ctx, viewCtx).RunView(v) runs v in a child context under ctx.
 // It panics if viewCtx is not a context the view manager created, or one derived from it.
 func WrapContext(ctx context.Context, viewCtx view.Context) view.Context {
-	return internalview.WrapContext(ctx, viewCtx)
+	return iviewservice.WrapContext(ctx, viewCtx)
 }
 
 // RunView runs passed view within the passed context and using the passed options in a separate goroutine.
@@ -37,5 +37,5 @@ func WrapContext(ctx context.Context, viewCtx view.Context) view.Context {
 // deadline and cancellation. viewCtx must be a context the view manager created, or one
 // derived from it; otherwise RunView logs an error and does not run the view.
 func RunView(ctx context.Context, viewCtx view.Context, v view.View, opts ...view.RunViewOption) {
-	internalview.RunView(ctx, viewCtx, v, opts...)
+	iviewservice.RunView(ctx, viewCtx, v, opts...)
 }

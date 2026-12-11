@@ -14,27 +14,27 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 var logger = logging.MustGetLogger()
 
-func NewDriver(config dbdriver.Config, ds ...dbdriver.NamedDriver[dbdriver.Driver]) Driver {
-	drivers := make(map[dbdriver.PersistenceType]dbdriver.Driver, len(ds))
+func NewDriver(config driver.Config, ds ...driver.NamedDriver[driver.Driver]) Driver {
+	drivers := make(map[driver.PersistenceType]driver.Driver, len(ds))
 	for _, d := range ds {
 		drivers[d.Name] = d.Driver
 	}
 	return Driver{
 		drivers:  drivers,
-		config:   dbdriver.NewPersistences(config),
+		config:   driver.NewPersistences(config),
 		fellBack: &atomic.Bool{},
 	}
 }
 
 type Driver struct {
-	drivers  map[dbdriver.PersistenceType]dbdriver.Driver
-	config   dbdriver.PersistenceConfig
+	drivers  map[driver.PersistenceType]driver.Driver
+	config   driver.PersistenceConfig
 	fellBack *atomic.Bool
 }
 
@@ -42,7 +42,7 @@ type Driver struct {
 // names no persistence and no default persistence is defined. `node migrate` fails if so.
 func (d Driver) FellBackToMemory() bool { return d.fellBack != nil && d.fellBack.Load() }
 
-func (d Driver) NewKVS(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.KeyValueStore, error) {
+func (d Driver) NewKVS(ctx context.Context, name driver.PersistenceName, params ...string) (driver.KeyValueStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -50,7 +50,7 @@ func (d Driver) NewKVS(ctx context.Context, name dbdriver.PersistenceName, param
 	return dr.NewKVS(ctx, name, params...)
 }
 
-func (d Driver) NewBinding(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.BindingStore, error) {
+func (d Driver) NewBinding(ctx context.Context, name driver.PersistenceName, params ...string) (driver.BindingStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func (d Driver) NewBinding(ctx context.Context, name dbdriver.PersistenceName, p
 	return dr.NewBinding(ctx, name, params...)
 }
 
-func (d Driver) NewSignerInfo(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.SignerInfoStore, error) {
+func (d Driver) NewSignerInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.SignerInfoStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (d Driver) NewSignerInfo(ctx context.Context, name dbdriver.PersistenceName
 	return dr.NewSignerInfo(ctx, name, params...)
 }
 
-func (d Driver) NewAuditInfo(ctx context.Context, name dbdriver.PersistenceName, params ...string) (dbdriver.AuditInfoStore, error) {
+func (d Driver) NewAuditInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.AuditInfoStore, error) {
 	dr, err := d.getDriver(name)
 	if err != nil {
 		return nil, err
@@ -74,7 +74,7 @@ func (d Driver) NewAuditInfo(ctx context.Context, name dbdriver.PersistenceName,
 	return dr.NewAuditInfo(ctx, name, params...)
 }
 
-func (d Driver) getDriver(name dbdriver.PersistenceName) (dbdriver.Driver, error) {
+func (d Driver) getDriver(name driver.PersistenceName) (driver.Driver, error) {
 	return GetDriverTracked(d.config, d.drivers, name, d.fellBack)
 }
 
@@ -83,7 +83,7 @@ func (d Driver) getDriver(name dbdriver.PersistenceName) (dbdriver.Driver, error
 // falls back to the memory driver, so its state does not survive a restart; GetDriverTracked
 // then sets fellBack, if not nil. A multiplexed driver passes its own flag, which its
 // FellBackToMemory reads.
-func GetDriverTracked[D any](config dbdriver.PersistenceConfig, drivers map[dbdriver.PersistenceType]D, name dbdriver.PersistenceName, fellBack *atomic.Bool) (D, error) {
+func GetDriverTracked[D any](config driver.PersistenceConfig, drivers map[driver.PersistenceType]D, name driver.PersistenceName, fellBack *atomic.Bool) (D, error) {
 	var zero D
 	t, err := config.GetDriverType(name)
 	if err != nil {

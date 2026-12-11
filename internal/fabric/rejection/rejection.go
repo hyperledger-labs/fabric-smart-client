@@ -8,7 +8,7 @@ SPDX-License-Identifier: Apache-2.0
 // which it reports to the view platform's security.Rejections.
 package rejection
 
-import "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
+import "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 
 const (
 	// KindInvalidTx is a received transaction that failed validation.

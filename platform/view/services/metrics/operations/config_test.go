@@ -17,11 +17,10 @@ import (
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 func TestNewOptionsFromConfig(t *testing.T) {
@@ -38,8 +37,8 @@ func TestNewOptionsFromConfig(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := configtest.ProviderFrom(t, "fsc:\n  metrics:\n    provider: prometheus"+tc.clientAuth+"\n")
-			opts, err := NewOptionsFromConfig(p)
+			cs := configtest.ServiceFrom(t, "fsc:\n  metrics:\n    provider: prometheus"+tc.clientAuth+"\n")
+			opts, err := NewOptionsFromConfig(cs)
 			require.NoError(t, err)
 			require.NotNil(t, opts)
 			require.Equal(t, "prometheus", opts.Metrics.Provider)
@@ -58,10 +57,10 @@ func TestNewOptionsFromConfigRejectsNonBoolClientAuth(t *testing.T) {
 	for _, v := range []string{"", "null", "~", `""`, "yes", "on", "ture", "[true]"} {
 		t.Run(v, func(t *testing.T) {
 			t.Parallel()
-			p := configtest.ProviderFrom(t, "fsc:\n  metrics:\n    clientAuthRequired: "+v+"\n")
-			_, err := NewOptionsFromConfig(p)
+			cs := configtest.ServiceFrom(t, "fsc:\n  metrics:\n    clientAuthRequired: "+v+"\n")
+			_, err := NewOptionsFromConfig(cs)
 			require.ErrorContains(t, err, "invalid fsc.metrics.clientAuthRequired")
-			_, _, err = opsconfig.ClientAuth(p)
+			_, _, err = ResolveClientAuth(cs)
 			require.ErrorContains(t, err, "invalid fsc.metrics.clientAuthRequired")
 		})
 	}
@@ -99,9 +98,9 @@ func TestClientAuthOnListener(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := configtest.ProviderFrom(t, "fsc:\n"+tc.yaml)
-			got, warning, err := opsconfig.ClientAuth(p)
-			opts, optsErr := NewOptionsFromConfig(p)
+			cs := configtest.ServiceFrom(t, "fsc:\n"+tc.yaml)
+			got, warning, err := ResolveClientAuth(cs)
+			opts, optsErr := NewOptionsFromConfig(cs)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
 				require.ErrorContains(t, optsErr, tc.wantErr)
@@ -163,15 +162,15 @@ func TestLogspecClientAuth(t *testing.T) { //nolint:paralleltest // mutates the 
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p, ca := configtest.ProviderWithCA(t, "fsc:\n"+tc.config)
-			// The baseline is taken after configtest.ProviderWithCA, whose logging.Init resets the spec.
+			cs, ca := configtest.ServiceWithCA(t, "fsc:\n"+tc.config)
+			// The baseline is taken after configtest.ServiceWithCA, whose logging.Init resets the spec.
 			baseline := flogging.Global.Spec()
 			require.NotEqual(t, injected, baseline)
-			opts, err := NewOptionsFromConfig(p)
+			opts, err := NewOptionsFromConfig(cs)
 			require.NoError(t, err)
-			tlsOpts, err := tlsconfig.ResolveServer(p, "fsc.tls", "fsc.web.tls")
+			tlsOpts, err := grpcconn.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
 			require.NoError(t, err)
-			srv := web.NewServer(web.Options{ListenAddress: "127.0.0.1:0", TLS: tlsOpts})
+			srv := server.NewServer(server.Options{ListenAddress: "127.0.0.1:0", TLS: tlsOpts})
 			require.NoError(t, srv.Start())
 			t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 			_, err = NewOperationSystem(srv, NewLogger(opts.Logger), &disabled.Provider{}, opts)

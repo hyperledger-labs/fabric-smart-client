@@ -9,7 +9,6 @@ package sig
 import (
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -98,10 +97,4 @@ func (d *MultiplexDeserializer) threadSafeCopyDeserializers() []driver.SigDeseri
 	copy(res, d.deserializers)
 	d.deserializersMutex.RUnlock()
 	return res
-}
-
-func NewDeserializer() (driver.SigDeserializer, error) {
-	des := NewMultiplexDeserializer()
-	des.AddDeserializer(&x509.Deserializer{})
-	return des, nil
 }

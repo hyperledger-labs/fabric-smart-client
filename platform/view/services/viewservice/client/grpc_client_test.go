@@ -32,20 +32,20 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 func TestConfigJSON(t *testing.T) {
 	t.Parallel()
 	cfg := Config{
 		ID: "test-id",
-		ConnectionConfig: &viewgrpc.ConnectionConfig{
+		ConnectionConfig: &grpcconn.ConnectionConfig{
 			Address: "localhost:1234",
 		},
 	}
@@ -63,7 +63,7 @@ func TestNewClient(t *testing.T) {
 	t.Parallel()
 	tp := noop.NewTracerProvider()
 	cfg := &Config{
-		ConnectionConfig: &viewgrpc.ConnectionConfig{
+		ConnectionConfig: &grpcconn.ConnectionConfig{
 			Address: "localhost:1234",
 		},
 	}
@@ -209,7 +209,7 @@ func TestClient_StreamCallView(t *testing.T) {
 
 func TestClient_ProcessCommand(t *testing.T) {
 	t.Parallel()
-	sc := &protos.SignedCommand{}
+	sc := &viewservicepb.SignedCommand{}
 
 	t.Run("Success", func(t *testing.T) {
 		t.Parallel()
@@ -241,7 +241,7 @@ func TestClient_ProcessCommand(t *testing.T) {
 
 	t.Run("View error payload returned", func(t *testing.T) {
 		t.Parallel()
-		vsc := &fakeProtosVSC{cvrBytes: []byte("res"), cmdRespErr: &protos.Error{Message: "view execution exception"}}
+		vsc := &fakeProtosVSC{cvrBytes: []byte("res"), cmdRespErr: &viewservicepb.Error{Message: "view execution exception"}}
 		fc := &fakeStreamClient{vsc: vsc}
 		cl := &Client{Transport: fc}
 		_, err := cl.processCommand(t.Context(), sc)
@@ -251,7 +251,7 @@ func TestClient_ProcessCommand(t *testing.T) {
 
 func TestClient_StreamCommand(t *testing.T) {
 	t.Parallel()
-	sc := &protos.SignedCommand{}
+	sc := &viewservicepb.SignedCommand{}
 
 	t.Run("Open error", func(t *testing.T) {
 		t.Parallel()
@@ -297,7 +297,7 @@ func TestClient_CreateSignedCommand(t *testing.T) {
 			Time:             time.Now,
 			SigningIdentity:  sid,
 		}
-		payload := &protos.Command_CallView{CallView: &protos.CallView{Fid: "fid"}}
+		payload := &viewservicepb.Command_CallView{CallView: &viewservicepb.CallView{Fid: "fid"}}
 		_, err := cl.CreateSignedCommand(payload, sid)
 		require.Error(t, err)
 	})
@@ -311,7 +311,7 @@ func TestClient_CreateSignedCommand(t *testing.T) {
 			Time:             time.Now,
 			SigningIdentity:  sid,
 		}
-		payload := &protos.Command_CallView{CallView: &protos.CallView{Fid: "fid"}}
+		payload := &viewservicepb.Command_CallView{CallView: &viewservicepb.CallView{Fid: "fid"}}
 		_, err := cl.CreateSignedCommand(payload, sid)
 		require.Error(t, err)
 	})
@@ -350,9 +350,9 @@ func TestStream(t *testing.T) {
 		t.Parallel()
 		vsc := &fakeProtosVSC{cvrBytes: []byte(`"test-value"`)}
 		st := newTestStream(vsc)
-		err := st.SendProtoMsg(&protos.CallViewResponse{})
+		err := st.SendProtoMsg(&viewservicepb.CallViewResponse{})
 		require.NoError(t, err)
-		err = st.RecvProtoMsg(&protos.CallViewResponse{})
+		err = st.RecvProtoMsg(&viewservicepb.CallViewResponse{})
 		require.NoError(t, err)
 	})
 
@@ -383,7 +383,7 @@ func TestStream(t *testing.T) {
 
 	t.Run("Result view error", func(t *testing.T) {
 		t.Parallel()
-		vsc := &fakeProtosVSC{cvrBytes: []byte(`"test-value"`), cmdRespErr: &protos.Error{Message: "view error"}}
+		vsc := &fakeProtosVSC{cvrBytes: []byte(`"test-value"`), cmdRespErr: &viewservicepb.Error{Message: "view error"}}
 		st := newTestStream(vsc)
 		_, err := st.Result()
 		require.ErrorContains(t, err, "view error")
@@ -391,7 +391,7 @@ func TestStream(t *testing.T) {
 
 	t.Run("Result empty cvr", func(t *testing.T) {
 		t.Parallel()
-		vsc := &fakeProtosVSC{answer: &protos.CommandResponse{}}
+		vsc := &fakeProtosVSC{answer: &viewservicepb.CommandResponse{}}
 		st := newTestStream(vsc)
 		_, err := st.Result()
 		require.ErrorContains(t, err, "no call view response found")
@@ -455,10 +455,10 @@ func TestLocalClient(t *testing.T) {
 	// Register a fake view factory to trigger NewView success
 	_ = sp.registry.RegisterFactory("fid", &fakeFactory{})
 
-	vm := internalview.NewManager(
+	vm := iviewservice.NewManager(
 		&fakeIdentityProvider{},
 		sp.registry,
-		&internalview.Metrics{Contexts: &fakeGauge{}},
+		&iviewservice.Metrics{Contexts: &fakeGauge{}},
 		&fakeContextFactory{ctx: &fakeParentContext{id: "ctx1"}},
 		&fakeRunner{res: []byte("local-res")},
 	)
@@ -470,10 +470,10 @@ func TestLocalClient(t *testing.T) {
 	require.Equal(t, []byte("local-res"), res)
 
 	// Test marshaling of non-byte runner result
-	vmStruct := internalview.NewManager(
+	vmStruct := iviewservice.NewManager(
 		&fakeIdentityProvider{},
 		sp.registry,
-		&internalview.Metrics{Contexts: &fakeGauge{}},
+		&iviewservice.Metrics{Contexts: &fakeGauge{}},
 		&fakeContextFactory{ctx: &fakeParentContext{id: "ctx2"}},
 		&fakeRunner{res: map[string]string{"status": "ok"}},
 	)
@@ -498,10 +498,10 @@ func TestLocalClient(t *testing.T) {
 
 	// NewView error
 	sp.registry = viewservice.NewRegistry() // unregisters factory
-	sp.vm = internalview.NewManager(
+	sp.vm = iviewservice.NewManager(
 		&fakeIdentityProvider{},
 		sp.registry,
-		&internalview.Metrics{Contexts: &fakeGauge{}},
+		&iviewservice.Metrics{Contexts: &fakeGauge{}},
 		&fakeContextFactory{ctx: &fakeParentContext{id: "ctx3"}},
 		&fakeRunner{res: []byte("local-res")},
 	)
@@ -510,10 +510,10 @@ func TestLocalClient(t *testing.T) {
 
 	// InitiateView error
 	_ = sp.registry.RegisterFactory("failing-run", &fakeFactory{})
-	sp.vm = internalview.NewManager(
+	sp.vm = iviewservice.NewManager(
 		&fakeIdentityProvider{},
 		sp.registry,
-		&internalview.Metrics{Contexts: &fakeGauge{}},
+		&iviewservice.Metrics{Contexts: &fakeGauge{}},
 		&fakeContextFactory{ctx: &fakeParentContext{id: "ctx4"}},
 		&fakeRunner{err: fmt.Errorf("runner execution fault")},
 	)
@@ -534,7 +534,7 @@ func newTestClient(vsc *fakeProtosVSC) *Client {
 
 // newTestStream returns a Stream opened with a command on vsc.
 func newTestStream(vsc *fakeProtosVSC) *Stream {
-	sc := &protos.SignedCommand{Command: []byte("command")}
+	sc := &viewservicepb.SignedCommand{Command: []byte("command")}
 	vsc.sent = sc
 	return &Stream{scc: &fakeBidiStream{f: vsc}, closer: nopCloser{}, sc: sc}
 }
@@ -550,7 +550,7 @@ type fakeStreamClient struct {
 	closed  bool
 }
 
-func (f *fakeStreamClient) Open(context.Context) (protos.ViewServiceClient, io.Closer, error) {
+func (f *fakeStreamClient) Open(context.Context) (viewservicepb.ViewServiceClient, io.Closer, error) {
 	if f.openErr != nil {
 		return nil, nil, f.openErr
 	}
@@ -579,23 +579,23 @@ type fakeProtosVSC struct {
 	recvMsgErr  error
 	respBytes   []byte
 	cvrBytes    []byte
-	cmdRespErr  *protos.Error
-	answer      *protos.CommandResponse
+	cmdRespErr  *viewservicepb.Error
+	answer      *viewservicepb.CommandResponse
 	commandHash []byte
-	sent        *protos.SignedCommand
+	sent        *viewservicepb.SignedCommand
 }
 
-func (f *fakeProtosVSC) response() *protos.SignedCommandResponse {
+func (f *fakeProtosVSC) response() *viewservicepb.SignedCommandResponse {
 	if f.respBytes != nil {
-		return &protos.SignedCommandResponse{Response: f.respBytes}
+		return &viewservicepb.SignedCommandResponse{Response: f.respBytes}
 	}
-	resp := &protos.CommandResponse{
-		Payload: &protos.CommandResponse_CallViewResponse{
-			CallViewResponse: &protos.CallViewResponse{Result: f.cvrBytes},
+	resp := &viewservicepb.CommandResponse{
+		Payload: &viewservicepb.CommandResponse_CallViewResponse{
+			CallViewResponse: &viewservicepb.CallViewResponse{Result: f.cvrBytes},
 		},
 	}
 	if f.cmdRespErr != nil {
-		resp.Payload = &protos.CommandResponse_Err{Err: f.cmdRespErr}
+		resp.Payload = &viewservicepb.CommandResponse_Err{Err: f.cmdRespErr}
 	}
 	if f.answer != nil {
 		resp = f.answer
@@ -605,12 +605,12 @@ func (f *fakeProtosVSC) response() *protos.SignedCommandResponse {
 		h := sha256.Sum256(f.sent.Command)
 		hash = h[:]
 	}
-	resp.Header = &protos.CommandResponseHeader{CommandHash: hash}
+	resp.Header = &viewservicepb.CommandResponseHeader{CommandHash: hash}
 	b, _ := proto.Marshal(resp)
-	return &protos.SignedCommandResponse{Response: b}
+	return &viewservicepb.SignedCommandResponse{Response: b}
 }
 
-func (f *fakeProtosVSC) ProcessCommand(ctx context.Context, sc *protos.SignedCommand, _ ...grpc.CallOption) (*protos.SignedCommandResponse, error) {
+func (f *fakeProtosVSC) ProcessCommand(ctx context.Context, sc *viewservicepb.SignedCommand, _ ...grpc.CallOption) (*viewservicepb.SignedCommandResponse, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -623,7 +623,7 @@ func (f *fakeProtosVSC) ProcessCommand(ctx context.Context, sc *protos.SignedCom
 	return f.response(), nil
 }
 
-func (f *fakeProtosVSC) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (grpc.BidiStreamingClient[protos.SignedCommand, protos.SignedCommandResponse], error) {
+func (f *fakeProtosVSC) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (grpc.BidiStreamingClient[viewservicepb.SignedCommand, viewservicepb.SignedCommandResponse], error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -640,12 +640,12 @@ type fakeBidiStream struct {
 	grpc.ClientStream
 }
 
-func (s *fakeBidiStream) Send(sc *protos.SignedCommand) error {
+func (s *fakeBidiStream) Send(sc *viewservicepb.SignedCommand) error {
 	s.f.sent = sc
 	return s.f.sendErr
 }
 
-func (s *fakeBidiStream) Recv() (*protos.SignedCommandResponse, error) {
+func (s *fakeBidiStream) Recv() (*viewservicepb.SignedCommandResponse, error) {
 	if s.f.recvErr != nil {
 		return nil, s.f.recvErr
 	}
@@ -662,7 +662,7 @@ func (s *fakeBidiStream) RecvMsg(m any) error {
 	if s.f.recvMsgErr != nil {
 		return s.f.recvMsgErr
 	}
-	if cvr, ok := m.(*protos.CallViewResponse); ok {
+	if cvr, ok := m.(*viewservicepb.CallViewResponse); ok {
 		cvr.Result = s.f.cvrBytes
 	}
 	return nil
@@ -725,7 +725,7 @@ func createTempIdentityFiles() (certPath, skPath string, err error) {
 type fakeServiceProvider struct {
 	tpErr    error
 	vmErr    error
-	vm       *internalview.Manager
+	vm       *iviewservice.Manager
 	registry *viewservice.Registry
 }
 
@@ -754,20 +754,20 @@ func (f *fakeServiceProvider) GetService(v any) (any, error) {
 
 type fakeFactory struct{}
 
-func (*fakeFactory) NewView(_ []byte) (viewapi.View, error) {
+func (*fakeFactory) NewView(_ []byte) (view.View, error) {
 	return &fakeView{}, nil
 }
 
 type fakeView struct{}
 
-func (*fakeView) Call(_ viewapi.Context) (any, error) {
+func (*fakeView) Call(_ view.Context) (any, error) {
 	return nil, nil
 }
 
 type fakeIdentityProvider struct{}
 
-func (*fakeIdentityProvider) Identity(_ string) viewapi.Identity { return nil }
-func (*fakeIdentityProvider) DefaultIdentity() viewapi.Identity  { return nil }
+func (*fakeIdentityProvider) Identity(_ string) view.Identity { return nil }
+func (*fakeIdentityProvider) DefaultIdentity() view.Identity  { return nil }
 
 type fakeGauge struct{}
 
@@ -777,17 +777,17 @@ func (*fakeGauge) Set(_ float64)                    {}
 
 type fakeContextFactory struct {
 	err error
-	ctx internalview.ParentContext
+	ctx iviewservice.ParentContext
 }
 
-func (f *fakeContextFactory) NewForInitiator(_ context.Context, _ string, _ viewapi.Identity, _ viewapi.View) (internalview.ParentContext, error) {
+func (f *fakeContextFactory) NewForInitiator(_ context.Context, _ string, _ view.Identity, _ view.View) (iviewservice.ParentContext, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
 	return f.ctx, nil
 }
 
-func (*fakeContextFactory) NewForResponder(_ context.Context, _ string, _ viewapi.Identity, _ viewapi.Session, _ viewapi.Identity) (internalview.ParentContext, error) {
+func (*fakeContextFactory) NewForResponder(_ context.Context, _ string, _ view.Identity, _ view.Session, _ view.Identity) (iviewservice.ParentContext, error) {
 	return nil, nil
 }
 
@@ -800,27 +800,27 @@ func (*fakeParentContext) StartSpanFrom(c context.Context, _ string, _ ...trace.
 	return c, trace.SpanFromContext(c)
 }
 func (*fakeParentContext) GetService(_ any) (any, error) { return nil, nil }
-func (*fakeParentContext) RunView(_ viewapi.View, _ ...viewapi.RunViewOption) (any, error) {
+func (*fakeParentContext) RunView(_ view.View, _ ...view.RunViewOption) (any, error) {
 	return nil, nil
 }
-func (*fakeParentContext) Me() viewapi.Identity         { return nil }
-func (*fakeParentContext) IsMe(_ viewapi.Identity) bool { return false }
-func (*fakeParentContext) Initiator() viewapi.View      { return nil }
-func (*fakeParentContext) GetSession(_ viewapi.View, _ viewapi.Identity, _ ...viewapi.View) (viewapi.Session, error) {
+func (*fakeParentContext) Me() view.Identity         { return nil }
+func (*fakeParentContext) IsMe(_ view.Identity) bool { return false }
+func (*fakeParentContext) Initiator() view.View      { return nil }
+func (*fakeParentContext) GetSession(_ view.View, _ view.Identity, _ ...view.View) (view.Session, error) {
 	return nil, nil
 }
 
-func (*fakeParentContext) Session() viewapi.Session { return nil }
+func (*fakeParentContext) Session() view.Session    { return nil }
 func (*fakeParentContext) Context() context.Context { return context.Background() }
 func (*fakeParentContext) OnError(_ func())         {}
 func (*fakeParentContext) Dispose()                 {}
-func (*fakeParentContext) PutSessionByID(_ string, _ viewapi.Identity, _ viewapi.Session) error {
+func (*fakeParentContext) PutSessionByID(_ string, _ view.Identity, _ view.Session) error {
 	return nil
 }
 func (*fakeParentContext) Cleanup()               {}
 func (*fakeParentContext) PutService(_ any) error { return nil }
 func (*fakeParentContext) ResetSessions() error   { return nil }
-func (*fakeParentContext) PutSession(_ viewapi.View, _ viewapi.Identity, _ viewapi.Session) error {
+func (*fakeParentContext) PutSession(_ view.View, _ view.Identity, _ view.Session) error {
 	return nil
 }
 
@@ -829,6 +829,6 @@ type fakeRunner struct {
 	err error
 }
 
-func (f *fakeRunner) RunView(_ viewapi.Context, _ viewapi.View) (any, error) {
+func (f *fakeRunner) RunView(_ view.Context, _ view.View) (any, error) {
 	return f.res, f.err
 }

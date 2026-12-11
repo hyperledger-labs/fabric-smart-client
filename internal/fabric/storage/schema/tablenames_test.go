@@ -14,8 +14,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
@@ -33,13 +35,13 @@ func TestTableNames(t *testing.T) {
 				return isqlite.NewKeyValueStore(d, n)
 			},
 			"bind": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
-				return isqlite.NewBindingStore(d, n)
+				return idsqlite.NewBindingStore(d, n)
 			},
 			"sign": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
-				return isqlite.NewSignerInfoStore(d, n)
+				return idsqlite.NewSignerInfoStore(d, n)
 			},
 			"aud": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
-				return isqlite.NewAuditInfoStore(d, n)
+				return idsqlite.NewAuditInfoStore(d, n)
 			},
 			"etx": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return sqlite.NewEndorseTxStore(d, n)
@@ -59,13 +61,13 @@ func TestTableNames(t *testing.T) {
 				return ipostgres.NewKeyValueStore(d, n)
 			},
 			"bind": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
-				return ipostgres.NewBindingStore(d, n)
+				return idpostgres.NewBindingStore(d, n)
 			},
 			"sign": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
-				return ipostgres.NewSignerInfoStore(d, n)
+				return idpostgres.NewSignerInfoStore(d, n)
 			},
 			"aud": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
-				return ipostgres.NewAuditInfoStore(d, n)
+				return idpostgres.NewAuditInfoStore(d, n)
 			},
 			"etx": func(d *sqlstore.RWDB, n sqlstore.TableName) (migrate.Versioned, error) {
 				return postgres.NewEndorseTxStore(d, n)

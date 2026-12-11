@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/embedded"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )

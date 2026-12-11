@@ -5,14 +5,14 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package driver defines the contracts a communication host implements: a P2P host that opens
-// and accepts streams to other nodes, its streams, and the provider that builds it.
+// and accepts streams to other nodes, its streams, and the factory that builds it.
 package driver
 
 import (
 	"context"
 	"io"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 type (
@@ -21,10 +21,10 @@ type (
 	StreamHash    = string
 )
 
-// GeneratorProvider provides the hosts and generates their PKs. An implementation that does
+// HostFactory makes a new P2P host on every call to NewHost. An implementation that does
 // I/O to build a host, beyond reading local files, does it under ctx.
-type GeneratorProvider interface {
-	GetNewHost(ctx context.Context) (P2PHost, error)
+type HostFactory interface {
+	NewHost(ctx context.Context) (P2PHost, error)
 }
 
 type StreamInfo struct {
@@ -83,7 +83,7 @@ type RetiringHost interface {
 // stream or its connection opened, or nil when the peer runs a release that sends none. A
 // transport refuses a peer whose framing epoch differs before it hands out the stream.
 type PreambleStream interface {
-	Preamble() *preamble.Preamble
+	Preamble() *preamblepb.Preamble
 }
 
 type P2PStream interface {

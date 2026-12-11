@@ -85,7 +85,7 @@ type ConnectionConfig struct {
 	// from the network's tls block, with every configured file read and validated.
 	//
 	// It has no yaml tag. The endpoint's tls: block is resolved separately, because an array
-	// element has no addressable configuration key — see tlsconfig.ResolveEndpointClient.
+	// element has no addressable configuration key — see ResolveEndpointClient.
 	// Trust anchors discovered at runtime, from a channel's MSPs, are appended to
 	// TLS.ServerRootCAs by whoever discovers them; they augment the configured pool rather
 	// than replacing it.

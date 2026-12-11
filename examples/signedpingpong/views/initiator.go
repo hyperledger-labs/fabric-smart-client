@@ -30,11 +30,11 @@ const (
 type AliceInitiator struct{}
 
 func (*AliceInitiator) Call(viewCtx view.Context) (any, error) {
-	identityProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting identity provider")
+		return nil, errors.Wrap(err, "failed getting identity service")
 	}
-	bob := identityProvider.Identity("bob")
+	bob := idService.Identity("bob")
 
 	session, err := viewCtx.GetSession(viewCtx.Initiator(), bob)
 	if err != nil {

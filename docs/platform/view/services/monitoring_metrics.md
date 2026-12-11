@@ -78,11 +78,11 @@ A package under `internal/view`, `internal/fabric` or `internal/chaguar` counts
 as if it were under `platform/`, so moving a package there keeps its metric
 names. For example:
 
-- package `platform/view/services/view`
-- namespace `fsc_view_services`
-- subsystem `view`
+- package `internal/view/viewservice`
+- namespace `fsc_view`
+- subsystem `viewservice`
 - metric name `contexts`
-- exported metric `fsc_view_services_view_contexts`
+- exported metric `fsc_view_viewservice_contexts`
 
 Explicit overrides are used in the following places:
 
@@ -90,7 +90,7 @@ Explicit overrides are used in the following places:
   `fsc_fabric_ordering_ordered_transactions`
 - `platform/view/services/metrics/connstate/connstate.go` registers the
   `fsc_connection_*` families
-- `internal/view/services/view/metrics.go` registers `fsc_shutdown_draining`
+- `internal/view/viewservice/metrics.go` registers `fsc_shutdown_draining`
 - `platform/view/sdk/servers.go` registers `fsc_tls_cert_not_after`
 - `platform/view/services/storage/sqlstore/postgres/dbmetrics.go` registers
   the `fsc_database_*` families
@@ -137,17 +137,17 @@ present a client certificate.
 
 - if the node is up and metrics are enabled, expect
   `fsc_view_services_metrics_operations_fsc_version` on `/metrics`
-- if the node is serving views, expect `fsc_view_services_view_contexts`,
-  `fsc_view_services_view_calls_*`, and
-  `fsc_view_services_view_grpc_server_requests_*`, which count view-service
+- if the node is serving views, expect `fsc_view_viewservice_contexts`,
+  `fsc_view_viewservice_calls_*`, and
+  `fsc_view_viewservice_grpc_server_requests_*`, which count view-service
   commands whether callers reach the view service over gRPC or HTTP
 - if the node uses libp2p, expect
   `fsc_view_services_comm_host_libp2p_bytes_sent` and
   `fsc_view_services_comm_host_libp2p_bytes_received`
 - if the node uses WebSocket transport, expect
-  `fsc_view_services_comm_host_websocket_ws_opened_websockets`,
-  `fsc_view_services_comm_host_websocket_ws_opened_subconns`, and
-  `fsc_view_services_comm_host_websocket_ws_active_subconns`
+  `fsc_view_comm_host_websocket_ws_opened_websockets`,
+  `fsc_view_comm_host_websocket_ws_opened_subconns`, and
+  `fsc_view_comm_host_websocket_ws_active_subconns`
 - if the node participates in Fabric transaction execution, expect the Fabric
   ordering, committer, delivery, vault, and finality-manager families listed in
   this catalog
@@ -186,30 +186,30 @@ refused still shows up as an approaching expiry. The gauge is set by
 
 ### View runtime
 
-| Metric                            | Type  | Labels | Description                                                                                          |
-| --------------------------------- | ----- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `fsc_view_services_view_contexts` | gauge | none   | Number of active view contexts currently tracked by the view manager.                                |
-| `fsc_shutdown_draining`           | gauge | none   | `1` while the node drains running views before it stops, `0` otherwise ([shutdown.md](shutdown.md)). |
+| Metric                          | Type  | Labels | Description                                                                                          |
+| ------------------------------- | ----- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `fsc_view_viewservice_contexts` | gauge | none   | Number of active view contexts currently tracked by the view manager.                                |
+| `fsc_shutdown_draining`         | gauge | none   | `1` while the node drains running views before it stops, `0` otherwise ([shutdown.md](shutdown.md)). |
 
 The `contexts` gauge tracks the size of the manager's internal context registry.
 It increases when initiator or responder contexts are created or registered, and
 decreases when they are deleted.
 
-Primary implementation: `internal/view/services/view/metrics.go`, updated
-through the view manager in `internal/view/services/view/manager.go`.
+Primary implementation: `internal/view/viewservice/metrics.go`, updated
+through the view manager in `internal/view/viewservice/manager.go`.
 
 ### Comm service
 
-| Metric                                      | Type    | Labels | Description                                                                                                                                                    |
-| ------------------------------------------- | ------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsc_view_services_comm_sessions`           | gauge   | none   | Number of active session entries in the comm layer's session registry.                                                                                         |
-| `fsc_view_services_comm_stream_hashes`      | gauge   | none   | Number of distinct stream-hash keys currently stored in the stream cache.                                                                                      |
-| `fsc_view_services_comm_active_streams`     | gauge   | none   | Number of registered active stream handlers.                                                                                                                   |
-| `fsc_view_services_comm_opened_streams`     | counter | none   | Number of newly opened outbound streams.                                                                                                                       |
-| `fsc_view_services_comm_closed_streams`     | counter | none   | Number of stream-handler closes.                                                                                                                               |
-| `fsc_view_services_comm_stream_handlers`    | gauge   | none   | Number of running stream handler goroutines.                                                                                                                   |
-| `fsc_view_services_comm_dropped_messages`   | counter | none   | Number of messages dropped because dispatch or enqueue could not complete safely.                                                                              |
-| `fsc_view_services_comm_stream_read_errors` | counter | none   | Number of streams dropped because reading a message failed while the node was running. A clean EOF from the remote and streams closed locally are not counted. |
+| Metric                             | Type    | Labels | Description                                                                                                                                                    |
+| ---------------------------------- | ------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fsc_view_comm_sessions`           | gauge   | none   | Number of active session entries in the comm layer's session registry.                                                                                         |
+| `fsc_view_comm_stream_hashes`      | gauge   | none   | Number of distinct stream-hash keys currently stored in the stream cache.                                                                                      |
+| `fsc_view_comm_active_streams`     | gauge   | none   | Number of registered active stream handlers.                                                                                                                   |
+| `fsc_view_comm_opened_streams`     | counter | none   | Number of newly opened outbound streams.                                                                                                                       |
+| `fsc_view_comm_closed_streams`     | counter | none   | Number of stream-handler closes.                                                                                                                               |
+| `fsc_view_comm_stream_handlers`    | gauge   | none   | Number of running stream handler goroutines.                                                                                                                   |
+| `fsc_view_comm_dropped_messages`   | counter | none   | Number of messages dropped because dispatch or enqueue could not complete safely.                                                                              |
+| `fsc_view_comm_stream_read_errors` | counter | none   | Number of streams dropped because reading a message failed while the node was running. A clean EOF from the remote and streams closed locally are not counted. |
 
 Operational notes:
 
@@ -222,15 +222,15 @@ Operational notes:
   - the session's queue is full, which also closes the session unless it is the
     master session
 
-Primary implementation: `internal/view/services/comm/metrics.go`, with updates
-in `internal/view/services/comm/master.go` and
-`internal/view/services/comm/p2p.go`.
+Primary implementation: `internal/view/comm/metrics.go`, with updates
+in `internal/view/comm/master.go` and
+`internal/view/comm/p2p.go`.
 
 ### P2P service
 
-| Metric                                  | Type    | Labels   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `fsc_view_services_view_p2p_rejections` | counter | `reason` | Number of error replies to first P2P messages the node does not serve: `busy` when the sending peer already runs `fsc.p2p.maxRespondersPerPeer` responders, `node_busy` when the sending peer is under its own limit but the node already runs `fsc.p2p.maxResponders` responders across all peers (a peer at its own limit gets `busy`), `draining` when the node drains before it stops, `unknown_view` when no responder is registered for the protocol name or the caller view, `unauthorized` when the responder's authorizer refused the sender, `authorizer_error` when the authorizer failed or timed out, or the responder has an authorizer and the sender's identity could not be resolved, `no_common_version` when the message states a component version outside the node's range. |
+| Metric                                | Type    | Labels   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fsc_view_viewservice_p2p_rejections` | counter | `reason` | Number of error replies to first P2P messages the node does not serve: `busy` when the sending peer already runs `fsc.p2p.maxRespondersPerPeer` responders, `node_busy` when the sending peer is under its own limit but the node already runs `fsc.p2p.maxResponders` responders across all peers (a peer at its own limit gets `busy`), `draining` when the node drains before it stops, `unknown_view` when no responder is registered for the protocol name or the caller view, `unauthorized` when the responder's authorizer refused the sender, `authorizer_error` when the authorizer failed or timed out, or the responder has an authorizer and the sender's identity could not be resolved, `no_common_version` when the message states a component version outside the node's range. |
 
 Operational notes:
 
@@ -248,7 +248,7 @@ Operational notes:
   backend it depends on; the cause of an error or timeout is logged at debug
   level, a panic at error level with its stack.
 
-Primary implementation: `internal/view/services/view/p2p/service.go`.
+Primary implementation: `internal/view/viewservice/p2p/service.go`.
 
 ### libp2p transport
 
@@ -265,13 +265,13 @@ updated by `platform/view/services/comm/host/libp2p/bandwidthreporter.go`.
 
 ### WebSocket transport
 
-| Metric                                                       | Type    | Labels   | Description                                                                                                                                                                                                 |
-| ------------------------------------------------------------ | ------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsc_view_services_comm_host_websocket_ws_opened_subconns`   | counter | `side`   | Number of opened logical sub-connections in the WebSocket multiplexer.                                                                                                                                      |
-| `fsc_view_services_comm_host_websocket_ws_closed_subconns`   | counter | `side`   | Number of closed logical sub-connections in the WebSocket multiplexer.                                                                                                                                      |
-| `fsc_view_services_comm_host_websocket_ws_opened_websockets` | counter | `side`   | Number of accepted or opened WebSocket connections.                                                                                                                                                         |
-| `fsc_view_services_comm_host_websocket_ws_active_subconns`   | gauge   | none     | Number of currently active logical sub-connections across all tracked WebSocket clients.                                                                                                                    |
-| `fsc_view_services_comm_host_websocket_ws_rejected_streams`  | counter | `reason` | Number of sub-connections a server refused because of the client's preamble: `version` when the preamble is malformed or its framing epoch differs (see [Stream preamble](comm/readme.md#stream-preamble)). |
+| Metric                                              | Type    | Labels   | Description                                                                                                                                                                                                 |
+| --------------------------------------------------- | ------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fsc_view_comm_host_websocket_ws_opened_subconns`   | counter | `side`   | Number of opened logical sub-connections in the WebSocket multiplexer.                                                                                                                                      |
+| `fsc_view_comm_host_websocket_ws_closed_subconns`   | counter | `side`   | Number of closed logical sub-connections in the WebSocket multiplexer.                                                                                                                                      |
+| `fsc_view_comm_host_websocket_ws_opened_websockets` | counter | `side`   | Number of accepted or opened WebSocket connections.                                                                                                                                                         |
+| `fsc_view_comm_host_websocket_ws_active_subconns`   | gauge   | none     | Number of currently active logical sub-connections across all tracked WebSocket clients.                                                                                                                    |
+| `fsc_view_comm_host_websocket_ws_rejected_streams`  | counter | `reason` | Number of sub-connections a server refused because of the client's preamble: `version` when the preamble is malformed or its framing epoch differs (see [Stream preamble](comm/readme.md#stream-preamble)). |
 
 Operational notes:
 
@@ -283,19 +283,19 @@ Operational notes:
   connection state.
 
 Primary implementation:
-`internal/view/services/comm/host/websocket/ws/metrics.go`, updated by
-`internal/view/services/comm/host/websocket/ws/multiplexed_provider.go`.
+`internal/view/comm/host/websocket/ws/metrics.go`, updated by
+`internal/view/comm/host/websocket/ws/multiplexed_provider.go`.
 
 ### View service
 
 The view service counts commands on every transport it is served on, gRPC
 (`fsc.grpc`) and HTTP (`fsc.web`) alike.
 
-| Metric                                                  | Type    | Labels               | Description                                                                                                                                                                                                                                                                                                   |
-| ------------------------------------------------------- | ------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsc_view_services_view_grpc_server_requests_received`  | counter | `command`            | Number of unary view-service requests that passed the initial validation and reached the processor dispatch stage.                                                                                                                                                                                            |
-| `fsc_view_services_view_grpc_server_requests_completed` | counter | `command`, `success` | Number of unary view-service requests that completed processing.                                                                                                                                                                                                                                              |
-| `fsc_view_services_view_grpc_server_requests_rejected`  | counter | `reason`             | Number of view-service requests rejected because their timestamp is outside the command time window (`stale`), the command was already accepted (`replay`), a policy checker refused its authenticated caller (`denied`), or the node already runs `fsc.view.remote.maxConcurrentRequests` commands (`busy`). |
+| Metric                                                | Type    | Labels               | Description                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------- | ------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fsc_view_viewservice_grpc_server_requests_received`  | counter | `command`            | Number of unary view-service requests that passed the initial validation and reached the processor dispatch stage.                                                                                                                                                                                            |
+| `fsc_view_viewservice_grpc_server_requests_completed` | counter | `command`, `success` | Number of unary view-service requests that completed processing.                                                                                                                                                                                                                                              |
+| `fsc_view_viewservice_grpc_server_requests_rejected`  | counter | `reason`             | Number of view-service requests rejected because their timestamp is outside the command time window (`stale`), the command was already accepted (`replay`), a policy checker refused its authenticated caller (`denied`), or the node already runs `fsc.view.remote.maxConcurrentRequests` commands (`busy`). |
 
 Operational notes:
 
@@ -310,10 +310,10 @@ Operational notes:
   counted only for commands that passed the policy check; a `busy` command did
   not run and is not remembered, so its client may send it again.
 - `command` is the Go type of the command payload, for example
-  `*protos.Command_CallView`.
+  `*viewservicepb.Command_CallView`.
 
-Primary implementation: `internal/view/services/view/grpc/server/metrics.go`,
-updated in `internal/view/services/view/grpc/server/server.go`.
+Primary implementation: `internal/view/viewservice/grpc/server/metrics.go`,
+updated in `internal/view/viewservice/grpc/server/server.go`.
 
 ### Connection state
 
@@ -535,7 +535,7 @@ Operational notes:
   - `unauthorized`: a first P2P message whose sender a responder's authorizer
     refused. It names the sender's node identity as the peer, and no txID; the
     reason names the responder's caller view. The same refusal is counted as
-    `fsc_view_services_view_p2p_rejections{reason="unauthorized"}`.
+    `fsc_view_viewservice_p2p_rejections{reason="unauthorized"}`.
   - `store_conflict`: a write to a write-once store that differs from the record
     already stored under the same key. The stored record is kept (see
     [Security model](../security-model.md#write-once-stores)). It names the
@@ -563,13 +563,13 @@ Operational notes:
   kinds count one per refused or conflicting ephemeral. Peer and txID are never
   counter labels.
 
-Primary implementation: `internal/view/services/security/rejections.go`, updated
+Primary implementation: `platform/view/services/security/rejections.go`, updated
 from `platform/fabric/services/endorser/validate.go`,
 `platform/fabric/services/endorser/endorsement.go`,
 `internal/fabric/committer/committer.go`,
 `platform/view/services/endpoint/service.go`,
 `platform/fabric/services/state/recipients.go` and
-`internal/view/services/view/p2p/service.go`.
+`internal/view/viewservice/p2p/service.go`.
 
 ### Vault
 
@@ -602,8 +602,8 @@ default Prometheus histogram buckets.
 
 | Metric Base                                             | Labels                              | Description                                                                                                                                                    |
 | ------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsc_view_services_view_calls`                          | `success`, `view`, `initiator_view` | Local view execution spans created by the view runtime around each view invocation started by the FSC view manager.                                            |
-| `fsc_view_services_view_grpc_server_view_service`       | `success`                           | View gRPC service tracer declared by the gRPC server package. It never starts a span, so this family is never emitted.                                         |
+| `fsc_view_viewservice_calls`                            | `success`, `view`, `initiator_view` | Local view execution spans created by the view runtime around each view invocation started by the FSC view manager.                                            |
+| `fsc_view_viewservice_grpc_server_view_service`         | `success`                           | View gRPC service tracer declared by the gRPC server package. It never starts a span, so this family is never emitted.                                         |
 | `fsc_view_services_viewservice_client_client`           | none                                | Outbound view service invocation tracer, over gRPC or HTTP. This family is emitted by the caller process, not by the remote FSC node that handles the request. |
 | `fsc_view_services_viewservice_client_node_view_client` | `fid`                               | Local client tracer used when a node invokes a view through the in-process local client helper.                                                                |
 
@@ -614,20 +614,20 @@ Each metric base above exports:
 
 Primary implementation:
 
-- `internal/view/services/view/context.go`
+- `internal/view/viewservice/context.go`
 - `platform/view/services/viewservice/client/client.go`
 - `platform/view/services/viewservice/client/local.go`
-- `internal/view/services/view/grpc/server/server.go`
-- `internal/view/services/view/grpc/server/view.go`
+- `internal/view/viewservice/grpc/server/server.go`
+- `internal/view/viewservice/grpc/server/view.go`
 
 ### Comm and transport tracers
 
-| Metric Base                                               | Labels       | Description                                                        |
-| --------------------------------------------------------- | ------------ | ------------------------------------------------------------------ |
-| `fsc_view_services_comm_host_websocket_ws_multiplexed_ws` | `context_id` | WebSocket multiplexer tracer for inbound view invocation handling. |
+| Metric Base                                      | Labels       | Description                                                        |
+| ------------------------------------------------ | ------------ | ------------------------------------------------------------------ |
+| `fsc_view_comm_host_websocket_ws_multiplexed_ws` | `context_id` | WebSocket multiplexer tracer for inbound view invocation handling. |
 
 Primary implementation:
-`internal/view/services/comm/host/websocket/ws/multiplexed_provider.go`.
+`internal/view/comm/host/websocket/ws/multiplexed_provider.go`.
 
 ### Fabric tracers
 
@@ -668,37 +668,37 @@ Primary implementation:
 
 The following labels are part of the current FSC metric surface.
 
-| Label            | Meaning                                                                                                                                                                 | Typical Values                                                                                                                                                                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `channel`        | Fabric channel name                                                                                                                                                     | deployment-specific channel name                                                                                                                                                                                                                     |
-| `class`          | Committer commit-failure class that stopped the channel's block stream                                                                                                  | `degrade`, `fatal`                                                                                                                                                                                                                                   |
-| `command`        | gRPC command payload type handled by the view service                                                                                                                   | `*protos.Command_CallView`                                                                                                                                                                                                                           |
-| `component`      | FSC component that owns a client connection                                                                                                                             | `orderer`, `delivery`, `chaguar_notification`, `chaguar_query`, `database`                                                                                                                                                                           |
-| `context_id`     | FSC context identifier used by the WebSocket multiplexer tracer                                                                                                         | FSC context UUID or caller-provided context ID                                                                                                                                                                                                       |
-| `data_source`    | Postgres data source of a connection pool, without credentials                                                                                                          | `host:port/dbname`                                                                                                                                                                                                                                   |
-| `endpoint`       | Remote address of a client connection                                                                                                                                   | `host:port`; `host:port/dbname` for `database`                                                                                                                                                                                                       |
-| `fid`            | View factory identifier used by the local view client tracer                                                                                                            | application-defined factory ID                                                                                                                                                                                                                       |
-| `listener`       | FSC listener serving a TLS certificate                                                                                                                                  | `grpc`, `web`; `metrics` when `fsc.metrics.address` gives the operations endpoints a listener of their own                                                                                                                                           |
-| `initiator_view` | Initiator view identifier associated with a child view execution                                                                                                        | fully qualified view identifier or empty                                                                                                                                                                                                             |
-| `kind`           | Security check that rejected input from a remote peer                                                                                                                   | `invalid_tx`, `binding_refused`, `binding_conflict`, `recipient_proof`, `unauthorized`, `store_conflict`                                                                                                                                             |
-| `network`        | Fabric network name                                                                                                                                                     | deployment-specific network name                                                                                                                                                                                                                     |
-| `peer`           | Remote libp2p peer identifier                                                                                                                                           | peer ID string                                                                                                                                                                                                                                       |
-| `protocol`       | libp2p protocol identifier                                                                                                                                              | protocol ID string                                                                                                                                                                                                                                   |
-| `reason`         | Why the view service rejected a request, the P2P service refused a first message, or a transport refused a stream                                                       | `stale`, `replay`, `denied`, `busy` on `*_requests_rejected`; `busy`, `node_busy`, `draining`, `unknown_view`, `unauthorized`, `authorizer_error`, `no_common_version` on `fsc_view_services_view_p2p_rejections`; `version` on `*_rejected_streams` |
-| `side`           | WebSocket connection side                                                                                                                                               | `client`, `server`                                                                                                                                                                                                                                   |
-| `status`         | Committer handler outcome classification                                                                                                                                | `not_found`, `failure`, `successful`                                                                                                                                                                                                                 |
-| `success`        | Success flag used by `fsc_view_services_view_calls_*`, `fsc_view_services_view_grpc_server_requests_completed`, and `fsc_view_services_view_grpc_server_view_service_*` | `true`, `false`, or an empty value where the current implementation declares the label but does not populate it                                                                                                                                      |
-| `type`           | Delivery message type classification                                                                                                                                    | `unknown`, `block`, `status`, `other`                                                                                                                                                                                                                |
-| `version`        | FSC version string                                                                                                                                                      | node version                                                                                                                                                                                                                                         |
-| `view`           | Fully qualified FSC view identifier                                                                                                                                     | Go package and type-based identifier                                                                                                                                                                                                                 |
+| Label            | Meaning                                                                                                                                                           | Typical Values                                                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `channel`        | Fabric channel name                                                                                                                                               | deployment-specific channel name                                                                                                                                                                                                                   |
+| `class`          | Committer commit-failure class that stopped the channel's block stream                                                                                            | `degrade`, `fatal`                                                                                                                                                                                                                                 |
+| `command`        | gRPC command payload type handled by the view service                                                                                                             | `*viewservicepb.Command_CallView`                                                                                                                                                                                                                  |
+| `component`      | FSC component that owns a client connection                                                                                                                       | `orderer`, `delivery`, `chaguar_notification`, `chaguar_query`, `database`                                                                                                                                                                         |
+| `context_id`     | FSC context identifier used by the WebSocket multiplexer tracer                                                                                                   | FSC context UUID or caller-provided context ID                                                                                                                                                                                                     |
+| `data_source`    | Postgres data source of a connection pool, without credentials                                                                                                    | `host:port/dbname`                                                                                                                                                                                                                                 |
+| `endpoint`       | Remote address of a client connection                                                                                                                             | `host:port`; `host:port/dbname` for `database`                                                                                                                                                                                                     |
+| `fid`            | View factory identifier used by the local view client tracer                                                                                                      | application-defined factory ID                                                                                                                                                                                                                     |
+| `listener`       | FSC listener serving a TLS certificate                                                                                                                            | `grpc`, `web`; `metrics` when `fsc.metrics.address` gives the operations endpoints a listener of their own                                                                                                                                         |
+| `initiator_view` | Initiator view identifier associated with a child view execution                                                                                                  | fully qualified view identifier or empty                                                                                                                                                                                                           |
+| `kind`           | Security check that rejected input from a remote peer                                                                                                             | `invalid_tx`, `binding_refused`, `binding_conflict`, `recipient_proof`, `unauthorized`, `store_conflict`                                                                                                                                           |
+| `network`        | Fabric network name                                                                                                                                               | deployment-specific network name                                                                                                                                                                                                                   |
+| `peer`           | Remote libp2p peer identifier                                                                                                                                     | peer ID string                                                                                                                                                                                                                                     |
+| `protocol`       | libp2p protocol identifier                                                                                                                                        | protocol ID string                                                                                                                                                                                                                                 |
+| `reason`         | Why the view service rejected a request, the P2P service refused a first message, or a transport refused a stream                                                 | `stale`, `replay`, `denied`, `busy` on `*_requests_rejected`; `busy`, `node_busy`, `draining`, `unknown_view`, `unauthorized`, `authorizer_error`, `no_common_version` on `fsc_view_viewservice_p2p_rejections`; `version` on `*_rejected_streams` |
+| `side`           | WebSocket connection side                                                                                                                                         | `client`, `server`                                                                                                                                                                                                                                 |
+| `status`         | Committer handler outcome classification                                                                                                                          | `not_found`, `failure`, `successful`                                                                                                                                                                                                               |
+| `success`        | Success flag used by `fsc_view_viewservice_calls_*`, `fsc_view_viewservice_grpc_server_requests_completed`, and `fsc_view_viewservice_grpc_server_view_service_*` | `true`, `false`, or an empty value where the current implementation declares the label but does not populate it                                                                                                                                    |
+| `type`           | Delivery message type classification                                                                                                                              | `unknown`, `block`, `status`, `other`                                                                                                                                                                                                              |
+| `version`        | FSC version string                                                                                                                                                | node version                                                                                                                                                                                                                                       |
+| `view`           | Fully qualified FSC view identifier                                                                                                                               | Go package and type-based identifier                                                                                                                                                                                                               |
 
 ## Known gaps
 
 The following families have implementation caveats:
 
-- `fsc_view_services_view_grpc_server_view_service_*`: the tracer is declared
+- `fsc_view_viewservice_grpc_server_view_service_*`: the tracer is declared
   but never starts a span, so these families are never emitted.
-- `fsc_view_services_comm_host_websocket_ws_closed_subconns`: the counter family
+- `fsc_view_comm_host_websocket_ws_closed_subconns`: the counter family
   is declared but never incremented, so it stays at zero.
 - `fsc_view_services_viewservice_client_client_*`: these are caller-process
   metrics. The standard integration harness creates its external view clients

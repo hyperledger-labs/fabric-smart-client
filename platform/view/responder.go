@@ -9,7 +9,7 @@ package view
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/canonical"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/canonical"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 

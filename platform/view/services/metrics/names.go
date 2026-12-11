@@ -26,7 +26,8 @@ var namespaceReplacers = map[string]string{
 // NamespaceReplacers returns a new copy of the default replacements [Namespace] applies
 // to a metric or tracer namespace, which the RegisterReplacer of package prometheus and
 // of package tracing each start from. The caller may change the returned map without
-// affecting later calls.
+// affecting later calls. Besides those two packages, it exists for tooling that computes
+// metric and tracer names without registering them, such as FSC's layout test.
 func NamespaceReplacers() map[string]string {
 	return maps.Clone(namespaceReplacers)
 }
@@ -35,7 +36,9 @@ func NamespaceReplacers() map[string]string {
 // pkgPath: params are appended to its path first, the last element becomes subsystem,
 // and the rest, joined with "_", becomes namespace, with every occurrence of a key of
 // replacements replaced by its value. Where several keys match at the same position,
-// the longest one is replaced.
+// the longest one is replaced. Packages prometheus and tracing name their metrics and
+// spans with it; it also exists for tooling that computes those names without
+// registering them, such as FSC's layout test.
 func Namespace(pkgPath string, replacements map[string]string, params ...string) (namespace, subsystem string) {
 	parts := append(strings.Split(pkgPath, "/"), params...)
 	subsystem = parts[len(parts)-1]

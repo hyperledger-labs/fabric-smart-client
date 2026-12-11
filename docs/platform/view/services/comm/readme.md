@@ -178,7 +178,7 @@ A libp2p node registers `/fsc/view/2.0.0` and `/fsc/view/1.0.0` and dials
 supports, so a peer that only knows `1.0.0` gets a stream without a preamble. A
 preamble that arrives and is refused, because it is malformed, too large or
 names another epoch, is counted in
-`fsc_view_services_comm_host_websocket_ws_rejected_streams{reason="version"}`
+`fsc_view_comm_host_websocket_ws_rejected_streams{reason="version"}`
 (server side) and
 `fsc_view_services_comm_host_libp2p_rejected_streams{reason="version"}` (see
 [Metrics](../monitoring_metrics.md)). They are counted by the transport, not by
@@ -215,7 +215,7 @@ each other's sessions, whichever opens them.
 - **Choosing**: an initiator session (one this node opened with `NewSession` or
   `NewSessionWithID`) chooses, per local component, the highest version in both
   ranges, from the preamble of the stream its first message goes on, and states
-  the result in `ViewPacket.versions` (an encoded `preamble.ComponentVersions`
+  the result in `ViewPacket.versions` (an encoded `preamblepb.ComponentVersions`
   of at most 4 KiB, refused before it is decoded) on that message and every
   later one it sends, so a session's versions never change and the responder
   learns them from whichever message reaches it first. Messages of a session the
@@ -258,7 +258,7 @@ each other's sessions, whichever opens them.
 
 A first message, one that reaches the master session, either starts a responder
 view or is answered with an error the initiator did not ask for. The view P2P
-service (`internal/view/services/view/p2p`) sends every such error through one
+service (`internal/view/viewservice/p2p`) sends every such error through one
 path:
 
 - **Reasons and payload**: The payload is `<reason>: <detail>`.
@@ -326,7 +326,7 @@ path:
   working, and the next session dials again, so a load balancer in front of the
   peer's replicas can route it to a replica that is not draining.
 - **Observability**: Rejections are logged at debug level only, since the peer
-  controls their rate; `fsc_view_services_view_p2p_rejections{reason}` counts
+  controls their rate; `fsc_view_viewservice_p2p_rejections{reason}` counts
   them (see [Metrics](../monitoring_metrics.md#p2p-service)).
 
 ## Trust and access control

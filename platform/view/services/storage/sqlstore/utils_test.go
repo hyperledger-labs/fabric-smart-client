@@ -24,12 +24,12 @@ import (
 func TestIteratorReturnsRowError(t *testing.T) {
 	t.Parallel()
 
-	db, mock, err := sqlmock.New()
+	db, sqlMock, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
 	readErr := errors.New("connection reset by peer")
-	mock.ExpectQuery("SELECT").WillReturnRows(
+	sqlMock.ExpectQuery("SELECT").WillReturnRows(
 		sqlmock.NewRows([]string{"v"}).AddRow("a").AddRow("b").RowError(1, readErr))
 
 	rows, err := db.QueryContext(t.Context(), "SELECT v FROM t")

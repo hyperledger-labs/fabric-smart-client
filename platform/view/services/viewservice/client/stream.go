@@ -11,15 +11,15 @@ import (
 	"io"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // Stream models a communication stream between a client and a view.
 type Stream struct {
-	scc    protos.ViewService_StreamCommandClient
+	scc    viewservicepb.ViewService_StreamCommandClient
 	closer io.Closer
 	// sc is the command the stream was opened with; the final response must answer it.
-	sc *protos.SignedCommand
+	sc *viewservicepb.SignedCommand
 }
 
 // Send sends the given message to the stream.
@@ -28,7 +28,7 @@ func (c *Stream) Send(m any) error {
 	if err != nil {
 		return err
 	}
-	s := &protos.CallViewResponse{
+	s := &viewservicepb.CallViewResponse{
 		Result: raw,
 	}
 	return c.SendProtoMsg(s)
@@ -36,7 +36,7 @@ func (c *Stream) Send(m any) error {
 
 // Recv receives a message from the stream.
 func (c *Stream) Recv(m any) error {
-	s := &protos.CallViewResponse{}
+	s := &viewservicepb.CallViewResponse{}
 	if err := c.RecvProtoMsg(s); err != nil {
 		return err
 	}

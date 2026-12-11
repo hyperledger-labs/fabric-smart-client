@@ -11,11 +11,13 @@ import (
 
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/provider"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket/routing"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket/ws"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
@@ -26,7 +28,16 @@ import (
 // names.
 type HostProvider struct {
 	Type string
-	New  func(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, tracerProvider tracing.Provider) (host.GeneratorProvider, error)
+	New  func(deps HostDeps) (commdriver.HostFactory, error)
+}
+
+// HostDeps are the node services a HostProvider builds its host factory from. The view
+// module sets every field; a HostProvider may rely on none being nil.
+type HostDeps struct {
+	Config   driver.ConfigService
+	Endpoint *endpoint.Service
+	Metrics  metrics.Provider
+	Tracing  tracing.Provider
 }
 
 // HostProviderEntry provides a HostProvider into the group HostProvidersGroup. A module
@@ -42,10 +53,30 @@ type HostProviderEntry struct {
 func websocketHost() HostProviderEntry {
 	return HostProviderEntry{Provider: HostProvider{
 		Type: websocket.P2PCommunicationType,
-		New: func(config driver.ConfigService, endpointService *endpoint.Service, metricsProvider metrics.Provider, tracerProvider tracing.Provider) (host.GeneratorProvider, error) {
-			return provider.NewWebSocketHostProvider(config, endpointService, tracerProvider, metricsProvider)
+		New: func(deps HostDeps) (commdriver.HostFactory, error) {
+			return newWebSocketHostFactory(deps.Config, deps.Endpoint, deps.Tracing, deps.Metrics)
 		},
 	}}
+}
+
+// newWebSocketHostFactory registers the websocket PK extractor and ID synthesizer with
+// endpointService and returns the factory of websocket hosts that config describes.
+func newWebSocketHostFactory(config driver.ConfigService, endpointService *endpoint.Service, tracerProvider tracing.Provider, metricsProvider metrics.Provider) (commdriver.HostFactory, error) {
+	if err := endpointService.AddPublicKeyExtractor(&comm.PKExtractor{}); err != nil {
+		return nil, err
+	}
+	r := routing.NewEndpointServiceIDRouter(endpointService)
+	discovery := routing.NewServiceDiscovery(r, routing.Random())
+	endpointService.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
+	restConfig, err := websocket.NewConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	streamProvider := ws.NewMultiplexedProvider(tracerProvider, metricsProvider, restConfig.MaxSubConns())
+	streamProvider.MaxRecvMsgSize = restConfig.MaxRecvMsgSize()
+	streamProvider.MaxSendMsgSize = restConfig.MaxSendMsgSize()
+	streamProvider.Keepalive = ws.Keepalive{Interval: restConfig.KeepaliveInterval(), Timeout: restConfig.KeepaliveTimeout()}
+	return websocket.NewHostFactory(restConfig, endpointService, discovery, streamProvider), nil
 }
 
 type hostProviders struct {
@@ -83,8 +114,8 @@ func checkHostProvider(in hostProviders) error {
 	return err
 }
 
-// newHostProvider builds the host provider of the type that fsc.p2p.type names.
-func newHostProvider(in struct {
+// newHostFactory builds the host factory of the type that fsc.p2p.type names.
+func newHostFactory(in struct {
 	dig.In
 	Config          driver.ConfigService
 	Providers       []HostProvider `group:"fsc-host-providers"`
@@ -92,10 +123,10 @@ func newHostProvider(in struct {
 	Metrics         metrics.Provider
 	Tracer          tracing.Provider
 },
-) (host.GeneratorProvider, error) {
+) (commdriver.HostFactory, error) {
 	p, err := selectHostProvider(hostProviders{Config: in.Config, Providers: in.Providers})
 	if err != nil {
 		return nil, err
 	}
-	return p.New(in.Config, in.EndpointService, in.Metrics, in.Tracer)
+	return p.New(HostDeps{Config: in.Config, Endpoint: in.EndpointService, Metrics: in.Metrics, Tracing: in.Tracer})
 }

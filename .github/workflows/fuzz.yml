@@ -35,11 +35,11 @@ jobs:
           - name: FuzzDeserializeVerifier
             path: internal/fabric/identity/x509
           - name: FuzzVarintReaderReadData
-            path: internal/view/services/comm/io
+            path: internal/view/comm/io
           - name: FuzzPKExtractorExtractPublicKey
-            path: internal/view/services/comm
+            path: internal/view/comm
           - name: FuzzMultiplexedMessage
-            path: internal/view/services/comm/host/websocket/ws
+            path: internal/view/comm/host/websocket/ws
           - name: FuzzNewProposalResponseFromBytes
             path: internal/fabric/transaction
           - name: FuzzChaguarNewProposalResponseFromBytes

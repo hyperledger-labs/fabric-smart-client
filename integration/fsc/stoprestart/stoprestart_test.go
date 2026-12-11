@@ -74,7 +74,7 @@ func (s *TestSuite) TestDrains() {
 		families, err := s.II.WebClient("bob").Metrics()
 		g.Expect(err).NotTo(HaveOccurred())
 		var contexts float64
-		for _, m := range families["fsc_view_services_view_contexts"].GetMetric() {
+		for _, m := range families["fsc_view_viewservice_contexts"].GetMetric() {
 			contexts += m.GetGauge().GetValue()
 		}
 		return contexts

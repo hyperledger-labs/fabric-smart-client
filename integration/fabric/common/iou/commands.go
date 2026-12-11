@@ -29,7 +29,7 @@ import (
 )
 
 const (
-	ViewCallsOperationsMetric = "fsc_view_services_view_calls_operations"
+	ViewCallsOperationsMetric = "fsc_view_viewservice_calls_operations"
 
 	// prometheusScrapeEventually bounds the wait for Prometheus to publish a scraped
 	// metric. It must comfortably exceed the 15s scrape interval configured in

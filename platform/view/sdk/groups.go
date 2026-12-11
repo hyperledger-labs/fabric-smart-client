@@ -9,8 +9,8 @@ package sdk
 import (
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // The dig value groups the view module collects as extension points. A module adds a value
@@ -36,12 +36,12 @@ const (
 // drivers of the same name a persistence gets is undefined.
 type DBDriverEntry struct {
 	dig.Out
-	Driver dbdriver.NamedDriver[dbdriver.Driver] `group:"fsc-db-drivers"`
+	Driver driver.NamedDriver[driver.Driver] `group:"fsc-db-drivers"`
 }
 
 // KMSDriverEntry provides a KMS driver into KMSDriversGroup. The node uses the driver whose
 // name fsc.identity.type names, "file" if unset; as with DBDriverEntry, a name must be unique.
 type KMSDriverEntry struct {
 	dig.Out
-	Driver driver.NamedKMSDriver `group:"fsc-kms-drivers"`
+	Driver kmsdriver.NamedDriver `group:"fsc-kms-drivers"`
 }

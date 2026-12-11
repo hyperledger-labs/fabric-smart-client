@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
@@ -210,10 +211,10 @@ func (m *mockFlakyServices) PeerClient(grpcconn.ConnectionConfig) (peerclient.Pe
 
 type mockLocalMembership struct {
 	driver.LocalMembership
-	id driver.SigningIdentity
+	id view.SerializableSigner
 }
 
-func (m *mockLocalMembership) DefaultSigningIdentity() driver.SigningIdentity {
+func (m *mockLocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return m.id
 }
 

@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // fsc.metrics.tls is independent of fsc.web.tls. Without an address of its own the operations
@@ -21,7 +21,7 @@ import (
 // TLS is resolved on its own.
 func TestMetricsTLSIsIndependentOfWeb(t *testing.T) {
 	t.Parallel()
-	p := configtest.ProviderFrom(t, `
+	cs := configtest.ServiceFrom(t, `
 fsc:
   tls:
     enabled: true
@@ -39,15 +39,15 @@ fsc:
       enabled: false
 `)
 
-	ops, err := newOperationsServer(p, nil)
+	ops, err := newOperationsServer(cs, nil)
 	require.NoError(t, err)
 	require.NotNil(t, ops.Own, "an address of its own means a listener of its own")
 
-	metricsTLS, err := tlsconfig.ResolveServer(p, "fsc.tls", "fsc.metrics.tls")
+	metricsTLS, err := grpcconn.ResolveServer(cs, "fsc.tls", "fsc.metrics.tls")
 	require.NoError(t, err)
 	require.False(t, metricsTLS.UseTLS, "explicit false must beat the inherited true")
 
-	web, err := tlsconfig.ResolveServer(p, "fsc.tls", "fsc.web.tls")
+	web, err := grpcconn.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
 	require.NoError(t, err)
 	require.True(t, web.UseTLS, "and must not disturb the sibling listener")
 }
@@ -56,7 +56,7 @@ fsc:
 // dropping /logspec and /metrics would be a regression, so this stays supported.
 func TestOperationsSharesWebListenerWhenNoAddress(t *testing.T) {
 	t.Parallel()
-	p := configtest.ProviderFrom(t, `
+	cs := configtest.ServiceFrom(t, `
 fsc:
   web:
     enabled: true
@@ -65,7 +65,7 @@ fsc:
     provider: prometheus
 `)
 
-	ops, err := newOperationsServer(p, nil)
+	ops, err := newOperationsServer(cs, nil)
 	require.NoError(t, err)
 	require.Nil(t, ops.Own, "no address means no listener of its own")
 }
@@ -74,7 +74,7 @@ fsc:
 // would otherwise claim transport security the shared listener does not provide.
 func TestMetricsTLSWithoutAddressIsAnError(t *testing.T) {
 	t.Parallel()
-	p := configtest.ProviderFrom(t, `
+	cs := configtest.ServiceFrom(t, `
 fsc:
   web:
     enabled: true
@@ -85,6 +85,6 @@ fsc:
       enabled: true
 `)
 
-	_, err := newOperationsServer(p, nil)
+	_, err := newOperationsServer(cs, nil)
 	require.ErrorContains(t, err, "fsc.metrics.address")
 }

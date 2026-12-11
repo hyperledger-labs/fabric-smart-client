@@ -75,7 +75,7 @@ fabric:
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cfg, err := (&config.Provider{}).ProvideFromRaw([]byte(raw))
+			cfg, err := (&config.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
 			s := compose(t, cfg, &storagePools{cfg: cfg}, &Module{})
 			require.ErrorContains(t, s.Install(t.Context()), "fabric stores need an in-tree driver for persistence type [custom-kvs]")
@@ -86,7 +86,7 @@ fabric:
 	// this test does not provide.
 	t.Run("in-tree type", func(t *testing.T) {
 		t.Parallel()
-		cfg, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+		cfg, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fsc:
   persistences:
     default:

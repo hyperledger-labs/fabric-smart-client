@@ -15,12 +15,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // pgCatalog describes the columns, constraints and indexes of every table whose
@@ -67,20 +68,20 @@ func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	dbp := vpostgres.NewDBProvider()
 
 	// Prefix "mig": every store opened through the drivers, which migrate it.
-	cp := vpostgres.NewConfigReader(drivertest.MockConfig(vpostgres.Config{DataSource: pgConnStr, TablePrefix: "mig"}))
+	cp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{DataSource: pgConnStr, TablePrefix: "mig"}))
 	var stores []sqlstore.DBObject
 	for _, open := range []func() (sqlstore.DBObject, error){
 		func() (sqlstore.DBObject, error) {
 			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewKeyValueStore)
 		},
 		func() (sqlstore.DBObject, error) {
-			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewBindingStore)
+			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", idpostgres.NewBindingStore)
 		},
 		func() (sqlstore.DBObject, error) {
-			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewSignerInfoStore)
+			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", idpostgres.NewSignerInfoStore)
 		},
 		func() (sqlstore.DBObject, error) {
-			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewAuditInfoStore)
+			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", idpostgres.NewAuditInfoStore)
 		},
 		func() (sqlstore.DBObject, error) {
 			return vpostgres.NewPersistence(t.Context(), cp, dbp, "", NewEndorseTxStore)
@@ -107,9 +108,9 @@ func TestPostgresStepOneMatchesCreateSchema(t *testing.T) {
 	require.NoError(t, err)
 	for _, build := range []func() (sqlstore.DBObject, error){
 		func() (sqlstore.DBObject, error) { return ipostgres.NewKeyValueStore(dbs, table) },
-		func() (sqlstore.DBObject, error) { return ipostgres.NewBindingStore(dbs, table) },
-		func() (sqlstore.DBObject, error) { return ipostgres.NewSignerInfoStore(dbs, table) },
-		func() (sqlstore.DBObject, error) { return ipostgres.NewAuditInfoStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return idpostgres.NewBindingStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return idpostgres.NewSignerInfoStore(dbs, table) },
+		func() (sqlstore.DBObject, error) { return idpostgres.NewAuditInfoStore(dbs, table) },
 		func() (sqlstore.DBObject, error) { return NewEndorseTxStore(dbs, table) },
 		func() (sqlstore.DBObject, error) { return NewMetadataStore(dbs, table) },
 		func() (sqlstore.DBObject, error) { return NewEnvelopeStore(dbs, table) },

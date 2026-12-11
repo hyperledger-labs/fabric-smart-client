@@ -14,10 +14,10 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlstoretest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // TestKeyDataStoresSQLite runs sqlstoretest.TestKeyDataStore for each key-data store
@@ -27,7 +27,7 @@ func TestKeyDataStoresSQLite(t *testing.T) {
 	t.Parallel()
 
 	dataSource := "file:" + filepath.Join(t.TempDir(), "stores.sqlite") + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
-	cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{DataSource: dataSource}))
+	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: dataSource}))
 	dbProvider := vsqlite.NewDBProvider()
 
 	for name, tc := range map[string]struct {
@@ -75,7 +75,7 @@ func openEndorseTxContract(t *testing.T) sqlstoretest.EndorseTxContract {
 	require.NoError(t, err)
 	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
-	cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{DataSource: ds}))
+	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: ds}))
 	return sqlstoretest.EndorseTxContract{
 		Store:        sqlstoretest.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
 		DB:           rw.WriteDB,
@@ -144,7 +144,7 @@ func openVaultContract(t *testing.T) sqlstoretest.VaultContract {
 	require.NoError(t, err)
 	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
-	cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{DataSource: ds}))
+	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: ds}))
 	return sqlstoretest.VaultContract{
 		Store: unversioned,
 		DB:    rw.WriteDB,

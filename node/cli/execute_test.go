@@ -103,7 +103,7 @@ func TestNoConfigFile(t *testing.T) {
 	require.NoError(t, root.Execute())
 	for _, args := range [][]string{{"node", "migrate"}, {"node", "peers", "--check"}, {"node", "start"}} {
 		root.SetArgs(args)
-		require.ErrorIs(t, root.Execute(), config.ErrNotFound, "%v", args)
+		require.ErrorIs(t, root.Execute(), config.ErrConfigFileNotFound, "%v", args)
 	}
 }
 

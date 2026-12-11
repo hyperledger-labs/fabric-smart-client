@@ -10,7 +10,7 @@ import (
 	"database/sql"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	vsqlstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 

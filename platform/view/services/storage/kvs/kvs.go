@@ -13,7 +13,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -74,7 +73,7 @@ type KVS struct {
 	cache    cache.Map[string, []byte]
 }
 
-// New returns a new KVS instance for the passed namespace using the passed driver and config provider
+// New returns a KVS for namespace that stores its values in persistence and caches up to cacheSize of them.
 func New(persistence driver.KeyValueStore, namespace string, cacheSize int) (*KVS, error) {
 	return &KVS{
 		namespace: namespace,
@@ -223,7 +222,7 @@ func (o *KVS) Delete(ctx context.Context, id string) error {
 // composite keys, as built by CreateCompositeKey, that start with prefix and attrs.
 // The caller must close the returned Iterator.
 func (o *KVS) GetByPartialCompositeID(ctx context.Context, prefix string, attrs []string) (Iterator, error) {
-	startKey, endKey, err := compose.CreateRangeKeysForPartialCompositeKey(prefix, attrs...)
+	startKey, endKey, err := driver.CreateRangeKeysForPartialCompositeKey(prefix, attrs...)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building composite key")
 	}

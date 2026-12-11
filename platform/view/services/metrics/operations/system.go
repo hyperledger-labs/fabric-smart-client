@@ -119,14 +119,14 @@ func (s *System) initializeMetricsProvider(provider metrics.Provider, m MetricsO
 func (s *System) initializeLoggingHandler(requireClientCert bool) {
 	// swagger:operation GET /logspec operations logspecget
 	// ---
-	// summary: Retrieves the active logging spec for a peer or orderer.
+	// summary: Retrieves the active logging spec for a node.
 	// responses:
 	//     '200':
 	//        description: Ok.
 
 	// swagger:operation PUT /logspec operations logspecput
 	// ---
-	// summary: Updates the active logging spec for a peer or orderer.
+	// summary: Updates the active logging spec for a node.
 	//
 	// parameters:
 	// - name: payload

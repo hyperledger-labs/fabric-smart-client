@@ -11,7 +11,7 @@ built with `make`. `CLAUDE.md` is a symlink to this file.
 ## Essential commands
 
 ```bash
-make checks         # golangci-lint + `go fix` in every module, docs links, SPDX license lines; apply fixes with `make go-fix-apply`
+make checks         # golangci-lint + `go fix` in every module, docs links, SPDX license lines, fixture generator build; apply fixes with `make go-fix-apply`
 make docs-lint      # markdownlint on every tracked .md (Docker, not in make checks); make docs-lint-fix applies safe fixes
 make lint           # golangci-lint (use make lint-auto-fix to autofix)
 make tidy           # go mod tidy across all modules
@@ -114,8 +114,9 @@ it before writing any documentation. The rules that matter most:
 - **New code**: platform code → `platform/<name>/`, in the package kind
   [What goes in which package](docs/dev/architecture.md#what-goes-in-which-package)
   names (platform API, `driver/` contracts, `services/<name>/`, `sdk/`
-  wiring); libraries that import no platform code → `pkg/`; implementation
-  that is not API → `internal/`. A new public package is a line in
+  wiring); libraries that import no platform code and nothing from
+  `internal/` → `pkg/`; implementation that is not API → `internal/`. A new
+  public package is a line in
   `internal/layout/testdata/public.txt`.
 - **DI**: each platform is a `driver.Module` in its `sdk/sdk.go` (e.g.
   `platform/view/sdk/sdk.go`): provide in `Install`, register in `Init`; a

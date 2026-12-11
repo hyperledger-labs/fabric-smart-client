@@ -20,7 +20,7 @@ package "View SDK" {
 
   [view.grpc.server.Server] --> [sig.Service] : Sig Request
   [view.grpc.server.Server] --> [view.Manager] : Initiate a View
-  [view.grpc.server.Server] --> [id.Provider] : Access Control
+  [view.grpc.server.Server] --> [id.Service] : Access Control
   [view.grpc.server.Server] --> [tracing.Provider] : Trace
 
   [web.server.Server] --> [view.Manager] : Initiate a View
@@ -38,12 +38,12 @@ package "View SDK" {
 
   [endpoint.Service] --> [Storage]: DB Ops
   [endpoint.Service] --> [config.Service]: Read Config
-  [endpoint.Service] <--> [id.Provider] : Lookup
+  [endpoint.Service] <--> [id.Service] : Lookup
 
   [sig.Service] --> [Storage] : Dp Ops
 
-  [id.Provider] -->  [sig.Service] : Register Signer
-  [id.Provider] --> [config.Service] : Read Config
+  [id.Service] -->  [sig.Service] : Register Signer
+  [id.Service] --> [config.Service] : Read Config
 
   [config.Service] --> [Config] : Read
 

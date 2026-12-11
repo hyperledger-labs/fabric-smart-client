@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
@@ -22,9 +22,9 @@ import (
 type configService struct{ driver.ConfigService }
 
 // newRegistry returns a registry holding a configuration, as a node's registry does.
-func newRegistry(t *testing.T) *internalview.ServiceProvider {
+func newRegistry(t *testing.T) *viewservice.ServiceProvider {
 	t.Helper()
-	r := internalview.NewServiceProvider()
+	r := viewservice.NewServiceProvider()
 	require.NoError(t, r.RegisterService(&configService{}))
 	return r
 }

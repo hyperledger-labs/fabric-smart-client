@@ -26,6 +26,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/nonce"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
@@ -121,7 +122,7 @@ func (d *deliverClient) Certificate() *tls.Certificate {
 // stream at the current ledger height. If cert is non-nil its SHA2-256 hash is
 // bound into the envelope, as the peer requires when client TLS auth is
 // enabled.
-func CreateDeliverEnvelope(channelID string, signingIdentity driver.SigningIdentity, cert *tls.Certificate, start *ab.SeekPosition) (*cb.Envelope, error) {
+func CreateDeliverEnvelope(channelID string, signingIdentity view.SerializableSigner, cert *tls.Certificate, start *ab.SeekPosition) (*cb.Envelope, error) {
 	logger.Debugf("create delivery envelope starting from: [%s]", start)
 	creator, err := signingIdentity.Serialize()
 	if err != nil {
@@ -358,8 +359,8 @@ func CreateHeader(txType cb.HeaderType, channelID string, creator, tlsCertHash [
 	return txID, header, nil
 }
 
-// CreateEnvelope creates a common.Envelope with given tx bytes, header, and SigningIdentity
-func CreateEnvelope(data []byte, header *cb.Header, signingIdentity driver.SigningIdentity) (*cb.Envelope, error) {
+// CreateEnvelope creates a common.Envelope with given tx bytes, header, and signer
+func CreateEnvelope(data []byte, header *cb.Header, signingIdentity view.SerializableSigner) (*cb.Envelope, error) {
 	payload := &cb.Payload{
 		Header: header,
 		Data:   data,

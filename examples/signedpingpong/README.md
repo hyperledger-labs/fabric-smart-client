@@ -116,7 +116,7 @@ view fails at once with an error that carries bob's reason, such as
 - A valid signature says which node signed, not that the node is allowed to
   ask. bob answers any node that can reach him; to restrict that, see
   [Authorizing responders](../../docs/platform/view/programming-model.md#authorizing-responders).
-- alice finds bob by name with the identity provider, and both texts are
+- alice finds bob by name with the identity service, and both texts are
   constants, to keep the demo short.
 
 ## Running the example

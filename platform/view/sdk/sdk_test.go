@@ -16,16 +16,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
-	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
-	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p"
+	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
-	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
@@ -33,7 +33,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -47,18 +47,18 @@ func (f *failingModule) Install(*dig.Container, driver.ConfigService) error { re
 func (f *failingModule) PostStart(context.Context, *dig.Container) error    { return f.postStartErr }
 
 // mockRegistry returns a registry holding an empty configuration.
-func mockRegistry(t *testing.T) *internalview.ServiceProvider {
+func mockRegistry(t *testing.T) *viewservice.ServiceProvider {
 	t.Helper()
-	r := internalview.NewServiceProvider()
-	require.NoError(t, r.RegisterService(configtest.ProviderFrom(t, "")))
+	r := viewservice.NewServiceProvider()
+	require.NoError(t, r.RegisterService(configtest.ServiceFrom(t, "")))
 	return r
 }
 
 func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := Compose(registry, &Module{})
@@ -72,8 +72,8 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 func TestSDK_Install_ParentError(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-install-failed")
@@ -86,8 +86,8 @@ func TestSDK_Install_ParentError(t *testing.T) {
 func TestSDK_Install_RegistrationError(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, `
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, `
 fsc:
   p2p:
     type: websocket
@@ -103,8 +103,8 @@ fsc:
 func TestSDK_Install_RemovedKeys(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, `
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, `
 fsc:
   metrics:
     prometheus:
@@ -124,8 +124,8 @@ fsc:
 func TestSDK_Install_MissingWebAddress(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := Compose(registry, &Module{})
@@ -140,8 +140,8 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := Compose(registry, &Module{})
@@ -154,8 +154,8 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 func TestSDK_Start_MissingDependencies(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := Compose(registry, &Module{})
@@ -167,16 +167,16 @@ func TestSDK_Start_MissingDependencies(t *testing.T) {
 
 type fakeP2PViewManager struct{}
 
-func (*fakeP2PViewManager) ResponderForCaller(string, string) (viewapi.View, viewapi.Identity, viewapi.ResponderAuthorizer, error) {
+func (*fakeP2PViewManager) ResponderForCaller(string, string) (view.View, view.Identity, view.ResponderAuthorizer, error) {
 	return nil, nil, nil, nil
 }
 
-func (*fakeP2PViewManager) NewResponderContext(context.Context, string, viewapi.Session, viewapi.Identity, viewapi.Identity) (viewapi.Context, func(), error) {
+func (*fakeP2PViewManager) NewResponderContext(context.Context, string, view.Session, view.Identity, view.Identity) (view.Context, func(), error) {
 	return nil, nil, nil
 }
 
 type fakeViewService struct {
-	protos.UnimplementedViewServiceServer
+	viewservicepb.UnimplementedViewServiceServer
 	registered bool
 }
 
@@ -188,7 +188,7 @@ func (*fakeViewService) RegisterStreamer(reflect.Type, viewgrpcserver.Streamer) 
 
 type fakeHostProvider struct{}
 
-func (*fakeHostProvider) GetNewHost(context.Context) (host.P2PHost, error) {
+func (*fakeHostProvider) NewHost(context.Context) (commdriver.P2PHost, error) {
 	return nil, errors.New("cannot get host")
 }
 
@@ -216,7 +216,7 @@ func wireSDKDeps(t *testing.T, c *dig.Container, tp tracerProviders, commMock p2
 	p2pSvc := p2p.NewService(&fakeP2PViewManager{}, &fakeIdentityProvider{}, commMock, nil, nil, nil)
 	commSvc := d.comm
 	if commSvc == nil {
-		commSvc = &comm.Service{HostProvider: &fakeHostProvider{}}
+		commSvc = &comm.Service{HostFactory: &fakeHostProvider{}}
 	}
 	viewSvc := &fakeViewService{}
 
@@ -256,8 +256,8 @@ func wireSDKDeps(t *testing.T, c *dig.Container, tp tracerProviders, commMock p2
 func TestSDK_Start_P2PFailure(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	s := Compose(registry, &Module{})
@@ -278,8 +278,8 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 func TestSDK_Start_And_PostStart_Success(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, `
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, `
 fsc:
   grpc:
     enabled: false
@@ -293,7 +293,7 @@ fsc:
 	t.Cleanup(cancel)
 
 	sess := &viewmock.Session{}
-	sess.ReceiveReturns(make(chan *viewapi.Message))
+	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
 	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
@@ -311,8 +311,8 @@ fsc:
 func TestSDK_PostStart_ParentError(t *testing.T) {
 	t.Parallel()
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
 	parentErr := errors.New("parent-poststart-failed")
@@ -353,8 +353,8 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			registry := internalview.NewServiceProvider()
-			cfg := configtest.ProviderFrom(t, "")
+			registry := viewservice.NewServiceProvider()
+			cfg := configtest.ServiceFrom(t, "")
 			require.NoError(t, registry.RegisterService(cfg))
 			s := Compose(registry, &Module{})
 			c := s.Container()
@@ -364,7 +364,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 				commMock.MasterSessionReturns(nil, tc.p2pErr)
 			} else {
 				sess := &viewmock.Session{}
-				sess.ReceiveReturns(make(chan *viewapi.Message))
+				sess.ReceiveReturns(make(chan *view.Message))
 				commMock.MasterSessionReturns(sess, nil)
 			}
 			tp, err := newTracerProvider(&disabled.Provider{}, cfg)

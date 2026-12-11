@@ -18,7 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
@@ -38,7 +38,7 @@ type DynamicConfigService interface {
 	MergeConfig(raw []byte) error
 	// ProvideFromRaw returns a new, independent provider whose configuration is loaded
 	// from the given raw yaml representation.
-	ProvideFromRaw(raw []byte) (*vconfig.Provider, error)
+	ProvideFromRaw(raw []byte) (*vconfig.Service, error)
 }
 
 // FSNConfig is the per-network configuration read from the `fabric.<name>` configuration key.

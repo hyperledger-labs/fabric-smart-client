@@ -177,6 +177,13 @@ testify, the Docker client or a test-helper package; it skips the
 `internal/layout/testdata/test-imports-exceptions.txt` lists the public cases
 left, and the list only shrinks.
 
+Two public test-helper packages are conformance kits. A P2P host
+implementation calls `commtest.Run` of `platform/view/services/comm/commtest`
+from its tests and `commtest.Bench` from its benchmarks, and a storage driver
+calls `storagetest.Run` of `platform/view/services/storage/storagetest`. FSC's
+websocket and libp2p hosts and its memory, SQLite and Postgres drivers run
+them too.
+
 A file is test-only when nothing outside `_test.go` uses it. Importing `testing`
 or taking a `*testing.T/B/TB` is the clearest signal, but not the only one: a
 helper can build fixtures (certs, store handles) without touching `testing` at
@@ -261,11 +268,11 @@ The fuzz targets live across several packages handling untrusted pre-auth bytes:
   `FuzzJSONFromEnvelope`, a received transaction envelope converted to JSON.
 - [`internal/fabric/identity/x509/fuzz_test.go`](../../internal/fabric/identity/x509/fuzz_test.go):
   `FuzzDeserializeVerifier`.
-- [`internal/view/services/comm/io/fuzz_test.go`](../../internal/view/services/comm/io/fuzz_test.go):
+- [`internal/view/comm/io/fuzz_test.go`](../../internal/view/comm/io/fuzz_test.go):
   `FuzzVarintReaderReadData`.
-- [`internal/view/services/comm/fuzz_test.go`](../../internal/view/services/comm/fuzz_test.go):
+- [`internal/view/comm/fuzz_test.go`](../../internal/view/comm/fuzz_test.go):
   `FuzzPKExtractorExtractPublicKey`.
-- [`internal/view/services/comm/host/websocket/ws/fuzz_test.go`](../../internal/view/services/comm/host/websocket/ws/fuzz_test.go):
+- [`internal/view/comm/host/websocket/ws/fuzz_test.go`](../../internal/view/comm/host/websocket/ws/fuzz_test.go):
   `FuzzMultiplexedMessage`, one WebSocket message handled by a server
   connection's read loop.
 

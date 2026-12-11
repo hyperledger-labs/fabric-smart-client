@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 func TestRoundTrip(t *testing.T) {
@@ -30,10 +32,10 @@ func TestDecodeRefusesOversized(t *testing.T) {
 	require.ErrorContains(t, err, "exceeds")
 
 	long := strings.Repeat("x", MaxStringSize+1)
-	for name, p := range map[string]*Preamble{
+	for name, p := range map[string]*preamblepb.Preamble{
 		"version":   {FscVersion: long},
 		"revision":  {VcsRevision: long},
-		"component": {Ranges: []*ComponentRange{{Component: long}}},
+		"component": {Ranges: []*preamblepb.ComponentRange{{Component: long}}},
 	} {
 		raw, err := proto.Marshal(p)
 		require.NoError(t, err)
@@ -56,7 +58,7 @@ func TestDecodeIgnoresUnknownFields(t *testing.T) {
 
 func TestCheckEpoch(t *testing.T) {
 	t.Parallel()
-	err := checkEpoch(&Preamble{FramingEpoch: FramingEpoch + 1})
+	err := checkEpoch(&preamblepb.Preamble{FramingEpoch: FramingEpoch + 1})
 	require.ErrorIs(t, err, ErrEpoch)
 	require.ErrorContains(t, err, "peer framing epoch 2, local 1")
 }

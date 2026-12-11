@@ -16,11 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // TestGetOptsAppliesDefaults checks unset idle settings are defaulted and the table-name
@@ -28,7 +28,7 @@ import (
 func TestGetOptsAppliesDefaults(t *testing.T) {
 	t.Parallel()
 
-	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: "file:test"}))
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: "file:test"}))
 
 	o, err := cp.GetOpts("", "p1", "p2")
 	require.NoError(t, err)
@@ -46,7 +46,7 @@ func TestGetOptsKeepsExplicitIdleSettings(t *testing.T) {
 
 	conns := 7
 	idle := 3 * time.Second
-	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: "file:test", MaxIdleConns: &conns, MaxIdleTime: &idle}))
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: "file:test", MaxIdleConns: &conns, MaxIdleTime: &idle}))
 
 	o, err := cp.GetOpts("")
 	require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestGetOptsKeepsExplicitIdleSettings(t *testing.T) {
 func TestGetOptsMissingDataSource(t *testing.T) {
 	t.Parallel()
 
-	cp := NewConfigReader(drivertest.MockConfig(Config{}))
+	cp := NewConfigReader(storagetest.Persistences(Config{}))
 
 	_, err := cp.GetOpts("")
 	require.Error(t, err)
@@ -73,7 +73,7 @@ func TestGetOptsUnmarshalError(t *testing.T) {
 
 	raw := &mock.Config{}
 	raw.UnmarshalKeyReturns(errors.New("bad config"))
-	cp := NewConfigReader(dbdriver.NewPersistences(raw))
+	cp := NewConfigReader(driver.NewPersistences(raw))
 
 	_, err := cp.GetOpts("")
 	require.Error(t, err)
@@ -98,14 +98,14 @@ fsc:
     persistence: default
 `
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(yaml), 0o600))
-	p, err := viewconfig.NewProvider(dir)
+	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
 
-	o, err := NewConfigReader(dbdriver.NewPersistences(p)).GetOpts("default")
+	o, err := NewConfigReader(driver.NewPersistences(cs)).GetOpts("default")
 	require.NoError(t, err)
 	assert.Equal(t, "from-env", o.DataSource)
 
-	_, err = dbdriver.GetPersistenceName(p, "fsc.kvs.persistence")
+	_, err = driver.GetPersistenceName(cs, "fsc.kvs.persistence")
 	require.ErrorContains(t, err, "unconvertible type")
 }
 
@@ -118,10 +118,10 @@ func TestGetOptsQueryTimeout(t *testing.T) {
 		dir := t.TempDir()
 		yaml := "fsc:\n  persistences:\n    default:\n      type: sqlite\n      opts:\n        dataSource: x\n        queryTimeout: " + value + "\n"
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(yaml), 0o600))
-		p, err := viewconfig.NewProvider(dir)
+		cs, err := vconfig.NewService(dir)
 		require.NoError(t, err)
 
-		o, err := NewConfigReader(dbdriver.NewPersistences(p)).GetOpts("default")
+		o, err := NewConfigReader(driver.NewPersistences(cs)).GetOpts("default")
 		if want == "" {
 			require.NoError(t, err)
 			assert.Equal(t, 5*time.Second, o.QueryTimeout)

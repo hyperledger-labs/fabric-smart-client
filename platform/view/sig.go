@@ -36,6 +36,15 @@ type Signer interface {
 	Sign(message []byte) ([]byte, error)
 }
 
+// SerializableSigner is a signer that can serialize the identity it signs for.
+type SerializableSigner interface {
+	// Serialize returns the byte representation of the signer's identity.
+	Serialize() ([]byte, error)
+
+	// Sign signs message bytes and returns the signature or an error on failure.
+	Sign(message []byte) ([]byte, error)
+}
+
 //go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/verifier.go -fake-name Verifier . Verifier
 
 // Verifier is an interface which wraps the Verify method.

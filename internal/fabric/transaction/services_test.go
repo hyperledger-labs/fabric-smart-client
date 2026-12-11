@@ -18,8 +18,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 func TestMetadataService(t *testing.T) {
@@ -83,7 +83,7 @@ func TestFieldMappingRoundTrip(t *testing.T) {
 // miss behaviour of the actual storage stack is exercised.
 func newRealMetadataStore(t *testing.T) storage.MetadataStore {
 	t.Helper()
-	cp := drivertest.MockTypeConfig(mem.Persistence, struct{}{})
+	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider()))
 	s, err := storage.NewMetadataStore(t.Context(), cp, d, t.Name())
 	require.NoError(t, err)

@@ -11,8 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
@@ -20,8 +19,8 @@ import (
 )
 
 // TestReferenceConfiguration checks the logging and fsc sections of docs/configuration.md
-// against the view platform code that reads them. tls: blocks decode into the tlsconfig
-// types that tlsconfig.Resolve* decode them into; the resolvers themselves cannot be used,
+// against the view platform code that reads them. tls: blocks decode into the grpcconn
+// types that grpcconn.Resolve* decode them into; the resolvers themselves cannot be used,
 // because they read the certificate files and the document's paths are placeholders.
 func TestReferenceConfiguration(t *testing.T) {
 	t.Parallel()
@@ -42,7 +41,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.storage.migrationLockTimeout",
 	)
 
-	r.Decode("fsc.tls", &tlsconfig.ServerTLS{})
+	r.Decode("fsc.tls", &grpcconn.ServerTLS{})
 
 	r.Read(
 		"fsc.grpc.enabled",
@@ -51,7 +50,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.grpc.maxRecvMsgSize",
 		"fsc.grpc.maxSendMsgSize",
 	)
-	r.Decode("fsc.grpc.tls", &tlsconfig.ServerTLS{})
+	r.Decode("fsc.grpc.tls", &grpcconn.ServerTLS{})
 	r.Decode("fsc.grpc.keepalive", &grpcconn.ServerKeepAliveConfig{})
 
 	r.Read(
@@ -71,7 +70,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.p2p.opts.websocket.keepalive.interval",
 		"fsc.p2p.opts.websocket.keepalive.timeout",
 	)
-	r.Decode("fsc.p2p.opts.websocket.tls", &tlsconfig.TLS{})
+	r.Decode("fsc.p2p.opts.websocket.tls", &grpcconn.PeerTLS{})
 
 	persistences, ok := r.RawSubtree("fsc.persistences")
 	require.True(t, ok, "fsc.persistences is not documented")
@@ -101,12 +100,12 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.view.remote.maxMessageSize",
 		"fsc.view.remote.maxConcurrentRequests",
 	)
-	r.Decode("fsc.web.tls", &tlsconfig.ServerTLS{})
+	r.Decode("fsc.web.tls", &grpcconn.ServerTLS{})
 
 	r.Decode("fsc.tracing", &tracing.Config{}, "otlp.tls")
-	r.Decode("fsc.tracing.otlp.tls", &tlsconfig.ClientTLS{})
+	r.Decode("fsc.tracing.otlp.tls", &grpcconn.ClientTLS{})
 
-	// Decoded into a type unexported from internal/view/services/endpoint, whose
+	// Decoded into a type unexported from internal/view/endpoint, whose
 	// TestReferenceResolvers checks it.
 	r.Delegate("fsc.endpoint.resolvers")
 

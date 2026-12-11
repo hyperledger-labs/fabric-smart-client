@@ -39,7 +39,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	viewclient "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 var _ = Describe("EndToEnd", func() {
@@ -144,9 +144,9 @@ var _ = Describe("EndToEnd", func() {
 			Expect(registryOf(initiator).RegisterFactory("init", &pingpong.InitiatorViewFactory{})).To(Succeed())
 
 			// The authorizer gets the initiator's node identity, as the transport authenticated it.
-			ip, err := id.GetProvider(initiator)
+			idService, err := id.GetService(initiator)
 			Expect(err).NotTo(HaveOccurred())
-			denied := id.CanonicalIdentity(ip.DefaultIdentity())
+			denied := id.CanonicalIdentity(idService.DefaultIdentity())
 			refuse := viewapi.AuthorizerFunc(func(_ context.Context, caller viewapi.Identity) error {
 				if bytes.Equal(id.CanonicalIdentity(caller), denied) {
 					return errors.Wrapf(viewapi.ErrDenied, "node [%s]", caller)
@@ -321,7 +321,7 @@ func readCert(dir, name string) string {
 }
 
 // signingIdentity loads the signing identity of the MSP under cryptoDir+dir.
-func signingIdentity(dir, name string) viewclient.SigningIdentity {
+func signingIdentity(dir, name string) viewapi.SerializableSigner {
 	msp := cryptoDir + dir + "/msp/"
 	si, err := viewclient.NewX509SigningIdentity(msp+"signcerts/"+name+"-cert.pem", msp+"keystore/priv_sk")
 	Expect(err).NotTo(HaveOccurred())
@@ -344,7 +344,7 @@ func (m aclModule) Install(c *dig.Container, _ driver.ConfigService) error {
 // viewACL maps a creator to the views it may call. It governs view calls only.
 type viewACL map[string][]string
 
-func (a viewACL) Check(_ context.Context, _ *protos.SignedCommand, c *protos.Command) error {
+func (a viewACL) Check(_ context.Context, _ *viewservicepb.SignedCommand, c *viewservicepb.Command) error {
 	call := c.GetCallView()
 	if call == nil {
 		return nil
@@ -534,7 +534,7 @@ func (s *TestSuite) TestTLSCertReload() {
 	Expect(initiator).NotTo(BeNil())
 	n := tlsNode{
 		dir:      p.NodeDir(nwonode.NewReplica(initiator, nwonode.ReplicaUniqueName("initiator", 0))),
-		identity: func() (viewclient.SigningIdentity, error) { return p.GetSigningIdentity(initiator) },
+		identity: func() (viewapi.SerializableSigner, error) { return p.GetSigningIdentity(initiator) },
 	}
 	listeners := []string{"grpc", "web"}
 	// Each reload re-reads the files, so a few intervals cover a reload that just missed a write.
@@ -577,7 +577,7 @@ func (s *TestSuite) TestTLSCertReload() {
 // mismatched pair on disk cannot be loaded at all.
 type tlsNode struct {
 	dir      string
-	identity func() (viewclient.SigningIdentity, error)
+	identity func() (viewapi.SerializableSigner, error)
 }
 
 // withPair makes cc trust pair's certificate and present pair, as nwo's clients do with the

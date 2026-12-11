@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 // Package driver holds the storage contracts: the stores and their drivers, the
 // key-value store, pagination, isolation levels and the errors store drivers
 // return, and the key, value and transaction types stores are keyed by.
+//
+// It also holds what a store driver builds on: the paginations (NoPagination,
+// EmptyPagination, OffsetPagination), NewPageIterator and PageWindow for reading
+// a page, the composite keys (CreateCompositeKey, SplitCompositeKey and the range
+// of a partial key), and ValidateNs for namespaces.
 package driver
 
 import (

@@ -18,7 +18,7 @@ import (
 	"github.com/multiformats/go-multiaddr"
 	"github.com/stretchr/testify/require"
 
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -52,14 +52,14 @@ func TestPreambleRefusesOversizedFrame(t *testing.T) {
 		<-t.Context().Done()
 	})
 
-	_, err := dialer.NewStream(t.Context(), commhost.StreamInfo{RemotePeerID: listener.PeerID()})
+	_, err := dialer.NewStream(t.Context(), driver.StreamInfo{RemotePeerID: listener.PeerID()})
 	require.ErrorIs(t, err, errFrameTooLarge)
 	require.ErrorContains(t, err, "version: ")
 }
 
 // twoHosts starts two libp2p hosts; streams accepted by the second are sent on the returned
 // channel. The first knows the second's address.
-func twoHosts(t *testing.T) (dialer, listener *host, accepted chan commhost.P2PStream) {
+func twoHosts(t *testing.T) (dialer, listener *host, accepted chan driver.P2PStream) {
 	t.Helper()
 	addrs := freeLibP2PAddresses(t, 2)
 	newHost := func(addr string) (*host, string) {
@@ -73,8 +73,8 @@ func twoHosts(t *testing.T) (dialer, listener *host, accepted chan commhost.P2PS
 	}
 	dialer, _ = newHost(addrs[0])
 	listener, listenerID := newHost(addrs[1])
-	accepted = make(chan commhost.P2PStream, 1)
-	require.NoError(t, listener.Start(t.Context(), func(s commhost.P2PStream) { accepted <- s }))
+	accepted = make(chan driver.P2PStream, 1)
+	require.NoError(t, listener.Start(t.Context(), func(s driver.P2PStream) { accepted <- s }))
 
 	pid, err := peer.Decode(listenerID)
 	require.NoError(t, err)
@@ -88,16 +88,16 @@ func TestPreambleExchange(t *testing.T) {
 	t.Parallel()
 	dialer, listener, accepted := twoHosts(t)
 
-	s, err := dialer.NewStream(t.Context(), commhost.StreamInfo{RemotePeerID: listener.PeerID()})
+	s, err := dialer.NewStream(t.Context(), driver.StreamInfo{RemotePeerID: listener.PeerID()})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
-	require.Equal(t, preamble.FramingEpoch, s.(commhost.PreambleStream).Preamble().GetFramingEpoch())
+	require.Equal(t, preamble.FramingEpoch, s.(driver.PreambleStream).Preamble().GetFramingEpoch())
 
 	// The listener sees the dialer's preamble too, and the first message arrives intact.
 	_, err = s.Write([]byte("hello"))
 	require.NoError(t, err)
 	in := <-accepted
-	require.Equal(t, preamble.FramingEpoch, in.(commhost.PreambleStream).Preamble().GetFramingEpoch())
+	require.Equal(t, preamble.FramingEpoch, in.(driver.PreambleStream).Preamble().GetFramingEpoch())
 	got := make([]byte, 5)
 	_, err = in.Read(got)
 	require.NoError(t, err)
@@ -110,13 +110,13 @@ func TestPreambleFallbackToV1(t *testing.T) {
 	dialer, listener, accepted := twoHosts(t)
 	listener.RemoveStreamHandler(viewProtocolV2)
 
-	s, err := dialer.NewStream(t.Context(), commhost.StreamInfo{RemotePeerID: listener.PeerID()})
+	s, err := dialer.NewStream(t.Context(), driver.StreamInfo{RemotePeerID: listener.PeerID()})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
-	require.Nil(t, s.(commhost.PreambleStream).Preamble())
+	require.Nil(t, s.(driver.PreambleStream).Preamble())
 	_, err = s.Write([]byte("x"))
 	require.NoError(t, err)
-	require.Nil(t, (<-accepted).(commhost.PreambleStream).Preamble())
+	require.Nil(t, (<-accepted).(driver.PreambleStream).Preamble())
 }
 
 // A peer that negotiates viewProtocolV2 but never sends its frame does not hold the dialer
@@ -129,7 +129,7 @@ func TestPreambleHonoursContext(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err := dialer.NewStream(ctx, commhost.StreamInfo{RemotePeerID: listener.PeerID()})
+	_, err := dialer.NewStream(ctx, driver.StreamInfo{RemotePeerID: listener.PeerID()})
 	require.Error(t, err)
 	require.Less(t, time.Since(start), 5*time.Second)
 }
@@ -147,7 +147,7 @@ func TestPreambleRefusesOtherEpoch(t *testing.T) {
 		_, _ = readPreambleFrame(s)
 	})
 
-	_, err = dialer.NewStream(t.Context(), commhost.StreamInfo{RemotePeerID: listener.PeerID()})
+	_, err = dialer.NewStream(t.Context(), driver.StreamInfo{RemotePeerID: listener.PeerID()})
 	require.ErrorIs(t, err, preamble.ErrEpoch)
 	require.ErrorContains(t, err, "version: ")
 	require.ErrorContains(t, err, "peer framing epoch 2, local 1")

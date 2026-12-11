@@ -23,7 +23,7 @@ type LocalMembership interface {
 	DefaultIdentity() view.Identity
 	AnonymousIdentity(ctx context.Context) (view.Identity, error)
 	IsMe(ctx context.Context, id view.Identity) bool
-	DefaultSigningIdentity() SigningIdentity
+	DefaultSigningIdentity() view.SerializableSigner
 	GetIdentityByID(ctx context.Context, id string) (view.Identity, error)
 }
 

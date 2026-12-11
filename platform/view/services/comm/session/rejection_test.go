@@ -7,13 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package session
 
 import (
-	"errors"
+	stderrors "errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
-	fscerrors "github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -38,8 +38,8 @@ func TestRejectionError(t *testing.T) {
 			err := RejectionError(&view.Message{Status: view.ERROR, Payload: []byte(payload)})
 			require.EqualError(t, err, "received error from remote ["+payload+"]")
 			for _, s := range sentinels {
-				expected := want != nil && (errors.Is(want, s) || errors.Is(s, ErrRejected))
-				require.Equal(t, expected, errors.Is(err, s), "errors.Is(%v)", s)
+				expected := want != nil && (stderrors.Is(want, s) || stderrors.Is(s, ErrRejected))
+				require.Equal(t, expected, stderrors.Is(err, s), "errors.Is(%v)", s)
 			}
 		})
 	}
@@ -50,7 +50,7 @@ func TestRejectionError(t *testing.T) {
 func TestRefusal(t *testing.T) {
 	t.Parallel()
 	stale := NewRefusal("app.stale")
-	responderErr := fscerrors.WithMessage(fscerrors.Wrapf(stale, "read at [1], want [2]"), "rejected tx [x]")
+	responderErr := errors.WithMessage(errors.Wrapf(stale, "read at [1], want [2]"), "rejected tx [x]")
 
 	require.ErrorIs(t, responderErr, NewRefusal("app.stale"), "matched by reason locally too")
 	require.NotErrorIs(t, responderErr, NewRefusal("app"))
@@ -71,7 +71,7 @@ func TestRefusal(t *testing.T) {
 	require.ErrorIs(t, err, stale, "through a receive helper")
 
 	// Any other error is sent as its text and matches no refusal.
-	plain := fscerrors.New("rejected tx [x]: app.stale: read at [1]")
+	plain := errors.New("rejected tx [x]: app.stale: read at [1]")
 	require.Equal(t, plain.Error(), string(ErrorPayload(plain)))
 	err = RejectionError(&view.Message{Status: view.ERROR, Payload: ErrorPayload(plain)})
 	require.NotErrorIs(t, err, stale, "a reason not at the start")

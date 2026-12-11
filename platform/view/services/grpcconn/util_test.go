@@ -20,7 +20,7 @@ import (
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/peer"
 
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 func waitServerReady(t *testing.T, address string, dialOptions ...grpc.DialOption) {
@@ -44,19 +44,19 @@ func waitServerReady(t *testing.T, address string, dialOptions ...grpc.DialOptio
 
 func TestExtractCertificateHashFromContext(t *testing.T) {
 	t.Parallel()
-	require.Nil(t, viewgrpc.ExtractCertificateHashFromContext(t.Context()))
+	require.Nil(t, grpcconn.ExtractCertificateHashFromContext(t.Context()))
 
 	p := &peer.Peer{}
 	ctx := peer.NewContext(t.Context(), p)
-	require.Nil(t, viewgrpc.ExtractCertificateHashFromContext(ctx))
+	require.Nil(t, grpcconn.ExtractCertificateHashFromContext(ctx))
 
 	p.AuthInfo = &nonTLSConnection{}
 	ctx = peer.NewContext(t.Context(), p)
-	require.Nil(t, viewgrpc.ExtractCertificateHashFromContext(ctx))
+	require.Nil(t, grpcconn.ExtractCertificateHashFromContext(ctx))
 
 	p.AuthInfo = credentials.TLSInfo{}
 	ctx = peer.NewContext(t.Context(), p)
-	require.Nil(t, viewgrpc.ExtractCertificateHashFromContext(ctx))
+	require.Nil(t, grpcconn.ExtractCertificateHashFromContext(ctx))
 
 	p.AuthInfo = credentials.TLSInfo{
 		State: tls.ConnectionState{
@@ -68,7 +68,7 @@ func TestExtractCertificateHashFromContext(t *testing.T) {
 	ctx = peer.NewContext(t.Context(), p)
 	h := sha256.New()
 	h.Write([]byte{1, 2, 3})
-	require.Equal(t, h.Sum(nil), viewgrpc.ExtractCertificateHashFromContext(ctx))
+	require.Equal(t, h.Sum(nil), grpcconn.ExtractCertificateHashFromContext(ctx))
 }
 
 type nonTLSConnection struct{}
@@ -80,6 +80,6 @@ func (*nonTLSConnection) AuthType() string {
 func TestAddPemToCertPoolIgnoresNonPEM(t *testing.T) {
 	t.Parallel()
 	pool := x509.NewCertPool()
-	require.NoError(t, viewgrpc.AddPemToCertPool([]byte("badcert"), pool))
+	require.NoError(t, grpcconn.AddPemToCertPool([]byte("badcert"), pool))
 	require.True(t, pool.Equal(x509.NewCertPool()))
 }

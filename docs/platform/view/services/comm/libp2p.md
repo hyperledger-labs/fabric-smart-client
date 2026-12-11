@@ -75,7 +75,7 @@ In libp2p mode, the `PeerID` is the primary identifier.
 
 - **TLS Identity**: The transport uses the node's main identity key (configured
   via `fsc.identity.key.file`) for the security handshake. The key must be
-  ECDSA; `GetNewHost` fails at startup for any other key type, including
+  ECDSA; `NewHost` fails at startup for any other key type, including
   ML-DSA.
 - **Handshake**: libp2p performs its own security handshake (Noise or TLS).
 - **Identity Binding**: The `PeerID` used by libp2p is cryptographically linked
@@ -157,14 +157,15 @@ fsc:
 | Host Implementation | `platform/view/services/comm/host/libp2p/host.go`     |
 | Stream Wrapper      | `platform/view/services/comm/host/libp2p/stream.go`   |
 | Configuration       | `platform/view/services/comm/host/libp2p/provider.go` |
-| Protobuf Reader     | `internal/view/services/comm/io/reader.go`            |
+| Protobuf Reader     | `internal/view/comm/io/reader.go`                     |
 | Metrics             | `platform/view/services/comm/host/libp2p/metrics.go`  |
 
 ## Code walkthrough
 
-- **Setup**: `NewHostGeneratorProvider` (`host/libp2p/provider.go`) holds the
-  libp2p configuration; its `GetNewHost` loads the node's key and builds the
-  libp2p host.
+- **Setup**: `NewHostFactory` (`host/libp2p/provider.go`) reads the libp2p
+  configuration from the configuration service; its `NewHost` loads the node's
+  key and builds the libp2p host. The libp2p tests run the conformance rounds
+  of `comm/commtest` on it.
 - **Incoming streams**: `host.Start` (`host/libp2p/host.go`) registers one
   stream handler for `/fsc/view/2.0.0` and `/fsc/view/1.0.0`. The handler wraps
   each stream, exchanges preambles and passes the stream to
