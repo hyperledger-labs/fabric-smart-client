@@ -1,6 +1,6 @@
 module github.com/hyperledger-labs/fabric-smart-client/examples
 
-go 1.27.4
+go 1.27.5
 
 replace (
 	github.com/hyperledger-labs/fabric-smart-client => ../
@@ -173,7 +173,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	go.uber.org/zap/exp v0.3.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect

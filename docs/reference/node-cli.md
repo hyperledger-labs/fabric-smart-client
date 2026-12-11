@@ -282,7 +282,7 @@ Display version information.
 
 ```text
 mynode:
- Go version: go1.27.4
+ Go version: go1.27.5
  OS/Arch: darwin/arm64
  FSC version: v0.28.0
  Application: github.com/acme/app v1.4.0
