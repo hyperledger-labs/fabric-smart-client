@@ -18,8 +18,7 @@ download() {
 }
 
 pullBinaries() {
-    ARCH=$(echo "$(uname -s|tr '[:upper:]' '[:lower:]'|sed 's/mingw64_nt.*/windows/')-$(uname -m |sed 's/x86_64/amd64/g')" |sed 's/darwin-arm64/darwin-amd64/g')
-    MARCH=$(uname -m)
+    ARCH=$(uname -s|tr '[:upper:]' '[:lower:]'|sed 's/mingw64_nt.*/windows/')-$(uname -m|sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
     local VERSION=$1
 
     BINARY_FILE=hyperledger-fabric-${ARCH}-${VERSION}.tar.gz
@@ -27,9 +26,9 @@ pullBinaries() {
     download "${BINARY_FILE}" "https://github.com/hyperledger/fabric/releases/download/v${VERSION}/${BINARY_FILE}"
     if [ $? -eq 22 ]; then
         echo
-        echo "------> ${FABRIC_TAG} platform specific fabric binary is not available to download <----"
+        echo "------> ${VERSION} fabric binary for ${ARCH} is not available to download <----"
         echo
-        exit
+        exit 1
     fi
 }
 
