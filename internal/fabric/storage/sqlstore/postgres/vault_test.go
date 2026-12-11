@@ -18,15 +18,15 @@ import (
 
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlstoretest"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // newPostgresVaultStore starts a postgres container and returns a VaultStore
@@ -48,7 +48,7 @@ func newPostgresVaultStoreWithParams(tb testing.TB, params string) *VaultStore {
 
 	pgConnStr := postgrestest.NewTestDB(tb)
 
-	cp := vpostgres.NewConfigReader(drivertest.MockConfig(vpostgres.Config{
+	cp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{
 		DataSource: pgConnStr + " " + params,
 	}))
 	store, err := vpostgres.NewPersistence(tb.Context(), cp, vpostgres.NewDBProvider(), "", NewVaultStore)
@@ -321,10 +321,10 @@ func requirePkeyType(t *testing.T, store *VaultStore, want string) {
 // textKeys covers every escape the TEXT encoding uses, keys without escapes,
 // non-ASCII text, and a literal "?".
 var textKeys = []vstore.PKey{
-	compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "alice"),
-	compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "alice", "xyz"),
-	compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "alice", "123"),
-	compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "bob"),
+	kvs.MustCreateCompositeKey("Token", []string{"alice"}),
+	kvs.MustCreateCompositeKey("Token", []string{"alice", "xyz"}),
+	kvs.MustCreateCompositeKey("Token", []string{"alice", "123"}),
+	kvs.MustCreateCompositeKey("Token", []string{"bob"}),
 	"plain",
 	"mid\x00dle",
 	"what?is?this",
@@ -359,7 +359,7 @@ func TestPostgresVaultStoreConvertsTextKeys(t *testing.T) {
 		require.Equal(t, driver.RawVersion("v"), read.Version)
 	}
 
-	start, end, err := compose.CreateRangeKeysForPartialCompositeKey("Token", "alice")
+	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", "alice")
 	require.NoError(t, err)
 	it, err := store.GetStateRange(ctx, "ns", start, end)
 	require.NoError(t, err)

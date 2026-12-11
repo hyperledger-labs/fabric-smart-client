@@ -362,3 +362,23 @@ func splitEdge(l string) (from, to string) {
 	from, to, _ = strings.Cut(l, " -> ")
 	return from, to
 }
+
+// TestPkgImportsNoInternal fails when a package under pkg/ imports a package under the
+// module's internal/, test imports included: code under pkg/ is meant to be usable on its
+// own, as in a module of its own (docs/dev/conventions.md).
+func TestPkgImportsNoInternal(t *testing.T) {
+	t.Parallel()
+	var got []string
+	for rel, info := range scan(t) {
+		if rel != "pkg" && !strings.HasPrefix(rel, "pkg/") {
+			continue
+		}
+		for dep := range info.imports {
+			if dep == "internal" || strings.HasPrefix(dep, "internal/") {
+				got = append(got, rel+" -> "+dep)
+			}
+		}
+	}
+	slices.Sort(got)
+	require.Empty(t, got, "packages under pkg/ import internal/: move the imported code under pkg/")
+}

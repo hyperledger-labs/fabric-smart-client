@@ -21,7 +21,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -30,28 +29,29 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-// fabricEnabledConfig builds a real *viewconfig.Provider from a minimal Fabric configuration.
+// fabricEnabledConfig builds a real *config.Service from a minimal Fabric configuration.
 // The config declares no networks, so the constructors under test build their (network-less)
 // singletons without touching a ledger.
-func fabricEnabledConfig(t *testing.T) *config.Provider {
+func fabricEnabledConfig(t *testing.T) *config.Service {
 	t.Helper()
-	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	return p
+	return cs
 }
 
-// fabricEnabledConfigWithNetwork builds a *viewconfig.Provider that configures a network with a channel.
-func fabricEnabledConfigWithNetwork(t *testing.T) *config.Provider {
+// fabricEnabledConfigWithNetwork builds a *config.Service that configures a network with a channel.
+func fabricEnabledConfigWithNetwork(t *testing.T) *config.Service {
 	t.Helper()
-	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   testnet:
@@ -62,7 +62,7 @@ fabric:
         default: true
 `))
 	require.NoError(t, err)
-	return p
+	return cs
 }
 
 type fakeVaultReader struct {
@@ -113,7 +113,7 @@ func (f *fakeDBDriver) NewVault(context.Context, vstore.PersistenceName, ...stri
 
 // fakeMultiplexedDriver builds a multiplexed driver over a fake DB driver by exercising
 // the newMultiplexedDriver dig constructor.
-func fakeMultiplexedDriver(t *testing.T, cfg *config.Provider) multiplexed.Driver {
+func fakeMultiplexedDriver(t *testing.T, cfg *config.Service) multiplexed.Driver {
 	t.Helper()
 	return newMultiplexedDriver(struct {
 		dig.In
@@ -137,7 +137,7 @@ func (*fakeOrdering) Broadcast(context.Context, any) error                 { ret
 func (*fakeOrdering) SetConsensusType(string) error                        { return nil }
 func (*fakeOrdering) Configure(string, []*grpcconn.ConnectionConfig) error { return nil }
 
-// fakeSigningIdentity implements driver.SigningIdentity.
+// fakeSigningIdentity implements view.SerializableSigner.
 type fakeSigningIdentity struct{}
 
 func (*fakeSigningIdentity) Serialize() ([]byte, error)  { return []byte("fake-id"), nil }

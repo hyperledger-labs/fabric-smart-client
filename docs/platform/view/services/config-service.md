@@ -97,30 +97,30 @@ fabric:
 ### Accessing configuration in Go
 
 ```go
-func (s *MyService) DoSomething(cp *config.Provider) {
+func (s *MyService) DoSomething(cs *config.Service) {
     // Get node ID
-    nodeID := cp.ID() // equivalent to cp.GetString("fsc.id")
+    nodeID := cs.ID() // equivalent to cs.GetString("fsc.id")
 
     // Get a string
-    logSpec := cp.GetString("logging.spec")
+    logSpec := cs.GetString("logging.spec")
 
     // Get a boolean
-    enabled := cp.GetBool("fabric.mynetwork.enabled")
+    enabled := cs.GetBool("fabric.mynetwork.enabled")
 
     // Get a path (automatically translated if relative)
-    dbPath := cp.GetPath("fsc.persistences.mydb.opts.dataSource")
+    dbPath := cs.GetPath("fsc.persistences.mydb.opts.dataSource")
 
     // Unmarshal a sub-tree into a struct
     var opts MyOptions
-    err := cp.UnmarshalKey("fabric.mynetwork", &opts)
+    err := cs.UnmarshalKey("fabric.mynetwork", &opts)
 }
 ```
 
 ### Merging configuration at runtime
 
 ```go
-func (s *MyService) UpdateConfig(cp *config.Provider, rawYaml []byte) {
-    err := cp.MergeConfig(rawYaml)
+func (s *MyService) UpdateConfig(cs *config.Service, rawYaml []byte) {
+    err := cs.MergeConfig(rawYaml)
     if err != nil {
         // handle error
     }
@@ -131,7 +131,7 @@ func (s *MyService) UpdateConfig(cp *config.Provider, rawYaml []byte) {
 
 The configuration service is based on
 [github.com/knadh/koanf](https://github.com/knadh/koanf), a configuration
-library for Go. The `config.Provider` interface hides most of it; the
+library for Go. The methods of `config.Service` hide most of it; the
 implementation uses `koanf` for parsing, merging and environment variable
 substitution. This implementation supports the field tag `yaml` as well. This
 allows the developer to support something like this:

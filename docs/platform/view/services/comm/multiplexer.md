@@ -21,7 +21,9 @@ TCP/TLS connections for every logical session between peers.
    loop (`readIncoming`) that demultiplexes incoming messages.
 3. **Sub-Connection** (`subConn`): Represents a logical stream. It has a unique
    `ID` scoped to the physical connection and a 100-slot message buffer, so one
-   slow stream does not block the others on the same physical connection.
+   slow stream holds up the others on the same physical connection for at most
+   5 seconds, or half the keepalive timeout if that is shorter (see **Bounded
+   Delivery** below).
 4. **Stream Wrapper** (`websocket.stream`): Implements `host.P2PStream`. It
    handles context cancellation, returns `io.ErrClosedPipe` on closed writes,
    and ensures atomic framing (via `delimitedReader`).
@@ -136,9 +138,17 @@ type MultiplexedMessage struct {
 - **Asynchronous Handlers**: Server handlers are decoupled from the physical
   read loop via goroutines, ensuring a single slow stream doesn't block the
   entire physical connection.
-- **Safe Delivery**: `deliver` never blocks the physical read loop. If a
-  sub-connection's buffer is full, `deliver` returns false and the read loop
-  closes that sub-connection.
+- **Bounded Delivery**: If a sub-connection's buffer is full, `deliver` waits up
+  to 5 seconds for its reader to take the frame, so a reader that falls behind
+  during a burst but keeps reading loses nothing. If the reader takes nothing in
+  that time, or the sub-connection closes, `deliver` returns false and the read
+  loop closes that sub-connection. While `deliver` waits, the read loop serves
+  no other sub-connection and answers no ping. With keepalive enabled, the wait
+  is therefore at most half of `timeout`; a longer wait delays the pong past the
+  peer's timeout, and the peer closes the whole connection. A ping that arrives
+  during several waits in a row can still miss the peer's timeout. A reader that
+  keeps taking each frame just within the wait sets the pace of every
+  sub-connection on the physical connection for as long as it reads that slowly.
 
 ## Known issues / invariants
 

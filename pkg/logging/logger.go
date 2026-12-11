@@ -323,7 +323,8 @@ func newNamedLogger(replacements map[string]string, params []string, skip int) (
 
 // LoggerName returns the name [GetLogger] gives a logger created with params in the
 // package at pkgPath: the path with "/" replaced by ".", params appended, and the
-// registered replacers (see [RegisterReplacer]) applied.
+// registered replacers (see [RegisterReplacer]) applied. It exists for tooling that
+// computes logger names without creating loggers, such as FSC's layout test.
 func LoggerName(pkgPath string, params ...string) string {
 	return deriveName(pkgPath, getReplacers(), params...)
 }

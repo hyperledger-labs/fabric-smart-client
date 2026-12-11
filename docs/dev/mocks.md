@@ -145,7 +145,7 @@ write the implementation by hand (e.g., because the interface is large and you
 only care about a few methods):
 
 ```go
-// internal/fabric/finality/fake/fakes.go
+// internal/fabric/network/fake/fakes.go
 type Committer struct {
     mock.Mock
 }

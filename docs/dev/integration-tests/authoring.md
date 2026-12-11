@@ -260,7 +260,7 @@ what the network accepts.
 
 New suites use `fsc.WebSocket`. Add a `fsc.LibP2P` variant only when the suite
 exercises something transport-specific that the host conformance tests in
-`internal/view/services/comm` cannot reach — every extra comm type costs at
+`internal/view/comm` cannot reach — every extra comm type costs at
 least one more network bootstrap, and one per spec unless the `Describe` is
 `Ordered` (see [one network per `Describe`](#one-network-per-describe)).
 

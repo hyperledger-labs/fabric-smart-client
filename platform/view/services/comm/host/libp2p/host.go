@@ -26,7 +26,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -47,7 +47,7 @@ type host struct {
 	// peerID caches libp2phost.Host.ID().String() since the underlying libp2p peer ID
 	// never changes over the host's lifetime, avoiding repeated base58 encoding
 	// on every PeerID() call.
-	peerID  commhost.PeerID
+	peerID  driver.PeerID
 	metrics *metrics
 }
 
@@ -105,13 +105,13 @@ func newLibP2PHost(config libp2pConfig, priv crypto.PrivKey, metrics *metrics) (
 // the value peers observe as the remote peer ID (and SessionInfo.RemotePKID)
 // when communicating with this node. It shadows the embedded libp2phost.Host.ID(),
 // which returns a peer.ID, to satisfy the host.P2PHost interface.
-func (h *host) PeerID() commhost.PeerID {
+func (h *host) PeerID() driver.PeerID {
 	return h.peerID
 }
 
 // Start registers the handlers for incoming streams on both view protocols. It connects to no
 // peer.
-func (h *host) Start(ctx context.Context, newStreamCallback func(stream commhost.P2PStream)) error {
+func (h *host) Start(ctx context.Context, newStreamCallback func(stream driver.P2PStream)) error {
 	// The handlers run after Start returns, so they keep ctx's values but not its cancellation.
 	ctx = context.WithoutCancel(ctx)
 	handler := func(s network.Stream) {
@@ -119,7 +119,7 @@ func (h *host) Start(ctx context.Context, newStreamCallback func(stream commhost
 		id := uuid.NewString()
 		st := &stream{
 			Stream: s,
-			info: commhost.StreamInfo{
+			info: driver.StreamInfo{
 				RemotePeerID:      s.Conn().RemotePeer().String(),
 				RemotePeerAddress: s.Conn().RemoteMultiaddr().String(),
 				ContextID:         id,
@@ -139,7 +139,7 @@ func (h *host) Start(ctx context.Context, newStreamCallback func(stream commhost
 	return nil
 }
 
-func (*host) StreamHash(input commhost.StreamInfo) commhost.StreamHash {
+func (*host) StreamHash(input driver.StreamInfo) driver.StreamHash {
 	return streamHash(input)
 }
 
@@ -155,7 +155,7 @@ func (h *host) Close() error {
 	return err
 }
 
-func (h *host) NewStream(ctx context.Context, info commhost.StreamInfo) (commhost.P2PStream, error) {
+func (h *host) NewStream(ctx context.Context, info driver.StreamInfo) (driver.P2PStream, error) {
 	ID, err := peer.Decode(info.RemotePeerID)
 	if err != nil {
 		return nil, err

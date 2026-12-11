@@ -27,7 +27,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn/testpb"
 )
 
@@ -47,35 +47,35 @@ func TestNewClient_GoodConfig(t *testing.T) {
 	t.Parallel()
 	testCerts := newTestCerts(t)
 
-	config := viewgrpc.ClientConfig{}
-	client, err := viewgrpc.NewClient(config)
+	config := grpcconn.ClientConfig{}
+	client, err := grpcconn.NewClient(config)
 	require.NoError(t, err)
 	require.Equal(t, tls.Certificate{}, client.Certificate())
 	require.False(t, client.TLSEnabled())
 	require.False(t, client.MutualTLSRequired())
 
-	secOpts := viewgrpc.SecureOptions{
+	secOpts := grpcconn.SecureOptions{
 		UseTLS: false,
 	}
 	config.SecOpts = secOpts
-	client, err = viewgrpc.NewClient(config)
+	client, err = grpcconn.NewClient(config)
 	require.NoError(t, err)
 	require.Equal(t, tls.Certificate{}, client.Certificate())
 	require.False(t, client.TLSEnabled())
 	require.False(t, client.MutualTLSRequired())
 
-	secOpts = viewgrpc.SecureOptions{
+	secOpts = grpcconn.SecureOptions{
 		UseTLS:            true,
 		ServerRootCAs:     [][]byte{testCerts.caPEM},
 		RequireClientCert: false,
 	}
 	config.SecOpts = secOpts
-	client, err = viewgrpc.NewClient(config)
+	client, err = grpcconn.NewClient(config)
 	require.NoError(t, err)
 	require.True(t, client.TLSEnabled())
 	require.False(t, client.MutualTLSRequired())
 
-	secOpts = viewgrpc.SecureOptions{
+	secOpts = grpcconn.SecureOptions{
 		Certificate:       testCerts.certPEM,
 		Key:               testCerts.keyPEM,
 		UseTLS:            true,
@@ -83,7 +83,7 @@ func TestNewClient_GoodConfig(t *testing.T) {
 		RequireClientCert: true,
 	}
 	config.SecOpts = secOpts
-	client, err = viewgrpc.NewClient(config)
+	client, err = grpcconn.NewClient(config)
 	require.NoError(t, err)
 	require.True(t, client.TLSEnabled())
 	require.True(t, client.MutualTLSRequired())
@@ -95,13 +95,13 @@ func TestNewClient_BadConfig(t *testing.T) {
 	testCerts := newTestCerts(t)
 
 	// bad root cert
-	config := viewgrpc.ClientConfig{
-		SecOpts: viewgrpc.SecureOptions{
+	config := grpcconn.ClientConfig{
+		SecOpts: grpcconn.SecureOptions{
 			UseTLS:        true,
 			ServerRootCAs: [][]byte{[]byte(badPEM)},
 		},
 	}
-	_, err := viewgrpc.NewClient(config)
+	_, err := grpcconn.NewClient(config)
 	require.Error(t, err)
 	// TLSConfig names which pool failed and why, rather than just "error adding root
 	// certificate".
@@ -110,45 +110,45 @@ func TestNewClient_BadConfig(t *testing.T) {
 
 	// missing key
 	missing := "both Key and Certificate are required when using mutual TLS"
-	config.SecOpts = viewgrpc.SecureOptions{
+	config.SecOpts = grpcconn.SecureOptions{
 		Certificate:       []byte("cert"),
 		UseTLS:            true,
 		RequireClientCert: true,
 	}
-	_, err = viewgrpc.NewClient(config)
+	_, err = grpcconn.NewClient(config)
 	require.Error(t, err)
 	require.Equal(t, missing, err.Error())
 
 	// missing cert
-	config.SecOpts = viewgrpc.SecureOptions{
+	config.SecOpts = grpcconn.SecureOptions{
 		Key:               []byte("key"),
 		UseTLS:            true,
 		RequireClientCert: true,
 	}
-	_, err = viewgrpc.NewClient(config)
+	_, err = grpcconn.NewClient(config)
 	require.Error(t, err)
 	require.Equal(t, missing, err.Error())
 
 	// bad key
 	failed := "failed loading TLS key pair"
-	config.SecOpts = viewgrpc.SecureOptions{
+	config.SecOpts = grpcconn.SecureOptions{
 		Certificate:       testCerts.certPEM,
 		Key:               []byte(badPEM),
 		UseTLS:            true,
 		RequireClientCert: true,
 	}
-	_, err = viewgrpc.NewClient(config)
+	_, err = grpcconn.NewClient(config)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), failed)
 
 	// bad cert
-	config.SecOpts = viewgrpc.SecureOptions{
+	config.SecOpts = grpcconn.SecureOptions{
 		Certificate:       []byte(badPEM),
 		Key:               testCerts.keyPEM,
 		UseTLS:            true,
 		RequireClientCert: true,
 	}
-	_, err = viewgrpc.NewClient(config)
+	_, err = grpcconn.NewClient(config)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), failed)
 }
@@ -169,14 +169,14 @@ func TestNewConnection(t *testing.T) {
 	tests := []struct {
 		name          string
 		clientAddress string
-		config        viewgrpc.ClientConfig
+		config        grpcconn.ClientConfig
 		serverTLS     *tls.Config
 		success       bool
 		errorMsg      string
 	}{
 		{
 			name: "client / server same port",
-			config: viewgrpc.ClientConfig{
+			config: grpcconn.ClientConfig{
 				Timeout: testTimeout,
 			},
 			success: true,
@@ -184,7 +184,7 @@ func TestNewConnection(t *testing.T) {
 		{
 			name:          "client / server wrong port",
 			clientAddress: badAddress,
-			config: viewgrpc.ClientConfig{
+			config: grpcconn.ClientConfig{
 				Timeout: time.Second,
 			},
 			success:  false,
@@ -193,7 +193,7 @@ func TestNewConnection(t *testing.T) {
 		{
 			name:          "client / server wrong port but with asynchronous should succeed",
 			clientAddress: badAddress,
-			config: viewgrpc.ClientConfig{
+			config: grpcconn.ClientConfig{
 				AsyncConnect: true,
 				Timeout:      testTimeout,
 			},
@@ -201,8 +201,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "client TLS / server no TLS",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					Certificate:       testCerts.certPEM,
 					Key:               testCerts.keyPEM,
 					UseTLS:            true,
@@ -216,8 +216,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "client TLS / server TLS match",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					Certificate:   testCerts.certPEM,
 					Key:           testCerts.keyPEM,
 					UseTLS:        true,
@@ -232,8 +232,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "client TLS / server TLS no server roots",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					Certificate:   testCerts.certPEM,
 					Key:           testCerts.keyPEM,
 					UseTLS:        true,
@@ -249,8 +249,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "client TLS / server TLS missing client cert",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					Certificate:   testCerts.certPEM,
 					Key:           testCerts.keyPEM,
 					UseTLS:        true,
@@ -268,8 +268,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "client TLS / server TLS client cert",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					Certificate:       testCerts.certPEM,
 					Key:               testCerts.keyPEM,
 					UseTLS:            true,
@@ -287,8 +287,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "server TLS pinning success",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					VerifyCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
 						if bytes.Equal(rawCerts[0], testCerts.serverCert.Certificate[0]) {
 							return nil
@@ -312,8 +312,8 @@ func TestNewConnection(t *testing.T) {
 		},
 		{
 			name: "server TLS pinning failure",
-			config: viewgrpc.ClientConfig{
-				SecOpts: viewgrpc.SecureOptions{
+			config: grpcconn.ClientConfig{
+				SecOpts: grpcconn.SecureOptions{
 					VerifyCertificate: func(_ [][]byte, _ [][]*x509.Certificate) error {
 						return errors.New("TLS certificate mismatch")
 					},
@@ -348,7 +348,7 @@ func TestNewConnection(t *testing.T) {
 			go func() {
 				_ = srv.Serve(lis)
 			}()
-			client, err := viewgrpc.NewClient(test.config)
+			client, err := grpcconn.NewClient(test.config)
 			require.NoError(t, err, "error creating client for test")
 			address := lis.Addr().String()
 			if test.clientAddress != "" {
@@ -374,7 +374,7 @@ func TestNewConnection_FailsFastWhenNothingListens(t *testing.T) {
 	address := l.Addr().String()
 	require.NoError(t, l.Close())
 
-	client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{Timeout: time.Minute})
+	client, err := grpcconn.NewClient(grpcconn.ClientConfig{Timeout: time.Minute})
 	require.NoError(t, err)
 	start := time.Now()
 	_, err = client.NewConnection(t.Context(), address)
@@ -387,7 +387,7 @@ func TestNewConnection_FailsFastWhenNothingListens(t *testing.T) {
 // domain never resolves (RFC 2606).
 func TestNewConnection_FailsFastWhenNameDoesNotResolve(t *testing.T) {
 	t.Parallel()
-	client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{Timeout: time.Minute})
+	client, err := grpcconn.NewClient(grpcconn.ClientConfig{Timeout: time.Minute})
 	require.NoError(t, err)
 	start := time.Now()
 	_, err = client.NewConnection(t.Context(), "peer0.org1.invalid:7051")
@@ -404,7 +404,7 @@ func TestNewConnection_AsyncConnectsAtOnce(t *testing.T) {
 	address := l.Addr().String()
 	require.NoError(t, l.Close())
 
-	async, err := viewgrpc.NewClient(viewgrpc.ClientConfig{Timeout: time.Minute, AsyncConnect: true})
+	async, err := grpcconn.NewClient(grpcconn.ClientConfig{Timeout: time.Minute, AsyncConnect: true})
 	require.NoError(t, err)
 	conn, err := async.NewConnection(t.Context(), address)
 	require.NoError(t, err)
@@ -421,7 +421,7 @@ func TestNewConnection_ContextEndsWait(t *testing.T) {
 	// A listener that never accepts, so the connection attempt hangs.
 	l := createListener(t)
 
-	client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{Timeout: time.Minute})
+	client, err := grpcconn.NewClient(grpcconn.ClientConfig{Timeout: time.Minute})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(200*time.Millisecond, cancel)
@@ -438,7 +438,7 @@ func TestNewConnection_TimeoutReportsDeadline(t *testing.T) {
 	// A listener that never accepts, so the connection attempt hangs.
 	l := createListener(t)
 
-	client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{Timeout: 200 * time.Millisecond})
+	client, err := grpcconn.NewClient(grpcconn.ClientConfig{Timeout: 200 * time.Millisecond})
 	require.NoError(t, err)
 	_, err = client.NewConnection(t.Context(), l.Addr().String())
 	require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -452,9 +452,9 @@ func TestNewConnection_TimeoutReportsDeadline(t *testing.T) {
 func TestClientPresentsKeypairOnlyForMutualTLS(t *testing.T) {
 	t.Parallel()
 	testCerts := newTestCerts(t)
-	dial := func(requireClientCert bool) *viewgrpc.Client {
-		c, err := viewgrpc.NewClient(viewgrpc.ClientConfig{
-			SecOpts: viewgrpc.SecureOptions{
+	dial := func(requireClientCert bool) *grpcconn.Client {
+		c, err := grpcconn.NewClient(grpcconn.ClientConfig{
+			SecOpts: grpcconn.SecureOptions{
 				UseTLS:            true,
 				Certificate:       testCerts.certPEM,
 				Key:               testCerts.keyPEM,
@@ -502,8 +502,8 @@ func TestNewConnection_TLSCertificateSANMismatch(t *testing.T) {
 	// Create a client that will connect to the server
 	// The client expects "correct-hostname.example.com" but will connect to 127.0.0.1
 	// This should cause a SAN mismatch error
-	client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{
-		SecOpts: viewgrpc.SecureOptions{
+	client, err := grpcconn.NewClient(grpcconn.ClientConfig{
+		SecOpts: grpcconn.SecureOptions{
 			UseTLS:        true,
 			ServerRootCAs: [][]byte{ca.CertBytes()},
 		},
@@ -535,14 +535,14 @@ func TestSetServerRootCAs(t *testing.T) {
 	t.Parallel()
 	testCerts := newTestCerts(t)
 
-	config := viewgrpc.ClientConfig{
-		SecOpts: viewgrpc.SecureOptions{
+	config := grpcconn.ClientConfig{
+		SecOpts: grpcconn.SecureOptions{
 			UseTLS:        true,
 			ServerRootCAs: [][]byte{testCerts.caPEM},
 		},
 		Timeout: testTimeout,
 	}
-	client, err := viewgrpc.NewClient(config)
+	client, err := grpcconn.NewClient(config)
 	require.NoError(t, err, "error creating base client")
 
 	// set up test TLS server
@@ -599,7 +599,7 @@ func TestSetMessageSize(t *testing.T) {
 	// setup test server
 	lis := createListener(t)
 	address := lis.Addr().String()
-	srv, err := viewgrpc.NewServerFromListener(lis, viewgrpc.ServerConfig{HealthCheckEnabled: true})
+	srv, err := grpcconn.NewServerFromListener(lis, grpcconn.ServerConfig{HealthCheckEnabled: true})
 	require.NoError(t, err, "failed to create test server")
 	testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 	go func() { _ = srv.Start() }()
@@ -647,7 +647,7 @@ func TestSetMessageSize(t *testing.T) {
 			t.Parallel()
 			t.Log(test.name)
 			// set up test client
-			client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{
+			client, err := grpcconn.NewClient(grpcconn.ClientConfig{
 				Timeout: testTimeout,
 			})
 			require.NoError(t, err)
@@ -697,7 +697,7 @@ func TestClientConfigMessageSize(t *testing.T) {
 
 	lis := createListener(t)
 	address := lis.Addr().String()
-	srv, err := viewgrpc.NewServerFromListener(lis, viewgrpc.ServerConfig{HealthCheckEnabled: true})
+	srv, err := grpcconn.NewServerFromListener(lis, grpcconn.ServerConfig{HealthCheckEnabled: true})
 	require.NoError(t, err)
 	testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 	go func() { _ = srv.Start() }()
@@ -706,21 +706,21 @@ func TestClientConfigMessageSize(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		config  viewgrpc.ClientConfig
+		config  grpcconn.ClientConfig
 		wantErr string
 	}{
 		{
 			name:   "unset falls back to the package default",
-			config: viewgrpc.ClientConfig{Timeout: testTimeout},
+			config: grpcconn.ClientConfig{Timeout: testTimeout},
 		},
 		{
 			name:    "explicit recv limit is honored",
-			config:  viewgrpc.ClientConfig{Timeout: testTimeout, MaxRecvMsgSize: 1},
+			config:  grpcconn.ClientConfig{Timeout: testTimeout, MaxRecvMsgSize: 1},
 			wantErr: "received message larger than max",
 		},
 		{
 			name:    "explicit send limit is honored",
-			config:  viewgrpc.ClientConfig{Timeout: testTimeout, MaxSendMsgSize: 1},
+			config:  grpcconn.ClientConfig{Timeout: testTimeout, MaxSendMsgSize: 1},
 			wantErr: "trying to send message larger than max",
 		},
 	}
@@ -729,7 +729,7 @@ func TestClientConfigMessageSize(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			client, err := viewgrpc.NewClient(test.config)
+			client, err := grpcconn.NewClient(test.config)
 			require.NoError(t, err)
 			conn, err := client.NewConnection(t.Context(), address)
 			require.NoError(t, err)
@@ -758,19 +758,19 @@ func TestConnectionConfigClientCarriesMessageSize(t *testing.T) {
 
 	lis := createListener(t)
 	address := lis.Addr().String()
-	srv, err := viewgrpc.NewServerFromListener(lis, viewgrpc.ServerConfig{HealthCheckEnabled: true})
+	srv, err := grpcconn.NewServerFromListener(lis, grpcconn.ServerConfig{HealthCheckEnabled: true})
 	require.NoError(t, err)
 	testpb.RegisterEchoServiceServer(srv.Server(), &echoServer{})
 	go func() { _ = srv.Start() }()
 	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
 	waitServerReady(t, address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 
-	cc := &viewgrpc.ConnectionConfig{
+	cc := &grpcconn.ConnectionConfig{
 		Address:           address,
 		ConnectionTimeout: testTimeout,
 		MaxRecvMsgSize:    1,
 	}
-	client, err := viewgrpc.NewClient(cc.ClientConfig())
+	client, err := grpcconn.NewClient(cc.ClientConfig())
 	require.NoError(t, err)
 	conn, err := client.NewConnection(t.Context(), address)
 	require.NoError(t, err)
@@ -838,10 +838,10 @@ func TestDynamicClientTLSLoading(t *testing.T) {
 	serverKP, err := ca2.NewServerCertKeyPair("127.0.0.1")
 	require.NoError(t, err)
 
-	client, err := viewgrpc.NewClient(viewgrpc.ClientConfig{
+	client, err := grpcconn.NewClient(grpcconn.ClientConfig{
 		AsyncConnect: true,
 		Timeout:      time.Second * 1,
-		SecOpts: viewgrpc.SecureOptions{
+		SecOpts: grpcconn.SecureOptions{
 			UseTLS:        true,
 			ServerRootCAs: [][]byte{ca1.CertBytes()},
 			Certificate:   clientKP.Cert,
@@ -850,10 +850,10 @@ func TestDynamicClientTLSLoading(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	server, err := viewgrpc.NewServer("127.0.0.1:0", viewgrpc.ServerConfig{
+	server, err := grpcconn.NewServer("127.0.0.1:0", grpcconn.ServerConfig{
 		HealthCheckEnabled: true,
 		Logger:             logging.MustGetLogger(),
-		SecOpts: viewgrpc.SecureOptions{
+		SecOpts: grpcconn.SecureOptions{
 			UseTLS:      true,
 			Key:         serverKP.Key,
 			Certificate: serverKP.Cert,

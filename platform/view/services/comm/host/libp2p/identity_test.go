@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sig/sigtest"
 )
 
 // TestNewCryptoPrivKeyRejectsMLDSA checks that an fsc.identity.key.file
@@ -22,7 +22,7 @@ import (
 func TestNewCryptoPrivKeyRejectsMLDSA(t *testing.T) {
 	t.Parallel()
 
-	_, keyPEM := signaturetest.NewKeyPair(t, signaturetest.MLDSA65)
+	_, keyPEM := sigtest.NewKeyPair(t, sigtest.MLDSA65)
 	keyPath := filepath.Join(t.TempDir(), "key.pem")
 	require.NoError(t, os.WriteFile(keyPath, keyPEM, 0o600))
 

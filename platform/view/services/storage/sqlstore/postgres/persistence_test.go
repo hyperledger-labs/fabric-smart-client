@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // freePort returns a local TCP port that nothing listens on.
@@ -52,7 +52,7 @@ func TestOpen_FailsAfterTimeout(t *testing.T) {
 func TestNewPersistence_CancelledContext(t *testing.T) {
 	t.Parallel()
 	dsn := "postgres://u:secret@127.0.0.1:" + freePort(t) + "/db?sslmode=disable"
-	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: dsn}))
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: dsn}))
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -88,7 +88,7 @@ func TestOpen_WaitsForDatabasePostgres(t *testing.T) {
 
 func TestConfigOpts_CarriesStartupConnectTimeout(t *testing.T) {
 	t.Parallel()
-	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: "host=h dbname=db", StartupConnectTimeout: 2 * time.Second}))
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: "host=h dbname=db", StartupConnectTimeout: 2 * time.Second}))
 
 	o, err := cp.GetOpts("")
 	require.NoError(t, err)

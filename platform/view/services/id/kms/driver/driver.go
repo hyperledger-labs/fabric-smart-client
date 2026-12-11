@@ -1,0 +1,52 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+// Package driver is the contract of a KMS driver: what loads the node's default identity, with
+// its signer and verifier, for the identity service. The view SDK collects the drivers as
+// [NamedDriver] values and uses the one fsc.identity.type names, "file" if unset.
+package driver
+
+import (
+	"context"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+)
+
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o ../../../../../../internal/view/mock/kms_config.go -fake-name KMSConfig . Config
+
+// Config is the configuration a Driver reads.
+type Config interface {
+	// GetPath returns the path the key names, resolved relative to the configuration file.
+	GetPath(key string) string
+	// GetStringSlice returns the value of the key as a slice of strings.
+	GetStringSlice(key string) []string
+	// TranslatePath resolves path relative to the configuration file.
+	TranslatePath(path string) string
+}
+
+// Identity is the node's default identity with its signer and verifier.
+type Identity struct {
+	ID       view.Identity
+	Signer   view.Signer
+	Verifier view.Verifier
+}
+
+// Driver loads the node's default identity and its signer and verifier.
+type Driver interface {
+	// Load returns the identity, signer and verifier the configuration points at: a non-nil
+	// Identity with all three set, or an error.
+	Load(ctx context.Context, c Config) (*Identity, error)
+}
+
+// Name is the name fsc.identity.type selects a Driver by.
+type Name string
+
+// NamedDriver is a Driver with the name the view SDK selects it by, as the view SDK collects
+// them in the kms-drivers dig group.
+type NamedDriver struct {
+	Name   Name
+	Driver Driver
+}

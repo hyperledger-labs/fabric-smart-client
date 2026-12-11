@@ -12,7 +12,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
@@ -53,7 +52,7 @@ func (bh *MSPConfigHandler) ProposeMSP(mspConfig *msppb.MSPConfig) (msp.MSP, err
 		}
 
 		// add a cache layer on top
-		theMsp, err = cache.New(mspInst)
+		theMsp, err = newCachedMSP(mspInst)
 		if err != nil {
 			return nil, errors.WithMessage(err, "creating the MSP cache failed")
 		}

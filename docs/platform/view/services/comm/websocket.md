@@ -130,7 +130,7 @@ type MultiplexedMessage struct {
   during handshakes. Dynamic trust updates (from the `EndpointService`) are
   appended to a clone of this cached pool in memory.
 - **Minimum TLS Version**: Both `ClientTLSConfig` and `ServerTLSConfig` (in
-  `internal/view/services/comm/host/websocket/config.go`) set
+  `internal/view/comm/host/websocket/config.go`) set
   `MinVersion: tls.VersionTLS13`, so older protocol versions cannot be
   negotiated even if a peer offers them.
 - **Identity Binding**: The `PeerID` asserted in the application layer (during
@@ -235,14 +235,14 @@ fsc:
 
 ## Code references
 
-| Feature                           | File Path                                                               |
-| :-------------------------------- | :---------------------------------------------------------------------- |
-| WebSocket Host Implementation     | `internal/view/services/comm/host/websocket/host.go`                    |
-| WebSocket Multiplexer             | `internal/view/services/comm/host/websocket/ws/multiplexed_provider.go` |
-| mTLS Auth and Identity Extraction | `internal/view/services/comm/host/websocket/ws/auth.go`                 |
-| WebSocket Stream Wrapper          | `internal/view/services/comm/host/websocket/ws/stream.go`               |
-| Delimited Proto Reader            | `internal/view/services/comm/host/websocket/ws/streamreader.go`         |
-| CA Pool Caching                   | `internal/view/services/comm/host/websocket/config.go`                  |
+| Feature                           | File Path                                                      |
+| :-------------------------------- | :------------------------------------------------------------- |
+| WebSocket Host Implementation     | `internal/view/comm/host/websocket/host.go`                    |
+| WebSocket Multiplexer             | `internal/view/comm/host/websocket/ws/multiplexed_provider.go` |
+| mTLS Auth and Identity Extraction | `internal/view/comm/host/websocket/ws/auth.go`                 |
+| WebSocket Stream Wrapper          | `internal/view/comm/host/websocket/ws/stream.go`               |
+| Delimited Proto Reader            | `internal/view/comm/host/websocket/ws/streamreader.go`         |
+| CA Pool Caching                   | `internal/view/comm/host/websocket/config.go`                  |
 
 ## Code walkthrough
 

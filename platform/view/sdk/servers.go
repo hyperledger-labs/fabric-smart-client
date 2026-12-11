@@ -15,23 +15,20 @@ import (
 	"go.uber.org/dig"
 	"google.golang.org/grpc"
 
-	grpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/grpc/server"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // webMaxRecvMsgSizeKey is the largest request body or WebSocket message, in bytes, the web
-// listener's view routes read; 0 or unset means protos.DefaultHTTPMaxRecvMsgSize.
+// listener's view routes read; 0 or unset means viewservicepb.DefaultHTTPMaxRecvMsgSize.
 const webMaxRecvMsgSizeKey = "fsc.web.maxRecvMsgSize"
 
 // WebServer is the fsc.web listener. Components mount HTTP handlers on it; secure handlers
@@ -114,38 +111,38 @@ func enabledGRPCServer(ctor grpcServerConstructor, c driver.ConfigService) (GRPC
 // fsc.view.remote (server.LoadRemoteConfig), and rejects removed configuration keys, without
 // binding any address. It returns an error naming the offending key, which makes a core.yaml
 // checkable without starting a node.
-func CheckTLSConfig(configProvider driver.ConfigService) error {
-	if err := tlsconfig.CheckRemovedKeys(configProvider, "fsc"); err != nil {
+func CheckTLSConfig(configService driver.ConfigService) error {
+	if err := grpcconn.CheckRemovedConfigKeys(configService, "fsc"); err != nil {
 		return err
 	}
 	// Gated per service: a disabled listener's block is not this node's problem, and
 	// failing on it would make `validate` reject a configuration that runs fine.
-	if configProvider.GetBool("fsc.grpc.enabled") {
-		if _, err := tlsconfig.ListenAddress(configProvider, "fsc.grpc"); err != nil {
+	if configService.GetBool("fsc.grpc.enabled") {
+		if _, err := grpcconn.ListenAddress(configService, "fsc.grpc"); err != nil {
 			return err
 		}
-		if _, err := grpcserver.NewServerConfig(configProvider); err != nil {
+		if _, err := grpcServerConfig(configService); err != nil {
 			return errors.WithMessage(err, "invalid fsc.grpc TLS configuration")
 		}
 	}
-	if configProvider.GetBool("fsc.web.enabled") {
-		if _, err := tlsconfig.ListenAddress(configProvider, "fsc.web"); err != nil {
+	if configService.GetBool("fsc.web.enabled") {
+		if _, err := grpcconn.ListenAddress(configService, "fsc.web"); err != nil {
 			return err
 		}
-		if n := configProvider.GetInt(webMaxRecvMsgSizeKey); n < 0 {
+		if n := configService.GetInt(webMaxRecvMsgSizeKey); n < 0 {
 			return errors.Errorf("[%s] must not be negative, got [%d]", webMaxRecvMsgSizeKey, n)
 		}
-		if _, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.web.tls"); err != nil {
+		if _, err := grpcconn.ResolveServer(configService, "fsc.tls", "fsc.web.tls"); err != nil {
 			return errors.WithMessage(err, "invalid fsc.web TLS configuration")
 		}
 	}
-	if _, _, err := opsconfig.ResolveListener(configProvider); err != nil {
+	if _, _, err := operations.ResolveListener(configService); err != nil {
 		return errors.WithMessage(err, "invalid fsc.metrics configuration")
 	}
-	if _, _, err := opsconfig.ClientAuth(configProvider); err != nil {
+	if _, _, err := operations.ResolveClientAuth(configService); err != nil {
 		return err
 	}
-	_, err := server.LoadRemoteConfig(configProvider)
+	_, err := server.LoadRemoteConfig(configService)
 	return err
 }
 
@@ -184,9 +181,9 @@ type operationsServer struct {
 // newOperationsServer returns the listener for the operations endpoints: a listener of their
 // own when fsc.metrics.address is set, resolving fsc.metrics.tls independently of fsc.web so a
 // plaintext metrics endpoint behind a TLS web listener is expressible, and webServer otherwise
-// (see opsconfig.ResolveListener).
-func newOperationsServer(configProvider driver.ConfigService, webServer WebServer) (operationsServer, error) {
-	addr, tlsOpts, err := opsconfig.ResolveListener(configProvider)
+// (see operations.ResolveListener).
+func newOperationsServer(configService driver.ConfigService, webServer WebServer) (operationsServer, error) {
+	addr, tlsOpts, err := operations.ResolveListener(configService)
 	if err != nil {
 		return operationsServer{}, err
 	}
@@ -198,15 +195,6 @@ func newOperationsServer(configProvider driver.ConfigService, webServer WebServe
 
 	own := web.NewServer(web.Options{ListenAddress: addr, TLS: tlsOpts})
 	return operationsServer{WebServer: own, Own: own}, nil
-}
-
-// newGRPCServer is the default grpcServerConstructor: the internal gRPC server package's New.
-func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
-	s, err := grpcserver.New(c)
-	if err != nil {
-		return nil, err // an untyped nil, not a nil *grpcconn.Server in the interface
-	}
-	return s, nil
 }
 
 // startServe starts the web server, the metrics server when the operations endpoints have
@@ -293,7 +281,7 @@ func (g *grpcStoppedGate) NotReady() (string, bool) { return "grpc server stoppe
 // certReloaderOwner is implemented by listeners that serve their TLS certificate through a
 // [viewgrpc.CertReloader]; both default listeners do.
 type certReloaderOwner interface {
-	CertReloader() *viewgrpc.CertReloader
+	CertReloader() *grpcconn.CertReloader
 }
 
 // reportCertExpiry registers fsc_tls_cert_not_after and points it at the certificate of each
@@ -355,7 +343,7 @@ type ReadinessGateEntry struct {
 // order and returns the first error without running the rest.
 type policyCheckers []driver.PolicyChecker
 
-func (cs policyCheckers) Check(ctx context.Context, sc *protos.SignedCommand, c *protos.Command) error {
+func (cs policyCheckers) Check(ctx context.Context, sc *viewservicepb.SignedCommand, c *viewservicepb.Command) error {
 	for _, checker := range cs {
 		if err := checker.Check(ctx, sc, c); err != nil {
 			return err
@@ -385,9 +373,9 @@ func newViewServiceServer(
 	remote server.RemoteConfig,
 	marshaller server.Marshaller,
 	policyChecker driver.PolicyChecker,
-	metrics *server.Metrics,
+	m *server.Metrics,
 	tracerProvider tracing.Provider,
 ) (server.Service, error) {
-	return server.NewViewServiceServer(marshaller, policyChecker, metrics, tracerProvider, server.BindToVerifiedClientCert, remote.TimeWindow,
+	return server.NewServer(marshaller, policyChecker, m, tracerProvider, server.BindToVerifiedClientCert, remote.TimeWindow,
 		server.WithMaxMessageSize(remote.MaxMessageSize), server.WithMaxConcurrentRequests(remote.MaxConcurrentRequests))
 }

@@ -12,14 +12,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 func openPostgresKVS(t *testing.T, pgConnStr string) *ipostgres.KeyValueStore {
 	t.Helper()
-	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: pgConnStr}))
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: pgConnStr}))
 	store, err := NewPersistence(t.Context(), cp, NewDBProvider(), "", ipostgres.NewKeyValueStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })

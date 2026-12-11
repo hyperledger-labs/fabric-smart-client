@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sig/sigtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
@@ -438,20 +439,13 @@ func TestMultiplexDeserializer_ThreadSafeCopyDeserializers(t *testing.T) {
 	require.NotNil(t, md.deserializers[0], "modifying copy should not affect original")
 }
 
-func TestNewDeserializer(t *testing.T) {
+// A bare deserializer knows no identity type: the x509 one comes from the view SDK.
+func TestDeserializerWithoutX509(t *testing.T) {
 	t.Parallel()
 
-	des, err := NewDeserializer()
-
-	require.NoError(t, err)
-	require.NotNil(t, des)
-
-	// Verify it's a MultiplexDeserializer
-	md, ok := des.(*MultiplexDeserializer)
-	require.True(t, ok, "NewDeserializer should return a MultiplexDeserializer")
-
-	// Verify it has at least one deserializer (x509.Deserializer)
-	require.NotEmpty(t, md.deserializers, "NewDeserializer should add x509.Deserializer by default")
+	certPEM, _ := sigtest.NewKeyPair(t, sigtest.ECDSA)
+	_, err := NewMultiplexDeserializer().DeserializeVerifier(certPEM)
+	require.Error(t, err)
 }
 
 func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {

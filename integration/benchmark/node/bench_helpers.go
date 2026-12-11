@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/benchmark/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // ViewManager is the minimal interface needed for API benchmarks.
@@ -115,9 +115,9 @@ func MakeGRPCCaller(tb testing.TB, cli *benchmark.ViewClient, fid string, input 
 }
 
 // buildCommand creates a CallView command for the given view ID and input.
-func buildCommand(fid string, input []byte) *protos.Command {
-	return &protos.Command{
-		Payload: &protos.Command_CallView{CallView: &protos.CallView{Fid: fid, Input: input}},
+func buildCommand(fid string, input []byte) *viewservicepb.Command {
+	return &viewservicepb.Command{
+		Payload: &viewservicepb.Command_CallView{CallView: &viewservicepb.CallView{Fid: fid, Input: input}},
 	}
 }
 
@@ -131,13 +131,13 @@ func signAndExecute(cli *benchmark.ViewClient, fid string, input []byte, ctx con
 }
 
 // executeSignedCommand sends a pre-signed command and validates the response.
-func executeSignedCommand(cli *benchmark.ViewClient, sc *protos.SignedCommand, ctx context.Context) error {
+func executeSignedCommand(cli *benchmark.ViewClient, sc *viewservicepb.SignedCommand, ctx context.Context) error {
 	resp, err := cli.Client.ProcessCommand(ctx, sc)
 	if err != nil {
 		return err
 	}
 
-	commandResp := &protos.CommandResponse{}
+	commandResp := &viewservicepb.CommandResponse{}
 	err = proto.Unmarshal(resp.Response, commandResp)
 	if err != nil {
 		return err

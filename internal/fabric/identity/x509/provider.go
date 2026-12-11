@@ -15,9 +15,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 type SignerService interface {
@@ -137,7 +137,7 @@ func (*Provider) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed parsing received public key")
 	}
-	verifier, err := signature.NewVerifier(genericPublicKey)
+	verifier, err := sig.NewVerifier(genericPublicKey)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating verifier")
 	}

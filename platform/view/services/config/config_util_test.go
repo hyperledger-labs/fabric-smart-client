@@ -21,7 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configparse"
 )
 
 type TestStruct struct {

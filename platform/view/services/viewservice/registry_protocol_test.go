@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
-	internalviewmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
+	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -36,15 +36,15 @@ func TestRegistryProtocol(t *testing.T) {
 	require.NoError(t, r.RegisterResponderWithOptions(responder, &pingInitiator{}, viewservice.WithProtocol("pingpong", "ping")))
 
 	moved := &movedPingInitiator{}
-	got, _, _, err := r.ResponderForCaller("pingpong/ping", viewapi.GetIdentifier(moved))
+	got, _, _, err := r.ResponderForCaller("pingpong/ping", view.GetIdentifier(moved))
 	require.NoError(t, err)
 	require.Same(t, responder, got, "found by name after the initiator type moved")
 
-	got, _, _, err = r.ResponderForCaller("", viewapi.GetIdentifier(&pingInitiator{}))
+	got, _, _, err = r.ResponderForCaller("", view.GetIdentifier(&pingInitiator{}))
 	require.NoError(t, err)
 	require.Same(t, responder, got, "an initiator without a name is still found by type path")
 
-	got, _, _, err = r.ResponderForCaller("other/name", viewapi.GetIdentifier(&pingInitiator{}))
+	got, _, _, err = r.ResponderForCaller("other/name", view.GetIdentifier(&pingInitiator{}))
 	require.NoError(t, err)
 	require.Same(t, responder, got, "an unknown name falls back to the type path")
 
@@ -59,12 +59,12 @@ func TestRegistryProtocol(t *testing.T) {
 	require.Same(t, byName, got, "the protocol name wins over the type path")
 
 	_, _, _, err = r.ResponderForCaller("pingpong/pong", "app/Unknown")
-	require.ErrorIs(t, err, viewapi.ErrResponderNotFound)
+	require.ErrorIs(t, err, view.ErrResponderNotFound)
 
 	// A type path that looks like a protocol name is not found as one.
 	require.NoError(t, r.RegisterResponder(&viewmock.View{}, "main/initiator"))
 	_, _, _, err = r.ResponderForCaller("main/initiator", "app/Unknown")
-	require.ErrorIs(t, err, viewapi.ErrResponderNotFound)
+	require.ErrorIs(t, err, view.ErrResponderNotFound)
 
 	// A later registration for the initiator without WithProtocol keeps the name.
 	other := &viewmock.View{}
@@ -91,23 +91,23 @@ func (s *protocolSession) SetProtocol(name string) { s.protocol = name }
 // opened for, as bundled views do with Initiator() from a child context.
 func TestGetSessionSetsProtocol(t *testing.T) {
 	t.Parallel()
-	resolver := &internalviewmock.EndpointService{}
-	resolver.ResolverReturns(endpoint.NewResolver(endpoint.ResolverInfo{ID: viewapi.Identity("bob")}), []byte("pkid"), nil)
-	sessionFactory := &internalviewmock.SessionFactory{}
-	ctx, err := internalview.NewContextForInitiator("c", context.Background(), internalview.NewServiceProvider(), sessionFactory, resolver, &internalviewmock.IdentityProvider{}, nil, &pingInitiator{}, noop.NewTracerProvider().Tracer("empty"), nil)
+	resolver := &iviewservicemock.EndpointService{}
+	resolver.ResolverReturns(endpoint.NewResolver(endpoint.ResolverInfo{ID: view.Identity("bob")}), []byte("pkid"), nil)
+	sessionFactory := &iviewservicemock.SessionFactory{}
+	ctx, err := iviewservice.NewContextForInitiator("c", context.Background(), iviewservice.NewServiceProvider(), sessionFactory, resolver, &iviewservicemock.IdentityProvider{}, nil, &pingInitiator{}, noop.NewTracerProvider().Tracer("empty"), nil)
 	require.NoError(t, err)
-	child := internalview.NewChildContextFromParent(ctx)
+	child := iviewservice.NewChildContextFromParent(ctx)
 
 	named := &protocolSession{Session: &viewmock.Session{}}
 	sessionFactory.NewSessionReturns(named, nil)
-	_, err = child.GetSession(child.Initiator(), viewapi.Identity("bob"))
+	_, err = child.GetSession(child.Initiator(), view.Identity("bob"))
 	require.NoError(t, err)
 	require.Equal(t, "pingpong/ping", named.protocol)
 
-	for v, party := range map[viewapi.View]string{&viewmock.View{}: "carol", &badProtocol{}: "dave"} {
+	for v, party := range map[view.View]string{&viewmock.View{}: "carol", &badProtocol{}: "dave"} {
 		unnamed := &protocolSession{Session: &viewmock.Session{}}
 		sessionFactory.NewSessionReturns(unnamed, nil)
-		_, err = child.GetSession(v, viewapi.Identity(party))
+		_, err = child.GetSession(v, view.Identity(party))
 		require.NoError(t, err)
 		require.Empty(t, unnamed.protocol, "no name, or an invalid one, is not stated")
 	}
@@ -121,14 +121,14 @@ func (*badProtocol) Protocol() (component, name string) { return "a/b", "c" }
 // responder or authorizer it no longer should.
 func TestRegistryProtocolReplacement(t *testing.T) {
 	t.Parallel()
-	deny := viewapi.AuthorizerFunc(func(context.Context, viewapi.Identity) error { return viewapi.ErrDenied })
+	deny := view.AuthorizerFunc(func(context.Context, view.Identity) error { return view.ErrDenied })
 
 	// The initiator moves to another name: the old name is released.
 	r := viewservice.NewRegistry()
 	require.NoError(t, r.RegisterResponderWithOptions(&viewmock.View{}, "app/X", viewservice.WithProtocol("a", "b")))
 	require.NoError(t, r.RegisterResponderWithOptions(&viewmock.View{}, "app/X", viewservice.WithProtocol("a", "c"), viewservice.WithAuthorizer(deny)))
 	_, _, _, err := r.ResponderForCaller("a/b", "")
-	require.ErrorIs(t, err, viewapi.ErrResponderNotFound, "the old name is gone")
+	require.ErrorIs(t, err, view.ErrResponderNotFound, "the old name is gone")
 	_, _, a, err := r.ResponderForCaller("a/c", "")
 	require.NoError(t, err)
 	require.NotNil(t, a)
@@ -145,5 +145,5 @@ func TestRegistryProtocolReplacement(t *testing.T) {
 	require.Same(t, again, got)
 	require.NotNil(t, a, "the re-registration keeps the authorizer")
 	_, _, _, err = r.ResponderForCaller("", "app/Y")
-	require.ErrorIs(t, err, viewapi.ErrResponderNotFound, "the refused registration left nothing behind")
+	require.ErrorIs(t, err, view.ErrResponderNotFound, "the refused registration left nothing behind")
 }

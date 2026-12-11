@@ -49,7 +49,7 @@ func (f *fakeDeliverFiltered) Recv() (*pb.DeliverResponse, error) {
 // submessages, can independently be nil after unmarshalling a
 // well-formed-at-the-wire-level but malicious/malformed message from a
 // misbehaving peer. DeliverReceive is invoked from a bare goroutine (see
-// FabricFinality.IsFinal) with no panic recovery anywhere in the call chain,
+// the Fabric finality probe of internal/fabric/network) with no panic recovery anywhere in the call chain,
 // so a nil dereference here crashes the whole process (DoS).
 func TestDeliverReceive_MalformedBlock(t *testing.T) {
 	t.Parallel()

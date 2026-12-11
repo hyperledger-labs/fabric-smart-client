@@ -9,13 +9,13 @@ package client
 import (
 	"os"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 // NewX509SigningIdentity returns a new signing identity for the given certificate and secret key paths.
-func NewX509SigningIdentity(certPath, skPath string) (SigningIdentity, error) {
+func NewX509SigningIdentity(certPath, skPath string) (view.SerializableSigner, error) {
 	cert, err := os.ReadFile(certPath)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading certificate from [%s]", certPath)
@@ -24,7 +24,7 @@ func NewX509SigningIdentity(certPath, skPath string) (SigningIdentity, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed reading secret key from [%s]", skPath)
 	}
-	signer, err := signature.NewSigner(sk)
+	signer, err := sig.NewSigner(sk)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed loading signer from [%s]", skPath)
 	}

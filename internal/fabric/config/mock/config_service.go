@@ -13,15 +13,6 @@ import (
 )
 
 type ConfigService struct {
-	ConfigFileUsedStub        func() string
-	configFileUsedMutex       sync.RWMutex
-	configFileUsedArgsForCall []struct{}
-	configFileUsedReturns     struct {
-		result1 string
-	}
-	configFileUsedReturnsOnCall map[int]struct {
-		result1 string
-	}
 	GetBoolStub        func(string) bool
 	getBoolMutex       sync.RWMutex
 	getBoolArgsForCall []ConfigServiceGetBoolArgs
@@ -182,58 +173,6 @@ type ConfigServiceTranslatePathArgs struct {
 type ConfigServiceUnmarshalKeyArgs struct {
 	Arg1 string
 	Arg2 any
-}
-
-func (fake *ConfigService) ConfigFileUsed() string {
-	fake.configFileUsedMutex.Lock()
-	ret, specificReturn := fake.configFileUsedReturnsOnCall[len(fake.configFileUsedArgsForCall)]
-	fake.configFileUsedArgsForCall = append(fake.configFileUsedArgsForCall, struct{}{})
-	stub := fake.ConfigFileUsedStub
-	fakeReturns := fake.configFileUsedReturns
-	fake.recordInvocation("ConfigFileUsed", []interface{}{})
-	fake.configFileUsedMutex.Unlock()
-	if stub != nil {
-		return stub()
-	}
-	if specificReturn {
-		return ret.result1
-	}
-	return fakeReturns.result1
-}
-
-func (fake *ConfigService) ConfigFileUsedCallCount() int {
-	fake.configFileUsedMutex.RLock()
-	defer fake.configFileUsedMutex.RUnlock()
-	return len(fake.configFileUsedArgsForCall)
-}
-
-func (fake *ConfigService) ConfigFileUsedCalls(stub func() string) {
-	fake.configFileUsedMutex.Lock()
-	defer fake.configFileUsedMutex.Unlock()
-	fake.ConfigFileUsedStub = stub
-}
-
-func (fake *ConfigService) ConfigFileUsedReturns(result1 string) {
-	fake.configFileUsedMutex.Lock()
-	defer fake.configFileUsedMutex.Unlock()
-	fake.ConfigFileUsedStub = nil
-	fake.configFileUsedReturns = struct {
-		result1 string
-	}{result1}
-}
-
-func (fake *ConfigService) ConfigFileUsedReturnsOnCall(i int, result1 string) {
-	fake.configFileUsedMutex.Lock()
-	defer fake.configFileUsedMutex.Unlock()
-	fake.ConfigFileUsedStub = nil
-	if fake.configFileUsedReturnsOnCall == nil {
-		fake.configFileUsedReturnsOnCall = make(map[int]struct {
-			result1 string
-		})
-	}
-	fake.configFileUsedReturnsOnCall[i] = struct {
-		result1 string
-	}{result1}
 }
 
 func (fake *ConfigService) GetBool(arg1 string) bool {

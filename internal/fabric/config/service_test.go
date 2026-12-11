@@ -35,7 +35,7 @@ func TestNewService_missingConfig(t *testing.T) {
 
 // NewService must reject a network still carrying ordering.tlsEnabled. This pins the call
 // site, not the check: the keys are relative to the network, so the prefix has to be prepended
-// by CheckRemovedNetworkKeys — wiring up the node-scoped CheckRemovedKeys here instead compiles
+// by checkRemovedNetworkKeys — wiring up the node-scoped grpcconn.CheckRemovedConfigKeys here instead compiles
 // fine and silently matches nothing.
 func TestNewService_rejectsRemovedOrderingTLSKey(t *testing.T) {
 	t.Parallel()
@@ -59,7 +59,7 @@ func TestNewService_defaultsAndOrderers(t *testing.T) {
 	m.GetStringReturnsOnCall(0, "") // fabric.mynetdriver -> default
 
 	// orderers: return a slice with one connection config. Their TLS is resolved from the
-	// network block through tlsconfig now, not carried on flat fields.
+	// network block through grpcconn, not carried on flat fields.
 	orderers := []*grpcconn.ConnectionConfig{{Address: "o:7050"}}
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
 		// support both key formats used across tests
@@ -612,10 +612,10 @@ func TestNewService_sizeSettings(t *testing.T) {
 			t.Parallel()
 
 			raw := "fabric:\n  mynet:\n    default: true\n    " + tt.network
-			p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte(raw))
+			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
 
-			svc, err := config.NewService(p, "mynet", true)
+			svc, err := config.NewService(cs, "mynet", true)
 			if len(tt.wantErr) == 0 {
 				require.NoError(t, err)
 				tt.check(t, svc)
@@ -645,7 +645,7 @@ func setsAllButRejectedKeys(key string) bool {
 }
 
 // The keepalive accessors read fabric.<network>.keepalive, loaded through the real
-// configuration provider so that key lookup, prefixing and decoding are all covered.
+// configuration service so that key lookup, prefixing and decoding are all covered.
 func TestKeepAliveAccessors(t *testing.T) {
 	t.Parallel()
 
@@ -701,9 +701,9 @@ fabric:
 			if tt.keepalive != "" {
 				raw += "\n    keepalive:" + tt.keepalive
 			}
-			p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte(raw))
+			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
-			svc, err := config.NewService(p, "mynet", true)
+			svc, err := config.NewService(cs, "mynet", true)
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.wantConfig, svc.ClientKeepAliveConfig())
@@ -730,10 +730,10 @@ func TestNewService_vaultPersistence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      " + tt.vault))
+			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      " + tt.vault))
 			require.NoError(t, err)
 
-			svc, err := config.NewService(p, "mynet", true)
+			svc, err := config.NewService(cs, "mynet", true)
 			if tt.wantErr {
 				require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 				assert.NotContains(t, err.Error(), "SECRET")
@@ -749,10 +749,10 @@ func TestNewService_vaultPersistence(t *testing.T) {
 // override. It turns a valid persistence name into a map, and the error must not print the dataSource.
 func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltest // t.Setenv
 	t.Setenv("CORE_FABRIC_MYNET_VAULT_PERSISTENCE_OPTS_DATASOURCE", "host=db password=SECRET")
-	p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      persistence: mydb"))
+	cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      persistence: mydb"))
 	require.NoError(t, err)
 
-	_, err = config.NewService(p, "mynet", true)
+	_, err = config.NewService(cs, "mynet", true)
 	require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 	assert.NotContains(t, err.Error(), "SECRET")
 }

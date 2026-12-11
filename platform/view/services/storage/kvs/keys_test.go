@@ -128,7 +128,7 @@ func TestCreateCompositeKey(t *testing.T) {
 	}
 }
 
-func TestCreateCompositeKeyOrPanic(t *testing.T) {
+func TestMustCreateCompositeKey(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name        string
@@ -157,10 +157,10 @@ func TestCreateCompositeKeyOrPanic(t *testing.T) {
 			t.Parallel()
 			if tt.shouldPanic {
 				require.Panics(t, func() {
-					CreateCompositeKeyOrPanic(tt.objectType, tt.attributes)
+					MustCreateCompositeKey(tt.objectType, tt.attributes)
 				})
 			} else {
-				result := CreateCompositeKeyOrPanic(tt.objectType, tt.attributes)
+				result := MustCreateCompositeKey(tt.objectType, tt.attributes)
 				require.Equal(t, tt.expected, result)
 			}
 		})

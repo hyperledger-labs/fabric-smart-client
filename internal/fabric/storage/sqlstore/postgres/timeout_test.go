@@ -17,9 +17,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // TestPostgresVaultStoreQueryTimeout checks that queryTimeout ends a batch commit
@@ -30,7 +30,7 @@ func TestPostgresVaultStoreQueryTimeout(t *testing.T) {
 	t.Parallel()
 
 	dsn := postgrestest.NewTestDB(t)
-	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: dsn, QueryTimeout: 200 * time.Millisecond}))
+	cp := postgres.NewConfigReader(storagetest.Persistences(postgres.Config{DataSource: dsn, QueryTimeout: 200 * time.Millisecond}))
 	store, err := postgres.NewPersistence(t.Context(), cp, postgres.NewDBProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })

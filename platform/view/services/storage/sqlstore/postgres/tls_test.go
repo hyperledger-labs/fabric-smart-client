@@ -54,7 +54,7 @@ func (m *mockConfig) UnmarshalDriverOpts(name driver.PersistenceName, v any) err
 }
 
 // decodeYAML mirrors the production config decoder
-// (config.Provider.UnmarshalKey), which decodes using the "yaml" struct tag.
+// (config.Service.UnmarshalKey), which decodes using the "yaml" struct tag.
 // Using it here ensures the test exercises the same tag resolution as the real
 // config path, so a missing/incorrect `yaml` tag (e.g. on Config.TLSConfig) is
 // caught rather than masked by mapstructure's default field-name matching.

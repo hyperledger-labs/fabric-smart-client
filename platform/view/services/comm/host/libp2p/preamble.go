@@ -16,6 +16,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 // preambleTimeout bounds the preamble exchange when a viewProtocolV2 stream opens, so a peer
@@ -28,7 +29,7 @@ const preambleTimeout = 30 * time.Second
 // authenticated the peer before the stream opens. The exchange ends at preambleTimeout or at
 // ctx's deadline, whichever comes first, and resets s when ctx is cancelled. refused reports
 // that the peer's frame arrived and preamble.Accept refused it.
-func exchangePreamble(ctx context.Context, s network.Stream) (p *preamble.Preamble, refused bool, err error) {
+func exchangePreamble(ctx context.Context, s network.Stream) (p *preamblepb.Preamble, refused bool, err error) {
 	deadline := time.Now().Add(preambleTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d

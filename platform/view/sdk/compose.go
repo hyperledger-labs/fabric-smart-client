@@ -19,7 +19,7 @@ import (
 
 // NewBase returns the SDK at the bottom of a stack of modules. It provides into c the
 // registry r, as driver.Registry and view.ServiceProvider, its configuration, the
-// driver.ConfigService registered in r, and the *config.Provider registered in r. Its lifecycle methods do nothing.
+// driver.ConfigService registered in r, and the *config.Service registered in r. Its lifecycle methods do nothing.
 // It panics if r holds no configuration.
 func NewBase(c *dig.Container, r driver.Registry) driver.SDK {
 	s, err := r.GetService(new(driver.ConfigService))
@@ -34,7 +34,7 @@ func NewBase(c *dig.Container, r driver.Registry) driver.SDK {
 		c.Provide(func() driver.Registry { return r }),
 		c.Provide(func() view.ServiceProvider { return r }),
 		c.Provide(func() driver.ConfigService { return cfg }),
-		c.Provide(func() (*config.Provider, error) { return config.GetProvider(r) }),
+		c.Provide(func() (*config.Service, error) { return config.GetService(r) }),
 	)
 	if err != nil {
 		panic(err)

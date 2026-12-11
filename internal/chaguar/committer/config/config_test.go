@@ -85,7 +85,7 @@ func TestNewNotificationServiceConfig(t *testing.T) {
 
 	t.Run("explicit zero requestTimeout is kept for the committer default", func(t *testing.T) {
 		t.Parallel()
-		backend, err := (&vconfig.Provider{}).ProvideFromRaw([]byte("notificationService:\n  requestTimeout: 0\n"))
+		backend, err := (&vconfig.Service{}).ProvideFromRaw([]byte("notificationService:\n  requestTimeout: 0\n"))
 		require.NoError(t, err)
 
 		cfg, err := config.NewNotificationServiceConfig(backend)
@@ -231,7 +231,7 @@ func TestNewQueryServiceConfig(t *testing.T) {
 	for _, v := range []string{"0", "0s", "-1s"} {
 		t.Run("non-positive timeout "+v+" falls back to default", func(t *testing.T) {
 			t.Parallel()
-			backend, err := (&vconfig.Provider{}).ProvideFromRaw([]byte("queryService:\n  requestTimeout: " + v + "\n"))
+			backend, err := (&vconfig.Service{}).ProvideFromRaw([]byte("queryService:\n  requestTimeout: " + v + "\n"))
 			require.NoError(t, err)
 
 			cfg, err := config.NewQueryServiceConfig(backend)
@@ -275,7 +275,7 @@ func TestQueryServiceConfigCarriesMessageSize(t *testing.T) {
 }
 
 // TestEndpointTLSDefaultsToTLS13 covers a deployment that configures no TLS version for a
-// committer endpoint: the shared tlsconfig package leaves that as 1.2-1.3, but Chaguar
+// committer endpoint: the shared TLS resolution in grpcconn leaves that as 1.2-1.3, but Chaguar
 // requires 1.3, so the Chaguar config layer must raise the floor by itself rather than
 // silently negotiating down to 1.2.
 func TestEndpointTLSDefaultsToTLS13(t *testing.T) {
@@ -329,7 +329,7 @@ func TestKeepAlive(t *testing.T) {
 	for _, service := range []string{"notificationService", "queryService"} {
 		load := func(t *testing.T, raw string) *config.Config {
 			t.Helper()
-			backend, err := (&vconfig.Provider{}).ProvideFromRaw([]byte(service + ":\n" + raw))
+			backend, err := (&vconfig.Service{}).ProvideFromRaw([]byte(service + ":\n" + raw))
 			require.NoError(t, err)
 			var cfg *config.Config
 			if service == "notificationService" {

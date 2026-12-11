@@ -26,8 +26,6 @@ type ConfigService interface {
 	IsSet(key string) bool
 	// UnmarshalKey takes a single key and unmarshals it into a Struct
 	UnmarshalKey(key string, rawVal any) error
-	// ConfigFileUsed returns the file used to populate the config registry
-	ConfigFileUsed() string
 	// GetPath allows configuration strings that specify a (config-file) relative path
 	GetPath(key string) string
 	// TranslatePath translates the passed path relative to the config path

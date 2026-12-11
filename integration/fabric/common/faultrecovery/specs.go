@@ -54,9 +54,9 @@ const LaggingSettleTimeout = 45 * time.Second
 
 const (
 	// ViewContexts is the gauge of the view contexts a node holds, a responder's included.
-	ViewContexts = "fsc_view_services_view_contexts"
+	ViewContexts = "fsc_view_viewservice_contexts"
 	// Sessions is the gauge of the sessions a node holds.
-	Sessions = "fsc_view_services_comm_sessions"
+	Sessions = "fsc_view_comm_sessions"
 )
 
 // ShareNetwork makes the specs of the enclosing Ordered, ContinueOnFailure container share

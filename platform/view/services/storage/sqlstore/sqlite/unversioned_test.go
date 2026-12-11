@@ -13,14 +13,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 func openSQLiteKVS(t *testing.T, dataSource string, skipCreate bool) *isqlite.KeyValueStore {
 	t.Helper()
-	store, err := NewPersistence(t.Context(), NewConfigReader(drivertest.MockConfig(Config{
+	store, err := NewPersistence(t.Context(), NewConfigReader(storagetest.Persistences(Config{
 		DataSource:      dataSource,
 		SkipCreateTable: skipCreate,
 	})), NewDBProvider(), "", isqlite.NewKeyValueStore)

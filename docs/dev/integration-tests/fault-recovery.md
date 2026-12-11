@@ -146,8 +146,8 @@ network is rebuilt before the next one.
 
 A spec that passes must also leave no sessions or view contexts behind: after
 its own `DeferCleanup`s, every FSC node and replica must hold, within
-`SessionCloseTimeout`, no more `fsc_view_services_comm_sessions` and
-`fsc_view_services_view_contexts` than before it, or the spec fails. A spec may
+`SessionCloseTimeout`, no more `fsc_view_comm_sessions` and
+`fsc_view_viewservice_contexts` than before it, or the spec fails. A spec may
 restart a node it killed in a `DeferCleanup`.
 
 A spec that changes the network for good may share it only as the last spec of

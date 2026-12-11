@@ -25,7 +25,6 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/grpc/credentials"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -72,7 +71,7 @@ type FileConfig struct {
 type OtlpConfig struct {
 	Address string `yaml:"address"`
 	// TLS is the resolved client-side TLS for the collector connection. The yaml
-	// tag skips fsc.tracing.otlp.tls: that block is resolved through tlsconfig so
+	// tag skips fsc.tracing.otlp.tls: that block is resolved through grpcconn so
 	// an unknown key under it is an error, and so its files are read and validated
 	// at startup.
 	//
@@ -94,7 +93,7 @@ func NewProviderFromConfigService(confService driver.ConfigService) (Provider, e
 	}
 	// Resolved against itself: the collector is a connection this node dials, and fsc.tls is
 	// server-shaped, so there is nothing for it to inherit.
-	tlsOpts, err := tlsconfig.ResolveClient(confService, otlpTLSKey)
+	tlsOpts, err := grpcconn.ResolveClient(confService, otlpTLSKey)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed resolving %s", otlpTLSKey)
 	}

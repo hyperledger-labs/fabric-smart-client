@@ -14,7 +14,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
@@ -157,7 +156,7 @@ func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName 
 	clientProvider := peerclient.NewClientProvider(nw.ConfigService(), nw.LocalMembership().DefaultSigningIdentity())
 
 	// Fabric finality
-	fabricFinality, err := finality.NewFabricFinality(
+	fabricFinality, err := newDeliveryFinality(
 		logger,
 		channelName,
 		nw.ConfigService(),

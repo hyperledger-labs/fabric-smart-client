@@ -27,6 +27,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type (
@@ -162,7 +163,7 @@ type stubLocalMembership struct {
 	fdriver.LocalMembership
 }
 
-func (*stubLocalMembership) DefaultSigningIdentity() fdriver.SigningIdentity {
+func (*stubLocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return nil
 }
 

@@ -38,11 +38,11 @@ type Initiator struct {
 
 func (p *Initiator) Call(viewCtx view.Context) (any, error) {
 	// Retrieve responder identity
-	identityProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting identity provider")
+		return nil, errors.Wrap(err, "failed getting identity service")
 	}
-	responder := identityProvider.Identity("responder")
+	responder := idService.Identity("responder")
 
 	var anotherViewCtx view.Context
 	if p.Mock {

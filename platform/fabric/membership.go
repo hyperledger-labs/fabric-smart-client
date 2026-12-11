@@ -18,7 +18,7 @@ type LocalMembership struct {
 	network driver.FabricNetworkService
 }
 
-func (m *LocalMembership) DefaultSigningIdentity() driver.SigningIdentity {
+func (m *LocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return m.network.LocalMembership().DefaultSigningIdentity()
 }
 

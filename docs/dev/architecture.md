@@ -52,10 +52,10 @@ Each package of a platform, apart from its protobuf packages (`protos/` or
   package holds the service's public API: its type or interface, its
   configuration, a `GetX(sp)` accessor, and a constructor if applications build
   it. An implementation applications never use is under root
-  `internal/<platform>`: `internal/view` mirrors the `services/<name>` split
-  one to one, while `internal/fabric` and `internal/chaguar` are flat, one
-  directory per component rather than one per service (see
-  [The Fabric family's implementation](#the-fabric-familys-implementation)).
+  `internal/<platform>`, flat, one directory per component rather than one
+  per service (see
+  [The Fabric family's implementation](#the-fabric-familys-implementation)
+  and [The view implementation](#the-view-implementation)).
   Something stateless is not a service: a new contract goes to the driver
   package, a new helper to `pkg/` or `internal/`. A few stateless libraries
   are public under `services/`, such as `platform/view/services/grpcconn`,
@@ -96,14 +96,14 @@ the layout of every layer, so it is in the top one.
 
 `internal/fabric` groups into:
 
-- **Network and its services**: `network` (the channel and its factory),
-  `fns` (the per-network configuration and the network service provider),
-  `config`, `endpoint` (peer and orderer address resolution), `delivery`
-  (the block delivery client), `discovery` (Fabric service discovery),
-  `ordering` (the CFT and BFT ordering clients), `peerclient` (the gRPC
-  connection to a peer), `committer` (applies delivered blocks to the
-  vault), `chaincode` (chaincode invocation and discovery), `membership`,
-  `finality` (waits for a transaction's commit), `metrics`.
+- **Network and its services**: `network` (the channel and its factory, and the
+  finality that waits for a transaction's commit), `fns` (the per-network
+  configuration and the network service provider), `config`, `endpoint` (peer
+  and orderer address resolution), `delivery` (the block delivery client),
+  `discovery` (Fabric service discovery), `ordering` (the CFT and BFT ordering
+  clients), `peerclient` (the gRPC connection to a peer), `committer` (applies
+  delivered blocks to the vault), `chaincode` (chaincode invocation and
+  discovery), `membership`, `metrics`.
 - **Identity and MSP**: `identity`, `msp`.
 - **Storage**: `storage` (the endorser transaction, envelope and metadata
   stores, with `storage/driver`, `storage/memory`, `storage/multiplexed`,
@@ -122,6 +122,17 @@ and finality the same way; `committer` (with `committer/config` and
 `committer/queryservice`) is the Chaguar committer, which the Fabric family
 has no equivalent of; `network` is the Chaguar network driver;
 `chaguarpb` registers the Chaguar transaction format with `fabricpb`.
+
+### The view implementation
+
+`internal/view` holds the implementation behind `platform/view`, flat in the
+same way: one directory per component, `internal/view/<name>`, without the
+`services` level of the public packages. `comm` is the P2P node and its
+websocket host, `viewservice` is the view manager and its contexts with the
+gRPC, P2P and web front ends of the view service, and `storage` holds the SQL
+implementation of the view stores. `config`, `endpoint`, `events`, `id`, `sig`
+and `web` hold what applications do not use of the public package with the
+same name, and `mock` holds fakes of public contracts.
 
 A new platform follows the same rule: its implementation goes under root
 `internal/<platform>`, flat, as its own layer in the table above.
@@ -245,8 +256,8 @@ SDK's `Install`, and invokes after it.
 looks them up in the registry. The platform SDKs register these, and a view may
 rely on them on any node that runs the SDK:
 
-- view SDK: `*comm.Service`, `*config.Provider`, `*endpoint.Service`,
-  `*id.Provider`, `*kvs.KVS`, `*sig.Service`, `tracing.Provider`,
+- view SDK: `*comm.Service`, `*config.Service`, `*endpoint.Service`,
+  `*id.Service`, `*kvs.KVS`, `*sig.Service`, `tracing.Provider`,
   `viewservice.Manager`, `*viewservice.Registry`.
 - Fabric SDK: `*fabric.NetworkServiceProvider`, `state.VaultProvider`.
 - Chaguar SDK: `finality.ManagerProvider`, `queryservice.Provider`,
@@ -350,9 +361,17 @@ that `fsc.p2p.type` names, compared case-insensitively. The host providers are
 (`viewsdk.HostProvidersGroup`); the view module provides the `websocket` one.
 A module adds a type by providing an entry in its `Install`; only the
 constructor of the configured type runs. Install fails on an `fsc.p2p.type` no
-entry has, and on two entries of one type:
+entry has, and on two entries of one type. The constructor gets the node's
+configuration, endpoint, metrics and tracing services in a `viewsdk.HostDeps`
+and returns a `driver.HostFactory` of `platform/view/services/comm/driver`,
+whose `NewHost` builds the host. The kit `comm/commtest` checks a host
+implementation (see [Testing](testing.md#shared-test-helpers)):
 
 ```go
+func newNATSHost(deps viewsdk.HostDeps) (driver.HostFactory, error) {
+	return nats.NewHostFactory(deps.Config, deps.Metrics)
+}
+
 c.Provide(func() viewsdk.HostProviderEntry {
 	return viewsdk.HostProviderEntry{Provider: viewsdk.HostProvider{Type: "nats", New: newNATSHost}}
 })

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 )
 
 // TestReferenceConfiguration checks the Chaguar sections of the Fabric network block in

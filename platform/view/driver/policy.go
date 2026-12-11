@@ -9,7 +9,7 @@ package driver
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // A PolicyChecker decides whether the view service accepts a command. The service calls Check
@@ -20,5 +20,5 @@ import (
 // checker that does I/O ends with it. Check may be called concurrently. A module adds one with
 // the view SDK's PolicyCheckerEntry.
 type PolicyChecker interface {
-	Check(ctx context.Context, sc *protos.SignedCommand, c *protos.Command) error
+	Check(ctx context.Context, sc *viewservicepb.SignedCommand, c *viewservicepb.Command) error
 }

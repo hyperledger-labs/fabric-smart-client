@@ -16,19 +16,19 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 type ViewClient struct {
 	SignF       func(msg []byte) ([]byte, error)
 	Creator     []byte
 	TLSCertHash []byte
-	Client      protos.ViewServiceClient
+	Client      viewservicepb.ViewServiceClient
 }
 
 // CallView calls view fid with input through the view service, bounded by ctx.
 func (vc *ViewClient) CallView(ctx context.Context, fid string, input []byte) (any, error) {
-	c := &protos.Command{Payload: &protos.Command_CallView{CallView: &protos.CallView{Fid: fid, Input: input}}}
+	c := &viewservicepb.Command{Payload: &viewservicepb.Command_CallView{CallView: &viewservicepb.CallView{Fid: fid, Input: input}}}
 
 	sc, err := vc.CreateSignedCommand(c)
 	if err != nil {
@@ -40,7 +40,7 @@ func (vc *ViewClient) CallView(ctx context.Context, fid string, input []byte) (a
 		return nil, err
 	}
 
-	commandResp := &protos.CommandResponse{}
+	commandResp := &viewservicepb.CommandResponse{}
 	err = proto.Unmarshal(scr.Response, commandResp)
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func (vc *ViewClient) CallView(ctx context.Context, fid string, input []byte) (a
 	return commandResp.GetCallViewResponse().GetResult(), nil
 }
 
-func (vc *ViewClient) CreateSignedCommand(command *protos.Command) (*protos.SignedCommand, error) {
+func (vc *ViewClient) CreateSignedCommand(command *viewservicepb.Command) (*viewservicepb.SignedCommand, error) {
 	nonce := make([]byte, 32)
 	_, err := io.ReadFull(rand.Reader, nonce)
 	if err != nil {
@@ -65,7 +65,7 @@ func (vc *ViewClient) CreateSignedCommand(command *protos.Command) (*protos.Sign
 		return nil, err
 	}
 
-	command.Header = &protos.Header{
+	command.Header = &viewservicepb.Header{
 		Timestamp:   ts,
 		Nonce:       nonce,
 		Creator:     vc.Creator,
@@ -82,7 +82,7 @@ func (vc *ViewClient) CreateSignedCommand(command *protos.Command) (*protos.Sign
 		return nil, err
 	}
 
-	return &protos.SignedCommand{
+	return &viewservicepb.SignedCommand{
 		Command:   raw,
 		Signature: signature,
 	}, nil

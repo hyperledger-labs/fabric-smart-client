@@ -26,17 +26,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 var logger = logging.MustGetLogger()
-
-// SigningIdentity models an identity that can sign messages.
-type SigningIdentity interface {
-	Serialize() ([]byte, error)
-
-	Sign(msg []byte) ([]byte, error)
-}
 
 // Client calls views on a node through its view service. It signs every command with
 // SigningIdentity and accepts a response only if it answers the command sent.
@@ -44,7 +37,7 @@ type Client struct {
 	Transport        Transport
 	RandomnessReader io.Reader
 	Time             func() time.Time
-	SigningIdentity  SigningIdentity
+	SigningIdentity  view.SerializableSigner
 	tracer           trace.Tracer
 }
 
@@ -52,7 +45,7 @@ type Client struct {
 // selects how the client reaches the node (see [TransportType]; empty means TransportGRPC).
 // It returns an error if config or config.ConnectionConfig is nil, if the transport is
 // unknown, or if the transport cannot be configured.
-func NewClient(config *Config, signer SigningIdentity, tracerProvider tracing.Provider) (*Client, error) {
+func NewClient(config *Config, signer view.SerializableSigner, tracerProvider tracing.Provider) (*Client, error) {
 	if config == nil {
 		return nil, errors.New("missing client config")
 	}
@@ -135,8 +128,8 @@ func (s *Client) StreamCallView(ctx context.Context, fid string, input []byte) (
 }
 
 // callViewCommand returns the signed command that calls view fid with input.
-func (s *Client) callViewCommand(fid string, input []byte) (*protos.SignedCommand, error) {
-	payload := &protos.Command_CallView{CallView: &protos.CallView{Fid: fid, Input: input}}
+func (s *Client) callViewCommand(fid string, input []byte) (*viewservicepb.SignedCommand, error) {
+	payload := &viewservicepb.Command_CallView{CallView: &viewservicepb.CallView{Fid: fid, Input: input}}
 	sc, err := s.CreateSignedCommand(payload, s.SigningIdentity)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating signed command for [%s,%s]", fid, string(input))
@@ -145,7 +138,7 @@ func (s *Client) callViewCommand(fid string, input []byte) (*protos.SignedComman
 }
 
 // processCommand sends sc and returns the decoded response, which must answer sc.
-func (s *Client) processCommand(ctx context.Context, sc *protos.SignedCommand) (*protos.CommandResponse, error) {
+func (s *Client) processCommand(ctx context.Context, sc *viewservicepb.SignedCommand) (*viewservicepb.CommandResponse, error) {
 	svc, closer, err := s.Transport.Open(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating view client")
@@ -163,8 +156,8 @@ func (s *Client) processCommand(ctx context.Context, sc *protos.SignedCommand) (
 // decodeResponse decodes scr, checks that it answers sc, and turns an err response into an
 // error wrapping view.ErrViewExecutionFailed. The response signature is not verified: TLS
 // authenticates the node.
-func decodeResponse(sc *protos.SignedCommand, scr *protos.SignedCommandResponse) (*protos.CommandResponse, error) {
-	commandResp := &protos.CommandResponse{}
+func decodeResponse(sc *viewservicepb.SignedCommand, scr *viewservicepb.SignedCommandResponse) (*viewservicepb.CommandResponse, error) {
+	commandResp := &viewservicepb.CommandResponse{}
 	if err := proto.Unmarshal(scr.Response, commandResp); err != nil {
 		return nil, errors.Wrap(err, "failed to unmarshal command response")
 	}
@@ -180,7 +173,7 @@ func decodeResponse(sc *protos.SignedCommand, scr *protos.SignedCommandResponse)
 
 // streamCommand opens a stream and sends sc on it. The returned closer releases the
 // transport once the stream is done.
-func (s *Client) streamCommand(ctx context.Context, sc *protos.SignedCommand) (io.Closer, protos.ViewService_StreamCommandClient, error) {
+func (s *Client) streamCommand(ctx context.Context, sc *viewservicepb.SignedCommand) (io.Closer, viewservicepb.ViewService_StreamCommandClient, error) {
 	svc, closer, err := s.Transport.Open(ctx)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed creating view client")
@@ -198,7 +191,7 @@ func (s *Client) streamCommand(ctx context.Context, sc *protos.SignedCommand) (i
 	return closer, scc, nil
 }
 
-func (s *Client) CreateSignedCommand(payload any, signingIdentity SigningIdentity) (*protos.SignedCommand, error) {
+func (s *Client) CreateSignedCommand(payload any, signingIdentity view.SerializableSigner) (*viewservicepb.SignedCommand, error) {
 	command, err := commandFromPayload(payload)
 	if err != nil {
 		return nil, err
@@ -225,7 +218,7 @@ func (s *Client) CreateSignedCommand(payload any, signingIdentity SigningIdentit
 	if err != nil {
 		return nil, err
 	}
-	command.Header = &protos.Header{
+	command.Header = &viewservicepb.Header{
 		Timestamp:   ts,
 		Nonce:       nonce,
 		Creator:     creator,
@@ -242,17 +235,17 @@ func (s *Client) CreateSignedCommand(payload any, signingIdentity SigningIdentit
 		return nil, err
 	}
 
-	sc := &protos.SignedCommand{
+	sc := &viewservicepb.SignedCommand{
 		Command:   raw,
 		Signature: signature,
 	}
 	return sc, nil
 }
 
-func commandFromPayload(payload any) (*protos.Command, error) {
+func commandFromPayload(payload any) (*viewservicepb.Command, error) {
 	switch t := payload.(type) {
-	case *protos.Command_CallView:
-		return &protos.Command{Payload: t}, nil
+	case *viewservicepb.Command_CallView:
+		return &viewservicepb.Command{Payload: t}, nil
 	default:
 		return nil, errors.Wrapf(viewservice.ErrCommandNotRecognized, "command type not recognized: %T", t)
 	}
