@@ -12,12 +12,13 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
 // NewBase returns the SDK at the bottom of a stack of modules. It provides into c the
-// registry r, as driver.Registry and driver.Provider, its configuration, the
+// registry r, as driver.Registry and view.ServiceProvider, its configuration, the
 // driver.ConfigService registered in r, and the *config.Provider registered in r. Its lifecycle methods do nothing.
 // It panics if r holds no configuration.
 func NewBase(c *dig.Container, r driver.Registry) driver.SDK {
@@ -31,7 +32,7 @@ func NewBase(c *dig.Container, r driver.Registry) driver.SDK {
 	}
 	err = errors.Join(
 		c.Provide(func() driver.Registry { return r }),
-		c.Provide(func() driver.Provider { return r }),
+		c.Provide(func() view.ServiceProvider { return r }),
 		c.Provide(func() driver.ConfigService { return cfg }),
 		c.Provide(func() (*config.Provider, error) { return config.GetProvider(r) }),
 	)

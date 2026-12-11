@@ -18,14 +18,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
 	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	internalviewmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 var emptyTracer = noop.NewTracerProvider().Tracer("empty")
@@ -38,12 +36,11 @@ func (*DummyView) Call(_ view.Context) (any, error) {
 
 type Context interface {
 	GetSession(f view.View, party view.Identity, aliases ...view.View) (view.Session, error)
-	GetSessionByID(id string, party view.Identity) (view.Session, error)
 }
 
 func TestContext(t *testing.T) {
 	t.Parallel()
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	idProvider := &internalviewmock.IdentityProvider{}
 	idProvider.DefaultIdentityReturns([]byte("alice"))
 	resolver := &internalviewmock.EndpointService{}
@@ -165,7 +162,7 @@ func TestContext(t *testing.T) {
 
 func TestContextGetSession(t *testing.T) {
 	t.Parallel()
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	idProvider := &internalviewmock.IdentityProvider{}
 	resolver := &internalviewmock.EndpointService{}
 	sessionFactory := &internalviewmock.SessionFactory{}
@@ -187,26 +184,6 @@ func TestContextGetSession(t *testing.T) {
 	s, err := ctx.GetSession(dv, party2)
 	require.NoError(t, err)
 	require.Equal(t, session, s)
-
-	// Case: session by ID
-	// PutSession only puts it under ViewID + PartyID.
-	// GetSessionByID expects it under SessionID + PartyID.
-	err = ctx.PutSessionByID("sid", party2, session)
-	require.NoError(t, err)
-	s3, err := ctx.GetSessionByID("sid", party2)
-	require.NoError(t, err)
-	require.Equal(t, session, s3)
-
-	// Case: a closed session by ID is replaced
-	closed := &viewmock.Session{}
-	closed.InfoReturns(view.SessionInfo{ID: "sid", Closed: true})
-	require.NoError(t, ctx.PutSessionByID("sid", party2, closed))
-	fresh := &viewmock.Session{}
-	sessionFactory.NewSessionWithIDReturns(fresh, nil)
-	s4, err := ctx.GetSessionByID("sid", party2)
-	require.NoError(t, err)
-	require.Same(t, fresh, s4)
-	require.Equal(t, 1, sessionFactory.NewSessionWithIDCallCount())
 }
 
 // TestGetSessionKeyedByCallerType checks that GetSession keys a session by the caller view's type
@@ -230,7 +207,7 @@ func TestGetSessionKeyedByCallerType(t *testing.T) {
 	sessionFactory.NewSessionReturnsOnCall(2, replacement, nil)
 
 	initiator := &namedView{name: "initiator"}
-	ctx, err := internalview.NewContextForInitiator("c", t.Context(), viewservice.NewServiceProvider(), sessionFactory, resolver, &internalviewmock.IdentityProvider{}, nil, initiator, emptyTracer, nil)
+	ctx, err := internalview.NewContextForInitiator("c", t.Context(), internalview.NewServiceProvider(), sessionFactory, resolver, &internalviewmock.IdentityProvider{}, nil, initiator, emptyTracer, nil)
 	require.NoError(t, err)
 
 	s, err := ctx.GetSession(ctx.Initiator(), bob)
@@ -268,7 +245,7 @@ func TestGetSessionKeyedByCallerType(t *testing.T) {
 
 func TestContextRace(t *testing.T) {
 	t.Parallel()
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	idProvider := &internalviewmock.IdentityProvider{}
 	idProvider.DefaultIdentityReturns([]byte("alice"))
 	resolver := &internalviewmock.EndpointService{}
@@ -295,14 +272,6 @@ func TestContextRace(t *testing.T) {
 	for range 100 {
 		wg.Go(func() {
 			_, err := viewCtx.GetSession(dv, []byte("alice"))
-			assert.NoError(t, err)
-		})
-		wg.Go(func() {
-			_, err := viewCtx.GetSessionByID(utils.GenerateUUID(), []byte("alice"))
-			assert.NoError(t, err)
-		})
-		wg.Go(func() {
-			_, err := viewCtx.GetSessionByID("session id", []byte("alice"))
 			assert.NoError(t, err)
 		})
 		wg.Go(func() {
@@ -348,7 +317,7 @@ func TestContextRunViewConcurrently(t *testing.T) {
 		sessions = append(sessions, s)
 		return s, nil
 	}
-	viewCtx, err := internalview.NewContext(context.TODO(), viewservice.NewServiceProvider(), "fan-out", sessionFactory, resolver, &internalviewmock.IdentityProvider{}, []byte("me"), nil, nil, emptyTracer, nil)
+	viewCtx, err := internalview.NewContext(context.TODO(), internalview.NewServiceProvider(), "fan-out", sessionFactory, resolver, &internalviewmock.IdentityProvider{}, []byte("me"), nil, nil, emptyTracer, nil)
 	require.NoError(t, err)
 
 	const n = 20
@@ -383,7 +352,7 @@ func TestContextRunViewConcurrently(t *testing.T) {
 // and newSession when opening a new one, and both call sites now guard.
 func TestContextNilResolver(t *testing.T) {
 	t.Parallel()
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	idProvider := &internalviewmock.IdentityProvider{}
 	resolver := &internalviewmock.EndpointService{}
 	sessionFactory := &internalviewmock.SessionFactory{}
@@ -397,13 +366,4 @@ func TestContextNilResolver(t *testing.T) {
 	require.ErrorContains(t, err, "no endpoint resolver found")
 	require.Nil(t, s)
 	require.Equal(t, 0, sessionFactory.NewSessionCallCount())
-
-	// GetSessionByID reaches newSessionByID, which must fail the same way: a nil
-	// resolver leaves both the endpoint address and pkid empty, so the session
-	// could never reach the party.
-	s, err = ctx.GetSessionByID("sid", view.Identity("party2"))
-	require.Error(t, err)
-	require.ErrorContains(t, err, "no endpoint resolver found")
-	require.Nil(t, s)
-	require.Equal(t, 0, sessionFactory.NewSessionWithIDCallCount())
 }

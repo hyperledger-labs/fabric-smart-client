@@ -70,7 +70,7 @@ restarting the node. FSC has no command or REST endpoint that changes them while
 the node runs.
 
 An application can change them at runtime through the service, which it gets
-with `endpoint.GetService(sp)` from any `driver.Provider`, a view context
+with `endpoint.GetService(sp)` from any `view.ServiceProvider`, a view context
 included:
 
 | Method           | Effect                                                                                                                 |

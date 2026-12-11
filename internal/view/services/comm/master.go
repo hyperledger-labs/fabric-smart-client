@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/nonce"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -123,7 +124,7 @@ func (p *P2PNode) ReplyError(_ context.Context, sessionID, contextID, endpoint s
 
 func (p *P2PNode) NewSession(callerViewID, contextID, endpoint string, pkid []byte) (view.Session, error) {
 	logger.Debugf("new p2p session [%s,%s,%s,%s]", callerViewID, contextID, endpoint, logging.Base64(pkid))
-	ID, err := GetRandomNonce()
+	ID, err := nonce.Random()
 	if err != nil {
 		return nil, err
 	}

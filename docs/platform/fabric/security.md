@@ -39,7 +39,7 @@ envelope whose txID is not derived this way, and a Chaguar proposal response is
 bound to its transaction only by the txID, not by a proposal hash. If the
 Chaguar txID cannot be derived, for example because the channel's configuration
 changed between the creator check and the txID check, `ValidateReceived` returns
-an error that does not wrap `ErrInvalidTransaction`.
+an error that does not wrap `ErrRejectedTransaction`.
 
 A received transaction's transient data also comes from the remote peer. The
 state service (`platform/fabric/services/state`) reads the preimage of a state
@@ -82,12 +82,12 @@ against the channel header of the signed proposal, and the routing key only
 selects among the node's own networks.
 
 A certification envelope (`platform/fabric/services/state/certification.go`,
-decoded with `endorser.NewTransactionFromEnvelopeBytesOn`) also comes from a
+decoded with `endorser.NewTransactionFromEnvelopeBytes`) also comes from a
 peer, but it does not pass through `ValidateReceived`: the node only decodes it
 to check its endorsements against the peers discovery returns and to read the
 certified value, and never endorses or stores it.
 
-A rejected transaction's error wraps `endorser.ErrInvalidTransaction` and is
+A rejected transaction's error wraps `endorser.ErrRejectedTransaction` and is
 counted and logged as a security rejection (see
 [Security metrics](../view/services/monitoring_metrics.md#security)). While the
 channel's MSP configuration is not loaded yet, such as at startup or during
@@ -99,16 +99,17 @@ retry does not clear it, so surface it to the operator instead of retrying.
 
 ## Recipient proof of ownership
 
-The recipient views in `platform/fabric/services/state/recipients.go`
-(`RequestRecipientIdentityView`, `ExchangeRecipientIdentitiesView` and their
-responders) send a recipient identity X together with a proof that the sender
+The recipient views in `platform/fabric/services/state/recipients.go`, which
+`RequestRecipientIdentity`, `ExchangeRecipientIdentities` and their responders
+run, send a recipient identity X together with a proof that the sender
 controls it. The receiver binds X to the sender's node only after checking that
 proof. Without a proof, a peer could claim another party's recipient identity.
 It would then receive that party's traffic and could pass off its own
 endorsement as that party's: the endorsement check accepts an endorser bound to
 the party it asked.
 
-The proof, carried in `RecipientData.Proof`, is X's signature over:
+The proof, carried in the `Proof` field of the recipient data, is X's signature
+over:
 
 ```text
 0x00 || tag || sessionID || contextID || signerNode || verifierNode || X
@@ -141,7 +142,7 @@ from the form of X, and for a non-x509 `SerializedIdentity` from X's MSP in a
 channel of its own configuration: the channel set with `state.WithChannel` on
 the exchange views, or the network's default channel otherwise, and always the
 default channel for `RequestRecipientIdentity`. The `Channel` field of an
-`ExchangeRecipientRequest` is ignored, because the party being verified would
+exchange request is ignored, because the party being verified would
 otherwise choose the MSPs that verify it.
 
 - An x509 identity, a `SerializedIdentity` whose `IdBytes` hold a PEM
@@ -207,7 +208,7 @@ conflict.
 
 An endorsed transaction holds this node's proposal responses, whose signatures
 differ on every signing. `ets.StoreTransaction`
-(`internal/fabric/core/generic/transaction/services.go`) therefore treats two
+(`internal/fabric/transaction/services.go`) therefore treats two
 records as the same when they carry the same signed proposal and all their
 proposal responses carry the same payload, which holds the proposal hash and the
 results. A record can have more responses than the stored one, as when the node

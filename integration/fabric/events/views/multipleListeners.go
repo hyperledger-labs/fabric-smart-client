@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -31,11 +32,11 @@ type MultipleListeners struct {
 }
 
 type MultipleListenersReceived struct {
-	Events []*chaincode.Event
+	Events []*fdriver.ChaincodeEvent
 }
 
 func (c *MultipleListenersView) Call(viewCtx view.Context) (any, error) {
-	eventReceived := make([]*chaincode.Event, c.ListenerCount)
+	eventReceived := make([]*fdriver.ChaincodeEvent, c.ListenerCount)
 	cancels := make([]context.CancelFunc, c.ListenerCount)
 
 	eventCh := make(chan struct{}, c.ListenerCount)
@@ -51,7 +52,7 @@ func (c *MultipleListenersView) Call(viewCtx view.Context) (any, error) {
 		// we first setup n (ListenerCounter) event listener
 		go func(i int) {
 			defer wg.Done()
-			callBack := func(event *chaincode.Event) (bool, error) {
+			callBack := func(event *fdriver.ChaincodeEvent) (bool, error) {
 				// simulate processing, to test concurrency issues
 				time.Sleep(rand.N(500 * time.Millisecond))
 

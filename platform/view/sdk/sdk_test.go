@@ -18,6 +18,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
@@ -32,7 +33,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
@@ -47,9 +47,9 @@ func (f *failingModule) Install(*dig.Container, driver.ConfigService) error { re
 func (f *failingModule) PostStart(context.Context, *dig.Container) error    { return f.postStartErr }
 
 // mockRegistry returns a registry holding an empty configuration.
-func mockRegistry(t *testing.T) *viewservice.ServiceProvider {
+func mockRegistry(t *testing.T) *internalview.ServiceProvider {
 	t.Helper()
-	r := viewservice.NewServiceProvider()
+	r := internalview.NewServiceProvider()
 	require.NoError(t, r.RegisterService(configtest.ProviderFrom(t, "")))
 	return r
 }
@@ -57,7 +57,7 @@ func mockRegistry(t *testing.T) *viewservice.ServiceProvider {
 func TestSDK_Install_ProvideError(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -72,7 +72,7 @@ func TestSDK_Install_ProvideError(t *testing.T) {
 func TestSDK_Install_ParentError(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -86,7 +86,7 @@ func TestSDK_Install_ParentError(t *testing.T) {
 func TestSDK_Install_RegistrationError(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, `
 fsc:
   p2p:
@@ -103,7 +103,7 @@ fsc:
 func TestSDK_Install_RemovedKeys(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, `
 fsc:
   metrics:
@@ -124,7 +124,7 @@ fsc:
 func TestSDK_Install_MissingWebAddress(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -140,7 +140,7 @@ func TestSDK_Install_MissingWebAddress(t *testing.T) {
 func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n  metrics:\n    clientAuthRequired: true\n")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -154,7 +154,7 @@ func TestSDK_Install_UnverifiableOperationsClientAuth(t *testing.T) {
 func TestSDK_Start_MissingDependencies(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -256,7 +256,7 @@ func wireSDKDeps(t *testing.T, c *dig.Container, tp tracerProviders, commMock p2
 func TestSDK_Start_P2PFailure(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -278,7 +278,7 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 func TestSDK_Start_And_PostStart_Success(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, `
 fsc:
   grpc:
@@ -311,7 +311,7 @@ fsc:
 func TestSDK_PostStart_ParentError(t *testing.T) {
 	t.Parallel()
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 
@@ -353,7 +353,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			registry := viewservice.NewServiceProvider()
+			registry := internalview.NewServiceProvider()
 			cfg := configtest.ProviderFrom(t, "")
 			require.NoError(t, registry.RegisterService(cfg))
 			s := Compose(registry, &Module{})

@@ -21,7 +21,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
@@ -64,12 +63,12 @@ func (ecdsaPKExtractor) ExtractPublicKey(id view.Identity) (any, error) {
 // Signers are never deserialized in this test (they are registered explicitly).
 type ecdsaSigDeserializer struct{}
 
-func (ecdsaSigDeserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
+func (ecdsaSigDeserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	_, v, err := idecdsa.NewIdentityFromBytes(raw)
 	return v, err
 }
 
-func (ecdsaSigDeserializer) DeserializeSigner(_ []byte) (driver.Signer, error) {
+func (ecdsaSigDeserializer) DeserializeSigner(_ []byte) (view.Signer, error) {
 	return nil, nil
 }
 

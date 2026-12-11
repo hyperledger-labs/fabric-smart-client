@@ -10,16 +10,18 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
-type ACLProvider struct {
+// ACLChecker checks signed proposals against the access control policies of a channel.
+type ACLChecker struct {
 	ch driver.ChannelMembership
 }
 
-func NewACLProvider(ch driver.ChannelMembership) *ACLProvider {
-	return &ACLProvider{ch: ch}
+func newACLChecker(ch driver.ChannelMembership) *ACLChecker {
+	return &ACLChecker{ch: ch}
 }
 
-// CheckACL checks the ACL for the resource for the Channel using the
-// SignedProposal from which an id can be extracted for testing against a policy
-func (p *ACLProvider) CheckACL(signedProp *SignedProposal) error {
-	return p.ch.CheckACL(signedProp.s)
+// CheckACL checks that the creator of signedProp satisfies the channel's policy for
+// proposals to a peer (the Peer/Propose resource). On a Fabric network, which does not
+// enforce ACLs, it returns driver.ErrNotImplemented.
+func (c *ACLChecker) CheckACL(signedProp *SignedProposal) error {
+	return c.ch.CheckACL(signedProp.s)
 }

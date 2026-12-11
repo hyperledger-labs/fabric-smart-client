@@ -13,7 +13,8 @@ finished:
   ([Logging & monitoring](../dev/conventions.md#logging--monitoring)).
   Pick the level by the [log level policy](../dev/conventions.md#log-levels). A
   change to what operators see (logger names, `/logspec`, the JSON fields)
-  updates [Logging](../platform/view/services/logging.md).
+  updates [Logging](../platform/view/services/logging.md). After moving a
+  package, run `go test ./internal/layout -run TestDerivedNames`.
 - Handle an error or return it, not both: do not log an error and then return it
   ([Logging & monitoring](../dev/conventions.md#logging--monitoring)).
 - A function that does I/O, blocks, or calls something that takes a context
@@ -24,11 +25,21 @@ finished:
   ([Contexts](../dev/conventions.md#contexts)).
 - Every new exported identifier has a Godoc comment
   ([Conventions → Godoc](../dev/conventions.md#godoc)).
+- New code follows the [naming rules](../dev/conventions.md#naming). An
+  existing name that breaks them changes only in the issue that tracks it, never
+  as a side change in an unrelated PR.
+- New exported signatures of public packages follow
+  [Parameters](../dev/conventions.md#parameters) and
+  [Results](../dev/conventions.md#results). Existing view and node code that
+  breaks them changes only in #2999.
+- A commit that renames a type renames the values, fields and receivers named
+  after it
+  ([Values, fields and receivers](../dev/conventions.md#values-fields-and-receivers)).
 - A configuration key added, renamed or removed is updated in
   `docs/configuration.md` and in the reference test of the component that reads
   it, in the same commit; run that test (`TestReferenceConfiguration` in
-  `platform/view/services/config`, `internal/fabric/core/generic/config` or
-  `internal/chaguar/core/committer/config`).
+  `platform/view/services/config`, `internal/fabric/config` or
+  `internal/chaguar/committer/config`).
 - A schema change is a new `migrate.Step`; a released step is never edited,
   reordered or removed.
 - A new step that rewrites or deletes rows of a table that grows without bound

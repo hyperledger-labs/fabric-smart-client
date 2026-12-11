@@ -15,7 +15,7 @@ import (
 	"go.opentelemetry.io/otel/trace/embedded"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -68,8 +68,8 @@ func (p *tracerProvider) Tracer(name string, options ...trace.TracerOption) trac
 	}
 }
 
-// GetProvider returns the Provider from the passed driver.Provider.
+// GetProvider returns the Provider from the passed view.ServiceProvider.
 // It returns an error if Provider does not exist.
-func GetProvider(sp driver.Provider) (Provider, error) {
+func GetProvider(sp view.ServiceProvider) (Provider, error) {
 	return lookup.Get[Provider](sp)
 }

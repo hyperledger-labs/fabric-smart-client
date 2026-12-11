@@ -15,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -32,17 +33,17 @@ type Events struct {
 }
 
 type EventReceived struct {
-	Event *chaincode.Event
+	Event *fdriver.ChaincodeEvent
 }
 
 func (c *EventsView) Call(viewCtx view.Context) (any, error) {
 	wg := sync.WaitGroup{}
 	wg.Add(1)
-	var eventReceived *chaincode.Event
+	var eventReceived *fdriver.ChaincodeEvent
 	var eventError error
 
 	// Register for events
-	callBack := func(event *chaincode.Event) (bool, error) {
+	callBack := func(event *fdriver.ChaincodeEvent) (bool, error) {
 		logger.Debugf("Chaincode Event Received in callback %s", event.EventName)
 		if event.Err != nil {
 			logger.Debugf("chaincode event callback received error [%s]", event.Err)

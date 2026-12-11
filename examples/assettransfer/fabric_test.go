@@ -19,7 +19,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/states"
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
@@ -114,8 +113,7 @@ func runViewFlow(ii *integration.Infrastructure, issuerNode, sellerNode, buyerNo
 	Expect([]error{<-errs, <-errs}).To(ConsistOf(BeNil(), MatchError(Or(ContainSubstring("already exists"), ContainSubstring("invalid")))))
 
 	By("the seller agrees to sell at 100")
-	nonce, err := state.CreateNonce()
-	Expect(err).ToNot(HaveOccurred())
+	nonce := randomBytes()
 	tradeID := base64.StdEncoding.EncodeToString(nonce)
 	agreementID, err := seller.AgreeToSell(&states.AgreementToSell{TradeID: tradeID, ID: "1234", Price: 100})
 	Expect(err).ToNot(HaveOccurred())

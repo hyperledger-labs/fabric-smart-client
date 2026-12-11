@@ -11,19 +11,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/goleak"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type blockingDelivery struct{ started chan struct{} }
 
-func (d *blockingDelivery) ScanBlock(ctx context.Context, _ fabric.BlockCallback) error {
+func (d *blockingDelivery) ScanBlock(ctx context.Context, _ driver.BlockCallback) error {
 	close(d.started)
 	<-ctx.Done() // block until the manager context is cancelled
 	return ctx.Err()
@@ -39,7 +40,7 @@ func (nopQuery) QueryByID(_ context.Context, _ driver.BlockNum, _ map[EventID][]
 
 type testMapper struct{}
 
-func (testMapper) MapTxData(context.Context, []byte, *common.BlockMetadata, driver.BlockNum, driver.TxNum) (map[driver.Namespace]testEvent, error) {
+func (testMapper) MapTxData(context.Context, []byte, *cb.BlockMetadata, driver.BlockNum, driver.TxNum) (map[vstore.Namespace]testEvent, error) {
 	return nil, nil
 }
 

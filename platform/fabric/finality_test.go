@@ -12,13 +12,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 )
 
 func TestFinality(t *testing.T) {
 	t.Parallel()
 
-	mf := &mock.Finality{}
+	mf := &fdrivermock.Finality{}
 	finality := &Finality{finality: mf}
 	ctx := t.Context()
 

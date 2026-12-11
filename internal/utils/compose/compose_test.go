@@ -71,21 +71,6 @@ func TestAppendAttributesOrPanic_Panics(t *testing.T) {
 	})
 }
 
-func TestCreateTxTopic_WithTxID(t *testing.T) {
-	t.Parallel()
-	sb, key := CreateTxTopic("net", "chan", "txid")
-	require.NotNil(t, sb)
-	require.NotEmpty(t, key)
-}
-
-func TestCreateTxTopic_WithoutTxID(t *testing.T) {
-	t.Parallel()
-	_, keyNoTx := CreateTxTopic("net", "chan", "")
-	_, keyWithTx := CreateTxTopic("net", "chan", "txid")
-	require.NotEmpty(t, keyNoTx)
-	require.NotEqual(t, keyNoTx, keyWithTx)
-}
-
 func TestCreateRangeKeysForPartialCompositeKey(t *testing.T) {
 	t.Parallel()
 	start, end, err := CreateRangeKeysForPartialCompositeKey("ot", "1")

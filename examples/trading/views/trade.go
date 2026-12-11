@@ -328,10 +328,10 @@ func readSwap(ctx context.Context, tx *state.Transaction) (*swap, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed reading the commands")
 	}
-	if commands.Count() != 1 || commands.At(0).Name != "swap" || len(commands.At(0).Ids) != 2 {
+	if commands.Count() != 1 || commands.At(0).Name != "swap" || len(commands.At(0).IDs) != 2 {
 		return nil, errors.New("expected one command [swap] with buyer and seller")
 	}
-	sw := &swap{buyer: commands.At(0).Ids[0], seller: commands.At(0).Ids[1]}
+	sw := &swap{buyer: commands.At(0).IDs[0], seller: commands.At(0).IDs[1]}
 
 	c, err := changesOf(ctx, tx)
 	if err != nil {

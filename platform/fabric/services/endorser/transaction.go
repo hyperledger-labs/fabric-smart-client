@@ -14,15 +14,15 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Transaction struct {
-	driver.Provider
+	view.ServiceProvider
 
 	Transaction       *fabric.Transaction
-	verifierProviders []fabric.VerifierProvider
+	verifierProviders []driver.VerifierProvider
 }
 
 func (t *Transaction) ID() string {
@@ -49,8 +49,8 @@ func (t *Transaction) FunctionAndParameters() (string, []string) {
 	return t.Transaction.Function(), params
 }
 
-func (t *Transaction) SetProposal(chaincode, version, function string, params ...string) {
-	t.Transaction.SetProposal(chaincode, version, function, params...)
+func (t *Transaction) SetProposal(p driver.ProposalSpec) {
+	t.Transaction.SetProposal(p)
 }
 
 // Chaincode returns the name and version of the chaincode the transaction invokes. Both
@@ -111,10 +111,6 @@ func (t *Transaction) BytesNoTransient() ([]byte, error) {
 	return t.Transaction.BytesNoTransient()
 }
 
-func (t *Transaction) Raw() ([]byte, error) {
-	return t.Transaction.Raw()
-}
-
 func (t *Transaction) Creator() view.Identity {
 	return t.Transaction.Creator()
 }
@@ -127,20 +123,8 @@ func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Ide
 	return t.Transaction.EndorseWithIdentity(ctx, identity)
 }
 
-func (t *Transaction) EndorseWithSigner(ctx context.Context, identity view.Identity, s fabric.Signer) error {
-	return t.Transaction.EndorseWithSigner(ctx, identity, s)
-}
-
 func (t *Transaction) EndorseProposal(ctx context.Context) error {
 	return t.Transaction.EndorseProposal(ctx)
-}
-
-func (t *Transaction) EndorseProposalWithIdentity(ctx context.Context, identity view.Identity) error {
-	return t.Transaction.EndorseProposalWithIdentity(ctx, identity)
-}
-
-func (t *Transaction) EndorseProposalResponse(ctx context.Context) error {
-	return t.Transaction.EndorseProposalResponse(ctx)
 }
 
 func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
@@ -172,7 +156,7 @@ func (t *Transaction) HasBeenEndorsedBy(parties ...view.Identity) error {
 	if err != nil {
 		return errors.Wrapf(err, "failed getting channel [%s:%s]", t.Network(), t.Channel())
 	}
-	providers := append(slices.Clone(t.verifierProviders), &verifierProviderWrapper{m: ch.MSPManager()})
+	providers := append(slices.Clone(t.verifierProviders), ch.MSPManager())
 
 	for _, party := range parties {
 		if err := endorsedBy(responses, providers, party); err != nil {
@@ -185,7 +169,7 @@ func (t *Transaction) HasBeenEndorsedBy(parties ...view.Identity) error {
 // endorsedBy returns nil if a response satisfies HasBeenEndorsedBy for party. Otherwise the
 // error tells which check the party's responses fail: none names it, one endorses another
 // payload, or its signature does not verify with any provider.
-func endorsedBy(responses []*fabric.ProposalResponse, providers []fabric.VerifierProvider, party view.Identity) error {
+func endorsedBy(responses []*fabric.ProposalResponse, providers []driver.VerifierProvider, party view.Identity) error {
 	if len(providers) == 0 {
 		return errors.Errorf("no verifier provider to check the endorsement of party [%s]", party)
 	}
@@ -268,7 +252,7 @@ func (t *Transaction) FabricNetworkService() *fabric.NetworkService {
 	return t.Transaction.FabricNetworkService()
 }
 
-func (t *Transaction) AppendVerifierProvider(vp fabric.VerifierProvider) {
+func (t *Transaction) AppendVerifierProvider(vp driver.VerifierProvider) {
 	t.verifierProviders = append(t.verifierProviders, vp)
 }
 

@@ -13,15 +13,14 @@ import (
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
-	protosorderer "github.com/hyperledger/fabric-protos-go-apiv2/orderer"
 	"github.com/onsi/gomega"
 	"github.com/onsi/gomega/gbytes"
 	"github.com/onsi/gomega/gexec"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/commands"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 )
 
 // GetConfigBlock retrieves the current config block for a channel.
@@ -235,28 +234,6 @@ func UpdateOrdererConfig(n *Network, orderer *topology.Orderer, channel string, 
 	gomega.Eventually(ccb, n.EventuallyTimeout).Should(gomega.BeNumerically(">", currentBlockNumber))
 }
 
-// UpdateOrdererConfigSession computes, signs, and submits a configuration
-// update which requires orderer signatures. The caller should wait on the
-// returned session retrieve the exit code.
-func UpdateOrdererConfigSession(n *Network, orderer *topology.Orderer, channel string, current, updated *common.Config, submitter *topology.Peer, additionalSigners ...*topology.Orderer) *gexec.Session {
-	tempDir, err := os.MkdirTemp(filepath.Join(n.Context.RootDir(), n.Prefix), "updateConfig")
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	updateFile := filepath.Join(tempDir, "update.pb")
-
-	ComputeUpdateOrdererConfig(updateFile, n, channel, current, updated, submitter, additionalSigners...)
-
-	// session should not return with a zero exit code nor with a success response
-	sess, err := n.OrdererAdminSession(orderer, submitter, commands.ChannelUpdate{
-		NetworkPrefix: n.Prefix,
-		ChannelID:     channel,
-		Orderer:       n.OrdererAddress(orderer, ListenPort),
-		File:          updateFile,
-		ClientAuth:    n.ClientAuthRequired,
-	})
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	return sess
-}
-
 func ComputeUpdateOrdererConfig(updateFile string, n *Network, channel string, current, updated *common.Config, submitter *topology.Peer, additionalSigners ...*topology.Orderer) {
 	// compute update
 	configUpdate, err := Compute(current, updated)
@@ -298,53 +275,5 @@ func UnmarshalBlockFromFile(blockFile string) *common.Block {
 	return block
 }
 
-// ConsensusMetadataMutator receives ConsensusType.Metadata and mutates it.
-type ConsensusMetadataMutator func([]byte) []byte
-
 // MSPMutator receives FabricMSPConfig and mutates it.
 type MSPMutator func(config *msp.FabricMSPConfig) *msp.FabricMSPConfig
-
-// UpdateConsensusMetadata executes a config update that updates the consensus
-// metadata according to the given ConsensusMetadataMutator.
-func UpdateConsensusMetadata(network *Network, peer *topology.Peer, orderer *topology.Orderer, channel string, mutateMetadata ConsensusMetadataMutator) {
-	config := GetConfig(network, peer, orderer, channel)
-	updatedConfig := proto.Clone(config).(*common.Config)
-
-	consensusTypeConfigValue := updatedConfig.ChannelGroup.Groups["Orderer"].Values["ConsensusType"]
-	consensusTypeValue := &protosorderer.ConsensusType{}
-	err := proto.Unmarshal(consensusTypeConfigValue.Value, consensusTypeValue)
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-
-	consensusTypeValue.Metadata = mutateMetadata(consensusTypeValue.Metadata)
-
-	updatedConfig.ChannelGroup.Groups["Orderer"].Values["ConsensusType"] = &common.ConfigValue{
-		ModPolicy: "Admins",
-		Value:     protoutil.MarshalOrPanic(consensusTypeValue),
-	}
-
-	UpdateOrdererConfig(network, orderer, channel, config, updatedConfig, peer, orderer)
-}
-
-func UpdateOrdererMSP(network *Network, peer *topology.Peer, orderer *topology.Orderer, channel, orgID string, mutateMSP MSPMutator) {
-	config := GetConfig(network, peer, orderer, channel)
-	updatedConfig := proto.Clone(config).(*common.Config)
-
-	// Unpack the MSP config
-	rawMSPConfig := updatedConfig.ChannelGroup.Groups["Orderer"].Groups[orgID].Values["MSP"]
-	mspConfig := &msp.MSPConfig{}
-	err := proto.Unmarshal(rawMSPConfig.Value, mspConfig)
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-
-	fabricConfig := &msp.FabricMSPConfig{}
-	err = proto.Unmarshal(mspConfig.Config, fabricConfig)
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-
-	// Mutate it as we are asked
-	fabricConfig = mutateMSP(fabricConfig)
-
-	// Wrap it back into the config
-	mspConfig.Config = protoutil.MarshalOrPanic(fabricConfig)
-	rawMSPConfig.Value = protoutil.MarshalOrPanic(mspConfig)
-
-	UpdateOrdererConfig(network, orderer, channel, config, updatedConfig, peer, orderer)
-}

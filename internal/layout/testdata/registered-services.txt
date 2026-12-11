@@ -4,11 +4,11 @@
 # dropping a line breaks every view that gets that service.
 # Regenerate with: go test ./internal/layout -update
 platform/chaguar/sdk *ledger.Provider
-platform/chaguar/sdk finality.ListenerManagerProvider
+platform/chaguar/sdk finality.ManagerProvider
 platform/chaguar/sdk queryservice.Provider
 platform/chaguar/sdk state.Certifier
 platform/fabric/sdk *fabric.NetworkServiceProvider
-platform/fabric/sdk state.VaultService
+platform/fabric/sdk state.VaultProvider
 platform/view/sdk *comm.Service
 platform/view/sdk *config.Provider
 platform/view/sdk *id.Provider

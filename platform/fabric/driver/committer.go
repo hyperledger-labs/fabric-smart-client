@@ -10,12 +10,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
+
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// ValidationCode of transaction
-type ValidationCode = int
+// ValidationCode is the validation status of a transaction.
+type ValidationCode int
 
 const (
 	_       ValidationCode = iota
@@ -24,13 +25,6 @@ const (
 	Busy                   // Transaction does not yet have a validity state
 	Unknown                // Transaction is unknown
 )
-
-var ValidationCodes = NewValidationCodeProvider(map[ValidationCode]TxStatusCode{
-	Valid:   TxStatusValid,
-	Invalid: TxStatusInvalid,
-	Busy:    TxStatusBusy,
-	Unknown: TxStatusUnknown,
-})
 
 // ValidationFlags is the per-transaction validation code vector carried in a block's
 // TRANSACTIONS_FILTER metadata entry, one Fabric TxValidationCode per transaction in
@@ -47,9 +41,10 @@ func MapValidationCode(code int32) (ValidationCode, string) {
 	return Invalid, pb.TxValidationCode_name[code]
 }
 
-// StatusName returns a human-readable name for code.
-func StatusName(code ValidationCode) string {
-	switch code {
+// String returns the name of c: valid, invalid, busy, unknown, or unknown(n) for a code
+// with no name.
+func (c ValidationCode) String() string {
+	switch c {
 	case Valid:
 		return "valid"
 	case Invalid:
@@ -59,26 +54,8 @@ func StatusName(code ValidationCode) string {
 	case Unknown:
 		return "unknown"
 	default:
-		return fmt.Sprintf("unknown(%d)", code)
+		return fmt.Sprintf("unknown(%d)", int(c))
 	}
-}
-
-// TransactionStatusChanged is sent when the status of a transaction changes
-type TransactionStatusChanged struct {
-	ThisTopic         string
-	TxID              string
-	VC                ValidationCode
-	ValidationMessage string
-}
-
-// Topic returns the topic for the transaction status change
-func (t *TransactionStatusChanged) Topic() string {
-	return t.ThisTopic
-}
-
-// Message returns the message for the transaction status change
-func (t *TransactionStatusChanged) Message() any {
-	return t
 }
 
 // Committer models the committer service
@@ -86,35 +63,18 @@ type Committer interface {
 	Start(ctx context.Context) error
 
 	// ProcessNamespace registers namespaces whose transactions are committed even if this node
-	// holds no record of them, such as transactions it did not take part in. A node that
-	// lost its vault replays the channel from the genesis block and rebuilds only the
-	// transactions that a registered namespace or a transaction filter selects.
-	ProcessNamespace(nss ...Namespace) error
-
-	// AddTransactionFilter adds a new transaction filter to this commit pipeline.
-	// The transaction filter is used to check if an unknown transaction needs to be processed anyway
-	AddTransactionFilter(tf TransactionFilter) error
-
-	// Status returns a validation code this committer bind to the passed transaction id, plus
-	// a list of dependent transaction ids if they exist.
-	Status(ctx context.Context, txID TxID) (ValidationCode, string, error)
+	// holds no record of them, such as transactions it did not take part in. On a Fabric
+	// network, a node that lost its vault replays the channel from the genesis block and
+	// rebuilds only the transactions of a registered namespace. On a Chaguar network it does
+	// nothing and returns nil.
+	ProcessNamespace(nss ...vstore.Namespace) error
 
 	// AddFinalityListener registers a listener for transaction status for the passed transaction id.
-	// If the status is already valid or invalid, the listener is called immediately.
+	// The listener is called asynchronously, also when the status is already valid or invalid.
 	// When the listener is invoked, then it is also removed.
 	// The transaction id must not be empty.
 	AddFinalityListener(ctx context.Context, txID string, listener FinalityListener) error
 
 	// RemoveFinalityListener unregisters the passed listener.
 	RemoveFinalityListener(ctx context.Context, txID string, listener FinalityListener) error
-
-	// DiscardTx marks the transaction Invalid in the vault, with message as the
-	// reason. It returns an error if the status cannot be written. Until a block
-	// orders the transaction, IsFinal and finality listeners report it as
-	// Invalid. If the block marks it valid, the committer commits it and the
-	// status becomes Valid, unless its ordered read-write set does not match the
-	// stored envelope.
-	DiscardTx(ctx context.Context, txID TxID, message string) error
-
-	CommitTX(ctx context.Context, txID TxID, block BlockNum, indexInBlock TxNum, envelope *common.Envelope) error
 }

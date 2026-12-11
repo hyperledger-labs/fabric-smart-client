@@ -11,21 +11,23 @@ import (
 	"fmt"
 	"slices"
 
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type testRWSet struct {
-	state    map[fdriver.Namespace]map[fdriver.PKey]fdriver.RawValue
-	metadata map[fdriver.Namespace]map[fdriver.PKey]fdriver.Metadata
+	state    map[vstore.Namespace]map[vstore.PKey]vstore.RawValue
+	metadata map[vstore.Namespace]map[vstore.PKey]vstore.Metadata
 	// committedMetadata is the metadata in the vault; metadata is what the
 	// transaction writes.
-	committedMetadata map[fdriver.Namespace]map[fdriver.PKey]fdriver.Metadata
-	reads             map[fdriver.Namespace][]testRead
-	writes            map[fdriver.Namespace][]testWrite
+	committedMetadata map[vstore.Namespace]map[vstore.PKey]vstore.Metadata
+	reads             map[vstore.Namespace][]testRead
+	writes            map[vstore.Namespace][]testWrite
 
 	getStateErr         error
 	getStateMetadataErr error
@@ -37,42 +39,30 @@ type testRWSet struct {
 }
 
 type testRead struct {
-	key     fdriver.PKey
-	value   fdriver.RawValue
-	version fdriver.RawVersion
+	key     vstore.PKey
+	value   vstore.RawValue
+	version driver.RawVersion
 }
 
 type testWrite struct {
-	key   fdriver.PKey
-	value fdriver.RawValue
+	key   vstore.PKey
+	value vstore.RawValue
 }
 
 func newTestRWSet() *testRWSet {
 	return &testRWSet{
-		state:    map[fdriver.Namespace]map[fdriver.PKey]fdriver.RawValue{},
-		metadata: map[fdriver.Namespace]map[fdriver.PKey]fdriver.Metadata{},
-		reads:    map[fdriver.Namespace][]testRead{},
-		writes:   map[fdriver.Namespace][]testWrite{},
+		state:    map[vstore.Namespace]map[vstore.PKey]vstore.RawValue{},
+		metadata: map[vstore.Namespace]map[vstore.PKey]vstore.Metadata{},
+		reads:    map[vstore.Namespace][]testRead{},
+		writes:   map[vstore.Namespace][]testWrite{},
 	}
-}
-
-func (*testRWSet) IsValid(_ context.Context) error {
-	return nil
 }
 
 func (*testRWSet) IsClosed() bool {
 	return false
 }
 
-func (t *testRWSet) Clear(ns fdriver.Namespace) error {
-	delete(t.state, ns)
-	delete(t.metadata, ns)
-	delete(t.reads, ns)
-	delete(t.writes, ns)
-	return nil
-}
-
-func (t *testRWSet) AddReadAt(ctx context.Context, ns fdriver.Namespace, key string, version fdriver.RawVersion) error {
+func (t *testRWSet) AddReadAt(ctx context.Context, ns vstore.Namespace, key string, version driver.RawVersion) error {
 	v, _ := t.GetState(ctx, ns, key)
 	r := testRead{key: key, value: cloneRaw(v), version: version}
 	// Like the vault's read set, a key is read once and keeps its position.
@@ -86,12 +76,12 @@ func (t *testRWSet) AddReadAt(ctx context.Context, ns fdriver.Namespace, key str
 	return nil
 }
 
-func (t *testRWSet) SetState(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, value fdriver.RawValue) error {
+func (t *testRWSet) SetState(_ context.Context, ns vstore.Namespace, key vstore.PKey, value vstore.RawValue) error {
 	if t.setStateErr != nil {
 		return t.setStateErr
 	}
 	if _, ok := t.state[ns]; !ok {
-		t.state[ns] = map[fdriver.PKey]fdriver.RawValue{}
+		t.state[ns] = map[vstore.PKey]vstore.RawValue{}
 	}
 	t.state[ns][key] = cloneRaw(value)
 	// Like the vault's write set, a key is written once and keeps its position.
@@ -105,7 +95,7 @@ func (t *testRWSet) SetState(_ context.Context, ns fdriver.Namespace, key fdrive
 	return nil
 }
 
-func (t *testRWSet) GetState(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, _ ...fdriver.GetStateOpt) (fdriver.RawValue, error) {
+func (t *testRWSet) GetState(_ context.Context, ns vstore.Namespace, key vstore.PKey, _ ...driver.GetStateOpt) (vstore.RawValue, error) {
 	if t.getStateErr != nil {
 		return nil, t.getStateErr
 	}
@@ -115,45 +105,45 @@ func (t *testRWSet) GetState(_ context.Context, ns fdriver.Namespace, key fdrive
 	return cloneRaw(t.state[ns][key]), nil
 }
 
-func (t *testRWSet) GetDirectState(ctx context.Context, ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawValue, error) {
+func (t *testRWSet) GetDirectState(ctx context.Context, ns vstore.Namespace, key vstore.PKey) (vstore.RawValue, error) {
 	return t.GetState(ctx, ns, key)
 }
 
-func (t *testRWSet) DeleteState(ctx context.Context, ns fdriver.Namespace, key fdriver.PKey) error {
+func (t *testRWSet) DeleteState(ctx context.Context, ns vstore.Namespace, key vstore.PKey) error {
 	return t.SetState(ctx, ns, key, nil)
 }
 
-func (t *testRWSet) GetStateMetadata(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, opts ...fdriver.GetStateOpt) (fdriver.Metadata, error) {
+func (t *testRWSet) GetStateMetadata(_ context.Context, ns vstore.Namespace, key vstore.PKey, opts ...driver.GetStateOpt) (vstore.Metadata, error) {
 	if t.getStateMetadataErr != nil {
 		return nil, t.getStateMetadataErr
 	}
 	// Without an option, both, unlike the vault: the tests that predate
 	// committedMetadata read back what they set.
-	from := fdriver.FromBoth
+	from := driver.FromBoth
 	if len(opts) == 1 {
 		from = opts[0]
 	}
-	if meta, ok := t.metadata[ns][key]; ok && from != fdriver.FromStorage {
+	if meta, ok := t.metadata[ns][key]; ok && from != driver.FromStorage {
 		return cloneMetadata(meta), nil
 	}
-	if from == fdriver.FromIntermediate {
+	if from == driver.FromIntermediate {
 		return nil, nil
 	}
 	return cloneMetadata(t.committedMetadata[ns][key]), nil
 }
 
-func (t *testRWSet) SetStateMetadata(_ context.Context, ns fdriver.Namespace, key fdriver.PKey, metadata fdriver.Metadata) error {
+func (t *testRWSet) SetStateMetadata(_ context.Context, ns vstore.Namespace, key vstore.PKey, metadata vstore.Metadata) error {
 	if t.setStateMetadataErr != nil {
 		return t.setStateMetadataErr
 	}
 	if _, ok := t.metadata[ns]; !ok {
-		t.metadata[ns] = map[fdriver.PKey]fdriver.Metadata{}
+		t.metadata[ns] = map[vstore.PKey]vstore.Metadata{}
 	}
 	t.metadata[ns][key] = cloneMetadata(metadata)
 	return nil
 }
 
-func (t *testRWSet) GetReadKeyAt(ns fdriver.Namespace, i int) (fdriver.PKey, error) {
+func (t *testRWSet) GetReadKeyAt(ns vstore.Namespace, i int) (vstore.PKey, error) {
 	if t.getReadKeyAtErr != nil {
 		return "", t.getReadKeyAtErr
 	}
@@ -163,7 +153,7 @@ func (t *testRWSet) GetReadKeyAt(ns fdriver.Namespace, i int) (fdriver.PKey, err
 	return t.reads[ns][i].key, nil
 }
 
-func (t *testRWSet) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (fdriver.RawVersion, error) {
+func (t *testRWSet) GetReadVersion(ns vstore.Namespace, key vstore.PKey) (driver.RawVersion, error) {
 	for _, r := range t.reads[ns] {
 		if r.key == key {
 			return r.version, nil
@@ -172,7 +162,7 @@ func (t *testRWSet) GetReadVersion(ns fdriver.Namespace, key fdriver.PKey) (fdri
 	return nil, fmt.Errorf("no read of key %s", key)
 }
 
-func (t *testRWSet) GetReadAt(_ context.Context, ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
+func (t *testRWSet) GetReadAt(_ context.Context, ns vstore.Namespace, i int) (vstore.PKey, vstore.RawValue, error) {
 	if t.getReadAtErr != nil {
 		return "", nil, t.getReadAtErr
 	}
@@ -183,7 +173,7 @@ func (t *testRWSet) GetReadAt(_ context.Context, ns fdriver.Namespace, i int) (f
 	return r.key, cloneRaw(r.value), nil
 }
 
-func (t *testRWSet) GetWriteAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriver.RawValue, error) {
+func (t *testRWSet) GetWriteAt(ns vstore.Namespace, i int) (vstore.PKey, vstore.RawValue, error) {
 	if t.getWriteAtErr != nil {
 		return "", nil, t.getWriteAtErr
 	}
@@ -194,16 +184,16 @@ func (t *testRWSet) GetWriteAt(ns fdriver.Namespace, i int) (fdriver.PKey, fdriv
 	return w.key, cloneRaw(w.value), nil
 }
 
-func (t *testRWSet) NumReads(ns fdriver.Namespace) int {
+func (t *testRWSet) NumReads(ns vstore.Namespace) int {
 	return len(t.reads[ns])
 }
 
-func (t *testRWSet) NumWrites(ns fdriver.Namespace) int {
+func (t *testRWSet) NumWrites(ns vstore.Namespace) int {
 	return len(t.writes[ns])
 }
 
-func (t *testRWSet) Namespaces() []fdriver.Namespace {
-	set := map[fdriver.Namespace]struct{}{}
+func (t *testRWSet) Namespaces() []vstore.Namespace {
+	set := map[vstore.Namespace]struct{}{}
 	for ns := range t.state {
 		set[ns] = struct{}{}
 	}
@@ -213,16 +203,12 @@ func (t *testRWSet) Namespaces() []fdriver.Namespace {
 	for ns := range t.writes {
 		set[ns] = struct{}{}
 	}
-	namespaces := make([]fdriver.Namespace, 0, len(set))
+	namespaces := make([]vstore.Namespace, 0, len(set))
 	for ns := range set {
 		namespaces = append(namespaces, ns)
 	}
 	slices.Sort(namespaces)
 	return namespaces
-}
-
-func (*testRWSet) AppendRWSet(_ []byte, _ ...fdriver.Namespace) error {
-	return nil
 }
 
 func (*testRWSet) Bytes() ([]byte, error) {
@@ -231,7 +217,7 @@ func (*testRWSet) Bytes() ([]byte, error) {
 
 func (*testRWSet) Done() {}
 
-func (*testRWSet) Equals(_ any, _ ...fdriver.Namespace) error {
+func (*testRWSet) Equals(_ any, _ ...vstore.Namespace) error {
 	return nil
 }
 
@@ -247,8 +233,8 @@ type testDriverTransaction struct {
 	chaincode        string
 	chaincodeVersion string
 	params           [][]byte
-	transient        fdriver.TransientMap
-	rwset            fdriver.RWSet
+	transient        driver.TransientMap
+	rwset            driver.RWSet
 
 	getRWSetErr      error
 	setParameterErr  error
@@ -258,7 +244,7 @@ type testDriverTransaction struct {
 	proposalErr      error
 }
 
-func newTestDriverTransaction(rwset fdriver.RWSet) *testDriverTransaction {
+func newTestDriverTransaction(rwset driver.RWSet) *testDriverTransaction {
 	return &testDriverTransaction{
 		id:               "tx-id",
 		network:          "net",
@@ -266,7 +252,7 @@ func newTestDriverTransaction(rwset fdriver.RWSet) *testDriverTransaction {
 		function:         "fn",
 		chaincode:        "cc",
 		chaincodeVersion: "v1",
-		transient:        fdriver.TransientMap{},
+		transient:        driver.TransientMap{},
 		rwset:            rwset,
 		bytesRaw:         testTxRaw,
 		proposalResponse: []byte("proposal-response"),
@@ -291,58 +277,31 @@ func (t *testDriverTransaction) Chaincode() string { return t.chaincode }
 
 func (t *testDriverTransaction) ChaincodeVersion() string { return t.chaincodeVersion }
 
-func (*testDriverTransaction) Results() ([]byte, error) { return nil, nil }
-
-func (*testDriverTransaction) From(fdriver.Transaction) error { return nil }
-
 func (*testDriverTransaction) SetFromBytes([]byte) error { return nil }
 
 func (*testDriverTransaction) SetFromEnvelopeBytes([]byte) error { return nil }
 
-func (*testDriverTransaction) Proposal() fdriver.Proposal { return nil }
+func (*testDriverTransaction) Proposal() driver.Proposal { return nil }
 
-func (*testDriverTransaction) SignedProposal() fdriver.SignedProposal { return nil }
+func (*testDriverTransaction) SignedProposal() driver.SignedProposal { return nil }
 
-func (t *testDriverTransaction) ResetTransient() { t.transient = fdriver.TransientMap{} }
-
-func (*testDriverTransaction) SetRWSet(_ context.Context) error { return nil }
-
-func (t *testDriverTransaction) RWS() fdriver.RWSet { return t.rwset }
-
-func (*testDriverTransaction) Done() error          { return nil }
-func (*testDriverTransaction) Close()               {}
-func (*testDriverTransaction) Raw() ([]byte, error) { return []byte("raw"), nil }
-
+func (*testDriverTransaction) Close()                          {}
 func (*testDriverTransaction) Endorse(_ context.Context) error { return nil }
 
 func (*testDriverTransaction) EndorseWithIdentity(context.Context, view.Identity) error { return nil }
 
-func (*testDriverTransaction) EndorseWithSigner(context.Context, view.Identity, fdriver.Signer) error {
-	return nil
-}
-
 func (*testDriverTransaction) EndorseProposal(_ context.Context) error { return nil }
-
-func (*testDriverTransaction) EndorseProposalWithIdentity(context.Context, view.Identity) error {
-	return nil
-}
-
-func (*testDriverTransaction) EndorseProposalResponse(_ context.Context) error { return nil }
 
 func (*testDriverTransaction) EndorseProposalResponseWithIdentity(context.Context, view.Identity) error {
 	return nil
 }
 
-func (*testDriverTransaction) AppendProposalResponse(fdriver.ProposalResponse) error { return nil }
+func (*testDriverTransaction) AppendProposalResponse(driver.ProposalResponse) error { return nil }
 
-func (*testDriverTransaction) ProposalHasBeenEndorsedBy(view.Identity) error { return nil }
-
-func (*testDriverTransaction) StoreTransient(_ context.Context) error { return nil }
-
-func (*testDriverTransaction) ProposalResponses() ([]fdriver.ProposalResponse, error) {
+func (*testDriverTransaction) ProposalResponses() ([]driver.ProposalResponse, error) {
 	return nil, nil
 }
-func (*testDriverTransaction) Envelope() (fdriver.Envelope, error) { return nil, nil }
+func (*testDriverTransaction) Envelope() (driver.Envelope, error) { return nil, nil }
 
 func (t *testDriverTransaction) FunctionAndParameters() (string, []string) {
 	res := make([]string, 0, len(t.params))
@@ -352,12 +311,12 @@ func (t *testDriverTransaction) FunctionAndParameters() (string, []string) {
 	return t.function, res
 }
 
-func (t *testDriverTransaction) SetProposal(chaincode, version, function string, params ...string) {
-	t.chaincode = chaincode
-	t.chaincodeVersion = version
-	t.function = function
-	t.params = make([][]byte, 0, len(params))
-	for _, p := range params {
+func (t *testDriverTransaction) SetProposal(spec driver.ProposalSpec) {
+	t.chaincode = spec.Chaincode
+	t.chaincodeVersion = spec.Version
+	t.function = spec.Function
+	t.params = make([][]byte, 0, len(spec.Params))
+	for _, p := range spec.Params {
 		t.params = append(t.params, []byte(p))
 	}
 }
@@ -377,14 +336,14 @@ func (t *testDriverTransaction) SetParameterAt(i int, p []byte) error {
 	return nil
 }
 
-func (t *testDriverTransaction) Transient() fdriver.TransientMap {
+func (t *testDriverTransaction) Transient() driver.TransientMap {
 	if t.transient == nil {
-		t.transient = fdriver.TransientMap{}
+		t.transient = driver.TransientMap{}
 	}
 	return t.transient
 }
 
-func (t *testDriverTransaction) GetRWSet(_ context.Context) (fdriver.RWSet, error) {
+func (t *testDriverTransaction) GetRWSet(_ context.Context) (driver.RWSet, error) {
 	if t.getRWSetErr != nil {
 		return nil, t.getRWSetErr
 	}
@@ -426,11 +385,11 @@ func cloneRawSlices(in [][]byte) [][]byte {
 	return out
 }
 
-func cloneMetadata(in fdriver.Metadata) fdriver.Metadata {
+func cloneMetadata(in vstore.Metadata) vstore.Metadata {
 	if in == nil {
 		return nil
 	}
-	out := fdriver.Metadata{}
+	out := vstore.Metadata{}
 	for k, v := range in {
 		out[k] = cloneRaw(v)
 	}
@@ -445,14 +404,15 @@ func newTestEndorserTransactionWithRWSet(rwset *testRWSet) *endorser.Transaction
 func newTestStateTransaction(ns string) (*Transaction, *testRWSet, *testDriverTransaction) {
 	rwset := newTestRWSet()
 	driverTx := newTestDriverTransaction(rwset)
-	conf := &mock.ConfigService{}
-	conf.DriverNameReturns("generic")
-	fns := &mock.FabricNetworkService{}
+	driverTx.chaincode = ns
+	conf := &fdrivermock.ConfigService{}
+	conf.DriverNameReturns("fabric")
+	fns := &fdrivermock.FabricNetworkService{}
 	fns.ConfigServiceReturns(conf)
 	endorserTx := &endorser.Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net"), driverTx)}
 	stateTx := &Transaction{
 		Transaction: endorserTx,
-		Namespace:   NewNamespaceForName(endorserTx, ns, false),
+		Namespace:   newNamespace(endorserTx),
 	}
 	return stateTx, rwset, driverTx
 }
@@ -510,15 +470,7 @@ func (t *testLocalMembership) IsMe(_ context.Context, id view.Identity) bool {
 	return t.defaultIdentity.Equal(id)
 }
 
-func (*testLocalMembership) DefaultSigningIdentity() fdriver.SigningIdentity {
-	return nil
-}
-
-func (*testLocalMembership) RegisterX509MSP(context.Context, string, string, string) error {
-	return nil
-}
-
-func (*testLocalMembership) RegisterIdemixMSP(context.Context, string, string, string) error {
+func (*testLocalMembership) DefaultSigningIdentity() driver.SigningIdentity {
 	return nil
 }
 
@@ -529,18 +481,6 @@ func (t *testLocalMembership) GetIdentityByID(_ context.Context, id string) (vie
 		}
 	}
 	return nil, fmt.Errorf("identity [%s] not found", id)
-}
-
-func (*testLocalMembership) GetIdentityInfoByLabel(string, string) *fdriver.IdentityInfo {
-	return nil
-}
-
-func (*testLocalMembership) GetIdentityInfoByIdentity(context.Context, string, view.Identity) *fdriver.IdentityInfo {
-	return nil
-}
-
-func (*testLocalMembership) Refresh(context.Context) error {
-	return nil
 }
 
 type testIdentityProvider struct {
@@ -559,14 +499,14 @@ func (t *testIdentityProvider) Identity(label string) (view.Identity, error) {
 
 type testFabricDriverFNS struct {
 	name             string
-	localMembership  fdriver.LocalMembership
-	identityProvider fdriver.IdentityProvider
-	channel          fdriver.Channel
+	localMembership  driver.LocalMembership
+	identityProvider driver.IdentityProvider
+	channel          driver.Channel
 	channelErr       error
 	// channelNames records the names Channel was asked for.
 	channelNames []string
 	// sigService is the network's signature service; testKeys if nil.
-	sigService fdriver.SignerService
+	sigService vdriver.SigService
 }
 
 func (t *testFabricDriverFNS) Name() string {
@@ -576,27 +516,27 @@ func (t *testFabricDriverFNS) Name() string {
 	return t.name
 }
 
-func (*testFabricDriverFNS) OrderingService() fdriver.Ordering {
+func (*testFabricDriverFNS) OrderingService() driver.Ordering {
 	return nil
 }
 
-func (*testFabricDriverFNS) TransactionManager() fdriver.TransactionManager {
+func (*testFabricDriverFNS) TransactionManager() driver.TransactionManager {
 	return nil
 }
 
-func (*testFabricDriverFNS) ProcessorManager() fdriver.ProcessorManager {
+func (*testFabricDriverFNS) ProcessorManager() driver.ProcessorManager {
 	return nil
 }
 
-func (t *testFabricDriverFNS) LocalMembership() fdriver.LocalMembership {
+func (t *testFabricDriverFNS) LocalMembership() driver.LocalMembership {
 	return t.localMembership
 }
 
-func (t *testFabricDriverFNS) IdentityProvider() fdriver.IdentityProvider {
+func (t *testFabricDriverFNS) IdentityProvider() driver.IdentityProvider {
 	return t.identityProvider
 }
 
-func (t *testFabricDriverFNS) Channel(name string) (fdriver.Channel, error) {
+func (t *testFabricDriverFNS) Channel(name string) (driver.Channel, error) {
 	t.channelNames = append(t.channelNames, name)
 	if t.channelErr != nil {
 		return nil, t.channelErr
@@ -604,27 +544,19 @@ func (t *testFabricDriverFNS) Channel(name string) (fdriver.Channel, error) {
 	return t.channel, nil
 }
 
-func (*testFabricDriverFNS) Ledger(string) (fdriver.Ledger, error) {
-	return nil, nil
-}
-
-func (*testFabricDriverFNS) Committer(string) (fdriver.Committer, error) {
-	return nil, nil
-}
-
-func (t *testFabricDriverFNS) SignerService() fdriver.SignerService {
+func (t *testFabricDriverFNS) SignerService() vdriver.SigService {
 	if t.sigService != nil {
 		return t.sigService
 	}
 	return testKeys
 }
 
-func (*testFabricDriverFNS) ConfigService() fdriver.ConfigService {
+func (*testFabricDriverFNS) ConfigService() driver.ConfigService {
 	return nil
 }
 
 type testFabricDriverFNSProvider struct {
-	fns fdriver.FabricNetworkService
+	fns driver.FabricNetworkService
 	err error
 }
 
@@ -636,14 +568,14 @@ func (*testFabricDriverFNSProvider) DefaultName() string {
 	return ""
 }
 
-func (t *testFabricDriverFNSProvider) FabricNetworkService(string) (fdriver.FabricNetworkService, error) {
+func (t *testFabricDriverFNSProvider) FabricNetworkService(string) (driver.FabricNetworkService, error) {
 	if t.err != nil {
 		return nil, t.err
 	}
 	return t.fns, nil
 }
 
-func newTestFabricNetworkServiceProvider(defaultIdentity view.Identity, channel fdriver.Channel) *fabric.NetworkServiceProvider {
+func newTestFabricNetworkServiceProvider(defaultIdentity view.Identity, channel driver.Channel) *fabric.NetworkServiceProvider {
 	localMembership := &testLocalMembership{
 		defaultIdentity: defaultIdentity,
 		byLabel: map[string]view.Identity{

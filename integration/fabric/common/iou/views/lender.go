@@ -58,7 +58,7 @@ func (*CreateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 		assert.False(iouState.Amount < 5, "invalid amount, expected at least 5, was [%d]", iouState.Amount)
 		assert.Equal(2, iouState.Owners().Count(), "invalid state, expected 2 identities, was [%d]", iouState.Owners().Count())
 		assert.True(iouState.Owners().Contain(lender), "invalid state, it does not contain lender identity")
-		assert.True(command.Ids.Match([]view.Identity{lender, borrower}), "the command does not contain the lender and borrower identities")
+		assert.True(command.IDs.Match([]view.Identity{lender, borrower}), "the command does not contain the lender and borrower identities")
 		assert.True(iouState.Owners().Match([]view.Identity{lender, borrower}), "the state does not contain the lender and borrower identities")
 		assert.NoError(tx.HasBeenEndorsedBy(borrower), "the borrower has not endorsed")
 	default:

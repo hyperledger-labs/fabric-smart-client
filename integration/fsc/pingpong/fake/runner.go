@@ -32,10 +32,6 @@ type DelegatedContext struct {
 	responders []*Responders
 }
 
-func (c *DelegatedContext) StartSpanFrom(context.Context, string, ...trace.SpanStartOption) (context.Context, trace.Span) {
-	return c.Context(), noop.Span{}
-}
-
 func (*DelegatedContext) StartSpan(string, ...trace.SpanStartOption) trace.Span {
 	return noop.Span{}
 }
@@ -62,11 +58,6 @@ func (c *DelegatedContext) IsMe(id view.Identity) bool {
 
 func (c *DelegatedContext) Initiator() view.View {
 	return c.ViewCtx.Initiator()
-}
-
-func (c *DelegatedContext) GetSessionByID(id string, party view.Identity) (view.Session, error) {
-	// TODO: check among the responders
-	return c.ViewCtx.GetSessionByID(id, party)
 }
 
 func (c *DelegatedContext) Session() view.Session {

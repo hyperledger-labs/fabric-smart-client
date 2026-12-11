@@ -30,7 +30,7 @@ type Endorse struct {
 
 // Call returns the txID of the committed transaction.
 func (e *Endorse) Call(viewCtx view.Context) (any, error) {
-	etx, err := endorser.NewTransactionWithSigner(viewCtx, e.Network, "", nil)
+	etx, err := endorser.NewTransaction(viewCtx, fabric.WithNetwork(e.Network))
 	if err != nil {
 		return nil, errors.WithMessagef(err, "network [%s]: creating a transaction", e.Network)
 	}

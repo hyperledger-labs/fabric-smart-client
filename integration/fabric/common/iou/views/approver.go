@@ -34,7 +34,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	// Check ACL policy
 	network, ch, err := fabric.GetChannel(viewCtx, tx.Network(), tx.Channel())
 	assert.NoError(err, "failed getting channel [%s]", tx.Channel())
-	err = ch.ACLProvider().CheckACL(tx.SignedProposal())
+	err = ch.ACLChecker().CheckACL(tx.SignedProposal())
 	if network.ConfigService().DriverName() == chaguar.DriverName {
 		assert.NoError(err, "failed checking ACL, fabric driver [%s]", network.ConfigService().DriverName())
 	} else {
@@ -69,7 +69,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 		assert.True(iouState.Amount >= 5, "invalid amount, expected at least 5, was [%d]", iouState.Amount)
 		assert.Equal(2, iouState.Owners().Count(), "invalid state, expected 2 identities, was [%d]", iouState.Owners().Count())
 		assert.False(iouState.Owners()[0].Equal(iouState.Owners()[1]), "owner identities must be different")
-		assert.True(iouState.Owners().Match(command.Ids), "invalid state, it does not contain command's identities")
+		assert.True(iouState.Owners().Match(command.IDs), "invalid state, it does not contain command's identities")
 		assert.NoError(tx.HasBeenEndorsedBy(iouState.Owners()...), "signatures are missing")
 	case "update":
 		// If the update command is attached to the transaction then...

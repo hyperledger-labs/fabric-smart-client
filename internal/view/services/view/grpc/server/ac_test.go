@@ -13,8 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
@@ -28,11 +27,11 @@ func (p *acIdentityProvider) DefaultIdentity() viewapi.Identity { return p.defau
 func (p *acIdentityProvider) Clients() []viewapi.Identity       { return p.clients }
 
 type acVerifierProvider struct {
-	verifier driver.Verifier
+	verifier viewapi.Verifier
 	err      error
 }
 
-func (p *acVerifierProvider) GetVerifier(viewapi.Identity) (driver.Verifier, error) {
+func (p *acVerifierProvider) GetVerifier(viewapi.Identity) (viewapi.Verifier, error) {
 	return p.verifier, p.err
 }
 
@@ -51,7 +50,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 	for _, creator := range []string{"default", "client1", "client2"} {
 		t.Run("accepts "+creator, func(t *testing.T) {
 			t.Parallel()
-			verifier := &mock.Verifier{}
+			verifier := &viewmock.Verifier{}
 			checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
 			require.NoError(t, checker.Check(t.Context(), signed, command(creator)))
@@ -66,14 +65,14 @@ func TestAccessControlChecker_Check(t *testing.T) {
 		t.Parallel()
 		checker := NewAccessControlChecker(
 			&acIdentityProvider{defaultID: viewapi.Identity("default")},
-			&acVerifierProvider{verifier: &mock.Verifier{}},
+			&acVerifierProvider{verifier: &viewmock.Verifier{}},
 		)
 		require.NoError(t, checker.Check(t.Context(), signed, command("default")))
 	})
 
 	t.Run("rejects unknown creator", func(t *testing.T) {
 		t.Parallel()
-		verifier := &mock.Verifier{}
+		verifier := &viewmock.Verifier{}
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
 		err := checker.Check(t.Context(), signed, command("stranger"))
@@ -92,7 +91,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 
 	t.Run("fails on invalid signature", func(t *testing.T) {
 		t.Parallel()
-		verifier := &mock.Verifier{}
+		verifier := &viewmock.Verifier{}
 		verifier.VerifyReturns(errors.New("bad signature"))
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 

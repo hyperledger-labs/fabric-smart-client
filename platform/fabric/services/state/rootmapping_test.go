@@ -35,7 +35,7 @@ func commitHidden(t *testing.T, rwset *testRWSet, key string, raw []byte) {
 
 func encodeHouse(t *testing.T, h *House) []byte {
 	t.Helper()
-	raw, err := (&JSONCodec{}).Marshal(h)
+	raw, err := marshalState(h)
 	require.NoError(t, err)
 	return raw
 }

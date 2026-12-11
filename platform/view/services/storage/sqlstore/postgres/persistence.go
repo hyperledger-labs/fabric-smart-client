@@ -15,7 +15,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -102,7 +102,7 @@ func waitForDB(ctx context.Context, db *sql.DB, label string, timeout time.Durat
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	attempt := 0
-	err := utils.NewBackoffRetryRunner(utils.Infinitely, 100*time.Millisecond, 5*time.Second).RunContext(ctx, func() error {
+	err := retry.NewBackoffRunner(retry.Infinitely, 100*time.Millisecond, 5*time.Second).RunContext(ctx, func() error {
 		attempt++
 		pingCtx, cancel := context.WithTimeout(ctx, pingAttemptTimeout)
 		err := db.PingContext(pingCtx)

@@ -16,7 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/names"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
 const (
@@ -35,14 +35,7 @@ type MetricsOpts struct {
 
 var (
 	replacersMutex sync.RWMutex
-	replacers      = map[string]string{
-		"github.com_hyperledger-labs_fabric-smart-client_platform": "fsc",
-		// internal/{view,fabric,chaguar} mirror platform/, so a package moved there keeps
-		// its name.
-		"github.com_hyperledger-labs_fabric-smart-client_internal_view":    "fsc_view",
-		"github.com_hyperledger-labs_fabric-smart-client_internal_fabric":  "fsc_fabric",
-		"github.com_hyperledger-labs_fabric-smart-client_internal_chaguar": "fsc_chaguar",
-	}
+	replacers      = metrics.NamespaceReplacers()
 )
 
 // RegisterReplacer makes the namespace derived from a package path replace s with
@@ -71,7 +64,7 @@ func replacersSnapshot() map[string]string {
 }
 
 func WithMetricsOpts(o MetricsOpts) trace.TracerOption {
-	namespace, subsystem := parseFullPkgName(getPackageName(), replacersSnapshot())
+	namespace, subsystem := metrics.Namespace(getPackageName(), replacersSnapshot())
 	if len(o.Namespace) == 0 {
 		o.Namespace = namespace
 	}
@@ -116,12 +109,4 @@ func getPackageName() string {
 	}
 	dotAfterSlash := strings.Index(fullFuncName[lastSlash:], ".")
 	return fullFuncName[:lastSlash+dotAfterSlash]
-}
-
-func parseFullPkgName(fullPkgName string, replacements map[string]string, params ...string) (namespace, subsystem string) {
-	parts := append(strings.Split(fullPkgName, "/"), params...)
-	subsystem = parts[len(parts)-1]
-	namespaceParts := parts[:len(parts)-1]
-	namespace = names.ReplaceLongestFirst(strings.Join(namespaceParts, "_"), replacements)
-	return namespace, subsystem
 }

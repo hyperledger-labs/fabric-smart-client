@@ -25,6 +25,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -34,7 +35,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
@@ -136,7 +136,7 @@ func (h *handlerServer) serve(t helperT, path string) *httptest.ResponseRecorder
 // startSDK starts a view SDK with deps and returns it.
 func startSDK(t *testing.T, deps sdkDeps) driver.SDK {
 	t.Helper()
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})
@@ -195,7 +195,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	require.NoError(t, registry.RegisterService(p))
 	viewSDK := Compose(registry, &Module{})
 	c := viewSDK.Container()
@@ -220,7 +220,7 @@ func TestSDK_StopOrder(t *testing.T) {
 
 func TestSDK_StopBeforeStart(t *testing.T) {
 	t.Parallel()
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	require.NoError(t, Compose(registry, &Module{}).Stop(context.Background()))
@@ -263,7 +263,7 @@ func (*closeHost) StreamHash(host.StreamInfo) host.StreamHash         { return "
 func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	t.Parallel()
 	h := &closeHost{closed: make(chan struct{})}
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
@@ -309,7 +309,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	exporter := keptSpans{tracetest.NewInMemoryExporter()}
 	base := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter, sdktrace.WithBatchTimeout(time.Hour)))
 
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	cfg := configtest.ProviderFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})

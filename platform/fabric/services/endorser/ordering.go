@@ -35,14 +35,14 @@ func (o *orderingView) Call(viewCtx view.Context) (any, error) {
 	return tx, nil
 }
 
-func NewOrderingAndFinalityView(tx *Transaction) *orderingView {
+func NewOrderingAndFinalityView(tx *Transaction) view.View {
 	return &orderingView{tx: tx, finality: true}
 }
 
-func NewOrderingAndFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) *orderingView {
+func NewOrderingAndFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) view.View {
 	return &orderingView{tx: tx, finality: true, timeout: timeout}
 }
 
-func NewOrderingView(tx *Transaction) *orderingView {
+func NewOrderingView(tx *Transaction) view.View {
 	return &orderingView{tx: tx, finality: false}
 }

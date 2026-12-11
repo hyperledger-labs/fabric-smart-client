@@ -22,7 +22,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -145,7 +144,7 @@ func NewService(bindingKVS BindingStore) (*Service, error) {
 }
 
 // GetService returns the endpoint service registered in sp, or an error if there is none.
-func GetService(sp vdriver.Provider) (*Service, error) {
+func GetService(sp view.ServiceProvider) (*Service, error) {
 	return lookup.Get[*Service](sp)
 }
 
@@ -295,7 +294,7 @@ func (r *Service) rejections() *security.Rejections {
 	return security.GetRejections(noServices{})
 }
 
-// noServices is a driver.Provider without services.
+// noServices is a view.ServiceProvider without services.
 type noServices struct{}
 
 func (noServices) GetService(any) (any, error) { return nil, ErrNotFound }

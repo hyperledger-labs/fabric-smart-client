@@ -86,8 +86,8 @@ names. For example:
 
 Explicit overrides are used in the following places:
 
-- `internal/fabric/core/generic/metrics/metrics.go` registers
-  `fsc_fabric_core_generic_ordering_ordered_transactions`
+- `internal/fabric/metrics/metrics.go` registers
+  `fsc_fabric_ordering_ordered_transactions`
 - `platform/view/services/metrics/connstate/connstate.go` registers the
   `fsc_connection_*` families
 - `internal/view/services/view/metrics.go` registers `fsc_shutdown_draining`
@@ -388,10 +388,10 @@ Operational notes:
   [configuration](../../../configuration.md).
 
 Primary implementation: `platform/view/services/metrics/connstate/connstate.go`,
-updated in `internal/fabric/core/generic/delivery/delivery.go`,
-`internal/fabric/core/generic/ordering/`,
-`internal/chaguar/core/finality/nlm.go`,
-`internal/chaguar/core/committer/queryservice/query.go` and
+updated in `internal/fabric/delivery/delivery.go`,
+`internal/fabric/ordering/`,
+`internal/chaguar/finality/nlm.go`,
+`internal/chaguar/committer/queryservice/query.go` and
 `platform/view/services/storage/sqlstore/postgres/dbmetrics.go`.
 
 ### Database pool
@@ -420,31 +420,30 @@ Primary implementation:
 
 ### Fabric ordering
 
-| Metric                                                  | Type    | Labels    | Description                                                                     |
-| ------------------------------------------------------- | ------- | --------- | ------------------------------------------------------------------------------- |
-| `fsc_fabric_core_generic_ordering_ordered_transactions` | counter | `network` | Number of transactions that were successfully accepted by the ordering service. |
+| Metric                                     | Type    | Labels    | Description                                                                     |
+| ------------------------------------------ | ------- | --------- | ------------------------------------------------------------------------------- |
+| `fsc_fabric_ordering_ordered_transactions` | counter | `network` | Number of transactions that were successfully accepted by the ordering service. |
 
 The CFT broadcaster increments this counter after the orderer returns
 `Status_SUCCESS`. The BFT broadcaster increments it once per envelope, after
 enough orderers return `Status_SUCCESS` to meet the threshold.
 
-Primary implementation: `internal/fabric/core/generic/metrics/metrics.go`,
-updated in `internal/fabric/core/generic/ordering/cft.go` and
-`internal/fabric/core/generic/ordering/bft.go`.
+Primary implementation: `internal/fabric/metrics/metrics.go`,
+updated in `internal/fabric/ordering/cft.go` and
+`internal/fabric/ordering/bft.go`.
 
 ### Fabric committer
 
-| Metric                                                 | Type      | Labels                        | Description                                                                                                                                    |
-| ------------------------------------------------------ | --------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fsc_fabric_core_generic_committer_notify_status`      | histogram | none                          | Duration of publishing transaction status change events.                                                                                       |
-| `fsc_fabric_core_generic_committer_notify_finality`    | histogram | none                          | Duration of notifying local finality listeners.                                                                                                |
-| `fsc_fabric_core_generic_committer_post_finality`      | histogram | none                          | Duration of posting a finality event into the finality manager.                                                                                |
-| `fsc_fabric_core_generic_committer_handler`            | histogram | `status`                      | Duration of the committer's per-transaction handler execution.                                                                                 |
-| `fsc_fabric_core_generic_committer_block_commit`       | histogram | none                          | End-to-end duration of committing the transactions in a block.                                                                                 |
-| `fsc_fabric_core_generic_committer_event_queue`        | histogram | none                          | Time spent enqueueing a finality event into the committer's internal event channel.                                                            |
-| `fsc_fabric_core_generic_committer_event_queue_length` | gauge     | none                          | Current number of pending events in the committer's event queue.                                                                               |
-| `fsc_fabric_core_generic_committer_commit_retries`     | counter   | `network`, `channel`          | Number of block commit attempts retried after a transient failure.                                                                             |
-| `fsc_fabric_core_generic_committer_commit_failures`    | counter   | `network`, `channel`, `class` | Number of block commit failures returned to the caller, which stop that channel's block stream. A commit stopped by a shutdown is not counted. |
+| Metric                                    | Type      | Labels                        | Description                                                                                                                                    |
+| ----------------------------------------- | --------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fsc_fabric_committer_notify_finality`    | histogram | none                          | Duration of notifying local finality listeners.                                                                                                |
+| `fsc_fabric_committer_post_finality`      | histogram | none                          | Duration of posting a finality event into the finality manager.                                                                                |
+| `fsc_fabric_committer_handler`            | histogram | `status`                      | Duration of the committer's per-transaction handler execution.                                                                                 |
+| `fsc_fabric_committer_block_commit`       | histogram | none                          | End-to-end duration of committing the transactions in a block.                                                                                 |
+| `fsc_fabric_committer_event_queue`        | histogram | none                          | Time spent enqueueing a finality event into the committer's internal event channel.                                                            |
+| `fsc_fabric_committer_event_queue_length` | gauge     | none                          | Current number of pending events in the committer's event queue.                                                                               |
+| `fsc_fabric_committer_commit_retries`     | counter   | `network`, `channel`          | Number of block commit attempts retried after a transient failure.                                                                             |
+| `fsc_fabric_committer_commit_failures`    | counter   | `network`, `channel`, `class` | Number of block commit failures returned to the caller, which stop that channel's block stream. A commit stopped by a shutdown is not counted. |
 
 Operational notes:
 
@@ -452,8 +451,6 @@ Operational notes:
   listeners.
 - `post_finality` measures the cost of posting the event to the shared finality
   manager queue.
-- `notify_status` measures the cost of publishing `TransactionStatusChanged`
-  events.
 - `handler{status}` uses the values:
   - `not_found`
   - `failure`
@@ -493,8 +490,8 @@ Operational notes:
   would increment one series and an operator would learn only that something
   stopped.
 
-Primary implementation: `internal/fabric/core/generic/committer/metrics.go`,
-updated in `internal/fabric/core/generic/committer/committer.go`.
+Primary implementation: `internal/fabric/committer/metrics.go`,
+updated in `internal/fabric/committer/committer.go`.
 
 ### Security
 
@@ -569,17 +566,17 @@ Operational notes:
 Primary implementation: `internal/view/services/security/rejections.go`, updated
 from `platform/fabric/services/endorser/validate.go`,
 `platform/fabric/services/endorser/endorsement.go`,
-`internal/fabric/core/generic/committer/committer.go`,
+`internal/fabric/committer/committer.go`,
 `platform/view/services/endpoint/service.go`,
 `platform/fabric/services/state/recipients.go` and
 `internal/view/services/view/p2p/service.go`.
 
 ### Vault
 
-| Metric                                         | Type      | Labels | Description                                                                            |
-| ---------------------------------------------- | --------- | ------ | -------------------------------------------------------------------------------------- |
-| `fsc_fabric_core_generic_vault_commit`         | histogram | none   | Average per-transaction commit duration inside a vault batch commit.                   |
-| `fsc_fabric_core_generic_vault_batched_commit` | histogram | none   | Total wall-clock time experienced by a `CommitTX` caller, including batching overhead. |
+| Metric                            | Type      | Labels | Description                                                                            |
+| --------------------------------- | --------- | ------ | -------------------------------------------------------------------------------------- |
+| `fsc_fabric_vault_commit`         | histogram | none   | Average per-transaction commit duration inside a vault batch commit.                   |
+| `fsc_fabric_vault_batched_commit` | histogram | none   | Total wall-clock time experienced by a `CommitTX` caller, including batching overhead. |
 
 Operational notes:
 
@@ -587,8 +584,8 @@ Operational notes:
   in the batch.
 - `batched_commit` records the end-to-end duration of the outer `CommitTX` call.
 
-Primary implementation: `internal/fabric/core/generic/vault/metrics.go`, updated
-in `internal/fabric/core/generic/vault/vault.go`.
+Primary implementation: `internal/fabric/vault/metrics.go`, updated
+in `internal/fabric/vault/vault.go`.
 
 ## Trace-derived metrics
 
@@ -634,11 +631,11 @@ Primary implementation:
 
 ### Fabric tracers
 
-| Metric Base                                   | Labels | Description                                                                                          |
-| --------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `fsc_fabric_core_generic_delivery_delivery`   | `type` | Delivery service tracer for received messages from Fabric deliver.                                   |
-| `fsc_fabric_core_generic_committer_commits`   | none   | Committer tracer for `commit_block` and `commit_tx` spans.                                           |
-| `fsc_fabric_core_generic_committer_committer` | none   | Committer tracer used for operations such as waiting for finality and reloading config transactions. |
+| Metric Base                      | Labels | Description                                                                                          |
+| -------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `fsc_fabric_delivery_delivery`   | `type` | Delivery service tracer for received messages from Fabric deliver.                                   |
+| `fsc_fabric_committer_commits`   | none   | Committer tracer for `commit_block` and `commit_tx` spans.                                           |
+| `fsc_fabric_committer_committer` | none   | Committer tracer used for operations such as waiting for finality and reloading config transactions. |
 
 The delivery tracer uses the label `type`, with the values:
 
@@ -649,23 +646,23 @@ The delivery tracer uses the label `type`, with the values:
 
 Primary implementation:
 
-- `internal/fabric/core/generic/delivery/delivery.go`
-- `internal/fabric/core/generic/committer/metrics.go`
-- `internal/fabric/core/generic/committer/committer.go`
+- `internal/fabric/delivery/delivery.go`
+- `internal/fabric/committer/metrics.go`
+- `internal/fabric/committer/committer.go`
 
 ### Common tracers
 
-| Metric Base                                                   | Labels | Description                                                         |
-| ------------------------------------------------------------- | ------ | ------------------------------------------------------------------- |
-| `fsc_fabric_core_generic_vault_vault`                         | none   | Vault tracer for batch commit operations.                           |
-| `fsc_fabric_core_generic_committer_finality_listener_manager` | none   | Finality listener manager tracer for listener dispatch.             |
-| `fsc_fabric_core_generic_committer_finality_manager`          | none   | Finality manager tracer for status polling and event posting logic. |
+| Metric Base                                      | Labels | Description                                                         |
+| ------------------------------------------------ | ------ | ------------------------------------------------------------------- |
+| `fsc_fabric_vault_vault`                         | none   | Vault tracer for batch commit operations.                           |
+| `fsc_fabric_committer_finality_listener_manager` | none   | Finality listener manager tracer for listener dispatch.             |
+| `fsc_fabric_committer_finality_manager`          | none   | Finality manager tracer for status polling and event posting logic. |
 
 Primary implementation:
 
-- `internal/fabric/core/generic/vault/vault.go`
-- `internal/fabric/core/generic/committer/listenermgr.go`
-- `internal/fabric/core/generic/committer/finality.go`
+- `internal/fabric/vault/vault.go`
+- `internal/fabric/committer/listenermgr.go`
+- `internal/fabric/committer/finality.go`
 
 ## Label reference
 

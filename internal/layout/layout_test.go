@@ -79,8 +79,9 @@ var topLayers = map[string]int{
 }
 
 // layer returns the layer of the package at the module-relative path rel. A package under
-// internal/ has the layer of the path it mirrors (internal/fabric/x is in the fabric layer);
-// any other package under internal/ is in the pkg layer.
+// internal/view, internal/fabric or internal/chaguar has the layer of its platform
+// (internal/fabric/x is in the fabric layer), internal/node and internal/layout are in the
+// node layer, and any other package under internal/ is in the pkg layer.
 func layer(rel string) (int, error) {
 	elems := strings.Split(rel, "/")
 	switch elems[0] {
@@ -89,7 +90,8 @@ func layer(rel string) (int, error) {
 			if l, ok := platformLayers[elems[1]]; ok {
 				return l, nil
 			}
-			if elems[1] == "node" {
+			// internal/layout checks every layer, so it sits above them all.
+			if elems[1] == "node" || elems[1] == "layout" {
 				return layerNode, nil
 			}
 		}
@@ -139,7 +141,7 @@ func scan(t *testing.T) map[string]*pkgInfo {
 	t.Helper()
 	root, modPath := moduleRoot(t)
 	pkgs := map[string]*pkgInfo{}
-	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel, _ string, f *ast.File, test bool) error {
+	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel, _ string, f *ast.File, test bool, _ *token.FileSet) error {
 		info := pkgs[rel]
 		if info == nil {
 			info = &pkgInfo{imports: map[string]struct{}{}}
@@ -166,10 +168,11 @@ func scan(t *testing.T) map[string]*pkgInfo {
 }
 
 // walkGoFiles parses with mode every Go file of the module at root below dir and calls fn
-// with the module-relative directory of the file, its name, the file, and whether it is a test
-// file. Nested modules, testdata and directories the go command ignores are skipped, as are
-// files marked //go:build ignore.
-func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel, name string, f *ast.File, test bool) error) {
+// with the module-relative directory of the file, its name, the file, whether it is a test
+// file, and the FileSet the file was parsed with (shared across the walk, so a caller can
+// turn any node's Pos into a file:line with fset.Position). Nested modules, testdata and
+// directories the go command ignores are skipped, as are files marked //go:build ignore.
+func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel, name string, f *ast.File, test bool, fset *token.FileSet) error) {
 	t.Helper()
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -203,7 +206,7 @@ func walkGoFiles(t *testing.T, root, dir string, mode parser.Mode, fn func(rel, 
 		if err != nil {
 			return err
 		}
-		return fn(filepath.ToSlash(relDir), name, f, strings.HasSuffix(name, "_test.go"))
+		return fn(filepath.ToSlash(relDir), name, f, strings.HasSuffix(name, "_test.go"), fset)
 	})
 	require.NoError(t, err)
 }

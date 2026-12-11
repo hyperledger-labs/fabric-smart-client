@@ -15,7 +15,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // Option sets a value of the configuration DryRunWiring hands the SDK.
@@ -41,7 +40,7 @@ func DryRunWiring(mods []driver.Module, opts ...Option) error {
 	for _, opt := range opts {
 		opt(config)
 	}
-	provider := viewservice.NewServiceProvider()
+	provider := sdk.NewServiceRegistry()
 	if err := provider.RegisterService(config); err != nil {
 		return err
 	}

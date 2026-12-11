@@ -621,9 +621,9 @@ fabric:
   enabled: true
   mynetwork: # unique name of the fabric network configuration
     # it is the driver to use to provide the implementations of the Fabric API (client-side)
-    # `generic` supports Fabric 2.x, `chaguar` supports Chaguar; `fabricx`, a
-    # deprecated alias of `chaguar`, logs a warning
-    driver: generic
+    # `fabric` supports Fabric 2.x, `chaguar` supports Chaguar; `generic` and
+    # `fabricx`, deprecated aliases of `fabric` and `chaguar`, log a warning
+    driver: fabric
     # defines whether this is the default fabric network: the network a view builds a
     # transaction on when it names none. A transaction received from another node is
     # built on the local network whose channel matches the platform (driver), channel
@@ -949,7 +949,6 @@ fabric:
         # Both are ceilings under the caller's context, which wins when shorter.
         finality:
           waitForEventTimeout: 20s
-          forPartiesWaitTimeout: 1m
           # goroutines delivering finality events to listeners. 0 or unset means 1;
           # a negative value is a startup error.
           eventQueueWorkers: 1
@@ -967,7 +966,7 @@ fabric:
           # failover), an expired context, and a transaction whose read-write set a
           # view on this node still holds open. Exhausting the attempts stops this
           # channel's block stream until restart, reported as
-          # fsc_fabric_core_generic_committer_commit_failures; the defaults allow
+          # fsc_fabric_committer_commit_failures; the defaults allow
           # about a minute. A lost database connection does not use up the
           # attempts: the block is retried until the database comes back or the
           # node shuts down, waiting a random delay of up to retrySleep at first
@@ -989,10 +988,6 @@ fabric:
         # section about the discovery service
         discovery:
           timeout: 10s
-        # section about the chaincode this node should be aware of
-        chaincodes:
-            # chaincode id
-          - name: mychaincode
 
     # ----------------------- Fabric Driver Configuration ---------------------------
     # Internal vault used to keep track of the RW sets assembled by this node during in progress transactions

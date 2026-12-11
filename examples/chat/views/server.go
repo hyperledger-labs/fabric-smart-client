@@ -17,7 +17,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -176,7 +175,7 @@ func (p *Push) Call(ctx view.Context) (any, error) {
 
 // RegisterServer registers the server's responder on the node sp. The organizations it
 // knows, and so the organization channels, are those of the nodes it has resolvers for.
-func RegisterServer(sp driver.Provider) error {
+func RegisterServer(sp view.ServiceProvider) error {
 	endpoints, err := endpoint.GetService(sp)
 	if err != nil {
 		return err

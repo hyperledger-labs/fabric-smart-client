@@ -8,12 +8,13 @@ package endorser
 
 import (
 	"context"
+	"slices"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/txopts"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -21,25 +22,57 @@ var logger = logging.MustGetLogger()
 // errNoViewContext is returned by the functions that take a view context when it is nil.
 var errNoViewContext = errors.New("view context must be set")
 
-// newWithOptions creates a transaction on the default network from opts.
-func newWithOptions(ctx context.Context, sp driver.Provider, opts ...fabric.TransactionOption) (*Transaction, error) {
-	fabricOptions, err := fabric.CompileTransactionOptions(opts...)
+// newWithOptions creates a transaction from opts, or decodes it from raw, an envelope
+// if envelope is set, when raw is set. fabric.WithNetwork picks the network, and the
+// creator defaults to the network's default identity.
+func newWithOptions(ctx context.Context, sp view.ServiceProvider, raw []byte, envelope bool, opts ...fabric.TransactionOption) (*Transaction, error) {
+	o, err := txopts.Compile(opts)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to compile options")
 	}
-	return buildFromOptions(ctx, sp, "", nil, false, fabricOptions)
+	logger.Debugf("NewTransaction [%s,%s,%s]", o.Creator.UniqueID(), o.Channel, logging.SHA256Base64(raw))
+	defer logger.Debugf("NewTransaction...done.")
+
+	if sp == nil {
+		return nil, errors.New("service provider must be set")
+	}
+	fNetwork, err := fabric.GetFabricNetworkService(sp, o.Network)
+	if err != nil {
+		return nil, errors.WithMessagef(err, "fabric network service [%s] not found", o.Network)
+	}
+	if len(o.Creator) == 0 {
+		opts = append(slices.Clone(opts), fabric.WithCreator(fNetwork.IdentityProvider().DefaultIdentity()))
+	}
+
+	var fabricTransaction *fabric.Transaction
+	switch {
+	case len(raw) == 0:
+		fabricTransaction, err = fNetwork.TransactionManager().NewTransaction(ctx, opts...)
+	case envelope:
+		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromEnvelopeBytes(ctx, raw, opts...)
+	default:
+		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromBytes(ctx, raw, opts...)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+	return &Transaction{
+		ServiceProvider: sp,
+		Transaction:     fabricTransaction,
+	}, nil
 }
 
 // receivedTransactionFromBytes decodes bytes received from sender on the local
 // network whose channel matches the ChannelKey in bytes; see routeReceived.
 // Bytes without a key are decoded on the default network, and sender names the
 // sender in the warning logged for them. It does not validate the transaction.
-func receivedTransactionFromBytes(ctx context.Context, sp driver.Provider, sender string, bytes []byte) (*Transaction, error) {
+func receivedTransactionFromBytes(ctx context.Context, sp view.ServiceProvider, sender string, bytes []byte) (*Transaction, error) {
 	network, key, err := routeReceived(ctx, sp, sender, bytes)
 	if err != nil {
 		return nil, err
 	}
-	tx, err := buildTransaction(ctx, sp, nil, network, "", bytes, false)
+	tx, err := newWithOptions(ctx, sp, bytes, false, fabric.WithNetwork(network))
 	if err != nil {
 		return nil, err
 	}
@@ -51,77 +84,29 @@ func receivedTransactionFromBytes(ctx context.Context, sp driver.Provider, sende
 	return tx, nil
 }
 
-// buildTransaction creates an endorser transaction with creator on channel of
-// network, or decodes it from raw, an envelope if envelope is set, when raw is set.
-func buildTransaction(ctx context.Context, sp driver.Provider, creator []byte, network, channel string, raw []byte, envelope bool) (*Transaction, error) {
-	return buildFromOptions(ctx, sp, network, raw, envelope, &fabric.TransactionOptions{
-		Creator:         creator,
-		Channel:         channel,
-		TransactionType: fabric.EndorserTransaction,
-	})
-}
-
-// buildFromOptions creates a transaction on network from o, or decodes it from raw
-// when raw is set.
-func buildFromOptions(ctx context.Context, sp driver.Provider, network string, raw []byte, envelope bool, o *fabric.TransactionOptions) (*Transaction, error) {
-	creator := o.Creator
-	logger.Debugf("NewTransaction [%s,%s,%s]", creator.UniqueID(), o.Channel, logging.SHA256Base64(raw))
-	defer logger.Debugf("NewTransaction...done.")
-
-	if sp == nil {
-		return nil, errors.New("service provider must be set")
-	}
-	fNetwork, err := fabric.GetFabricNetworkService(sp, network)
-	if err != nil {
-		return nil, errors.WithMessagef(err, "fabric network service [%s] not found", network)
-	}
-	if len(creator) == 0 {
-		creator = fNetwork.IdentityProvider().DefaultIdentity()
-	}
-
-	options := []fabric.TransactionOption{
-		fabric.WithCreator(creator),
-		fabric.WithNonce(o.Nonce),
-		fabric.WithChannel(o.Channel),
-		fabric.WithTransactionType(o.TransactionType),
-		fabric.WithRawRequest(o.RawRequest),
-		fabric.WithTxID(o.TxID),
-	}
-
-	var fabricTransaction *fabric.Transaction
-	switch {
-	case len(raw) == 0:
-		fabricTransaction, err = fNetwork.TransactionManager().NewTransaction(ctx, options...)
-	case envelope:
-		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromEnvelopeBytes(ctx, raw, options...)
-	default:
-		fabricTransaction, err = fNetwork.TransactionManager().NewTransactionFromBytes(ctx, raw, options...)
-	}
-
-	if err != nil {
-		return nil, err
-	}
-	return &Transaction{
-		Provider:    sp,
-		Transaction: fabricTransaction,
-	}, nil
-}
-
-// NewTransaction creates a transaction on the default network from opts under
-// the context of viewCtx and closes it if the view fails. fabric.WithTxID sets
-// its ID. Receiving endorsers refuse a txID other than the one
-// TransactionManager().ComputeTxID derives from the nonce, creator and channel
-// (ValidateReceived), so tests use the option to forge one.
+// NewTransaction creates a transaction from opts under the context of viewCtx and
+// closes it if the view fails. fabric.WithNetwork, fabric.WithChannel and
+// fabric.WithCreator pick the network, the channel and the creator; each defaults to
+// the default one. fabric.WithTxID sets its ID. Receiving endorsers refuse a txID other
+// than the one TransactionManager().ComputeTxID derives from the nonce, creator and
+// channel (ValidateReceived), so tests use the option to forge one.
 func NewTransaction(viewCtx view.Context, opts ...fabric.TransactionOption) (*Transaction, error) {
 	if viewCtx == nil {
 		return nil, errNoViewContext
 	}
-	tx, err := newWithOptions(viewCtx.Context(), viewCtx, opts...)
+	tx, err := newWithOptions(viewCtx.Context(), viewCtx, nil, false, opts...)
 	if err != nil {
 		return nil, err
 	}
 	viewCtx.OnError(tx.Close)
 	return tx, nil
+}
+
+// NewTransactionWith is NewTransaction for code that runs outside a view, such as the
+// state vault service: it uses ctx and sp instead of a view context, and the caller
+// closes the transaction.
+func NewTransactionWith(ctx context.Context, sp view.ServiceProvider, opts ...fabric.TransactionOption) (*Transaction, error) {
+	return newWithOptions(ctx, sp, nil, false, opts...)
 }
 
 // NewTransactionFromBytes decodes a transaction received from the caller of the
@@ -137,8 +122,7 @@ func NewTransactionFromBytes(viewCtx view.Context, bytes []byte) (*Transaction, 
 // network whose channel matches the ChannelKey in bytes, the default network if
 // bytes carry no key, and validates it with ValidateReceived against that
 // network before returning it. It closes the transaction if the view fails. A
-// failure that wraps ErrInvalidTransaction is reported to security.Rejections
-// under peer.
+// failure that wraps ErrRejectedTransaction is counted as a rejection of peer.
 func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []byte) (*Transaction, error) {
 	if viewCtx == nil {
 		return nil, errNoViewContext
@@ -155,36 +139,9 @@ func NewTransactionFromPeer(viewCtx view.Context, peer view.Identity, bytes []by
 	return tx, nil
 }
 
-// NewTransactionWithSigner creates a transaction on channel of network with
-// creator id under the context of viewCtx, and closes it if the view fails. An
-// empty network or channel, or a nil id, selects the default one.
-func NewTransactionWithSigner(viewCtx view.Context, network, channel string, id view.Identity) (*Transaction, error) {
-	if viewCtx == nil {
-		return nil, errNoViewContext
-	}
-	tx, err := buildTransaction(viewCtx.Context(), viewCtx, id, network, channel, nil, false)
-	if err != nil {
-		return nil, err
-	}
-	viewCtx.OnError(tx.Close)
-	return tx, nil
-}
-
-// NewTransactionWith is NewTransactionWithSigner outside a view: it uses ctx and
-// sp, and the caller closes the transaction.
-func NewTransactionWith(ctx context.Context, sp driver.Provider, network, channel string, id view.Identity) (*Transaction, error) {
-	return buildTransaction(ctx, sp, id, network, channel, nil, false)
-}
-
-// NewTransactionFromEnvelopeBytes decodes an endorser transaction envelope on the
-// default network; see NewTransactionFromEnvelopeBytesOn.
-func NewTransactionFromEnvelopeBytes(ctx context.Context, sp driver.Provider, bytes []byte) (*Transaction, error) {
-	return NewTransactionFromEnvelopeBytesOn(ctx, sp, "", bytes)
-}
-
-// NewTransactionFromEnvelopeBytesOn decodes an endorser transaction envelope on the
-// local network named network, the default network if it is empty. An envelope
-// carries no channel key, so the caller names the network it belongs to.
-func NewTransactionFromEnvelopeBytesOn(ctx context.Context, sp driver.Provider, network string, bytes []byte) (*Transaction, error) {
-	return buildTransaction(ctx, sp, nil, network, "", bytes, true)
+// NewTransactionFromEnvelopeBytes decodes an endorser transaction envelope. An envelope
+// carries no channel key, so fabric.WithNetwork names the local network it belongs to,
+// the default network if it is not set.
+func NewTransactionFromEnvelopeBytes(ctx context.Context, sp view.ServiceProvider, bytes []byte, opts ...fabric.TransactionOption) (*Transaction, error) {
+	return newWithOptions(ctx, sp, bytes, true, opts...)
 }

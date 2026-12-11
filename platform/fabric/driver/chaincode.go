@@ -24,6 +24,8 @@ type TxIDComponents struct {
 	Channel string
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/chaincode_invocation.go -fake-name ChaincodeInvocation . ChaincodeInvocation
+
 // ChaincodeInvocation models a client-side chaincode invocation
 type ChaincodeInvocation interface {
 	Endorse(ctx context.Context) (Envelope, error)
@@ -46,15 +48,12 @@ type ChaincodeInvocation interface {
 
 	WithImplicitCollections(mspIDs ...string) ChaincodeInvocation
 
-	// WithDiscoveredEndorsersByEndpoints sets the endpoints to be used to filter the result of
-	// discovery. Discovery is used to identify the chaincode's endorsers, if not set otherwise.
-	WithDiscoveredEndorsersByEndpoints(endpoints ...string) ChaincodeInvocation
-
 	// WithMatchEndorsementPolicy enforces that the query is performed against a set of peers that satisfy the
 	// endorsement policy of the chaincode
 	WithMatchEndorsementPolicy() ChaincodeInvocation
 
-	// WithNumRetries sets the number of times the chaincode operation should be retried before returning a failure
+	// WithNumRetries sets how many times the chaincode operation is attempted before it fails;
+	// numRetries counts the first attempt, so with 0 the operation fails without being tried.
 	WithNumRetries(numRetries uint) ChaincodeInvocation
 
 	// WithRetrySleep sets the time interval between each retry. The wait ends early when the
@@ -84,6 +83,8 @@ type ChaincodeDiscover interface {
 	WithImplicitCollections(mspIDs ...string) ChaincodeDiscover
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/chaincode.go -fake-name Chaincode . Chaincode
+
 // Chaincode exposes chaincode-related functions
 type Chaincode interface {
 	NewInvocation(function string, args ...any) ChaincodeInvocation
@@ -94,6 +95,8 @@ type Chaincode interface {
 	// It returns an error if a failure happens during the computation.
 	Version(ctx context.Context) (string, error)
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/chaincode_manager.go -fake-name ChaincodeManager . ChaincodeManager
 
 // ChaincodeManager manages chaincodes
 type ChaincodeManager interface {

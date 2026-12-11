@@ -1,0 +1,260 @@
+/*
+Copyright IBM Corp All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package channel
+
+import (
+	"context"
+
+	"github.com/Chaguar/common/api/committerpb"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
+	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
+	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
+	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+)
+
+type VaultConstructor = func(
+	channelName string,
+	configService fdriver.ConfigService,
+	vaultStore fstore.VaultStore,
+) (fdriver.Vault, error)
+
+type LedgerConstructor func(
+	channelName string,
+	nw fdriver.FabricNetworkService,
+	chaincodeManager fdriver.ChaincodeManager,
+) (fdriver.Ledger, error)
+
+type RWSetLoaderConstructor func(
+	channel string,
+	nw fdriver.FabricNetworkService,
+	envelopeService fdriver.EnvelopeService,
+	transactionService fdriver.EndorserTransactionService,
+	vault frwset.RWSetInspector,
+) (fdriver.RWSetLoader, error)
+
+type DeliveryConstructor func(
+	nw fdriver.FabricNetworkService,
+	channel string,
+	peerClients delivery.Services,
+	ledger fdriver.Ledger,
+	vault delivery.Vault,
+	callback fdriver.BlockCallback,
+) (network.DeliveryService, error)
+
+type MembershipConstructor func(channelName string) fmembership.MembershipService
+
+const armaConsensusType = "arma"
+
+// finalityServiceAdapter adapts finality.Manager to implement driver.Finality.
+type finalityServiceAdapter struct {
+	manager finality.Manager
+}
+
+// IsFinal implements driver.Finality: it registers a finality listener for txID
+// and waits for its status. An Invalid status returns an error wrapping
+// fdriver.ErrTransactionInvalid, unless the committer reported a duplicate txID.
+func (f *finalityServiceAdapter) IsFinal(ctx context.Context, txID string) error {
+	// Create a channel to receive the finality notification
+	done := make(chan struct {
+		status fdriver.ValidationCode
+		err    error
+	}, 1)
+
+	// Create a listener that will be called when the transaction reaches finality
+	listener := &finalityListener{
+		onStatusFunc: func(_ context.Context, txID string, status fdriver.ValidationCode, statusMessage string) {
+			var err error
+			switch status {
+			case fdriver.Valid:
+			case fdriver.Invalid:
+				// The committer rejects a later copy of a committed transaction as a
+				// duplicate and notifies it under the same txID, so a duplicate does not
+				// tell that the transaction failed.
+				if statusMessage == committerpb.Status_REJECTED_DUPLICATE_TX_ID.String() {
+					err = errors.Errorf("transaction [%s] is invalid: %s", txID, statusMessage)
+					break
+				}
+				err = errors.Wrapf(fdriver.ErrTransactionInvalid, "transaction [%s] is invalid: %s", txID, statusMessage)
+			case fdriver.Unknown:
+				err = errors.Errorf("transaction [%s] status is unknown: %s", txID, statusMessage)
+			default:
+				err = errors.Errorf("transaction [%s] has unexpected status %d: %s", txID, status, statusMessage)
+			}
+
+			select {
+			case done <- struct {
+				status fdriver.ValidationCode
+				err    error
+			}{status: status, err: err}:
+			default:
+				// Channel already has a value, ignore
+			}
+		},
+	}
+
+	// Register the listener
+	if err := f.manager.AddFinalityListener(ctx, txID, listener); err != nil {
+		return errors.Wrapf(err, "failed to add finality listener for transaction [%s]", txID)
+	}
+
+	// Ensure cleanup: remove the listener when we're done
+	defer func() {
+		if err := f.manager.RemoveFinalityListener(ctx, txID, listener); err != nil {
+			logger.Warnf("failed to remove finality listener for transaction [%s]: %v", txID, err)
+		}
+	}()
+
+	// Wait for either the finality notification or context cancellation
+	select {
+	case result := <-done:
+		return result.err
+	case <-ctx.Done():
+		return errors.Wrapf(ctx.Err(), "context cancelled while waiting for transaction [%s] finality", txID)
+	}
+}
+
+// finalityListener implements fdriver.FinalityListener.
+type finalityListener struct {
+	onStatusFunc func(ctx context.Context, txID string, status fdriver.ValidationCode, statusMessage string)
+}
+
+func (l *finalityListener) OnStatus(ctx context.Context, txID string, status fdriver.ValidationCode, statusMessage string) {
+	l.onStatusFunc(ctx, txID, status, statusMessage)
+}
+
+type fakeVault struct{}
+
+func (*fakeVault) GetLastTxID(_ context.Context) (string, error) {
+	return "", nil
+}
+
+func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
+	return 0, nil
+}
+
+// startChannelConfigMonitor creates and starts the channel configuration monitor
+func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider) (*config.ChannelConfigMonitor, error) {
+	// Get query service for this channel
+	qs, err := qsProvider.Get(nw.Name(), channel)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to get query service for channel [%s]", channel)
+	}
+
+	monitorConfig, err := config.NewConfig(nw.ConfigService())
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to create channel config monitor config for channel [%s]", channel)
+	}
+
+	// Create adapters for the interfaces
+	orderingServiceAdapter := &orderingServiceAdapter{os: nw.OrderingService()}
+
+	// Create the monitor with the required dependencies
+	monitor, err := config.NewChannelConfigMonitor(
+		monitorConfig,
+		qs,
+		channelMembershipService,
+		orderingServiceAdapter,
+		nw.ConfigService(),
+		nw.Name(),
+		channel,
+	)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to create channel config monitor for channel [%s]", channel)
+	}
+
+	// Start the monitor
+	if err := monitor.Start(context.Background()); err != nil {
+		return nil, errors.Wrapf(err, "failed to start channel config monitor for channel [%s]", channel)
+	}
+
+	return monitor, nil
+}
+
+// orderingServiceAdapter adapts fdriver.Ordering to config.OrderingService
+type orderingServiceAdapter struct {
+	os fdriver.Ordering
+}
+
+func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error {
+	// Cast to *ordering.ChannelConfigMonitor which has the Configure method
+	orderingService, ok := a.os.(*ordering.Service)
+	if !ok {
+		return errors.New("ordering service is not an *ordering.ChannelConfigMonitor")
+	}
+	// Translate "arma" to BFT for backward compatibility with fabric-x-orderer,
+	// which uses "arma" as the consensus type in genesis blocks.
+	if consensusType == armaConsensusType {
+		consensusType = ordering.BFT
+	}
+	return orderingService.Configure(consensusType, orderers)
+}
+
+// committerService implements the driver.Committer interface to offer only the finality service.
+// The rest is not implemented because not needed by fabric-x
+type committerService struct {
+	finalityService fdriver.Finality
+}
+
+func (s *committerService) IsFinal(ctx context.Context, txID string) error {
+	if s.finalityService != nil {
+		return s.finalityService.IsFinal(ctx, txID)
+	}
+	return nil
+}
+
+func (*committerService) ReloadConfigTransactions() error {
+	return nil
+}
+
+func (*committerService) Commit(_ context.Context, _ *cb.Block) error {
+	return nil
+}
+
+func (*committerService) Start(_ context.Context) error {
+	return nil
+}
+
+func (*committerService) ProcessNamespace(_ ...vstore.Namespace) error {
+	return nil
+}
+
+func (s *committerService) AddFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
+	if s.finalityService != nil {
+		if lm, ok := s.finalityService.(*finalityServiceAdapter); ok {
+			return lm.manager.AddFinalityListener(ctx, txID, listener)
+		}
+	}
+	return nil
+}
+
+func (s *committerService) RemoveFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
+	if s.finalityService != nil {
+		if lm, ok := s.finalityService.(*finalityServiceAdapter); ok {
+			return lm.manager.RemoveFinalityListener(ctx, txID, listener)
+		}
+	}
+	return nil
+}
+
+type noopDeliveryService struct {
+	network.DeliveryService
+}
+
+func (*noopDeliveryService) Start(_ context.Context) error {
+	return nil
+}

@@ -130,16 +130,16 @@ func validate(viewCtx view.Context, tx *state.Transaction) error {
 	}
 	command := commands.At(0)
 	// Every party of the command must have signed.
-	for _, party := range command.Ids {
+	for _, party := range command.IDs {
 		if err := tx.HasBeenEndorsedBy(party); err != nil {
 			return errors.WithMessage(err, "a party has not signed")
 		}
 	}
 	single := func() (view.Identity, error) {
-		if len(command.Ids) != 1 {
+		if len(command.IDs) != 1 {
 			return nil, errors.Errorf("command [%s] takes one party", command.Name)
 		}
-		return command.Ids[0], nil
+		return command.IDs[0], nil
 	}
 
 	switch command.Name {

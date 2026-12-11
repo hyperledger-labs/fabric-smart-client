@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -113,7 +114,7 @@ func TestRegistry(t *testing.T) {
 	require.Equal(t, "<nil view>", viewapi.GetName(nil))
 
 	// GetRegistry
-	sp := viewservice.NewServiceProvider()
+	sp := internalview.NewServiceProvider()
 	err = sp.RegisterService(registry)
 	require.NoError(t, err)
 	got, err := viewservice.GetRegistry(sp)

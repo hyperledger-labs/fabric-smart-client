@@ -19,7 +19,7 @@ import (
 // stepsDirs hold the golden steps files, <dialect>-<store>.steps, of every FSC store.
 var stepsDirs = []string{
 	"internal/view/services/storage/driver/sql/testdata/steps",
-	"internal/fabric/services/db/driver/sql/testdata/steps",
+	"internal/fabric/storage/schema/testdata/steps",
 }
 
 // TestReportsEveryGoldenStore runs refnode's main as `refnode version --json` and checks that

@@ -14,7 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 )
 
 type Transaction struct {
@@ -23,13 +23,13 @@ type Transaction struct {
 }
 
 func Wrap(tx *endorser.Transaction) (*Transaction, error) {
-	if err := SetCertificationType(tx, ChaincodeCertification, nil); err != nil {
+	if err := setCertificationType(tx); err != nil {
 		return nil, errors.Wrap(err, "failed appending certification")
 	}
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   newNamespace(tx),
 	}, nil
 }
 
@@ -40,13 +40,13 @@ func NewTransaction(viewCtx view.Context) (*Transaction, error) {
 		return nil, err
 	}
 
-	if err := SetCertificationType(tx, ChaincodeCertification, nil); err != nil {
+	if err := setCertificationType(tx); err != nil {
 		return nil, errors.Wrap(err, "failed appending certification")
 	}
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   newNamespace(tx),
 	}, nil
 }
 
@@ -61,23 +61,23 @@ func NewAnonymousTransaction(viewCtx view.Context) (*Transaction, error) {
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed getting anonymous identity")
 	}
-	tx, err := endorser.NewTransactionWithSigner(
+	tx, err := endorser.NewTransaction(
 		viewCtx,
-		fns.Name(),
-		fns.ConfigService().DefaultChannel(),
-		anonIdentity,
+		fabric.WithNetwork(fns.Name()),
+		fabric.WithChannel(fns.ConfigService().DefaultChannel()),
+		fabric.WithCreator(anonIdentity),
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := SetCertificationType(tx, ChaincodeCertification, nil); err != nil {
+	if err := setCertificationType(tx); err != nil {
 		return nil, errors.Wrap(err, "failed appending certification")
 	}
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   newNamespace(tx),
 	}, nil
 }
 
@@ -99,7 +99,7 @@ func wrapReceived(tx *endorser.Transaction, err error) (*Transaction, error) {
 
 	return &Transaction{
 		Transaction: tx,
-		Namespace:   NewNamespace(tx, false),
+		Namespace:   newNamespace(tx),
 	}, nil
 }
 
@@ -107,18 +107,18 @@ type receiveTransactionView struct {
 	party view.Identity
 }
 
-func NewReceiveTransactionView() *receiveTransactionView {
+func newReceiveTransactionView() *receiveTransactionView {
 	return &receiveTransactionView{}
 }
 
-func NewReceiveTransactionFromView(party view.Identity) *receiveTransactionView {
+func newReceiveTransactionFromView(party view.Identity) *receiveTransactionView {
 	return &receiveTransactionView{party: party}
 }
 
-// ReceiveTransaction runs the receiveTransactionView that expects on the context's session
-// a byte representation of a state transaction.
+// ReceiveTransaction reads a state transaction from the context's session, waiting up to 10
+// seconds for it, and decodes it.
 func ReceiveTransaction(viewCtx view.Context) (*Transaction, error) {
-	txBoxed, err := viewCtx.RunView(NewReceiveTransactionView(), view.WithSameContext())
+	txBoxed, err := viewCtx.RunView(newReceiveTransactionView(), view.WithSameContext())
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func ReceiveTransaction(viewCtx view.Context) (*Transaction, error) {
 }
 
 func ReceiveTransactionFrom(viewCtx view.Context, party view.Identity) (*Transaction, error) {
-	txBoxed, err := viewCtx.RunView(NewReceiveTransactionFromView(party), view.WithSameContext())
+	txBoxed, err := viewCtx.RunView(newReceiveTransactionFromView(party), view.WithSameContext())
 	if err != nil {
 		return nil, err
 	}
@@ -143,27 +143,27 @@ func ReceiveTransactionFrom(viewCtx view.Context, party view.Identity) (*Transac
 	return cctx, nil
 }
 
-func (f *receiveTransactionView) Call(viewCtx view.Context) (any, error) {
+func (v *receiveTransactionView) Call(viewCtx view.Context) (any, error) {
 	// Wait to receive a transaction back
-	var session view.Session
-	if f.party.IsNone() {
-		session = viewCtx.Session()
+	var sess view.Session
+	if v.party.IsNone() {
+		sess = viewCtx.Session()
 	} else {
 		var err error
-		session, err = viewCtx.GetSession(viewCtx.Initiator(), f.party, f)
+		sess, err = viewCtx.GetSession(viewCtx.Initiator(), v.party, v)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	payload, err := commsession.ReadMessage(viewCtx.Context(), session, 10*time.Second)
+	payload, err := session.ReadMessage(viewCtx.Context(), sess, 10*time.Second)
 	if err != nil {
 		return nil, err
 	}
-	if f.party.IsNone() {
+	if v.party.IsNone() {
 		return NewTransactionFromBytes(viewCtx, payload)
 	}
-	return newTransactionFromPeer(viewCtx, f.party, payload)
+	return newTransactionFromPeer(viewCtx, v.party, payload)
 }
 
 type sendTransactionView struct {
@@ -171,12 +171,12 @@ type sendTransactionView struct {
 	parties []view.Identity
 }
 
-func NewSendTransactionView(tx *Transaction, parties ...view.Identity) *sendTransactionView {
+func newSendTransactionView(tx *Transaction, parties ...view.Identity) *sendTransactionView {
 	return &sendTransactionView{tx: tx, parties: parties}
 }
 
-func (f *sendTransactionView) Call(viewCtx view.Context) (any, error) {
-	for _, party := range f.parties {
+func (v *sendTransactionView) Call(viewCtx view.Context) (any, error) {
+	for _, party := range v.parties {
 		logger.Debugf("Send transaction to [%s]", logging.SHA256Base64(party))
 
 		if viewCtx.IsMe(party) {
@@ -184,25 +184,25 @@ func (f *sendTransactionView) Call(viewCtx view.Context) (any, error) {
 			continue
 		}
 
-		if err := endorser.RequireChannelKey(viewCtx.Context(), f.tx.Transaction.Transaction); err != nil {
+		if err := endorser.RequireChannelKey(viewCtx.Context(), v.tx.Transaction.Transaction); err != nil {
 			return nil, err
 		}
-		txRaw, err := f.tx.Bytes()
+		txRaw, err := v.tx.Bytes()
 		if err != nil {
 			return nil, errors.Wrap(err, "failed marshalling transaction content")
 		}
 
-		session, err := viewCtx.GetSession(viewCtx.Initiator(), party)
+		sess, err := viewCtx.GetSession(viewCtx.Initiator(), party)
 		if err != nil {
 			return nil, errors.Wrap(err, "failed getting session")
 		}
-		txRaw, err = endorser.WireBytes(f.tx.Transaction, txRaw)
+		txRaw, err = endorser.WireBytes(v.tx.Transaction, txRaw)
 		if err != nil {
 			return nil, errors.WithMessage(err, "failed encoding transaction")
 		}
 
 		// Send transaction
-		err = session.Send(viewCtx.Context(), txRaw)
+		err = sess.Send(viewCtx.Context(), txRaw)
 		if err != nil {
 			return nil, errors.Wrap(err, "failed sending transaction content")
 		}
@@ -214,27 +214,27 @@ type sendTransactionBackView struct {
 	tx *Transaction
 }
 
-func NewSendTransactionBackView(tx *Transaction) *sendTransactionBackView {
+func newSendTransactionBackView(tx *Transaction) *sendTransactionBackView {
 	return &sendTransactionBackView{tx: tx}
 }
 
-func (f *sendTransactionBackView) Call(viewCtx view.Context) (any, error) {
-	if err := endorser.RequireChannelKey(viewCtx.Context(), f.tx.Transaction.Transaction); err != nil {
+func (v *sendTransactionBackView) Call(viewCtx view.Context) (any, error) {
+	if err := endorser.RequireChannelKey(viewCtx.Context(), v.tx.Transaction.Transaction); err != nil {
 		return nil, err
 	}
-	txRaw, err := f.tx.Bytes()
+	txRaw, err := v.tx.Bytes()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed marshalling transaction content")
 	}
 
-	session := viewCtx.Session()
-	txRaw, err = endorser.WireBytes(f.tx.Transaction, txRaw)
+	sess := viewCtx.Session()
+	txRaw, err = endorser.WireBytes(v.tx.Transaction, txRaw)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed encoding transaction")
 	}
 
 	// Send transaction
-	err = session.Send(viewCtx.Context(), txRaw)
+	err = sess.Send(viewCtx.Context(), txRaw)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed sending transaction content")
 	}
@@ -243,7 +243,7 @@ func (f *sendTransactionBackView) Call(viewCtx view.Context) (any, error) {
 }
 
 func SendAndReceiveTransaction(viewCtx view.Context, tx *Transaction, party view.Identity) (*Transaction, error) {
-	_, err := viewCtx.RunView(NewSendTransactionView(tx, party), view.WithSameContext())
+	_, err := viewCtx.RunView(newSendTransactionView(tx, party), view.WithSameContext())
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +252,7 @@ func SendAndReceiveTransaction(viewCtx view.Context, tx *Transaction, party view
 }
 
 func SendBackAndReceiveTransaction(viewCtx view.Context, tx *Transaction) (*Transaction, error) {
-	_, err := viewCtx.RunView(NewSendTransactionBackView(tx), view.WithSameContext())
+	_, err := viewCtx.RunView(newSendTransactionBackView(tx), view.WithSameContext())
 	if err != nil {
 		return nil, err
 	}

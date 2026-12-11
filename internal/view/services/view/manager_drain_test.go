@@ -20,7 +20,6 @@ import (
 	internalviewmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	grpcmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -138,7 +137,7 @@ func TestManagerDrain_SetsGauge(t *testing.T) {
 
 	ip := &internalviewmock.IdentityProvider{}
 	registry := viewservice.NewRegistry()
-	cf := internalview.NewContextFactory(&drivermock.ServiceProvider{}, &internalviewmock.SessionFactory{}, &internalviewmock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &internalviewmock.LocalIdentityChecker{})
+	cf := internalview.NewContextFactory(&viewmock.ServiceProvider{}, &internalviewmock.SessionFactory{}, &internalviewmock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &internalviewmock.LocalIdentityChecker{})
 	m := internalview.NewManager(ip, registry, metrics, cf, internalview.NewDefaultRunner())
 
 	require.NoError(t, m.Drain(t.Context()))

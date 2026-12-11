@@ -65,10 +65,6 @@ func (d *Docker) Cleanup() error {
 	return nil
 }
 
-func WaitUntilReady(ctx context.Context, grpcEndpoint string) error {
-	return WaitUntilReadyWithTLS(ctx, grpcEndpoint, nil)
-}
-
 func WaitUntilReadyWithTLS(ctx context.Context, grpcEndpoint string, tlsConfig credentials.TransportCredentials) error {
 	logger.Infof("Wait until ready %v (tls=%v)", grpcEndpoint, tlsConfig != nil)
 

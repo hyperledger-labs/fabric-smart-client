@@ -11,16 +11,23 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type endorseChaincodeView struct {
-	*InvokeCall
+// EndorseView collects endorsements for a chaincode invocation without
+// submitting it; Call returns the endorsed envelope. The With* methods set its
+// options. Create it with [NewEndorseView]; the zero value has no chaincode to
+// invoke.
+type EndorseView struct {
+	invokeCall invokeCall
 }
 
-func NewEndorseView(chaincode, function string, args ...any) *endorseChaincodeView {
-	return &endorseChaincodeView{
-		InvokeCall: &InvokeCall{
+// NewEndorseView returns an [EndorseView] that endorses function of chaincode
+// with args.
+func NewEndorseView(chaincode, function string, args ...any) *EndorseView {
+	return &EndorseView{
+		invokeCall: invokeCall{
 			ChaincodeName: chaincode,
 			Function:      function,
 			Args:          args,
@@ -28,58 +35,50 @@ func NewEndorseView(chaincode, function string, args ...any) *endorseChaincodeVi
 	}
 }
 
-func (i *endorseChaincodeView) Call(viewCtx view.Context) (any, error) {
-	return i.Endorse(viewCtx)
+// Call runs Endorse and returns its envelope.
+func (v *EndorseView) Call(viewCtx view.Context) (any, error) {
+	return v.Endorse(viewCtx)
 }
 
 // Endorse collects the endorsements of the invocation and returns the envelope. The calls to
 // the peers and the waits between retries run under viewCtx's context.
-func (i *endorseChaincodeView) Endorse(viewCtx view.Context) (*fabric.Envelope, error) {
-	if len(i.ChaincodeName) == 0 {
+func (v *EndorseView) Endorse(viewCtx view.Context) (*fabric.Envelope, error) {
+	if len(v.invokeCall.ChaincodeName) == 0 {
 		return nil, errors.New("no chaincode specified")
 	}
 
-	fNetwork, err := fabric.GetFabricNetworkService(viewCtx, i.Network)
+	fNetwork, err := fabric.GetFabricNetworkService(viewCtx, v.invokeCall.Network)
 	if err != nil {
-		return nil, errors.WithMessagef(err, "fabric network service [%s] not found", i.Network)
+		return nil, errors.WithMessagef(err, "fabric network service [%s] not found", v.invokeCall.Network)
 	}
-	channel, err := fNetwork.Channel(i.Channel)
+	channel, err := fNetwork.Channel(v.invokeCall.Channel)
 	if err != nil {
-		return nil, errors.WithMessagef(err, "failed getting channel [%s:%s]", i.Network, i.Channel)
+		return nil, errors.WithMessagef(err, "failed getting channel [%s:%s]", v.invokeCall.Network, v.invokeCall.Channel)
 	}
-	if i.InvokerIdentity.IsNone() {
-		i.InvokerIdentity = fNetwork.IdentityProvider().DefaultIdentity()
+	if v.invokeCall.InvokerIdentity.IsNone() {
+		v.invokeCall.InvokerIdentity = fNetwork.IdentityProvider().DefaultIdentity()
 	}
 
-	var chaincode Chaincode
-	stdChannelChaincode := channel.Chaincode(i.ChaincodeName)
-	chaincode = &stdChaincode{ch: stdChannelChaincode}
-	logger.Debugf("chaincode [%s:%s:%s] is a standard chaincode", i.Network, i.Channel, i.ChaincodeName)
-
-	invocation := chaincode.Endorse(
-		i.Function,
-		i.Args...,
+	invocation := channel.Chaincode(v.invokeCall.ChaincodeName).Endorse(
+		v.invokeCall.Function,
+		v.invokeCall.Args...,
 	).WithInvokerIdentity(
-		i.InvokerIdentity,
+		v.invokeCall.InvokerIdentity,
 	).WithTxID(
-		i.TxID,
+		v.invokeCall.TxID,
 	)
-	for k, v := range i.TransientMap {
-		if err := invocation.WithTransientEntry(k, v); err != nil {
-			return nil, err
-		}
+	invocation.WithTransientEntries(v.invokeCall.TransientMap)
+	if len(v.invokeCall.EndorsersMSPIDs) != 0 {
+		invocation.WithEndorsersByMSPIDs(v.invokeCall.EndorsersMSPIDs...)
 	}
-	if len(i.EndorsersMSPIDs) != 0 {
-		invocation.WithEndorsersByMSPIDs(i.EndorsersMSPIDs...)
-	}
-	if i.EndorsersFromMyOrg {
+	if v.invokeCall.EndorsersFromMyOrg {
 		invocation.WithEndorsersFromMyOrg()
 	}
-	if i.SetNumRetries {
-		invocation.WithNumRetries(i.NumRetries)
+	if v.invokeCall.SetNumRetries {
+		invocation.WithNumRetries(v.invokeCall.NumRetries)
 	}
-	if i.SetRetrySleep {
-		invocation.WithRetrySleep(i.RetrySleep)
+	if v.invokeCall.SetRetrySleep {
+		invocation.WithRetrySleep(v.invokeCall.RetrySleep)
 	}
 
 	envelope, err := invocation.Call(viewCtx.Context())
@@ -89,52 +88,66 @@ func (i *endorseChaincodeView) Endorse(viewCtx view.Context) (*fabric.Envelope, 
 	return envelope, nil
 }
 
-func (i *endorseChaincodeView) WithTransientEntry(k string, v any) *endorseChaincodeView {
-	if i.TransientMap == nil {
-		i.TransientMap = map[string]any{}
+// WithTransientEntry adds the transient entry k with value to the invocation.
+func (v *EndorseView) WithTransientEntry(k string, value any) *EndorseView {
+	if v.invokeCall.TransientMap == nil {
+		v.invokeCall.TransientMap = map[string]any{}
 	}
-	i.TransientMap[k] = v
-	return i
+	v.invokeCall.TransientMap[k] = value
+	return v
 }
 
-func (i *endorseChaincodeView) WithNetwork(name string) *endorseChaincodeView {
-	i.Network = name
-	return i
+// WithNetwork sets the network to use; empty means the default network.
+func (v *EndorseView) WithNetwork(name string) *EndorseView {
+	v.invokeCall.Network = name
+	return v
 }
 
-func (i *endorseChaincodeView) WithChannel(name string) *endorseChaincodeView {
-	i.Channel = name
-	return i
+// WithChannel sets the channel to use; empty means the default channel of the
+// network.
+func (v *EndorseView) WithChannel(name string) *EndorseView {
+	v.invokeCall.Channel = name
+	return v
 }
 
-func (i *endorseChaincodeView) WithEndorsersByMSPIDs(mspIDs ...string) *endorseChaincodeView {
-	i.EndorsersMSPIDs = mspIDs
-	return i
+// WithEndorsersByMSPIDs restricts the endorsing peers to those of the given MSP
+// IDs.
+func (v *EndorseView) WithEndorsersByMSPIDs(mspIDs ...string) *EndorseView {
+	v.invokeCall.EndorsersMSPIDs = mspIDs
+	return v
 }
 
-func (i *endorseChaincodeView) WithEndorsersFromMyOrg() *endorseChaincodeView {
-	i.EndorsersFromMyOrg = true
-	return i
+// WithEndorsersFromMyOrg restricts the endorsing peers to those of the node's
+// organization.
+func (v *EndorseView) WithEndorsersFromMyOrg() *EndorseView {
+	v.invokeCall.EndorsersFromMyOrg = true
+	return v
 }
 
-func (i *endorseChaincodeView) WithSignerIdentity(id view.Identity) *endorseChaincodeView {
-	i.InvokerIdentity = id
-	return i
+// WithSignerIdentity sets the identity that signs the invocation; none means
+// the default identity of the network.
+func (v *EndorseView) WithSignerIdentity(id view.Identity) *EndorseView {
+	v.invokeCall.InvokerIdentity = id
+	return v
 }
 
-func (i *endorseChaincodeView) WithTxID(id fabric.TxID) *endorseChaincodeView {
-	i.TxID = id
-	return i
+// WithTxID sets the components the transaction ID is computed from.
+func (v *EndorseView) WithTxID(id driver.TxIDComponents) *EndorseView {
+	v.invokeCall.TxID = id
+	return v
 }
 
-func (i *endorseChaincodeView) WithNumRetries(numRetries uint) *endorseChaincodeView {
-	i.SetNumRetries = true
-	i.NumRetries = numRetries
-	return i
+// WithNumRetries sets how many times the call is attempted, the first attempt
+// included.
+func (v *EndorseView) WithNumRetries(numRetries uint) *EndorseView {
+	v.invokeCall.SetNumRetries = true
+	v.invokeCall.NumRetries = numRetries
+	return v
 }
 
-func (i *endorseChaincodeView) WithRetrySleep(duration time.Duration) *endorseChaincodeView {
-	i.SetRetrySleep = true
-	i.RetrySleep = duration
-	return i
+// WithRetrySleep sets the time to wait between attempts.
+func (v *EndorseView) WithRetrySleep(duration time.Duration) *EndorseView {
+	v.invokeCall.SetRetrySleep = true
+	v.invokeCall.RetrySleep = duration
+	return v
 }

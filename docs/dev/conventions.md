@@ -87,6 +87,196 @@ can then be added later without a break, since code outside FSC can only embed
 it. An interface that exists to be implemented, such as a driver interface, gets
 a new method through a new interface.
 
+## Naming
+
+### Services
+
+A service is a node-wide component whose state lives as long as the node. Its
+package exports a `Service` type and a `GetService(sp view.ServiceProvider)`
+function that returns it, as `endpoint.Service` and `endpoint.GetService` do.
+A component that is a provider or a manager instead names its accessor after
+that type, as `tracing.GetProvider` and `viewservice.GetManager` do. The
+`config` and `id` providers are services but name their accessor
+`GetProvider`.
+
+The Fabric and Chaguar platforms also call a component of one network or one
+channel a service, such as `fabric.NetworkService`, `fabric.ConfigService` and
+`queryservice.QueryService`. It is reached through its network and channel:
+`fabric.GetFabricNetworkService(sp, network)` returns the `NetworkService` of a
+network, whose `ConfigService()` returns its configuration, and
+`queryservice.GetQueryService(sp, network, channel)` returns the query service
+of a channel.
+
+### Providers and factories
+
+An `XProvider` hands out the X of a key and returns the same instance on every
+call after the first, as `pkg/lazy.Provider` does.
+`fabric.NetworkServiceProvider`, `queryservice.Provider` and
+`state.VaultProvider` work this way. An `XFactory` makes a new X on every call
+through its method `NewX`, as `driver.TransactionFactory.NewTransaction` does,
+and a factory of several kinds has one `NewX` per kind. An implementation of
+a contract keeps the contract's method names, as
+`endorser.FinalityViewFactory.NewView` does. A method named `NewX` always
+returns a new X. A factory type exists only where callers need it as a seam,
+such as a contract with several implementations; otherwise a `NewX` function
+is enough.
+
+Three kinds of provider keep the name without returning the same instance:
+
+- The identity and verifier providers, `driver.IdentityProvider`,
+  `driver.VerifierProvider` and the x509 and idemix MSP providers, keep the
+  names identity management uses for them. An idemix provider returns a new
+  pseudonym on every call.
+- The configuration providers of the Fabric and Chaguar drivers read the
+  configuration as it is at the moment of the call, and build the configuration
+  of a network anew each time. The MSP provider of a Fabric channel returns the
+  MSP manager of the channel configuration in force.
+- The gRPC client providers of Chaguar dial the connections of a network once
+  and pick one of them on every call, so that a caller moves to another
+  committer when one fails.
+
+### Library names
+
+A type modelled on a library keeps the library's name, as `metrics.Provider`
+and `tracing.Provider` do.
+
+### Constructors
+
+A constructor is named `NewX`, and a variant that panics instead of returning
+an error is named `MustX`. Code copied from Hyperledger Fabric, or written
+after it, keeps Fabric's names:
+
+- the protobuf helpers, which follow Fabric's `protoutil`, such as
+  `protoutil.MarshalOrPanic` and `fabric.CreateEnvelope`;
+- the MSP implementation, the channel configuration and its capability
+  providers;
+- the composite-key functions, which follow Fabric's chaincode shim, such as
+  `fabric.CreateRangeKeysForPartialCompositeKey`.
+
+### Options
+
+An option of the exported API outside tests is a `func(*xOptions) error` over
+an unexported `xOptions` struct, and a function `WithY` builds each one, as
+`fabric.TransactionOption` and `state.ServiceOption` show. The exception is an
+option that code outside FSC reads because it implements a contract:
+implementations of `view.Context` read `view.RunViewOptions`, and
+implementations of `driver.RWSet` read `driver.GetStateOpt`. Test helpers and
+internal packages may use a plain `func(*x)`.
+
+### Implementations selected by configuration
+
+An implementation that configuration selects is a named entry in the SDK's dig
+group for its kind, such as `DBDriverEntry`, `KMSDriverEntry` and
+`HostProviderEntry`, and the entry is named by the configuration value that
+selects it. `sdk.HostProvider` keeps its name, although it is such an entry and
+not a provider.
+
+A package-level `RegisterX` registry holds only values that must exist before
+the SDK is built, such as `fabricpb.RegisterPlatformAlias`, and it panics on a
+duplicate.
+
+### Protobuf packages
+
+The generated protobuf code of the root module lives in packages named
+`<name>pb`, such as `fabricpb`, `chaguarpb` and `testpb`. The older packages
+`viewservice/protos`, `comm/preamble` and the internal view `comm` package keep
+their names. The integration test infrastructure is not covered by this rule.
+
+### Import names
+
+This rule and the next one cover `platform/fabric`, `platform/chaguar`,
+`internal/fabric` and `internal/chaguar`. They are conventions for review; no
+linter checks them.
+
+- Import a package under its own name. Rename an import only when its name
+  clashes with another import or with the file's package; then name the alias
+  as below, and give one package the same alias in every file. Never rename a
+  standard library package, except `stderrors` for `errors`, `sqldriver` for
+  `database/sql/driver` and `crand` for `crypto/rand` next to `math/rand`.
+- On a clash, the package of the file's own platform keeps its name, and the
+  other takes its platform's prefix: `f` Fabric, `v` view, `c` Chaguar
+  (including `github.com/Chaguar/common`). In a Fabric file,
+  `platform/view/driver` is `vdriver`; in a Chaguar file,
+  `internal/fabric/network` is `fnetwork`. The storage drivers are `fstore`
+  (Fabric) and `vstore` (view). A fake is imported as the name of the package
+  it fakes plus `mock`: `transactionmock`, `finalitymock`. Two clashing
+  packages of the same platform each take an alias that says which one it is:
+  `channelconfig` and `committerconfig`, `finalityapi` and `finalityimpl`, and
+  `isqlstore` for the internal view store.
+- Some packages always carry their alias, clash or not. The Fabric protos carry
+  Fabric's aliases: `cb` for common, `pb` for peer, `ab` for orderer, `msppb`
+  for msp. In a Chaguar file, where Chaguar's own `msppb` keeps its name, the
+  Fabric one is `fmsppb`. The shared fakes are `fdrivermock` for
+  `internal/fabric/mock` and `cmock` for `internal/chaguar/mock`.
+- A variable never shadows an imported package; rename the variable.
+
+### Values, fields and receivers
+
+- A name never claims a different kind than its value has. A `ClientProvider`
+  is `clientProvider`, `clients` or `cp`, never `clientFactory` or
+  `peerService`. A short name without a kind word (`cfg`, `nw`) is fine in a
+  small scope. Struct fields and parameters of exported functions use the
+  type's name. Where the type name says nothing, as with `delivery.Services`,
+  the name says what the value provides: `peerClients`.
+- The Fabric network service is `fns`, also where a type still spells it
+  `FSN`. In package `fns`, or where `fns` would shadow the package, it is `nw`.
+- A receiver is one or two letters taken from its type, the same in every
+  method: `n` for `Network`, `l` for `Ledger`.
+- Exceptions: a field whose plain name would clash with a method of its struct
+  keeps its suffix, such as `network.Channel.VaultService` next to `Vault()`.
+  Code copied from Fabric keeps Fabric's names (see
+  [Constructors](#constructors)).
+
+## Parameters
+
+This rule and the next one cover the exported functions and interface methods
+of every public package, on every platform. Internal packages, test helpers and
+code that keeps Fabric's shape are not covered. No linter checks this one. The
+signatures that still break it are in view and node code, such as
+`node.Node.Migrate(ctx, checkOnly bool)` and
+`connstate.Metrics.Tracker(network, channel, component, endpoint string)`.
+
+- Two adjacent parameters of one type are fine only when their names make the
+  order obvious and the pair has the same order everywhere in FSC: namespace
+  before key, network before channel, channel before namespace, chaincode
+  before function, message before signature, certificate before key, a string
+  before its replacement, long-term identity before ephemeral. Other pairs go
+  into a struct with named fields, as `driver.TransactionSpec` of
+  `platform/fabric/driver` holds a nonce next to a creator, and a transaction
+  ID next to a channel.
+- Three or more adjacent parameters of one type go into a struct with named
+  fields, such as `driver.ProposalSpec`, which holds a chaincode, its version
+  and a function. Values that belong together are passed as the struct that
+  holds them.
+- Two types count as one when a value of either can be passed for the other: a
+  defined type and its underlying type when one of them is unnamed
+  (`view.Identity` and `[]byte`), and an alias and the type it names
+  (`driver.TxID` and `string`). Parameters whose types are not assignable to
+  each other can't be swapped, so the number of parameters has no limit. A
+  context stays the first parameter (see [Contexts](#contexts)).
+- A `bool` parameter is fine only as the sole parameter of a setter whose name
+  says what it sets. Elsewhere use a named type with constants, or a field of
+  an options struct, such as `ListenerManagerConfig.Sequential`.
+- A struct that replaces parameters documents what its zero values mean, so a
+  field can be added later without a break.
+
+## Results
+
+- An exported function or method of a public package returns an exported type
+  or interface, never an unexported type. revive's `unexported-return` checks
+  this everywhere except the files that `.golangci.yml` lists, all of them
+  under `internal/`, `integration/` and the libp2p host.
+- A view whose only exported method is `Call` is returned as `view.View`, as
+  `endorser.NewFinalityView` does. A view or stream with more exported methods
+  is an exported type named after its constructor without `New`, its methods
+  return that type, and its godoc says to create it with the constructor:
+  `chaincode.QueryView`, `state.OutputStream`.
+- An exported type that changes its name leaves no type alias under the old
+  name.
+- A consume-only interface whose implementations all live in its own package
+  can carry an unexported method (see
+  [Exported interfaces](#exported-interfaces)), as `lazy.Provider` does.
+
 ## Contexts
 
 A function takes a `context.Context` when any of these holds:
@@ -180,6 +370,11 @@ deliberate, the `//nolint:contextcheck` comment says why.
 - OpenTelemetry for traces and metrics; OTLP setup lives in
   `platform/view/services/tracing`.
 - Jaeger (tracing) and Prometheus (metrics) are the typical backends.
+- A package's logger name derives from its path through `logging.LoggerName`,
+  and its metric and tracer namespace through `metrics.Namespace` of
+  `platform/view/services/metrics`. `TestDerivedNames` lists them, so a package
+  move keeps them with a default replacer or lists the rename in the upgrade
+  guide.
 
 ### Log levels
 
@@ -252,8 +447,8 @@ for the trust and identity model.
 - `docs/configuration.md` is pinned by reference tests built on
   [`internal/view/services/config/configtest`](../../internal/view/services/config/configtest):
   each platform's `TestReferenceConfiguration` (`platform/view/services/config`,
-  `internal/fabric/core/generic/config`,
-  `internal/chaguar/core/committer/config`) claims its sections, strictly
+  `internal/fabric/config`,
+  `internal/chaguar/committer/config`) claims its sections, strictly
   decoding the ones read into a struct and listing the keys read one at a time;
   `TestReferenceResolvers` (`internal/view/services/endpoint`) checks
   `fsc.endpoint.resolvers`. A documented key that no test claims fails, and
@@ -282,6 +477,6 @@ for the trust and identity model.
   `buf.yml`) compares them against the latest release tag with buf's `FILE`
   rules. A new FSC proto belongs under a path `buf.yaml` includes.
 - A new message FSC nodes send each other or store is protobuf in a versioned
-  proto package (for example `fsc.fabric.v1` in `platform/fabric/protos`), not
-  JSON of a Go struct, so `buf breaking` checks its evolution. Marshal bytes
+  proto package (for example `fsc.fabric.v1` in `internal/fabric/fabricpb`),
+  not JSON of a Go struct, so `buf breaking` checks its evolution. Marshal bytes
   that are stored or compared with `proto.MarshalOptions{Deterministic: true}`.

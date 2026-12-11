@@ -8,24 +8,17 @@ package driver
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/verifier_provider.go -fake-name VerifierProvider . VerifierProvider
 
 // VerifierProvider returns a Verifier for the passed identity
 type VerifierProvider interface {
-	// GetVerifier returns a Verifier for the passed identity
-	GetVerifier(identity view.Identity) (Verifier, error)
+	// GetVerifier returns a Verifier for the passed identity.
+	GetVerifier(identity view.Identity) (view.Verifier, error)
 }
 
 type SigningIdentity interface {
 	Serialize() ([]byte, error)
 	Sign(msg []byte) ([]byte, error)
 }
-
-// Verifier is an interface which wraps the Verify method.
-type Verifier = driver.Verifier
-
-type Signer = driver.Signer
-
-// SignerService models a signer service
-type SignerService = driver.SigService

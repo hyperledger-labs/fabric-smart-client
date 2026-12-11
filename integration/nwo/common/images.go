@@ -10,11 +10,11 @@ import (
 	"encoding/base32"
 	"strings"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
 )
 
 // UniqueName generates base-32 encoded UUIDs for container names.
 func UniqueName() string {
-	name := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(utils.GenerateBytesUUID())
+	name := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(uuid.NewBytes())
 	return strings.ToLower(name)
 }

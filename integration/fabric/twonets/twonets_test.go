@@ -18,6 +18,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/twonets"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	fabricdelivery "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -58,7 +60,7 @@ func (s *TestSuite) TestSucceeded() {
 	// the commit leaves a series for each. It returns once three of them accepted it, so
 	// the last series may appear after the commit. The CFT broadcaster sends it to one
 	// orderer per attempt, at most 3 with nwo's numRetries.
-	betaOrderers := fsc.Connection{Network: "beta", Component: connstate.ComponentOrderer}
+	betaOrderers := fsc.Connection{Network: "beta", Component: ordering.ComponentOrderer}
 	Eventually(func(g Gomega) {
 		families, err := s.II.WebClient("alice").Metrics()
 		g.Expect(err).NotTo(HaveOccurred())
@@ -81,8 +83,8 @@ func (s *TestSuite) TestEndorseOnNonDefaultNetwork() {
 // Reconnecting while her alpha delivery stays Connected and a transaction commits on alpha.
 // Once the peers are back, beta's delivery reconnects and a transaction commits on beta.
 func (s *TestSuite) TestOutageOnOneNetwork() {
-	alphaDelivery := fsc.Connection{Network: "alpha", Component: connstate.ComponentDelivery}
-	betaDelivery := fsc.Connection{Network: "beta", Component: connstate.ComponentDelivery}
+	alphaDelivery := fsc.Connection{Network: "alpha", Component: fabricdelivery.ComponentDelivery}
+	betaDelivery := fsc.Connection{Network: "beta", Component: fabricdelivery.ComponentDelivery}
 	// Alice's delivery has one peer per network, that of her organization (Org1_peer_0,
 	// Org3_peer_0), so each selects a single series.
 	s.II.EventuallyConnectionState("alice", alphaDelivery, connstate.Connected, time.Minute)

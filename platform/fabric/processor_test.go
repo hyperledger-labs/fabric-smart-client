@@ -13,20 +13,20 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 )
 
 type mockProcessor struct {
 	ProcessCount int
 	LastError    error
-	LastReq      Request
-	LastTx       ProcessTransaction
+	LastReq      driver.Request
+	LastTx       driver.ProcessTransaction
 	LastRws      *RWSet
 	LastNs       string
 }
 
-func (m *mockProcessor) Process(_ context.Context, req Request, tx ProcessTransaction, rws *RWSet, ns string) error {
+func (m *mockProcessor) Process(_ context.Context, req driver.Request, tx driver.ProcessTransaction, rws *RWSet, ns string) error {
 	m.ProcessCount++
 	m.LastReq = req
 	m.LastTx = tx
@@ -79,18 +79,16 @@ func TestProcessorManager(t *testing.T) {
 
 	mp := &mockProcessor{}
 
-	// AddProcessor
-	require.NoError(t, pm.AddProcessor("ns1", mp))
-	require.Equal(t, 1, mockPMI.AddProcessorCount)
+	require.NoError(t, pm.SetDefaultProcessor(mp))
+	require.Equal(t, 1, mockPMI.SetDefaultProcessorCount)
 	require.NotNil(t, mockPMI.LastProcessor)
 
 	// Test inner processor wrapper
 	innerProc := mockPMI.LastProcessor
-	mockPMI.LastProcessor = nil
 
 	mr := &mockReq{}
 	mtx := &mockProcessTx{}
-	mrws := &mock.RWSet{}
+	mrws := &fdrivermock.RWSet{}
 
 	mp.LastError = errors.New("proc err")
 	err := innerProc.Process(t.Context(), mr, mtx, mrws, "ns2")
@@ -100,14 +98,4 @@ func TestProcessorManager(t *testing.T) {
 	require.NotNil(t, mp.LastReq)
 	require.NotNil(t, mp.LastTx)
 	require.NotNil(t, mp.LastRws)
-
-	// SetDefaultProcessor
-	require.NoError(t, pm.SetDefaultProcessor(mp))
-	require.Equal(t, 1, mockPMI.SetDefaultProcessorCount)
-	require.NotNil(t, mockPMI.LastProcessor)
-
-	// AddChannelProcessor
-	require.NoError(t, pm.AddChannelProcessor("ch1", "ns3", mp))
-	require.Equal(t, 1, mockPMI.AddChannelProcessorCount)
-	require.NotNil(t, mockPMI.LastProcessor)
 }

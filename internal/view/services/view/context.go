@@ -14,11 +14,10 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -56,7 +55,7 @@ type IdentityProvider interface {
 
 // contextFactory is an implementation of the ContextFactory interface.
 type contextFactory struct {
-	serviceProvider      driver.Provider
+	serviceProvider      view.ServiceProvider
 	sessionFactory       SessionFactory
 	endpointService      EndpointService
 	identityProvider     IdentityProvider
@@ -67,7 +66,7 @@ type contextFactory struct {
 
 // NewContextFactory returns a new instance of the context factory.
 func NewContextFactory(
-	serviceProvider driver.Provider,
+	serviceProvider view.ServiceProvider,
 	sessionFactory SessionFactory,
 	endpointService EndpointService,
 	identityProvider IdentityProvider,
@@ -135,7 +134,7 @@ func (c *contextFactory) NewForResponder(
 type Context struct {
 	mu             sync.RWMutex
 	ctx            context.Context
-	sp             driver.Provider
+	sp             view.ServiceProvider
 	localSP        *ServiceProvider
 	id             string
 	session        view.Session
@@ -157,7 +156,7 @@ type Context struct {
 func NewContextForInitiator(
 	contextID string,
 	ctx context.Context,
-	sp driver.Provider,
+	sp view.ServiceProvider,
 	sessionFactory SessionFactory,
 	resolver EndpointService,
 	idProvider IdentityProvider,
@@ -170,7 +169,7 @@ func NewContextForInitiator(
 		return nil, errors.Errorf("ctx should not be nil [%s]", string(debug.Stack()))
 	}
 	if len(contextID) == 0 {
-		contextID = utils.GenerateUUID()
+		contextID = uuid.New()
 	}
 	viewCtx, err := NewContext(
 		ctx,
@@ -196,7 +195,7 @@ func NewContextForInitiator(
 // NewContext returns a new Context.
 func NewContext(
 	ctx context.Context,
-	sp driver.Provider,
+	sp view.ServiceProvider,
 	contextID string,
 	sessionFactory SessionFactory,
 	resolver EndpointService,
@@ -322,30 +321,6 @@ func (c *Context) GetSession(caller view.View, party view.Identity, boundToViews
 	return c.createSession(caller, targetIdentity, boundToViews...)
 }
 
-// GetSessionByID returns a session to the passed remote party and id. A closed session is replaced
-// with a new one.
-func (c *Context) GetSessionByID(id string, party view.Identity) (view.Session, error) {
-	// TODO: do we need to resolve?
-	var err error
-	s := c.sessions.Get(id, party)
-	if s != nil && s.Info().Closed {
-		logger.DebugfContext(c.Context(), "[%s] Session with given id is closed [id:%s][to:%s]", c.me, id, party)
-		c.sessions.Delete(id, party)
-		s = nil
-	}
-	if s == nil {
-		logger.DebugfContext(c.Context(), "[%s] Creating new session with given id [id:%s][to:%s]", c.me, id, party)
-		s, err = c.newSessionByID(id, c.id, party)
-		if err != nil {
-			return nil, err
-		}
-		c.sessions.Put(id, party, s)
-	} else {
-		logger.DebugfContext(c.Context(), "[%s] Reusing session with given id [id:%s][to:%s]", id, c.me, party)
-	}
-	return s, nil
-}
-
 // Session returns the session created to respond to a remote party,
 // nil if the context was created not to respond to a remote call.
 func (c *Context) Session() view.Session {
@@ -439,19 +414,6 @@ func (c *Context) newSession(v view.View, contextID string, party view.Identity)
 // protocolSetter is implemented by a session that can state a protocol name on its first
 // message, as FSC's network sessions do.
 type protocolSetter interface{ SetProtocol(name string) }
-
-func (c *Context) newSessionByID(sessionID, contextID string, party view.Identity) (view.Session, error) {
-	resolver, pkid, err := c.resolver.Resolver(c.Context(), party)
-	if err != nil {
-		return nil, err
-	}
-	if resolver == nil {
-		return nil, errors.Errorf("no endpoint resolver found for party [%s]", party)
-	}
-	ep := resolver.GetAddress(endpoint.P2PPort)
-	logger.DebugfContext(c.Context(), "Open new session by id to %s [%s]", resolver.GetName(), ep)
-	return c.sessionFactory.NewSessionWithID(sessionID, contextID, ep, pkid)
-}
 
 // Cleanup calls all error callbacks registered in this context.
 func (c *Context) Cleanup() {

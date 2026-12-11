@@ -94,7 +94,7 @@ func TestGetSessionSetsProtocol(t *testing.T) {
 	resolver := &internalviewmock.EndpointService{}
 	resolver.ResolverReturns(endpoint.NewResolver(endpoint.ResolverInfo{ID: viewapi.Identity("bob")}), []byte("pkid"), nil)
 	sessionFactory := &internalviewmock.SessionFactory{}
-	ctx, err := internalview.NewContextForInitiator("c", context.Background(), viewservice.NewServiceProvider(), sessionFactory, resolver, &internalviewmock.IdentityProvider{}, nil, &pingInitiator{}, noop.NewTracerProvider().Tracer("empty"), nil)
+	ctx, err := internalview.NewContextForInitiator("c", context.Background(), internalview.NewServiceProvider(), sessionFactory, resolver, &internalviewmock.IdentityProvider{}, nil, &pingInitiator{}, noop.NewTracerProvider().Tracer("empty"), nil)
 	require.NoError(t, err)
 	child := internalview.NewChildContextFromParent(ctx)
 

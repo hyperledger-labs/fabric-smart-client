@@ -31,7 +31,3 @@ func StartPort() int {
 func StartPortWithGeneration() int {
 	return integration.PingPong2Port.StartPortForNode()
 }
-
-func StartPortWithAdmin() int {
-	return integration.PingPongWithAdminPort.StartPortForNode()
-}

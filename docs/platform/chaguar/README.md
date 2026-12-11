@@ -12,13 +12,13 @@ The driver is named `chaguar`: a network selects it with `driver: chaguar` in
 `driver: fabricx` selects it too, as a deprecated alias, and the node logs one
 warning per network that names it.
 
-A node writes `chaguar` in the `platform` field of the transaction envelopes
-and finality requests it sends and stores. It reads `fabricx`, the name v0.31
-nodes write and older stores hold, as `chaguar`; the `platform/chaguar/protos`
-package registers the alias with `protos.RegisterPlatformAlias`. Contract step 3
-of the endorse-tx store renames `fabricx` to `chaguar` in the envelopes and JSON
-transactions it holds; it runs with `node migrate --contract` once no v0.31
-replica opens the store (see
+A node writes `chaguar` in the `platform` field of the transaction envelopes and
+finality requests it sends and stores. It reads `fabricx`, the name v0.31 nodes
+write and older stores hold, as `chaguar`; the `internal/chaguar/chaguarpb`
+package registers the alias with `fabricpb.RegisterPlatformAlias`. Contract
+step 3 of the endorse-tx store renames `fabricx` to `chaguar` in the envelopes
+and JSON transactions it holds; it runs with `node migrate --contract` once no
+v0.31 replica opens the store (see
 [Contract steps](../view/services/schema-migrations.md#contract-steps)).
 
 Every node publishes the component of the platform in the comm preamble as
@@ -91,7 +91,7 @@ runs the views of the Fabric IOU example unchanged. Notable differences:
 - Finality comes from the committer's
   [notification service](#notification-service-transaction-finality), and the
   query service answers status lookups.
-- `ch.ACLProvider().CheckACL` checks a signed proposal against the channel's
+- `ch.ACLChecker().CheckACL` checks a signed proposal against the channel's
   policies; on Fabric it returns `driver.ErrNotImplemented`.
 - `ch.Committer().ProcessNamespace` has no effect.
 - The vault's query executor does not support range queries (`GetStateRange`);

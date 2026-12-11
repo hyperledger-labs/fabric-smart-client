@@ -10,27 +10,27 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/rwset"
-	fdbdriver "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
+	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -38,9 +38,9 @@ import (
 // fabricEnabledConfig builds a real *viewconfig.Provider from a minimal Fabric configuration.
 // The config declares no networks, so the constructors under test build their (network-less)
 // singletons without touching a ledger.
-func fabricEnabledConfig(t *testing.T) *viewconfig.Provider {
+func fabricEnabledConfig(t *testing.T) *config.Provider {
 	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
@@ -49,9 +49,9 @@ fabric:
 }
 
 // fabricEnabledConfigWithNetwork builds a *viewconfig.Provider that configures a network with a channel.
-func fabricEnabledConfigWithNetwork(t *testing.T) *viewconfig.Provider {
+func fabricEnabledConfigWithNetwork(t *testing.T) *config.Provider {
 	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   testnet:
@@ -66,45 +66,45 @@ fabric:
 }
 
 type fakeVaultReader struct {
-	driver.LockedVaultReader
+	fstore.LockedVaultReader
 }
 
 func (*fakeVaultReader) Done() error { return nil }
 
 type fakeVaultStore struct {
-	driver.VaultStore
+	fstore.VaultStore
 }
 
-func (*fakeVaultStore) NewGlobalLockVaultReader(context.Context) (driver.LockedVaultReader, error) {
+func (*fakeVaultStore) NewGlobalLockVaultReader(context.Context) (fstore.LockedVaultReader, error) {
 	return &fakeVaultReader{}, nil
 }
 
-func (*fakeVaultStore) GetTxStatus(context.Context, driver.TxID) (*driver.TxStatus, error) {
+func (*fakeVaultStore) GetTxStatus(context.Context, driver.TxID) (*fstore.TxStatus, error) {
 	return nil, nil
 }
 
 func (*fakeVaultStore) Close() error { return nil }
 
 type fakeDBDriver struct {
-	endorseTxStore fdbdriver.EndorseTxStore
-	metadataStore  fdbdriver.MetadataStore
-	envelopeStore  fdbdriver.EnvelopeStore
-	vaultStore     driver.VaultStore
+	endorseTxStore fstore.EndorseTxStore
+	metadataStore  fstore.MetadataStore
+	envelopeStore  fstore.EnvelopeStore
+	vaultStore     fstore.VaultStore
 }
 
-func (f *fakeDBDriver) NewEndorseTx(context.Context, dbdriver.PersistenceName, ...string) (fdbdriver.EndorseTxStore, error) {
+func (f *fakeDBDriver) NewEndorseTx(context.Context, vstore.PersistenceName, ...string) (fstore.EndorseTxStore, error) {
 	return f.endorseTxStore, nil
 }
 
-func (f *fakeDBDriver) NewMetadata(context.Context, dbdriver.PersistenceName, ...string) (fdbdriver.MetadataStore, error) {
+func (f *fakeDBDriver) NewMetadata(context.Context, vstore.PersistenceName, ...string) (fstore.MetadataStore, error) {
 	return f.metadataStore, nil
 }
 
-func (f *fakeDBDriver) NewEnvelope(context.Context, dbdriver.PersistenceName, ...string) (fdbdriver.EnvelopeStore, error) {
+func (f *fakeDBDriver) NewEnvelope(context.Context, vstore.PersistenceName, ...string) (fstore.EnvelopeStore, error) {
 	return f.envelopeStore, nil
 }
 
-func (f *fakeDBDriver) NewVault(context.Context, dbdriver.PersistenceName, ...string) (driver.VaultStore, error) {
+func (f *fakeDBDriver) NewVault(context.Context, vstore.PersistenceName, ...string) (fstore.VaultStore, error) {
 	if f.vaultStore != nil {
 		return f.vaultStore, nil
 	}
@@ -113,15 +113,15 @@ func (f *fakeDBDriver) NewVault(context.Context, dbdriver.PersistenceName, ...st
 
 // fakeMultiplexedDriver builds a multiplexed driver over a fake DB driver by exercising
 // the newMultiplexedDriver dig constructor.
-func fakeMultiplexedDriver(t *testing.T, cfg *viewconfig.Provider) multiplexed.Driver {
+func fakeMultiplexedDriver(t *testing.T, cfg *config.Provider) multiplexed.Driver {
 	t.Helper()
 	return newMultiplexedDriver(struct {
 		dig.In
-		Config  vdriver.ConfigService
-		Drivers []fdbdriver.NamedDriver `group:"fabric-db-drivers" optional:"false"`
+		ConfigService vdriver.ConfigService
+		Drivers       []fstore.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 	}{
-		Config: cfg,
-		Drivers: []fdbdriver.NamedDriver{
+		ConfigService: cfg,
+		Drivers: []fstore.NamedDriver{
 			{
 				Name:   "memory",
 				Driver: &fakeDBDriver{},
@@ -142,17 +142,6 @@ type fakeSigningIdentity struct{}
 
 func (*fakeSigningIdentity) Serialize() ([]byte, error)  { return []byte("fake-id"), nil }
 func (*fakeSigningIdentity) Sign([]byte) ([]byte, error) { return []byte("fake-sig"), nil }
-
-// TestNewEndorserTransactionHandlerProvider covers the trivial-but-uncovered handler-provider
-// constructor: dig.DryRun never runs constructor bodies, so a direct call is the only way to reach
-// it. It must advertise the endorser-transaction header type with a non-nil handler factory.
-func TestNewEndorserTransactionHandlerProvider(t *testing.T) {
-	t.Parallel()
-
-	res := newEndorserTransactionHandlerProvider().Provider
-	require.Equal(t, common.HeaderType_ENDORSER_TRANSACTION, res.Type)
-	require.NotNil(t, res.New)
-}
 
 // TestStoreProviders exercises newMultiplexedDriver together with the three storage-provider
 // constructors over a fake DB driver backend.
@@ -175,37 +164,36 @@ func TestStoreProviders(t *testing.T) {
 	require.NotNil(t, envelopeStore)
 }
 
-// TestNewGenericDriver exercises the newGenericDriver dig constructor. gdriver.NewProvider (and the sig/identity
+// TestNewFabricDriver exercises the newFabricDriver dig constructor. gdriver.NewProvider (and the sig/identity
 // sub-constructors it calls) only store their dependencies at construction, so typed-nil deps are
 // enough to drive the body and confirm it returns the generic driver under the expected name.
-func TestNewGenericDriver(t *testing.T) {
+func TestNewFabricDriver(t *testing.T) {
 	t.Parallel()
 
-	d := newGenericDriver(struct {
+	d := newFabricDriver(struct {
 		dig.In
-		ConfigProvider  config.Provider
+		ConfigProvider  fns.Provider
 		MetricsProvider metrics.Provider
 		ConnState       *connstate.Metrics
 		EndpointService identity.EndpointService
 		IDProvider      identity.ViewIdentityProvider
 		KVS             *kvs.KVS
-		AuditInfoKVS    dbdriver.AuditInfoStore
-		SignerKVS       dbdriver.SignerInfoStore
+		AuditInfoKVS    vstore.AuditInfoStore
+		SignerKVS       vstore.SignerInfoStore
 		TracerProvider  tracing.Provider
-		ChannelProvider generic.ChannelProvider        `name:"generic-channel-provider"`
-		IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
+		ChannelFactory  network.ChannelFactory `name:"fabric-channel-factory"`
 	}{
 		MetricsProvider: &disabled.Provider{},
 	})
 
-	require.Equal(t, driver.GenericDriver, d.Name)
+	require.Equal(t, fabric.DriverName, d.Name)
 	require.NotNil(t, d.Driver)
 }
 
-// TestNewGenericChannelProvider exercises the newGenericChannelProvider dig constructor and asserts that the
-// returned generic.ChannelProvider correctly wires the channel's vault, ledger, committer,
+// TestNewFabricChannelFactory exercises the newFabricChannelFactory dig constructor and asserts that the
+// returned network.ChannelFactory correctly wires the channel's vault, ledger, committer,
 // delivery service, and RWSet loader.
-func TestNewGenericChannelProvider(t *testing.T) {
+func TestNewFabricChannelFactory(t *testing.T) {
 	t.Parallel()
 
 	cfg := fabricEnabledConfigWithNetwork(t)
@@ -220,44 +208,42 @@ func TestNewGenericChannelProvider(t *testing.T) {
 	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 
-	configProvider, err := config.NewProvider(cfg)
+	configProvider, err := fns.NewProvider(cfg)
 	require.NoError(t, err)
 
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)
 
-	channelProvider := newGenericChannelProvider(struct {
+	channelFactory := newFabricChannelFactory(struct {
 		dig.In
-		ConfigProvider   config.Provider
-		EnvelopeKVS      driver.EnvelopeStore
-		MetadataKVS      driver.MetadataStore
-		EndorseTxKVS     driver.EndorseTxStore
-		Publisher        vdriver.Publisher
-		TracerProvider   tracing.Provider
-		Drivers          multiplexed.Driver
-		MetricsProvider  metrics.Provider
-		ConnState        *connstate.Metrics
-		Rejections       *security.Rejections          `optional:"true"`
-		HandlerProviders []rwsetPayloadHandlerProvider `group:"handler-providers"`
+		ConfigProvider  fns.Provider
+		EnvelopeKVS     storage.EnvelopeStore
+		MetadataKVS     storage.MetadataStore
+		EndorseTxKVS    storage.EndorseTxStore
+		Publisher       vdriver.Publisher
+		TracerProvider  tracing.Provider
+		Drivers         multiplexed.Driver
+		MetricsProvider metrics.Provider
+		ConnState       *connstate.Metrics
+		Rejections      *security.Rejections `optional:"true"`
 	}{
-		ConfigProvider:   configProvider,
-		EnvelopeKVS:      envelopeStore,
-		MetadataKVS:      metadataStore,
-		EndorseTxKVS:     endorseTxStore,
-		TracerProvider:   &noop.TracerProvider{},
-		Drivers:          d,
-		MetricsProvider:  &disabled.Provider{},
-		HandlerProviders: []rwsetPayloadHandlerProvider{newEndorserTransactionHandlerProvider().Provider},
+		ConfigProvider:  configProvider,
+		EnvelopeKVS:     envelopeStore,
+		MetadataKVS:     metadataStore,
+		EndorseTxKVS:    endorseTxStore,
+		TracerProvider:  &noop.TracerProvider{},
+		Drivers:         d,
+		MetricsProvider: &disabled.Provider{},
 	})
-	require.NotNil(t, channelProvider)
+	require.NotNil(t, channelFactory)
 
-	lmMock := &endorsermock.LocalMembership{}
+	lmMock := &fdrivermock.LocalMembership{}
 	lmMock.DefaultSigningIdentityReturns(&fakeSigningIdentity{})
 
 	pm := &fakeProcessorManager{}
-	tmMock := &endorsermock.TransactionManager{}
+	tmMock := &fdrivermock.TransactionManager{}
 
-	fnsMock := &endorsermock.FabricNetworkService{}
+	fnsMock := &fdrivermock.FabricNetworkService{}
 	fnsMock.NameReturns("testnet")
 	fnsMock.ConfigServiceReturns(confService)
 	fnsMock.OrderingServiceReturns(&fakeOrdering{})
@@ -266,7 +252,7 @@ func TestNewGenericChannelProvider(t *testing.T) {
 	fnsMock.TransactionManagerReturns(tmMock)
 	fnsMock.SignerServiceReturns(nil)
 
-	ch, err := channelProvider.NewChannel(fnsMock, "default-channel", false)
+	ch, err := channelFactory.NewChannel(fnsMock, "default-channel", false)
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	t.Cleanup(func() {
@@ -278,15 +264,11 @@ func TestNewGenericChannelProvider(t *testing.T) {
 	require.NotNil(t, ch.Committer())
 	require.NotNil(t, ch.Delivery())
 	require.NotNil(t, ch.RWSetLoader())
-	// The channel's loader already has the handler of the group.
-	require.ErrorContains(t,
-		ch.RWSetLoader().AddHandlerProvider(common.HeaderType_ENDORSER_TRANSACTION, rwset.NewEndorserTransactionHandler),
-		"already defined")
 }
 
-// TestNewGenericChannelProvider_InvalidOrdering verifies that NewChannel returns an error when
+// TestNewFabricChannelFactory_InvalidOrdering verifies that NewChannel returns an error when
 // the network's OrderingService does not implement committer.OrderingService.
-func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
+func TestNewFabricChannelFactory_InvalidOrdering(t *testing.T) {
 	t.Parallel()
 
 	cfg := fabricEnabledConfigWithNetwork(t)
@@ -301,25 +283,24 @@ func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
 	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 
-	configProvider, err := config.NewProvider(cfg)
+	configProvider, err := fns.NewProvider(cfg)
 	require.NoError(t, err)
 
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)
 
-	channelProvider := newGenericChannelProvider(struct {
+	channelFactory := newFabricChannelFactory(struct {
 		dig.In
-		ConfigProvider   config.Provider
-		EnvelopeKVS      driver.EnvelopeStore
-		MetadataKVS      driver.MetadataStore
-		EndorseTxKVS     driver.EndorseTxStore
-		Publisher        vdriver.Publisher
-		TracerProvider   tracing.Provider
-		Drivers          multiplexed.Driver
-		MetricsProvider  metrics.Provider
-		ConnState        *connstate.Metrics
-		Rejections       *security.Rejections          `optional:"true"`
-		HandlerProviders []rwsetPayloadHandlerProvider `group:"handler-providers"`
+		ConfigProvider  fns.Provider
+		EnvelopeKVS     storage.EnvelopeStore
+		MetadataKVS     storage.MetadataStore
+		EndorseTxKVS    storage.EndorseTxStore
+		Publisher       vdriver.Publisher
+		TracerProvider  tracing.Provider
+		Drivers         multiplexed.Driver
+		MetricsProvider metrics.Provider
+		ConnState       *connstate.Metrics
+		Rejections      *security.Rejections `optional:"true"`
 	}{
 		ConfigProvider:  configProvider,
 		EnvelopeKVS:     envelopeStore,
@@ -329,18 +310,18 @@ func TestNewGenericChannelProvider_InvalidOrdering(t *testing.T) {
 		Drivers:         d,
 		MetricsProvider: &disabled.Provider{},
 	})
-	require.NotNil(t, channelProvider)
+	require.NotNil(t, channelFactory)
 
-	lmMock := &endorsermock.LocalMembership{}
+	lmMock := &fdrivermock.LocalMembership{}
 	lmMock.DefaultSigningIdentityReturns(&fakeSigningIdentity{})
 
-	fnsMock := &endorsermock.FabricNetworkService{}
+	fnsMock := &fdrivermock.FabricNetworkService{}
 	fnsMock.NameReturns("testnet")
 	fnsMock.ConfigServiceReturns(confService)
-	fnsMock.OrderingServiceReturns(&endorsermock.Ordering{})
+	fnsMock.OrderingServiceReturns(&fdrivermock.Ordering{})
 	fnsMock.LocalMembershipReturns(lmMock)
 
-	ch, err := channelProvider.NewChannel(fnsMock, "default-channel", false)
+	ch, err := channelFactory.NewChannel(fnsMock, "default-channel", false)
 	require.ErrorContains(t, err, "ordering service is not a committer.OrderingService")
 	require.Nil(t, ch)
 }

@@ -309,7 +309,7 @@ migrate when the node opens them, or refuse to open under
 `migrate.Schemas()`. An SDK package registers its stores from its `init`, before
 any SDK installs, so the command needs no configuration: the view SDK registers
 `sql.Schemas` of `internal/view/services/storage/driver/sql`, the Fabric SDK
-that of `internal/fabric/services/db/driver/sql`. Each list builds its stores on
+that of `internal/fabric/storage/schema`. Each list builds its stores on
 an empty `RWDB` with the default table names, and `TestSteps` checks it against
 the golden files under `testdata/steps`, so a store with a golden file cannot be
 missing from the list. An application module whose stores should be reported

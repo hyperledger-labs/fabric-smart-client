@@ -8,8 +8,7 @@ package driver
 
 // The key and value types that state is stored and versioned under.
 type (
-	PKey       = string
-	RawValue   = []byte
-	Metadata   = map[string][]byte
-	RawVersion = []byte
+	PKey     = string
+	RawValue = []byte
+	Metadata = map[string][]byte
 )

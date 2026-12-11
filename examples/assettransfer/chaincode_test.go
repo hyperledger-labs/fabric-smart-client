@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package assettransfer_test
 
 import (
+	"crypto/rand"
 	"encoding/base64"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -17,7 +18,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/assettransfer/ccviews"
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 )
 
 var _ = Describe("EndToEnd", func() {
@@ -48,8 +48,7 @@ func (s *chaincodeSuite) TestSucceeded() {
 	// Create an asset
 
 	// - Operate from Alice (Org1)
-	nonce, err := state.CreateNonce()
-	Expect(err).ToNot(HaveOccurred())
+	nonce := randomBytes()
 	ap := &ccviews.AssetProperties{
 		ObjectType: "asset_properties",
 		ID:         "asset1",
@@ -89,8 +88,7 @@ func (s *chaincodeSuite) TestSucceeded() {
 
 	// Agree to sell the asset
 
-	nonce, err = state.CreateNonce()
-	Expect(err).ToNot(HaveOccurred())
+	nonce = randomBytes()
 	tradeID := base64.StdEncoding.EncodeToString(nonce)
 
 	// Alice (Org1) agrees to sell
@@ -142,4 +140,11 @@ func (s *chaincodeSuite) TestSucceeded() {
 	Expect(asset.ID).To(BeEquivalentTo(ap.ID))
 	Expect(asset.ObjectType).To(BeEquivalentTo("asset"))
 	Expect(asset.PublicDescription).To(BeEquivalentTo("This asset is not for sale"))
+}
+
+// randomBytes returns 24 random bytes, for salts and trade IDs.
+func randomBytes() []byte {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b) // never fails since Go 1.24
+	return b
 }

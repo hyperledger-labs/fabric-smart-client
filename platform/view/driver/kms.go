@@ -8,6 +8,8 @@ package driver
 
 import "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/kms_config_provider.go -fake-name KMSConfigProvider . KMSConfigProvider
+
 // KMSConfigProvider is the configuration a KMSDriver reads.
 type KMSConfigProvider interface {
 	GetPath(s string) string
@@ -28,5 +30,5 @@ type NamedKMSDriver struct {
 // KMSDriver loads the node's default identity and its signer and verifier.
 type KMSDriver interface {
 	// Load returns the identity, signer and verifier the configuration points at.
-	Load(configProvider KMSConfigProvider) (view.Identity, Signer, Verifier, error)
+	Load(configProvider KMSConfigProvider) (view.Identity, view.Signer, view.Verifier, error)
 }

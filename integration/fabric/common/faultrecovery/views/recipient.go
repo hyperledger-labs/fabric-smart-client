@@ -85,11 +85,12 @@ func (v *ForgedRecipientView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed getting session to [%s]", v.Responder)
 	}
-	request := &state.ExchangeRecipientRequest{
-		WalletID:      v.Responder,
-		RecipientData: &state.RecipientData{Identity: v.Claim},
-	}
-	raw, err := request.Bytes()
+	// The exchange request of the state package, as JSON, with no proof.
+	type recipientData struct{ Identity view.Identity }
+	raw, err := json.Marshal(struct {
+		WalletID      []byte
+		RecipientData recipientData
+	}{WalletID: v.Responder, RecipientData: recipientData{Identity: v.Claim}})
 	if err != nil {
 		return nil, err
 	}

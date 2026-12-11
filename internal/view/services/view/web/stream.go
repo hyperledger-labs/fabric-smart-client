@@ -15,8 +15,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/wsproto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"

@@ -11,15 +11,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/chaincode/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 )
 
 func TestConfigService(t *testing.T) {
 	t.Parallel()
 
-	mockConf := &mock.ConfigService{}
+	mockConf := &fdrivermock.ConfigService{}
 	mockConf.DriverNameReturns("mydriver")
-	mockConf.GetStringReturns("myvalue")
 	mockConf.DefaultChannelReturns("mychannel")
 
 	// The ConfigService struct fields are unexported and we don't have a NewConfigService function.
@@ -28,10 +27,6 @@ func TestConfigService(t *testing.T) {
 
 	require.Equal(t, "mydriver", cs.DriverName())
 	require.Equal(t, 1, mockConf.DriverNameCallCount())
-
-	require.Equal(t, "myvalue", cs.GetString("mykey"))
-	require.Equal(t, 1, mockConf.GetStringCallCount())
-	require.Equal(t, "mykey", mockConf.GetStringArgsForCall(0))
 
 	require.Equal(t, "mychannel", cs.DefaultChannel())
 	require.Equal(t, 1, mockConf.DefaultChannelCallCount())

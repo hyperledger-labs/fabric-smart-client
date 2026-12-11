@@ -13,52 +13,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
-
-func TestTransactionOptions(t *testing.T) {
-	t.Parallel()
-
-	t.Run("default type", func(t *testing.T) {
-		t.Parallel()
-		opts, err := CompileTransactionOptions(
-			WithCreator([]byte("creator")),
-			WithChannel("mychannel"),
-			WithNonce([]byte("nonce")),
-			WithTxID("txid1"),
-			WithRawRequest([]byte("req")),
-		)
-		require.NoError(t, err)
-		require.Equal(t, view.Identity("creator"), opts.Creator)
-		require.Equal(t, "mychannel", opts.Channel)
-		require.Equal(t, []byte("nonce"), opts.Nonce)
-		require.Equal(t, "txid1", opts.TxID)
-		require.Equal(t, []byte("req"), opts.RawRequest)
-		require.Equal(t, driver.EndorserTransaction, opts.TransactionType)
-	})
-
-	t.Run("override type", func(t *testing.T) {
-		t.Parallel()
-		opts, err := CompileTransactionOptions(
-			WithTransactionType(driver.TransactionType(99)),
-		)
-		require.NoError(t, err)
-		require.Equal(t, driver.TransactionType(99), opts.TransactionType)
-	})
-}
-
-func TestTxID(t *testing.T) {
-	t.Parallel()
-	id := &TxID{Nonce: []byte("n"), Creator: []byte("c")}
-	require.Equal(t, "[bg==:Yw==]", id.String())
-}
 
 func TestProposalResponse(t *testing.T) {
 	t.Parallel()
 
-	mpr := &mock.ProposalResponse{}
+	mpr := &fdrivermock.ProposalResponse{}
 	pr := NewProposalResponse(mpr)
 
 	mpr.ResponseStatusReturns(200)
@@ -91,7 +54,7 @@ func TestProposalResponse(t *testing.T) {
 func TestProposal(t *testing.T) {
 	t.Parallel()
 
-	mp := &mock.Proposal{}
+	mp := &fdrivermock.Proposal{}
 	p := &Proposal{p: mp}
 
 	mp.HeaderReturns([]byte("header"))
@@ -104,7 +67,7 @@ func TestProposal(t *testing.T) {
 func TestSignedProposalWrapper(t *testing.T) {
 	t.Parallel()
 
-	msp := &mock.SignedProposal{}
+	msp := &fdrivermock.SignedProposal{}
 	sp := &SignedProposal{s: msp}
 
 	msp.ProposalBytesReturns([]byte("bytes"))
@@ -126,7 +89,7 @@ func TestSignedProposalWrapper(t *testing.T) {
 func TestTransaction(t *testing.T) {
 	t.Parallel()
 
-	mtx := &mock.Transaction{}
+	mtx := &fdrivermock.Transaction{}
 	tx := NewTransaction(nil, mtx)
 
 	mtx.CreatorReturns([]byte("creator"))
@@ -156,32 +119,23 @@ func TestTransaction(t *testing.T) {
 	mtx.ChaincodeVersionReturns("v1")
 	require.Equal(t, "v1", tx.ChaincodeVersion())
 
-	mtx.ResultsReturns([]byte("res1"), nil)
-	r, err := tx.Results()
-	require.NoError(t, err)
-	require.Equal(t, []byte("res1"), r)
-
-	mtx2 := &mock.Transaction{}
-	tx2 := NewTransaction(nil, mtx2)
-	mtx.FromReturns(nil)
-	require.NoError(t, tx.From(tx2))
-
 	mtx.SetFromBytesReturns(nil)
 	require.NoError(t, tx.SetFromBytes([]byte("raw")))
 
 	mtx.SetFromEnvelopeBytesReturns(nil)
 	require.NoError(t, tx.SetFromEnvelopeBytes([]byte("raw")))
 
-	mp := &mock.Proposal{}
+	mp := &fdrivermock.Proposal{}
 	mtx.ProposalReturns(mp)
 	require.NotNil(t, tx.Proposal())
 
-	msp := &mock.SignedProposal{}
+	msp := &fdrivermock.SignedProposal{}
 	mtx.SignedProposalReturns(msp)
 	require.NotNil(t, tx.SignedProposal())
 
-	tx.SetProposal("cc", "v1", "func", "p1")
-	require.Equal(t, 1, mtx.SetProposalCallCount())
+	proposal := driver.ProposalSpec{Chaincode: "cc", Version: "v1", Function: "func", Params: []string{"p1"}}
+	tx.SetProposal(proposal)
+	require.Equal(t, proposal, mtx.SetProposalArgsForCall(0))
 
 	tx.AppendParameter([]byte("p"))
 	require.Equal(t, 1, mtx.AppendParameterCallCount())
@@ -192,26 +146,10 @@ func TestTransaction(t *testing.T) {
 	mtx.TransientReturns(driver.TransientMap{})
 	require.NotNil(t, tx.Transient())
 
-	tx.ResetTransient()
-	require.Equal(t, 1, mtx.ResetTransientCallCount())
-
-	mtx.SetRWSetReturns(nil)
-	require.NoError(t, tx.SetRWSet(t.Context()))
-
-	mrws := &mock.RWSet{}
-	mtx.RWSReturns(mrws)
-	require.NotNil(t, tx.RWS())
-
-	mtx.DoneReturns(nil)
-	require.NoError(t, tx.Done())
+	mrws := &fdrivermock.RWSet{}
 
 	tx.Close()
 	require.Equal(t, 1, mtx.CloseCallCount())
-
-	mtx.RawReturns([]byte("raw"), nil)
-	raw, err := tx.Raw()
-	require.NoError(t, err)
-	require.Equal(t, []byte("raw"), raw)
 
 	mtx.GetRWSetReturns(mrws, nil)
 	rws, err := tx.GetRWSet(t.Context())
@@ -229,31 +167,16 @@ func TestTransaction(t *testing.T) {
 	mtx.EndorseWithIdentityReturns(nil)
 	require.NoError(t, tx.EndorseWithIdentity(t.Context(), []byte("id")))
 
-	mtx.EndorseWithSignerReturns(nil)
-	require.NoError(t, tx.EndorseWithSigner(t.Context(), []byte("id"), nil))
-
 	mtx.EndorseProposalReturns(nil)
 	require.NoError(t, tx.EndorseProposal(t.Context()))
-
-	mtx.EndorseProposalWithIdentityReturns(nil)
-	require.NoError(t, tx.EndorseProposalWithIdentity(t.Context(), []byte("id")))
-
-	mtx.EndorseProposalResponseReturns(nil)
-	require.NoError(t, tx.EndorseProposalResponse(t.Context()))
 
 	mtx.EndorseProposalResponseWithIdentityReturns(nil)
 	require.NoError(t, tx.EndorseProposalResponseWithIdentity(t.Context(), []byte("id")))
 
-	mpr := &mock.ProposalResponse{}
+	mpr := &fdrivermock.ProposalResponse{}
 	pr := NewProposalResponse(mpr)
 	mtx.AppendProposalResponseReturns(nil)
 	require.NoError(t, tx.AppendProposalResponse(pr))
-
-	mtx.ProposalHasBeenEndorsedByReturns(nil)
-	require.NoError(t, tx.ProposalHasBeenEndorsedBy([]byte("party")))
-
-	mtx.StoreTransientReturns(nil)
-	require.NoError(t, tx.StoreTransient(t.Context()))
 
 	mtx.ProposalResponsesReturns([]driver.ProposalResponse{mpr}, nil)
 	prs, err := tx.ProposalResponses()
@@ -270,7 +193,7 @@ func TestTransaction(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []byte("bnt"), bnt)
 
-	menv := &mock.Envelope{}
+	menv := &fdrivermock.Envelope{}
 	mtx.EnvelopeReturns(menv, nil)
 	env, err := tx.Envelope()
 	require.NoError(t, err)
@@ -281,10 +204,12 @@ func TestTransaction(t *testing.T) {
 
 type mockTxManager struct {
 	driver.TransactionManager
-	mtx *mock.Transaction
+	mtx  *fdrivermock.Transaction
+	spec driver.TransactionSpec
 }
 
-func (m *mockTxManager) NewTransaction(_ context.Context, _ driver.TransactionType, _ view.Identity, _ []byte, _, _ string, _ []byte) (driver.Transaction, error) {
+func (m *mockTxManager) NewTransaction(_ context.Context, spec driver.TransactionSpec) (driver.Transaction, error) {
+	m.spec = spec
 	return m.mtx, nil
 }
 
@@ -297,11 +222,11 @@ func (m *mockTxManager) NewTransactionFromEnvelopeBytes(_ context.Context, _ str
 }
 
 func (*mockTxManager) NewEnvelope() driver.Envelope {
-	return &mock.Envelope{}
+	return &fdrivermock.Envelope{}
 }
 
 func (*mockTxManager) NewProposalResponseFromBytes(_ []byte) (driver.ProposalResponse, error) {
-	return &mock.ProposalResponse{}, nil
+	return &fdrivermock.ProposalResponse{}, nil
 }
 
 func (*mockTxManager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
@@ -313,23 +238,31 @@ func (*mockTxManager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
 func TestTransactionManager(t *testing.T) {
 	t.Parallel()
 
-	mfnsInner := &mock.FabricNetworkService{}
+	mfnsInner := &fdrivermock.FabricNetworkService{}
 
 	// FNS wrapping
-	fns := &NetworkService{fns: mfnsInner, channels: make(map[string]*Channel)}
+	fns := NewNetworkService(nil, mfnsInner, "net1")
 
-	mtxm := &mockTxManager{mtx: &mock.Transaction{}}
+	mtxm := &mockTxManager{mtx: &fdrivermock.Transaction{}}
 	mfnsInner.TransactionManagerReturns(mtxm)
 
-	mockCh := &mock.Channel{}
+	mockCh := &fdrivermock.Channel{}
 	mockCh.NameReturns("mychannel")
 	mfnsInner.ChannelReturns(mockCh, nil)
 
 	tm := &TransactionManager{fns: fns}
 
-	tx, err := tm.NewTransaction(t.Context(), WithChannel("mychannel"))
+	tx, err := tm.NewTransaction(t.Context(), WithChannel("mychannel"), WithTransactionType(driver.EndorserTransaction),
+		WithCreator([]byte("creator")), WithNonce([]byte("nonce")), WithTxID("txid"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
+	require.Equal(t, driver.TransactionSpec{
+		TransactionType: driver.EndorserTransaction,
+		Creator:         []byte("creator"),
+		Nonce:           []byte("nonce"),
+		TxID:            "txid",
+		Channel:         "mychannel",
+	}, mtxm.spec)
 
 	tx, err = tm.NewTransactionFromBytes(t.Context(), []byte("raw"), WithChannel("mychannel"))
 	require.NoError(t, err)
@@ -346,7 +279,7 @@ func TestTransactionManager(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, pr)
 
-	id := &TxID{Creator: []byte("c"), Channel: "mychannel"}
+	id := &driver.TxIDComponents{Creator: []byte("c"), Channel: "mychannel"}
 	res, err := tm.ComputeTxID(id)
 	require.NoError(t, err)
 	require.Equal(t, "computed_txid@mychannel", res)
@@ -366,8 +299,14 @@ func TestTransactionManager(t *testing.T) {
 	_, err = tm.NewTransactionFromEnvelopeBytes(t.Context(), []byte("raw"), WithChannel("badchan"))
 	require.ErrorContains(t, err, "channel unavailable")
 
-	// test CompileTransactionOptions error: option errors propagate unchanged
-	badOpt := func(*TransactionOptions) error { return errors.New("bad opt") }
+	// a network option must name the network of the manager
+	_, err = tm.NewTransaction(t.Context(), WithNetwork("net1"), WithChannel("mychannel"))
+	require.NoError(t, err)
+	_, err = tm.NewTransaction(t.Context(), WithNetwork("net2"))
+	require.ErrorContains(t, err, "names network [net2], not [net1]")
+
+	// option errors propagate unchanged
+	badOpt := func(*transactionOptions) error { return errors.New("bad opt") }
 	_, err = tm.NewTransaction(t.Context(), badOpt)
 	require.ErrorContains(t, err, "bad opt")
 	_, err = tm.NewTransactionFromBytes(t.Context(), []byte("raw"), badOpt)
@@ -391,18 +330,4 @@ func TestMetadataService(t *testing.T) {
 	tm, err := ms.LoadTransient(ctx, "txid")
 	require.NoError(t, err)
 	require.Nil(t, tm)
-}
-
-func TestEnvelopeService(t *testing.T) {
-	t.Parallel()
-
-	mes := &mockEnvSvc{}
-	es := &EnvelopeService{ms: mes}
-
-	ctx := t.Context()
-	require.True(t, es.Exists(ctx, "txid"))
-
-	// A read failure is reported as "not found", never as "found".
-	mes.existsErr = errors.New("connection lost")
-	require.False(t, es.Exists(ctx, "txid"))
 }

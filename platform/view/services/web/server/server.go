@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/server/middleware"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -196,9 +196,9 @@ func (s *Server) initializeServer() {
 
 func (*Server) HandlerChain(h http.Handler, secure bool) http.Handler {
 	if secure {
-		return middleware.NewChain(middleware.RequireCert(), middleware.WithRequestID(utils.GenerateUUID)).Handler(h)
+		return middleware.NewChain(middleware.RequireCert(), middleware.WithRequestID(uuid.New)).Handler(h)
 	}
-	return middleware.NewChain(middleware.WithRequestID(utils.GenerateUUID)).Handler(h)
+	return middleware.NewChain(middleware.WithRequestID(uuid.New)).Handler(h)
 }
 
 // RegisterHandler registers into the ServeMux a handler chain that borrows

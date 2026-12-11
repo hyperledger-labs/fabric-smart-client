@@ -9,10 +9,13 @@ package fabric
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // Envelope models a fabric envelope
@@ -20,7 +23,7 @@ type Envelope struct {
 	driver.Envelope
 }
 
-// NewEnvelope returns a new instance of Envelope that wraps the given driver implementation.
+// NewEnvelope wraps e, an envelope of the driver, for SDKs and tests built on FSC.
 func NewEnvelope(e driver.Envelope) *Envelope {
 	return &Envelope{Envelope: e}
 }
@@ -52,21 +55,23 @@ type Chaincode struct {
 	EventListener *EventListener
 }
 
-// Invoke returns a chaincode invocation proxy struct for the passed function and arguments
+// Invoke returns a chaincode invocation proxy struct for the passed function and arguments.
+// The invocation is signed by the default identity of the network unless
+// WithInvokerIdentity sets another one.
 func (c *Chaincode) Invoke(function string, args ...any) *ChaincodeInvocation {
-	ci := &ChaincodeInvocation{ChaincodeInvocation: c.chaincode.NewInvocation(function, args...)}
+	ci := &ChaincodeInvocation{invocation: c.chaincode.NewInvocation(function, args...)}
 	ci.WithInvokerIdentity(c.fns.LocalMembership().DefaultIdentity())
 	return ci
 }
 
 func (c *Chaincode) Query(function string, args ...any) *ChaincodeQuery {
-	ci := &ChaincodeQuery{ChaincodeInvocation: c.chaincode.NewInvocation(function, args...)}
+	ci := &ChaincodeQuery{invocation: c.chaincode.NewInvocation(function, args...)}
 	ci.WithInvokerIdentity(c.fns.LocalMembership().DefaultIdentity())
 	return ci
 }
 
 func (c *Chaincode) Endorse(function string, args ...any) *ChaincodeEndorse {
-	ci := &ChaincodeEndorse{ChaincodeInvocation: c.chaincode.NewInvocation(function, args...)}
+	ci := &ChaincodeEndorse{invocation: c.chaincode.NewInvocation(function, args...)}
 	ci.WithInvokerIdentity(c.fns.LocalMembership().DefaultIdentity())
 	return ci
 }
@@ -86,11 +91,8 @@ func (c *Chaincode) Version(ctx context.Context) (string, error) {
 	return c.chaincode.Version(ctx)
 }
 
-// DiscoveredPeer contains the information of a discovered peer
-type DiscoveredPeer = driver.DiscoveredPeer
-
 // DiscoveredIdentities extract the identities of the discovered peers
-func DiscoveredIdentities(d []DiscoveredPeer) []view.Identity {
+func DiscoveredIdentities(d []driver.DiscoveredPeer) []view.Identity {
 	// return all identities
 	var ids []view.Identity
 	for _, p := range d {
@@ -105,41 +107,68 @@ type ChaincodeDiscover struct {
 
 // Call invokes the discovery service and returns the discovered peers. The query ends
 // when ctx does, or when the channel's discovery timeout expires, whichever is first.
-func (i *ChaincodeDiscover) Call(ctx context.Context) ([]DiscoveredPeer, error) {
-	return i.ChaincodeDiscover.Call(ctx)
+func (d *ChaincodeDiscover) Call(ctx context.Context) ([]driver.DiscoveredPeer, error) {
+	return d.ChaincodeDiscover.Call(ctx)
 }
 
-func (i *ChaincodeDiscover) WithFilterByMSPIDs(mspIDs ...string) *ChaincodeDiscover {
-	i.ChaincodeDiscover.WithFilterByMSPIDs(mspIDs...)
-	return i
+func (d *ChaincodeDiscover) WithFilterByMSPIDs(mspIDs ...string) *ChaincodeDiscover {
+	d.ChaincodeDiscover.WithFilterByMSPIDs(mspIDs...)
+	return d
 }
 
+// ChaincodeInvocation builds and submits a chaincode invocation. A builder method that
+// fails records its error, and Call, Submit, Query and Endorse return the first one.
 type ChaincodeInvocation struct {
-	driver.ChaincodeInvocation
+	invocation driver.ChaincodeInvocation
+	err        error
 }
 
 // Call invokes the chaincode function with the passed arguments, and any additional parameter set with
 // the other functions on this struct.
-// It no error occurs, it returns the transaction id and the response payload of the chaincode invocation.
+// If no error occurs, it returns the transaction id and the response payload of the chaincode invocation.
 func (i *ChaincodeInvocation) Call(ctx context.Context) (string, []byte, error) {
 	return i.Submit(ctx)
 }
 
-func (i *ChaincodeInvocation) WithTransientEntry(k string, v any) (*ChaincodeInvocation, error) {
-	_, err := i.ChaincodeInvocation.WithTransientEntry(k, v)
-	if err != nil {
-		return nil, err
+// Submit returns the error a builder method recorded, if any, and otherwise submits the invocation.
+func (i *ChaincodeInvocation) Submit(ctx context.Context) (string, []byte, error) {
+	if i.err != nil {
+		return "", nil, i.err
 	}
-	return i, nil
+	return i.invocation.Submit(ctx)
+}
+
+// Query returns the error a builder method recorded, if any, and otherwise runs the invocation as a query.
+func (i *ChaincodeInvocation) Query(ctx context.Context) ([]byte, error) {
+	if i.err != nil {
+		return nil, i.err
+	}
+	return i.invocation.Query(ctx)
+}
+
+// Endorse returns the error a builder method recorded, if any, and otherwise collects the endorsements.
+func (i *ChaincodeInvocation) Endorse(ctx context.Context) (driver.Envelope, error) {
+	if i.err != nil {
+		return nil, i.err
+	}
+	return i.invocation.Endorse(ctx)
+}
+
+// WithTransientEntry adds the entry k, v to the transient map of the invocation.
+func (i *ChaincodeInvocation) WithTransientEntry(k string, v any) *ChaincodeInvocation {
+	if i.err == nil {
+		_, i.err = i.invocation.WithTransientEntry(k, v)
+	}
+	return i
 }
 
 func (i *ChaincodeInvocation) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeInvocation {
-	i.ChaincodeInvocation.WithEndorsersByMSPIDs(mspIDs...)
+	i.invocation.WithEndorsersByMSPIDs(mspIDs...)
 	return i
 }
 
 func (i *ChaincodeInvocation) WithEndorsersFromMyOrg() *ChaincodeInvocation {
-	i.ChaincodeInvocation.WithEndorsersFromMyOrg()
+	i.invocation.WithEndorsersFromMyOrg()
 	return i
 }
 
@@ -148,149 +177,220 @@ func (i *ChaincodeInvocation) WithInvokerIdentity(id view.Identity) *ChaincodeIn
 	return i
 }
 
-// WithNumRetries sets the number of times the chaincode operation should be retried before returning a failure
+// WithNumRetries sets how many times the chaincode operation is attempted before it fails;
+// numRetries counts the first attempt, so with 0 the operation fails without being tried.
 func (i *ChaincodeInvocation) WithNumRetries(numRetries uint) *ChaincodeInvocation {
-	i.ChaincodeInvocation.WithNumRetries(numRetries)
+	i.invocation.WithNumRetries(numRetries)
 	return i
 }
 
 // WithRetrySleep sets the time interval between each retry
 func (i *ChaincodeInvocation) WithRetrySleep(duration time.Duration) *ChaincodeInvocation {
-	i.ChaincodeInvocation.WithRetrySleep(duration)
+	i.invocation.WithRetrySleep(duration)
 	return i
 }
 
+// WithSignerIdentity sets the identity that signs the invocation.
+func (i *ChaincodeInvocation) WithSignerIdentity(id view.Identity) *ChaincodeInvocation {
+	i.invocation.WithSignerIdentity(id)
+	return i
+}
+
+// WithTxID sets the components the transaction ID is computed from.
+func (i *ChaincodeInvocation) WithTxID(id driver.TxIDComponents) *ChaincodeInvocation {
+	i.invocation.WithTxID(id)
+	return i
+}
+
+// WithEndorsersByConnConfig sends the invocation to the peers at the given connections.
+func (i *ChaincodeInvocation) WithEndorsersByConnConfig(ccs ...*grpcconn.ConnectionConfig) *ChaincodeInvocation {
+	i.invocation.WithEndorsersByConnConfig(ccs...)
+	return i
+}
+
+// WithImplicitCollections adds the implicit collections of the given MSP IDs.
+func (i *ChaincodeInvocation) WithImplicitCollections(mspIDs ...string) *ChaincodeInvocation {
+	i.invocation.WithImplicitCollections(mspIDs...)
+	return i
+}
+
+// WithMatchEndorsementPolicy sends the invocation to a set of peers that satisfies the
+// endorsement policy of the chaincode.
+func (i *ChaincodeInvocation) WithMatchEndorsementPolicy() *ChaincodeInvocation {
+	i.invocation.WithMatchEndorsementPolicy()
+	return i
+}
+
+// ChaincodeQuery builds and runs a chaincode query. A builder method that fails records
+// its error, and Call, Submit, Query and Endorse return the first one.
 type ChaincodeQuery struct {
-	driver.ChaincodeInvocation
+	invocation driver.ChaincodeInvocation
+	err        error
 }
 
-func (i *ChaincodeQuery) Call(ctx context.Context) ([]byte, error) {
-	return i.Query(ctx)
+func (q *ChaincodeQuery) Call(ctx context.Context) ([]byte, error) {
+	return q.Query(ctx)
 }
 
-func (i *ChaincodeQuery) WithTransientEntry(k string, v any) (*ChaincodeQuery, error) {
-	_, err := i.ChaincodeInvocation.WithTransientEntry(k, v)
-	if err != nil {
-		return nil, err
+// Submit returns the error a builder method recorded, if any, and otherwise submits the query as an invocation.
+func (q *ChaincodeQuery) Submit(ctx context.Context) (string, []byte, error) {
+	if q.err != nil {
+		return "", nil, q.err
 	}
-	return i, nil
+	return q.invocation.Submit(ctx)
 }
 
-// WithDiscoveredEndorsersByEndpoints sets the endpoints to be used to filter the result of
-// discovery. Discovery is used to identify the chaincode's endorsers, if not set otherwise.
-func (i *ChaincodeQuery) WithDiscoveredEndorsersByEndpoints(endpoints ...string) *ChaincodeQuery {
-	i.ChaincodeInvocation.WithDiscoveredEndorsersByEndpoints(endpoints...)
-	return i
+// Query returns the error a builder method recorded, if any, and otherwise runs the query.
+func (q *ChaincodeQuery) Query(ctx context.Context) ([]byte, error) {
+	if q.err != nil {
+		return nil, q.err
+	}
+	return q.invocation.Query(ctx)
 }
 
-func (i *ChaincodeQuery) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeQuery {
-	i.ChaincodeInvocation.WithEndorsersByMSPIDs(mspIDs...)
-	return i
+// Endorse returns the error a builder method recorded, if any, and otherwise collects the endorsements.
+func (q *ChaincodeQuery) Endorse(ctx context.Context) (driver.Envelope, error) {
+	if q.err != nil {
+		return nil, q.err
+	}
+	return q.invocation.Endorse(ctx)
 }
 
-func (i *ChaincodeQuery) WithEndorsersFromMyOrg() *ChaincodeQuery {
-	i.ChaincodeInvocation.WithEndorsersFromMyOrg()
-	return i
+// WithTransientEntry adds the entry k, v to the transient map of the query.
+func (q *ChaincodeQuery) WithTransientEntry(k string, v any) *ChaincodeQuery {
+	if q.err == nil {
+		_, q.err = q.invocation.WithTransientEntry(k, v)
+	}
+	return q
 }
 
-func (i *ChaincodeQuery) WithInvokerIdentity(id view.Identity) *ChaincodeQuery {
-	i.WithSignerIdentity(id)
-	return i
+func (q *ChaincodeQuery) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeQuery {
+	q.invocation.WithEndorsersByMSPIDs(mspIDs...)
+	return q
 }
 
-func (i *ChaincodeQuery) WithTxID(id TxID) *ChaincodeQuery {
-	i.ChaincodeInvocation.WithTxID(driver.TxIDComponents{
-		Nonce:   id.Nonce,
-		Creator: id.Creator,
-	})
-	return i
+func (q *ChaincodeQuery) WithEndorsersFromMyOrg() *ChaincodeQuery {
+	q.invocation.WithEndorsersFromMyOrg()
+	return q
+}
+
+func (q *ChaincodeQuery) WithInvokerIdentity(id view.Identity) *ChaincodeQuery {
+	q.WithSignerIdentity(id)
+	return q
+}
+
+func (q *ChaincodeQuery) WithTxID(id driver.TxIDComponents) *ChaincodeQuery {
+	q.invocation.WithTxID(id)
+	return q
 }
 
 // WithMatchEndorsementPolicy enforces that the query is performed against a set of peers that satisfy the
 // endorsement policy of the chaincode
-func (i *ChaincodeQuery) WithMatchEndorsementPolicy() *ChaincodeQuery {
-	i.ChaincodeInvocation.WithMatchEndorsementPolicy()
-	return i
+func (q *ChaincodeQuery) WithMatchEndorsementPolicy() *ChaincodeQuery {
+	q.invocation.WithMatchEndorsementPolicy()
+	return q
 }
 
-// WithNumRetries sets the number of times the chaincode operation should be retried before returning a failure
-func (i *ChaincodeQuery) WithNumRetries(numRetries uint) *ChaincodeQuery {
-	i.ChaincodeInvocation.WithNumRetries(numRetries)
-	return i
+// WithNumRetries sets how many times the chaincode operation is attempted before it fails;
+// numRetries counts the first attempt, so with 0 the operation fails without being tried.
+func (q *ChaincodeQuery) WithNumRetries(numRetries uint) *ChaincodeQuery {
+	q.invocation.WithNumRetries(numRetries)
+	return q
 }
 
 // WithRetrySleep sets the time interval between each retry
-func (i *ChaincodeQuery) WithRetrySleep(duration time.Duration) *ChaincodeQuery {
-	i.ChaincodeInvocation.WithRetrySleep(duration)
-	return i
+func (q *ChaincodeQuery) WithRetrySleep(duration time.Duration) *ChaincodeQuery {
+	q.invocation.WithRetrySleep(duration)
+	return q
 }
 
+// WithSignerIdentity sets the identity that signs the query.
+func (q *ChaincodeQuery) WithSignerIdentity(id view.Identity) *ChaincodeQuery {
+	q.invocation.WithSignerIdentity(id)
+	return q
+}
+
+// WithEndorsersByConnConfig sends the query to the peers at the given connections.
+func (q *ChaincodeQuery) WithEndorsersByConnConfig(ccs ...*grpcconn.ConnectionConfig) *ChaincodeQuery {
+	q.invocation.WithEndorsersByConnConfig(ccs...)
+	return q
+}
+
+// WithImplicitCollections adds the implicit collections of the given MSP IDs.
+func (q *ChaincodeQuery) WithImplicitCollections(mspIDs ...string) *ChaincodeQuery {
+	q.invocation.WithImplicitCollections(mspIDs...)
+	return q
+}
+
+// ChaincodeEndorse builds a chaincode invocation and collects its endorsements. A builder
+// method that fails records its error, and Call returns the first one.
 type ChaincodeEndorse struct {
-	ChaincodeInvocation driver.ChaincodeInvocation
+	invocation driver.ChaincodeInvocation
+	err        error
 }
 
-func (i *ChaincodeEndorse) Call(ctx context.Context) (*Envelope, error) {
-	env, err := i.ChaincodeInvocation.Endorse(ctx)
+func (e *ChaincodeEndorse) Call(ctx context.Context) (*Envelope, error) {
+	if e.err != nil {
+		return nil, e.err
+	}
+	env, err := e.invocation.Endorse(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return NewEnvelope(env), nil
 }
 
-func (i *ChaincodeEndorse) WithTransientEntry(k string, v any) (*ChaincodeEndorse, error) {
-	_, err := i.ChaincodeInvocation.WithTransientEntry(k, v)
-	if err != nil {
-		return nil, err
+// WithTransientEntry adds the entry k, v to the transient map of the invocation.
+func (e *ChaincodeEndorse) WithTransientEntry(k string, v any) *ChaincodeEndorse {
+	if e.err == nil {
+		_, e.err = e.invocation.WithTransientEntry(k, v)
 	}
-	return i, nil
+	return e
 }
 
-func (i *ChaincodeEndorse) WithTransientEntries(entries map[string]any) (*ChaincodeEndorse, error) {
-	for k, v := range entries {
-		_, err := i.ChaincodeInvocation.WithTransientEntry(k, v)
-		if err != nil {
-			return nil, err
-		}
+// WithTransientEntries adds entries to the transient map of the invocation, in key
+// order, so a failure records the error of the first failing key.
+func (e *ChaincodeEndorse) WithTransientEntries(entries map[string]any) *ChaincodeEndorse {
+	for _, k := range slices.Sorted(maps.Keys(entries)) {
+		e.WithTransientEntry(k, entries[k])
 	}
-	return i, nil
+	return e
 }
 
-func (i *ChaincodeEndorse) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithEndorsersByMSPIDs(mspIDs...)
-	return i
+func (e *ChaincodeEndorse) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeEndorse {
+	e.invocation.WithEndorsersByMSPIDs(mspIDs...)
+	return e
 }
 
-func (i *ChaincodeEndorse) WithEndorsersFromMyOrg() *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithEndorsersFromMyOrg()
-	return i
+func (e *ChaincodeEndorse) WithEndorsersFromMyOrg() *ChaincodeEndorse {
+	e.invocation.WithEndorsersFromMyOrg()
+	return e
 }
 
-func (i *ChaincodeEndorse) WithInvokerIdentity(id view.Identity) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithSignerIdentity(id)
-	return i
+func (e *ChaincodeEndorse) WithInvokerIdentity(id view.Identity) *ChaincodeEndorse {
+	e.invocation.WithSignerIdentity(id)
+	return e
 }
 
-func (i *ChaincodeEndorse) WithTxID(id TxID) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithTxID(driver.TxIDComponents{
-		Nonce:   id.Nonce,
-		Creator: id.Creator,
-	})
-	return i
+func (e *ChaincodeEndorse) WithTxID(id driver.TxIDComponents) *ChaincodeEndorse {
+	e.invocation.WithTxID(id)
+	return e
 }
 
-func (i *ChaincodeEndorse) WithImplicitCollections(mspIDs ...string) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithImplicitCollections(mspIDs...)
-	return i
+func (e *ChaincodeEndorse) WithImplicitCollections(mspIDs ...string) *ChaincodeEndorse {
+	e.invocation.WithImplicitCollections(mspIDs...)
+	return e
 }
 
-// WithNumRetries sets the number of times the chaincode operation should be retried before returning a failure
-func (i *ChaincodeEndorse) WithNumRetries(numRetries uint) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithNumRetries(numRetries)
-	return i
+// WithNumRetries sets how many times the chaincode operation is attempted before it fails;
+// numRetries counts the first attempt, so with 0 the operation fails without being tried.
+func (e *ChaincodeEndorse) WithNumRetries(numRetries uint) *ChaincodeEndorse {
+	e.invocation.WithNumRetries(numRetries)
+	return e
 }
 
 // WithRetrySleep sets the time interval between each retry
-func (i *ChaincodeEndorse) WithRetrySleep(duration time.Duration) *ChaincodeEndorse {
-	i.ChaincodeInvocation.WithRetrySleep(duration)
-	return i
+func (e *ChaincodeEndorse) WithRetrySleep(duration time.Duration) *ChaincodeEndorse {
+	e.invocation.WithRetrySleep(duration)
+	return e
 }

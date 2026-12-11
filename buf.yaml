@@ -5,8 +5,8 @@ version: v2
 modules:
   - path: .
     includes:
-      - platform/fabric/protos
-      - platform/chaguar/protos
+      - internal/fabric/fabricpb
+      - internal/chaguar/chaguarpb
       - platform/view
       - internal/view/services/comm
 breaking:
@@ -18,7 +18,13 @@ breaking:
   # platform/view/services/view/grpc/server/protos to
   # platform/view/services/viewservice/protos, keeping `package protos;`, so the
   # gRPC method paths are unchanged. Remove after v0.32.0.
+  # v0.32 also moves the Fabric transaction messages from platform/fabric/protos to
+  # internal/fabric/fabricpb and the Chaguar transaction from platform/chaguar/protos to
+  # internal/chaguar/chaguarpb, with the same proto packages and messages. Remove after
+  # v0.32.0.
   ignore:
     - platform/view/services/comm/messages.proto
     - platform/view/services/view/grpc/server/protos/commands.proto
     - platform/view/services/view/grpc/server/protos/service.proto
+    - platform/chaguar/protos/chaguar.proto
+    - platform/fabric/protos/fabric.proto

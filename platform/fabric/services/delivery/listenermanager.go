@@ -14,16 +14,17 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/committer"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type EventID = string
@@ -37,15 +38,15 @@ type EventInfo interface {
 type EventInfoMapper[T EventInfo] interface {
 	// MapTxData maps the envelope tx at position txNum of block blockNum. It is
 	// not called for an invalid envelope shadowed by a valid one with the same
-	// txID in the block (see committer.ShadowedEnvelopes), so a forged envelope
-	// cannot reach listeners ahead of the honest one.
-	MapTxData(ctx context.Context, tx []byte, block *common.BlockMetadata, blockNum driver.BlockNum, txNum driver.TxNum) (map[driver.Namespace]T, error)
+	// txID in the block, so a forged envelope cannot reach listeners ahead of the
+	// honest one.
+	MapTxData(ctx context.Context, tx []byte, block *cb.BlockMetadata, blockNum driver.BlockNum, txNum driver.TxNum) (map[vstore.Namespace]T, error)
 	MapProcessedTx(tx *fabric.ProcessedTransaction) ([]T, error)
 }
 
 type ListenerEntry[T EventInfo] interface {
 	// Namespace returns the namespace this entry refers to. It can be empty.
-	Namespace() driver.Namespace
+	Namespace() vstore.Namespace
 	// OnStatus is the callback for the transaction
 	OnStatus(ctx context.Context, info T)
 	// Equals compares a listener entry for the deletion
@@ -57,15 +58,32 @@ type QueryByIDService[T EventInfo] interface {
 }
 
 type Delivery interface {
-	ScanBlock(background context.Context, callback fabric.BlockCallback) error
+	ScanBlock(background context.Context, callback driver.BlockCallback) error
 }
 
+// ListenerManagerConfig configures a ListenerManager. Its zero value processes one block
+// at a time, runs each block's listeners concurrently and keeps every event.
 type ListenerManagerConfig struct {
-	MapperParallelism       int
+	// MapperParallelism is how many transactions of a block are mapped to
+	// events at once; 0 or 1 maps them one at a time.
+	MapperParallelism int
+	// BlockProcessParallelism is how many blocks are processed at once; 0 or 1
+	// processes them one at a time.
 	BlockProcessParallelism int
-	ListenerTimeout         time.Duration
-	LRUSize                 int
-	LRUBuffer               int
+	// ListenerTimeout is how long a listener waits before the manager looks
+	// its transaction up on the ledger; 0 lets it wait until it is removed.
+	ListenerTimeout time.Duration
+	// LRUSize and LRUBuffer bound the cache of recent events: once it holds
+	// more than LRUSize+LRUBuffer events, it drops the oldest until LRUSize
+	// remain. If either is 0, the cache is unbounded.
+	LRUSize   int
+	LRUBuffer int
+	// Sequential runs the listeners of a block one after the other, on the
+	// goroutine that processes the block, so a slow listener delays the blocks
+	// after it. Blocks are in order only if BlockProcessParallelism is 0 or 1.
+	// A listener added for an event the cache already holds still runs on its
+	// own goroutine.
+	Sequential bool
 }
 
 type ListenerManager[T EventInfo] struct {
@@ -94,31 +112,6 @@ func NewListenerManager[T EventInfo](
 	tracer trace.Tracer,
 	mapper EventInfoMapper[T],
 ) (*ListenerManager[T], error) {
-	return buildListenerManager[T](ctx, logger, config, delivery, queryService, tracer, mapper, false)
-}
-
-func NewSequentialListenerManager[T EventInfo](
-	ctx context.Context,
-	logger logging.Logger,
-	config ListenerManagerConfig,
-	delivery Delivery,
-	queryService QueryByIDService[T],
-	tracer trace.Tracer,
-	mapper EventInfoMapper[T],
-) (*ListenerManager[T], error) {
-	return buildListenerManager[T](ctx, logger, config, delivery, queryService, tracer, mapper, true)
-}
-
-func buildListenerManager[T EventInfo](
-	ctx context.Context,
-	logger logging.Logger,
-	config ListenerManagerConfig,
-	delivery Delivery,
-	queryService QueryByIDService[T],
-	tracer trace.Tracer,
-	mapper EventInfoMapper[T],
-	sequential bool,
-) (*ListenerManager[T], error) {
 	var events cache.Map[EventID, T]
 	if config.LRUSize > 0 && config.LRUBuffer > 0 {
 		events = cache.NewFIFOCache(config.LRUSize, config.LRUBuffer, func(evicted map[EventID]T) {
@@ -137,7 +130,7 @@ func buildListenerManager[T EventInfo](
 		blockProcessingParallelism: config.BlockProcessParallelism,
 		delivery:                   delivery,
 		permanentListeners:         make(map[EventID][]ListenerEntry[T]),
-		sequential:                 sequential,
+		sequential:                 config.Sequential,
 	}
 	var listeners cache.Map[EventID, []ListenerEntry[T]]
 	if config.ListenerTimeout > 0 {
@@ -151,7 +144,7 @@ func buildListenerManager[T EventInfo](
 				logging.Keys(evicted),
 				lastBlockNum,
 			)
-			fetchTxs(flm.ctx, logger, lastBlockNum, evicted, queryService, sequential)
+			fetchTxs(flm.ctx, logger, lastBlockNum, evicted, queryService, config.Sequential)
 		})
 	} else {
 		listeners = cache.NewMapCache[EventID, []ListenerEntry[T]]()
@@ -170,16 +163,16 @@ func (m *ListenerManager[T]) start() {
 	m.logger.Errorf("failed running delivery: %v", err)
 }
 
-func (m *ListenerManager[T]) newBlockCallback() fabric.BlockCallback {
+func (m *ListenerManager[T]) newBlockCallback() driver.BlockCallback {
 	if m.blockProcessingParallelism <= 1 {
-		return func(ctx context.Context, block *common.Block) (bool, error) {
+		return func(ctx context.Context, block *cb.Block) (bool, error) {
 			err := m.onBlock(ctx, block)
 			return !m.ignoreBlockErrors && err != nil, err
 		}
 	}
 	eg := errgroup.Group{}
 	eg.SetLimit(m.blockProcessingParallelism)
-	return func(ctx context.Context, block *common.Block) (bool, error) {
+	return func(ctx context.Context, block *cb.Block) (bool, error) {
 		eg.Go(func() error {
 			if err := m.onBlock(ctx, block); err != nil {
 				m.logger.Warnf("Mapping block [%d] errored: %v", block.Header.Number, err)
@@ -190,7 +183,7 @@ func (m *ListenerManager[T]) newBlockCallback() fabric.BlockCallback {
 	}
 }
 
-func (m *ListenerManager[T]) onBlock(ctx context.Context, block *common.Block) error {
+func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) error {
 	m.logger.Debugf("new block with %d buckets detected [%d]", len(block.Data.Data), block.Header.Number)
 
 	buckets, err := m.mapper.Map(ctx, block)
@@ -353,11 +346,11 @@ type parallelBlockMapper[T EventInfo] struct {
 	cap    int
 }
 
-func (m *parallelBlockMapper[T]) Map(ctx context.Context, block *common.Block) ([]map[driver.Namespace]T, error) {
+func (m *parallelBlockMapper[T]) Map(ctx context.Context, block *cb.Block) ([]map[vstore.Namespace]T, error) {
 	m.logger.Debugf("mapping block [%d]", block.Header.Number)
 	eg := errgroup.Group{}
 	eg.SetLimit(m.cap)
-	results := make([]map[driver.Namespace]T, len(block.Data.Data))
+	results := make([]map[vstore.Namespace]T, len(block.Data.Data))
 	shadowed := committer.ShadowedEnvelopes(block)
 	for i, tx := range block.Data.Data {
 		if shadowed != nil && shadowed[i] {

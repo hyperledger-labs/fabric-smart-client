@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 // byteSliceType is []byte. Assignability to it is the precondition for hashing a
@@ -268,5 +269,5 @@ func mappingKey(objectType, ns, key string) (string, error) {
 		return "", err
 	}
 	elems := append([]string{ns, prefix}, attrs...)
-	return fabric.CreateCompositeKey(objectType, elems)
+	return kvs.CreateCompositeKey(objectType, elems)
 }

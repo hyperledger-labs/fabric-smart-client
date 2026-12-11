@@ -16,8 +16,10 @@ import "bytes"
 // Every member of a channel computes the same GenesisHash from its ledger, and two
 // separate networks cannot share it.
 type ChannelKey struct {
-	// Platform is the driver name of the network, for example "generic" for
-	// Fabric; another platform uses the driver name it registers.
+	// Platform is the driver name of the network, for example "fabric" for
+	// Fabric; another platform uses the driver name it registers. A node writes
+	// Fabric as "generic" into the keys it sends and stores, and reads both names
+	// as "fabric".
 	Platform string `json:"platform"`
 	// Channel is the channel name.
 	Channel string `json:"channel"`

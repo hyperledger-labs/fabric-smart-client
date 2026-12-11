@@ -11,53 +11,53 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/channel"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/membership"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/transaction/rwset"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/fns"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/delivery"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/membership"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/network"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/transaction/rwset"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
+	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
+	fnetwork "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
+	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
+	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 func newDriver(in struct {
 	dig.In
-	ConfigProvider  config.Provider
+	ConfigProvider  fns.Provider
 	MetricsProvider metrics.Provider
 	ConnState       *connstate.Metrics
 	EndpointService identity.EndpointService
 	IDProvider      identity.ViewIdentityProvider
 	KVS             *kvs.KVS
-	SignerInfoStore dbdriver.SignerInfoStore
-	AuditInfoStore  dbdriver.AuditInfoStore
-	ChannelProvider channelProvider
-	IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
+	SignerInfoStore vstore.SignerInfoStore
+	AuditInfoStore  vstore.AuditInfoStore
+	ChannelFactory  channelFactory
 },
-) core.NamedDriver {
-	d := core.NamedDriver{
+) fns.NamedDriver {
+	d := fns.NamedDriver{
 		Name: chaguar.DriverName,
-		Driver: fns.NewProvider(
+		Driver: network.NewDriver(
 			in.ConfigProvider,
 			in.MetricsProvider,
 			in.ConnState,
 			in.EndpointService,
-			in.ChannelProvider,
+			in.ChannelFactory,
 			in.IDProvider,
-			in.IdentityLoaders,
 			in.KVS,
 			in.SignerInfoStore,
 			in.AuditInfoStore,
@@ -66,54 +66,50 @@ func newDriver(in struct {
 	return d
 }
 
-// channelProvider is the dig key of the Chaguar channel provider newDriver consumes.
-type channelProvider generic.ChannelProvider
+// channelFactory is the dig key of the Chaguar channel factory newDriver consumes.
+type channelFactory fnetwork.ChannelFactory
 
-func newChannelProvider(in struct {
+func newChannelFactory(in struct {
 	dig.In
-	ConfigProvider          config.Provider
+	ConfigProvider          fns.Provider
 	KVS                     *kvs.KVS
 	LedgerProvider          *ledger.Provider
-	Publisher               driver.Publisher
+	Publisher               vdriver.Publisher
 	TracerProvider          trace.TracerProvider
 	MetricsProvider         metrics.Provider
 	QueryServiceProvider    queryservice.Provider
-	ListenerManagerProvider finality.ListenerManagerProvider
-	IdentityLoaders         []identity.NamedIdentityLoader `group:"identity-loaders"`
+	FinalityManagerProvider finality.ManagerProvider
 	EndpointService         identity.EndpointService
 	IDProvider              identity.ViewIdentityProvider
-	EnvelopeStore           fdriver.EnvelopeStore
-	MetadataStore           fdriver.MetadataStore
-	EndorseTxStore          fdriver.EndorseTxStore
-	Drivers                 multiplexed.Driver
+	EnvelopeStore           storage.EnvelopeStore
+	MetadataStore           storage.MetadataStore
+	EndorseTxStore          storage.EndorseTxStore
 },
-) generic.ChannelProvider {
-	channelConfigProvider := generic.NewChannelConfigProvider(in.ConfigProvider)
-	return channel.NewProvider(
-		in.ConfigProvider,
+) fnetwork.ChannelFactory {
+	channelConfigProvider := fnetwork.NewChannelConfigProvider(in.ConfigProvider)
+	return channel.NewFactory(
 		in.EnvelopeStore,
 		in.MetadataStore,
 		in.EndorseTxStore,
-		in.Drivers,
-		func(channelName string, configService fdriver.ConfigService, _ fdriver.VaultStore) (fdriver.Vault, error) {
+		func(channelName string, configService fdriver.ConfigService, _ fstore.VaultStore) (fdriver.Vault, error) {
 			return vault.New(configService, channelName, in.QueryServiceProvider, in.MetadataStore)
 		},
 		channelConfigProvider,
 		func(channelName string, nw fdriver.FabricNetworkService, _ fdriver.ChaincodeManager) (fdriver.Ledger, error) {
-			return in.LedgerProvider.NewLedger(nw.Name(), channelName)
+			return in.LedgerProvider.Ledger(nw.Name(), channelName)
 		},
-		func(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault fdriver.RWSetInspector) (fdriver.RWSetLoader, error) {
+		func(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault frwset.RWSetInspector) (fdriver.RWSetLoader, error) {
 			return newRWSetLoader(channel, nw, envelopeService, transactionService, vault), nil
 		},
 		// delivery service constructor
 		func(
 			nw fdriver.FabricNetworkService,
 			channel string,
-			peerManager delivery.Services,
+			peerClients delivery.Services,
 			ledger fdriver.Ledger,
 			vault delivery.Vault,
 			callback fdriver.BlockCallback,
-		) (generic.DeliveryService, error) {
+		) (fnetwork.DeliveryService, error) {
 			channelConfig, err := channelConfigProvider.GetChannelConfig(nw.Name(), channel)
 			if err != nil {
 				return nil, err
@@ -124,27 +120,26 @@ func newChannelProvider(in struct {
 				nw.Name(),
 				nw.LocalMembership(),
 				nw.ConfigService(),
-				peerManager,
+				peerClients,
 				ledger,
 				vault,
 				nw.TransactionManager(),
 				callback,
 				in.TracerProvider,
-				// Fabric-x runs no long-running delivery, only scans, which do not report.
+				// Chaguar runs no long-running delivery, only scans, which do not report.
 				nil,
 				[]cb.HeaderType{cb.HeaderType_MESSAGE},
 			)
 		},
 		// membership service
-		func(channelName string) fdriver.MembershipService {
+		func(channelName string) fmembership.MembershipService {
 			return membership.NewService(channelName)
 		},
-		false,
 		in.QueryServiceProvider,
-		in.ListenerManagerProvider,
+		in.FinalityManagerProvider,
 	)
 }
 
-func newRWSetLoader(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault fdriver.RWSetInspector) fdriver.RWSetLoader {
-	return rwset.NewLoader(nw.Name(), channel, envelopeService, transactionService, nw.TransactionManager(), vault)
+func newRWSetLoader(channelName string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, rwSetInspector frwset.RWSetInspector) fdriver.RWSetLoader {
+	return rwset.NewLoader(nw.Name(), channelName, envelopeService, transactionService, nw.TransactionManager(), rwSetInspector)
 }

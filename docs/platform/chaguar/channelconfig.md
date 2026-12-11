@@ -3,7 +3,7 @@
 A Chaguar channel's configuration changes over time, for example when an
 organization joins or the orderer endpoints change. An FSC node picks these
 changes up with a channel configuration monitor
-(`internal/chaguar/core/channel/config`): it polls the committer's query service
+(`internal/chaguar/channel/config`): it polls the committer's query service
 for the latest configuration transaction and, when it finds a newer one, updates
 the channel's membership service and ordering service. This applies to Chaguar
 networks only.

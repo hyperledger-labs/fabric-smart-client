@@ -8,8 +8,6 @@ package view
 
 import (
 	"context"
-
-	"go.opentelemetry.io/otel/trace"
 )
 
 // RunViewOptions models the options to run a view
@@ -75,20 +73,22 @@ type MutableContext interface {
 	PutService(v any) error
 }
 
-// SpanStarter creates new spans
-type SpanStarter interface {
-	// StartSpanFrom creates a new child span from the passed context
-	StartSpanFrom(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span)
-}
-
 //go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/context.go -fake-name Context . Context
 
-// Context gives a view information about the environment in which it is in execution
-type Context interface {
-	SpanStarter
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/service_provider.go -fake-name ServiceProvider . ServiceProvider
 
-	// GetService returns an instance of the given type
+// ServiceProvider returns the services registered with a node.
+type ServiceProvider interface {
+	// GetService returns a registered service that matches v: one assignable to the type of
+	// v, or to the interface v points to when v is a pointer to an interface, as with
+	// new(MyService). A reflect.Type v, such as reflect.TypeFor[MyService](), is matched as
+	// that type. It returns an error wrapping [ErrServiceNotFound] when no service matches.
 	GetService(v any) (any, error)
+}
+
+// Context gives a view information about the environment in which it is in execution.
+type Context interface {
+	ServiceProvider
 
 	// ID returns the identifier of this context
 	ID() string
@@ -118,16 +118,14 @@ type Context interface {
 	// The session can be bound to other caller views by passing them as additional parameters.
 	GetSession(caller View, party Identity, boundToViews ...View) (Session, error)
 
-	// GetSessionByID returns a session to the passed remote party and id.
-	// Caching may be used.
-	GetSessionByID(id string, party Identity) (Session, error)
-
 	// Session returns the session created to respond to a
 	// remote party, nil if the context was created
 	// not to respond to a remote call
 	Session() Session
 
-	// Context return the associated context.Ctx
+	// Context returns the Go context of the running view. It carries the view's span, so
+	// trace.SpanFromContext(ctx.Context()) returns it, and a span started from it is a child
+	// of it.
 	Context() context.Context
 
 	// OnError appends to passed callback function to the list of functions called when

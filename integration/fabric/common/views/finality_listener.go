@@ -12,7 +12,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // txStatus is one status report for a transaction.
@@ -27,7 +26,7 @@ type txStatus struct {
 
 // FinalityListener records the first status reported for one transaction so that a caller
 // can wait for it under its own deadline. It satisfies the finality listener contract in
-// [driver.FinalityListener]: OnStatus records and returns, never blocking.
+// [fdriver.FinalityListener]: OnStatus records and returns, never blocking.
 type FinalityListener struct {
 	txID string
 	// done is buffered with capacity one: the first status wins and later reports are
@@ -44,14 +43,14 @@ func NewFinalityListener(txID string) *FinalityListener {
 // listener's transaction is kept; later reports, and reports for any other transaction,
 // are ignored.
 //
-// ctx is deliberately unused. [driver.FinalityListener] requires OnStatus to observe
+// ctx is deliberately unused. [fdriver.FinalityListener] requires OnStatus to observe
 // cancellation and return promptly, which this satisfies by construction: the send below
 // cannot block, so a cancellation has nothing to abort. Acting on ctx would make it worse
 // -- a done ctx means the driver's own handler deadline passed, and dropping a status the
 // committer did deliver would turn a real answer into a timeout in Expect, which is bounded
 // separately. Selecting on ctx.Done() alongside the default would not even be
 // deterministic: both cases are always ready, so Go would pick between them at random.
-func (l *FinalityListener) OnStatus(_ context.Context, txID driver.TxID, vc fdriver.ValidationCode, message string) {
+func (l *FinalityListener) OnStatus(_ context.Context, txID string, vc fdriver.ValidationCode, message string) {
 	if txID != l.txID {
 		return
 	}

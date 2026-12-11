@@ -31,14 +31,14 @@ node sends the version 2 forms on every session, and reads both: the senders do
 not ask the session for its version, so a session that is not an FSC network
 session, such as an in-process one, gets them too, although
 `view.SessionVersion` reports version 1 on it. The messages are defined in
-`platform/fabric/protos/fabric.proto` (package `fsc.fabric.v1`) and
-`platform/chaguar/protos/chaguar.proto` (package `fsc.chaguar.v1`); they only
+`internal/fabric/fabricpb/fabric.proto` (package `fsc.fabric.v1`) and
+`internal/chaguar/chaguarpb/chaguar.proto` (package `fsc.chaguar.v1`); they only
 gain fields, and `make buf-breaking` checks this.
 
-| Message                                                                                                                                  | Version 1, read only                                                                                        | Version 2, sent and read       |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Transaction, as `endorser.NewCollectEndorsementsView`, `NewParallelCollectEndorsementsOnProposalView` and the `state` send views send it | JSON of `Transaction.Bytes`                                                                                 | protobuf `TransactionEnvelope` |
-| Endorsement response                                                                                                                     | JSON array of marshaled `ProposalResponse`s, or a JSON `endorser.Response` for an endorsement on a proposal | protobuf `EndorsementResponse` |
+| Message                                                                                                                                  | Version 1, read only                                                                                                        | Version 2, sent and read       |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Transaction, as `endorser.NewCollectEndorsementsView`, `NewParallelCollectEndorsementsOnProposalView` and the `state` send views send it | JSON of `Transaction.Bytes`                                                                                                 | protobuf `TransactionEnvelope` |
+| Endorsement response                                                                                                                     | JSON array of marshaled `ProposalResponse`s, or a JSON object with the `ProposalResponses` for an endorsement on a proposal | protobuf `EndorsementResponse` |
 
 A sender converts the transaction's JSON with `endorser.WireBytes` just before
 it sends it, so hashing, storing and decoding on each node keep working on the
@@ -116,9 +116,9 @@ committed transaction leaves it `Valid`.
 
 A committer that does not process the namespace commits a transaction its node
 has no record of only if another rule selects it: its node holds it `Busy` or
-stored its envelope, a transaction filter accepts it, or it reads a key whose
-name contains `initialized`. Such an endorser's vault misses the writes of the
-transactions it did not take part in. A transaction whose block it processed
+stored its envelope, or it reads a key whose name contains `initialized`. Such
+an endorser's vault misses the writes of the transactions it did not take part
+in. A transaction whose block it processed
 before its responder marked the transaction `Busy` stays `Busy`: no later block
 commits it, and a finality wait on it on that endorser does not end.
 
@@ -135,9 +135,9 @@ integration suites run it.
 A `TransactionEnvelope` carries what the receiver needs to pick the local
 network and channel before it decodes the transaction:
 
-- `platform`: the driver name of the sender's network, `generic` for Fabric and
-  `chaguar` for Chaguar (`fabricx` from v0.31 nodes). It selects the format of
-  `payload`.
+- `platform`: the name of the sender's platform, `generic` for Fabric and
+  `chaguar` for Chaguar (`fabricx` from v0.31 nodes). A node also reads
+  `fabric` as Fabric. It selects the format of `payload`.
 - `channel_genesis_hash` and `channel`: the channel key. The receiver routes the
   transaction to the local network that has a channel with this name and genesis
   hash, as it does for the key in a JSON transaction. Without a genesis hash it
@@ -152,20 +152,20 @@ network and channel before it decodes the transaction:
   marshaled again, so their bytes can differ from the ones the signer produced;
   no signature covers them.
 
-Each platform owns its payload format: `platform/fabric/protos` holds the Fabric
-format and a registry (`RegisterTransactionFormat`), and
-`platform/chaguar/protos` registers the Chaguar format in an `init` function. A
-platform may register a second name for itself with `RegisterPlatformAlias`;
-a receiver reads an envelope, a finality request or the channel key of a JSON
+Each platform owns its payload format: `internal/fabric/fabricpb` holds the
+Fabric format and a registry (`RegisterTransactionFormat`), and
+`internal/chaguar/chaguarpb` registers the Chaguar format in an `init` function.
+A platform may register a second name for itself with `RegisterPlatformAlias`; a
+receiver reads an envelope, a finality request or the channel key of a JSON
 transaction that carries the alias as one that carries the platform's driver
 name (`CanonicalPlatform`), and the Chaguar platform registers `fabricx` as the
 alias of `chaguar`. A network's `driver` may name an alias too: the node reads
 it as the platform's driver name and logs a deprecation warning once per
-network. A receiver refuses an envelope whose platform has no registered
-format, whose `channel` differs from the channel header of the signed proposal,
-or whose platform differs from the driver of the network that decodes it.
+network. A receiver refuses an envelope whose platform has no registered format,
+whose `channel` differs from the channel header of the signed proposal, or whose
+platform differs from the driver of the network that decodes it.
 
-The conversion is exact or fails. `protos.EnvelopeFromJSON` refuses JSON it
+The conversion is exact or fails. `fabricpb.EnvelopeFromJSON` refuses JSON it
 cannot carry without loss: a field the transaction JSON does not have, trailing
 data, a Fabric transaction type other than endorser transaction, and a
 transaction without a txID. A transaction type that adds JSON fields of its own
@@ -182,7 +182,10 @@ newline, so a client sends the JSON as `json.Marshal` gives it. A
 `FinalityRequest` with a channel genesis hash also names the platform, and the
 view routes it to the local network that has that channel, as for a received
 transaction. Without a genesis hash it runs on the default network. This input
-comes from a client, not from a session, so it is not versioned.
+comes from a client, not from a session, so it is not versioned. The Go type
+of `FinalityRequest` is internal: a Go client sends the JSON, and a client that
+needs the protobuf form generates it from
+`internal/fabric/fabricpb/fabric.proto`.
 
 ### Stored transactions and metadata
 

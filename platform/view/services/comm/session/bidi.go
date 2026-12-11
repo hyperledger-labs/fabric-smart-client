@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"sync/atomic"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/nonce"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -24,7 +25,7 @@ type LocalBidirectionalChannel struct {
 
 // NewLocalBidirectionalChannel creates a new bidirectional channel
 func NewLocalBidirectionalChannel(caller, contextID, endpoint string, pkid []byte) (*LocalBidirectionalChannel, error) {
-	ID, err := GetRandomNonce()
+	ID, err := nonce.Random()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to generate session ID")
 	}

@@ -13,24 +13,22 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 type fakeSignerService struct {
 	GetSignerCount int
 	LastError      error
-	LastSigner     driver.Signer
-	LastVerifier   driver.Verifier
+	LastSigner     view.Signer
+	LastVerifier   view.Verifier
 	LastID         view.Identity
 }
 
-func (m *fakeSignerService) GetSigner(id view.Identity) (driver.Signer, error) {
-	m.GetSignerCount++
-	m.LastID = id
-	return m.LastSigner, m.LastError
+func (s *fakeSignerService) GetSigner(id view.Identity) (view.Signer, error) {
+	s.GetSignerCount++
+	s.LastID = id
+	return s.LastSigner, s.LastError
 }
 
 func (*fakeSignerService) AreMe(_ context.Context, _ ...view.Identity) []string {
@@ -41,13 +39,13 @@ func (*fakeSignerService) IsMe(_ context.Context, _ view.Identity) bool {
 	return false
 }
 
-func (*fakeSignerService) GetSigningIdentity(_ view.Identity) (vdriver.SigningIdentity, error) {
+func (*fakeSignerService) GetSigningIdentity(_ view.Identity) (view.SigningIdentity, error) {
 	return nil, nil
 }
 
-func (m *fakeSignerService) GetVerifier(id view.Identity) (vdriver.Verifier, error) {
-	m.LastID = id
-	return m.LastVerifier, m.LastError
+func (s *fakeSignerService) GetVerifier(id view.Identity) (view.Verifier, error) {
+	s.LastID = id
+	return s.LastVerifier, s.LastError
 }
 
 type dummySigner struct{}
@@ -63,9 +61,9 @@ func TestSignerService(t *testing.T) {
 	ss := &SignerService{sigService: mss}
 
 	mss.LastSigner = &dummySigner{}
-	sig, err := ss.GetSigner([]byte("id1"))
+	signer, err := ss.GetSigner([]byte("id1"))
 	require.NoError(t, err)
-	require.NotNil(t, sig)
+	require.NotNil(t, signer)
 	require.Equal(t, 1, mss.GetSignerCount)
 	require.Equal(t, view.Identity("id1"), mss.LastID)
 
@@ -103,9 +101,9 @@ type lookupSignerService struct {
 	looked view.Identity
 }
 
-func (m *lookupSignerService) LookupVerifier(id view.Identity) (vdriver.Verifier, error) {
-	m.looked = id
-	return m.LastVerifier, m.LastError
+func (s *lookupSignerService) LookupVerifier(id view.Identity) (view.Verifier, error) {
+	s.looked = id
+	return s.LastVerifier, s.LastError
 }
 
 func TestSignerServiceLookupVerifier(t *testing.T) {

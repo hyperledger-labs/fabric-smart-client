@@ -11,24 +11,26 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type collectEndorsementsView struct {
-	tx                *Transaction
-	parties           []view.Identity
-	deleteTransient   bool
-	verifierProviders []fabric.VerifierProvider
+	tx      *Transaction
+	parties []view.Identity
 }
 
 func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
@@ -37,12 +39,7 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed getting channel [%s:%s]", c.tx.Network(), c.tx.Channel())
 	}
-	mspManager := ch.MSPManager()
-
-	var vProviders []fabric.VerifierProvider
-	vProviders = append(vProviders, c.verifierProviders...)
-	vProviders = append(vProviders, c.tx.verifierProviders...)
-	vProviders = append(vProviders, &verifierProviderWrapper{m: mspManager})
+	vProviders := append(slices.Clone(c.tx.verifierProviders), driver.VerifierProvider(ch.MSPManager()))
 
 	// Get results to send
 	logger.DebugfContext(viewCtx.Context(), "Get results to send")
@@ -72,16 +69,9 @@ func (c *collectEndorsementsView) Call(viewCtx view.Context) (any, error) {
 		}
 		var txRaw []byte
 		logger.DebugfContext(viewCtx.Context(), "Get transaction bytes")
-		if c.deleteTransient {
-			txRaw, err = c.tx.BytesNoTransient()
-			if err != nil {
-				return nil, errors.Wrap(err, "failed marshalling transaction content")
-			}
-		} else {
-			txRaw, err = c.tx.Bytes()
-			if err != nil {
-				return nil, errors.Wrap(err, "failed marshalling transaction content")
-			}
+		txRaw, err = c.tx.Bytes()
+		if err != nil {
+			return nil, errors.Wrap(err, "failed marshalling transaction content")
 		}
 
 		logger.DebugfContext(viewCtx.Context(), "Get session with party")
@@ -218,14 +208,6 @@ func (e *textError) Error() string { return e.msg }
 
 func (e *textError) Unwrap() error { return e.err }
 
-// SetVerifierProviders sets additional providers used to verify the collected endorsements.
-// They apply to the collection only; Transaction.HasBeenEndorsedBy consults the providers
-// registered with Transaction.AppendVerifierProvider.
-func (c *collectEndorsementsView) SetVerifierProviders(p []fabric.VerifierProvider) *collectEndorsementsView {
-	c.verifierProviders = p
-	return c
-}
-
 // NewCollectEndorsementsView returns a view that endorses tx with each of parties in turn:
 // locally for an identity of this node, and otherwise by sending tx to the party and waiting
 // up to a minute for its endorsement. It stops at the first party that fails, and a caller can
@@ -248,14 +230,8 @@ func (c *collectEndorsementsView) SetVerifierProviders(p []fabric.VerifierProvid
 // is reused, so the party's responder receives tx on that session after the messages already
 // exchanged. Without one, a new session reaches the responder registered for the initiator's
 // type, or for the protocol name the initiator declares.
-func NewCollectEndorsementsView(tx *Transaction, parties ...view.Identity) *collectEndorsementsView {
+func NewCollectEndorsementsView(tx *Transaction, parties ...view.Identity) view.View {
 	return &collectEndorsementsView{tx: tx, parties: parties}
-}
-
-// NewCollectApprovesView returns a view that behaves as [NewCollectEndorsementsView], except that
-// it sends tx to the parties without its transient data.
-func NewCollectApprovesView(tx *Transaction, parties ...view.Identity) *collectEndorsementsView {
-	return &collectEndorsementsView{tx: tx, parties: parties, deleteTransient: true}
 }
 
 type endorseView struct {
@@ -263,55 +239,55 @@ type endorseView struct {
 	identities []view.Identity
 }
 
-func (s *endorseView) Call(viewCtx view.Context) (any, error) {
-	if len(s.identities) == 0 {
-		fns, err := fabric.GetFabricNetworkService(viewCtx, s.tx.Network())
+func (v *endorseView) Call(viewCtx view.Context) (any, error) {
+	if len(v.identities) == 0 {
+		fns, err := fabric.GetFabricNetworkService(viewCtx, v.tx.Network())
 		if err != nil {
-			return nil, errors.WithMessagef(err, "fabric network service [%s] not found", s.tx.Network())
+			return nil, errors.WithMessagef(err, "fabric network service [%s] not found", v.tx.Network())
 		}
-		s.identities = []view.Identity{fns.IdentityProvider().DefaultIdentity()}
+		v.identities = []view.Identity{fns.IdentityProvider().DefaultIdentity()}
 	}
 
 	// The transaction may come from the remote peer; check it before signing or storing it.
-	if err := checkReceived(viewCtx, sessionCaller(viewCtx), s.tx.Transaction); err != nil {
+	if err := checkReceived(viewCtx, sessionCaller(viewCtx), v.tx.Transaction); err != nil {
 		return nil, err
 	}
 
 	var responses [][]byte
-	for _, id := range s.identities {
-		err := s.tx.EndorseWithIdentity(viewCtx.Context(), id)
+	for _, id := range v.identities {
+		err := v.tx.EndorseWithIdentity(viewCtx.Context(), id)
 		if err != nil {
 			return nil, err
 		}
 
-		pr, err := s.tx.ProposalResponse()
+		pr, err := v.tx.ProposalResponse()
 		if err != nil {
 			return nil, err
 		}
 		responses = append(responses, pr)
 	}
 
-	txRaw, err := s.tx.Bytes()
+	txRaw, err := v.tx.Bytes()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed marshalling tx")
 	}
-	ch, err := s.tx.FabricNetworkService().Channel(s.tx.Channel())
+	ch, err := v.tx.FabricNetworkService().Channel(v.tx.Channel())
 	if err != nil {
-		return nil, errors.WithMessagef(err, "failed getting channel [%s]", s.tx.Channel())
+		return nil, errors.WithMessagef(err, "failed getting channel [%s]", v.tx.Channel())
 	}
-	err = ch.Vault().StoreTransaction(viewCtx.Context(), s.tx.ID(), txRaw)
-	if errors.Is(err, dbdriver.ErrConflict) {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.KindStoreConflict, sessionCaller(viewCtx), s.tx.ID(), "a different transaction is stored under this txID")
+	err = ch.Vault().StoreTransaction(viewCtx.Context(), v.tx.ID(), txRaw)
+	if errors.Is(err, vstore.ErrConflict) {
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindStoreConflict, sessionCaller(viewCtx), v.tx.ID(), "a different transaction is stored under this txID")
 	}
 	if err != nil {
-		return nil, errors.WithMessagef(err, "failed storing tx env [%s]", s.tx.ID())
+		return nil, errors.WithMessagef(err, "failed storing tx env [%s]", v.tx.ID())
 	}
 
 	// Send the proposal responses back, as protobuf if the driver registers a transaction format.
 	sess := viewCtx.Session()
 	var raw []byte
-	if sendsEnvelope(s.tx) {
-		raw, err = proto.Marshal(&protos.EndorsementResponse{ProposalResponses: responses})
+	if sendsEnvelope(v.tx) {
+		raw, err = proto.Marshal(&fabricpb.EndorsementResponse{ProposalResponses: responses})
 	} else {
 		raw, err = json.Marshal(responses)
 	}
@@ -324,21 +300,9 @@ func (s *endorseView) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 
-	return s.tx, nil
+	return v.tx, nil
 }
 
-func NewEndorseView(tx *Transaction, ids ...view.Identity) *endorseView {
+func NewEndorseView(tx *Transaction, ids ...view.Identity) view.View {
 	return &endorseView{tx: tx, identities: ids}
-}
-
-func NewAcceptView(tx *Transaction, ids ...view.Identity) *endorseView {
-	return &endorseView{tx: tx, identities: ids}
-}
-
-type verifierProviderWrapper struct {
-	m *fabric.MSPManager
-}
-
-func (v *verifierProviderWrapper) GetVerifier(identity view.Identity) (fabric.Verifier, error) {
-	return v.m.GetVerifier(identity)
 }

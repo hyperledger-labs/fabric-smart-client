@@ -14,22 +14,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 )
 
-func IDHasPrefixFilter(prefix string) func(k ID) bool {
-	return func(k ID) bool {
-		return k.HasPrefix(prefix)
-	}
-}
-
-func InputHasIDPrefixFilter(prefix string) func(i *input) bool {
-	return func(i *input) bool {
+func InputHasIDPrefixFilter(prefix string) func(i *Input) bool {
+	return func(i *Input) bool {
 		return i.key.HasPrefix(prefix)
 	}
 }
 
 type ID string
 
-func (k ID) HasPrefix(prefix string) bool {
-	p, attrs, err := fabric.SplitCompositeKey(string(k))
+func (i ID) HasPrefix(prefix string) bool {
+	p, attrs, err := fabric.SplitCompositeKey(string(i))
 	if err != nil {
 		return false
 	}
@@ -42,15 +36,15 @@ func (k ID) HasPrefix(prefix string) bool {
 
 type IDs []ID
 
-func (k IDs) Count() int {
-	return len(k)
+func (i IDs) Count() int {
+	return len(i)
 }
 
-func (k IDs) Match(keys IDs) bool {
-	if len(k) != len(keys) {
+func (i IDs) Match(keys IDs) bool {
+	if len(i) != len(keys) {
 		return false
 	}
-	for _, id := range k {
+	for _, id := range i {
 		found := slices.Contains(keys, id)
 		if !found {
 			return false
@@ -60,9 +54,9 @@ func (k IDs) Match(keys IDs) bool {
 	return true
 }
 
-func (k IDs) Filter(f func(k ID) bool) IDs {
+func (i IDs) Filter(f func(k ID) bool) IDs {
 	var filtered IDs
-	for _, output := range k {
+	for _, output := range i {
 		if f(output) {
 			filtered = append(filtered, output)
 		}
@@ -70,37 +64,10 @@ func (k IDs) Filter(f func(k ID) bool) IDs {
 	return filtered
 }
 
-type Namespaces []string
-
-func (k Namespaces) Count() int {
-	return len(k)
-}
-
-func (k Namespaces) Match(keys Namespaces) bool {
-	if len(k) != len(keys) {
-		return false
-	}
-	for _, id := range k {
-		found := slices.Contains(keys, id)
-		if !found {
-			return false
-		}
-	}
-
-	return true
-}
-
-func (k Namespaces) Filter(f func(k string) bool) Namespaces {
-	var filtered Namespaces
-	for _, output := range k {
-		if f(output) {
-			filtered = append(filtered, output)
-		}
-	}
-	return filtered
-}
-
-type output struct {
+// Output is a state that a namespace of a transaction writes or deletes, as
+// [OutputStream.At] returns it. Get it from OutputStream.At; the zero value is
+// not usable.
+type Output struct {
 	namespace *Namespace
 	key       ID
 	index     int
@@ -108,69 +75,73 @@ type output struct {
 }
 
 // State unmarshals the output into state. A nil receiver, as returned by
-// outputStream.At for an out-of-range position, is reported as an error.
-func (o *output) State(ctx context.Context, state any) error {
+// OutputStream.At for an out-of-range position, is reported as an error.
+func (o *Output) State(ctx context.Context, state any) error {
 	if o == nil {
 		return errors.New("output not found")
 	}
 	return o.namespace.GetOutputAt(ctx, o.index, state)
 }
 
-func (o *output) IsDelete() bool {
+// IsDelete reports whether the output deletes its state.
+func (o *Output) IsDelete() bool {
 	return o.delete
 }
 
-func (o *output) ID() ID {
+// ID returns the key of the output's state.
+func (o *Output) ID() ID {
 	return o.key
 }
 
-type outputStream struct {
+// OutputStream holds the outputs of a namespace in the order of the transaction. Get it
+// from [Namespace.Outputs]; its zero value holds nothing.
+type OutputStream struct {
 	namespace *Namespace
-	outputs   []*output
+	outputs   []*Output
 }
 
 // Filter returns a stream of output filtered applying the passed filter
-func (o *outputStream) Filter(f func(t *output) bool) *outputStream {
-	var filtered []*output
+func (o *OutputStream) Filter(f func(t *Output) bool) *OutputStream {
+	var filtered []*Output
 	for _, output := range o.outputs {
 		if f(output) {
 			filtered = append(filtered, output)
 		}
 	}
-	return &outputStream{namespace: o.namespace, outputs: filtered}
+	return &OutputStream{namespace: o.namespace, outputs: filtered}
 }
 
 // Deleted returns the outputs that are deletes
-func (o *outputStream) Deleted() *outputStream {
-	var filtered []*output
+func (o *OutputStream) Deleted() *OutputStream {
+	var filtered []*Output
 	for _, output := range o.outputs {
 		if output.delete {
 			filtered = append(filtered, output)
 		}
 	}
-	return &outputStream{namespace: o.namespace, outputs: filtered}
+	return &OutputStream{namespace: o.namespace, outputs: filtered}
 }
 
 // Written returns the outputs that are not deletes
-func (o *outputStream) Written() *outputStream {
-	var filtered []*output
+func (o *OutputStream) Written() *OutputStream {
+	var filtered []*Output
 	for _, output := range o.outputs {
 		if !output.delete {
 			filtered = append(filtered, output)
 		}
 	}
-	return &outputStream{namespace: o.namespace, outputs: filtered}
+	return &OutputStream{namespace: o.namespace, outputs: filtered}
 }
 
 // Count returns the number of outputs in this stream
-func (o *outputStream) Count() int {
+func (o *OutputStream) Count() int {
 	return len(o.outputs)
 }
 
 // At returns the output at the passed position, or nil if it is out of range.
 // State reports a nil receiver as an error, but ID and IsDelete dereference it,
 // so check the result before calling those.
-func (o *outputStream) At(index int) *output {
+func (o *OutputStream) At(index int) *Output {
 	if index < 0 || index >= len(o.outputs) {
 		return nil
 	}
@@ -178,7 +149,7 @@ func (o *outputStream) At(index int) *output {
 }
 
 // IDs returns the IDs of the outputs in this stream
-func (o *outputStream) IDs() IDs {
+func (o *OutputStream) IDs() IDs {
 	var filtered []ID
 	for _, output := range o.outputs {
 		filtered = append(filtered, output.key)
@@ -186,7 +157,9 @@ func (o *outputStream) IDs() IDs {
 	return filtered
 }
 
-type input struct {
+// Input is a state that a namespace of a transaction reads, as [InputStream.At]
+// returns it. Get it from InputStream.At; the zero value is not usable.
+type Input struct {
 	namespace *Namespace
 	index     int
 	key       ID
@@ -194,7 +167,7 @@ type input struct {
 
 // VerifyCertification verifies this input's certification. A nil receiver is
 // reported as an error.
-func (i *input) VerifyCertification(ctx context.Context) error {
+func (i *Input) VerifyCertification(ctx context.Context) error {
 	if i == nil {
 		return errors.New("input not found")
 	}
@@ -202,82 +175,87 @@ func (i *input) VerifyCertification(ctx context.Context) error {
 }
 
 // State unmarshals the input into state. A nil receiver is reported as an error.
-func (i *input) State(ctx context.Context, state any) error {
+func (i *Input) State(ctx context.Context, state any) error {
 	if i == nil {
 		return errors.New("input not found")
 	}
 	return i.namespace.GetInputAt(ctx, i.index, state)
 }
 
-func (i *input) ID() ID {
+// ID returns the key of the input's state.
+func (i *Input) ID() ID {
 	return i.key
 }
 
-type inputStream struct {
+// InputStream holds the inputs of a namespace in the order of the transaction. Get it
+// from [Namespace.Inputs]; its zero value holds nothing.
+type InputStream struct {
 	namespace *Namespace
-	inputs    []*input
+	inputs    []*Input
 }
 
 // Filter returns a stream of inputs filtered applying the passed filter
-func (o *inputStream) Filter(f func(t *input) bool) *inputStream {
-	var filtered []*input
-	for _, output := range o.inputs {
+func (s *InputStream) Filter(f func(t *Input) bool) *InputStream {
+	var filtered []*Input
+	for _, output := range s.inputs {
 		if f(output) {
 			filtered = append(filtered, output)
 		}
 	}
-	return &inputStream{namespace: o.namespace, inputs: filtered}
+	return &InputStream{namespace: s.namespace, inputs: filtered}
 }
 
 // Count returns the number of inputs in this stream
-func (o *inputStream) Count() int {
-	return len(o.inputs)
+func (s *InputStream) Count() int {
+	return len(s.inputs)
 }
 
 // At returns the input at the passed position, or nil if it is out of range.
-// See outputStream.At.
-func (o *inputStream) At(i int) *input {
-	if i < 0 || i >= len(o.inputs) {
+// See [OutputStream.At].
+func (s *InputStream) At(i int) *Input {
+	if i < 0 || i >= len(s.inputs) {
 		return nil
 	}
-	return o.inputs[i]
+	return s.inputs[i]
 }
 
 // IDs returns the IDs of the inputs in this stream
-func (o *inputStream) IDs() IDs {
+func (s *InputStream) IDs() IDs {
 	var filtered []ID
-	for _, i := range o.inputs {
+	for _, i := range s.inputs {
 		filtered = append(filtered, i.key)
 	}
 	return filtered
 }
 
-type commandStream struct {
+// CommandStream holds the commands of a namespace in the order of the transaction. Get it
+// from [Namespace.Commands]; its zero value holds nothing.
+type CommandStream struct {
 	namespace *Namespace
 	commands  []*Command
 }
 
 // Filter returns a stream of commands filtered applying the passed filter
-func (o *commandStream) Filter(f func(t *Command) bool) *commandStream {
+func (s *CommandStream) Filter(f func(t *Command) bool) *CommandStream {
 	var filtered []*Command
-	for _, command := range o.commands {
+	for _, command := range s.commands {
 		if f(command) {
 			filtered = append(filtered, command)
 		}
 	}
-	return &commandStream{namespace: o.namespace, commands: filtered}
+	return &CommandStream{namespace: s.namespace, commands: filtered}
 }
 
 // Count returns the number of commands in this stream
-func (o *commandStream) Count() int {
-	return len(o.commands)
+func (s *CommandStream) Count() int {
+	return len(s.commands)
 }
 
-// At returns the command at the passed position, or nil if it is out of range.
-// See outputStream.At.
-func (o *commandStream) At(i int) *Command {
-	if i < 0 || i >= len(o.commands) {
+// At returns the command at the passed position, or nil if it is out of range,
+// so check the result before using it.
+func (s *CommandStream) At(i int) *Command {
+	if i < 0 || i >= len(s.commands) {
 		return nil
 	}
-	return o.commands[i]
+	return s.commands[i]
 }

@@ -12,7 +12,8 @@ import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
@@ -20,9 +21,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-// ErrInvalidTransaction is wrapped by the errors ValidateReceived returns for a
+// ErrRejectedTransaction is wrapped by the errors ValidateReceived returns for a
 // transaction that must be refused.
-var ErrInvalidTransaction = errors.New("invalid transaction")
+var ErrRejectedTransaction = errors.New("rejected transaction")
 
 // ValidateReceived checks a transaction received from a remote peer before the
 // node endorses or stores it, so the sender cannot present a creator that
@@ -40,20 +41,21 @@ var ErrInvalidTransaction = errors.New("invalid transaction")
 //
 // SetFromBytes copies txID, nonce and creator from the signed proposal, so the
 // header equality checks fail only for a transaction a view changed after
-// decoding it; endorseView validates again before signing for that reason.
+// decoding it; the endorse view validates again before signing for that reason.
 //
 // It does not verify the proposal signature: the proposal is signed by the
 // first endorser, which need not be the creator.
 //
-// Failures wrap ErrInvalidTransaction and name only the txID, quoted, no other
+// Failures wrap ErrRejectedTransaction and name only the txID, quoted, no other
 // bytes taken from tx. While the channel has no configuration in force, the
 // creator check returns an error wrapping driver.ErrNotInitialized or
-// driver.ErrConfigRejected instead, which does not wrap ErrInvalidTransaction;
-// so does a txID that cannot be derived for another reason.
+// driver.ErrConfigRejected instead, which does not wrap ErrRejectedTransaction;
+// so does a txID that cannot be derived for another reason, and so does a channel
+// of tx that cannot be opened.
 func ValidateReceived(tx *fabric.Transaction) error {
 	txID := tx.ID()
 	invalid := func(reason string) error {
-		return errors.Wrapf(ErrInvalidTransaction, "tx %q: %s", txID, reason)
+		return errors.Wrapf(ErrRejectedTransaction, "tx %q: %s", txID, reason)
 	}
 
 	fns := tx.FabricNetworkService()
@@ -98,7 +100,7 @@ func ValidateReceived(tx *fabric.Transaction) error {
 	}
 
 	// The creator is valid, so the channel's membership can derive the txID.
-	expected, err := fns.TransactionManager().ComputeTxID(&fabric.TxID{Nonce: tx.Nonce(), Creator: tx.Creator(), Channel: tx.Channel()})
+	expected, err := fns.TransactionManager().ComputeTxID(&driver.TxIDComponents{Nonce: tx.Nonce(), Creator: tx.Creator(), Channel: tx.Channel()})
 	if err != nil {
 		return errors.WithMessagef(err, "tx %q: cannot derive txID", txID)
 	}
@@ -109,12 +111,12 @@ func ValidateReceived(tx *fabric.Transaction) error {
 }
 
 // checkReceived runs ValidateReceived on tx, received from peer, and reports a
-// rejection to security.Rejections when the error wraps ErrInvalidTransaction,
+// rejection to security.Rejections when the error wraps ErrRejectedTransaction,
 // with the error text as the reason.
 func checkReceived(viewCtx view.Context, peer view.Identity, tx *fabric.Transaction) error {
 	err := ValidateReceived(tx)
-	if errors.Is(err, ErrInvalidTransaction) {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.KindInvalidTx, peer, tx.ID(), err.Error())
+	if errors.Is(err, ErrRejectedTransaction) {
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindInvalidTx, peer, tx.ID(), err.Error())
 	}
 	return err
 }

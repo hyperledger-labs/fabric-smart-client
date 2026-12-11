@@ -16,11 +16,16 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
 type Responder struct{}
 
 func (*Responder) Call(viewCtx view.Context) (any, error) {
+	tracerProvider, err := tracing.GetProvider(viewCtx)
+	assert.NoError(err, "failed getting tracer provider")
+	tracer := tracerProvider.Tracer("stoprestart")
+
 	// Retrieve the session opened by the initiator
 	session := viewCtx.Session()
 
@@ -32,7 +37,7 @@ func (*Responder) Call(viewCtx view.Context) (any, error) {
 	select {
 	case msg := <-ch:
 		payload = msg.Payload
-		rcvCtx, rcvSpan = viewCtx.StartSpanFrom(msg.Ctx, "responder_receive", trace.WithSpanKind(trace.SpanKindServer))
+		rcvCtx, rcvSpan = tracer.Start(msg.Ctx, "responder_receive", trace.WithSpanKind(trace.SpanKindServer))
 		defer rcvSpan.End()
 		rcvSpan.AddLink(trace.Link{SpanContext: trace.SpanContextFromContext(viewCtx.Context())})
 	case <-time.After(5 * time.Second):

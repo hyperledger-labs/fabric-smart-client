@@ -25,15 +25,15 @@ jobs:
         # Add new targets here as they land (see #1787).
         target:
           - name: FuzzUnpackSignedProposal
-            path: internal/fabric/core/generic/transaction
+            path: internal/fabric/transaction
           - name: FuzzUnpackEnvelopeFromBytes
-            path: internal/fabric/core/generic/transaction
+            path: internal/fabric/transaction
           - name: FuzzTransactionSetFromBytes
-            path: internal/fabric/core/generic/transaction
+            path: internal/fabric/transaction
           - name: FuzzTransactionSetFromEnvelopeBytes
-            path: internal/fabric/core/generic/transaction
+            path: internal/fabric/transaction
           - name: FuzzDeserializeVerifier
-            path: internal/fabric/core/generic/msp/x509
+            path: internal/fabric/identity/x509
           - name: FuzzVarintReaderReadData
             path: internal/view/services/comm/io
           - name: FuzzPKExtractorExtractPublicKey
@@ -41,13 +41,13 @@ jobs:
           - name: FuzzMultiplexedMessage
             path: internal/view/services/comm/host/websocket/ws
           - name: FuzzNewProposalResponseFromBytes
-            path: internal/fabric/core/generic/transaction
+            path: internal/fabric/transaction
           - name: FuzzChaguarNewProposalResponseFromBytes
-            path: internal/chaguar/core/transaction
+            path: internal/chaguar/transaction
           - name: FuzzChaguarUnpackEnvelopeFromBytes
-            path: internal/chaguar/core/transaction
+            path: internal/chaguar/transaction
           - name: FuzzJSONFromEnvelope
-            path: platform/fabric/protos
+            path: internal/fabric/fabricpb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # ratchet:actions/checkout@v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # ratchet:actions/setup-go@v7.1.0

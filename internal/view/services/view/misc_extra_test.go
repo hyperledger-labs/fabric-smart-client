@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	internalviewmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -25,7 +26,7 @@ func TestSessionsDelete(t *testing.T) {
 
 func TestServiceProviderString(t *testing.T) {
 	t.Parallel()
-	sp := viewservice.NewServiceProvider()
+	sp := internalview.NewServiceProvider()
 	err := sp.RegisterService("foo")
 	require.NoError(t, err)
 	s := sp.String()
@@ -35,7 +36,7 @@ func TestServiceProviderString(t *testing.T) {
 
 func TestStream(t *testing.T) {
 	t.Parallel()
-	sp := viewservice.NewServiceProvider()
+	sp := internalview.NewServiceProvider()
 	mockStream := &viewservicemock.Stream{}
 	err := sp.RegisterService(mockStream)
 	require.NoError(t, err)
@@ -44,7 +45,7 @@ func TestStream(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, mockStream, s)
 
-	_, err = viewservice.GetStream(viewservice.NewServiceProvider())
+	_, err = viewservice.GetStream(internalview.NewServiceProvider())
 	require.ErrorIs(t, err, view.ErrServiceNotFound)
 }
 

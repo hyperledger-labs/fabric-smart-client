@@ -11,13 +11,12 @@ pkg/errors
 pkg/lazy
 pkg/logging
 platform/chaguar
-platform/chaguar/protos
 platform/chaguar/sdk
 platform/chaguar/services/finality
+platform/chaguar/services/ledger
 platform/chaguar/services/queryservice
 platform/fabric
 platform/fabric/driver
-platform/fabric/protos
 platform/fabric/sdk
 platform/fabric/services/chaincode
 platform/fabric/services/delivery

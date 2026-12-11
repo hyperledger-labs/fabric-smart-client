@@ -398,21 +398,18 @@ In views, you can add events to the existing context as shown above. In most (or
 all) of the cases you will not need to create your own span, but use the
 existing one.
 
-If you do want to create one, since views do not have a proper dependency
-injection mechanism and creating a new tracer would be inefficient for each view
-call, you can use the following method of `view.Context`:
+To create one, take a tracer from the node's tracer provider with
+`tracing.GetProvider` of `platform/view/services/tracing`. Start from the view's
+Go context (`viewCtx.Context()`) to make the span a child of the view's span, or
+from another context, such as the one of a message received from a session:
 
 ```go
-type Context interface {
-	StartSpanFrom(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span)
-}
-```
+	tracerProvider, err := tracing.GetProvider(viewCtx)
+	if err != nil {
+		return nil, err
+	}
+	tracer := tracerProvider.Tracer("my_view")
 
-Pass the view's Go context (`viewCtx.Context()`) to start a child of the view's
-span. You can also start from another context, e.g. when you receive a message
-from a session:
-
-```go
 	ch := session.Receive()
 	var payload []byte
 	var rcvCtx context.Context
@@ -420,9 +417,9 @@ from a session:
 	select {
 	case msg := <-ch:
 		payload = msg.Payload
-		rcvCtx, rcvSpan = context.StartSpanFrom(msg.Ctx, "receive_response", trace.WithSpanKind(trace.SpanKindServer))
+		rcvCtx, rcvSpan = tracer.Start(msg.Ctx, "receive_response", trace.WithSpanKind(trace.SpanKindServer))
 		defer rcvSpan.End()
-		rcvSpan.AddLink(trace.Link{SpanContext: span.SpanContext()})
+		rcvSpan.AddLink(trace.Link{SpanContext: trace.SpanContextFromContext(viewCtx.Context())})
 	case <-time.After(5 * time.Second):
 		return nil, errors.New("time out reached")
 	}

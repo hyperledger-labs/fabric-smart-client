@@ -22,10 +22,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 )
 
-// chaguarLogger is the name of a logger of the Chaguar platform, that of internal/chaguar/core/vault,
+// chaguarLogger is the name of a logger of the Chaguar platform, that of internal/chaguar/vault,
 // which logs as if it were under platform/. A rename of platform/chaguar or of the logger
 // names (#2667) changes it, and the suites' specs with it.
-const chaguarLogger = "fsc.platform.chaguar.core.vault"
+const chaguarLogger = "fsc.platform.chaguar.vault"
 
 // TestTopologies_ChaguarDebug checks that the log spec of each suite turns on Debug for the
 // Chaguar platform: a spec entry matches a logger name from its first segment, so an entry that

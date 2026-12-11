@@ -23,18 +23,16 @@ type ReadWriteSet struct {
 	MetaWriteSet
 }
 
-type MetaWrites = driver.Metadata
+type KeyedMetaWrites map[string]driver.Metadata
 
-type KeyedMetaWrites map[string]MetaWrites
-
-func (r KeyedMetaWrites) Equals(o KeyedMetaWrites) error {
-	return entriesEqual(r, o, func(a, b MetaWrites) error { return entriesEqual(a, b, valuesEqual) })
+func (w KeyedMetaWrites) Equals(o KeyedMetaWrites) error {
+	return entriesEqual(w, o, func(a, b driver.Metadata) error { return entriesEqual(a, b, valuesEqual) })
 }
 
 type NamespaceKeyedMetaWrites map[driver.Namespace]KeyedMetaWrites
 
-func (r NamespaceKeyedMetaWrites) Equals(o NamespaceKeyedMetaWrites, nss ...string) error {
-	return entriesEqual(r, o, KeyedMetaWrites.Equals, nss...)
+func (w NamespaceKeyedMetaWrites) Equals(o NamespaceKeyedMetaWrites, nss ...string) error {
+	return entriesEqual(w, o, KeyedMetaWrites.Equals, nss...)
 }
 
 type MetaWriteSet struct {
@@ -77,18 +75,18 @@ func (w *MetaWriteSet) Clear(ns string) {
 
 type NamespaceWrites map[driver.PKey]driver.RawValue
 
-func (r NamespaceWrites) Keys() []string {
-	return slices.AppendSeq(make([]string, 0, len(r)), maps.Keys(r))
+func (w NamespaceWrites) Keys() []string {
+	return slices.AppendSeq(make([]string, 0, len(w)), maps.Keys(w))
 }
 
-func (r NamespaceWrites) Equals(o NamespaceWrites) error {
-	return entriesEqual(r, o, valuesEqual)
+func (w NamespaceWrites) Equals(o NamespaceWrites) error {
+	return entriesEqual(w, o, valuesEqual)
 }
 
 type Writes map[driver.Namespace]NamespaceWrites
 
-func (r Writes) Equals(o Writes, nss ...string) error {
-	return entriesEqual(r, o, NamespaceWrites.Equals, nss...)
+func (w Writes) Equals(o Writes, nss ...string) error {
+	return entriesEqual(w, o, NamespaceWrites.Equals, nss...)
 }
 
 type WriteSet struct {
@@ -141,9 +139,7 @@ func (w *WriteSet) Clear(ns string) {
 	w.OrderedWrites[ns] = []string{}
 }
 
-type Version = driver.RawVersion
-
-type NamespaceReads map[string]Version
+type NamespaceReads map[string]RawVersion
 
 func (r NamespaceReads) Equals(o NamespaceReads) error {
 	return entriesEqual(r, o, valuesEqual)
@@ -160,10 +156,10 @@ type ReadSet struct {
 	OrderedReads map[string][]string
 }
 
-func (r *ReadSet) Add(ns driver.Namespace, key string, version Version) {
+func (r *ReadSet) Add(ns driver.Namespace, key string, version RawVersion) {
 	nsMap, in := r.Reads[ns]
 	if !in {
-		nsMap = make(map[driver.Namespace]Version)
+		nsMap = make(map[driver.Namespace]RawVersion)
 
 		r.Reads[ns] = nsMap
 		r.OrderedReads[ns] = make([]string, 0, 8)
@@ -176,7 +172,7 @@ func (r *ReadSet) Add(ns driver.Namespace, key string, version Version) {
 	}
 }
 
-func (r *ReadSet) Get(ns driver.Namespace, key string) (Version, bool) {
+func (r *ReadSet) Get(ns driver.Namespace, key string) (RawVersion, bool) {
 	entry, in := r.Reads[ns][key]
 	return entry, in
 }
@@ -191,7 +187,7 @@ func (r *ReadSet) GetAt(ns driver.Namespace, i int) (string, bool) {
 }
 
 func (r *ReadSet) Clear(ns driver.Namespace) {
-	r.Reads[ns] = map[string]Version{}
+	r.Reads[ns] = map[string]RawVersion{}
 	r.OrderedReads[ns] = []string{}
 }
 

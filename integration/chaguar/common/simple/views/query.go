@@ -15,7 +15,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type QueryParams struct {
@@ -61,7 +60,7 @@ func (q *QueryView) Call(viewCtx view.Context) (any, error) {
 	return objs1, nil
 }
 
-func getObjectsViaSingleGet(ctx context.Context, qs queryservice.QueryService, ns driver.Namespace, keys ...driver.PKey) ([]*SomeObject, error) {
+func getObjectsViaSingleGet(ctx context.Context, qs queryservice.QueryService, ns string, keys ...string) ([]*SomeObject, error) {
 	objs := make([]*SomeObject, 0, len(keys))
 
 	for _, id := range keys {
@@ -87,10 +86,10 @@ func getObjectsViaSingleGet(ctx context.Context, qs queryservice.QueryService, n
 	return objs, nil
 }
 
-func getObjectsViaMultiGet(ctx context.Context, qs queryservice.QueryService, ns driver.Namespace, keys ...driver.PKey) ([]*SomeObject, error) {
+func getObjectsViaMultiGet(ctx context.Context, qs queryservice.QueryService, ns string, keys ...string) ([]*SomeObject, error) {
 	objs := make([]*SomeObject, len(keys))
 
-	input := make(map[driver.Namespace][]driver.PKey)
+	input := make(map[string][]string)
 	input[ns] = keys
 
 	output, err := qs.GetStates(ctx, input)

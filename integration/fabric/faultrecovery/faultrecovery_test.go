@@ -28,6 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	fabricdelivery "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/node/cli"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -38,11 +39,11 @@ import (
 const (
 	dbPrefix = "fr"
 
-	commitRetries  = "fsc_fabric_core_generic_committer_commit_retries"
-	commitFailures = "fsc_fabric_core_generic_committer_commit_failures"
+	commitRetries  = "fsc_fabric_committer_commit_retries"
+	commitFailures = "fsc_fabric_committer_commit_failures"
 	// blockCommits is a histogram, so faultrecovery.MetricSum returns the number of blocks
 	// a node's committer has committed.
-	blockCommits = "fsc_fabric_core_generic_committer_block_commit"
+	blockCommits = "fsc_fabric_committer_block_commit"
 
 	// postgresOutage labels the long Postgres outage specs, which run in a target of
 	// their own.
@@ -60,7 +61,7 @@ const (
 )
 
 var (
-	delivery = fsc.Connection{Component: connstate.ComponentDelivery}
+	delivery = fsc.Connection{Component: fabricdelivery.ComponentDelivery}
 	database = fsc.Connection{Component: connstate.ComponentDatabase}
 
 	// bobReplicas are the replica IDs of bob in faultrecovery.ReplicatedFSCTopology.

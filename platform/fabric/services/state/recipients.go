@@ -11,169 +11,165 @@ import (
 	"encoding/pem"
 	"time"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	commsession "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 )
 
-// RecipientData carries a recipient identity and the sender's proof that it
+// recipientData carries a recipient identity and the sender's proof that it
 // controls that identity.
-type RecipientData struct {
+type recipientData struct {
 	// Identity is the recipient identity
 	Identity view.Identity
 	// Proof is Identity's signature over the ProofContext of the message that
-	// carries this RecipientData; see SignRecipientProof. The receiver refuses
+	// carries this recipientData; see SignRecipientProof. The receiver refuses
 	// Identity if Proof is missing or does not verify.
 	Proof []byte `json:",omitempty"`
 }
 
 // Bytes returns the byte representation of this struct
-func (r *RecipientData) Bytes() ([]byte, error) {
+func (r *recipientData) Bytes() ([]byte, error) {
 	return json.Marshal(r)
 }
 
 // FromBytes unmarshals the passed bytes into this struct
-func (r *RecipientData) FromBytes(raw []byte) error {
+func (r *recipientData) FromBytes(raw []byte) error {
 	return json.Unmarshal(raw, r)
 }
 
-// ExchangeRecipientRequest models a request of exchange of recipient identities
-type ExchangeRecipientRequest struct {
+// exchangeRecipientRequest models a request of exchange of recipient identities
+type exchangeRecipientRequest struct {
 	// Channel is ignored by the responder: it verifies the initiator's
 	// identity with the channel of its own configuration, never with one the
 	// party being verified chose.
 	Channel       string
 	WalletID      []byte
-	RecipientData *RecipientData
+	RecipientData *recipientData
 }
 
 // Bytes returns the byte representation of this struct
-func (r *ExchangeRecipientRequest) Bytes() ([]byte, error) {
+func (r *exchangeRecipientRequest) Bytes() ([]byte, error) {
 	return json.Marshal(r)
 }
 
 // FromBytes unmarshals the passed bytes into this struct
-func (r *ExchangeRecipientRequest) FromBytes(raw []byte) error {
+func (r *exchangeRecipientRequest) FromBytes(raw []byte) error {
 	return json.Unmarshal(raw, r)
 }
 
-// RecipientRequest models a request of recipient identity
-type RecipientRequest struct {
+// recipientRequest models a request of recipient identity.
+type recipientRequest struct {
 	// Network identifier
 	Network string
 }
 
 // Bytes returns the byte representation of this struct
-func (r *RecipientRequest) Bytes() ([]byte, error) {
+func (r *recipientRequest) Bytes() ([]byte, error) {
 	return json.Marshal(r)
 }
 
 // FromBytes unmarshals the passed bytes into this struct
-func (r *RecipientRequest) FromBytes(raw []byte) error {
+func (r *recipientRequest) FromBytes(raw []byte) error {
 	return json.Unmarshal(raw, r)
 }
 
-// RequestRecipientIdentityView asks Other for a recipient identity, verifies
+// requestRecipientIdentityView asks Other for a recipient identity, verifies
 // the proof of ownership that comes with it, and binds the identity to Other's
-// FSC node identity. It verifies with the default channel of Network; see
-// verifyProof.
-type RequestRecipientIdentityView struct {
-	Network string
-	Other   view.Identity
+// FSC node identity. It verifies with the default channel of the default
+// network; see verifyProof.
+type requestRecipientIdentityView struct {
+	Other view.Identity
 }
 
 func RequestRecipientIdentity(viewCtx view.Context, other view.Identity) (view.Identity, error) {
-	recipientIdentityBoxed, err := viewCtx.RunView(&RequestRecipientIdentityView{Other: other})
+	recipientIdentityBoxed, err := viewCtx.RunView(&requestRecipientIdentityView{Other: other})
 	if err != nil {
 		return nil, err
 	}
-	id, ok := recipientIdentityBoxed.(view.Identity)
+	identity, ok := recipientIdentityBoxed.(view.Identity)
 	if !ok {
 		return nil, errors.Errorf("unexpected view result type [%T]", recipientIdentityBoxed)
 	}
-	return id, nil
+	return identity, nil
 }
 
-func (f RequestRecipientIdentityView) Call(viewCtx view.Context) (any, error) {
-	session, err := viewCtx.GetSession(viewCtx.Initiator(), f.Other)
+func (v requestRecipientIdentityView) Call(viewCtx view.Context) (any, error) {
+	sess, err := viewCtx.GetSession(viewCtx.Initiator(), v.Other)
 	if err != nil {
 		return nil, err
 	}
-	fns, err := fabric.GetFabricNetworkService(viewCtx, f.Network)
+	fns, err := fabric.GetFabricNetworkService(viewCtx, "")
 	if err != nil {
 		return nil, err
 	}
-	own, other, err := initiatorNodes(viewCtx, session, f.Other)
+	own, other, err := initiatorNodes(viewCtx, sess, v.Other)
 	if err != nil {
 		return nil, err
 	}
 
 	// Ask for identity
-	rr := &RecipientRequest{
-		Network: f.Network,
-	}
+	rr := &recipientRequest{}
 	rrRaw, err := rr.Bytes()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed marshalling recipient request")
 	}
-	err = session.Send(viewCtx.Context(), rrRaw)
+	err = sess.Send(viewCtx.Context(), rrRaw)
 	if err != nil {
 		return nil, err
 	}
 
 	// Wait to receive an identity
-	payload, err := commsession.ReadMessage(viewCtx.Context(), session, time.Minute)
+	payload, err := session.ReadMessage(viewCtx.Context(), sess, time.Minute)
 	if err != nil {
 		return nil, err
 	}
 
-	recipientData := &RecipientData{}
-	if err := recipientData.FromBytes(payload); err != nil {
+	data := &recipientData{}
+	if err := data.FromBytes(payload); err != nil {
 		return nil, err
 	}
 
-	p := proofContext(TagRequestReply, viewCtx, session, other, own, recipientData.Identity)
-	if err := verifyProof(viewCtx, fns, "", p, recipientData.Proof); err != nil {
+	p := proofContext(TagRequestReply, viewCtx, sess, other, own, data.Identity)
+	if err := verifyProof(viewCtx, fns, "", p, data.Proof); err != nil {
 		return nil, err
 	}
 
 	// Update the Endpoint Resolver
-	resolver, err := endpoint.GetService(viewCtx)
+	endpointService, err := endpoint.GetService(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	if err := resolver.BindProven(viewCtx.Context(), other, recipientData.Identity); err != nil {
+	if err := endpointService.BindProven(viewCtx.Context(), other, data.Identity); err != nil {
 		return nil, err
 	}
 
-	return recipientData.Identity, nil
+	return data.Identity, nil
 }
 
-// RespondRequestRecipientIdentityView models a view of a responder to a request of recipient identity
-type RespondRequestRecipientIdentityView struct {
-	Identity view.Identity
-}
+// respondRequestRecipientIdentityView models a view of a responder to a request of recipient identity.
+type respondRequestRecipientIdentityView struct{}
 
 // Call does the following:
 // 1. Reads a first message from the context's session
-// 2. Unmarshal the message into rr = RecipientRequest
-// 3. If the identity to send back is not set, it is set to fabric.GetFabricNetworkService(context, rr.Network).IdentityProvider().DefaultIdentity()
+// 2. Unmarshal the message into rr = recipientRequest
+// 3. Takes the default identity of the requested network, fabric.GetFabricNetworkService(context, rr.Network).IdentityProvider().DefaultIdentity()
 // 4. Signs a proof of ownership of the identity with the network's signer for it
-// 5. Send back marshalled RecipientData struct
-func (s *RespondRequestRecipientIdentityView) Call(viewCtx view.Context) (any, error) {
-	session, payload, err := commsession.ReadFirstMessage(viewCtx)
+// 5. Send back marshalled recipientData struct.
+func (*respondRequestRecipientIdentityView) Call(viewCtx view.Context) (any, error) {
+	sess, payload, err := session.ReadFirstMessage(viewCtx)
 	if err != nil {
 		return nil, err
 	}
 
-	rr := &RecipientRequest{}
+	rr := &recipientRequest{}
 	if err := rr.FromBytes(payload); err != nil {
 		return nil, errors.Wrap(err, "failed unmarshalling recipient request")
 	}
@@ -182,68 +178,61 @@ func (s *RespondRequestRecipientIdentityView) Call(viewCtx view.Context) (any, e
 	if err != nil {
 		return nil, err
 	}
-	if s.Identity.IsNone() {
-		s.Identity = fns.IdentityProvider().DefaultIdentity()
-	}
+	identity := fns.IdentityProvider().DefaultIdentity()
 	own, err := ownNode(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	proof, err := signProof(fns, proofContext(TagRequestReply, viewCtx, session, own, session.Info().Caller, s.Identity))
+	proof, err := signProof(fns, proofContext(TagRequestReply, viewCtx, sess, own, sess.Info().Caller, identity))
 	if err != nil {
 		return nil, err
 	}
 
-	recipientData := &RecipientData{
-		Identity: s.Identity,
+	data := &recipientData{
+		Identity: identity,
 		Proof:    proof,
 	}
-	recipientDataRaw, err := recipientData.Bytes()
+	dataRaw, err := data.Bytes()
 	if err != nil {
 		return nil, err
 	}
 
 	// Step 3: send the public key back to the invoker
-	err = session.Send(viewCtx.Context(), recipientDataRaw)
+	err = sess.Send(viewCtx.Context(), dataRaw)
 	if err != nil {
 		return nil, err
 	}
 
 	// Update the Endpoint Resolver
-	resolver, err := endpoint.GetService(viewCtx)
+	endpointService, err := endpoint.GetService(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	err = resolver.Bind(viewCtx.Context(), viewCtx.Me(), recipientData.Identity)
+	err = endpointService.Bind(viewCtx.Context(), viewCtx.Me(), data.Identity)
 	if err != nil {
 		return nil, err
 	}
 
-	return recipientData.Identity, nil
+	return data.Identity, nil
 }
 
-// NewRespondRequestRecipientIdentityView returns a new instance of RespondRequestRecipientIdentityView
-func NewRespondRequestRecipientIdentityView() view.View {
-	return &RespondRequestRecipientIdentityView{}
-}
-
-// RespondRequestRecipientIdentity runs the RespondRequestRecipientIdentityView and
-// returns the identity sent to the requester. In this case, the identity used is the one returned by
-// fabric.GetFabricNetworkService(context, rr.Network).IdentityProvider().DefaultIdentity()a
+// RespondRequestRecipientIdentity answers a RequestRecipientIdentity received on the
+// context's session with the default identity of the requested network, and returns that
+// identity.
 func RespondRequestRecipientIdentity(viewCtx view.Context) (view.Identity, error) {
-	res, err := viewCtx.RunView(NewRespondRequestRecipientIdentityView())
+	res, err := viewCtx.RunView(&respondRequestRecipientIdentityView{})
 	if err != nil {
 		return nil, err
 	}
-	id, ok := res.(view.Identity)
+	identity, ok := res.(view.Identity)
 	if !ok {
 		return nil, errors.Errorf("unexpected view result type [%T]", res)
 	}
-	return id, nil
+	return identity, nil
 }
 
-// ExchangeRecipientIdentitiesView models the view of the initiator of an exchange of recipient identities.
-type ExchangeRecipientIdentitiesView struct {
+// exchangeRecipientIdentitiesView models the view of the initiator of an exchange of recipient identities.
+type exchangeRecipientIdentitiesView struct {
 	Network string
 	// Channel is the channel whose MSPs verify an idemix recipient identity;
 	// empty means the network's default channel. See verifyProof.
@@ -252,15 +241,16 @@ type ExchangeRecipientIdentitiesView struct {
 	Other         view.Identity
 }
 
-// ExchangeRecipientIdentities runs the ExchangeRecipientIdentitiesView against the passed receiver,
-// with the network, channel and identity label taken from opts.
+// ExchangeRecipientIdentities exchanges recipient identities with recipient, which answers
+// with RespondExchangeRecipientIdentities, on the network, channel and identity label taken
+// from opts.
 // The function returns the recipient identity of the sender and the recipient identity of the receiver.
 func ExchangeRecipientIdentities(viewCtx view.Context, recipient view.Identity, opts ...ServiceOption) (sender, receiver view.Identity, err error) {
-	opt, err := CompileServiceOptions(opts...)
+	opt, err := compileServiceOptions(opts...)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to compile service options")
 	}
-	ids, err := viewCtx.RunView(&ExchangeRecipientIdentitiesView{
+	ids, err := viewCtx.RunView(&exchangeRecipientIdentitiesView{
 		Network:       opt.Network,
 		Channel:       opt.Channel,
 		Other:         recipient,
@@ -280,41 +270,41 @@ func ExchangeRecipientIdentities(viewCtx view.Context, recipient view.Identity, 
 	return idList[0], idList[1], nil
 }
 
-func (f *ExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error) {
-	session, err := viewCtx.GetSession(viewCtx.Initiator(), f.Other)
+func (v *exchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error) {
+	sess, err := viewCtx.GetSession(viewCtx.Initiator(), v.Other)
 	if err != nil {
 		return nil, err
 	}
 
-	fns, err := fabric.GetFabricNetworkService(viewCtx, f.Network)
+	fns, err := fabric.GetFabricNetworkService(viewCtx, v.Network)
 	if err != nil {
 		return nil, err
 	}
 	var me view.Identity
-	if len(f.IdentityLabel) != 0 {
-		me, err = fns.LocalMembership().GetIdentityByID(viewCtx.Context(), f.IdentityLabel)
+	if len(v.IdentityLabel) != 0 {
+		me, err = fns.LocalMembership().GetIdentityByID(viewCtx.Context(), v.IdentityLabel)
 		if err != nil {
-			return nil, errors.WithMessagef(err, "failed to get identity with label %s", f.IdentityLabel)
+			return nil, errors.WithMessagef(err, "failed to get identity with label %s", v.IdentityLabel)
 		}
 	} else {
 		me = fns.LocalMembership().DefaultIdentity()
 	}
 	if me.IsNone() {
-		return nil, errors.Errorf("no identity found with label %s", f.IdentityLabel)
+		return nil, errors.Errorf("no identity found with label %s", v.IdentityLabel)
 	}
-	own, other, err := initiatorNodes(viewCtx, session, f.Other)
+	own, other, err := initiatorNodes(viewCtx, sess, v.Other)
 	if err != nil {
 		return nil, err
 	}
-	proof, err := signProof(fns, proofContext(TagExchangeRequest, viewCtx, session, own, other, me))
+	proof, err := signProof(fns, proofContext(TagExchangeRequest, viewCtx, sess, own, other, me))
 	if err != nil {
 		return nil, err
 	}
 
 	// Send request
-	request := &ExchangeRecipientRequest{
-		WalletID: f.Other,
-		RecipientData: &RecipientData{
+	request := &exchangeRecipientRequest{
+		WalletID: v.Other,
+		RecipientData: &recipientData{
 			Identity: me,
 			Proof:    proof,
 		},
@@ -323,48 +313,48 @@ func (f *ExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error
 	if err != nil {
 		return nil, err
 	}
-	if err := session.Send(viewCtx.Context(), requestRaw); err != nil {
+	if err := sess.Send(viewCtx.Context(), requestRaw); err != nil {
 		return nil, err
 	}
 
 	// Wait to receive an identity
-	payload, err := commsession.ReadMessage(viewCtx.Context(), session, 30*time.Second)
+	payload, err := session.ReadMessage(viewCtx.Context(), sess, 30*time.Second)
 	if err != nil {
 		return nil, err
 	}
 
-	recipientData := &RecipientData{}
-	if err := recipientData.FromBytes(payload); err != nil {
+	data := &recipientData{}
+	if err := data.FromBytes(payload); err != nil {
 		return nil, err
 	}
 
-	p := proofContext(TagExchangeReply, viewCtx, session, other, own, recipientData.Identity)
-	if err := verifyProof(viewCtx, fns, f.Channel, p, recipientData.Proof); err != nil {
+	p := proofContext(TagExchangeReply, viewCtx, sess, other, own, data.Identity)
+	if err := verifyProof(viewCtx, fns, v.Channel, p, data.Proof); err != nil {
 		return nil, err
 	}
 
 	// Update the Endpoint Resolver
-	logger.Debugf("bind [%s] to other [%s]", recipientData.Identity, other)
-	resolver, err := endpoint.GetService(viewCtx)
+	logger.Debugf("bind [%s] to other [%s]", data.Identity, other)
+	endpointService, err := endpoint.GetService(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	err = resolver.BindProven(viewCtx.Context(), other, recipientData.Identity)
+	err = endpointService.BindProven(viewCtx.Context(), other, data.Identity)
 	if err != nil {
 		return nil, err
 	}
 
 	logger.Debugf("bind me [%s] to [%s]", me, viewCtx.Me())
-	err = resolver.Bind(viewCtx.Context(), viewCtx.Me(), me)
+	err = endpointService.Bind(viewCtx.Context(), viewCtx.Me(), me)
 	if err != nil {
 		return nil, err
 	}
 
-	return []view.Identity{me, recipientData.Identity}, nil
+	return []view.Identity{me, data.Identity}, nil
 }
 
-// RespondExchangeRecipientIdentitiesView models the view of the responder of an exchange of recipient identities.
-type RespondExchangeRecipientIdentitiesView struct {
+// respondExchangeRecipientIdentitiesView models the view of the responder of an exchange of recipient identities.
+type respondExchangeRecipientIdentitiesView struct {
 	Network string
 	// Channel is the channel whose MSPs verify an idemix recipient identity;
 	// empty means the network's default channel. See verifyProof.
@@ -372,14 +362,14 @@ type RespondExchangeRecipientIdentitiesView struct {
 	IdentityLabel string
 }
 
-// RespondExchangeRecipientIdentities runs the RespondExchangeRecipientIdentitiesView, with the
-// network, channel and identity label taken from opts
+// RespondExchangeRecipientIdentities answers an ExchangeRecipientIdentities received on the
+// context's session, on the network, channel and identity label taken from opts.
 func RespondExchangeRecipientIdentities(viewCtx view.Context, opts ...ServiceOption) (sender, receiver view.Identity, err error) {
-	opt, err := CompileServiceOptions(opts...)
+	opt, err := compileServiceOptions(opts...)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to compile service options")
 	}
-	ids, err := viewCtx.RunView(&RespondExchangeRecipientIdentitiesView{
+	ids, err := viewCtx.RunView(&respondExchangeRecipientIdentitiesView{
 		Network:       opt.Network,
 		Channel:       opt.Channel,
 		IdentityLabel: opt.Identity,
@@ -399,96 +389,96 @@ func RespondExchangeRecipientIdentities(viewCtx view.Context, opts ...ServiceOpt
 }
 
 // Call does the following:
-//  1. Reads a first message from the context's session and unmarshals it into an ExchangeRecipientRequest
+//  1. Reads a first message from the context's session and unmarshals it into an exchangeRecipientRequest
 //  2. Rejects the request if it does not carry recipient data, since the message comes from the counterparty
 //     and cannot be trusted to be well-formed
 //  3. Resolves the identity to send back, defaulting to fns.LocalMembership().DefaultIdentity() if IdentityLabel is not set
 //  4. Verifies the initiator's proof of ownership of its identity; on failure it replies with an
 //     error carrying the reason and binds nothing
 //  5. Sends back the resolved identity with its own proof and binds both identities in the Endpoint Resolver
-func (s *RespondExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error) {
-	session, requestRaw, err := commsession.ReadFirstMessage(viewCtx)
+func (v *respondExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any, error) {
+	sess, requestRaw, err := session.ReadFirstMessage(viewCtx)
 	if err != nil {
 		return nil, err
 	}
 
 	// other
-	request := &ExchangeRecipientRequest{}
+	request := &exchangeRecipientRequest{}
 	if err := request.FromBytes(requestRaw); err != nil {
 		return nil, err
 	}
-	// RecipientData is attacker-controlled: the counterparty can send a well-formed
+	// recipientData is attacker-controlled: the counterparty can send a well-formed
 	// request that omits it, so it must be checked before use.
 	if request.RecipientData == nil {
 		return nil, errors.New("missing recipient data in request")
 	}
 
-	fns, err := fabric.GetFabricNetworkService(viewCtx, s.Network)
+	fns, err := fabric.GetFabricNetworkService(viewCtx, v.Network)
 	if err != nil {
 		return nil, err
 	}
 	var me view.Identity
-	if len(s.IdentityLabel) != 0 {
-		me, err = fns.LocalMembership().GetIdentityByID(viewCtx.Context(), s.IdentityLabel)
+	if len(v.IdentityLabel) != 0 {
+		me, err = fns.LocalMembership().GetIdentityByID(viewCtx.Context(), v.IdentityLabel)
 		if err != nil {
-			return nil, errors.WithMessagef(err, "failed to get identity with label %s", s.IdentityLabel)
+			return nil, errors.WithMessagef(err, "failed to get identity with label %s", v.IdentityLabel)
 		}
 	} else {
 		me = fns.LocalMembership().DefaultIdentity()
 	}
 	if me.IsNone() {
-		return nil, errors.Errorf("no identity found with label %s", s.IdentityLabel)
+		return nil, errors.Errorf("no identity found with label %s", v.IdentityLabel)
 	}
 
 	other := request.RecipientData.Identity
-	caller := session.Info().Caller
+	caller := sess.Info().Caller
 	own, err := ownNode(viewCtx)
 	if err != nil {
 		return nil, err
 	}
 
 	// Verify before replying, so a refused initiator learns why and gets no identity.
-	p := proofContext(TagExchangeRequest, viewCtx, session, caller, own, other)
-	if err := verifyProof(viewCtx, fns, s.Channel, p, request.RecipientData.Proof); err != nil {
+	p := proofContext(TagExchangeRequest, viewCtx, sess, caller, own, other)
+	if err := verifyProof(viewCtx, fns, v.Channel, p, request.RecipientData.Proof); err != nil {
 		reply := err.Error()
 		if errors.Is(err, errChannelUnavailable) {
 			// Tell the initiator it can retry, without the details of this
 			// node's channel configuration.
 			reply = errChannelUnavailable.Error()
 		}
-		if sendErr := session.SendError(viewCtx.Context(), []byte(reply)); sendErr != nil {
+		if sendErr := sess.SendError(viewCtx.Context(), []byte(reply)); sendErr != nil {
 			logger.Debugf("failed sending recipient proof error to [%s]: %v", caller, sendErr)
 		}
 		return nil, err
 	}
 
-	proof, err := signProof(fns, proofContext(TagExchangeReply, viewCtx, session, own, caller, me))
+	proof, err := signProof(fns, proofContext(TagExchangeReply, viewCtx, sess, own, caller, me))
 	if err != nil {
 		return nil, err
 	}
-	recipientData := &RecipientData{
+	data := &recipientData{
 		Identity: me,
 		Proof:    proof,
 	}
-	recipientDataRaw, err := recipientData.Bytes()
+	dataRaw, err := data.Bytes()
 	if err != nil {
 		return nil, err
 	}
 
-	if err := session.Send(viewCtx.Context(), recipientDataRaw); err != nil {
+	if err := sess.Send(viewCtx.Context(), dataRaw); err != nil {
 		return nil, err
 	}
 
 	// Update the Endpoint Resolver
-	resolver, err := endpoint.GetService(viewCtx)
+	endpointService, err := endpoint.GetService(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	err = resolver.Bind(viewCtx.Context(), viewCtx.Me(), me)
+	err = endpointService.Bind(viewCtx.Context(), viewCtx.Me(), me)
 	if err != nil {
 		return nil, err
 	}
-	err = resolver.BindProven(viewCtx.Context(), caller, other)
+	err = endpointService.BindProven(viewCtx.Context(), caller, other)
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +501,7 @@ func ownNode(viewCtx view.Context) (view.Identity, error) {
 // RemotePKID, or of party if the session has none. Bindings are made to that
 // identity because the endpoint service follows a single binding hop to a
 // resolver.
-func initiatorNodes(viewCtx view.Context, session view.Session, party view.Identity) (own, other view.Identity, err error) {
+func initiatorNodes(viewCtx view.Context, sess view.Session, party view.Identity) (own, other view.Identity, err error) {
 	own, err = ownNode(viewCtx)
 	if err != nil {
 		return nil, nil, err
@@ -520,7 +510,7 @@ func initiatorNodes(viewCtx view.Context, session view.Session, party view.Ident
 	if err != nil {
 		return nil, nil, err
 	}
-	if pkid := session.Info().RemotePKID; len(pkid) != 0 {
+	if pkid := sess.Info().RemotePKID; len(pkid) != 0 {
 		other, err = es.GetIdentity("", pkid)
 	} else {
 		var r *endpoint.Resolver
@@ -534,10 +524,10 @@ func initiatorNodes(viewCtx view.Context, session view.Session, party view.Ident
 	return own, other, nil
 }
 
-func proofContext(tag ProofTag, viewCtx view.Context, session view.Session, signerNode, verifierNode, x view.Identity) ProofContext {
+func proofContext(tag ProofTag, viewCtx view.Context, sess view.Session, signerNode, verifierNode, x view.Identity) ProofContext {
 	return ProofContext{
 		Tag:          tag,
-		SessionID:    session.Info().ID,
+		SessionID:    sess.Info().ID,
 		ContextID:    viewCtx.ID(),
 		SignerNode:   signerNode,
 		VerifierNode: verifierNode,
@@ -572,11 +562,11 @@ var errChannelUnavailable = errors.New("recipient verification unavailable: chan
 
 // verifyProof verifies proof against p with the verifier recipientVerifier
 // returns for p.Identity on channel, and reports a refused proof as
-// security.KindRecipientProof with one of the reason* constants.
+// rejection.KindRecipientProof with one of the reason* constants.
 func verifyProof(viewCtx view.Context, fns *fabric.NetworkService, channel string, p ProofContext, proof []byte) error {
 	reason, err := checkProof(fns, channel, p, proof)
 	if err != nil && reason != "" {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.KindRecipientProof, p.SignerNode, "", reason)
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindRecipientProof, p.SignerNode, "", reason)
 	}
 	return err
 }
@@ -623,8 +613,8 @@ func checkProof(fns *fabric.NetworkService, channel string, p ProofContext, proo
 // credential. This verifies idemix recipients from any issuer in the channel,
 // not only from issuers this node holds a credential for. If the MSP is not an
 // idemix MSP of the channel, x goes to the signature service.
-func recipientVerifier(fns *fabric.NetworkService, channel string, x view.Identity) (fabric.Verifier, error) {
-	sID := &msp.SerializedIdentity{}
+func recipientVerifier(fns *fabric.NetworkService, channel string, x view.Identity) (view.Verifier, error) {
+	sID := &msppb.SerializedIdentity{}
 	if err := proto.Unmarshal(x, sID); err != nil || sID.Mspid == "" {
 		return fns.SignerService().LookupVerifier(x)
 	}

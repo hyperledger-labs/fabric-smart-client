@@ -26,7 +26,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -254,7 +253,7 @@ func (*LogResponderView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the channel")
 	}
-	if err := ch.ACLProvider().CheckACL(tx.SignedProposal()); err != nil {
+	if err := ch.ACLChecker().CheckACL(tx.SignedProposal()); err != nil {
 		return nil, errors.Wrap(err, "proposer failed the channel ACL")
 	}
 	if err := checkLogTransaction(viewCtx, tx); err != nil {
@@ -302,7 +301,7 @@ func checkLogTransaction(viewCtx view.Context, tx *state.Transaction) error {
 		writes[key] = value
 	}
 
-	var readVersion driver.RawVersion
+	var readVersion []byte
 	if slices.Contains(reads, SizeKey) {
 		if readVersion, err = rws.GetReadVersion(Namespace, SizeKey); err != nil {
 			return errors.Wrapf(err, "failed reading the read version of [%s]", SizeKey)
@@ -335,7 +334,7 @@ func checkLogTransaction(viewCtx view.Context, tx *state.Transaction) error {
 // reads: otherwise a proposer reading size at a newer version could get a
 // lagging endorser to approve writing an entry that already exists, and the
 // committer would accept it, since the read is current.
-func validateLogTx(commands, reads []string, readVersion, ledgerVersion driver.RawVersion, writes map[string][]byte, request []byte, ledgerSize uint64) error {
+func validateLogTx(commands, reads []string, readVersion, ledgerVersion []byte, writes map[string][]byte, request []byte, ledgerSize uint64) error {
 	if len(commands) != 1 || commands[0] != logCommand {
 		return errors.Errorf("expected the single command [%s], got %v", logCommand, commands)
 	}

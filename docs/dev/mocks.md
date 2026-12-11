@@ -25,7 +25,7 @@ interface is consumed — either the production `.go` file or the `_test.go` fil
 for that package:
 
 ```go
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signer.go --fake-name Signer github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Signer
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/deserializer.go --fake-name Deserializer github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigDeserializer
 ```
 
 Generated files land in a sibling `mock/` directory and carry a `package mock`
@@ -47,6 +47,25 @@ To mock a local (same-package) interface, use `.` as the package path:
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService . QueryService
 ```
 
+The interfaces of `platform/view` and `platform/view/driver` have one shared
+fake each, generated next to the interface in `platform/view/mock` and
+`platform/view/driver/mock`. The exception is the fake of
+`view/driver.SigDeserializer`, which lives in `platform/view/services/sig/mock`,
+its one user. A test that needs one of these interfaces imports the shared
+fake instead of generating its own copy.
+
+The Fabric and Chaguar contracts are different: no Fabric or Chaguar package
+has a public `mock/` directory, because generated mocks are not API. The
+`//go:generate` directive for a Fabric or Chaguar interface stays next to the
+interface, but its `-o` flag points at a shared internal package instead of a
+local `mock/` directory: `internal/fabric/mock` for the interfaces of
+`platform/fabric/driver` and the `BindingStore` the endorser tests use, and
+`internal/chaguar/mock` for the interfaces of
+`platform/chaguar/services/queryservice` and `platform/chaguar/services/ledger`.
+A test imports the fake from that internal package; a test that lives in an
+internal package the fake package imports, directly or not, must be an
+external `_test` package to avoid an import cycle.
+
 ### Generating mocks
 
 Regenerate all mocks from scratch:
@@ -67,7 +86,7 @@ To regenerate only the mocks for one package, run `go generate` scoped to that
 directory, from the module that holds it:
 
 ```bash
-go generate ./internal/chaguar/core/transaction/...
+go generate ./internal/chaguar/transaction/...
 ```
 
 ### Invariant: mock directories must be pure counterfeiter output
@@ -108,7 +127,7 @@ are two styles in the codebase.
 Use this when the test just needs the dependency to return a known value:
 
 ```go
-// internal/fabric/core/generic/vault/fake/qe.go
+// internal/fabric/vault/fake/qe.go
 type QE struct {
     State    driver.VaultValue
     Metadata map[string][]byte
@@ -126,7 +145,7 @@ write the implementation by hand (e.g., because the interface is large and you
 only care about a few methods):
 
 ```go
-// internal/fabric/core/generic/finality/fake/fakes.go
+// internal/fabric/finality/fake/fakes.go
 type Committer struct {
     mock.Mock
 }

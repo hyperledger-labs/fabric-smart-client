@@ -186,8 +186,8 @@ type Query struct {
 
 // QueryResult is what QueryView returns.
 type QueryResult struct {
-	// Status is the node's validation code for the transaction, a fabric driver.ValidationCode.
-	Status int
+	// Status is the node's validation code for the transaction.
+	Status fdriver.ValidationCode
 	// Value is the value of the Asset the transaction created, or of the Asset stored under
 	// the Query's Key. It is set only when Status is Valid.
 	Value int

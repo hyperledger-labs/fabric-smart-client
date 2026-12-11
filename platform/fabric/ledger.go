@@ -9,11 +9,9 @@ package fabric
 import (
 	"context"
 
-	gvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
-
-type LedgerInfo = driver.LedgerInfo
 
 // Block models a Fabric block
 type Block struct {
@@ -52,10 +50,10 @@ func (pt *ProcessedTransaction) ValidationCode() int32 {
 // transaction are not a TxReadWriteSet, and for them ReadWriteSet returns an unmarshal
 // error or a set that does not match the transaction.
 func (pt *ProcessedTransaction) ReadWriteSet() (driver.ReadWriteSet, error) {
-	return gvault.NewPopulator().Populate(pt.Results())
+	return vault.NewPopulator().Populate(pt.Results())
 }
 
-// Ledger models the ledger stored at a remote Fabric peer. Each method queries the
+// Ledger models the ledger of the channel's network. Each method queries the
 // network under ctx and fails once ctx ends.
 type Ledger struct {
 	l driver.Ledger
@@ -66,7 +64,8 @@ func (l *Ledger) GetBlockNumberByTxID(ctx context.Context, txID string) (uint64,
 	return l.l.GetBlockNumberByTxID(ctx, txID)
 }
 
-// GetTransactionByID retrieves a transaction by id
+// GetTransactionByID retrieves a transaction by id. On a Chaguar network an unknown txID
+// returns an error wrapping driver.ErrTxNotFound.
 func (l *Ledger) GetTransactionByID(ctx context.Context, txID string) (*ProcessedTransaction, error) {
 	pt, err := l.l.GetTransactionByID(ctx, txID)
 	if err != nil {
@@ -85,6 +84,6 @@ func (l *Ledger) GetBlockByNumber(ctx context.Context, number uint64) (*Block, e
 }
 
 // GetLedgerInfo returns the height and the hashes of the last two blocks of the ledger
-func (l *Ledger) GetLedgerInfo(ctx context.Context) (*LedgerInfo, error) {
+func (l *Ledger) GetLedgerInfo(ctx context.Context) (*driver.LedgerInfo, error) {
 	return l.l.GetLedgerInfo(ctx)
 }

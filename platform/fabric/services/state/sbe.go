@@ -11,22 +11,20 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
-	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
+	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type sbeMetaHandler struct {
-	forceSBE bool
-}
+type sbeMetaHandler struct{}
 
-func (s2 *sbeMetaHandler) StoreMeta(ctx context.Context, ns *Namespace, s any, namespace, key string, options *addOutputOptions) error {
-	if !s2.forceSBE && !options.sbe {
+func (*sbeMetaHandler) StoreMeta(ctx context.Context, ns *Namespace, s any, namespace, key string, options *addOutputOptions) error {
+	if !options.sbe {
 		return nil
 	}
 
@@ -62,7 +60,7 @@ func (s2 *sbeMetaHandler) StoreMeta(ctx context.Context, ns *Namespace, s any, n
 	if len(meta) == 0 {
 		meta = map[string][]byte{}
 	}
-	meta[peer.MetaDataKeys_VALIDATION_PARAMETER.String()] = policyBytes
+	meta[pb.MetaDataKeys_VALIDATION_PARAMETER.String()] = policyBytes
 	err = rws.SetStateMetadata(ctx, namespace, key, meta)
 	if err != nil {
 		return errors.Wrap(err, "failed setting metadata")
@@ -73,7 +71,7 @@ func (s2 *sbeMetaHandler) StoreMeta(ctx context.Context, ns *Namespace, s any, n
 
 // stateEP implements the KeyEndorsementPolicy
 type stateEP struct {
-	orgs       map[string]msp.MSPRole_MSPRoleType
+	orgs       map[string]msppb.MSPRole_MSPRoleType
 	identities []view.Identity
 }
 
@@ -81,11 +79,11 @@ type stateEP struct {
 // serialized EP byte array. If the byte array is empty, a new EP is created.
 func newStateEP(policy []byte) (*stateEP, error) {
 	s := &stateEP{
-		orgs:       make(map[string]msp.MSPRole_MSPRoleType),
+		orgs:       make(map[string]msppb.MSPRole_MSPRoleType),
 		identities: []view.Identity{},
 	}
 	if policy != nil {
-		spe := &common.SignaturePolicyEnvelope{}
+		spe := &cb.SignaturePolicyEnvelope{}
 		if err := proto.Unmarshal(policy, spe); err != nil {
 			return nil, errors.Errorf("error unmarshaling to SignaturePolicy: %s", err)
 		}
@@ -117,12 +115,12 @@ func (s *stateEP) addOwner(owner view.Identity) {
 	s.identities = append(s.identities, owner)
 }
 
-func (s *stateEP) setMSPIDsFromSP(sp *common.SignaturePolicyEnvelope) error {
+func (s *stateEP) setMSPIDsFromSP(sp *cb.SignaturePolicyEnvelope) error {
 	// iterate over the identities in this envelope
 	for _, identity := range sp.Identities {
 		// this implementation only supports the ROLE type
-		if identity.PrincipalClassification == msp.MSPPrincipal_ROLE {
-			msprole := &msp.MSPRole{}
+		if identity.PrincipalClassification == msppb.MSPPrincipal_ROLE {
+			msprole := &msppb.MSPRole{}
 			err := proto.Unmarshal(identity.Principal, msprole)
 			if err != nil {
 				return errors.Errorf("error unmarshaling msp principal: %s", err)
@@ -138,16 +136,16 @@ func (s *stateEP) listOrgs() []string {
 	return slices.Sorted(maps.Keys(s.orgs))
 }
 
-func (s *stateEP) policyFromMSPIDs() (*common.SignaturePolicyEnvelope, error) {
+func (s *stateEP) policyFromMSPIDs() (*cb.SignaturePolicyEnvelope, error) {
 	mspids := s.listOrgs()
 	identities := s.identities
 
-	principals := make([]*msp.MSPPrincipal, len(mspids)+len(identities))
-	sigspolicy := make([]*common.SignaturePolicy, len(mspids)+len(identities))
+	principals := make([]*msppb.MSPPrincipal, len(mspids)+len(identities))
+	sigspolicy := make([]*cb.SignaturePolicy, len(mspids)+len(identities))
 	i := 0
 	for _, id := range mspids {
 		principal, err := proto.Marshal(
-			&msp.MSPRole{
+			&msppb.MSPRole{
 				Role:          s.orgs[id],
 				MspIdentifier: id,
 			},
@@ -155,12 +153,12 @@ func (s *stateEP) policyFromMSPIDs() (*common.SignaturePolicyEnvelope, error) {
 		if err != nil {
 			return nil, err
 		}
-		principals[i] = &msp.MSPPrincipal{
-			PrincipalClassification: msp.MSPPrincipal_ROLE,
+		principals[i] = &msppb.MSPPrincipal{
+			PrincipalClassification: msppb.MSPPrincipal_ROLE,
 			Principal:               principal,
 		}
-		sigspolicy[i] = &common.SignaturePolicy{
-			Type: &common.SignaturePolicy_SignedBy{
+		sigspolicy[i] = &cb.SignaturePolicy{
+			Type: &cb.SignaturePolicy_SignedBy{
 				SignedBy: int32(i),
 			},
 		}
@@ -168,12 +166,12 @@ func (s *stateEP) policyFromMSPIDs() (*common.SignaturePolicyEnvelope, error) {
 	}
 
 	for _, id := range identities {
-		principals[i] = &msp.MSPPrincipal{
-			PrincipalClassification: msp.MSPPrincipal_IDENTITY,
+		principals[i] = &msppb.MSPPrincipal{
+			PrincipalClassification: msppb.MSPPrincipal_IDENTITY,
 			Principal:               id,
 		}
-		sigspolicy[i] = &common.SignaturePolicy{
-			Type: &common.SignaturePolicy_SignedBy{
+		sigspolicy[i] = &cb.SignaturePolicy{
+			Type: &cb.SignaturePolicy_SignedBy{
 				SignedBy: int32(i),
 			},
 		}
@@ -181,11 +179,11 @@ func (s *stateEP) policyFromMSPIDs() (*common.SignaturePolicyEnvelope, error) {
 	}
 
 	// create the policy: it requires exactly 1 signature from all of the principals
-	p := &common.SignaturePolicyEnvelope{
+	p := &cb.SignaturePolicyEnvelope{
 		Version: 0,
-		Rule: &common.SignaturePolicy{
-			Type: &common.SignaturePolicy_NOutOf_{
-				NOutOf: &common.SignaturePolicy_NOutOf{
+		Rule: &cb.SignaturePolicy{
+			Type: &cb.SignaturePolicy_NOutOf_{
+				NOutOf: &cb.SignaturePolicy_NOutOf{
 					N:     int32(len(sigspolicy)),
 					Rules: sigspolicy,
 				},

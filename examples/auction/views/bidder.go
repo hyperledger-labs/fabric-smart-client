@@ -156,7 +156,7 @@ func (a *AuditView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrapf(err, "failed reading the status of bid [%s]", own.ID)
 	}
 	if code != fdriver.Valid {
-		return nil, errors.Errorf("bid [%s] is not committed (status %s)", own.ID, fdriver.StatusName(code))
+		return nil, errors.Errorf("bid [%s] is not committed (status %s)", own.ID, code.String())
 	}
 
 	vault, err := state.GetVault(viewCtx)

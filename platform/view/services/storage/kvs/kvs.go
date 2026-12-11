@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -159,7 +159,7 @@ func (o *KVS) Put(ctx context.Context, id string, state any) error {
 		return errors.Wrapf(err, "cannot marshal state with id [%s]", id)
 	}
 
-	if err := utils.NewProbabilisticRetryRunner(3, 200, true).RunWithErrors(func() (bool, error) {
+	if err := retry.NewProbabilisticRunner(3, 200, true).RunWithErrors(func() (bool, error) {
 		err := o.store.SetState(ctx, o.namespace, id, raw)
 		return err == nil, err
 	}); err != nil {

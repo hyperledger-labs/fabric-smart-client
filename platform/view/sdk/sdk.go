@@ -77,7 +77,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	err := errors.Join(
 		c.Provide(
 			Identity[*config.Provider](),
-			dig.As(new(id.ConfigProvider), new(endpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
+			dig.As(new(driver.KMSConfigProvider), new(endpoint.ConfigService), new(dbdriver.Config), new(p2p.ConfigService)),
 		),
 
 		// Events

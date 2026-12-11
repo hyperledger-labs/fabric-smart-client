@@ -11,11 +11,12 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -60,20 +61,20 @@ func (f *finalityView) Call(viewCtx view.Context) (any, error) {
 	return nil, ch.Finality().IsFinal(c, f.TxID)
 }
 
-func NewFinalityView(tx *Transaction) *finalityView {
+func NewFinalityView(tx *Transaction) view.View {
 	return &finalityView{Finality: &Finality{TxID: tx.ID(), Network: tx.Network(), Channel: tx.Channel()}}
 }
 
 // NewFinalityWithTimeoutView runs the finality view for the passed transaction and timeout
-func NewFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) *finalityView {
+func NewFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) view.View {
 	return &finalityView{Finality: &Finality{TxID: tx.ID(), Network: tx.Network(), Channel: tx.Channel()}, timeout: timeout}
 }
 
 type FinalityViewFactory struct{}
 
 // NewView builds a finality view from in, which is either the JSON encoding of
-// Finality or a protos.FinalityRequest: in whose first byte is '{', or empty in,
-// is decoded as Finality, and any other in is unmarshaled as the proto. JSON with
+// Finality or a protobuf fsc.fabric.v1.FinalityRequest: in whose first byte is '{' is
+// decoded as Finality, an empty in is an error, and any other in is unmarshaled as the proto. JSON with
 // leading whitespace is not accepted: the first byte of a marshaled
 // FinalityRequest, 0x0a (the tag of tx_id), is also '\n', and a request whose
 // transaction ID the client chooses can be valid JSON after it, so no rule that
@@ -81,11 +82,9 @@ type FinalityViewFactory struct{}
 // Finality without leading whitespace, as json.Marshal gives it. in is a view input
 // from a client, not a node-to-node message, so it is not session-versioned.
 //
-// A proto request with a channel genesis hash carries a channel key; Call
-// resolves the key into the local network at run time with routeKey, since the
-// factory itself is not given a driver.Provider to resolve it with. A request
-// with an empty genesis hash has no key, so the view runs on the default
-// network.
+// A proto request with a channel genesis hash runs on the local network whose
+// channel matches its platform, channel and genesis hash, and fails if none does.
+// A request with an empty genesis hash runs on the default network.
 func (*FinalityViewFactory) NewView(in []byte) (view.View, error) {
 	f := &finalityView{Finality: &Finality{}}
 	if len(in) == 0 || in[0] == '{' {
@@ -94,7 +93,7 @@ func (*FinalityViewFactory) NewView(in []byte) (view.View, error) {
 		}
 		return f, nil
 	}
-	req := &protos.FinalityRequest{}
+	req := &fabricpb.FinalityRequest{}
 	if err := proto.Unmarshal(in, req); err != nil {
 		return nil, errors.Wrap(err, "failed unmarshalling input")
 	}
@@ -104,7 +103,7 @@ func (*FinalityViewFactory) NewView(in []byte) (view.View, error) {
 		if req.GetPlatform() == "" {
 			return nil, errors.New("finality request with a channel genesis hash names no platform")
 		}
-		f.key = &driver.ChannelKey{Platform: protos.CanonicalPlatform(req.GetPlatform()), Channel: req.GetChannel(), GenesisHash: req.GetChannelGenesisHash()}
+		f.key = &driver.ChannelKey{Platform: fabricpb.CanonicalPlatform(req.GetPlatform()), Channel: req.GetChannel(), GenesisHash: req.GetChannelGenesisHash()}
 	}
 	return f, nil
 }

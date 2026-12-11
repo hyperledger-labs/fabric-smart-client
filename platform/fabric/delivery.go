@@ -9,42 +9,34 @@ package fabric
 import (
 	"context"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 type DeliveryCallback func(tx *ProcessedTransaction) (bool, error)
-
-type BlockCallback func(context.Context, *common.Block) (bool, error)
 
 // Delivery models the Fabric's delivery service
 type Delivery struct {
 	delivery driver.Delivery
 }
 
-// ScanBlock iterates over all blocks.
-// On each block, the callback function is invoked.
-func (d *Delivery) ScanBlock(ctx context.Context, callback BlockCallback) error {
-	return d.delivery.ScanBlock(ctx, func(ctx context.Context, block *common.Block) (bool, error) {
-		return callback(ctx, block)
-	})
+// ScanBlock invokes callback on each block of the channel, starting from the genesis block.
+// It does not stop at the current height: it blocks, waiting for new blocks, until callback
+// returns true or an error, or ctx ends.
+func (d *Delivery) ScanBlock(ctx context.Context, callback driver.BlockCallback) error {
+	return d.delivery.ScanBlock(ctx, callback)
 }
 
-// ScanBlockFrom iterates over all blocks starting from the block with the passed number.
-// On each block, the callback function is invoked.
-func (d *Delivery) ScanBlockFrom(ctx context.Context, block uint64, callback BlockCallback) error {
-	return d.delivery.ScanBlockFrom(ctx, block, func(ctx context.Context, block *common.Block) (bool, error) {
-		return callback(ctx, block)
-	})
+// ScanBlockFrom is ScanBlock starting from the block with the passed number.
+func (d *Delivery) ScanBlockFrom(ctx context.Context, block uint64, callback driver.BlockCallback) error {
+	return d.delivery.ScanBlockFrom(ctx, block, callback)
 }
 
-// Scan iterates over all transactions in block starting from the block containing the passed transaction id.
-// If txID is empty, the iterations starts from the first block.
-// On each transaction, the callback function is invoked. It is not invoked for an invalid
-// envelope shadowed by a valid one with the same txID in its block, nor for an invalid
-// transaction that does not parse; a valid transaction that does not parse ends the scan
-// with an error.
+// Scan invokes callback on each transaction of the channel, in block order, starting from
+// the block containing the passed transaction id, or from the genesis block if txID is
+// empty. It blocks as ScanBlock does, until callback returns true or an error, or ctx ends.
+// It skips transactions whose header type the channel does not accept, an invalid envelope
+// shadowed by a valid one with the same txID in its block, and an invalid transaction that
+// does not parse; a valid transaction that does not parse ends the scan with an error.
 func (d *Delivery) Scan(ctx context.Context, txID string, callback DeliveryCallback) error {
 	return d.delivery.Scan(ctx, txID, func(tx driver.ProcessedTransaction) (bool, error) {
 		return callback(&ProcessedTransaction{
@@ -53,8 +45,7 @@ func (d *Delivery) Scan(ctx context.Context, txID string, callback DeliveryCallb
 	})
 }
 
-// ScanFromBlock iterates over all transactions in block starting from the block with the passed number.
-// On each transaction, the callback function is invoked, with the exceptions Scan lists.
+// ScanFromBlock is Scan starting from the block with the passed number.
 func (d *Delivery) ScanFromBlock(ctx context.Context, block uint64, callback DeliveryCallback) error {
 	return d.delivery.ScanFromBlock(ctx, block, func(tx driver.ProcessedTransaction) (bool, error) {
 		return callback(&ProcessedTransaction{

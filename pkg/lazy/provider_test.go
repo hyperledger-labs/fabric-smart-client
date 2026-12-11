@@ -302,7 +302,57 @@ func TestDeleteWaitsForBuildOfSameKey(t *testing.T) {
 
 	require.True(t, <-deleted, "Delete evicts the value of the build it waited for")
 	require.Zero(t, p.Length())
-	require.Empty(t, p.keyLocks, "key locks are released once no call holds them")
+	lp, ok := p.(*lazyProvider[string, string, string])
+	require.True(t, ok)
+	require.Empty(t, lp.keyLocks, "key locks are released once no call holds them")
+}
+
+// TestAwaitWaitsForBuildOfSameKey checks Await returns the value a running build of its key
+// produces, keeps it cached, and does not build a key nobody asked for.
+func TestAwaitWaitsForBuildOfSameKey(t *testing.T) {
+	t.Parallel()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	p := NewProvider(func(k string) (string, error) {
+		close(started)
+		<-release
+		return k, nil
+	})
+
+	_, ok := p.Await("other")
+	require.False(t, ok, "Await builds nothing")
+
+	built := make(chan struct{})
+	go func() {
+		defer close(built)
+		_, _ = p.Get("k")
+	}()
+	<-started
+
+	type result struct {
+		v  string
+		ok bool
+	}
+	awaited := make(chan result)
+	go func() {
+		v, ok := p.Await("k")
+		awaited <- result{v, ok}
+	}()
+
+	select {
+	case <-awaited:
+		t.Fatal("Await returned while the build of its key was running")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-built
+
+	require.Equal(t, result{"k", true}, <-awaited)
+	require.Equal(t, 1, p.Length())
+	lp, ok := p.(*lazyProvider[string, string, string])
+	require.True(t, ok)
+	require.Empty(t, lp.keyLocks, "key locks are released once no call holds them")
 }
 
 // TestSameKeyCallsAreSerialized runs Get, Update and Delete of one key
@@ -333,5 +383,7 @@ func TestSameKeyCallsAreSerialized(t *testing.T) {
 	wg.Wait()
 
 	require.Equal(t, 1, maxRunning, "builds of one key never overlap")
-	require.Empty(t, p.keyLocks, "key locks are released once no call holds them")
+	lp, ok := p.(*lazyProvider[string, string, string])
+	require.True(t, ok)
+	require.Empty(t, lp.keyLocks, "key locks are released once no call holds them")
 }

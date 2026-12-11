@@ -16,12 +16,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/transaction/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 type transientStore struct {
@@ -48,15 +48,15 @@ func TestResolveCertifierDefaultsToChaincode(t *testing.T) {
 	t.Parallel()
 
 	// A Namespace whose tx.Provider resolves no Certifier service must fall back
-	// to ChaincodeCertifier.
+	// to chaincodeCertifier.
 	tx, _, _ := newTestStateTransaction("assetns")
-	tx.Provider = &mockServiceProvider{
+	tx.ServiceProvider = &mockServiceProvider{
 		getFn: func(any) (any, error) { return nil, errors.New("not found") },
 	}
 
 	c := tx.resolveCertifier()
-	_, ok := c.(*ChaincodeCertifier)
-	require.True(t, ok, "expected default ChaincodeCertifier, got %T", c)
+	_, ok := c.(*chaincodeCertifier)
+	require.True(t, ok, "expected default chaincodeCertifier, got %T", c)
 }
 
 type stubCertifier struct{}
@@ -72,7 +72,7 @@ func TestResolveCertifierUsesRegistered(t *testing.T) {
 	// When a Certifier is registered on the provider, it is resolved (not the default).
 	registered := &stubCertifier{}
 	tx, _, _ := newTestStateTransaction("assetns")
-	tx.Provider = &mockServiceProvider{
+	tx.ServiceProvider = &mockServiceProvider{
 		getFn: func(v any) (any, error) {
 			if rt, ok := v.(reflect.Type); ok && rt == reflect.TypeFor[Certifier]() {
 				return registered, nil
@@ -106,7 +106,7 @@ func TestTrustedReadCertifier_WholeState_OK(t *testing.T) {
 	t.Parallel()
 	root := []byte(`{"asset_id":"1234","price":10}`)
 	h := sha256.Sum256(root)
-	key, err := fabric.CreateCompositeKey("S", []string{"1234"})
+	key, err := kvs.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, h[:], map[string][]byte{"_root_": root})
 	require.NoError(t, (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key))
@@ -116,7 +116,7 @@ func TestTrustedReadCertifier_WholeState_Tampered(t *testing.T) {
 	t.Parallel()
 	root := []byte(`{"asset_id":"1234"}`)
 	wrong := sha256.Sum256([]byte("different"))
-	key, err := fabric.CreateCompositeKey("S", []string{"1234"})
+	key, err := kvs.CreateCompositeKey("S", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, wrong[:], map[string][]byte{"_root_": root})
 	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
@@ -127,7 +127,7 @@ func TestTrustedReadCertifier_WholeState_Tampered(t *testing.T) {
 func TestTrustedReadCertifier_FieldLevel_OK(t *testing.T) {
 	t.Parallel()
 	committed := []byte(`{"assetID":"1234","privateProperties":"hash"}`)
-	key, err := fabric.CreateCompositeKey("A", []string{"1234"})
+	key, err := kvs.CreateCompositeKey("A", []string{"1234"})
 	require.NoError(t, err)
 	// No _root_ mapping: field-level hiding; Verify only confirms the state is committed.
 	n := newCertifierNamespace(t, "asset_transfer", key, committed, nil)
@@ -136,7 +136,7 @@ func TestTrustedReadCertifier_FieldLevel_OK(t *testing.T) {
 
 func TestTrustedReadCertifier_MissingCommitted(t *testing.T) {
 	t.Parallel()
-	key, err := fabric.CreateCompositeKey("A", []string{"1234"})
+	key, err := kvs.CreateCompositeKey("A", []string{"1234"})
 	require.NoError(t, err)
 	n := newCertifierNamespace(t, "asset_transfer", key, nil, nil)
 	err = (&TrustedReadCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
@@ -149,30 +149,21 @@ func TestCertificationTypeFunctions(t *testing.T) {
 
 	ts := &transientStore{store: map[string][]byte{}}
 
-	err := SetCertificationType(ts, ChaincodeCertification, nil)
+	err := setCertificationType(ts)
 	require.NoError(t, err)
-	require.Equal(t, []byte(ChaincodeCertification), ts.store[CertificationType])
+	require.Equal(t, []byte(chaincodeCertification), ts.store[certificationType])
 
-	typ, value, err := GetCertificationType(ts)
-	require.NoError(t, err)
-	require.Equal(t, ChaincodeCertification, typ)
-	require.Nil(t, value)
+	require.NoError(t, checkChaincodeCertified(ts))
 
-	emptyType, emptyValue, err := GetCertificationType(&transientStore{store: map[string][]byte{}})
-	require.NoError(t, err)
-	require.Empty(t, emptyType)
-	require.Nil(t, emptyValue)
+	err = checkChaincodeCertified(&transientStore{store: map[string][]byte{}})
+	require.ErrorContains(t, err, "no certification type found")
 
-	err = SetCertificationType(ts, "unknown", nil)
+	tsUnknown := &transientStore{store: map[string][]byte{certificationType: []byte("unknown")}}
+	err = checkChaincodeCertified(tsUnknown)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "not recognized")
 
-	tsUnknown := &transientStore{store: map[string][]byte{CertificationType: []byte("unknown")}}
-	_, _, err = GetCertificationType(tsUnknown)
-	require.Error(t, err)
-	require.ErrorContains(t, err, "not recognized")
-
-	err = SetCertificationType(&transientStore{setErr: errors.New("set transient failed")}, ChaincodeCertification, nil)
+	err = setCertificationType(&transientStore{setErr: errors.New("set transient failed")})
 	require.ErrorContains(t, err, "failed appending certification type")
 	require.ErrorContains(t, err, "set transient failed")
 }
@@ -184,29 +175,29 @@ func TestCertificationPayloadFunctions(t *testing.T) {
 	key := "asset1"
 	value := []byte("cert-bytes")
 
-	err := SetCertification(ts, key, value)
+	err := setCertification(ts, key, value)
 	require.NoError(t, err)
 
-	got, err := GetCertification(ts, key)
+	got, err := getCertification(ts, key)
 	require.NoError(t, err)
 	require.Equal(t, value, got)
 
 	tsErr := &transientStore{setErr: errors.New("set transient failed")}
-	err = SetCertification(tsErr, key, value)
+	err = setCertification(tsErr, key, value)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed appending certification type")
 
 	// Invalid UTF-8 cannot be part of a composite key.
-	err = SetCertification(ts, "\xff", value)
+	err = setCertification(ts, "\xff", value)
 	require.ErrorContains(t, err, "failed creating certification composite key")
-	_, err = GetCertification(ts, "\xff")
+	_, err = getCertification(ts, "\xff")
 	require.ErrorContains(t, err, "failed creating certification composite key")
 }
 
 func TestCertificationKey(t *testing.T) {
 	t.Parallel()
 
-	composite, err := fabric.CreateCompositeKey("asset", []string{"owner", "id1"})
+	composite, err := kvs.CreateCompositeKey("asset", []string{"owner", "id1"})
 	require.NoError(t, err)
 
 	key, err := certificationKey(composite)
@@ -214,43 +205,25 @@ func TestCertificationKey(t *testing.T) {
 	require.Equal(t, "\x00Certification\x00asset\x00owner\x00id1\x00", key)
 }
 
-func TestCertificationViewFactory(t *testing.T) {
-	t.Parallel()
-
-	f := &CertificationViewFactory{}
-	v, err := f.NewView([]byte(`{"Channel":"mych","Namespace":"myns","Key":"k1"}`))
-	require.NoError(t, err)
-
-	cv, ok := v.(*CertificationView)
-	require.True(t, ok)
-	require.Equal(t, "mych", cv.Channel)
-	require.Equal(t, "myns", cv.Namespace)
-	require.Equal(t, "k1", cv.Key)
-
-	_, err = f.NewView([]byte("{bad-json"))
-	require.Error(t, err)
-	require.ErrorContains(t, err, "failed unmarshalling input")
-}
-
 func TestRecipientSerializationHelpers(t *testing.T) {
 	t.Parallel()
 
-	rd := &RecipientData{Identity: []byte("alice")}
+	rd := &recipientData{Identity: []byte("alice")}
 	raw, err := rd.Bytes()
 	require.NoError(t, err)
-	rd2 := &RecipientData{}
+	rd2 := &recipientData{}
 	require.NoError(t, rd2.FromBytes(raw))
 	require.Equal(t, rd.Identity, rd2.Identity)
 	require.Error(t, rd2.FromBytes([]byte("{bad-json")))
 
-	ex := &ExchangeRecipientRequest{
+	ex := &exchangeRecipientRequest{
 		Channel:       "ch1",
 		WalletID:      []byte("wallet"),
 		RecipientData: rd,
 	}
 	exRaw, err := ex.Bytes()
 	require.NoError(t, err)
-	ex2 := &ExchangeRecipientRequest{}
+	ex2 := &exchangeRecipientRequest{}
 	require.NoError(t, ex2.FromBytes(exRaw))
 	require.Equal(t, ex.Channel, ex2.Channel)
 	require.Equal(t, ex.WalletID, ex2.WalletID)
@@ -258,10 +231,10 @@ func TestRecipientSerializationHelpers(t *testing.T) {
 	require.Equal(t, rd.Identity, ex2.RecipientData.Identity)
 	require.Error(t, ex2.FromBytes([]byte("{bad-json")))
 
-	rr := &RecipientRequest{Network: "network1"}
+	rr := &recipientRequest{Network: "network1"}
 	rrRaw, err := rr.Bytes()
 	require.NoError(t, err)
-	rr2 := &RecipientRequest{}
+	rr2 := &recipientRequest{}
 	require.NoError(t, rr2.FromBytes(rrRaw))
 	require.Equal(t, rr.Network, rr2.Network)
 	require.Error(t, rr2.FromBytes([]byte("{bad-json")))
@@ -281,7 +254,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 	t.Run("unknown certification type", func(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte("unknown")
+		driverTx.transient[certificationType] = []byte("unknown")
 		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "not recognized")
@@ -290,7 +263,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 	t.Run("rwset retrieval failure", func(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
+		driverTx.transient[certificationType] = []byte(chaincodeCertification)
 		driverTx.getRWSetErr = errors.New("rwset failed")
 		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
@@ -300,7 +273,7 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 	t.Run("read key retrieval failure", func(t *testing.T) {
 		t.Parallel()
 		tx, rwset, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
+		driverTx.transient[certificationType] = []byte(chaincodeCertification)
 		rwset.getReadKeyAtErr = errors.New("read key failed")
 		err := tx.VerifyInputCertificationAt(t.Context(), 0, "k1")
 		require.Error(t, err)
@@ -310,8 +283,8 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 	t.Run("missing certification payload", func(t *testing.T) {
 		t.Parallel()
 		tx, rws, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
-		key, err := fabric.CreateCompositeKey("asset", []string{"1"})
+		driverTx.transient[certificationType] = []byte(chaincodeCertification)
+		key, err := kvs.CreateCompositeKey("asset", []string{"1"})
 		require.NoError(t, err)
 		require.NoError(t, rws.AddReadAt(t.Context(), "assetns", key, nil))
 
@@ -323,16 +296,16 @@ func TestNamespaceVerifyInputCertificationAtBranches(t *testing.T) {
 	t.Run("channel lookup failure", func(t *testing.T) {
 		t.Parallel()
 		tx, rws, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
-		tx.Provider = &mockServiceProvider{
+		driverTx.transient[certificationType] = []byte(chaincodeCertification)
+		tx.ServiceProvider = &mockServiceProvider{
 			getFn: func(_ any) (any, error) {
 				return nil, errors.New("service missing")
 			},
 		}
-		key, err := fabric.CreateCompositeKey("asset", []string{"1"})
+		key, err := kvs.CreateCompositeKey("asset", []string{"1"})
 		require.NoError(t, err)
 		require.NoError(t, rws.AddReadAt(t.Context(), "assetns", key, nil))
-		require.NoError(t, SetCertification(tx, key, []byte("fake-envelope")))
+		require.NoError(t, setCertification(tx, key, []byte("fake-envelope")))
 
 		err = tx.VerifyInputCertificationAt(t.Context(), 0, key)
 		require.Error(t, err)
@@ -354,7 +327,7 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 	t.Run("unknown certification type", func(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte("unknown")
+		driverTx.transient[certificationType] = []byte("unknown")
 		err := tx.certifyInput(t.Context(), "k1")
 		require.Error(t, err)
 		require.ErrorContains(t, err, "not recognized")
@@ -363,8 +336,8 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 	t.Run("channel lookup failure", func(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.transient[CertificationType] = []byte(ChaincodeCertification)
-		tx.Provider = &mockServiceProvider{
+		driverTx.transient[certificationType] = []byte(chaincodeCertification)
+		tx.ServiceProvider = &mockServiceProvider{
 			getFn: func(_ any) (any, error) {
 				return nil, errors.New("service missing")
 			},
@@ -379,15 +352,15 @@ func TestNamespaceCertifyInputBranches(t *testing.T) {
 type testCertificationVault struct {
 	cert      []byte
 	certErr   error
-	nsCalled  driver.Namespace
-	keyCalled driver.PKey
+	nsCalled  vstore.Namespace
+	keyCalled vstore.PKey
 }
 
-func (*testCertificationVault) GetState(context.Context, driver.Namespace, driver.PKey, any) error {
+func (*testCertificationVault) GetState(context.Context, vstore.Namespace, vstore.PKey, any) error {
 	return nil
 }
 
-func (t *testCertificationVault) GetStateCertification(_ context.Context, namespace driver.Namespace, key driver.PKey) ([]byte, error) {
+func (t *testCertificationVault) GetStateCertification(_ context.Context, namespace vstore.Namespace, key vstore.PKey) ([]byte, error) {
 	t.nsCalled = namespace
 	t.keyCalled = key
 	if t.certErr != nil {
@@ -396,14 +369,14 @@ func (t *testCertificationVault) GetStateCertification(_ context.Context, namesp
 	return append([]byte(nil), t.cert...), nil
 }
 
-type testCertificationVaultService struct {
+type testCertificationVaultProvider struct {
 	vault         Vault
 	err           error
 	networkCalled string
 	channelCalled string
 }
 
-func (t *testCertificationVaultService) Vault(network, channel string) (Vault, error) {
+func (t *testCertificationVaultProvider) Vault(network, channel string) (Vault, error) {
 	t.networkCalled = network
 	t.channelCalled = channel
 	if t.err != nil {
@@ -412,133 +385,52 @@ func (t *testCertificationVaultService) Vault(network, channel string) (Vault, e
 	return t.vault, nil
 }
 
-func TestCertificationViewCall(t *testing.T) {
-	t.Parallel()
+type testDiscover struct{ peers []driver.DiscoveredPeer }
 
-	newContext := func(vs VaultService) *mockViewContext {
-		nsp := newTestFabricNetworkServiceProvider(
-			view.Identity("me"),
-			&mockDriverChannel{name: "default-channel", metadata: &mockDriverMetadataService{}},
-		)
-		return &mockViewContext{
-			getServiceFn: func(v any) (any, error) {
-				rt, ok := v.(reflect.Type)
-				if !ok {
-					return nil, errors.New("unexpected service key")
-				}
-				switch rt {
-				case reflect.TypeFor[VaultService]():
-					return vs, nil
-				case reflect.TypeFor[*fabric.NetworkServiceProvider]():
-					return nsp, nil
-				default:
-					return nil, errors.New("service missing")
-				}
-			},
-		}
-	}
-
-	t.Run("vault lookup failure", func(t *testing.T) {
-		t.Parallel()
-		ctx := &mockViewContext{
-			getServiceFn: func(any) (any, error) {
-				return nil, errors.New("service missing")
-			},
-		}
-		v := &CertificationView{CertificationRequest: &CertificationRequest{
-			Channel:   "ch",
-			Namespace: "ns",
-			Key:       "k1",
-		}}
-		_, err := v.Call(ctx)
-		require.Error(t, err)
-		require.ErrorContains(t, err, "service missing")
-	})
-
-	t.Run("certification retrieval failure", func(t *testing.T) {
-		t.Parallel()
-		vs := &testCertificationVaultService{
-			vault: &testCertificationVault{certErr: errors.New("cert failed")},
-		}
-		ctx := newContext(vs)
-		v := &CertificationView{CertificationRequest: &CertificationRequest{
-			Channel:   "custom-channel",
-			Namespace: "assetns",
-			Key:       "asset1",
-		}}
-		_, err := v.Call(ctx)
-		require.Error(t, err)
-		require.ErrorContains(t, err, "failed getting certification")
-		require.Equal(t, "fns", vs.networkCalled)
-		require.Equal(t, "custom-channel", vs.channelCalled)
-	})
-
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
-		vault := &testCertificationVault{cert: []byte("cert-bytes")}
-		vs := &testCertificationVaultService{vault: vault}
-		ctx := newContext(vs)
-		v := &CertificationView{CertificationRequest: &CertificationRequest{
-			Channel:   "custom-channel",
-			Namespace: "assetns",
-			Key:       "asset1",
-		}}
-		out, err := v.Call(ctx)
-		require.NoError(t, err)
-		require.Equal(t, []byte("cert-bytes"), out)
-		require.Equal(t, driver.Namespace("assetns"), vault.nsCalled)
-		require.Equal(t, driver.PKey("asset1"), vault.keyCalled)
-		require.Equal(t, "fns", vs.networkCalled)
-		require.Equal(t, "custom-channel", vs.channelCalled)
-	})
-}
-
-type testDiscover struct{ peers []fdriver.DiscoveredPeer }
-
-func (d *testDiscover) Call(context.Context) ([]fdriver.DiscoveredPeer, error) { return d.peers, nil }
-func (d *testDiscover) WithFilterByMSPIDs(...string) fdriver.ChaincodeDiscover { return d }
-func (d *testDiscover) WithImplicitCollections(...string) fdriver.ChaincodeDiscover {
+func (d *testDiscover) Call(context.Context) ([]driver.DiscoveredPeer, error) { return d.peers, nil }
+func (d *testDiscover) WithFilterByMSPIDs(...string) driver.ChaincodeDiscover { return d }
+func (d *testDiscover) WithImplicitCollections(...string) driver.ChaincodeDiscover {
 	return d
 }
 
 // newChaincodeCertifierNamespace builds a Namespace whose input at index 0 reads key at version
 // and is certified by an envelope whose single proposal response names the one endorser the
 // channel discovers, "peer". It returns that response and the certification's rwset.
-func newChaincodeCertifierNamespace(t *testing.T, ns, key string, version []byte) (*Namespace, *endorsermock.ProposalResponse, *testRWSet) {
+func newChaincodeCertifierNamespace(t *testing.T, ns, key string, version []byte) (*Namespace, *fdrivermock.ProposalResponse, *testRWSet) {
 	t.Helper()
 	tx, rws, _ := newTestStateTransaction(ns)
 	require.NoError(t, rws.AddReadAt(t.Context(), ns, key, version))
-	require.NoError(t, SetCertificationType(tx, ChaincodeCertification, nil))
-	require.NoError(t, SetCertification(tx, key, []byte("envelope")))
+	require.NoError(t, setCertificationType(tx))
+	require.NoError(t, setCertification(tx, key, []byte("envelope")))
 
 	certRWS := newTestRWSet()
-	response := &endorsermock.ProposalResponse{}
+	response := &fdrivermock.ProposalResponse{}
 	response.EndorserReturns(view.Identity("peer"))
-	certTx := &endorsermock.Transaction{}
+	certTx := &fdrivermock.Transaction{}
 	certTx.ChannelReturns("ch")
-	certTx.FunctionReturns(CertificationFnc)
+	certTx.FunctionReturns(certificationFnc)
 	certTx.ParametersReturns([][]byte{[]byte(key), []byte(tx.ID())})
-	certTx.ProposalResponsesReturns([]fdriver.ProposalResponse{response}, nil)
+	certTx.ProposalResponsesReturns([]driver.ProposalResponse{response}, nil)
 	certTx.GetRWSetReturns(certRWS, nil)
 
-	chaincode := &mock.Chaincode{}
-	chaincode.NewDiscoverReturns(&testDiscover{peers: []fdriver.DiscoveredPeer{{Identity: view.Identity("peer")}}})
-	chaincodes := &mock.ChaincodeManager{}
+	chaincode := &fdrivermock.Chaincode{}
+	chaincode.NewDiscoverReturns(&testDiscover{peers: []driver.DiscoveredPeer{{Identity: view.Identity("peer")}}})
+	chaincodes := &fdrivermock.ChaincodeManager{}
 	chaincodes.ChaincodeReturns(chaincode)
-	ch := &endorsermock.Channel{}
+	ch := &fdrivermock.Channel{}
 	ch.NameReturns("ch")
 	ch.ChaincodeManagerReturns(chaincodes)
-	ch.ChannelMembershipReturns(&endorsermock.ChannelMembership{})
-	tm := &endorsermock.TransactionManager{}
+	ch.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
+	tm := &fdrivermock.TransactionManager{}
 	tm.NewTransactionFromEnvelopeBytesReturns(certTx, nil)
-	fns := &endorsermock.FabricNetworkService{}
+	fns := &fdrivermock.FabricNetworkService{}
 	fns.NameReturns("net")
 	fns.ChannelReturns(ch, nil)
 	fns.TransactionManagerReturns(tm)
-	fns.LocalMembershipReturns(&endorsermock.LocalMembership{})
-	fnsp := &endorsermock.FabricNetworkServiceProvider{}
+	fns.LocalMembershipReturns(&fdrivermock.LocalMembership{})
+	fnsp := &fdrivermock.FabricNetworkServiceProvider{}
 	fnsp.FabricNetworkServiceReturns(fns, nil)
-	tx.Provider = helpersProvider(nil, fabric.NewNetworkServiceProvider(fnsp, nil))
+	tx.ServiceProvider = helpersProvider(nil, fabric.NewNetworkServiceProvider(fnsp, nil))
 
 	return tx.Namespace, response, certRWS
 }
@@ -577,7 +469,7 @@ func TestChaincodeCertifier_VerifyInputCertificationAt(t *testing.T) {
 			}
 			require.NoError(t, certRWS.SetState(t.Context(), ns, key, []byte("value")))
 
-			err := (&ChaincodeCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
+			err := (&chaincodeCertifier{}).VerifyInputCertificationAt(t.Context(), n, 0, key)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
 				require.Empty(t, n.certifiedInputs)

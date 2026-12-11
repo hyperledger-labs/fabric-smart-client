@@ -1,0 +1,615 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package fns
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hyperledger/fabric-lib-go/common/flogging"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+)
+
+// The fakes below embed their driver interface rather than implementing it in full: the
+// provider only reaches a handful of methods, and an unimplemented one nil-panics rather
+// than silently returning a zero value.
+
+// stubDriver returns whatever it is configured with, so the newFNS paths can be driven
+// individually.
+type stubDriver struct {
+	nw  driver.FabricNetworkService
+	err error
+
+	newCalls []string
+}
+
+func (d *stubDriver) New(network string, _ bool) (driver.FabricNetworkService, error) {
+	d.newCalls = append(d.newCalls, network)
+
+	return d.nw, d.err
+}
+
+type stubFNS struct {
+	driver.FabricNetworkService
+
+	configService driver.ConfigService
+	channels      map[string]driver.Channel
+	channelErr    error
+}
+
+func (f *stubFNS) ConfigService() driver.ConfigService { return f.configService }
+
+func (f *stubFNS) Channel(name string) (driver.Channel, error) {
+	if f.channelErr != nil {
+		return nil, f.channelErr
+	}
+
+	return f.channels[name], nil
+}
+
+func (f *stubFNS) Close() error {
+	var errs []error
+	for _, ch := range f.channels {
+		errs = append(errs, ch.Close())
+	}
+
+	return errors.Join(errs...)
+}
+
+type stubConfigService struct {
+	driver.ConfigService
+
+	channelIDs []string
+}
+
+func (c *stubConfigService) ChannelIDs() []string { return c.channelIDs }
+
+type stubChannel struct {
+	driver.Channel
+
+	committer *stubCommitter
+	delivery  *stubDelivery
+	closeErr  error
+	onClose   func()
+
+	closed bool
+}
+
+func (c *stubChannel) Committer() driver.Committer { return c.committer }
+func (c *stubChannel) Delivery() driver.Delivery   { return c.delivery }
+
+func (c *stubChannel) Close() error {
+	c.closed = true
+	if c.onClose != nil {
+		c.onClose()
+	}
+
+	return c.closeErr
+}
+
+type stubCommitter struct {
+	driver.Committer
+
+	started bool
+	err     error
+}
+
+func (c *stubCommitter) Start(context.Context) error {
+	c.started = true
+
+	return c.err
+}
+
+type stubDelivery struct {
+	driver.Delivery
+
+	started bool
+	err     error
+}
+
+func (d *stubDelivery) Start(context.Context) error {
+	d.started = true
+
+	return d.err
+}
+
+// newStubFNS assembles a network service with one channel, wired so Start and Stop can
+// reach its committer, delivery and Close.
+func newStubFNS(channelName string) (*stubFNS, *stubChannel) {
+	ch := &stubChannel{committer: &stubCommitter{}, delivery: &stubDelivery{}}
+
+	return &stubFNS{
+		configService: &stubConfigService{channelIDs: []string{channelName}},
+		channels:      map[string]driver.Channel{channelName: ch},
+	}, ch
+}
+
+// newProviderWithDriver builds a provider over baseYAML, whose single network names the
+// "fabric" driver.
+func newProviderWithDriver(t *testing.T, d Driver) *FSNProvider {
+	t.Helper()
+
+	provider, err := NewFSNProvider(
+		newTestProvider(t, baseYAML),
+		[]NamedDriver{{Name: "fabric", Driver: d}},
+		nil,
+	)
+	require.NoError(t, err)
+
+	return provider
+}
+
+// TestFSNProvider_DefaultName checks the default network's name is reported.
+func TestFSNProvider_DefaultName(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "default", newProviderWithDriver(t, &stubDriver{}).DefaultName())
+}
+
+// TestFabricNetworkService_InstantiatesAndCaches checks the network is built on first
+// access and served from the cache afterwards.
+func TestFabricNetworkService_InstantiatesAndCaches(t *testing.T) {
+	t.Parallel()
+
+	nw, _ := newStubFNS("default-channel")
+	d := &stubDriver{nw: nw}
+	provider := newProviderWithDriver(t, d)
+
+	first, err := provider.FabricNetworkService("default")
+	require.NoError(t, err)
+	assert.Same(t, nw, first)
+
+	second, err := provider.FabricNetworkService("default")
+	require.NoError(t, err)
+	assert.Same(t, first, second)
+	assert.Len(t, d.newCalls, 1, "the driver is only asked once")
+}
+
+// blockingDriver blocks New of the network named block until release delivers or closes. It
+// returns nw, or a new stub when nw is nil.
+type blockingDriver struct {
+	block   string
+	nw      driver.FabricNetworkService
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (d *blockingDriver) New(network string, _ bool) (driver.FabricNetworkService, error) {
+	if network == d.block {
+		close(d.entered)
+		<-d.release
+	}
+	if d.nw != nil {
+		return d.nw, nil
+	}
+	nw, _ := newStubFNS("ch")
+
+	return nw, nil
+}
+
+// TestFabricNetworkService_BuildsDoNotBlockOtherNetworks checks a network still being
+// built does not hold up the build of another one.
+func TestFabricNetworkService_BuildsDoNotBlockOtherNetworks(t *testing.T) {
+	t.Parallel()
+
+	const twoNetworksYAML = `
+fabric:
+  enabled: true
+  slow:
+    default: true
+    driver: blocking
+    channels:
+      - Name: ch
+  fast:
+    driver: blocking
+    channels:
+      - Name: ch
+`
+	d := &blockingDriver{block: "slow", entered: make(chan struct{}), release: make(chan struct{})}
+	provider, err := NewFSNProvider(newTestProvider(t, twoNetworksYAML), []NamedDriver{{Name: "blocking", Driver: d}}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { close(d.release) }) // frees the slow build if the test fails first
+
+	slowDone := make(chan error, 1)
+	go func() {
+		_, err := provider.FabricNetworkService("slow")
+		slowDone <- err
+	}()
+	<-d.entered
+
+	fastDone := make(chan error, 1)
+	go func() {
+		_, err := provider.FabricNetworkService("fast")
+		fastDone <- err
+	}()
+	select {
+	case err := <-fastDone:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("building network [fast] waited for network [slow]")
+	}
+
+	d.release <- struct{}{}
+	require.NoError(t, <-slowDone)
+}
+
+// TestFabricNetworkService_EmptyNameUsesDefault checks an empty name resolves to the
+// default network.
+func TestFabricNetworkService_EmptyNameUsesDefault(t *testing.T) {
+	t.Parallel()
+
+	nw, _ := newStubFNS("default-channel")
+	d := &stubDriver{nw: nw}
+
+	got, err := newProviderWithDriver(t, d).FabricNetworkService("")
+
+	require.NoError(t, err)
+	assert.Same(t, nw, got)
+	assert.Equal(t, []string{"default"}, d.newCalls)
+}
+
+// TestFabricNetworkService_UnknownNetwork checks a name that is not configured is reported.
+func TestFabricNetworkService_UnknownNetwork(t *testing.T) {
+	t.Parallel()
+
+	_, err := newProviderWithDriver(t, &stubDriver{}).FabricNetworkService("not-configured")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not-configured")
+}
+
+// TestNewFNS_DriverNotRegistered checks a network naming a driver the provider was not
+// given is reported rather than falling back to another driver.
+func TestNewFNS_DriverNotRegistered(t *testing.T) {
+	t.Parallel()
+
+	provider, err := NewFSNProvider(newTestProvider(t, baseYAML), nil, nil)
+	require.NoError(t, err)
+
+	_, err = provider.FabricNetworkService("default")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "fabric")
+}
+
+// TestNewFNS_DriverFails checks a driver error is propagated.
+func TestNewFNS_DriverFails(t *testing.T) {
+	t.Parallel()
+
+	d := &stubDriver{err: errors.New("driver exploded")}
+
+	_, err := newProviderWithDriver(t, d).FabricNetworkService("default")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "driver exploded")
+}
+
+// TestStart checks every channel of every configured network has its committer and
+// delivery service started.
+func TestStart(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+
+	require.NoError(t, newProviderWithDriver(t, &stubDriver{nw: nw}).Start(t.Context()))
+
+	assert.True(t, ch.committer.started)
+	assert.True(t, ch.delivery.started)
+}
+
+// TestStart_CommitterFails checks a committer that will not start is reported.
+func TestStart_CommitterFails(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+	ch.committer.err = errors.New("committer exploded")
+
+	err := newProviderWithDriver(t, &stubDriver{nw: nw}).Start(t.Context())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "committer exploded")
+	assert.False(t, ch.delivery.started, "delivery is not started after the committer fails")
+}
+
+// TestStart_DeliveryFails checks a delivery service that will not start is reported.
+func TestStart_DeliveryFails(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+	ch.delivery.err = errors.New("delivery exploded")
+
+	err := newProviderWithDriver(t, &stubDriver{nw: nw}).Start(t.Context())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "delivery exploded")
+}
+
+// TestStart_ChannelFails checks a channel that cannot be resolved is reported.
+func TestStart_ChannelFails(t *testing.T) {
+	t.Parallel()
+
+	nw, _ := newStubFNS("default-channel")
+	nw.channelErr = errors.New("no such channel")
+
+	err := newProviderWithDriver(t, &stubDriver{nw: nw}).Start(t.Context())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no such channel")
+}
+
+// TestStart_NetworkFails checks a network that cannot be instantiated is reported.
+func TestStart_NetworkFails(t *testing.T) {
+	t.Parallel()
+
+	d := &stubDriver{err: errors.New("driver exploded")}
+
+	err := newProviderWithDriver(t, d).Start(t.Context())
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "driver exploded")
+}
+
+// TestStop checks every channel is closed.
+func TestStop(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+	provider := newProviderWithDriver(t, &stubDriver{nw: nw})
+	require.NoError(t, provider.Start(t.Context()))
+
+	require.NoError(t, provider.Stop())
+
+	assert.True(t, ch.closed)
+}
+
+// TestStop_ChannelCloseFails checks a channel that fails to close is reported by Stop.
+func TestStop_ChannelCloseFails(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+	ch.closeErr = errors.New("close exploded")
+	provider := newProviderWithDriver(t, &stubDriver{nw: nw})
+	require.NoError(t, provider.Start(t.Context()))
+
+	require.ErrorContains(t, provider.Stop(), "close exploded")
+	assert.True(t, ch.closed)
+}
+
+// TestStop_NetworkNotInstantiated checks Stop does not instantiate a network just to close it.
+func TestStop_NetworkNotInstantiated(t *testing.T) {
+	t.Parallel()
+
+	d := &stubDriver{err: errors.New("driver exploded")}
+
+	require.NoError(t, newProviderWithDriver(t, d).Stop())
+
+	assert.Empty(t, d.newCalls)
+}
+
+// TestStop_KeepsStoppedNetworks checks a lookup while Stop runs gets the stopped network
+// instead of building a new one.
+func TestStop_KeepsStoppedNetworks(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+	d := &stubDriver{nw: nw}
+	provider := newProviderWithDriver(t, d)
+	_, err := provider.FabricNetworkService("default")
+	require.NoError(t, err)
+	var late driver.FabricNetworkService
+	ch.onClose = func() { late, _ = provider.FabricNetworkService("default") }
+
+	require.NoError(t, provider.Stop())
+
+	assert.Same(t, nw, late)
+	assert.Equal(t, []string{"default"}, d.newCalls)
+}
+
+// TestStop_WaitsForNetworkBeingBuilt checks Stop closes a network that is still being built
+// when Stop starts, instead of leaving it open.
+func TestStop_WaitsForNetworkBeingBuilt(t *testing.T) {
+	t.Parallel()
+
+	nw, ch := newStubFNS("default-channel")
+	d := &blockingDriver{block: "default", nw: nw, entered: make(chan struct{}), release: make(chan struct{})}
+	provider := newProviderWithDriver(t, d)
+
+	built := make(chan error, 1)
+	go func() {
+		_, err := provider.FabricNetworkService("default")
+		built <- err
+	}()
+	<-d.entered
+
+	stopped := make(chan error, 1)
+	go func() { stopped <- provider.Stop() }()
+	select {
+	case <-stopped:
+		t.Fatal("Stop returned while network [default] was still being built")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(d.release)
+	require.NoError(t, <-built)
+	require.NoError(t, <-stopped)
+	assert.True(t, ch.closed)
+}
+
+// stubServiceProvider returns whatever it is configured with, for the service-lookup paths.
+type stubServiceProvider struct {
+	service any
+	err     error
+}
+
+func (p *stubServiceProvider) GetService(any) (any, error) { return p.service, p.err }
+
+// TestGetFabricNetworkServiceProvider covers the three outcomes of the service lookup.
+func TestGetFabricNetworkServiceProvider(t *testing.T) {
+	t.Parallel()
+
+	t.Run("returns the registered provider", func(t *testing.T) {
+		t.Parallel()
+
+		registered := newProviderWithDriver(t, &stubDriver{})
+
+		got, err := GetFabricNetworkServiceProvider(&stubServiceProvider{service: registered})
+
+		require.NoError(t, err)
+		assert.Same(t, registered, got)
+	})
+
+	t.Run("reports a lookup failure", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := GetFabricNetworkServiceProvider(&stubServiceProvider{err: errors.New("not registered")})
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not registered")
+	})
+
+	t.Run("reports a service of the wrong type", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := GetFabricNetworkServiceProvider(&stubServiceProvider{service: "not a provider"})
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "unexpected service type")
+	})
+}
+
+// TestNewFNS_NoDriverNamedTriesAll checks that a network which names no driver is offered to
+// every registered driver in turn, and the first that yields a network wins.
+func TestNewFNS_NoDriverNamedTriesAll(t *testing.T) {
+	t.Parallel()
+
+	const noDriverYAML = `
+fabric:
+  enabled: true
+  default:
+    default: true
+    channels:
+      - Name: default-channel
+`
+
+	nw, _ := newStubFNS("default-channel")
+	failing := &stubDriver{err: errors.New("cannot handle this network")}
+	working := &stubDriver{nw: nw}
+
+	provider, err := NewFSNProvider(
+		newTestProvider(t, noDriverYAML),
+		[]NamedDriver{{Name: "failing", Driver: failing}, {Name: "working", Driver: working}},
+		nil,
+	)
+	require.NoError(t, err)
+
+	got, err := provider.FabricNetworkService("default")
+
+	require.NoError(t, err)
+	assert.Same(t, nw, got)
+}
+
+// TestNewFNS_NoDriverNamedAndNoneWork checks the error when no registered driver can build
+// the network.
+func TestNewFNS_NoDriverNamedAndNoneWork(t *testing.T) {
+	t.Parallel()
+
+	const noDriverYAML = `
+fabric:
+  enabled: true
+  default:
+    default: true
+    channels:
+      - Name: default-channel
+`
+
+	provider, err := NewFSNProvider(
+		newTestProvider(t, noDriverYAML),
+		[]NamedDriver{{Name: "failing", Driver: &stubDriver{err: errors.New("cannot handle this network")}}},
+		nil,
+	)
+	require.NoError(t, err)
+
+	_, err = provider.FabricNetworkService("default")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no network driver found")
+}
+
+// TestValidateIdentifier covers the three ways an identifier can be rejected.
+func TestValidateIdentifier(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		err   string
+	}{
+		{"empty", "", "cannot be empty"},
+		{"too long", strings.Repeat("a", maxIdentifierLength+1), "cannot be longer than"},
+		{"illegal characters", "Bad_Name", "illegal characters"},
+		{"valid", "my-channel.1", ""},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := validateIdentifier(tc.input)
+
+			if tc.err == "" {
+				assert.NoError(t, err)
+
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.err)
+		})
+	}
+}
+
+// TestAddNetwork_RejectsEmptyChannelName checks a channel declared without a name is
+// rejected, rather than reaching the identifier rules with an empty string.
+func TestAddNetwork_RejectsEmptyChannelName(t *testing.T) {
+	t.Parallel()
+
+	provider, err := NewFSNProvider(newTestProvider(t, baseYAML), nil, nil)
+	require.NoError(t, err)
+
+	err = provider.AddNetwork([]byte(`
+fabric:
+  other:
+    driver: fabric
+    channels:
+      - Name: ""
+`))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "channel name is empty")
+}
+
+// Building the provider must leave the logging that logging.Init set up in place.
+func TestNewFabricNetworkServiceProvider_KeepsLogging(t *testing.T) { //nolint:paralleltest // changes the global logging state
+	t.Cleanup(func() { require.NoError(t, logging.Init(logging.Config{Writer: os.Stderr})) })
+
+	var buf bytes.Buffer
+	require.NoError(t, logging.Init(logging.Config{LogSpec: "debug", Writer: &buf}))
+
+	_, err := NewFSNProvider(newTestProvider(t, baseYAML+"logging:\n  spec: info\n"), nil, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, "debug", flogging.Global.Spec(), "spec reset to the config file's")
+	logging.MustGetLogger().Info("hello")
+	assert.Contains(t, buf.String(), "hello", "writer replaced")
+}

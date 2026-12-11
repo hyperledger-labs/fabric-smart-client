@@ -13,13 +13,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/trace"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 type mockSession struct {
@@ -73,9 +72,6 @@ func (m *mockViewContext) GetSession(caller view.View, party view.Identity, boun
 	return nil, nil
 }
 
-func (*mockViewContext) GetSessionByID(string, view.Identity) (view.Session, error) {
-	return nil, nil
-}
 func (m *mockViewContext) Session() view.Session  { return m.session }
 func (*mockViewContext) Context() context.Context { return context.Background() }
 func (m *mockViewContext) RunView(v view.View, opts ...view.RunViewOption) (any, error) {
@@ -92,48 +88,9 @@ func (m *mockViewContext) GetService(v any) (any, error) {
 	return nil, nil
 }
 
-func (*mockViewContext) StartSpanFrom(ctx context.Context, _ string, _ ...trace.SpanStartOption) (context.Context, trace.Span) {
-	return ctx, trace.SpanFromContext(ctx)
-}
+type mockVaultProvider struct{}
 
-type mockCodec struct {
-	marshalRaw    []byte
-	marshalErr    error
-	unmarshalErr  error
-	lastUnmarshal []byte
-	unmarshalFn   func(raw []byte, v any) error
-}
-
-func (m *mockCodec) Marshal(_ any) ([]byte, error) {
-	if m.marshalErr != nil {
-		return nil, m.marshalErr
-	}
-	return append([]byte(nil), m.marshalRaw...), nil
-}
-
-func (m *mockCodec) Unmarshal(raw []byte, v any) error {
-	m.lastUnmarshal = append([]byte(nil), raw...)
-	if m.unmarshalFn != nil {
-		return m.unmarshalFn(raw, v)
-	}
-	return m.unmarshalErr
-}
-
-type mockMarshaller struct {
-	raw []byte
-	err error
-}
-
-func (m *mockMarshaller) Marshal(_ any) ([]byte, error) {
-	if m.err != nil {
-		return nil, m.err
-	}
-	return append([]byte(nil), m.raw...), nil
-}
-
-type mockVaultService struct{}
-
-func (*mockVaultService) Vault(string, string) (Vault, error) {
+func (*mockVaultProvider) Vault(string, string) (Vault, error) {
 	return nil, nil
 }
 
@@ -145,17 +102,17 @@ func (m *mockServiceProvider) GetService(v any) (any, error) {
 	return m.getFn(v)
 }
 
-func TestGetVaultService(t *testing.T) {
+func TestGetVaultProvider(t *testing.T) {
 	t.Parallel()
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
 		p := &mockServiceProvider{
 			getFn: func(_ any) (any, error) {
-				return &mockVaultService{}, nil
+				return &mockVaultProvider{}, nil
 			},
 		}
-		vs, err := GetVaultService(p)
+		vs, err := getVaultProvider(p)
 		require.NoError(t, err)
 		require.NotNil(t, vs)
 	})
@@ -168,7 +125,7 @@ func TestGetVaultService(t *testing.T) {
 				return nil, expected
 			},
 		}
-		_, err := GetVaultService(p)
+		_, err := getVaultProvider(p)
 		require.ErrorIs(t, err, expected)
 	})
 
@@ -179,265 +136,8 @@ func TestGetVaultService(t *testing.T) {
 				return "not a vault service", nil
 			},
 		}
-		_, err := GetVaultService(p)
-		require.EqualError(t, err, "unexpected service type [string], want [state.VaultService]")
-	})
-}
-
-func TestFlowConstructors(t *testing.T) {
-	t.Parallel()
-
-	state := &struct{}{}
-	rv := NewReceiveView(state)
-	require.NotNil(t, rv)
-	require.Same(t, state, rv.state)
-	require.NotNil(t, rv.unmarshaller)
-
-	pv := NewPayloadReceiveView()
-	require.NotNil(t, pv)
-
-	party := view.Identity("bob")
-	srv := NewSendReceiveView(map[string]string{"k": "v"}, &struct{}{}, party)
-	require.NotNil(t, srv)
-	require.Equal(t, party, srv.party)
-	require.NotNil(t, srv.coded)
-
-	rply := NewReplyView(state)
-	require.NotNil(t, rply)
-	require.Same(t, state, rply.state)
-	require.NotNil(t, rply.marshaller)
-}
-
-func TestReceiveViewCall(t *testing.T) {
-	t.Parallel()
-
-	t.Run("error message", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.ERROR, Payload: []byte("remote error")}
-		close(ch)
-		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		rv := NewReceiveView(&struct{}{})
-		_, err := rv.Call(ctx)
-		require.EqualError(t, err, "received error from remote [remote error]")
-	})
-
-	t.Run("closed channel", func(t *testing.T) {
-		t.Parallel()
-		ctx := &mockViewContext{session: &mockSession{recv: newRecv()}}
-		_, err := NewReceiveView(&struct{}{}).Call(ctx)
-		require.EqualError(t, err, "session receive channel is closed")
-	})
-
-	t.Run("nil channel", func(t *testing.T) {
-		t.Parallel()
-		ctx := &mockViewContext{session: &mockSession{}}
-		_, err := NewReceiveView(&struct{}{}).Call(ctx)
-		require.EqualError(t, err, "session receive channel is nil")
-	})
-
-	t.Run("unmarshal success", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.OK, Payload: []byte(`{"k":"v"}`)}
-		close(ch)
-		dst := &struct {
-			K string `json:"k"`
-		}{}
-		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		rv := NewReceiveView(dst)
-		res, err := rv.Call(ctx)
-		require.NoError(t, err)
-		require.Same(t, dst, res)
-		require.Equal(t, "v", dst.K)
-	})
-}
-
-func TestPayloadReceiveViewCall(t *testing.T) {
-	t.Parallel()
-
-	t.Run("error message", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.ERROR, Payload: []byte("remote error")}
-		close(ch)
-		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		_, err := NewPayloadReceiveView().Call(ctx)
-		require.EqualError(t, err, "received error from remote [remote error]")
-	})
-
-	t.Run("closed channel", func(t *testing.T) {
-		t.Parallel()
-		ctx := &mockViewContext{session: &mockSession{recv: newRecv()}}
-		_, err := NewPayloadReceiveView().Call(ctx)
-		require.EqualError(t, err, "session receive channel is closed")
-	})
-
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.OK, Payload: []byte("payload")}
-		close(ch)
-		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		raw, err := NewPayloadReceiveView().Call(ctx)
-		require.NoError(t, err)
-		require.Equal(t, []byte("payload"), raw)
-	})
-}
-
-func TestSendReceiveViewCall(t *testing.T) {
-	t.Parallel()
-
-	party := view.Identity("bob")
-
-	t.Run("get session error", func(t *testing.T) {
-		t.Parallel()
-		srv := NewSendReceiveView("send", &struct{}{}, party)
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return nil, errors.New("session error")
-			},
-		}
-		_, err := srv.Call(ctx)
-		require.EqualError(t, err, "session error")
-	})
-
-	t.Run("marshal error", func(t *testing.T) {
-		t.Parallel()
-		srv := NewSendReceiveView("send", &struct{}{}, party)
-		srv.coded = &mockCodec{marshalErr: errors.New("marshal failed")}
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return &mockSession{recv: make(chan *view.Message)}, nil
-			},
-		}
-		_, err := srv.Call(ctx)
-		require.EqualError(t, err, "marshal failed")
-	})
-
-	t.Run("send error", func(t *testing.T) {
-		t.Parallel()
-		srv := NewSendReceiveView("send", &struct{}{}, party)
-		srv.coded = &mockCodec{marshalRaw: []byte("send")}
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return &mockSession{recv: make(chan *view.Message), sendErr: errors.New("send failed")}, nil
-			},
-		}
-		_, err := srv.Call(ctx)
-		require.EqualError(t, err, "send failed")
-	})
-
-	t.Run("receive error message", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.ERROR, Payload: []byte("remote error")}
-		close(ch)
-		srv := NewSendReceiveView("send", &struct{}{}, party)
-		srv.coded = &mockCodec{marshalRaw: []byte("send")}
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return &mockSession{recv: ch}, nil
-			},
-		}
-		_, err := srv.Call(ctx)
-		require.EqualError(t, err, "received error from remote [remote error]")
-	})
-
-	t.Run("closed channel", func(t *testing.T) {
-		t.Parallel()
-		srv := NewSendReceiveView("send", &struct{}{}, party)
-		srv.coded = &mockCodec{marshalRaw: []byte("send")}
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return &mockSession{recv: newRecv()}, nil
-			},
-		}
-		_, err := srv.Call(ctx)
-		require.EqualError(t, err, "session receive channel is closed")
-	})
-
-	t.Run("unmarshal error", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.OK, Payload: []byte("payload")}
-		close(ch)
-		srv := NewSendReceiveView("send", &struct{}{}, party)
-		srv.coded = &mockCodec{
-			marshalRaw:   []byte("send"),
-			unmarshalErr: errors.New("unmarshal failed"),
-		}
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return &mockSession{recv: ch}, nil
-			},
-		}
-		_, err := srv.Call(ctx)
-		require.EqualError(t, err, "unmarshal failed")
-	})
-
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
-		ch := make(chan *view.Message, 1)
-		ch <- &view.Message{Status: view.OK, Payload: []byte(`{"v":"ok"}`)}
-		close(ch)
-
-		dst := &struct {
-			V string `json:"v"`
-		}{}
-		srv := NewSendReceiveView("send", dst, party)
-		srv.coded = &mockCodec{
-			marshalRaw: []byte("send"),
-			unmarshalFn: func(raw []byte, v any) error {
-				require.JSONEq(t, `{"v":"ok"}`, string(raw))
-				target := v.(*struct {
-					V string `json:"v"`
-				})
-				target.V = "ok"
-				return nil
-			},
-		}
-		ms := &mockSession{recv: ch}
-		ctx := &mockViewContext{
-			getSessionFn: func(view.View, view.Identity, ...view.View) (view.Session, error) {
-				return ms, nil
-			},
-		}
-		res, err := srv.Call(ctx)
-		require.NoError(t, err)
-		require.Same(t, dst, res)
-		require.Equal(t, "ok", dst.V)
-		require.Len(t, ms.sent, 1)
-		require.Equal(t, []byte("send"), ms.sent[0])
-	})
-}
-
-func TestReplyViewCall(t *testing.T) {
-	t.Parallel()
-
-	t.Run("marshal error", func(t *testing.T) {
-		t.Parallel()
-		rv := &replyView{state: "state", marshaller: &mockMarshaller{err: errors.New("marshal failed")}}
-		_, err := rv.Call(&mockViewContext{session: &mockSession{recv: make(chan *view.Message)}})
-		require.EqualError(t, err, "marshal failed")
-	})
-
-	t.Run("send error", func(t *testing.T) {
-		t.Parallel()
-		rv := &replyView{state: "state", marshaller: &mockMarshaller{raw: []byte("payload")}}
-		_, err := rv.Call(&mockViewContext{session: &mockSession{recv: make(chan *view.Message), sendErr: errors.New("send failed")}})
-		require.EqualError(t, err, "send failed")
-	})
-
-	t.Run("success", func(t *testing.T) {
-		t.Parallel()
-		ms := &mockSession{recv: make(chan *view.Message)}
-		rv := &replyView{state: "state", marshaller: &mockMarshaller{raw: []byte("payload")}}
-		res, err := rv.Call(&mockViewContext{session: ms})
-		require.NoError(t, err)
-		require.Nil(t, res)
-		require.Len(t, ms.sent, 1)
-		require.Equal(t, []byte("payload"), ms.sent[0])
+		_, err := getVaultProvider(p)
+		require.EqualError(t, err, "unexpected service type [string], want [state.VaultProvider]")
 	})
 }
 
@@ -446,21 +146,21 @@ func TestTransactionViewConstructorsAndHelpers(t *testing.T) {
 
 	party := view.Identity("bob")
 
-	rv := NewReceiveTransactionView()
+	rv := newReceiveTransactionView()
 	require.NotNil(t, rv)
 	require.True(t, rv.party.IsNone())
 
-	rvFrom := NewReceiveTransactionFromView(party)
+	rvFrom := newReceiveTransactionFromView(party)
 	require.NotNil(t, rvFrom)
 	require.True(t, rvFrom.party.Equal(party))
 
 	tx := &Transaction{}
-	send := NewSendTransactionView(tx, party)
+	send := newSendTransactionView(tx, party)
 	require.NotNil(t, send)
 	require.Same(t, tx, send.tx)
 	require.Equal(t, []view.Identity{party}, send.parties)
 
-	sendBack := NewSendTransactionBackView(tx)
+	sendBack := newSendTransactionBackView(tx)
 	require.NotNil(t, sendBack)
 	require.Same(t, tx, sendBack.tx)
 }
@@ -474,14 +174,14 @@ func TestReceiveTransactionViews(t *testing.T) {
 		ch <- &view.Message{Status: view.ERROR, Payload: []byte("remote error")}
 		close(ch)
 		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		_, err := NewReceiveTransactionView().Call(ctx)
+		_, err := newReceiveTransactionView().Call(ctx)
 		require.EqualError(t, err, "received error from remote [remote error]")
 	})
 
 	t.Run("receiveTransactionView closed channel", func(t *testing.T) {
 		t.Parallel()
 		ctx := &mockViewContext{session: &mockSession{recv: newRecv()}}
-		_, err := NewReceiveTransactionView().Call(ctx)
+		_, err := newReceiveTransactionView().Call(ctx)
 		require.EqualError(t, err, "session receive channel is closed")
 	})
 
@@ -492,7 +192,7 @@ func TestReceiveTransactionViews(t *testing.T) {
 				return nil, errors.New("session error")
 			},
 		}
-		_, err := NewReceiveTransactionFromView(view.Identity("bob")).Call(ctx)
+		_, err := newReceiveTransactionFromView(view.Identity("bob")).Call(ctx)
 		require.EqualError(t, err, "session error")
 	})
 
@@ -509,7 +209,7 @@ func TestReceiveTransactionViews(t *testing.T) {
 				return &mockSession{recv: ch}, nil
 			},
 		}
-		_, err := NewReceiveTransactionFromView(view.Identity("bob")).Call(ctx)
+		_, err := newReceiveTransactionFromView(view.Identity("bob")).Call(ctx)
 		require.EqualError(t, err, "received error from remote [remote error]")
 		require.Equal(t, view.Identity("bob"), party)
 	})
@@ -663,9 +363,7 @@ func TestTransactionConstructorsErrorAndWrap(t *testing.T) {
 		tx, err := Wrap(etx)
 		require.NoError(t, err)
 		require.NotNil(t, tx)
-		typ, _, err := GetCertificationType(tx.Transaction)
-		require.NoError(t, err)
-		require.Equal(t, ChaincodeCertification, typ)
+		require.NoError(t, checkChaincodeCertified(tx.Transaction))
 	})
 
 	t.Run("new transaction error paths", func(t *testing.T) {
@@ -699,7 +397,7 @@ func TestSendTransactionViewCallBranches(t *testing.T) {
 				return ms, nil
 			},
 		}
-		_, err := NewSendTransactionView(tx, view.Identity("bob")).Call(ctx)
+		_, err := newSendTransactionView(tx, view.Identity("bob")).Call(ctx)
 		require.NoError(t, err)
 		require.Len(t, ms.sent, 1)
 		require.Equal(t, testTxEnvelope(t), ms.sent[0])
@@ -717,7 +415,7 @@ func TestSendTransactionViewCallBranches(t *testing.T) {
 				return ms, nil
 			},
 		}
-		_, err := NewSendTransactionView(tx, view.Identity("me")).Call(ctx)
+		_, err := newSendTransactionView(tx, view.Identity("me")).Call(ctx)
 		require.NoError(t, err)
 		require.Empty(t, ms.sent)
 	})
@@ -731,7 +429,7 @@ func TestSendTransactionViewCallBranches(t *testing.T) {
 				return &mockSession{recv: make(chan *view.Message)}, nil
 			},
 		}
-		_, err := NewSendTransactionView(tx, view.Identity("bob")).Call(ctx)
+		_, err := newSendTransactionView(tx, view.Identity("bob")).Call(ctx)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed marshalling transaction content")
 	})
@@ -744,7 +442,7 @@ func TestSendTransactionViewCallBranches(t *testing.T) {
 				return nil, errors.New("session failed")
 			},
 		}
-		_, err := NewSendTransactionView(tx, view.Identity("bob")).Call(ctx)
+		_, err := newSendTransactionView(tx, view.Identity("bob")).Call(ctx)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed getting session")
 	})
@@ -757,7 +455,7 @@ func TestSendTransactionViewCallBranches(t *testing.T) {
 				return &mockSession{recv: make(chan *view.Message), sendErr: errors.New("send failed")}, nil
 			},
 		}
-		_, err := NewSendTransactionView(tx, view.Identity("bob")).Call(ctx)
+		_, err := newSendTransactionView(tx, view.Identity("bob")).Call(ctx)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed sending transaction content")
 	})
@@ -771,7 +469,7 @@ func TestSendTransactionBackViewCallBranches(t *testing.T) {
 		tx, _, _ := newTestStateTransaction("assetns")
 		ms := &mockSession{recv: make(chan *view.Message)}
 		ctx := &mockViewContext{session: ms}
-		_, err := NewSendTransactionBackView(tx).Call(ctx)
+		_, err := newSendTransactionBackView(tx).Call(ctx)
 		require.NoError(t, err)
 		require.Len(t, ms.sent, 1)
 		require.Equal(t, testTxEnvelope(t), ms.sent[0])
@@ -782,7 +480,7 @@ func TestSendTransactionBackViewCallBranches(t *testing.T) {
 		tx, _, dtx := newTestStateTransaction("assetns")
 		dtx.bytesErr = errors.New("marshal failed")
 		ctx := &mockViewContext{session: &mockSession{recv: make(chan *view.Message)}}
-		_, err := NewSendTransactionBackView(tx).Call(ctx)
+		_, err := newSendTransactionBackView(tx).Call(ctx)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed marshalling transaction content")
 	})
@@ -791,7 +489,7 @@ func TestSendTransactionBackViewCallBranches(t *testing.T) {
 		t.Parallel()
 		tx, _, _ := newTestStateTransaction("assetns")
 		ctx := &mockViewContext{session: &mockSession{recv: make(chan *view.Message), sendErr: errors.New("send failed")}}
-		_, err := NewSendTransactionBackView(tx).Call(ctx)
+		_, err := newSendTransactionBackView(tx).Call(ctx)
 		require.Error(t, err)
 		require.ErrorContains(t, err, "failed sending transaction content")
 	})
@@ -807,7 +505,7 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 				return nil, errors.New("session failed")
 			},
 		}
-		_, err := (&RequestRecipientIdentityView{Other: view.Identity("bob")}).Call(ctx)
+		_, err := (&requestRecipientIdentityView{Other: view.Identity("bob")}).Call(ctx)
 		require.Error(t, err)
 	})
 
@@ -818,7 +516,7 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 				return &mockSession{recv: make(chan *view.Message), sendErr: errors.New("send failed")}, nil
 			},
 		}
-		_, err := (&RequestRecipientIdentityView{Other: view.Identity("bob")}).Call(ctx)
+		_, err := (&requestRecipientIdentityView{Other: view.Identity("bob")}).Call(ctx)
 		require.Error(t, err)
 	})
 
@@ -832,14 +530,14 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 				return &mockSession{recv: ch}, nil
 			},
 		}
-		_, err := (&RequestRecipientIdentityView{Other: view.Identity("bob")}).Call(ctx)
+		_, err := (&requestRecipientIdentityView{Other: view.Identity("bob")}).Call(ctx)
 		require.Error(t, err)
 	})
 
 	t.Run("respond request view read error", func(t *testing.T) {
 		t.Parallel()
 		ctx := &mockViewContext{session: &mockSession{recv: nil}}
-		_, err := (&RespondRequestRecipientIdentityView{}).Call(ctx)
+		_, err := (&respondRequestRecipientIdentityView{}).Call(ctx)
 		require.Error(t, err)
 	})
 
@@ -849,7 +547,7 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 		ch <- &view.Message{Status: view.OK, Payload: []byte("{bad-json")}
 		close(ch)
 		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		_, err := (&RespondRequestRecipientIdentityView{}).Call(ctx)
+		_, err := (&respondRequestRecipientIdentityView{}).Call(ctx)
 		require.Error(t, err)
 	})
 
@@ -860,14 +558,14 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 				return nil, errors.New("session failed")
 			},
 		}
-		_, err := (&ExchangeRecipientIdentitiesView{Other: view.Identity("bob")}).Call(ctx)
+		_, err := (&exchangeRecipientIdentitiesView{Other: view.Identity("bob")}).Call(ctx)
 		require.Error(t, err)
 	})
 
 	t.Run("respond exchange view read error", func(t *testing.T) {
 		t.Parallel()
 		ctx := &mockViewContext{session: &mockSession{recv: nil}}
-		_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(ctx)
+		_, err := (&respondExchangeRecipientIdentitiesView{}).Call(ctx)
 		require.Error(t, err)
 	})
 
@@ -877,19 +575,19 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 		ch <- &view.Message{Status: view.OK, Payload: []byte("{bad-json")}
 		close(ch)
 		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(ctx)
+		_, err := (&respondExchangeRecipientIdentitiesView{}).Call(ctx)
 		require.Error(t, err)
 	})
 
 	t.Run("respond exchange view missing recipient data", func(t *testing.T) {
 		t.Parallel()
-		payload, err := (&ExchangeRecipientRequest{Channel: "c"}).Bytes()
+		payload, err := (&exchangeRecipientRequest{Channel: "c"}).Bytes()
 		require.NoError(t, err)
 		ch := make(chan *view.Message, 1)
 		ch <- &view.Message{Status: view.OK, Payload: payload}
 		close(ch)
 		ctx := &mockViewContext{session: &mockSession{recv: ch}}
-		_, err = (&RespondExchangeRecipientIdentitiesView{}).Call(ctx)
+		_, err = (&respondExchangeRecipientIdentitiesView{}).Call(ctx)
 		require.ErrorContains(t, err, "missing recipient data in request")
 	})
 
@@ -898,11 +596,11 @@ func TestRecipientViewsAndWrappers(t *testing.T) {
 		ctx := &mockViewContext{
 			runViewFn: func(v view.View, _ ...view.RunViewOption) (any, error) {
 				switch v.(type) {
-				case *RespondRequestRecipientIdentityView:
+				case *respondRequestRecipientIdentityView:
 					return view.Identity("me"), nil
-				case *ExchangeRecipientIdentitiesView:
+				case *exchangeRecipientIdentitiesView:
 					return []view.Identity{view.Identity("me"), view.Identity("other")}, nil
-				case *RespondExchangeRecipientIdentitiesView:
+				case *respondExchangeRecipientIdentitiesView:
 					return []view.Identity{view.Identity("me"), view.Identity("other")}, nil
 				default:
 					return nil, errors.New("unexpected view")
@@ -977,7 +675,7 @@ func TestRWSetProcessorProcessChannelError(t *testing.T) {
 
 type mockDriverMetadataService struct {
 	exists       bool
-	transientMap fdriver.TransientMap
+	transientMap driver.TransientMap
 	loadErr      error
 }
 
@@ -985,29 +683,29 @@ func (m *mockDriverMetadataService) Exists(context.Context, string) bool {
 	return m.exists
 }
 
-func (*mockDriverMetadataService) StoreTransient(context.Context, string, fdriver.TransientMap) error {
+func (*mockDriverMetadataService) StoreTransient(context.Context, string, driver.TransientMap) error {
 	return nil
 }
 
-func (m *mockDriverMetadataService) LoadTransient(context.Context, string) (fdriver.TransientMap, error) {
+func (m *mockDriverMetadataService) LoadTransient(context.Context, string) (driver.TransientMap, error) {
 	if m.loadErr != nil {
 		return nil, m.loadErr
 	}
 	return m.transientMap, nil
 }
 
-func (*mockDriverMetadataService) PutFieldMapping(context.Context, string, string, []byte, fdriver.TransientMap) error {
+func (*mockDriverMetadataService) PutFieldMapping(context.Context, string, string, []byte, driver.TransientMap) error {
 	return nil
 }
 
-func (*mockDriverMetadataService) GetFieldMapping(context.Context, string, string, []byte) (fdriver.TransientMap, error) {
+func (*mockDriverMetadataService) GetFieldMapping(context.Context, string, string, []byte) (driver.TransientMap, error) {
 	return nil, nil
 }
 
 type mockDriverChannel struct {
 	name       string
-	metadata   fdriver.MetadataService
-	membership fdriver.ChannelMembership
+	metadata   driver.MetadataService
+	membership driver.ChannelMembership
 }
 
 func (m *mockDriverChannel) Name() string {
@@ -1017,25 +715,25 @@ func (m *mockDriverChannel) Name() string {
 	return m.name
 }
 
-func (*mockDriverChannel) Committer() fdriver.Committer                           { return nil }
-func (*mockDriverChannel) Vault() fdriver.Vault                                   { return nil }
-func (*mockDriverChannel) Delivery() fdriver.Delivery                             { return nil }
-func (*mockDriverChannel) Ledger() fdriver.Ledger                                 { return nil }
-func (*mockDriverChannel) Finality() fdriver.Finality                             { return nil }
-func (m *mockDriverChannel) ChannelMembership() fdriver.ChannelMembership         { return m.membership }
-func (*mockDriverChannel) ChaincodeManager() fdriver.ChaincodeManager             { return nil }
-func (*mockDriverChannel) RWSetLoader() fdriver.RWSetLoader                       { return nil }
-func (*mockDriverChannel) EnvelopeService() fdriver.EnvelopeService               { return nil }
-func (*mockDriverChannel) TransactionService() fdriver.EndorserTransactionService { return nil }
-func (m *mockDriverChannel) MetadataService() fdriver.MetadataService             { return m.metadata }
+func (*mockDriverChannel) Committer() driver.Committer                           { return nil }
+func (*mockDriverChannel) Vault() driver.Vault                                   { return nil }
+func (*mockDriverChannel) Delivery() driver.Delivery                             { return nil }
+func (*mockDriverChannel) Ledger() driver.Ledger                                 { return nil }
+func (*mockDriverChannel) Finality() driver.Finality                             { return nil }
+func (m *mockDriverChannel) ChannelMembership() driver.ChannelMembership         { return m.membership }
+func (*mockDriverChannel) ChaincodeManager() driver.ChaincodeManager             { return nil }
+func (*mockDriverChannel) RWSetLoader() driver.RWSetLoader                       { return nil }
+func (*mockDriverChannel) EnvelopeService() driver.EnvelopeService               { return nil }
+func (*mockDriverChannel) TransactionService() driver.EndorserTransactionService { return nil }
+func (m *mockDriverChannel) MetadataService() driver.MetadataService             { return m.metadata }
 
-func (*mockDriverChannel) ChannelKey(context.Context) (*fdriver.ChannelKey, error) { return nil, nil }
-func (*mockDriverChannel) Close() error                                            { return nil }
+func (*mockDriverChannel) ChannelKey(context.Context) (*driver.ChannelKey, error) { return nil, nil }
+func (*mockDriverChannel) Close() error                                           { return nil }
 
 func TestRWSetProcessorProcessKnownTransaction(t *testing.T) { //nolint:paralleltest // swaps the package logger
 	logs := recordLogs(t)
 	rws := newTestRWSet()
-	key, err := fabric.CreateCompositeKey("asset", []string{"1"})
+	key, err := kvs.CreateCompositeKey("asset", []string{"1"})
 	require.NoError(t, err)
 	require.NoError(t, rws.SetState(t.Context(), "assetns", key, []byte("value")))
 
@@ -1044,7 +742,7 @@ func TestRWSetProcessorProcessKnownTransaction(t *testing.T) { //nolint:parallel
 
 	ms := &mockDriverMetadataService{
 		exists:       true,
-		transientMap: fdriver.TransientMap{k: []byte("secret-mapping")},
+		transientMap: driver.TransientMap{k: []byte("secret-mapping")},
 	}
 	ch := fabric.NewChannel(nil, nil, &mockDriverChannel{name: "ch", metadata: ms})
 	p := NewRWSetProcessor(&mockNetworkForRWSetProcessor{ch: ch})
@@ -1066,7 +764,7 @@ func TestRWSetProcessorProcessUnknownTransaction(t *testing.T) {
 	t.Parallel()
 
 	rws := newTestRWSet()
-	key, err := fabric.CreateCompositeKey("asset", []string{"1"})
+	key, err := kvs.CreateCompositeKey("asset", []string{"1"})
 	require.NoError(t, err)
 	require.NoError(t, rws.SetState(t.Context(), "assetns", key, []byte("value")))
 
@@ -1082,12 +780,12 @@ func TestRWSetProcessorProcessUnknownTransaction(t *testing.T) {
 	require.NoError(t, err)
 }
 
-var _ driver.Provider = &mockServiceProvider{}
+var _ view.ServiceProvider = &mockServiceProvider{}
 
 // testTxEnvelope is the envelope a sender sends for testTxRaw.
 func testTxEnvelope(t *testing.T) []byte {
 	t.Helper()
-	env, err := protos.EnvelopeFromJSONFor(testTxRaw, "generic")
+	env, err := fabricpb.EnvelopeFromJSONFor(testTxRaw, "fabric")
 	require.NoError(t, err)
 	return env
 }

@@ -80,7 +80,6 @@ or partially. The caller decides whether running it again is safe.
 
 ```go
 type Context interface {
-    SpanStarter
     GetService(v any) (any, error)
     ID() string
     RunView(view View, opts ...RunViewOption) (any, error)
@@ -88,7 +87,6 @@ type Context interface {
     IsMe(id Identity) bool
     Initiator() View
     GetSession(caller View, party Identity, boundToViews ...View) (Session, error)
-    GetSessionByID(id string, party Identity) (Session, error)
     Session() Session
     Context() context.Context
     OnError(callback func())
@@ -209,10 +207,6 @@ Additional views passed in `boundToViews` are registered as aliases for the same
 underlying session. This is useful when multiple protocol steps should share the
 same logical session.
 
-`GetSessionByID(id, party)` is the explicit-session variant. It is used when the
-protocol already knows the logical session identifier and wants to reopen or
-reuse that channel directly.
-
 `Session()` returns the default responder session. This is only meaningful for
 responder-style execution. For an initiator context, it usually returns `nil`.
 
@@ -224,16 +218,21 @@ current execution.
 Use this when calling services that require a standard Go context for
 cancellation, deadlines, or trace propagation.
 
-The context also embeds `SpanStarter`, which exposes:
+The Go context carries the running view's span:
+`trace.SpanFromContext(ctx.Context())` returns it, and a span started from
+`ctx.Context()` is its child. A view that needs a span of its own, for example
+around a receive loop, takes a tracer from the node's tracer provider:
 
 ```go
-type SpanStarter interface {
-    StartSpanFrom(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span)
+tracerProvider, err := tracing.GetProvider(ctx)
+if err != nil {
+    return nil, err
 }
+spanCtx, span := tracerProvider.Tracer("my_view").Start(ctx.Context(), "receive")
+defer span.End()
 ```
 
-This is used when a view needs to start a child span explicitly, for example
-around a receive loop or a long-running application-specific operation.
+`tracing` is `platform/view/services/tracing`.
 
 ### Error cleanup
 
@@ -267,9 +266,8 @@ The views also share the session cache. `GetSession` caches a session by the
 type of the caller view and by the node the party resolves to, so views with
 the same caller view type that talk to the same node get the same session. If
 they ask at the same time, each may open a session, and the context keeps and
-closes only the last one. `GetSessionByID` behaves the same for one session ID
-and party. Each concurrent view therefore needs a caller view type or a remote
-node of its own.
+closes only the last one. Each concurrent view therefore needs a caller view
+type or a remote node of its own.
 
 The Go context is shared too, so cancelling it stops all the views, and so are
 the services of the context, including one that a view registers while running

@@ -15,30 +15,29 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	vsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/sdktest"
-	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&sdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&vsdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	assert.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&sdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", false)))
+	assert.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&vsdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", false)))
 }
 
 func TestSDK_Lifecycle_FabricDisabled(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
@@ -58,12 +57,12 @@ func TestModule_PostStart_NoFNSProvider(t *testing.T) {
 
 func TestModule_PostStart_Success(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
+	fnsProvider, err := fns.NewFSNProvider(cfgProvider, nil, nil)
 	require.NoError(t, err)
 	m := &Module{enabled: true, fnsProvider: fnsProvider}
 
@@ -88,7 +87,7 @@ func (c *postStartCounter) PostStart(context.Context, *dig.Container) error {
 // With Fabric disabled, PostStart runs the PostStart of the module below once.
 func TestSDK_PostStart_FabricDisabled_ForwardsOnce(t *testing.T) {
 	t.Parallel()
-	cfg, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
+	cfg, err := (&config.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
 	require.NoError(t, err)
 	below := &postStartCounter{}
 	s := compose(t, cfg, below, &Module{})
@@ -101,13 +100,13 @@ func TestSDK_PostStart_FabricDisabled_ForwardsOnce(t *testing.T) {
 // open the Fabric stores.
 func TestSDK_Install_FabricDisabled_ProvidesNothing(t *testing.T) {
 	t.Parallel()
-	cfg, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
+	cfg, err := (&config.Provider{}).ProvideFromRaw([]byte("fabric:\n  enabled: false\n"))
 	require.NoError(t, err)
 	s := compose(t, cfg, &Module{})
 	c := s.Container()
 	require.NoError(t, s.Install(t.Context()))
-	require.Error(t, c.Invoke(func(*core.FSNProvider) {}))
-	require.Error(t, c.Invoke(func(sdk.StoreOpenerEntry) {}))
+	require.Error(t, c.Invoke(func(*fns.FSNProvider) {}))
+	require.Error(t, c.Invoke(func(vsdk.StoreOpenerEntry) {}))
 }
 
 // stopRecorder is a module that records its Stop.
@@ -125,7 +124,7 @@ func (r *stopRecorder) Stop(context.Context) error {
 
 func TestSDK_Stop_StopsModuleBelow(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
@@ -139,14 +138,14 @@ fabric:
 
 func TestModule_PostStart_StartError(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   badnet:
     driver: non-existent-driver
 `))
 	require.NoError(t, err)
-	fnsProvider, err := core.NewFabricNetworkServiceProvider(cfgProvider, nil, nil)
+	fnsProvider, err := fns.NewFSNProvider(cfgProvider, nil, nil)
 	require.NoError(t, err)
 	m := &Module{enabled: true, fnsProvider: fnsProvider}
 
@@ -154,10 +153,10 @@ fabric:
 	require.Nil(t, m.running)
 }
 
-// configWithNetwork builds a *core.Config that has a network named "testnet" with driver "generic".
-func configWithNetwork(t *testing.T) *core.Config {
+// configWithNetwork builds a *fns.Config that has a network named "testnet" with driver "generic".
+func configWithNetwork(t *testing.T) *fns.Config {
 	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   testnet:
@@ -165,21 +164,21 @@ fabric:
     driver: generic
 `))
 	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
+	cfg, err := fns.NewConfig(p)
 	require.NoError(t, err)
 	require.Equal(t, []string{"testnet"}, cfg.Names())
 	return cfg
 }
 
-// emptyConfig builds a *core.Config with no Fabric networks.
-func emptyConfig(t *testing.T) *core.Config {
+// emptyConfig builds a *fns.Config with no Fabric networks.
+func emptyConfig(t *testing.T) *fns.Config {
 	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
+	cfg, err := fns.NewConfig(p)
 	require.NoError(t, err)
 	return cfg
 }
@@ -206,10 +205,10 @@ func (*fakeProcessorManager) AddChannelProcessor(string, string, driver.Processo
 
 func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
 
-// configWithTwoGenericNetworks builds a *core.Config with two networks both using generic driver.
-func configWithTwoGenericNetworks(t *testing.T) *core.Config {
+// configWithTwoGenericNetworks builds a *fns.Config with two networks both using generic driver.
+func configWithTwoGenericNetworks(t *testing.T) *fns.Config {
 	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   net1:
@@ -219,7 +218,7 @@ fabric:
     driver: generic
 `))
 	require.NoError(t, err)
-	cfg, err := core.NewConfig(p)
+	cfg, err := fns.NewConfig(p)
 	require.NoError(t, err)
 	return cfg
 }
@@ -239,12 +238,12 @@ func (*processTx) FunctionAndParameters() (string, []string) { return "", nil }
 // netWithProcessor is a fake Fabric network whose channel lookups fail and are recorded, so a
 // test can tell which network a state processor asks.
 type netWithProcessor struct {
-	fns *endorsermock.FabricNetworkService
+	fns *fdrivermock.FabricNetworkService
 	pm  *fakeProcessorManager
 }
 
 func newNetWithProcessor(name string) *netWithProcessor {
-	n := &netWithProcessor{fns: &endorsermock.FabricNetworkService{}, pm: &fakeProcessorManager{}}
+	n := &netWithProcessor{fns: &fdrivermock.FabricNetworkService{}, pm: &fakeProcessorManager{}}
 	n.fns.NameReturns(name)
 	n.fns.ProcessorManagerReturns(n.pm)
 	n.fns.ChannelReturns(nil, errors.New("no channel"))
@@ -263,9 +262,9 @@ func requireOwnProcessor(t *testing.T, name string, n *netWithProcessor) {
 }
 
 // registerOn runs registerDefaultProcessors on cfg; nets are the networks the provider knows.
-func registerOn(t *testing.T, cfg *core.Config, nets map[string]*netWithProcessor) error {
+func registerOn(t *testing.T, cfg *fns.Config, nets map[string]*netWithProcessor) error {
 	t.Helper()
-	fnsp := &endorsermock.FabricNetworkServiceProvider{}
+	fnsp := &fdrivermock.FabricNetworkServiceProvider{}
 	fnsp.FabricNetworkServiceStub = func(id string) (driver.FabricNetworkService, error) {
 		if id == "" {
 			id = cfg.DefaultName()
@@ -317,9 +316,9 @@ fabric:
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(yaml))
+			p, err := (&config.Provider{}).ProvideFromRaw([]byte(yaml))
 			require.NoError(t, err)
-			cfg, err := core.NewConfig(p)
+			cfg, err := fns.NewConfig(p)
 			require.NoError(t, err)
 			require.ElementsMatch(t, []string{"net1", "net2"}, cfg.Names())
 
@@ -350,13 +349,13 @@ func TestRegisterDefaultProcessors_SetDefaultProcessorError(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// registerRWSetLoaderHandlerProviders tests
+// read-write set payload handler tests
 // ---------------------------------------------------------------------------
 
 // compose returns the SDK of mods on a node whose registry holds cfg.
-func compose(t *testing.T, cfg *viewconfig.Provider, mods ...vdriver.Module) vdriver.SDK {
+func compose(t *testing.T, cfg *config.Provider, mods ...vdriver.Module) vdriver.SDK {
 	t.Helper()
-	r := viewservice.NewServiceProvider()
+	r := vsdk.NewServiceRegistry()
 	require.NoError(t, r.RegisterService(cfg))
-	return sdk.Compose(r, mods...)
+	return vsdk.Compose(r, mods...)
 }

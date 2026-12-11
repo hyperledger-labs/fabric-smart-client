@@ -23,6 +23,8 @@ import (
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	chaguarqs "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
+	chaguarfinality "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -42,8 +44,8 @@ const (
 )
 
 var (
-	notification = fsc.Connection{Component: connstate.ComponentChaguarNotification}
-	query        = fsc.Connection{Component: connstate.ComponentChaguarQuery}
+	notification = fsc.Connection{Component: chaguarfinality.ComponentChaguarNotification}
+	query        = fsc.Connection{Component: chaguarqs.ComponentChaguarQuery}
 	database     = fsc.Connection{Component: connstate.ComponentDatabase}
 
 	// bobReplicas are the replica IDs of bob in faultrecovery.ReplicatedFSCTopology.
@@ -402,8 +404,8 @@ var _ = Describe("Fault Recovery with Fabric-x and two committers in one organiz
 		for _, final := range finals {
 			Eventually(final, 5*time.Minute).Should(Receive(BeNil()))
 		}
-		s.II.EventuallyConnectionState("bob", fsc.Connection{Component: connstate.ComponentChaguarNotification, Endpoint: secondNotification}, connstate.Connected, time.Minute)
-		s.II.EventuallyConnectionState("bob", fsc.Connection{Component: connstate.ComponentChaguarQuery, Endpoint: secondQuery}, connstate.Connected, time.Minute)
+		s.II.EventuallyConnectionState("bob", fsc.Connection{Component: chaguarfinality.ComponentChaguarNotification, Endpoint: secondNotification}, connstate.Connected, time.Minute)
+		s.II.EventuallyConnectionState("bob", fsc.Connection{Component: chaguarqs.ComponentChaguarQuery, Endpoint: secondQuery}, connstate.Connected, time.Minute)
 
 		// The ledger API moves to the second committer too: LedgerOf succeeds only if
 		// GetBlockByTxID, GetTxByID, GetBlockchainInfo and GetBlockByNumber all answer while the

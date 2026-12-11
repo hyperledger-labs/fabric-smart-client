@@ -62,13 +62,13 @@ func TestRejections_CountsByKind(t *testing.T) {
 	p := &fakeProvider{}
 	r := NewRejections(p)
 
-	r.Report(t.Context(), KindInvalidTx, []byte("peer"), "tx1", "bad")
-	r.Report(t.Context(), KindInvalidTx, []byte("peer"), "tx1", "bad")
+	r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
+	r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
 
 	require.Equal(t, "rejections", p.opts.Name)
 	require.Empty(t, p.opts.Namespace)
 	require.Equal(t, []string{"kind"}, p.opts.LabelNames)
-	require.Equal(t, map[string]float64{"kind|invalid_tx|": 2}, p.counts)
+	require.Equal(t, map[string]float64{"kind|unauthorized|": 2}, p.counts)
 }
 
 func TestRejections_RateLimitsWarnLogs(t *testing.T) {
@@ -84,16 +84,16 @@ func TestRejections_RateLimitsWarnLogs(t *testing.T) {
 	}
 
 	for range 100 {
-		r.Report(t.Context(), KindInvalidTx, []byte("peer"), "tx1", "bad")
+		r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
 		r.Report(t.Context(), kindOther, []byte("peer"), "tx1\nforged", "bad")
 		now = now.Add(time.Millisecond)
 	}
-	require.Equal(t, map[Kind]int{KindInvalidTx: 1, kindOther: 1}, warns)
-	require.Equal(t, "security rejection [other] from peer ["+view.Identity("peer").String()+`] for tx "tx1\nforged": bad`, lastLine)
+	require.Equal(t, map[Kind]int{KindUnauthorized: 1, kindOther: 1}, warns)
+	require.Equal(t, "security rejection [other] from peer ["+view.Identity("peer").String()+`] for "tx1\nforged": bad`, lastLine)
 
 	now = now.Add(time.Second)
-	r.Report(t.Context(), KindInvalidTx, []byte("peer"), "tx1", "bad")
-	require.Equal(t, 2, warns[KindInvalidTx])
+	r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
+	require.Equal(t, 2, warns[KindUnauthorized])
 }
 
 // The fallback is shared, so its rate limit holds across GetRejections calls.
@@ -126,7 +126,7 @@ func TestGetRejections_ReturnsRegistered(t *testing.T) {
 	require.Same(t, r, GetRejections(sp))
 }
 
-// provider is a driver.Provider over a map; viewservice imports this package
+// provider is a view.ServiceProvider over a map; viewservice imports this package
 // through the endpoint service, so its provider cannot be used here.
 type provider struct{ services map[reflect.Type]any }
 

@@ -90,7 +90,7 @@ settled state instead of polling with `require.Eventually`, and timers run on
 the bubble's fake clock, so a 10-second timeout passes at once. `synctest.Test`
 fails the test if a goroutine is still blocked when its function returns:
 release blocked fakes with `t.Cleanup`.
-`internal/fabric/core/generic/ordering/bft_test.go` has examples.
+`internal/fabric/ordering/bft_test.go` has examples.
 
 ### Choosing `assert` over `require`
 
@@ -193,13 +193,13 @@ logger.
 
 ### Storage fixtures
 
-`internal/fabric/services/db/driver/sql/testdata/<release>/` holds the SQLite
+`internal/fabric/storage/schema/testdata/<release>/` holds the SQLite
 file and the Postgres layout and rows that each release wrote, with checksums.
 `TestFixturesSQLite` and `TestPostgresFixtures` open them at HEAD, migrate every
 store and read the rows back. A release adds its fixture directory in its
 release PR with `testdata/generate.sh --local <release>`, and the tests pick it
 up; see
-[the fixture README](../../internal/fabric/services/db/driver/sql/testdata/README.md)
+[the fixture README](../../internal/fabric/storage/schema/testdata/README.md)
 and [Releasing](releasing.md). Never edit a fixture by hand. The
 `Storage fixtures` workflow also generates the latest release's fixture into a
 temporary directory and opens it through `FSC_FIXTURE_DIR`, so a change to
@@ -223,7 +223,7 @@ func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
 ```
 
 `OpenTestPostgresVault(tb)` of
-`internal/fabric/services/storage/vault/vaulttest` opens a vault store on such
+`internal/fabric/storage/vault/vaulttest` opens a vault store on such
 a database, and that package's `RunTests` does the same for its callers.
 
 Tables, `schema_versions` and advisory locks are separate per database, but the
@@ -250,16 +250,16 @@ verification, where a panic is a remotely triggerable DoS.
 
 The fuzz targets live across several packages handling untrusted pre-auth bytes:
 
-- [`internal/fabric/core/generic/transaction/fuzz_test.go`](../../internal/fabric/core/generic/transaction/fuzz_test.go):
+- [`internal/fabric/transaction/fuzz_test.go`](../../internal/fabric/transaction/fuzz_test.go):
   `FuzzUnpackSignedProposal`, `FuzzUnpackEnvelopeFromBytes`,
   `FuzzTransactionSetFromBytes`, `FuzzTransactionSetFromEnvelopeBytes`,
   `FuzzNewProposalResponseFromBytes`.
-- [`internal/chaguar/core/transaction/fuzz_test.go`](../../internal/chaguar/core/transaction/fuzz_test.go):
+- [`internal/chaguar/transaction/fuzz_test.go`](../../internal/chaguar/transaction/fuzz_test.go):
   `FuzzChaguarNewProposalResponseFromBytes`,
   `FuzzChaguarUnpackEnvelopeFromBytes`.
-- [`platform/fabric/protos/fuzz_test.go`](../../platform/fabric/protos/fuzz_test.go):
+- [`internal/fabric/fabricpb/fuzz_test.go`](../../internal/fabric/fabricpb/fuzz_test.go):
   `FuzzJSONFromEnvelope`, a received transaction envelope converted to JSON.
-- [`internal/fabric/core/generic/msp/x509/fuzz_test.go`](../../internal/fabric/core/generic/msp/x509/fuzz_test.go):
+- [`internal/fabric/identity/x509/fuzz_test.go`](../../internal/fabric/identity/x509/fuzz_test.go):
   `FuzzDeserializeVerifier`.
 - [`internal/view/services/comm/io/fuzz_test.go`](../../internal/view/services/comm/io/fuzz_test.go):
   `FuzzVarintReaderReadData`.
@@ -286,7 +286,7 @@ Actual mutation-based fuzzing runs in
 To fuzz a target locally instead of waiting for CI:
 
 ```bash
-go test ./internal/fabric/core/generic/transaction \
+go test ./internal/fabric/transaction \
   -run='^$' -fuzz='^FuzzUnpackSignedProposal$' -fuzztime=1m
 ```
 
@@ -302,7 +302,7 @@ go test fuzz v1
 ```
 
 1. Copy that file into `<target-package-path>/testdata/fuzz/<target>/` (e.g.,
-   `internal/fabric/core/generic/msp/x509/testdata/fuzz/<target>/`), keeping its
+   `internal/fabric/identity/x509/testdata/fuzz/<target>/`), keeping its
    filename (create the directory if it doesn't exist).
 2. Reproduce it as a regular test: `go test` replays every file under
    `testdata/fuzz/<target>/` whenever `-run` matches, no `-fuzz` flag needed.

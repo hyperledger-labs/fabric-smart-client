@@ -10,19 +10,19 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
 )
 
 // envelopeRaw returns a marshaled TransactionEnvelope of a Fabric transaction on the channel
 // and genesis hash of key.
 func envelopeRaw(t *testing.T, key *driver.ChannelKey) []byte {
 	t.Helper()
-	payload, err := proto.Marshal(&protos.Transaction{TxId: "txid"})
+	payload, err := proto.Marshal(&fabricpb.Transaction{TxId: "txid"})
 	require.NoError(t, err)
-	raw, err := proto.Marshal(&protos.TransactionEnvelope{
+	raw, err := proto.Marshal(&fabricpb.TransactionEnvelope{
 		Platform:           key.Platform,
 		Channel:            key.Channel,
 		ChannelGenesisHash: key.GenesisHash,
@@ -50,7 +50,7 @@ func TestRouteReceivedEnvelope(t *testing.T) {
 	t.Run("unknown key", func(t *testing.T) {
 		t.Parallel()
 		f := newReceiveFixture(t, []byte("bob"))
-		_, _, err := routeReceived(t.Context(), f.ctx, "", envelopeRaw(t, &driver.ChannelKey{Platform: "generic", Channel: "ch1", GenesisHash: []byte("other")}))
+		_, _, err := routeReceived(t.Context(), f.ctx, "", envelopeRaw(t, &driver.ChannelKey{Platform: "fabric", Channel: "ch1", GenesisHash: []byte("other")}))
 		require.ErrorContains(t, err, "no local network matches channel [ch1]")
 	})
 }
@@ -62,7 +62,7 @@ func TestRouteReceivedEnvelope(t *testing.T) {
 func TestNewTransactionFromBytes_ManagerReceivesEnvelope(t *testing.T) {
 	t.Parallel()
 	f := newReceiveFixture(t, []byte("bob"))
-	env := envelopeRaw(t, &driver.ChannelKey{Platform: "generic", Channel: "ch1"})
+	env := envelopeRaw(t, &driver.ChannelKey{Platform: "fabric", Channel: "ch1"})
 
 	_, err := NewTransactionFromBytes(f.ctx, env)
 	require.NoError(t, err)
@@ -76,7 +76,7 @@ func TestNewTransactionFromBytes_ManagerReceivesEnvelope(t *testing.T) {
 func TestRouteReceivedPlatformAlias(t *testing.T) {
 	t.Parallel()
 	f := newReceiveFixture(t, []byte("bob"))
-	aliased := &driver.ChannelKey{Platform: "generic-alias", Channel: net2Key.Channel, GenesisHash: net2Key.GenesisHash}
+	aliased := &driver.ChannelKey{Platform: "fabric-alias", Channel: net2Key.Channel, GenesisHash: net2Key.GenesisHash}
 	wantNet, wantKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, net2Key))
 	require.NoError(t, err)
 	gotNet, gotKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, aliased))

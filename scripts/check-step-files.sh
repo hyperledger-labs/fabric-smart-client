@@ -8,9 +8,9 @@
 # Fails if a schema step released in the latest release tag reachable from HEAD (or
 # in the tag given as the first argument) was changed or removed: every step file of
 # that tag must be a line prefix of the file at HEAD. A step file that the tag does
-# not have is new and skipped. A step file the tag has under platform/ and HEAD has
-# under internal/, at the same path minus platform/, moved with its package and is
-# compared there. Needs the tags fetched. On a release branch the tag
+# not have is new and skipped. A step file that moved since the tag is compared at
+# the path git's rename detection finds for it; if it finds none, the file counts as
+# removed. Needs the tags fetched. On a release branch the tag
 # is the branch's latest patch, since a newer minor's steps are not on the branch;
 # a patch adds no step.
 
@@ -23,6 +23,9 @@ if [ -z "$tag" ]; then
   exit 1
 fi
 
+# Released step files at the path HEAD has them under, for the ones that moved.
+renames=$(git diff --name-status -M --diff-filter=R "$tag" HEAD -- platform internal | awk -F'\t' '$3 ~ /\/testdata\/steps\/.*\.steps$/ {print $2 "\t" $3}')
+
 rc=0
 checked=0
 while IFS= read -r f; do
@@ -31,7 +34,8 @@ while IFS= read -r f; do
   [ -z "$released" ] && continue
   lines=$(printf '%s\n' "$released" | wc -l)
   path=$f
-  [ -e "$path" ] || path="internal/${f#platform/}" # moved to internal/ in v0.32.0
+  [ -e "$path" ] || path=$(awk -F'\t' -v f="$f" '$1 == f {print $2}' <<<"$renames")
+  path=${path:-$f}
   current=$(head -n "$lines" "$path" 2>/dev/null || true)
   if [ "$current" != "$released" ]; then
     echo "$path: steps released in $tag were changed or removed; add a new step instead" >&2

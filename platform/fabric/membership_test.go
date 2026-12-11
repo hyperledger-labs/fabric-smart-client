@@ -7,14 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
-	"context"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -31,21 +30,11 @@ func (*mockSigningIdentity) Sign(_ []byte) ([]byte, error) {
 func TestLocalMembership(t *testing.T) {
 	t.Parallel()
 
-	mockFNS := &mock.FabricNetworkService{}
-	mockLM := &mock.LocalMembership{}
+	mockFNS := &fdrivermock.FabricNetworkService{}
+	mockLM := &fdrivermock.LocalMembership{}
 	mockFNS.LocalMembershipReturns(mockLM)
 
 	lm := &LocalMembership{network: mockFNS}
-
-	// RegisterIdemixMSP
-	mockLM.RegisterIdemixMSPReturns(nil)
-	require.NoError(t, lm.RegisterIdemixMSP(t.Context(), "id", "path", "msp"))
-	require.Equal(t, 1, mockLM.RegisterIdemixMSPCallCount())
-
-	// RegisterX509MSP
-	mockLM.RegisterX509MSPReturns(nil)
-	require.NoError(t, lm.RegisterX509MSP(t.Context(), "id2", "path2", "msp2"))
-	require.Equal(t, 1, mockLM.RegisterX509MSPCallCount())
 
 	// DefaultSigningIdentity
 	msi := &mockSigningIdentity{}
@@ -75,10 +64,6 @@ func TestLocalMembership(t *testing.T) {
 	id3, err := lm.GetIdentityByID(t.Context(), "id3")
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("id3"), id3)
-
-	// Refresh
-	mockLM.RefreshReturns(nil)
-	require.NoError(t, lm.Refresh(t.Context()))
 }
 
 type mockMSPManagerInner struct {
@@ -103,14 +88,8 @@ func (m *mockMSPIdentity) GetMSPIdentifier() string {
 func TestMSPManager(t *testing.T) {
 	t.Parallel()
 
-	mockCM := &mock.ChannelMembership{}
+	mockCM := &fdrivermock.ChannelMembership{}
 	mgr := &MSPManager{ch: mockCM}
-
-	// GetMSPIDs
-	mockCM.GetMSPIDsReturns([]string{"msp1", "msp2"}, nil)
-	ids, err := mgr.GetMSPIDs()
-	require.NoError(t, err)
-	require.Equal(t, []string{"msp1", "msp2"}, ids)
 
 	// IsValid
 	mockCM.IsValidReturns(nil)
@@ -134,59 +113,4 @@ func TestMSPManager(t *testing.T) {
 	mockCM.GetVerifierReturns(nil, errors.New("no verifier"))
 	_, err = mgr.GetVerifier([]byte("vid"))
 	require.ErrorContains(t, err, "no verifier")
-}
-
-func TestIdentityInfo(t *testing.T) {
-	t.Parallel()
-
-	mockFNS := &mock.FabricNetworkService{}
-	mockLM := &mock.LocalMembership{}
-	mockFNS.LocalMembershipReturns(mockLM)
-	lm := &LocalMembership{network: mockFNS}
-
-	// GetIdentityInfoByLabel
-	mockIInfo := &driver.IdentityInfo{
-		ID:           "id1",
-		EnrollmentID: "eid1",
-		GetIdentity: func(context.Context) (view.Identity, []byte, error) {
-			return view.Identity("ident"), []byte("audit"), nil
-		},
-	}
-	mockLM.GetIdentityInfoByLabelReturns(mockIInfo)
-
-	iInfo := lm.GetIdentityInfoByLabel("mspType", "label")
-	require.NotNil(t, iInfo)
-	require.Equal(t, "id1", iInfo.ID)
-	require.Equal(t, "eid1", iInfo.EnrollmentID)
-
-	id, audit, err := iInfo.GetIdentity(t.Context())
-	require.NoError(t, err)
-	require.Equal(t, view.Identity("ident"), id)
-	require.Equal(t, []byte("audit"), audit)
-
-	// nil GetIdentityInfoByLabel
-	mockLM.GetIdentityInfoByLabelReturns(nil)
-	require.Nil(t, lm.GetIdentityInfoByLabel("x", "y"))
-
-	// GetIdentityInfoByIdentity
-	mockIInfo2 := &driver.IdentityInfo{
-		ID:           "id2",
-		EnrollmentID: "eid2",
-		GetIdentity: func(context.Context) (view.Identity, []byte, error) {
-			return view.Identity("ident"), []byte("audit2"), nil
-		},
-	}
-	mockLM.GetIdentityInfoByIdentityReturns(mockIInfo2)
-	iInfo2 := lm.GetIdentityInfoByIdentity(t.Context(), "mspType", []byte("ident"))
-	require.NotNil(t, iInfo2)
-	require.Equal(t, "id2", iInfo2.ID)
-
-	id2, audit2, err := iInfo2.GetIdentity(t.Context())
-	require.NoError(t, err)
-	require.Equal(t, view.Identity("ident"), id2)
-	require.Equal(t, []byte("audit2"), audit2)
-
-	// nil GetIdentityInfoByIdentity
-	mockLM.GetIdentityInfoByIdentityReturns(nil)
-	require.Nil(t, lm.GetIdentityInfoByIdentity(t.Context(), "x", []byte("y")))
 }

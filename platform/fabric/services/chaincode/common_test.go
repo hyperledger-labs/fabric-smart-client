@@ -9,11 +9,10 @@ package chaincode_test
 import (
 	"testing"
 
-	ledgermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/ledger/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type dummySubscriber struct{}
@@ -21,16 +20,16 @@ type dummySubscriber struct{}
 func (*dummySubscriber) Subscribe(_ string, _ driver.Listener)   {}
 func (*dummySubscriber) Unsubscribe(_ string, _ driver.Listener) {}
 
-func setupMockContext(t *testing.T) (*mock.Context, *ledgermock.ChaincodeInvocation, *endorsermock.Envelope) {
+func setupMockContext(t *testing.T) (*viewmock.Context, *fdrivermock.ChaincodeInvocation, *fdrivermock.Envelope) {
 	t.Helper()
 	return setupMockContextWithSubscriber(t, &dummySubscriber{})
 }
 
-func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*mock.Context, *ledgermock.ChaincodeInvocation, *endorsermock.Envelope) {
+func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*viewmock.Context, *fdrivermock.ChaincodeInvocation, *fdrivermock.Envelope) {
 	t.Helper()
-	mockCtx := &mock.Context{}
+	mockCtx := &viewmock.Context{}
 	mockCtx.ContextReturns(t.Context())
-	mockChaincodeInvocation := &ledgermock.ChaincodeInvocation{}
+	mockChaincodeInvocation := &fdrivermock.ChaincodeInvocation{}
 	mockChaincodeInvocation.WithSignerIdentityReturns(mockChaincodeInvocation)
 	mockChaincodeInvocation.WithTransientEntryReturns(mockChaincodeInvocation, nil)
 	mockChaincodeInvocation.WithEndorsersByMSPIDsReturns(mockChaincodeInvocation)
@@ -40,31 +39,31 @@ func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*mock.
 	mockChaincodeInvocation.WithMatchEndorsementPolicyReturns(mockChaincodeInvocation)
 	mockChaincodeInvocation.WithTxIDReturns(mockChaincodeInvocation)
 
-	mockEnv := &endorsermock.Envelope{}
+	mockEnv := &fdrivermock.Envelope{}
 
 	mockChaincodeInvocation.SubmitReturns("mock-txid", []byte("mock-result"), nil)
 	mockChaincodeInvocation.QueryReturns([]byte("mock-result"), nil)
 	mockChaincodeInvocation.EndorseReturns(mockEnv, nil)
 
-	mockChaincode := &ledgermock.Chaincode{}
+	mockChaincode := &fdrivermock.Chaincode{}
 	mockChaincode.NewInvocationReturns(mockChaincodeInvocation)
 
-	mockChaincodeManager := &ledgermock.ChaincodeManager{}
+	mockChaincodeManager := &fdrivermock.ChaincodeManager{}
 	mockChaincodeManager.ChaincodeReturns(mockChaincode)
 
-	mockChannel := &endorsermock.Channel{}
+	mockChannel := &fdrivermock.Channel{}
 	mockChannel.NameReturns("test-channel")
 	mockChannel.ChaincodeManagerReturns(mockChaincodeManager)
 
-	mockLocalMembership := &endorsermock.LocalMembership{}
+	mockLocalMembership := &fdrivermock.LocalMembership{}
 	mockLocalMembership.DefaultIdentityReturns([]byte("id"))
 
-	mockFns := &endorsermock.FabricNetworkService{}
+	mockFns := &fdrivermock.FabricNetworkService{}
 	mockFns.NameReturns("test-network")
 	mockFns.ChannelReturns(mockChannel, nil)
 	mockFns.LocalMembershipReturns(mockLocalMembership)
 
-	mockFnsProvider := &endorsermock.FabricNetworkServiceProvider{}
+	mockFnsProvider := &fdrivermock.FabricNetworkServiceProvider{}
 	mockFnsProvider.FabricNetworkServiceReturns(mockFns, nil)
 
 	nsp := fabric.NewNetworkServiceProvider(mockFnsProvider, sub)

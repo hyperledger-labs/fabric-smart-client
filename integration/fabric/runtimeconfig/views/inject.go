@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -37,28 +37,28 @@ type InjectNetworkView struct {
 }
 
 func (v *InjectNetworkView) Call(viewCtx view.Context) (any, error) {
-	provider, err := core.GetFabricNetworkServiceProvider(viewCtx)
+	provider, err := fns.GetFabricNetworkServiceProvider(viewCtx)
 	assert.NoError(err, "failed getting fabric network service provider")
-	fsnProvider, ok := provider.(*core.FSNProvider)
-	assert.True(ok, "expected *core.FSNProvider")
+	fnsProvider, ok := provider.(*fns.FSNProvider)
+	assert.True(ok, "expected *fns.FSNProvider")
 
-	assert.NoError(fsnProvider.AddNetwork(v.Raw), "failed adding network [%s]", v.Network)
+	assert.NoError(fnsProvider.AddNetwork(v.Raw), "failed adding network [%s]", v.Network)
 
-	driverFNS, err := fsnProvider.FabricNetworkService(v.Network)
+	driverFNS, err := fnsProvider.FabricNetworkService(v.Network)
 	assert.NoError(err, "failed materializing fabric network service [%s]", v.Network)
 
-	fns, err := fabric.GetFabricNetworkService(viewCtx, v.Network)
+	nw, err := fabric.GetFabricNetworkService(viewCtx, v.Network)
 	assert.NoError(err, "failed getting fabric network service [%s]", v.Network)
 
 	// (a) install the default RWSet processor, as the Fabric SDK does at startup for networks
 	// known at boot time (see platform/fabric/sdk/sdk.go's registerDefaultProcessors).
 	assert.NoError(
-		fns.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(fns)),
+		nw.ProcessorManager().SetDefaultProcessor(state.NewRWSetProcessor(nw)),
 		"failed setting default RWSet processor for network [%s]", v.Network,
 	)
 
 	// (b) for every channel of the newly added network, start the committer and delivery
-	// services, as internal/fabric/core.FSNProvider.Start does for networks configured at
+	// services, as internal/fabric/fns.FSNProvider.Start does for networks configured at
 	// startup. Opening the channel adds the RWSet handler providers to its loader. The network
 	// was added after the node's lifecycle context was created, so a detached context is used
 	// for the committer/delivery goroutines.

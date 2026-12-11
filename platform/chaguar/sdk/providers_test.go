@@ -17,24 +17,24 @@ import (
 	"go.uber.org/dig"
 	"google.golang.org/grpc"
 
-	ledger "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/ledger"
-	ledgermock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/ledger/mock"
-	config "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/config"
-	identity "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/driver/identity"
-	multiplexed "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/multiplexed"
+	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
-	queryservice "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	endorsermock "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	metrics "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	disabled "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	kvs "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 type fakeSigningIdentity struct{}
@@ -44,11 +44,11 @@ func (*fakeSigningIdentity) Sign([]byte) ([]byte, error) { return []byte("fake-s
 
 type fakeListenerManager struct{}
 
-func (*fakeListenerManager) AddFinalityListener(context.Context, dbdriver.TxID, fdriver.FinalityListener) error {
+func (*fakeListenerManager) AddFinalityListener(context.Context, fdriver.TxID, fdriver.FinalityListener) error {
 	return nil
 }
 
-func (*fakeListenerManager) RemoveFinalityListener(context.Context, dbdriver.TxID, fdriver.FinalityListener) error {
+func (*fakeListenerManager) RemoveFinalityListener(context.Context, fdriver.TxID, fdriver.FinalityListener) error {
 	return nil
 }
 
@@ -56,7 +56,7 @@ type fakeListenerManagerProvider struct {
 	err error
 }
 
-func (f *fakeListenerManagerProvider) NewManager(string, string) (finality.ListenerManager, error) {
+func (f *fakeListenerManagerProvider) Manager(string, string) (finality.Manager, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -65,11 +65,11 @@ func (f *fakeListenerManagerProvider) NewManager(string, string) (finality.Liste
 
 type eventsPublisher struct{}
 
-func (eventsPublisher) Publish(context.Context, driver.Event) {}
+func (eventsPublisher) Publish(context.Context, vdriver.Event) {}
 
-func fabricEnabledConfigWithNetwork(t *testing.T) *viewconfig.Provider {
+func fabricEnabledConfigWithNetwork(t *testing.T) *config.Provider {
 	t.Helper()
-	p, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   testnet:
@@ -91,16 +91,15 @@ func TestNewDriver(t *testing.T) {
 
 	d := newDriver(struct {
 		dig.In
-		ConfigProvider  config.Provider
+		ConfigProvider  fns.Provider
 		MetricsProvider metrics.Provider
 		ConnState       *connstate.Metrics
 		EndpointService identity.EndpointService
 		IDProvider      identity.ViewIdentityProvider
 		KVS             *kvs.KVS
-		SignerInfoStore dbdriver.SignerInfoStore
-		AuditInfoStore  dbdriver.AuditInfoStore
-		ChannelProvider channelProvider
-		IdentityLoaders []identity.NamedIdentityLoader `group:"identity-loaders"`
+		SignerInfoStore vstore.SignerInfoStore
+		AuditInfoStore  vstore.AuditInfoStore
+		ChannelFactory  channelFactory
 	}{
 		MetricsProvider: &disabled.Provider{},
 	})
@@ -112,91 +111,82 @@ func TestNewDriver(t *testing.T) {
 func TestRWSetLoader(t *testing.T) {
 	t.Parallel()
 
-	fnsMock := &endorsermock.FabricNetworkService{}
+	fnsMock := &fdrivermock.FabricNetworkService{}
 	fnsMock.NameReturns("testnet")
-	tmMock := &endorsermock.TransactionManager{}
+	tmMock := &fdrivermock.TransactionManager{}
 	fnsMock.TransactionManagerReturns(tmMock)
 
 	loader := newRWSetLoader("testchannel", fnsMock, nil, nil, nil)
 	require.NotNil(t, loader)
-
-	// The fabricx loader ignores handler providers, so repeated registration succeeds.
-	provider := func(string, string, fdriver.RWSetInspector) fdriver.RWSetPayloadHandler {
-		return nil
-	}
-	require.NoError(t, loader.AddHandlerProvider(cb.HeaderType_MESSAGE, provider))
-	require.NoError(t, loader.AddHandlerProvider(cb.HeaderType_MESSAGE, provider))
 }
 
-type channelProviderHarness struct {
-	configProvider          config.Provider
+type channelFactoryHarness struct {
+	configProvider          fns.Provider
 	ledgerProvider          *ledger.Provider
-	queryServiceProvider    *ledgermock.QueryServiceProvider
-	listenerManagerProvider finality.ListenerManagerProvider
-	fnsMock                 *endorsermock.FabricNetworkService
+	queryServiceProvider    *cmock.Provider
+	finalityManagerProvider finality.ManagerProvider
+	fnsMock                 *fdrivermock.FabricNetworkService
 }
 
-func newChannelProviderHarness(t *testing.T) *channelProviderHarness {
+func newChannelFactoryHarness(t *testing.T) *channelFactoryHarness {
 	t.Helper()
 
 	cfg := fabricEnabledConfigWithNetwork(t)
-	configProvider, err := config.NewProvider(cfg)
+	configProvider, err := fns.NewProvider(cfg)
 	require.NoError(t, err)
 
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)
 
-	mockQSProvider := &ledgermock.QueryServiceProvider{}
-	mockQS := &ledgermock.QueryService{}
+	mockQSProvider := &cmock.Provider{}
+	mockQS := &cmock.QueryService{}
 	mockQSProvider.GetReturns(mockQS, nil)
 	mockQS.GetConfigTransactionReturns(&queryservice.ConfigTransactionInfo{
 		Envelope: &cb.Envelope{},
 		Version:  1,
 	}, nil)
 
-	mockGRPCProvider := &ledgermock.GRPCClientProvider{}
+	mockGRPCProvider := &cmock.GRPCClientProvider{}
 	mockGRPCProvider.NotificationServiceClientReturns(&grpc.ClientConn{}, nil)
 	ledgerProvider := ledger.NewProvider(mockGRPCProvider, mockQSProvider)
 
-	lmMock := &endorsermock.LocalMembership{}
+	lmMock := &fdrivermock.LocalMembership{}
 	lmMock.DefaultSigningIdentityReturns(&fakeSigningIdentity{})
 
-	tmMock := &endorsermock.TransactionManager{}
+	tmMock := &fdrivermock.TransactionManager{}
 
-	fnsMock := &endorsermock.FabricNetworkService{}
+	fnsMock := &fdrivermock.FabricNetworkService{}
 	fnsMock.NameReturns("testnet")
 	fnsMock.ConfigServiceReturns(confService)
-	fnsMock.OrderingServiceReturns(&endorsermock.Ordering{})
+	fnsMock.OrderingServiceReturns(&fdrivermock.Ordering{})
 	fnsMock.LocalMembershipReturns(lmMock)
 	fnsMock.TransactionManagerReturns(tmMock)
 
-	return &channelProviderHarness{
+	return &channelFactoryHarness{
 		configProvider:          configProvider,
 		ledgerProvider:          ledgerProvider,
 		queryServiceProvider:    mockQSProvider,
-		listenerManagerProvider: &fakeListenerManagerProvider{},
+		finalityManagerProvider: &fakeListenerManagerProvider{},
 		fnsMock:                 fnsMock,
 	}
 }
 
-func (h *channelProviderHarness) buildChannelProvider() channelProvider {
-	return newChannelProvider(struct {
+func (h *channelFactoryHarness) buildChannelFactory() channelFactory {
+	return newChannelFactory(struct {
 		dig.In
-		ConfigProvider          config.Provider
+		ConfigProvider          fns.Provider
 		KVS                     *kvs.KVS
 		LedgerProvider          *ledger.Provider
-		Publisher               driver.Publisher
+		Publisher               vdriver.Publisher
 		TracerProvider          trace.TracerProvider
 		MetricsProvider         metrics.Provider
 		QueryServiceProvider    queryservice.Provider
-		ListenerManagerProvider finality.ListenerManagerProvider
-		IdentityLoaders         []identity.NamedIdentityLoader `group:"identity-loaders"`
+		FinalityManagerProvider finality.ManagerProvider
 		EndpointService         identity.EndpointService
 		IDProvider              identity.ViewIdentityProvider
-		EnvelopeStore           fdriver.EnvelopeStore
-		MetadataStore           fdriver.MetadataStore
-		EndorseTxStore          fdriver.EndorseTxStore
-		Drivers                 multiplexed.Driver
+		EnvelopeStore           storage.EnvelopeStore
+		MetadataStore           storage.MetadataStore
+		EndorseTxStore          storage.EndorseTxStore
 	}{
 		ConfigProvider:          h.configProvider,
 		LedgerProvider:          h.ledgerProvider,
@@ -204,16 +194,17 @@ func (h *channelProviderHarness) buildChannelProvider() channelProvider {
 		TracerProvider:          noop.NewTracerProvider(),
 		MetricsProvider:         &disabled.Provider{},
 		QueryServiceProvider:    h.queryServiceProvider,
-		ListenerManagerProvider: h.listenerManagerProvider,
+		FinalityManagerProvider: h.finalityManagerProvider,
 	})
 }
 
-func TestNewChannelProvider(t *testing.T) {
+func TestNewChannelFactory(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name        string
-		customize   func(h *channelProviderHarness)
+		channel     string // default-channel if empty
+		customize   func(h *channelFactoryHarness)
 		expectedErr string
 	}{
 		{
@@ -221,31 +212,36 @@ func TestNewChannelProvider(t *testing.T) {
 		},
 		{
 			name: "vault creation error",
-			customize: func(h *channelProviderHarness) {
+			customize: func(h *channelFactoryHarness) {
 				h.queryServiceProvider.GetReturns(nil, errors.New("qs-get-failed"))
 			},
 			expectedErr: "failed creating vault for channel [default-channel]",
 		},
 		{
 			name: "ledger creation error",
-			customize: func(h *channelProviderHarness) {
-				mockGRPCProvider := &ledgermock.GRPCClientProvider{}
+			customize: func(h *channelFactoryHarness) {
+				mockGRPCProvider := &cmock.GRPCClientProvider{}
 				mockGRPCProvider.NotificationServiceClientReturns(nil, errors.New("no committer reachable"))
 				h.ledgerProvider = ledger.NewProvider(mockGRPCProvider, h.queryServiceProvider)
 			},
 			expectedErr: "failed creating ledger for channel [default-channel]",
 		},
 		{
-			name: "delivery creation error",
-			customize: func(h *channelProviderHarness) {
+			name: "unknown network",
+			customize: func(h *channelFactoryHarness) {
 				h.fnsMock.NameReturns("non-existent-network")
 			},
-			expectedErr: "failed creating delivery for channel [default-channel]",
+			expectedErr: "failed getting channel config for [default-channel]",
+		},
+		{
+			name:        "unconfigured channel",
+			channel:     "typo",
+			expectedErr: "channel [typo] is not configured under fabric.testnet.channels",
 		},
 		{
 			name: "listener manager creation error",
-			customize: func(h *channelProviderHarness) {
-				h.listenerManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
+			customize: func(h *channelFactoryHarness) {
+				h.finalityManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
 			},
 			expectedErr: "failed creating listener manager for channel [default-channel]",
 		},
@@ -255,15 +251,19 @@ func TestNewChannelProvider(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			h := newChannelProviderHarness(t)
+			h := newChannelFactoryHarness(t)
 			if tt.customize != nil {
 				tt.customize(h)
 			}
 
-			channelProvider := h.buildChannelProvider()
-			require.NotNil(t, channelProvider)
+			channelFactory := h.buildChannelFactory()
+			require.NotNil(t, channelFactory)
 
-			ch, err := channelProvider.NewChannel(h.fnsMock, "default-channel", false)
+			channel := tt.channel
+			if channel == "" {
+				channel = "default-channel"
+			}
+			ch, err := channelFactory.NewChannel(h.fnsMock, channel, false)
 			if tt.expectedErr != "" {
 				require.ErrorContains(t, err, tt.expectedErr)
 				require.Nil(t, ch)

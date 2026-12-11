@@ -23,10 +23,8 @@ const (
 // EventListener implements the event.Listener interface and provides
 // a best-effort mechanism for receiving chaincode events.
 //
-// Internally, it maintains a buffered channel of size `bufferLen` for pending events.
-// When the buffer is full, new events are retained for up to `recvTimeout` to allow
-// consumers a chance to catch up. If the buffer remains full after this timeout,
-// the pending event is dropped to avoid blocking the producer.
+// It buffers up to 10 pending events. When the buffer is full, a new event waits up to
+// 10ms for room and is then dropped, so the producer blocks for at most 10ms per event.
 //
 // This implementation prioritizes system responsiveness over guaranteed delivery;
 // consumers should tolerate occasional event loss.

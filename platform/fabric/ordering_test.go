@@ -12,14 +12,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 )
 
 func TestOrdering(t *testing.T) {
 	t.Parallel()
 
-	mockFNS := &mock.FabricNetworkService{}
-	mockOrderer := &mock.Ordering{}
+	mockFNS := &fdrivermock.FabricNetworkService{}
+	mockOrderer := &fdrivermock.Ordering{}
 	mockFNS.OrderingServiceReturns(mockOrderer)
 
 	ordering := &Ordering{network: mockFNS}
@@ -27,7 +27,7 @@ func TestOrdering(t *testing.T) {
 	ctx := t.Context()
 
 	// Test Envelope case
-	mockEnv := &mock.Envelope{}
+	mockEnv := &fdrivermock.Envelope{}
 	env := &Envelope{Envelope: mockEnv}
 
 	mockOrderer.BroadcastReturns(nil)
@@ -38,7 +38,7 @@ func TestOrdering(t *testing.T) {
 	require.Equal(t, mockEnv, b)
 
 	// Test Transaction case
-	mockTx := &mock.Transaction{}
+	mockTx := &fdrivermock.Transaction{}
 	tx := &Transaction{tx: mockTx}
 	require.NoError(t, ordering.Broadcast(ctx, tx))
 	require.Equal(t, 2, mockOrderer.BroadcastCallCount())

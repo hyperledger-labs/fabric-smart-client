@@ -8,6 +8,8 @@ package driver
 
 import "context"
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/channel.go -fake-name Channel . Channel
+
 // Channel gives access to Fabric channel related information
 type Channel interface {
 	// Name returns the name of the channel this instance is bound to

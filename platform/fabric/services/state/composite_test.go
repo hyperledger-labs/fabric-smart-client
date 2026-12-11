@@ -32,22 +32,10 @@ func (t *testSerializable) SetFromBytes(raw []byte) error {
 	return t.setErr
 }
 
-type testUnmarshaller struct {
-	err     error
-	lastRaw []byte
-	lastV   any
-}
-
-func (t *testUnmarshaller) Unmarshal(raw []byte, v any) error {
-	t.lastRaw = append([]byte(nil), raw...)
-	t.lastV = v
-	return t.err
-}
-
 func TestCompileServiceOptions(t *testing.T) {
 	t.Parallel()
 
-	opts, err := CompileServiceOptions(
+	opts, err := compileServiceOptions(
 		WithNetwork("network1"),
 		WithChannel("channel1"),
 		WithIdentity("alice"),
@@ -58,7 +46,7 @@ func TestCompileServiceOptions(t *testing.T) {
 	require.Equal(t, "alice", opts.Identity)
 
 	expectedErr := errors.New("option failed")
-	_, err = CompileServiceOptions(func(*ServiceOptions) error { return expectedErr })
+	_, err = compileServiceOptions(func(*serviceOptions) error { return expectedErr })
 	require.ErrorIs(t, err, expectedErr)
 }
 
@@ -78,28 +66,13 @@ func TestOutputAndInputOptions(t *testing.T) {
 	require.True(t, in.certification)
 }
 
-func TestUnmarshalDelegatesToUnmarshaller(t *testing.T) {
-	t.Parallel()
-
-	u := &testUnmarshaller{}
-	dst := &struct{}{}
-	raw := []byte("payload")
-
-	err := Unmarshal(u, raw, dst)
-	require.NoError(t, err)
-	require.Equal(t, raw, u.lastRaw)
-	require.Same(t, dst, u.lastV)
-}
-
 func TestJSONCodecMarshal(t *testing.T) {
 	t.Parallel()
-
-	codec := &JSONCodec{}
 
 	t.Run("serializable", func(t *testing.T) {
 		t.Parallel()
 		s := &testSerializable{raw: []byte("serialized")}
-		raw, err := codec.Marshal(s)
+		raw, err := marshalState(s)
 		require.NoError(t, err)
 		require.Equal(t, []byte("serialized"), raw)
 	})
@@ -107,13 +80,13 @@ func TestJSONCodecMarshal(t *testing.T) {
 	t.Run("serializable error", func(t *testing.T) {
 		t.Parallel()
 		s := &testSerializable{err: errors.New("marshal failed")}
-		_, err := codec.Marshal(s)
+		_, err := marshalState(s)
 		require.EqualError(t, err, "marshal failed")
 	})
 
 	t.Run("json fallback", func(t *testing.T) {
 		t.Parallel()
-		raw, err := codec.Marshal(map[string]string{"k": "v"})
+		raw, err := marshalState(map[string]string{"k": "v"})
 		require.NoError(t, err)
 		require.JSONEq(t, `{"k":"v"}`, string(raw))
 	})
@@ -122,12 +95,10 @@ func TestJSONCodecMarshal(t *testing.T) {
 func TestJSONCodecUnmarshal(t *testing.T) {
 	t.Parallel()
 
-	codec := &JSONCodec{}
-
 	t.Run("state", func(t *testing.T) {
 		t.Parallel()
 		s := &testSerializable{}
-		err := codec.Unmarshal([]byte("serialized"), s)
+		err := unmarshalState([]byte("serialized"), s)
 		require.NoError(t, err)
 		require.Equal(t, []byte("serialized"), s.setRaw)
 	})
@@ -135,7 +106,7 @@ func TestJSONCodecUnmarshal(t *testing.T) {
 	t.Run("state error", func(t *testing.T) {
 		t.Parallel()
 		s := &testSerializable{setErr: errors.New("set failed")}
-		err := codec.Unmarshal([]byte("serialized"), s)
+		err := unmarshalState([]byte("serialized"), s)
 		require.EqualError(t, err, "set failed")
 	})
 
@@ -144,19 +115,8 @@ func TestJSONCodecUnmarshal(t *testing.T) {
 		var dst struct {
 			Key string `json:"key"`
 		}
-		err := codec.Unmarshal([]byte(`{"key":"value"}`), &dst)
+		err := unmarshalState([]byte(`{"key":"value"}`), &dst)
 		require.NoError(t, err)
 		require.Equal(t, "value", dst.Key)
 	})
-}
-
-func TestCreateNonceFunctions(t *testing.T) {
-	t.Parallel()
-
-	nonce, err := CreateNonce()
-	require.NoError(t, err)
-	require.Len(t, nonce, 24)
-
-	nonceOrPanic := CreateNonceOrPanic()
-	require.Len(t, nonceOrPanic, 24)
 }

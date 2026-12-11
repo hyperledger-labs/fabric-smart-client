@@ -21,7 +21,6 @@ import (
 	"github.com/hyperledger/fabric-lib-go/common/flogging/httpadmin"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/names"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/internal/zaplog"
 )
@@ -319,8 +318,32 @@ func newNamedLogger(replacements map[string]string, params []string, skip int) (
 	if err != nil {
 		return nil, err
 	}
-	name := loggerName(fullPkgName, replacements, params...)
-	return newLogger(name, nil, nil), nil
+	return newLogger(deriveName(fullPkgName, replacements, params...), nil, nil), nil
+}
+
+// LoggerName returns the name [GetLogger] gives a logger created with params in the
+// package at pkgPath: the path with "/" replaced by ".", params appended, and the
+// registered replacers (see [RegisterReplacer]) applied.
+func LoggerName(pkgPath string, params ...string) string {
+	return deriveName(pkgPath, getReplacers(), params...)
+}
+
+func deriveName(pkgPath string, replacements map[string]string, params ...string) string {
+	nameParts := append(strings.Split(pkgPath, "/"), params...)
+	return replaceLongestFirst(strings.Join(nameParts, "."), replacements)
+}
+
+// replaceLongestFirst returns s with every occurrence of a key of replacements replaced
+// by its value. It scans s once from left to right and does not scan a replaced part
+// again; where several keys match at the same position, the longest one wins. The
+// result does not depend on the iteration order of replacements.
+func replaceLongestFirst(s string, replacements map[string]string) string {
+	keys := slices.SortedFunc(maps.Keys(replacements), func(a, b string) int { return len(b) - len(a) })
+	oldnew := make([]string, 0, 2*len(keys))
+	for _, k := range keys {
+		oldnew = append(oldnew, k, replacements[k])
+	}
+	return strings.NewReplacer(oldnew...).Replace(s)
 }
 
 // getPackageName returns the package path of the function skip frames above it.
@@ -350,11 +373,6 @@ func getPackageName(skip int) (string, error) {
 // the running process, served by the operations server at /logspec.
 func NewSpecHandler() http.Handler {
 	return httpadmin.NewSpecHandler()
-}
-
-func loggerName(fullPkgName string, replacements map[string]string, params ...string) string {
-	nameParts := append(strings.Split(fullPkgName, "/"), params...)
-	return names.ReplaceLongestFirst(strings.Join(nameParts, "."), replacements)
 }
 
 // getReplacers returns a copy of the registered replacers, so the caller can range over

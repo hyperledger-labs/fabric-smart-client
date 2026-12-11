@@ -12,7 +12,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Deserializer struct{}
@@ -26,7 +25,7 @@ type Deserializer struct{}
 // deserializer used by sig.Service, so its output must not be treated as an
 // authorization decision on its own - callers must check the resulting
 // identity against an explicit allow-list before trusting it.
-func (*Deserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
+func (*Deserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	genericPublicKey, err := PemDecodeKey(raw)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed parsing received public key")
@@ -40,7 +39,7 @@ func (*Deserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
 	return verifier, nil
 }
 
-func (*Deserializer) DeserializeSigner(_ []byte) (driver.Signer, error) {
+func (*Deserializer) DeserializeSigner(_ []byte) (view.Signer, error) {
 	return nil, errors.New("not supported")
 }
 

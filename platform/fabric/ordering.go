@@ -16,13 +16,13 @@ type Ordering struct {
 	network driver.FabricNetworkService
 }
 
-func (n *Ordering) Broadcast(ctx context.Context, blob any) error {
+func (o *Ordering) Broadcast(ctx context.Context, blob any) error {
 	switch b := blob.(type) {
 	case *Envelope:
-		return n.network.OrderingService().Broadcast(ctx, b.Envelope)
+		return o.network.OrderingService().Broadcast(ctx, b.Envelope)
 	case *Transaction:
-		return n.network.OrderingService().Broadcast(ctx, b.tx)
+		return o.network.OrderingService().Broadcast(ctx, b.tx)
 	default:
-		return n.network.OrderingService().Broadcast(ctx, blob)
+		return o.network.OrderingService().Broadcast(ctx, blob)
 	}
 }

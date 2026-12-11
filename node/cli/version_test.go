@@ -18,8 +18,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fabricsql "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/buildinfo"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/buildinfo"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/schema"
 	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
@@ -61,7 +61,7 @@ func TestFormat(t *testing.T) {
 // with the steps of the golden files. The view and Fabric SDKs register these lists when built.
 func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide schemas and components
 	migrate.RegisterSchemas("view", viewsql.Schemas)
-	migrate.RegisterSchemas("fabric", fabricsql.Schemas)
+	migrate.RegisterSchemas("fabric", schema.Schemas)
 	// An application component is reported without any SDK installed.
 	preamble.RegisterComponent("iou", 1, 2)
 	t.Cleanup(func() { require.NoError(t, preamble.SetComponents(preamble.FSCComponents)) })
@@ -88,7 +88,7 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 	want := map[string]string{}
 	for _, dir := range []string{
 		"../../internal/view/services/storage/driver/sql/testdata/steps",
-		"../../internal/fabric/services/db/driver/sql/testdata/steps",
+		"../../internal/fabric/storage/schema/testdata/steps",
 	} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.steps"))
 		require.NoError(t, err)

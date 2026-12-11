@@ -37,9 +37,9 @@ func newTestMetrics() (*Metrics, *mock.Gauge, *mock.Counter, *mock.Gauge) {
 func TestTracker_SameKeySameTracker(t *testing.T) {
 	t.Parallel()
 	m, state, _, _ := newTestMetrics()
-	a := m.Tracker("net", "ch", ComponentDelivery, "peer0:7051")
-	assert.Same(t, a, m.Tracker("net", "ch", ComponentDelivery, "peer0:7051"))
-	assert.NotSame(t, a, m.Tracker("net", "ch", ComponentDelivery, "peer1:7051"))
+	a := m.Tracker("net", "ch", "delivery", "peer0:7051")
+	assert.Same(t, a, m.Tracker("net", "ch", "delivery", "peer0:7051"))
+	assert.NotSame(t, a, m.Tracker("net", "ch", "delivery", "peer1:7051"))
 	require.Equal(t, 2, state.WithCallCount())
 	assert.Equal(t, []string{"network", "net", "channel", "ch", "component", "delivery", "endpoint", "peer0:7051"}, state.WithArgsForCall(0))
 }
@@ -47,7 +47,7 @@ func TestTracker_SameKeySameTracker(t *testing.T) {
 func TestTracker_ReconnectingIncrementsCounter(t *testing.T) {
 	t.Parallel()
 	m, state, reconnects, _ := newTestMetrics()
-	tr := m.Tracker("net", "ch", ComponentOrderer, "orderer:7050")
+	tr := m.Tracker("net", "ch", "orderer", "orderer:7050")
 	tr.Set(Reconnecting)
 	tr.Set(Reconnecting)
 	require.Equal(t, 2, reconnects.AddCallCount())
@@ -68,7 +68,7 @@ func TestTracker_ConnectedStampsTime(t *testing.T) {
 func TestNilMetrics_NoOpTracker(t *testing.T) {
 	t.Parallel()
 	var m *Metrics
-	tr := m.Tracker("net", "ch", ComponentChaguarQuery, "q:7001")
+	tr := m.Tracker("net", "ch", "chaguar_query", "q:7001")
 	require.NotNil(t, tr)
 	var nilTracker *Tracker
 	for _, s := range []State{Disconnected, Connecting, Connected, Reconnecting, Stopped} {
@@ -80,16 +80,16 @@ func TestNilMetrics_NoOpTracker(t *testing.T) {
 func TestSnapshot_ReportsEverConnected(t *testing.T) {
 	t.Parallel()
 	m, _, _, _ := newTestMetrics()
-	m.Tracker("net", "ch", ComponentOrderer, "orderer:7050").Set(Connecting)
-	m.Tracker("net", "", ComponentOrderer, "orderer:7050").Set(Stopped)
-	tr := m.Tracker("net", "ch", ComponentDelivery, "peer0:7051")
+	m.Tracker("net", "ch", "orderer", "orderer:7050").Set(Connecting)
+	m.Tracker("net", "", "orderer", "orderer:7050").Set(Stopped)
+	tr := m.Tracker("net", "ch", "delivery", "peer0:7051")
 	tr.Set(Connected)
 	tr.Set(Reconnecting)
 
 	assert.Equal(t, []Status{
-		{Network: "net", Channel: "", Component: ComponentOrderer, Reason: ReasonStopped},
-		{Network: "net", Channel: "ch", Component: ComponentDelivery},
-		{Network: "net", Channel: "ch", Component: ComponentOrderer, Reason: ReasonNeverConnected},
+		{Network: "net", Channel: "", Component: "orderer", Reason: ReasonStopped},
+		{Network: "net", Channel: "ch", Component: "delivery"},
+		{Network: "net", Channel: "ch", Component: "orderer", Reason: ReasonNeverConnected},
 	}, m.Snapshot())
 	var nilMetrics *Metrics
 	assert.Nil(t, nilMetrics.Snapshot())
@@ -98,7 +98,7 @@ func TestSnapshot_ReportsEverConnected(t *testing.T) {
 func TestSnapshot_ConcurrentSet(t *testing.T) {
 	t.Parallel()
 	m, _, _, _ := newTestMetrics()
-	tr := m.Tracker("net", "ch", ComponentOrderer, "orderer:7050")
+	tr := m.Tracker("net", "ch", "orderer", "orderer:7050")
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 100 {

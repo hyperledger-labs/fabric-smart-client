@@ -11,7 +11,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 )
 
@@ -26,7 +25,7 @@ var ErrRecipientProof = errors.New("recipient proof")
 type ProofTag string
 
 const (
-	// TagRequestReply tags the reply to RequestRecipientIdentityView.
+	// TagRequestReply tags the reply to RequestRecipientIdentity.
 	TagRequestReply ProofTag = "fsc/recipient/v1/request-reply"
 	// TagExchangeRequest tags the initiator's message in the recipient exchange.
 	TagExchangeRequest ProofTag = "fsc/recipient/v1/exchange-request"
@@ -87,7 +86,7 @@ func appendField(out, field []byte) []byte {
 // for anyone who observes the proof, which defeats idemix's unlinkability.
 // Callers sensitive to that anonymity loss must weigh it before using this
 // helper; FSC's own recipient views use it with idemix identities.
-func SignRecipientProof(signer driver.Signer, p ProofContext) ([]byte, error) {
+func SignRecipientProof(signer view.Signer, p ProofContext) ([]byte, error) {
 	sig, err := signer.Sign(p.Payload())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed signing recipient proof")
@@ -108,7 +107,7 @@ func SignRecipientProof(signer driver.Signer, p ProofContext) ([]byte, error) {
 // counterparty — session.Info().Caller on the responder, or the resolver
 // identity of the party dialed on the initiator. p.SessionID and
 // p.ContextID come from the local session.
-func VerifyRecipientProof(verifier driver.Verifier, p ProofContext, sig []byte) error {
+func VerifyRecipientProof(verifier view.Verifier, p ProofContext, sig []byte) error {
 	if len(sig) == 0 {
 		return errors.Errorf("%w: missing", ErrRecipientProof)
 	}

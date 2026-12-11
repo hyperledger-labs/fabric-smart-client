@@ -17,15 +17,15 @@ application's own ([Modules and the SDK](#modules-and-the-sdk)).
 A platform depends on the platforms below it, never on those built on it: no
 package under `platform/fabric/` imports `platform/chaguar/`. Where Fabric code
 needs per-platform behavior, the platform built on it registers it. The
-transaction formats are an example: `platform/fabric/protos` defines the
-`TransactionEnvelope` and the Fabric format, and `platform/chaguar/protos`
+transaction formats are an example: `internal/fabric/fabricpb` defines the
+`TransactionEnvelope` and the Fabric format, and `internal/chaguar/chaguarpb`
 registers the Chaguar format with `RegisterTransactionFormat` in an `init`
 function.
 
 ### What goes in which package
 
-Each package of a platform, apart from its protobuf packages (`protos/`), is
-one of four kinds, and its path says which:
+Each package of a platform, apart from its protobuf packages (`protos/` or
+`<name>pb`), is one of four kinds, and its path says which:
 
 - **The platform package**, `platform/<platform>`, is the API an application
   programs against: views, sessions, contexts and identities in
@@ -51,12 +51,15 @@ one of four kinds, and its path says which:
   up: configuration, endpoints, signers, identities, the view manager. Its
   package holds the service's public API: its type or interface, its
   configuration, a `GetX(sp)` accessor, and a constructor if applications build
-  it. An implementation applications never use is in
-  `internal/<platform>/services/<name>`. Something stateless is not a service:
-  a new contract goes to the driver package, a new helper to `pkg/` or
-  `internal/`. A few stateless libraries are still public under `services/`,
-  such as `platform/view/services/grpcconn`, `comm/preamble` and
-  `metrics/disabled`.
+  it. An implementation applications never use is under root
+  `internal/<platform>`: `internal/view` mirrors the `services/<name>` split
+  one to one, while `internal/fabric` and `internal/chaguar` are flat, one
+  directory per component rather than one per service (see
+  [The Fabric family's implementation](#the-fabric-familys-implementation)).
+  Something stateless is not a service: a new contract goes to the driver
+  package, a new helper to `pkg/` or `internal/`. A few stateless libraries
+  are public under `services/`, such as `platform/view/services/grpcconn`,
+  `comm/preamble` and `metrics/disabled`.
 - **The SDK package**, `platform/<platform>/sdk`, is wiring only: the SDK type
   and its lifecycle, its dig registrations, and the entry types of extension
   points. The contract every SDK implements, `driver.SDK`, is in
@@ -72,17 +75,56 @@ in that package's `mock/` directory.
 
 The root module is split into layers, lowest first:
 
-| Layer     | Directories                                    |
-| --------- | ---------------------------------------------- |
-| `pkg`     | `pkg/`, and `internal/` except the rows below  |
-| `view`    | `platform/view/`, `internal/view/`             |
-| `fabric`  | `platform/fabric/`, `internal/fabric/`         |
-| `chaguar` | `platform/chaguar/`, `internal/chaguar/`       |
-| `node`    | `node/`, `internal/node/`, `scripts/`          |
+| Layer     | Directories                                               |
+| --------- | --------------------------------------------------------- |
+| `pkg`     | `pkg/`, and `internal/` except the rows below             |
+| `view`    | `platform/view/`, `internal/view/`                        |
+| `fabric`  | `platform/fabric/`, `internal/fabric/`                    |
+| `chaguar` | `platform/chaguar/`, `internal/chaguar/`                  |
+| `node`    | `node/`, `internal/node/`, `internal/layout/`, `scripts/` |
 
 A package imports packages of its own layer and of the layers below it, never
-of a layer above; test files count. A package under `internal/` takes the layer
-of the path it mirrors, so `internal/fabric/core/x` is in the `fabric` layer.
+of a layer above; test files count. A package under `internal/view`,
+`internal/fabric` or `internal/chaguar` takes the layer of its platform, so
+`internal/fabric/committer` is in the `fabric` layer. `internal/layout` checks
+the layout of every layer, so it is in the top one.
+
+### The Fabric family's implementation
+
+`internal/fabric` and `internal/chaguar` hold the implementation behind
+`platform/fabric` and `platform/chaguar`: flat, one directory per component.
+
+`internal/fabric` groups into:
+
+- **Network and its services**: `network` (the channel and its factory),
+  `fns` (the per-network configuration and the network service provider),
+  `config`, `endpoint` (peer and orderer address resolution), `delivery`
+  (the block delivery client), `discovery` (Fabric service discovery),
+  `ordering` (the CFT and BFT ordering clients), `peerclient` (the gRPC
+  connection to a peer), `committer` (applies delivered blocks to the
+  vault), `chaincode` (chaincode invocation and discovery), `membership`,
+  `finality` (waits for a transaction's commit), `metrics`.
+- **Identity and MSP**: `identity`, `msp`.
+- **Storage**: `storage` (the endorser transaction, envelope and metadata
+  stores, with `storage/driver`, `storage/memory`, `storage/multiplexed`,
+  `storage/schema` and `storage/sqlstore` as its pluggable backends),
+  `vault` and `storage/vault` (the Fabric vault's key-value state),
+  `state/vault` (the vault behind `platform/fabric/services/state`),
+  `ledger` and `ledger/kvledger` (the Fabric ledger reader).
+- **Protocol helpers**: `fabricpb` (the transaction protobuf format),
+  `transaction`, `rwset`, `txopts`, `protoutil`, `deferred`, `rejection`
+  (the kinds of security check a transaction can fail).
+
+`internal/chaguar` builds on `internal/fabric`: `channel` and `membership`
+adapt the Fabric network and membership to the Chaguar wire protocol;
+`transaction`, `vault` and `finality` adapt the Fabric transaction, vault
+and finality the same way; `committer` (with `committer/config` and
+`committer/queryservice`) is the Chaguar committer, which the Fabric family
+has no equivalent of; `network` is the Chaguar network driver;
+`chaguarpb` registers the Chaguar transaction format with `fabricpb`.
+
+A new platform follows the same rule: its implementation goes under root
+`internal/<platform>`, flat, as its own layer in the table above.
 
 The public packages of the module are every package outside an `internal/`
 directory, except `main` packages and test helpers: packages whose last path
@@ -206,8 +248,8 @@ rely on them on any node that runs the SDK:
 - view SDK: `*comm.Service`, `*config.Provider`, `*endpoint.Service`,
   `*id.Provider`, `*kvs.KVS`, `*sig.Service`, `tracing.Provider`,
   `viewservice.Manager`, `*viewservice.Registry`.
-- Fabric SDK: `*fabric.NetworkServiceProvider`, `state.VaultService`.
-- Chaguar SDK: `finality.ListenerManagerProvider`, `queryservice.Provider`,
+- Fabric SDK: `*fabric.NetworkServiceProvider`, `state.VaultProvider`.
+- Chaguar SDK: `finality.ManagerProvider`, `queryservice.Provider`,
   `*ledger.Provider`, `state.Certifier`.
 
 The Fabric module builds on the view module and the Chaguar module on the

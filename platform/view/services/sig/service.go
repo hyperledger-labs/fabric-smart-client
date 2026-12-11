@@ -24,7 +24,7 @@ import (
 )
 
 type verifierEntry struct {
-	Verifier   driver.Verifier
+	Verifier   view.Verifier
 	DebugStack []byte
 }
 
@@ -48,11 +48,11 @@ func NewService(deserializer driver.SigDeserializer, auditInfoKVS dbdriver.Audit
 	}
 }
 
-func GetService(sp driver.Provider) (*Service, error) {
+func GetService(sp view.ServiceProvider) (*Service, error) {
 	return lookup.Get[*Service](sp)
 }
 
-func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, signer driver.Signer, verifier driver.Verifier) error {
+func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error {
 	if signer == nil {
 		return errors.New("invalid signer, expected a valid instance")
 	}
@@ -84,7 +84,7 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 	return nil
 }
 
-func (o *Service) RegisterVerifier(identity view.Identity, verifier driver.Verifier) error {
+func (o *Service) RegisterVerifier(identity view.Identity, verifier view.Verifier) error {
 	if verifier == nil {
 		return errors.New("invalid verifier, expected a valid instance")
 	}
@@ -159,7 +159,7 @@ func (o *Service) Info(ctx context.Context, id view.Identity) string {
 	return info
 }
 
-func (o *Service) GetSigner(identity view.Identity) (driver.Signer, error) {
+func (o *Service) GetSigner(identity view.Identity) (view.Signer, error) {
 	idHash := identity.UniqueID()
 	logger.Debugf("get signer for [%s]", idHash)
 	o.mutex.RLock()
@@ -191,7 +191,7 @@ func (o *Service) GetSigner(identity view.Identity) (driver.Signer, error) {
 // GetVerifier returns the verifier for identity, deserializing it if none is
 // registered or cached, and caches the result. Cached verifiers are never
 // evicted, so for identities chosen by a remote party prefer LookupVerifier.
-func (o *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
+func (o *Service) GetVerifier(identity view.Identity) (view.Verifier, error) {
 	idHash := identity.UniqueID()
 	if v, ok := o.cachedVerifier(idHash); ok {
 		return v, nil
@@ -219,21 +219,21 @@ func (o *Service) GetVerifier(identity view.Identity) (driver.Verifier, error) {
 // or certificate, so a verified signature shows only that the signer holds the
 // key for identity. Check an identity a remote party chose against the parties
 // expected, for example with endpoint.Service.IsBoundTo, before trusting it.
-func (o *Service) LookupVerifier(identity view.Identity) (driver.Verifier, error) {
+func (o *Service) LookupVerifier(identity view.Identity) (view.Verifier, error) {
 	if v, ok := o.cachedVerifier(identity.UniqueID()); ok {
 		return v, nil
 	}
 	return o.deserializeVerifier(identity)
 }
 
-func (o *Service) cachedVerifier(idHash string) (driver.Verifier, bool) {
+func (o *Service) cachedVerifier(idHash string) (view.Verifier, bool) {
 	o.mutex.RLock()
 	defer o.mutex.RUnlock()
 	entry, ok := o.verifiers[idHash]
 	return entry.Verifier, ok
 }
 
-func (o *Service) deserializeVerifier(identity view.Identity) (driver.Verifier, error) {
+func (o *Service) deserializeVerifier(identity view.Identity) (view.Verifier, error) {
 	if o.deserializer == nil {
 		return nil, errors.Errorf("cannot find verifier for [%s], no deserializer set", identity)
 	}
@@ -244,13 +244,13 @@ func (o *Service) deserializeVerifier(identity view.Identity) (driver.Verifier, 
 	return verifier, nil
 }
 
-func (o *Service) GetSigningIdentity(identity view.Identity) (driver.SigningIdentity, error) {
+func (o *Service) GetSigningIdentity(identity view.Identity) (view.SigningIdentity, error) {
 	signer, err := o.GetSigner(identity)
 	if err != nil {
 		return nil, err
 	}
 
-	if signingIdentity, ok := signer.(driver.SigningIdentity); ok {
+	if signingIdentity, ok := signer.(view.SigningIdentity); ok {
 		return signingIdentity, nil
 	}
 
@@ -288,7 +288,7 @@ func (o *Service) deleteSigner(id string) {
 
 type si struct {
 	id        view.Identity
-	signer    driver.Signer
+	signer    view.Signer
 	verifiers *Service
 }
 
@@ -301,7 +301,7 @@ func (s *si) Verify(message, signature []byte) error {
 	return verifier.Verify(message, signature)
 }
 
-func (s *si) GetPublicVersion() driver.VerifyingIdentity {
+func (s *si) GetPublicVersion() view.VerifyingIdentity {
 	return s
 }
 

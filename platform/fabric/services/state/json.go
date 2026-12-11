@@ -10,9 +10,8 @@ import (
 	"encoding/json"
 )
 
-type JSONCodec struct{}
-
-func (*JSONCodec) Marshal(v any) ([]byte, error) {
+// marshalState returns the bytes of a Serializable v, or its JSON otherwise.
+func marshalState(v any) ([]byte, error) {
 	s, ok := v.(Serializable)
 	if ok {
 		return s.Bytes()
@@ -20,7 +19,8 @@ func (*JSONCodec) Marshal(v any) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-func (*JSONCodec) Unmarshal(data []byte, v any) error {
+// unmarshalState sets a State v from data, or decodes data as JSON into v otherwise.
+func unmarshalState(data []byte, v any) error {
 	s, ok := v.(State)
 	if ok {
 		return s.SetFromBytes(data)

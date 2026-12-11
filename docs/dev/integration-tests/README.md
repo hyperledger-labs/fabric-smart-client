@@ -108,7 +108,7 @@ CORE_LOGGING_SPEC=grpc=error:libp2p=warn:debug make integration-tests-fabric-iou
 The variable replaces each topology's spec, so include `grpc=error:libp2p=warn`
 to keep those two loggers quiet. A spec can also turn on debug for one logger
 only, as in
-`grpc=error:libp2p=warn:fsc.platform.fabric.core.generic.committer=debug:info`.
+`grpc=error:libp2p=warn:fsc.platform.fabric.committer=debug:info`.
 Without the variable, the test process uses `FABRIC_LOGGING_SPEC`, or
 `grpc=error:libp2p=warn:info` if that is unset too.
 
@@ -139,18 +139,18 @@ second set of node binaries, at the previous release, so the `Mixed versions`
 workflow runs them nightly, on demand, and on pull requests that change a suite,
 the release build, or code two releases share: the SQL stores of the view and
 Fabric platforms and their schema steps, the stream preamble, the protobuf
-messages of `platform/fabric/protos` and `platform/chaguar/protos`, the Chaguar
-transaction IDs of `internal/chaguar/core/transaction`, and the IOU views and
-SDK that `chaguar-mixedversion` runs at the previous release. The workflow runs
-each target in a job of its own, and a failure of either fails the run. A
-failed nightly run opens the issue `Mixed versions nightly run failed`, labeled
-`testing` and `ci`, or comments on it if it is open; the next successful nightly
-run closes it. A run started by hand with the `report` input opens, comments on
-and closes the issue the same way. Each job keeps a Go build cache entry of its
-own, keyed by its target, with the node builds of the current tree and of the
-other releases, which a passing nightly run on `main` saves and pull requests
-restore; until the first save after a `go.sum` change, it restores the entry of
-the integration jobs.
+messages of `internal/fabric/fabricpb` and `internal/chaguar/chaguarpb`, the
+Chaguar transaction IDs of `internal/chaguar/transaction`, and the IOU
+views and SDK that `chaguar-mixedversion` runs at the previous release. The
+workflow runs each target in a job of its own, and a failure of either fails the
+run. A failed nightly run opens the issue `Mixed versions nightly run failed`,
+labeled `testing` and `ci`, or comments on it if it is open; the next successful
+nightly run closes it. A run started by hand with the `report` input opens,
+comments on and closes the issue the same way. Each job keeps a Go build cache
+entry of its own, keyed by its target, with the node builds of the current tree
+and of the other releases, which a passing nightly run on `main` saves and pull
+requests restore; until the first save after a `go.sum` change, it restores the
+entry of the integration jobs.
 
 ## Stuck specs and timeouts
 

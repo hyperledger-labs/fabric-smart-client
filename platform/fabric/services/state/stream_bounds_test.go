@@ -17,24 +17,24 @@ import (
 func TestStreamAtOutOfRange(t *testing.T) {
 	t.Parallel()
 
-	os := &outputStream{outputs: []*output{{key: ID("k")}}}
+	os := &OutputStream{outputs: []*Output{{key: ID("k")}}}
 	require.NotNil(t, os.At(0))
 	require.Nil(t, os.At(1))
 	require.Nil(t, os.At(-1))
 
-	is := &inputStream{inputs: []*input{{key: ID("k")}}}
+	is := &InputStream{inputs: []*Input{{key: ID("k")}}}
 	require.NotNil(t, is.At(0))
 	require.Nil(t, is.At(1))
 	require.Nil(t, is.At(-1))
 
-	cs := &commandStream{commands: []*Command{{Name: "cmd"}}}
+	cs := &CommandStream{commands: []*Command{{Name: "cmd"}}}
 	require.NotNil(t, cs.At(0))
 	require.Nil(t, cs.At(1))
 	require.Nil(t, cs.At(-1))
 
 	// An empty stream, as produced by a Filter that matches nothing.
-	require.Nil(t, os.Filter(func(*output) bool { return false }).At(0))
-	require.Nil(t, is.Filter(func(*input) bool { return false }).At(0))
+	require.Nil(t, os.Filter(func(*Output) bool { return false }).At(0))
+	require.Nil(t, is.Filter(func(*Input) bool { return false }).At(0))
 	require.Nil(t, cs.Filter(func(*Command) bool { return false }).At(0))
 }
 
@@ -43,10 +43,10 @@ func TestStreamAtOutOfRange(t *testing.T) {
 func TestNilElementMethodsReturnError(t *testing.T) {
 	t.Parallel()
 
-	var o *output
+	var o *Output
 	require.ErrorContains(t, o.State(t.Context(), nil), "output not found")
 
-	var i *input
+	var i *Input
 	require.ErrorContains(t, i.State(t.Context(), nil), "input not found")
 	require.ErrorContains(t, i.VerifyCertification(t.Context()), "input not found")
 }
@@ -56,10 +56,10 @@ func TestNilElementMethodsReturnError(t *testing.T) {
 func TestNilElementValueMethodsPanic(t *testing.T) {
 	t.Parallel()
 
-	var o *output
+	var o *Output
 	require.Panics(t, func() { _ = o.ID() })
 	require.Panics(t, func() { _ = o.IsDelete() })
 
-	var i *input
+	var i *Input
 	require.Panics(t, func() { _ = i.ID() })
 }

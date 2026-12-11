@@ -109,7 +109,7 @@ func TestLoggerName(t *testing.T) {
 			// A map ranges in a different order on each call, so repeat to catch a name
 			// that depends on it.
 			for range 100 {
-				assert.Equal(t, tc.expected, loggerName(tc.fullPkgName, tc.replacements, tc.params...))
+				assert.Equal(t, tc.expected, deriveName(tc.fullPkgName, tc.replacements, tc.params...))
 			}
 		})
 	}
@@ -230,8 +230,53 @@ func TestLoggerTestDouble(t *testing.T) {
 // A package moved from platform/ to internal/ keeps its logger name, so logging.spec
 // entries written for it still match.
 func TestInternalPackageKeepsLoggerName(t *testing.T) { //nolint:paralleltest // reads the shared global replacer registry
-	require.Equal(t, "fsc.platform.fabric.core.generic.vault",
-		loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/vault", getReplacers()))
+	require.Equal(t, "fsc.platform.fabric.vault",
+		LoggerName("github.com/hyperledger-labs/fabric-smart-client/internal/fabric/vault"))
 	// Other internal/ trees have no platform/ counterpart.
-	require.Equal(t, "fsc.internal.utils.cache", loggerName("github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache", getReplacers()))
+	require.Equal(t, "fsc.internal.cache", LoggerName("github.com/hyperledger-labs/fabric-smart-client/internal/cache"))
+}
+
+func TestReplaceLongestFirst(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		s            string
+		replacements map[string]string
+		expected     string
+	}{
+		{name: "no replacements", s: "a.b.c", expected: "a.b.c"},
+		{name: "a key that does not match", s: "a.b.c", replacements: map[string]string{"x": "y"}, expected: "a.b.c"},
+		{name: "every occurrence", s: "a.b.a", replacements: map[string]string{"a": "x"}, expected: "x.b.x"},
+		{
+			name:         "the longest of overlapping keys wins",
+			s:            "a.b.c.d",
+			replacements: map[string]string{"a.b": "short", "a.b.c": "long"},
+			expected:     "long.d",
+		},
+		{
+			name:         "a match that starts earlier wins over a longer one that starts later",
+			s:            "x.a.b.c",
+			replacements: map[string]string{"x.a": "S", "a.b.c": "L"},
+			expected:     "S.b.c",
+		},
+		{
+			name:         "a replaced part is not scanned again",
+			s:            "a.b",
+			replacements: map[string]string{"a": "b", "b": "c"},
+			expected:     "b.c",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// A map ranges in a different order on each call, so repeat to catch a
+			// result that depends on it.
+			for range 100 {
+				assert.Equal(t, tc.expected, replaceLongestFirst(tc.s, tc.replacements))
+			}
+		})
+	}
 }

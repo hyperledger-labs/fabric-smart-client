@@ -15,7 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fabricpg "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/services/db/driver/sql/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
 	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -154,10 +154,10 @@ func postgresStoreNames(t *testing.T) map[string]string {
 		"binding":    func() (migrate.Versioned, error) { return ipostgres.NewBindingStore(dbs, table) },
 		"signerinfo": func() (migrate.Versioned, error) { return ipostgres.NewSignerInfoStore(dbs, table) },
 		"auditinfo":  func() (migrate.Versioned, error) { return ipostgres.NewAuditInfoStore(dbs, table) },
-		"endorsetx":  func() (migrate.Versioned, error) { return fabricpg.NewEndorseTxStore(dbs, table) },
-		"metadata":   func() (migrate.Versioned, error) { return fabricpg.NewMetadataStore(dbs, table) },
-		"envelope":   func() (migrate.Versioned, error) { return fabricpg.NewEnvelopeStore(dbs, table) },
-		"vault":      func() (migrate.Versioned, error) { return fabricpg.NewVaultStore(dbs, table) },
+		"endorsetx":  func() (migrate.Versioned, error) { return postgres.NewEndorseTxStore(dbs, table) },
+		"metadata":   func() (migrate.Versioned, error) { return postgres.NewMetadataStore(dbs, table) },
+		"envelope":   func() (migrate.Versioned, error) { return postgres.NewEnvelopeStore(dbs, table) },
+		"vault":      func() (migrate.Versioned, error) { return postgres.NewVaultStore(dbs, table) },
 	} {
 		v, err := newStore()
 		require.NoError(t, err)
