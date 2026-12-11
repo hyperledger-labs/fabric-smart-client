@@ -10,7 +10,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -82,13 +82,13 @@ func TestDelivery(t *testing.T) {
 
 	callbackInvoked := false
 	// Test ScanBlock
-	md.TriggerBlockCallback = func(cb driver.BlockCallback) {
-		res, err := cb(ctx, &common.Block{Header: &common.BlockHeader{Number: 10}})
+	md.TriggerBlockCallback = func(callback driver.BlockCallback) {
+		res, err := callback(ctx, &cb.Block{Header: &cb.BlockHeader{Number: 10}})
 		require.NoError(t, err)
 		require.True(t, res)
 		callbackInvoked = true
 	}
-	err := delivery.ScanBlock(ctx, func(_ context.Context, _ *common.Block) (bool, error) {
+	err := delivery.ScanBlock(ctx, func(_ context.Context, _ *cb.Block) (bool, error) {
 		return true, nil
 	})
 	require.NoError(t, err)
@@ -97,7 +97,7 @@ func TestDelivery(t *testing.T) {
 
 	// Test ScanBlockFrom
 	callbackInvoked = false
-	err = delivery.ScanBlockFrom(ctx, uint64(20), func(_ context.Context, _ *common.Block) (bool, error) {
+	err = delivery.ScanBlockFrom(ctx, uint64(20), func(_ context.Context, _ *cb.Block) (bool, error) {
 		callbackInvoked = true
 		return true, nil
 	})
@@ -108,8 +108,8 @@ func TestDelivery(t *testing.T) {
 
 	// Test Scan
 	callbackInvoked = false
-	md.TriggerDeliveryCallback = func(cb driver.DeliveryCallback) {
-		res, err := cb(&mockProcessedTx{})
+	md.TriggerDeliveryCallback = func(callback driver.DeliveryCallback) {
+		res, err := callback(&mockProcessedTx{})
 		require.NoError(t, err)
 		require.True(t, res)
 		callbackInvoked = true
@@ -137,12 +137,12 @@ func TestDelivery(t *testing.T) {
 	md.CallbackResult = false
 	md.CallbackError = errors.New("scan error")
 
-	err = delivery.ScanBlock(ctx, func(_ context.Context, _ *common.Block) (bool, error) {
+	err = delivery.ScanBlock(ctx, func(_ context.Context, _ *cb.Block) (bool, error) {
 		return true, nil
 	})
 	require.ErrorContains(t, err, "scan error")
 
-	err = delivery.ScanBlockFrom(ctx, uint64(20), func(_ context.Context, _ *common.Block) (bool, error) {
+	err = delivery.ScanBlockFrom(ctx, uint64(20), func(_ context.Context, _ *cb.Block) (bool, error) {
 		return true, nil
 	})
 	require.ErrorContains(t, err, "scan error")

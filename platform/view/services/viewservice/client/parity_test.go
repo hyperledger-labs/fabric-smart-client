@@ -29,17 +29,16 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/web"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -82,14 +81,14 @@ func (i *ecdsaID) Verify(msg, sig []byte) error {
 // keys resolves signers and verifiers for the identities the node knows.
 type keys map[string]*ecdsaID
 
-func (k keys) GetVerifier(id viewapi.Identity) (driver.Verifier, error) {
+func (k keys) GetVerifier(id viewapi.Identity) (viewapi.Verifier, error) {
 	if i, ok := k[string(id)]; ok {
 		return i, nil
 	}
 	return nil, errors.New("unknown identity")
 }
 
-func (k keys) GetSigner(id viewapi.Identity) (driver.Signer, error) {
+func (k keys) GetSigner(id viewapi.Identity) (viewapi.Signer, error) {
 	if i, ok := k[string(id)]; ok {
 		return i, nil
 	}
@@ -164,7 +163,7 @@ func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
 	ip.DefaultIdentityReturns(nodeID.cert)
 	registry := viewservice.NewRegistry()
 	metrics := internalview.NewMetrics(&disabled.Provider{})
-	cf := internalview.NewContextFactory(&drivermock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
+	cf := internalview.NewContextFactory(&viewmock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
 	manager := internalview.NewManager(ip, registry, metrics, cf, internalview.NewDefaultRunner())
 	require.NoError(t, registry.RegisterFactory("echo", factory(func(in []byte) viewapi.View { return echoView{in: in} })))
 	require.NoError(t, registry.RegisterFactory("fail", factory(func([]byte) viewapi.View { return failView{} })))

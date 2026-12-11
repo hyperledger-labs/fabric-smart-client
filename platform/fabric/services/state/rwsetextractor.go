@@ -27,7 +27,7 @@ func NewRWSetProcessor(network Network) *RWSetProcessor {
 	return &RWSetProcessor{network: network}
 }
 
-func (r *RWSetProcessor) Process(ctx context.Context, _ fabric.Request, tx fabric.ProcessTransaction, rws *fabric.RWSet, ns string) error {
+func (r *RWSetProcessor) Process(ctx context.Context, _ driver.Request, tx driver.ProcessTransaction, rws *fabric.RWSet, ns string) error {
 	txID := tx.ID()
 
 	ch, err := r.network.Channel(tx.Channel())

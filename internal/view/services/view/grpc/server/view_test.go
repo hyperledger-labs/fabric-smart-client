@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -82,21 +81,14 @@ func (f *fakeContext) PutService(v any) error {
 	return nil
 }
 
-func (*fakeContext) ResetSessions() error     { return nil }
-func (*fakeContext) Context() context.Context { return context.Background() }
-func (*fakeContext) StartSpanFrom(ctx context.Context, _ string, _ ...trace.SpanStartOption) (context.Context, trace.Span) {
-	return ctx, trace.SpanFromContext(ctx)
-}
+func (*fakeContext) ResetSessions() error          { return nil }
+func (*fakeContext) Context() context.Context      { return context.Background() }
 func (*fakeContext) Initiator() viewapi.View       { return nil }
 func (*fakeContext) Me() viewapi.Identity          { return nil }
 func (*fakeContext) IsMe(viewapi.Identity) bool    { return false }
 func (*fakeContext) Session() viewapi.Session      { return nil }
 func (*fakeContext) GetService(_ any) (any, error) { return nil, nil }
 func (*fakeContext) GetSession(_ viewapi.View, _ viewapi.Identity, _ ...viewapi.View) (viewapi.Session, error) {
-	return nil, nil
-}
-
-func (*fakeContext) GetSessionByID(_ string, _ viewapi.Identity) (viewapi.Session, error) {
 	return nil, nil
 }
 

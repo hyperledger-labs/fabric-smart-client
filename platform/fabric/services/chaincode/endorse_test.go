@@ -13,7 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
@@ -26,9 +26,9 @@ func TestEndorseView(t *testing.T) {
 		t.Parallel()
 		v := chaincode.NewEndorseView("my-chaincode", "my-func", "arg1", "arg2")
 		require.NotNil(t, v)
-		require.Equal(t, "my-chaincode", v.ChaincodeName)
-		require.Equal(t, "my-func", v.Function)
-		require.Equal(t, []any{"arg1", "arg2"}, v.Args)
+		require.Equal(t, "my-chaincode", v.InvokeCall().ChaincodeName)
+		require.Equal(t, "my-func", v.InvokeCall().Function)
+		require.Equal(t, []any{"arg1", "arg2"}, v.InvokeCall().Args)
 	})
 
 	t.Run("Fluent configuration methods", func(t *testing.T) {
@@ -36,35 +36,35 @@ func TestEndorseView(t *testing.T) {
 		v := chaincode.NewEndorseView("my-chaincode", "my-func", "arg1")
 
 		v.WithTransientEntry("key1", "val1")
-		require.NotNil(t, v.TransientMap)
-		require.Equal(t, "val1", v.TransientMap["key1"])
+		require.NotNil(t, v.InvokeCall().TransientMap)
+		require.Equal(t, "val1", v.InvokeCall().TransientMap["key1"])
 
 		v.WithNetwork("test-network")
-		require.Equal(t, "test-network", v.Network)
+		require.Equal(t, "test-network", v.InvokeCall().Network)
 
 		v.WithChannel("test-channel")
-		require.Equal(t, "test-channel", v.Channel)
+		require.Equal(t, "test-channel", v.InvokeCall().Channel)
 
 		v.WithEndorsersByMSPIDs("MSP1", "MSP2")
-		require.Equal(t, []string{"MSP1", "MSP2"}, v.EndorsersMSPIDs)
+		require.Equal(t, []string{"MSP1", "MSP2"}, v.InvokeCall().EndorsersMSPIDs)
 
 		v.WithEndorsersFromMyOrg()
-		require.True(t, v.EndorsersFromMyOrg)
+		require.True(t, v.InvokeCall().EndorsersFromMyOrg)
 
 		v.WithSignerIdentity(view.Identity("my-identity"))
-		require.Equal(t, view.Identity("my-identity"), v.InvokerIdentity)
+		require.Equal(t, view.Identity("my-identity"), v.InvokeCall().InvokerIdentity)
 
-		txID := fabric.TxID{}
+		txID := driver.TxIDComponents{}
 		v.WithTxID(txID)
-		require.Equal(t, txID, v.TxID)
+		require.Equal(t, txID, v.InvokeCall().TxID)
 
 		v.WithNumRetries(3)
-		require.True(t, v.SetNumRetries)
-		require.Equal(t, uint(3), v.NumRetries)
+		require.True(t, v.InvokeCall().SetNumRetries)
+		require.Equal(t, uint(3), v.InvokeCall().NumRetries)
 
 		v.WithRetrySleep(5 * time.Second)
-		require.True(t, v.SetRetrySleep)
-		require.Equal(t, 5*time.Second, v.RetrySleep)
+		require.True(t, v.InvokeCall().SetRetrySleep)
+		require.Equal(t, 5*time.Second, v.InvokeCall().RetrySleep)
 	})
 
 	t.Run("Endorse errors", func(t *testing.T) {
@@ -112,3 +112,10 @@ func TestEndorseView(t *testing.T) {
 		require.Equal(t, mockCtx.Context(), mockInv.EndorseArgsForCall(0), "the endorsement runs under the view's context")
 	})
 }
+
+// The builders chain and end in a view, as Panurus uses them.
+var (
+	_ view.View = chaincode.NewEndorseView("cc", "f").WithNetwork("n").WithChannel("c")
+	_ view.View = chaincode.NewInvokeView("cc", "f").WithNetwork("n").WithChannel("c")
+	_ view.View = chaincode.NewQueryView("cc", "f").WithNetwork("n").WithChannel("c")
+)

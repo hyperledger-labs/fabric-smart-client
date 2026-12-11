@@ -17,7 +17,6 @@ import (
 
 	prom "github.com/prometheus/client_golang/prometheus"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/names"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
@@ -46,14 +45,7 @@ const (
 
 var (
 	replacersMutex sync.RWMutex
-	replacers      = map[string]string{
-		"github.com_hyperledger-labs_fabric-smart-client_platform": "fsc",
-		// internal/{view,fabric,chaguar} mirror platform/, so a package moved there keeps
-		// its name.
-		"github.com_hyperledger-labs_fabric-smart-client_internal_view":    "fsc_view",
-		"github.com_hyperledger-labs_fabric-smart-client_internal_fabric":  "fsc_fabric",
-		"github.com_hyperledger-labs_fabric-smart-client_internal_chaguar": "fsc_chaguar",
-	}
+	replacers      = metrics.NamespaceReplacers()
 )
 
 // RegisterReplacer makes the namespace derived from a package path replace s with
@@ -80,7 +72,7 @@ func copyReplacers() map[string]string {
 }
 
 func (*Provider) applyNamespaceSubsystem(namespace, subsystem *string) {
-	ns, ss := parseFullPkgName(getPackageName(), copyReplacers())
+	ns, ss := metrics.Namespace(getPackageName(), copyReplacers())
 	if len(*namespace) == 0 {
 		*namespace = ns
 	}
@@ -170,14 +162,6 @@ func getPackageName() string {
 	}
 	dotAfterSlash := strings.Index(fullFuncName[lastSlash:], ".")
 	return fullFuncName[:lastSlash+dotAfterSlash]
-}
-
-func parseFullPkgName(fullPkgName string, replacements map[string]string, params ...string) (namespace, subsystem string) {
-	parts := append(strings.Split(fullPkgName, "/"), params...)
-	subsystem = parts[len(parts)-1]
-	namespaceParts := parts[:len(parts)-1]
-	namespace = names.ReplaceLongestFirst(strings.Join(namespaceParts, "_"), replacements)
-	return namespace, subsystem
 }
 
 // getOrCreate returns the collector cached under kind and fqName, building and

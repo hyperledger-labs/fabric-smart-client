@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/assert"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -25,16 +26,16 @@ type MultipleEvents struct {
 }
 
 type MultipleEventsReceived struct {
-	Events []*chaincode.Event
+	Events []*fdriver.ChaincodeEvent
 }
 
 func (c *MultipleEventsView) Call(viewCtx view.Context) (any, error) {
 	wg := sync.WaitGroup{}
 	wg.Add(int(c.EventCount))
-	var eventReceived []*chaincode.Event
+	var eventReceived []*fdriver.ChaincodeEvent
 
 	// Register for events
-	callBack := func(event *chaincode.Event) (bool, error) {
+	callBack := func(event *fdriver.ChaincodeEvent) (bool, error) {
 		logger.Debugf("Chaincode Event Received in callback %s", event.EventName)
 		eventReceived = append(eventReceived, event)
 		defer wg.Done()

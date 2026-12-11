@@ -10,12 +10,11 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 )
 
 type SigService struct {
-	RegisterSignerStub        func(context.Context, view.Identity, driver.Signer, driver.Verifier) error
+	RegisterSignerStub        func(context.Context, view.Identity, view.Signer, view.Verifier) error
 	registerSignerMutex       sync.RWMutex
 	registerSignerArgsForCall []SigServiceRegisterSignerArgs
 	registerSignerReturns     struct {
@@ -33,11 +32,11 @@ type SigService struct {
 type SigServiceRegisterSignerArgs struct {
 	Arg1 context.Context
 	Arg2 view.Identity
-	Arg3 driver.Signer
-	Arg4 driver.Verifier
+	Arg3 view.Signer
+	Arg4 view.Verifier
 }
 
-func (fake *SigService) RegisterSigner(arg1 context.Context, arg2 view.Identity, arg3 driver.Signer, arg4 driver.Verifier) error {
+func (fake *SigService) RegisterSigner(arg1 context.Context, arg2 view.Identity, arg3 view.Signer, arg4 view.Verifier) error {
 	var arg2Copy view.Identity
 	if arg2 != nil {
 		arg2Copy = make(view.Identity, len(arg2))
@@ -65,13 +64,13 @@ func (fake *SigService) RegisterSignerCallCount() int {
 	return len(fake.registerSignerArgsForCall)
 }
 
-func (fake *SigService) RegisterSignerCalls(stub func(context.Context, view.Identity, driver.Signer, driver.Verifier) error) {
+func (fake *SigService) RegisterSignerCalls(stub func(context.Context, view.Identity, view.Signer, view.Verifier) error) {
 	fake.registerSignerMutex.Lock()
 	defer fake.registerSignerMutex.Unlock()
 	fake.RegisterSignerStub = stub
 }
 
-func (fake *SigService) RegisterSignerArgsForCall(i int) (context.Context, view.Identity, driver.Signer, driver.Verifier) {
+func (fake *SigService) RegisterSignerArgsForCall(i int) (context.Context, view.Identity, view.Signer, view.Verifier) {
 	fake.registerSignerMutex.RLock()
 	defer fake.registerSignerMutex.RUnlock()
 	argsForCall := fake.registerSignerArgsForCall[i]

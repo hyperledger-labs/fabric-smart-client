@@ -10,8 +10,8 @@ import (
 	"bytes"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 

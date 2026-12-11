@@ -15,41 +15,20 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/binding_store.go -fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.BindingStore
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/channel.go -fake-name Channel github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Channel
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/channel_membership.go -fake-name ChannelMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ChannelMembership
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_service.go -fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ConfigService
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/context.go -fake-name Context github.com/hyperledger-labs/fabric-smart-client/platform/view.Context
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/envelope.go -fake-name Envelope github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Envelope
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/finality.go -fake-name Finality github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Finality
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/fns.go -fake-name FabricNetworkService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.FabricNetworkService
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/fns_provider.go -fake-name FabricNetworkServiceProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.FabricNetworkServiceProvider
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/identity_provider.go -fake-name IdentityProvider github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.IdentityProvider
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/local_membership.go -fake-name LocalMembership github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.LocalMembership
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/ordering.go -fake-name Ordering github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Ordering
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/proposal.go -fake-name Proposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Proposal
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/proposal_response.go -fake-name ProposalResponse github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.ProposalResponse
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Provider
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/rwset.go -fake-name RWSet github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.RWSet
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/session.go -fake-name Session github.com/hyperledger-labs/fabric-smart-client/platform/view.Session
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signed_proposal.go -fake-name SignedProposal github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.SignedProposal
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/transaction.go -fake-name Transaction github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Transaction
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/transaction_manager.go -fake-name TransactionManager github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.TransactionManager
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/transaction_service.go -fake-name EndorserTransactionService github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.EndorserTransactionService
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/vault.go -fake-name Vault github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver.Vault
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/verifier.go -fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Verifier
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/fabric/mock/binding_store.go -fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.BindingStore
 
 func TestTransaction(t *testing.T) {
 	t.Parallel()
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.NameReturns("net1")
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 
 	fns := fabric.NewNetworkService(nil, fakeFNS, "net1")
 	ft := fabric.NewTransaction(fns, fakeTx)
@@ -89,11 +68,12 @@ func TestTransaction(t *testing.T) {
 	require.Equal(t, "cc1", cc)
 	require.Equal(t, "v1", ver)
 
-	et.SetProposal("cc1", "v1", "func", "p1")
-	require.Equal(t, 1, fakeTx.SetProposalCallCount())
+	proposal := driver.ProposalSpec{Chaincode: "cc1", Version: "v1", Function: "func", Params: []string{"p1"}}
+	et.SetProposal(proposal)
+	require.Equal(t, proposal, fakeTx.SetProposalArgsForCall(0))
 
 	// Test RWSet
-	fakeRWS := &mock.RWSet{}
+	fakeRWS := &fdrivermock.RWSet{}
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
 	rws, err := et.RWSet(t.Context())
 	require.NoError(t, err)
@@ -117,10 +97,6 @@ func TestTransaction(t *testing.T) {
 	bnt, _ := et.BytesNoTransient()
 	require.Equal(t, []byte("bytes-nt"), bnt)
 
-	fakeTx.RawReturns([]byte("raw"), nil)
-	raw, _ := et.Raw()
-	require.Equal(t, []byte("raw"), raw)
-
 	// Test Creator
 	fakeTx.CreatorReturns([]byte("creator"))
 	require.Equal(t, []byte("creator"), []byte(et.Creator()))
@@ -132,17 +108,8 @@ func TestTransaction(t *testing.T) {
 	fakeTx.EndorseWithIdentityReturns(nil)
 	require.NoError(t, et.EndorseWithIdentity(t.Context(), []byte("id1")))
 
-	fakeTx.EndorseWithSignerReturns(nil)
-	require.NoError(t, et.EndorseWithSigner(t.Context(), []byte("id1"), nil))
-
 	fakeTx.EndorseProposalReturns(nil)
 	require.NoError(t, et.EndorseProposal(t.Context()))
-
-	fakeTx.EndorseProposalWithIdentityReturns(nil)
-	require.NoError(t, et.EndorseProposalWithIdentity(t.Context(), []byte("id1")))
-
-	fakeTx.EndorseProposalResponseReturns(nil)
-	require.NoError(t, et.EndorseProposalResponse(t.Context()))
 
 	fakeTx.EndorseProposalResponseWithIdentityReturns(nil)
 	require.NoError(t, et.EndorseProposalResponseWithIdentity(t.Context(), []byte("id1")))
@@ -152,7 +119,7 @@ func TestTransaction(t *testing.T) {
 	pr, _ := et.ProposalResponse()
 	require.Equal(t, []byte("pr"), pr)
 
-	fakePR := &mock.ProposalResponse{}
+	fakePR := &fdrivermock.ProposalResponse{}
 	fakeTx.AppendProposalResponseReturns(nil)
 	require.NoError(t, et.AppendProposalResponse(fabric.NewProposalResponse(fakePR)))
 
@@ -242,8 +209,8 @@ func TestTransaction(t *testing.T) {
 // signedResponse returns a proposal response by endorser whose signature is sig.
 // VerifyEndorsement resolves the endorser's verifier through the passed provider,
 // as the real implementation does.
-func signedResponse(endorser, sig string) *mock.ProposalResponse {
-	pr := &mock.ProposalResponse{}
+func signedResponse(endorser, sig string) *fdrivermock.ProposalResponse {
+	pr := &fdrivermock.ProposalResponse{}
 	pr.EndorserReturns([]byte(endorser))
 	pr.EndorserSignatureReturns([]byte(sig))
 	pr.VerifyEndorsementCalls(func(p driver.VerifierProvider) error {
@@ -257,8 +224,8 @@ func signedResponse(endorser, sig string) *mock.ProposalResponse {
 }
 
 // verifierAccepting returns a verifier that accepts only the signature good.
-func verifierAccepting(good string) *mock.Verifier {
-	v := &mock.Verifier{}
+func verifierAccepting(good string) *viewmock.Verifier {
+	v := &viewmock.Verifier{}
 	v.VerifyCalls(func(_, sig []byte) error {
 		if string(sig) != good {
 			return errors.New("invalid signature")
@@ -335,18 +302,18 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			fakeCM := &mock.ChannelMembership{}
+			fakeCM := &fdrivermock.ChannelMembership{}
 			fakeCM.GetVerifierReturns(verifierAccepting("good"), tc.mspErr)
-			fakeCH := &mock.Channel{}
+			fakeCH := &fdrivermock.Channel{}
 			fakeCH.ChannelMembershipReturns(fakeCM)
-			fakeFNS := &mock.FabricNetworkService{}
+			fakeFNS := &fdrivermock.FabricNetworkService{}
 			fakeFNS.ChannelReturns(fakeCH, nil)
-			fakeTx := &mock.Transaction{}
+			fakeTx := &fdrivermock.Transaction{}
 			fakeTx.ChannelReturns("ch1")
 			fakeTx.ProposalResponsesReturns(tc.responses, nil)
 			et := &Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fakeFNS, "net1"), fakeTx)}
 			if tc.txProvider {
-				vp := &mock.ChannelMembership{}
+				vp := &fdrivermock.ChannelMembership{}
 				vp.GetVerifierReturns(verifierAccepting("good"), nil)
 				et.AppendVerifierProvider(vp)
 			}
@@ -372,17 +339,17 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 
 	t.Run("proposal responses error", func(t *testing.T) {
 		t.Parallel()
-		fakeTx := &mock.Transaction{}
+		fakeTx := &fdrivermock.Transaction{}
 		fakeTx.ProposalResponsesReturns(nil, errors.New("no responses"))
-		et := &Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, &mock.FabricNetworkService{}, "net1"), fakeTx)}
+		et := &Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, &fdrivermock.FabricNetworkService{}, "net1"), fakeTx)}
 		require.ErrorContains(t, et.HasBeenEndorsedBy([]byte("alice")), "no responses")
 	})
 
 	t.Run("channel error", func(t *testing.T) {
 		t.Parallel()
-		fakeFNS := &mock.FabricNetworkService{}
+		fakeFNS := &fdrivermock.FabricNetworkService{}
 		fakeFNS.ChannelReturns(nil, errors.New("no channel"))
-		fakeTx := &mock.Transaction{}
+		fakeTx := &fdrivermock.Transaction{}
 		fakeTx.ChannelReturns("ch1")
 		et := &Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fakeFNS, "net1"), fakeTx)}
 		require.ErrorContains(t, et.HasBeenEndorsedBy([]byte("alice")), "no channel")
@@ -391,9 +358,9 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 
 func TestTransactionConstructors(t *testing.T) {
 	t.Parallel()
-	fakeSP := &mock.Provider{}
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeSP := &viewmock.ServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.NameReturns("net1")
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
 
@@ -407,23 +374,23 @@ func TestTransactionConstructors(t *testing.T) {
 		return nil, nil
 	})
 
-	fakeLM := &mock.LocalMembership{}
+	fakeLM := &fdrivermock.LocalMembership{}
 	fakeLM.DefaultIdentityReturns([]byte("alice"))
 	fakeFNS.LocalMembershipReturns(fakeLM)
-	fakeIP := &mock.IdentityProvider{}
+	fakeIP := &fdrivermock.IdentityProvider{}
 	fakeFNS.IdentityProviderReturns(fakeIP)
 
 	// Test NewTransaction
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTM.NewTransactionReturns(fakeTx, nil)
 
-	tx, err := newWithOptions(context.Background(), fakeSP, fabric.WithChannel("ch1"))
+	tx, err := newWithOptions(context.Background(), fakeSP, nil, false, fabric.WithChannel("ch1"))
 	require.NoError(t, err)
 	require.NotNil(t, tx)
 

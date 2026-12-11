@@ -9,9 +9,9 @@ SPDX-License-Identifier: Apache-2.0
 package states
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 // Namespace is the ledger namespace the views write the states to.
@@ -36,7 +36,7 @@ type AgreementToSell struct {
 
 // GetLinearID returns the key of the agreement to sell the asset ID.
 func (a *AgreementToSell) GetLinearID() (string, error) {
-	return fabric.CreateCompositeKey(TypeAssetForSale, []string{a.ID})
+	return kvs.CreateCompositeKey(TypeAssetForSale, []string{a.ID})
 }
 
 // Owners returns the owner of the asset.
@@ -55,7 +55,7 @@ type AgreementToBuy struct {
 
 // GetLinearID returns the key of the agreement to buy the asset ID.
 func (a *AgreementToBuy) GetLinearID() (string, error) {
-	return fabric.CreateCompositeKey(TypeAssetBid, []string{a.ID})
+	return kvs.CreateCompositeKey(TypeAssetBid, []string{a.ID})
 }
 
 // Owners returns the buyer.
@@ -76,7 +76,7 @@ type Asset struct {
 
 // GetLinearID returns the key of the asset ID.
 func (a *Asset) GetLinearID() (string, error) {
-	return fabric.CreateCompositeKey(TypeAsset, []string{a.ID})
+	return kvs.CreateCompositeKey(TypeAsset, []string{a.ID})
 }
 
 // Owners returns the owner of the asset.

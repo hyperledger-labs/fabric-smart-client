@@ -9,10 +9,7 @@ package driver
 import (
 	"context"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // GetIdentityFunc returns an identity and its audit information. An idemix
@@ -20,30 +17,25 @@ import (
 // caller's context.
 type GetIdentityFunc func(ctx context.Context) (view.Identity, []byte, error)
 
-type IdentityInfo struct {
-	ID           string
-	EnrollmentID string
-	GetIdentity  GetIdentityFunc
-}
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/local_membership.go -fake-name LocalMembership . LocalMembership
 
 type LocalMembership interface {
 	DefaultIdentity() view.Identity
 	AnonymousIdentity(ctx context.Context) (view.Identity, error)
 	IsMe(ctx context.Context, id view.Identity) bool
 	DefaultSigningIdentity() SigningIdentity
-	RegisterX509MSP(ctx context.Context, id, path, mspID string) error
-	RegisterIdemixMSP(ctx context.Context, id, path, mspID string) error
 	GetIdentityByID(ctx context.Context, id string) (view.Identity, error)
-	GetIdentityInfoByLabel(mspType, label string) *IdentityInfo
-	GetIdentityInfoByIdentity(ctx context.Context, mspType string, id view.Identity) *IdentityInfo
-	Refresh(ctx context.Context) error
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/msp_identity.go -fake-name MSPIdentity . MSPIdentity
 
 type MSPIdentity interface {
 	GetMSPIdentifier() string
 	Validate() error
 	Verify(message, sigma []byte) error
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/msp_manager.go -fake-name MSPManager . MSPManager
 
 // MSPManager resolves serialized identities against the MSPs of a channel.
 //
@@ -58,13 +50,15 @@ type MSPManager interface {
 	DeserializeIdentity(serializedIdentity []byte) (MSPIdentity, error)
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/channel_membership.go -fake-name ChannelMembership . ChannelMembership
+
 // ChannelMembership answers membership questions about a channel from its
-// current configuration: which organizations belong to it, and whether a given
-// identity is one the channel recognizes.
+// current configuration, such as whether a given identity is one the channel
+// recognizes.
 //
 // A channel's configuration is not available as soon as the channel exists: it
 // is loaded asynchronously, with the first configuration block on Fabric and
-// with the first successful poll of the config monitor on Fabric-x. Until a
+// with the first successful poll of the config monitor on Chaguar. Until a
 // configuration is in force, every method here reports an error rather than
 // answering from an empty one, and names which of two situations applies:
 //
@@ -78,11 +72,6 @@ type MSPManager interface {
 // Both are absent-configuration answers; they differ only in whether retrying
 // can help, so a caller that cannot act on the difference may test for either.
 type ChannelMembership interface {
-	// GetMSPIDs returns the MSP IDs of the organizations in the current channel
-	// configuration. An empty result means the channel has no organizations; a
-	// channel with no configuration in force reports one of the errors above
-	// instead.
-	GetMSPIDs() ([]string, error)
 	// MSPManager returns a manager backed by the channel's current
 	// configuration. It never returns nil and may be called before a
 	// configuration is in force; that failure surfaces from the manager's own
@@ -94,21 +83,21 @@ type ChannelMembership interface {
 	// while the channel has no configuration in force.
 	IsValid(identity view.Identity) error
 	// GetVerifier returns a Verifier that checks signatures produced by
-	// identity. It fails if identity is not one the channel recognizes, and
-	// reports one of the errors above while the channel has no configuration in
-	// force.
-	GetVerifier(identity view.Identity) (Verifier, error)
-	// CheckACL checks the ACL for the resource for the Channel using the
-	// SignedProposal from which an id can be extracted for testing against a
-	// policy. Implementations that do not enforce ACLs return
-	// ErrNotImplemented; those that do report one of the errors above while the
-	// channel has no configuration in force.
+	// identity. It fails if identity does not deserialize against the channel's
+	// MSPs, and reports one of the errors above while the channel has no
+	// configuration in force. It is not a validity check; use IsValid for that.
+	GetVerifier(identity view.Identity) (view.Verifier, error)
+	// CheckACL checks that the creator of signedProp satisfies the channel's
+	// policy for proposals to a peer (the Peer/Propose resource). The Fabric
+	// driver does not enforce ACLs and returns ErrNotImplemented; the Chaguar
+	// driver reports one of the errors above while the channel has no
+	// configuration in force.
 	CheckACL(signedProp SignedProposal) error
 	// IsIdemixMSP reports whether the MSP with the given ID is of type Idemix.
-	// A false result means the channel has such an MSP and it is not Idemix; a
-	// channel with no configuration in force reports one of the errors above
-	// instead, so callers choosing an identity encoding from this cannot
-	// mistake an absent configuration for a real answer.
+	// It returns false for an MSP that is not Idemix and for an ID the channel
+	// has no MSP for. A channel with no configuration in force reports one of
+	// the errors above instead, so callers choosing an identity encoding from
+	// this cannot mistake an absent configuration for a real answer.
 	IsIdemixMSP(mspID string) (bool, error)
 	// ConfigSequence returns the sequence number of the channel configuration
 	// currently in force. It is 0 for a channel's genesis configuration and
@@ -117,25 +106,4 @@ type ChannelMembership interface {
 	// yet. A channel with no configuration in force reports one of the errors
 	// above instead.
 	ConfigSequence() (uint64, error)
-}
-
-// MembershipService is the driver-side view of a channel's membership: a
-// ChannelMembership that also owns the configuration the answers come from.
-//
-// Reading membership is the concern of ChannelMembership; the two methods added
-// here belong to whoever feeds the channel configuration in and configures the
-// ordering service from it, which is the committer on Fabric and the channel
-// config monitor on Fabric-x.
-type MembershipService interface {
-	ChannelMembership
-	// Update installs the channel configuration carried by env, replacing the
-	// one currently in force. If env is rejected, the previously installed
-	// configuration is left in place, so a bad update cannot leave the service
-	// with no configuration at all.
-	Update(env *common.Envelope) error
-	// OrdererConfig returns the consensus type and the orderer endpoints in the
-	// current channel configuration, with the TLS settings from cs applied. It
-	// fails if the configuration carries no orderer section, and reports
-	// ErrNotInitialized or ErrConfigRejected while none is in force.
-	OrdererConfig(cs ConfigService) (string, []*grpcconn.ConnectionConfig, error)
 }

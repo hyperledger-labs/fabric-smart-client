@@ -47,19 +47,6 @@ func PackageAndInstallChaincode(n *Network, chaincode *topology.Chaincode, peers
 	InstallChaincode(n, chaincode, peers...)
 }
 
-func PackageChaincode(n *Network, chaincode *topology.Chaincode, peer *topology.Peer) {
-	sess, err := n.PeerAdminSession(peer, commands.ChaincodePackage{
-		NetworkPrefix: n.Prefix,
-		Path:          chaincode.Path,
-		Lang:          chaincode.Lang,
-		Label:         chaincode.Label,
-		OutputFile:    chaincode.PackageFile,
-		ClientAuth:    n.ClientAuthRequired,
-	})
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	gomega.Eventually(sess, n.EventuallyTimeout).Should(gexec.Exit(0))
-}
-
 func InstallChaincode(n *Network, chaincode *topology.Chaincode, peers ...*topology.Peer) {
 	if chaincode.PackageID == "" {
 		chaincode.SetPackageIDFromPackageFile()

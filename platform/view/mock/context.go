@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type Context struct {
@@ -42,17 +41,6 @@ type Context struct {
 		result2 error
 	}
 	getSessionReturnsOnCall map[int]struct {
-		result1 view.Session
-		result2 error
-	}
-	GetSessionByIDStub        func(string, view.Identity) (view.Session, error)
-	getSessionByIDMutex       sync.RWMutex
-	getSessionByIDArgsForCall []ContextGetSessionByIDArgs
-	getSessionByIDReturns     struct {
-		result1 view.Session
-		result2 error
-	}
-	getSessionByIDReturnsOnCall map[int]struct {
 		result1 view.Session
 		result2 error
 	}
@@ -115,17 +103,6 @@ type Context struct {
 	sessionReturnsOnCall map[int]struct {
 		result1 view.Session
 	}
-	StartSpanFromStub        func(context.Context, string, ...trace.SpanStartOption) (context.Context, trace.Span)
-	startSpanFromMutex       sync.RWMutex
-	startSpanFromArgsForCall []ContextStartSpanFromArgs
-	startSpanFromReturns     struct {
-		result1 context.Context
-		result2 trace.Span
-	}
-	startSpanFromReturnsOnCall map[int]struct {
-		result1 context.Context
-		result2 trace.Span
-	}
 	invocations      map[string][][]interface{}
 	callOrder        []string
 	invocationsMutex sync.RWMutex
@@ -143,12 +120,6 @@ type ContextGetSessionArgs struct {
 	Arg3 []view.View
 }
 
-// ContextGetSessionByIDArgs holds the arguments of one call to GetSessionByID.
-type ContextGetSessionByIDArgs struct {
-	Arg1 string
-	Arg2 view.Identity
-}
-
 // ContextIsMeArgs holds the arguments of one call to IsMe.
 type ContextIsMeArgs struct {
 	Arg1 view.Identity
@@ -163,13 +134,6 @@ type ContextOnErrorArgs struct {
 type ContextRunViewArgs struct {
 	Arg1 view.View
 	Arg2 []view.RunViewOption
-}
-
-// ContextStartSpanFromArgs holds the arguments of one call to StartSpanFrom.
-type ContextStartSpanFromArgs struct {
-	Arg1 context.Context
-	Arg2 string
-	Arg3 []trace.SpanStartOption
 }
 
 func (fake *Context) Context() context.Context {
@@ -369,81 +333,6 @@ func (fake *Context) GetSessionReturnsOnCall(i int, result1 view.Session, result
 		})
 	}
 	fake.getSessionReturnsOnCall[i] = struct {
-		result1 view.Session
-		result2 error
-	}{result1, result2}
-}
-
-func (fake *Context) GetSessionByID(arg1 string, arg2 view.Identity) (view.Session, error) {
-	var arg2Copy view.Identity
-	if arg2 != nil {
-		arg2Copy = make(view.Identity, len(arg2))
-		copy(arg2Copy, arg2)
-	}
-	fake.getSessionByIDMutex.Lock()
-	ret, specificReturn := fake.getSessionByIDReturnsOnCall[len(fake.getSessionByIDArgsForCall)]
-	fake.getSessionByIDArgsForCall = append(fake.getSessionByIDArgsForCall, ContextGetSessionByIDArgs{arg1, arg2Copy})
-	stub := fake.GetSessionByIDStub
-	fakeReturns := fake.getSessionByIDReturns
-	fake.recordInvocation("GetSessionByID", []interface{}{arg1, arg2Copy})
-	fake.getSessionByIDMutex.Unlock()
-	if stub != nil {
-		return stub(arg1, arg2)
-	}
-	if specificReturn {
-		return ret.result1, ret.result2
-	}
-	return fakeReturns.result1, fakeReturns.result2
-}
-
-func (fake *Context) GetSessionByIDCallCount() int {
-	fake.getSessionByIDMutex.RLock()
-	defer fake.getSessionByIDMutex.RUnlock()
-	return len(fake.getSessionByIDArgsForCall)
-}
-
-func (fake *Context) GetSessionByIDCalls(stub func(string, view.Identity) (view.Session, error)) {
-	fake.getSessionByIDMutex.Lock()
-	defer fake.getSessionByIDMutex.Unlock()
-	fake.GetSessionByIDStub = stub
-}
-
-func (fake *Context) GetSessionByIDArgsForCall(i int) (string, view.Identity) {
-	fake.getSessionByIDMutex.RLock()
-	defer fake.getSessionByIDMutex.RUnlock()
-	argsForCall := fake.getSessionByIDArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
-}
-
-func (fake *Context) GetSessionByIDArgs() []ContextGetSessionByIDArgs {
-	fake.getSessionByIDMutex.RLock()
-	defer fake.getSessionByIDMutex.RUnlock()
-	args := make([]ContextGetSessionByIDArgs, len(fake.getSessionByIDArgsForCall))
-	copy(args, fake.getSessionByIDArgsForCall)
-	return args
-}
-
-func (fake *Context) GetSessionByIDReturns(result1 view.Session, result2 error) {
-	fake.getSessionByIDMutex.Lock()
-	defer fake.getSessionByIDMutex.Unlock()
-	fake.GetSessionByIDStub = nil
-	fake.getSessionByIDReturns = struct {
-		result1 view.Session
-		result2 error
-	}{result1, result2}
-}
-
-func (fake *Context) GetSessionByIDReturnsOnCall(i int, result1 view.Session, result2 error) {
-	fake.getSessionByIDMutex.Lock()
-	defer fake.getSessionByIDMutex.Unlock()
-	fake.GetSessionByIDStub = nil
-	if fake.getSessionByIDReturnsOnCall == nil {
-		fake.getSessionByIDReturnsOnCall = make(map[int]struct {
-			result1 view.Session
-			result2 error
-		})
-	}
-	fake.getSessionByIDReturnsOnCall[i] = struct {
 		result1 view.Session
 		result2 error
 	}{result1, result2}
@@ -840,81 +729,6 @@ func (fake *Context) SessionReturnsOnCall(i int, result1 view.Session) {
 	fake.sessionReturnsOnCall[i] = struct {
 		result1 view.Session
 	}{result1}
-}
-
-func (fake *Context) StartSpanFrom(arg1 context.Context, arg2 string, arg3 ...trace.SpanStartOption) (context.Context, trace.Span) {
-	var arg3Copy []trace.SpanStartOption
-	if arg3 != nil {
-		arg3Copy = make([]trace.SpanStartOption, len(arg3))
-		copy(arg3Copy, arg3)
-	}
-	fake.startSpanFromMutex.Lock()
-	ret, specificReturn := fake.startSpanFromReturnsOnCall[len(fake.startSpanFromArgsForCall)]
-	fake.startSpanFromArgsForCall = append(fake.startSpanFromArgsForCall, ContextStartSpanFromArgs{arg1, arg2, arg3Copy})
-	stub := fake.StartSpanFromStub
-	fakeReturns := fake.startSpanFromReturns
-	fake.recordInvocation("StartSpanFrom", []interface{}{arg1, arg2, arg3Copy})
-	fake.startSpanFromMutex.Unlock()
-	if stub != nil {
-		return stub(arg1, arg2, arg3...)
-	}
-	if specificReturn {
-		return ret.result1, ret.result2
-	}
-	return fakeReturns.result1, fakeReturns.result2
-}
-
-func (fake *Context) StartSpanFromCallCount() int {
-	fake.startSpanFromMutex.RLock()
-	defer fake.startSpanFromMutex.RUnlock()
-	return len(fake.startSpanFromArgsForCall)
-}
-
-func (fake *Context) StartSpanFromCalls(stub func(context.Context, string, ...trace.SpanStartOption) (context.Context, trace.Span)) {
-	fake.startSpanFromMutex.Lock()
-	defer fake.startSpanFromMutex.Unlock()
-	fake.StartSpanFromStub = stub
-}
-
-func (fake *Context) StartSpanFromArgsForCall(i int) (context.Context, string, []trace.SpanStartOption) {
-	fake.startSpanFromMutex.RLock()
-	defer fake.startSpanFromMutex.RUnlock()
-	argsForCall := fake.startSpanFromArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3
-}
-
-func (fake *Context) StartSpanFromArgs() []ContextStartSpanFromArgs {
-	fake.startSpanFromMutex.RLock()
-	defer fake.startSpanFromMutex.RUnlock()
-	args := make([]ContextStartSpanFromArgs, len(fake.startSpanFromArgsForCall))
-	copy(args, fake.startSpanFromArgsForCall)
-	return args
-}
-
-func (fake *Context) StartSpanFromReturns(result1 context.Context, result2 trace.Span) {
-	fake.startSpanFromMutex.Lock()
-	defer fake.startSpanFromMutex.Unlock()
-	fake.StartSpanFromStub = nil
-	fake.startSpanFromReturns = struct {
-		result1 context.Context
-		result2 trace.Span
-	}{result1, result2}
-}
-
-func (fake *Context) StartSpanFromReturnsOnCall(i int, result1 context.Context, result2 trace.Span) {
-	fake.startSpanFromMutex.Lock()
-	defer fake.startSpanFromMutex.Unlock()
-	fake.StartSpanFromStub = nil
-	if fake.startSpanFromReturnsOnCall == nil {
-		fake.startSpanFromReturnsOnCall = make(map[int]struct {
-			result1 context.Context
-			result2 trace.Span
-		})
-	}
-	fake.startSpanFromReturnsOnCall[i] = struct {
-		result1 context.Context
-		result2 trace.Span
-	}{result1, result2}
 }
 
 func (fake *Context) Invocations() map[string][][]interface{} {

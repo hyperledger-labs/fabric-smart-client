@@ -17,6 +17,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/twonets"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	chaguarfinality "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	fabricdelivery "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -40,8 +42,8 @@ var _ = Describe("EndToEnd", func() {
 			})
 		})
 		It("keeps committing on Fabric while the Fabric-x committer is down", func() {
-			fabDelivery := fsc.Connection{Network: "fab", Component: connstate.ComponentDelivery}
-			fxNotification := fsc.Connection{Network: "fx", Component: connstate.ComponentChaguarNotification}
+			fabDelivery := fsc.Connection{Network: "fab", Component: fabricdelivery.ComponentDelivery}
+			fxNotification := fsc.Connection{Network: "fx", Component: chaguarfinality.ComponentChaguarNotification}
 			s.II.EventuallyConnectionState("alice", fabDelivery, connstate.Connected, time.Minute)
 			s.II.EventuallyConnectionState("alice", fxNotification, connstate.Connected, time.Minute)
 

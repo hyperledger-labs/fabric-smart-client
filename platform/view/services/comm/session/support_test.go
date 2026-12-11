@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -46,10 +45,6 @@ func (*mockContext) GetSession(view.View, view.Identity, ...view.View) (view.Ses
 	return nil, nil
 }
 
-func (*mockContext) GetSessionByID(string, view.Identity) (view.Session, error) {
-	return nil, nil
-}
-
 func (m *mockContext) Context() context.Context {
 	if m.ctx == nil {
 		return context.Background()
@@ -63,10 +58,6 @@ func (*mockContext) RunView(view.View, ...view.RunViewOption) (any, error) {
 func (*mockContext) OnError(func()) {}
 func (*mockContext) GetService(any) (any, error) {
 	return nil, nil
-}
-
-func (*mockContext) StartSpanFrom(ctx context.Context, _ string, _ ...trace.SpanStartOption) (context.Context, trace.Span) {
-	return ctx, trace.SpanFromContext(ctx)
 }
 
 func TestReadMessageClosedChannel(t *testing.T) {

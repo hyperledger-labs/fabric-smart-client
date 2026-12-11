@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/ledger"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
@@ -83,7 +83,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 
 	// Through the committer: only the committer's
 	// manager answers for a transaction the committer has already reported on. See
-	// internal/chaguar/core/finality.ResolvingListenerManager.
+	// internal/chaguar/finality.ResolvingListenerManager.
 	lm := ch.Committer()
 
 	logger.Infof("Setup finality listener for txID=%v", tx.ID())
@@ -114,7 +114,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	l, err := lp.NewLedger(network.Name(), ch.Name())
+	l, err := lp.Ledger(network.Name(), ch.Name())
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 
 	// The block index lags finality -- see ledger.GetTransactionByID.
 	var pt fdriver.ProcessedTransaction
-	err = utils.NewRetryRunner(30, 500*time.Millisecond, false).Run(func() (err error) {
+	err = retry.NewRunner(30, 500*time.Millisecond, false).Run(func() (err error) {
 		pt, err = l.GetTransactionByID(viewCtx.Context(), tx.ID())
 		return err
 	})

@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"strings"
 
-	fabriccore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core"
+	fabriccore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"

@@ -46,7 +46,7 @@ The comm host decides whether an ML-DSA node identity can open sessions:
 ### Fabric and Chaguar MSP identities
 
 FSC loads, signs with and verifies ML-DSA MSP identities, in
-`internal/fabric/core/msp` and `internal/fabric/core/generic/msp/x509`.
+`internal/fabric/msp` and `internal/fabric/identity/x509`.
 
 - A channel MSP at version 3 accepts ML-DSA certificates. An MSP at an earlier
   version rejects them.

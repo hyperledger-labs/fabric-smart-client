@@ -10,12 +10,11 @@ import (
 	"crypto/sha256"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
 
@@ -34,7 +33,7 @@ type TimeFunc func() time.Time
 
 // SignerProvider models the signer provider for the view service.
 type SignerProvider interface {
-	GetSigner(identity view.Identity) (driver.Signer, error)
+	GetSigner(identity view.Identity) (view.Signer, error)
 }
 
 // ResponseMarshaler produces SignedCommandResponse.

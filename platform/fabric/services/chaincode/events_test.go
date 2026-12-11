@@ -22,7 +22,7 @@ import (
 func TestEventsView(t *testing.T) {
 	t.Parallel()
 
-	mockCallback := func(_ *chaincode.Event) (bool, error) {
+	mockCallback := func(_ *driver.ChaincodeEvent) (bool, error) {
 		return true, nil
 	}
 
@@ -30,8 +30,6 @@ func TestEventsView(t *testing.T) {
 		t.Parallel()
 		v := chaincode.NewListenToEventsView("my-chaincode", mockCallback)
 		require.NotNil(t, v)
-		require.Equal(t, "my-chaincode", v.ChaincodeName)
-		require.NotNil(t, v.CallBack)
 	})
 
 	t.Run("Events errors", func(t *testing.T) {
@@ -56,8 +54,8 @@ func TestEventsView(t *testing.T) {
 		sub := &mockSubscriber{}
 		mockCtx, _, _ := setupMockContextWithSubscriber(t, sub)
 
-		eventCh := make(chan *chaincode.Event, 1)
-		mockCallback := func(event *chaincode.Event) (bool, error) {
+		eventCh := make(chan *driver.ChaincodeEvent, 1)
+		mockCallback := func(event *driver.ChaincodeEvent) (bool, error) {
 			eventCh <- event
 			return true, nil
 		}

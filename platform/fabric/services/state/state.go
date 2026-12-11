@@ -6,14 +6,14 @@ SPDX-License-Identifier: Apache-2.0
 
 package state
 
-// Serializable is implemented by states that provide their own serialization.
-// JSONCodec.Marshal uses Bytes instead of JSON encoding for such states.
+// Serializable is implemented by states that provide their own serialization: the state
+// service encodes such a state with Bytes instead of JSON.
 type Serializable interface {
 	Bytes() ([]byte, error)
 }
 
-// State is implemented by states that provide their own deserialization.
-// JSONCodec.Unmarshal uses SetFromBytes instead of JSON decoding for such states.
+// State is implemented by states that provide their own deserialization: the state service
+// decodes such a state with SetFromBytes instead of JSON.
 type State interface {
 	SetFromBytes(raw []byte) error
 }

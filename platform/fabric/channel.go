@@ -20,12 +20,15 @@ type Channel struct {
 	committer  *Committer
 }
 
+// NewChannel wraps ch, a channel of the driver. Nodes get their channels from
+// the NetworkService; SDKs and tests built on FSC use NewChannel to wrap their own
+// driver.Channel.
 func NewChannel(
 	subscriber vdriver.Subscriber,
 	fns driver.FabricNetworkService,
 	ch driver.Channel,
 ) *Channel {
-	return &Channel{subscriber: subscriber, fns: fns, ch: ch, committer: NewCommitter(ch)}
+	return &Channel{subscriber: subscriber, fns: fns, ch: ch, committer: newCommitter(ch)}
 }
 
 func (c *Channel) Name() string {
@@ -61,9 +64,9 @@ func (c *Channel) ChannelKey(ctx context.Context) (*driver.ChannelKey, error) {
 	return c.ch.ChannelKey(ctx)
 }
 
-// ACLProvider returns the ACLProvider of the channel
-func (c *Channel) ACLProvider() *ACLProvider {
-	return NewACLProvider(c.ch.ChannelMembership())
+// ACLChecker returns the ACLChecker of the channel.
+func (c *Channel) ACLChecker() *ACLChecker {
+	return newACLChecker(c.ch.ChannelMembership())
 }
 
 func (c *Channel) Committer() *Committer {
@@ -88,8 +91,4 @@ func (c *Channel) Delivery() *Delivery {
 
 func (c *Channel) MetadataService() *MetadataService {
 	return &MetadataService{ms: c.ch.MetadataService()}
-}
-
-func (c *Channel) EnvelopeService() *EnvelopeService {
-	return &EnvelopeService{ms: c.ch.EnvelopeService()}
 }

@@ -19,7 +19,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // curveHalfOrders contains the precomputed curve group orders halved.
@@ -107,7 +106,7 @@ func (d Verifier) Verify(message, sigma []byte) error {
 	return nil
 }
 
-func NewSigner() (view.Identity, driver.Signer, driver.Verifier, error) {
+func NewSigner() (view.Identity, view.Signer, view.Verifier, error) {
 	// Create ephemeral key and store it in the context
 	sk, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -121,7 +120,7 @@ func NewSigner() (view.Identity, driver.Signer, driver.Verifier, error) {
 	return pkRaw, &Signer{PrivateKey: sk}, &Verifier{pk: &sk.PublicKey}, nil
 }
 
-func NewSignerFromPEM(raw []byte) (driver.Signer, error) {
+func NewSignerFromPEM(raw []byte) (view.Signer, error) {
 	p, _ := pem.Decode(raw)
 	if p == nil {
 		return nil, errors.New("cannot pem decode")
@@ -139,7 +138,7 @@ func NewSignerFromPEM(raw []byte) (driver.Signer, error) {
 	return &Signer{PrivateKey: ecdsaKey}, nil
 }
 
-func NewIdentityFromBytes(raw []byte) (view.Identity, driver.Verifier, error) {
+func NewIdentityFromBytes(raw []byte) (view.Identity, view.Verifier, error) {
 	genericPublicKey, err := x509.ParsePKIXPublicKey(raw)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed parsing received public key")
@@ -152,7 +151,7 @@ func NewIdentityFromBytes(raw []byte) (view.Identity, driver.Verifier, error) {
 	return raw, &Verifier{pk: publicKey}, nil
 }
 
-func NewIdentityFromPEMCert(raw []byte) (view.Identity, driver.Verifier, error) {
+func NewIdentityFromPEMCert(raw []byte) (view.Identity, view.Verifier, error) {
 	p, _ := pem.Decode(raw)
 	if p == nil {
 		return nil, nil, errors.New("cannot pem decode")

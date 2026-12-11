@@ -18,7 +18,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -252,6 +251,6 @@ func (cm *Registry) ResponderForCaller(protocol, caller string) (view.View, view
 }
 
 // GetRegistry returns the view registry registered in sp, or an error if there is none.
-func GetRegistry(sp driver.Provider) (*Registry, error) {
+func GetRegistry(sp view.ServiceProvider) (*Registry, error) {
 	return lookup.Get[*Registry](sp)
 }

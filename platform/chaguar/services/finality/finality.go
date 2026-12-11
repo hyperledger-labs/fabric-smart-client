@@ -11,19 +11,23 @@ package finality
 import (
 	"context"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
-// ListenerManager registers and removes the listeners that are notified when a
+// Manager registers and removes the listeners that are notified when a
 // transaction is final.
-type ListenerManager interface {
-	AddFinalityListener(ctx context.Context, txID dbdriver.TxID, listener fabric.FinalityListener) error
-	RemoveFinalityListener(ctx context.Context, txID dbdriver.TxID, listener fabric.FinalityListener) error
+type Manager interface {
+	// AddFinalityListener registers listener for txID; it is called with the status
+	// of txID once txID is final.
+	AddFinalityListener(ctx context.Context, txID string, listener driver.FinalityListener) error
+	// RemoveFinalityListener unregisters listener for txID.
+	RemoveFinalityListener(ctx context.Context, txID string, listener driver.FinalityListener) error
 }
 
-// ListenerManagerProvider returns the ListenerManager of a network and channel. The
+// ManagerProvider returns the Manager of a network and channel. The
 // Chaguar SDK registers one; an application SDK depends on this interface to get it.
-type ListenerManagerProvider interface {
-	NewManager(network, channel string) (ListenerManager, error)
+type ManagerProvider interface {
+	// Manager returns the Manager of network and channel, built on the first call and
+	// shared afterwards.
+	Manager(network, channel string) (Manager, error)
 }

@@ -20,18 +20,10 @@ import (
 
 var logger = logging.MustGetLogger()
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/config_provider.go -fake-name ConfigProvider . ConfigProvider
-
-type ConfigProvider interface {
-	GetPath(s string) string
-	GetStringSlice(key string) []string
-	TranslatePath(path string) string
-}
-
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sig_service.go -fake-name SigService . SigService
 
 type SigService interface {
-	RegisterSigner(ctx context.Context, identity view.Identity, signer driver.Signer, verifier driver.Verifier) error
+	RegisterSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error
 }
 
 type EndpointService interface {
@@ -39,7 +31,7 @@ type EndpointService interface {
 }
 
 type Provider struct {
-	configProvider  ConfigProvider
+	configProvider  driver.KMSConfigProvider
 	sigService      SigService
 	endpointService EndpointService
 	defaultID       view.Identity
@@ -47,7 +39,7 @@ type Provider struct {
 	kms             driver.KMSDriver
 }
 
-func NewProvider(configProvider ConfigProvider, sigService SigService, endpointService EndpointService, kms driver.KMSDriver) (*Provider, error) {
+func NewProvider(configProvider driver.KMSConfigProvider, sigService SigService, endpointService EndpointService, kms driver.KMSDriver) (*Provider, error) {
 	p := &Provider{
 		configProvider:  configProvider,
 		sigService:      sigService,
@@ -60,7 +52,7 @@ func NewProvider(configProvider ConfigProvider, sigService SigService, endpointS
 	return p, nil
 }
 
-func GetProvider(sp driver.Provider) (*Provider, error) {
+func GetProvider(sp view.ServiceProvider) (*Provider, error) {
 	return lookup.Get[*Provider](sp)
 }
 

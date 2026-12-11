@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
@@ -25,50 +25,35 @@ import (
 
 var logger = logging.MustGetLogger()
 
-type MetaHandler interface {
+type metaHandler interface {
 	StoreMeta(ctx context.Context, ns *Namespace, s any, namespace, key string, options *addOutputOptions) error
+}
+
+// header is the JSON first parameter of a state transaction, its list of commands.
+type header struct {
+	Commands []*Command
 }
 
 // Command models an operation that involve given business parties
 type Command struct {
 	// Name of the commands
 	Name string
-	// Ids contains the identities that the command involves
-	//nolint:revive // var-naming: renaming this exported struct field is an API break; see follow-up
-	Ids Identities
-}
-
-type Header struct {
-	Commands []*Command
+	// IDs contains the identities that the command involves. Its JSON key is
+	// Ids, the key of the transactions already written.
+	IDs Identities `json:"Ids"`
 }
 
 type Namespace struct {
 	tx              *endorser.Transaction
-	ns              string
-	codec           Codec
-	metaHandlers    []MetaHandler
+	metaHandlers    []metaHandler
 	certifiedInputs map[string][]byte
 }
 
-func NewNamespace(tx *endorser.Transaction, forceSBE bool) *Namespace {
+func newNamespace(tx *endorser.Transaction) *Namespace {
 	return &Namespace{
-		tx:    tx,
-		codec: &JSONCodec{},
-		metaHandlers: []MetaHandler{
-			&sbeMetaHandler{forceSBE: forceSBE},
-			&contractMetaHandler{},
-		},
-		certifiedInputs: map[string][]byte{},
-	}
-}
-
-func NewNamespaceForName(tx *endorser.Transaction, ns string, forceSBE bool) *Namespace {
-	return &Namespace{
-		tx:    tx,
-		ns:    ns,
-		codec: &JSONCodec{},
-		metaHandlers: []MetaHandler{
-			&sbeMetaHandler{forceSBE: forceSBE},
+		tx: tx,
+		metaHandlers: []metaHandler{
+			&sbeMetaHandler{},
 			&contractMetaHandler{},
 		},
 		certifiedInputs: map[string][]byte{},
@@ -85,18 +70,19 @@ func (n *Namespace) Present(ctx context.Context) bool {
 	return slices.Contains(rwSet.Namespaces(), ns)
 }
 
-// SetNamespace sets the name of this namespace
+// SetNamespace sets the name of this namespace. It replaces the transaction's proposal and
+// clears its parameters, so the commands added with AddCommand before it are lost.
 func (n *Namespace) SetNamespace(ns string) {
-	n.tx.SetProposal(ns, "", "_state")
+	n.tx.SetProposal(driver.ProposalSpec{Chaincode: ns, Function: "_state"})
 }
 
 // AddCommand appends a new Command to this namespace
 func (n *Namespace) AddCommand(command string, ids ...view.Identity) error {
-	tx := &Header{}
+	tx := &header{}
 	params := n.tx.Parameters()
 	flag := false
 	if len(params) == 0 {
-		tx = &Header{
+		tx = &header{
 			Commands: []*Command{},
 		}
 		flag = true
@@ -108,7 +94,7 @@ func (n *Namespace) AddCommand(command string, ids ...view.Identity) error {
 	}
 	tx.Commands = append(tx.Commands, &Command{
 		Name: command,
-		Ids:  ids,
+		IDs:  ids,
 	})
 	raw, err := json.Marshal(tx)
 	if err != nil {
@@ -156,7 +142,7 @@ func (n *Namespace) AddInputByLinearID(ctx context.Context, id string, state any
 	}
 
 	logger.Debugf("AddInputByLinearID [%s,%s] [%s]", n.namespace(), id, logging.SHA256Base64(raw))
-	err = n.codec.Unmarshal(raw, state)
+	err = unmarshalState(raw, state)
 	if err != nil {
 		return errors.Wrapf(err, "failed unmarshalling state [%s, %s] [%s]", n.namespace(), id, logging.SHA256Base64(raw))
 	}
@@ -216,7 +202,7 @@ func (n *Namespace) AddOutput(ctx context.Context, st any, opts ...AddOutputOpti
 	}
 
 	// Encode
-	raw, err := n.codec.Marshal(st)
+	raw, err := marshalState(st)
 	if err != nil {
 		return err
 	}
@@ -288,7 +274,7 @@ func (n *Namespace) GetOutputAt(ctx context.Context, index int, state any) error
 	}
 
 	logger.Debugf("GetOutputAt [%s,%d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
-	err = n.codec.Unmarshal(raw, state)
+	err = unmarshalState(raw, state)
 	if err != nil {
 		return errors.Wrapf(err, "failed unmarshalling state [%s, %d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
 	}
@@ -348,7 +334,7 @@ func (n *Namespace) GetInputAt(ctx context.Context, index int, state any) error 
 	}
 
 	logger.Debugf("GetInputAt [%s,%d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
-	err = n.codec.Unmarshal(raw, state)
+	err = unmarshalState(raw, state)
 	if err != nil {
 		return errors.Wrapf(err, "failed unmarshalling state [%s, %d] [%s]", n.namespace(), index, logging.SHA256Base64(raw))
 	}
@@ -446,20 +432,20 @@ func (n *Namespace) NumOutputs(ctx context.Context) (int, error) {
 // Commands returns a stream containing the commands in this namespace.
 // The commands are decoded from the header stored in the transaction's first
 // parameter; it returns an error if that parameter is not a valid JSON header.
-func (n *Namespace) Commands() (*commandStream, error) {
+func (n *Namespace) Commands() (*CommandStream, error) {
 	params := n.tx.Parameters()
 	if len(params) == 0 {
-		return &commandStream{
+		return &CommandStream{
 			namespace: n,
 			commands:  nil,
 		}, nil
 	}
 
-	tx := &Header{}
+	tx := &header{}
 	if err := json.Unmarshal(params[0], tx); err != nil {
 		return nil, errors.Wrap(err, "failed unmarshalling header entry")
 	}
-	return &commandStream{
+	return &CommandStream{
 		namespace: n,
 		commands:  tx.Commands,
 	}, nil
@@ -469,19 +455,19 @@ func (n *Namespace) Commands() (*commandStream, error) {
 // order of GetOutputAt.
 // It returns an error if the transaction's RWSet cannot be obtained or one of
 // its writes cannot be read.
-func (n *Namespace) Outputs(ctx context.Context) (*outputStream, error) {
+func (n *Namespace) Outputs(ctx context.Context) (*OutputStream, error) {
 	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting rw set")
 	}
 
-	var outputs []*output
+	var outputs []*Output
 	for i := 0; i < rwSet.NumWrites(n.namespace()); i++ {
 		k, v, err := rwSet.GetWriteAt(n.namespace(), i)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed getting [%d] write", i)
 		}
-		outputs = append(outputs, &output{
+		outputs = append(outputs, &Output{
 			namespace: n,
 			key:       ID(k),
 			index:     i,
@@ -489,35 +475,35 @@ func (n *Namespace) Outputs(ctx context.Context) (*outputStream, error) {
 		})
 	}
 
-	return &outputStream{namespace: n, outputs: outputs}, nil
+	return &OutputStream{namespace: n, outputs: outputs}, nil
 }
 
 // Inputs returns a stream containing the inputs in this namespace, in the
 // order of GetInputAt.
 // It returns an error if the transaction's RWSet cannot be obtained or one of
 // its read keys cannot be read.
-func (n *Namespace) Inputs(ctx context.Context) (*inputStream, error) {
+func (n *Namespace) Inputs(ctx context.Context) (*InputStream, error) {
 	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting rw set")
 	}
 
-	var inputs []*input
+	var inputs []*Input
 	for i := 0; i < rwSet.NumReads(n.namespace()); i++ {
 		k, err := rwSet.GetReadKeyAt(n.namespace(), i)
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed getting [%d] read key", i)
 		}
-		inputs = append(inputs, &input{
+		inputs = append(inputs, &Input{
 			namespace: n,
 			index:     i,
 			key:       ID(k),
 		})
 	}
-	return &inputStream{n, inputs}, nil
+	return &InputStream{n, inputs}, nil
 }
 
-// TODO: remove
+// RWSet returns the read-write set of the transaction this namespace belongs to.
 func (n *Namespace) RWSet(ctx context.Context) (*fabric.RWSet, error) {
 	return n.tx.RWSet(ctx)
 }
@@ -541,14 +527,14 @@ func (n *Namespace) getStateID(s any) (string, error) {
 		}
 	case LinearState:
 		logger.Debugf("LinearState...")
-		key = utils.GenerateUUID()
+		key = uuid.New()
 		key = d.SetLinearID(key)
 	case EmbeddingState:
 		logger.Debugf("EmbeddingState...")
 		return n.getStateID(d.GetState())
 	default:
 		logger.Debugf("default...")
-		key = base64.StdEncoding.EncodeToString(utils.GenerateBytesUUID())
+		key = base64.StdEncoding.EncodeToString(uuid.NewBytes())
 	}
 	return key, nil
 }
@@ -563,11 +549,8 @@ func (n *Namespace) setMeta(ctx context.Context, s any, namespace, key string, o
 }
 
 func (n *Namespace) namespace() string {
-	if len(n.ns) == 0 {
-		chaincode, _ := n.tx.Chaincode()
-		return chaincode
-	}
-	return n.ns
+	chaincode, _ := n.tx.Chaincode()
+	return chaincode
 }
 
 // rootPreimage returns the encoding of a state to decode. stored is the value

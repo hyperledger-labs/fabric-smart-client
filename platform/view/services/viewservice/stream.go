@@ -8,7 +8,7 @@ package viewservice
 
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/stream.go -fake-name Stream . Stream
@@ -22,6 +22,6 @@ type Stream interface {
 }
 
 // GetStream returns the stream registered in sp, or an error if there is none.
-func GetStream(sp driver.Provider) (Stream, error) {
+func GetStream(sp view.ServiceProvider) (Stream, error) {
 	return lookup.Get[Stream](sp)
 }

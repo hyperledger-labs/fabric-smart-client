@@ -34,7 +34,7 @@ func (*ApproveView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// check that the proposal is signed by a party who can write to the channel
-	if err := ch.ACLProvider().CheckACL(tx.SignedProposal()); err != nil {
+	if err := ch.ACLChecker().CheckACL(tx.SignedProposal()); err != nil {
 		return nil, err
 	}
 

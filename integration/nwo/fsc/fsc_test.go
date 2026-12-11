@@ -25,10 +25,6 @@ import (
 
 type DummySDK struct{ driver.SDK }
 
-func NewDummySDK() *DummySDK {
-	return &DummySDK{}
-}
-
 var _ = Describe("EndToEnd", func() {
 	Describe("generate main", func() {
 		It("should not fail", func() {

@@ -16,12 +16,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
 )
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signer_info_store.go -fake-name SignerInfoStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.SignerInfoStore
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/audit_info_store.go -fake-name AuditInfoStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.AuditInfoStore
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signing_identity.go -fake-name SigningIdentity github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigningIdentity
 
 func TestNewService(t *testing.T) {
 	t.Parallel()
@@ -50,8 +50,8 @@ func TestService_RegisterSigner(t *testing.T) {
 
 	tests := []struct {
 		name           string
-		signer         driver.Signer
-		verifier       driver.Verifier
+		signer         view.Signer
+		verifier       view.Verifier
 		setupStore     func(*mock.SignerInfoStore)
 		preRegister    func(*Service)
 		expectedErr    string
@@ -69,8 +69,8 @@ func TestService_RegisterSigner(t *testing.T) {
 		},
 		{
 			name:     "successful registration with verifier",
-			signer:   &mock.Signer{},
-			verifier: &mock.Verifier{},
+			signer:   &viewmock.Signer{},
+			verifier: &viewmock.Verifier{},
 			setupStore: func(store *mock.SignerInfoStore) {
 				store.PutSignerReturns(nil)
 			},
@@ -79,7 +79,7 @@ func TestService_RegisterSigner(t *testing.T) {
 		},
 		{
 			name:   "successful registration without verifier",
-			signer: &mock.Signer{},
+			signer: &viewmock.Signer{},
 			setupStore: func(store *mock.SignerInfoStore) {
 				store.PutSignerReturns(nil)
 			},
@@ -88,7 +88,7 @@ func TestService_RegisterSigner(t *testing.T) {
 		},
 		{
 			name:   "store error rolls back registration",
-			signer: &mock.Signer{},
+			signer: &viewmock.Signer{},
 			setupStore: func(store *mock.SignerInfoStore) {
 				store.PutSignerReturns(errors.New("store error"))
 			},
@@ -98,9 +98,9 @@ func TestService_RegisterSigner(t *testing.T) {
 		},
 		{
 			name:   "already registered signer is ignored",
-			signer: &mock.Signer{},
+			signer: &viewmock.Signer{},
 			preRegister: func(s *Service) {
-				existingSigner := &mock.Signer{}
+				existingSigner := &viewmock.Signer{}
 				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: existingSigner}
 			},
 			setupStore: func(_ *mock.SignerInfoStore) {
@@ -155,7 +155,7 @@ func TestService_RegisterVerifier(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		verifier      driver.Verifier
+		verifier      view.Verifier
 		preRegister   func(*Service)
 		expectedErr   string
 		expectInCache bool
@@ -167,14 +167,14 @@ func TestService_RegisterVerifier(t *testing.T) {
 		},
 		{
 			name:          "successful registration",
-			verifier:      &mock.Verifier{},
+			verifier:      &viewmock.Verifier{},
 			expectInCache: true,
 		},
 		{
 			name:     "already registered verifier is ignored",
-			verifier: &mock.Verifier{},
+			verifier: &viewmock.Verifier{},
 			preRegister: func(s *Service) {
-				existingVerifier := &mock.Verifier{}
+				existingVerifier := &viewmock.Verifier{}
 				s.verifiers[identity.UniqueID()] = verifierEntry{Verifier: existingVerifier}
 			},
 			expectInCache: true,
@@ -330,7 +330,7 @@ func TestService_IsMe(t *testing.T) {
 		{
 			name: "identity in cache",
 			preRegister: func(s *Service) {
-				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: &mock.Signer{}}
+				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: &viewmock.Signer{}}
 			},
 			setupStore: func(_ *mock.SignerInfoStore) {
 				// should not be called
@@ -393,8 +393,8 @@ func TestService_AreMe(t *testing.T) {
 			name:       "all identities in cache",
 			identities: []view.Identity{id1, id2},
 			preRegister: func(s *Service) {
-				s.signers[id1.UniqueID()] = driver.SignerEntry{Signer: &mock.Signer{}}
-				s.signers[id2.UniqueID()] = driver.SignerEntry{Signer: &mock.Signer{}}
+				s.signers[id1.UniqueID()] = driver.SignerEntry{Signer: &viewmock.Signer{}}
+				s.signers[id2.UniqueID()] = driver.SignerEntry{Signer: &viewmock.Signer{}}
 			},
 			setupStore: func(_ *mock.SignerInfoStore) {
 				// should not be called
@@ -406,7 +406,7 @@ func TestService_AreMe(t *testing.T) {
 			name:       "mixed: some in cache, some in store",
 			identities: []view.Identity{id1, id2, id3},
 			preRegister: func(s *Service) {
-				s.signers[id1.UniqueID()] = driver.SignerEntry{Signer: &mock.Signer{}}
+				s.signers[id1.UniqueID()] = driver.SignerEntry{Signer: &viewmock.Signer{}}
 			},
 			setupStore: func(store *mock.SignerInfoStore) {
 				store.FilterExistingSignersReturns([]view.Identity{id2}, nil)
@@ -426,7 +426,7 @@ func TestService_AreMe(t *testing.T) {
 			name:       "store error returns cache results only",
 			identities: []view.Identity{id1, id2},
 			preRegister: func(s *Service) {
-				s.signers[id1.UniqueID()] = driver.SignerEntry{Signer: &mock.Signer{}}
+				s.signers[id1.UniqueID()] = driver.SignerEntry{Signer: &viewmock.Signer{}}
 			},
 			setupStore: func(store *mock.SignerInfoStore) {
 				store.FilterExistingSignersReturns(nil, errors.New("store error"))
@@ -542,7 +542,7 @@ func TestService_GetSigner(t *testing.T) {
 		{
 			name: "signer in cache",
 			preRegister: func(s *Service) {
-				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: &mock.Signer{}}
+				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: &viewmock.Signer{}}
 			},
 			setupDeserializer: func(_ *mock.Deserializer) {
 				// should not be called
@@ -553,7 +553,7 @@ func TestService_GetSigner(t *testing.T) {
 		{
 			name: "signer not in cache, successful deserialization",
 			setupDeserializer: func(des *mock.Deserializer) {
-				signer := &mock.Signer{}
+				signer := &viewmock.Signer{}
 				des.DeserializeSignerReturnsOnCall(0, signer, nil)
 			},
 			expectSigner:     true,
@@ -616,7 +616,7 @@ func TestService_GetVerifier(t *testing.T) {
 		{
 			name: "verifier in cache",
 			preRegister: func(s *Service) {
-				s.verifiers[identity.UniqueID()] = verifierEntry{Verifier: &mock.Verifier{}}
+				s.verifiers[identity.UniqueID()] = verifierEntry{Verifier: &viewmock.Verifier{}}
 			},
 			setupDeserializer: func(_ *mock.Deserializer) {
 				// should not be called
@@ -627,7 +627,7 @@ func TestService_GetVerifier(t *testing.T) {
 		{
 			name: "verifier not in cache, successful deserialization",
 			setupDeserializer: func(des *mock.Deserializer) {
-				verifier := &mock.Verifier{}
+				verifier := &viewmock.Verifier{}
 				des.DeserializeVerifierReturnsOnCall(0, verifier, nil)
 			},
 			expectVerifier:   true,
@@ -688,9 +688,9 @@ func TestService_LookupVerifier(t *testing.T) {
 	t.Parallel()
 
 	cached, uncached := view.Identity("cached"), view.Identity("uncached")
-	cachedVerifier := &mock.Verifier{}
+	cachedVerifier := &viewmock.Verifier{}
 	deserializer := &mock.Deserializer{}
-	deserializer.DeserializeVerifierReturns(&mock.Verifier{}, nil)
+	deserializer.DeserializeVerifierReturns(&viewmock.Verifier{}, nil)
 	service := NewService(deserializer, &mock.AuditInfoStore{}, &mock.SignerInfoStore{})
 	service.verifiers[cached.UniqueID()] = verifierEntry{Verifier: cachedVerifier}
 
@@ -723,37 +723,37 @@ func TestService_GetSigningIdentity(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		setupSigner func() driver.Signer
-		preRegister func(*Service, driver.Signer)
+		setupSigner func() view.Signer
+		preRegister func(*Service, view.Signer)
 		expectedErr string
 		expectSI    bool
 	}{
 		{
 			name: "signer implements SigningIdentity",
-			setupSigner: func() driver.Signer {
-				return &mock.SigningIdentity{}
+			setupSigner: func() view.Signer {
+				return &viewmock.SigningIdentity{}
 			},
-			preRegister: func(s *Service, signer driver.Signer) {
+			preRegister: func(s *Service, signer view.Signer) {
 				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: signer}
 			},
 			expectSI: true,
 		},
 		{
 			name: "signer does not implement SigningIdentity",
-			setupSigner: func() driver.Signer {
-				return &mock.Signer{}
+			setupSigner: func() view.Signer {
+				return &viewmock.Signer{}
 			},
-			preRegister: func(s *Service, signer driver.Signer) {
+			preRegister: func(s *Service, signer view.Signer) {
 				s.signers[identity.UniqueID()] = driver.SignerEntry{Signer: signer}
 			},
 			expectSI: true,
 		},
 		{
 			name: "signer not found",
-			setupSigner: func() driver.Signer {
+			setupSigner: func() view.Signer {
 				return nil
 			},
-			preRegister: func(_ *Service, _ driver.Signer) {
+			preRegister: func(_ *Service, _ view.Signer) {
 				// don't register
 			},
 			expectedErr: "cannot find signer",
@@ -791,10 +791,10 @@ func TestSigningIdentityWrapper(t *testing.T) {
 	message := []byte("test-message")
 	signature := []byte("test-signature")
 
-	signer := &mock.Signer{}
+	signer := &viewmock.Signer{}
 	signer.SignReturns(signature, nil)
 
-	verifier := &mock.Verifier{}
+	verifier := &viewmock.Verifier{}
 	service := NewService(&mock.Deserializer{}, &mock.AuditInfoStore{}, &mock.SignerInfoStore{})
 	require.NoError(t, service.RegisterVerifier(identity, verifier))
 

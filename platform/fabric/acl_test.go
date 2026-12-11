@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 )
 
 func TestACLProvider(t *testing.T) {
@@ -21,15 +21,15 @@ func TestACLProvider(t *testing.T) {
 	t.Run("CheckACL success", func(t *testing.T) {
 		t.Parallel()
 
-		mockChannelMembership := &mock.ChannelMembership{}
+		mockChannelMembership := &fdrivermock.ChannelMembership{}
 		mockChannelMembership.CheckACLReturns(nil)
 
-		aclProvider := NewACLProvider(mockChannelMembership)
+		aclChecker := newACLChecker(mockChannelMembership)
 
-		mockSignedProp := &mock.SignedProposal{}
+		mockSignedProp := &fdrivermock.SignedProposal{}
 		signedProp := &SignedProposal{s: mockSignedProp}
 
-		err := aclProvider.CheckACL(signedProp)
+		err := aclChecker.CheckACL(signedProp)
 		require.NoError(t, err)
 
 		require.Equal(t, 1, mockChannelMembership.CheckACLCallCount())
@@ -40,15 +40,15 @@ func TestACLProvider(t *testing.T) {
 		t.Parallel()
 
 		expectedErr := errors.New("acl check failed")
-		mockChannelMembership := &mock.ChannelMembership{}
+		mockChannelMembership := &fdrivermock.ChannelMembership{}
 		mockChannelMembership.CheckACLReturns(expectedErr)
 
-		aclProvider := NewACLProvider(mockChannelMembership)
+		aclChecker := newACLChecker(mockChannelMembership)
 
-		mockSignedProp := &mock.SignedProposal{}
+		mockSignedProp := &fdrivermock.SignedProposal{}
 		signedProp := &SignedProposal{s: mockSignedProp}
 
-		err := aclProvider.CheckACL(signedProp)
+		err := aclChecker.CheckACL(signedProp)
 		require.ErrorContains(t, err, "acl check failed")
 	})
 }

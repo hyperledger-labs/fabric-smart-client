@@ -1557,7 +1557,7 @@ func (n *Network) GenerateCoreConfig(p *topology.Peer) {
 // DefaultFSCFabricExtensionTemplate, regardless of Topology.MinimalFSCFabricConfig. It is the
 // same content GenerateCoreConfig would bake into the peer's core.yaml were minimal mode
 // disabled, exposed here so it can instead be injected into an already-running FSC node at
-// runtime (see internal/fabric/core.FSNProvider.AddNetwork) when the node was started with
+// runtime (see internal/fabric/fns.FSNProvider.AddNetwork) when the node was started with
 // MinimalFSCFabricConfig enabled.
 func (n *Network) RenderFSCFabricExtension(p *topology.Peer) (string, error) {
 	var refPeers []*topology.Peer
@@ -1589,7 +1589,6 @@ func (n *Network) RenderFSCFabricExtension(p *topology.Peer) (string, error) {
 		"FabricName":                func() string { return n.topology.Name() },
 		"DefaultNetwork":            func() bool { return defaultNetwork },
 		"Driver":                    func() string { return driver },
-		"Chaincodes":                func(channel string) []*topology.ChannelChaincode { return n.Chaincodes(channel) },
 		"TLSEnabled":                func() bool { return tlsEnabled },
 		"VaultPersistence":          func() string { return string(vaultPersistence) },
 	}).Parse(n.Templates.FSCFabricExtensionTemplate())
@@ -1645,34 +1644,8 @@ func (n *Network) FSCPeerByName(name string) *topology.Peer {
 	return nil
 }
 
-func (n *Network) Chaincodes(channel string) []*topology.ChannelChaincode {
-	var res []*topology.ChannelChaincode
-	for _, chaincode := range n.topology.Chaincodes {
-		if chaincode.Channel == channel {
-			res = append(res, chaincode)
-		}
-	}
-	return res
-}
-
 func (n *Network) AppendPeer(peer *topology.Peer) {
 	n.Peers = append(n.Peers, peer)
-}
-
-func GetLinkedIdentities(peer *topology.Peer) []string {
-	v := peer.FSCNode.Options.Get("fabric.linked.identities")
-	if v == nil {
-		return nil
-	}
-	boxed, ok := v.([]any)
-	if ok {
-		var res []string
-		for _, b := range boxed {
-			res = append(res, b.(string))
-		}
-		return res
-	}
-	return v.([]string)
 }
 
 // BCCSPOpts returns a `topology.BCCSP` instance. `defaultProvider` sets the `Default` value of the BCCSP,

@@ -374,7 +374,7 @@ connections of every network or channel to be in `want`, so one that is down
 cannot hide behind another:
 
 ```go
-ii.EventuallyConnectionState("alice", fsc.Connection{Component: connstate.ComponentDelivery}, connstate.Connected, time.Minute)
+ii.EventuallyConnectionState("alice", fsc.Connection{Component: "delivery"}, connstate.Connected, time.Minute)
 ```
 
 The gauge holds what the node last observed, which can be stale. The `orderer`

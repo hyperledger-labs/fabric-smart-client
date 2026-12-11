@@ -23,6 +23,8 @@ type Block interface {
 	ProcessedTransaction(i int) (ProcessedTransaction, error)
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/processed_transaction.go -fake-name ProcessedTransaction . ProcessedTransaction
+
 // ProcessedTransaction models a transaction that has been processed by Fabric
 type ProcessedTransaction interface {
 	// TxID returns the transaction's id
@@ -37,13 +39,14 @@ type ProcessedTransaction interface {
 	Envelope() []byte
 }
 
-// Ledger gives access to the remote ledger. Each method queries the network under
-// ctx and fails once ctx ends.
+// Ledger gives access to the ledger of the channel's network. Each method queries the
+// network under ctx and fails once ctx ends.
 type Ledger interface {
 	// GetLedgerInfo returns the ledger info
 	GetLedgerInfo(ctx context.Context) (*LedgerInfo, error)
 
-	// GetTransactionByID retrieves a transaction by id
+	// GetTransactionByID retrieves a transaction by id. On a Chaguar network an unknown txID
+	// returns an error wrapping ErrTxNotFound.
 	GetTransactionByID(ctx context.Context, txID string) (ProcessedTransaction, error)
 
 	// GetBlockNumberByTxID returns the number of the block where the passed transaction appears

@@ -10,8 +10,9 @@ import "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/t
 
 func NewEmptyTopology() *topology.Topology {
 	return &topology.Topology{
-		TopologyName:  "default",
-		TopologyType:  "fabric",
+		TopologyName: "default",
+		TopologyType: "fabric",
+		// "generic", not "fabric": the released nodes of the mixed-version suites do not know "fabric".
 		Driver:        "generic",
 		TLSEnabled:    true,
 		Organizations: []*topology.Organization{},

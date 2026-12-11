@@ -25,9 +25,9 @@ func TestInvokeView(t *testing.T) {
 		t.Parallel()
 		v := chaincode.NewInvokeView("my-chaincode", "my-func", "arg1", "arg2")
 		require.NotNil(t, v)
-		require.Equal(t, "my-chaincode", v.ChaincodeName)
-		require.Equal(t, "my-func", v.Function)
-		require.Equal(t, []any{"arg1", "arg2"}, v.Args)
+		require.Equal(t, "my-chaincode", v.InvokeCall().ChaincodeName)
+		require.Equal(t, "my-func", v.InvokeCall().Function)
+		require.Equal(t, []any{"arg1", "arg2"}, v.InvokeCall().Args)
 	})
 
 	t.Run("Fluent configuration methods", func(t *testing.T) {
@@ -35,31 +35,31 @@ func TestInvokeView(t *testing.T) {
 		v := chaincode.NewInvokeView("my-chaincode", "my-func", "arg1")
 
 		v.WithTransientEntry("key1", "val1")
-		require.NotNil(t, v.TransientMap)
-		require.Equal(t, "val1", v.TransientMap["key1"])
+		require.NotNil(t, v.InvokeCall().TransientMap)
+		require.Equal(t, "val1", v.InvokeCall().TransientMap["key1"])
 
 		v.WithNetwork("test-network")
-		require.Equal(t, "test-network", v.Network)
+		require.Equal(t, "test-network", v.InvokeCall().Network)
 
 		v.WithChannel("test-channel")
-		require.Equal(t, "test-channel", v.Channel)
+		require.Equal(t, "test-channel", v.InvokeCall().Channel)
 
 		v.WithEndorsersByMSPIDs("MSP1", "MSP2")
-		require.Equal(t, []string{"MSP1", "MSP2"}, v.EndorsersMSPIDs)
+		require.Equal(t, []string{"MSP1", "MSP2"}, v.InvokeCall().EndorsersMSPIDs)
 
 		v.WithEndorsersFromMyOrg()
-		require.True(t, v.EndorsersFromMyOrg)
+		require.True(t, v.InvokeCall().EndorsersFromMyOrg)
 
 		v.WithSignerIdentity(view.Identity("my-identity"))
-		require.Equal(t, view.Identity("my-identity"), v.InvokerIdentity)
+		require.Equal(t, view.Identity("my-identity"), v.InvokeCall().InvokerIdentity)
 
 		v.WithNumRetries(3)
-		require.True(t, v.SetNumRetries)
-		require.Equal(t, uint(3), v.NumRetries)
+		require.True(t, v.InvokeCall().SetNumRetries)
+		require.Equal(t, uint(3), v.InvokeCall().NumRetries)
 
 		v.WithRetrySleep(5 * time.Second)
-		require.True(t, v.SetRetrySleep)
-		require.Equal(t, 5*time.Second, v.RetrySleep)
+		require.True(t, v.InvokeCall().SetRetrySleep)
+		require.Equal(t, 5*time.Second, v.InvokeCall().RetrySleep)
 	})
 
 	t.Run("Invoke errors", func(t *testing.T) {
@@ -105,6 +105,19 @@ func TestInvokeView(t *testing.T) {
 		require.Equal(t, 1, mockInv.WithRetrySleepCallCount())
 		require.Equal(t, 1, mockInv.SubmitCallCount())
 		require.Equal(t, mockCtx.Context(), mockInv.SubmitArgsForCall(0), "the submit runs under the view's context")
+	})
+
+	t.Run("Invoke fails without submitting when a transient entry fails", func(t *testing.T) {
+		t.Parallel()
+
+		mockCtx, mockInv, _ := setupMockContext(t)
+		mockInv.WithTransientEntryReturns(nil, errors.New("bad transient entry"))
+
+		_, _, err := chaincode.NewInvokeView("my-chaincode", "my-func").
+			WithTransientEntry("k1", "v1").
+			Invoke(mockCtx)
+		require.ErrorContains(t, err, "bad transient entry")
+		require.Equal(t, 0, mockInv.SubmitCallCount())
 	})
 
 	t.Run("Call happy path", func(t *testing.T) {

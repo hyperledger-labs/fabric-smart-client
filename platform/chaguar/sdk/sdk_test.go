@@ -14,13 +14,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/core/finality"
-	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	fsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	vsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk/sdktest"
-	viewconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
 // failingModule is a module whose Install or Start fails with the error set.
@@ -34,7 +33,7 @@ func (f *failingModule) Start(context.Context, *dig.Container) error        { re
 
 // modules returns a node's modules; a module keeps state, so each stack gets its own.
 func modules() []driver.Module {
-	return []driver.Module{&sdk.Module{}, &fabricsdk.Module{}, &Module{}}
+	return []driver.Module{&vsdk.Module{}, &fsdk.Module{}, &Module{}}
 }
 
 func TestWiring(t *testing.T) {
@@ -49,7 +48,7 @@ func TestWiring_Disabled(t *testing.T) {
 
 func TestSDK_Install_FabricDisabled(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
@@ -59,7 +58,7 @@ fabric:
 
 func TestSDK_Install_BelowError(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
@@ -71,7 +70,7 @@ fabric:
 
 func TestSDK_Start_FabricDisabled(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
@@ -90,7 +89,7 @@ func TestModule_Start_MissingDependencies(t *testing.T) {
 func TestModule_Start_Success(t *testing.T) {
 	t.Parallel()
 	c := dig.New()
-	require.NoError(t, c.Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
+	require.NoError(t, c.Provide(func() *finality.Provider { return finality.NewProvider(nil, nil, nil) }))
 	require.NoError(t, (&Module{enabled: true}).Start(t.Context(), c))
 }
 
@@ -98,21 +97,21 @@ func TestModule_Start_Success(t *testing.T) {
 // returned.
 func TestSDK_Start_BelowError(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&viewconfig.Provider{}).ProvideFromRaw([]byte(`
+	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
 	belowErr := errors.New("below-start-failed")
 	s := compose(t, cfgProvider, &failingModule{startErr: belowErr}, &Module{enabled: true})
-	require.NoError(t, s.Container().Provide(func() *finality.Provider { return finality.NewListenerManagerProvider(nil, nil, nil) }))
+	require.NoError(t, s.Container().Provide(func() *finality.Provider { return finality.NewProvider(nil, nil, nil) }))
 	require.ErrorIs(t, s.Start(t.Context()), belowErr)
 }
 
 // compose returns the SDK of mods on a node whose registry holds cfg.
-func compose(t *testing.T, cfg *viewconfig.Provider, mods ...driver.Module) driver.SDK {
+func compose(t *testing.T, cfg *config.Provider, mods ...driver.Module) driver.SDK {
 	t.Helper()
-	r := viewservice.NewServiceProvider()
+	r := vsdk.NewServiceRegistry()
 	require.NoError(t, r.RegisterService(cfg))
-	return sdk.Compose(r, mods...)
+	return vsdk.Compose(r, mods...)
 }

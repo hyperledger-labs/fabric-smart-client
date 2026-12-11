@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type greeter interface{ Greet() string }
@@ -29,7 +29,7 @@ func TestGet(t *testing.T) {
 
 	t.Run("pointer service", func(t *testing.T) {
 		t.Parallel()
-		sp := viewservice.NewServiceProvider()
+		sp := internalview.NewServiceProvider()
 		want := &service{name: "a"}
 		require.NoError(t, sp.RegisterService(want))
 
@@ -40,7 +40,7 @@ func TestGet(t *testing.T) {
 
 	t.Run("struct service through an interface", func(t *testing.T) {
 		t.Parallel()
-		sp := viewservice.NewServiceProvider()
+		sp := internalview.NewServiceProvider()
 		require.NoError(t, sp.RegisterService(service{name: "b"}))
 
 		got, err := lookup.Get[greeter](sp)
@@ -50,7 +50,7 @@ func TestGet(t *testing.T) {
 
 	t.Run("missing service", func(t *testing.T) {
 		t.Parallel()
-		sp := viewservice.NewServiceProvider()
+		sp := internalview.NewServiceProvider()
 
 		_, err := lookup.Get[*service](sp)
 		require.ErrorIs(t, err, view.ErrServiceNotFound)

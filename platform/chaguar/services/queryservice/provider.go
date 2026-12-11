@@ -13,28 +13,21 @@ import (
 	"context"
 
 	"github.com/Chaguar/common/api/applicationpb"
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"google.golang.org/grpc"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
-
-// GRPCClientProvider provides gRPC client connections for a given network.
-type GRPCClientProvider interface {
-	// QueryServiceClient returns a gRPC client connection for the specified network,
-	// avoiding the endpoint whose target is skip if another one is configured. An empty skip
-	// skips nothing.
-	QueryServiceClient(network, skip string) (*grpc.ClientConn, error)
-}
 
 // ConfigTransactionInfo is a config transaction and the version the committer recorded it
 // under.
 type ConfigTransactionInfo struct {
-	Envelope *common.Envelope
+	Envelope *cb.Envelope
 	Version  uint64
 }
+
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/query_service.go -fake-name QueryService . QueryService
 
 // QueryService queries the committer's query service of one network.
 //
@@ -43,22 +36,27 @@ type ConfigTransactionInfo struct {
 // endpoint, if one is configured.
 type QueryService interface {
 	// GetState returns the committed value of key in ns, or nil if key does not exist.
-	GetState(ctx context.Context, ns driver.Namespace, key driver.PKey) (*driver.VaultValue, error)
+	GetState(ctx context.Context, ns, key string) (*driver.VaultValue, error)
 	// GetStates returns the committed values of the given keys per namespace, in one query.
 	// A key that does not exist is missing from the result.
-	GetStates(ctx context.Context, keys map[driver.Namespace][]driver.PKey) (map[driver.Namespace]map[driver.PKey]driver.VaultValue, error)
-	// GetTransactionStatus returns the status of txID, and an error if the committer does not
-	// know txID.
+	GetStates(ctx context.Context, keys map[string][]string) (map[string]map[string]driver.VaultValue, error)
+	// GetTransactionStatus returns the status of txID, a committerpb.Status of
+	// github.com/Chaguar/common, and an error if the committer does not know txID.
 	GetTransactionStatus(ctx context.Context, txID string) (int32, error)
-	// GetTransactionStatuses returns the statuses of txIDs, in one query, keyed by transaction
-	// ID. A transaction the committer does not know is missing from the result.
+	// GetTransactionStatuses returns the statuses of txIDs, each a committerpb.Status of
+	// github.com/Chaguar/common, in one query, keyed by transaction ID. A transaction the
+	// committer does not know is missing from the result.
 	GetTransactionStatuses(ctx context.Context, txIDs []string) (map[string]int32, error)
 	// GetConfigTransaction returns the envelope and version of the most recent config
 	// transaction.
 	GetConfigTransaction(ctx context.Context) (*ConfigTransactionInfo, error)
 	// GetNamespacePolicies returns the endorsement policies registered for every namespace.
+	// The type is that of the Chaguar release FSC builds against (github.com/Chaguar/common,
+	// see FSC's go.mod), so it changes with that release.
 	GetNamespacePolicies(ctx context.Context) (*applicationpb.NamespacePolicies, error)
 }
+
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/provider.go -fake-name Provider . Provider
 
 // Provider returns the query service of a network and channel.
 type Provider interface {
@@ -67,7 +65,7 @@ type Provider interface {
 
 // GetQueryService returns the query service of network and channel from the Provider that
 // sp holds.
-func GetQueryService(sp vdriver.Provider, network, channel string) (QueryService, error) {
+func GetQueryService(sp view.ServiceProvider, network, channel string) (QueryService, error) {
 	provider, err := lookup.Get[Provider](sp)
 	if err != nil {
 		return nil, err

@@ -8,30 +8,31 @@ package mock
 import (
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type Deserializer struct {
-	DeserializeSignerStub        func([]byte) (driver.Signer, error)
+	DeserializeSignerStub        func([]byte) (view.Signer, error)
 	deserializeSignerMutex       sync.RWMutex
 	deserializeSignerArgsForCall []DeserializerDeserializeSignerArgs
 	deserializeSignerReturns     struct {
-		result1 driver.Signer
+		result1 view.Signer
 		result2 error
 	}
 	deserializeSignerReturnsOnCall map[int]struct {
-		result1 driver.Signer
+		result1 view.Signer
 		result2 error
 	}
-	DeserializeVerifierStub        func([]byte) (driver.Verifier, error)
+	DeserializeVerifierStub        func([]byte) (view.Verifier, error)
 	deserializeVerifierMutex       sync.RWMutex
 	deserializeVerifierArgsForCall []DeserializerDeserializeVerifierArgs
 	deserializeVerifierReturns     struct {
-		result1 driver.Verifier
+		result1 view.Verifier
 		result2 error
 	}
 	deserializeVerifierReturnsOnCall map[int]struct {
-		result1 driver.Verifier
+		result1 view.Verifier
 		result2 error
 	}
 	InfoStub        func([]byte, []byte) (string, error)
@@ -66,7 +67,7 @@ type DeserializerInfoArgs struct {
 	Arg2 []byte
 }
 
-func (fake *Deserializer) DeserializeSigner(arg1 []byte) (driver.Signer, error) {
+func (fake *Deserializer) DeserializeSigner(arg1 []byte) (view.Signer, error) {
 	var arg1Copy []byte
 	if arg1 != nil {
 		arg1Copy = make([]byte, len(arg1))
@@ -94,7 +95,7 @@ func (fake *Deserializer) DeserializeSignerCallCount() int {
 	return len(fake.deserializeSignerArgsForCall)
 }
 
-func (fake *Deserializer) DeserializeSignerCalls(stub func([]byte) (driver.Signer, error)) {
+func (fake *Deserializer) DeserializeSignerCalls(stub func([]byte) (view.Signer, error)) {
 	fake.deserializeSignerMutex.Lock()
 	defer fake.deserializeSignerMutex.Unlock()
 	fake.DeserializeSignerStub = stub
@@ -115,33 +116,33 @@ func (fake *Deserializer) DeserializeSignerArgs() []DeserializerDeserializeSigne
 	return args
 }
 
-func (fake *Deserializer) DeserializeSignerReturns(result1 driver.Signer, result2 error) {
+func (fake *Deserializer) DeserializeSignerReturns(result1 view.Signer, result2 error) {
 	fake.deserializeSignerMutex.Lock()
 	defer fake.deserializeSignerMutex.Unlock()
 	fake.DeserializeSignerStub = nil
 	fake.deserializeSignerReturns = struct {
-		result1 driver.Signer
+		result1 view.Signer
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Deserializer) DeserializeSignerReturnsOnCall(i int, result1 driver.Signer, result2 error) {
+func (fake *Deserializer) DeserializeSignerReturnsOnCall(i int, result1 view.Signer, result2 error) {
 	fake.deserializeSignerMutex.Lock()
 	defer fake.deserializeSignerMutex.Unlock()
 	fake.DeserializeSignerStub = nil
 	if fake.deserializeSignerReturnsOnCall == nil {
 		fake.deserializeSignerReturnsOnCall = make(map[int]struct {
-			result1 driver.Signer
+			result1 view.Signer
 			result2 error
 		})
 	}
 	fake.deserializeSignerReturnsOnCall[i] = struct {
-		result1 driver.Signer
+		result1 view.Signer
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Deserializer) DeserializeVerifier(arg1 []byte) (driver.Verifier, error) {
+func (fake *Deserializer) DeserializeVerifier(arg1 []byte) (view.Verifier, error) {
 	var arg1Copy []byte
 	if arg1 != nil {
 		arg1Copy = make([]byte, len(arg1))
@@ -169,7 +170,7 @@ func (fake *Deserializer) DeserializeVerifierCallCount() int {
 	return len(fake.deserializeVerifierArgsForCall)
 }
 
-func (fake *Deserializer) DeserializeVerifierCalls(stub func([]byte) (driver.Verifier, error)) {
+func (fake *Deserializer) DeserializeVerifierCalls(stub func([]byte) (view.Verifier, error)) {
 	fake.deserializeVerifierMutex.Lock()
 	defer fake.deserializeVerifierMutex.Unlock()
 	fake.DeserializeVerifierStub = stub
@@ -190,28 +191,28 @@ func (fake *Deserializer) DeserializeVerifierArgs() []DeserializerDeserializeVer
 	return args
 }
 
-func (fake *Deserializer) DeserializeVerifierReturns(result1 driver.Verifier, result2 error) {
+func (fake *Deserializer) DeserializeVerifierReturns(result1 view.Verifier, result2 error) {
 	fake.deserializeVerifierMutex.Lock()
 	defer fake.deserializeVerifierMutex.Unlock()
 	fake.DeserializeVerifierStub = nil
 	fake.deserializeVerifierReturns = struct {
-		result1 driver.Verifier
+		result1 view.Verifier
 		result2 error
 	}{result1, result2}
 }
 
-func (fake *Deserializer) DeserializeVerifierReturnsOnCall(i int, result1 driver.Verifier, result2 error) {
+func (fake *Deserializer) DeserializeVerifierReturnsOnCall(i int, result1 view.Verifier, result2 error) {
 	fake.deserializeVerifierMutex.Lock()
 	defer fake.deserializeVerifierMutex.Unlock()
 	fake.DeserializeVerifierStub = nil
 	if fake.deserializeVerifierReturnsOnCall == nil {
 		fake.deserializeVerifierReturnsOnCall = make(map[int]struct {
-			result1 driver.Verifier
+			result1 view.Verifier
 			result2 error
 		})
 	}
 	fake.deserializeVerifierReturnsOnCall[i] = struct {
-		result1 driver.Verifier
+		result1 view.Verifier
 		result2 error
 	}{result1, result2}
 }

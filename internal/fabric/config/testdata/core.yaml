@@ -1,0 +1,154 @@
+fabric:
+  enabled: true
+  default:
+    default: true
+    mspCacheSize: 500
+    defaultMSP: alice
+    msps:
+      - id: alice
+        mspType: bccsp
+        mspID: Org1MSP
+        cacheSize: 0
+        path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org1.example.com/users/alice@org1.example.com/msp
+        opts:
+          BCCSP:
+            Default: SW
+            # Settings for the SW crypto provider (i.e. when DEFAULT: SW)
+            SW:
+              Hash: SHA2
+              Security: 256
+            # Settings for the PKCS#11 crypto provider (i.e. when DEFAULT: PKCS11)
+            PKCS11:
+              # Location of the PKCS11 module library
+              Library: /usr/local/lib/softhsm/libsofthsm2.so
+              # Token Label
+              Label: ForFSC
+              # User PIN
+              Pin: 98765432
+              Hash: SHA2
+              Security: 256
+      - id: approver-hsm
+        mspType: bccsp
+        mspID: Org1MSP
+        cacheSize: 0
+        path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org1.example.com/users/approver-hsm@org1.example.com/msp
+        opts:
+          BCCSP:
+            Default: PKCS11
+            # Settings for the SW crypto provider (i.e. when DEFAULT: SW)
+            SW:
+              Hash: SHA2
+              Security: 256
+            # Settings for the PKCS#11 crypto provider (i.e. when DEFAULT: PKCS11)
+            PKCS11:
+              # Location of the PKCS11 module library
+              Library: /usr/local/lib/softhsm/libsofthsm2.so
+              # Token Label
+              Label: ForFSC
+              # User PIN
+              Pin: 98765432
+              Hash: SHA2
+              Security: 256
+      - id: default
+        mspType: bccsp
+        mspID: Org1MSP
+        cacheSize: 500
+        path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org1.example.com/peers/approver.org1.example.com/msp
+        opts:
+          BCCSP:
+            Default: SW
+            # Settings for the SW crypto provider (i.e. when DEFAULT: SW)
+            SW:
+              Hash: SHA2
+              Security: 256
+            # Settings for the PKCS#11 crypto provider (i.e. when DEFAULT: PKCS11)
+            PKCS11:
+              # Location of the PKCS11 module library
+              Library: /usr/local/lib/softhsm/libsofthsm2.so
+              # Token Label
+              Label: ForFSC
+              # User PIN
+              Pin: 98765432
+              Hash: SHA2
+              Security: 256
+    peers:
+      - address: 127.0.0.1:22013
+        connectionTimeout: 10s
+        tlsRootCertFile: /home/vagrant/testdata/fabric.default/crypto/ca-certs.pem
+        serverNameOverride:
+    channels:
+      - name: testchannel
+        default: true
+        # not read any more; kept to check that an older file still loads
+        chaincodes:
+          - name: iou
+        finality:
+          # not read any more; kept to check that an older file still loads
+          forPartiesWaitTimeout: 1m
+    vault:
+      txidstore:
+        cache:
+          # Sets the maximum number of cached items
+          cache: 200
+    endpoint:
+      resolvers:
+        - name: Org1_peer_0
+          domain: org1.example.com
+          identity:
+            id: Org1_peer_0
+            mspType: bccsp
+            mspID: Org1MSP
+            path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org1.example.com/peers/Org1_peer_0.org1.example.com/msp/signcerts/Org1_peer_0.org1.example.com-cert.pem
+          addresses:
+            Listen: 127.0.0.1:22013
+          aliases:
+        - name: Org2_peer_0
+          domain: org2.example.com
+          identity:
+            id: Org2_peer_0
+            mspType: bccsp
+            mspID: Org2MSP
+            path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org2.example.com/peers/Org2_peer_0.org2.example.com/msp/signcerts/Org2_peer_0.org2.example.com-cert.pem
+          addresses:
+            Listen: 127.0.0.1:22020
+          aliases:
+        - name: Org3_peer_0
+          domain: org3.example.com
+          identity:
+            id: Org3_peer_0
+            mspType: bccsp
+            mspID: Org3MSP
+            path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org3.example.com/peers/Org3_peer_0.org3.example.com/msp/signcerts/Org3_peer_0.org3.example.com-cert.pem
+          addresses:
+            Listen: 127.0.0.1:22027
+          aliases:
+        - name: approver
+          domain: org1.example.com
+          identity:
+            id: approver
+            mspType: bccsp
+            mspID: Org1MSP
+            path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org1.example.com/peers/approver.org1.example.com/msp/signcerts/approver.org1.example.com-cert.pem
+          addresses:
+          aliases:
+            - alice
+            - approver-hsm
+        - name: borrower
+          domain: org2.example.com
+          identity:
+            id: borrower
+            mspType: bccsp
+            mspID: Org2MSP
+            path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org2.example.com/peers/borrower.org2.example.com/msp/signcerts/borrower.org2.example.com-cert.pem
+          addresses:
+          aliases:
+        - name: lender
+          domain: org3.example.com
+          identity:
+            id: lender
+            mspType: bccsp
+            mspID: Org3MSP
+            path: /home/vagrant/testdata/fabric.default/crypto/peerOrganizations/org3.example.com/peers/lender.org3.example.com/msp/signcerts/lender.org3.example.com-cert.pem
+          addresses:
+          aliases:
+            - bob

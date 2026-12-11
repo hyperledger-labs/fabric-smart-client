@@ -320,7 +320,7 @@ func (*fakeIdentityProvider) Clients() []view.Identity       { return nil }
 func TestMountHealth(t *testing.T) {
 	t.Parallel()
 	cs := connstate.NewMetrics(&disabled.Provider{})
-	cs.Tracker("net", "ch", connstate.ComponentDelivery, "peer0:7051").Set(connstate.Connecting)
+	cs.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connecting)
 
 	ws, err := newWebServer(configtest.ProviderFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n"))
 	require.NoError(t, err)

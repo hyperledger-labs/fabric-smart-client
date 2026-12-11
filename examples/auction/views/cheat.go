@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 // The view of a cheating bidder, which the suite runs to show that the house's
@@ -64,7 +65,7 @@ func (f *ForgedBidView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed encoding the forged mapping")
 	}
-	key, err := fabric.CreateCompositeKey("field_mapping", []string{Namespace, auction.ID})
+	key, err := kvs.CreateCompositeKey("field_mapping", []string{Namespace, auction.ID})
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building the mapping key")
 	}

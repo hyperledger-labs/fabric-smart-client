@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package driver
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
@@ -21,8 +20,9 @@ var ErrTxNotFound = errors.New("tx not found")
 
 // ErrFinalityTimeout signals that waiting for transaction finality timed out.
 //
-// The timeout error returned by IsFinal wraps it and names the last known
-// status of the transaction.
+// On a Fabric network, IsFinal returns an error that wraps it and names the
+// last known status of the transaction when the channel's finality timeout
+// elapses. A Chaguar network has no such timeout: its IsFinal waits for ctx.
 var ErrFinalityTimeout = errors.New("finality timeout")
 
 // ErrTransactionInvalid signals that a transaction has status Invalid, for
@@ -58,9 +58,7 @@ var ErrTransactionInvalid = errors.New("transaction invalid")
 // A service that was offered a configuration and refused it reports
 // ErrConfigRejected instead, so that a caller acting on this one is never told
 // to retry something that retrying cannot fix.
-//
-// FSC's internal configuration holder returns this same value.
-var ErrNotInitialized = deferred.ErrNotLoaded
+var ErrNotInitialized = errors.New("not initialized")
 
 // ErrConfigRejected signals that a service cannot answer because the only
 // configuration it has been offered was refused: a configuration block that
@@ -74,6 +72,4 @@ var ErrNotInitialized = deferred.ErrNotLoaded
 //
 // The error returned by the update that was refused is wrapped, so the reason
 // travels with the sentinel.
-//
-// FSC's internal configuration holder returns this same value.
-var ErrConfigRejected = deferred.ErrRejected
+var ErrConfigRejected = errors.New("configuration rejected")

@@ -32,6 +32,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/nonce"
 )
 
 // configRequestTimeout bounds every gRPC call the configuration helpers make.
@@ -179,7 +180,7 @@ func signedEnvelope(admin *signer.Signer, txType cb.HeaderType, channel string, 
 	creator, err := admin.Serialize()
 	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "cannot serialize the signing identity")
 
-	nonce, err := protoutil.CreateNonce()
+	nonce, err := nonce.Random()
 	gomega.Expect(err).NotTo(gomega.HaveOccurred(), "cannot create a nonce")
 
 	signatureHeader := &cb.SignatureHeader{Creator: creator, Nonce: nonce}

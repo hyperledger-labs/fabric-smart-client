@@ -106,7 +106,7 @@ func (a *TransferView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "marshalling asset properties")
 	}
 
-	endorse, err := ch.Chaincode(Chaincode).Endorse(
+	envelope, err := ch.Chaincode(Chaincode).Endorse(
 		"TransferAsset",
 		a.AssetProperties.ID,
 		recipientMSPID,
@@ -115,11 +115,7 @@ func (a *TransferView) Call(viewCtx view.Context) (any, error) {
 	).WithTransientEntries(map[string]any{
 		"asset_price":      assetPrice,
 		"asset_properties": assetProperties,
-	})
-	if err != nil {
-		return nil, errors.Wrap(err, "preparing the endorsement")
-	}
-	envelope, err := endorse.Call(viewCtx.Context())
+	}).Call(viewCtx.Context())
 	if err != nil {
 		return nil, errors.Wrap(err, "collecting endorsements")
 	}

@@ -24,7 +24,7 @@ import (
 	"github.com/hyperledger/fabric-lib-go/bccsp/sw"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // provider is the software BCCSP instance every signer and verifier in this
@@ -86,7 +86,7 @@ func (v *verifier) Verify(message, sigma []byte) error {
 // empty message for an ML-DSA signer even though ECDSA accepts one. Any
 // other key type, including a PEM block that is not PKCS#8 (e.g. SEC1
 // "EC PRIVATE KEY"), is rejected.
-func NewSigner(keyPEM []byte) (driver.Signer, error) {
+func NewSigner(keyPEM []byte) (view.Signer, error) {
 	block, _ := pem.Decode(keyPEM)
 	if block == nil {
 		return nil, errors.New("failed decoding PEM block")
@@ -125,7 +125,7 @@ func NewSigner(keyPEM []byte) (driver.Signer, error) {
 // low-S DER (r, s) over sha256(message); ML-DSA verifies a signature over
 // message directly, so BCCSP rejects an empty message for an ML-DSA
 // verifier even though ECDSA accepts one. Any other key type is rejected.
-func NewVerifier(pub crypto.PublicKey) (driver.Verifier, error) {
+func NewVerifier(pub crypto.PublicKey) (view.Verifier, error) {
 	csp, err := provider()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed initializing bccsp")

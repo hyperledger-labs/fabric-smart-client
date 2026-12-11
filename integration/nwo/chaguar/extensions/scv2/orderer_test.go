@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	nwocontext "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/context"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
-	xprotos "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
 )
 
 type mockOrdererConfig struct {
@@ -36,7 +36,7 @@ func newOrdererNetwork(t *testing.T) *network.Network {
 	topo := &topology.Topology{
 		TopologyName: "default",
 		TopologyType: "chaguar",
-		Driver:       xprotos.Platform,
+		Driver:       chaguar.DriverName,
 		Organizations: []*topology.Organization{{
 			ID:     "OrdererOrg",
 			Name:   "OrdererOrg",

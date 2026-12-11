@@ -10,12 +10,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
-	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
+	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -24,17 +24,17 @@ import (
 func mspRolePolicy(tb testing.TB, mspids ...string) []byte {
 	tb.Helper()
 
-	principals := make([]*msp.MSPPrincipal, 0, len(mspids))
+	principals := make([]*msppb.MSPPrincipal, 0, len(mspids))
 	for _, id := range mspids {
-		raw, err := proto.Marshal(&msp.MSPRole{Role: msp.MSPRole_MEMBER, MspIdentifier: id})
+		raw, err := proto.Marshal(&msppb.MSPRole{Role: msppb.MSPRole_MEMBER, MspIdentifier: id})
 		require.NoError(tb, err)
-		principals = append(principals, &msp.MSPPrincipal{
-			PrincipalClassification: msp.MSPPrincipal_ROLE,
+		principals = append(principals, &msppb.MSPPrincipal{
+			PrincipalClassification: msppb.MSPPrincipal_ROLE,
 			Principal:               raw,
 		})
 	}
 
-	raw, err := proto.Marshal(&common.SignaturePolicyEnvelope{Identities: principals})
+	raw, err := proto.Marshal(&cb.SignaturePolicyEnvelope{Identities: principals})
 	require.NoError(tb, err)
 	return raw
 }
@@ -69,9 +69,9 @@ func TestNewStateEPMalformedPolicy(t *testing.T) {
 func TestNewStateEPMalformedPrincipal(t *testing.T) {
 	t.Parallel()
 
-	raw, err := proto.Marshal(&common.SignaturePolicyEnvelope{
-		Identities: []*msp.MSPPrincipal{{
-			PrincipalClassification: msp.MSPPrincipal_ROLE,
+	raw, err := proto.Marshal(&cb.SignaturePolicyEnvelope{
+		Identities: []*msppb.MSPPrincipal{{
+			PrincipalClassification: msppb.MSPPrincipal_ROLE,
 			Principal:               []byte("not-an-msp-role"),
 		}},
 	})
@@ -87,9 +87,9 @@ func TestNewStateEPMalformedPrincipal(t *testing.T) {
 func TestNewStateEPIgnoresNonRolePrincipals(t *testing.T) {
 	t.Parallel()
 
-	raw, err := proto.Marshal(&common.SignaturePolicyEnvelope{
-		Identities: []*msp.MSPPrincipal{{
-			PrincipalClassification: msp.MSPPrincipal_IDENTITY,
+	raw, err := proto.Marshal(&cb.SignaturePolicyEnvelope{
+		Identities: []*msppb.MSPPrincipal{{
+			PrincipalClassification: msppb.MSPPrincipal_IDENTITY,
 			Principal:               []byte("some-identity"),
 		}},
 	})
@@ -145,7 +145,7 @@ func TestStateEPPolicyWithIdentities(t *testing.T) {
 	policy, err := ep.Policy()
 	require.NoError(t, err)
 
-	spe := &common.SignaturePolicyEnvelope{}
+	spe := &cb.SignaturePolicyEnvelope{}
 	require.NoError(t, proto.Unmarshal(policy, spe))
 	require.Len(t, spe.Identities, 2)
 	require.Equal(t, int32(2), spe.Rule.GetNOutOf().N,
@@ -164,11 +164,11 @@ func TestStateEPPolicyMixesOrgsAndIdentities(t *testing.T) {
 	policy, err := ep.Policy()
 	require.NoError(t, err)
 
-	spe := &common.SignaturePolicyEnvelope{}
+	spe := &cb.SignaturePolicyEnvelope{}
 	require.NoError(t, proto.Unmarshal(policy, spe))
 	require.Len(t, spe.Identities, 2)
-	require.Equal(t, msp.MSPPrincipal_ROLE, spe.Identities[0].PrincipalClassification)
-	require.Equal(t, msp.MSPPrincipal_IDENTITY, spe.Identities[1].PrincipalClassification)
+	require.Equal(t, msppb.MSPPrincipal_ROLE, spe.Identities[0].PrincipalClassification)
+	require.Equal(t, msppb.MSPPrincipal_IDENTITY, spe.Identities[1].PrincipalClassification)
 }
 
 func TestStateEPPolicyEmpty(t *testing.T) {
@@ -180,7 +180,7 @@ func TestStateEPPolicyEmpty(t *testing.T) {
 	policy, err := ep.Policy()
 	require.NoError(t, err)
 
-	spe := &common.SignaturePolicyEnvelope{}
+	spe := &cb.SignaturePolicyEnvelope{}
 	require.NoError(t, proto.Unmarshal(policy, spe))
 	require.Empty(t, spe.Identities)
 	require.Equal(t, int32(0), spe.Rule.GetNOutOf().N)
@@ -192,7 +192,7 @@ func TestSBEMetaHandlerSkippedWhenNotRequested(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction("sbens")
-	handler := &sbeMetaHandler{forceSBE: false}
+	handler := &sbeMetaHandler{}
 
 	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
 		&addOutputOptions{sbe: false}))
@@ -206,10 +206,10 @@ func TestSBEMetaHandlerSkippedForNonOwnableState(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction("sbens")
-	handler := &sbeMetaHandler{forceSBE: true}
+	handler := &sbeMetaHandler{}
 
 	// Asset does not implement Ownable.
-	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace, &Asset{ID: "a1"}, "sbens", "k1", &addOutputOptions{}))
+	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace, &Asset{ID: "a1"}, "sbens", "k1", &addOutputOptions{sbe: true}))
 
 	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
@@ -220,15 +220,15 @@ func TestSBEMetaHandlerWritesValidationParameter(t *testing.T) {
 	t.Parallel()
 
 	tx, rwset, _ := newTestStateTransaction("sbens")
-	handler := &sbeMetaHandler{forceSBE: true}
+	handler := &sbeMetaHandler{}
 
 	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace,
-		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{}))
+		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{sbe: true}))
 
 	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
-	require.Contains(t, meta, peer.MetaDataKeys_VALIDATION_PARAMETER.String())
-	require.NotEmpty(t, meta[peer.MetaDataKeys_VALIDATION_PARAMETER.String()])
+	require.Contains(t, meta, pb.MetaDataKeys_VALIDATION_PARAMETER.String())
+	require.NotEmpty(t, meta[pb.MetaDataKeys_VALIDATION_PARAMETER.String()])
 }
 
 // TestSBEMetaHandlerPreservesExistingMetadata checks the policy is merged into
@@ -239,30 +239,14 @@ func TestSBEMetaHandlerPreservesExistingMetadata(t *testing.T) {
 	tx, rwset, _ := newTestStateTransaction("sbens")
 	require.NoError(t, rwset.SetStateMetadata(t.Context(), "sbens", "k1", map[string][]byte{"keep": []byte("me")}))
 
-	handler := &sbeMetaHandler{forceSBE: true}
-	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace,
-		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{}))
-
-	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
-	require.NoError(t, err)
-	require.Equal(t, []byte("me"), meta["keep"], "unrelated metadata survives")
-	require.Contains(t, meta, peer.MetaDataKeys_VALIDATION_PARAMETER.String())
-}
-
-// TestSBEMetaHandlerOptionEnablesSBE covers the per-output opt-in, as distinct
-// from the handler-wide forceSBE flag.
-func TestSBEMetaHandlerOptionEnablesSBE(t *testing.T) {
-	t.Parallel()
-
-	tx, rwset, _ := newTestStateTransaction("sbens")
-	handler := &sbeMetaHandler{forceSBE: false}
-
+	handler := &sbeMetaHandler{}
 	require.NoError(t, handler.StoreMeta(t.Context(), tx.Namespace,
 		&House{Owner: view.Identity("owner-1")}, "sbens", "k1", &addOutputOptions{sbe: true}))
 
 	meta, err := rwset.GetStateMetadata(t.Context(), "sbens", "k1")
 	require.NoError(t, err)
-	require.Contains(t, meta, peer.MetaDataKeys_VALIDATION_PARAMETER.String())
+	require.Equal(t, []byte("me"), meta["keep"], "unrelated metadata survives")
+	require.Contains(t, meta, pb.MetaDataKeys_VALIDATION_PARAMETER.String())
 }
 
 func TestSBEMetaHandlerRWSetError(t *testing.T) {
@@ -270,10 +254,10 @@ func TestSBEMetaHandlerRWSetError(t *testing.T) {
 
 	tx, _, driverTx := newTestStateTransaction("sbens")
 	driverTx.getRWSetErr = errors.New("rwset failed")
-	handler := &sbeMetaHandler{forceSBE: true}
+	handler := &sbeMetaHandler{}
 
 	err := handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
-		&addOutputOptions{})
+		&addOutputOptions{sbe: true})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "getting rw set")
 }
@@ -283,10 +267,10 @@ func TestSBEMetaHandlerGetMetadataError(t *testing.T) {
 
 	tx, rwset, _ := newTestStateTransaction("sbens")
 	rwset.getStateMetadataErr = errors.New("read metadata failed")
-	handler := &sbeMetaHandler{forceSBE: true}
+	handler := &sbeMetaHandler{}
 
 	err := handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
-		&addOutputOptions{})
+		&addOutputOptions{sbe: true})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "getting metadata")
 }
@@ -296,10 +280,10 @@ func TestSBEMetaHandlerSetMetadataError(t *testing.T) {
 
 	tx, rwset, _ := newTestStateTransaction("sbens")
 	rwset.setStateMetadataErr = errors.New("write metadata failed")
-	handler := &sbeMetaHandler{forceSBE: true}
+	handler := &sbeMetaHandler{}
 
 	err := handler.StoreMeta(t.Context(), tx.Namespace, &House{Owner: view.Identity("o")}, "sbens", "k1",
-		&addOutputOptions{})
+		&addOutputOptions{sbe: true})
 	require.Error(t, err)
 	require.ErrorContains(t, err, "failed setting metadata")
 }

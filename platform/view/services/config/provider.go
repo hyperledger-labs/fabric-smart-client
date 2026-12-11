@@ -28,7 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 const (
@@ -72,7 +72,7 @@ func NewProvider(confPath string) (*Provider, error) {
 }
 
 // GetProvider returns the config service registered in sp, or an error if there is none.
-func GetProvider(sp driver.Provider) (*Provider, error) {
+func GetProvider(sp view.ServiceProvider) (*Provider, error) {
 	return lookup.Get[*Provider](sp)
 }
 

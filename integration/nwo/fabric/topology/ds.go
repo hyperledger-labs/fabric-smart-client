@@ -10,7 +10,7 @@ import (
 	"fmt"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc/node"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 )
 
 type PeerType string

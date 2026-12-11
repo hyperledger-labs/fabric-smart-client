@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // TestEntriesEqual drives every branch of the comparison all six Equals
@@ -54,21 +56,21 @@ func TestEqualsWrappers(t *testing.T) {
 	require.NoError(t, NamespaceWrites{"k": []byte("v")}.Equals(NamespaceWrites{"k": []byte("v")}))
 	require.Error(t, NamespaceWrites{"k": []byte("v")}.Equals(NamespaceWrites{"k": []byte("x")}))
 
-	require.NoError(t, NamespaceReads{"k": Version("v")}.Equals(NamespaceReads{"k": Version("v")}))
-	require.Error(t, NamespaceReads{"k": Version("v")}.Equals(NamespaceReads{"k": Version("x")}))
+	require.NoError(t, NamespaceReads{"k": RawVersion("v")}.Equals(NamespaceReads{"k": RawVersion("v")}))
+	require.Error(t, NamespaceReads{"k": RawVersion("v")}.Equals(NamespaceReads{"k": RawVersion("x")}))
 
-	reads := Reads{"ns": NamespaceReads{"k": Version("v")}}
-	require.NoError(t, reads.Equals(Reads{"ns": NamespaceReads{"k": Version("v")}}))
-	require.Error(t, reads.Equals(Reads{"ns": NamespaceReads{"k": Version("x")}}))
+	reads := Reads{"ns": NamespaceReads{"k": RawVersion("v")}}
+	require.NoError(t, reads.Equals(Reads{"ns": NamespaceReads{"k": RawVersion("v")}}))
+	require.Error(t, reads.Equals(Reads{"ns": NamespaceReads{"k": RawVersion("x")}}))
 
-	meta := KeyedMetaWrites{"k": MetaWrites{"m": []byte("v")}}
-	require.NoError(t, meta.Equals(KeyedMetaWrites{"k": MetaWrites{"m": []byte("v")}}))
-	require.Error(t, meta.Equals(KeyedMetaWrites{"k": MetaWrites{"m": []byte("x")}}))
+	meta := KeyedMetaWrites{"k": vstore.Metadata{"m": []byte("v")}}
+	require.NoError(t, meta.Equals(KeyedMetaWrites{"k": vstore.Metadata{"m": []byte("v")}}))
+	require.Error(t, meta.Equals(KeyedMetaWrites{"k": vstore.Metadata{"m": []byte("x")}}))
 
 	nsMeta := NamespaceKeyedMetaWrites{"ns": meta}
 	require.NoError(t, nsMeta.Equals(NamespaceKeyedMetaWrites{"ns": meta}))
 	require.Error(t, nsMeta.Equals(NamespaceKeyedMetaWrites{
-		"ns": KeyedMetaWrites{"k": MetaWrites{"m": []byte("x")}},
+		"ns": KeyedMetaWrites{"k": vstore.Metadata{"m": []byte("x")}},
 	}))
 }
 
@@ -137,8 +139,8 @@ func TestReadSetClear(t *testing.T) {
 	t.Parallel()
 
 	rws := EmptyRWSet()
-	rws.ReadSet.Add("ns1", "k1", Version("v1"))
-	rws.ReadSet.Add("ns2", "k2", Version("v2"))
+	rws.ReadSet.Add("ns1", "k1", RawVersion("v1"))
+	rws.ReadSet.Add("ns2", "k2", RawVersion("v2"))
 
 	rws.ReadSet.Clear("ns1")
 
@@ -185,23 +187,23 @@ func TestAddRejectsInvalidNamespace(t *testing.T) {
 
 // TestSetAddIsIdempotent pins the ordered-key bookkeeping when the same key is
 // recorded twice. The ordered slice must stay in step with the map: callers
-// iterate 0..NumReads-1 and index the slice (KeyExist in platform/fabric/vault.go,
-// anyKeyContains in internal/chaguar/core/transaction/rwset/loader.go), so a
-// duplicate entry would hide every key recorded after it.
+// iterate 0..NumReads-1 and index the slice (anyKeyContains in
+// internal/chaguar/transaction/rwset/loader.go), so a duplicate entry would hide
+// every key recorded after it.
 func TestSetAddIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	rws := EmptyRWSet()
-	rws.ReadSet.Add("ns", "k1", Version("v1"))
-	rws.ReadSet.Add("ns", "k1", Version("v2"))
-	rws.ReadSet.Add("ns", "k2", Version("v3"))
+	rws.ReadSet.Add("ns", "k1", RawVersion("v1"))
+	rws.ReadSet.Add("ns", "k1", RawVersion("v2"))
+	rws.ReadSet.Add("ns", "k2", RawVersion("v3"))
 
 	require.Equal(t, []string{"k1", "k2"}, rws.OrderedReads["ns"])
 	require.Len(t, rws.Reads["ns"], len(rws.OrderedReads["ns"]))
 
 	version, in := rws.ReadSet.Get("ns", "k1")
 	require.True(t, in)
-	require.Equal(t, Version("v2"), version, "the later read wins")
+	require.Equal(t, RawVersion("v2"), version, "the later read wins")
 
 	// WriteSet.Add already behaved this way; assert it so the two stay aligned.
 	require.NoError(t, rws.WriteSet.Add("ns", "k1", []byte("v1")))

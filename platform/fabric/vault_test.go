@@ -13,8 +13,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 func TestTransientMap(t *testing.T) {
@@ -47,54 +47,23 @@ func TestTransientMap(t *testing.T) {
 func TestRWSet(t *testing.T) {
 	t.Parallel()
 
-	mrws := &mock.RWSet{}
+	mrws := &fdrivermock.RWSet{}
 	rws := NewRWSet(mrws)
-
-	mrws.NumReadsReturns(3)
-	mrws.GetReadAtReturnsOnCall(0, "key1", nil, nil)
-	mrws.GetReadAtReturnsOnCall(1, "key2", nil, nil)
-	mrws.GetReadAtReturnsOnCall(2, "monkey1", nil, nil)
-
-	exists, err := rws.KeyExist(t.Context(), "key2", "ns1")
-	require.NoError(t, err)
-	require.True(t, exists)
-	require.Equal(t, 2, mrws.GetReadAtCallCount())
-
-	exists, err = rws.KeyExist(t.Context(), "monkey1", "ns1")
-	require.NoError(t, err)
-	require.True(t, exists)
 
 	mrws.EqualsReturns(nil)
 	other := NewRWSet(mrws)
 	require.NoError(t, rws.Equals(other, "ns1"))
 
 	require.EqualError(t, rws.Equals("not an rwset"), "expected instance of *RWSet, got [string]")
-
-	// KeyExist: no read matches the requested key, so it returns false without error
-	mrwsMiss := &mock.RWSet{}
-	rwsMiss := NewRWSet(mrwsMiss)
-	mrwsMiss.NumReadsReturns(1)
-	mrwsMiss.GetReadAtReturnsOnCall(0, "otherkey", nil, nil)
-	exists, err = rwsMiss.KeyExist(t.Context(), "missing", "ns1")
-	require.NoError(t, err)
-	require.False(t, exists)
-
-	// KeyExist: GetReadAt fails, so the wrapped error is returned
-	mrwsErr := &mock.RWSet{}
-	rwsErr := NewRWSet(mrwsErr)
-	mrwsErr.NumReadsReturns(1)
-	mrwsErr.GetReadAtReturnsOnCall(0, "", nil, errors.New("read boom"))
-	_, err = rwsErr.KeyExist(t.Context(), "k", "ns1")
-	require.ErrorContains(t, err, "read boom")
 }
 
 type mockEnvSvc struct {
-	fdriver.EnvelopeService
+	driver.EnvelopeService
 	count     int
 	existsErr error
 }
 
-func (m *mockEnvSvc) StoreEnvelope(_ context.Context, _ string, _ any) error {
+func (m *mockEnvSvc) StoreEnvelope(_ context.Context, _ string, _ []byte) error {
 	m.count++
 	return nil
 }
@@ -104,7 +73,7 @@ func (m *mockEnvSvc) Exists(_ context.Context, _ string) (bool, error) {
 }
 
 type mockTxSvc struct {
-	fdriver.EndorserTransactionService
+	driver.EndorserTransactionService
 	count int
 }
 
@@ -114,12 +83,12 @@ func (m *mockTxSvc) StoreTransaction(_ context.Context, _ string, _ []byte) erro
 }
 
 type mockMetaSvc struct {
-	fdriver.MetadataService
+	driver.MetadataService
 	count         int
 	existsReturns bool
 }
 
-func (m *mockMetaSvc) StoreTransient(_ context.Context, _ string, _ fdriver.TransientMap) error {
+func (m *mockMetaSvc) StoreTransient(_ context.Context, _ string, _ driver.TransientMap) error {
 	m.count++
 	return nil
 }
@@ -128,15 +97,15 @@ func (m *mockMetaSvc) Exists(_ context.Context, _ string) bool {
 	return m.existsReturns
 }
 
-func (*mockMetaSvc) LoadTransient(_ context.Context, _ string) (fdriver.TransientMap, error) {
+func (*mockMetaSvc) LoadTransient(_ context.Context, _ string) (driver.TransientMap, error) {
 	return nil, nil
 }
 
 func TestVault(t *testing.T) {
 	t.Parallel()
 
-	mockCh := &mock.Channel{}
-	mockV := &mock.Vault{}
+	mockCh := &fdrivermock.Channel{}
+	mockV := &fdrivermock.Vault{}
 	mockCh.VaultReturns(mockV)
 
 	mes := &mockEnvSvc{}
@@ -155,13 +124,13 @@ func TestVault(t *testing.T) {
 	_, err := vault.NewQueryExecutor(ctx)
 	require.NoError(t, err)
 
-	mockV.StatusReturns(fdriver.Valid, "dep", nil)
+	mockV.StatusReturns(driver.Valid, "dep", nil)
 	code, dep, err := vault.Status(ctx, "tx1")
 	require.NoError(t, err)
-	require.Equal(t, fdriver.Valid, code)
+	require.Equal(t, driver.Valid, code)
 	require.Equal(t, "dep", dep)
 
-	mrws := &mock.RWSet{}
+	mrws := &fdrivermock.RWSet{}
 	mockV.NewRWSetReturns(mrws, nil)
 	rws, err := vault.NewRWSet(ctx, "tx1")
 	require.NoError(t, err)

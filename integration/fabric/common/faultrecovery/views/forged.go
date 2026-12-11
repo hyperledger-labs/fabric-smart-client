@@ -11,6 +11,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
+	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -36,7 +37,7 @@ func (v *ForgedTxIDView) Call(viewCtx view.Context) (any, error) {
 	me := fns.IdentityProvider().DefaultIdentity()
 	// A nil nonce makes ComputeTxID draw a fresh one, so the txID is not the one
 	// NewTransaction derives from the transaction's own nonce.
-	forged, err := fns.TransactionManager().ComputeTxID(&fabric.TxID{Creator: me})
+	forged, err := fns.TransactionManager().ComputeTxID(&fdriver.TxIDComponents{Creator: me})
 	if err != nil {
 		return nil, err
 	}

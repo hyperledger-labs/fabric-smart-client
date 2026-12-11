@@ -12,15 +12,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 func TestIdentityProvider(t *testing.T) {
 	t.Parallel()
 
-	mockLocalMembership := &mock.LocalMembership{}
-	mockIP := &mock.IdentityProvider{}
+	mockLocalMembership := &fdrivermock.LocalMembership{}
+	mockIP := &fdrivermock.IdentityProvider{}
 	ip := &IdentityProvider{localMembership: mockLocalMembership, ip: mockIP}
 
 	mockLocalMembership.DefaultIdentityReturns([]byte("default-id"))

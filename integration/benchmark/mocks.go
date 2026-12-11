@@ -10,7 +10,6 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type MockSigner struct {
@@ -39,10 +38,10 @@ func (*MockIdentityProvider) Clients() []view.Identity {
 }
 
 type MockSignerProvider struct {
-	DefaultSigner driver.Signer
+	DefaultSigner view.Signer
 }
 
-func (m *MockSignerProvider) GetSigner(_ view.Identity) (driver.Signer, error) {
+func (m *MockSignerProvider) GetSigner(_ view.Identity) (view.Signer, error) {
 	return m.DefaultSigner, nil
 }
 

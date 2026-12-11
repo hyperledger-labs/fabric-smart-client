@@ -18,12 +18,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -56,35 +57,35 @@ type testKeyring struct {
 
 var testKeys = &testKeyring{keys: map[string]*ecdsa.PrivateKey{}}
 
-func (k *testKeyring) key(id view.Identity) *ecdsa.PrivateKey {
+func (k *testKeyring) key(identity view.Identity) *ecdsa.PrivateKey {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if key, ok := k.keys[string(id)]; ok {
+	if key, ok := k.keys[string(identity)]; ok {
 		return key
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		panic(err)
 	}
-	k.keys[string(id)] = key
+	k.keys[string(identity)] = key
 	return key
 }
 
-func (k *testKeyring) GetSigner(id view.Identity) (driver.Signer, error) {
-	return &testECDSASigner{key: k.key(id)}, nil
+func (k *testKeyring) GetSigner(identity view.Identity) (view.Signer, error) {
+	return &testECDSASigner{key: k.key(identity)}, nil
 }
 
-func (k *testKeyring) GetVerifier(id view.Identity) (driver.Verifier, error) {
-	if len(id) == 0 {
+func (k *testKeyring) GetVerifier(identity view.Identity) (view.Verifier, error) {
+	if len(identity) == 0 {
 		return nil, errors.New("empty identity")
 	}
-	if id.Equal(noVerifierID) {
+	if identity.Equal(noVerifierID) {
 		return nil, errors.New("cannot deserialize")
 	}
-	return &testECDSAVerifier{pub: &k.key(id).PublicKey}, nil
+	return &testECDSAVerifier{pub: &k.key(identity).PublicKey}, nil
 }
 
-func (*testKeyring) GetSigningIdentity(view.Identity) (driver.SigningIdentity, error) {
+func (*testKeyring) GetSigningIdentity(view.Identity) (view.SigningIdentity, error) {
 	return nil, errors.New("not supported")
 }
 func (*testKeyring) IsMe(context.Context, view.Identity) bool         { return false }
@@ -103,7 +104,7 @@ func sign(t *testing.T, p ProofContext) []byte {
 // testKMS loads ownNodeID as the node identity.
 type testKMS struct{}
 
-func (testKMS) Load(driver.KMSConfigProvider) (view.Identity, driver.Signer, driver.Verifier, error) {
+func (testKMS) Load(vdriver.KMSConfigProvider) (view.Identity, view.Signer, view.Verifier, error) {
 	return ownNodeID, nil, nil, nil
 }
 
@@ -115,7 +116,7 @@ func (nopConfig) TranslatePath(string) string    { return "" }
 
 type nopSigService struct{}
 
-func (nopSigService) RegisterSigner(context.Context, view.Identity, driver.Signer, driver.Verifier) error {
+func (nopSigService) RegisterSigner(context.Context, view.Identity, view.Signer, view.Verifier) error {
 	return nil
 }
 
@@ -205,60 +206,60 @@ func newRecipientsEnv(t *testing.T, session *mockSession, nsp *fabric.NetworkSer
 // MSPs of mgr, of which those in idemix are of type Idemix. With a nil mgr the
 // channel has no configuration in force.
 type testMembership struct {
-	fdriver.ChannelMembership
-	mgr    fabricmsp.MSPManager
+	driver.ChannelMembership
+	mgr    msp.MSPManager
 	idemix map[string]bool
 }
 
-func newTestMembership(t *testing.T, msps ...fabricmsp.MSP) *testMembership {
+func newTestMembership(t *testing.T, msps ...msp.MSP) *testMembership {
 	t.Helper()
-	mgr := fabricmsp.NewMSPManager()
+	mgr := msp.NewMSPManager()
 	require.NoError(t, mgr.Setup(msps))
 	m := &testMembership{mgr: mgr, idemix: map[string]bool{}}
-	for _, msp := range msps {
-		id, err := msp.GetIdentifier()
+	for _, channelMSP := range msps {
+		identity, err := channelMSP.GetIdentifier()
 		require.NoError(t, err)
-		m.idemix[id] = msp.GetType() == fabricmsp.IDEMIX
+		m.idemix[identity] = channelMSP.GetType() == msp.IDEMIX
 	}
 	return m
 }
 
 func (m *testMembership) ConfigSequence() (uint64, error) {
 	if m.mgr == nil {
-		return 0, fdriver.ErrNotInitialized
+		return 0, driver.ErrNotInitialized
 	}
 	return 1, nil
 }
 
 func (m *testMembership) IsIdemixMSP(mspID string) (bool, error) {
 	if m.mgr == nil {
-		return false, fdriver.ErrNotInitialized
+		return false, driver.ErrNotInitialized
 	}
 	return m.idemix[mspID], nil
 }
 
 func (m *testMembership) IsValid(identity view.Identity) error {
-	id, err := m.mgr.DeserializeIdentity(identity)
+	ident, err := m.mgr.DeserializeIdentity(identity)
 	if err != nil {
 		return err
 	}
-	return id.Validate()
+	return ident.Validate()
 }
 
-func (m *testMembership) GetVerifier(identity view.Identity) (fdriver.Verifier, error) {
+func (m *testMembership) GetVerifier(identity view.Identity) (view.Verifier, error) {
 	return m.mgr.DeserializeIdentity(identity)
 }
 
 // nspWithMembership returns a network with default identity "me-id" whose
 // channels all have membership m.
-func nspWithMembership(m fdriver.ChannelMembership) *fabric.NetworkServiceProvider {
+func nspWithMembership(m driver.ChannelMembership) *fabric.NetworkServiceProvider {
 	return newTestFabricNetworkServiceProvider(view.Identity("me-id"), &mockDriverChannel{name: "ch", membership: m})
 }
 
 // recipientsNSP returns a network whose channel has no idemix MSP, so every
 // recipient identity verifies with testKeys.
 func recipientsNSP() *fabric.NetworkServiceProvider {
-	return nspWithMembership(&testMembership{mgr: fabricmsp.NewMSPManager()})
+	return nspWithMembership(&testMembership{mgr: msp.NewMSPManager()})
 }
 
 func failingNSP() *fabric.NetworkServiceProvider {
@@ -296,18 +297,18 @@ func remoteProof(tag ProofTag, signerNode, x view.Identity) ProofContext {
 // provenReply is the honest reply of otherNodeID carrying x, for tag.
 func provenReply(t *testing.T, tag ProofTag, x view.Identity) *view.Message {
 	t.Helper()
-	return okMsg(t, &RecipientData{Identity: x, Proof: sign(t, remoteProof(tag, otherNodeID, x))})
+	return okMsg(t, &recipientData{Identity: x, Proof: sign(t, remoteProof(tag, otherNodeID, x))})
 }
 
 // provenRequest is callerID's honest exchange request carrying x.
 func provenRequest(t *testing.T, x view.Identity) *view.Message {
 	t.Helper()
-	return okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}})
+	return okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}})
 }
 
 // requireOwnProof checks that data carries a valid proof by this node, toward
 // verifierNode, for its identity.
-func requireOwnProof(t *testing.T, tag ProofTag, verifierNode view.Identity, data *RecipientData) {
+func requireOwnProof(t *testing.T, tag ProofTag, verifierNode view.Identity, data *recipientData) {
 	t.Helper()
 	v, err := testKeys.GetVerifier(data.Identity)
 	require.NoError(t, err)
@@ -335,12 +336,12 @@ func TestExchangeRecipientIdentitiesViewCall(t *testing.T) {
 			t.Parallel()
 			env := newRecipientsEnv(t, &mockSession{recv: newRecv(reply(t))}, recipientsNSP())
 
-			out, err := (&ExchangeRecipientIdentitiesView{Other: view.Identity("other"), IdentityLabel: tc.label}).Call(env.ctx)
+			out, err := (&exchangeRecipientIdentitiesView{Other: view.Identity("other"), IdentityLabel: tc.label}).Call(env.ctx)
 			require.NoError(t, err)
 			require.Equal(t, []view.Identity{tc.me, view.Identity("other-recipient")}, out)
 
 			require.Len(t, env.session.sent, 1)
-			req := &ExchangeRecipientRequest{}
+			req := &exchangeRecipientRequest{}
 			require.NoError(t, req.FromBytes(env.session.sent[0]))
 			require.Equal(t, []byte("other"), req.WalletID)
 			require.Equal(t, tc.me, req.RecipientData.Identity)
@@ -408,7 +409,7 @@ func TestExchangeRecipientIdentitiesViewCall(t *testing.T) {
 			env := newRecipientsEnv(t, session, nsp)
 			env.store.failLongTerm = tc.failBind
 
-			_, err := (&ExchangeRecipientIdentitiesView{Other: view.Identity("other"), IdentityLabel: tc.label}).Call(env.ctx)
+			_, err := (&exchangeRecipientIdentitiesView{Other: view.Identity("other"), IdentityLabel: tc.label}).Call(env.ctx)
 			require.ErrorContains(t, err, tc.wantErr)
 			require.Len(t, env.session.sent, tc.sent)
 		})
@@ -436,12 +437,12 @@ func TestRespondExchangeRecipientIdentitiesViewCall(t *testing.T) {
 			t.Parallel()
 			env := newRecipientsEnv(t, &mockSession{info: caller, recv: newRecv(request(t))}, recipientsNSP())
 
-			out, err := (&RespondExchangeRecipientIdentitiesView{IdentityLabel: tc.label}).Call(env.ctx)
+			out, err := (&respondExchangeRecipientIdentitiesView{IdentityLabel: tc.label}).Call(env.ctx)
 			require.NoError(t, err)
 			require.Equal(t, []view.Identity{tc.me, view.Identity("other-recipient")}, out)
 
 			require.Len(t, env.session.sent, 1)
-			data := &RecipientData{}
+			data := &recipientData{}
 			require.NoError(t, data.FromBytes(env.session.sent[0]))
 			require.Equal(t, tc.me, data.Identity)
 			requireOwnProof(t, TagExchangeReply, callerID, data)
@@ -478,7 +479,7 @@ func TestRespondExchangeRecipientIdentitiesViewCall(t *testing.T) {
 			env := newRecipientsEnv(t, &mockSession{info: caller, recv: newRecv(request(t)), sendErr: tc.sendErr}, nsp)
 			env.store.failLongTerm = tc.failBind
 
-			_, err := (&RespondExchangeRecipientIdentitiesView{IdentityLabel: tc.label}).Call(env.ctx)
+			_, err := (&respondExchangeRecipientIdentitiesView{IdentityLabel: tc.label}).Call(env.ctx)
 			require.ErrorContains(t, err, tc.wantErr)
 			require.Len(t, env.session.sent, tc.sent)
 		})
@@ -491,7 +492,7 @@ func TestRequestRecipientIdentityViewBindings(t *testing.T) {
 	reply := provenReply(t, TagRequestReply, view.Identity("other-recipient"))
 	env := newRecipientsEnv(t, &mockSession{recv: newRecv(reply)}, recipientsNSP())
 
-	out, err := (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+	out, err := (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Equal(t, view.Identity("other-recipient"), out)
 	require.Equal(t, map[string]view.Identity{"other-recipient": otherNodeID}, env.store.bindings)
@@ -518,7 +519,7 @@ func TestRequestRecipientIdentityViewBadReply(t *testing.T) {
 
 			var err error
 			require.NotPanics(t, func() {
-				_, err = (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+				_, err = (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 			})
 			require.ErrorContains(t, err, tc.wantErr)
 			require.Empty(t, env.store.bindings, "nothing may be bound on a bad reply")
@@ -531,18 +532,16 @@ func TestRespondRequestRecipientIdentityViewCall(t *testing.T) {
 
 	for _, tc := range []struct {
 		name     string
-		identity view.Identity
 		nsp      func() *fabric.NetworkServiceProvider
 		sendErr  error
 		failBind view.Identity
 		want     view.Identity
 		wantErr  string
 	}{
-		{name: "preset identity", identity: view.Identity("preset"), want: view.Identity("preset")},
 		{name: "default identity", want: view.Identity("me-id")},
 		{name: "fns error", nsp: failingNSP, wantErr: "fns failed"},
-		{name: "send error", identity: view.Identity("preset"), sendErr: errors.New("send failed"), wantErr: "send failed"},
-		{name: "bind error", identity: view.Identity("preset"), failBind: view.Identity("me"), wantErr: "failed storing bindings"},
+		{name: "send error", sendErr: errors.New("send failed"), wantErr: "send failed"},
+		{name: "bind error", failBind: view.Identity("me"), wantErr: "failed storing bindings"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -550,11 +549,11 @@ func TestRespondRequestRecipientIdentityViewCall(t *testing.T) {
 			if tc.nsp != nil {
 				nsp = tc.nsp()
 			}
-			session := &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(okMsg(t, &RecipientRequest{})), sendErr: tc.sendErr}
+			session := &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(okMsg(t, &recipientRequest{})), sendErr: tc.sendErr}
 			env := newRecipientsEnv(t, session, nsp)
 			env.store.failLongTerm = tc.failBind
 
-			out, err := (&RespondRequestRecipientIdentityView{Identity: tc.identity}).Call(env.ctx)
+			out, err := (&respondRequestRecipientIdentityView{}).Call(env.ctx)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
 				return
@@ -563,7 +562,7 @@ func TestRespondRequestRecipientIdentityViewCall(t *testing.T) {
 			require.Equal(t, tc.want, out)
 
 			require.Len(t, env.session.sent, 1)
-			data := &RecipientData{}
+			data := &recipientData{}
 			require.NoError(t, data.FromBytes(env.session.sent[0]))
 			require.Equal(t, tc.want, data.Identity)
 			requireOwnProof(t, TagRequestReply, callerID, data)
@@ -575,7 +574,7 @@ func TestRespondRequestRecipientIdentityViewCall(t *testing.T) {
 func TestRecipientWrappersErrors(t *testing.T) {
 	t.Parallel()
 
-	failingOpt := func(*ServiceOptions) error { return errors.New("bad option") }
+	failingOpt := func(*serviceOptions) error { return errors.New("bad option") }
 	wrappers := []struct {
 		name string
 		call func(ctx view.Context, opts ...ServiceOption) error
@@ -641,30 +640,30 @@ func TestRecipientWrappersErrors(t *testing.T) {
 
 func TestRespondExchange_MissingProofRepliesError(t *testing.T) {
 	t.Parallel()
-	req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: view.Identity("x")}})
+	req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: view.Identity("x")}})
 	env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)}, recipientsNSP())
 
-	_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+	_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 	require.ErrorIs(t, err, ErrRecipientProof)
 	require.ErrorContains(t, err, "recipient proof: missing")
 	require.Empty(t, env.session.sent, "no success reply")
 	require.Equal(t, [][]byte{[]byte("recipient proof: missing")}, env.session.sentErrs)
 	require.Empty(t, env.store.bindings)
-	require.InDelta(t, 1, env.rejections.count(security.KindRecipientProof), 0)
+	require.InDelta(t, 1, env.rejections.count(rejection.KindRecipientProof), 0)
 }
 
 func TestRespondExchange_ValidProofBinds(t *testing.T) {
 	t.Parallel()
 	env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(provenRequest(t, view.Identity("x")))}, recipientsNSP())
 
-	_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+	_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Len(t, env.session.sent, 1)
-	data := &RecipientData{}
+	data := &recipientData{}
 	require.NoError(t, data.FromBytes(env.session.sent[0]))
 	requireOwnProof(t, TagExchangeReply, callerID, data)
 	require.Equal(t, callerID, env.store.bindings["x"])
-	require.Zero(t, env.rejections.count(security.KindRecipientProof))
+	require.Zero(t, env.rejections.count(rejection.KindRecipientProof))
 }
 
 // A refused proof must not be answered with this node's identity: the
@@ -679,10 +678,10 @@ func TestRespondExchange_VerifiesBeforeReplying(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: view.Identity("x"), Proof: sign(t, p)}})
+			req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: view.Identity("x"), Proof: sign(t, p)}})
 			env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)}, recipientsNSP())
 
-			_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+			_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 			require.ErrorIs(t, err, ErrRecipientProof)
 			require.Empty(t, env.session.sent)
 			require.Len(t, env.session.sentErrs, 1)
@@ -696,39 +695,39 @@ func TestRespondExchange_VerifiesBeforeReplying(t *testing.T) {
 func TestRespondExchange_RelayedProofRefused(t *testing.T) {
 	t.Parallel()
 	relayed := ProofContext{Tag: TagExchangeRequest, SessionID: sessionID, ContextID: "ctx", SignerNode: callerID, VerifierNode: view.Identity("mallory"), Identity: view.Identity("x")}
-	req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: view.Identity("x"), Proof: sign(t, relayed)}})
+	req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: view.Identity("x"), Proof: sign(t, relayed)}})
 	env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)}, recipientsNSP())
 
-	_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+	_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 	require.ErrorIs(t, err, ErrRecipientProof)
 	require.Empty(t, env.store.bindings)
-	require.InDelta(t, 1, env.rejections.count(security.KindRecipientProof), 0)
+	require.InDelta(t, 1, env.rejections.count(rejection.KindRecipientProof), 0)
 }
 
 func TestRequestRecipient_UnprovenReplyRefused(t *testing.T) {
 	t.Parallel()
-	reply := okMsg(t, &RecipientData{Identity: view.Identity("x")})
+	reply := okMsg(t, &recipientData{Identity: view.Identity("x")})
 	env := newRecipientsEnv(t, &mockSession{recv: newRecv(reply)}, recipientsNSP())
 
-	_, err := (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+	_, err := (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 	require.ErrorIs(t, err, ErrRecipientProof)
 	require.ErrorContains(t, err, "recipient proof: missing")
 	require.Empty(t, env.store.bindings)
-	require.InDelta(t, 1, env.rejections.count(security.KindRecipientProof), 0)
+	require.InDelta(t, 1, env.rejections.count(rejection.KindRecipientProof), 0)
 }
 
 func TestExchange_UnprovenReplyRefused(t *testing.T) {
 	t.Parallel()
 	for name, reply := range map[string]*view.Message{
-		"missing":      okMsg(t, &RecipientData{Identity: view.Identity("x")}),
+		"missing":      okMsg(t, &recipientData{Identity: view.Identity("x")}),
 		"request tag":  provenReply(t, TagRequestReply, view.Identity("x")),
-		"other signer": okMsg(t, &RecipientData{Identity: view.Identity("x"), Proof: sign(t, remoteProof(TagExchangeReply, view.Identity("mallory"), view.Identity("x")))}),
+		"other signer": okMsg(t, &recipientData{Identity: view.Identity("x"), Proof: sign(t, remoteProof(TagExchangeReply, view.Identity("mallory"), view.Identity("x")))}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			env := newRecipientsEnv(t, &mockSession{recv: newRecv(reply)}, recipientsNSP())
 
-			_, err := (&ExchangeRecipientIdentitiesView{Other: view.Identity("other")}).Call(env.ctx)
+			_, err := (&exchangeRecipientIdentitiesView{Other: view.Identity("other")}).Call(env.ctx)
 			require.ErrorIs(t, err, ErrRecipientProof)
 			require.Empty(t, env.store.bindings, "neither the counterparty's nor this node's identity is bound")
 		})
@@ -740,7 +739,7 @@ func TestRecipient_ProvenBindRepairsPlantedRow(t *testing.T) {
 	env := newRecipientsEnv(t, &mockSession{recv: newRecv(provenReply(t, TagExchangeReply, view.Identity("x")))}, recipientsNSP())
 	env.store.bindings["x"] = view.Identity("mallory")
 
-	_, err := (&ExchangeRecipientIdentitiesView{Other: view.Identity("other")}).Call(env.ctx)
+	_, err := (&exchangeRecipientIdentitiesView{Other: view.Identity("other")}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Equal(t, otherNodeID, env.store.bindings["x"])
 }
@@ -781,16 +780,16 @@ func TestCheckProof_Reasons(t *testing.T) {
 func TestRespondExchange_NoVerifierRefused(t *testing.T) {
 	t.Parallel()
 	p := remoteProof(TagExchangeRequest, callerID, noVerifierID)
-	req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: noVerifierID, Proof: sign(t, p)}})
+	req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: noVerifierID, Proof: sign(t, p)}})
 	env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)}, recipientsNSP())
 
-	_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+	_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 	require.ErrorIs(t, err, ErrRecipientProof)
 	require.ErrorContains(t, err, "recipient proof: no verifier")
 	require.Empty(t, env.session.sent)
 	require.Len(t, env.session.sentErrs, 1)
 	require.Empty(t, env.store.bindings)
-	require.InDelta(t, 1, env.rejections.count(security.KindRecipientProof), 0)
+	require.InDelta(t, 1, env.rejections.count(rejection.KindRecipientProof), 0)
 }
 
 // Without a RemotePKID, the initiator takes the node identity from the
@@ -801,18 +800,18 @@ func TestRequestRecipient_ResolverFallback(t *testing.T) {
 	x := view.Identity("x")
 
 	env := newRecipientsEnv(t, &mockSession{recv: newRecv(provenReply(t, TagRequestReply, x))}, recipientsNSP())
-	_, err := (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+	_, err := (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Equal(t, otherNodeID, env.store.bindings["x"])
 
-	byParty := okMsg(t, &RecipientData{Identity: x, Proof: sign(t, remoteProof(TagRequestReply, view.Identity("other"), x))})
+	byParty := okMsg(t, &recipientData{Identity: x, Proof: sign(t, remoteProof(TagRequestReply, view.Identity("other"), x))})
 	env = newRecipientsEnv(t, &mockSession{recv: newRecv(byParty)}, recipientsNSP())
-	_, err = (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+	_, err = (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 	require.ErrorIs(t, err, ErrRecipientProof)
 	require.Empty(t, env.store.bindings)
 
 	env = newRecipientsEnv(t, &mockSession{recv: newRecv(provenReply(t, TagRequestReply, x))}, recipientsNSP())
-	_, err = (&RequestRecipientIdentityView{Other: view.Identity("unknown")}).Call(env.ctx)
+	_, err = (&requestRecipientIdentityView{Other: view.Identity("unknown")}).Call(env.ctx)
 	require.ErrorContains(t, err, "failed resolving node identity of")
 	require.Empty(t, env.session.sent, "nothing is sent to an unresolvable party")
 	require.Empty(t, env.store.bindings)
@@ -825,14 +824,14 @@ type keyringDeserializer struct {
 	calls int
 }
 
-func (d *keyringDeserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
+func (d *keyringDeserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	d.mu.Lock()
 	d.calls++
 	d.mu.Unlock()
 	return testKeys.GetVerifier(raw)
 }
 
-func (*keyringDeserializer) DeserializeSigner([]byte) (driver.Signer, error) {
+func (*keyringDeserializer) DeserializeSigner([]byte) (view.Signer, error) {
 	return nil, errors.New("not supported")
 }
 
@@ -848,11 +847,11 @@ func TestRespondExchange_VerifierNotCached(t *testing.T) {
 	x := view.Identity("x")
 	for i := range 3 {
 		proof := sign(t, remoteProof(TagExchangeReply, callerID, x)) // wrong tag: invalid
-		req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: proof}})
-		drv := &testFabricDriverFNS{channel: &mockDriverChannel{membership: &testMembership{mgr: fabricmsp.NewMSPManager()}}, sigService: sigService}
+		req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: proof}})
+		drv := &testFabricDriverFNS{channel: &mockDriverChannel{membership: &testMembership{mgr: msp.NewMSPManager()}}, sigService: sigService}
 		drv.localMembership = &testLocalMembership{defaultIdentity: view.Identity("me-id")}
 		env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)}, fabric.NewNetworkServiceProvider(&testFabricDriverFNSProvider{fns: drv}, nil))
-		_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+		_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 		require.ErrorIs(t, err, ErrRecipientProof)
 		require.Equal(t, i+1, des.calls, "deserialized on every exchange")
 	}

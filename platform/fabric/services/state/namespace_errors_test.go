@@ -324,7 +324,7 @@ func TestNamespaceAddOutputMetaHandlerError(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction(errNS)
-	tx.metaHandlers = []MetaHandler{&testMetaHandler{err: errors.New("meta failed")}}
+	tx.metaHandlers = []metaHandler{&testMetaHandler{err: errors.New("meta failed")}}
 
 	err := tx.AddOutput(t.Context(), &House{Address: "one", LinearID: "id-1"})
 	require.Error(t, err)

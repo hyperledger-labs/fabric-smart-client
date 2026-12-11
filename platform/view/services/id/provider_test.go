@@ -14,6 +14,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/kms/driver/file"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/mock"
 )
@@ -43,7 +44,7 @@ func (f *fakeServiceProvider) GetService(any) (any, error) {
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
-	cp := &mock.ConfigProvider{}
+	cp := &drivermock.KMSConfigProvider{}
 	cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 	cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cp.GetStringSliceReturnsOnCall(0, []string{
@@ -69,7 +70,7 @@ func TestLoad(t *testing.T) {
 // caller out.
 func TestLoadClientIdentitiesFailsOnBadCert(t *testing.T) {
 	t.Parallel()
-	cp := &mock.ConfigProvider{}
+	cp := &drivermock.KMSConfigProvider{}
 	cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 	cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cp.GetStringSliceReturns([]string{"./testdata/client/missing.pem"})
@@ -85,7 +86,7 @@ func TestNewProviderFailurePaths(t *testing.T) {
 
 	t.Run("default identity load fails", func(t *testing.T) {
 		t.Parallel()
-		cp := &mock.ConfigProvider{}
+		cp := &drivermock.KMSConfigProvider{}
 		cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/missing.pem")
 		cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cp.GetStringSliceReturns([]string{})
@@ -98,7 +99,7 @@ func TestNewProviderFailurePaths(t *testing.T) {
 
 	t.Run("register signer fails", func(t *testing.T) {
 		t.Parallel()
-		cp := &mock.ConfigProvider{}
+		cp := &drivermock.KMSConfigProvider{}
 		cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 		cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cp.GetStringSliceReturns([]string{})
@@ -116,7 +117,7 @@ func TestProviderIdentity(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		cp := &mock.ConfigProvider{}
+		cp := &drivermock.KMSConfigProvider{}
 		cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 		cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cp.GetStringSliceReturns([]string{})
@@ -133,7 +134,7 @@ func TestProviderIdentity(t *testing.T) {
 
 	t.Run("failure returns nil", func(t *testing.T) {
 		t.Parallel()
-		cp := &mock.ConfigProvider{}
+		cp := &drivermock.KMSConfigProvider{}
 		cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 		cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cp.GetStringSliceReturns([]string{})
@@ -150,7 +151,7 @@ func TestProviderIdentity(t *testing.T) {
 }
 
 func TestProviderIdentity_UnknownLabelLogsAtDebug(t *testing.T) { //nolint:paralleltest // swaps the package logger
-	cp := &mock.ConfigProvider{}
+	cp := &drivermock.KMSConfigProvider{}
 	cp.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 	cp.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cp.GetStringSliceReturns([]string{})

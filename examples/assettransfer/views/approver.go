@@ -96,20 +96,20 @@ func checkIssue(ctx context.Context, tx *state.Transaction, cmd *state.Command) 
 	if err := readsAbsent(ctx, tx, string(outputs.At(0).ID())); err != nil {
 		return err
 	}
-	if cmd.Ids.Count() != 2 {
-		return errors.Errorf("expected two identities, got [%d]", cmd.Ids.Count())
+	if cmd.IDs.Count() != 2 {
+		return errors.Errorf("expected two identities, got [%d]", cmd.IDs.Count())
 	}
-	if cmd.Ids[0].Equal(cmd.Ids[1]) {
+	if cmd.IDs[0].Equal(cmd.IDs[1]) {
 		return errors.New("expected the issuer and the owner to be different identities")
 	}
-	if err := tx.HasBeenEndorsedBy(cmd.Ids...); err != nil {
+	if err := tx.HasBeenEndorsedBy(cmd.IDs...); err != nil {
 		return errors.Wrap(err, "expected two valid signatures")
 	}
 	asset := &states.Asset{}
 	if err := outputs.At(0).State(ctx, asset); err != nil {
 		return errors.Wrap(err, "unmarshalling asset")
 	}
-	if !cmd.Ids.Contain(asset.Owner) {
+	if !cmd.IDs.Contain(asset.Owner) {
 		return errors.New("expected the asset owner to be one of the command signers")
 	}
 	return checkKey(outputs.At(0).ID(), asset)
@@ -149,10 +149,10 @@ func checkAgreement(ctx context.Context, tx *state.Transaction, cmd *state.Comma
 	if inputs.Count() != numReads || outputs.Count() != 1 {
 		return errors.Errorf("expected [%d] reads and one output, got [%d] and [%d]", numReads, inputs.Count(), outputs.Count())
 	}
-	if cmd.Ids.Count() != 1 {
-		return errors.Errorf("expected one identity, got [%d]", cmd.Ids.Count())
+	if cmd.IDs.Count() != 1 {
+		return errors.Errorf("expected one identity, got [%d]", cmd.IDs.Count())
 	}
-	if err := tx.HasBeenEndorsedBy(cmd.Ids[0]); err != nil {
+	if err := tx.HasBeenEndorsedBy(cmd.IDs[0]); err != nil {
 		return errors.Wrap(err, "expected a valid signature")
 	}
 	if err := outputs.At(0).State(ctx, a); err != nil {
@@ -161,7 +161,7 @@ func checkAgreement(ctx context.Context, tx *state.Transaction, cmd *state.Comma
 	if err := checkKey(outputs.At(0).ID(), a); err != nil {
 		return err
 	}
-	if !cmd.Ids.Contain(a.Owners()[0]) {
+	if !cmd.IDs.Contain(a.Owners()[0]) {
 		return errors.New("expected the agreement owner to be the command signer")
 	}
 	return nil
@@ -262,13 +262,13 @@ func checkTransfer(ctx context.Context, tx *state.Transaction, cmd *state.Comman
 			return errors.Errorf("expected the transfer to consume the agreement [%s] of asset [%s]", key, assetIn.ID)
 		}
 	}
-	if cmd.Ids.Count() != 2 {
-		return errors.Errorf("expected two identities, got [%d]", cmd.Ids.Count())
+	if cmd.IDs.Count() != 2 {
+		return errors.Errorf("expected two identities, got [%d]", cmd.IDs.Count())
 	}
-	if err := tx.HasBeenEndorsedBy(cmd.Ids...); err != nil {
+	if err := tx.HasBeenEndorsedBy(cmd.IDs...); err != nil {
 		return errors.Wrap(err, "expected two valid signatures")
 	}
-	if !cmd.Ids.Match(state.Identities{assetIn.Owner, assetOut.Owner}) {
+	if !cmd.IDs.Match(state.Identities{assetIn.Owner, assetOut.Owner}) {
 		return errors.New("expected the old and the new owner to sign")
 	}
 	return nil

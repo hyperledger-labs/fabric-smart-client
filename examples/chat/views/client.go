@@ -13,7 +13,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -153,7 +152,7 @@ func (f factory) NewView(in []byte) (view.View, error) { return f(in) }
 // RegisterClient registers the client's views on the node sp: a view per server operation
 // (login, logout, who, join, leave, post, each taking a Request), dm (taking a DM) and inbox,
 // and the responders for channel and direct messages.
-func RegisterClient(sp driver.Provider, inbox *Inbox) error {
+func RegisterClient(sp view.ServiceProvider, inbox *Inbox) error {
 	registry, err := viewservice.GetRegistry(sp)
 	if err != nil {
 		return err
@@ -199,7 +198,7 @@ func registerResponders(registry *viewservice.Registry, inbox *Inbox, server vie
 
 // lookup returns the identity of the node called name. It accepts a name only, not an alias
 // or an address of a node.
-func lookup(sp driver.Provider, name string) (view.Identity, error) {
+func lookup(sp view.ServiceProvider, name string) (view.Identity, error) {
 	endpoints, err := endpoint.GetService(sp)
 	if err != nil {
 		return nil, err

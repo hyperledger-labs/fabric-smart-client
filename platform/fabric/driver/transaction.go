@@ -9,7 +9,7 @@ package driver
 import (
 	"context"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
@@ -17,18 +17,19 @@ import (
 type TransactionType int32
 
 const (
-	EndorserTransaction = TransactionType(common.HeaderType_ENDORSER_TRANSACTION)
+	EndorserTransaction = TransactionType(cb.HeaderType_ENDORSER_TRANSACTION)
 )
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/envelope.go -fake-name Envelope . Envelope
 
 type Envelope interface {
 	TxID() string
-	Nonce() []byte
-	Creator() []byte
-	Results() []byte
 	Bytes() ([]byte, error)
 	FromBytes(raw []byte) error
 	String() string
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/proposal_response.go -fake-name ProposalResponse . ProposalResponse
 
 type ProposalResponse interface {
 	Endorser() []byte
@@ -41,12 +42,16 @@ type ProposalResponse interface {
 	VerifyEndorsement(provider VerifierProvider) error
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/proposal.go -fake-name Proposal . Proposal
+
 type Proposal interface {
 	Header() []byte
 	Payload() []byte
 }
 
 type TransientMap map[string][]byte
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/metadata_service.go -fake-name MetadataService . MetadataService
 
 type MetadataService interface {
 	Exists(ctx context.Context, txid string) bool
@@ -56,14 +61,10 @@ type MetadataService interface {
 	// (ns, key, valueDigest), where valueDigest = sha256(committed on-ledger value).
 	// Keying by the digest keeps overwrites/deletes unambiguous: a reader resolves
 	// the exact preimage for the value it actually observes on the ledger.
-	// Populated by deployments whose nodes are stateless and resolve hash-hiding from a
-	// trusted committed read rather than local transient; the chaincode-endorsement path
-	// does not use it.
 	PutFieldMapping(ctx context.Context, ns, key string, valueDigest []byte, mapping TransientMap) error
 	// GetFieldMapping returns the field-mapping previously persisted for
-	// (ns, key, valueDigest). Implementations are not required to be miss-safe:
-	// the default store returns an error when no mapping exists, so callers
-	// should treat an error as "no mapping" rather than a hard failure.
+	// (ns, key, valueDigest). A missing mapping may be reported as an error, so
+	// callers should treat an error as "no mapping" rather than a hard failure.
 	GetFieldMapping(ctx context.Context, ns, key string, valueDigest []byte) (TransientMap, error)
 }
 
@@ -74,9 +75,11 @@ type EnvelopeService interface {
 	// store could not be read, so the answer is unknown: callers must not treat
 	// it as a missing envelope.
 	Exists(ctx context.Context, txid string) (bool, error)
-	StoreEnvelope(ctx context.Context, txid string, env any) error
+	StoreEnvelope(ctx context.Context, txid string, env []byte) error
 	LoadEnvelope(ctx context.Context, txid string) ([]byte, error)
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/endorser_transaction_service.go -fake-name EndorserTransactionService . EndorserTransactionService
 
 type EndorserTransactionService interface {
 	Exists(ctx context.Context, txid string) bool
@@ -84,9 +87,48 @@ type EndorserTransactionService interface {
 	LoadTransaction(ctx context.Context, txid string) ([]byte, error)
 }
 
-type TransactionFactory interface {
-	NewTransaction(ctx context.Context, channel string, nonce, creator []byte, txid string, rawRequest []byte) (Transaction, error)
+// TransactionSpec describes a transaction to create.
+type TransactionSpec struct {
+	// TransactionType picks the factory in TransactionManager.NewTransaction;
+	// the zero value matches none, so set it, usually to EndorserTransaction.
+	// A TransactionFactory ignores it.
+	TransactionType TransactionType
+	// Creator is the identity that creates the transaction. Nil stays nil; no
+	// factory substitutes a default identity.
+	Creator view.Identity
+	// Nonce is the transaction nonce; empty draws a random one.
+	Nonce []byte
+	// TxID is the transaction ID. Empty makes the Fabric factory compute it
+	// from Nonce and Creator, and the Chaguar factory compute it only when
+	// Creator is set.
+	TxID string
+	// Channel names the channel the transaction is for.
+	Channel string
 }
+
+// ProposalSpec names the chaincode invocation a transaction proposes.
+type ProposalSpec struct {
+	// Chaincode is the name of the chaincode to invoke.
+	Chaincode string
+	// Version is the chaincode version. On Fabric an empty Version is read
+	// from the chaincode when endorsing; Chaguar sends it as given.
+	Version string
+	// Function is the chaincode function to call.
+	Function string
+	// Params are the function's arguments. Nil sets none, and replaces any
+	// parameters appended before.
+	Params []string
+}
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/transaction_factory.go -fake-name TransactionFactory . TransactionFactory
+
+type TransactionFactory interface {
+	// NewTransaction creates a transaction on spec.Channel. It ignores
+	// spec.TransactionType, which the TransactionManager picks the factory by.
+	NewTransaction(ctx context.Context, spec TransactionSpec) (Transaction, error)
+}
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/transaction_manager.go -fake-name TransactionManager . TransactionManager
 
 type TransactionManager interface {
 	// ComputeTxID returns the txID of a transaction with id's nonce and creator, setting an
@@ -94,7 +136,8 @@ type TransactionManager interface {
 	ComputeTxID(id *TxIDComponents) (string, error)
 	NewEnvelope() Envelope
 	NewProposalResponseFromBytes(raw []byte) (ProposalResponse, error)
-	NewTransaction(ctx context.Context, transactionType TransactionType, creator view.Identity, nonce []byte, txid, channel string, rawRequest []byte) (Transaction, error)
+	// NewTransaction creates a transaction with the factory of spec.TransactionType.
+	NewTransaction(ctx context.Context, spec TransactionSpec) (Transaction, error)
 	NewTransactionFromBytes(ctx context.Context, channel string, raw []byte) (Transaction, error)
 	NewTransactionFromEnvelopeBytes(ctx context.Context, channel string, raw []byte) (Transaction, error)
 	AddTransactionFactory(tt TransactionType, factory TransactionFactory)
@@ -102,6 +145,8 @@ type TransactionManager interface {
 	NewProcessedTransactionFromEnvelopeRaw(envelope []byte) (ProcessedTransaction, error)
 	NewProcessedTransaction(pt []byte) (ProcessedTransaction, error)
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/transaction.go -fake-name Transaction . Transaction
 
 type Transaction interface {
 	Creator() view.Identity
@@ -125,39 +170,29 @@ type Transaction interface {
 	// ChaincodeVersion returns the chaincode version the invocation spec states. It can be
 	// empty, see Chaincode.
 	ChaincodeVersion() string
-	Results() ([]byte, error)
-	From(payload Transaction) (err error)
 	SetFromBytes(raw []byte) error
 	SetFromEnvelopeBytes(raw []byte) error
 	Proposal() Proposal
 	SignedProposal() SignedProposal
-	SetProposal(chaincode, version, function string, params ...string)
+	SetProposal(p ProposalSpec)
 	AppendParameter(p []byte)
 	SetParameterAt(i int, p []byte) error
 	Transient() TransientMap
-	ResetTransient()
-	SetRWSet(ctx context.Context) error
-	RWS() RWSet
-	Done() error
 	Close()
-	Raw() ([]byte, error)
 	GetRWSet(ctx context.Context) (RWSet, error)
 	Bytes() ([]byte, error)
 	Endorse(ctx context.Context) error
 	EndorseWithIdentity(ctx context.Context, identity view.Identity) error
-	EndorseWithSigner(ctx context.Context, identity view.Identity, s Signer) error
 	EndorseProposal(ctx context.Context) error
-	EndorseProposalWithIdentity(ctx context.Context, identity view.Identity) error
-	EndorseProposalResponse(ctx context.Context) error
 	EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error
 	AppendProposalResponse(response ProposalResponse) error
-	ProposalHasBeenEndorsedBy(party view.Identity) error
-	StoreTransient(ctx context.Context) error
 	ProposalResponses() ([]ProposalResponse, error)
 	ProposalResponse() ([]byte, error)
 	BytesNoTransient() ([]byte, error)
 	Envelope() (Envelope, error)
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/signed_proposal.go -fake-name SignedProposal . SignedProposal
 
 type SignedProposal interface {
 	ProposalBytes() []byte

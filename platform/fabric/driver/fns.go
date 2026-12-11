@@ -6,6 +6,10 @@ SPDX-License-Identifier: Apache-2.0
 
 package driver
 
+import vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/fabric_network_service.go -fake-name FabricNetworkService . FabricNetworkService
+
 // FabricNetworkService gives access to a Fabric network components
 type FabricNetworkService interface {
 	Name() string
@@ -24,16 +28,12 @@ type FabricNetworkService interface {
 	// If the empty string is passed, the default channel is returned, if defined.
 	Channel(name string) (Channel, error)
 
-	// Ledger returns the ledger for the channel whose name is the passed one.
-	Ledger(name string) (Ledger, error)
-
-	// Committer returns the committer for the channel whose name is the passed one.
-	Committer(name string) (Committer, error)
-
-	SignerService() SignerService
+	SignerService() vdriver.SigService
 
 	ConfigService() ConfigService
 }
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/fabric_network_service_provider.go -fake-name FabricNetworkServiceProvider . FabricNetworkServiceProvider
 
 type FabricNetworkServiceProvider interface {
 	Names() []string

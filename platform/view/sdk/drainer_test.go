@@ -15,14 +15,13 @@ import (
 	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // The view manager is the vdriver.Drainer Node.Stop finds in the registry.
 func TestViewManagerIsRegisteredDrainer(t *testing.T) {
 	t.Parallel()
 	var _ vdriver.Drainer = (*internalview.Manager)(nil)
-	registry := viewservice.NewServiceProvider()
+	registry := internalview.NewServiceProvider()
 	m := &internalview.Manager{}
 	require.NoError(t, registry.RegisterService(m))
 	d, err := registry.GetService(new(vdriver.Drainer))

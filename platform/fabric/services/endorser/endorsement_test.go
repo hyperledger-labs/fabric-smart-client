@@ -18,59 +18,60 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
 func TestCollectEndorsementsView(t *testing.T) {
 	t.Parallel()
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(t.Context())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.ChannelReturns("ch1")
 	fakeTx.NetworkReturns("net1")
 
-	fakeRWS := &mock.RWSet{}
+	fakeRWS := &fdrivermock.RWSet{}
 	fakeRWS.BytesReturns([]byte("results"), nil)
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
 	fakeTx.BytesReturns(wireTxRaw, nil)
 	fakeTx.BytesNoTransientReturns(wireTxRawNoTransient, nil)
-	fakeTx.ResultsReturns([]byte("results"), nil)
 
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.ConfigServiceReturns(genericConfig())
 	fakeFNS.NameReturns("net1")
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
 
-	fakeCM := &mock.ChannelMembership{}
+	fakeCM := &fdrivermock.ChannelMembership{}
 	fakeCH.ChannelMembershipReturns(fakeCM)
 
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
 	fakeNSP := fabric.NewNetworkServiceProvider(fakeFNSP, nil)
 
-	fakeBindingStore := &mock.BindingStore{}
+	fakeBindingStore := &fdrivermock.BindingStore{}
 	endpointService, _ := endpoint.NewService(fakeBindingStore)
 
 	networkServiceProviderType := reflect.TypeFor[*fabric.NetworkServiceProvider]()
@@ -99,23 +100,23 @@ func TestCollectEndorsementsView(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, fakeTx.EndorseWithIdentityCallCount())
 
-	// Case 2: Bob is not me, use deleteTransient=true
+	// Case 2: Bob is not me
 	fakeCtx.IsMeReturns(false)
-	ev = NewCollectApprovesView(et, []byte("bob"))
+	ev = NewCollectEndorsementsView(et, []byte("bob"))
 
 	// Mock session and message
-	fakeSession := &mock.Session{}
+	fakeSession := &viewmock.Session{}
 	fakeCtx.GetSessionReturns(fakeSession, nil)
 	msgCh := make(chan *view.Message, 1)
 	fakeSession.ReceiveReturns(msgCh)
 
-	resp := &mock.ProposalResponse{}
+	resp := &fdrivermock.ProposalResponse{}
 	resp.EndorserReturns([]byte("bob"))
 	resp.ResultsReturns([]byte("results"))
 	fakeTM.NewProposalResponseFromBytesReturns(resp, nil)
 
 	// Mock verification
-	fakeVerifier := &mock.Verifier{}
+	fakeVerifier := &viewmock.Verifier{}
 	fakeCM.GetVerifierReturns(fakeVerifier, nil)
 
 	payload, _ := json.Marshal([][]byte{[]byte("resp1")})
@@ -123,7 +124,7 @@ func TestCollectEndorsementsView(t *testing.T) {
 
 	_, err = ev.Call(fakeCtx)
 	require.NoError(t, err)
-	require.Equal(t, 1, fakeTx.BytesNoTransientCallCount())
+	require.Equal(t, 1, fakeTx.BytesCallCount())
 
 	// Error cases
 	// Session failure
@@ -141,24 +142,24 @@ func TestCollectEndorsementsView(t *testing.T) {
 // endorseFixture is a view context for endorseView whose transaction is a
 // valid received transaction for channel ch1 of network net1.
 type endorseFixture struct {
-	ctx       *mock.Context
-	conf      *mock.ConfigService // the network's config; its driver is "generic"
-	tx        *mock.Transaction
-	ts        *mock.EndorserTransactionService
+	ctx       *viewmock.Context
+	conf      *fdrivermock.ConfigService // the network's config; its driver is "fabric"
+	tx        *fdrivermock.Transaction
+	ts        *fdrivermock.EndorserTransactionService
 	et        *Transaction
-	defaultTS *mock.EndorserTransactionService
+	defaultTS *fdrivermock.EndorserTransactionService
 }
 
 func newEndorseFixture(t *testing.T) *endorseFixture {
 	t.Helper()
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(t.Context())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.NetworkReturns("net1")
 	fakeTx.ChannelReturns("ch1")
 	fakeTx.IDReturns(testTxID)
@@ -167,45 +168,45 @@ func newEndorseFixture(t *testing.T) *endorseFixture {
 	fakeTx.BytesReturns([]byte("txraw"), nil)
 	fakeTx.ProposalResponseReturns([]byte("pr"), nil)
 
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.NameReturns("net1")
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
-	fakeCH.ChannelMembershipReturns(&mock.ChannelMembership{})
+	fakeCH.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
 	fakeFNS.ChannelReturns(fakeCH, nil)
 	fakeConf := genericConfig()
 	fakeFNS.ConfigServiceReturns(fakeConf)
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeTM.ComputeTxIDStub = func(id *driver.TxIDComponents) (string, error) {
 		return protoutil.ComputeTxID(id.Nonce, id.Creator), nil
 	}
 	fakeFNS.TransactionManagerReturns(fakeTM)
 
-	fakeVault := &mock.Vault{}
+	fakeVault := &fdrivermock.Vault{}
 	fakeCH.VaultReturns(fakeVault)
 
-	fakeTS := &mock.EndorserTransactionService{}
+	fakeTS := &fdrivermock.EndorserTransactionService{}
 	fakeCH.TransactionServiceReturns(fakeTS)
 
-	fakeLM := &mock.LocalMembership{}
+	fakeLM := &fdrivermock.LocalMembership{}
 	fakeLM.DefaultIdentityReturns([]byte("alice"))
 	fakeFNS.LocalMembershipReturns(fakeLM)
 
-	fakeIP := &mock.IdentityProvider{}
+	fakeIP := &fdrivermock.IdentityProvider{}
 	fakeIP.IdentityReturns([]byte("alice"), nil)
 	fakeFNS.IdentityProviderReturns(fakeIP)
 
 	// The default network, net0, has a channel ch1 of its own; the transaction
 	// belongs to net1.
-	defaultTS := &mock.EndorserTransactionService{}
-	defaultCH := &mock.Channel{}
+	defaultTS := &fdrivermock.EndorserTransactionService{}
+	defaultCH := &fdrivermock.Channel{}
 	defaultCH.NameReturns("ch1")
 	defaultCH.TransactionServiceReturns(defaultTS)
-	defaultFNS := &mock.FabricNetworkService{}
+	defaultFNS := &fdrivermock.FabricNetworkService{}
 	defaultFNS.NameReturns("net0")
 	defaultFNS.ChannelReturns(defaultCH, nil)
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNSP.FabricNetworkServiceCalls(func(id string) (driver.FabricNetworkService, error) {
 		if id == "" || id == "net0" {
 			return defaultFNS, nil
@@ -222,7 +223,7 @@ func newEndorseFixture(t *testing.T) *endorseFixture {
 		return nil, nil
 	})
 
-	fakeCtx.SessionReturns(&mock.Session{})
+	fakeCtx.SessionReturns(&viewmock.Session{})
 
 	fns := fabric.NewNetworkService(nil, fakeFNS, "net1")
 	return &endorseFixture{
@@ -271,12 +272,12 @@ func TestEndorseView_ReportsStoreConflict(t *testing.T) {
 		}
 		return getService(v)
 	})
-	f.ts.StoreTransactionReturns(fmt.Errorf("key taken: %w", dbdriver.ErrConflict))
+	f.ts.StoreTransactionReturns(fmt.Errorf("key taken: %w", vstore.ErrConflict))
 
 	_, err := NewEndorseView(f.et).Call(f.ctx)
-	require.ErrorIs(t, err, dbdriver.ErrConflict)
-	require.InDelta(t, 1, counts.count(security.KindStoreConflict), 0)
-	require.Zero(t, counts.count(security.KindInvalidTx))
+	require.ErrorIs(t, err, vstore.ErrConflict)
+	require.InDelta(t, 1, counts.count(rejection.KindStoreConflict), 0)
+	require.Zero(t, counts.count(rejection.KindInvalidTx))
 }
 
 func TestEndorseView_RejectsForgedTxIDBeforeSigning(t *testing.T) {
@@ -285,39 +286,31 @@ func TestEndorseView_RejectsForgedTxIDBeforeSigning(t *testing.T) {
 	f.tx.IDReturns("forged")
 
 	_, err := NewEndorseView(f.et).Call(f.ctx)
-	require.ErrorIs(t, err, ErrInvalidTransaction)
+	require.ErrorIs(t, err, ErrRejectedTransaction)
 	require.Zero(t, f.tx.EndorseWithIdentityCallCount())
 	require.Zero(t, f.ts.StoreTransactionCallCount())
 }
 
-func TestAcceptView(t *testing.T) {
-	t.Parallel()
-	f := newEndorseFixture(t)
-
-	_, err := NewAcceptView(f.et, []byte("alice")).Call(f.ctx)
-	require.NoError(t, err)
-}
-
 func TestFinalityView(t *testing.T) {
 	t.Parallel()
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(context.Background())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.ConfigServiceReturns(genericConfig())
 	fakeFNS.NameReturns("net1")
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
 
-	fakeFinality := &mock.Finality{}
+	fakeFinality := &fdrivermock.Finality{}
 	fakeCH.FinalityReturns(fakeFinality)
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
 	fakeNSP := fabric.NewNetworkServiceProvider(fakeFNSP, nil)
 
@@ -329,7 +322,7 @@ func TestFinalityView(t *testing.T) {
 		return nil, nil
 	})
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.IDReturns("tx1")
 	fakeTx.NetworkReturns("net1")
 	fakeTx.ChannelReturns("ch1")
@@ -383,24 +376,24 @@ func TestFinalityView(t *testing.T) {
 
 func TestOrderingView(t *testing.T) {
 	t.Parallel()
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(context.Background())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.ConfigServiceReturns(genericConfig())
 	fakeFNS.NameReturns("net1")
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
 
-	fakeOrdering := &mock.Ordering{}
+	fakeOrdering := &fdrivermock.Ordering{}
 	fakeFNS.OrderingServiceReturns(fakeOrdering)
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
 	fakeNSP := fabric.NewNetworkServiceProvider(fakeFNSP, nil)
 
@@ -412,7 +405,7 @@ func TestOrderingView(t *testing.T) {
 		return nil, nil
 	})
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.NetworkReturns("net1")
 	fakeTx.ChannelReturns("ch1")
 
@@ -428,7 +421,7 @@ func TestOrderingView(t *testing.T) {
 	require.Equal(t, 1, fakeOrdering.BroadcastCallCount())
 
 	// With Finality
-	fakeFinality := &mock.Finality{}
+	fakeFinality := &fdrivermock.Finality{}
 	fakeCH.FinalityReturns(fakeFinality)
 	fakeCtx.RunViewReturns(nil, nil)
 
@@ -479,10 +472,10 @@ func TestNamespaces(t *testing.T) {
 // TestParallelCollectEndorsementsOnProposalView_* case needs, so each test only spells out
 // the behaviour it is actually about.
 type parallelEndorsementFixture struct {
-	ctx     *mock.Context
-	session *mock.Session
-	tx      *mock.Transaction
-	tm      *mock.TransactionManager
+	ctx     *viewmock.Context
+	session *viewmock.Session
+	tx      *fdrivermock.Transaction
+	tm      *fdrivermock.TransactionManager
 	ft      *Transaction
 }
 
@@ -492,15 +485,15 @@ type parallelEndorsementFixture struct {
 // have it resolved through the same provider - only the binding check in Call needs one, and
 // the cases that do not reach that check never look it up.
 func newParallelEndorsementFixture(endpointService *endpoint.Service) *parallelEndorsementFixture {
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(context.Background())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.ConfigServiceReturns(genericConfig())
 	fakeFNS.NameReturns("net1")
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
@@ -517,21 +510,21 @@ func newParallelEndorsementFixture(endpointService *endpoint.Service) *parallelE
 		return nil, nil
 	})
 
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
 
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
-	fakeCH.ChannelMembershipReturns(&mock.ChannelMembership{})
+	fakeCH.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.NetworkReturns("net1")
 	fakeTx.ChannelReturns("ch1")
 	fakeTx.BytesReturns(wireTxRaw, nil)
 	fakeTx.IDReturns("tx1")
 
-	fakeSession := &mock.Session{}
+	fakeSession := &viewmock.Session{}
 	fakeCtx.GetSessionReturns(fakeSession, nil)
 	fakeCtx.InitiatorReturns(&fakeView{})
 
@@ -549,15 +542,15 @@ func newParallelEndorsementFixture(endpointService *endpoint.Service) *parallelE
 // answerWith makes the fixture's session deliver a single Response carrying prs, endorsed by
 // endorser, and has the transaction manager unmarshal it into a proposal response that
 // verifies. Returns that proposal response so a test can override what it reports.
-func (f *parallelEndorsementFixture) answerWith(t *testing.T, endorser view.Identity, prs ...[]byte) *mock.ProposalResponse {
+func (f *parallelEndorsementFixture) answerWith(t *testing.T, endorser view.Identity, prs ...[]byte) *fdrivermock.ProposalResponse {
 	t.Helper()
-	respPayload, err := json.Marshal(&Response{ProposalResponses: prs})
+	respPayload, err := json.Marshal(&response{ProposalResponses: prs})
 	require.NoError(t, err)
 	msgCh := make(chan *view.Message, 1)
 	msgCh <- &view.Message{Payload: respPayload}
 	f.session.ReceiveReturns(msgCh)
 
-	fakeResp := &mock.ProposalResponse{}
+	fakeResp := &fdrivermock.ProposalResponse{}
 	fakeResp.EndorserReturns(endorser)
 	fakeResp.VerifyEndorsementReturns(nil)
 	f.tm.NewProposalResponseFromBytesReturns(fakeResp, nil)
@@ -599,14 +592,14 @@ func TestParallelCollectEndorsementsOnProposalViewInternal(t *testing.T) {
 }
 
 // TestParallelCollectEndorsementsOnProposalView_RejectsUnverifiedResponse demonstrates
-// that parallelCollectEndorsementsOnProposalView.Call (endorsement_proposal.go) now
+// that ParallelCollectEndorsementsOnProposalView.Call (endorsement_proposal.go) now
 // calls ProposalResponse.VerifyEndorsement, and checks that the endorser is bound to
 // the contacted party, before appending a remote-supplied proposal response to the
 // transaction - mirroring the sequential collectEndorsementsView.Call, which verifies
 // signatures against a set of VerifierProviders.
 func TestParallelCollectEndorsementsOnProposalView_RejectsUnverifiedResponse(t *testing.T) {
 	t.Parallel()
-	fakeBindingStore := &mock.BindingStore{}
+	fakeBindingStore := &fdrivermock.BindingStore{}
 	fakeBindingStore.HaveSameBindingReturns(false, nil)
 	endpointService, err := endpoint.NewService(fakeBindingStore)
 	require.NoError(t, err)
@@ -630,7 +623,7 @@ func TestParallelCollectEndorsementsOnProposalView_RejectsUnverifiedResponse(t *
 }
 
 // TestParallelCollectEndorsementsOnProposalView_TimesOutOnSilentParty demonstrates that
-// parallelCollectEndorsementsOnProposalView.Call (endorsement_proposal.go) no longer blocks
+// ParallelCollectEndorsementsOnProposalView.Call (endorsement_proposal.go) no longer blocks
 // forever on <-answerChannel when a contacted party never answers. Each per-party goroutine's
 // own ReceiveWithTimeout only bounds the final receive step of collectEndorsement - it does
 // not bound session setup/send, and (per WithTimeout's doc) is zero unless the caller
@@ -732,16 +725,16 @@ func TestParallelCollectEndorsementsOnProposalView_ReportsAppendFailure(t *testi
 // an endorsementsOnProposalResponderView endorses.
 // newResponderFixture returns a responder's context, driver transaction and transaction on a
 // network whose driver is named driverName.
-func newResponderFixture(driverName string) (*mock.Context, *mock.Transaction, *Transaction) {
-	fakeCtx := &mock.Context{}
+func newResponderFixture(driverName string) (*viewmock.Context, *fdrivermock.Transaction, *Transaction) {
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(context.Background())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeConf := genericConfig()
 	fakeConf.DriverNameReturns(driverName)
 	fakeFNS.ConfigServiceReturns(fakeConf)
@@ -756,18 +749,18 @@ func newResponderFixture(driverName string) (*mock.Context, *mock.Transaction, *
 		return nil, nil
 	})
 
-	fakeLM := &mock.LocalMembership{}
+	fakeLM := &fdrivermock.LocalMembership{}
 	fakeLM.DefaultIdentityReturns([]byte("alice"))
 	fakeFNS.LocalMembershipReturns(fakeLM)
-	fakeIP := &mock.IdentityProvider{}
+	fakeIP := &fdrivermock.IdentityProvider{}
 	fakeFNS.IdentityProviderReturns(fakeIP)
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.NetworkReturns("net1")
 	fakeTx.ChannelReturns("ch1")
 	fakeTM.NewTransactionReturns(fakeTx, nil)
@@ -782,10 +775,10 @@ func newResponderFixture(driverName string) (*mock.Context, *mock.Transaction, *
 
 func TestEndorsementOnProposalResponderViewInternal(t *testing.T) {
 	t.Parallel()
-	fakeCtx, fakeTx, et := newResponderFixture("generic")
+	fakeCtx, fakeTx, et := newResponderFixture("fabric")
 
 	ev := NewEndorsementOnProposalResponderView(et)
-	fakeSession := &mock.Session{}
+	fakeSession := &viewmock.Session{}
 	fakeCtx.SessionReturns(fakeSession)
 
 	// Case 1: Success
@@ -807,45 +800,44 @@ func TestEndorsementOnProposalResponderViewInternal(t *testing.T) {
 // collectFixture is a collectEndorsementsView that asks "bob" to endorse a tx whose
 // results are "results". bob's reply is pushed on msgCh, and tm parses each response.
 type collectFixture struct {
-	ctx   *mock.Context
-	tx    *mock.Transaction
-	tm    *mock.TransactionManager
+	ctx   *viewmock.Context
+	tx    *fdrivermock.Transaction
+	tm    *fdrivermock.TransactionManager
 	msgCh chan *view.Message
 	view  *collectEndorsementsView
 }
 
 func newCollectFixture(t *testing.T) *collectFixture {
 	t.Helper()
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(t.Context())
-	fakeSP := &mock.Provider{}
+	fakeSP := &viewmock.ServiceProvider{}
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
 		return fakeSP.GetService(v)
 	})
 
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.ChannelReturns("ch1")
 	fakeTx.NetworkReturns("net1")
-	fakeRWS := &mock.RWSet{}
+	fakeRWS := &fdrivermock.RWSet{}
 	fakeRWS.BytesReturns([]byte("results"), nil)
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
 	fakeTx.BytesReturns(wireTxRaw, nil)
-	fakeTx.ResultsReturns([]byte("results"), nil)
 
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.ConfigServiceReturns(genericConfig())
 	fakeFNS.NameReturns("net1")
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
 	fakeFNS.ChannelReturns(fakeCH, nil)
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
 
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
 	fakeNSP := fabric.NewNetworkServiceProvider(fakeFNSP, nil)
 	// The zero-value BindingStore reports no identity bound to another.
-	endpointService, err := endpoint.NewService(&mock.BindingStore{})
+	endpointService, err := endpoint.NewService(&fdrivermock.BindingStore{})
 	require.NoError(t, err)
 
 	networkServiceProviderType := reflect.TypeFor[*fabric.NetworkServiceProvider]()
@@ -864,12 +856,15 @@ func newCollectFixture(t *testing.T) *collectFixture {
 	et := &Transaction{Transaction: fabric.NewTransaction(fns, fakeTx)}
 
 	fakeCtx.IsMeReturns(false)
-	fakeSession := &mock.Session{}
+	fakeSession := &viewmock.Session{}
 	fakeCtx.GetSessionReturns(fakeSession, nil)
 	msgCh := make(chan *view.Message, 1)
 	fakeSession.ReceiveReturns(msgCh)
 
-	return &collectFixture{ctx: fakeCtx, tx: fakeTx, tm: fakeTM, msgCh: msgCh, view: NewCollectEndorsementsView(et, []byte("bob"))}
+	cv, ok := NewCollectEndorsementsView(et, []byte("bob")).(*collectEndorsementsView)
+	require.True(t, ok)
+
+	return &collectFixture{ctx: fakeCtx, tx: fakeTx, tm: fakeTM, msgCh: msgCh, view: cv}
 }
 
 // reply pushes bob's reply carrying responses.
@@ -890,7 +885,7 @@ func (f *collectFixture) reply(t *testing.T, responses ...[]byte) {
 func TestCollectEndorsementsView_RejectsEndorsementFromUnboundParty(t *testing.T) {
 	t.Parallel()
 	f := newCollectFixture(t)
-	resp := &mock.ProposalResponse{}
+	resp := &fdrivermock.ProposalResponse{}
 	resp.EndorserReturns([]byte("attacker"))
 	resp.ResultsReturns([]byte("results"))
 	resp.VerifyEndorsementReturns(nil)
@@ -905,7 +900,7 @@ func TestCollectEndorsementsView_RejectsDifferentResults(t *testing.T) {
 	t.Parallel()
 	f := newCollectFixture(t)
 	// bob signs validly, but over results other than the ones the tx holds.
-	resp := &mock.ProposalResponse{}
+	resp := &fdrivermock.ProposalResponse{}
 	resp.EndorserReturns([]byte("bob"))
 	resp.ResultsReturns([]byte("other"))
 	resp.VerifyEndorsementReturns(nil)
@@ -1050,26 +1045,25 @@ func TestEndorsement_HijackerEndorsementRefused(t *testing.T) {
 	require.NoError(t, endpointService.BindProven(ctx, ownerNode, x))
 	require.False(t, endpointService.IsBoundTo(ctx, m, x))
 
-	fakeCtx := &mock.Context{}
+	fakeCtx := &viewmock.Context{}
 	fakeCtx.ContextReturns(ctx)
-	fakeTx := &mock.Transaction{}
+	fakeTx := &fdrivermock.Transaction{}
 	fakeTx.ChannelReturns("ch1")
 	fakeTx.NetworkReturns("net1")
-	fakeRWS := &mock.RWSet{}
+	fakeRWS := &fdrivermock.RWSet{}
 	fakeRWS.BytesReturns([]byte("results"), nil)
 	fakeTx.GetRWSetReturns(fakeRWS, nil)
 	fakeTx.BytesReturns(wireTxRaw, nil)
-	fakeTx.ResultsReturns([]byte("results"), nil)
-	fakeFNS := &mock.FabricNetworkService{}
+	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.ConfigServiceReturns(genericConfig())
 	fakeFNS.NameReturns("net1")
-	fakeCH := &mock.Channel{}
+	fakeCH := &fdrivermock.Channel{}
 	fakeCH.NameReturns("ch1")
-	fakeCH.ChannelMembershipReturns(&mock.ChannelMembership{})
+	fakeCH.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
 	fakeFNS.ChannelReturns(fakeCH, nil)
-	fakeTM := &mock.TransactionManager{}
+	fakeTM := &fdrivermock.TransactionManager{}
 	fakeFNS.TransactionManagerReturns(fakeTM)
-	fakeFNSP := &mock.FabricNetworkServiceProvider{}
+	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNSP.FabricNetworkServiceReturns(fakeFNS, nil)
 	nsp := fabric.NewNetworkServiceProvider(fakeFNSP, nil)
 	fakeCtx.GetServiceCalls(func(v any) (any, error) {
@@ -1082,11 +1076,11 @@ func TestEndorsement_HijackerEndorsementRefused(t *testing.T) {
 		return nil, nil
 	})
 
-	fakeSession := &mock.Session{}
+	fakeSession := &viewmock.Session{}
 	fakeCtx.GetSessionReturns(fakeSession, nil)
 	msgCh := make(chan *view.Message, 1)
 	fakeSession.ReceiveReturns(msgCh)
-	resp := &mock.ProposalResponse{}
+	resp := &fdrivermock.ProposalResponse{}
 	resp.EndorserReturns(m)
 	resp.ResultsReturns([]byte("results"))
 	resp.VerifyEndorsementReturns(nil)
@@ -1100,20 +1094,13 @@ func TestEndorsement_HijackerEndorsementRefused(t *testing.T) {
 	require.ErrorContains(t, err, "invalid endorsement, expected one signed by")
 }
 
-func TestVerifierProviderWrapper(t *testing.T) {
-	t.Parallel()
-	v := &verifierProviderWrapper{m: &fabric.MSPManager{}}
-	require.Panics(t, func() { _, _ = v.GetVerifier([]byte("alice")) })
-	require.NotNil(t, v)
-}
-
 type fakeView struct{}
 
 func (*fakeView) Call(_ view.Context) (any, error) { return nil, nil }
 
 // keyedTx is a driver transaction whose channel key cannot be read.
 type keyedTx struct {
-	*mock.Transaction
+	*fdrivermock.Transaction
 	err error
 }
 
@@ -1124,19 +1111,19 @@ func (k *keyedTx) ChannelKey(context.Context) (*driver.ChannelKey, error) { retu
 // default network.
 func TestSendViewsRequireChannelKey(t *testing.T) {
 	t.Parallel()
-	dtx := &keyedTx{Transaction: &mock.Transaction{}, err: errors.New("ledger unavailable")}
+	dtx := &keyedTx{Transaction: &fdrivermock.Transaction{}, err: errors.New("ledger unavailable")}
 	dtx.IDReturns("tx1")
 	dtx.ChannelReturns("ch1")
-	ch := &mock.Channel{}
-	ch.ChannelMembershipReturns(&mock.ChannelMembership{})
-	fns := &mock.FabricNetworkService{}
+	ch := &fdrivermock.Channel{}
+	ch.ChannelMembershipReturns(&fdrivermock.ChannelMembership{})
+	fns := &fdrivermock.FabricNetworkService{}
 	fns.ConfigServiceReturns(genericConfig())
 	fns.ChannelReturns(ch, nil)
 	tx := &Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net1"), dtx)}
-	rws := &mock.RWSet{}
+	rws := &fdrivermock.RWSet{}
 	rws.BytesReturns([]byte("results"), nil)
 	dtx.GetRWSetReturns(rws, nil)
-	ctx := &mock.Context{}
+	ctx := &viewmock.Context{}
 	ctx.ContextReturns(t.Context())
 
 	for name, v := range map[string]view.View{
@@ -1151,9 +1138,9 @@ func TestSendViewsRequireChannelKey(t *testing.T) {
 }
 
 // genericConfig is the configuration of a Fabric network.
-func genericConfig() *mock.ConfigService {
-	c := &mock.ConfigService{}
-	c.DriverNameReturns("generic")
+func genericConfig() *fdrivermock.ConfigService {
+	c := &fdrivermock.ConfigService{}
+	c.DriverNameReturns("fabric")
 	return c
 }
 
@@ -1161,7 +1148,7 @@ func genericConfig() *mock.ConfigService {
 func TestParallelCollectEndorsementsOnProposalView_SendsEnvelope(t *testing.T) {
 	t.Parallel()
 	f := newParallelEndorsementFixture(nil)
-	sessions := map[string]*mock.Session{"bob": {}, "carol": {}}
+	sessions := map[string]*viewmock.Session{"bob": {}, "carol": {}}
 	for _, s := range sessions {
 		ch := make(chan *view.Message, 1)
 		ch <- &view.Message{Payload: []byte(`{}`)}
@@ -1174,7 +1161,7 @@ func TestParallelCollectEndorsementsOnProposalView_SendsEnvelope(t *testing.T) {
 	_, err := NewParallelCollectEndorsementsOnProposalView(f.ft, []byte("bob"), []byte("carol")).WithTimeout(time.Second).Call(f.ctx)
 	require.NoError(t, err)
 
-	want, err := protos.EnvelopeFromJSON(wireTxRaw)
+	want, err := fabricpb.EnvelopeFromJSON(wireTxRaw)
 	require.NoError(t, err)
 	for party, s := range sessions {
 		_, sent := s.SendArgsForCall(0)
@@ -1186,7 +1173,7 @@ func TestParallelCollectEndorsementsOnProposalView_SendsEnvelope(t *testing.T) {
 func TestCollectEndorsementsView_SendsEnvelope(t *testing.T) {
 	t.Parallel()
 	f := newCollectFixture(t)
-	s := &mock.Session{}
+	s := &viewmock.Session{}
 	s.ReceiveReturns(f.msgCh)
 	f.ctx.GetSessionReturns(s, nil)
 	f.reply(t)
@@ -1196,7 +1183,7 @@ func TestCollectEndorsementsView_SendsEnvelope(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, 1, s.SendCallCount())
 	_, sent := s.SendArgsForCall(0)
-	want, err := protos.EnvelopeFromJSON(wireTxRaw)
+	want, err := fabricpb.EnvelopeFromJSON(wireTxRaw)
 	require.NoError(t, err)
 	require.Equal(t, want, sent)
 }
@@ -1204,7 +1191,7 @@ func TestCollectEndorsementsView_SendsEnvelope(t *testing.T) {
 // protoResponses is the EndorsementResponse carrying prs, as endorsers send it.
 func protoResponses(t *testing.T, prs ...[]byte) []byte {
 	t.Helper()
-	raw, err := proto.Marshal(&protos.EndorsementResponse{ProposalResponses: prs})
+	raw, err := proto.Marshal(&fabricpb.EndorsementResponse{ProposalResponses: prs})
 	require.NoError(t, err)
 	return raw
 }
@@ -1214,7 +1201,7 @@ func TestDecodeResponses(t *testing.T) {
 	prs := [][]byte{[]byte("pr1"), []byte("pr2")}
 	array, err := json.Marshal(prs)
 	require.NoError(t, err)
-	object, err := json.Marshal(&Response{ProposalResponses: prs})
+	object, err := json.Marshal(&response{ProposalResponses: prs})
 	require.NoError(t, err)
 
 	for name, raw := range map[string][]byte{
@@ -1247,10 +1234,10 @@ func TestEndorseView_ResponseEncoding(t *testing.T) {
 	t.Parallel()
 	asJSON, err := json.Marshal([][]byte{[]byte("pr")})
 	require.NoError(t, err)
-	for driverName, want := range map[string][]byte{"generic": protoResponses(t, []byte("pr")), "other": asJSON} {
+	for driverName, want := range map[string][]byte{"fabric": protoResponses(t, []byte("pr")), "other": asJSON} {
 		f := newEndorseFixture(t)
 		f.conf.DriverNameReturns(driverName)
-		s := &mock.Session{}
+		s := &viewmock.Session{}
 		f.ctx.SessionReturns(s)
 
 		_, err := NewEndorseView(f.et).Call(f.ctx)
@@ -1265,7 +1252,7 @@ func TestEndorseView_ResponseEncoding(t *testing.T) {
 func TestCollectEndorsementsView_DecodesResponses(t *testing.T) {
 	t.Parallel()
 	f := newCollectFixture(t)
-	resp := &mock.ProposalResponse{}
+	resp := &fdrivermock.ProposalResponse{}
 	resp.EndorserReturns([]byte("bob"))
 	resp.ResultsReturns([]byte("results"))
 	f.tm.NewProposalResponseFromBytesReturns(resp, nil)
@@ -1286,14 +1273,14 @@ func TestCollectEndorsementsView_DecodesResponses(t *testing.T) {
 // transaction whose driver registers no transaction format.
 func TestEndorsementOnProposalResponderView_ResponseEncoding(t *testing.T) {
 	t.Parallel()
-	pr := &mock.ProposalResponse{}
+	pr := &fdrivermock.ProposalResponse{}
 	pr.BytesReturns([]byte("pr1"), nil)
-	asJSON, err := json.Marshal(&Response{ProposalResponses: [][]byte{[]byte("pr1")}})
+	asJSON, err := json.Marshal(&response{ProposalResponses: [][]byte{[]byte("pr1")}})
 	require.NoError(t, err)
-	for driverName, want := range map[string][]byte{"generic": protoResponses(t, []byte("pr1")), "other": asJSON} {
+	for driverName, want := range map[string][]byte{"fabric": protoResponses(t, []byte("pr1")), "other": asJSON} {
 		ctx, tx, et := newResponderFixture(driverName)
 		tx.ProposalResponsesReturns([]driver.ProposalResponse{pr}, nil)
-		s := &mock.Session{}
+		s := &viewmock.Session{}
 		ctx.SessionReturns(s)
 
 		_, err := NewEndorsementOnProposalResponderView(et).Call(ctx)
@@ -1318,3 +1305,6 @@ func TestParallelCollectEndorsementsOnProposalView_DecodesProto(t *testing.T) {
 	require.Equal(t, 1, f.tx.AppendProposalResponseCallCount())
 	require.Equal(t, []byte("resp1"), f.tm.NewProposalResponseFromBytesArgsForCall(0))
 }
+
+// The timeout builder chains and ends in a view, as Panurus uses it.
+var _ view.View = NewParallelCollectEndorsementsOnProposalView(nil).WithTimeout(time.Second)

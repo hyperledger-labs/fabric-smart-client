@@ -61,10 +61,6 @@ func TestChildContext(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, parent.GetSessionCallCount())
 
-	_, err = child4.GetSessionByID("sid", viewapi.Identity("party"))
-	require.NoError(t, err)
-	require.Equal(t, 1, parent.GetSessionByIDCallCount())
-
 	child4.Context()
 	require.Equal(t, 1, parent.ContextCallCount())
 

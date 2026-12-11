@@ -8,106 +8,92 @@ package fabric
 
 import (
 	"context"
-	"encoding/base64"
-	"fmt"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/txopts"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type VerifierProvider = driver.VerifierProvider
+// TransactionOption sets an option of a transaction that TransactionManager creates or
+// decodes. The With* functions build them.
+type TransactionOption func(*transactionOptions) error
 
-type TransactionType = driver.TransactionType
+// transactionOptions holds the options a TransactionOption sets.
+type transactionOptions txopts.Options
 
-const (
-	EndorserTransaction = driver.EndorserTransaction
-)
-
-type TransactionOptions struct {
-	Creator         view.Identity
-	Nonce           []byte
-	TxID            string
-	Channel         string
-	RawRequest      []byte
-	TransactionType TransactionType
+func init() {
+	txopts.Compile = func(opts any) (*txopts.Options, error) {
+		o, ok := opts.([]TransactionOption)
+		if !ok {
+			return nil, errors.Errorf("expected []fabric.TransactionOption, got %T", opts)
+		}
+		return compileOptions(o)
+	}
 }
 
-type TransactionOption func(*TransactionOptions) error
-
-func CompileTransactionOptions(opts ...TransactionOption) (*TransactionOptions, error) {
-	txOptions := &TransactionOptions{
-		TransactionType: EndorserTransaction,
-	}
+// compileOptions applies opts in order to the options of an endorser transaction and
+// returns the first error an option returns.
+func compileOptions(opts []TransactionOption) (*txopts.Options, error) {
+	to := &transactionOptions{TransactionType: driver.EndorserTransaction}
 	for _, opt := range opts {
-		if err := opt(txOptions); err != nil {
+		if err := opt(to); err != nil {
 			return nil, err
 		}
 	}
-	return txOptions, nil
+	return (*txopts.Options)(to), nil
+}
+
+// WithNetwork names the local network of the transaction; empty selects the default one.
+// TransactionManager refuses a network other than its own.
+func WithNetwork(network string) TransactionOption {
+	return func(o *transactionOptions) error {
+		o.Network = network
+		return nil
+	}
 }
 
 func WithCreator(creator view.Identity) TransactionOption {
-	return func(o *TransactionOptions) error {
+	return func(o *transactionOptions) error {
 		o.Creator = creator
 		return nil
 	}
 }
 
 func WithChannel(channel string) TransactionOption {
-	return func(o *TransactionOptions) error {
+	return func(o *transactionOptions) error {
 		o.Channel = channel
 		return nil
 	}
 }
 
 func WithNonce(nonce []byte) TransactionOption {
-	return func(o *TransactionOptions) error {
+	return func(o *transactionOptions) error {
 		o.Nonce = nonce
 		return nil
 	}
 }
 
 func WithTxID(txid string) TransactionOption {
-	return func(o *TransactionOptions) error {
+	return func(o *transactionOptions) error {
 		o.TxID = txid
 		return nil
 	}
 }
 
-func WithRawRequest(rawRequest []byte) TransactionOption {
-	return func(o *TransactionOptions) error {
-		o.RawRequest = rawRequest
-		return nil
-	}
-}
-
-func WithTransactionType(tt TransactionType) TransactionOption {
-	return func(o *TransactionOptions) error {
+func WithTransactionType(tt driver.TransactionType) TransactionOption {
+	return func(o *transactionOptions) error {
 		o.TransactionType = tt
 		return nil
 	}
-}
-
-// TxID holds the inputs of a txID.
-type TxID struct {
-	Nonce   []byte
-	Creator []byte
-	// Channel is the channel of the transaction, the network's default channel if empty.
-	// ComputeTxID uses it on platforms whose txID depends on the channel's MSPs, such as
-	// Chaguar; a chaincode invocation ignores it.
-	Channel string
-}
-
-func (t *TxID) String() string {
-	return fmt.Sprintf("[%s:%s]", base64.StdEncoding.EncodeToString(t.Nonce), base64.StdEncoding.EncodeToString(t.Creator))
 }
 
 type ProposalResponse struct {
 	pr driver.ProposalResponse
 }
 
-// NewProposalResponse returns a new instance of ProposalResponse for the passed arguments
+// NewProposalResponse wraps pr, a proposal response of the driver, for SDKs and tests
+// built on FSC.
 func NewProposalResponse(pr driver.ProposalResponse) *ProposalResponse {
 	return &ProposalResponse{pr: pr}
 }
@@ -140,7 +126,7 @@ func (r *ProposalResponse) Bytes() ([]byte, error) {
 	return r.pr.Bytes()
 }
 
-func (r *ProposalResponse) VerifyEndorsement(provider VerifierProvider) error {
+func (r *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) error {
 	return r.pr.VerifyEndorsement(provider)
 }
 
@@ -185,16 +171,13 @@ func (p *SignedProposal) ChaincodeVersion() string {
 	return p.s.ChaincodeVersion()
 }
 
-type Signer interface {
-	Sign(message []byte) ([]byte, error)
-}
-
 type Transaction struct {
 	fns *NetworkService
 	tx  driver.Transaction
 }
 
-// NewTransaction returns a new instance of Transaction for the given arguments
+// NewTransaction wraps tx, a transaction of the driver on the network fns, for SDKs and
+// tests built on FSC.
 func NewTransaction(fns *NetworkService, tx driver.Transaction) *Transaction {
 	return &Transaction{fns: fns, tx: tx}
 }
@@ -255,14 +238,6 @@ func (t *Transaction) ChaincodeVersion() string {
 	return t.tx.ChaincodeVersion()
 }
 
-func (t *Transaction) Results() ([]byte, error) {
-	return t.tx.Results()
-}
-
-func (t *Transaction) From(payload *Transaction) (err error) {
-	return t.tx.From(payload.tx)
-}
-
 func (t *Transaction) SetFromBytes(raw []byte) error {
 	return t.tx.SetFromBytes(raw)
 }
@@ -279,8 +254,8 @@ func (t *Transaction) SignedProposal() *SignedProposal {
 	return &SignedProposal{s: t.tx.SignedProposal()}
 }
 
-func (t *Transaction) SetProposal(chaincode, version, function string, params ...string) {
-	t.tx.SetProposal(chaincode, version, function, params...)
+func (t *Transaction) SetProposal(p driver.ProposalSpec) {
+	t.tx.SetProposal(p)
 }
 
 func (t *Transaction) AppendParameter(p []byte) {
@@ -295,28 +270,8 @@ func (t *Transaction) Transient() TransientMap {
 	return TransientMap(t.tx.Transient())
 }
 
-func (t *Transaction) ResetTransient() {
-	t.tx.ResetTransient()
-}
-
-func (t *Transaction) SetRWSet(ctx context.Context) error {
-	return t.tx.SetRWSet(ctx)
-}
-
-func (t *Transaction) RWS() *RWSet {
-	return NewRWSet(t.tx.RWS())
-}
-
-func (t *Transaction) Done() error {
-	return t.tx.Done()
-}
-
 func (t *Transaction) Close() {
 	t.tx.Close()
-}
-
-func (t *Transaction) Raw() ([]byte, error) {
-	return t.tx.Raw()
 }
 
 func (t *Transaction) GetRWSet(ctx context.Context) (*RWSet, error) {
@@ -339,20 +294,8 @@ func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Ide
 	return t.tx.EndorseWithIdentity(ctx, identity)
 }
 
-func (t *Transaction) EndorseWithSigner(ctx context.Context, identity view.Identity, s Signer) error {
-	return t.tx.EndorseWithSigner(ctx, identity, s)
-}
-
 func (t *Transaction) EndorseProposal(ctx context.Context) error {
 	return t.tx.EndorseProposal(ctx)
-}
-
-func (t *Transaction) EndorseProposalWithIdentity(ctx context.Context, identity view.Identity) error {
-	return t.tx.EndorseProposalWithIdentity(ctx, identity)
-}
-
-func (t *Transaction) EndorseProposalResponse(ctx context.Context) error {
-	return t.tx.EndorseProposalResponse(ctx)
 }
 
 func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
@@ -361,14 +304,6 @@ func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, i
 
 func (t *Transaction) AppendProposalResponse(response *ProposalResponse) error {
 	return t.tx.AppendProposalResponse(response.pr)
-}
-
-func (t *Transaction) ProposalHasBeenEndorsedBy(party view.Identity) error {
-	return t.tx.ProposalHasBeenEndorsedBy(party)
-}
-
-func (t *Transaction) StoreTransient(ctx context.Context) error {
-	return t.tx.StoreTransient(ctx)
 }
 
 func (t *Transaction) ProposalResponses() ([]*ProposalResponse, error) {
@@ -419,8 +354,20 @@ func (t *TransactionManager) NewProposalResponseFromBytes(raw []byte) (*Proposal
 	return &ProposalResponse{pr: pr}, nil
 }
 
+// compile compiles opts and refuses a network other than the one of t.
+func (t *TransactionManager) compile(opts []TransactionOption) (*txopts.Options, error) {
+	options, err := compileOptions(opts)
+	if err != nil {
+		return nil, err
+	}
+	if options.Network != "" && options.Network != t.fns.Name() {
+		return nil, errors.Errorf("transaction option names network [%s], not [%s]", options.Network, t.fns.Name())
+	}
+	return options, nil
+}
+
 func (t *TransactionManager) NewTransaction(ctx context.Context, opts ...TransactionOption) (*Transaction, error) {
-	options, err := CompileTransactionOptions(opts...)
+	options, err := t.compile(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -429,7 +376,13 @@ func (t *TransactionManager) NewTransaction(ctx context.Context, opts ...Transac
 		return nil, err
 	}
 
-	tx, err := t.fns.fns.TransactionManager().NewTransaction(ctx, options.TransactionType, options.Creator, options.Nonce, options.TxID, ch.Name(), options.RawRequest)
+	tx, err := t.fns.fns.TransactionManager().NewTransaction(ctx, driver.TransactionSpec{
+		TransactionType: options.TransactionType,
+		Creator:         options.Creator,
+		Nonce:           options.Nonce,
+		TxID:            options.TxID,
+		Channel:         ch.Name(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -443,7 +396,7 @@ func (t *TransactionManager) NewTransaction(ctx context.Context, opts ...Transac
 // NewTransactionFromBytes decodes a transaction from its serialized form. It
 // does not validate data received from a peer; use endorser.ValidateReceived.
 func (t *TransactionManager) NewTransactionFromBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
-	options, err := CompileTransactionOptions(opts...)
+	options, err := t.compile(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +417,7 @@ func (t *TransactionManager) NewTransactionFromBytes(ctx context.Context, raw []
 }
 
 func (t *TransactionManager) NewTransactionFromEnvelopeBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
-	options, err := CompileTransactionOptions(opts...)
+	options, err := t.compile(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -488,12 +441,8 @@ func (t *TransactionManager) NewTransactionFromEnvelopeBytes(ctx context.Context
 // platform derives it, and sets an empty id.Nonce to the random nonce it used. On Fabric it
 // never fails; on Chaguar it fails if id.Channel's membership cannot tell whether the
 // creator's MSP is Idemix, for example while the channel has no configuration in force.
-func (t *TransactionManager) ComputeTxID(id *TxID) (string, error) {
-	txID := &driver.TxIDComponents{Nonce: id.Nonce, Creator: id.Creator, Channel: id.Channel}
-	res, err := t.fns.fns.TransactionManager().ComputeTxID(txID)
-	id.Nonce = txID.Nonce
-	id.Creator = txID.Creator
-	return res, err
+func (t *TransactionManager) ComputeTxID(id *driver.TxIDComponents) (string, error) {
+	return t.fns.fns.TransactionManager().ComputeTxID(id)
 }
 
 type MetadataService struct {
@@ -514,17 +463,4 @@ func (m *MetadataService) LoadTransient(ctx context.Context, txid string) (Trans
 		return nil, err
 	}
 	return TransientMap(res), nil
-}
-
-// EnvelopeService gives access to the transaction envelopes stored for a channel.
-type EnvelopeService struct {
-	ms driver.EnvelopeService
-}
-
-// Exists reports whether an envelope is stored for txid. It returns false when
-// the store cannot be read; code that must tell a read failure from a missing
-// envelope uses the channel's driver.EnvelopeService instead.
-func (m *EnvelopeService) Exists(ctx context.Context, txid string) bool {
-	ok, err := m.ms.Exists(ctx, txid)
-	return ok && err == nil
 }

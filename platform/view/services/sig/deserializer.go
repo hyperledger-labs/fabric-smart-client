@@ -12,6 +12,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -34,7 +35,7 @@ func (d *MultiplexDeserializer) AddDeserializer(newD driver.SigDeserializer) {
 	d.deserializersMutex.Unlock()
 }
 
-func (d *MultiplexDeserializer) DeserializeVerifier(raw []byte) (driver.Verifier, error) {
+func (d *MultiplexDeserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	var errs []error
 
 	copyDeserial := d.threadSafeCopyDeserializers()
@@ -53,7 +54,7 @@ func (d *MultiplexDeserializer) DeserializeVerifier(raw []byte) (driver.Verifier
 	return nil, errors.Errorf("failed deserialization [%v]", errs)
 }
 
-func (d *MultiplexDeserializer) DeserializeSigner(raw []byte) (driver.Signer, error) {
+func (d *MultiplexDeserializer) DeserializeSigner(raw []byte) (view.Signer, error) {
 	var errs []error
 
 	copyDeserial := d.threadSafeCopyDeserializers()

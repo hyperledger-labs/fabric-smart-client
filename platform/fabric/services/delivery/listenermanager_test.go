@@ -12,13 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 const (
@@ -113,15 +114,15 @@ func TestRemoveEventListenerAfterListenerAlreadyInvoked(t *testing.T) {
 		logger: manager.logger,
 		cap:    1,
 		mapper: staticMapper{
-			eventsByTx: []map[driver.Namespace]testEvent{
+			eventsByTx: []map[vstore.Namespace]testEvent{
 				{"ns1": {id: "tx1"}},
 			},
 		},
 	}
-	err := manager.onBlock(context.Background(), &common.Block{
-		Header:   &common.BlockHeader{Number: testBlockNumber},
-		Data:     &common.BlockData{Data: [][]byte{[]byte("tx-1")}},
-		Metadata: &common.BlockMetadata{},
+	err := manager.onBlock(context.Background(), &cb.Block{
+		Header:   &cb.BlockHeader{Number: testBlockNumber},
+		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
+		Metadata: &cb.BlockMetadata{},
 	})
 	require.NoError(t, err)
 
@@ -151,7 +152,7 @@ func TestOnBlockInvokesTransientAndPermanentListenersAndCachesEvent(t *testing.T
 		logger: manager.logger,
 		cap:    1,
 		mapper: staticMapper{
-			eventsByTx: []map[driver.Namespace]testEvent{
+			eventsByTx: []map[vstore.Namespace]testEvent{
 				{
 					"ns1": {id: "tx1"},
 				},
@@ -159,10 +160,10 @@ func TestOnBlockInvokesTransientAndPermanentListenersAndCachesEvent(t *testing.T
 		},
 	}
 
-	err := manager.onBlock(context.Background(), &common.Block{
-		Header:   &common.BlockHeader{Number: testBlockNumber},
-		Data:     &common.BlockData{Data: [][]byte{[]byte("tx-1")}},
-		Metadata: &common.BlockMetadata{},
+	err := manager.onBlock(context.Background(), &cb.Block{
+		Header:   &cb.BlockHeader{Number: testBlockNumber},
+		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
+		Metadata: &cb.BlockMetadata{},
 	})
 	require.NoError(t, err)
 
@@ -182,7 +183,7 @@ func TestOnBlockInvokesTransientAndPermanentListenersAndCachesEvent(t *testing.T
 func TestNewListenerManagerStartsDeliveryAndRegistersListenersCache(t *testing.T) {
 	t.Parallel()
 
-	delivery := &recordingDelivery{called: make(chan fabric.BlockCallback, 1)}
+	delivery := &recordingDelivery{called: make(chan driver.BlockCallback, 1)}
 	manager, err := NewListenerManager[testEvent](
 		context.Background(),
 		testLogger(t),
@@ -202,6 +203,25 @@ func TestNewListenerManagerStartsDeliveryAndRegistersListenersCache(t *testing.T
 	require.NotNil(t, manager.events)
 }
 
+func TestNewListenerManagerSequentialFromConfig(t *testing.T) {
+	t.Parallel()
+	for _, sequential := range []bool{false, true} {
+		delivery := &recordingDelivery{called: make(chan driver.BlockCallback, 1)}
+		manager, err := NewListenerManager[testEvent](
+			t.Context(),
+			testLogger(t),
+			ListenerManagerConfig{Sequential: sequential},
+			delivery,
+			&staticQueryService{},
+			nil,
+			staticMapper{},
+		)
+		require.NoError(t, err)
+		waitForCallback(t, delivery.called)
+		require.Equal(t, sequential, manager.sequential)
+	}
+}
+
 func TestNewBlockCallbackReturnsErrorWhenBlockProcessingFails(t *testing.T) {
 	t.Parallel()
 
@@ -213,10 +233,10 @@ func TestNewBlockCallbackReturnsErrorWhenBlockProcessingFails(t *testing.T) {
 		mapper: staticMapper{err: errors.New("boom")},
 	}
 
-	stop, err := manager.newBlockCallback()(context.Background(), &common.Block{
-		Header:   &common.BlockHeader{Number: testBlockNumber},
-		Data:     &common.BlockData{Data: [][]byte{[]byte("tx-1")}},
-		Metadata: &common.BlockMetadata{},
+	stop, err := manager.newBlockCallback()(context.Background(), &cb.Block{
+		Header:   &cb.BlockHeader{Number: testBlockNumber},
+		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
+		Metadata: &cb.BlockMetadata{},
 	})
 	require.True(t, stop)
 	require.ErrorContains(t, err, "failed to process block")
@@ -233,10 +253,10 @@ func TestNewBlockCallbackWithParallelProcessingDoesNotBubbleErrors(t *testing.T)
 		mapper: staticMapper{err: errors.New("boom")},
 	}
 
-	stop, err := manager.newBlockCallback()(context.Background(), &common.Block{
-		Header:   &common.BlockHeader{Number: testBlockNumber},
-		Data:     &common.BlockData{Data: [][]byte{[]byte("tx-1")}},
-		Metadata: &common.BlockMetadata{},
+	stop, err := manager.newBlockCallback()(context.Background(), &cb.Block{
+		Header:   &cb.BlockHeader{Number: testBlockNumber},
+		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
+		Metadata: &cb.BlockMetadata{},
 	})
 	require.False(t, stop)
 	require.NoError(t, err)
@@ -274,10 +294,10 @@ func TestParallelBlockMapperMapReturnsError(t *testing.T) {
 		mapper: staticMapper{err: errors.New("boom")},
 	}
 
-	_, err := mapper.Map(context.Background(), &common.Block{
-		Header:   &common.BlockHeader{Number: testBlockNumber},
-		Data:     &common.BlockData{Data: [][]byte{[]byte("tx-1")}},
-		Metadata: &common.BlockMetadata{},
+	_, err := mapper.Map(context.Background(), &cb.Block{
+		Header:   &cb.BlockHeader{Number: testBlockNumber},
+		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
+		Metadata: &cb.BlockMetadata{},
 	})
 	require.EqualError(t, err, "boom")
 }
@@ -311,7 +331,7 @@ func newTestListener(id string) *testListener {
 
 // Namespace implements ListenerEntry and returns an empty namespace, meaning
 // the listener applies to all namespaces.
-func (*testListener) Namespace() driver.Namespace {
+func (*testListener) Namespace() vstore.Namespace {
 	return ""
 }
 
@@ -332,13 +352,13 @@ func (l *testListener) Equals(other ListenerEntry[testEvent]) bool {
 // per transaction index. If err is non-nil, MapTxData returns that error
 // instead.
 type staticMapper struct {
-	eventsByTx []map[driver.Namespace]testEvent
+	eventsByTx []map[vstore.Namespace]testEvent
 	err        error
 }
 
 // MapTxData returns the pre-configured namespace→event map for the given txNum,
 // or err if it is set.
-func (m staticMapper) MapTxData(_ context.Context, _ []byte, _ *common.BlockMetadata, _ driver.BlockNum, txNum driver.TxNum) (map[driver.Namespace]testEvent, error) {
+func (m staticMapper) MapTxData(_ context.Context, _ []byte, _ *cb.BlockMetadata, _ driver.BlockNum, txNum driver.TxNum) (map[vstore.Namespace]testEvent, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -378,12 +398,12 @@ func (s *staticQueryService) QueryByID(_ context.Context, startingBlock driver.B
 // recordingDelivery is a Delivery stub that captures the BlockCallback passed
 // to ScanBlock so tests can inspect it after construction.
 type recordingDelivery struct {
-	called chan fabric.BlockCallback
+	called chan driver.BlockCallback
 }
 
 // ScanBlock implements Delivery by forwarding callback to the called channel
 // and returning nil, simulating a delivery service that starts successfully.
-func (d *recordingDelivery) ScanBlock(_ context.Context, callback fabric.BlockCallback) error {
+func (d *recordingDelivery) ScanBlock(_ context.Context, callback driver.BlockCallback) error {
 	d.called <- callback
 	return nil
 }
@@ -431,7 +451,7 @@ func waitForEvent(t *testing.T, ch <-chan testEvent) testEvent {
 
 // waitForCallback blocks until a BlockCallback is received on ch or the
 // test-scoped timeout elapses, in which case the test is marked as failed.
-func waitForCallback(t *testing.T, ch <-chan fabric.BlockCallback) fabric.BlockCallback {
+func waitForCallback(t *testing.T, ch <-chan driver.BlockCallback) driver.BlockCallback {
 	t.Helper()
 
 	select {

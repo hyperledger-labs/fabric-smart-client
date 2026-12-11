@@ -1,0 +1,61 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package committer
+
+import (
+	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
+	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+)
+
+// validChaincodeEvent validates the chaincode event received.
+func validChaincodeEvent(event *pb.ChaincodeEvent) bool {
+	return event != nil && len(event.GetChaincodeId()) > 0 && len(event.GetEventName()) > 0 && len(event.GetTxId()) > 0
+}
+
+// readChaincodeEvent parses the envelope proto message to get the chaincode events.
+func readChaincodeEvent(env *cb.Envelope, blockNumber uint64) (*driver.ChaincodeEvent, error) {
+	var chaincodeEvent *driver.ChaincodeEvent
+	payl, err := protoutil.UnmarshalPayload(env.Payload)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := protoutil.UnmarshalTransaction(payl.Data)
+	if err != nil {
+		return nil, err
+	}
+	if len(tx.Actions) == 0 {
+		return nil, nil
+	}
+	_, chaincodeAction, err := protoutil.GetPayloads(tx.Actions[0])
+	if err != nil {
+		return nil, err
+	}
+	if chaincodeAction == nil {
+		return nil, nil
+	}
+	chaincodeEventData, err := protoutil.UnmarshalChaincodeEvents(chaincodeAction.GetEvents())
+	if err != nil {
+		return nil, errors.Wrap(err, "Error getting chaincode event from chaincode actions")
+	}
+
+	if !validChaincodeEvent(chaincodeEventData) {
+		return nil, nil
+	}
+	chaincodeEvent = &driver.ChaincodeEvent{
+		BlockNumber:   blockNumber,
+		TransactionID: chaincodeEventData.GetTxId(),
+		ChaincodeID:   chaincodeEventData.GetChaincodeId(),
+		EventName:     chaincodeEventData.GetEventName(),
+		Payload:       chaincodeEventData.GetPayload(),
+	}
+
+	return chaincodeEvent, nil
+}

@@ -12,20 +12,21 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 func TestNetworkService(t *testing.T) {
 	t.Parallel()
 
-	mfns := &mock.FabricNetworkService{}
+	mfns := &fdrivermock.FabricNetworkService{}
 	ns := NewNetworkService(nil, mfns, "mynetwork")
 
 	require.Equal(t, "mynetwork", ns.Name())
 
 	// Channel
-	mch := &mock.Channel{}
+	mch := &fdrivermock.Channel{}
 	mch.NameReturns("mychannel")
 	mfns.ChannelReturns(mch, nil)
 
@@ -39,6 +40,11 @@ func TestNetworkService(t *testing.T) {
 	require.NoError(t, err)
 	require.Same(t, ch, ch2)
 	require.Equal(t, 1, mfns.ChannelCallCount())
+
+	// the default channel, asked for by an empty id, shares the instance of its name
+	ch3, err := ns.Channel("")
+	require.NoError(t, err)
+	require.Same(t, ch, ch3)
 
 	// IdentityProvider
 	require.NotNil(t, ns.IdentityProvider())
@@ -59,10 +65,10 @@ func TestNetworkService(t *testing.T) {
 func TestNetworkServiceProvider(t *testing.T) {
 	t.Parallel()
 
-	mfnsProv := &mock.FabricNetworkServiceProvider{}
+	mfnsProv := &fdrivermock.FabricNetworkServiceProvider{}
 	nsp := NewNetworkServiceProvider(mfnsProv, nil)
 
-	mfns := &mock.FabricNetworkService{}
+	mfns := &fdrivermock.FabricNetworkService{}
 	mfns.NameReturns("defaultnet")
 	mfnsProv.FabricNetworkServiceReturns(mfns, nil)
 
@@ -77,8 +83,13 @@ func TestNetworkServiceProvider(t *testing.T) {
 	require.Same(t, ns, ns2)
 	require.Equal(t, 1, mfnsProv.FabricNetworkServiceCallCount())
 
+	// the default network, asked for by an empty id, shares the instance of its name
+	ns3, err := nsp.FabricNetworkService("")
+	require.NoError(t, err)
+	require.Same(t, ns, ns3)
+
 	// test Get functions: the service provider fails to resolve the provider
-	msp := &mock.Provider{}
+	msp := &viewmock.ServiceProvider{}
 	msp.GetServiceReturns(nil, errors.New("failed getting fabric network service provider"))
 
 	names, err := GetFabricNetworkNames(msp)
@@ -113,12 +124,12 @@ func TestNetworkServiceProvider(t *testing.T) {
 func TestFabricNetworkFreeFunctions(t *testing.T) {
 	t.Parallel()
 
-	mfnsProv := &mock.FabricNetworkServiceProvider{}
-	mfns := &mock.FabricNetworkService{}
+	mfnsProv := &fdrivermock.FabricNetworkServiceProvider{}
+	mfns := &fdrivermock.FabricNetworkService{}
 	mfns.NameReturns("defaultnet")
 	mfnsProv.FabricNetworkServiceReturns(mfns, nil)
 
-	mch := &mock.Channel{}
+	mch := &fdrivermock.Channel{}
 	mch.NameReturns("mychannel")
 	mfns.ChannelReturns(mch, nil)
 
@@ -126,7 +137,7 @@ func TestFabricNetworkFreeFunctions(t *testing.T) {
 	// GetNetworkServiceProvider, which type-asserts *NetworkServiceProvider, so the
 	// service provider must hand back a *NetworkServiceProvider.
 	provider := NewNetworkServiceProvider(mfnsProv, nil)
-	sp := &mock.Provider{}
+	sp := &viewmock.ServiceProvider{}
 	sp.GetServiceReturns(provider, nil)
 
 	defFNS, err := GetDefaultFNS(sp)
@@ -146,7 +157,7 @@ func TestFabricNetworkFreeFunctions(t *testing.T) {
 	// GetFabricNetworkNames finds the networks through the *NetworkServiceProvider
 	// that the Fabric SDK registers, with nothing else in the registry.
 	mfnsProv.NamesReturns([]string{"net1", "net2"})
-	registry := viewservice.NewServiceProvider()
+	registry := sdk.NewServiceRegistry()
 	require.NoError(t, registry.RegisterService(provider))
 	names, err := GetFabricNetworkNames(registry)
 	require.NoError(t, err)

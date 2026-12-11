@@ -1,0 +1,558 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package finality
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Chaguar/common/api/committerpb"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	finalityapi "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+)
+
+const (
+	managerTimeout = 2 * time.Second
+	managerTick    = 10 * time.Millisecond
+)
+
+// mockGRPCClientProvider is a simple mock implementation for testing
+type mockGRPCClientProvider struct {
+	notificationServiceClientFunc func(string) (*grpc.ClientConn, error)
+}
+
+func (m *mockGRPCClientProvider) NotificationServiceClient(network string, _ *grpc.ClientConn) (*grpc.ClientConn, error) {
+	if m.notificationServiceClientFunc != nil {
+		return m.notificationServiceClientFunc(network)
+	}
+	return nil, nil
+}
+
+// fakeServiceConfigProvider is a hand-written stand-in for ServiceConfigProvider.
+type fakeServiceConfigProvider struct {
+	mu          sync.Mutex
+	argsForCall []string
+	returnsCfg  *config.Config
+	returnsErr  error
+}
+
+func (f *fakeServiceConfigProvider) NotificationServiceConfig(network string) (*config.Config, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.argsForCall = append(f.argsForCall, network)
+	return f.returnsCfg, f.returnsErr
+}
+
+func (f *fakeServiceConfigProvider) setReturns(cfg *config.Config, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.returnsCfg, f.returnsErr = cfg, err
+}
+
+func (f *fakeServiceConfigProvider) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.argsForCall)
+}
+
+func (f *fakeServiceConfigProvider) argForCall(i int) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.argsForCall[i]
+}
+
+// setupMockNotificationManager creates a notificationListenerManager with mocked gRPC components
+// This allows us to test the REAL listen() behavior with controlled stream responses
+func setupMockNotificationManager(t *testing.T, streamBehavior func(context.Context, *mock.SidecarService_OpenNotificationStreamClient)) *notificationListenerManager {
+	t.Helper()
+
+	fakeStream := &mock.SidecarService_OpenNotificationStreamClient{}
+	fakeClient := &mock.SidecarServiceClient{}
+
+	// Configure the client to return our fake stream
+	fakeClient.OpenNotificationStreamStub = func(c context.Context, _ ...grpc.CallOption) (committerpb.SidecarService_OpenNotificationStreamClient, error) {
+		fakeStream.ContextReturns(c)
+
+		// Apply custom stream behavior if provided
+		if streamBehavior != nil {
+			streamBehavior(c, fakeStream)
+		}
+
+		return fakeStream, nil
+	}
+
+	nlm := &notificationListenerManager{
+		newNotifyClient: staticClient(fakeClient),
+		requestQueue:    make(chan *committerpb.NotificationRequest),
+		responseQueue:   make(chan *committerpb.NotificationResponse),
+		handlers:        make(map[driver.TxID]*handlerEntry),
+	}
+
+	return nlm
+}
+
+func TestProvider_Initialize(t *testing.T) {
+	t.Parallel()
+	t.Run("Sets_BaseContext_On_First_Call", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		got, err := provider.baseCtx.Get()
+		require.NoError(t, err)
+		require.Same(t, ctx, got, "baseCtx should match the provided context")
+	})
+
+	t.Run("Initialize_Only_Once_Ignores_Subsequent_Calls", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		ctx1 := t.Context()
+		ctx2, cancel := context.WithCancel(t.Context())
+		t.Cleanup(cancel)
+
+		provider.Initialize(ctx1)
+		provider.Initialize(ctx2) // Should be ignored: the first context wins
+
+		got, err := provider.baseCtx.Get()
+		require.NoError(t, err)
+		require.Same(t, ctx1, got, "baseCtx should remain as first initialized value")
+		require.NotSame(t, ctx2, got, "Second Initialize call should be ignored")
+	})
+
+	t.Run("Thread_Safe_Concurrent_Initialize", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		ctx := t.Context()
+
+		var wg sync.WaitGroup
+		for range 100 {
+			wg.Go(func() {
+				provider.Initialize(ctx)
+			})
+		}
+		wg.Wait()
+
+		got, err := provider.baseCtx.Get()
+		require.NoError(t, err, "baseCtx should be set after concurrent Initialize calls")
+		require.NotNil(t, got)
+	})
+
+	t.Run("Nil_Context_Is_Ignored", func(t *testing.T) {
+		t.Parallel()
+		// Installing a nil context would leave the Provider looking initialized
+		// while every listener goroutine ran on nil, surfacing as a panic inside
+		// gRPC with nothing pointing back at the Provider.
+		provider := NewProvider(&mockGRPCClientProvider{}, nil, nil)
+
+		//nolint:staticcheck // passing a nil context is the mistake under test
+		provider.Initialize(nil)
+
+		_, err := provider.baseCtx.Get()
+		require.ErrorIs(t, err, driver.ErrNotInitialized,
+			"a nil context must leave the Provider uninitialized")
+
+		lm, err := provider.Manager("network1", "channel1")
+		require.Nil(t, lm)
+		require.ErrorIs(t, err, driver.ErrNotInitialized)
+
+		// A real context afterwards still initializes the Provider.
+		ctx := t.Context()
+		provider.Initialize(ctx)
+		got, err := provider.baseCtx.Get()
+		require.NoError(t, err)
+		require.Same(t, ctx, got)
+	})
+
+	t.Run("Is_Race_Free_With_Manager", func(t *testing.T) {
+		t.Parallel()
+		// Guarding baseCtx with sync.Once alone was not enough: Once orders its
+		// write only against goroutines that call Do, and Manager never
+		// does, so the read raced the write.
+		provider := NewProvider(&mockGRPCClientProvider{}, nil, nil)
+		provider.newNotificationManager = func(string, GRPCClientProvider, config.Config) (*notificationListenerManager, error) {
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+
+		var wg sync.WaitGroup
+		wg.Go(func() { provider.Initialize(ctx) })
+		wg.Go(func() { _, _ = provider.Manager("network1", "channel1") })
+		wg.Wait()
+	})
+}
+
+func TestProvider_Manager(t *testing.T) {
+	t.Parallel()
+	t.Run("Reports_Not_Initialized", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		// Don't call Initialize
+		lm, err := provider.Manager("network1", "channel1")
+		require.Nil(t, lm)
+		require.ErrorIs(t, err, driver.ErrNotInitialized,
+			"Should report the startup condition when Provider is not initialized")
+	})
+
+	t.Run("Creates_New_Manager_And_Starts_Listen", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		listenStarted := make(chan struct{})
+
+		// Mock with stream that blocks until context is done
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					close(listenStarted)
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		manager, err := provider.Manager("network1", "channel1")
+
+		require.NoError(t, err, "Manager should succeed")
+		require.NotNil(t, manager, "Manager should not be nil")
+
+		// Verify the manager opened its stream
+		select {
+		case <-listenStarted:
+			// Success - the manager is running
+		case <-time.After(managerTimeout):
+			t.Fatal("Real listen goroutine did not start")
+		}
+
+		// Verify manager is stored
+		storedManager, _ := provider.managers.Peek(managerKey{"network1", "channel1"})
+
+		require.Same(t, manager, storedManager, "Manager should be stored in map with correct key")
+	})
+
+	t.Run("Returns_Existing_Manager_Singleton_Pattern", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		// Mock with stream that blocks
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		// Create first manager
+		manager1, err1 := provider.Manager("network1", "channel1")
+		require.NoError(t, err1)
+
+		// Wait for goroutine to start
+
+		// Request same manager again
+		manager2, err2 := provider.Manager("network1", "channel1")
+		require.NoError(t, err2)
+
+		// Should be the exact same instance
+		require.Same(t, manager1, manager2, "Should return same manager instance for same network:channel")
+		require.Equal(t, 1, provider.managers.Length(), "Should only create manager once")
+	})
+
+	t.Run("Different_Network_Channel_Get_Different_Managers", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		manager1, err1 := provider.Manager("network1", "channel1")
+		require.NoError(t, err1)
+
+		manager2, err2 := provider.Manager("network1", "channel2")
+		require.NoError(t, err2)
+
+		manager3, err3 := provider.Manager("network2", "channel1")
+		require.NoError(t, err3)
+
+		// All should be different instances
+		require.NotSame(t, manager1, manager2, "Different channels should have different managers")
+		require.NotSame(t, manager1, manager3, "Different networks should have different managers")
+		require.NotSame(t, manager2, manager3, "Different combinations should have different managers")
+
+		require.Equal(t, 3, provider.managers.Length(), "Should create 3 different managers")
+	})
+
+	t.Run("Manager_Removed_When_Context_Canceled", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		listenStarted := make(chan struct{})
+
+		// Mock stream that blocks until context canceled
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					close(listenStarted)
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx, cancel := context.WithCancel(t.Context())
+		provider.Initialize(ctx)
+
+		_, err := provider.Manager("network1", "channel1")
+		require.NoError(t, err)
+
+		// Wait for listen to start
+		<-listenStarted
+
+		// Cancel context to trigger cleanup
+		cancel()
+
+		// run() returns once its context ends, and the provider then drops the manager
+		require.EventuallyWithT(t, func(collect *assert.CollectT) {
+			_, exists := provider.managers.Peek(managerKey{"network1", "channel1"})
+			require.False(collect, exists, "Manager should be removed from map")
+		}, managerTimeout, managerTick, "Manager should be removed after context cancellation")
+	})
+
+	t.Run("Manager_Handles_Creation_Error", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		expectedErr := errors.New("failed to create manager")
+
+		// Mock that returns error
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			return nil, expectedErr
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		manager, err := provider.Manager("network1", "channel1")
+
+		require.Error(t, err, "Should return error from newNotificationManager")
+		require.Nil(t, manager, "Manager should be nil on error")
+		require.Equal(t, expectedErr, err, "Should return the exact error")
+
+		// Manager should not be stored
+		_, exists := provider.managers.Peek(managerKey{"network1", "channel1"})
+
+		require.False(t, exists, "Failed manager should not be stored")
+	})
+
+	t.Run("Concurrent_Manager_Calls_Same_Key", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		// Launch multiple concurrent requests for same manager
+		const numGoroutines = 10
+		managers := make([]finalityapi.Manager, numGoroutines)
+		var wg sync.WaitGroup
+
+		for i := range numGoroutines {
+			wg.Add(1)
+			go func(idx int) {
+				defer wg.Done()
+				mgr, err := provider.Manager("network1", "channel1")
+				assert.NoError(t, err)
+				managers[idx] = mgr
+			}(i)
+		}
+		wg.Wait()
+
+		// All should be the same instance
+		for i := 1; i < numGoroutines; i++ {
+			require.Equal(t, managers[0], managers[i], "All concurrent calls should get same manager")
+		}
+
+		// Should only create manager once
+		require.Equal(t, 1, provider.managers.Length(), "Should create manager only once even with concurrent access")
+	})
+
+	t.Run("Resolves_Config_From_ConfigProvider_And_Passes_It_Through", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		fakeConfigProvider := &fakeServiceConfigProvider{}
+		expectedCfg := &config.Config{ListenerTTL: 3 * time.Minute}
+		fakeConfigProvider.setReturns(expectedCfg, nil)
+
+		provider := NewProvider(mockGRPC, fakeConfigProvider, nil)
+
+		var receivedCfg config.Config
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, cfg config.Config) (*notificationListenerManager, error) {
+			receivedCfg = cfg
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		_, err := provider.Manager("network1", "channel1")
+		require.NoError(t, err)
+
+		require.Equal(t, 1, fakeConfigProvider.callCount())
+		require.Equal(t, "network1", fakeConfigProvider.argForCall(0))
+		require.Equal(t, *expectedCfg, receivedCfg, "resolved config must be threaded into newNotificationManager")
+	})
+
+	t.Run("Uses_Default_Config_When_ConfigProvider_Is_Nil", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		provider := NewProvider(mockGRPC, nil, nil)
+
+		var receivedCfg config.Config
+		var called bool
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, cfg config.Config) (*notificationListenerManager, error) {
+			called = true
+			receivedCfg = cfg
+			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
+				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
+					<-ctx.Done()
+					return nil, ctx.Err()
+				}
+			}), nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		_, err := provider.Manager("network1", "channel1")
+		require.NoError(t, err)
+		require.True(t, called)
+		require.Equal(t, config.DefaultConfig(), receivedCfg, "no configProvider means newNotificationManager must receive the fully-defaulted config")
+	})
+
+	t.Run("Returns_Error_When_ConfigProvider_Fails", func(t *testing.T) {
+		t.Parallel()
+		mockGRPC := &mockGRPCClientProvider{}
+		fakeConfigProvider := &fakeServiceConfigProvider{}
+		expectedErr := errors.New("config lookup failed")
+		fakeConfigProvider.setReturns(nil, expectedErr)
+
+		provider := NewProvider(mockGRPC, fakeConfigProvider, nil)
+		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			t.Fatal("newNotificationManager must not be called when config resolution fails")
+			return nil, nil
+		}
+
+		ctx := t.Context()
+		provider.Initialize(ctx)
+
+		manager, err := provider.Manager("network1", "channel1")
+		require.Error(t, err)
+		require.Nil(t, manager)
+		require.ErrorIs(t, err, expectedErr)
+
+		_, exists := provider.managers.Peek(managerKey{"network1", "channel1"})
+		require.False(t, exists, "failed manager must not be stored")
+	})
+}
+
+func TestNewNotifiWithGRPC_HandlerPool(t *testing.T) {
+	t.Parallel()
+
+	t.Run("resolved config is applied to the pool", func(t *testing.T) {
+		t.Parallel()
+		cfg := config.DefaultConfig()
+		cfg.HandlerWorkers = 3
+		cfg.HandlerQueueSize = 7
+
+		// grpc.NewClient does not connect, so the address need not be served.
+		cc, err := grpc.NewClient("passthrough:///committer:7001", grpc.WithTransportCredentials(insecure.NewCredentials()))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = cc.Close() })
+		gcp := &mockGRPCClientProvider{notificationServiceClientFunc: func(string) (*grpc.ClientConn, error) { return cc, nil }}
+
+		nlm, err := newNotificationManagerWithGRPC("network1", gcp, cfg)
+		require.NoError(t, err)
+		require.Equal(t, 3, nlm.handlerWorkers)
+		require.Equal(t, 7, nlm.handlerQueueSize)
+	})
+}
+
+// A client provider that cannot hand out a connection fails construction, rather than
+// leaving run to retry a broken configuration forever.
+func TestNewNotificationManagerWithGRPC_ClientProviderError(t *testing.T) {
+	t.Parallel()
+	expectedErr := errors.New("bad tls config")
+	gcp := &mockGRPCClientProvider{
+		notificationServiceClientFunc: func(string) (*grpc.ClientConn, error) { return nil, expectedErr },
+	}
+
+	nlm, err := newNotificationManagerWithGRPC("network1", gcp, config.DefaultConfig())
+	require.ErrorIs(t, err, expectedErr)
+	require.ErrorContains(t, err, "get grpc client for notification service [network=network1]")
+	require.Nil(t, nlm)
+}

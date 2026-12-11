@@ -10,9 +10,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/identity_provider.go -fake-name IdentityProvider . IdentityProvider
+
 // IdentityProvider models the identity provider
 type IdentityProvider interface {
-	// Identity returns the Fabric identity bound to the passed label.
-	// If not Fabric identity is associated to the label, it returns the SFC identity bound to that label.
+	// Identity returns the identity the endpoint service binds to label, and an
+	// error if it binds none.
 	Identity(label string) (view.Identity, error)
 }

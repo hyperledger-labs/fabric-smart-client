@@ -34,14 +34,9 @@ const (
 	Stopped
 )
 
-// Values of the component label.
-const (
-	ComponentOrderer             = "orderer"
-	ComponentDelivery            = "delivery"
-	ComponentChaguarNotification = "chaguar_notification"
-	ComponentChaguarQuery        = "chaguar_query"
-	ComponentDatabase            = "database"
-)
+// ComponentDatabase is the component label of the connection-state metrics for database
+// connections. The platforms that track other connections declare their own values.
+const ComponentDatabase = "database"
 
 var labelNames = []string{"network", "channel", "component", "endpoint"}
 

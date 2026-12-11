@@ -649,7 +649,7 @@ func notAfterOf(pair fsc.TLSPair) time.Time {
 }
 
 // registryOf returns the view registry of sp.
-func registryOf(sp driver.Provider) *viewservice.Registry {
+func registryOf(sp viewapi.ServiceProvider) *viewservice.Registry {
 	r, err := viewservice.GetRegistry(sp)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	return r

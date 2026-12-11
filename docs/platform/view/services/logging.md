@@ -40,8 +40,8 @@ followed by the package path with dots for slashes: the package
 package can have several loggers below its name.
 A package under `internal/view`, `internal/fabric` or `internal/chaguar` logs as
 if it were under `platform/`:
-`internal/fabric/core/generic/committer` logs as
-`fsc.platform.fabric.core.generic.committer`.
+`internal/fabric/committer` logs as
+`fsc.platform.fabric.committer`.
 
 A node also has these names:
 
@@ -68,9 +68,9 @@ These prefixes are a good start when you look into one part of a node:
 | `fsc.platform.view.services.comm`            | sessions and messages between nodes  |
 | `fsc.platform.view.services.view`            | views                                |
 | `fsc.platform.view.services.storage`         | databases                            |
-| `fsc.platform.fabric.core.generic.committer` | Fabric transaction commit            |
-| `fsc.platform.fabric.core.generic.delivery`  | Fabric block delivery                |
-| `fsc.platform.fabric.core.generic.ordering`  | Fabric ordering service              |
+| `fsc.platform.fabric.committer`              | Fabric transaction commit            |
+| `fsc.platform.fabric.delivery`               | Fabric block delivery                |
+| `fsc.platform.fabric.ordering`               | Fabric ordering service              |
 | `fsc.platform.chaguar`                       | the Chaguar platform                 |
 
 ## The logging spec
@@ -89,7 +89,7 @@ only, not the ones below it.
 So `fsc.platform.chaguar=debug` turns on Debug for the whole Chaguar platform,
 and `chaguar=debug` matches no logger at all. On a Chaguar node, `msp=debug`
 changes only the MSP of Chaguar common: FSC's own MSP code logs under
-`fsc.platform.fabric.core.generic.msp` and `fsc.platform.fabric.core.msp`.
+`fsc.platform.fabric.identity` and `fsc.platform.fabric.msp`.
 
 The specs FSC ships quiet gRPC and libp2p, which log routine events at Info:
 
@@ -102,7 +102,7 @@ To follow the commits of a Fabric node, add an entry for the committer:
 
 ```yaml
 logging:
-  spec: grpc=error:libp2p=warn:fsc.platform.fabric.core.generic.committer=debug:info
+  spec: grpc=error:libp2p=warn:fsc.platform.fabric.committer=debug:info
 ```
 
 ## Changing levels at runtime

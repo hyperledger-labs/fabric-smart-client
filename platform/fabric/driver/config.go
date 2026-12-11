@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 // PeerFunctionType defines classes of peers providing a specific functionality
@@ -18,7 +18,7 @@ type PeerFunctionType int
 
 const (
 	// PeerForAnything defines the class of peers that can be used for any function
-	PeerForAnything = iota
+	PeerForAnything PeerFunctionType = iota
 	// PeerForDelivery defines the class of peers to be used for delivery
 	PeerForDelivery
 	// PeerForDiscovery defines the class of peers to be used for discovery
@@ -29,18 +29,11 @@ const (
 	PeerForQuery
 )
 
-type ChaincodeConfig interface {
-	ID() string
-}
-
-type ChannelConfigProvider interface {
-	GetChannelConfig(network, channel string) (ChannelConfig, error)
-}
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/channel_config.go -fake-name ChannelConfig . ChannelConfig
 
 type ChannelConfig interface {
 	ID() string
 	FinalityWaitTimeout() time.Duration
-	FinalityForPartiesWaitTimeout() time.Duration
 	FinalityEventQueueWorkers() int
 	CommitterPollingTimeout() time.Duration
 	CommitterFinalityNumRetries() int
@@ -52,45 +45,36 @@ type ChannelConfig interface {
 	// a new block or staying open this long.
 	DeliverySleepAfterFailure() time.Duration
 	CommitParallelism() int
-	ChaincodeConfigs() []ChaincodeConfig
 	GetNumRetries() uint
 	GetRetrySleep() time.Duration
-	DiscoveryDefaultTTLS() time.Duration
+	// DiscoveryDefaultTTL returns how long a discovery result stays cached: the
+	// channel's discovery timeout, or 5 minutes if it is unset.
+	DiscoveryDefaultTTL() time.Duration
 	DiscoveryTimeout() time.Duration
 }
 
-type Configuration interface {
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/config_service.go -fake-name ConfigService . ConfigService
+
+type ConfigService interface {
 	// GetString returns the value associated with the key as a string
 	GetString(key string) string
 	// GetInt returns the value associated with the key as an integer
 	GetInt(key string) int
-	// GetDuration returns the value associated with the key as a duration
+	// GetDuration returns the value associated with the key as a duration.
 	GetDuration(key string) time.Duration
-	// GetBool returns the value associated with the key asa boolean
-	GetBool(key string) bool
-	// GetStringSlice returns the value associated with the key as a slice of strings
-	GetStringSlice(key string) []string
 	// IsSet checks to see if the key has been set in any of the data locations
 	IsSet(key string) bool
-	// UnmarshalKey takes a single key and unmarshals it into a Struct
+	// UnmarshalKey takes a single key and unmarshals it into a Struct.
 	UnmarshalKey(key string, rawVal any) error
-	// ConfigFileUsed returns the file used to populate the config registry
-	ConfigFileUsed() string
-	// GetPath allows configuration strings that specify a (config-file) relative path
-	GetPath(key string) string
 	// TranslatePath translates the passed path relative to the config path
 	TranslatePath(path string) string
 	// RawSubtree returns the raw map at the given key, and reports whether the key names a
-	// subtree. Used to decode a tls: block strictly, so an unknown key is an error rather
-	// than a silent discard.
+	// subtree. The map holds every key of the subtree as configured, including keys no
+	// struct field decodes.
 	RawSubtree(key string) (map[string]any, bool)
 	// RawSubtrees returns the raw maps at the given key when it holds an array of maps, as
 	// orderers and peers do. Array elements have no addressable key of their own.
 	RawSubtrees(key string) []map[string]any
-}
-
-type ConfigService interface {
-	Configuration
 	NetworkName() string
 	DriverName() string
 	DefaultChannel() string
@@ -109,7 +93,7 @@ type ConfigService interface {
 	// PickOrderer avoid it for a cooldown period.
 	ReportFailure(address string)
 	IsChannelQuiet(name string) bool
-	VaultPersistenceName() dbdriver.PersistenceName
+	VaultPersistenceName() vstore.PersistenceName
 	VaultTXStoreCacheSize() int
 	ClientConnTimeout() time.Duration
 	ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig

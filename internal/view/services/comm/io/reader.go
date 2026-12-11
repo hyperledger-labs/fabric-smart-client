@@ -11,7 +11,8 @@ import (
 	"encoding/binary"
 	"io"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 

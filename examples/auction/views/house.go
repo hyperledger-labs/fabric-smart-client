@@ -178,7 +178,7 @@ func validateBid(ctx context.Context, qe driver.QueryExecutor, tx *state.Transac
 		return nil, errors.Errorf("expected a single command, got %d", commands.Count())
 	}
 	command := commands.At(0)
-	if command.Name != "bid" || len(command.Ids) != 1 {
+	if command.Name != "bid" || len(command.IDs) != 1 {
 		return nil, errors.Errorf("expected command [bid] with the bidder as the only party")
 	}
 
@@ -265,7 +265,7 @@ func validateBid(ctx context.Context, qe driver.QueryExecutor, tx *state.Transac
 	if auction.Status != states.Open {
 		return nil, errors.Errorf("auction [%s] is not open", bid.AuctionID)
 	}
-	if !bid.Bidder.Equal(command.Ids[0]) {
+	if !bid.Bidder.Equal(command.IDs[0]) {
 		return nil, errors.Errorf("bid [%s] does not belong to the command's party", bid.ID)
 	}
 	if err := tx.HasBeenEndorsedBy(bid.Bidder); err != nil {

@@ -63,10 +63,10 @@ func EndorseAcrossEventually(ii *integration.Infrastructure, endorsements []Endo
 // expectValid waits until txID is valid in the vault of e's network on both nodes of e.
 func expectValid(ii *integration.Infrastructure, e Endorsement, txID string) {
 	for _, node := range []string{e.Initiator, e.Endorser} {
-		gomega.Eventually(func(g gomega.Gomega) int {
+		gomega.Eventually(func(g gomega.Gomega) driver.ValidationCode {
 			res, err := ii.Client(node).CallView(context.Background(), "status", common.JSONMarshall(&views.Status{Network: e.Network, TxID: txID}))
 			g.Expect(err).NotTo(gomega.HaveOccurred())
-			return common.JSONUnmarshalInt(res)
+			return common.JSONUnmarshalAs[driver.ValidationCode](res)
 		}).WithTimeout(time.Minute).WithPolling(time.Second).Should(gomega.Equal(driver.Valid),
 			"status of [%s] on [%s] at %s", txID, e.Network, node)
 	}

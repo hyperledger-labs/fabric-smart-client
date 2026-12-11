@@ -33,6 +33,9 @@ a change adds, wires or replaces a service:
   it, and run `go test ./internal/layout -update` after adding, moving or
   removing a package
   ([Module layout](../dev/architecture.md#module-layout)).
+- A new platform's implementation goes under root `internal/<platform>`,
+  flat, as its own layer
+  ([The Fabric family's implementation](../dev/architecture.md#the-fabric-familys-implementation)).
 - Never add a line to `internal/layout/testdata/layering-exceptions.txt` for
   an import you introduce: fix the import instead. Add one by hand only for a
   violation that is already on `main`, when rebasing onto it.

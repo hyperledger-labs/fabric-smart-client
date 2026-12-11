@@ -26,9 +26,9 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"

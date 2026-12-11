@@ -18,7 +18,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
@@ -110,12 +109,12 @@ func (t *testMetaHandler) StoreMeta(_ context.Context, _ *Namespace, _ any, _, _
 	return t.err
 }
 
-type trackingVaultService struct {
+type trackingVaultProvider struct {
 	network string
 	channel string
 }
 
-func (t *trackingVaultService) Vault(network, channel string) (Vault, error) {
+func (t *trackingVaultProvider) Vault(network, channel string) (Vault, error) {
 	t.network = network
 	t.channel = channel
 	return nil, nil
@@ -126,13 +125,8 @@ func TestStateWrapperConstructors(t *testing.T) {
 
 	tx, _, _ := newTestStateTransaction("ns")
 
-	require.NotNil(t, NewAcceptView(tx))
 	require.NotNil(t, NewCollectEndorsementsView(tx, view.Identity("alice")))
-	// An approval sends tx without its transient data, as endorser.NewCollectApprovesView does.
-	require.Equal(t, endorser.NewCollectApprovesView(tx.tx, view.Identity("alice")), NewCollectApprovesView(tx, view.Identity("alice")))
 	require.NotNil(t, NewEndorseView(tx, view.Identity("alice")))
-	require.NotNil(t, NewParallelCollectEndorsementsOnProposalView(tx, view.Identity("alice")))
-	require.NotNil(t, NewEndorsementOnProposalResponderView(tx))
 	require.NotNil(t, NewFinalityView(tx))
 	require.NotNil(t, NewFinalityWithTimeoutView(tx, 3*time.Second))
 	require.NotNil(t, NewOrderingAndFinalityView(tx))
@@ -152,6 +146,8 @@ func TestNamespaceLifecycleHelpers(t *testing.T) {
 	tx.SetNamespace("newcc")
 	require.Equal(t, "newcc", driverTx.chaincode)
 	require.Equal(t, "_state", driverTx.function)
+	// Back to the namespace of the rwset writes above.
+	tx.SetNamespace("assetns")
 
 	require.NoError(t, tx.AddCommand("create", view.Identity("alice")))
 	require.NoError(t, tx.AddCommand("approve", view.Identity("bob")))
@@ -160,8 +156,8 @@ func TestNamespaceLifecycleHelpers(t *testing.T) {
 	require.Equal(t, 2, cs.Count())
 	require.Equal(t, "create", cs.At(0).Name)
 	require.Equal(t, "approve", cs.At(1).Name)
-	require.True(t, cs.At(0).Ids[0].Equal(view.Identity("alice")))
-	require.True(t, cs.At(1).Ids[0].Equal(view.Identity("bob")))
+	require.True(t, cs.At(0).IDs[0].Equal(view.Identity("alice")))
+	require.True(t, cs.At(1).IDs[0].Equal(view.Identity("bob")))
 
 	require.NoError(t, rwset.AddReadAt(t.Context(), "assetns", "k1", nil))
 	require.NoError(t, rwset.SetState(t.Context(), "assetns", "k2", []byte("v2")))
@@ -247,76 +243,6 @@ func TestNamespaceHashHidingAndFieldMapping(t *testing.T) {
 	require.Equal(t, []byte("secret"), out.PrivateProperties)
 }
 
-func TestNamespaceErrorBranches(t *testing.T) {
-	t.Parallel()
-
-	t.Run("add command bad json", func(t *testing.T) {
-		t.Parallel()
-		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.params = [][]byte{[]byte("{bad-json")}
-		err := tx.AddCommand("create")
-		require.Error(t, err)
-		require.ErrorContains(t, err, "failed unmarshalling tx entry")
-	})
-
-	t.Run("add command set param error", func(t *testing.T) {
-		t.Parallel()
-		tx, _, driverTx := newTestStateTransaction("assetns")
-		header := &Header{Commands: []*Command{{Name: "existing"}}}
-		raw, err := json.Marshal(header)
-		require.NoError(t, err)
-		driverTx.params = [][]byte{raw}
-		driverTx.setParameterErr = errors.New("set param failed")
-		err = tx.AddCommand("create")
-		require.Error(t, err)
-		require.ErrorContains(t, err, "failed setting tx entry")
-	})
-
-	t.Run("present rwset error", func(t *testing.T) {
-		t.Parallel()
-		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.getRWSetErr = errors.New("rwset failed")
-		require.False(t, tx.Present(t.Context()))
-	})
-
-	t.Run("commands invalid header", func(t *testing.T) {
-		t.Parallel()
-		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.params = [][]byte{[]byte("{bad-json")}
-		cs, err := tx.Commands()
-		require.ErrorContains(t, err, "failed unmarshalling header entry")
-		require.Nil(t, cs)
-	})
-
-	t.Run("set meta handler error", func(t *testing.T) {
-		t.Parallel()
-		tx, _, _ := newTestStateTransaction("assetns")
-		tx.metaHandlers = []MetaHandler{&testMetaHandler{err: errors.New("meta failed")}}
-		err := tx.setMeta(t.Context(), &House{}, "assetns", "k1", &addOutputOptions{})
-		require.Error(t, err)
-		require.ErrorContains(t, err, "failed storing meta")
-	})
-
-	t.Run("get output rwset error", func(t *testing.T) {
-		t.Parallel()
-		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.getRWSetErr = errors.New("rwset failed")
-		err := tx.GetOutputAt(t.Context(), 0, &House{})
-		require.Error(t, err)
-	})
-
-	t.Run("get input rwset error", func(t *testing.T) {
-		t.Parallel()
-		tx, _, driverTx := newTestStateTransaction("assetns")
-		driverTx.getRWSetErr = errors.New("rwset failed")
-		err := tx.GetInputAt(t.Context(), 0, &House{})
-		require.Error(t, err)
-	})
-
-	// AddInputByLinearID's GetState error is covered by
-	// TestNamespaceAddInputByLinearIDGetStateError, which also asserts the message.
-}
-
 func TestNamespaceStateIDAndNamespaceResolution(t *testing.T) {
 	t.Parallel()
 
@@ -341,19 +267,14 @@ func TestNamespaceStateIDAndNamespaceResolution(t *testing.T) {
 	require.NotEmpty(t, id)
 
 	require.Equal(t, "assetns", tx.namespace())
-
-	tx2, _, driverTx2 := newTestStateTransaction("assetns")
-	tx2.ns = ""
-	driverTx2.chaincode = "chaincode-a"
-	require.Equal(t, "chaincode-a", tx2.namespace())
 }
 
 func TestNamespaceGetService(t *testing.T) {
 	t.Parallel()
 
 	tx, _, _ := newTestStateTransaction("assetns")
-	expected := &mockVaultService{}
-	tx.Provider = &mockServiceProvider{
+	expected := &mockVaultProvider{}
+	tx.ServiceProvider = &mockServiceProvider{
 		getFn: func(_ any) (any, error) {
 			return expected, nil
 		},
@@ -427,7 +348,7 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 	t.Run("get vault helpers success paths", func(t *testing.T) {
 		t.Parallel()
 
-		vs := &trackingVaultService{}
+		vs := &trackingVaultProvider{}
 		nsp := newTestFabricNetworkServiceProvider(
 			view.Identity("me"),
 			&mockDriverChannel{
@@ -442,7 +363,7 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 					return nil, errors.New("unexpected service key")
 				}
 				switch rt {
-				case reflect.TypeFor[VaultService]():
+				case reflect.TypeFor[VaultProvider]():
 					return vs, nil
 				case reflect.TypeFor[*fabric.NetworkServiceProvider]():
 					return nsp, nil
@@ -467,7 +388,7 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		o := &output{namespace: tx.Namespace, index: 0}
+		o := &Output{namespace: tx.Namespace, index: 0}
 		err := o.State(t.Context(), &House{})
 		require.Error(t, err)
 	})
@@ -476,8 +397,8 @@ func TestHelperErrorPathsAndStreamMethods(t *testing.T) {
 		t.Parallel()
 		tx, _, driverTx := newTestStateTransaction("assetns")
 		driverTx.getRWSetErr = errors.New("rwset failed")
-		driverTx.transient[CertificationType] = []byte("unknown")
-		in := &input{namespace: tx.Namespace, index: 0, key: ID("k1")}
+		driverTx.transient[certificationType] = []byte("unknown")
+		in := &Input{namespace: tx.Namespace, index: 0, key: ID("k1")}
 		err := in.State(t.Context(), &House{})
 		require.Error(t, err)
 		err = in.VerifyCertification(t.Context())
@@ -554,4 +475,83 @@ func TestNamespaceGetByIDIgnoresOrder(t *testing.T) {
 	require.NoError(t, built.GetInputAt(t.Context(), 0, &builtFirst))
 	require.NoError(t, received.GetInputAt(t.Context(), 0, &receivedFirst))
 	require.NotEqual(t, builtFirst.Address, receivedFirst.Address)
+}
+
+func TestNamespaceErrorBranches(t *testing.T) {
+	t.Parallel()
+
+	t.Run("add command bad json", func(t *testing.T) {
+		t.Parallel()
+		tx, _, driverTx := newTestStateTransaction("assetns")
+		driverTx.params = [][]byte{[]byte("{bad-json")}
+		err := tx.AddCommand("create")
+		require.Error(t, err)
+		require.ErrorContains(t, err, "failed unmarshalling tx entry")
+	})
+
+	t.Run("add command set param error", func(t *testing.T) {
+		t.Parallel()
+		tx, _, driverTx := newTestStateTransaction("assetns")
+		hdr := &header{Commands: []*Command{{Name: "existing"}}}
+		raw, err := json.Marshal(hdr)
+		require.NoError(t, err)
+		driverTx.params = [][]byte{raw}
+		driverTx.setParameterErr = errors.New("set param failed")
+		err = tx.AddCommand("create")
+		require.Error(t, err)
+		require.ErrorContains(t, err, "failed setting tx entry")
+	})
+
+	t.Run("present rwset error", func(t *testing.T) {
+		t.Parallel()
+		tx, _, driverTx := newTestStateTransaction("assetns")
+		driverTx.getRWSetErr = errors.New("rwset failed")
+		require.False(t, tx.Present(t.Context()))
+	})
+
+	t.Run("commands invalid header", func(t *testing.T) {
+		t.Parallel()
+		tx, _, driverTx := newTestStateTransaction("assetns")
+		driverTx.params = [][]byte{[]byte("{bad-json")}
+		cs, err := tx.Commands()
+		require.ErrorContains(t, err, "failed unmarshalling header entry")
+		require.Nil(t, cs)
+	})
+
+	t.Run("set meta handler error", func(t *testing.T) {
+		t.Parallel()
+		tx, _, _ := newTestStateTransaction("assetns")
+		tx.metaHandlers = []metaHandler{&testMetaHandler{err: errors.New("meta failed")}}
+		err := tx.setMeta(t.Context(), &House{}, "assetns", "k1", &addOutputOptions{})
+		require.Error(t, err)
+		require.ErrorContains(t, err, "failed storing meta")
+	})
+
+	t.Run("get output rwset error", func(t *testing.T) {
+		t.Parallel()
+		tx, _, driverTx := newTestStateTransaction("assetns")
+		driverTx.getRWSetErr = errors.New("rwset failed")
+		err := tx.GetOutputAt(t.Context(), 0, &House{})
+		require.Error(t, err)
+	})
+
+	t.Run("get input rwset error", func(t *testing.T) {
+		t.Parallel()
+		tx, _, driverTx := newTestStateTransaction("assetns")
+		driverTx.getRWSetErr = errors.New("rwset failed")
+		err := tx.GetInputAt(t.Context(), 0, &House{})
+		require.Error(t, err)
+	})
+
+	// AddInputByLinearID's GetState error is covered by
+	// TestNamespaceAddInputByLinearIDGetStateError, which also asserts the message.
+}
+
+// TestCommandKeepsIdsOnTheWire pins the v0.31 encoding of a command: the header is part of the
+// transaction, so the field's JSON key stays Ids.
+func TestCommandKeepsIdsOnTheWire(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(&Command{Name: "issue", IDs: Identities{view.Identity("alice")}})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"Name":"issue","Ids":["YWxpY2U="]}`, string(raw))
 }

@@ -16,7 +16,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 )
@@ -24,23 +23,18 @@ import (
 var logger = logging.MustGetLogger()
 
 // Kind names the security check a rejected input failed. It is the value of
-// the kind label of the rejections counter.
+// the kind label of the rejections counter. The view platform declares the
+// kinds of its own checks; a platform built on it declares the kinds of its
+// checks next to them.
 type Kind string
 
 const (
-	// KindInvalidTx is a received transaction that failed validation.
-	KindInvalidTx Kind = "invalid_tx"
 	// KindBindingRefused is a binding the binding store refused to store.
 	KindBindingRefused Kind = "binding_refused"
 	// KindBindingConflict is a binding that conflicts with an existing one.
 	KindBindingConflict Kind = "binding_conflict"
-	// KindRecipientProof is a recipient identity without a valid proof of ownership.
-	KindRecipientProof Kind = "recipient_proof"
 	// KindUnauthorized is a first message whose sender a responder's authorizer refused.
 	KindUnauthorized Kind = "unauthorized"
-	// KindStoreConflict is a write that conflicts with the value a write-once
-	// store already holds under the same key.
-	KindStoreConflict Kind = "store_conflict"
 )
 
 // logInterval is the minimum time between two warn lines for the same kind.
@@ -79,11 +73,12 @@ func NewRejections(p metrics.Provider) *Rejections {
 	}
 }
 
-// Report records that input from peer, for transaction txID, failed the
-// security check kind for reason. txID may be empty; the warn line quotes it.
-// reason must not contain attacker-controlled bytes beyond the txID. On a nil
+// Report records that input from peer failed the security check kind for
+// reason. ref identifies the rejected input, such as a transaction ID, and may
+// be empty; the warn line quotes it. reason must not contain
+// attacker-controlled bytes beyond ref. On a nil
 // Rejections it reports to the shared instance that discards its counts.
-func (r *Rejections) Report(ctx context.Context, kind Kind, peer view.Identity, txID, reason string) {
+func (r *Rejections) Report(ctx context.Context, kind Kind, peer view.Identity, ref, reason string) {
 	if r == nil {
 		r = fallback
 	}
@@ -99,7 +94,7 @@ func (r *Rejections) Report(ctx context.Context, kind Kind, peer view.Identity, 
 	r.mu.Unlock()
 
 	if shouldLog {
-		r.warnf(ctx, "security rejection [%s] from peer [%s] for tx %q: %s", kind, peer, txID, reason)
+		r.warnf(ctx, "security rejection [%s] from peer [%s] for %q: %s", kind, peer, ref, reason)
 	}
 }
 
@@ -109,7 +104,7 @@ var fallback = NewRejections(nil)
 
 // GetRejections returns the Rejections registered in sp, or a shared instance
 // that discards its counts when none is registered, so callers can always report.
-func GetRejections(sp driver.Provider) *Rejections {
+func GetRejections(sp view.ServiceProvider) *Rejections {
 	if r, err := lookup.Get[*Rejections](sp); err == nil {
 		return r
 	}

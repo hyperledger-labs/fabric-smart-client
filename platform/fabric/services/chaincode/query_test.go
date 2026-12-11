@@ -25,9 +25,9 @@ func TestQueryView(t *testing.T) {
 		t.Parallel()
 		v := chaincode.NewQueryView("my-chaincode", "my-func", "arg1", "arg2")
 		require.NotNil(t, v)
-		require.Equal(t, "my-chaincode", v.ChaincodeName)
-		require.Equal(t, "my-func", v.Function)
-		require.Equal(t, []any{"arg1", "arg2"}, v.Args)
+		require.Equal(t, "my-chaincode", v.InvokeCall().ChaincodeName)
+		require.Equal(t, "my-func", v.InvokeCall().Function)
+		require.Equal(t, []any{"arg1", "arg2"}, v.InvokeCall().Args)
 	})
 
 	t.Run("Fluent configuration methods", func(t *testing.T) {
@@ -35,34 +35,34 @@ func TestQueryView(t *testing.T) {
 		v := chaincode.NewQueryView("my-chaincode", "my-func", "arg1")
 
 		v.WithTransientEntry("key1", "val1")
-		require.NotNil(t, v.TransientMap)
-		require.Equal(t, "val1", v.TransientMap["key1"])
+		require.NotNil(t, v.InvokeCall().TransientMap)
+		require.Equal(t, "val1", v.InvokeCall().TransientMap["key1"])
 
 		v.WithNetwork("test-network")
-		require.Equal(t, "test-network", v.Network)
+		require.Equal(t, "test-network", v.InvokeCall().Network)
 
 		v.WithChannel("test-channel")
-		require.Equal(t, "test-channel", v.Channel)
+		require.Equal(t, "test-channel", v.InvokeCall().Channel)
 
 		v.WithMatchEndorsementPolicy()
-		require.True(t, v.MatchEndorsementPolicy)
+		require.True(t, v.InvokeCall().MatchEndorsementPolicy)
 
 		v.WithEndorsersByMSPIDs("MSP1", "MSP2")
-		require.Equal(t, []string{"MSP1", "MSP2"}, v.EndorsersMSPIDs)
+		require.Equal(t, []string{"MSP1", "MSP2"}, v.InvokeCall().EndorsersMSPIDs)
 
 		v.WithEndorsersFromMyOrg()
-		require.True(t, v.EndorsersFromMyOrg)
+		require.True(t, v.InvokeCall().EndorsersFromMyOrg)
 
 		v.WithSignerIdentity(view.Identity("my-identity"))
-		require.Equal(t, view.Identity("my-identity"), v.InvokerIdentity)
+		require.Equal(t, view.Identity("my-identity"), v.InvokeCall().InvokerIdentity)
 
 		v.WithNumRetries(3)
-		require.True(t, v.SetNumRetries)
-		require.Equal(t, uint(3), v.NumRetries)
+		require.True(t, v.InvokeCall().SetNumRetries)
+		require.Equal(t, uint(3), v.InvokeCall().NumRetries)
 
 		v.WithRetrySleep(5 * time.Second)
-		require.True(t, v.SetRetrySleep)
-		require.Equal(t, 5*time.Second, v.RetrySleep)
+		require.True(t, v.InvokeCall().SetRetrySleep)
+		require.Equal(t, 5*time.Second, v.InvokeCall().RetrySleep)
 	})
 
 	t.Run("Query errors", func(t *testing.T) {

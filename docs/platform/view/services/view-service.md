@@ -83,7 +83,6 @@ The `Context` provides the execution environment for views, implementing the
 - `IsMe(id)`: Checks if an identity is local to this node
 - `Session()`: Returns the default session (for responders)
 - `GetSession(caller, party)`: Gets or creates a session to a remote party
-- `GetSessionByID(id, party)`: Gets a session by explicit ID
 
 **Service Access:**
 
@@ -331,8 +330,7 @@ The `WrappedContext` wraps a parent context to provide a different
 
 ### Session lifecycle
 
-1. **Creation**: Sessions are created via `SessionFactory.NewSession` or
-   `NewSessionWithID`
+1. **Creation**: Sessions are created via `SessionFactory.NewSession`
 2. **Caching**: Sessions are cached in the context's `Sessions` manager
 3. **Reuse**: Existing open sessions are reused when `GetSession` is called
 4. **Closure**: Sessions are closed when the context is disposed
@@ -460,7 +458,7 @@ All view executions are wrapped in panic recovery:
 
 ### Global services
 
-The context has access to global services via `driver.Provider`:
+The context has access to global services via `view.ServiceProvider`:
 
 - Registered at the application level
 - Shared across all contexts

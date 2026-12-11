@@ -20,8 +20,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/ca"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/csp"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/cmd/commands/cryptogen/msp"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/x509"
-	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/x509"
+	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
 )
 
 const (
@@ -192,8 +192,9 @@ func TestGenerateVerifyingMSPWithoutNodeOU(t *testing.T) {
 // TestGenerateLocalMSPMLDSA verifies that GenerateLocalMSP with alg =
 // csp.MLDSA65 writes a signing certificate whose public key algorithm is
 // ML-DSA while the TLS certificate stays ECDSA, and that the resulting MSP
-// folder loads a working signer through generic/msp/x509.GetSigningIdentity
-// under the default (SW) BCCSP.
+// folder loads a working signer through
+// internal/fabric/identity/x509.NewSigningIdentity under the default (SW)
+// BCCSP.
 func TestGenerateLocalMSPMLDSA(t *testing.T) {
 	t.Parallel()
 	testDir := t.TempDir()
@@ -218,7 +219,7 @@ func TestGenerateLocalMSPMLDSA(t *testing.T) {
 	tlsCert := loadCertPEM(t, filepath.Join(tlsDir, "server.crt"))
 	require.Equal(t, stdx509.ECDSA, tlsCert.PublicKeyAlgorithm, "TLS cert should stay ECDSA")
 
-	signingIdentity, err := x509.GetSigningIdentity(mspDir, "", "TestMSP", nil)
+	signingIdentity, err := x509.NewSigningIdentity(mspDir, "", "TestMSP", nil)
 	require.NoError(t, err, "Failed to load signing identity through the SW BCCSP")
 
 	sig, err := signingIdentity.Sign([]byte("ml-dsa cryptogen msp test"))

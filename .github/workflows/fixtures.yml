@@ -14,7 +14,8 @@ on:
     branches: [main, 'release-*']
     paths:
       - '.github/workflows/fixtures.yml'
-      - 'internal/fabric/services/db/driver/sql/**'
+      - 'internal/fabric/storage/schema/**'
+      - 'internal/fabric/storage/sqlstore/**'
       - 'platform/view/services/storage/sqlstore/**'
       - 'internal/view/services/storage/sqlstore/**'
       - 'internal/view/services/storage/driver/sql/**'
@@ -48,7 +49,7 @@ jobs:
         run: |
           version=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
           echo "latest release: ${version}"
-          internal/fabric/services/db/driver/sql/testdata/generate.sh "$version" "$RUNNER_TEMP/fixtures"
+          internal/fabric/storage/schema/testdata/generate.sh "$version" "$RUNNER_TEMP/fixtures"
 
       - name: Run the fixture tests
-        run: FSC_FIXTURE_DIR="$RUNNER_TEMP/fixtures" go test -count=1 -run 'Fixtures' ./internal/fabric/services/db/driver/sql/
+        run: FSC_FIXTURE_DIR="$RUNNER_TEMP/fixtures" go test -count=1 -run 'Fixtures' ./internal/fabric/storage/schema/

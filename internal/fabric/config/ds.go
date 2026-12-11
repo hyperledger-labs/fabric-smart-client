@@ -1,0 +1,233 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package config
+
+import (
+	"cmp"
+	"time"
+
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+)
+
+// defaultCommitRetries is the retry budget applied when a channel's
+// configuration does not set one. It matches the committer's own fallback, which
+// applies when a ChannelConfig carries no retry policy at all.
+const defaultCommitRetries = 5
+
+// defaultCommitRetrySleep is the wait between attempts at committing the same
+// block when the configuration does not set one. It matches the delivery
+// service's own reconnect delay, since both are waiting for the same class of
+// downstream fault to clear.
+const defaultCommitRetrySleep = 10 * time.Second
+
+type BCCSP struct {
+	Default string            `yaml:"Default,omitempty"`
+	SW      *SoftwareProvider `yaml:"SW,omitempty"`
+	PKCS11  *PKCS11           `yaml:"PKCS11,omitempty"`
+}
+
+type SoftwareProvider struct {
+	Hash     string `yaml:"Hash,omitempty"`
+	Security int    `yaml:"Security,omitempty"`
+}
+
+type PKCS11 struct {
+	// Default algorithms when not specified (Deprecated?)
+	Security int    `yaml:"Security"`
+	Hash     string `yaml:"Hash"`
+
+	// PKCS11 options
+	Library          string         `yaml:"Library"`
+	Label            string         `yaml:"Label"`
+	Pin              string         `yaml:"Pin"`
+	SoftwareVerify   bool           `yaml:"SoftwareVerify,omitempty"`
+	Immutable        bool           `yaml:"Immutable,omitempty"`
+	AltID            string         `yaml:"AltId,omitempty"`
+	KeyIDs           []KeyIDMapping `yaml:"KeyIds,omitempty"           mapstructure:"KeyIds"`
+	SessionCacheSize uint           `yaml:"SessionCacheSize,omitempty"`
+}
+
+type KeyIDMapping struct {
+	SKI string `yaml:"SKI,omitempty"`
+	ID  string `yaml:"ID,omitempty"`
+}
+
+type MSP struct {
+	ID        string         `yaml:"id"`
+	MSPType   string         `yaml:"mspType"`
+	MSPID     string         `yaml:"mspID"`
+	Path      string         `yaml:"path"`
+	CacheSize int            `yaml:"cacheSize"`
+	Opts      map[string]any `yaml:"opts,omitempty"`
+}
+
+type Finality struct {
+	WaitForEventTimeout time.Duration `yaml:"WaitForEventTimeout,omitempty"`
+	EventQueueWorkers   int           `yaml:"EventQueueWorkers,omitempty"`
+}
+
+type Delivery struct {
+	BufferSize        int           `yaml:"BufferSize,omitempty"`
+	SleepAfterFailure time.Duration `yaml:"SleepAfterFailure,omitempty"`
+}
+
+type Discovery struct {
+	Timeout time.Duration `yaml:"Timeout,omitempty"`
+}
+
+type CommitterFinality struct {
+	NumRetries       uint          `yaml:"NumRetries,omitempty"`
+	UnknownTxTimeout time.Duration `yaml:"UnknownTxTimeout,omitempty"`
+}
+
+type Committer struct {
+	WaitForEventTimeout time.Duration     `yaml:"WaitForEventTimeout,omitempty"`
+	PollingTimeout      time.Duration     `yaml:"PollingTimeout,omitempty"`
+	Finality            CommitterFinality `yaml:"Finality,omitempty"`
+	Parallelism         int               `yaml:"Parallelism,omitempty"`
+	Retries             *int              `yaml:"Retries,omitempty"`
+	RetrySleep          time.Duration     `yaml:"RetrySleep,omitempty"`
+}
+
+type Channel struct {
+	Name       string        `yaml:"Name,omitempty"`
+	Default    bool          `yaml:"Default,omitempty"`
+	Quiet      bool          `yaml:"Quiet,omitempty"`
+	NumRetries uint          `yaml:"NumRetries,omitempty"`
+	RetrySleep time.Duration `yaml:"RetrySleep,omitempty"`
+	Finality   Finality      `yaml:"Finality,omitempty"`
+	Committer  Committer     `yaml:"Committer,omitempty"`
+	Delivery   Delivery      `yaml:"Delivery,omitempty"`
+	Discovery  Discovery     `yaml:"Discovery,omitempty"`
+}
+
+// Verify rejects a channel configuration the node cannot run with and raises a NumRetries of
+// zero to one.
+func (c *Channel) Verify() error {
+	if len(c.Name) == 0 {
+		return errors.New("channel name is empty")
+	}
+	// A negative worker count would start no finality workers, and no finality event would
+	// ever be delivered.
+	if c.Finality.EventQueueWorkers < 0 {
+		return errors.Errorf("invalid finality.eventQueueWorkers [%d] for channel [%s]: must not be negative", c.Finality.EventQueueWorkers, c.Name)
+	}
+	if c.NumRetries == 0 {
+		c.NumRetries = 1
+		logger.Warnf("channel configuration [%s], num retries is 0, using 1", c.Name)
+	}
+	return nil
+}
+
+func (c *Channel) ID() string {
+	return c.Name
+}
+
+func (c *Channel) DiscoveryDefaultTTL() time.Duration {
+	return cmp.Or(c.Discovery.Timeout, 5*time.Minute)
+}
+
+func (c *Channel) CommitParallelism() int {
+	return max(c.Committer.Parallelism, 1)
+}
+
+func (c *Channel) CommitterPollingTimeout() time.Duration {
+	if c.Committer.PollingTimeout == 0 {
+		return 1 * time.Second
+	}
+	return max(c.Committer.PollingTimeout, time.Millisecond)
+}
+
+func (c *Channel) DeliverySleepAfterFailure() time.Duration {
+	return cmp.Or(c.Delivery.SleepAfterFailure, 10*time.Second)
+}
+
+// CommitRetries returns how many times a block whose commit failed transiently is
+// committed again before the failure is treated as permanent. A lost database
+// connection does not count against it: the committer retries that until the
+// block commits or the delivery stops.
+//
+// Zero is a meaningful setting — commit once and never retry — so it is
+// distinguished from an absent one: the field is only defaulted when the
+// configuration omits it entirely. A negative value is treated as zero rather
+// than as unbounded, because an unbounded retry against a fault that turns out
+// to be permanent is the silent stall the retry exists to avoid.
+func (c *Channel) CommitRetries() int {
+	if c.Committer.Retries == nil {
+		return defaultCommitRetries
+	}
+	return max(*c.Committer.Retries, 0)
+}
+
+// CommitRetrySleep returns how long to wait between attempts at committing the
+// same block.
+//
+// Together with CommitRetries this sets how long a channel is given to recover
+// from contention on its own; with both defaults, about a minute. While the
+// database connection is lost, it caps the first delay of a jittered backoff
+// that grows to at most one minute.
+func (c *Channel) CommitRetrySleep() time.Duration {
+	if c.Committer.RetrySleep <= 0 {
+		return defaultCommitRetrySleep
+	}
+	return c.Committer.RetrySleep
+}
+
+func (c *Channel) FinalityWaitTimeout() time.Duration {
+	return cmp.Or(c.Finality.WaitForEventTimeout, 20*time.Second)
+}
+
+// FinalityEventQueueWorkers returns how many goroutines deliver finality events to listeners.
+// Zero selects the default of one; Verify rejects a negative value.
+func (c *Channel) FinalityEventQueueWorkers() int {
+	return cmp.Or(c.Finality.EventQueueWorkers, 1)
+}
+
+func (c *Channel) CommitterWaitForEventTimeout() time.Duration {
+	return cmp.Or(c.Committer.WaitForEventTimeout, 300*time.Second)
+}
+
+func (c *Channel) DeliveryBufferSize() int {
+	if c.Delivery.BufferSize <= 0 {
+		return 1
+	}
+	return c.Delivery.BufferSize
+}
+
+func (c *Channel) DiscoveryTimeout() time.Duration {
+	return cmp.Or(c.Discovery.Timeout, 20*time.Second)
+}
+
+func (c *Channel) CommitterFinalityNumRetries() int {
+	return cmp.Or(int(c.Committer.Finality.NumRetries), 3)
+}
+
+func (c *Channel) CommitterFinalityUnknownTXTimeout() time.Duration {
+	return cmp.Or(c.Committer.Finality.UnknownTxTimeout, 100*time.Millisecond)
+}
+
+func (c *Channel) GetNumRetries() uint {
+	return c.NumRetries
+}
+
+func (c *Channel) GetRetrySleep() time.Duration {
+	return c.RetrySleep
+}
+
+// Resolver models a Fabric identity resolver
+type Resolver struct {
+	// Name of the resolver
+	Name string `yaml:"name,omitempty"`
+	// Domain is option
+	Domain string `yaml:"domain,omitempty"`
+	// Identity specifies an MSP Identity
+	Identity MSP `yaml:"identity,omitempty"`
+	// Addresses where to reach this identity
+	Addresses map[string]string `yaml:"addresses,omitempty"`
+	// Aliases is a list of alias for this resolver
+	Aliases []string `yaml:"aliases,omitempty"`
+}

@@ -11,7 +11,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // NewX509SigningIdentity returns a new signing identity for the given certificate and secret key paths.
@@ -34,10 +34,10 @@ func NewX509SigningIdentity(certPath, skPath string) (SigningIdentity, error) {
 
 type signingIdentity struct {
 	serialized []byte
-	signer     driver.Signer
+	signer     view.Signer
 }
 
-func newSigningIdentity(serialized []byte, signer driver.Signer) *signingIdentity {
+func newSigningIdentity(serialized []byte, signer view.Signer) *signingIdentity {
 	return &signingIdentity{
 		serialized: serialized,
 		signer:     signer,

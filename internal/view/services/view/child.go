@@ -29,6 +29,8 @@ type ParentContext interface {
 	PutSession(caller view.View, party view.Identity, session view.Session) error
 	// PutSessionByID registers a session with the given ID and party in the context.
 	PutSessionByID(viewID string, party view.Identity, session view.Session) error
+	// StartSpanFrom starts a span named name as a child of the span in ctx.
+	StartSpanFrom(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span)
 }
 
 // ChildContext is a view context with a parent.
@@ -91,10 +93,6 @@ func (w *ChildContext) IsMe(id view.Identity) bool {
 
 func (w *ChildContext) GetSession(caller view.View, party view.Identity, boundToViews ...view.View) (view.Session, error) {
 	return w.Parent.GetSession(caller, party, boundToViews...)
-}
-
-func (w *ChildContext) GetSessionByID(id string, party view.Identity) (view.Session, error) {
-	return w.Parent.GetSessionByID(id, party)
 }
 
 func (w *ChildContext) Context() context.Context {

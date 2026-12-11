@@ -14,12 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
 )
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/deserializer.go -fake-name Deserializer github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigDeserializer
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/verifier.go -fake-name Verifier github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Verifier
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/signer.go -fake-name Signer github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.Signer
 
 func TestNewMultiplexDeserializer(t *testing.T) {
 	t.Parallel()
@@ -59,7 +58,7 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 		{
 			name: "success on first deserializer",
 			setupDeserializers: func() []driver.SigDeserializer {
-				verifier := &mock.Verifier{}
+				verifier := &viewmock.Verifier{}
 				des := &mock.Deserializer{}
 				des.DeserializeVerifierReturns(verifier, nil)
 				return []driver.SigDeserializer{des}
@@ -73,7 +72,7 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("first error"))
 
-				verifier := &mock.Verifier{}
+				verifier := &viewmock.Verifier{}
 				des2 := &mock.Deserializer{}
 				des2.DeserializeVerifierReturns(verifier, nil)
 
@@ -113,7 +112,7 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 				des2 := &mock.Deserializer{}
 				des2.DeserializeVerifierReturns(nil, errors.New("error 2"))
 
-				verifier := &mock.Verifier{}
+				verifier := &viewmock.Verifier{}
 				des3 := &mock.Deserializer{}
 				des3.DeserializeVerifierReturns(verifier, nil)
 
@@ -177,7 +176,7 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 		{
 			name: "success on first deserializer",
 			setupDeserializers: func() []driver.SigDeserializer {
-				signer := &mock.Signer{}
+				signer := &viewmock.Signer{}
 				des := &mock.Deserializer{}
 				des.DeserializeSignerReturns(signer, nil)
 				return []driver.SigDeserializer{des}
@@ -191,7 +190,7 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 				des1 := &mock.Deserializer{}
 				des1.DeserializeSignerReturns(nil, errors.New("first error"))
 
-				signer := &mock.Signer{}
+				signer := &viewmock.Signer{}
 				des2 := &mock.Deserializer{}
 				des2.DeserializeSignerReturns(signer, nil)
 
@@ -364,8 +363,8 @@ func TestMultiplexDeserializer_ThreadSafety(t *testing.T) {
 	// Add initial deserializers
 	for range 5 {
 		des := &mock.Deserializer{}
-		des.DeserializeVerifierReturns(&mock.Verifier{}, nil)
-		des.DeserializeSignerReturns(&mock.Signer{}, nil)
+		des.DeserializeVerifierReturns(&viewmock.Verifier{}, nil)
+		des.DeserializeSignerReturns(&viewmock.Signer{}, nil)
 		des.InfoReturns("info", nil)
 		md.AddDeserializer(des)
 	}
@@ -377,7 +376,7 @@ func TestMultiplexDeserializer_ThreadSafety(t *testing.T) {
 	for range numGoroutines {
 		wg.Go(func() {
 			des := &mock.Deserializer{}
-			des.DeserializeVerifierReturns(&mock.Verifier{}, nil)
+			des.DeserializeVerifierReturns(&viewmock.Verifier{}, nil)
 			md.AddDeserializer(des)
 		})
 	}
@@ -469,11 +468,11 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				return md.DeserializeVerifier([]byte("test"))
 			},
 			setup: func() []driver.SigDeserializer {
-				verifier1 := &mock.Verifier{}
+				verifier1 := &viewmock.Verifier{}
 				des1 := &mock.Deserializer{}
 				des1.DeserializeVerifierReturns(verifier1, nil)
 
-				verifier2 := &mock.Verifier{}
+				verifier2 := &viewmock.Verifier{}
 				des2 := &mock.Deserializer{}
 				des2.DeserializeVerifierReturns(verifier2, nil)
 
@@ -486,11 +485,11 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				return md.DeserializeSigner([]byte("test"))
 			},
 			setup: func() []driver.SigDeserializer {
-				signer1 := &mock.Signer{}
+				signer1 := &viewmock.Signer{}
 				des1 := &mock.Deserializer{}
 				des1.DeserializeSignerReturns(signer1, nil)
 
-				signer2 := &mock.Signer{}
+				signer2 := &viewmock.Signer{}
 				des2 := &mock.Deserializer{}
 				des2.DeserializeSignerReturns(signer2, nil)
 

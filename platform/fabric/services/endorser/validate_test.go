@@ -10,49 +10,49 @@ import (
 	"testing"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
-	mspPb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
 )
 
 var (
 	testNonce   = []byte("nonce")
-	testCreator = mustMarshal(&mspPb.SerializedIdentity{Mspid: "Org1MSP", IdBytes: []byte("creator")})
+	testCreator = mustMarshal(&msppb.SerializedIdentity{Mspid: "Org1MSP", IdBytes: []byte("creator")})
 	testTxID    = protoutil.ComputeTxID(testNonce, testCreator)
 )
 
 // receivedTx is a transaction as SetFromBytes leaves it, backed by driver mocks.
 type receivedTx struct {
 	tx  *fabric.Transaction
-	dtx *mock.Transaction
-	cm  *mock.ChannelMembership
-	tm  *mock.TransactionManager
+	dtx *fdrivermock.Transaction
+	cm  *fdrivermock.ChannelMembership
+	tm  *fdrivermock.TransactionManager
 }
 
 // newReceivedTx returns a transaction with a valid txID, nonce and creator, no
 // signed proposal, a Fabric network, and a channel that accepts the creator.
 func newReceivedTx() *receivedTx {
-	dtx := &mock.Transaction{}
+	dtx := &fdrivermock.Transaction{}
 	dtx.IDReturns(testTxID)
 	dtx.NonceReturns(testNonce)
 	dtx.CreatorReturns(testCreator)
 
-	tm := &mock.TransactionManager{}
+	tm := &fdrivermock.TransactionManager{}
 	tm.ComputeTxIDStub = func(id *driver.TxIDComponents) (string, error) {
 		return protoutil.ComputeTxID(id.Nonce, id.Creator), nil
 	}
-	fns := &mock.FabricNetworkService{}
+	fns := &fdrivermock.FabricNetworkService{}
 	fns.TransactionManagerReturns(tm)
 
-	cm := &mock.ChannelMembership{}
-	dch := &mock.Channel{}
+	cm := &fdrivermock.ChannelMembership{}
+	dch := &fdrivermock.Channel{}
 	dch.NameReturns("channel")
 	dch.ChannelMembershipReturns(cm)
 	fns.ChannelReturns(dch, nil)
@@ -69,7 +69,7 @@ func newReceivedTx() *receivedTx {
 // withProposal attaches the signed proposal built by buildSignedProposal(mutate).
 func (r *receivedTx) withProposal(t *testing.T, mutate func(*proposalMsgs)) *receivedTx {
 	t.Helper()
-	sp := &mock.SignedProposal{}
+	sp := &fdrivermock.SignedProposal{}
 	sp.ProposalBytesReturns(buildSignedProposal(t, mutate).ProposalBytes)
 	r.dtx.SignedProposalReturns(sp)
 	return r
@@ -84,7 +84,7 @@ func TestValidateReceived_ForgedTxIDNoProposal(t *testing.T) {
 	r := newReceivedTx()
 	r.dtx.IDReturns("attacker\nforged log line")
 	err := r.validate()
-	require.ErrorIs(t, err, ErrInvalidTransaction)
+	require.ErrorIs(t, err, ErrRejectedTransaction)
 	require.ErrorContains(t, err, `tx "attacker\nforged log line": txID is not derived from nonce and creator`)
 }
 
@@ -97,7 +97,7 @@ func TestValidateReceived_ForgedTxIDWithProposal(t *testing.T) {
 	})
 	r.dtx.IDReturns("attacker-chosen-txid")
 	err := r.validate()
-	require.ErrorIs(t, err, ErrInvalidTransaction)
+	require.ErrorIs(t, err, ErrRejectedTransaction)
 	require.Contains(t, err.Error(), `"attacker-chosen-txid"`)
 }
 
@@ -118,7 +118,7 @@ func TestValidateReceived_HeaderMismatch(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			err := newReceivedTx().withProposal(t, tc.mutate).validate()
-			require.ErrorIs(t, err, ErrInvalidTransaction)
+			require.ErrorIs(t, err, ErrRejectedTransaction)
 			require.ErrorContains(t, err, tc.reason)
 		})
 	}
@@ -130,7 +130,7 @@ func TestValidateReceived_ConfigHeaderRejected(t *testing.T) {
 		m.chdr.Type = int32(cb.HeaderType_CONFIG)
 	})
 	err := r.validate()
-	require.ErrorIs(t, err, ErrInvalidTransaction)
+	require.ErrorIs(t, err, ErrRejectedTransaction)
 	require.ErrorContains(t, err, "proposal is not an endorser transaction")
 }
 
@@ -141,7 +141,7 @@ func TestValidateReceived_EmptyNonceOrCreator(t *testing.T) {
 	r := newReceivedTx()
 	r.dtx.NonceReturns(nil)
 	err := r.validate()
-	require.ErrorIs(t, err, ErrInvalidTransaction)
+	require.ErrorIs(t, err, ErrRejectedTransaction)
 	require.ErrorContains(t, err, "nonce or creator is empty")
 
 	r = newReceivedTx()
@@ -153,7 +153,7 @@ func TestValidateReceived_UnknownCreator(t *testing.T) {
 	t.Parallel()
 	r := newReceivedTx()
 	r.cm.IsValidReturns(errors.New("unknown msp"))
-	require.ErrorIs(t, r.validate(), ErrInvalidTransaction)
+	require.ErrorIs(t, r.validate(), ErrRejectedTransaction)
 }
 
 func TestValidateReceived_MSPNotInitializedIsRetryable(t *testing.T) {
@@ -163,7 +163,7 @@ func TestValidateReceived_MSPNotInitializedIsRetryable(t *testing.T) {
 		r.cm.IsValidReturns(cause)
 		err := r.validate()
 		require.ErrorIs(t, err, cause)
-		require.NotErrorIs(t, err, ErrInvalidTransaction)
+		require.NotErrorIs(t, err, ErrRejectedTransaction)
 	}
 }
 
@@ -181,7 +181,7 @@ func TestValidateReceived_Valid(t *testing.T) {
 func TestValidateReceived_SignatureNotChecked(t *testing.T) {
 	t.Parallel()
 	r := newReceivedTx()
-	sp := &mock.SignedProposal{}
+	sp := &fdrivermock.SignedProposal{}
 	sp.ProposalBytesReturns(buildSignedProposal(t, nil).ProposalBytes)
 	sp.SignatureReturns([]byte("signed by someone else"))
 	r.dtx.SignedProposalReturns(sp)
@@ -210,7 +210,7 @@ func TestValidateReceived_TxIDNotDerivable(t *testing.T) {
 	r.tm.ComputeTxIDReturns("", driver.ErrNotInitialized)
 	err := r.validate()
 	require.ErrorIs(t, err, driver.ErrNotInitialized)
-	require.NotErrorIs(t, err, ErrInvalidTransaction)
+	require.NotErrorIs(t, err, ErrRejectedTransaction)
 }
 
 // proposalMsgs holds the layers of a signed chaincode proposal.

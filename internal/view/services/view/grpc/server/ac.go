@@ -11,7 +11,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
 )
@@ -26,7 +25,7 @@ type IdentityProvider interface {
 
 // VerifierProvider models the verifier provider for the view service.
 type VerifierProvider interface {
-	GetVerifier(identity viewapi.Identity) (driver.Verifier, error)
+	GetVerifier(identity viewapi.Identity) (viewapi.Verifier, error)
 }
 
 // AccessControlChecker is responsible for performing policy based access control checks.

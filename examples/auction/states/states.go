@@ -8,8 +8,8 @@ SPDX-License-Identifier: Apache-2.0
 package states
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 // Status is the phase an auction is in.
@@ -66,5 +66,5 @@ func (b *Bid) GetLinearID() (string, error) {
 // composite key, so it never equals the plain key of an auction, and the bids
 // of one auction share its prefix.
 func BidKey(auctionID, bidID string) (string, error) {
-	return fabric.CreateCompositeKey("bid", []string{auctionID, bidID})
+	return kvs.CreateCompositeKey("bid", []string{auctionID, bidID})
 }

@@ -9,6 +9,7 @@ package layout
 import (
 	"go/ast"
 	"go/parser"
+	"go/token"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,7 +47,7 @@ func isTestCode(modPath, imp string) bool {
 func TestProductionCodeImportsNoTestCode(t *testing.T) {
 	root, modPath := moduleRoot(t)
 	var got []string
-	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel, name string, f *ast.File, test bool) error {
+	walkGoFiles(t, root, root, parser.ImportsOnly, func(rel, name string, f *ast.File, test bool, _ *token.FileSet) error {
 		if test || testHelper(rel) || (internal(rel) && strings.HasSuffix(name, "test_utils.go")) {
 			return nil
 		}

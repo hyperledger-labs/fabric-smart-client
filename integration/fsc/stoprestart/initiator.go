@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
 var logger = logging.MustGetLogger()
@@ -34,6 +35,10 @@ type Initiator struct {
 }
 
 func (i *Initiator) Call(viewCtx view.Context) (any, error) {
+	tracerProvider, err := tracing.GetProvider(viewCtx)
+	assert.NoError(err, "failed getting tracer provider")
+	tracer := tracerProvider.Tracer("stoprestart")
+
 	// Retrieve responder identity
 	identityProvider, err := id.GetProvider(viewCtx)
 	assert.NoError(err, "failed getting identity provider")
@@ -57,7 +62,7 @@ func (i *Initiator) Call(viewCtx view.Context) (any, error) {
 	logger.DebugfContext(viewCtx.Context(), "received_response")
 	select {
 	case msg := <-ch:
-		_, rcvSpan := viewCtx.StartSpanFrom(msg.Ctx, "initiator_receive")
+		_, rcvSpan := tracer.Start(msg.Ctx, "initiator_receive")
 		defer rcvSpan.End()
 		rcvSpan.AddLink(trace.Link{SpanContext: trace.SpanContextFromContext(viewCtx.Context())})
 		if msg.Status == view.ERROR {

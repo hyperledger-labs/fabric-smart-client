@@ -98,10 +98,12 @@ func otelSanitize() bool { return otelSanitizeEnabled.Load() }
 
 var (
 	replacersMutex sync.RWMutex
-	replacers      = map[string]string{
-		"github.com.hyperledger-labs.fabric-smart-client": "fsc",
-		// internal/{view,fabric,chaguar} mirror platform/, so a package moved there keeps
-		// its logger name.
+	// replacers start by shortening the module path to fsc. A package under internal/view,
+	// internal/fabric or internal/chaguar is named as if it were under the platform/
+	// directory of the same platform, so its logger names the platform, and a package that
+	// moves between the two trees keeps its logger name.
+	replacers = map[string]string{
+		"github.com.hyperledger-labs.fabric-smart-client":                   "fsc",
 		"github.com.hyperledger-labs.fabric-smart-client.internal.view.":    "fsc.platform.view.",
 		"github.com.hyperledger-labs.fabric-smart-client.internal.fabric.":  "fsc.platform.fabric.",
 		"github.com.hyperledger-labs.fabric-smart-client.internal.chaguar.": "fsc.platform.chaguar.",

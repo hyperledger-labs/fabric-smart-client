@@ -16,7 +16,6 @@ import (
 	internalviewmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 type runningViewService struct{}
@@ -72,7 +71,7 @@ func TestRunViewMutableContext(t *testing.T) {
 			t.Parallel()
 			session := &viewmock.Session{}
 			session.InfoReturns(view.SessionInfo{ID: "s1", Caller: view.Identity("alice")})
-			root, err := internalview.NewContext(t.Context(), viewservice.NewServiceProvider(), "ctx", nil, &internalviewmock.EndpointService{}, &internalviewmock.IdentityProvider{}, nil, session, view.Identity("alice"), emptyTracer, nil)
+			root, err := internalview.NewContext(t.Context(), internalview.NewServiceProvider(), "ctx", nil, &internalviewmock.EndpointService{}, &internalviewmock.IdentityProvider{}, nil, session, view.Identity("alice"), emptyTracer, nil)
 			require.NoError(t, err)
 			wrap(root, func(c view.Context) (any, error) {
 				return nil, c.(view.MutableContext).ResetSessions()
@@ -85,7 +84,7 @@ func TestRunViewMutableContext(t *testing.T) {
 
 func newRootContext(t *testing.T) *internalview.Context {
 	t.Helper()
-	ctx, err := internalview.NewContextForInitiator("ctx", t.Context(), viewservice.NewServiceProvider(), nil, &internalviewmock.EndpointService{}, &internalviewmock.IdentityProvider{}, nil, &DummyView{}, emptyTracer, nil)
+	ctx, err := internalview.NewContextForInitiator("ctx", t.Context(), internalview.NewServiceProvider(), nil, &internalviewmock.EndpointService{}, &internalviewmock.IdentityProvider{}, nil, &DummyView{}, emptyTracer, nil)
 	require.NoError(t, err)
 	return ctx
 }

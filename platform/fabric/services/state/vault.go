@@ -28,8 +28,9 @@ type Vault interface {
 	GetStateCertification(ctx context.Context, namespace driver.Namespace, key driver.PKey) ([]byte, error)
 }
 
-// VaultService models a vault instance provider
-type VaultService interface {
-	// Vault returns the world state for the passed channel.
+// VaultProvider hands out the vault of a network and channel, built on the first call and shared
+// afterwards.
+type VaultProvider interface {
+	// Vault returns the world state of the passed network and channel.
 	Vault(network, channel string) (Vault, error)
 }

@@ -15,7 +15,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
@@ -26,13 +25,13 @@ const (
 
 // LocalClient calls the views of the node it runs in, without the view service.
 type LocalClient struct {
-	serviceLocator driver.Provider
+	serviceLocator view.ServiceProvider
 	mu             sync.Mutex
 	tracer         trace.Tracer
 }
 
 // NewLocalClient returns a LocalClient for the node whose services registry provides.
-func NewLocalClient(registry driver.Provider) *LocalClient {
+func NewLocalClient(registry view.ServiceProvider) *LocalClient {
 	return &LocalClient{
 		serviceLocator: registry,
 	}

@@ -24,17 +24,6 @@ type SessionFactory struct {
 		result1 viewa.Session
 		result2 error
 	}
-	NewSessionWithIDStub        func(string, string, string, []byte) (viewa.Session, error)
-	newSessionWithIDMutex       sync.RWMutex
-	newSessionWithIDArgsForCall []SessionFactoryNewSessionWithIDArgs
-	newSessionWithIDReturns     struct {
-		result1 viewa.Session
-		result2 error
-	}
-	newSessionWithIDReturnsOnCall map[int]struct {
-		result1 viewa.Session
-		result2 error
-	}
 	invocations      map[string][][]interface{}
 	callOrder        []string
 	invocationsMutex sync.RWMutex
@@ -42,14 +31,6 @@ type SessionFactory struct {
 
 // SessionFactoryNewSessionArgs holds the arguments of one call to NewSession.
 type SessionFactoryNewSessionArgs struct {
-	Arg1 string
-	Arg2 string
-	Arg3 string
-	Arg4 []byte
-}
-
-// SessionFactoryNewSessionWithIDArgs holds the arguments of one call to NewSessionWithID.
-type SessionFactoryNewSessionWithIDArgs struct {
 	Arg1 string
 	Arg2 string
 	Arg3 string
@@ -126,81 +107,6 @@ func (fake *SessionFactory) NewSessionReturnsOnCall(i int, result1 viewa.Session
 		})
 	}
 	fake.newSessionReturnsOnCall[i] = struct {
-		result1 viewa.Session
-		result2 error
-	}{result1, result2}
-}
-
-func (fake *SessionFactory) NewSessionWithID(arg1 string, arg2 string, arg3 string, arg4 []byte) (viewa.Session, error) {
-	var arg4Copy []byte
-	if arg4 != nil {
-		arg4Copy = make([]byte, len(arg4))
-		copy(arg4Copy, arg4)
-	}
-	fake.newSessionWithIDMutex.Lock()
-	ret, specificReturn := fake.newSessionWithIDReturnsOnCall[len(fake.newSessionWithIDArgsForCall)]
-	fake.newSessionWithIDArgsForCall = append(fake.newSessionWithIDArgsForCall, SessionFactoryNewSessionWithIDArgs{arg1, arg2, arg3, arg4Copy})
-	stub := fake.NewSessionWithIDStub
-	fakeReturns := fake.newSessionWithIDReturns
-	fake.recordInvocation("NewSessionWithID", []interface{}{arg1, arg2, arg3, arg4Copy})
-	fake.newSessionWithIDMutex.Unlock()
-	if stub != nil {
-		return stub(arg1, arg2, arg3, arg4)
-	}
-	if specificReturn {
-		return ret.result1, ret.result2
-	}
-	return fakeReturns.result1, fakeReturns.result2
-}
-
-func (fake *SessionFactory) NewSessionWithIDCallCount() int {
-	fake.newSessionWithIDMutex.RLock()
-	defer fake.newSessionWithIDMutex.RUnlock()
-	return len(fake.newSessionWithIDArgsForCall)
-}
-
-func (fake *SessionFactory) NewSessionWithIDCalls(stub func(string, string, string, []byte) (viewa.Session, error)) {
-	fake.newSessionWithIDMutex.Lock()
-	defer fake.newSessionWithIDMutex.Unlock()
-	fake.NewSessionWithIDStub = stub
-}
-
-func (fake *SessionFactory) NewSessionWithIDArgsForCall(i int) (string, string, string, []byte) {
-	fake.newSessionWithIDMutex.RLock()
-	defer fake.newSessionWithIDMutex.RUnlock()
-	argsForCall := fake.newSessionWithIDArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2, argsForCall.Arg3, argsForCall.Arg4
-}
-
-func (fake *SessionFactory) NewSessionWithIDArgs() []SessionFactoryNewSessionWithIDArgs {
-	fake.newSessionWithIDMutex.RLock()
-	defer fake.newSessionWithIDMutex.RUnlock()
-	args := make([]SessionFactoryNewSessionWithIDArgs, len(fake.newSessionWithIDArgsForCall))
-	copy(args, fake.newSessionWithIDArgsForCall)
-	return args
-}
-
-func (fake *SessionFactory) NewSessionWithIDReturns(result1 viewa.Session, result2 error) {
-	fake.newSessionWithIDMutex.Lock()
-	defer fake.newSessionWithIDMutex.Unlock()
-	fake.NewSessionWithIDStub = nil
-	fake.newSessionWithIDReturns = struct {
-		result1 viewa.Session
-		result2 error
-	}{result1, result2}
-}
-
-func (fake *SessionFactory) NewSessionWithIDReturnsOnCall(i int, result1 viewa.Session, result2 error) {
-	fake.newSessionWithIDMutex.Lock()
-	defer fake.newSessionWithIDMutex.Unlock()
-	fake.NewSessionWithIDStub = nil
-	if fake.newSessionWithIDReturnsOnCall == nil {
-		fake.newSessionWithIDReturnsOnCall = make(map[int]struct {
-			result1 viewa.Session
-			result2 error
-		})
-	}
-	fake.newSessionWithIDReturnsOnCall[i] = struct {
 		result1 viewa.Session
 		result2 error
 	}{result1, result2}

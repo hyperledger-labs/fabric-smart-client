@@ -8,6 +8,8 @@ package driver
 
 import "context"
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/ordering.go -fake-name Ordering . Ordering
+
 // Ordering models the ordering service
 type Ordering interface {
 	// Broadcast sends the passed blob to the ordering service to be ordered. It retries a

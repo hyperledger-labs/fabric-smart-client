@@ -12,12 +12,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 )
 
-// CreateCompositeKey builds a composite key from objectType and attributes, using the
-// encoding of the Fabric chaincode shim. See compose.CreateCompositeKey.
-func CreateCompositeKey(objectType string, attributes []string) (string, error) {
-	return compose.CreateCompositeKey(&strings.Builder{}, objectType, attributes...)
-}
-
 // CreateRangeKeysForPartialCompositeKey returns the start and end keys of a range scan
 // over all composite keys that begin with objectType and attributes.
 func CreateRangeKeysForPartialCompositeKey(objectType string, attributes []string) (startKey, endKey string, err error) {

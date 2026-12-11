@@ -11,16 +11,16 @@ import (
 	"errors"
 	"testing"
 
-	bccsp "github.com/IBM/idemix/bccsp/types"
-	m "github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	"github.com/IBM/idemix/bccsp/types"
+	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/generic/msp/idemix"
-	fabricmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/core/msp"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/idemix"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
@@ -28,11 +28,11 @@ import (
 )
 
 // Idemix test MSPs with distinct issuers, under
-// internal/fabric/core/generic/msp/idemix/testdata (compare their
+// internal/fabric/identity/idemix/testdata (compare their
 // IssuerPublicKey files).
 const (
-	issuer1 = "../../../../internal/fabric/core/generic/msp/idemix/testdata/idemix"
-	issuer2 = "../../../../internal/fabric/core/generic/msp/idemix/testdata/sameissuer/idemix"
+	issuer1 = "../../../../internal/fabric/identity/idemix/testdata/idemix"
+	issuer2 = "../../../../internal/fabric/identity/idemix/testdata/sameissuer/idemix"
 )
 
 // idemixProvider returns an idemix MSP with the credential in dir, named mspID.
@@ -47,7 +47,7 @@ func idemixProvider(t *testing.T, dir, mspID string) *idemix.Provider {
 	require.NoError(t, err)
 	signerInfo, err := d.NewSignerInfo(t.Context(), "")
 	require.NoError(t, err)
-	conf, err := fabricmsp.GetLocalMspConfigWithType(dir, nil, mspID, "idemix")
+	conf, err := msp.GetLocalMspConfigWithType(dir, nil, mspID, "idemix")
 	require.NoError(t, err)
 	provider, err := idemix.NewProviderWithKVS(conf, kvss, sig.NewService(sig.NewMultiplexDeserializer(), auditInfo, signerInfo))
 	require.NoError(t, err)
@@ -57,21 +57,21 @@ func idemixProvider(t *testing.T, dir, mspID string) *idemix.Provider {
 // channelIdemixMSP returns the channel-side idemix MSP mspID for the issuer
 // in dir, as a channel configuration defines it: issuer material only, no
 // credential.
-func channelIdemixMSP(t *testing.T, dir, mspID string) fabricmsp.MSP {
+func channelIdemixMSP(t *testing.T, dir, mspID string) msp.MSP {
 	t.Helper()
-	conf, err := fabricmsp.GetVerifyingMspConfig(dir, mspID, "idemix")
+	conf, err := msp.GetVerifyingMspConfig(dir, mspID, "idemix")
 	require.NoError(t, err)
 	conf.Config, err = stripSigner(conf.Config)
 	require.NoError(t, err)
-	msp, err := fabricmsp.New(&fabricmsp.IdemixNewOpts{Version: fabricmsp.MSPv1_3}, nil)
+	idemixMSP, err := msp.New(&msp.IdemixNewOpts{Version: msp.MSPv1_3}, nil)
 	require.NoError(t, err)
-	require.NoError(t, msp.Setup(conf))
-	return msp
+	require.NoError(t, idemixMSP.Setup(conf))
+	return idemixMSP
 }
 
 // stripSigner drops the signer from a serialized IdemixMSPConfig.
 func stripSigner(raw []byte) ([]byte, error) {
-	conf := &m.IdemixMSPConfig{}
+	conf := &msppb.IdemixMSPConfig{}
 	if err := proto.Unmarshal(raw, conf); err != nil {
 		return nil, err
 	}
@@ -89,15 +89,15 @@ func idemixRequest(t *testing.T, provider *idemix.Provider) (view.Identity, *vie
 	require.NoError(t, err)
 	proof, err := SignRecipientProof(signer, remoteProof(TagExchangeRequest, callerID, x))
 	require.NoError(t, err)
-	return x, okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: proof}})
+	return x, okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: proof}})
 }
 
 // respondExchange runs the exchange responder on request against a channel
 // whose membership is the given MSPs.
-func respondExchange(t *testing.T, request *view.Message, msps ...fabricmsp.MSP) (*recipientsEnv, error) {
+func respondExchange(t *testing.T, request *view.Message, msps ...msp.MSP) (*recipientsEnv, error) {
 	t.Helper()
 	env := newRecipientsEnv(t, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(request)}, nspWithMembership(newTestMembership(t, msps...)))
-	_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+	_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 	return env, err
 }
 
@@ -109,7 +109,7 @@ func requireRefused(t *testing.T, env *recipientsEnv, err error) {
 	require.Empty(t, env.session.sent)
 	require.Len(t, env.session.sentErrs, 1)
 	require.Empty(t, env.store.bindings)
-	require.InDelta(t, 1, env.rejections.count(security.KindRecipientProof), 0)
+	require.InDelta(t, 1, env.rejections.count(rejection.KindRecipientProof), 0)
 }
 
 // A node verifies an idemix recipient from any issuer in the channel, also one
@@ -120,7 +120,7 @@ func TestRespondExchange_IdemixFromChannelIssuer(t *testing.T) { //nolint:parall
 	env, err := respondExchange(t, req, channelIdemixMSP(t, issuer1, "OrgA"), channelIdemixMSP(t, issuer2, "OrgB"))
 	require.NoError(t, err)
 	require.Equal(t, callerID, env.store.bindings[string(x)])
-	require.Zero(t, env.rejections.count(security.KindRecipientProof))
+	require.Zero(t, env.rejections.count(rejection.KindRecipientProof))
 }
 
 // An idemix recipient is refused if its issuer is not the one the channel
@@ -158,7 +158,7 @@ func TestRespondExchange_IdemixRelabelledMSPRefused(t *testing.T) { //nolint:par
 	require.NoError(t, err)
 	signer, err := provider.DeserializeSigner(nym)
 	require.NoError(t, err)
-	sID := &m.SerializedIdentity{}
+	sID := &msppb.SerializedIdentity{}
 	require.NoError(t, proto.Unmarshal(nym, sID))
 
 	for name, tc := range map[string]struct { //nolint:paralleltest // idemix key import races inside fabric-amcl
@@ -173,20 +173,20 @@ func TestRespondExchange_IdemixRelabelledMSPRefused(t *testing.T) { //nolint:par
 			x := serializedID(t, tc.mspID, sID.IdBytes)
 			proof, err := SignRecipientProof(signer, remoteProof(TagExchangeRequest, callerID, x))
 			require.NoError(t, err)
-			req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: proof}})
+			req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: proof}})
 			drv := &testFabricDriverFNS{
 				// The channel has no idemix MSP, so every identity goes to sigService.
-				channel:    &mockDriverChannel{membership: &testMembership{mgr: fabricmsp.NewMSPManager()}},
+				channel:    &mockDriverChannel{membership: &testMembership{mgr: msp.NewMSPManager()}},
 				sigService: sigService,
 			}
 			env := recipientChannelEnv(t, drv, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)})
-			_, err = (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+			_, err = (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 			if tc.ok {
 				// The proof verifies; the view then fails only on signing its
 				// own reply, since sigService holds no signer for "me-id".
 				require.ErrorContains(t, err, "failed getting signer for recipient identity")
 				require.NotErrorIs(t, err, ErrRecipientProof)
-				require.Zero(t, env.rejections.count(security.KindRecipientProof))
+				require.Zero(t, env.rejections.count(rejection.KindRecipientProof))
 				return
 			}
 			require.ErrorContains(t, err, "recipient proof: no verifier")
@@ -200,33 +200,33 @@ func TestRespondExchange_IdemixRelabelledMSPRefused(t *testing.T) { //nolint:par
 // the identity first.
 func TestRespondExchange_IdemixWithoutCredential(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	provider := idemixProvider(t, issuer1, "OrgA")
-	usk, err := provider.Csp.KeyGen(&bccsp.IdemixUserSecretKeyGenOpts{Temporary: true})
+	usk, err := provider.Csp.KeyGen(&types.IdemixUserSecretKeyGenOpts{Temporary: true})
 	require.NoError(t, err)
-	nym, err := provider.Csp.KeyDeriv(usk, &bccsp.IdemixNymKeyDerivationOpts{Temporary: true, IssuerPK: provider.IssuerPublicKey})
+	nym, err := provider.Csp.KeyDeriv(usk, &types.IdemixNymKeyDerivationOpts{Temporary: true, IssuerPK: provider.IssuerPublicKey})
 	require.NoError(t, err)
 	nymPub, err := nym.PublicKey()
 	require.NoError(t, err)
 	raw, err := nymPub.Bytes()
 	require.NoError(t, err)
-	ou, err := proto.Marshal(&m.OrganizationUnit{MspIdentifier: "OrgA"})
+	ou, err := proto.Marshal(&msppb.OrganizationUnit{MspIdentifier: "OrgA"})
 	require.NoError(t, err)
-	role, err := proto.Marshal(&m.MSPRole{MspIdentifier: "OrgA"})
+	role, err := proto.Marshal(&msppb.MSPRole{MspIdentifier: "OrgA"})
 	require.NoError(t, err)
-	idBytes, err := proto.Marshal(&m.SerializedIdemixIdentity{NymX: raw[:len(raw)/2], NymY: raw[len(raw)/2:], Ou: ou, Role: role})
+	idBytes, err := proto.Marshal(&msppb.SerializedIdemixIdentity{NymX: raw[:len(raw)/2], NymY: raw[len(raw)/2:], Ou: ou, Role: role})
 	require.NoError(t, err)
-	x, err := proto.Marshal(&m.SerializedIdentity{Mspid: "OrgA", IdBytes: idBytes})
+	x, err := proto.Marshal(&msppb.SerializedIdentity{Mspid: "OrgA", IdBytes: idBytes})
 	require.NoError(t, err)
 
 	p := remoteProof(TagExchangeRequest, callerID, x)
-	sigma, err := provider.Csp.Sign(usk, p.Payload(), &bccsp.IdemixNymSignerOpts{Nym: nym, IssuerPK: provider.IssuerPublicKey})
+	sigma, err := provider.Csp.Sign(usk, p.Payload(), &types.IdemixNymSignerOpts{Nym: nym, IssuerPK: provider.IssuerPublicKey})
 	require.NoError(t, err)
-	msp := channelIdemixMSP(t, issuer1, "OrgA")
-	verifier, err := newTestMembership(t, msp).GetVerifier(x)
+	idemixMSP := channelIdemixMSP(t, issuer1, "OrgA")
+	verifier, err := newTestMembership(t, idemixMSP).GetVerifier(x)
 	require.NoError(t, err)
 	require.NoError(t, VerifyRecipientProof(verifier, p, sigma), "the channel verifier alone accepts the pseudonym")
 
-	req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: sigma}})
-	env, err := respondExchange(t, req, msp)
+	req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: sigma}})
+	env, err := respondExchange(t, req, idemixMSP)
 	require.ErrorContains(t, err, "invalid idemix identity on channel")
 	requireRefused(t, env, err)
 }
@@ -272,7 +272,7 @@ func recipientChannelEnv(t *testing.T, drv *testFabricDriverFNS, session *mockSe
 // recipient views route by its MSP on the channel.
 func serializedID(t *testing.T, mspID string, idBytes []byte) view.Identity {
 	t.Helper()
-	raw, err := proto.Marshal(&m.SerializedIdentity{Mspid: mspID, IdBytes: idBytes})
+	raw, err := proto.Marshal(&msppb.SerializedIdentity{Mspid: mspID, IdBytes: idBytes})
 	require.NoError(t, err)
 	return raw
 }
@@ -281,26 +281,26 @@ func serializedID(t *testing.T, mspID string, idBytes []byte) view.Identity {
 // ignores the Channel the initiator puts in its request.
 func TestRecipientExchange_ChannelFromOwnOptions(t *testing.T) {
 	t.Parallel()
-	ch := &mockDriverChannel{name: "ch", membership: &testMembership{mgr: fabricmsp.NewMSPManager()}}
+	ch := &mockDriverChannel{name: "ch", membership: &testMembership{mgr: msp.NewMSPManager()}}
 	x := serializedID(t, "OrgA", []byte("not pem"))
 
 	drv := &testFabricDriverFNS{channel: ch}
-	raw, err := (&ExchangeRecipientRequest{Channel: "chosen-by-initiator", RecipientData: &RecipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}}).Bytes()
+	raw, err := (&exchangeRecipientRequest{Channel: "chosen-by-initiator", RecipientData: &recipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}}).Bytes()
 	require.NoError(t, err)
 	env := recipientChannelEnv(t, drv, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(&view.Message{Status: view.OK, Payload: raw})})
-	_, err = (&RespondExchangeRecipientIdentitiesView{Channel: "mine"}).Call(env.ctx)
+	_, err = (&respondExchangeRecipientIdentitiesView{Channel: "mine"}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Equal(t, []string{"mine"}, drv.channelNames)
 
 	drv = &testFabricDriverFNS{channel: ch}
 	env = recipientChannelEnv(t, drv, &mockSession{recv: newRecv(provenReply(t, TagExchangeReply, x))})
-	_, err = (&ExchangeRecipientIdentitiesView{Other: view.Identity("other"), Channel: "mine"}).Call(env.ctx)
+	_, err = (&exchangeRecipientIdentitiesView{Other: view.Identity("other"), Channel: "mine"}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Equal(t, []string{"mine"}, drv.channelNames)
 
 	drv = &testFabricDriverFNS{channel: ch}
 	env = recipientChannelEnv(t, drv, &mockSession{recv: newRecv(provenReply(t, TagRequestReply, x))})
-	_, err = (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+	_, err = (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 	require.NoError(t, err)
 	require.Equal(t, []string{""}, drv.channelNames, "the default channel")
 }
@@ -311,9 +311,9 @@ func TestRecipientExchange_WithChannel(t *testing.T) {
 	var got []string
 	ctx := &mockViewContext{runViewFn: func(v view.View, _ ...view.RunViewOption) (any, error) {
 		switch v := v.(type) {
-		case *ExchangeRecipientIdentitiesView:
+		case *exchangeRecipientIdentitiesView:
 			got = append(got, v.Channel)
-		case *RespondExchangeRecipientIdentitiesView:
+		case *respondExchangeRecipientIdentitiesView:
 			got = append(got, v.Channel)
 		}
 		return []view.Identity{nil, nil}, nil
@@ -344,21 +344,21 @@ func TestRecipientExchange_ChannelUnavailable(t *testing.T) {
 	for name, drv := range unavailableChannels {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			req := okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}})
+			req := okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}})
 			env := recipientChannelEnv(t, drv(), &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(req)})
-			_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+			_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 			require.ErrorIs(t, err, errChannelUnavailable)
 			require.NotErrorIs(t, err, ErrRecipientProof)
 			if name == "config not in force" {
-				require.ErrorIs(t, err, fdriver.ErrNotInitialized)
+				require.ErrorIs(t, err, driver.ErrNotInitialized)
 			}
 			require.Empty(t, env.session.sent)
 			require.Equal(t, [][]byte{[]byte(errChannelUnavailable.Error())}, env.session.sentErrs, "no channel details")
 			require.Empty(t, env.store.bindings)
-			require.Zero(t, env.rejections.count(security.KindRecipientProof))
+			require.Zero(t, env.rejections.count(rejection.KindRecipientProof))
 
 			env = recipientChannelEnv(t, drv(), &mockSession{recv: newRecv(provenReply(t, TagRequestReply, x))})
-			_, err = (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+			_, err = (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 			require.ErrorIs(t, err, errChannelUnavailable)
 			require.Empty(t, env.store.bindings)
 		})
@@ -376,14 +376,14 @@ func TestRecipientExchange_X509WithoutChannel(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				d := drv()
-				env := recipientChannelEnv(t, d, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(okMsg(t, &ExchangeRecipientRequest{RecipientData: &RecipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}}))})
-				_, err := (&RespondExchangeRecipientIdentitiesView{}).Call(env.ctx)
+				env := recipientChannelEnv(t, d, &mockSession{info: view.SessionInfo{Caller: callerID}, recv: newRecv(okMsg(t, &exchangeRecipientRequest{RecipientData: &recipientData{Identity: x, Proof: sign(t, remoteProof(TagExchangeRequest, callerID, x))}}))})
+				_, err := (&respondExchangeRecipientIdentitiesView{}).Call(env.ctx)
 				require.NoError(t, err)
 				require.Equal(t, callerID, env.store.bindings[string(x)])
 				require.Empty(t, d.channelNames, "the channel is not looked up")
 
 				env = recipientChannelEnv(t, drv(), &mockSession{recv: newRecv(provenReply(t, TagRequestReply, x))})
-				_, err = (&RequestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
+				_, err = (&requestRecipientIdentityView{Other: view.Identity("other")}).Call(env.ctx)
 				require.NoError(t, err)
 			})
 		}

@@ -32,18 +32,19 @@ on:
       - 'integration/fabric/common/iou/**'
       - 'integration/fabric/common/views/**'
       - 'integration/nwo/fsc/release.go'
-      - 'internal/fabric/services/db/driver/sql/**'
+      - 'internal/fabric/storage/schema/**'
+      - 'internal/fabric/storage/sqlstore/**'
       - 'platform/view/services/storage/sqlstore/**'
       - 'internal/view/services/storage/sqlstore/**'
       - 'internal/view/services/storage/driver/sql/**'
       - 'platform/view/services/comm/preamble/**'
       - 'internal/view/services/comm/session.go'
       - 'internal/view/services/view/p2p/**'
-      - 'platform/fabric/protos/**'
-      - 'platform/chaguar/protos/**'
+      - 'internal/fabric/fabricpb/**'
+      - 'internal/chaguar/chaguarpb/**'
       - 'platform/fabric/services/endorser/**'
       - 'platform/fabric/services/state/**'
-      - 'internal/chaguar/core/transaction/**'
+      - 'internal/chaguar/transaction/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

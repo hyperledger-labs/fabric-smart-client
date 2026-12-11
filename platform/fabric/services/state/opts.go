@@ -64,7 +64,7 @@ type AddInputOption func(*addInputOptions) error
 
 // WithCertification certifies the input, so the other parties can check that the value
 // read is the committed one. The certification is produced before the call returns, by
-// the [Certifier] registered as a service or by [ChaincodeCertifier] if there is none,
+// the [Certifier] registered as a service or by the default chaincode certifier if there is none,
 // and a failure to produce it fails the call.
 func WithCertification() AddInputOption {
 	return func(o *addInputOptions) error {

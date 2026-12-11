@@ -11,7 +11,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // Manager starts views on a node. The view SDK registers one in the node's service registry.
@@ -24,7 +23,7 @@ type Manager interface {
 }
 
 // GetManager returns the view manager registered in sp, or an error if there is none.
-func GetManager(sp driver.Provider) (Manager, error) {
+func GetManager(sp view.ServiceProvider) (Manager, error) {
 	return lookup.Get[Manager](sp)
 }
 

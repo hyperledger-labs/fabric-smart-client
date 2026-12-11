@@ -332,9 +332,6 @@ fabric:
           waitForEventTimeout: 300s
           pollingTimeout: 100ms
           parallelism: 5
-        chaincodes: {{range Chaincodes .Name }}
-          - name: {{ .Chaincode.Name }}
-        {{- end }}
     {{- end }}
     vault:
       {{- with VaultPersistence }}

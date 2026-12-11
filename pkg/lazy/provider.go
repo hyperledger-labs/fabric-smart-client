@@ -21,6 +21,9 @@ import "sync"
 // of its own provider: for the key it builds that deadlocks at once, and for
 // other keys two builds can wait for each other. Peek, Length and a Get of a
 // cached key never wait for a build.
+//
+// Only this package implements it, so callers consume it and it may gain
+// methods.
 type Provider[I any, V any] interface {
 	// Get returns the cached value for input, producing and caching it first
 	// if this is the first request for that key. A failed build caches
@@ -29,6 +32,9 @@ type Provider[I any, V any] interface {
 	// Peek returns the cached value for input without producing it, and
 	// reports whether one was cached.
 	Peek(input I) (V, bool)
+	// Await waits for a running build of input, if any, and then returns what
+	// Peek returns. It builds nothing itself.
+	Await(input I) (V, bool)
 	// Update reruns the provider for input and replaces the cached entry,
 	// returning the old value (the zero value if there was none) and the new
 	// one. Until it returns, Get and Peek return the old value. If the build
@@ -40,17 +46,19 @@ type Provider[I any, V any] interface {
 	Delete(I) (V, bool)
 	// Length reports the number of cached entries.
 	Length() int
+
+	sealed()
 }
 
 // NewProvider returns a [Provider] keyed directly by its input.
-func NewProvider[K comparable, V any](provider func(K) (V, error)) *lazyProvider[K, K, V] {
+func NewProvider[K comparable, V any](provider func(K) (V, error)) Provider[K, V] {
 	return NewProviderWithKeyMapper[K, K, V](func(k K) K { return k }, provider)
 }
 
 // NewProviderWithKeyMapper returns a [Provider] that derives its cache key
 // from each input via keyMapper, for inputs that are not themselves
 // comparable or that should share a cache entry under some derived identity.
-func NewProviderWithKeyMapper[I any, K comparable, V any](keyMapper func(I) K, provider func(I) (V, error)) *lazyProvider[I, K, V] {
+func NewProviderWithKeyMapper[I any, K comparable, V any](keyMapper func(I) K, provider func(I) (V, error)) Provider[I, V] {
 	return &lazyProvider[I, K, V]{
 		cache:     make(map[K]V),
 		keyLocks:  make(map[K]*keyLock),
@@ -145,6 +153,12 @@ func (v *lazyProvider[I, K, V]) Peek(input I) (V, bool) {
 	return v.peekValue(v.keyMapper(input))
 }
 
+func (v *lazyProvider[I, K, V]) Await(input I) (V, bool) {
+	key := v.keyMapper(input)
+	defer v.lockKey(key)()
+	return v.peekValue(key)
+}
+
 func (v *lazyProvider[I, K, V]) peekValue(key K) (V, bool) {
 	v.cacheLock.RLock()
 	defer v.cacheLock.RUnlock()
@@ -162,6 +176,8 @@ func (v *lazyProvider[I, K, V]) Delete(input I) (V, bool) {
 	delete(v.cache, key)
 	return res, ok
 }
+
+func (*lazyProvider[I, K, V]) sealed() {}
 
 func (v *lazyProvider[I, K, V]) Length() int {
 	v.cacheLock.RLock()

@@ -16,6 +16,6 @@ type Finality struct {
 	finality driver.Finality
 }
 
-func (c *Finality) IsFinal(ctx context.Context, txID string) error {
-	return c.finality.IsFinal(ctx, txID)
+func (f *Finality) IsFinal(ctx context.Context, txID string) error {
+	return f.finality.IsFinal(ctx, txID)
 }

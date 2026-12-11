@@ -12,11 +12,11 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 // RequireChannelKey returns an error while the channel key of tx cannot be read
@@ -32,7 +32,7 @@ func RequireChannelKey(ctx context.Context, tx *fabric.Transaction) error {
 	return nil
 }
 
-// keyedBytes reads the ChannelKey that a serialized Fabric or Fabric-x transaction
+// keyedBytes reads the ChannelKey that a serialized Fabric or Chaguar transaction
 // carries in its top-level Key field.
 type keyedBytes struct {
 	Key *driver.ChannelKey
@@ -49,8 +49,8 @@ var warnedLegacy sync.Map
 //
 // raw without a key comes from a node that does not send one; it is routed to the
 // default network and a warning is logged once per sender.
-func routeReceived(ctx context.Context, sp vdriver.Provider, sender string, raw []byte) (string, *driver.ChannelKey, error) {
-	raw, err := protos.JSONFor(raw, "")
+func routeReceived(ctx context.Context, sp view.ServiceProvider, sender string, raw []byte) (string, *driver.ChannelKey, error) {
+	raw, err := fabricpb.JSONFor(raw, "")
 	if err != nil {
 		return "", nil, errors.WithMessage(err, "failed decoding transaction")
 	}
@@ -66,7 +66,7 @@ func routeReceived(ctx context.Context, sp vdriver.Provider, sender string, raw 
 		}
 		return "", nil, nil
 	}
-	kb.Key.Platform = protos.CanonicalPlatform(kb.Key.Platform)
+	kb.Key.Platform = fabricpb.CanonicalPlatform(kb.Key.Platform)
 	network, err := routeKey(ctx, sp, kb.Key)
 	if err != nil {
 		return "", nil, err
@@ -79,7 +79,7 @@ func routeReceived(ctx context.Context, sp vdriver.Provider, sender string, raw 
 // network is configured under two names. Several matches none of which is the
 // default network is an error, and so is no match; a candidate channel whose key
 // cannot be read under ctx does not match, and the error says so. key must not be nil.
-func routeKey(ctx context.Context, sp vdriver.Provider, key *driver.ChannelKey) (string, error) {
+func routeKey(ctx context.Context, sp view.ServiceProvider, key *driver.ChannelKey) (string, error) {
 	nsp, err := fabric.GetNetworkServiceProvider(sp)
 	if err != nil {
 		return "", err
@@ -93,10 +93,8 @@ func routeKey(ctx context.Context, sp vdriver.Provider, key *driver.ChannelKey) 
 			unknown = errors.Join(unknown, errors.WithMessagef(err, "network [%s]", name))
 			continue
 		}
-		// Only consult channels this node is configured for: Channel allocates the
-		// resources of any channel it is asked for (the Fabric-x driver does not
-		// check the configuration), so this check is what keeps a sender from making
-		// the node open a channel it does not use.
+		// Only consult channels this node is configured for, so a sender cannot make
+		// the node try to open a channel it does not use.
 		conf := fns.ConfigService()
 		if conf.DriverName() != key.Platform || !slices.Contains(conf.ChannelIDs(), key.Channel) {
 			continue

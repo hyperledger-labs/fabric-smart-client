@@ -12,23 +12,23 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/endorser/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
+	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 )
 
 // newFinalityFixture returns a receiveFixture (net1 default, net2 other, both with
 // channel ch1 but different genesis hashes) wired with a Finality mock for each
 // network's channel, so a test can tell which network a finality view queried.
-func newFinalityFixture(t *testing.T) (f *receiveFixture, fin1, fin2 *mock.Finality) {
+func newFinalityFixture(t *testing.T) (f *receiveFixture, fin1, fin2 *fdrivermock.Finality) {
 	t.Helper()
 	f = newReceiveFixture(t, nil)
 	ch1, err := f.nets[0].Channel("ch1")
 	require.NoError(t, err)
-	fin1 = &mock.Finality{}
-	ch1.(*mock.Channel).FinalityReturns(fin1)
-	fin2 = &mock.Finality{}
+	fin1 = &fdrivermock.Finality{}
+	ch1.(*fdrivermock.Channel).FinalityReturns(fin1)
+	fin2 = &fdrivermock.Finality{}
 	f.ch2.FinalityReturns(fin2)
 	return f, fin1, fin2
 }
@@ -62,9 +62,9 @@ func TestFinalityViewFactory_JSONWithLeadingWhitespaceErrors(t *testing.T) {
 func TestFinalityViewFactory_ProtoMatchingKeyPicksNetwork(t *testing.T) {
 	t.Parallel()
 	f, fin1, fin2 := newFinalityFixture(t)
-	in, err := proto.Marshal(&protos.FinalityRequest{
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{
 		TxId:               "tx1",
-		Platform:           "generic",
+		Platform:           "fabric",
 		ChannelGenesisHash: net2Key.GenesisHash,
 		Channel:            "ch1",
 	})
@@ -78,15 +78,15 @@ func TestFinalityViewFactory_ProtoMatchingKeyPicksNetwork(t *testing.T) {
 	require.Zero(t, fin1.IsFinalCallCount())
 }
 
-func init() { protos.RegisterPlatformAlias("generic-alias", "generic") }
+func init() { fabricpb.RegisterPlatformAlias("fabric-alias", "fabric") }
 
 // A request that names its platform by an alias finds the network of the platform.
 func TestFinalityViewFactory_ProtoPlatformAliasPicksNetwork(t *testing.T) {
 	t.Parallel()
 	f, fin1, fin2 := newFinalityFixture(t)
-	in, err := proto.Marshal(&protos.FinalityRequest{
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{
 		TxId:               "tx1",
-		Platform:           "generic-alias",
+		Platform:           "fabric-alias",
 		ChannelGenesisHash: net2Key.GenesisHash,
 		Channel:            "ch1",
 	})
@@ -103,7 +103,7 @@ func TestFinalityViewFactory_ProtoPlatformAliasPicksNetwork(t *testing.T) {
 func TestFinalityViewFactory_ProtoNoGenesisHashUsesDefaultNetwork(t *testing.T) {
 	t.Parallel()
 	f, fin1, _ := newFinalityFixture(t)
-	in, err := proto.Marshal(&protos.FinalityRequest{TxId: "tx1", Channel: "ch1"})
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{TxId: "tx1", Channel: "ch1"})
 	require.NoError(t, err)
 
 	v, err := (&FinalityViewFactory{}).NewView(in)
@@ -116,9 +116,9 @@ func TestFinalityViewFactory_ProtoNoGenesisHashUsesDefaultNetwork(t *testing.T) 
 func TestFinalityViewFactory_ProtoUnknownKeyErrors(t *testing.T) {
 	t.Parallel()
 	f, _, _ := newFinalityFixture(t)
-	in, err := proto.Marshal(&protos.FinalityRequest{
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{
 		TxId:               "tx1",
-		Platform:           "generic",
+		Platform:           "fabric",
 		ChannelGenesisHash: []byte("other"),
 		Channel:            "ch1",
 	})
@@ -132,7 +132,7 @@ func TestFinalityViewFactory_ProtoUnknownKeyErrors(t *testing.T) {
 
 func TestFinalityViewFactory_ProtoUnspecifiedPlatformWithGenesisHashErrors(t *testing.T) {
 	t.Parallel()
-	in, err := proto.Marshal(&protos.FinalityRequest{
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{
 		TxId:               "tx1",
 		ChannelGenesisHash: net1Key.GenesisHash,
 		Channel:            "ch1",
@@ -153,7 +153,7 @@ func TestFinalityViewFactory_ProtoWithAnyTxIDLength(t *testing.T) {
 		// behind its tag and length byte, but not a JSON object.
 		txID := strings.Repeat("1", n)
 		for _, channel := range []string{"ch1", ""} {
-			in, err := proto.Marshal(&protos.FinalityRequest{TxId: txID, Channel: channel})
+			in, err := proto.Marshal(&fabricpb.FinalityRequest{TxId: txID, Channel: channel})
 			require.NoError(t, err)
 
 			v, err := (&FinalityViewFactory{}).NewView(in)
@@ -166,7 +166,7 @@ func TestFinalityViewFactory_ProtoWithAnyTxIDLength(t *testing.T) {
 	// A txID chosen so that the request, 0a 7b followed by the txID, is a valid JSON object.
 	txID := `"TxID":"` + strings.Repeat("a", 123-len(`"TxID":"`)-len(`"}`)) + `"}`
 	require.Len(t, txID, 123)
-	in, err := proto.Marshal(&protos.FinalityRequest{TxId: txID})
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{TxId: txID})
 	require.NoError(t, err)
 	require.True(t, json.Valid(in), "the request is a valid JSON object")
 	v, err := (&FinalityViewFactory{}).NewView(in)

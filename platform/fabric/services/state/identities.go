@@ -36,8 +36,8 @@ func (i Identities) Others(me view.Identity) Identities {
 	return res
 }
 
-// Match returns true if the list of passed identities is equal to this set of identities modulo the position
-// of each identity.
+// Match returns true if ids has as many identities as this set and each of them is in this
+// set, in any order. Repeated identities are not counted: ids [a, a] matches the set [a, b].
 func (i Identities) Match(ids []view.Identity) bool {
 	if len(ids) != len(i) {
 		return false

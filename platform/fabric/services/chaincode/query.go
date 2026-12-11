@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package chaincode
 
 import (
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -14,13 +16,19 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-type queryChaincodeView struct {
-	*InvokeCall
+// QueryView evaluates a chaincode function on endorsing peers without
+// submitting a transaction; Call returns the chaincode's result. The With*
+// methods set its options. Create it with [NewQueryView]; the zero value has
+// no chaincode to query.
+type QueryView struct {
+	invokeCall invokeCall
 }
 
-func NewQueryView(chaincode, function string, args ...any) *queryChaincodeView {
-	return &queryChaincodeView{
-		InvokeCall: &InvokeCall{
+// NewQueryView returns a [QueryView] that queries function of chaincode with
+// args.
+func NewQueryView(chaincode, function string, args ...any) *QueryView {
+	return &QueryView{
+		invokeCall: invokeCall{
 			ChaincodeName: chaincode,
 			Function:      function,
 			Args:          args,
@@ -28,105 +36,114 @@ func NewQueryView(chaincode, function string, args ...any) *queryChaincodeView {
 	}
 }
 
-func (i *queryChaincodeView) Call(viewCtx view.Context) (any, error) {
-	return i.Query(viewCtx)
+// Call runs Query and returns its result.
+func (v *QueryView) Call(viewCtx view.Context) (any, error) {
+	return v.Query(viewCtx)
 }
 
 // Query queries the chaincode and returns its result. The calls to the peers and the waits
 // between retries run under viewCtx's context.
-func (i *queryChaincodeView) Query(viewCtx view.Context) ([]byte, error) {
-	if len(i.ChaincodeName) == 0 {
+func (v *QueryView) Query(viewCtx view.Context) ([]byte, error) {
+	if len(v.invokeCall.ChaincodeName) == 0 {
 		return nil, errors.New("no chaincode specified")
 	}
 
-	fNetwork, err := fabric.GetFabricNetworkService(viewCtx, i.Network)
+	fNetwork, err := fabric.GetFabricNetworkService(viewCtx, v.invokeCall.Network)
 	if err != nil {
 		return nil, err
 	}
-	channel, err := fNetwork.Channel(i.Channel)
+	channel, err := fNetwork.Channel(v.invokeCall.Channel)
 	if err != nil {
-		return nil, errors.WithMessagef(err, "failed getting channel [%s:%s]", i.Network, i.Channel)
+		return nil, errors.WithMessagef(err, "failed getting channel [%s:%s]", v.invokeCall.Network, v.invokeCall.Channel)
 	}
-	if i.InvokerIdentity.IsNone() {
-		i.InvokerIdentity = fNetwork.IdentityProvider().DefaultIdentity()
+	if v.invokeCall.InvokerIdentity.IsNone() {
+		v.invokeCall.InvokerIdentity = fNetwork.IdentityProvider().DefaultIdentity()
 	}
 
-	var chaincode Chaincode
-	stdChannelChaincode := channel.Chaincode(i.ChaincodeName)
-	chaincode = &stdChaincode{ch: stdChannelChaincode}
-	logger.Debugf("chaincode [%s:%s:%s] is a standard chaincode", i.Network, i.Channel, i.ChaincodeName)
-
-	invocation := chaincode.Query(i.Function, i.Args...).WithInvokerIdentity(i.InvokerIdentity)
-	for k, v := range i.TransientMap {
-		if err := invocation.WithTransientEntry(k, v); err != nil {
-			return nil, err
-		}
+	invocation := channel.Chaincode(v.invokeCall.ChaincodeName).Query(v.invokeCall.Function, v.invokeCall.Args...).WithInvokerIdentity(v.invokeCall.InvokerIdentity)
+	for _, k := range slices.Sorted(maps.Keys(v.invokeCall.TransientMap)) {
+		invocation.WithTransientEntry(k, v.invokeCall.TransientMap[k])
 	}
-	if len(i.EndorsersMSPIDs) != 0 {
-		invocation.WithEndorsersByMSPIDs(i.EndorsersMSPIDs...)
+	if len(v.invokeCall.EndorsersMSPIDs) != 0 {
+		invocation.WithEndorsersByMSPIDs(v.invokeCall.EndorsersMSPIDs...)
 	}
-	if i.EndorsersFromMyOrg {
+	if v.invokeCall.EndorsersFromMyOrg {
 		invocation.WithEndorsersFromMyOrg()
 	}
-	if i.MatchEndorsementPolicy {
+	if v.invokeCall.MatchEndorsementPolicy {
 		invocation.WithMatchEndorsementPolicy()
 	}
-	if i.SetNumRetries {
-		invocation.WithNumRetries(i.NumRetries)
+	if v.invokeCall.SetNumRetries {
+		invocation.WithNumRetries(v.invokeCall.NumRetries)
 	}
-	if i.SetRetrySleep {
-		invocation.WithRetrySleep(i.RetrySleep)
+	if v.invokeCall.SetRetrySleep {
+		invocation.WithRetrySleep(v.invokeCall.RetrySleep)
 	}
 
 	return invocation.Call(viewCtx.Context())
 }
 
-func (i *queryChaincodeView) WithTransientEntry(k string, v any) *queryChaincodeView {
-	if i.TransientMap == nil {
-		i.TransientMap = map[string]any{}
+// WithTransientEntry adds the transient entry k with value to the invocation.
+func (v *QueryView) WithTransientEntry(k string, value any) *QueryView {
+	if v.invokeCall.TransientMap == nil {
+		v.invokeCall.TransientMap = map[string]any{}
 	}
-	i.TransientMap[k] = v
-	return i
+	v.invokeCall.TransientMap[k] = value
+	return v
 }
 
-func (i *queryChaincodeView) WithNetwork(name string) *queryChaincodeView {
-	i.Network = name
-	return i
+// WithNetwork sets the network to use; empty means the default network.
+func (v *QueryView) WithNetwork(name string) *QueryView {
+	v.invokeCall.Network = name
+	return v
 }
 
-func (i *queryChaincodeView) WithChannel(name string) *queryChaincodeView {
-	i.Channel = name
-	return i
+// WithChannel sets the channel to use; empty means the default channel of the
+// network.
+func (v *QueryView) WithChannel(name string) *QueryView {
+	v.invokeCall.Channel = name
+	return v
 }
 
-func (i *queryChaincodeView) WithMatchEndorsementPolicy() *queryChaincodeView {
-	i.MatchEndorsementPolicy = true
-	return i
+// WithMatchEndorsementPolicy queries a set of peers that satisfies the
+// endorsement policy of the chaincode.
+func (v *QueryView) WithMatchEndorsementPolicy() *QueryView {
+	v.invokeCall.MatchEndorsementPolicy = true
+	return v
 }
 
-func (i *queryChaincodeView) WithEndorsersByMSPIDs(mspIDs ...string) *queryChaincodeView {
-	i.EndorsersMSPIDs = mspIDs
-	return i
+// WithEndorsersByMSPIDs restricts the endorsing peers to those of the given MSP
+// IDs.
+func (v *QueryView) WithEndorsersByMSPIDs(mspIDs ...string) *QueryView {
+	v.invokeCall.EndorsersMSPIDs = mspIDs
+	return v
 }
 
-func (i *queryChaincodeView) WithEndorsersFromMyOrg() *queryChaincodeView {
-	i.EndorsersFromMyOrg = true
-	return i
+// WithEndorsersFromMyOrg restricts the endorsing peers to those of the node's
+// organization.
+func (v *QueryView) WithEndorsersFromMyOrg() *QueryView {
+	v.invokeCall.EndorsersFromMyOrg = true
+	return v
 }
 
-func (i *queryChaincodeView) WithSignerIdentity(id view.Identity) *queryChaincodeView {
-	i.InvokerIdentity = id
-	return i
+// WithSignerIdentity sets the identity that signs the invocation; none means
+// the default identity of the network.
+func (v *QueryView) WithSignerIdentity(id view.Identity) *QueryView {
+	v.invokeCall.InvokerIdentity = id
+	return v
 }
 
-func (i *queryChaincodeView) WithNumRetries(numRetries uint) *queryChaincodeView {
-	i.SetNumRetries = true
-	i.NumRetries = numRetries
-	return i
+// WithNumRetries sets how many times the call is attempted, the first attempt
+// included.
+func (v *QueryView) WithNumRetries(numRetries uint) *QueryView {
+	v.invokeCall.SetNumRetries = true
+	v.invokeCall.NumRetries = numRetries
+	return v
 }
 
-func (i *queryChaincodeView) WithRetrySleep(duration time.Duration) *queryChaincodeView {
-	i.SetRetrySleep = true
-	i.RetrySleep = duration
-	return i
+// WithRetrySleep sets the time to wait between attempts.
+func (v *QueryView) WithRetrySleep(duration time.Duration) *QueryView {
+	v.invokeCall.SetRetrySleep = true
+	v.invokeCall.RetrySleep = duration
+	return v
 }

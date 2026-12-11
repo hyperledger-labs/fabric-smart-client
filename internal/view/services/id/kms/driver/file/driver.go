@@ -30,7 +30,7 @@ func NewDriver() driver.NamedKMSDriver {
 
 type Driver struct{}
 
-func (*Driver) Load(configProvider driver.KMSConfigProvider) (view.Identity, driver.Signer, driver.Verifier, error) {
+func (*Driver) Load(configProvider driver.KMSConfigProvider) (view.Identity, view.Signer, view.Verifier, error) {
 	certPath := configProvider.GetPath("fsc.identity.cert.file")
 	keyPath := configProvider.GetPath("fsc.identity.key.file")
 

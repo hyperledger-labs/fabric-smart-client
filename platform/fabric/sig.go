@@ -7,15 +7,15 @@ SPDX-License-Identifier: Apache-2.0
 package fabric
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 type SignerService struct {
-	sigService driver.SignerService
+	sigService driver.SigService
 }
 
-func (s *SignerService) GetSigner(id view.Identity) (Signer, error) {
+func (s *SignerService) GetSigner(id view.Identity) (view.Signer, error) {
 	return s.sigService.GetSigner(id)
 }
 
@@ -29,21 +29,21 @@ func (s *SignerService) GetSigner(id view.Identity) (Signer, error) {
 // issuer, and a local idemix MSP loads only with the node's own credential.
 // A verifier it deserializes is cached for the life of the node; use
 // LookupVerifier for identities chosen by a remote party.
-func (s *SignerService) GetVerifier(id view.Identity) (Verifier, error) {
+func (s *SignerService) GetVerifier(id view.Identity) (view.Verifier, error) {
 	return s.sigService.GetVerifier(id)
 }
 
 // verifierLookup is implemented by signature services that can resolve a
 // verifier without caching it, such as sig.Service.
 type verifierLookup interface {
-	LookupVerifier(id view.Identity) (Verifier, error)
+	LookupVerifier(id view.Identity) (view.Verifier, error)
 }
 
 // LookupVerifier returns the verifier for id like GetVerifier, but does not
 // cache a verifier it has to deserialize, so identities chosen by a remote
 // party cannot grow the signature service's cache. A signature service that
 // cannot look up without caching falls back to GetVerifier.
-func (s *SignerService) LookupVerifier(id view.Identity) (Verifier, error) {
+func (s *SignerService) LookupVerifier(id view.Identity) (view.Verifier, error) {
 	if l, ok := s.sigService.(verifierLookup); ok {
 		return l.LookupVerifier(id)
 	}

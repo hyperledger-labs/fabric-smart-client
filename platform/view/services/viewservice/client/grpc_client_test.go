@@ -30,8 +30,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
 	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
 	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -810,9 +810,6 @@ func (*fakeParentContext) GetSession(_ viewapi.View, _ viewapi.Identity, _ ...vi
 	return nil, nil
 }
 
-func (*fakeParentContext) GetSessionByID(_ string, _ viewapi.Identity) (viewapi.Session, error) {
-	return nil, nil
-}
 func (*fakeParentContext) Session() viewapi.Session { return nil }
 func (*fakeParentContext) Context() context.Context { return context.Background() }
 func (*fakeParentContext) OnError(_ func())         {}

@@ -150,7 +150,7 @@ func (*MyView) Call(viewCtx view.Context) (any, error) {
 }
 
 // GetService returns the Service registered by the module.
-func GetService(sp driver.Provider) (Service, error) {
+func GetService(sp view.ServiceProvider) (Service, error) {
 	s, err := sp.GetService(reflect.TypeFor[Service]())
 	if err != nil {
 		return nil, err
@@ -188,6 +188,11 @@ The view module collects these `dig` value groups. A module adds to one in
 The constants and entry types are in `platform/view/sdk`. `dig` does not keep
 the order of a group, so values in a group must not depend on each other's
 order.
+
+A storage driver in `fsc-db-drivers` serves the view stores only. The Fabric
+stores open through the in-tree `memory`, `sqlite` and `postgres` drivers, and
+the Fabric module fails `Install` when one of them, or the vault of a network on
+the Fabric driver, uses another persistence type.
 
 For further supported functionality and details on dependency injection, consult
 the [`dig` documentation](https://github.com/uber-go/dig).

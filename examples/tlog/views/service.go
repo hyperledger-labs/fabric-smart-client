@@ -22,7 +22,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 const (
@@ -69,11 +68,11 @@ func (s *LogService) Sync(ctx context.Context, qs queryservice.QueryService) err
 	if size <= next.Size() {
 		return nil
 	}
-	keys := make([]driver.PKey, 0, size-next.Size())
+	keys := make([]string, 0, size-next.Size())
 	for i := next.Size(); i < size; i++ {
 		keys = append(keys, EntryKey(i))
 	}
-	values, err := qs.GetStates(ctx, map[driver.Namespace][]driver.PKey{Namespace: keys})
+	values, err := qs.GetStates(ctx, map[string][]string{Namespace: keys})
 	if err != nil {
 		return errors.Wrap(err, "failed reading the log entries")
 	}
@@ -217,7 +216,7 @@ func (s *LogService) keys() (note.Signer, []note.Verifier, []view.Identity, erro
 
 // readSize returns the committed log size, 0 if nothing is logged yet, and
 // the version of size, nil if nothing is logged yet.
-func readSize(ctx context.Context, qs queryservice.QueryService) (uint64, driver.RawVersion, error) {
+func readSize(ctx context.Context, qs queryservice.QueryService) (uint64, []byte, error) {
 	v, err := qs.GetState(ctx, Namespace, SizeKey)
 	if err != nil {
 		return 0, nil, errors.Wrap(err, "failed reading the log size")

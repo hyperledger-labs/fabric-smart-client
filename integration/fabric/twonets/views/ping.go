@@ -85,7 +85,7 @@ func (*Ping) Call(viewCtx view.Context) (any, error) {
 // commit writes one state to namespace on the default channel of network, endorsed by
 // alice's default identity there, and waits until the transaction is final.
 func commit(viewCtx view.Context, network, namespace string) error {
-	etx, err := endorser.NewTransactionWithSigner(viewCtx, network, "", nil)
+	etx, err := endorser.NewTransaction(viewCtx, fabric.WithNetwork(network))
 	if err != nil {
 		return errors.WithMessagef(err, "network [%s]: creating a transaction", network)
 	}

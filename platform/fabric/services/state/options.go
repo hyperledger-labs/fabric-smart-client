@@ -6,8 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 
 package state
 
-// ServiceOptions defines the options for the state service
-type ServiceOptions struct {
+// serviceOptions defines the options for the state service.
+type serviceOptions struct {
 	// Network is the name of the network to use
 	Network string
 	// Channel is the name of the channel to use
@@ -16,9 +16,9 @@ type ServiceOptions struct {
 	Identity string
 }
 
-// CompileServiceOptions compiles the service options
-func CompileServiceOptions(opts ...ServiceOption) (*ServiceOptions, error) {
-	txOptions := &ServiceOptions{}
+// compileServiceOptions compiles the service options.
+func compileServiceOptions(opts ...ServiceOption) (*serviceOptions, error) {
+	txOptions := &serviceOptions{}
 	for _, opt := range opts {
 		if err := opt(txOptions); err != nil {
 			return nil, err
@@ -28,11 +28,11 @@ func CompileServiceOptions(opts ...ServiceOption) (*ServiceOptions, error) {
 }
 
 // ServiceOption models an option
-type ServiceOption func(*ServiceOptions) error
+type ServiceOption func(*serviceOptions) error
 
 // WithNetwork is a ServiceOption to set the network
 func WithNetwork(network string) ServiceOption {
-	return func(o *ServiceOptions) error {
+	return func(o *serviceOptions) error {
 		o.Network = network
 		return nil
 	}
@@ -40,7 +40,7 @@ func WithNetwork(network string) ServiceOption {
 
 // WithChannel is a ServiceOption to set the channel
 func WithChannel(channel string) ServiceOption {
-	return func(o *ServiceOptions) error {
+	return func(o *serviceOptions) error {
 		o.Channel = channel
 		return nil
 	}
@@ -48,7 +48,7 @@ func WithChannel(channel string) ServiceOption {
 
 // WithIdentity is a ServiceOption to set the identity
 func WithIdentity(identity string) ServiceOption {
-	return func(o *ServiceOptions) error {
+	return func(o *serviceOptions) error {
 		o.Identity = identity
 		return nil
 	}

@@ -16,10 +16,6 @@ func (s *ConfigService) DriverName() string {
 	return s.confService.DriverName()
 }
 
-func (s *ConfigService) GetString(key string) string {
-	return s.confService.GetString(key)
-}
-
 func (s *ConfigService) DefaultChannel() string {
 	return s.confService.DefaultChannel()
 }

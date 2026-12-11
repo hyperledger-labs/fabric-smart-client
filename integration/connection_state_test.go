@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -50,7 +51,7 @@ func failures(t *testing.T, metrics func() (map[string]*dto.MetricFamily, error)
 
 func TestEventuallyConnectionState(t *testing.T) {
 	t.Parallel()
-	orderers := fsc.Connection{Component: connstate.ComponentOrderer}
+	orderers := fsc.Connection{Component: ordering.ComponentOrderer}
 
 	t.Run("waits until the state is reached", func(t *testing.T) {
 		t.Parallel()

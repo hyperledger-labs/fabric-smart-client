@@ -11,7 +11,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 // The tags name the message a signature is for. A signature made for one tag does not verify
@@ -61,7 +60,7 @@ func (s statement) bytes() []byte {
 // refusesReplay returns an error if sig, a valid signature over s, also verifies for s under
 // otherTag or in another session. It is a check for the demo's spec: an application verifies
 // once, with the statement it expects.
-func refusesReplay(v driver.Verifier, s statement, otherTag string, sig []byte) error {
+func refusesReplay(v view.Verifier, s statement, otherTag string, sig []byte) error {
 	otherMessage, otherSession := s, s
 	otherMessage.tag = otherTag
 	otherSession.sessionID += "x"

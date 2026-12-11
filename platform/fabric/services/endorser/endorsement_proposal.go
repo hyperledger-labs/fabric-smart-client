@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/proto"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
@@ -23,19 +25,15 @@ import (
 // EndorsementsOnProposalTransaction models a transaction on which to collect endorsements on the transaction's proposal
 type EndorsementsOnProposalTransaction interface {
 	Network() string
-	Channel() string
 	EndorseProposalResponseWithIdentity(ctx context.Context, id view.Identity) error
 	ProposalResponses() ([][]byte, error)
-	Bytes() ([]byte, error)
-	ID() string
-	AppendProposalResponse(response *fabric.ProposalResponse) error
 	FabricNetworkService() *fabric.NetworkService
 }
 
-// Response is the JSON object endorsementsOnProposalResponderView answers with for a
+// response is the JSON object endorsementsOnProposalResponderView answers with for a
 // transaction whose driver registers no transaction format; for any other it answers with an
 // EndorsementResponse. Receivers read both.
-type Response struct {
+type response struct {
 	ProposalResponses [][]byte
 }
 
@@ -67,7 +65,10 @@ const defaultParallelEndorsementTimeout = 30 * time.Second
 // dominates a caller-configured one in the tens of milliseconds.
 const parallelEndorsementDeadlineGrace = 500 * time.Millisecond
 
-type parallelCollectEndorsementsOnProposalView struct {
+// ParallelCollectEndorsementsOnProposalView asks every party at once to endorse the proposal
+// of a transaction and collects their endorsements; WithTimeout bounds the wait. Create it
+// with [NewParallelCollectEndorsementsOnProposalView]; the zero value is not usable.
+type ParallelCollectEndorsementsOnProposalView struct {
 	tx      *Transaction
 	parties []view.Identity
 
@@ -78,11 +79,12 @@ type parallelCollectEndorsementsOnProposalView struct {
 // endorse the proposal of tx. As [NewCollectEndorsementsView] does, it reaches a party over the
 // session viewCtx.GetSession(viewCtx.Initiator(), party) returns, reusing one the initiator view
 // opened earlier.
-func NewParallelCollectEndorsementsOnProposalView(tx *Transaction, parties ...view.Identity) *parallelCollectEndorsementsOnProposalView {
-	return &parallelCollectEndorsementsOnProposalView{tx: tx, parties: parties}
+func NewParallelCollectEndorsementsOnProposalView(tx *Transaction, parties ...view.Identity) *ParallelCollectEndorsementsOnProposalView {
+	return &ParallelCollectEndorsementsOnProposalView{tx: tx, parties: parties}
 }
 
-func (c *parallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (any, error) {
+// Call collects the endorsements into the transaction and returns it.
+func (c *ParallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (any, error) {
 	// send Transaction to each party and wait for their responses
 	if err := RequireChannelKey(viewCtx.Context(), c.tx.Transaction); err != nil {
 		return nil, err
@@ -117,7 +119,7 @@ func (c *parallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed getting channel [%s:%s]", c.tx.Network(), c.tx.Channel())
 	}
-	vProviders := []fabric.VerifierProvider{&verifierProviderWrapper{m: ch.MSPManager()}}
+	vProviders := []driver.VerifierProvider{ch.MSPManager()}
 
 	deadline := time.NewTimer(timeout + parallelEndorsementDeadlineGrace)
 	defer deadline.Stop()
@@ -181,12 +183,12 @@ func (c *parallelCollectEndorsementsOnProposalView) Call(viewCtx view.Context) (
 // answers nothing is reported by name rather than by the generic aggregate error; see
 // parallelEndorsementDeadlineGrace. A timeout of zero or less selects
 // defaultParallelEndorsementTimeout.
-func (c *parallelCollectEndorsementsOnProposalView) WithTimeout(timeout time.Duration) *parallelCollectEndorsementsOnProposalView {
+func (c *ParallelCollectEndorsementsOnProposalView) WithTimeout(timeout time.Duration) *ParallelCollectEndorsementsOnProposalView {
 	c.timeout = timeout
 	return c
 }
 
-func (c *parallelCollectEndorsementsOnProposalView) collectEndorsement(
+func (c *ParallelCollectEndorsementsOnProposalView) collectEndorsement(
 	viewCtx view.Context,
 	party view.Identity,
 	raw []byte,
@@ -224,47 +226,47 @@ type endorsementsOnProposalResponderView struct {
 	identities []view.Identity
 }
 
-func NewEndorsementOnProposalResponderView(tx EndorsementsOnProposalTransaction, identities ...view.Identity) *endorsementsOnProposalResponderView {
+func NewEndorsementOnProposalResponderView(tx EndorsementsOnProposalTransaction, identities ...view.Identity) view.View {
 	return &endorsementsOnProposalResponderView{tx: tx, identities: identities}
 }
 
-func (s *endorsementsOnProposalResponderView) Call(viewCtx view.Context) (any, error) {
-	if len(s.identities) == 0 {
-		fns, err := fabric.GetFabricNetworkService(viewCtx, s.tx.Network())
+func (v *endorsementsOnProposalResponderView) Call(viewCtx view.Context) (any, error) {
+	if len(v.identities) == 0 {
+		fns, err := fabric.GetFabricNetworkService(viewCtx, v.tx.Network())
 		if err != nil {
-			return nil, errors.WithMessagef(err, "fabric network service [%s] not found", s.tx.Network())
+			return nil, errors.WithMessagef(err, "fabric network service [%s] not found", v.tx.Network())
 		}
-		s.identities = []view.Identity{fns.IdentityProvider().DefaultIdentity()}
+		v.identities = []view.Identity{fns.IdentityProvider().DefaultIdentity()}
 	}
 
-	for _, id := range s.identities {
+	for _, id := range v.identities {
 		logger.Debugf("endorse proposal response with [%s]", id)
-		err := s.tx.EndorseProposalResponseWithIdentity(viewCtx.Context(), id)
+		err := v.tx.EndorseProposalResponseWithIdentity(viewCtx.Context(), id)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	prs, err := s.tx.ProposalResponses()
+	prs, err := v.tx.ProposalResponses()
 	if err != nil {
 		return nil, err
 	}
 	logger.Debugf("number of endorse proposal response produced [%d], send them back", len(prs))
 
 	// Send the proposal responses back, as protobuf if the driver registers a transaction format.
-	session := viewCtx.Session()
+	sess := viewCtx.Session()
 	var raw []byte
-	if sendsEnvelope(s.tx) {
-		raw, err = proto.Marshal(&protos.EndorsementResponse{ProposalResponses: prs})
+	if sendsEnvelope(v.tx) {
+		raw, err = proto.Marshal(&fabricpb.EndorsementResponse{ProposalResponses: prs})
 	} else {
-		raw, err = json.Marshal(&Response{ProposalResponses: prs})
+		raw, err = json.Marshal(&response{ProposalResponses: prs})
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "failed marshalling endorsement response")
 	}
-	err = session.Send(viewCtx.Context(), raw)
+	err = sess.Send(viewCtx.Context(), raw)
 	if err != nil {
 		return nil, err
 	}
-	return s.tx, nil
+	return v.tx, nil
 }
