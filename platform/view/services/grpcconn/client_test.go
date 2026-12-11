@@ -752,7 +752,7 @@ func TestClientConfigMessageSize(t *testing.T) {
 
 // TestConnectionConfigClientCarriesMessageSize proves the ConnectionConfig -> ClientConfig hop keeps
 // the limits, which is the path every yaml-configured endpoint (Fabric peers and orderers,
-// Fabric-x services) takes.
+// Chaguar services) takes.
 func TestConnectionConfigClientCarriesMessageSize(t *testing.T) {
 	t.Parallel()
 

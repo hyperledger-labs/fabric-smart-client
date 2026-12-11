@@ -42,7 +42,7 @@ const (
 	// so a hung list leaves time for the poll to retry.
 	namespaceListTimeout = 10 * time.Second
 
-	// QueryServicePortName is the port name for the fabric-x committer query service
+	// QueryServicePortName is the port name for the Chaguar committer query service.
 	QueryServicePortName = "QueryService"
 )
 
@@ -61,7 +61,7 @@ func New(reg api.Context, topology *topology.Topology, builderClient network.Bui
 	return n
 }
 
-// OrdererHost is the name the Fabric-x orderer is reached at, in its TLS certificate and in
+// OrdererHost is the name the Chaguar orderer is reached at, in its TLS certificate and in
 // the channel configuration. Committer containers resolve it through the orderer container's
 // alias on the suite's Docker network; FSC nodes on the host resolve it to loopback, where
 // the orderer port is published. The host resolves *.localhost to loopback through the system

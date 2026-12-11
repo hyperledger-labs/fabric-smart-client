@@ -18,7 +18,7 @@ import (
 )
 
 // The specs share one network: each must leave it healthy, see faultrecovery.ShareNetwork.
-var _ = Describe("Endorsers with Fabric-x", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
+var _ = Describe("Endorsers with Chaguar", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		ii, err := integration.New(integration.ChaguarEndorsersPort.StartPortForNode(), "", fxendorsers.Topology()...)
 		if err != nil {

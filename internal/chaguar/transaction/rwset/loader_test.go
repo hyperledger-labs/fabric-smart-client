@@ -32,7 +32,7 @@ const (
 
 var errSentinel = errors.New("sentinel")
 
-// newTestVault returns a real fabricx vault whose query service pins a namespace
+// newTestVault returns a real Chaguar vault whose query service pins a namespace
 // version for ns1 and ns2, so RWSets over those namespaces can be serialized.
 func newTestVault() *vault.Vault {
 	qs := &cmock.QueryService{}

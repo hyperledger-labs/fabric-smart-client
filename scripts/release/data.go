@@ -160,17 +160,19 @@ var (
 	// heading. Go has no pin; it comes from go.mod. The monitoring and lint pins are test
 	// tooling and stay out.
 	//
-	// A key is a permanent ID of a component, since readers may compare tested_with across
-	// releases. A renamed component keeps its key and gets a new heading. A dropped component
-	// loses its row; released data keeps the key. A new or replacing component gets a new key,
-	// and a key is never reused for another component.
+	// A key names one component, since readers may compare tested_with across releases.
+	// Released data keeps the keys it was published with, so a renamed key keeps its old one
+	// in oldKeys. A dropped component loses its row; released data keeps the key. A new or
+	// replacing component gets a new key, and a key is never reused for another component.
 	tested = []struct{ key, pin, heading string }{
 		{"go", "", "Go"},
 		{"fabric", "FABRIC_VERSION", "Hyperledger Fabric"},
-		{"fabric_x_committer", "CHAGUAR_COMMITTER_VERSION", "Chaguar committer"},
-		{"fabric_x_tools", "CHAGUAR_TOOLS_VERSION", "Chaguar tools"},
+		{"chaguar_committer", "CHAGUAR_COMMITTER_VERSION", "Chaguar committer"},
+		{"chaguar_tools", "CHAGUAR_TOOLS_VERSION", "Chaguar tools"},
 		{"postgres", "POSTGRES_VERSION", "PostgreSQL"},
 	}
+	// oldKeys maps a renamed tested_with key to its name in data released before the rename.
+	oldKeys = map[string]string{"chaguar_committer": "fabric_x_committer", "chaguar_tools": "fabric_x_tools"}
 )
 
 // testedWith returns tested_with from go.mod and the Makefile. Postgres drops the image

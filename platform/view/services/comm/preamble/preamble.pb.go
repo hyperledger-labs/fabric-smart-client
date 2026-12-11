@@ -206,7 +206,7 @@ func (x *ComponentVersion) GetVersion() uint32 {
 type ComponentRange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// component names the part of the binary that owns the formats, such as "view", "fabric",
-	// "fabricx", or an application's component.
+	// "chaguar", or an application's component.
 	Component string `protobuf:"bytes,1,opt,name=component,proto3" json:"component,omitempty"`
 	// min is the lowest version this binary uses on the wire.
 	Min uint32 `protobuf:"varint,2,opt,name=min,proto3" json:"min,omitempty"`

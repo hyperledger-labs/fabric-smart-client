@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 // Package views holds the two-party views the faultrecovery suites run while they take
 // parts of the network down: a transaction, and an echo that touches no ledger. The
-// Fabric and Fabric-x suites share it.
+// Fabric and Chaguar suites share it.
 package views
 
 import (
@@ -196,7 +196,7 @@ type QueryResult struct {
 // QueryView reports what the node knows about a transaction: its status and, once
 // it is valid, the value of the Asset it created. It reads the node's vault and
 // does not wait for finality. On Fabric the vault is the node's own database; on
-// Fabric-x it is the committer's query service, so the answer is the same on every node.
+// Chaguar it is the committer's query service, so the answer is the same on every node.
 type QueryView struct {
 	Query
 }

@@ -46,7 +46,7 @@ const SessionCloseTimeout = 15 * time.Second
 // LaggingSettleTimeout bounds how long a replica whose delivery is cut takes to report a tx
 // final once another replica of the node has committed it. The replica learns it from the
 // state they share: on Fabric at its next poll of the vault, every committer.pollingTimeout
-// (100 ms in nwo), and on Fabric-x
+// (100 ms in nwo), and on Chaguar
 // at its next failed attempt to reopen the notification stream. An attempt into a cut proxy
 // hangs in its handshake until gRPC's minimum connect timeout of 20 s, and a backoff of at
 // most 10 s separates the attempts.
@@ -140,7 +140,7 @@ func expectNoLeaks(ii *integration.Infrastructure, before map[string]float64) {
 // an FSC node name, as the node that crashes. Each spec name ends in "(<responder>)" and
 // carries the label crash, so a suite can run them for several responders and in a target
 // of their own. The recovery specs check the responder through QueryView: on Fabric that
-// reads its own vault, so the specs prove that it recovers its local state; on Fabric-x,
+// reads its own vault, so the specs prove that it recovers its local state; on Chaguar,
 // where it has no local ledger state, they prove only that it restarts and serves views
 // again. Each spec leaves the network healthy, so the specs can run under ShareNetwork.
 func CrashSpecs(s *integration.TestSuite, responder string) {
@@ -437,7 +437,7 @@ func ViewSpecs(s *integration.TestSuite) {
 // FailoverSpecs registers the specs that kill the replica of bob holding alice's connection
 // through bob's load balancer, or cut its delivery, for a suite s on ReplicatedFSCTopology.
 // conn is the connection a replica receives commits on, block delivery on Fabric and the
-// notification stream on Fabric-x, which a restarted or healed replica must report Connected
+// notification stream on Chaguar, which a restarted or healed replica must report Connected
 // again before the next spec runs. proxies returns the proxies in front of conn of each
 // replica of bob; a suite starts them again when it rebuilds its network, so a spec reads them
 // when it runs. Each spec leaves every replica running, so the specs can run under
@@ -519,7 +519,7 @@ func FailoverSpecs(s *integration.TestSuite, conn fsc.Connection, proxies func()
 
 		// Only the other replica's delivery sees the block. held learns the tx is final from
 		// the state the replicas share, the vault on Fabric and the committer's query service
-		// on Fabric-x, while its own delivery is still cut.
+		// on Chaguar, while its own delivery is still cut.
 		Order(s.II, tx)
 		gomega.Eventually(final, LaggingSettleTimeout).Should(gomega.Receive(gomega.BeNil()), "finality of [%s] on [%s]", tx.TxID, held.UniqueName)
 		// held answered while it was still cut, not after a stream got through.
@@ -721,7 +721,7 @@ func HostileSpecs(s *integration.TestSuite) {
 		gomega.Expect(rejected.Reason).To(gomega.ContainSubstring("received different results"))
 
 		// Both nodes opened the transaction's read-write set, which on Fabric marks it Busy
-		// in their vaults; on Fabric-x, where status reads the committer, it is Unknown.
+		// in their vaults; on Chaguar, where status reads the committer, it is Unknown.
 		// Neither node may report it Valid or Invalid, since it was never ordered.
 		for _, node := range []string{"alice", "bob"} {
 			res, err := Query(s.II, node, rejected.TxID)
