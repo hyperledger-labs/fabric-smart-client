@@ -1,6 +1,6 @@
 module github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p
 
-go 1.27.4
+go 1.27.5
 
 replace github.com/hyperledger-labs/fabric-smart-client => ../../../../../../
 
@@ -129,7 +129,7 @@ require (
 	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/telemetry v0.0.0-20261111153349-cdaf7e97dd7b // indirect
