@@ -20,11 +20,10 @@ import (
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/channel_provider.go -fake-name ChannelProvider github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction.ChannelProvider
@@ -34,7 +33,7 @@ import (
 func TestTransaction_GettersAndSetters(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 
@@ -89,7 +88,7 @@ func TestTransaction_GettersAndSetters(t *testing.T) {
 func TestTransaction_Bytes(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 
@@ -109,7 +108,7 @@ func TestTransaction_Bytes(t *testing.T) {
 func TestTransaction_RWSet(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockVault := &fdrivermock.Vault{}
 	mockRWSet := &fdrivermock.RWSet{}
@@ -196,9 +195,9 @@ func TestProcessedTransaction(t *testing.T) {
 func TestTransaction_Endorse(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
-	mockSigner := &viewmock.Signer{}
+	mockSigner := &vmock.Signer{}
 
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 	mockSigService.GetSignerReturns(mockSigner, nil)
@@ -229,7 +228,7 @@ func TestTransaction_Endorse(t *testing.T) {
 func TestTransaction_SetFromBytes(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 
@@ -311,7 +310,7 @@ func TestTransaction_SetFromBytesBindsResponsesToSignedProposal(t *testing.T) {
 			t.Parallel()
 			channelProvider := &mock.ChannelProvider{}
 			channelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
-			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vdrivermock.SigService{}).
+			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vmock.SigService{}).
 				NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel"})
 			require.NoError(t, err)
 
@@ -346,7 +345,7 @@ func TestTransaction_SetFromBytesBindsResponsesToSignedProposal(t *testing.T) {
 func TestTransaction_SetFromBytesReturnsErrorOnEmptyChaincodeArgs(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 
@@ -371,7 +370,7 @@ func TestTransaction_SetFromBytesReturnsErrorOnEmptyChaincodeArgs(t *testing.T) 
 func TestTransaction_SetFromEnvelopeBytes(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 
@@ -391,9 +390,9 @@ func TestTransaction_SetFromEnvelopeBytes(t *testing.T) {
 func TestTransaction_EndorsementAndProposal(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
-	mockSigner := &viewmock.Signer{}
+	mockSigner := &vmock.Signer{}
 	mockVault := &fdrivermock.Vault{}
 	mockRWSet := &fdrivermock.RWSet{}
 	mockMetadata := &fdrivermock.MetadataService{}
@@ -420,7 +419,7 @@ func TestTransaction_EndorsementAndProposal(t *testing.T) {
 	require.NoError(t, err)
 
 	mockMembership := &fdrivermock.ChannelMembership{}
-	mockVerifier := &viewmock.Verifier{}
+	mockVerifier := &vmock.Verifier{}
 	mockChannel.ChannelMembershipReturns(mockMembership)
 	mockMembership.GetVerifierReturns(mockVerifier, nil)
 	mockVerifier.VerifyReturnsOnCall(0, nil)
@@ -446,9 +445,9 @@ func TestTransaction_EndorsementAndProposal(t *testing.T) {
 func TestTransaction_LifecycleAndFormatting(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
-	mockSigner := &viewmock.Signer{}
+	mockSigner := &vmock.Signer{}
 	mockVault := &fdrivermock.Vault{}
 	mockRWSet := &fdrivermock.RWSet{}
 	mockMetadata := &fdrivermock.MetadataService{}
@@ -553,9 +552,9 @@ func TestTransaction_ProcessedTransactionValidation(t *testing.T) {
 func TestTransaction_ErrorHandling(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
-	mockSigner := &viewmock.Signer{}
+	mockSigner := &vmock.Signer{}
 
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 	mockSigService.GetSignerReturns(mockSigner, nil)
@@ -634,7 +633,7 @@ func TestTransaction_ProcessedTransactionErrors(t *testing.T) {
 	require.Error(t, err)
 
 	// Transaction empty edge cases
-	factory := transaction.NewEndorserTransactionFactory("network", &mock.ChannelProvider{}, &vdrivermock.SigService{})
+	factory := transaction.NewEndorserTransactionFactory("network", &mock.ChannelProvider{}, &vmock.SigService{})
 	tx, err := factory.NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel", TxID: "txid"})
 	require.NoError(t, err)
 
@@ -657,7 +656,7 @@ func TestTransaction_ProcessedTransactionErrors(t *testing.T) {
 func TestTransaction_EnvelopeErrors(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 	factory := transaction.NewEndorserTransactionFactory("network", mockChannelProvider, mockSigService)
@@ -670,7 +669,7 @@ func TestTransaction_EnvelopeErrors(t *testing.T) {
 	require.ErrorContains(t, err, "signer not found")
 
 	// Error Getting ProposalResponses
-	mockSigService.GetSignerReturns(&viewmock.Signer{}, nil)
+	mockSigService.GetSignerReturns(&vmock.Signer{}, nil)
 	invalidPR := &pb.ProposalResponse{
 		Payload: []byte("invalid"),
 	}
@@ -719,7 +718,7 @@ func TestTransaction_AppendProposalResponseNilEndorsement(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			mockChannelProvider := &mock.ChannelProvider{}
-			mockSigService := &vdrivermock.SigService{}
+			mockSigService := &vmock.SigService{}
 			mockChannel := &fdrivermock.Channel{}
 			mockChannelProvider.ChannelReturns(mockChannel, nil)
 			factory := transaction.NewEndorserTransactionFactory("network", mockChannelProvider, mockSigService)
@@ -742,7 +741,7 @@ func TestTransaction_AppendProposalResponseNilEndorsement(t *testing.T) {
 func TestTransaction_EndorseWithIdentityErrors(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockMetadata := &fdrivermock.MetadataService{}
 	mockChannel.MetadataServiceReturns(mockMetadata)
@@ -758,7 +757,7 @@ func TestTransaction_EndorseWithIdentityErrors(t *testing.T) {
 	tx.SetProposal(driver.ProposalSpec{Chaincode: "chaincode", Version: "1.0", Function: "function"})
 
 	// EndorseProposalResponseWithIdentity error (GetRWSet fails)
-	mockSigService.GetSignerReturns(&viewmock.Signer{}, nil)
+	mockSigService.GetSignerReturns(&vmock.Signer{}, nil)
 	mockVault := &fdrivermock.Vault{}
 	mockChannel.VaultReturns(mockVault)
 	mockVault.NewRWSetReturns(nil, contextError("rwset err"))
@@ -783,8 +782,8 @@ type endorsableTx struct {
 	metadata   *fdrivermock.MetadataService
 	chaincode  *fdrivermock.Chaincode
 	membership *fdrivermock.ChannelMembership
-	sigService *vdrivermock.SigService
-	signer     *viewmock.Signer
+	sigService *vmock.SigService
+	signer     *vmock.Signer
 }
 
 func newEndorsableTx(t *testing.T) *endorsableTx {
@@ -797,8 +796,8 @@ func newEndorsableTx(t *testing.T) *endorsableTx {
 		metadata:   &fdrivermock.MetadataService{},
 		chaincode:  &fdrivermock.Chaincode{},
 		membership: &fdrivermock.ChannelMembership{},
-		sigService: &vdrivermock.SigService{},
-		signer:     &viewmock.Signer{},
+		sigService: &vmock.SigService{},
+		signer:     &vmock.Signer{},
 	}
 	f.rwset.BytesReturns([]byte("rwset-bytes"), nil)
 	f.vault.NewRWSetReturns(f.rwset, nil)
@@ -1219,7 +1218,7 @@ func TestSetFromBytes_CreatorFromProposal(t *testing.T) {
 
 	channelProvider := &mock.ChannelProvider{}
 	channelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
-	tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vdrivermock.SigService{}).
+	tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vmock.SigService{}).
 		NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel"})
 	require.NoError(t, err)
 

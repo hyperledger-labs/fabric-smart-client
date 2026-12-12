@@ -16,18 +16,18 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type ConfigService struct {
 	mock.Mock
-	driver.ConfigService
+	config.Network
 }
 
-func (c *ConfigService) PickPeer(role driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (c *ConfigService) PickPeer(role config.PeerFunctionType) *grpcconn.ConnectionConfig {
 	args := c.Called(role)
 	if args.Get(0) == nil {
 		return nil

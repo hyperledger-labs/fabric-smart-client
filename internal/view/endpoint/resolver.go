@@ -55,7 +55,7 @@ type IdentityService interface {
 }
 
 type Backend interface {
-	AddResolver(name, domain, organization string, addresses map[string]string, aliases []string, identity []byte) (view.Identity, error)
+	AddResolver(spec endpoint.ResolverSpec) (view.Identity, error)
 }
 
 type ResolversLoader struct {
@@ -90,17 +90,10 @@ func (r *ResolversLoader) LoadResolvers() error {
 	if len(nodeID) == 0 {
 		return errors.New("fsc.id is required")
 	}
-	_, err = r.backend.AddResolver(
-		nodeID,
-		"",
-		"",
-		map[string]string{
-			string(endpoint.ViewPort): r.config.GetString("fsc.grpc.address"),
-			string(endpoint.P2PPort):  address,
-		},
-		nil,
-		r.is.DefaultIdentity(),
-	)
+	_, err = r.backend.AddResolver(endpoint.ResolverSpec{Name: nodeID, Addresses: map[string]string{
+		string(endpoint.ViewPort): r.config.GetString("fsc.grpc.address"),
+		string(endpoint.P2PPort):  address,
+	}, ID: r.is.DefaultIdentity()})
 	if err != nil {
 		return errors.Wrap(err, "failed adding default resolver")
 	}
@@ -133,7 +126,7 @@ func (r *ResolversLoader) LoadResolvers() error {
 			)
 
 			// Add entry
-			if _, err := r.backend.AddResolver(resolver.Name, resolver.Domain, resolver.Organization, resolver.Addresses, resolver.Aliases, resolver.ID); err != nil {
+			if _, err := r.backend.AddResolver(endpoint.ResolverSpec{Name: resolver.Name, Domain: resolver.Domain, Organization: resolver.Organization, Addresses: resolver.Addresses, Aliases: resolver.Aliases, ID: resolver.ID}); err != nil {
 				return errors.WithMessagef(err, "fsc.endpoint.resolvers[%d]", i)
 			}
 		}

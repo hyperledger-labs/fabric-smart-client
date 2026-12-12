@@ -219,7 +219,7 @@ func TTestQueryExecutor(t *testing.T, ddb fstore.VaultStore, vp artifactsProvide
 	require.NoError(t, err)
 	require.Nil(t, v)
 
-	itr, err := qe.GetStateRange(context.Background(), ns, "", "")
+	itr, err := qe.GetStateRange(context.Background(), ns, vstore.KeyRange{})
 	require.NoError(t, err)
 	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -231,7 +231,7 @@ func TTestQueryExecutor(t *testing.T, ddb fstore.VaultStore, vp artifactsProvide
 		{Key: "k3", Raw: []byte("k3_value"), Version: versionBlockTxNumToBytes(35, 2)},
 	}, res)
 
-	itr, err = ddb.GetStateRange(context.Background(), ns, "k1", "k3")
+	itr, err = ddb.GetStateRange(context.Background(), ns, vstore.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -456,7 +456,7 @@ func TTestKeyEncoding(t *testing.T, ddb fstore.VaultStore, _ artifactsProvider) 
 
 	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", "alice")
 	require.NoError(t, err)
-	it, err := ddb.GetStateRange(ctx, ns, start, end)
+	it, err := ddb.GetStateRange(ctx, ns, vstore.KeyRange{Start: start, End: end})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
@@ -623,10 +623,12 @@ func TTestInspector(t *testing.T, ddb fstore.VaultStore, vp artifactsProvider) {
 	require.Equal(t, k2, k)
 	require.Equal(t, []byte("v2"), v)
 
-	k, v, err = i.GetReadAt(t.Context(), ns, 0)
+	// an inspected rwset has no ledger to load the read from
+	_, _, err = i.GetReadAt(t.Context(), ns, 0)
+	require.ErrorContains(t, err, "no ledger")
+	k, err = i.GetReadKeyAt(ns, 0)
 	require.NoError(t, err)
 	require.Equal(t, k1, k)
-	require.Equal(t, []byte(nil), v)
 
 	require.Equal(t, 1, i.NumReads(ns))
 	require.Equal(t, 1, i.NumWrites(ns))

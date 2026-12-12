@@ -13,16 +13,16 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // pingInitiator declares the protocol pingpong/ping.
-type pingInitiator struct{ viewmock.View }
+type pingInitiator struct{ vmock.View }
 
 func (*pingInitiator) Protocol() (component, name string) { return "pingpong", "ping" }
 
@@ -32,7 +32,7 @@ type movedPingInitiator struct{ pingInitiator }
 func TestRegistryProtocol(t *testing.T) {
 	t.Parallel()
 	r := viewservice.NewRegistry()
-	responder := &viewmock.View{}
+	responder := &vmock.View{}
 	require.NoError(t, r.RegisterResponderWithOptions(responder, &pingInitiator{}, viewservice.WithProtocol("pingpong", "ping")))
 
 	moved := &movedPingInitiator{}
@@ -51,7 +51,7 @@ func TestRegistryProtocol(t *testing.T) {
 	// When the name and the type path resolve to different responders, the name wins: it carries
 	// the responder and authorizer of the protocol, which a stale type-path registration must not
 	// shadow.
-	byName, byType := &viewmock.View{}, &viewmock.View{}
+	byName, byType := &vmock.View{}, &vmock.View{}
 	require.NoError(t, r.RegisterResponderWithOptions(byName, "app/X", viewservice.WithProtocol("a", "b")))
 	require.NoError(t, r.RegisterResponder(byType, "app/Y"))
 	got, _, _, err = r.ResponderForCaller("a/b", "app/Y")
@@ -62,26 +62,26 @@ func TestRegistryProtocol(t *testing.T) {
 	require.ErrorIs(t, err, view.ErrResponderNotFound)
 
 	// A type path that looks like a protocol name is not found as one.
-	require.NoError(t, r.RegisterResponder(&viewmock.View{}, "main/initiator"))
+	require.NoError(t, r.RegisterResponder(&vmock.View{}, "main/initiator"))
 	_, _, _, err = r.ResponderForCaller("main/initiator", "app/Unknown")
 	require.ErrorIs(t, err, view.ErrResponderNotFound)
 
 	// A later registration for the initiator without WithProtocol keeps the name.
-	other := &viewmock.View{}
+	other := &vmock.View{}
 	require.NoError(t, r.RegisterResponder(other, &pingInitiator{}))
 	got, _, _, err = r.ResponderForCaller("pingpong/ping", "")
 	require.NoError(t, err)
 	require.Same(t, other, got)
 
 	for _, opt := range []viewservice.ResponderOption{viewservice.WithProtocol("Ping", "x"), viewservice.WithProtocol("a/b", "c"), viewservice.WithProtocol("", "x")} {
-		require.ErrorContains(t, r.RegisterResponderWithOptions(&viewmock.View{}, "app/I", opt), "invalid protocol name")
+		require.ErrorContains(t, r.RegisterResponderWithOptions(&vmock.View{}, "app/I", opt), "invalid protocol name")
 	}
-	require.Error(t, r.RegisterResponderWithOptions(&viewmock.View{}, "", viewservice.WithProtocol("a", "b")), "a protocol needs an initiator")
+	require.Error(t, r.RegisterResponderWithOptions(&vmock.View{}, "", viewservice.WithProtocol("a", "b")), "a protocol needs an initiator")
 }
 
 // protocolSession records the protocol name GetSession sets.
 type protocolSession struct {
-	*viewmock.Session
+	*vmock.Session
 	protocol string
 }
 
@@ -98,14 +98,14 @@ func TestGetSessionSetsProtocol(t *testing.T) {
 	require.NoError(t, err)
 	child := iviewservice.NewChildContextFromParent(ctx)
 
-	named := &protocolSession{Session: &viewmock.Session{}}
+	named := &protocolSession{Session: &vmock.Session{}}
 	sessionFactory.NewSessionReturns(named, nil)
 	_, err = child.GetSession(child.Initiator(), view.Identity("bob"))
 	require.NoError(t, err)
 	require.Equal(t, "pingpong/ping", named.protocol)
 
-	for v, party := range map[view.View]string{&viewmock.View{}: "carol", &badProtocol{}: "dave"} {
-		unnamed := &protocolSession{Session: &viewmock.Session{}}
+	for v, party := range map[view.View]string{&vmock.View{}: "carol", &badProtocol{}: "dave"} {
+		unnamed := &protocolSession{Session: &vmock.Session{}}
 		sessionFactory.NewSessionReturns(unnamed, nil)
 		_, err = child.GetSession(v, view.Identity(party))
 		require.NoError(t, err)
@@ -113,7 +113,7 @@ func TestGetSessionSetsProtocol(t *testing.T) {
 	}
 }
 
-type badProtocol struct{ viewmock.View }
+type badProtocol struct{ vmock.View }
 
 func (*badProtocol) Protocol() (component, name string) { return "a/b", "c" }
 
@@ -125,8 +125,8 @@ func TestRegistryProtocolReplacement(t *testing.T) {
 
 	// The initiator moves to another name: the old name is released.
 	r := viewservice.NewRegistry()
-	require.NoError(t, r.RegisterResponderWithOptions(&viewmock.View{}, "app/X", viewservice.WithProtocol("a", "b")))
-	require.NoError(t, r.RegisterResponderWithOptions(&viewmock.View{}, "app/X", viewservice.WithProtocol("a", "c"), viewservice.WithAuthorizer(deny)))
+	require.NoError(t, r.RegisterResponderWithOptions(&vmock.View{}, "app/X", viewservice.WithProtocol("a", "b")))
+	require.NoError(t, r.RegisterResponderWithOptions(&vmock.View{}, "app/X", viewservice.WithProtocol("a", "c"), viewservice.WithAuthorizer(deny)))
 	_, _, _, err := r.ResponderForCaller("a/b", "")
 	require.ErrorIs(t, err, view.ErrResponderNotFound, "the old name is gone")
 	_, _, a, err := r.ResponderForCaller("a/c", "")
@@ -135,10 +135,10 @@ func TestRegistryProtocolReplacement(t *testing.T) {
 
 	// Another initiator cannot take a name, and a default re-registration keeps the owner's.
 	r = viewservice.NewRegistry()
-	owner := &viewmock.View{}
+	owner := &vmock.View{}
 	require.NoError(t, r.RegisterResponderWithOptions(owner, "app/X", viewservice.WithProtocol("a", "b"), viewservice.WithAuthorizer(deny)))
-	require.ErrorContains(t, r.RegisterResponderWithOptions(&viewmock.View{}, "app/Y", viewservice.WithProtocol("a", "b")), "registered for another initiator")
-	again := &viewmock.View{}
+	require.ErrorContains(t, r.RegisterResponderWithOptions(&vmock.View{}, "app/Y", viewservice.WithProtocol("a", "b")), "registered for another initiator")
+	again := &vmock.View{}
 	require.NoError(t, r.RegisterResponder(again, "app/X"))
 	got, _, a, err := r.ResponderForCaller("a/b", "")
 	require.NoError(t, err)

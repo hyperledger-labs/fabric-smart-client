@@ -17,8 +17,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 // multiEndorsementNamespace builds a namespace endorsement set carrying
@@ -74,7 +74,7 @@ func TestVerifyEndorsementRejectsMultipleEndorsementsPerNamespace(t *testing.T) 
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 	fakeVerifier.VerifyStub = func(_, sig []byte) error {
 		if string(sig) == "sig-org2-forged" {
@@ -163,7 +163,7 @@ func TestEndorsementVerificationBypassIsRejectedEndToEnd(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 	fakeVerifier.VerifyStub = func(_, sig []byte) error {
 		if string(sig) == "sig-org2-forged" {
@@ -223,7 +223,7 @@ func TestVerifyEndorsementRejectsMismatchedClaimedIdentity(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 	fakeVerifier.VerifyReturns(nil) // Org1MSP's key genuinely signed this digest.
 

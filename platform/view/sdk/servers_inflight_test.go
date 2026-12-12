@@ -70,7 +70,7 @@ func TestServe_KVSOutlivesInFlightWebRequest(t *testing.T) { //nolint:parallelte
 	ws := server.NewServer(server.Options{ListenAddress: "127.0.0.1:0"})
 	ws.RegisterHandler("/slow", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		h.handle(r.Context())
-	}), false)
+	}), server.NoClientAuth)
 
 	stop, err := startServe(t.Context(), nil, ws, operationsServer{}, nil, &grpcStoppedGate{})
 	require.NoError(t, err)

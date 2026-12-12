@@ -16,13 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
-
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/fabric/mock/binding_store.go -fake-name BindingStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.BindingStore
 
 func TestTransaction(t *testing.T) {
 	t.Parallel()
@@ -224,8 +222,8 @@ func signedResponse(endorser, sig string) *fdrivermock.ProposalResponse {
 }
 
 // verifierAccepting returns a verifier that accepts only the signature good.
-func verifierAccepting(good string) *viewmock.Verifier {
-	v := &viewmock.Verifier{}
+func verifierAccepting(good string) *vmock.Verifier {
+	v := &vmock.Verifier{}
 	v.VerifyCalls(func(_, sig []byte) error {
 		if string(sig) != good {
 			return errors.New("invalid signature")
@@ -358,7 +356,7 @@ func TestHasBeenEndorsedBy(t *testing.T) {
 
 func TestTransactionConstructors(t *testing.T) {
 	t.Parallel()
-	fakeSP := &viewmock.ServiceProvider{}
+	fakeSP := &vmock.ServiceProvider{}
 	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.NameReturns("net1")

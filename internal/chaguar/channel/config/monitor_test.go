@@ -27,11 +27,11 @@ import (
 	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
 	queryservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice/mock"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
 
 func TestNewChannelConfigMonitor(t *testing.T) {
@@ -573,7 +573,7 @@ func TestQueryService_MonitorReportsConnected(t *testing.T) {
 	qs := queryserviceimpl.NewRemoteQueryService(&committerconfig.Config{RequestTimeout: time.Second}, func(*grpc.ClientConn) (committerpb.QueryServiceClient, *grpc.ClientConn, error) {
 		return client, testConn(t, "committer"), nil
 	}, func(endpoint string) *connstate.Tracker {
-		return m.Tracker("testnet", "mychannel", queryserviceimpl.ComponentChaguarQuery, endpoint)
+		return m.Tracker(connstate.Labels{Network: "testnet", Channel: "mychannel", Component: queryserviceimpl.ComponentChaguarQuery, Endpoint: endpoint})
 	})
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(&channelconfig.Config{

@@ -64,7 +64,7 @@ type NetworkStreamSession struct {
 	closed    chan struct{}
 	isClosing atomic.Bool
 
-	// initiator is set on a session this node opened with NewSession or NewSessionWithID: it
+	// initiator is set on a session this node opened with NewSession: it
 	// chooses the versions and states them, with protocol, on its messages. It never changes.
 	initiator bool
 

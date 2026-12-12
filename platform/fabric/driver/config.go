@@ -9,52 +9,62 @@ package driver
 import (
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-)
-
-// PeerFunctionType defines classes of peers providing a specific functionality
-type PeerFunctionType int
-
-const (
-	// PeerForAnything defines the class of peers that can be used for any function
-	PeerForAnything PeerFunctionType = iota
-	// PeerForDelivery defines the class of peers to be used for delivery
-	PeerForDelivery
-	// PeerForDiscovery defines the class of peers to be used for discovery
-	PeerForDiscovery
-	// PeerForFinality defines the class of peers to be used for finality
-	PeerForFinality
-	// PeerForQuery defines the class of peers to be used for query
-	PeerForQuery
 )
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/channel_config.go -fake-name ChannelConfig . ChannelConfig
 
+// ChannelConfig is the configuration of one channel of a network.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ChannelConfig interface {
+	// ID returns the name of the channel.
 	ID() string
+	// FinalityWaitTimeout returns how long a finality check against the network's
+	// peers waits for the transaction's event.
 	FinalityWaitTimeout() time.Duration
+	// FinalityEventQueueWorkers returns how many workers deliver finality events to
+	// listeners.
 	FinalityEventQueueWorkers() int
+	// CommitterPollingTimeout returns how often the committer rechecks the vault
+	// while it waits for a transaction's finality event.
 	CommitterPollingTimeout() time.Duration
+	// CommitterFinalityNumRetries returns how many times the committer checks a
+	// transaction's status before it waits for the transaction's finality event.
 	CommitterFinalityNumRetries() int
+	// CommitterFinalityUnknownTXTimeout returns how long the committer waits
+	// between those status checks.
 	CommitterFinalityUnknownTXTimeout() time.Duration
+	// CommitterWaitForEventTimeout returns how long the committer waits for a
+	// transaction's finality event.
 	CommitterWaitForEventTimeout() time.Duration
+	// DeliveryBufferSize returns how many delivered blocks may queue for
+	// processing.
 	DeliveryBufferSize() int
 	// DeliverySleepAfterFailure returns the initial bound of the backoff that
 	// spaces reconnects to a delivery peer whose stream failed before handing off
 	// a new block or staying open this long.
 	DeliverySleepAfterFailure() time.Duration
+	// CommitParallelism returns how many groups of a block's transactions the
+	// committer commits in parallel.
 	CommitParallelism() int
+	// GetNumRetries returns how many times a chaincode invocation is attempted by
+	// default; see [ChaincodeInvocation.WithNumRetries].
 	GetNumRetries() uint
+	// GetRetrySleep returns the default wait between attempts of a chaincode
+	// invocation; see [ChaincodeInvocation.WithRetrySleep].
 	GetRetrySleep() time.Duration
 	// DiscoveryDefaultTTL returns how long a discovery result stays cached: the
 	// channel's discovery timeout, or 5 minutes if it is unset.
 	DiscoveryDefaultTTL() time.Duration
+	// DiscoveryTimeout returns how long a discovery query may take.
 	DiscoveryTimeout() time.Duration
 }
 
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/config_service.go -fake-name ConfigService . ConfigService
-
+// ConfigService is the configuration of one Fabric network: its keys, its
+// channels and the names its services are stored under.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ConfigService interface {
 	// GetString returns the value associated with the key as a string
 	GetString(key string) string
@@ -75,30 +85,19 @@ type ConfigService interface {
 	// RawSubtrees returns the raw maps at the given key when it holds an array of maps, as
 	// orderers and peers do. Array elements have no addressable key of their own.
 	RawSubtrees(key string) []map[string]any
+	// NetworkName returns the name of the network.
 	NetworkName() string
+	// DriverName returns the name of the driver that serves the network.
 	DriverName() string
+	// DefaultChannel returns the name of the network's default channel.
 	DefaultChannel() string
 	// Channel returns the configuration of the named channel, or nil if the network does not
 	// declare it.
 	Channel(name string) ChannelConfig
+	// ChannelIDs returns the names of the channels the network declares, in no
+	// particular order.
 	ChannelIDs() []string
-	Orderers() []*grpcconn.ConnectionConfig
-	SetConfigOrderers([]*grpcconn.ConnectionConfig) error
-	PickOrderer() *grpcconn.ConnectionConfig
-	BroadcastNumRetries() int
-	BroadcastRetryInterval() time.Duration
-	OrdererConnectionPoolSize() int
-	PickPeer(funcType PeerFunctionType) *grpcconn.ConnectionConfig
-	// ReportFailure marks the peer or orderer at address as failed so that PickPeer and
-	// PickOrderer avoid it for a cooldown period.
-	ReportFailure(address string)
-	IsChannelQuiet(name string) bool
+	// VaultPersistenceName returns the name of the persistence that backs the
+	// network's vault; an empty name selects the default persistence.
 	VaultPersistenceName() vstore.PersistenceName
-	VaultTXStoreCacheSize() int
-	ClientConnTimeout() time.Duration
-	ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig
-	// NetworkClientTLS returns the resolved client-side TLS every connection this network
-	// dials inherits from. Trust anchors discovered from a channel's MSPs are appended to a
-	// copy of its ServerRootCAs; they augment the configured pool rather than replacing it.
-	NetworkClientTLS() grpcconn.SecureOptions
 }

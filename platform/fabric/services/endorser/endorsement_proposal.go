@@ -23,6 +23,8 @@ import (
 )
 
 // EndorsementsOnProposalTransaction models a transaction on which to collect endorsements on the transaction's proposal
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type EndorsementsOnProposalTransaction interface {
 	Network() string
 	EndorseProposalResponseWithIdentity(ctx context.Context, id view.Identity) error

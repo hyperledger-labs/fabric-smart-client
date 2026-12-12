@@ -9,6 +9,7 @@ package channel
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
@@ -66,19 +67,19 @@ func NewFactory(
 
 // NewChannel opens the channel channelName of nw. A channel that fabric.<network>.channels
 // does not declare is an error, returned before any part of the channel is built.
-func (f *factory) NewChannel(nw driver.FabricNetworkService, channelName string, _ bool) (driver.Channel, error) {
+func (f *factory) NewChannel(nw driver.FabricNetworkService, cfg fconfig.Network, channelName string, _ bool) (driver.Channel, error) {
 	if _, err := f.channelConfigProvider.GetChannelConfig(nw.Name(), channelName); err != nil {
 		return nil, errors.Wrapf(err, "failed getting channel config for [%s]", channelName)
 	}
 
-	vault, err := f.newVault(channelName, nw.ConfigService(), nil)
+	vault, err := f.newVault(channelName, cfg, nil)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating vault for channel [%s]", channelName)
 	}
 	envelopeService := transaction.NewEnvelopeService(f.envelopeKVS, nw.Name(), channelName)
 	transactionService := transaction.NewEndorseTransactionService(f.endorserTxKVS, nw.Name(), channelName)
 	metadataService := transaction.NewMetadataService(f.metadataKVS, nw.Name(), channelName)
-	clientProvider := peerclient.NewClientProvider(nw.ConfigService(), nw.LocalMembership().DefaultSigningIdentity())
+	clientProvider := peerclient.NewClientProvider(cfg, nw.LocalMembership().DefaultSigningIdentity())
 
 	channelMembershipService := f.newMembership(channelName)
 
@@ -94,7 +95,7 @@ func (f *factory) NewChannel(nw driver.FabricNetworkService, channelName string,
 	}
 
 	// Delivery
-	deliveryService, err := f.newDelivery(nw, channelName, clientProvider, ledger, &fakeVault{}, nil)
+	deliveryService, err := f.newDelivery(nw, cfg, channelName, clientProvider, ledger, &fakeVault{}, nil)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating delivery for channel [%s]", channelName)
 	}
@@ -127,7 +128,7 @@ func (f *factory) NewChannel(nw driver.FabricNetworkService, channelName string,
 		CommitterService:         &committerService{finalityService: finalityService},
 	}
 
-	monitor, err := startChannelConfigMonitor(nw, channelName, channelMembershipService, f.queryServiceProvider)
+	monitor, err := startChannelConfigMonitor(nw, cfg, channelName, channelMembershipService, f.queryServiceProvider)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed starting channel config monitor for channel [%s]", channelName)
 	}

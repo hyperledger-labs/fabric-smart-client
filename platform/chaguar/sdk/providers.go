@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/network"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/transaction/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
@@ -91,12 +92,12 @@ func newChannelFactory(in struct {
 		in.EnvelopeStore,
 		in.MetadataStore,
 		in.EndorseTxStore,
-		func(channelName string, configService fdriver.ConfigService, _ fstore.VaultStore) (fdriver.Vault, error) {
+		func(channelName string, configService fconfig.Network, _ fstore.VaultStore) (fdriver.Vault, error) {
 			return vault.New(configService, channelName, in.QueryServiceProvider, in.MetadataStore)
 		},
 		channelConfigProvider,
-		func(channelName string, nw fdriver.FabricNetworkService, _ fdriver.ChaincodeManager) (fdriver.Ledger, error) {
-			return in.LedgerProvider.Ledger(nw.Name(), channelName)
+		func(_ string, nw fdriver.FabricNetworkService, _ fdriver.ChaincodeManager) (fdriver.Ledger, error) {
+			return in.LedgerProvider.Ledger(nw.Name())
 		},
 		func(channel string, nw fdriver.FabricNetworkService, envelopeService fdriver.EnvelopeService, transactionService fdriver.EndorserTransactionService, vault frwset.RWSetInspector) (fdriver.RWSetLoader, error) {
 			return newRWSetLoader(channel, nw, envelopeService, transactionService, vault), nil
@@ -104,6 +105,7 @@ func newChannelFactory(in struct {
 		// delivery service constructor
 		func(
 			nw fdriver.FabricNetworkService,
+			cfg fconfig.Network,
 			channel string,
 			peerClients delivery.Services,
 			ledger fdriver.Ledger,
@@ -119,7 +121,7 @@ func newChannelFactory(in struct {
 				channelConfig,
 				nw.Name(),
 				nw.LocalMembership(),
-				nw.ConfigService(),
+				cfg,
 				peerClients,
 				ledger,
 				vault,

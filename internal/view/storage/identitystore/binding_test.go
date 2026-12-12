@@ -68,6 +68,26 @@ func TestHaveSameBinding(t *testing.T) {
 	require.True(t, result)
 }
 
+// An identity has the same binding as itself when it is bound; the query then finds one row.
+func TestHaveSameBinding_SameIdentity(t *testing.T) {
+	t.Parallel()
+
+	db, mockDB, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+
+	id := view.Identity("id1")
+	mockDB.
+		ExpectQuery("SELECT long_term_id FROM bindings WHERE ephemeral_hash IN ($1,$2)").
+		WithArgs(id.UniqueID(), id.UniqueID()).
+		WillReturnRows(mockDB.NewRows([]string{"long_term_id"}).AddRow(view.Identity("long_term_id")))
+
+	result, err := mockBindingStore(db).HaveSameBinding(context.Background(), id, id)
+
+	require.NoError(t, mockDB.ExpectationsWereMet())
+	require.NoError(t, err)
+	require.True(t, result)
+}
+
 func TestHaveSameBinding_NotEqual(t *testing.T) {
 	t.Parallel()
 

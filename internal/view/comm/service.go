@@ -128,14 +128,6 @@ func (s *Service) ReplyError(ctx context.Context, msg *view.Message, payload []b
 	return s.Node.ReplyError(ctx, msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, payload)
 }
 
-func (s *Service) NewSessionWithID(sessionID, contextID, endpoint string, pkid []byte) (view.Session, error) {
-	if err := s.init(); err != nil {
-		return nil, ErrNotInitialized
-	}
-
-	return s.Node.NewSessionWithID(sessionID, contextID, endpoint, pkid)
-}
-
 func (s *Service) NewSession(caller, contextID, endpoint string, pkid []byte) (view.Session, error) {
 	if err := s.init(); err != nil {
 		return nil, ErrNotInitialized

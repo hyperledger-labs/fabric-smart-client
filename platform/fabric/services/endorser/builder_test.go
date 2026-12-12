@@ -20,11 +20,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 )
@@ -102,7 +102,7 @@ func (m *countingMetrics) count(kind security.Kind) float64 {
 // decodes every received transaction into its own transaction, dtx on net1 and
 // dtx2 on net2. The session of the context is from caller.
 type receiveFixture struct {
-	ctx     *viewmock.Context
+	ctx     *vmock.Context
 	dtx     *fdrivermock.Transaction
 	tm      *fdrivermock.TransactionManager
 	cm      *fdrivermock.ChannelMembership
@@ -133,7 +133,7 @@ var legacyRaw = []byte("{}")
 
 func newReceiveFixture(t *testing.T, caller view.Identity) *receiveFixture {
 	t.Helper()
-	f := &receiveFixture{ctx: &viewmock.Context{}, metrics: &countingMetrics{}}
+	f := &receiveFixture{ctx: &vmock.Context{}, metrics: &countingMetrics{}}
 	fns1, _ := newReceiveNetwork("net1", net1Key)
 	fns2, ch2 := newReceiveNetwork("net2", net2Key)
 	f.dtx, f.tm, f.cm, f.conf = fns1.dtx, fns1.tm, fns1.cm, fns1.conf
@@ -166,7 +166,7 @@ func newReceiveFixture(t *testing.T, caller view.Identity) *receiveFixture {
 		}
 		return nil, errors.New("service not found")
 	})
-	session := &viewmock.Session{}
+	session := &vmock.Session{}
 	session.InfoReturns(view.SessionInfo{Caller: caller})
 	f.ctx.SessionReturns(session)
 	return f
@@ -221,7 +221,7 @@ func TestNewTransaction_WithTxID(t *testing.T) {
 	nonce := []byte("nonce-1")
 	creator := view.Identity("creator-1")
 
-	fakeSP := &viewmock.ServiceProvider{}
+	fakeSP := &vmock.ServiceProvider{}
 	fakeFNSP := &fdrivermock.FabricNetworkServiceProvider{}
 	fakeFNS := &fdrivermock.FabricNetworkService{}
 	fakeFNS.NameReturns("net1")

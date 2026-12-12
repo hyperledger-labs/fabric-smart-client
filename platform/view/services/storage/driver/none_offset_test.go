@@ -18,7 +18,7 @@ import (
 func TestEmptyPagination(t *testing.T) {
 	t.Parallel()
 
-	p := EmptyPagination()
+	p := NewEmptyPagination()
 
 	prev, err := p.Prev()
 	require.NoError(t, err)
@@ -42,15 +42,15 @@ func TestEmptyPagination(t *testing.T) {
 func TestNonePagination(t *testing.T) {
 	t.Parallel()
 
-	p := NoPagination()
+	p := NewNoPagination()
 
 	prev, err := p.Prev()
 	require.NoError(t, err)
-	assert.True(t, EmptyPagination().Equal(prev), "there is no page before the only page")
+	assert.True(t, NewEmptyPagination().Equal(prev), "there is no page before the only page")
 
 	next, err := p.Next()
 	require.NoError(t, err)
-	assert.True(t, EmptyPagination().Equal(next), "there is no page after the only page")
+	assert.True(t, NewEmptyPagination().Equal(next), "there is no page after the only page")
 
 	raw, err := p.Serialize()
 	require.NoError(t, err)
@@ -66,13 +66,13 @@ func TestNonePagination(t *testing.T) {
 func TestNoneAndEmptyAreNotEqual(t *testing.T) {
 	t.Parallel()
 
-	assert.False(t, NoPagination().Equal(EmptyPagination()))
-	assert.False(t, EmptyPagination().Equal(NoPagination()))
+	assert.False(t, NewNoPagination().Equal(NewEmptyPagination()))
+	assert.False(t, NewEmptyPagination().Equal(NewNoPagination()))
 
-	other, err := OffsetPagination(0, 10)
+	other, err := NewOffsetPagination(OffsetSpec{Offset: 0, PageSize: 10})
 	require.NoError(t, err)
-	assert.False(t, NoPagination().Equal(other), "a pagination of another type is not equal")
-	assert.False(t, EmptyPagination().Equal(other))
+	assert.False(t, NewNoPagination().Equal(other), "a pagination of another type is not equal")
+	assert.False(t, NewEmptyPagination().Equal(other))
 }
 
 // TestOffsetNavigation covers moving around by pages, and the boundary where going back
@@ -94,27 +94,12 @@ func TestOffsetNavigation(t *testing.T) {
 		{"Prev retreats one page", 20, func(p *offset) (Pagination, error) {
 			return p.Prev()
 		}, mustOffset(t, 10, pageSize)},
-		{"GoForward advances several pages", 0, func(p *offset) (Pagination, error) {
-			return p.GoForward(3)
-		}, mustOffset(t, 30, pageSize)},
-		{"GoBack retreats several pages", 50, func(p *offset) (Pagination, error) {
-			return p.GoBack(2)
-		}, mustOffset(t, 30, pageSize)},
-		{"GoToPage jumps to a page by number", 0, func(p *offset) (Pagination, error) {
-			return p.GoToPage(4)
-		}, mustOffset(t, 40, pageSize)},
-		{"GoToOffset jumps to an absolute offset", 0, func(p *offset) (Pagination, error) {
-			return p.GoToOffset(15)
-		}, mustOffset(t, 15, pageSize)},
 		{"Prev from the first page is empty", 0, func(p *offset) (Pagination, error) {
 			return p.Prev()
-		}, EmptyPagination()},
-		{"GoBack past the beginning is empty", 10, func(p *offset) (Pagination, error) {
-			return p.GoBack(5)
-		}, EmptyPagination()},
-		{"GoToOffset with a negative offset is empty", 0, func(p *offset) (Pagination, error) {
-			return p.GoToOffset(-1)
-		}, EmptyPagination()},
+		}, NewEmptyPagination()},
+		{"Prev from a partial page is empty", 5, func(p *offset) (Pagination, error) {
+			return p.Prev()
+		}, NewEmptyPagination()},
 	}
 
 	for _, tc := range tests {
@@ -141,18 +126,18 @@ func TestOffsetEqual(t *testing.T) {
 	assert.True(t, p.Equal(mustOffset(t, 10, 5)))
 	assert.False(t, p.Equal(mustOffset(t, 20, 5)), "a different offset is not equal")
 	assert.False(t, p.Equal(mustOffset(t, 10, 20)), "a different page size is not equal")
-	assert.False(t, p.Equal(NoPagination()), "a pagination of another type is not equal")
+	assert.False(t, p.Equal(NewNoPagination()), "a pagination of another type is not equal")
 }
 
 // TestOffsetRejectsNegatives checks the constructor's two guards.
 func TestOffsetRejectsNegatives(t *testing.T) {
 	t.Parallel()
 
-	_, err := OffsetPagination(-1, 10)
+	_, err := NewOffsetPagination(OffsetSpec{Offset: -1, PageSize: 10})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "offset")
 
-	_, err = OffsetPagination(0, -1)
+	_, err = NewOffsetPagination(OffsetSpec{Offset: 0, PageSize: -1})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "page size")
 }
@@ -169,7 +154,7 @@ func TestOffsetFromRawRejectsMalformedCursor(t *testing.T) {
 func mustOffset(t *testing.T, os, pageSize int) *offset {
 	t.Helper()
 
-	p, err := OffsetPagination(os, pageSize)
+	p, err := NewOffsetPagination(OffsetSpec{Offset: os, PageSize: pageSize})
 	require.NoError(t, err)
 
 	return p.(*offset)

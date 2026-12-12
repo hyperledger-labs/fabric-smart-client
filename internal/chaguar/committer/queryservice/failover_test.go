@@ -20,9 +20,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
 
 // statusServer answers every transaction status query with a fixed status, so a test can
@@ -71,7 +71,7 @@ func TestQueryService_FailsOverWhenConnectedEndpointStops(t *testing.T) {
 		}
 		return committerpb.NewQueryServiceClient(cc), cc, nil
 	}, func(endpoint string) *connstate.Tracker {
-		return m.Tracker("net", "ch", queryservice.ComponentChaguarQuery, endpoint)
+		return m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: queryservice.ComponentChaguarQuery, Endpoint: endpoint})
 	})
 
 	st, err := qs.GetTransactionStatus(t.Context(), "tx1")

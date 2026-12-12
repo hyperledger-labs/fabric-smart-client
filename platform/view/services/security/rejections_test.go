@@ -62,8 +62,8 @@ func TestRejections_CountsByKind(t *testing.T) {
 	p := &fakeProvider{}
 	r := NewRejections(p)
 
-	r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
-	r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
+	r.Report(t.Context(), Rejection{Kind: KindUnauthorized, Peer: []byte("peer"), Ref: "tx1", Reason: "bad"})
+	r.Report(t.Context(), Rejection{Kind: KindUnauthorized, Peer: []byte("peer"), Ref: "tx1", Reason: "bad"})
 
 	require.Equal(t, "rejections", p.opts.Name)
 	require.Empty(t, p.opts.Namespace)
@@ -84,16 +84,29 @@ func TestRejections_RateLimitsWarnLogs(t *testing.T) {
 	}
 
 	for range 100 {
-		r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
-		r.Report(t.Context(), kindOther, []byte("peer"), "tx1\nforged", "bad")
+		r.Report(t.Context(), Rejection{Kind: KindUnauthorized, Peer: []byte("peer"), Ref: "tx1", Reason: "bad"})
+		r.Report(t.Context(), Rejection{Kind: kindOther, Peer: []byte("peer"), Ref: "tx1\nforged", Reason: "bad"})
 		now = now.Add(time.Millisecond)
 	}
 	require.Equal(t, map[Kind]int{KindUnauthorized: 1, kindOther: 1}, warns)
 	require.Equal(t, "security rejection [other] from peer ["+view.Identity("peer").String()+`] for "tx1\nforged": bad`, lastLine)
 
 	now = now.Add(time.Second)
-	r.Report(t.Context(), KindUnauthorized, []byte("peer"), "tx1", "bad")
+	r.Report(t.Context(), Rejection{Kind: KindUnauthorized, Peer: []byte("peer"), Ref: "tx1", Reason: "bad"})
 	require.Equal(t, 2, warns[KindUnauthorized])
+}
+
+// TestRejections_EmptyFields checks the warn line of a rejection that leaves Ref
+// and Peer out.
+func TestRejections_EmptyFields(t *testing.T) {
+	t.Parallel()
+	r := NewRejections(nil)
+	var line string
+	r.warnf = func(_ context.Context, template string, args ...any) { line = fmt.Sprintf(template, args...) }
+
+	r.Report(t.Context(), Rejection{Kind: KindBindingRefused, Reason: "refused"})
+
+	require.Equal(t, `security rejection [binding_refused] from peer [`+view.Identity(nil).String()+`] for "": refused`, line)
 }
 
 // The fallback is shared, so its rate limit holds across GetRejections calls.
@@ -113,8 +126,8 @@ func TestGetRejections_NoneRegisteredIsSharedNoop(t *testing.T) {
 	warnf := r.warnf
 	t.Cleanup(func() { r.warnf = warnf })
 	r.warnf = func(context.Context, string, ...any) { warns++ }
-	GetRejections(newProvider()).Report(t.Context(), kindOther, []byte("peer"), "tx1", "bad")
-	GetRejections(newProvider()).Report(t.Context(), kindOther, []byte("peer"), "tx1", "bad")
+	GetRejections(newProvider()).Report(t.Context(), Rejection{Kind: kindOther, Peer: []byte("peer"), Ref: "tx1", Reason: "bad"})
+	GetRejections(newProvider()).Report(t.Context(), Rejection{Kind: kindOther, Peer: []byte("peer"), Ref: "tx1", Reason: "bad"})
 	require.Equal(t, 1, warns)
 }
 

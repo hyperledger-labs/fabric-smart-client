@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 )
 
 type failingReader struct{ err error }
@@ -46,7 +46,7 @@ func TestHandleIncoming_ReadErrorCounted(t *testing.T) {
 
 			p, err := NewNode(context.Background(), &mockHost{}, &disabled.Provider{})
 			require.NoError(t, err)
-			readErrors := &mock.Counter{}
+			readErrors := &vmock.Counter{}
 			p.m.StreamReadErrors = readErrors
 			p.isStopping = tc.stopping
 

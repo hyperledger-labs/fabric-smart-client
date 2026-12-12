@@ -24,6 +24,7 @@ import (
 	fmsppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -216,7 +217,7 @@ func (s *Service) GetVerifier(identity view.Identity) (view.Verifier, error) {
 	return id, nil
 }
 
-func (s *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+func (s *Service) OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	res, err := s.config.Get()
 	if err != nil {
 		return "", nil, err

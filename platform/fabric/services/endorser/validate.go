@@ -116,7 +116,7 @@ func ValidateReceived(tx *fabric.Transaction) error {
 func checkReceived(viewCtx view.Context, peer view.Identity, tx *fabric.Transaction) error {
 	err := ValidateReceived(tx)
 	if errors.Is(err, ErrRejectedTransaction) {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindInvalidTx, peer, tx.ID(), err.Error())
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.Rejection{Kind: rejection.KindInvalidTx, Peer: peer, Ref: tx.ID(), Reason: err.Error()})
 	}
 	return err
 }

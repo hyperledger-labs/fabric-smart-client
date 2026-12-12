@@ -71,13 +71,13 @@ func hasKeysCondition(ns driver.Namespace, keys ...driver.PKey) sqlbuild.Conditi
 	return sqlbuild.And(sqlbuild.Eq("ns", ns), sqlbuild.In("pkey", pkeys...))
 }
 
-func (db *KeyValueStore) GetStateRangeScanIterator(ctx context.Context, ns driver.Namespace, startKey, endKey driver.PKey) (iterators.Iterator[*driver.UnversionedRead], error) {
+func (db *KeyValueStore) GetStateRangeScanIterator(ctx context.Context, ns driver.Namespace, r driver.KeyRange) (iterators.Iterator[*driver.UnversionedRead], error) {
 	conds := []sqlbuild.Condition{sqlbuild.Eq("ns", ns)}
-	if len(startKey) != 0 {
-		conds = append(conds, sqlbuild.Gte("pkey", []byte(startKey)))
+	if len(r.Start) != 0 {
+		conds = append(conds, sqlbuild.Gte("pkey", []byte(r.Start)))
 	}
-	if len(endKey) != 0 {
-		conds = append(conds, sqlbuild.Lt("pkey", []byte(endKey)))
+	if len(r.End) != 0 {
+		conds = append(conds, sqlbuild.Lt("pkey", []byte(r.End)))
 	}
 	query, params := NewBuilder(db.placeholder).
 		WriteString("SELECT pkey, val FROM " + db.table).

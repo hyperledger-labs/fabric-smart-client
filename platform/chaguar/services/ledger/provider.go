@@ -19,6 +19,8 @@ import (
 
 // GRPCClientProvider provides gRPC client connections for a given network.
 //
+// Implemented by FSC only; methods may be added in minor releases.
+//
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/grpc_client_provider.go --fake-name GRPCClientProvider . GRPCClientProvider
 type GRPCClientProvider interface {
 	// NotificationServiceClient returns a gRPC client connection for the specified network,
@@ -48,8 +50,8 @@ func NewProvider(grpcClientProvider GRPCClientProvider, queryServiceProvider que
 }
 
 // Ledger returns the ledger of the specified network, built on the first call and cached.
-// It ignores the channel.
-func (p *Provider) Ledger(network, _ string) (driver.Ledger, error) {
+// A Chaguar network has one ledger, whatever the channel.
+func (p *Provider) Ledger(network string) (driver.Ledger, error) {
 	return p.ledgers.Get(network)
 }
 

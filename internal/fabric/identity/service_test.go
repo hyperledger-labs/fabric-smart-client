@@ -15,14 +15,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
-	configmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/driver/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
@@ -32,10 +33,10 @@ const (
 )
 
 func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
-	cs := &configmock.ConfigService{}
+	cs := &vmock.ConfigService{}
 	cs.IsSetReturns(false)
 
-	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -61,7 +62,7 @@ func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix 
 func TestIdemixTypeFolder(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	cs, err := vconfig.NewService("./testdata/idemixtypefolder")
 	require.NoError(t, err)
-	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -81,10 +82,10 @@ func TestIdemixTypeFolder(t *testing.T) { //nolint:paralleltest // idemix key im
 func TestRegisterX509LocalMSP(t *testing.T) {
 	t.Parallel()
 
-	cs := &configmock.ConfigService{}
+	cs := &vmock.ConfigService{}
 	cs.IsSetReturns(false)
 
-	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -110,7 +111,7 @@ func TestX509TypeFolder(t *testing.T) { //nolint:paralleltest // TestRefresh add
 	cs, err := vconfig.NewService("./testdata/x509typefolder")
 	require.NoError(t, err)
 
-	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -134,7 +135,7 @@ func TestRefresh(t *testing.T) {
 	cs, err := vconfig.NewService("./testdata/x509typefolder")
 	require.NoError(t, err)
 
-	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -209,11 +210,11 @@ type mspManager interface {
 // - A configured MSP service ready for testing
 func setup(t *testing.T) (mspManager, *mock.SignerService, *mock.BinderService, driver.Config) {
 	t.Helper()
-	cs := &configmock.ConfigService{}
+	cs := &vmock.ConfigService{}
 	cs.IsSetReturns(false)
 	cs.GetStringReturns("default_msp")
 
-	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), "")
+	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)

@@ -23,7 +23,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
@@ -41,7 +40,7 @@ type BindingInspector func(context.Context, proto.Message) error
 type Server struct {
 	viewservicepb.UnimplementedViewServiceServer
 	Marshaller       Marshaller
-	PolicyChecker    driver.PolicyChecker
+	PolicyChecker    viewservice.PolicyChecker
 	bindingInspector BindingInspector
 
 	processors map[reflect.Type]Processor
@@ -96,7 +95,7 @@ func WithMaxConcurrentRequests(n int) ServerOption {
 // another node holding the same identities, accepts a command again within its window.
 func NewServer(
 	marshaller Marshaller,
-	policyChecker driver.PolicyChecker,
+	policyChecker viewservice.PolicyChecker,
 	metrics *Metrics,
 	tracerProvider tracing.Provider,
 	bindingInspector BindingInspector,

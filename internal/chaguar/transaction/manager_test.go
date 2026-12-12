@@ -21,9 +21,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type stubTransactionFactory struct {
@@ -67,7 +67,7 @@ func TestManagerTransactionFactory(t *testing.T) {
 		m := NewManager(nil)
 		m.transactionFactories.Store(driver.EndorserTransaction, "not-a-factory")
 
-		require.PanicsWithValue(t, "retrieved factory is not driver.TransactionFactory", func() {
+		require.PanicsWithValue(t, "retrieved factory is not transaction.Factory", func() {
 			_, _ = m.transactionFactory(driver.EndorserTransaction)
 		})
 	})
@@ -198,7 +198,7 @@ func endorsedChaguarTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 		TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator,
 		TChannel: "channel1", TChaincode: "cc", TFunction: "invoke", channel: endorsingChannel(), rwSetHandle: rws,
 	}
-	require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &viewmock.Signer{}))
+	require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &vmock.Signer{}))
 	jsonRaw, err := tx.Bytes()
 	require.NoError(t, err)
 	envRaw, err = fabricpb.EnvelopeFromJSONFor(jsonRaw, chaguarpb.Platform)

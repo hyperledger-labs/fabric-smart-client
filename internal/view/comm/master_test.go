@@ -67,22 +67,10 @@ func TestMasterSession(t *testing.T) {
 	require.Same(t, session, session2)
 }
 
-func TestNewSessionWithID(t *testing.T) {
-	t.Parallel()
-
-	h := &mockHost{}
-	p, err := NewNode(t.Context(), h, &disabled.Provider{})
-	require.NoError(t, err)
-	stopNode(t, p)
-
-	session, err := p.NewSessionWithID("sess-1", "ctx-1", "endpoint-1", []byte("pkid-1"))
-	require.NoError(t, err)
-	require.NotNil(t, session)
-	require.Equal(t, "sess-1", session.Info().ID)
-	require.Equal(t, "endpoint-1", session.Info().RemoteEndpoint)
-	require.Equal(t, []byte("pkid-1"), session.Info().RemotePKID)
-	// Caller is nil when created via NewSessionWithID.
-	require.Nil(t, session.Info().Caller)
+// newSessionWithID opens the session with sessionID to the peer as one p opened, so a test
+// can choose the session ID.
+func newSessionWithID(p *P2PNode, sessionID, contextID, endpoint string, pkid []byte) (view.Session, error) {
+	return p.getOrCreateSession(sessionID, endpoint, contextID, "", nil, pkid, nil, true)
 }
 
 func TestNewResponderSession(t *testing.T) {
@@ -250,11 +238,11 @@ func TestGetOrCreateSession_ExistingSessionUpdatesFields(t *testing.T) {
 	stopNode(t, p)
 
 	// Create initial session.
-	s1, err := p.NewSessionWithID("sess-update", "ctx-1", "endpoint-1", []byte("pkid"))
+	s1, err := newSessionWithID(p, "sess-update", "ctx-1", "endpoint-1", []byte("pkid"))
 	require.NoError(t, err)
 
 	// Re-fetch with updated contextID and endpoint.
-	s2, err := p.NewSessionWithID("sess-update", "ctx-2", "endpoint-2", []byte("pkid"))
+	s2, err := newSessionWithID(p, "sess-update", "ctx-2", "endpoint-2", []byte("pkid"))
 	require.NoError(t, err)
 	// Must be the same session object.
 	require.Same(t, s1, s2)
@@ -322,12 +310,12 @@ func TestCloseUnregistersOnlyThatSession(t *testing.T) {
 	require.NoError(t, err)
 	stopNode(t, p)
 
-	target, err := p.NewSessionWithID("order-1", "ctx", "ep", []byte("pk"))
+	target, err := newSessionWithID(p, "order-1", "ctx", "ep", []byte("pk"))
 	require.NoError(t, err)
 	// Same ID with another peer, and an ID that extends the target's: neither is the target.
-	_, err = p.NewSessionWithID("order-1", "ctx", "ep", []byte("pk-other"))
+	_, err = newSessionWithID(p, "order-1", "ctx", "ep", []byte("pk-other"))
 	require.NoError(t, err)
-	_, err = p.NewSessionWithID("order-10", "ctx", "ep", []byte("pk"))
+	_, err = newSessionWithID(p, "order-10", "ctx", "ep", []byte("pk"))
 	require.NoError(t, err)
 
 	target.Close()
@@ -366,7 +354,7 @@ func TestCloseDoesNotStallDispatcher(t *testing.T) {
 		p.sessions[computeInternalSessionID("slow", []byte("pk"))] = slow
 		p.sessionsMutex.Unlock()
 
-		fast, err := p.NewSessionWithID("fast", "ctx", "ep", []byte("pk"))
+		fast, err := newSessionWithID(p, "fast", "ctx", "ep", []byte("pk"))
 		require.NoError(t, err)
 
 		done := make(chan struct{})

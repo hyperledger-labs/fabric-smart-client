@@ -72,7 +72,7 @@ func TestCommandsUnderCustomRoot(t *testing.T) {
 	root.SetArgs([]string{"node", "migrate", "--check", "--contract"})
 	require.NoError(t, root.Execute())
 	require.Equal(t, []bool{true}, n.checkOnly)
-	require.Len(t, n.opts[0], 1)
+	require.Len(t, n.opts[0], 2)
 
 	n.migrateErr = errors.New("unreachable")
 	root.SetArgs([]string{"node", "migrate"})

@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -20,34 +21,19 @@ func newTestInspector() *Inspector {
 	return &Inspector{Rws: driver.EmptyRWSet()}
 }
 
-// TestInspectorReadOnlyPanics pins the read-only contract: every mutating entry
-// point panics rather than silently accepting a write. These are guards, not
-// behaviour, so the test asserts the panic itself.
-func TestInspectorReadOnlyPanics(t *testing.T) {
+// TestInspectorReadOnly checks that every write, and a direct ledger read, fails.
+func TestInspectorReadOnly(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name string
-		call func(i *Inspector)
-	}{
-		{"SetState", func(i *Inspector) { _ = i.SetState(t.Context(), "ns", "key", []byte("v")) }},
-		{"AddReadAt", func(i *Inspector) { _ = i.AddReadAt(t.Context(), "ns", "key", nil) }},
-		{"DeleteState", func(i *Inspector) { _ = i.DeleteState(t.Context(), "ns", "key") }},
-		{"SetStateMetadata", func(i *Inspector) { _ = i.SetStateMetadata(t.Context(), "ns", "key", nil) }},
-		{"SetStateMetadatas", func(i *Inspector) { _ = i.SetStateMetadatas(t.Context(), "ns", nil) }},
-		{"GetDirectState", func(i *Inspector) { _, _ = i.GetDirectState(t.Context(), "ns", "key") }},
-		{"Bytes", func(i *Inspector) { _, _ = i.Bytes() }},
-		{"Equals", func(i *Inspector) { _ = i.Equals(nil) }},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			i := newTestInspector()
-			require.Panics(t, func() { tc.call(i) })
-		})
-	}
+	i := newTestInspector()
+	ctx := t.Context()
+	require.Error(t, i.SetState(ctx, "ns", "key", []byte("v")))
+	require.Error(t, i.AddReadAt(ctx, "ns", "key", nil))
+	require.Error(t, i.DeleteState(ctx, "ns", "key"))
+	require.Error(t, i.SetStateMetadata(ctx, "ns", "key", nil))
+	require.Error(t, i.SetStateMetadatas(ctx, "ns", map[string]fstore.VaultMetadataValue{"key": {}})["key"])
+	_, err := i.GetDirectState(ctx, "ns", "key")
+	require.Error(t, err)
 }
 
 // TestInspectorLifecycle covers the two lifecycle methods, which are fixed
@@ -126,8 +112,8 @@ func TestInspectorGetReadVersion(t *testing.T) {
 	require.ErrorContains(t, err, "no read of key k2 for namespace ns")
 }
 
-// TestInspectorGetReadAt covers the out-of-range branch alongside the hit,
-// which the conformance suite does not reach.
+// TestInspectorGetReadAt checks that an inspected rwset does not serve a read
+// from its write set.
 func TestInspectorGetReadAt(t *testing.T) {
 	t.Parallel()
 
@@ -135,13 +121,9 @@ func TestInspectorGetReadAt(t *testing.T) {
 	i.Rws.ReadSet.Add("ns", "k1", nil)
 	require.NoError(t, i.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 
-	key, val, err := i.GetReadAt(t.Context(), "ns", 0)
-	require.NoError(t, err)
-	require.Equal(t, vstore.PKey("k1"), key)
-	require.Equal(t, vstore.RawValue("v1"), val)
-
-	_, _, err = i.GetReadAt(t.Context(), "ns", 1)
-	require.ErrorContains(t, err, "no read at position 1 for namespace ns")
+	// The write set holds k1, but an inspected rwset cannot load the read of it.
+	_, _, err := i.GetReadAt(t.Context(), "ns", 0)
+	require.ErrorContains(t, err, "an inspected rwset has no ledger")
 }
 
 // TestInspectorGetWriteAt covers the out-of-range branch alongside the hit.
@@ -158,4 +140,36 @@ func TestInspectorGetWriteAt(t *testing.T) {
 
 	_, _, err = i.GetWriteAt("ns", 1)
 	require.ErrorContains(t, err, "no write at position 1 for namespace ns")
+}
+
+// TestInspectorBytesAndEquals checks that Bytes returns an error, having no
+// transaction ID to serialize with, and that Equals compares the read-write sets.
+func TestInspectorBytesAndEquals(t *testing.T) {
+	t.Parallel()
+
+	i := newTestInspector()
+	require.NoError(t, i.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
+	_, err := i.Bytes()
+	require.Error(t, err)
+
+	same := newTestInspector()
+	require.NoError(t, same.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
+	require.NoError(t, i.Equals(same))
+	require.NoError(t, i.Equals(newTestInspector(), "other"))
+	require.ErrorContains(t, i.Equals(newTestInspector()), "writes do not match")
+	require.ErrorContains(t, i.Equals(nil), "cannot compare")
+}
+
+// TestInspectorGetStateOptions checks that GetState and GetStateMetadata reject
+// more than one option and an unknown one.
+func TestInspectorGetStateOptions(t *testing.T) {
+	t.Parallel()
+
+	i := newTestInspector()
+	_, err := i.GetState(t.Context(), "ns", "key", driver.FromStorage, driver.FromBoth)
+	require.ErrorContains(t, err, "a single getoption is supported")
+	_, err = i.GetStateMetadata(t.Context(), "ns", "key", driver.GetStateOpt(15))
+	require.ErrorContains(t, err, "invalid get option")
+	_, err = i.GetState(t.Context(), "ns", "key", driver.FromStorage)
+	require.NoError(t, err)
 }

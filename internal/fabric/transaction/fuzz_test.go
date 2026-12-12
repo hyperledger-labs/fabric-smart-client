@@ -17,9 +17,8 @@ import (
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 // This file fuzzes the byte-deserialization entry points that a remote, untrusted
@@ -109,7 +108,7 @@ func FuzzUnpackEnvelopeFromBytes(f *testing.F) {
 // Transaction.SetFromBytes(txRaw.Raw).
 func FuzzTransactionSetFromBytes(f *testing.F) {
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 	factory := transaction.NewEndorserTransactionFactory("network", mockChannelProvider, mockSigService)
@@ -142,7 +141,7 @@ func FuzzTransactionSetFromBytes(f *testing.F) {
 // Manager.NewTransactionFromEnvelopeBytes -> Transaction.SetFromEnvelopeBytes(raw).
 func FuzzTransactionSetFromEnvelopeBytes(f *testing.F) {
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
 	factory := transaction.NewEndorserTransactionFactory("network", mockChannelProvider, mockSigService)
@@ -196,7 +195,7 @@ func FuzzNewProposalResponseFromBytes(f *testing.F) {
 		_, err = pr.Bytes()
 		require.NoError(t, err)
 		provider := &fdrivermock.VerifierProvider{}
-		provider.GetVerifierReturns(&viewmock.Verifier{}, nil)
+		provider.GetVerifierReturns(&vmock.Verifier{}, nil)
 		_ = pr.VerifyEndorsement(provider)
 	})
 }

@@ -66,7 +66,7 @@ func replica(store fstore.VaultStore) (*Committer, *sequenceMembership) {
 		ChannelConfig:      &fake.ChannelConfig{IDValue: "ch"},
 		MembershipService:  ms,
 		DependencyResolver: NewSerialDependencyResolver(),
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 		},
 	}, ms

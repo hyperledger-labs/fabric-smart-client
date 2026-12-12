@@ -20,8 +20,8 @@ type FinalityListener interface {
 	//
 	// Every driver runs OnStatus on a bounded worker pool, so a callback that blocks
 	// does not merely cost its own goroutine: it holds a worker, and enough stuck
-	// callbacks stop finality delivery altogether. On a Chaguar network, ctx carries a
-	// deadline when the notification stream reports the status; a listener added for a
-	// transaction that is already final runs on its own goroutine, on a ctx without one.
+	// callbacks stop finality delivery altogether. A driver may give ctx a deadline, and a
+	// listener added for a transaction that is already final may run on its own goroutine,
+	// on a ctx without one.
 	OnStatus(ctx context.Context, txID TxID, status ValidationCode, statusMessage string)
 }

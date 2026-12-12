@@ -43,6 +43,7 @@ logger fsc.platform.fabric.storage.sqlstore.sqlite
 logger fsc.platform.fabric.storage.vault
 logger fsc.platform.fabric.transaction
 logger fsc.platform.fabric.vault
+logger fsc.platform.view.certreload
 logger fsc.platform.view.comm
 logger fsc.platform.view.comm.host.websocket
 logger fsc.platform.view.comm.host.websocket.routing
@@ -74,6 +75,7 @@ logger fsc.platform.view.storage.identitystore
 logger fsc.platform.view.storage.sqlstore
 logger fsc.platform.view.storage.sqlstore.postgres
 logger fsc.platform.view.storage.sqlstore.sqlite
+logger fsc.platform.view.tlsconfig
 logger fsc.platform.view.viewservice
 logger fsc.platform.view.viewservice.grpc.server
 logger fsc.platform.view.viewservice.p2p

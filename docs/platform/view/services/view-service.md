@@ -484,12 +484,12 @@ When `GetService(type)` is called:
 
 ## Remote view API access control
 
-The remote view API (gRPC and HTTP, see
-[View service over HTTP](view-service-http.md)) passes every command through one
-`server.PolicyChecker`, on unary and stream calls alike. The server calls it
-after validating the header and the binding to the client TLS certificate, and
-before the replay check, so a refused command is not remembered as accepted. The
-view SDK builds that checker from two parts:
+The remote view API (gRPC and HTTP, see [View service over
+HTTP](view-service-http.md)) passes every command through one
+`viewservice.PolicyChecker`, on unary and stream calls alike. The server calls
+it after validating the header and the binding to the client TLS certificate,
+and before the replay check, so a refused command is not remembered as accepted.
+The view SDK builds that checker from two parts:
 
 1. `server.AccessControlChecker` accepts a command only if its creator is the
    node's identity or one of `fsc.view.remote.clients`, and its signature
@@ -548,10 +548,10 @@ Rules for a group checker:
   goes away.
 
 The group is the supported extension point. A decorator of the
-`driver.PolicyChecker` binding (`platform/view/driver`) receives the SDK's
-checker and returns the one the view service uses instead, so the access control
-checker runs only if the decorator calls it, and dig allows one decorator of the
-binding per container.
+`viewservice.PolicyChecker` binding (`platform/view/services/viewservice`)
+receives the SDK's checker and returns the one the view service uses instead, so
+the access control checker runs only if the decorator calls it, and dig allows
+one decorator of the binding per container.
 
 ### Concurrent commands
 

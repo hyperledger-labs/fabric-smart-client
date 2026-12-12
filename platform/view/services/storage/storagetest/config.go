@@ -9,15 +9,15 @@ package storagetest
 import (
 	"strings"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 )
 
 // Persistences returns persistences whose opts, under any name, are config.
 // Other keys, such as fsc.id, are unset.
 func Persistences[T any](config T) *driver.Persistences {
-	cp := &mock.Config{}
+	cp := &vmock.StorageConfig{}
 	cp.UnmarshalKeyCalls(func(key string, val any) error {
 		if !strings.HasSuffix(key, ".opts") {
 			return nil
@@ -34,8 +34,8 @@ func Persistences[T any](config T) *driver.Persistences {
 
 // MockTypeConfig returns a driver Config in which every persistence is defined with type typ
 // and options config.
-func MockTypeConfig[T any](typ driver.PersistenceType, config T) *mock.Config {
-	cp := &mock.Config{}
+func MockTypeConfig[T any](typ driver.PersistenceType, config T) driver.Config {
+	cp := &vmock.StorageConfig{}
 	cp.IsSetReturns(true)
 	cp.UnmarshalKeyCalls(func(key string, val any) error {
 		if strings.Contains(key, "type") {

@@ -9,7 +9,6 @@ platform/chaguar/sdk queryservice.Provider
 platform/chaguar/sdk state.Certifier
 platform/fabric/sdk *fabric.NetworkServiceProvider
 platform/fabric/sdk state.VaultProvider
-platform/view/sdk *comm.Service
 platform/view/sdk *config.Service
 platform/view/sdk *endpoint.Service
 platform/view/sdk *id.Service
@@ -17,5 +16,8 @@ platform/view/sdk *kvs.KVS
 platform/view/sdk *security.Rejections
 platform/view/sdk *sig.Service
 platform/view/sdk *viewservice.Registry
+platform/view/sdk driver.ConfigService
+platform/view/sdk metrics.Provider
 platform/view/sdk tracing.Provider
+platform/view/sdk viewservice.IdentityProvider
 platform/view/sdk viewservice.Manager

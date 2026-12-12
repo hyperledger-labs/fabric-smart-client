@@ -17,6 +17,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/chaguarpb"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/nonce"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -60,16 +61,16 @@ func (*Manager) NewProposalResponseFromBytes(raw []byte) (driver.ProposalRespons
 	return NewProposalResponseFromBytes(raw)
 }
 
-func (m *Manager) transactionFactory(transactionType driver.TransactionType) (driver.TransactionFactory, error) {
+func (m *Manager) transactionFactory(transactionType driver.TransactionType) (transaction.Factory, error) {
 	logger.Debugf("transactionFactory called with transactionType [%v]", transactionType)
 	f, ok := m.transactionFactories.Load(transactionType)
 	if !ok {
 		return nil, errors.Errorf("no transaction factory found for transaction type %v", transactionType)
 	}
 
-	txFactory, ok := f.(driver.TransactionFactory)
+	txFactory, ok := f.(transaction.Factory)
 	if !ok {
-		panic("retrieved factory is not driver.TransactionFactory")
+		panic("retrieved factory is not transaction.Factory")
 	}
 
 	return txFactory, nil
@@ -133,7 +134,7 @@ func (m *Manager) NewTransactionFromEnvelopeBytes(ctx context.Context, channel s
 	return tx, nil
 }
 
-func (m *Manager) AddTransactionFactory(transactionType driver.TransactionType, factory driver.TransactionFactory) {
+func (m *Manager) AddTransactionFactory(transactionType driver.TransactionType, factory transaction.Factory) {
 	m.transactionFactories.Store(transactionType, factory)
 }
 

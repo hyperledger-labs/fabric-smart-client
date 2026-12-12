@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
@@ -21,7 +22,7 @@ import (
 // unimplemented one nil-panics rather than silently returning a zero value.
 
 type stubConfigService struct {
-	driver.ConfigService
+	config.Network
 }
 
 func (stubConfigService) DriverName() string         { return "generic" }
@@ -53,7 +54,7 @@ func newTestNetwork(t *testing.T, channels map[string]*stubChannel) (*Network, *
 
 	var allocated []string
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(_ driver.FabricNetworkService, name string, _ bool) (driver.Channel, error) {
+		func(_ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
 			allocated = append(allocated, name)
 
 			return channels[name], nil
@@ -124,7 +125,7 @@ func TestNetworkClose_WaitsForChannelBeingOpened(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	ch := &stubChannel{}
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(driver.FabricNetworkService, string, bool) (driver.Channel, error) {
+		func(driver.FabricNetworkService, config.Network, string, bool) (driver.Channel, error) {
 			close(entered)
 			<-release
 			return ch, nil
@@ -160,7 +161,7 @@ func TestNetworkChannel_BuildsDoNotBlockOtherChannels(t *testing.T) {
 	t.Cleanup(func() { close(release) }) // frees the slow open if the test fails first
 	var opened []string
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(_ driver.FabricNetworkService, name string, _ bool) (driver.Channel, error) {
+		func(_ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
 			if name == "slow" {
 				close(entered)
 				<-release

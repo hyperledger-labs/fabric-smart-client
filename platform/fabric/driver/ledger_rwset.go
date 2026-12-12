@@ -12,20 +12,29 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// GetStateOpt selects where [RWSet.GetState] and [RWSet.GetStateMetadata] read
+// from.
 type GetStateOpt int
 
 const (
+	// FromStorage reads the committed value and records the read in the RWSet.
 	FromStorage GetStateOpt = iota
+	// FromIntermediate reads the value the RWSet itself has written, if any.
 	FromIntermediate
+	// FromBoth reads the value the RWSet has written, and the committed value if
+	// the RWSet has not written the key.
 	FromBoth
 )
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/rwset.go -fake-name RWSet . RWSet
 
 // RWSet models a namespaced versioned read-write set. A method that reads the vault or the
-// ledger, or that may query it the first time it touches a namespace (on Chaguar, the writes
-// and AddReadAt), takes the caller's context first and fails once it ends.
+// ledger, or that may query it the first time it touches a namespace (on some drivers, the
+// writes and AddReadAt), takes the caller's context first and fails once it ends.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type RWSet interface {
+	// IsClosed reports whether this RWSet has been closed.
 	IsClosed() bool
 
 	// AddReadAt adds a read dependency for the given namespace and key at the given version.
@@ -34,6 +43,13 @@ type RWSet interface {
 	// SetState sets the given value for the given namespace and key.
 	SetState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, value vstore.RawValue) error
 
+	// GetState returns the value of key in namespace, read from where the single
+	// [GetStateOpt] in opts says, or nil if there is none. Without an option a
+	// Fabric RWSet reads as with FromStorage, so it ignores its own write, and a
+	// Chaguar RWSet as with FromBoth. On Fabric, an RWSet from InspectRWSet reads only
+	// its own writes, whatever the option. It returns an error for more than one option or
+	// an unknown one. A read of the committed value fails if the key changed since
+	// this RWSet first read it.
 	GetState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...GetStateOpt) (vstore.RawValue, error)
 
 	// GetDirectState returns the committed value of the key, ignoring the reads and writes of
@@ -43,11 +59,16 @@ type RWSet interface {
 	// DeleteState deletes the given namespace and key.
 	DeleteState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) error
 
+	// GetStateMetadata returns the metadata of key in namespace, read from where the
+	// single [GetStateOpt] in opts says, or nil if there is none. Options work as
+	// for GetState.
 	GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...GetStateOpt) (vstore.Metadata, error)
 
 	// SetStateMetadata sets the metadata associated with an existing key-tuple <namespace, key>.
 	SetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, metadata vstore.Metadata) error
 
+	// GetReadKeyAt returns the key of the i-th read in the namespace ns of this rwset.
+	// It returns an error if there is no such read.
 	GetReadKeyAt(ns vstore.Namespace, i int) (vstore.PKey, error)
 
 	// GetReadVersion returns the version at which this rwset reads the key in the namespace ns.
@@ -55,9 +76,12 @@ type RWSet interface {
 	GetReadVersion(ns vstore.Namespace, key vstore.PKey) (RawVersion, error)
 
 	// GetReadAt returns the i-th read (key, value) in the namespace ns of this rwset, with
-	// the value loaded from the ledger. On a Fabric network it returns an error if the key's
-	// version in the ledger does not match the version of the read; a Chaguar network
-	// returns the committed value without that check.
+	// the value loaded from the ledger. It returns an error if the key's committed version
+	// does not match the version of the read; a key absent from the ledger matches a read
+	// of a key that did not exist. On Fabric, an rwset from Vault.InspectRWSet has no ledger
+	// and its GetReadAt returns an error; use GetReadKeyAt and GetReadVersion. On Chaguar it
+	// reads the ledger like any other rwset, so once its transaction has committed, a key it
+	// both read and wrote is at a new version and GetReadAt returns an error for it.
 	GetReadAt(ctx context.Context, ns vstore.Namespace, i int) (vstore.PKey, vstore.RawValue, error)
 
 	// GetWriteAt returns the i-th write (key, value) in the namespace ns of this rwset.
@@ -72,9 +96,14 @@ type RWSet interface {
 	// Namespaces returns the namespace labels in this rwset.
 	Namespaces() []vstore.Namespace
 
+	// Bytes returns the serialized rwset, which [Vault.NewRWSetFromBytes] reads.
 	Bytes() ([]byte, error)
 
+	// Done releases what this RWSet holds. Call it when finished with the RWSet.
 	Done()
 
+	// Equals returns nil if rws, an RWSet of the same driver, has the same reads and
+	// writes as this one in the namespaces nss, or in all namespaces if nss is empty.
+	// Otherwise it returns an error that says what differs.
 	Equals(rws any, nss ...vstore.Namespace) error
 }

@@ -19,12 +19,11 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 // TestCreateSCEnvelopeNoProposalResponses verifies that envelope creation fails
@@ -122,7 +121,7 @@ func TestCreateSCEnvelopeSignerNotFound(t *testing.T) {
 	}
 
 	fakeFNS := &fdrivermock.FabricNetworkService{}
-	fakeSignerService := &vdrivermock.SigService{}
+	fakeSignerService := &vmock.SigService{}
 
 	fakeFNS.SignerServiceReturns(fakeSignerService)
 	fakeSignerService.GetSignerReturns(nil, errors.New("boom"))
@@ -171,8 +170,8 @@ func TestCreateSCEnvelopeSuccess(t *testing.T) { //nolint:paralleltest // swaps 
 	}
 
 	fakeFNS := &fdrivermock.FabricNetworkService{}
-	fakeSignerService := &vdrivermock.SigService{}
-	fakeSigner := &viewmock.Signer{}
+	fakeSignerService := &vmock.SigService{}
+	fakeSigner := &vmock.Signer{}
 	fakeChannel := &fdrivermock.Channel{}
 	fakeMembership := &fdrivermock.ChannelMembership{}
 
@@ -238,7 +237,7 @@ func envelopeReadyTx(t *testing.T) (*Transaction, *fdrivermock.FabricNetworkServ
 		},
 	}
 
-	fakeSigner := &viewmock.Signer{}
+	fakeSigner := &vmock.Signer{}
 	fakeSigner.SignReturns([]byte("envelope-signature"), nil)
 	fakeFNS, _ := fnsWithSigner(fakeSigner, nil)
 	fakeChannel := &fdrivermock.Channel{}

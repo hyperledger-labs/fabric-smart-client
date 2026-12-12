@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 )
 
 type stubConfigProvider struct {
@@ -50,7 +50,7 @@ func TestGetChannelConfig(t *testing.T) {
 func providerWithChannels(t *testing.T, channels ...*config.Channel) ChannelConfigProvider {
 	t.Helper()
 
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	m.IsSetStub = func(key string) bool { return key == "fabric.net" }
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
 		if key == "fabric.net.channels" {

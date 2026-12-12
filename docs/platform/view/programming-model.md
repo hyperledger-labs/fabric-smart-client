@@ -361,7 +361,7 @@ toSeller, err := commsession.NewJSON(viewCtx, viewCtx.Initiator(), seller)
 _, err = viewCtx.RunView(state.NewCollectEndorsementsView(tx, me, seller))
 
 // Responder: negotiate on its session, then sign the transaction it receives on it.
-toBuyer := commsession.JSON(viewCtx)
+toBuyer := commsession.NewJSONFromContext(viewCtx)
 // ... exchange messages on toBuyer ...
 tx, err := state.ReceiveTransaction(viewCtx)
 _, err = viewCtx.RunView(state.NewEndorseView(tx))
@@ -895,7 +895,8 @@ with the range it supports, when its SDK is built or in `main`, before the node
 starts:
 
 ```go
-preamble.RegisterComponent("iou", 1, 2) // platform/view/services/comm/preamble
+// preamble is platform/view/services/comm/preamble
+preamble.RegisterComponent("iou", preamble.Range{Min: 1, Max: 2})
 ```
 
 Registering before the node starts lets `node version` and `node peers --check`,

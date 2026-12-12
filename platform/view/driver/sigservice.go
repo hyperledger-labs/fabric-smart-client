@@ -12,9 +12,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/sig_service.go -fake-name SigService . SigService
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/sig_service.go -fake-name SigService . SigService
 
 // SigService models a repository of sign and verify keys.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type SigService interface {
 	// GetSigner returns the signer bound to the passed identity.
 	GetSigner(identity view.Identity) (view.Signer, error)
@@ -32,6 +34,8 @@ type SigService interface {
 	AreMe(ctx context.Context, identities ...view.Identity) []string
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/sig_deserializer.go -fake-name SigDeserializer . SigDeserializer
+
 // SigDeserializer turns serialized identities into signers and verifiers.
 type SigDeserializer interface {
 	// DeserializeVerifier returns the verifier for the passed serialized identity.
@@ -44,10 +48,4 @@ type SigDeserializer interface {
 	// auditInfo is optional: identity types that support it (e.g. idemix) use it to add
 	// the enrollment ID and return an error if it does not match raw; others ignore it.
 	Info(raw, auditInfo []byte) (string, error)
-}
-
-// SignerEntry is a signer with the stack of the call that registered it.
-type SignerEntry struct {
-	Signer     view.Signer
-	DebugStack []byte
 }

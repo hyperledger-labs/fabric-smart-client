@@ -14,7 +14,7 @@ type windowed interface {
 }
 
 // PageWindow returns the LIMIT and OFFSET a SQL query needs to read the page p: a nil
-// limit means no LIMIT. A nil p and NoPagination select every row; EmptyPagination selects none.
+// limit means no LIMIT. A nil p and NewNoPagination select every row; NewEmptyPagination selects none.
 //
 // It returns an error for a [Pagination] implemented outside this package, because
 // such a pagination carries no window.

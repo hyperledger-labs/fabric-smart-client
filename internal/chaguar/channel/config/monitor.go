@@ -13,11 +13,11 @@ import (
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
@@ -39,7 +39,7 @@ type MembershipService interface {
 	Update(env *cb.Envelope) error
 
 	// OrdererConfig extracts orderer configuration from the current channel config
-	OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
+	OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error)
 }
 
 // OrderingService defines the interface for updating ordering service configuration.
@@ -56,7 +56,7 @@ type ChannelConfigMonitor struct {
 	queryService      QueryService
 	membershipService MembershipService
 	orderingService   OrderingService
-	configService     driver.ConfigService
+	configService     config.Network
 	network           string
 	channel           string
 
@@ -76,7 +76,7 @@ func NewChannelConfigMonitor(
 	queryService QueryService,
 	membershipService MembershipService,
 	orderingService OrderingService,
-	configService driver.ConfigService,
+	configService config.Network,
 	network string,
 	channel string,
 ) (*ChannelConfigMonitor, error) {

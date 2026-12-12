@@ -36,7 +36,7 @@ func startWithHandler(t *testing.T, h func(http.ResponseWriter, *http.Request)) 
 	s.RegisterHandler("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(entered)
 		h(w, r)
-	}), false)
+	}), NoClientAuth)
 	require.NoError(t, s.Start())
 	go func() {
 		if resp, err := http.Get("http://" + s.Addr() + "/"); err == nil {

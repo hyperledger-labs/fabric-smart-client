@@ -27,9 +27,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 // chaguarNode is a Chaguar transaction manager wired to mocks that let its
@@ -55,9 +54,9 @@ func newChaguarNode(t *testing.T) *chaguarNode {
 	vault.NewRWSetFromBytesReturns(rwset, nil)
 	n.channel.VaultReturns(vault)
 	n.channel.MetadataServiceReturns(&fdrivermock.MetadataService{})
-	signer := &viewmock.Signer{}
+	signer := &vmock.Signer{}
 	signer.SignReturns([]byte("sig"), nil)
-	sigService := &vdrivermock.SigService{}
+	sigService := &vmock.SigService{}
 	sigService.GetSignerReturns(signer, nil)
 	fns := &fdrivermock.FabricNetworkService{}
 	fns.NameReturns("network")

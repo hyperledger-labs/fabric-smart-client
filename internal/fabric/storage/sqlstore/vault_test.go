@@ -47,7 +47,7 @@ func TestBetweenKeys_OnlyEnd(t *testing.T) {
 	require.Equal(t, []sqlbuild.Param{"z"}, args)
 }
 
-// GetStateRange(ctx, ns, "", "") relies on this rendering as a tautology
+// GetStateRange(ctx, ns, vstore.KeyRange{}) relies on this rendering as a tautology
 // rather than as an empty string.
 func TestBetweenKeys_NoBounds(t *testing.T) {
 	t.Parallel()

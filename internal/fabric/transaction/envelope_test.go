@@ -18,8 +18,8 @@ import (
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 func createValidEnvelope(tb testing.TB) *cb.Envelope { //nolint:unparam
@@ -214,7 +214,7 @@ func TestTransaction_SetFromEnvelopeBytesAcceptsEmptyChaincodeArgs(t *testing.T)
 
 			channelProvider := &mock.ChannelProvider{}
 			channelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
-			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vdrivermock.SigService{}).
+			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vmock.SigService{}).
 				NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel"})
 			require.NoError(t, err)
 			require.NotPanics(t, func() { err = tx.SetFromEnvelopeBytes(envBytes) })
@@ -417,7 +417,7 @@ func TestTransaction_SetFromEnvelopeBytesRejectsUnendorsedProposal(t *testing.T)
 			t.Parallel()
 			channelProvider := &mock.ChannelProvider{}
 			channelProvider.ChannelReturns(&fdrivermock.Channel{}, nil)
-			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vdrivermock.SigService{}).
+			tx, err := transaction.NewEndorserTransactionFactory("network", channelProvider, &vmock.SigService{}).
 				NewTransaction(t.Context(), driver.TransactionSpec{Channel: "channel"})
 			require.NoError(t, err)
 

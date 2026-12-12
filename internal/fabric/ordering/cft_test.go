@@ -21,9 +21,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 )
 

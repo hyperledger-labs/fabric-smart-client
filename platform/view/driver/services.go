@@ -8,9 +8,11 @@ package driver
 
 import "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/registry.go -fake-name ServiceRegistry . Registry
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/registry.go -fake-name ServiceRegistry . Registry
 
 // Registry is a view.ServiceProvider that services can also be registered with.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Registry interface {
 	view.ServiceProvider
 	// RegisterService adds service to the registry. GetService returns the first registered

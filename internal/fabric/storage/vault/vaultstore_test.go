@@ -46,12 +46,12 @@ type matrixItem struct {
 func paginationMatrix(t *testing.T) []matrixItem {
 	t.Helper()
 
-	offset, err := vstore.OffsetPagination(0, 2)
+	offset, err := vstore.NewOffsetPagination(vstore.OffsetSpec{Offset: 0, PageSize: 2})
 	require.NoError(t, err)
 
 	return []matrixItem{
 		{
-			pagination:  vstore.NoPagination(),
+			pagination:  vstore.NewNoPagination(),
 			deserialize: vstore.NoPaginationFromRaw,
 			sqlForward: []string{
 				"SELECT * FROM test",
@@ -258,7 +258,7 @@ func testOneMore(t *testing.T, store fstore.VaultStore) {
 	require.NoError(t, err)
 	require.Equal(t, fstore.TxStatusCode(valid), tx.Code)
 
-	txids, _ := readPage(t, store, vstore.NoPagination())
+	txids, _ := readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025", "txid3"}, txids)
 
 	last, err := store.GetLast(context.Background())
@@ -274,7 +274,7 @@ func testOneMore(t *testing.T, store fstore.VaultStore) {
 	require.Equal(t, "txid3", last.TxID)
 
 	// iterate again
-	txids, _ = readPage(t, store, vstore.NoPagination())
+	txids, _ = readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025", "txid3", "txid4"}, txids)
 
 	// update the busy tx
@@ -286,7 +286,7 @@ func testOneMore(t *testing.T, store fstore.VaultStore) {
 	require.Equal(t, "txid4", last.TxID)
 
 	// iterate again
-	txids, _ = readPage(t, store, vstore.NoPagination())
+	txids, _ = readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025", "txid3", "txid4"}, txids)
 }
 
@@ -306,7 +306,7 @@ func testKeepsValid(t *testing.T, store fstore.VaultStore) {
 func testVaultStore(t *testing.T, store fstore.VaultStore) {
 	t.Helper()
 
-	txids, _ := readPage(t, store, vstore.NoPagination())
+	txids, _ := readPage(t, store, vstore.NewNoPagination())
 	require.Empty(t, txids)
 
 	err := store.SetStatuses(context.Background(), fstore.TxStatusCode(valid), "",
@@ -331,7 +331,7 @@ func testVaultStore(t *testing.T, store fstore.VaultStore) {
 	require.NoError(t, err)
 	require.Equal(t, "txid1025", last.TxID)
 
-	txids, _ = readPage(t, store, vstore.NoPagination())
+	txids, _ = readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025"}, txids)
 
 	itr, err = store.GetTxStatuses(context.Background(), "boh")

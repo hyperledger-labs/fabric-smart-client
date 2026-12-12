@@ -9,12 +9,12 @@ package fake
 import (
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 type ConfigService struct {
-	driver.ConfigService
+	config.Network
 	OrderersValue    []*grpcconn.ConnectionConfig
 	PoolSizeValue    int
 	RetriesValue     int

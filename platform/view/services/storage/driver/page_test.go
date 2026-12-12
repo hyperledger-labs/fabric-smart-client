@@ -25,13 +25,13 @@ type record struct {
 func TestNewPage(t *testing.T) {
 	t.Parallel()
 
-	offsetPagination, err := OffsetPagination(0, 10)
+	offsetPagination, err := NewOffsetPagination(OffsetSpec{Offset: 0, PageSize: 10})
 	require.NoError(t, err)
 
 	for name, p := range map[string]Pagination{
 		"offset": offsetPagination,
-		"empty":  EmptyPagination(),
-		"none":   NoPagination(),
+		"empty":  NewEmptyPagination(),
+		"none":   NewNoPagination(),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

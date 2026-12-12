@@ -16,12 +16,17 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
+// Persistence is the persistence type of the memory driver.
 const Persistence driver.PersistenceType = "memory"
 
+// Driver is a [driver.Driver] that keeps each store in an in-memory SQLite
+// database, so the data is lost on restart.
 type Driver struct {
 	dbProvider sqlite.DBProvider
 }
 
+// NewNamedDriver returns a memory Driver named [Persistence] that opens its
+// databases through dbProvider.
 func NewNamedDriver(dbProvider sqlite.DBProvider) driver.NamedDriver[driver.Driver] {
 	return driver.NamedDriver[driver.Driver]{
 		Name:   Persistence,
@@ -29,24 +34,29 @@ func NewNamedDriver(dbProvider sqlite.DBProvider) driver.NamedDriver[driver.Driv
 	}
 }
 
+// NewDriver returns a memory Driver with its own database provider.
 func NewDriver() *Driver {
 	return &Driver{dbProvider: sqlite.NewDBProvider()}
 }
 
-func (d *Driver) NewKVS(ctx context.Context, _ driver.PersistenceName, params ...string) (driver.KeyValueStore, error) {
-	return newPersistence(ctx, d.dbProvider, isqlite.NewKeyValueStore, params...)
+// NewKVS implements [driver.Driver].
+func (d *Driver) NewKVS(ctx context.Context, spec driver.StoreSpec) (driver.KeyValueStore, error) {
+	return newPersistence(ctx, d.dbProvider, isqlite.NewKeyValueStore, spec.Scope...)
 }
 
-func (d *Driver) NewBinding(ctx context.Context, _ driver.PersistenceName, params ...string) (driver.BindingStore, error) {
-	return newPersistence(ctx, d.dbProvider, idsqlite.NewBindingStore, params...)
+// NewBinding implements [driver.Driver].
+func (d *Driver) NewBinding(ctx context.Context, spec driver.StoreSpec) (driver.BindingStore, error) {
+	return newPersistence(ctx, d.dbProvider, idsqlite.NewBindingStore, spec.Scope...)
 }
 
-func (d *Driver) NewSignerInfo(ctx context.Context, _ driver.PersistenceName, params ...string) (driver.SignerInfoStore, error) {
-	return newPersistence(ctx, d.dbProvider, idsqlite.NewSignerInfoStore, params...)
+// NewSignerInfo implements [driver.Driver].
+func (d *Driver) NewSignerInfo(ctx context.Context, spec driver.StoreSpec) (driver.SignerInfoStore, error) {
+	return newPersistence(ctx, d.dbProvider, idsqlite.NewSignerInfoStore, spec.Scope...)
 }
 
-func (d *Driver) NewAuditInfo(ctx context.Context, _ driver.PersistenceName, params ...string) (driver.AuditInfoStore, error) {
-	return newPersistence(ctx, d.dbProvider, idsqlite.NewAuditInfoStore, params...)
+// NewAuditInfo implements [driver.Driver].
+func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (driver.AuditInfoStore, error) {
+	return newPersistence(ctx, d.dbProvider, idsqlite.NewAuditInfoStore, spec.Scope...)
 }
 
 // newPersistence constructs a V backed by an in-memory sqlite database, using params to compute

@@ -13,6 +13,7 @@ import (
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -22,7 +23,7 @@ import (
 )
 
 type ConfigService struct {
-	driver.ConfigService
+	config.Network
 	NetworkNameValue string
 	PeerAddress      string
 }
@@ -34,7 +35,7 @@ func (s *ConfigService) NetworkName() string {
 	return s.NetworkNameValue
 }
 
-func (s *ConfigService) PickPeer(driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (s *ConfigService) PickPeer(config.PeerFunctionType) *grpcconn.ConnectionConfig {
 	addr := s.PeerAddress
 	if addr == "" {
 		addr = "peer0.test.net:7051"
@@ -400,11 +401,11 @@ func (q *QueryExecutor) GetStateMetadata(ctx context.Context, namespace vstore.N
 	return q.GetStateMDFn(ctx, namespace, key)
 }
 
-func (q *QueryExecutor) GetStateRange(ctx context.Context, namespace vstore.Namespace, startKey, endKey vstore.PKey) (driver.VersionedResultsIterator, error) {
+func (q *QueryExecutor) GetStateRange(ctx context.Context, namespace vstore.Namespace, r vstore.KeyRange) (driver.VersionedResultsIterator, error) {
 	if q.GetStateRangeFn == nil {
 		return nil, nil
 	}
-	return q.GetStateRangeFn(ctx, namespace, startKey, endKey)
+	return q.GetStateRangeFn(ctx, namespace, r.Start, r.End)
 }
 
 func (q *QueryExecutor) Done() error {
@@ -413,7 +414,7 @@ func (q *QueryExecutor) Done() error {
 
 type MembershipService struct {
 	membership.MembershipService
-	OrdererConfigFn  func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
+	OrdererConfigFn  func(config.Network) (string, []*grpcconn.ConnectionConfig, error)
 	UpdateFn         func(*cb.Envelope) error
 	ConfigSequenceFn func() (uint64, error)
 }
@@ -426,7 +427,7 @@ func (m *MembershipService) ConfigSequence() (uint64, error) {
 	return m.ConfigSequenceFn()
 }
 
-func (m *MembershipService) OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+func (m *MembershipService) OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	if m.OrdererConfigFn == nil {
 		return "", nil, nil
 	}

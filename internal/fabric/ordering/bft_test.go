@@ -24,10 +24,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 )
 
 // fakeBroadcastStream is a Broadcast-interface stub with per-instance outcomes.
@@ -1020,7 +1020,7 @@ func TestBFTBroadcast_CountsOrderedTransactions(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		orderers := []*grpcconn.ConnectionConfig{{Address: "o1"}, {Address: "o2"}, {Address: "o3"}, {Address: "o4"}}
 		cfg := &fake.ConfigService{PoolSizeValue: 1, RetriesValue: 1, OrderersValue: orderers, NetworkNameValue: "test-network"}
-		counter := &mock.Counter{}
+		counter := &vmock.Counter{}
 		counter.WithReturns(counter)
 		b := NewBFTBroadcaster(cfg, fakeServices{}, &metrics.Metrics{OrderedTransactions: counter})
 

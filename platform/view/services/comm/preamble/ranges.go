@@ -68,7 +68,7 @@ func init() {
 	}
 }
 
-// RegisterComponent adds the component name, at versions minVersion to maxVersion, to the ones
+// RegisterComponent adds the component name, at the versions of r, to the ones
 // this binary publishes in its preamble and negotiates with. An application calls it for each
 // component it owns when its SDK is built or in main, before the node starts, so that the
 // commands that start no node, such as `node version` and `node peers --check`, report it too.
@@ -77,10 +77,10 @@ func init() {
 //
 // Components belong to the binary, not to one node: every node of the process publishes the
 // same, as with the FSC version. A stream that opened before the call keeps the preamble it sent.
-func RegisterComponent(name string, minVersion, maxVersion uint32) {
+func RegisterComponent(name string, r Range) {
 	registerMu.Lock()
 	defer registerMu.Unlock()
-	cs := append(slices.Clone(Components()), Component{Name: name, Range: Range{Min: minVersion, Max: maxVersion}})
+	cs := append(slices.Clone(Components()), Component{Name: name, Range: r})
 	if err := SetComponents(cs); err != nil {
 		panic(err)
 	}

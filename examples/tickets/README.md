@@ -238,10 +238,10 @@ message, and its details go to the node's log.
 
 ### Who may call the API
 
-Every `/api` route is registered as secure, so a request needs a client
-certificate from a CA the listener trusts; without one it gets `401`. In this
-example's network every FSC node gets its TLS certificate from one shared CA,
-so that check alone would let `reseller-us` buy through `reseller-eu`'s API.
+Every `/api` route is registered with `RequireClientCert`, so a request needs a
+client certificate from a CA the listener trusts; without one it gets `401`. In
+this example's network every FSC node gets its TLS certificate from one shared
+CA, so that check alone would let `reseller-us` buy through `reseller-eu`'s API.
 The handlers therefore also accept only the client certificates of the node's
 own organization's systems, listed in the PEM file that `tickets.api.clients`
 names ([`api/auth.go`](api/auth.go)). Any other certificate gets `403`, even

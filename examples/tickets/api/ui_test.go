@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 func render(t *testing.T, p *page) string {
@@ -83,6 +84,6 @@ func TestUIRejectsCrossOriginPosts(t *testing.T) {
 
 type fakeWebServer struct{ handlers map[string]http.Handler }
 
-func (f *fakeWebServer) RegisterHandler(pattern string, h http.Handler, _ bool) {
+func (f *fakeWebServer) RegisterHandler(pattern string, h http.Handler, _ web.ClientAuth) {
 	f.handlers[pattern] = h
 }

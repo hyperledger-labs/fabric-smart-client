@@ -79,6 +79,10 @@ included:
 | `UpdateResolver` | Replaces the addresses of the resolver the name matches and adds new aliases, keeping the rest; else as `AddResolver`. |
 | `RemoveResolver` | Removes the resolver a key matches (name, alias, address or identity), with every identity registered for it.          |
 
+`AddResolver` and `UpdateResolver` take an `endpoint.ResolverSpec` with the
+name, domain, organization, addresses, aliases and identity of the node. The
+service copies what it keeps, so the caller may change the spec afterwards.
+
 An identity `AddResolver` adds to an existing resolver resolves to that
 resolver, but it is not a TLS trust anchor and its peer ID starts no responder.
 Use it for further identities of a node, such as its MSP identity, never to give

@@ -39,7 +39,7 @@ type Server struct {
 }
 
 func (s *Server) Call(ctx view.Context) (any, error) {
-	js := session.JSON(ctx)
+	js := session.NewJSONFromContext(ctx)
 	req := &Request{}
 	if err := js.ReceiveWithTimeout(req, exchangeTimeout); err != nil {
 		return nil, errors.Wrap(err, "failed receiving request")

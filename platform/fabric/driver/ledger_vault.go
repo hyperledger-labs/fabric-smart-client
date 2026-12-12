@@ -20,22 +20,34 @@ type VaultRead struct {
 	Version RawVersion
 }
 
+// VersionedResultsIterator iterates over the [VaultRead]s of a range query.
 type VersionedResultsIterator = iterators.Iterator[*VaultRead]
 
+// QueryExecutor reads the committed state of a vault. Call Done when finished.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type QueryExecutor interface {
+	// GetState returns the committed value and version of key in namespace, or nil if
+	// the key does not exist.
 	GetState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) (*VaultRead, error)
+	// GetStateMetadata returns the committed metadata and version of key in
+	// namespace. A driver that stores no metadata returns nil metadata.
 	GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) (vstore.Metadata, RawVersion, error)
-	// GetStateRange returns the states of namespace with keys in [startKey, endKey),
-	// sorted by key in byte order.
-	GetStateRange(ctx context.Context, namespace vstore.Namespace, startKey, endKey vstore.PKey) (VersionedResultsIterator, error)
+	// GetStateRange returns the states of namespace with keys in r, sorted by key in
+	// byte order, or an error if the driver has no range queries.
+	GetStateRange(ctx context.Context, namespace vstore.Namespace, r vstore.KeyRange) (VersionedResultsIterator, error)
+	// Done releases the query executor.
 	Done() error
 }
 
+// VaultValue is a committed value with its version.
 type VaultValue struct {
 	Raw     vstore.RawValue
 	Version RawVersion
 }
 
+// TxValidationStatus is the validation status of a transaction, with a message
+// that may say why it is invalid.
 type TxValidationStatus struct {
 	TxID           TxID
 	ValidationCode ValidationCode

@@ -22,14 +22,15 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 var logger = logging.MustGetLogger()
 
-// WebServer is the node's web listener (fsc.web). With secure set, a request
-// needs a client certificate from a CA the listener trusts.
+// WebServer is the node's web listener (fsc.web). With web.RequireClientCert, a
+// request needs a client certificate from a CA the listener trusts.
 type WebServer interface {
-	RegisterHandler(pattern string, handler http.Handler, secure bool)
+	RegisterHandler(pattern string, handler http.Handler, auth web.ClientAuth)
 }
 
 // Config is what Mount needs from the node's configuration.
@@ -60,7 +61,9 @@ type handlers struct {
 // web page.
 func Mount(ws WebServer, sp view.ServiceProvider, mgr viewservice.Manager, cfg Config) {
 	h := &handlers{sp: sp, mgr: mgr, clients: cfg.Clients, name: cfg.Name, promoter: cfg.Name == cfg.Promoter, demo: cfg.Demo}
-	route := func(pattern string, f http.HandlerFunc) { ws.RegisterHandler(pattern, h.auth(f), true) }
+	route := func(pattern string, f http.HandlerFunc) {
+		ws.RegisterHandler(pattern, h.auth(f), web.RequireClientCert)
+	}
 
 	route("GET /api/events", h.list)
 	route("GET /api/events/{id}", h.get)

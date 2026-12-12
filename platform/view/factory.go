@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package view
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/factory.go -fake-name Factory . Factory
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/view_factory.go -fake-name ViewFactory . Factory
 
 // Factory is used to create instances of the View interface.
 type Factory interface {

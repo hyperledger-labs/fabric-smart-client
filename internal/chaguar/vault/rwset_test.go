@@ -82,6 +82,35 @@ func TestRWSet_GetState(t *testing.T) {
 		require.Equal(t, 0, rws.NumReads("ns1"))
 	})
 
+	t.Run("options choose between own writes and storage", func(t *testing.T) {
+		t.Parallel()
+		qs := newMockQueryService()
+		qs.setState("ns1", "key1", []byte("committed"), 1)
+		rws := newTestRWSet(t, qs, nil)
+		require.NoError(t, rws.SetState(t.Context(), "ns1", "key1", []byte("mine")))
+
+		for _, tc := range []struct {
+			opts []fdriver.GetStateOpt
+			want string
+		}{
+			{nil, "mine"},
+			{[]fdriver.GetStateOpt{fdriver.FromBoth}, "mine"},
+			{[]fdriver.GetStateOpt{fdriver.FromIntermediate}, "mine"},
+			{[]fdriver.GetStateOpt{fdriver.FromStorage}, "committed"},
+		} {
+			val, err := rws.GetState(t.Context(), "ns1", "key1", tc.opts...)
+			require.NoError(t, err, tc.opts)
+			require.Equal(t, tc.want, string(val), tc.opts)
+		}
+
+		_, err := rws.GetState(t.Context(), "ns1", "key1", fdriver.FromStorage, fdriver.FromBoth)
+		require.ErrorContains(t, err, "a single getoption is supported")
+		_, err = rws.GetState(t.Context(), "ns1", "key1", fdriver.GetStateOpt(7))
+		require.ErrorContains(t, err, "invalid get option")
+		_, err = rws.GetStateMetadata(t.Context(), "ns1", "key1", fdriver.FromStorage, fdriver.FromBoth)
+		require.ErrorContains(t, err, "a single getoption is supported")
+	})
+
 	// A miss is a read dependency on the key's absence: it enters the read set with a nil
 	// version and serializes as a versionless read.
 	t.Run("remote miss records an absent read", func(t *testing.T) {
@@ -204,10 +233,27 @@ func TestRWSet_GetReadAtMissAndError(t *testing.T) {
 	rws := newTestRWSet(t, qs, nil)
 	require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "key1", vault.MarshalVersion(1)))
 
-	// The read was recorded locally, but the key does not exist remotely.
+	// The read was recorded at version 1, but the key does not exist remotely.
+	_, _, err := rws.GetReadAt(t.Context(), "ns1", 0)
+	require.ErrorContains(t, err, "invalid read [ns1:key1]")
+
+	// The key was committed at the version of the read.
+	qs.setState("ns1", "key1", []byte("value1"), 1)
 	key, val, err := rws.GetReadAt(t.Context(), "ns1", 0)
 	require.NoError(t, err)
 	require.Equal(t, "key1", key)
+	require.Equal(t, []byte("value1"), val)
+
+	// The key was committed again after the read.
+	qs.setState("ns1", "key1", []byte("value2"), 2)
+	_, _, err = rws.GetReadAt(t.Context(), "ns1", 0)
+	require.ErrorContains(t, err, "invalid read [ns1:key1]")
+
+	// A read of a key that did not exist matches a key that still does not.
+	require.NoError(t, rws.AddReadAt(t.Context(), "ns1", "absent", nil))
+	key, val, err = rws.GetReadAt(t.Context(), "ns1", 1)
+	require.NoError(t, err)
+	require.Equal(t, "absent", key)
 	require.Nil(t, val)
 
 	qs.getStateErr = errors.New("simulated failure")
@@ -240,7 +286,7 @@ func TestRWSet_GetStateMetadataFallback(t *testing.T) {
 		name  string
 		setup func(qs *mockQueryService, mds *mockMDS)
 		nilMD bool
-		opt   fdriver.GetStateOpt // zero value FromStorage takes the fallback path like FromBoth
+		opt   fdriver.GetStateOpt // no case writes the key, so FromStorage falls back like FromBoth
 	}{
 		{name: "FromIntermediate", opt: fdriver.FromIntermediate, setup: func(qs *mockQueryService, mds *mockMDS) {
 			qs.setState("ns1", "key1", committed, 1)
@@ -288,6 +334,38 @@ func TestRWSet_GetStateMetadataFallback(t *testing.T) {
 		_, err := newTestRWSet(t, qs, &mockMDS{}).GetStateMetadata(t.Context(), "ns1", "key1")
 		require.ErrorContains(t, err, "failed getting committed state for namespace=ns1, key=key1")
 	})
+}
+
+// Without an option, GetStateMetadata returns the RWSet's own metadata write, as FromBoth does.
+func TestRWSet_GetStateMetadataOwnWrite(t *testing.T) {
+	t.Parallel()
+
+	committed := []byte("committed-value")
+	digest := sha256.Sum256(committed)
+	qs := newMockQueryService()
+	qs.setState("ns1", "key1", committed, 1)
+	mds := &mockMDS{fieldMappings: map[string]fdriver.TransientMap{string(digest[:]): {"f": []byte("committed")}}}
+	rws := newTestRWSet(t, qs, mds)
+	require.NoError(t, rws.SetStateMetadata(t.Context(), "ns1", "key1", vstore.Metadata{"f": []byte("written")}))
+
+	tests := []struct {
+		name string
+		opts []fdriver.GetStateOpt
+		want string
+	}{
+		{name: "FromStorage", opts: []fdriver.GetStateOpt{fdriver.FromStorage}, want: "committed"},
+		{name: "FromBoth", opts: []fdriver.GetStateOpt{fdriver.FromBoth}, want: "written"},
+		{name: "FromIntermediate", opts: []fdriver.GetStateOpt{fdriver.FromIntermediate}, want: "written"},
+		{name: "no option", want: "written"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			meta, err := rws.GetStateMetadata(t.Context(), "ns1", "key1", tc.opts...)
+			require.NoError(t, err)
+			require.Equal(t, vstore.Metadata{"f": []byte(tc.want)}, meta)
+		})
+	}
 }
 
 func TestRWSet_NamespacesFromReadsAndMetaWrites(t *testing.T) {

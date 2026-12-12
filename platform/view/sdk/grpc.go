@@ -17,6 +17,7 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -50,7 +51,7 @@ func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
 // resolved and every configured certificate loaded and validated. It returns an error
 // rather than a partially configured server when fsc.grpc.tls does not resolve.
 func grpcServerConfig(c driver.ConfigService) (grpcconn.ServerConfig, error) {
-	secOpts, err := grpcconn.ResolveServer(c, "fsc.tls", "fsc.grpc.tls")
+	secOpts, err := tlsconfig.ResolveServer(c, "fsc.tls", "fsc.grpc.tls")
 	if err != nil {
 		return grpcconn.ServerConfig{}, errors.WithMessage(err, "failed resolving fsc.grpc.tls")
 	}

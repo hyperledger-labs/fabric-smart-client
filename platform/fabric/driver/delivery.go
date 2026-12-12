@@ -25,6 +25,8 @@ type DeliveryCallback func(tx ProcessedTransaction) (bool, error)
 type BlockCallback func(context.Context, *cb.Block) (bool, error)
 
 // Delivery gives access to Fabric channel delivery
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Delivery interface {
 	// Start starts the delivery process
 	Start(ctx context.Context) error

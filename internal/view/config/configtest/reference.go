@@ -35,6 +35,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configparse"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
@@ -46,15 +47,17 @@ const Network = "fabric.mynetwork"
 // has covered so far. A Reference is not safe for concurrent use.
 type Reference struct {
 	*config.Service
+	// Keys holds the reference as loaded, for listing its keys.
+	Keys *koanf.Koanf
 
 	t         *testing.T
 	covered   map[string]bool // lowercase leaf keys
 	delegated []string        // lowercase keys whose subtree another test checks
 }
 
-// Load returns the reference configuration. It is loaded without config.NewService, which
-// merges CORE_* environment variables on top of the file and would make the result depend on
-// the environment the test runs in.
+// Load returns the reference configuration. The configuration service applies CORE_*
+// environment variables on top of the file, so Load fails while one is set rather than
+// return a result that depends on the environment the test runs in.
 func Load(t *testing.T) *Reference {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
@@ -65,9 +68,14 @@ func Load(t *testing.T) *Reference {
 	m := regexp.MustCompile("(?s)```yaml\n(.*?)\n```").FindSubmatch(raw)
 	require.NotNil(t, m, "%s has no yaml block", doc)
 
+	for _, e := range os.Environ() {
+		require.False(t, strings.HasPrefix(e, "CORE_"), "unset %s: CORE_ variables override the reference", e)
+	}
 	k := koanf.New(".")
 	require.NoError(t, k.Load(koanfbytes.Provider(m[1]), configparse.LowercaseParser{Parser: koanfyaml.Parser()}))
-	return &Reference{Service: &config.Service{Backend: k}, t: t, covered: map[string]bool{}}
+	s, err := (&config.Service{}).ProvideFromRaw(m[1])
+	require.NoError(t, err)
+	return &Reference{Service: s, Keys: k, t: t, covered: map[string]bool{}}
 }
 
 // Check strictly decodes raw into out, failing the test with key in the message if raw holds
@@ -105,14 +113,14 @@ func (r *Reference) DecodeEach(key string, newOut func() any) {
 }
 
 // DecodeEndpoints is [Reference.DecodeEach] for an array of grpcconn.ConnectionConfig. An
-// element's tls block is decoded as client TLS, the way grpcconn.ResolveEndpointClients
+// element's tls block is decoded as client TLS, the way tlsconfig.ResolveEndpointClients
 // resolves it, and is left out of the element's decode.
 func (r *Reference) DecodeEndpoints(key string) {
 	r.t.Helper()
 	elems := r.RawSubtrees(key) // copies: deleting from them leaves the provider unchanged
 	for i, raw := range elems {
 		if tls, ok := raw["tls"].(map[string]any); ok {
-			r.Check(fmt.Sprintf("%s[%d].tls", key, i), tls, &grpcconn.ClientTLS{})
+			r.Check(fmt.Sprintf("%s[%d].tls", key, i), tls, &tlsconfig.ClientTLS{})
 			delete(raw, "tls")
 		}
 	}
@@ -155,7 +163,7 @@ func (r *Reference) Delegate(keys ...string) {
 // decoded, read, nor delegated.
 func (r *Reference) RequireComplete(roots ...string) {
 	r.t.Helper()
-	for _, key := range r.Backend.Keys() {
+	for _, key := range r.Keys.Keys() {
 		if !slices.ContainsFunc(roots, func(root string) bool { return under(key, strings.ToLower(root)) }) {
 			continue
 		}

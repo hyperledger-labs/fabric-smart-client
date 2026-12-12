@@ -14,11 +14,11 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
@@ -30,7 +30,7 @@ func TestRunViewNow(t *testing.T) {
 		return ctx, trace.SpanFromContext(ctx)
 	}
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallReturns("result", nil)
 
 	res, err := iviewservice.RunViewNow(parent, v)
@@ -64,7 +64,7 @@ func TestRunViewNow_AsInitiator_NoSession(t *testing.T) {
 	}
 	parent.SessionReturns(nil)
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 
 	_, err := iviewservice.RunViewNow(parent, v, view.AsInitiator())
 	require.Error(t, err)
@@ -78,11 +78,11 @@ func TestRunViewNow_AsInitiator_PutSessionError(t *testing.T) {
 	parent.StartSpanFromStub = func(ctx context.Context, _ string, _ ...trace.SpanStartOption) (context.Context, trace.Span) {
 		return ctx, trace.SpanFromContext(ctx)
 	}
-	session := &viewmock.Session{}
+	session := &vmock.Session{}
 	session.InfoReturns(view.SessionInfo{Caller: view.Identity("alice")})
 	parent.SessionReturns(session)
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	parent.PutSessionReturns(errors.New("put-error"))
 
 	_, err := iviewservice.RunViewNow(parent, v, view.AsInitiator())
@@ -98,7 +98,7 @@ func TestRunViewNow_PanicInView_CallsCleanupAndReturnsError(t *testing.T) {
 		return ctx, trace.SpanFromContext(ctx)
 	}
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallStub = func(_ view.Context) (any, error) {
 		panic("boom")
 	}
@@ -143,7 +143,7 @@ func TestRunViewNow_SetsTracingSuccessAttribute(t *testing.T) {
 				return ctx, captured
 			}
 
-			v := &viewmock.View{}
+			v := &vmock.View{}
 			v.CallReturns("result", tc.callErr)
 
 			_, err := iviewservice.RunViewNow(parent, v)
@@ -160,7 +160,7 @@ func TestRunViewNow_SetsTracingSuccessAttribute(t *testing.T) {
 
 func TestRunCall(t *testing.T) {
 	t.Parallel()
-	ctx := &viewmock.Context{}
+	ctx := &vmock.Context{}
 	call := func(_ view.Context) (any, error) {
 		return "res", nil
 	}
@@ -173,8 +173,8 @@ func TestRunCall(t *testing.T) {
 
 func TestAsResponder(t *testing.T) {
 	t.Parallel()
-	ctx := &viewmock.Context{}
-	session := &viewmock.Session{}
+	ctx := &vmock.Context{}
+	session := &vmock.Session{}
 	call := func(_ view.Context) (any, error) {
 		return "res", nil
 	}
@@ -187,8 +187,8 @@ func TestAsResponder(t *testing.T) {
 
 func TestAsInitiatorCall(t *testing.T) {
 	t.Parallel()
-	ctx := &viewmock.Context{}
-	v := &viewmock.View{}
+	ctx := &vmock.Context{}
+	v := &vmock.View{}
 	call := func(_ view.Context) (any, error) {
 		return "res", nil
 	}
@@ -201,8 +201,8 @@ func TestAsInitiatorCall(t *testing.T) {
 
 func TestAsInitiatorView(t *testing.T) {
 	t.Parallel()
-	ctx := &viewmock.Context{}
-	v := &viewmock.View{}
+	ctx := &vmock.Context{}
+	v := &vmock.View{}
 	ctx.RunViewReturns("res", nil)
 
 	res, err := view.AsInitiatorView(ctx, v)
@@ -216,7 +216,7 @@ func TestRunView(t *testing.T) {
 	parent.StartSpanFromStub = func(ctx context.Context, _ string, _ ...trace.SpanStartOption) (context.Context, trace.Span) {
 		return ctx, trace.SpanFromContext(ctx)
 	}
-	v := &viewmock.View{}
+	v := &vmock.View{}
 
 	viewservice.RunView(context.Background(), parent, v)
 	// it's a goroutine, hard to test easily but we call it for coverage
