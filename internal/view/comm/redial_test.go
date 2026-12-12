@@ -50,7 +50,7 @@ func TestRedialAfterDraining(t *testing.T) {
 	stopNode(t, p)
 	p.Start(t.Context())
 
-	s, err := p.NewSessionWithID("s", "ctx", "ep", []byte("bob"))
+	s, err := newSessionWithID(p, "s", "ctx", "ep", []byte("bob"))
 	require.NoError(t, err)
 	deliver := func(sessionID string, status int32, payload string) {
 		p.incomingMessages <- &messageWithStream{

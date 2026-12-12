@@ -13,10 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/kms/file"
-	iviewmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/mock"
 )
 
 type fakeEndpointService struct {
@@ -44,14 +43,14 @@ func (f *fakeServiceProvider) GetService(any) (any, error) {
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
-	cfg := &iviewmock.KMSConfig{}
+	cfg := &vmock.KMSConfig{}
 	cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 	cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cfg.GetStringSliceReturnsOnCall(0, []string{
 		"./testdata/client/client.pem",
 	})
 	cfg.TranslatePathReturnsOnCall(0, "./testdata/client/client.pem")
-	sigService := &mock.SigService{}
+	sigService := &vmock.IDSigService{}
 
 	idService, err := id.NewService(cfg, sigService, nil, &file.Driver{})
 	require.NoError(t, err, "failed loading identities")
@@ -70,13 +69,13 @@ func TestLoad(t *testing.T) {
 // caller out.
 func TestLoadClientIdentitiesFailsOnBadCert(t *testing.T) {
 	t.Parallel()
-	cfg := &iviewmock.KMSConfig{}
+	cfg := &vmock.KMSConfig{}
 	cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 	cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cfg.GetStringSliceReturns([]string{"./testdata/client/missing.pem"})
 	cfg.TranslatePathReturns("./testdata/client/missing.pem")
 
-	_, err := id.NewService(cfg, &mock.SigService{}, nil, &file.Driver{})
+	_, err := id.NewService(cfg, &vmock.IDSigService{}, nil, &file.Driver{})
 	require.ErrorContains(t, err, "missing.pem")
 	require.Equal(t, "fsc.view.remote.clients", cfg.GetStringSliceArgsForCall(0))
 }
@@ -86,11 +85,11 @@ func TestNewServiceFailurePaths(t *testing.T) {
 
 	t.Run("default identity load fails", func(t *testing.T) {
 		t.Parallel()
-		cfg := &iviewmock.KMSConfig{}
+		cfg := &vmock.KMSConfig{}
 		cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/missing.pem")
 		cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cfg.GetStringSliceReturns([]string{})
-		sigService := &mock.SigService{}
+		sigService := &vmock.IDSigService{}
 
 		_, err := id.NewService(cfg, sigService, nil, &file.Driver{})
 		require.ErrorContains(t, err, "failed loading identities")
@@ -99,11 +98,11 @@ func TestNewServiceFailurePaths(t *testing.T) {
 
 	t.Run("register signer fails", func(t *testing.T) {
 		t.Parallel()
-		cfg := &iviewmock.KMSConfig{}
+		cfg := &vmock.KMSConfig{}
 		cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 		cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cfg.GetStringSliceReturns([]string{})
-		sigService := &mock.SigService{}
+		sigService := &vmock.IDSigService{}
 		sigService.RegisterSignerReturns(errors.New("register-failed"))
 
 		_, err := id.NewService(cfg, sigService, nil, &file.Driver{})
@@ -117,11 +116,11 @@ func TestServiceIdentity(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		cfg := &iviewmock.KMSConfig{}
+		cfg := &vmock.KMSConfig{}
 		cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 		cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cfg.GetStringSliceReturns([]string{})
-		sigService := &mock.SigService{}
+		sigService := &vmock.IDSigService{}
 		endpoint := &fakeEndpointService{identity: view.Identity([]byte("alice-id"))}
 
 		idService, err := id.NewService(cfg, sigService, endpoint, &file.Driver{})
@@ -134,11 +133,11 @@ func TestServiceIdentity(t *testing.T) {
 
 	t.Run("failure returns nil", func(t *testing.T) {
 		t.Parallel()
-		cfg := &iviewmock.KMSConfig{}
+		cfg := &vmock.KMSConfig{}
 		cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 		cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 		cfg.GetStringSliceReturns([]string{})
-		sigService := &mock.SigService{}
+		sigService := &vmock.IDSigService{}
 		endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
 
 		idService, err := id.NewService(cfg, sigService, endpoint, &file.Driver{})
@@ -151,12 +150,12 @@ func TestServiceIdentity(t *testing.T) {
 }
 
 func TestServiceIdentity_UnknownLabelLogsAtDebug(t *testing.T) { //nolint:paralleltest // swaps the package logger
-	cfg := &iviewmock.KMSConfig{}
+	cfg := &vmock.KMSConfig{}
 	cfg.GetPathReturnsOnCall(0, "./testdata/default/signcerts/default.pem")
 	cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cfg.GetStringSliceReturns([]string{})
 	endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
-	idService, err := id.NewService(cfg, &mock.SigService{}, endpoint, &file.Driver{})
+	idService, err := id.NewService(cfg, &vmock.IDSigService{}, endpoint, &file.Driver{})
 	require.NoError(t, err)
 	logs := id.RecordLogs(t)
 

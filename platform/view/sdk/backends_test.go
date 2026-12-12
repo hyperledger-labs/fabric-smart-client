@@ -22,6 +22,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // fakeGRPCServer records the services registered on it and how often it was stopped.
@@ -42,11 +43,11 @@ type recordingWebServer struct {
 	handlers map[string]http.Handler
 }
 
-func (r *recordingWebServer) RegisterHandler(p string, h http.Handler, secure bool) {
+func (r *recordingWebServer) RegisterHandler(p string, h http.Handler, auth web.ClientAuth) {
 	if r.secure == nil {
 		r.secure, r.handlers = map[string]bool{}, map[string]http.Handler{}
 	}
-	r.secure[p], r.handlers[p] = secure, h
+	r.secure[p], r.handlers[p] = auth != web.NoClientAuth, h
 }
 func (*recordingWebServer) Start() error               { return nil }
 func (*recordingWebServer) Stop(context.Context) error { return nil }
@@ -156,9 +157,11 @@ func TestWebBackendMaxRecvMsgSize(t *testing.T) {
 // muxWebServer mounts handlers on mux.
 type muxWebServer struct{ mux *http.ServeMux }
 
-func (m *muxWebServer) RegisterHandler(p string, h http.Handler, _ bool) { m.mux.Handle(p, h) }
-func (*muxWebServer) Start() error                                       { return nil }
-func (*muxWebServer) Stop(context.Context) error                         { return nil }
+func (m *muxWebServer) RegisterHandler(p string, h http.Handler, _ web.ClientAuth) {
+	m.mux.Handle(p, h)
+}
+func (*muxWebServer) Start() error               { return nil }
+func (*muxWebServer) Stop(context.Context) error { return nil }
 
 func TestMountBackends(t *testing.T) {
 	t.Parallel()

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	drivera "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -177,7 +178,7 @@ type ConfigService struct {
 	pickOrdererReturnsOnCall map[int]struct {
 		result1 *grpcconn.ConnectionConfig
 	}
-	PickPeerStub        func(driver.PeerFunctionType) *grpcconn.ConnectionConfig
+	PickPeerStub        func(config.PeerFunctionType) *grpcconn.ConnectionConfig
 	pickPeerMutex       sync.RWMutex
 	pickPeerArgsForCall []ConfigServicePickPeerArgs
 	pickPeerReturns     struct {
@@ -291,7 +292,7 @@ type ConfigServiceIsSetArgs struct {
 
 // ConfigServicePickPeerArgs holds the arguments of one call to PickPeer.
 type ConfigServicePickPeerArgs struct {
-	Arg1 driver.PeerFunctionType
+	Arg1 config.PeerFunctionType
 }
 
 // ConfigServiceRawSubtreeArgs holds the arguments of one call to RawSubtree.
@@ -1351,7 +1352,7 @@ func (fake *ConfigService) PickOrdererReturnsOnCall(i int, result1 *grpcconn.Con
 	}{result1}
 }
 
-func (fake *ConfigService) PickPeer(arg1 driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (fake *ConfigService) PickPeer(arg1 config.PeerFunctionType) *grpcconn.ConnectionConfig {
 	fake.pickPeerMutex.Lock()
 	ret, specificReturn := fake.pickPeerReturnsOnCall[len(fake.pickPeerArgsForCall)]
 	fake.pickPeerArgsForCall = append(fake.pickPeerArgsForCall, ConfigServicePickPeerArgs{arg1})
@@ -1374,13 +1375,13 @@ func (fake *ConfigService) PickPeerCallCount() int {
 	return len(fake.pickPeerArgsForCall)
 }
 
-func (fake *ConfigService) PickPeerCalls(stub func(driver.PeerFunctionType) *grpcconn.ConnectionConfig) {
+func (fake *ConfigService) PickPeerCalls(stub func(config.PeerFunctionType) *grpcconn.ConnectionConfig) {
 	fake.pickPeerMutex.Lock()
 	defer fake.pickPeerMutex.Unlock()
 	fake.PickPeerStub = stub
 }
 
-func (fake *ConfigService) PickPeerArgsForCall(i int) driver.PeerFunctionType {
+func (fake *ConfigService) PickPeerArgsForCall(i int) config.PeerFunctionType {
 	fake.pickPeerMutex.RLock()
 	defer fake.pickPeerMutex.RUnlock()
 	argsForCall := fake.pickPeerArgsForCall[i]
@@ -1934,4 +1935,4 @@ func (fake *ConfigService) recordInvocation(key string, args []interface{}) {
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ driver.ConfigService = new(ConfigService)
+var _ config.Network = new(ConfigService)

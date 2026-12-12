@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
@@ -30,7 +30,7 @@ import (
 
 // OpenMemoryVault returns a vault store on an in-memory SQLite database; params name its tables.
 func OpenMemoryVault(ctx context.Context, params ...string) (driver.VaultStore, error) {
-	return vault.NewStore(ctx, "", multiplexed.NewDriver(&mock.Config{}, mem.NewNamedDriver(vsqlite.NewDBProvider())), params...)
+	return vault.NewStore(ctx, "", multiplexed.NewDriver(&vmock.StorageConfig{}, mem.NewNamedDriver(vsqlite.NewDBProvider())), params...)
 }
 
 // OpenSqliteVault returns a vault store on the SQLite file key.sqlite in tempDir.

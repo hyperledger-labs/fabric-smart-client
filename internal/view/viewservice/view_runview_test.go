@@ -14,9 +14,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/goleak"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
@@ -40,7 +40,7 @@ func TestRunView_CancelStopsAsyncRun(t *testing.T) { //nolint:paralleltest // us
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallStub = func(viewCtx view.Context) (any, error) {
 		<-viewCtx.Context().Done()
 		close(done)
@@ -68,14 +68,14 @@ func TestRunView_PreservesChildContextOptions(t *testing.T) { //nolint:parallelt
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	session := &viewmock.Session{}
+	session := &vmock.Session{}
 	type observed struct {
 		session view.Session
 		ctxDone <-chan struct{}
 	}
 	got := make(chan observed, 1)
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallStub = func(viewCtx view.Context) (any, error) {
 		got <- observed{session: viewCtx.Session(), ctxDone: viewCtx.Context().Done()}
 		return nil, nil

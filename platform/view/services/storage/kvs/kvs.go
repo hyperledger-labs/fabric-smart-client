@@ -227,7 +227,7 @@ func (o *KVS) GetByPartialCompositeID(ctx context.Context, prefix string, attrs 
 		return nil, errors.Wrap(err, "failed building composite key")
 	}
 
-	itr, err := o.store.GetStateRangeScanIterator(ctx, o.namespace, startKey, endKey)
+	itr, err := o.store.GetStateRangeScanIterator(ctx, o.namespace, driver.KeyRange{Start: startKey, End: endKey})
 	if err != nil {
 		return nil, errors.Wrapf(err, "store access failure for GetStateRangeScanIterator, ns [%s] range [%s,%s]", o.namespace, startKey, endKey)
 	}

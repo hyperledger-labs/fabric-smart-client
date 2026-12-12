@@ -19,10 +19,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 func TestManager_NewTransaction(t *testing.T) {
@@ -131,7 +131,7 @@ func TestNewTransactionFromBytesRejectsOtherPlatform(t *testing.T) {
 func TestEndorserTransactionFactory(t *testing.T) {
 	t.Parallel()
 	mockChannelProvider := &mock.ChannelProvider{}
-	mockSigService := &vdrivermock.SigService{}
+	mockSigService := &vmock.SigService{}
 	mockChannel := &fdrivermock.Channel{}
 
 	mockChannelProvider.ChannelReturns(mockChannel, nil)
@@ -384,7 +384,7 @@ func TestManager_FactoryErrors(t *testing.T) {
 		provider := &mock.ChannelProvider{}
 		channelErr := errors.New("unknown channel")
 		provider.ChannelReturns(nil, channelErr)
-		factory := transaction.NewEndorserTransactionFactory("network", provider, &vdrivermock.SigService{})
+		factory := transaction.NewEndorserTransactionFactory("network", provider, &vmock.SigService{})
 		tx, err := factory.NewTransaction(t.Context(), driver.TransactionSpec{Channel: "ch"})
 		require.ErrorIs(t, err, channelErr)
 		require.Nil(t, tx)

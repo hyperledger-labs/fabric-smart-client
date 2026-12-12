@@ -7,6 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 // Package driver is the contract of a KMS driver: what loads the node's default identity, with
 // its signer and verifier, for the identity service. The view SDK collects the drivers as
 // [NamedDriver] values and uses the one fsc.identity.type names, "file" if unset.
+//
+// Code outside FSC may implement the interfaces of this package, so they never gain methods;
+// a new capability comes as a new interface. An interface that FSC implements and applications
+// only call says so in its doc, and may gain methods in a minor release.
 package driver
 
 import (
@@ -18,6 +22,8 @@ import (
 //go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o ../../../../../../internal/view/mock/kms_config.go -fake-name KMSConfig . Config
 
 // Config is the configuration a Driver reads.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Config interface {
 	// GetPath returns the path the key names, resolved relative to the configuration file.
 	GetPath(key string) string

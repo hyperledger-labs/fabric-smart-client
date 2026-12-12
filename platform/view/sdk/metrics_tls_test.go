@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 )
 
 // fsc.metrics.tls is independent of fsc.web.tls. Without an address of its own the operations
@@ -43,11 +43,11 @@ fsc:
 	require.NoError(t, err)
 	require.NotNil(t, ops.Own, "an address of its own means a listener of its own")
 
-	metricsTLS, err := grpcconn.ResolveServer(cs, "fsc.tls", "fsc.metrics.tls")
+	metricsTLS, err := tlsconfig.ResolveServer(cs, "fsc.tls", "fsc.metrics.tls")
 	require.NoError(t, err)
 	require.False(t, metricsTLS.UseTLS, "explicit false must beat the inherited true")
 
-	web, err := grpcconn.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
+	web, err := tlsconfig.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
 	require.NoError(t, err)
 	require.True(t, web.UseTLS, "and must not disturb the sibling listener")
 }

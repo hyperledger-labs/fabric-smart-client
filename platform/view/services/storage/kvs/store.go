@@ -21,7 +21,7 @@ func newKeyValueStore(ctx context.Context, cp vstore.Config, d multiplexed.Drive
 	if err != nil {
 		return nil, err
 	}
-	return d.NewKVS(ctx, name, params...)
+	return d.NewKVS(ctx, vstore.StoreSpec{Persistence: name, Scope: params})
 }
 
 // NewFromConfig returns the node's default KVS: the store fsc.kvs.persistence names, opened

@@ -11,9 +11,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
@@ -50,7 +50,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 	for _, creator := range []string{"default", "client1", "client2"} {
 		t.Run("accepts "+creator, func(t *testing.T) {
 			t.Parallel()
-			verifier := &viewmock.Verifier{}
+			verifier := &vmock.Verifier{}
 			checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
 			require.NoError(t, checker.Check(t.Context(), signed, command(creator)))
@@ -65,14 +65,14 @@ func TestAccessControlChecker_Check(t *testing.T) {
 		t.Parallel()
 		checker := NewAccessControlChecker(
 			&acIdentityProvider{defaultID: view.Identity("default")},
-			&acVerifierProvider{verifier: &viewmock.Verifier{}},
+			&acVerifierProvider{verifier: &vmock.Verifier{}},
 		)
 		require.NoError(t, checker.Check(t.Context(), signed, command("default")))
 	})
 
 	t.Run("rejects unknown creator", func(t *testing.T) {
 		t.Parallel()
-		verifier := &viewmock.Verifier{}
+		verifier := &vmock.Verifier{}
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 
 		err := checker.Check(t.Context(), signed, command("stranger"))
@@ -91,7 +91,7 @@ func TestAccessControlChecker_Check(t *testing.T) {
 
 	t.Run("fails on invalid signature", func(t *testing.T) {
 		t.Parallel()
-		verifier := &viewmock.Verifier{}
+		verifier := &vmock.Verifier{}
 		verifier.VerifyReturns(errors.New("bad signature"))
 		checker := NewAccessControlChecker(ip, &acVerifierProvider{verifier: verifier})
 

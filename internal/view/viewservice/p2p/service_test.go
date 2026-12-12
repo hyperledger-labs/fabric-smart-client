@@ -19,13 +19,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	endpointmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -43,7 +42,7 @@ func (m *viewManagerMock) ResponderForCaller(_, caller string) (view.View, view.
 		v, id, err := m.ExistResponderForCallerFunc(caller)
 		return v, id, nil, err
 	}
-	return &mock.View{}, nil, nil, nil
+	return &vmock.View{}, nil, nil, nil
 }
 
 func (m *viewManagerMock) GetIdentity(endpointName string, pkID []byte) (view.Identity, error) {
@@ -57,7 +56,7 @@ func (m *viewManagerMock) NewResponderContext(ctx context.Context, contextID str
 	if m.NewSessionContextFunc != nil {
 		return m.NewSessionContextFunc(ctx, contextID, sess, me)
 	}
-	return &mock.Context{}, func() {}, nil
+	return &vmock.Context{}, func() {}, nil
 }
 
 func (m *viewManagerMock) DefaultIdentity() view.Identity {
@@ -71,7 +70,7 @@ func TestService(t *testing.T) {
 	t.Parallel()
 	vm := &viewManagerMock{HandleResponderCalled: make(chan struct{}, 10)}
 	cl := &p2pmock.CommLayer{}
-	sess := &mock.Session{}
+	sess := &vmock.Session{}
 	ch := make(chan *view.Message, 10)
 	cl.MasterSessionReturns(sess, nil)
 	sess.ReceiveReturns(ch)
@@ -95,13 +94,13 @@ func TestService(t *testing.T) {
 
 	vm.ExistResponderForCallerFunc = func(caller string) (view.View, view.Identity, error) {
 		require.Equal(t, "caller1", caller)
-		return &mock.View{}, nil, nil
+		return &vmock.View{}, nil, nil
 	}
 	released := make(chan struct{}, 1)
 	vm.NewSessionContextFunc = func(_ context.Context, contextID string, _ view.Session, _ view.Identity) (view.Context, func(), error) {
 		require.Equal(t, "ctx1", contextID)
 		vm.HandleResponderCalled <- struct{}{}
-		return &mock.Context{}, func() { released <- struct{}{} }, nil
+		return &vmock.Context{}, func() { released <- struct{}{} }, nil
 	}
 
 	ch <- msg
@@ -124,23 +123,23 @@ func TestService(t *testing.T) {
 // another node's registered address gets its own identity, not that node's.
 func TestService_CallerIsVerifiedPeerID(t *testing.T) {
 	t.Parallel()
-	es, err := endpoint.NewService(&endpointmock.BindingStore{})
+	es, err := endpoint.NewService(&vmock.BindingStore{})
 	require.NoError(t, err)
 	victimAddr := "127.0.0.1:20001"
-	_, err = es.AddResolver("victim", "org1", "", map[string]string{string(endpoint.P2PPort): victimAddr}, nil, []byte("victim_id"))
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "victim", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): victimAddr}, ID: []byte("victim_id")})
 	require.NoError(t, err)
-	_, err = es.AddResolver("attacker", "org2", "", map[string]string{string(endpoint.P2PPort): "127.0.0.1:20002"}, nil, []byte("attacker_id"))
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "attacker", Domain: "org2", Addresses: map[string]string{string(endpoint.P2PPort): "127.0.0.1:20002"}, ID: []byte("attacker_id")})
 	require.NoError(t, err)
 
 	vm := &viewManagerMock{HandleResponderCalled: make(chan struct{}, 10)}
 	cl := &p2pmock.CommLayer{}
-	sess := &mock.Session{}
+	sess := &vmock.Session{}
 	ch := make(chan *view.Message, 10)
 	cl.MasterSessionReturns(sess, nil)
 	sess.ReceiveReturns(ch)
 	vm.NewSessionContextFunc = func(context.Context, string, view.Session, view.Identity) (view.Context, func(), error) {
 		vm.HandleResponderCalled <- struct{}{}
-		return &mock.Context{}, func() {}, nil
+		return &vmock.Context{}, func() {}, nil
 	}
 	require.NoError(t, p2p.NewService(vm, vm, cl, es, p2p.NewDefaultRunner(), nil).Start(t.Context()))
 
@@ -161,12 +160,12 @@ func TestService_CallerIsVerifiedPeerID(t *testing.T) {
 // resolver is dropped without a reply when the responder has no authorizer.
 func TestService_RunsRespondersForResolvedPeersOnly(t *testing.T) {
 	t.Parallel()
-	es, err := endpoint.NewService(&endpointmock.BindingStore{})
+	es, err := endpoint.NewService(&vmock.BindingStore{})
 	require.NoError(t, err)
 
 	vm := &viewManagerMock{}
 	cl := &p2pmock.CommLayer{}
-	sess := &mock.Session{}
+	sess := &vmock.Session{}
 	ch := make(chan *view.Message, 10)
 	cl.MasterSessionReturns(sess, nil)
 	sess.ReceiveReturns(ch)
@@ -176,7 +175,7 @@ func TestService_RunsRespondersForResolvedPeersOnly(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		ran = append(ran, contextID)
-		return &mock.Context{}, func() {}, nil
+		return &vmock.Context{}, func() {}, nil
 	}
 	ranContexts := func() []string {
 		mu.Lock()
@@ -189,7 +188,7 @@ func TestService_RunsRespondersForResolvedPeersOnly(t *testing.T) {
 	}
 
 	send("unknown", "mallory_id")
-	_, err = es.AddResolver("alice", "", "", nil, nil, []byte("alice_id"))
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "alice", ID: []byte("alice_id")})
 	require.NoError(t, err)
 	send("added", "alice_id")
 	require.Eventually(t, func() bool { return slices.Contains(ranContexts(), "added") }, 5*time.Second, 5*time.Millisecond)
@@ -246,7 +245,7 @@ func TestService_RefusalReasonStartsPayload(t *testing.T) {
 func sentErrorPayload(t *testing.T, call func(view.Context) (any, error)) []byte {
 	t.Helper()
 
-	responder := &mock.View{}
+	responder := &vmock.View{}
 	responder.CallStub = call
 
 	vm := &viewManagerMock{
@@ -256,10 +255,10 @@ func sentErrorPayload(t *testing.T, call func(view.Context) (any, error)) []byte
 		return responder, nil, nil
 	}
 
-	respSession := &mock.Session{}
+	respSession := &vmock.Session{}
 	respSession.SendErrorReturns(nil)
 
-	respCtx := &mock.Context{}
+	respCtx := &vmock.Context{}
 	respCtx.SessionReturns(respSession)
 	respCtx.ContextReturns(t.Context())
 	// The default Runner (p2p.NewDefaultRunner) just delegates to viewCtx.RunView(responder).
@@ -280,7 +279,7 @@ func sentErrorPayload(t *testing.T, call func(view.Context) (any, error)) []byte
 	}
 
 	cl := &p2pmock.CommLayer{}
-	masterSess := &mock.Session{}
+	masterSess := &vmock.Session{}
 	ch := make(chan *view.Message, 10)
 	cl.MasterSessionReturns(masterSess, nil)
 	masterSess.ReceiveReturns(ch)
@@ -324,11 +323,11 @@ func TestService_HandleResponderError(t *testing.T) {
 	}
 	vm.NewSessionContextFunc = func(_ context.Context, _ string, _ view.Session, _ view.Identity) (view.Context, func(), error) {
 		vm.HandleResponderCalled <- struct{}{}
-		return &mock.Context{}, func() {}, nil
+		return &vmock.Context{}, func() {}, nil
 	}
 
 	cl := &p2pmock.CommLayer{}
-	sess := &mock.Session{}
+	sess := &vmock.Session{}
 	ch := make(chan *view.Message, 10)
 	cl.MasterSessionReturns(sess, nil)
 	sess.ReceiveReturns(ch)
@@ -365,11 +364,11 @@ func TestService_ClosesSessionWithoutContext(t *testing.T) {
 		return nil, nil, errors.New("context [ctx1] is not a responder context")
 	}
 	cl := &p2pmock.CommLayer{}
-	sess := &mock.Session{}
+	sess := &vmock.Session{}
 	ch := make(chan *view.Message, 1)
 	cl.MasterSessionReturns(sess, nil)
 	sess.ReceiveReturns(ch)
-	responderSession := &mock.Session{}
+	responderSession := &vmock.Session{}
 	cl.NewResponderSessionReturns(responderSession, nil)
 
 	service := p2p.NewService(vm, vm, cl, vm, p2p.NewDefaultRunner(), nil)
@@ -399,7 +398,7 @@ func (r *blockingRunner) RunView(viewCtx view.Context, _ view.View) (any, error)
 type leakTestDeps struct {
 	responder  view.View
 	authorizer view.ResponderAuthorizer
-	respCtx    *mock.Context
+	respCtx    *vmock.Context
 }
 
 func (d *leakTestDeps) ResponderForCaller(_, _ string) (view.View, view.Identity, view.ResponderAuthorizer, error) {
@@ -441,16 +440,16 @@ func TestService_Start_DrainsHandlersOnShutdown(t *testing.T) { //nolint:paralle
 	runner := &blockingRunner{entered: entered}
 
 	deps := &leakTestDeps{
-		responder: &mock.View{},
-		respCtx:   &mock.Context{},
+		responder: &vmock.View{},
+		respCtx:   &vmock.Context{},
 	}
 
 	cl := &p2pmock.CommLayer{}
-	masterSess := &mock.Session{}
+	masterSess := &vmock.Session{}
 	ch := make(chan *view.Message, 1)
 	masterSess.ReceiveReturns(ch)
 	cl.MasterSessionReturns(masterSess, nil)
-	cl.NewResponderSessionReturns(&mock.Session{}, nil)
+	cl.NewResponderSessionReturns(&vmock.Session{}, nil)
 
 	service := p2p.NewService(deps, deps, cl, deps, runner, nil)
 
@@ -495,7 +494,7 @@ func TestService_Start_StopsOnClosedMasterSession(t *testing.T) { //nolint:paral
 
 	ch := make(chan *view.Message)
 	close(ch)
-	master := &mock.Session{}
+	master := &vmock.Session{}
 	master.ReceiveReturns(ch)
 	cl := &p2pmock.CommLayer{}
 	cl.MasterSessionReturns(master, nil)
@@ -548,7 +547,7 @@ func (r *releasableRunner) RunView(viewCtx view.Context, _ view.View) (any, erro
 type freshContextDeps struct{ leakTestDeps }
 
 func (*freshContextDeps) NewResponderContext(ctx context.Context, contextID string, _ view.Session, _, _ view.Identity) (view.Context, func(), error) {
-	c := &mock.Context{}
+	c := &vmock.Context{}
 	c.ContextReturns(ctx)
 	c.IDReturns(contextID)
 	return c, func() {}, nil
@@ -570,11 +569,11 @@ func newLimitTest(t *testing.T, cfg p2p.ConfigService, buffer int, opts ...p2p.O
 		cl:     &p2pmock.CommLayer{},
 		ch:     make(chan *view.Message, buffer),
 	}
-	masterSess := &mock.Session{}
+	masterSess := &vmock.Session{}
 	masterSess.ReceiveReturns(lt.ch)
 	lt.cl.MasterSessionReturns(masterSess, nil)
-	lt.cl.NewResponderSessionReturns(&mock.Session{}, nil)
-	deps := &freshContextDeps{leakTestDeps{responder: &mock.View{}}}
+	lt.cl.NewResponderSessionReturns(&vmock.Session{}, nil)
+	deps := &freshContextDeps{leakTestDeps{responder: &vmock.View{}}}
 	require.NoError(t, p2p.NewService(deps, deps, lt.cl, deps, lt.runner, cfg, opts...).Start(t.Context()))
 	return lt
 }
@@ -870,11 +869,11 @@ func newAuthorizedRejectTest(t *testing.T, limit int, authorizer view.ResponderA
 		},
 		counter: newCountingCounter(),
 	}
-	masterSess := &mock.Session{}
+	masterSess := &vmock.Session{}
 	masterSess.ReceiveReturns(rt.ch)
 	rt.cl.MasterSessionReturns(masterSess, nil)
-	rt.cl.NewResponderSessionReturns(&mock.Session{}, nil)
-	deps := &unknownViewDeps{freshContextDeps{leakTestDeps{responder: &mock.View{}, authorizer: authorizer}}}
+	rt.cl.NewResponderSessionReturns(&vmock.Session{}, nil)
+	deps := &unknownViewDeps{freshContextDeps{leakTestDeps{responder: &vmock.View{}, authorizer: authorizer}}}
 	opts = append([]p2p.Option{p2p.WithMetrics(&metricsProvider{t: t, counter: rt.counter})}, opts...)
 	rt.service = p2p.NewService(deps, deps, rt.cl, deps, rt.runner, limitConfig(limit), opts...)
 	require.NoError(t, rt.service.Start(t.Context()))

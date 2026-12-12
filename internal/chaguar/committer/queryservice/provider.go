@@ -86,7 +86,7 @@ func (r *RemoteQueryServiceProvider) newQueryService(network, channel string) (q
 	}
 	// newConn returns the series of the endpoint that answered a query.
 	newConn := func(endpoint string) *connstate.Tracker {
-		return r.ConnState.Tracker(network, channel, ComponentChaguarQuery, endpoint)
+		return r.ConnState.Tracker(connstate.Labels{Network: network, Channel: channel, Component: ComponentChaguarQuery, Endpoint: endpoint})
 	}
 
 	return NewRemoteQueryService(cfg, newClient, newConn), nil

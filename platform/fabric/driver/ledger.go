@@ -8,6 +8,8 @@ package driver
 
 import "context"
 
+// LedgerInfo describes a ledger: its height and the hashes of its current and
+// previous block.
 type LedgerInfo struct {
 	Height            uint64
 	CurrentBlockHash  []byte
@@ -15,6 +17,8 @@ type LedgerInfo struct {
 }
 
 // Block models a block of the ledger
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Block interface {
 	// DataAt returns the data stored at the passed index, or nil if the block holds no
 	// data at that index
@@ -26,6 +30,8 @@ type Block interface {
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/processed_transaction.go -fake-name ProcessedTransaction . ProcessedTransaction
 
 // ProcessedTransaction models a transaction that has been processed by Fabric
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ProcessedTransaction interface {
 	// TxID returns the transaction's id
 	TxID() string
@@ -41,12 +47,14 @@ type ProcessedTransaction interface {
 
 // Ledger gives access to the ledger of the channel's network. Each method queries the
 // network under ctx and fails once ctx ends.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Ledger interface {
 	// GetLedgerInfo returns the ledger info
 	GetLedgerInfo(ctx context.Context) (*LedgerInfo, error)
 
-	// GetTransactionByID retrieves a transaction by id. On a Chaguar network an unknown txID
-	// returns an error wrapping ErrTxNotFound.
+	// GetTransactionByID retrieves a transaction by id. An unknown txID may return an error
+	// wrapping ErrTxNotFound.
 	GetTransactionByID(ctx context.Context, txID string) (ProcessedTransaction, error)
 
 	// GetBlockNumberByTxID returns the number of the block where the passed transaction appears

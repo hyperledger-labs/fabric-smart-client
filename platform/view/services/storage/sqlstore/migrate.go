@@ -18,14 +18,18 @@ import (
 const migrationLockTimeoutKey = "fsc.storage.migrationLockTimeout"
 
 // NodeConfig is the node-wide configuration MigrateOptions reads.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type NodeConfig interface {
+	// UnmarshalKey decodes the configuration value under key into rawVal.
 	UnmarshalKey(key string, rawVal any) error
 }
 
 // MigrateOptions returns the migrate options of a SQL persistence: the node's
 // FSC id (fsc.id) for the openers table, the lock timeout under
-// migrationLockTimeoutKey, and migrate.WithCheckOnly if skipCreateTable is set.
-func MigrateOptions(c NodeConfig, skipCreateTable bool) ([]migrate.Option, error) {
+// migrationLockTimeoutKey. A driver adds migrate.WithCheckOnly for a persistence with
+// skipCreateTable set.
+func MigrateOptions(c NodeConfig) ([]migrate.Option, error) {
 	var (
 		id      string
 		timeout time.Duration
@@ -39,9 +43,5 @@ func MigrateOptions(c NodeConfig, skipCreateTable bool) ([]migrate.Option, error
 	if timeout < 0 {
 		return nil, errors.Errorf("%s must not be negative, got %s", migrationLockTimeoutKey, timeout)
 	}
-	opts := []migrate.Option{migrate.WithNode(id), migrate.WithLockTimeout(timeout)}
-	if skipCreateTable {
-		opts = append(opts, migrate.WithCheckOnly())
-	}
-	return opts, nil
+	return []migrate.Option{migrate.WithNode(id), migrate.WithLockTimeout(timeout)}, nil
 }

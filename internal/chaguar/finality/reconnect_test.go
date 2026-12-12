@@ -18,10 +18,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
 
 // startReconnecting runs nlm over fn with run(), the reconnect loop, and returns the
@@ -114,7 +114,7 @@ func TestListenLoop_ReportsStateTransitions(t *testing.T) {
 	m, rec := connstatetest.NewMetrics()
 	nlm, _ := setupTest(t)
 	nlm.newConn = func(endpoint string) *connstate.Tracker {
-		return m.Tracker("net", "ch", ComponentChaguarNotification, endpoint)
+		return m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: ComponentChaguarNotification, Endpoint: endpoint})
 	}
 	fn := newFakeNotifier()
 	s1, stop := startReconnecting(t, nlm, fn)
@@ -229,7 +229,7 @@ func TestReconnect_StateFollowsEndpoint(t *testing.T) {
 	m, rec := connstatetest.NewMetrics()
 	nlm, _ := setupTest(t)
 	nlm.newConn = func(endpoint string) *connstate.Tracker {
-		return m.Tracker("net", "ch", ComponentChaguarNotification, endpoint)
+		return m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: ComponentChaguarNotification, Endpoint: endpoint})
 	}
 	fnA, fnB := newFakeNotifier(), newFakeNotifier()
 	var calls atomic.Int32

@@ -199,10 +199,6 @@ func (f *fakeProcessorManager) SetDefaultProcessor(p driver.Processor) error {
 	return nil
 }
 
-func (*fakeProcessorManager) AddChannelProcessor(string, string, driver.Processor) error {
-	return nil
-}
-
 func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
 
 // configWithTwoGenericNetworks builds a *fns.Config with two networks both using generic driver.

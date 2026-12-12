@@ -566,7 +566,7 @@ var errChannelUnavailable = errors.New("recipient verification unavailable: chan
 func verifyProof(viewCtx view.Context, fns *fabric.NetworkService, channel string, p ProofContext, proof []byte) error {
 	reason, err := checkProof(fns, channel, p, proof)
 	if err != nil && reason != "" {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindRecipientProof, p.SignerNode, "", reason)
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.Rejection{Kind: rejection.KindRecipientProof, Peer: p.SignerNode, Reason: reason})
 	}
 	return err
 }

@@ -14,6 +14,7 @@ import (
 
 	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
@@ -64,7 +65,7 @@ func TestPostgresKVSReordersPrimaryKey(t *testing.T) {
 	got, err := store.GetState(ctx, "ns-b", "k1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("b1"), got)
-	it, err := store.GetStateRangeScanIterator(ctx, "ns-a", "k1", "k3")
+	it, err := store.GetStateRangeScanIterator(ctx, "ns-a", driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)

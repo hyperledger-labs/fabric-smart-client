@@ -361,7 +361,7 @@ func TestPostgresVaultStoreConvertsTextKeys(t *testing.T) {
 
 	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", "alice")
 	require.NoError(t, err)
-	it, err := store.GetStateRange(ctx, "ns", start, end)
+	it, err := store.GetStateRange(ctx, "ns", vstore.KeyRange{Start: start, End: end})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
@@ -395,7 +395,7 @@ func TestPostgresVaultStoreRangeIsSorted(t *testing.T) {
 		require.NoError(t, store.Store(ctx, fstore.TxWrites{Writes: fstore.VaultWrites{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
 	}
 
-	it, err := store.GetStateRange(ctx, "ns", "k1", "k3")
+	it, err := store.GetStateRange(ctx, "ns", vstore.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)
@@ -528,7 +528,7 @@ func TestPostgresVaultStoreReordersPrimaryKey(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, vstore.RawValue("b1"), read.Raw)
 
-	it, err := store.GetStateRange(ctx, "ns-a", "k1", "k3")
+	it, err := store.GetStateRange(ctx, "ns-a", vstore.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)

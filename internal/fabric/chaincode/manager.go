@@ -10,6 +10,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
@@ -18,7 +19,7 @@ import (
 type Manager struct {
 	NetworkID       string
 	ChannelID       string
-	ConfigService   driver.ConfigService
+	ConfigService   config.Network
 	ChannelConfig   driver.ChannelConfig
 	NumRetries      uint
 	RetrySleep      time.Duration
@@ -41,7 +42,7 @@ func NewManager(
 	ctx context.Context,
 	networkID string,
 	channelID string,
-	configService driver.ConfigService,
+	configService config.Network,
 	channelConfig driver.ChannelConfig,
 	numRetries uint,
 	retrySleep time.Duration,

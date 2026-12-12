@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/idemix"
 	fmsp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -150,7 +151,7 @@ func (m *mockResources) ChannelConfig() channelconfig.Channel         { return m
 func (m *mockResources) ConfigtxValidator() configtx.Validator        { return m.txValidator }
 
 type mockConfigService struct {
-	fdriver.ConfigService
+	config.Network
 	networkTLS        grpcconn.SecureOptions
 	clientConnTimeout time.Duration
 }
@@ -831,21 +832,21 @@ func (s *idemixSignerSerializer) Serialize() ([]byte, error) {
 
 func newSignerInfo(t *testing.T) vstore.SignerInfoStore {
 	t.Helper()
-	s, err := memory.NewDriver().NewSignerInfo(t.Context(), "")
+	s, err := memory.NewDriver().NewSignerInfo(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	return s
 }
 
 func newAuditInfo(t *testing.T) vstore.AuditInfoStore {
 	t.Helper()
-	s, err := memory.NewDriver().NewAuditInfo(t.Context(), "")
+	s, err := memory.NewDriver().NewAuditInfo(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	return s
 }
 
 func newKVS(t *testing.T) vstore.KeyValueStore {
 	t.Helper()
-	s, err := memory.NewDriver().NewKVS(t.Context(), "")
+	s, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	return s
 }

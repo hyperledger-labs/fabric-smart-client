@@ -18,10 +18,12 @@ import (
 var ErrNotFound = errors.New("state not found")
 
 // Vault models a container of states
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Vault interface {
-	// GetState loads the state identified by the tuple [namespace, id] into the passed state reference.
+	// GetState loads the state stored under key in namespace into the passed state reference.
 	// It returns ErrNotFound when the key has no value.
-	GetState(ctx context.Context, namespace driver.Namespace, id driver.PKey, state any) error
+	GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey, state any) error
 
 	// GetStateCertification returns a serialized transaction that reads and rewrites the value stored
 	// at [namespace, key], endorsed with this node's default identity to attest that value.
@@ -30,6 +32,8 @@ type Vault interface {
 
 // VaultProvider hands out the vault of a network and channel, built on the first call and shared
 // afterwards.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type VaultProvider interface {
 	// Vault returns the world state of the passed network and channel.
 	Vault(network, channel string) (Vault, error)

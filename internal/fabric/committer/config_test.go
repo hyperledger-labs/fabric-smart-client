@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer/fake"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -186,7 +187,7 @@ func TestCommitConfig(t *testing.T) {
 					return nil
 				},
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 			MembershipService: &fake.MembershipService{
@@ -247,7 +248,7 @@ func TestCommitConfigKeysOnTheConfigSequence(t *testing.T) {
 				return nil
 			},
 		},
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 		},
 		MembershipService: &fake.MembershipService{
@@ -323,7 +324,7 @@ func TestApplyConfigUpdates(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch2"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "net1"},
 			MembershipService: &fake.MembershipService{
-				OrdererConfigFn: func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+				OrdererConfigFn: func(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 					return "", nil, stderrors.New("orderer-config-failed")
 				},
 			},
@@ -340,7 +341,7 @@ func TestApplyConfigUpdates(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch3"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "net1"},
 			MembershipService: &fake.MembershipService{
-				OrdererConfigFn: func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+				OrdererConfigFn: func(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 					return "raft", nil, nil
 				},
 			},
@@ -358,7 +359,7 @@ func TestApplyConfigUpdates(t *testing.T) {
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch4"},
 			ConfigService: &fake.ConfigService{NetworkNameValue: "net1"},
 			MembershipService: &fake.MembershipService{
-				OrdererConfigFn: func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+				OrdererConfigFn: func(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 					return "raft", endpoints, nil
 				},
 			},
@@ -390,7 +391,7 @@ func TestCommitConfigInternalSuccessPath(t *testing.T) {
 				return nil
 			},
 		},
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 		},
 	}
@@ -477,7 +478,7 @@ func TestReloadConfigTransactionsAdditionalBranches(t *testing.T) {
 					updateCalled = true
 					return nil
 				},
-				OrdererConfigFn: func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+				OrdererConfigFn: func(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 					return "raft", []*grpcconn.ConnectionConfig{{Address: "orderer1:7050"}}, nil
 				},
 			},
@@ -547,7 +548,7 @@ func TestCommitConfigInternalErrorPaths(t *testing.T) {
 					return nil
 				},
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 		}
@@ -620,11 +621,11 @@ func TestCommitConfigAppliesBeforeRecording(t *testing.T) {
 					updateCalls.Add(1)
 					return nil
 				},
-				OrdererConfigFn: func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+				OrdererConfigFn: func(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 					return "etcdraft", []*grpcconn.ConnectionConfig{{Address: "orderer:7050"}}, nil
 				},
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 			OrderingService: &fake.OrderingService{

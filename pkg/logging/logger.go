@@ -42,9 +42,9 @@ import (
 // To add fields or a name segment, use With or Named rather than wrapping a Logger: a
 // line reports the caller of the Logger method, which for a wrapper is the wrapper.
 //
-// Logger is implemented by FSC, and methods may be added to it. To write a test double,
-// embed a Logger, for example one from loggingtest.NewTestLogger, and override the methods the test
-// needs. The other methods go to the embedded Logger, so it must be set:
+// Implemented by FSC only; methods may be added in minor releases. To write a test double,
+// embed a Logger, for example one from loggingtest.NewTestLogger, and override the methods
+// the test needs. The other methods go to the embedded Logger, so it must be set:
 //
 //	type countingLogger struct {
 //		logging.Logger

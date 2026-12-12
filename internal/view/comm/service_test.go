@@ -84,12 +84,6 @@ func TestService_BeforeStart(t *testing.T) {
 		require.ErrorIs(t, err, ErrNotInitialized)
 	})
 
-	t.Run("NewSessionWithID returns ErrNotInitialized", func(t *testing.T) {
-		t.Parallel()
-		_, err := svc.NewSessionWithID("s", "c", "e", []byte("p"))
-		require.ErrorIs(t, err, ErrNotInitialized)
-	})
-
 	t.Run("NewSession returns ErrNotInitialized", func(t *testing.T) {
 		t.Parallel()
 		_, err := svc.NewSession("caller", "c", "e", []byte("p"))
@@ -126,15 +120,6 @@ func TestService_AfterStart(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, session)
 		require.Equal(t, masterSession, session.Info().ID)
-	})
-
-	t.Run("NewSessionWithID returns session with correct properties", func(t *testing.T) {
-		t.Parallel()
-		session, err := svc.NewSessionWithID("svc-sess", "svc-ctx", "svc-ep", []byte("svc-pk"))
-		require.NoError(t, err)
-		require.Equal(t, "svc-sess", session.Info().ID)
-		require.Equal(t, "svc-ep", session.Info().RemoteEndpoint)
-		require.Equal(t, []byte("svc-pk"), session.Info().RemotePKID)
 	})
 
 	t.Run("NewSession returns session with random ID", func(t *testing.T) {
@@ -180,14 +165,14 @@ func TestService_AfterStart(t *testing.T) {
 
 	t.Run("Close removes the session", func(t *testing.T) {
 		t.Parallel()
-		s, err := svc.NewSessionWithID("del-target", "c", "e", []byte("pk-del"))
+		svc.NodeSync.RLock()
+		node := svc.Node
+		svc.NodeSync.RUnlock()
+		s, err := newSessionWithID(node, "del-target", "c", "e", []byte("pk-del"))
 		require.NoError(t, err)
 
 		s.Close()
 
-		svc.NodeSync.RLock()
-		node := svc.Node
-		svc.NodeSync.RUnlock()
 		// Internal keys are "<sessionID>.<hex sha256(pkid)>" (computeInternalSessionID),
 		// so build the key rather than guessing at the separator.
 		key := computeInternalSessionID("del-target", []byte("pk-del"))
@@ -197,7 +182,7 @@ func TestService_AfterStart(t *testing.T) {
 		require.False(t, found, "session was not deleted")
 
 		// Creating a new session with the same ID should succeed (the old one was deleted).
-		s, err = svc.NewSessionWithID("del-target", "c2", "e2", []byte("pk-del"))
+		s, err = newSessionWithID(node, "del-target", "c2", "e2", []byte("pk-del"))
 		require.NoError(t, err)
 		require.Equal(t, "e2", s.Info().RemoteEndpoint)
 	})

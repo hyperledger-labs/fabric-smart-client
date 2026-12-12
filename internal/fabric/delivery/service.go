@@ -13,6 +13,7 @@ import (
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -47,7 +48,7 @@ type Service struct {
 	channelConfig       driver.ChannelConfig
 	NetworkName         string
 	LocalMembership     driver.LocalMembership
-	ConfigService       driver.ConfigService
+	ConfigService       config.Network
 	PeerClients         Services
 	Ledger              driver.Ledger
 	transactionManager  driver.TransactionManager
@@ -69,7 +70,7 @@ func NewService(
 	channelConfig driver.ChannelConfig,
 	networkName string,
 	localMembership driver.LocalMembership,
-	configService driver.ConfigService,
+	configService config.Network,
 	peerClients Services,
 	ledger driver.Ledger,
 	vault Vault,

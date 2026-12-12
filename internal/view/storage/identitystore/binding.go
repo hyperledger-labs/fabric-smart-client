@@ -96,11 +96,15 @@ func (db *BindingStore) HaveSameBinding(ctx context.Context, this, that view.Ide
 	if err := rows.Err(); err != nil {
 		return false, errors.Wrap(err, "error iterating rows")
 	}
-	if len(longTermIDs) != 2 {
-		return false, errors.Errorf("%d entries found instead of 2", len(longTermIDs))
+	want := 2
+	if this.Equal(that) {
+		want = 1 // both arguments name the same row
+	}
+	if len(longTermIDs) != want {
+		return false, errors.Errorf("%d entries found instead of %d", len(longTermIDs), want)
 	}
 
-	return longTermIDs[0].Equal(longTermIDs[1]), nil
+	return longTermIDs[0].Equal(longTermIDs[len(longTermIDs)-1]), nil
 }
 
 func (db *BindingStore) CreateSchema(ctx context.Context) error {

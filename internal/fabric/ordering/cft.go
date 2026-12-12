@@ -15,10 +15,10 @@ import (
 	"golang.org/x/sync/semaphore"
 	"google.golang.org/grpc/status"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -32,7 +32,7 @@ import (
 // orderer that broke and is never picked again keeps reporting reconnecting.
 type CFTBroadcaster struct {
 	NetworkID      string
-	ConfigService  driver.ConfigService
+	ConfigService  config.Network
 	OrdererClients Services
 
 	connSem     *semaphore.Weighted
@@ -40,7 +40,7 @@ type CFTBroadcaster struct {
 	metrics     *metrics.Metrics
 }
 
-func NewCFTBroadcaster(configService driver.ConfigService, ordererClients Services, fabricMetrics *metrics.Metrics) *CFTBroadcaster {
+func NewCFTBroadcaster(configService config.Network, ordererClients Services, fabricMetrics *metrics.Metrics) *CFTBroadcaster {
 	poolSize := connectionPoolSize(configService)
 	return &CFTBroadcaster{
 		NetworkID:      configService.NetworkName(),
@@ -166,7 +166,7 @@ func (c *CFTBroadcaster) getConnection(ctx context.Context) (*Connection, error)
 				return nil, errors.Wrapf(err, "failed creating orderer stream for %s", to.Address)
 			}
 
-			state := connState(c.metrics).Tracker(c.NetworkID, "", ComponentOrderer, to.Address)
+			state := connState(c.metrics).Tracker(connstate.Labels{Network: c.NetworkID, Component: ComponentOrderer, Endpoint: to.Address})
 			state.Set(connstate.Connected)
 			return &Connection{
 				Address: to.Address,

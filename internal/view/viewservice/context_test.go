@@ -18,11 +18,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 )
 
@@ -45,7 +45,7 @@ func TestContext(t *testing.T) {
 	idProvider.DefaultIdentityReturns([]byte("alice"))
 	resolver := &iviewservicemock.EndpointService{}
 	resolver.GetIdentityReturns([]byte("bob"), nil)
-	session := &viewmock.Session{}
+	session := &vmock.Session{}
 	session.InfoReturns(view.SessionInfo{ID: "s1", Caller: view.Identity("caller")})
 	ctx, err := viewservice.NewContext(
 		context.TODO(),
@@ -130,12 +130,12 @@ func TestContext(t *testing.T) {
 	require.NotNil(t, span)
 
 	// Initiator
-	initiator := &viewmock.View{}
+	initiator := &vmock.View{}
 	ctx, _ = viewservice.NewContextForInitiator("p2", context.TODO(), registry, nil, resolver, idProvider, nil, initiator, emptyTracer, lic)
 	require.Equal(t, initiator, ctx.Initiator())
 
 	// RunView
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallReturns("view-result", nil)
 	res, err := ctx.RunView(v)
 	require.NoError(t, err)
@@ -146,13 +146,13 @@ func TestContext(t *testing.T) {
 	require.NoError(t, err)
 
 	// PutSession
-	session2 := &viewmock.Session{}
+	session2 := &vmock.Session{}
 	err = ctx.PutSession(v, []byte("party"), session2)
 	require.NoError(t, err)
 
 	// Dispose
 	sessionFactory := &iviewservicemock.SessionFactory{}
-	responderSession := &viewmock.Session{}
+	responderSession := &vmock.Session{}
 	responderSession.InfoReturns(view.SessionInfo{ID: "s1", Caller: view.Identity("caller"), RemotePKID: []byte("pkid")})
 	ctx, _ = viewservice.NewContext(context.TODO(), registry, "p", sessionFactory, resolver, idProvider, nil, responderSession, nil, emptyTracer, lic)
 	ctx.Dispose()
@@ -166,7 +166,7 @@ func TestContextGetSession(t *testing.T) {
 	idProvider := &iviewservicemock.IdentityProvider{}
 	resolver := &iviewservicemock.EndpointService{}
 	sessionFactory := &iviewservicemock.SessionFactory{}
-	session := &viewmock.Session{}
+	session := &vmock.Session{}
 	session.InfoReturns(view.SessionInfo{ID: "s1"})
 
 	ctx, _ := viewservice.NewContext(context.TODO(), registry, "p", sessionFactory, resolver, idProvider, nil, nil, nil, emptyTracer, nil)
@@ -201,7 +201,7 @@ func TestGetSessionKeyedByCallerType(t *testing.T) {
 	resolver := &iviewservicemock.EndpointService{}
 	resolver.ResolverReturns(endpoint.NewResolver(endpoint.ResolverInfo{ID: bob}), []byte("pkid"), nil)
 	sessionFactory := &iviewservicemock.SessionFactory{}
-	negotiation, other, replacement := &viewmock.Session{}, &viewmock.Session{}, &viewmock.Session{}
+	negotiation, other, replacement := &vmock.Session{}, &vmock.Session{}, &vmock.Session{}
 	sessionFactory.NewSessionReturnsOnCall(0, negotiation, nil)
 	sessionFactory.NewSessionReturnsOnCall(1, other, nil)
 	sessionFactory.NewSessionReturnsOnCall(2, replacement, nil)
@@ -214,7 +214,7 @@ func TestGetSessionKeyedByCallerType(t *testing.T) {
 	require.NoError(t, err)
 	require.Same(t, negotiation, s)
 
-	child := &viewmock.View{}
+	child := &vmock.View{}
 	_, err = ctx.RunView(child, view.WithViewCall(func(childCtx view.Context) (any, error) {
 		s, err := childCtx.GetSession(childCtx.Initiator(), bob)
 		require.NoError(t, err)
@@ -251,8 +251,8 @@ func TestContextRace(t *testing.T) {
 	resolver := &iviewservicemock.EndpointService{}
 	resolver.ResolverReturns(endpoint.NewResolver(endpoint.ResolverInfo{ID: []byte("alice")}), nil, nil)
 	resolver.GetIdentityReturns([]byte("bob"), nil)
-	defaultSession := &viewmock.Session{}
-	session := &viewmock.Session{}
+	defaultSession := &vmock.Session{}
+	session := &vmock.Session{}
 	session.InfoReturns(view.SessionInfo{
 		ID:             "",
 		Caller:         nil,
@@ -308,12 +308,12 @@ func TestContextRunViewConcurrently(t *testing.T) {
 		return endpoint.NewResolver(endpoint.ResolverInfo{ID: party}), nil, nil
 	}
 	var mu sync.Mutex
-	var sessions []*viewmock.Session
+	var sessions []*vmock.Session
 	sessionFactory := &iviewservicemock.SessionFactory{}
 	sessionFactory.NewSessionStub = func(string, string, string, []byte) (view.Session, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		s := &viewmock.Session{}
+		s := &vmock.Session{}
 		sessions = append(sessions, s)
 		return s, nil
 	}

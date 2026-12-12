@@ -19,8 +19,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 // mustEndorserAndIdentity generates a real self-signed certificate for mspID
@@ -228,7 +228,7 @@ func TestVerifyEndorsement(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 	fakeVerifier.VerifyReturns(nil)
@@ -277,7 +277,7 @@ func TestVerifyEndorsementInvalidPayload(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 
@@ -307,7 +307,7 @@ func TestVerifyEndorsementInvalidSerializedEndorsements(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 
@@ -337,7 +337,7 @@ func TestVerifyEndorsementNamespaceCountMismatch(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 
@@ -370,7 +370,7 @@ func TestVerifyEndorsementMissingNamespaceEndorsement(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 
@@ -405,7 +405,7 @@ func TestVerifyEndorsementInvalidNamespaceSignature(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 	fakeVerifier.VerifyReturns(errors.New("bad signature"))
@@ -440,7 +440,7 @@ func TestVerifyEndorsementRejectsDifferentResults(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeVerifier := &viewmock.Verifier{}
+	fakeVerifier := &vmock.Verifier{}
 	fakeProvider.GetVerifierReturns(fakeVerifier, nil)
 	// The verifier accepts only the endorser's signature over the tx it signed.
 	fakeVerifier.VerifyCalls(func(digest, _ []byte) error {
@@ -462,7 +462,7 @@ func TestVerifyEndorsementRejectsEmptyResponse(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeProvider.GetVerifierReturns(&viewmock.Verifier{}, nil)
+	fakeProvider.GetVerifierReturns(&vmock.Verifier{}, nil)
 
 	require.Error(t, pr.VerifyEndorsement(fakeProvider))
 }
@@ -480,7 +480,7 @@ func TestVerifyEndorsementRejectsNoNamespaces(t *testing.T) {
 	require.NoError(t, err)
 
 	fakeProvider := &fdrivermock.VerifierProvider{}
-	fakeProvider.GetVerifierReturns(&viewmock.Verifier{}, nil)
+	fakeProvider.GetVerifierReturns(&vmock.Verifier{}, nil)
 
 	require.ErrorContains(t, pr.VerifyEndorsement(fakeProvider), "has no namespaces")
 }

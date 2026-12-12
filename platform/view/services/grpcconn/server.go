@@ -6,20 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 // Package grpcconn builds the gRPC clients and servers of an FSC node: their configuration,
 // TLS credentials with certificate reloading, keepalive options and connection metrics.
-//
-// It also resolves, merges, validates and loads the TLS configuration of every FSC surface:
-// one server-side template and one client-side template, reused everywhere, with the
-// composite of the two on surfaces that both listen and dial. A block is written in the
-// nested form Hyperledger Fabric uses (cert: {file: ...}, rootCAs: {files: [...]}), and
-// every field is a pointer, so a field the configuration omits inherits from the parent
-// block while a field it sets overrides that parent even when the value is false or an
-// empty list.
-//
-// Resolving a block decodes it strictly, so an unknown key is an error naming both the key
-// and the block; reads every file it names; validates the combination; and yields one
-// [SecureOptions] holding the PEM contents, ready for a listener or a dialer. The
-// configuration keys, and the replacements for those no longer supported, are documented in
-// docs/configuration.md.
+// [SecureOptions] holds the TLS material of one listener or dialer as PEM contents.
 package grpcconn
 
 import (
@@ -35,9 +22,12 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/certreload"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
+// Server is a gRPC server listening on one address, with optional TLS.
 type Server struct {
 	// Listen address for the server specified as hostname:port
 	address string
@@ -47,7 +37,7 @@ type Server struct {
 	server *grpc.Server
 	// certs serves the server's TLS certificate and reloads it from disk when configured;
 	// nil without TLS.
-	certs *CertReloader
+	certs *certreload.Reloader
 	// lock to protect concurrent access to append / remove
 	lock *sync.Mutex
 	// Set of PEM-encoded X509 certificate authorities used to populate
@@ -95,7 +85,7 @@ func newServerFromListener(listener net.Listener, serverConfig ServerConfig) (*S
 		if secureConfig.Key == nil || secureConfig.Certificate == nil {
 			return nil, errors.New("serverConfig.SecOpts must contain both Key and Certificate when UseTLS is true")
 		}
-		certs, err := NewCertReloader(secureConfig)
+		certs, err := certreload.New(secureConfig.Certificate, secureConfig.Key, secureConfig.CertFile, secureConfig.KeyFile, secureConfig.ReloadInterval)
 		if err != nil {
 			return nil, err
 		}
@@ -200,15 +190,17 @@ func newServerFromListener(listener net.Listener, serverConfig ServerConfig) (*S
 // SetServerCertificate serves cert from the next TLS handshake on, until the next reload.
 // A cert whose leaf does not parse is refused with a warning. It panics when TLS is disabled.
 func (gServer *Server) SetServerCertificate(cert tls.Certificate) {
-	if err := gServer.certs.set(cert); err != nil {
+	if err := gServer.certs.Set(cert); err != nil {
 		commLogger.Warnf("keeping the current TLS certificate: %v", err)
 	}
 }
 
-// CertReloader returns the reloader serving the server's TLS certificate, or nil when TLS is
-// disabled.
-func (gServer *Server) CertReloader() *CertReloader {
-	return gServer.certs
+// ReportCertExpiry sets g to the expiry of the served TLS certificate in Unix seconds, now and
+// after every reload. It does nothing when TLS is disabled.
+func (gServer *Server) ReportCertExpiry(g metrics.Gauge) {
+	if gServer.certs != nil {
+		gServer.certs.ReportExpiry(g)
+	}
 }
 
 // Address returns the listen address for this Server instance

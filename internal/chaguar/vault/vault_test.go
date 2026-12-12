@@ -242,7 +242,7 @@ func TestVaultX_QueryExecutor(t *testing.T) {
 	require.Nil(t, meta)
 	require.Nil(t, version)
 
-	_, err = qe.GetStateRange(ctx, "ns1", "a", "z")
+	_, err = qe.GetStateRange(ctx, "ns1", vstore.KeyRange{Start: "a", End: "z"})
 	require.ErrorContains(t, err, "GetStateRange not supported")
 
 	qs.getStateErr = errors.New("simulated failure")

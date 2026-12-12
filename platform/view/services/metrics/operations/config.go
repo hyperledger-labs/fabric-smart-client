@@ -23,7 +23,7 @@ var logger = logging.MustGetLogger()
 // to true, because /logspec changes the process-wide log spec; only an explicit false
 // serves the endpoints without a certificate.
 func NewOptionsFromConfig(c driver.ConfigService) (*Options, error) {
-	requireClientCert, warning, err := ResolveClientAuth(c)
+	clientAuth, warning, err := ResolveClientAuth(c)
 	if err != nil {
 		return nil, err
 	}
@@ -31,9 +31,9 @@ func NewOptionsFromConfig(c driver.ConfigService) (*Options, error) {
 		logger.Warn(warning)
 	}
 	return &Options{
-		Metrics:           MetricsOptions{Provider: c.GetString("fsc.metrics.provider")},
-		Version:           "1.0.0",
-		Logger:            logging.MustGetLogger().With("server", "MetricsServer"),
-		RequireClientCert: requireClientCert,
+		Metrics:    MetricsOptions{Provider: c.GetString("fsc.metrics.provider")},
+		Version:    "1.0.0",
+		Logger:     logging.MustGetLogger().With("server", "MetricsServer"),
+		ClientAuth: clientAuth,
 	}, nil
 }

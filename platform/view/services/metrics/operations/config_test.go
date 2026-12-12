@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
@@ -29,11 +29,11 @@ func TestNewOptionsFromConfig(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		clientAuth string
-		want       bool
+		want       server.ClientAuth
 	}{
-		{name: "absent requires a client certificate", want: true},
-		{name: "explicit true", clientAuth: "\n    clientAuthRequired: true", want: true},
-		{name: "explicit false opts out", clientAuth: "\n    clientAuthRequired: false", want: false},
+		{name: "absent requires a client certificate", want: server.RequireClientCert},
+		{name: "explicit true", clientAuth: "\n    clientAuthRequired: true", want: server.RequireClientCert},
+		{name: "explicit false opts out", clientAuth: "\n    clientAuthRequired: false", want: server.NoClientAuth},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -43,7 +43,7 @@ func TestNewOptionsFromConfig(t *testing.T) {
 			require.NotNil(t, opts)
 			require.Equal(t, "prometheus", opts.Metrics.Provider)
 			require.Equal(t, "1.0.0", opts.Version)
-			require.Equal(t, tc.want, opts.RequireClientCert)
+			require.Equal(t, tc.want, opts.ClientAuth)
 			require.NotNil(t, NewLogger(opts.Logger))
 		})
 	}
@@ -79,21 +79,21 @@ func TestClientAuthOnListener(t *testing.T) {
 	)
 	for _, tc := range []struct {
 		name, yaml, wantWarn, wantErr string
-		want                          bool
+		want                          server.ClientAuth
 	}{
-		{name: "plaintext web listener", yaml: webOn, want: true, wantWarn: "defaults to true, but the fsc.web.tls listener never requests a client certificate, so /logspec will reject"},
-		{name: "plaintext web listener, prometheus", yaml: webOn + "  metrics:\n    provider: prometheus\n", want: true, wantWarn: "so /metrics and /logspec will reject"},
-		{name: "plaintext web listener with client root CAs", yaml: webOn + "    tls:\n      enabled: false\n      clientRootCAs:\n        files:\n          - ca.crt\n", want: true, wantWarn: "fsc.web.tls listener never requests"},
-		{name: "tls web listener without client root CAs", yaml: tlsOn + webOn, want: true, wantWarn: "fsc.web.tls listener never requests"},
+		{name: "plaintext web listener", yaml: webOn, want: server.RequireClientCert, wantWarn: "defaults to true, but the fsc.web.tls listener never requests a client certificate, so /logspec will reject"},
+		{name: "plaintext web listener, prometheus", yaml: webOn + "  metrics:\n    provider: prometheus\n", want: server.RequireClientCert, wantWarn: "so /metrics and /logspec will reject"},
+		{name: "plaintext web listener with client root CAs", yaml: webOn + "    tls:\n      enabled: false\n      clientRootCAs:\n        files:\n          - ca.crt\n", want: server.RequireClientCert, wantWarn: "fsc.web.tls listener never requests"},
+		{name: "tls web listener without client root CAs", yaml: tlsOn + webOn, want: server.RequireClientCert, wantWarn: "fsc.web.tls listener never requests"},
 		{name: "plaintext web listener, explicit true", yaml: webOn + on, wantErr: "fsc.metrics.clientAuthRequired is true, but the fsc.web.tls listener never requests a client certificate, so /logspec would reject"},
 		{name: "tls web listener without client root CAs, explicit true", yaml: tlsOn + webOn + on, wantErr: "fsc.web.tls listener never requests"},
-		{name: "tls web listener with client root CAs", yaml: tlsOn + webOn + rootCAs, want: true},
-		{name: "tls web listener with client root CAs, explicit true", yaml: tlsOn + webOn + rootCAs + on, want: true},
-		{name: "plaintext web listener, explicit false", yaml: webOn + "  metrics:\n    clientAuthRequired: false\n"},
-		{name: "no listener", yaml: "  web:\n    enabled: false\n", want: true},
-		{name: "plaintext metrics listener", yaml: tlsOn + webOn + rootCAs + "  metrics:\n    address: 127.0.0.1:0\n    tls:\n      enabled: false\n", want: true, wantWarn: "fsc.metrics.tls listener never requests"},
+		{name: "tls web listener with client root CAs", yaml: tlsOn + webOn + rootCAs, want: server.RequireClientCert},
+		{name: "tls web listener with client root CAs, explicit true", yaml: tlsOn + webOn + rootCAs + on, want: server.RequireClientCert},
+		{name: "plaintext web listener, explicit false", yaml: webOn + "  metrics:\n    clientAuthRequired: false\n", want: server.NoClientAuth},
+		{name: "no listener", yaml: "  web:\n    enabled: false\n", want: server.RequireClientCert},
+		{name: "plaintext metrics listener", yaml: tlsOn + webOn + rootCAs + "  metrics:\n    address: 127.0.0.1:0\n    tls:\n      enabled: false\n", want: server.RequireClientCert, wantWarn: "fsc.metrics.tls listener never requests"},
 		{name: "plaintext metrics listener, explicit true", yaml: tlsOn + webOn + rootCAs + on + "    address: 127.0.0.1:0\n    tls:\n      enabled: false\n", wantErr: "fsc.metrics.tls listener never requests"},
-		{name: "metrics listener with client root CAs", yaml: tlsOn + "  metrics:\n    address: 127.0.0.1:0\n" + rootCAs, want: true},
+		{name: "metrics listener with client root CAs", yaml: tlsOn + "  metrics:\n    address: 127.0.0.1:0\n" + rootCAs, want: server.RequireClientCert},
 		{name: "unresolvable listener TLS", yaml: "  tls:\n    enabled: true\n" + webOn, wantErr: "failed resolving fsc.web.tls"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,7 +109,7 @@ func TestClientAuthOnListener(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, optsErr)
 			require.Equal(t, tc.want, got)
-			require.Equal(t, tc.want, opts.RequireClientCert)
+			require.Equal(t, tc.want, opts.ClientAuth)
 			if tc.wantWarn == "" {
 				require.Empty(t, warning)
 			} else {
@@ -168,7 +168,7 @@ func TestLogspecClientAuth(t *testing.T) { //nolint:paralleltest // mutates the 
 			require.NotEqual(t, injected, baseline)
 			opts, err := NewOptionsFromConfig(cs)
 			require.NoError(t, err)
-			tlsOpts, err := grpcconn.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
+			tlsOpts, err := tlsconfig.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
 			require.NoError(t, err)
 			srv := server.NewServer(server.Options{ListenAddress: "127.0.0.1:0", TLS: tlsOpts})
 			require.NoError(t, srv.Start())

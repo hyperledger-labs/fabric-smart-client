@@ -277,7 +277,7 @@ func (v *endorseView) Call(viewCtx view.Context) (any, error) {
 	}
 	err = ch.Vault().StoreTransaction(viewCtx.Context(), v.tx.ID(), txRaw)
 	if errors.Is(err, vstore.ErrConflict) {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindStoreConflict, sessionCaller(viewCtx), v.tx.ID(), "a different transaction is stored under this txID")
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.Rejection{Kind: rejection.KindStoreConflict, Peer: sessionCaller(viewCtx), Ref: v.tx.ID(), Reason: "a different transaction is stored under this txID"})
 	}
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed storing tx env [%s]", v.tx.ID())

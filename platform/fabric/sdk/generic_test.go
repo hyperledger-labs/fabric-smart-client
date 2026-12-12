@@ -252,7 +252,7 @@ func TestNewFabricChannelFactory(t *testing.T) {
 	fnsMock.TransactionManagerReturns(tmMock)
 	fnsMock.SignerServiceReturns(nil)
 
-	ch, err := channelFactory.NewChannel(fnsMock, "default-channel", false)
+	ch, err := channelFactory.NewChannel(fnsMock, confService, "default-channel", false)
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	t.Cleanup(func() {
@@ -321,7 +321,7 @@ func TestNewFabricChannelFactory_InvalidOrdering(t *testing.T) {
 	fnsMock.OrderingServiceReturns(&fdrivermock.Ordering{})
 	fnsMock.LocalMembershipReturns(lmMock)
 
-	ch, err := channelFactory.NewChannel(fnsMock, "default-channel", false)
+	ch, err := channelFactory.NewChannel(fnsMock, confService, "default-channel", false)
 	require.ErrorContains(t, err, "ordering service is not a committer.OrderingService")
 	require.Nil(t, ch)
 }

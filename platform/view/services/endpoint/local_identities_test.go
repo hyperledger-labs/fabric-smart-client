@@ -71,7 +71,7 @@ func TestAddLocalIdentities_UpdateAndRemoveResolver(t *testing.T) {
 	alice, x := view.Identity("alice"), view.Identity("x")
 	require.NoError(t, svc.AddLocalIdentities(t.Context(), alice, x))
 
-	_, err := svc.UpdateResolver("alice", "org1", "", map[string]string{string(endpoint.P2PPort): "alice:2"}, nil, alice)
+	_, err := svc.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): "alice:2"}, ID: alice})
 	require.NoError(t, err)
 	requireResolvesTo(t, svc, x, "alice")
 
@@ -90,7 +90,7 @@ func TestIsBoundTo_LocalIdentities(t *testing.T) {
 	alice, x, recipient := view.Identity("alice"), view.Identity("x"), view.Identity("alice-recipient")
 	require.NoError(t, svc.AddLocalIdentities(t.Context(), alice, x))
 	require.NoError(t, svc.BindProven(t.Context(), alice, recipient))
-	_, err := svc.AddResolver("carol", "org1", "", map[string]string{string(endpoint.P2PPort): "carol:1"}, nil, view.Identity("carol-id"))
+	_, err := svc.AddResolver(endpoint.ResolverSpec{Name: "carol", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): "carol:1"}, ID: view.Identity("carol-id")})
 	require.NoError(t, err)
 
 	assert.True(t, svc.IsBoundTo(t.Context(), x, recipient))
@@ -129,7 +129,7 @@ func TestAddLocalIdentities_KeepsIdentityOfAnotherResolver(t *testing.T) {
 	requireResolvesTo(t, svc, x, "alice")
 	assert.InDelta(t, 1, p.count(security.KindBindingConflict), 0)
 	for _, name := range []string{"bob", "alice"} {
-		_, err := svc.UpdateResolver(name, "org1", "", map[string]string{string(endpoint.P2PPort): name + ":2"}, nil, view.Identity(name))
+		_, err := svc.UpdateResolver(endpoint.ResolverSpec{Name: name, Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): name + ":2"}, ID: view.Identity(name)})
 		require.NoError(t, err)
 		requireResolvesTo(t, svc, x, "alice")
 	}
@@ -141,7 +141,7 @@ func TestAddResolver_NameMatchAttachesIdentityAndAliases(t *testing.T) {
 	svc, store, _ := newBindingTestService(t)
 	fabricID := view.Identity("alice-fabric")
 
-	rootID, err := svc.AddResolver("alice", "", "", nil, []string{"alice-fabric-alias"}, fabricID)
+	rootID, err := svc.AddResolver(endpoint.ResolverSpec{Name: "alice", Aliases: []string{"alice-fabric-alias"}, ID: fabricID})
 	require.NoError(t, err)
 
 	require.Equal(t, view.Identity("alice"), rootID)
@@ -211,11 +211,11 @@ func TestUpdateResolver_KeepsIdentityAnotherResolverTook(t *testing.T) {
 	svc, _, _ := newBindingTestService(t)
 	x := view.Identity("x")
 	require.NoError(t, svc.AddLocalIdentities(t.Context(), view.Identity("alice"), x))
-	_, err := svc.AddResolver("dave", "org1", "", map[string]string{string(endpoint.P2PPort): "dave:1"}, nil, x)
+	_, err := svc.AddResolver(endpoint.ResolverSpec{Name: "dave", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): "dave:1"}, ID: x})
 	require.NoError(t, err)
 	requireResolvesTo(t, svc, x, "dave")
 
-	_, err = svc.UpdateResolver("alice", "org1", "", map[string]string{string(endpoint.P2PPort): "alice:2"}, nil, view.Identity("alice"))
+	_, err = svc.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): "alice:2"}, ID: view.Identity("alice")})
 	require.NoError(t, err)
 	requireResolvesTo(t, svc, x, "dave")
 }

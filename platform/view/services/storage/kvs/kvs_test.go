@@ -18,18 +18,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
-
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/key_value_store.go -fake-name KeyValueStore github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver.KeyValueStore
 
 type stuff struct {
 	S string `json:"s"`
@@ -38,7 +36,7 @@ type stuff struct {
 
 func testRound(t *testing.T, drv driver.Driver) {
 	t.Helper()
-	kvsStore, err := drv.NewKVS(t.Context(), "")
+	kvsStore, err := drv.NewKVS(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
 	kvstore, err := kvs.New(kvsStore, "_default", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -120,7 +118,7 @@ func testRound(t *testing.T, drv driver.Driver) {
 
 func testParallelWrites(t *testing.T, drv driver.Driver) {
 	t.Helper()
-	kvsStore, err := drv.NewKVS(t.Context(), "")
+	kvsStore, err := drv.NewKVS(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
 	kvstore, err := kvs.New(kvsStore, "_default", kvs.DefaultCacheSize)
 	require.NoError(t, err)
@@ -262,7 +260,7 @@ func TestNew(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			k, err := kvs.New(mockStore, tt.namespace, tt.cacheSize)
 			if tt.wantErr {
 				require.Error(t, err)
@@ -281,7 +279,7 @@ func TestKVS_Put(t *testing.T) {
 		name      string
 		id        string
 		state     any
-		setupMock func(*mock.KeyValueStore)
+		setupMock func(*vmock.KeyValueStore)
 		wantErr   bool
 		errMsg    string
 	}{
@@ -289,7 +287,7 @@ func TestKVS_Put(t *testing.T) {
 			name:  "successful put",
 			id:    "key1",
 			state: &testStruct{Name: "test", Value: 42},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.SetStateReturns(nil)
 			},
 			wantErr: false,
@@ -298,7 +296,7 @@ func TestKVS_Put(t *testing.T) {
 			name:  "store error",
 			id:    "key2",
 			state: &testStruct{Name: "test", Value: 42},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.SetStateReturns(fmt.Errorf("store error"))
 			},
 			wantErr: true,
@@ -308,7 +306,7 @@ func TestKVS_Put(t *testing.T) {
 			name:  "unmarshalable state",
 			id:    "key3",
 			state: make(chan int), // channels cannot be marshaled
-			setupMock: func(_ *mock.KeyValueStore) {
+			setupMock: func(_ *vmock.KeyValueStore) {
 				// SetState should not be called
 			},
 			wantErr: true,
@@ -319,7 +317,7 @@ func TestKVS_Put(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			tt.setupMock(mockStore)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -346,7 +344,7 @@ func TestKVS_Get(t *testing.T) {
 	tests := []struct {
 		name      string
 		id        string
-		setupMock func(*mock.KeyValueStore)
+		setupMock func(*vmock.KeyValueStore)
 		wantErr   bool
 		errMsg    string
 		expected  *testStruct
@@ -354,7 +352,7 @@ func TestKVS_Get(t *testing.T) {
 		{
 			name: "successful get from store",
 			id:   "key1",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateReturns(validJSON, nil)
 			},
 			wantErr:  false,
@@ -363,7 +361,7 @@ func TestKVS_Get(t *testing.T) {
 		{
 			name: "key not found",
 			id:   "nonexistent",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateReturns([]byte{}, nil)
 			},
 			wantErr: true,
@@ -372,7 +370,7 @@ func TestKVS_Get(t *testing.T) {
 		{
 			name: "store error",
 			id:   "key2",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateReturns(nil, fmt.Errorf("store error"))
 			},
 			wantErr: true,
@@ -381,7 +379,7 @@ func TestKVS_Get(t *testing.T) {
 		{
 			name: "invalid json",
 			id:   "key3",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateReturns([]byte("invalid json"), nil)
 			},
 			wantErr: true,
@@ -392,7 +390,7 @@ func TestKVS_Get(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			tt.setupMock(mockStore)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -420,7 +418,7 @@ func TestKVS_Get_CacheBehavior(t *testing.T) {
 
 	t.Run("cache populated by Put, used by Get", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.SetStateReturns(nil)
 
 		k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -442,7 +440,7 @@ func TestKVS_Get_CacheBehavior(t *testing.T) {
 
 	t.Run("Get populates cache on miss (read-through)", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.GetStateReturns(validJSON, nil)
 
 		k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -467,7 +465,7 @@ func TestKVS_Get_CacheBehavior(t *testing.T) {
 
 	t.Run("GetExisting does not cache empty values", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.GetStateSetIteratorReturns(iterators.Slice([]*driver.UnversionedRead{
 			{Key: "key1", Raw: []byte{}},
 		}), nil)
@@ -490,13 +488,13 @@ func TestKVS_Delete(t *testing.T) {
 	tests := []struct {
 		name      string
 		id        string
-		setupMock func(*mock.KeyValueStore)
+		setupMock func(*vmock.KeyValueStore)
 		wantErr   bool
 	}{
 		{
 			name: "successful delete",
 			id:   "key1",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.DeleteStateReturns(nil)
 			},
 			wantErr: false,
@@ -504,7 +502,7 @@ func TestKVS_Delete(t *testing.T) {
 		{
 			name: "store error",
 			id:   "key2",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.DeleteStateReturns(fmt.Errorf("delete error"))
 			},
 			wantErr: true,
@@ -514,7 +512,7 @@ func TestKVS_Delete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			tt.setupMock(mockStore)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -536,13 +534,13 @@ func TestKVS_Exists(t *testing.T) {
 	tests := []struct {
 		name      string
 		id        string
-		setupMock func(*mock.KeyValueStore)
+		setupMock func(*vmock.KeyValueStore)
 		expected  bool
 	}{
 		{
 			name: "key exists",
 			id:   "existing_key",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				items := []*driver.UnversionedRead{
 					{Key: "existing_key", Raw: []byte(`{"name":"test","value":1}`)},
 				}
@@ -553,7 +551,7 @@ func TestKVS_Exists(t *testing.T) {
 		{
 			name: "key does not exist",
 			id:   "nonexistent_key",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateSetIteratorReturns(iterators.Slice([]*driver.UnversionedRead{}), nil)
 			},
 			expected: false,
@@ -561,7 +559,7 @@ func TestKVS_Exists(t *testing.T) {
 		{
 			name: "key exists with empty value",
 			id:   "empty_key",
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				items := []*driver.UnversionedRead{
 					{Key: "empty_key", Raw: []byte{}},
 				}
@@ -574,7 +572,7 @@ func TestKVS_Exists(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			tt.setupMock(mockStore)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -591,13 +589,13 @@ func TestKVS_GetExisting(t *testing.T) {
 	tests := []struct {
 		name      string
 		ids       []string
-		setupMock func(*mock.KeyValueStore)
+		setupMock func(*vmock.KeyValueStore)
 		expected  []string
 	}{
 		{
 			name: "all keys exist",
 			ids:  []string{"key1", "key2", "key3"},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				items := []*driver.UnversionedRead{
 					{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "key2", Raw: []byte(`{"name":"test2","value":2}`)},
@@ -610,7 +608,7 @@ func TestKVS_GetExisting(t *testing.T) {
 		{
 			name: "some keys exist",
 			ids:  []string{"key1", "key2", "key3"},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				items := []*driver.UnversionedRead{
 					{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "key3", Raw: []byte(`{"name":"test3","value":3}`)},
@@ -622,7 +620,7 @@ func TestKVS_GetExisting(t *testing.T) {
 		{
 			name: "no keys exist",
 			ids:  []string{"key1", "key2"},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateSetIteratorReturns(iterators.Slice([]*driver.UnversionedRead{}), nil)
 			},
 			expected: []string{},
@@ -630,7 +628,7 @@ func TestKVS_GetExisting(t *testing.T) {
 		{
 			name: "empty value should not be included",
 			ids:  []string{"key1", "key2"},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				items := []*driver.UnversionedRead{
 					{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "key2", Raw: []byte{}},
@@ -644,7 +642,7 @@ func TestKVS_GetExisting(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			tt.setupMock(mockStore)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -707,7 +705,7 @@ func TestKVS_GetExisting_Iterator(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			it := &resultIterator{results: tt.results}
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			mockStore.GetStateSetIteratorReturns(it, nil)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -732,7 +730,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 		name      string
 		prefix    string
 		attrs     []string
-		setupMock func(*mock.KeyValueStore)
+		setupMock func(*vmock.KeyValueStore)
 		wantErr   bool
 		errMsg    string
 	}{
@@ -740,7 +738,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 			name:   "successful query",
 			prefix: "prefix",
 			attrs:  []string{"attr1", "attr2"},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				items := []*driver.UnversionedRead{
 					{Key: "prefix\x00attr1\x00attr2\x00key1", Raw: []byte(`{"name":"test1","value":1}`)},
 					{Key: "prefix\x00attr1\x00attr2\x00key2", Raw: []byte(`{"name":"test2","value":2}`)},
@@ -753,7 +751,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 			name:   "store error",
 			prefix: "prefix",
 			attrs:  []string{"attr1"},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateRangeScanIteratorReturns(nil, fmt.Errorf("store error"))
 			},
 			wantErr: true,
@@ -763,7 +761,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 			name:   "empty results",
 			prefix: "prefix",
 			attrs:  []string{},
-			setupMock: func(m *mock.KeyValueStore) {
+			setupMock: func(m *vmock.KeyValueStore) {
 				m.GetStateRangeScanIteratorReturns(iterators.Slice([]*driver.UnversionedRead{}), nil)
 			},
 			wantErr: false,
@@ -773,7 +771,7 @@ func TestKVS_GetByPartialCompositeID(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			mockStore := &mock.KeyValueStore{}
+			mockStore := &vmock.KeyValueStore{}
 			tt.setupMock(mockStore)
 
 			k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -801,7 +799,7 @@ func TestKVS_Iterator(t *testing.T) {
 	t.Parallel()
 	t.Run("iterate through results", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		items := []*driver.UnversionedRead{
 			{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 			{Key: "key2", Raw: []byte(`{"name":"test2","value":2}`)},
@@ -832,7 +830,7 @@ func TestKVS_Iterator(t *testing.T) {
 
 	t.Run("close iterator", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		items := []*driver.UnversionedRead{
 			{Key: "key1", Raw: []byte(`{"name":"test1","value":1}`)},
 		}
@@ -857,7 +855,7 @@ func TestKVS_Iterator_Errors(t *testing.T) {
 	newIter := func(t *testing.T, results ...readResult) (kvs.Iterator, *resultIterator) {
 		t.Helper()
 		scan := &resultIterator{results: results}
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.GetStateRangeScanIteratorReturns(scan, nil)
 		k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
 		require.NoError(t, err)
@@ -956,7 +954,7 @@ func TestKVS_Stop(t *testing.T) {
 	t.Parallel()
 	t.Run("successful stop", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.CloseReturns(nil)
 
 		k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -968,7 +966,7 @@ func TestKVS_Stop(t *testing.T) {
 
 	t.Run("stop with error", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.CloseReturns(fmt.Errorf("close error"))
 
 		k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)
@@ -986,7 +984,7 @@ func TestKVS_CacheInvalidation(t *testing.T) {
 	t.Parallel()
 	t.Run("delete invalidates cache", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		validJSON := []byte(`{"name":"test","value":42}`)
 
 		// First get returns value
@@ -1019,7 +1017,7 @@ func TestKVS_CacheInvalidation(t *testing.T) {
 
 	t.Run("put updates cache", func(t *testing.T) {
 		t.Parallel()
-		mockStore := &mock.KeyValueStore{}
+		mockStore := &vmock.KeyValueStore{}
 		mockStore.SetStateReturns(nil)
 
 		k, err := kvs.New(mockStore, "test_ns", kvs.DefaultCacheSize)

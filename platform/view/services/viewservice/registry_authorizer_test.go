@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
@@ -47,7 +47,7 @@ func lookup(t *testing.T, r responderLookup, caller string) (view.View, view.Ide
 func TestRegistry_PerInitiatorOptions(t *testing.T) {
 	t.Parallel()
 	r := viewservice.NewRegistry()
-	resp := &viewmock.View{}
+	resp := &vmock.View{}
 	require.NoError(t, r.RegisterResponderWithOptions(resp, "initA", viewservice.WithIdentity(view.Identity("idA")), viewservice.WithAuthorizer(named("a"))))
 	require.NoError(t, r.RegisterResponderWithOptions(resp, "initB", viewservice.WithIdentity(view.Identity("idB")), viewservice.WithAuthorizer(named("b"))))
 
@@ -66,7 +66,7 @@ func TestRegistry_PerInitiatorOptions(t *testing.T) {
 func TestRegistry_ReregistrationKeepsAuthorizer(t *testing.T) {
 	t.Parallel()
 	r := viewservice.NewRegistry()
-	first, second := &viewmock.View{}, &viewmock.View{}
+	first, second := &vmock.View{}, &vmock.View{}
 	require.NoError(t, r.RegisterResponderWithOptions(first, "init", viewservice.WithAuthorizer(named("a"))))
 
 	require.NoError(t, r.RegisterResponderWithIdentity(second, view.Identity("id2"), "init"))
@@ -108,7 +108,7 @@ func TestManager_ResponderForCaller(t *testing.T) {
 	t.Parallel()
 	r := viewservice.NewRegistry()
 	m := iviewservice.NewManager(&iviewservicemock.IdentityProvider{}, r, nil, nil, nil)
-	resp := &viewmock.View{}
+	resp := &vmock.View{}
 	require.NoError(t, r.RegisterResponderWithOptions(resp, "init", viewservice.WithIdentity(view.Identity("id")), viewservice.WithAuthorizer(named("a"))))
 	v, id, a := lookup(t, m, "init")
 	require.Same(t, resp, v)
@@ -122,8 +122,8 @@ func TestManager_ResponderForCaller(t *testing.T) {
 func TestRegistry_AuthorizerNeedsInitiator(t *testing.T) {
 	t.Parallel()
 	r := viewservice.NewRegistry()
-	require.Error(t, r.RegisterResponderWithOptions(&viewmock.View{}, "", viewservice.WithAuthorizer(named("a"))))
-	_, err := r.GetView(view.GetIdentifier(&viewmock.View{}))
+	require.Error(t, r.RegisterResponderWithOptions(&vmock.View{}, "", viewservice.WithAuthorizer(named("a"))))
+	_, err := r.GetView(view.GetIdentifier(&vmock.View{}))
 	require.ErrorIs(t, err, viewservice.ErrViewNotFound)
 }
 

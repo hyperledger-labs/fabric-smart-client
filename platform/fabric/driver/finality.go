@@ -12,6 +12,9 @@ import (
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/finality.go -fake-name Finality . Finality
 
+// Finality reports whether transactions of a channel are final.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Finality interface {
 	// IsFinal waits until the transaction txID is final and returns nil if it is
 	// valid. An invalid transaction returns an error wrapping ErrTransactionInvalid,

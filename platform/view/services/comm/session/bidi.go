@@ -23,8 +23,9 @@ type LocalBidirectionalChannel struct {
 	right view.Session
 }
 
-// NewLocalBidirectionalChannel creates a new bidirectional channel
-func NewLocalBidirectionalChannel(caller, contextID, endpoint string, pkid []byte) (*LocalBidirectionalChannel, error) {
+// NewLocalBidirectionalChannel returns a channel whose two sessions carry messages of the
+// view context contextID to each other. The sessions have no remote endpoint or PKI ID.
+func NewLocalBidirectionalChannel(contextID string) (*LocalBidirectionalChannel, error) {
 	ID, err := nonce.Random()
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to generate session ID")
@@ -33,18 +34,12 @@ func NewLocalBidirectionalChannel(caller, contextID, endpoint string, pkid []byt
 	rl := make(chan *view.Message, 10)
 
 	info := view.SessionInfo{
-		ID:             base64.StdEncoding.EncodeToString(ID),
-		Caller:         nil,
-		CallerViewID:   "",
-		RemoteEndpoint: endpoint,
-		RemotePKID:     pkid,
-		LocalPKID:      pkid,
+		ID: base64.StdEncoding.EncodeToString(ID),
 	}
 	return &LocalBidirectionalChannel{
 		left: &localSession{
 			name:         "left",
 			contextID:    contextID,
-			caller:       caller,
 			info:         info,
 			readChannel:  rl,
 			writeChannel: lr,
@@ -52,7 +47,6 @@ func NewLocalBidirectionalChannel(caller, contextID, endpoint string, pkid []byt
 		right: &localSession{
 			name:         "right",
 			contextID:    contextID,
-			caller:       caller,
 			info:         info,
 			readChannel:  lr,
 			writeChannel: rl,
@@ -75,7 +69,6 @@ func (c *LocalBidirectionalChannel) RightSession() view.Session {
 type localSession struct {
 	name         string
 	contextID    string
-	caller       string
 	info         view.SessionInfo
 	readChannel  chan *view.Message
 	writeChannel chan *view.Message
@@ -101,7 +94,6 @@ func (s *localSession) Send(ctx context.Context, payload []byte) error {
 		case s.writeChannel <- &view.Message{
 			SessionID:    s.info.ID,
 			ContextID:    s.contextID,
-			Caller:       s.caller,
 			FromEndpoint: s.info.RemoteEndpoint,
 			FromPKID:     s.info.RemotePKID,
 			Status:       view.OK,
@@ -124,7 +116,6 @@ func (s *localSession) SendError(ctx context.Context, payload []byte) error {
 	case s.writeChannel <- &view.Message{
 		SessionID:    s.info.ID,
 		ContextID:    s.contextID,
-		Caller:       s.caller,
 		FromEndpoint: s.info.RemoteEndpoint,
 		FromPKID:     s.info.RemotePKID,
 		Status:       view.ERROR,

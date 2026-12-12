@@ -28,11 +28,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/commtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p/internal/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 )
 
-//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o mock/libp2p_config.go -fake-name LibP2PConfig . libp2pConfig
+//go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o internal/mock/libp2p_config.go -fake-name LibP2PConfig . libp2pConfig
 
 // testLogSpec is the logging spec of the tests: FABRIC_LOGGING_SPEC, FSC_LOGSPEC or error.
 func testLogSpec() string {

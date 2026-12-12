@@ -15,11 +15,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	viewendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
@@ -67,7 +68,8 @@ type mockBackend struct {
 	organizations map[string]string
 }
 
-func (m *mockBackend) AddResolver(name, domain, organization string, addresses map[string]string, aliases []string, identity []byte) (view.Identity, error) {
+func (m *mockBackend) AddResolver(spec viewendpoint.ResolverSpec) (view.Identity, error) {
+	name, domain, organization, addresses, aliases, identity := spec.Name, spec.Domain, spec.Organization, spec.Addresses, spec.Aliases, spec.ID
 	if m.organizations != nil {
 		m.organizations[name] = organization
 	}
@@ -199,7 +201,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 				return nil
 			},
 		}
-		service, err := viewendpoint.NewService(&mock.BindingStore{})
+		service, err := viewendpoint.NewService(&vmock.BindingStore{})
 		require.NoError(t, err)
 		loader, err := NewResolversLoader(cfg, service, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
@@ -475,7 +477,7 @@ func aliasConfig(certFile string) *mockConfig {
 func TestResolverStartupWithAliases(t *testing.T) {
 	t.Parallel()
 	certFile := newCertFile(t)
-	store, err := memory.NewDriver().NewBinding(t.Context(), "", t.Name())
+	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{t.Name()}})
 	require.NoError(t, err)
 	svc, err := viewendpoint.NewService(store)
 	require.NoError(t, err)
@@ -499,7 +501,7 @@ func TestResolverStartupWithAliases(t *testing.T) {
 // in its binding store still point at the old certificate.
 func TestResolverStartupWithStaleAliasRows(t *testing.T) {
 	t.Parallel()
-	store, err := memory.NewDriver().NewBinding(t.Context(), "", t.Name())
+	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{t.Name()}})
 	require.NoError(t, err)
 
 	oldCert := newCertFile(t)

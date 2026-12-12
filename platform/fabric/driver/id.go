@@ -13,6 +13,8 @@ import (
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/identity_provider.go -fake-name IdentityProvider . IdentityProvider
 
 // IdentityProvider models the identity provider
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type IdentityProvider interface {
 	// Identity returns the identity the endpoint service binds to label, and an
 	// error if it binds none.

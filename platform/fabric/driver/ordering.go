@@ -11,6 +11,8 @@ import "context"
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/ordering.go -fake-name Ordering . Ordering
 
 // Ordering models the ordering service
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Ordering interface {
 	// Broadcast sends the passed blob to the ordering service to be ordered. It retries a
 	// failed attempt after the configured retry interval; when ctx ends during that wait,

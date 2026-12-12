@@ -80,15 +80,37 @@ documentation short, precise, and behavior-focused.
 
 ## Exported interfaces
 
-Adding a method to an exported interface breaks code outside FSC that
-implements it, so a patch cannot do it, and from v1.0.0 on no release of the
-same major version can (see
+An exported interface of a public package never gains a method. Adding one
+breaks code outside FSC that implements it, so a patch cannot do it, and from
+v1.0.0 on no release of the same major version can (see
 [The Go API of a patch](releasing.md#the-go-api-of-a-patch) and
-[The Go API from v1.0.0 on](releasing.md#the-go-api-from-v100-on)). An interface
-that applications call but must not implement gets an unexported method: methods
-can then be added later without a break, since code outside FSC can only embed
-it. An interface that exists to be implemented, such as a driver interface, gets
-a new method through a new interface.
+[The Go API from v1.0.0 on](releasing.md#the-go-api-from-v100-on)). A new
+capability comes as an optional interface that an implementation may also
+satisfy, as `view.VersionedSession` adds `Version` to a `view.Session`, or as a
+struct field.
+
+An interface that FSC implements and applications only call, such as
+`view.Context` or the `driver.Registry` of `platform/view/driver`, may be the
+exception. Its doc ends with this paragraph, before any directive:
+
+```go
+// Implemented by FSC only; methods may be added in minor releases.
+```
+
+Such an interface may gain methods in a minor release, so a test double of it
+outside FSC embeds the interface or is regenerated when the interface changes.
+`TestOptOutInterfaces` in `internal/layout` compares the marked interfaces with
+[`internal/layout/testdata/opt-out-interfaces.txt`](../../internal/layout/testdata/opt-out-interfaces.txt),
+and the API check of `scripts/release` accepts methods added to the interfaces
+that file lists. Never mark an interface that code outside FSC implements: a
+storage or KMS driver contract, an extension point or a callback. In
+`platform/fabric/driver`, which only the Fabric and Chaguar platforms implement,
+every interface is marked except the extension points `FinalityListener`,
+`Processor` and `VerifierProvider`.
+
+An interface whose implementations are all in its own package, such as
+`pkg/lazy.Provider`, can instead get an unexported method: code outside the
+package cannot implement it, so methods can be added without a break.
 
 ## Naming
 
@@ -114,7 +136,7 @@ An `XProvider` hands out the X of a key and returns the same instance on every
 call after the first, as `pkg/lazy.Provider` does.
 `fabric.NetworkServiceProvider`, `queryservice.Provider` and
 `state.VaultProvider` work this way. An `XFactory` makes a new X on every call
-through its method `NewX`, as `driver.TransactionFactory.NewTransaction` does,
+through its method `NewX`, as `comm/driver.HostFactory.NewHost` does,
 and a factory of several kinds has one `NewX` per kind. An implementation of
 a contract keeps the contract's method names, as
 `endorser.FinalityViewFactory.NewView` does. A method named `NewX` always
@@ -209,8 +231,9 @@ conventions for review; no linter checks them.
 - Some packages always carry their alias, clash or not. The Fabric protos carry
   Fabric's aliases: `cb` for common, `pb` for peer, `ab` for orderer, `msppb`
   for msp. In a Chaguar file, where Chaguar's own `msppb` keeps its name, the
-  Fabric one is `fmsppb`. The shared fakes are `fdrivermock` for
-  `internal/fabric/mock` and `cmock` for `internal/chaguar/mock`.
+  Fabric one is `fmsppb`. The shared fakes are `vmock` for
+  `internal/view/mock`, `fdrivermock` for `internal/fabric/mock` and `cmock`
+  for `internal/chaguar/mock`.
 - A variable never shadows an imported package; rename the variable.
 
 ### Values, fields and receivers
@@ -234,16 +257,23 @@ conventions for review; no linter checks them.
 
 This rule and the next one cover the exported functions and interface methods
 of every public package, on every platform. Internal packages, test helpers and
-code that keeps Fabric's shape are not covered. No linter checks this one. The
-signatures that still break it are in view and node code, such as
-`node.Node.Migrate(ctx, checkOnly bool)` and
-`connstate.Metrics.Tracker(network, channel, component, endpoint string)`.
+code that keeps Fabric's shape are not covered. `TestPublicParameters` in
+`internal/layout` checks the public packages of the root module and of the
+libp2p host module, matching an allowed pair by its exact parameter names.
+[`internal/layout/testdata/parameter-exceptions.txt`](../../internal/layout/testdata/parameter-exceptions.txt)
+lists the signatures excused from it: one-off pairs that read as a phrase
+(`RegisterComponentAlias(alias, name)`), compare symmetrically
+(`IsBoundTo(a, b)`) or follow the standard library (`errors.Is`), where an
+allowed pair would also excuse every later function with the same names. The
+list may only shrink.
 
 - Two adjacent parameters of one type are fine only when their names make the
   order obvious and the pair has the same order everywhere in FSC: namespace
   before key, network before channel, channel before namespace, chaincode
   before function, message before signature, certificate before key, a string
-  before its replacement, long-term identity before ephemeral. Other pairs go
+  before its replacement, long-term identity before ephemeral, start before
+  end, block number before transaction number, and an identity before data
+  from or about it (`Info(raw, auditInfo)`). Other pairs go
   into a struct with named fields, as `driver.TransactionSpec` of
   `platform/fabric/driver` holds a nonce next to a creator, and a transaction
   ID next to a channel.

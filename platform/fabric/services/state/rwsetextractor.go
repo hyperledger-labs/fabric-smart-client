@@ -15,6 +15,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
+// Network gives the RWSetProcessor the channels of a Fabric network.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Network interface {
 	Channel(name string) (*fabric.Channel, error)
 }

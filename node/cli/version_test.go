@@ -63,7 +63,7 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 	migrate.RegisterSchemas("view", viewschema.Schemas)
 	migrate.RegisterSchemas("fabric", schema.Schemas)
 	// An application component is reported without any SDK installed.
-	preamble.RegisterComponent("iou", 1, 2)
+	preamble.RegisterComponent("iou", preamble.Range{Min: 1, Max: 2})
 	t.Cleanup(func() { require.NoError(t, preamble.SetComponents(preamble.FSCComponents)) })
 	cmd := versionCmd()
 	var out bytes.Buffer

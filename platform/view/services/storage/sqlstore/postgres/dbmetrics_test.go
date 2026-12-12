@@ -20,11 +20,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/prometheus"
 )
 
@@ -63,23 +63,23 @@ const testLabel = "h:5432/db"
 
 // newTestMetrics returns a database tracker recorded by rec, and a provider whose
 // fsc_database_* gauges record into pool, keyed by metric name.
-func newTestMetrics() (*connstate.Tracker, *connstatetest.Recorder, map[string]*mock.Gauge, metrics.Provider) {
+func newTestMetrics() (*connstate.Tracker, *connstatetest.Recorder, map[string]*vmock.Gauge, metrics.Provider) {
 	m, rec := connstatetest.NewMetrics()
-	pool := map[string]*mock.Gauge{}
-	p := &mock.Provider{}
+	pool := map[string]*vmock.Gauge{}
+	p := &vmock.MetricsProvider{}
 	p.NewGaugeCalls(func(o metrics.GaugeOpts) metrics.Gauge {
-		g := &mock.Gauge{}
+		g := &vmock.Gauge{}
 		g.WithReturns(g)
 		pool[o.Name] = g
 		return g
 	})
-	return m.Tracker("", "", connstate.ComponentDatabase, testLabel), rec, pool, p
+	return m.Tracker(connstate.Labels{Component: connstate.ComponentDatabase, Endpoint: testLabel}), rec, pool, p
 }
 
 // runMonitor runs monitorDB in a synctest bubble, one interval at a time on the fake
 // clock, until all expected pings happened and at least minStates states were
 // recorded, then cancels it and waits for it to return.
-func runMonitor(t *testing.T, interval time.Duration, minStates int, setup func(sqlmock.Sqlmock)) (*connstatetest.Recorder, map[string]*mock.Gauge) {
+func runMonitor(t *testing.T, interval time.Duration, minStates int, setup func(sqlmock.Sqlmock)) (*connstatetest.Recorder, map[string]*vmock.Gauge) {
 	t.Helper()
 	tr, rec, pool, p := newTestMetrics()
 	synctest.Test(t, func(t *testing.T) {

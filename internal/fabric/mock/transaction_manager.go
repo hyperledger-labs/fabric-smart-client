@@ -13,13 +13,10 @@ import (
 )
 
 type TransactionManager struct {
-	AddTransactionFactoryStub        func(driver.TransactionType, driver.TransactionFactory)
-	addTransactionFactoryMutex       sync.RWMutex
-	addTransactionFactoryArgsForCall []TransactionManagerAddTransactionFactoryArgs
-	ComputeTxIDStub                  func(*driver.TxIDComponents) (string, error)
-	computeTxIDMutex                 sync.RWMutex
-	computeTxIDArgsForCall           []TransactionManagerComputeTxIDArgs
-	computeTxIDReturns               struct {
+	ComputeTxIDStub        func(*driver.TxIDComponents) (string, error)
+	computeTxIDMutex       sync.RWMutex
+	computeTxIDArgsForCall []TransactionManagerComputeTxIDArgs
+	computeTxIDReturns     struct {
 		result1 string
 		result2 error
 	}
@@ -120,12 +117,6 @@ type TransactionManager struct {
 	invocationsMutex sync.RWMutex
 }
 
-// TransactionManagerAddTransactionFactoryArgs holds the arguments of one call to AddTransactionFactory.
-type TransactionManagerAddTransactionFactoryArgs struct {
-	Arg1 driver.TransactionType
-	Arg2 driver.TransactionFactory
-}
-
 // TransactionManagerComputeTxIDArgs holds the arguments of one call to ComputeTxID.
 type TransactionManagerComputeTxIDArgs struct {
 	Arg1 *driver.TxIDComponents
@@ -169,44 +160,6 @@ type TransactionManagerNewTransactionFromEnvelopeBytesArgs struct {
 	Arg1 context.Context
 	Arg2 string
 	Arg3 []byte
-}
-
-func (fake *TransactionManager) AddTransactionFactory(arg1 driver.TransactionType, arg2 driver.TransactionFactory) {
-	fake.addTransactionFactoryMutex.Lock()
-	fake.addTransactionFactoryArgsForCall = append(fake.addTransactionFactoryArgsForCall, TransactionManagerAddTransactionFactoryArgs{arg1, arg2})
-	stub := fake.AddTransactionFactoryStub
-	fake.recordInvocation("AddTransactionFactory", []interface{}{arg1, arg2})
-	fake.addTransactionFactoryMutex.Unlock()
-	if stub != nil {
-		stub(arg1, arg2)
-	}
-}
-
-func (fake *TransactionManager) AddTransactionFactoryCallCount() int {
-	fake.addTransactionFactoryMutex.RLock()
-	defer fake.addTransactionFactoryMutex.RUnlock()
-	return len(fake.addTransactionFactoryArgsForCall)
-}
-
-func (fake *TransactionManager) AddTransactionFactoryCalls(stub func(driver.TransactionType, driver.TransactionFactory)) {
-	fake.addTransactionFactoryMutex.Lock()
-	defer fake.addTransactionFactoryMutex.Unlock()
-	fake.AddTransactionFactoryStub = stub
-}
-
-func (fake *TransactionManager) AddTransactionFactoryArgsForCall(i int) (driver.TransactionType, driver.TransactionFactory) {
-	fake.addTransactionFactoryMutex.RLock()
-	defer fake.addTransactionFactoryMutex.RUnlock()
-	argsForCall := fake.addTransactionFactoryArgsForCall[i]
-	return argsForCall.Arg1, argsForCall.Arg2
-}
-
-func (fake *TransactionManager) AddTransactionFactoryArgs() []TransactionManagerAddTransactionFactoryArgs {
-	fake.addTransactionFactoryMutex.RLock()
-	defer fake.addTransactionFactoryMutex.RUnlock()
-	args := make([]TransactionManagerAddTransactionFactoryArgs, len(fake.addTransactionFactoryArgsForCall))
-	copy(args, fake.addTransactionFactoryArgsForCall)
-	return args
 }
 
 func (fake *TransactionManager) ComputeTxID(arg1 *driver.TxIDComponents) (string, error) {

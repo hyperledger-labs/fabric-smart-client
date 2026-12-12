@@ -77,7 +77,7 @@ func TestJSONSession_ReceiveInvalidJSON(t *testing.T) {
 
 func TestJSONSession_Send(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	js := newJSONSession(ch.LeftSession(), t.Context())
 	type payload struct{ Name string }
@@ -94,7 +94,7 @@ func TestJSONSession_Send(t *testing.T) {
 
 func TestJSONSession_SendError(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	js := newJSONSession(ch.LeftSession(), t.Context())
 	require.NoError(t, js.SendError(t.Context(), "something failed"))
@@ -110,7 +110,7 @@ func TestJSONSession_SendError(t *testing.T) {
 
 func TestJSONSession_SendRaw(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	js := newJSONSession(ch.LeftSession(), t.Context())
 	raw := []byte("raw bytes")
@@ -127,16 +127,15 @@ func TestJSONSession_SendRaw(t *testing.T) {
 
 func TestJSONSession_Info(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", []byte("pkid"))
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	js := newJSONSession(ch.LeftSession(), t.Context())
-	info := js.Info()
-	require.Equal(t, "endpoint", info.RemoteEndpoint)
+	require.Equal(t, ch.LeftSession().Info().ID, js.Info().ID)
 }
 
 func TestJSONSession_Session(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	js := newJSONSession(left, t.Context())
@@ -164,11 +163,11 @@ func TestJSONSession_ReceiveRaw(t *testing.T) {
 	require.Equal(t, []byte("raw"), raw)
 }
 
-func TestJSON(t *testing.T) {
+func TestNewJSONFromContext(t *testing.T) {
 	t.Parallel()
 	msgCh := make(chan *view.Message, 1)
 	ctx := &mockContext{s: &mockSession{ch: msgCh}}
-	js := JSON(ctx)
+	js := NewJSONFromContext(ctx)
 	require.NotNil(t, js)
 }
 

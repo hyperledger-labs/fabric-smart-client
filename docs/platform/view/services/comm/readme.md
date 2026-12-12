@@ -196,11 +196,12 @@ each other's sessions, whichever opens them.
   and `chaguar` a second time as `fabricx` with the same range
   (`preamble.FSCComponents`), and states its versions under both names. An
   application adds its own with
-  `preamble.RegisterComponent(name, min, max)` when its SDK is built or in
-  `main`, before the node starts, so that `node version` and
-  `node peers --check` report them without starting a node. A name registered
-  twice panics, naming both ranges. Names match `[a-z0-9-]+`. The components
-  belong to the process: every node it runs publishes the same.
+  `preamble.RegisterComponent(name, preamble.Range{Min: min, Max: max})` when
+  its SDK is built or in `main`, before the node starts, so that
+  `node version` and `node peers --check` report them without starting a
+  node. A name registered twice panics, naming both ranges. Names match
+  `[a-z0-9-]+`. The components belong to the process: every node it runs
+  publishes the same.
 - **Aliases**: `preamble.RegisterComponentAlias(alias, name)` gives a component
   a second name, so that a component can be renamed across releases. A peer
   that lists or states `alias` and not `name` counts as listing or stating
@@ -212,9 +213,9 @@ each other's sessions, whichever opens them.
   Every binary publishes both, with or without the platform, and an initiator
   that cannot read a peer's range for one of its components sends nothing. A
   responder checks a stated version under its name or its alias.
-- **Choosing**: an initiator session (one this node opened with `NewSession` or
-  `NewSessionWithID`) chooses, per local component, the highest version in both
-  ranges, from the preamble of the stream its first message goes on, and states
+- **Choosing**: an initiator session (one this node opened with `NewSession`)
+  chooses, per local component, the highest version in both ranges, from the
+  preamble of the stream its first message goes on, and states
   the result in `ViewPacket.versions` (an encoded `preamblepb.ComponentVersions`
   of at most 4 KiB, refused before it is decoded) on that message and every
   later one it sends, so a session's versions never change and the responder
@@ -222,8 +223,7 @@ each other's sessions, whichever opens them.
   node did not open carry none. A component the peer does not list, or every
   component of a peer without a preamble, counts as `{1, 1}`. A component
   without overlap gets version 0, and the session sends nothing (see the next
-  item). Two nodes that open a session with an agreed ID (`NewSessionWithID`)
-  each negotiate and pick the same version.
+  item).
 - **Reading the version**: `view.SessionVersion(ctx, session, component)`, or
   `Version` on a session that implements `view.VersionedSession`, returns the
   version. On an initiator session the first call, or the first `Send`,

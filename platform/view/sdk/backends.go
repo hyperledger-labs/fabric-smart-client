@@ -20,6 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
+	webserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // backendsGroup is the dig group the SDK collects backends from.
@@ -75,9 +76,9 @@ func (*webBackend) Name() string { return "web" }
 
 func (b *webBackend) Mount(svc viewgrpcserver.Service) error {
 	b.server.RegisterHandler(viewservicepb.ProcessCommandHTTPPath,
-		otelhttp.NewHandler(web.NewProcessCommandHandler(svc, b.maxRecv, b.timeout), "view-service-process-command"), false)
+		otelhttp.NewHandler(web.NewProcessCommandHandler(svc, b.maxRecv, b.timeout), "view-service-process-command"), webserver.NoClientAuth)
 	b.server.RegisterHandler(viewservicepb.StreamCommandHTTPPath,
-		otelhttp.NewHandler(web.NewStreamCommandHandler(svc, b.maxRecv), "view-service-stream-command"), false)
+		otelhttp.NewHandler(web.NewStreamCommandHandler(svc, b.maxRecv), "view-service-stream-command"), webserver.NoClientAuth)
 	return nil
 }
 

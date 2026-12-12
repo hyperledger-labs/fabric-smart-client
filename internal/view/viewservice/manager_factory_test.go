@@ -12,10 +12,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
@@ -32,7 +32,7 @@ func TestManagerWithMockFactory(t *testing.T) {
 
 	t.Run("InitiateContextCallsFactory", func(t *testing.T) {
 		t.Parallel()
-		v := &viewmock.View{}
+		v := &vmock.View{}
 		parentCtx := &iviewservicemock.ParentContext{}
 		parentCtx.ContextReturns(context.Background())
 		parentCtx.IDReturns("ctx-id-1")
@@ -50,7 +50,7 @@ func TestManagerWithMockFactory(t *testing.T) {
 
 	t.Run("NewSessionContextCallsFactory", func(t *testing.T) {
 		t.Parallel()
-		session := &viewmock.Session{}
+		session := &vmock.Session{}
 		session.InfoReturns(view.SessionInfo{ID: "s1", Caller: view.Identity("alice")})
 		party := view.Identity("alice")
 

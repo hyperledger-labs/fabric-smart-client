@@ -20,51 +20,60 @@ needs to assert _how_ the dependency was called, use a mock.
 
 ### Declaring a mock
 
-Place `//go:generate` directives in the source file closest to where the
-interface is consumed — either the production `.go` file or the `_test.go` file
-for that package:
+Generated mocks are not API: no public package has a `mock/` directory, and
+`TestNoPublicMocks` in `internal/layout` fails if one appears. Every interface
+has at most one generated fake, and its `//go:generate` directive sits next to
+the interface. Where the fake goes depends on the package that declares the
+interface:
+
+| Interface declared in | Fake generated into | Imported as |
+| --- | --- | --- |
+| a public package of the view platform, such as `platform/view`, `platform/view/driver` or `platform/view/services/storage/driver` | `internal/view/mock` | `vmock` |
+| a public package of the Fabric platform, such as `platform/fabric/driver` | `internal/fabric/mock` | `fdrivermock` |
+| a public package of the Chaguar platform | `internal/chaguar/mock` | `cmock` |
+| an internal package | its own `mock/` directory | `<package>mock` |
+| a module released with the root module, such as the libp2p host | that module's `internal/mock` | `mock` |
+
+The fake carries the interface's name. When two packages of one platform
+declare interfaces with the same name, the fake of the second one takes its
+package's name as a prefix, as `IDSigService` does for `id.SigService` next to
+`SigService` of `platform/view/driver`. A name that says nothing without its
+package, such as `Config`, `Driver` or `Provider`, takes the name of what it
+belongs to as a prefix even without a clash: `StorageConfig`, `StorageDriver`,
+`MetricsProvider`, `ViewFactory`, `EventListener` and `ViewStream`.
+
+A directive in a public package points `-o` at the shared internal package:
 
 ```go
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/deserializer.go --fake-name Deserializer github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigDeserializer
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/binding_store.go -fake-name BindingStore . BindingStore
 ```
 
-Generated files land in a sibling `mock/` directory and carry a `package mock`
-declaration. The `--fake-name` flag sets the struct name inside the generated
-file.
+The `.` package path mocks an interface of the directive's own package. A
+directive in an internal package writes next to it:
+
+```go
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/query_service.go -fake-name QueryService . QueryService
+```
+
+Generated files carry a `package mock` declaration, and `-fake-name` sets the
+struct name inside them.
 
 The `-header` flag prepends `scripts/mock-header.txt`, the SPDX license header,
 to the generated file, so a mock carries a license header like every other Go
 file (see [License headers](conventions.md#license-headers)). counterfeiter
-resolves the path from the directory of the file that holds the directive, so
+resolves both paths from the directory of the file that holds the directive, so
 the number of `../` steps is the depth of that directory below the repository
-root: a directive in a file four directories below the root, such as one in
-`platform/fabric/services/state/`, uses `../../../../`, as in the examples
-above and below.
+root: a directive in `platform/view/services/storage/driver/`, five
+directories below the root, uses `../../../../../`.
 
-To mock a local (same-package) interface, use `.` as the package path:
+A test that lives in a package the shared fake package imports, directly or
+not, must be an external `_test` package, or it creates an import cycle;
+`go vet ./...` finds such a cycle.
 
-```go
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/query_service.go --fake-name QueryService . QueryService
-```
-
-The interfaces of `platform/view` and `platform/view/driver` have one shared
-fake each, generated next to the interface in `platform/view/mock` and
-`platform/view/driver/mock`. The exception is the fake of
-`view/driver.SigDeserializer`, which lives in `platform/view/services/sig/mock`,
-its one user. A test that needs one of these interfaces imports the shared
-fake instead of generating its own copy.
-
-The Fabric and Chaguar contracts are different: no Fabric or Chaguar package
-has a public `mock/` directory, because generated mocks are not API. The
-`//go:generate` directive for a Fabric or Chaguar interface stays next to the
-interface, but its `-o` flag points at a shared internal package instead of a
-local `mock/` directory: `internal/fabric/mock` for the interfaces of
-`platform/fabric/driver` and the `BindingStore` the endorser tests use, and
-`internal/chaguar/mock` for the interfaces of
-`platform/chaguar/services/queryservice` and `platform/chaguar/services/ledger`.
-A test imports the fake from that internal package; a test that lives in an
-internal package the fake package imports, directly or not, must be an
-external `_test` package to avoid an import cycle.
+Public test kits such as `storagetest`, `sdktest` and `commtest` return
+interfaces, never a fake type, so their callers do not depend on an internal
+package. Code outside FSC generates its own fakes of the FSC interfaces it
+needs.
 
 ### Generating mocks
 
@@ -177,13 +186,15 @@ satisfy the relevant interfaces — no generation needed.
 The right location for a test double depends on how it was created and how
 widely it is used.
 
-**`mock/` directory** — counterfeiter-generated doubles only, always. No
+**`mock/` directory** — counterfeiter-generated doubles only, always, under an
+`internal/` directory (see [Declaring a mock](#declaring-a-mock)). No
 handwritten code ever belongs here.
 
 **`fake/` (or `fakes/`) directory** — handwritten doubles that are shared across
 more than one test file or package, or that are too complex to sit inline:
 conditional logic in any method body, state fields that drive behavior, or more
-than ~5 methods.
+than ~5 methods. Like a `mock/` directory, it sits under an `internal/`
+directory.
 
 **Inline in `_test.go`** — handwritten doubles used only in a single test file,
 where all of the following hold:

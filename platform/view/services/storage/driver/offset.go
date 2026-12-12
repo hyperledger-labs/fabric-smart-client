@@ -17,25 +17,33 @@ type offset struct {
 	PageSize int `json:"pageSize"`
 }
 
-// OffsetPagination returns a pagination of pages of pageSize results, starting at result os.
-func OffsetPagination(os, pageSize int) (Pagination, error) {
-	if os < 0 {
-		return nil, errors.Errorf("offset should be greater than zero. Offset: %d", os)
-	}
-	if pageSize < 0 {
-		return nil, errors.Errorf("page size should be greater than zero. pageSize: %d", pageSize)
-	}
-	return &offset{Offset: os, PageSize: pageSize}, nil
+// OffsetSpec describes a page of an offset pagination. Offset is the position of the first
+// result, zero for the first page; PageSize is the number of results a page holds, and a
+// zero PageSize selects no results.
+type OffsetSpec struct {
+	Offset   int
+	PageSize int
 }
 
-func (p *offset) GoToOffset(os int) (Pagination, error) {
-	if os < 0 {
-		return EmptyPagination(), nil
+// NewOffsetPagination returns a pagination of pages of spec.PageSize results, starting at
+// result spec.Offset. It returns an error if either is negative.
+func NewOffsetPagination(spec OffsetSpec) (Pagination, error) {
+	if spec.Offset < 0 {
+		return nil, errors.Errorf("offset should be greater than zero. Offset: %d", spec.Offset)
 	}
-	return &offset{
-		Offset:   os,
-		PageSize: p.PageSize,
-	}, nil
+	if spec.PageSize < 0 {
+		return nil, errors.Errorf("page size should be greater than zero. pageSize: %d", spec.PageSize)
+	}
+	return &offset{Offset: spec.Offset, PageSize: spec.PageSize}, nil
+}
+
+// at returns the page of p's size that starts at o, or the empty pagination when o is
+// negative.
+func (p *offset) at(o int) Pagination {
+	if o < 0 {
+		return NewEmptyPagination()
+	}
+	return &offset{Offset: o, PageSize: p.PageSize}
 }
 
 func (p *offset) Serialize() ([]byte, error) {
@@ -51,23 +59,11 @@ func OffsetPaginationFromRaw(raw []byte) (Pagination, error) {
 	if err != nil {
 		return nil, err
 	}
-	return OffsetPagination(k.Offset, k.PageSize)
+	return NewOffsetPagination(OffsetSpec(k))
 }
 
-func (p *offset) GoToPage(pageNum int) (Pagination, error) {
-	return p.GoToOffset(pageNum * p.PageSize)
-}
-
-func (p *offset) GoForward(numOfpages int) (Pagination, error) {
-	return p.GoToOffset(p.Offset + (numOfpages * p.PageSize))
-}
-
-func (p *offset) GoBack(numOfpages int) (Pagination, error) {
-	return p.GoForward(-1 * numOfpages)
-}
-
-func (p *offset) Prev() (Pagination, error) { return p.GoBack(1) }
-func (p *offset) Next() (Pagination, error) { return p.GoForward(1) }
+func (p *offset) Prev() (Pagination, error) { return p.at(p.Offset - p.PageSize), nil }
+func (p *offset) Next() (Pagination, error) { return p.at(p.Offset + p.PageSize), nil }
 
 func (p *offset) Equal(other Pagination) bool {
 	otherOffset, ok := other.(*offset)

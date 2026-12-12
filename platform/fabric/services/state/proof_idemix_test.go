@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
@@ -39,13 +40,13 @@ const (
 func idemixProvider(t *testing.T, dir, mspID string) *idemix.Provider {
 	t.Helper()
 	d := memory.NewDriver()
-	store, err := d.NewKVS(t.Context(), "")
+	store, err := d.NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	kvss, err := kvs.New(store, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
-	auditInfo, err := d.NewAuditInfo(t.Context(), "")
+	auditInfo, err := d.NewAuditInfo(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
-	signerInfo, err := d.NewSignerInfo(t.Context(), "")
+	signerInfo, err := d.NewSignerInfo(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	conf, err := msp.GetLocalMspConfigWithType(dir, nil, mspID, "idemix")
 	require.NoError(t, err)
@@ -148,9 +149,9 @@ func TestRespondExchange_IdemixRelabelledMSPRefused(t *testing.T) { //nolint:par
 	local := sig.NewMultiplexDeserializer()
 	local.AddDeserializer(provider)
 	d := memory.NewDriver()
-	auditInfo, err := d.NewAuditInfo(t.Context(), "")
+	auditInfo, err := d.NewAuditInfo(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
-	signerInfo, err := d.NewSignerInfo(t.Context(), "")
+	signerInfo, err := d.NewSignerInfo(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	sigService := sig.NewService(local, auditInfo, signerInfo)
 

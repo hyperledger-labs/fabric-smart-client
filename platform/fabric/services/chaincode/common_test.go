@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type dummySubscriber struct{}
@@ -20,14 +20,14 @@ type dummySubscriber struct{}
 func (*dummySubscriber) Subscribe(_ string, _ driver.Listener)   {}
 func (*dummySubscriber) Unsubscribe(_ string, _ driver.Listener) {}
 
-func setupMockContext(t *testing.T) (*viewmock.Context, *fdrivermock.ChaincodeInvocation, *fdrivermock.Envelope) {
+func setupMockContext(t *testing.T) (*vmock.Context, *fdrivermock.ChaincodeInvocation, *fdrivermock.Envelope) {
 	t.Helper()
 	return setupMockContextWithSubscriber(t, &dummySubscriber{})
 }
 
-func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*viewmock.Context, *fdrivermock.ChaincodeInvocation, *fdrivermock.Envelope) {
+func setupMockContextWithSubscriber(t *testing.T, sub driver.Subscriber) (*vmock.Context, *fdrivermock.ChaincodeInvocation, *fdrivermock.Envelope) {
 	t.Helper()
-	mockCtx := &viewmock.Context{}
+	mockCtx := &vmock.Context{}
 	mockCtx.ContextReturns(t.Context())
 	mockChaincodeInvocation := &fdrivermock.ChaincodeInvocation{}
 	mockChaincodeInvocation.WithSignerIdentityReturns(mockChaincodeInvocation)

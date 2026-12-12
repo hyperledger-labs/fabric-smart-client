@@ -53,7 +53,8 @@ type ResolverServiceBackend struct {
 	AddCalls       []AddResolverCall
 }
 
-func (r *ResolverServiceBackend) AddResolver(name, domain, _ string, addresses map[string]string, aliases []string, id []byte) (view.Identity, error) {
+func (r *ResolverServiceBackend) AddResolver(spec endpoint.ResolverSpec) (view.Identity, error) {
+	name, domain, addresses, aliases, id := spec.Name, spec.Domain, spec.Addresses, spec.Aliases, spec.ID
 	call := AddResolverCall{
 		Name:      name,
 		Domain:    domain,

@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 var (
@@ -33,15 +33,15 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 	t.Parallel()
 
 	// setup returns an empty bus and a listener not yet subscribed to it.
-	setup := func(t *testing.T) (*EventBus, *mock.Listener) {
+	setup := func(t *testing.T) (*EventBus, *vmock.EventListener) {
 		t.Helper()
 		notifier := NewEventBus()
 		require.Empty(t, notifier.handlers)
-		return notifier, &mock.Listener{}
+		return notifier, &vmock.EventListener{}
 	}
 
-	newEvent := func() *mock.Event {
-		event := &mock.Event{}
+	newEvent := func() *vmock.Event {
+		event := &vmock.Event{}
 		event.TopicReturns("topicAAA")
 		event.MessageReturns("HelloWorld")
 		return event
@@ -69,7 +69,7 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 		notifier.Subscribe("topicAAA", listener)
 		require.NotEmpty(t, notifier.handlers)
 
-		notifier.Unsubscribe("topicAAA", &mock.Listener{})
+		notifier.Unsubscribe("topicAAA", &vmock.EventListener{})
 		require.NotEmpty(t, notifier.handlers)
 	})
 
@@ -115,7 +115,7 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 		notifier, _ := setup(t)
 
 		for i := range 10000 {
-			notifier.Subscribe(fmt.Sprintf("topic_%d", i), &mock.Listener{})
+			notifier.Subscribe(fmt.Sprintf("topic_%d", i), &vmock.EventListener{})
 			require.Len(t, notifier.handlers, i+1)
 		}
 	})
@@ -125,7 +125,7 @@ func TestEventBusPublishSubscribe(t *testing.T) {
 		notifier, _ := setup(t)
 
 		for i := range 10000 {
-			notifier.Subscribe("topic", &mock.Listener{})
+			notifier.Subscribe("topic", &vmock.EventListener{})
 			require.Len(t, notifier.handlers, 1)
 			require.Len(t, notifier.handlers["topic"], i+1)
 		}

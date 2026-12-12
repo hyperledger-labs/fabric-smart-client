@@ -22,6 +22,7 @@ import (
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
@@ -111,8 +112,18 @@ type OrderingService interface {
 	Configure(consensusType string, orderers []*grpcconn.ConnectionConfig) error
 }
 
+// TxProcessor runs, on each namespace of a committed transaction, the processor
+// registered for it.
+type TxProcessor interface {
+	// ProcessByID loads the read-write set of transaction txid on channel, from its
+	// stored envelope or endorser transaction, and runs on each of its namespaces
+	// the processor of that namespace. It does nothing for a transaction with
+	// neither stored.
+	ProcessByID(ctx context.Context, channel string, txid driver.TxID) error
+}
+
 type Committer struct {
-	ConfigService driver.ConfigService
+	ConfigService config.Network
 	ChannelConfig driver.ChannelConfig
 
 	Vault           Vault
@@ -126,7 +137,7 @@ type Committer struct {
 	namespacesLock     sync.RWMutex
 	Ledger             driver.Ledger
 	RWSetLoader        driver.RWSetLoader
-	ProcessorManager   driver.ProcessorManager
+	TxProcessor        TxProcessor
 	MembershipService  membership.MembershipService
 	OrderingService    OrderingService
 	FabricFinality     FabricFinality
@@ -165,13 +176,13 @@ type Committer struct {
 }
 
 func New(
-	configService driver.ConfigService,
+	configService config.Network,
 	channelConfig driver.ChannelConfig,
 	channelVault Vault,
 	envelopeService driver.EnvelopeService,
 	ledger driver.Ledger,
 	rwSetLoader driver.RWSetLoader,
-	processorManager driver.ProcessorManager,
+	txProcessor TxProcessor,
 	eventsPublisher vdriver.Publisher,
 	channelMembershipService membership.MembershipService,
 	orderingService OrderingService,
@@ -191,7 +202,7 @@ func New(
 		ProcessNamespaces:  []string{},
 		Ledger:             ledger,
 		RWSetLoader:        rwSetLoader,
-		ProcessorManager:   processorManager,
+		TxProcessor:        txProcessor,
 		MembershipService:  channelMembershipService,
 		OrderingService:    orderingService,
 		FinalityManager:    NewFinalityManager(listenerManager, logger, channelVault, tracerProvider, channelConfig.FinalityEventQueueWorkers(), driver.Valid, driver.Invalid),
@@ -934,7 +945,7 @@ func (c *Committer) commitBusyTx(ctx context.Context, txID string, block, indexI
 func (c *Committer) storeEnvelope(ctx context.Context, txID string, envelopeRaw []byte) error {
 	err := c.EnvelopeService.StoreEnvelope(ctx, txID, envelopeRaw)
 	if errors.Is(err, vstore.ErrConflict) {
-		c.Rejections.Report(ctx, rejection.KindStoreConflict, nil, txID, "a different envelope is stored under this txID")
+		c.Rejections.Report(ctx, security.Rejection{Kind: rejection.KindStoreConflict, Ref: txID, Reason: "a different envelope is stored under this txID"})
 		return &storeConflict{txID: txID, err: err}
 	}
 	if err != nil {
@@ -1078,7 +1089,7 @@ func (c *Committer) extractStoredEnvelopeToVault(ctx context.Context, txID drive
 }
 
 func (c *Committer) postProcessTx(ctx context.Context, txID driver.TxID) error {
-	if err := c.ProcessorManager.ProcessByID(ctx, c.ChannelConfig.ID(), txID); err != nil {
+	if err := c.TxProcessor.ProcessByID(ctx, c.ChannelConfig.ID(), txID); err != nil {
 		// This should generate a panic
 		return err
 	}

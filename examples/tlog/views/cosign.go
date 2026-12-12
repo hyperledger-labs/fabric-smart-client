@@ -70,7 +70,7 @@ func (c *CosignView) Call(viewCtx view.Context) (any, error) {
 type CosignResponderView struct{}
 
 func (*CosignResponderView) Call(viewCtx view.Context) (any, error) {
-	s := session.JSON(viewCtx)
+	s := session.NewJSONFromContext(viewCtx)
 	req := &CosignRequest{}
 	if err := s.ReceiveWithTimeout(req, cosignTimeout); err != nil {
 		return nil, errors.Wrap(err, "failed receiving the cosign request")

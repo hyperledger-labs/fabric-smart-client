@@ -13,13 +13,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sig/sigtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig/mock"
 )
-
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/deserializer.go -fake-name Deserializer github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.SigDeserializer
 
 func TestNewMultiplexDeserializer(t *testing.T) {
 	t.Parallel()
@@ -34,8 +31,8 @@ func TestMultiplexDeserializer_AddDeserializer(t *testing.T) {
 	t.Parallel()
 
 	md := NewMultiplexDeserializer()
-	mock1 := &mock.Deserializer{}
-	mock2 := &mock.Deserializer{}
+	mock1 := &vmock.SigDeserializer{}
+	mock2 := &vmock.SigDeserializer{}
 
 	md.AddDeserializer(mock1)
 	require.Len(t, md.deserializers, 1)
@@ -59,8 +56,8 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 		{
 			name: "success on first deserializer",
 			setupDeserializers: func() []driver.SigDeserializer {
-				verifier := &viewmock.Verifier{}
-				des := &mock.Deserializer{}
+				verifier := &vmock.Verifier{}
+				des := &vmock.SigDeserializer{}
 				des.DeserializeVerifierReturns(verifier, nil)
 				return []driver.SigDeserializer{des}
 			},
@@ -70,11 +67,11 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 		{
 			name: "first fails, second succeeds",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("first error"))
 
-				verifier := &viewmock.Verifier{}
-				des2 := &mock.Deserializer{}
+				verifier := &vmock.Verifier{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeVerifierReturns(verifier, nil)
 
 				return []driver.SigDeserializer{des1, des2}
@@ -85,10 +82,10 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 		{
 			name: "all deserializers fail",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("error 1"))
 
-				des2 := &mock.Deserializer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeVerifierReturns(nil, errors.New("error 2"))
 
 				return []driver.SigDeserializer{des1, des2}
@@ -107,17 +104,17 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 		{
 			name: "multiple deserializers, third succeeds",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeVerifierReturns(nil, errors.New("error 1"))
 
-				des2 := &mock.Deserializer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeVerifierReturns(nil, errors.New("error 2"))
 
-				verifier := &viewmock.Verifier{}
-				des3 := &mock.Deserializer{}
+				verifier := &vmock.Verifier{}
+				des3 := &vmock.SigDeserializer{}
 				des3.DeserializeVerifierReturns(verifier, nil)
 
-				des4 := &mock.Deserializer{}
+				des4 := &vmock.SigDeserializer{}
 				// des4 should not be called
 
 				return []driver.SigDeserializer{des1, des2, des3, des4}
@@ -151,7 +148,7 @@ func TestMultiplexDeserializer_DeserializeVerifier(t *testing.T) {
 			}
 
 			for i, des := range deserializers {
-				mockDes := des.(*mock.Deserializer)
+				mockDes := des.(*vmock.SigDeserializer)
 				require.Equal(t, tc.expectedCallCounts[i], mockDes.DeserializeVerifierCallCount(),
 					"deserializer %d call count mismatch", i)
 				if mockDes.DeserializeVerifierCallCount() > 0 {
@@ -177,8 +174,8 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 		{
 			name: "success on first deserializer",
 			setupDeserializers: func() []driver.SigDeserializer {
-				signer := &viewmock.Signer{}
-				des := &mock.Deserializer{}
+				signer := &vmock.Signer{}
+				des := &vmock.SigDeserializer{}
 				des.DeserializeSignerReturns(signer, nil)
 				return []driver.SigDeserializer{des}
 			},
@@ -188,11 +185,11 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 		{
 			name: "first fails, second succeeds",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeSignerReturns(nil, errors.New("first error"))
 
-				signer := &viewmock.Signer{}
-				des2 := &mock.Deserializer{}
+				signer := &vmock.Signer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeSignerReturns(signer, nil)
 
 				return []driver.SigDeserializer{des1, des2}
@@ -203,10 +200,10 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 		{
 			name: "all deserializers fail",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeSignerReturns(nil, errors.New("error 1"))
 
-				des2 := &mock.Deserializer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeSignerReturns(nil, errors.New("error 2"))
 
 				return []driver.SigDeserializer{des1, des2}
@@ -249,7 +246,7 @@ func TestMultiplexDeserializer_DeserializeSigner(t *testing.T) {
 
 			// Verify call counts
 			for i, des := range deserializers {
-				mockDes := des.(*mock.Deserializer)
+				mockDes := des.(*vmock.SigDeserializer)
 				require.Equal(t, tc.expectedCallCounts[i], mockDes.DeserializeSignerCallCount(),
 					"deserializer %d call count mismatch", i)
 				if mockDes.DeserializeSignerCallCount() > 0 {
@@ -276,7 +273,7 @@ func TestMultiplexDeserializer_Info(t *testing.T) {
 		{
 			name: "success on first deserializer",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des := &mock.Deserializer{}
+				des := &vmock.SigDeserializer{}
 				des.InfoReturns("identity-info", nil)
 				return []driver.SigDeserializer{des}
 			},
@@ -286,10 +283,10 @@ func TestMultiplexDeserializer_Info(t *testing.T) {
 		{
 			name: "first fails, second succeeds",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.InfoReturns("", errors.New("first error"))
 
-				des2 := &mock.Deserializer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.InfoReturns("second-identity-info", nil)
 
 				return []driver.SigDeserializer{des1, des2}
@@ -300,10 +297,10 @@ func TestMultiplexDeserializer_Info(t *testing.T) {
 		{
 			name: "all deserializers fail",
 			setupDeserializers: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.InfoReturns("", errors.New("error 1"))
 
-				des2 := &mock.Deserializer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.InfoReturns("", errors.New("error 2"))
 
 				return []driver.SigDeserializer{des1, des2}
@@ -343,7 +340,7 @@ func TestMultiplexDeserializer_Info(t *testing.T) {
 			}
 
 			for i, des := range deserializers {
-				mockDes := des.(*mock.Deserializer)
+				mockDes := des.(*vmock.SigDeserializer)
 				require.Equal(t, tc.expectedCallCounts[i], mockDes.InfoCallCount(),
 					"deserializer %d call count mismatch", i)
 				if mockDes.InfoCallCount() > 0 {
@@ -363,9 +360,9 @@ func TestMultiplexDeserializer_ThreadSafety(t *testing.T) {
 
 	// Add initial deserializers
 	for range 5 {
-		des := &mock.Deserializer{}
-		des.DeserializeVerifierReturns(&viewmock.Verifier{}, nil)
-		des.DeserializeSignerReturns(&viewmock.Signer{}, nil)
+		des := &vmock.SigDeserializer{}
+		des.DeserializeVerifierReturns(&vmock.Verifier{}, nil)
+		des.DeserializeSignerReturns(&vmock.Signer{}, nil)
 		des.InfoReturns("info", nil)
 		md.AddDeserializer(des)
 	}
@@ -376,8 +373,8 @@ func TestMultiplexDeserializer_ThreadSafety(t *testing.T) {
 	// Concurrently add deserializers
 	for range numGoroutines {
 		wg.Go(func() {
-			des := &mock.Deserializer{}
-			des.DeserializeVerifierReturns(&viewmock.Verifier{}, nil)
+			des := &vmock.SigDeserializer{}
+			des.DeserializeVerifierReturns(&vmock.Verifier{}, nil)
 			md.AddDeserializer(des)
 		})
 	}
@@ -415,8 +412,8 @@ func TestMultiplexDeserializer_ThreadSafeCopyDeserializers(t *testing.T) {
 	md := NewMultiplexDeserializer()
 
 	// Add some deserializers
-	des1 := &mock.Deserializer{}
-	des2 := &mock.Deserializer{}
+	des1 := &vmock.SigDeserializer{}
+	des2 := &vmock.SigDeserializer{}
 	md.AddDeserializer(des1)
 	md.AddDeserializer(des2)
 
@@ -425,7 +422,7 @@ func TestMultiplexDeserializer_ThreadSafeCopyDeserializers(t *testing.T) {
 	require.Len(t, copy1, 2)
 
 	// Add another deserializer
-	des3 := &mock.Deserializer{}
+	des3 := &vmock.SigDeserializer{}
 	md.AddDeserializer(des3)
 
 	// Get another copy
@@ -462,12 +459,12 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				return md.DeserializeVerifier([]byte("test"))
 			},
 			setup: func() []driver.SigDeserializer {
-				verifier1 := &viewmock.Verifier{}
-				des1 := &mock.Deserializer{}
+				verifier1 := &vmock.Verifier{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeVerifierReturns(verifier1, nil)
 
-				verifier2 := &viewmock.Verifier{}
-				des2 := &mock.Deserializer{}
+				verifier2 := &vmock.Verifier{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeVerifierReturns(verifier2, nil)
 
 				return []driver.SigDeserializer{des1, des2}
@@ -479,12 +476,12 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				return md.DeserializeSigner([]byte("test"))
 			},
 			setup: func() []driver.SigDeserializer {
-				signer1 := &viewmock.Signer{}
-				des1 := &mock.Deserializer{}
+				signer1 := &vmock.Signer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.DeserializeSignerReturns(signer1, nil)
 
-				signer2 := &viewmock.Signer{}
-				des2 := &mock.Deserializer{}
+				signer2 := &vmock.Signer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.DeserializeSignerReturns(signer2, nil)
 
 				return []driver.SigDeserializer{des1, des2}
@@ -496,10 +493,10 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 				return md.Info([]byte("test"), []byte("audit"))
 			},
 			setup: func() []driver.SigDeserializer {
-				des1 := &mock.Deserializer{}
+				des1 := &vmock.SigDeserializer{}
 				des1.InfoReturns("first-info", nil)
 
-				des2 := &mock.Deserializer{}
+				des2 := &vmock.SigDeserializer{}
 				des2.InfoReturns("second-info", nil)
 
 				return []driver.SigDeserializer{des1, des2}
@@ -523,8 +520,8 @@ func TestMultiplexDeserializer_ReturnsFirstSuccess(t *testing.T) {
 			require.NotNil(t, result)
 
 			// Verify only the first deserializer was called
-			mockDes1 := deserializers[0].(*mock.Deserializer)
-			mockDes2 := deserializers[1].(*mock.Deserializer)
+			mockDes1 := deserializers[0].(*vmock.SigDeserializer)
+			mockDes2 := deserializers[1].(*vmock.SigDeserializer)
 
 			// First deserializer should be called
 			require.Positive(t, mockDes1.DeserializeVerifierCallCount()+

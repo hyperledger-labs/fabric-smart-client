@@ -7,12 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -31,7 +31,7 @@ var logger = logging.MustGetLogger()
 // Returns:
 //   - *Vault: A new vault instance configured with the query service
 //   - error: An error if the query service cannot be obtained
-func New(configService driver.ConfigService, channel string, queryServiceProvider queryservice.Provider, metadataKVS storage.MetadataStore) (*Vault, error) {
+func New(configService config.Network, channel string, queryServiceProvider queryservice.Provider, metadataKVS storage.MetadataStore) (*Vault, error) {
 	queryService, err := queryServiceProvider.Get(configService.NetworkName(), channel)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting query service")

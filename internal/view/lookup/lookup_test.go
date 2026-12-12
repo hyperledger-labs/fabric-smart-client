@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type greeter interface{ Greet() string }
@@ -59,7 +59,7 @@ func TestGet(t *testing.T) {
 
 	t.Run("unexpected service type", func(t *testing.T) {
 		t.Parallel()
-		sp := &mock.ServiceProvider{}
+		sp := &vmock.ServiceProvider{}
 		sp.GetServiceReturns("not a service", nil)
 
 		_, err := lookup.Get[*service](sp)
@@ -68,7 +68,7 @@ func TestGet(t *testing.T) {
 
 	t.Run("provider error", func(t *testing.T) {
 		t.Parallel()
-		sp := &mock.ServiceProvider{}
+		sp := &vmock.ServiceProvider{}
 		sp.GetServiceReturns(nil, errors.New("boom"))
 
 		_, err := lookup.Get[greeter](sp)

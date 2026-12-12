@@ -40,7 +40,14 @@ const ComponentDatabase = "database"
 
 var labelNames = []string{"network", "channel", "component", "endpoint"}
 
-type key struct{ network, channel, component, endpoint string }
+// Labels names one connection: the values of the labels of its metrics. Channel is empty for
+// a connection that serves the whole network, Network and Channel for a database.
+type Labels struct {
+	Network   string
+	Channel   string
+	Component string
+	Endpoint  string
+}
 
 // Metrics holds the connection-state metric families and the trackers created from them.
 // It is safe for concurrent use.
@@ -50,7 +57,7 @@ type Metrics struct {
 	lastConnected metrics.Gauge
 
 	mu       sync.Mutex
-	trackers map[key]*Tracker
+	trackers map[Labels]*Tracker
 }
 
 // NewMetrics registers the fsc_connection_* metric families with p.
@@ -77,29 +84,28 @@ func NewMetrics(p metrics.Provider) *Metrics {
 			Help:       "Unix time of the last transition to the connected state.",
 			LabelNames: labelNames,
 		}),
-		trackers: map[key]*Tracker{},
+		trackers: map[Labels]*Tracker{},
 	}
 }
 
-// Tracker returns the tracker of one connection; the same arguments return the same *Tracker.
-// A nil *Metrics returns a tracker that records nothing.
-func (m *Metrics) Tracker(network, channel, component, endpoint string) *Tracker {
+// Tracker returns the tracker of the connection l names; the same labels return the same
+// *Tracker. A nil *Metrics returns a tracker that records nothing.
+func (m *Metrics) Tracker(l Labels) *Tracker {
 	if m == nil {
 		return &Tracker{}
 	}
-	k := key{network, channel, component, endpoint}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if t, ok := m.trackers[k]; ok {
+	if t, ok := m.trackers[l]; ok {
 		return t
 	}
-	labels := []string{"network", network, "channel", channel, "component", component, "endpoint", endpoint}
+	labels := []string{"network", l.Network, "channel", l.Channel, "component", l.Component, "endpoint", l.Endpoint}
 	t := &Tracker{
 		state:         m.state.With(labels...),
 		reconnects:    m.reconnects.With(labels...),
 		lastConnected: m.lastConnected.With(labels...),
 	}
-	m.trackers[k] = t
+	m.trackers[l] = t
 	return t
 }
 
@@ -131,7 +137,7 @@ func (m *Metrics) Snapshot() []Status {
 	out := make([]Status, 0, len(m.trackers))
 	for k, t := range m.trackers {
 		t.mu.Lock()
-		s := Status{Network: k.network, Channel: k.channel, Component: k.component}
+		s := Status{Network: k.Network, Channel: k.Channel, Component: k.Component}
 		switch {
 		case t.current == Stopped:
 			s.Reason = ReasonStopped

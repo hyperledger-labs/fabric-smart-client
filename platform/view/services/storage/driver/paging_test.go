@@ -38,7 +38,7 @@ func TestPageWindowNil(t *testing.T) {
 func TestPageWindowNone(t *testing.T) {
 	t.Parallel()
 
-	sql, params := build(t, NoPagination())
+	sql, params := build(t, NewNoPagination())
 	require.Equal(t, "SELECT tx_id FROM status", sql)
 	require.Nil(t, params)
 }
@@ -46,7 +46,7 @@ func TestPageWindowNone(t *testing.T) {
 func TestPageWindowEmpty(t *testing.T) {
 	t.Parallel()
 
-	sql, params := build(t, EmptyPagination())
+	sql, params := build(t, NewEmptyPagination())
 	require.Equal(t, "SELECT tx_id FROM status LIMIT 0", sql)
 	require.Nil(t, params)
 }
@@ -54,12 +54,12 @@ func TestPageWindowEmpty(t *testing.T) {
 func TestPageWindowOffset(t *testing.T) {
 	t.Parallel()
 
-	p, err := OffsetPagination(0, 5)
+	p, err := NewOffsetPagination(OffsetSpec{Offset: 0, PageSize: 5})
 	require.NoError(t, err)
 	sql, _ := build(t, p)
 	require.Equal(t, "SELECT tx_id FROM status LIMIT 5", sql)
 
-	p, err = OffsetPagination(10, 5)
+	p, err = NewOffsetPagination(OffsetSpec{Offset: 10, PageSize: 5})
 	require.NoError(t, err)
 	sql, _ = build(t, p)
 	require.Equal(t, "SELECT tx_id FROM status LIMIT 5 OFFSET 10", sql)
@@ -82,7 +82,7 @@ func TestPageWindowRejectsForeignPagination(t *testing.T) {
 func TestOffsetFromRawRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	p, err := OffsetPagination(10, 5)
+	p, err := NewOffsetPagination(OffsetSpec{Offset: 10, PageSize: 5})
 	require.NoError(t, err)
 	raw, err := p.Serialize()
 	require.NoError(t, err)

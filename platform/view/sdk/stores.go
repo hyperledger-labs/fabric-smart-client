@@ -95,7 +95,7 @@ func newBindingStore(cfg vstore.Config, d multiplexed.Driver) (vstore.BindingSto
 	if err != nil {
 		return nil, err
 	}
-	return d.NewBinding(context.Background(), name, "default")
+	return d.NewBinding(context.Background(), vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
 }
 
 func newSignerInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.SignerInfoStore, error) {
@@ -103,7 +103,7 @@ func newSignerInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.SignerI
 	if err != nil {
 		return nil, err
 	}
-	return d.NewSignerInfo(context.Background(), name, "default")
+	return d.NewSignerInfo(context.Background(), vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
 }
 
 func newAuditInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.AuditInfoStore, error) {
@@ -111,5 +111,5 @@ func newAuditInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.AuditInf
 	if err != nil {
 		return nil, err
 	}
-	return d.NewAuditInfo(context.Background(), name, "default")
+	return d.NewAuditInfo(context.Background(), vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
 }

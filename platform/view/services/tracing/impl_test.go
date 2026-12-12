@@ -120,7 +120,7 @@ func TestNewProviderFromConfigService_SamplingRatio(t *testing.T) {
 }
 
 // TestUnmarshalTracingConfig_SkipsOTLPTLS checks that fsc.tracing.otlp.tls is not
-// decoded into OtlpConfig.TLS. That block is resolved later by grpcconn.
+// decoded into OtlpConfig.TLS. That block is resolved later by tlsconfig.
 func TestUnmarshalTracingConfig_SkipsOTLPTLS(t *testing.T) {
 	t.Parallel()
 

@@ -49,7 +49,7 @@ var logger = logging.MustGetLogger()
 // Service reads FSC node configuration. Keys are matched case-insensitively, and
 // configured paths are resolved relative to the configuration file.
 type Service struct {
-	Backend *koanf.Koanf
+	backend *koanf.Koanf
 
 	mergeConfigMutex sync.Mutex
 	fullPath         string
@@ -83,17 +83,17 @@ func (s *Service) ID() string {
 
 // GetDuration returns the duration value associated with the given key.
 func (s *Service) GetDuration(key string) time.Duration {
-	return s.Backend.Duration(strings.ToLower(key))
+	return s.backend.Duration(strings.ToLower(key))
 }
 
 // GetBool returns the boolean value associated with the given key.
 func (s *Service) GetBool(key string) bool {
-	return s.Backend.Bool(strings.ToLower(key))
+	return s.backend.Bool(strings.ToLower(key))
 }
 
 // GetInt returns the integer value associated with the given key.
 func (s *Service) GetInt(key string) int {
-	return s.Backend.Int(strings.ToLower(key))
+	return s.backend.Int(strings.ToLower(key))
 }
 
 // GetStringSlice returns the string slice associated with the given key. A value that is a
@@ -102,9 +102,9 @@ func (s *Service) GetInt(key string) int {
 // list [grpc web]. An item cannot contain a comma.
 func (s *Service) GetStringSlice(key string) []string {
 	k := strings.ToLower(key)
-	v, ok := s.Backend.Get(k).(string)
+	v, ok := s.backend.Get(k).(string)
 	if !ok {
-		return s.Backend.Strings(k)
+		return s.backend.Strings(k)
 	}
 	var out []string
 	for item := range strings.SplitSeq(v, ",") {
@@ -117,12 +117,12 @@ func (s *Service) GetStringSlice(key string) []string {
 
 // UnmarshalKey unmarshals the configuration value associated with the given key into the raw value.
 func (s *Service) UnmarshalKey(key string, rawVal any) error {
-	return enhancedExactUnmarshal(s.Backend, strings.ToLower(key), rawVal)
+	return enhancedExactUnmarshal(s.backend, strings.ToLower(key), rawVal)
 }
 
 // IsSet returns true if the given key is set in the configuration.
 func (s *Service) IsSet(key string) bool {
-	return s.Backend.Exists(strings.ToLower(key))
+	return s.backend.Exists(strings.ToLower(key))
 }
 
 // RawSubtree returns the raw map at the given key, and reports whether the key names a
@@ -132,10 +132,10 @@ func (s *Service) RawSubtree(key string) (map[string]any, bool) {
 	// Exists, not Cut: Cut returns an empty non-nil Koanf for an absent path, which cannot
 	// be told apart from a present empty map.
 	k := strings.ToLower(key)
-	if !s.Backend.Exists(k) {
+	if !s.backend.Exists(k) {
 		return nil, false
 	}
-	m, ok := s.Backend.Get(k).(map[string]any)
+	m, ok := s.backend.Get(k).(map[string]any)
 	if !ok {
 		return nil, false
 	}
@@ -144,7 +144,7 @@ func (s *Service) RawSubtree(key string) (map[string]any, bool) {
 
 // GetPath returns the translated path associated with the given key.
 func (s *Service) GetPath(key string) string {
-	path := s.Backend.String(strings.ToLower(key))
+	path := s.backend.String(strings.ToLower(key))
 	if path == "" {
 		return ""
 	}
@@ -164,7 +164,7 @@ func (s *Service) TranslatePath(path string) string {
 // GetString returns the string value associated with the given key.
 func (s *Service) GetString(key string) string {
 	logger.Debugf("Get string [%s]", key)
-	return s.Backend.String(strings.ToLower(key))
+	return s.backend.String(strings.ToLower(key))
 }
 
 // RawSubtrees returns the raw maps at the given key when it holds an array of maps, as
@@ -174,7 +174,7 @@ func (s *Service) GetString(key string) string {
 // An indexed path like "orderers.0.tls" cannot be used instead: koanf flattens nested maps
 // but not slice elements, so no key of that shape exists.
 func (s *Service) RawSubtrees(key string) []map[string]any {
-	subs := s.Backend.Slices(strings.ToLower(key))
+	subs := s.backend.Slices(strings.ToLower(key))
 	out := make([]map[string]any, 0, len(subs))
 	for _, s := range subs {
 		out = append(out, s.Raw())
@@ -199,37 +199,22 @@ func (s *Service) MergeConfig(raw []byte) error {
 		return err
 	}
 	// The parser checks raw on its own; a dotted key can still collide with a loaded one.
-	merged := s.Backend.Raw()
+	merged := s.backend.Raw()
 	koanfmaps.Merge(tmp.Raw(), merged)
 	if err := configparse.CheckFlatPaths(merged); err != nil {
 		return err
 	}
 	// Load the merged map into p.Backend
-	if err := s.Backend.Merge(tmp); err != nil {
+	if err := s.backend.Merge(tmp); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-// ForceSkipCreateTable sets skipCreateTable to skip on every persistence under
-// fsc.persistences, overriding the configured value, so that one run of the
-// node either prepares every store's schema or only checks it.
-func (s *Service) ForceSkipCreateTable(skip bool) error {
-	s.mergeConfigMutex.Lock()
-	defer s.mergeConfigMutex.Unlock()
-
-	for _, name := range s.Backend.MapKeys("fsc.persistences") {
-		if err := s.Backend.Set("fsc.persistences."+name+".opts.skipcreatetable", skip); err != nil {
-			return errors.Wrapf(err, "failed setting skipCreateTable on persistence [%s]", name)
-		}
-	}
-	return nil
-}
-
 // String returns a string representation of the configuration.
 func (s *Service) String() string {
-	out, err := s.Backend.Marshal(koanfyaml.Parser())
+	out, err := s.backend.Marshal(koanfyaml.Parser())
 	if err != nil {
 		return err.Error()
 	}
@@ -248,7 +233,7 @@ func (*Service) ProvideFromRaw(raw []byte) (*Service, error) {
 }
 
 func (s *Service) loadFromPath(path string) error {
-	s.Backend = koanf.New(".")
+	s.backend = koanf.New(".")
 	paths, err := s.initConfigPaths(path)
 	if err != nil {
 		return err
@@ -257,7 +242,7 @@ func (s *Service) loadFromPath(path string) error {
 	var loadErr error
 	for _, pth := range paths {
 		fullPath := filepath.Join(pth, cmdRoot+".yaml")
-		loadErr = s.Backend.Load(koanffile.Provider(fullPath), configparse.LowercaseParser{Parser: koanfyaml.Parser()})
+		loadErr = s.backend.Load(koanffile.Provider(fullPath), configparse.LowercaseParser{Parser: koanfyaml.Parser()})
 		if errors.Is(loadErr, fs.ErrNotExist) {
 			continue
 		}
@@ -281,15 +266,15 @@ func (s *Service) loadFromPath(path string) error {
 	}
 
 	return logging.Init(logging.Config{
-		Format:       s.Backend.String("logging.format"),
-		LogSpec:      s.Backend.String("logging.spec"),
-		OtelSanitize: s.Backend.Bool("logging.otel.sanitize"),
+		Format:       s.backend.String("logging.format"),
+		LogSpec:      s.backend.String("logging.spec"),
+		OtelSanitize: s.backend.Bool("logging.otel.sanitize"),
 	})
 }
 
 func (s *Service) loadFromRaw(raw []byte) error {
-	s.Backend = koanf.New(".")
-	if err := s.Backend.Load(koanfbytes.Provider(raw), configparse.LowercaseParser{Parser: koanfyaml.Parser()}); err != nil {
+	s.backend = koanf.New(".")
+	if err := s.backend.Load(koanfbytes.Provider(raw), configparse.LowercaseParser{Parser: koanfyaml.Parser()}); err != nil {
 		return errors.Wrapf(err, "failed to read configuration from raw [%s]", logging.SHA256Base64(raw))
 	}
 	return s.setupEnv()
@@ -305,7 +290,7 @@ var envKeyReplacer = strings.NewReplacer("__", "_", "_", ".")
 // fsc.persistences.token_persistence.opts.datasource. A variable keeps the type of an existing
 // int, bool or float value when it parses as one, and never replaces a map.
 func (s *Service) setupEnv() error {
-	if err := s.Backend.Load(env.Provider(".", env.Opt{
+	if err := s.backend.Load(env.Provider(".", env.Opt{
 		Prefix: EnvCorePrefix,
 		TransformFunc: func(k, v string) (string, any) {
 			if len(v) == 0 {
@@ -316,7 +301,7 @@ func (s *Service) setupEnv() error {
 			k = envKeyReplacer.Replace(strings.ToLower(strings.TrimPrefix(k, EnvCorePrefix)))
 
 			// Get the existing value from koanf to check its type
-			existingValue := s.Backend.Get(k)
+			existingValue := s.backend.Get(k)
 
 			// Keep the type of an existing int, bool or float; an unparsable value stays a string.
 			switch existingValue.(type) {
@@ -345,7 +330,7 @@ func (s *Service) setupEnv() error {
 		return err
 	}
 	// The environment is loaded on top of the file, so a variable can collide with a dotted key in it.
-	if err := configparse.CheckFlatPaths(s.Backend.Raw()); err != nil {
+	if err := configparse.CheckFlatPaths(s.backend.Raw()); err != nil {
 		return errors.WithMessagef(err, "failed applying %s environment variables", EnvCorePrefix)
 	}
 	return nil

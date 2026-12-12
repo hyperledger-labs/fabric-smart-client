@@ -20,6 +20,8 @@ import (
 
 var logger = logging.MustGetLogger()
 
+// NewDriver returns a Driver that opens each store with the driver in ds
+// named after the type of the store's persistence in config.
 func NewDriver(config driver.Config, ds ...driver.NamedDriver[driver.Driver]) Driver {
 	drivers := make(map[driver.PersistenceType]driver.Driver, len(ds))
 	for _, d := range ds {
@@ -32,6 +34,8 @@ func NewDriver(config driver.Config, ds ...driver.NamedDriver[driver.Driver]) Dr
 	}
 }
 
+// Driver is a [driver.Driver] that opens each store with the driver
+// registered for the type of the store's persistence; see [GetDriverTracked].
 type Driver struct {
 	drivers  map[driver.PersistenceType]driver.Driver
 	config   driver.PersistenceConfig
@@ -42,36 +46,40 @@ type Driver struct {
 // names no persistence and no default persistence is defined. `node migrate` fails if so.
 func (d Driver) FellBackToMemory() bool { return d.fellBack != nil && d.fellBack.Load() }
 
-func (d Driver) NewKVS(ctx context.Context, name driver.PersistenceName, params ...string) (driver.KeyValueStore, error) {
-	dr, err := d.getDriver(name)
+// NewKVS implements [driver.Driver].
+func (d Driver) NewKVS(ctx context.Context, spec driver.StoreSpec) (driver.KeyValueStore, error) {
+	dr, err := d.getDriver(spec.Persistence)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewKVS(ctx, name, params...)
+	return dr.NewKVS(ctx, spec)
 }
 
-func (d Driver) NewBinding(ctx context.Context, name driver.PersistenceName, params ...string) (driver.BindingStore, error) {
-	dr, err := d.getDriver(name)
+// NewBinding implements [driver.Driver].
+func (d Driver) NewBinding(ctx context.Context, spec driver.StoreSpec) (driver.BindingStore, error) {
+	dr, err := d.getDriver(spec.Persistence)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewBinding(ctx, name, params...)
+	return dr.NewBinding(ctx, spec)
 }
 
-func (d Driver) NewSignerInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.SignerInfoStore, error) {
-	dr, err := d.getDriver(name)
+// NewSignerInfo implements [driver.Driver].
+func (d Driver) NewSignerInfo(ctx context.Context, spec driver.StoreSpec) (driver.SignerInfoStore, error) {
+	dr, err := d.getDriver(spec.Persistence)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewSignerInfo(ctx, name, params...)
+	return dr.NewSignerInfo(ctx, spec)
 }
 
-func (d Driver) NewAuditInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.AuditInfoStore, error) {
-	dr, err := d.getDriver(name)
+// NewAuditInfo implements [driver.Driver].
+func (d Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (driver.AuditInfoStore, error) {
+	dr, err := d.getDriver(spec.Persistence)
 	if err != nil {
 		return nil, err
 	}
-	return dr.NewAuditInfo(ctx, name, params...)
+	return dr.NewAuditInfo(ctx, spec)
 }
 
 func (d Driver) getDriver(name driver.PersistenceName) (driver.Driver, error) {

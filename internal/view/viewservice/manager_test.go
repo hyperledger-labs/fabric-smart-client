@@ -14,12 +14,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 
 func TestManager(t *testing.T) {
 	t.Parallel()
-	sp := &viewmock.ServiceProvider{}
+	sp := &vmock.ServiceProvider{}
 	sf := &iviewservicemock.SessionFactory{}
 	es := &iviewservicemock.EndpointService{}
 	ip := &iviewservicemock.IdentityProvider{}
@@ -51,11 +51,11 @@ func TestManager(t *testing.T) {
 	ip.DefaultIdentityReturns(view.Identity("me"))
 	require.Equal(t, view.Identity("me"), ip.DefaultIdentity())
 
-	factory := &viewmock.Factory{}
+	factory := &vmock.ViewFactory{}
 	err := registry.RegisterFactory("v1", factory)
 	require.NoError(t, err)
 
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	factory.NewViewReturns(v, nil)
 	v2, err := manager.NewView("v1", nil)
 	require.NoError(t, err)
@@ -113,7 +113,7 @@ func TestManager(t *testing.T) {
 	require.Equal(t, manager, m2)
 
 	// Test Initiate
-	mockCtx := &viewmock.Context{}
+	mockCtx := &vmock.Context{}
 	mockCtx.ContextReturns(context.Background())
 	mockCtx.GetServiceReturns(manager, nil)
 	res, err = viewservice.Initiate(mockCtx, v)
@@ -136,18 +136,18 @@ func newResponderManager() (*iviewservice.Manager, *iviewservicemock.SessionFact
 	ip.DefaultIdentityReturns(view.Identity("me"))
 	registry := viewservice.NewRegistry()
 	metrics := iviewservice.NewMetrics(&disabled.Provider{})
-	cf := iviewservice.NewContextFactory(&viewmock.ServiceProvider{}, sf, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
+	cf := iviewservice.NewContextFactory(&vmock.ServiceProvider{}, sf, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
 	return iviewservice.NewManager(ip, registry, metrics, cf, iviewservice.NewDefaultRunner()), sf
 }
 
-func newSession(id, caller, pkid string) *viewmock.Session {
-	s := &viewmock.Session{}
+func newSession(id, caller, pkid string) *vmock.Session {
+	s := &vmock.Session{}
 	s.InfoReturns(view.SessionInfo{ID: id, Caller: view.Identity(caller), RemotePKID: []byte(pkid)})
 	return s
 }
 
 // closedSessions returns the given sessions that were closed, as "id@pkid".
-func closedSessions(sessions ...*viewmock.Session) map[string]bool {
+func closedSessions(sessions ...*vmock.Session) map[string]bool {
 	closed := map[string]bool{}
 	for _, s := range sessions {
 		if s.CloseCallCount() > 0 {
@@ -202,7 +202,7 @@ func TestNewResponderContextRejectsInitiatorContext(t *testing.T) {
 	t.Parallel()
 	manager, _ := newResponderManager()
 
-	initiatorCtx, err := manager.InitiateContext(t.Context(), &viewmock.View{})
+	initiatorCtx, err := manager.InitiateContext(t.Context(), &vmock.View{})
 	require.NoError(t, err)
 
 	responderCtx, release, err := manager.NewResponderContext(t.Context(), initiatorCtx.ID(), newSession("s1", "bob", "pkid-bob"), view.Identity("me"), view.Identity("bob"))
@@ -224,7 +224,7 @@ func TestNewResponderContextAttachedSessionsAreDisposed(t *testing.T) {
 	manager, _ := newResponderManager()
 
 	// The same party attaches several times, also with one session ID from two of its PKIDs.
-	sessions := []*viewmock.Session{
+	sessions := []*vmock.Session{
 		newSession("s1", "bob", "pkid-bob-1"),
 		newSession("s2", "bob", "pkid-bob-1"),
 		newSession("s3", "bob", "pkid-bob-1"),

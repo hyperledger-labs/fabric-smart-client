@@ -66,10 +66,10 @@ func TestDispatch_DropsMessagesForSelfClosedSession(t *testing.T) {
 	master, err := p.MasterSession()
 	require.NoError(t, err)
 
-	selfClosed, err := p.NewSessionWithID("self", "ctx", "ep", []byte("pk"))
+	selfClosed, err := newSessionWithID(p, "self", "ctx", "ep", []byte("pk"))
 	require.NoError(t, err)
 	selfClosed.(*NetworkStreamSession).closeAsync()
-	closed, err := p.NewSessionWithID("closed", "ctx", "ep", []byte("pk"))
+	closed, err := newSessionWithID(p, "closed", "ctx", "ep", []byte("pk"))
 	require.NoError(t, err)
 	closed.Close()
 
@@ -87,7 +87,7 @@ func TestDispatch_DropsMessagesForSelfClosedSession(t *testing.T) {
 	}
 
 	// A new local session with the key of the self-closed one receives its messages again.
-	reopened, err := p.NewSessionWithID("self", "ctx", "ep", []byte("pk"))
+	reopened, err := newSessionWithID(p, "self", "ctx", "ep", []byte("pk"))
 	require.NoError(t, err)
 	p.incomingMessages <- &messageWithStream{
 		message: &view.Message{SessionID: "self", FromPKID: []byte("pk"), Payload: []byte("again")},
@@ -114,7 +114,7 @@ func TestDispatch_SameSessionIDFromAnotherSenderGetsOwnSession(t *testing.T) {
 	master, err := p.MasterSession()
 	require.NoError(t, err)
 
-	alice, err := p.NewSessionWithID("s1", "ctx", "ep", []byte("alice"))
+	alice, err := newSessionWithID(p, "s1", "ctx", "ep", []byte("alice"))
 	require.NoError(t, err)
 
 	for _, from := range []string{"mallory", "alice"} {

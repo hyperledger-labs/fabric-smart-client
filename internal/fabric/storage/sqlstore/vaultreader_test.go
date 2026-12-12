@@ -77,7 +77,7 @@ var readerCalls = map[string]func(r fstore.LockedVaultReader) error{
 		return err
 	},
 	"GetStateRange": func(r fstore.LockedVaultReader) error {
-		_, err := r.GetStateRange(context.Background(), "ns", "a", "z")
+		_, err := r.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 		return err
 	},
 	"GetAllStates": func(r fstore.LockedVaultReader) error {
@@ -101,7 +101,7 @@ var readerCalls = map[string]func(r fstore.LockedVaultReader) error{
 		return err
 	},
 	"GetAllTxStatuses": func(r fstore.LockedVaultReader) error {
-		_, err := r.GetAllTxStatuses(context.Background(), vstore.NoPagination())
+		_, err := r.GetAllTxStatuses(context.Background(), vstore.NewNoPagination())
 		return err
 	},
 }
@@ -203,7 +203,7 @@ func TestTxVaultReader_DelegatesAfterOpen(t *testing.T) {
 			args:  []sqldriver.Value{"ns", "a", "z"},
 			cols:  stateCols,
 			run: func(r fstore.LockedVaultReader) error {
-				_, err := r.GetStateRange(context.Background(), "ns", "a", "z")
+				_, err := r.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 				return err
 			},
 		},
@@ -543,7 +543,7 @@ func TestVaultReads_RowErrorIsWrapped(t *testing.T) {
 			return err
 		},
 		"GetStateRange": func(s *sqlstore.VaultStore) error {
-			it, err := s.GetStateRange(context.Background(), "ns", "a", "z")
+			it, err := s.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 			if err != nil {
 				return err
 			}

@@ -16,6 +16,7 @@ import (
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -73,7 +74,7 @@ func (c *MetricsClient) Metrics() (map[string]*dto.MetricFamily, error) {
 // NewMetricsClientConfigFromFSC locates an FSC node's metrics endpoint the way the node
 // serves it, read from the node's configuration directory: on fsc.metrics.address with
 // fsc.metrics.tls when the address is set, and on fsc.web otherwise. TLS is resolved through
-// grpcconn, so it is inherited from fsc.tls exactly as the listener inherits it. The
+// tlsconfig, so it is inherited from fsc.tls exactly as the listener inherits it. The
 // listener's server certificate doubles as the trust anchor and as the client certificate;
 // the endpoint requires the latter unless fsc.metrics.clientAuthRequired is false. On a
 // listener of its own, that certificate must chain to the listener's clientRootCAs and
@@ -87,7 +88,7 @@ func NewMetricsClientConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, 
 	if addr == "" {
 		addr, key = configService.GetString("fsc.web.address"), "fsc.web.tls"
 	}
-	tlsOpts, err := grpcconn.ResolveServer(configService, "fsc.tls", key)
+	tlsOpts, err := tlsconfig.ResolveServer(configService, "fsc.tls", key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed resolving %s", key)
 	}

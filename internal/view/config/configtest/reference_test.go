@@ -27,5 +27,5 @@ func TestReferenceSectionsOwned(t *testing.T) {
 		"logging", // platform/view/services/config
 	}
 	r := configtest.Load(t)
-	require.Equal(t, owned, slices.Sorted(maps.Keys(r.Backend.Raw())))
+	require.Equal(t, owned, slices.Sorted(maps.Keys(r.Keys.Raw())))
 }

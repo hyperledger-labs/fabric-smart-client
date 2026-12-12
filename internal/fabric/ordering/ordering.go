@@ -12,6 +12,7 @@ import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -70,7 +71,7 @@ type GetEndorserTransactionServiceFunc = func(channelID string) (driver.Endorser
 type Service struct {
 	GetEndorserTransactionService GetEndorserTransactionServiceFunc
 	SigService                    vdriver.SigService
-	ConfigService                 driver.ConfigService
+	ConfigService                 config.Network
 	Metrics                       *metrics.Metrics
 
 	// Broadcasters holds one broadcaster per supported consensus type. It is
@@ -89,7 +90,7 @@ type Service struct {
 func NewService(
 	getEndorserTransactionService GetEndorserTransactionServiceFunc,
 	sigService vdriver.SigService,
-	configService driver.ConfigService,
+	configService config.Network,
 	fabricMetrics *metrics.Metrics,
 	services Services,
 ) *Service {
@@ -197,7 +198,7 @@ const defaultConnectionPoolSize = 10
 // connectionPoolSize returns configService.OrdererConnectionPoolSize, or
 // defaultConnectionPoolSize, with a warning, when that is not positive. The configuration
 // service of the generic driver rejects such a value when it loads.
-func connectionPoolSize(configService driver.ConfigService) int {
+func connectionPoolSize(configService config.Network) int {
 	n := configService.OrdererConnectionPoolSize()
 	if n > 0 {
 		return n

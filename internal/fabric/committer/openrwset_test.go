@@ -114,7 +114,7 @@ func TestCommitRetriesWhileResponderHoldsRWSetOpen(t *testing.T) {
 						return &fake.ProcessedTransaction{ResultsBytes: []byte("results")}, int32(cb.HeaderType_ENDORSER_TRANSACTION), nil
 					},
 				},
-				ProcessorManager: &fake.ProcessorManager{
+				TxProcessor: &fake.ProcessorManager{
 					ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 						openResponder(beforeCommit)
 						return nil

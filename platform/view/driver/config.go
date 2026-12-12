@@ -10,7 +10,11 @@ import (
 	"time"
 )
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/config_service.go -fake-name ConfigService . ConfigService
+
 // ConfigService models a configuration registry
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ConfigService interface {
 	// GetString returns the value associated with the key as a string
 	GetString(key string) string

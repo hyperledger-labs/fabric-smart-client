@@ -12,9 +12,9 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
@@ -54,7 +54,7 @@ func TestWrappedIteratorWrapsErrors(t *testing.T) {
 
 	readErr := errors.New("connection reset by peer")
 	scanErr := errors.New("bad column")
-	wrapper := &mock.SQLErrorWrapper{}
+	wrapper := &vmock.SQLErrorWrapper{}
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(driver.ErrConnectionLost, err.Error()) }
 
 	db, sqlMock, err := sqlmock.New()

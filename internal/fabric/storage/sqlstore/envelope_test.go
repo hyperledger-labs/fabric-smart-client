@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 )
 
 func TestEndorseTX_GetData(t *testing.T) {
@@ -62,7 +62,7 @@ func TestEndorseTX_PutData_Conflict(t *testing.T) {
 }
 
 func mockEndorseTXStore(db *sql.DB) *sqlstore.EndorseTxStore {
-	return sqlstore.NewEndorseTxStore(db, db, "test_table", &mock.SQLErrorWrapper{}, 0)
+	return sqlstore.NewEndorseTxStore(db, db, "test_table", &vmock.SQLErrorWrapper{}, 0)
 }
 
 // TestEnvelope_ExistData_WrapsError checks that a read failure passes through
@@ -76,7 +76,7 @@ func TestEnvelope_ExistData_WrapsError(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	mockDB.ExpectQuery("SELECT data").WillReturnError(errors.New("connection reset by peer"))
 
-	wrapper := &mock.SQLErrorWrapper{}
+	wrapper := &vmock.SQLErrorWrapper{}
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(driver.ErrConnectionLost, err.Error()) }
 
 	_, err = sqlstore.NewEnvelopeStore(db, db, "test_table", wrapper, 0).ExistsEnvelope(t.Context(), "k")

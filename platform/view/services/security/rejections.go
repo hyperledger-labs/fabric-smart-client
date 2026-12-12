@@ -73,28 +73,40 @@ func NewRejections(p metrics.Provider) *Rejections {
 	}
 }
 
-// Report records that input from peer failed the security check kind for
-// reason. ref identifies the rejected input, such as a transaction ID, and may
-// be empty; the warn line quotes it. reason must not contain
-// attacker-controlled bytes beyond ref. On a nil
-// Rejections it reports to the shared instance that discards its counts.
-func (r *Rejections) Report(ctx context.Context, kind Kind, peer view.Identity, ref, reason string) {
+// Rejection is one input that failed a security check, as Rejections.Report
+// records it. Rejections, by contrast, is the service that counts and logs them.
+type Rejection struct {
+	// Kind is the check the input failed.
+	Kind Kind
+	// Peer is the peer the input came from; nil when it is not known.
+	Peer view.Identity
+	// Ref identifies the rejected input, such as a transaction ID; the warn line
+	// quotes it. Empty when there is nothing to identify.
+	Ref string
+	// Reason says why the input was rejected. It must not contain
+	// attacker-controlled bytes beyond Ref.
+	Reason string
+}
+
+// Report records rej. On a nil Rejections it reports to the shared instance that
+// discards its counts.
+func (r *Rejections) Report(ctx context.Context, rej Rejection) {
 	if r == nil {
 		r = fallback
 	}
-	r.counter.With("kind", string(kind)).Add(1)
+	r.counter.With("kind", string(rej.Kind)).Add(1)
 
 	r.mu.Lock()
 	now := r.now()
-	last, ok := r.logged[kind]
+	last, ok := r.logged[rej.Kind]
 	shouldLog := !ok || now.Sub(last) >= logInterval
 	if shouldLog {
-		r.logged[kind] = now
+		r.logged[rej.Kind] = now
 	}
 	r.mu.Unlock()
 
 	if shouldLog {
-		r.warnf(ctx, "security rejection [%s] from peer [%s] for %q: %s", kind, peer, ref, reason)
+		r.warnf(ctx, "security rejection [%s] from peer [%s] for %q: %s", rej.Kind, rej.Peer, rej.Ref, rej.Reason)
 	}
 }
 

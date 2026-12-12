@@ -15,13 +15,20 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // Logger is the subset of logging this package needs.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Logger interface {
+	// Debugf logs a formatted message at debug level.
 	Debugf(template string, args ...any)
+	// Info logs a message at info level.
 	Info(...any)
+	// Warn logs a message at warning level.
 	Warn(args ...any)
+	// Warnf logs a formatted message at warning level.
 	Warnf(template string, args ...any)
 }
 
@@ -35,17 +42,21 @@ type Options struct {
 	Metrics MetricsOptions
 	Version string
 	Logger  Logger
-	// RequireClientCert makes the operations endpoints (/metrics, /logspec) demand a verified
-	// client certificate, even when the listener itself only verifies one if offered. Requests
-	// without one are rejected with 401. An endpoint cannot require a certificate the listener
-	// never asks for, so the listener must request client certificates (TLS with client root
-	// CAs); otherwise every request is rejected.
-	RequireClientCert bool
+	// ClientAuth says whether the operations endpoints (/metrics, /logspec) demand a verified
+	// client certificate, even when the listener itself only verifies one if offered. The zero
+	// value demands one, and a request without it is rejected with 401; web.NoClientAuth serves
+	// every request. An endpoint cannot require a certificate the listener never asks for, so
+	// the listener must request client certificates (TLS with client root CAs); otherwise every
+	// request is rejected.
+	ClientAuth web.ClientAuth
 }
 
 // Server is the listener the operations endpoints are registered on.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Server interface {
-	RegisterHandler(s string, handler http.Handler, secure bool)
+	// RegisterHandler mounts handler at pattern s with client authentication auth.
+	RegisterHandler(s string, handler http.Handler, auth web.ClientAuth)
 }
 
 // System serves the node's operations endpoints and owns its metrics provider.
@@ -69,7 +80,7 @@ func NewOperationSystem(server Server, l Logger, metricsProvider metrics.Provide
 		logger:  l,
 		options: *o,
 	}
-	system.initializeLoggingHandler(o.RequireClientCert)
+	system.initializeLoggingHandler(o.ClientAuth)
 	if err := system.initializeMetricsProvider(metricsProvider, o.Metrics); err != nil {
 		return nil, errors.Wrap(err, "failed to initialize metrics provider")
 	}
@@ -106,7 +117,7 @@ func (s *System) initializeMetricsProvider(provider metrics.Provider, m MetricsO
 		// responses:
 		//     '200':
 		//        description: Ok.
-		s.Server.RegisterHandler("/metrics", promhttp.Handler(), s.options.RequireClientCert)
+		s.Server.RegisterHandler("/metrics", promhttp.Handler(), s.options.ClientAuth)
 	case "":
 		s.logger.Info("metrics disabled")
 	default:
@@ -116,7 +127,7 @@ func (s *System) initializeMetricsProvider(provider metrics.Provider, m MetricsO
 	return nil
 }
 
-func (s *System) initializeLoggingHandler(requireClientCert bool) {
+func (s *System) initializeLoggingHandler(auth web.ClientAuth) {
 	// swagger:operation GET /logspec operations logspecget
 	// ---
 	// summary: Retrieves the active logging spec for a node.
@@ -141,5 +152,5 @@ func (s *System) initializeLoggingHandler(requireClientCert bool) {
 	//        description: Bad request.
 	// consumes:
 	//   - multipart/form-data
-	s.Server.RegisterHandler("/logspec", logging.NewSpecHandler(), requireClientCert)
+	s.Server.RegisterHandler("/logspec", logging.NewSpecHandler(), auth)
 }

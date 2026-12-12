@@ -29,6 +29,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
@@ -53,7 +54,8 @@ func (m *mockEndpointService) AddResolver(id []byte) {
 	m.resolvers = append(m.resolvers, endpoint.ResolverInfo{ID: id})
 }
 
-func (m *mockEndpointService) UpdateResolver(name, domain, _ string, addresses map[string]string, _ []string, id []byte) (view.Identity, error) {
+func (m *mockEndpointService) UpdateResolver(spec endpoint.ResolverSpec) (view.Identity, error) {
+	name, domain, addresses, id := spec.Name, spec.Domain, spec.Addresses, spec.ID
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	found := false
@@ -324,7 +326,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	aliceCfg, aliceCert := newTestNode(t, "alice")
 	bobCfg, bobCert := newTestNode(t, "bob")
 
-	bindings, err := memory.NewDriver().NewBinding(t.Context(), "")
+	bindings, err := memory.NewDriver().NewBinding(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
 	es, err := endpoint.NewService(bindings)
 	require.NoError(t, err)
@@ -373,7 +375,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	_, err = open(newAlice(), "unknown")
 	require.ErrorContains(t, err, "unknown certificate authority")
 
-	_, err = es.AddResolver("alice", "", "", nil, nil, aliceCert)
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "alice", ID: aliceCert})
 	require.NoError(t, err)
 	alice := newAlice()
 	aliceSession, err := open(alice, "added")

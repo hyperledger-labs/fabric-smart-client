@@ -16,11 +16,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
 	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlstoretest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
@@ -34,8 +34,8 @@ func tempDataSource(t *testing.T, name string) string {
 }
 
 // driverConfig returns a driver.Config whose persistence options unmarshal to c.
-func driverConfig(c Config) *mock.Config {
-	cp := &mock.Config{}
+func driverConfig(c Config) *vmock.StorageConfig {
+	cp := &vmock.StorageConfig{}
 	cp.UnmarshalKeyCalls(func(_ string, v any) error {
 		if ptr, ok := v.(*Config); ok {
 			*ptr = c
@@ -65,7 +65,7 @@ func TestDriverBinding(t *testing.T) {
 
 	d := NewDriver(driverConfig(Config{DataSource: tempDataSource(t, "binding")}))
 
-	s, err := d.NewBinding(t.Context(), "")
+	s, err := d.NewBinding(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
 
 	store, ok := s.(*idsqlite.BindingStore)
@@ -109,7 +109,7 @@ func TestDriverReportsMissingDataSource(t *testing.T) {
 
 	d := NewDriver(driverConfig(Config{}))
 
-	_, err := d.NewKVS(t.Context(), "")
+	_, err := d.NewKVS(t.Context(), driver.StoreSpec{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing data source")
 }

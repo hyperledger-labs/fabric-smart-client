@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -39,14 +40,55 @@ const (
 
 var logger = logging.MustGetLogger()
 
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/config_service.go -fake-name ConfigService github.com/hyperledger-labs/fabric-smart-client/platform/view/driver.ConfigService
+// PeerFunctionType defines classes of peers providing a specific functionality
+type PeerFunctionType int
 
-var funcTypeMap = map[string]driver.PeerFunctionType{
-	"":          driver.PeerForAnything,
-	"delivery":  driver.PeerForDelivery,
-	"discovery": driver.PeerForDiscovery,
-	"finality":  driver.PeerForFinality,
-	"query":     driver.PeerForQuery,
+const (
+	// PeerForAnything defines the class of peers that can be used for any function
+	PeerForAnything PeerFunctionType = iota
+	// PeerForDelivery defines the class of peers to be used for delivery
+	PeerForDelivery
+	// PeerForDiscovery defines the class of peers to be used for discovery
+	PeerForDiscovery
+	// PeerForFinality defines the class of peers to be used for finality
+	PeerForFinality
+	// PeerForQuery defines the class of peers to be used for query
+	PeerForQuery
+)
+
+var funcTypeMap = map[string]PeerFunctionType{
+	"":          PeerForAnything,
+	"delivery":  PeerForDelivery,
+	"discovery": PeerForDiscovery,
+	"finality":  PeerForFinality,
+	"query":     PeerForQuery,
+}
+
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../mock/config_service.go -fake-name ConfigService . Network
+
+// Network is the configuration of a Fabric network as FSC's own components read it: the
+// driver.ConfigService applications see, plus the orderers and peers to connect to, how to
+// pick and retry them, the client connection settings and the cache sizes.
+type Network interface {
+	driver.ConfigService
+	Orderers() []*grpcconn.ConnectionConfig
+	SetConfigOrderers([]*grpcconn.ConnectionConfig) error
+	PickOrderer() *grpcconn.ConnectionConfig
+	BroadcastNumRetries() int
+	BroadcastRetryInterval() time.Duration
+	OrdererConnectionPoolSize() int
+	PickPeer(funcType PeerFunctionType) *grpcconn.ConnectionConfig
+	// ReportFailure marks the peer or orderer at address as failed so that PickPeer and
+	// PickOrderer avoid it for a cooldown period.
+	ReportFailure(address string)
+	IsChannelQuiet(name string) bool
+	VaultTXStoreCacheSize() int
+	ClientConnTimeout() time.Duration
+	ClientKeepAliveConfig() *grpcconn.ClientKeepAliveConfig
+	// NetworkClientTLS returns the resolved client-side TLS every connection this network
+	// dials inherits from. Trust anchors discovered from a channel's MSPs are appended to a
+	// copy of its ServerRootCAs; they augment the configured pool rather than replacing it.
+	NetworkClientTLS() grpcconn.SecureOptions
 }
 
 type Service struct {
@@ -66,7 +108,7 @@ type Service struct {
 	// into it, so a slice Orderers returned stays valid while the caller ranges over it.
 	orderersMu       sync.RWMutex
 	orderers         []*grpcconn.ConnectionConfig
-	peerMapping      map[driver.PeerFunctionType][]*grpcconn.ConnectionConfig
+	peerMapping      map[PeerFunctionType][]*grpcconn.ConnectionConfig
 	channels         map[string]*Channel
 	defaultChannel   string
 	vaultPersistence vstore.PersistenceName
@@ -103,7 +145,7 @@ func NewService(configService vdriver.ConfigService, name string, defaultConfig 
 	if err := checkRemovedNetworkKeys(configService, fmt.Sprintf("fabric.%s", prefix)); err != nil {
 		return nil, err
 	}
-	networkTLS, err := grpcconn.ResolveClient(configService, networkTLSKey)
+	networkTLS, err := tlsconfig.ResolveClient(configService, networkTLSKey)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "invalid TLS configuration under %s", networkTLSKey)
 	}
@@ -358,10 +400,10 @@ func (s *Service) PickOrderer() *grpcconn.ConnectionConfig {
 // PickPeer returns a random peer serving ft, or any peer if none is configured for ft,
 // skipping those in failure cooldown (see ReportFailure). It returns nil if no peer is
 // configured.
-func (s *Service) PickPeer(ft driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (s *Service) PickPeer(ft PeerFunctionType) *grpcconn.ConnectionConfig {
 	source, ok := s.peerMapping[ft]
 	if !ok {
-		source = s.peerMapping[driver.PeerForAnything]
+		source = s.peerMapping[PeerForAnything]
 	}
 	return s.pick(source)
 }
@@ -442,7 +484,7 @@ func createChannelMap(channels []*Channel) (map[string]*Channel, string, error) 
 // resolveEndpointTLS resolves each endpoint's client-side TLS, inheriting per field from the
 // network's tls block.
 func resolveEndpointTLS(configService vdriver.ConfigService, networkTLSKey, prefix, key string, endpoints []*grpcconn.ConnectionConfig) error {
-	resolved, err := grpcconn.ResolveEndpointClients(configService, networkTLSKey,
+	resolved, err := tlsconfig.ResolveEndpointClients(configService, networkTLSKey,
 		fmt.Sprintf("fabric.%s%s", prefix, key), len(endpoints))
 	if err != nil {
 		return err
@@ -453,8 +495,8 @@ func resolveEndpointTLS(configService vdriver.ConfigService, networkTLSKey, pref
 	return nil
 }
 
-func createPeerMap(peers []*grpcconn.ConnectionConfig) map[driver.PeerFunctionType][]*grpcconn.ConnectionConfig {
-	peerMapping := map[driver.PeerFunctionType][]*grpcconn.ConnectionConfig{}
+func createPeerMap(peers []*grpcconn.ConnectionConfig) map[PeerFunctionType][]*grpcconn.ConnectionConfig {
+	peerMapping := map[PeerFunctionType][]*grpcconn.ConnectionConfig{}
 	for _, peerCC := range peers {
 		if funcType, ok := funcTypeMap[strings.ToLower(peerCC.Usage)]; ok {
 			peerMapping[funcType] = append(peerMapping[funcType], peerCC)
@@ -476,4 +518,4 @@ func readItems[T any](configService vdriver.ConfigService, prefix, key string) (
 // The network config service must satisfy Source, or per-network TLS resolution needs an
 // adapter. The node configuration would not do: Service prefixes every key
 // with fabric.<network>., and the unprefixed accessors would read the wrong block.
-var _ grpcconn.ConfigSource = (*Service)(nil)
+var _ tlsconfig.ConfigSource = (*Service)(nil)

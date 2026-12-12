@@ -9,7 +9,6 @@ package sqlstoretest
 import (
 	"context"
 	"fmt"
-	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -75,23 +74,16 @@ func WriteMany(b *testing.B, db driver.KeyValueStore) {
 	b.Helper()
 	var err error
 	var k string
-	b.Logf("before: %+v", db.Stats())
-	mid := math.Round(float64(b.N) / 2)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		k = fmt.Sprintf("key_%d", i)
 
 		err = db.SetState(context.Background(), namespace, k, payload)
-
-		if i == int(mid) {
-			b.Logf("mid: %+v", db.Stats())
-		}
 	}
 	b.StopTimer()
 	returnErr = err
 	require.NoError(b, returnErr)
 	b.Logf("%.0f writes per second to different keys", float64(b.N)/b.Elapsed().Seconds())
-	b.Logf("after: %+v", db.Stats())
 }
 
 func WriteParallel(b *testing.B, db driver.KeyValueStore) {
@@ -99,18 +91,12 @@ func WriteParallel(b *testing.B, db driver.KeyValueStore) {
 	var err error
 	var k string
 	var i int
-	b.Logf("    before: %+v", db.Stats())
-	mid := math.Round(float64(b.N) / 2)
 	b.ResetTimer()
 
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
 			i++                          // i is not unique because of parallelism but that's ok
 			k = fmt.Sprintf("key_%d", i) // this could be optimized by moving the key creation out of the benchmark
-			if i == int(mid) {
-				b.Logf("    mid (%d): %+v", int(mid), db.Stats())
-			}
-
 			if err := db.SetState(context.Background(), namespace, k, payload); err != nil {
 				b.Error(err)
 			}
@@ -120,6 +106,5 @@ func WriteParallel(b *testing.B, db driver.KeyValueStore) {
 	b.StopTimer()
 	returnErr = err
 	require.NoError(b, returnErr)
-	b.Logf("    after: %+v", db.Stats())
 	b.Logf("%.0f writes per second to different keys", float64(b.N)/b.Elapsed().Seconds())
 }

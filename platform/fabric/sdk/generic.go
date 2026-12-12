@@ -13,6 +13,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
@@ -90,7 +91,7 @@ func newFabricChannelFactory(in struct {
 		in.MetadataKVS,
 		in.EndorseTxKVS,
 		in.Drivers,
-		func(_ string, configService driver.ConfigService, vaultStore fstore.VaultStore) (*vault.Vault, error) {
+		func(_ string, configService config.Network, vaultStore fstore.VaultStore) (*vault.Vault, error) {
 			cachedVault := fvault.NewCachedVault(vaultStore, configService.VaultTXStoreCacheSize())
 			return vault.NewVault(cachedVault, in.MetricsProvider, in.TracerProvider), nil
 		},
@@ -98,13 +99,14 @@ func newFabricChannelFactory(in struct {
 		func(
 			channelName string,
 			nw driver.FabricNetworkService,
+			cfg config.Network,
 			chaincodeManager driver.ChaincodeManager,
 		) (driver.Ledger, error) {
 			return ledger.New(
 				channelName,
 				chaincodeManager,
 				nw.LocalMembership(),
-				nw.ConfigService(),
+				cfg,
 				nw.TransactionManager(),
 			), nil
 		},
@@ -126,6 +128,7 @@ func newFabricChannelFactory(in struct {
 		},
 		func(
 			nw driver.FabricNetworkService,
+			cfg config.Network,
 			channelName string,
 			vault committer.Vault,
 			envelopeService driver.EnvelopeService,
@@ -139,18 +142,22 @@ func newFabricChannelFactory(in struct {
 			if !ok {
 				return nil, errors.New("ordering service is not a committer.OrderingService")
 			}
+			txProcessor, ok := nw.ProcessorManager().(committer.TxProcessor)
+			if !ok {
+				return nil, errors.New("processor manager is not a committer.TxProcessor")
+			}
 			channelConfig, err := channelConfigProvider.GetChannelConfig(nw.Name(), channelName)
 			if err != nil {
 				return nil, err
 			}
 			c := committer.New(
-				nw.ConfigService(),
+				cfg,
 				channelConfig,
 				vault,
 				envelopeService,
 				ledger,
 				rwSetLoader,
-				nw.ProcessorManager(),
+				txProcessor,
 				in.Publisher,
 				channelMembershipService,
 				os,
@@ -167,6 +174,7 @@ func newFabricChannelFactory(in struct {
 		},
 		func(
 			nw driver.FabricNetworkService,
+			cfg config.Network,
 			channel string,
 			peerClients delivery.Services,
 			ledger driver.Ledger,
@@ -182,7 +190,7 @@ func newFabricChannelFactory(in struct {
 				channelConfig,
 				nw.Name(),
 				nw.LocalMembership(),
-				nw.ConfigService(),
+				cfg,
 				peerClients,
 				ledger,
 				vault,

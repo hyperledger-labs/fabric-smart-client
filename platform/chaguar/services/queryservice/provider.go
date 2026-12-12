@@ -34,6 +34,8 @@ type ConfigTransactionInfo struct {
 // Every query runs under ctx and under its own deadline, the query service's requestTimeout,
 // whichever ends first. A query whose endpoint is unavailable is retried once on another
 // endpoint, if one is configured.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type QueryService interface {
 	// GetState returns the committed value of key in ns, or nil if key does not exist.
 	GetState(ctx context.Context, ns, key string) (*driver.VaultValue, error)
@@ -59,7 +61,10 @@ type QueryService interface {
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/provider.go -fake-name Provider . Provider
 
 // Provider returns the query service of a network and channel.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Provider interface {
+	// Get returns the [QueryService] of network and channel.
 	Get(network, channel string) (QueryService, error)
 }
 

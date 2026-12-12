@@ -14,11 +14,11 @@ import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"google.golang.org/grpc/status"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
@@ -55,7 +55,7 @@ type bftOrdererState struct {
 // discarded. A send that times out counts as failed. A stream discarded after a
 // rejection does not change the state: the orderer answered.
 type BFTBroadcaster struct {
-	ConfigService  driver.ConfigService
+	ConfigService  config.Network
 	OrdererClients Services
 
 	states lazy.Provider[string, *bftOrdererState]
@@ -66,7 +66,7 @@ type BFTBroadcaster struct {
 
 // NewBFTBroadcaster returns a BFTBroadcaster with one pool of connectionPoolSize(configService)
 // streams per orderer.
-func NewBFTBroadcaster(configService driver.ConfigService, ordererClients Services, fabricMetrics *metrics.Metrics) *BFTBroadcaster {
+func NewBFTBroadcaster(configService config.Network, ordererClients Services, fabricMetrics *metrics.Metrics) *BFTBroadcaster {
 	poolSize := connectionPoolSize(configService)
 	b := &BFTBroadcaster{
 		ConfigService:  configService,
@@ -260,7 +260,7 @@ func (b *BFTBroadcaster) createConnection(ctx context.Context, to *grpcconn.Conn
 		return nil, errors.Wrapf(err, "failed creating orderer stream for %s", to.Address)
 	}
 
-	state := connState(b.metrics).Tracker(b.ConfigService.NetworkName(), "", ComponentOrderer, to.Address)
+	state := connState(b.metrics).Tracker(connstate.Labels{Network: b.ConfigService.NetworkName(), Component: ComponentOrderer, Endpoint: to.Address})
 	state.Set(connstate.Connected)
 	return &Connection{
 		Address: to.Address,

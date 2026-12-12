@@ -522,7 +522,7 @@ func (s *Service) authorize(ctx context.Context, msg *view.Message, authorizer v
 	case err == nil:
 		return true
 	case errors.Is(err, view.ErrDenied):
-		s.securityRejections.Report(ctx, security.KindUnauthorized, caller, "", "responder "+msg.Caller+" refused the caller")
+		s.securityRejections.Report(ctx, security.Rejection{Kind: security.KindUnauthorized, Peer: caller, Reason: "responder " + msg.Caller + " refused the caller"})
 		s.reject(ctx, msg, rejectUnauthorized, "caller may not start this view")
 	default:
 		logger.Debugf("authorizer failed for context [%s] from [%s]: [%s]", msg.ContextID, msg.FromEndpoint, err)

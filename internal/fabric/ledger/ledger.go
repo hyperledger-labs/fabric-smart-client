@@ -13,6 +13,7 @@ import (
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -32,7 +33,7 @@ type Ledger struct {
 	ChannelName        string
 	ChaincodeManager   driver.ChaincodeManager
 	LocalMembership    driver.LocalMembership
-	ConfigService      driver.ConfigService
+	ConfigService      config.Network
 	TransactionManager driver.TransactionManager
 }
 
@@ -40,7 +41,7 @@ func New(
 	channelName string,
 	chaincodeManager driver.ChaincodeManager,
 	localMembership driver.LocalMembership,
-	configService driver.ConfigService,
+	configService config.Network,
 	transactionManager driver.TransactionManager,
 ) *Ledger {
 	return &Ledger{
@@ -181,7 +182,7 @@ func (l *Ledger) queryChaincode(ctx context.Context, function string, param any)
 }
 
 func (l *Ledger) pickQueryPeer() (*grpcconn.ConnectionConfig, error) {
-	peerConnConf := l.ConfigService.PickPeer(driver.PeerForQuery)
+	peerConnConf := l.ConfigService.PickPeer(config.PeerForQuery)
 	if peerConnConf == nil {
 		return nil, errors.New("no peer configured for query")
 	}

@@ -32,13 +32,13 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/web"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
@@ -163,7 +163,7 @@ func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
 	ip.DefaultIdentityReturns(nodeID.cert)
 	registry := viewservice.NewRegistry()
 	metrics := iviewservice.NewMetrics(&disabled.Provider{})
-	cf := iviewservice.NewContextFactory(&viewmock.ServiceProvider{}, &iviewservicemock.SessionFactory{}, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
+	cf := iviewservice.NewContextFactory(&vmock.ServiceProvider{}, &iviewservicemock.SessionFactory{}, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
 	manager := iviewservice.NewManager(ip, registry, metrics, cf, iviewservice.NewDefaultRunner())
 	require.NoError(t, registry.RegisterFactory("echo", factory(func(in []byte) view.View { return echoView{in: in} })))
 	require.NoError(t, registry.RegisterFactory("fail", factory(func([]byte) view.View { return failView{} })))

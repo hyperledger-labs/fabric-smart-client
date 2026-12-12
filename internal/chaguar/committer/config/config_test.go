@@ -275,7 +275,7 @@ func TestQueryServiceConfigCarriesMessageSize(t *testing.T) {
 }
 
 // TestEndpointTLSDefaultsToTLS13 covers a deployment that configures no TLS version for a
-// committer endpoint: the shared TLS resolution in grpcconn leaves that as 1.2-1.3, but Chaguar
+// committer endpoint: the shared TLS resolution in tlsconfig leaves that as 1.2-1.3, but Chaguar
 // requires 1.3, so the Chaguar config layer must raise the floor by itself rather than
 // silently negotiating down to 1.2.
 func TestEndpointTLSDefaultsToTLS13(t *testing.T) {

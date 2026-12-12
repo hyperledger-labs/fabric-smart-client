@@ -13,6 +13,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/chaincode"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
@@ -30,13 +31,14 @@ import (
 
 type VaultConstructor = func(
 	channelName string,
-	configService driver.ConfigService,
+	configService config.Network,
 	vaultStore fstore.VaultStore,
 ) (*vault.Vault, error)
 
 type LedgerConstructor func(
 	channelName string,
 	nw driver.FabricNetworkService,
+	cfg config.Network,
 	chaincodeManager driver.ChaincodeManager,
 ) (driver.Ledger, error)
 
@@ -50,6 +52,7 @@ type RWSetLoaderConstructor func(
 
 type CommitterConstructor func(
 	nw driver.FabricNetworkService,
+	cfg config.Network,
 	channel string,
 	vault committer.Vault,
 	envelopeService driver.EnvelopeService,
@@ -62,6 +65,7 @@ type CommitterConstructor func(
 
 type DeliveryConstructor func(
 	nw driver.FabricNetworkService,
+	cfg config.Network,
 	channel string,
 	peerClients delivery.Services,
 	ledger driver.Ledger,
@@ -82,7 +86,7 @@ type DeliveryConstructor func(
 type MembershipConstructor func(channelName string) *membership.Service
 
 type ChannelFactory interface {
-	NewChannel(nw driver.FabricNetworkService, name string, quiet bool) (driver.Channel, error)
+	NewChannel(nw driver.FabricNetworkService, cfg config.Network, name string, quiet bool) (driver.Channel, error)
 }
 
 type channelFactory struct {
@@ -133,7 +137,7 @@ func NewChannelFactory(
 	}
 }
 
-func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName string, quiet bool) (driver.Channel, error) {
+func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, cfg config.Network, channelName string, quiet bool) (driver.Channel, error) {
 	// Channel configuration
 	channelConfig, err := f.channelConfigProvider.GetChannelConfig(nw.Name(), channelName)
 	if err != nil {
@@ -146,20 +150,20 @@ func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName 
 		return nil, errors.Wrapf(err, "failed creating vault store for channel [%s]", channelName)
 	}
 
-	channelVault, err := f.newVault(channelName, nw.ConfigService(), vaultStore)
+	channelVault, err := f.newVault(channelName, cfg, vaultStore)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed creating vault for channel [%s]", channelName)
 	}
 	envelopeService := transaction.NewEnvelopeService(f.envelopeKVS, nw.Name(), channelName)
 	transactionService := transaction.NewEndorseTransactionService(f.endorserTxKVS, nw.Name(), channelName)
 	metadataService := transaction.NewMetadataService(f.metadataKVS, nw.Name(), channelName)
-	clientProvider := peerclient.NewClientProvider(nw.ConfigService(), nw.LocalMembership().DefaultSigningIdentity())
+	clientProvider := peerclient.NewClientProvider(cfg, nw.LocalMembership().DefaultSigningIdentity())
 
 	// Fabric finality
 	fabricFinality, err := newDeliveryFinality(
 		logger,
 		channelName,
-		nw.ConfigService(),
+		cfg,
 		clientProvider,
 		nw.LocalMembership().DefaultSigningIdentity(),
 		channelConfig.FinalityWaitTimeout(),
@@ -191,7 +195,7 @@ func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName 
 		channelCtx,
 		nw.Name(),
 		channelName,
-		nw.ConfigService(),
+		cfg,
 		channelConfig,
 		channelConfig.GetNumRetries(),
 		channelConfig.GetRetrySleep(),
@@ -206,6 +210,7 @@ func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName 
 	ledger, err := f.newLedger(
 		channelName,
 		nw,
+		cfg,
 		chaincodeManager,
 	)
 	if err != nil {
@@ -215,6 +220,7 @@ func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName 
 
 	committerService, err := f.newCommitter(
 		nw,
+		cfg,
 		channelName,
 		channelVault,
 		envelopeService,
@@ -236,6 +242,7 @@ func (f *channelFactory) NewChannel(nw driver.FabricNetworkService, channelName 
 	// Delivery
 	deliveryService, err := f.newDelivery(
 		nw,
+		cfg,
 		channelName,
 		clientProvider,
 		ledger,

@@ -249,6 +249,10 @@ func (f fixedTimeouts) IsSet(key string) bool {
 	return f.set || f.GetDuration(key) != 0
 }
 
+func (fixedTimeouts) RawSubtree(string) (map[string]any, bool) { return nil, false }
+
+func (fixedTimeouts) MergeConfig([]byte) error { return nil }
+
 func (f fixedTimeouts) GetDuration(key string) time.Duration {
 	if key == drainTimeoutKey {
 		return f.drain

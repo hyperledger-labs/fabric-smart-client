@@ -37,7 +37,7 @@ func TestVaultStoreRangeIsSorted(t *testing.T) {
 		require.NoError(t, store.Store(ctx, fstore.TxWrites{Writes: fstore.VaultWrites{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
 	}
 
-	it, err := store.GetStateRange(ctx, "ns", "k1", "k3")
+	it, err := store.GetStateRange(ctx, "ns", vstore.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	require.Equal(t, []vstore.PKey{"k1", "k111", "k2"}, rangeKeys(t, it))
 }
@@ -142,7 +142,7 @@ func TestVaultStoreReordersPrimaryKey(t *testing.T) {
 
 	requireState(t, store, "ns-a", "\x00Token\x00alice", "tok")
 	requireState(t, store, "ns-b", "k1", "b1")
-	it, err := store.GetStateRange(ctx, "ns-a", "k1", "k3")
+	it, err := store.GetStateRange(ctx, "ns-a", vstore.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	require.Equal(t, []vstore.PKey{"k1", "k2"}, rangeKeys(t, it))
 }

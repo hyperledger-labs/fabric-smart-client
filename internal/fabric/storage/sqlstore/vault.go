@@ -470,11 +470,11 @@ func (r *txVaultReader) GetStates(ctx context.Context, namespace vstore.Namespac
 	return r.vr.GetStates(ctx, namespace, keys...)
 }
 
-func (r *txVaultReader) GetStateRange(ctx context.Context, namespace vstore.Namespace, startKey, endKey vstore.PKey) (fstore.TxStateIterator, error) {
+func (r *txVaultReader) GetStateRange(ctx context.Context, namespace vstore.Namespace, kr vstore.KeyRange) (fstore.TxStateIterator, error) {
 	if err := r.setVaultReader(); err != nil {
 		return nil, err
 	}
-	return r.vr.GetStateRange(ctx, namespace, startKey, endKey)
+	return r.vr.GetStateRange(ctx, namespace, kr)
 }
 
 func (r *txVaultReader) GetAllStates(ctx context.Context, namespace vstore.Namespace) (fstore.TxStateIterator, error) {
@@ -567,10 +567,10 @@ func (r *vaultReader) GetStates(ctx context.Context, namespace vstore.Namespace,
 	return r.queryState(ctx, sqlbuild.And(sqlbuild.Eq("ns", namespace), sqlbuild.In("pkey", encoded...)))
 }
 
-func (r *vaultReader) GetStateRange(ctx context.Context, namespace vstore.Namespace, startKey, endKey vstore.PKey) (fstore.TxStateIterator, error) {
+func (r *vaultReader) GetStateRange(ctx context.Context, namespace vstore.Namespace, kr vstore.KeyRange) (fstore.TxStateIterator, error) {
 	query, params := isqlstore.NewBuilder(r.placeholder).
 		WriteString("SELECT pkey, kversion, val FROM " + r.tables.StateTable).
-		WriteWhere(sqlbuild.And(sqlbuild.Eq("ns", namespace), betweenKeys("pkey", startKey, endKey, r.encodeKey))).
+		WriteWhere(sqlbuild.And(sqlbuild.Eq("ns", namespace), betweenKeys("pkey", kr.Start, kr.End, r.encodeKey))).
 		WriteString(" ORDER BY pkey ASC").
 		Build()
 
@@ -642,7 +642,7 @@ func (r *vaultReader) GetLast(ctx context.Context) (*fstore.TxStatus, error) {
 		b.WriteString("pos=(SELECT max(pos) FROM " + r.tables.StatusTable + " WHERE code!=").
 			WriteParam(fstore.TxStatusBusy).
 			WriteString(")")
-	}), vstore.NoPagination())
+	}), vstore.NewNoPagination())
 	if err != nil {
 		return nil, err
 	}
@@ -650,7 +650,7 @@ func (r *vaultReader) GetLast(ctx context.Context) (*fstore.TxStatus, error) {
 }
 
 func (r *vaultReader) GetTxStatus(ctx context.Context, txID driver.TxID) (*fstore.TxStatus, error) {
-	it, err := r.queryStatus(ctx, sqlbuild.Eq("tx_id", txID), vstore.NoPagination())
+	it, err := r.queryStatus(ctx, sqlbuild.Eq("tx_id", txID), vstore.NewNoPagination())
 	if err != nil {
 		return nil, err
 	}
@@ -661,7 +661,7 @@ func (r *vaultReader) GetTxStatuses(ctx context.Context, txIDs ...driver.TxID) (
 	if len(txIDs) == 0 {
 		return iterators.Empty[*fstore.TxStatus](), nil
 	}
-	return r.queryStatus(ctx, sqlbuild.In("tx_id", txIDs...), vstore.NoPagination())
+	return r.queryStatus(ctx, sqlbuild.In("tx_id", txIDs...), vstore.NewNoPagination())
 }
 
 func (r *vaultReader) GetAllTxStatuses(ctx context.Context, p vstore.Pagination) (*vstore.PageIterator[*fstore.TxStatus], error) {

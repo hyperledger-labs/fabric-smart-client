@@ -14,10 +14,10 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
@@ -29,8 +29,8 @@ func (*dummyUniqueErrorWrapper) WrapError(_ error) error {
 
 // passthroughErrorWrapper returns a wrapper that maps no error, as a real wrapper does
 // for an error it does not recognize.
-func passthroughErrorWrapper() *mock.SQLErrorWrapper {
-	w := &mock.SQLErrorWrapper{}
+func passthroughErrorWrapper() *vmock.SQLErrorWrapper {
+	w := &vmock.SQLErrorWrapper{}
 	w.WrapErrorStub = func(err error) error { return err }
 	return w
 }

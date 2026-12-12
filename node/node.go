@@ -8,6 +8,7 @@ package node
 
 import (
 	"context"
+	"encoding/json"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -32,10 +33,13 @@ const (
 	defaultShutdownTimeout = 30 * time.Second
 )
 
-// configService is the configuration Node.Stop reads its timeouts from.
+// configService is the configuration Node.Stop reads its timeouts from, and
+// Node.Migrate overrides skipCreateTable in.
 type configService interface {
 	IsSet(key string) bool
 	GetDuration(key string) time.Duration
+	RawSubtree(key string) (map[string]any, bool)
+	MergeConfig(raw []byte) error
 }
 
 // drainTimeout returns fsc.shutdown.drainTimeout: defaultShutdownTimeout when it is unset or
@@ -114,6 +118,7 @@ func newNode(cfg *config.Service) (*Node, error) {
 	}, nil
 }
 
+// ID returns the node ID of the configuration the node was built with.
 func (n *Node) ID() string {
 	return n.id
 }
@@ -195,24 +200,25 @@ func (n *Node) Start(ctx context.Context) (err error) {
 // Migrate installs every SDK without starting it, so no server, P2P or delivery
 // starts: an SDK's Install provides, decorates and then initializes its modules,
 // which builds their services and fills the registry, and no module's Start runs.
-// It then opens every store through the driver.StoreOpener in the registry. With
-// checkOnly it runs no schema step and fails if a store has steps pending;
-// otherwise it runs the pending steps. opts, such as migrate.WithContract and
-// migrate.WithForgetOpeners, apply to every store opened during the call.
+// It then opens every store through the driver.StoreOpener in the registry. If opts
+// make migrate.CheckOnly true, it runs no schema step and fails if a store has steps
+// pending; otherwise it runs the pending steps, whatever skipCreateTable the
+// persistences set. opts, such as migrate.WithContract and migrate.WithForgetOpeners,
+// apply to every store opened during the call.
 // Installing loads the node's identities, so Migrate needs the same configuration
 // and key material as a running node.
 // Stores opened only after Start, such as a channel's vault added at runtime,
 // are not reached.
 //
-// Installing builds services that open stores, so with checkOnly a store with
-// pending steps can fail Install. Migrate then still calls the StoreOpener if
+// Installing builds services that open stores, so with a check-only run a store
+// with pending steps can fail Install. Migrate then still calls the StoreOpener if
 // one was registered, so every store is reported, and joins both errors.
-// Without checkOnly a failed Install ends Migrate, so no step runs on a node
-// that cannot install.
+// Otherwise a failed Install ends Migrate, so no step runs on a node that cannot
+// install.
 //
 // Migrate fails on a node that was installed or migrated, and a migrated node
 // cannot be installed or started: build a new node to start after Migrate.
-func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Option) error {
+func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) error {
 	if n.configErr != nil {
 		return n.configErr
 	}
@@ -220,14 +226,11 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 		return errors.New("cannot migrate an installed or migrated node")
 	}
 	n.migrated = true
+	checkOnly := migrate.CheckOnly(opts...)
 	// The store providers that Install runs take no context, so the options reach
 	// them process-wide.
 	defer migrate.SetProcessOptions(opts...)()
-	c, ok := n.config.(interface{ ForceSkipCreateTable(skip bool) error })
-	if !ok {
-		return errors.Errorf("configuration [%T] cannot override skipCreateTable", n.config)
-	}
-	if err := c.ForceSkipCreateTable(checkOnly); err != nil {
+	if err := forceSkipCreateTable(n.config, checkOnly); err != nil {
 		return err
 	}
 	var installErr error
@@ -252,6 +255,23 @@ func (n *Node) Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Opti
 		return errors.Errorf("unexpected store opener type [%T]", s)
 	}
 	return errors.Join(installErr, opener.OpenStores(ctx))
+}
+
+// forceSkipCreateTable sets skipCreateTable to skip on every persistence under
+// fsc.persistences of c, overriding the configured value, so that one Migrate either
+// prepares every store's schema or only checks it.
+func forceSkipCreateTable(cs configService, skip bool) error {
+	persistences, _ := cs.RawSubtree("fsc.persistences")
+	overlay := map[string]any{}
+	for name := range persistences {
+		overlay[name] = map[string]any{"opts": map[string]any{"skipcreatetable": skip}}
+	}
+	// JSON is YAML, which MergeConfig parses.
+	raw, err := json.Marshal(map[string]any{"fsc": map[string]any{"persistences": overlay}})
+	if err != nil {
+		return errors.Wrap(err, "failed encoding the skipCreateTable override")
+	}
+	return errors.WithMessage(cs.MergeConfig(raw), "failed overriding skipCreateTable")
 }
 
 // Stop shuts the node down and returns once it has stopped:
@@ -393,10 +413,13 @@ func (n *Node) Config() (driver.ConfigService, error) {
 	return configService, nil
 }
 
+// RegisterService adds service to the node's service registry.
 func (n *Node) RegisterService(service any) error {
 	return n.registry.RegisterService(service)
 }
 
+// GetService returns the first service in the node's registry that matches the type of v, or
+// the type v is if v is a reflect.Type; the error wraps view.ErrServiceNotFound if none does.
 func (n *Node) GetService(v any) (any, error) {
 	return n.registry.GetService(v)
 }

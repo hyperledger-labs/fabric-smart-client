@@ -88,7 +88,7 @@ func TestLateReplicaCommitKeepsLatestKey(t *testing.T) {
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{},
 			Vault:         v,
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 		}

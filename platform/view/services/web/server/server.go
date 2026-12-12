@@ -18,9 +18,11 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/certreload"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
 var logger = logging.MustGetLogger()
@@ -28,10 +30,12 @@ var logger = logging.MustGetLogger()
 // shutdownGracePeriod bounds how long Stop lets in-flight handlers run undisturbed.
 var shutdownGracePeriod = 5 * time.Second
 
+// Options configures a [Server].
 type Options struct {
+	// ListenAddress is the address the server listens on.
 	ListenAddress string
 	// TLS is the resolved server-side TLS for this listener. Resolution, validation and
-	// file loading all happen in platform/view/services/grpcconn before it gets here.
+	// file loading all happen in internal/view/tlsconfig before it gets here.
 	TLS grpcconn.SecureOptions
 }
 
@@ -43,7 +47,7 @@ type Server struct {
 	addr       string
 	// certs serves the listener's TLS certificate; nil without TLS. It is built by
 	// NewServer so the certificate's expiry can be reported before Start.
-	certs *grpcconn.CertReloader
+	certs *certreload.Reloader
 
 	// cancelRequests cancels the base context every request context derives from.
 	cancelRequests context.CancelFunc
@@ -67,7 +71,7 @@ func NewServer(o Options) *Server {
 	}
 	if o.TLS.UseTLS {
 		// On error certs stays nil and listen reports the same error from TLSConfig.
-		server.certs, _ = grpcconn.NewCertReloader(o.TLS)
+		server.certs, _ = certreload.New(o.TLS.Certificate, o.TLS.Key, o.TLS.CertFile, o.TLS.KeyFile, o.TLS.ReloadInterval)
 	}
 
 	server.initializeServer()
@@ -75,10 +79,12 @@ func NewServer(o Options) *Server {
 	return server
 }
 
-// CertReloader returns the reloader serving the listener's TLS certificate, or nil when TLS
-// is disabled or its keypair does not parse.
-func (s *Server) CertReloader() *grpcconn.CertReloader {
-	return s.certs
+// ReportCertExpiry sets g to the expiry of the served TLS certificate in Unix seconds, now and
+// after every reload. It does nothing without TLS.
+func (s *Server) ReportCertExpiry(g metrics.Gauge) {
+	if s.certs != nil {
+		s.certs.ReportExpiry(g)
+	}
 }
 
 // Run is an ifrit runner: it starts the server, closes ready, and stops the server on the
@@ -97,6 +103,8 @@ func (s *Server) Run(signals <-chan os.Signal, ready chan<- struct{}) error {
 	return s.Stop(context.Background())
 }
 
+// Start binds the listen address and serves in the background. It returns an error if the
+// TLS configuration is invalid or the address cannot be bound.
 func (s *Server) Start() error {
 	listener, err := s.listen()
 	if err != nil {
@@ -193,33 +201,49 @@ func (s *Server) initializeServer() {
 	}
 }
 
-func (*Server) HandlerChain(h http.Handler, secure bool) http.Handler {
+// ClientAuth says whether a handler requires a verified client certificate. Every value
+// other than NoClientAuth, the zero value included, requires one.
+type ClientAuth int
+
+const (
+	// RequireClientCert refuses a request without a verified client certificate with
+	// 401 Unauthorized.
+	RequireClientCert ClientAuth = iota + 1
+	// NoClientAuth serves a request without a client certificate.
+	NoClientAuth
+)
+
+// String returns "none" for NoClientAuth and "required" for every other value.
+func (a ClientAuth) String() string {
+	if a == NoClientAuth {
+		return "none"
+	}
+	return "required"
+}
+
+// HandlerChain returns h wrapped in the middleware every handler of the server runs: a
+// request ID and, unless auth is NoClientAuth, the client certificate check.
+func (*Server) HandlerChain(h http.Handler, auth ClientAuth) http.Handler {
 	if h == nil {
 		h = http.DefaultServeMux
 	}
 	h = withRequestID(h, uuid.New)
-	if secure {
+	if auth != NoClientAuth {
 		h = requireCert(h)
 	}
 	return h
 }
 
-// RegisterHandler registers into the ServeMux a handler chain that borrows
-// its security properties from the fabhttp.Server. This method is thread
-// safe because ServeMux.Handle() is thread safe, and options are immutable.
-// This method can be called either before or after Server.Start(). If the
-// pattern exists the method panics.
-func (s *Server) RegisterHandler(pattern string, handler http.Handler, secure bool) {
-	logger.Debugf("register handler [%s][%v]", pattern, secure)
-	s.mux.Handle(
-		pattern,
-		s.HandlerChain(
-			handler,
-			secure,
-		),
-	)
+// RegisterHandler registers handler for pattern, wrapped by HandlerChain with auth. It is
+// safe for concurrent use and can be called before or after Start. It panics if pattern is
+// already registered.
+func (s *Server) RegisterHandler(pattern string, handler http.Handler, auth ClientAuth) {
+	logger.Debugf("register handler [%s][%s]", pattern, auth)
+	s.mux.Handle(pattern, s.HandlerChain(handler, auth))
 }
 
+// Addr returns the address the server listens on once Start has succeeded, and is empty
+// before.
 func (s *Server) Addr() string {
 	return s.addr
 }

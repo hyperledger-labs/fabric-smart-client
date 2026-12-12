@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -45,7 +46,7 @@ func (d *stubDriver) New(network string, _ bool) (driver.FabricNetworkService, e
 type stubFNS struct {
 	driver.FabricNetworkService
 
-	configService driver.ConfigService
+	configService config.Network
 	channels      map[string]driver.Channel
 	channelErr    error
 }
@@ -70,7 +71,7 @@ func (f *stubFNS) Close() error {
 }
 
 type stubConfigService struct {
-	driver.ConfigService
+	config.Network
 
 	channelIDs []string
 }

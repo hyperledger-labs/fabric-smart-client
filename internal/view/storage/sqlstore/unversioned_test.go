@@ -16,11 +16,11 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
@@ -148,7 +148,7 @@ func TestGetStateRangeScanIterator(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"pkey", "val"}).AddRow("a", []byte("val1")).AddRow("b", []byte("val2")))
 
 	store := mockKeyValueStore(db, db)
-	iter, err := store.GetStateRangeScanIterator(context.Background(), ns, string(startKey), string(endKey))
+	iter, err := store.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: string(startKey), End: string(endKey)})
 	require.NoError(t, err)
 
 	reads, err := iterators.ReadAllValues(iter)
@@ -215,7 +215,7 @@ func TestKeyValueStoreIterators_WrapErrors(t *testing.T) {
 
 	iterate := map[string]func(s *isqlstore.KeyValueStore) error{
 		"GetStateRangeScanIterator": func(s *isqlstore.KeyValueStore) error {
-			it, err := s.GetStateRangeScanIterator(t.Context(), "ns", "a", "z")
+			it, err := s.GetStateRangeScanIterator(t.Context(), "ns", driver.KeyRange{Start: "a", End: "z"})
 			if err != nil {
 				return err
 			}
@@ -245,7 +245,7 @@ func TestKeyValueStoreIterators_WrapErrors(t *testing.T) {
 				} else {
 					sqlMock.ExpectQuery("SELECT").WillReturnError(dbErr)
 				}
-				wrapper := &mock.SQLErrorWrapper{}
+				wrapper := &vmock.SQLErrorWrapper{}
 				wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(driver.ErrConnectionLost, err.Error()) }
 
 				err = run(isqlstore.NewKeyValueStore(db, db, "kv_table", wrapper, 0, sqlstore.DollarPlaceholder))

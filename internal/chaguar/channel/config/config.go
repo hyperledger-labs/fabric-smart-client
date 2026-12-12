@@ -9,8 +9,8 @@ package config
 import (
 	"time"
 
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
@@ -42,7 +42,7 @@ type Config struct {
 // NewConfig creates a new Config instance by reading from the provided ConfigService.
 // It applies default values for any missing configuration parameters.
 // The configService is assumed to be already rooted at the proper configuration location.
-func NewConfig(configService driver.ConfigService) (*Config, error) {
+func NewConfig(configService fconfig.Network) (*Config, error) {
 	c := &Config{
 		PollInterval:      defaultPollInterval,
 		MaxRetries:        defaultMaxRetries,

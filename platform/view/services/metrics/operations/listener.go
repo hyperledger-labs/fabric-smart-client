@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // ResolveListener returns fsc.metrics.address and the resolved fsc.metrics.tls, or an empty
@@ -30,34 +32,34 @@ func ResolveListener(c driver.ConfigService) (string, grpcconn.SecureOptions, er
 		}
 		return "", grpcconn.SecureOptions{}, nil
 	}
-	tlsOpts, err := grpcconn.ResolveServer(c, "fsc.tls", "fsc.metrics.tls")
+	tlsOpts, err := tlsconfig.ResolveServer(c, "fsc.tls", "fsc.metrics.tls")
 	if err != nil {
 		return "", grpcconn.SecureOptions{}, errors.WithMessage(err, "failed resolving fsc.metrics.tls")
 	}
 	return addr, tlsOpts, nil
 }
 
-// ResolveClientAuth resolves fsc.metrics.clientAuthRequired, true when absent, and returns the
+// ResolveClientAuth resolves fsc.metrics.clientAuthRequired, required when absent, and returns the
 // warning operations.NewOptionsFromConfig logs, empty when there is none. A value strconv.ParseBool
 // rejects, including null, is an error, so a typo cannot disable the check. When the listener
 // serving the operations endpoints never requests a client certificate, they reject every
 // request: an explicit true is then an error, and a defaulted one is returned with a warning
 // so the node still starts with the endpoints closed.
-func ResolveClientAuth(c driver.ConfigService) (required bool, warning string, err error) {
+func ResolveClientAuth(c driver.ConfigService) (auth web.ClientAuth, warning string, err error) {
 	const clientAuthKey = "fsc.metrics.clientAuthRequired"
 	explicit := c.IsSet(clientAuthKey)
 	if explicit {
 		require, err := strconv.ParseBool(c.GetString(clientAuthKey))
 		if err != nil {
-			return false, "", errors.Wrapf(err, "invalid %s", clientAuthKey)
+			return web.NoClientAuth, "", errors.Wrapf(err, "invalid %s", clientAuthKey)
 		}
 		if !require {
-			return false, "", nil
+			return web.NoClientAuth, "", nil
 		}
 	}
 	key, asks, err := listenerAsksForCert(c)
 	if err != nil || asks {
-		return true, "", err
+		return web.RequireClientCert, "", err
 	}
 	endpoints := "/logspec"
 	if c.GetString("fsc.metrics.provider") == "prometheus" {
@@ -65,10 +67,10 @@ func ResolveClientAuth(c driver.ConfigService) (required bool, warning string, e
 	}
 	const remedy = "Enable TLS with clientRootCAs on it, or set " + clientAuthKey + " to false"
 	if explicit {
-		return false, "", errors.Errorf("%s is true, but the %s listener never requests a client "+
+		return web.NoClientAuth, "", errors.Errorf("%s is true, but the %s listener never requests a client "+
 			"certificate, so %s would reject every request. %s", clientAuthKey, key, endpoints, remedy)
 	}
-	return true, fmt.Sprintf("%s defaults to true, but the %s listener never requests a client "+
+	return web.RequireClientCert, fmt.Sprintf("%s defaults to true, but the %s listener never requests a client "+
 		"certificate, so %s will reject every request. %s", clientAuthKey, key, endpoints, remedy), nil
 }
 
@@ -87,7 +89,7 @@ func listenerAsksForCert(c driver.ConfigService) (string, bool, error) {
 			return "", true, nil
 		}
 		key = "fsc.web.tls"
-		if tlsOpts, err = grpcconn.ResolveServer(c, "fsc.tls", key); err != nil {
+		if tlsOpts, err = tlsconfig.ResolveServer(c, "fsc.tls", key); err != nil {
 			return "", false, errors.WithMessagef(err, "failed resolving %s", key)
 		}
 	}

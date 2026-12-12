@@ -12,9 +12,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
@@ -48,7 +48,7 @@ func TestServer_PolicyDenial(t *testing.T) {
 			t.Parallel()
 			srv, calls := countingServer(t)
 			srv.PolicyChecker = &stubChecker{err: tc.err}
-			rejected := &mock.Counter{}
+			rejected := &vmock.Counter{}
 			rejected.WithReturns(rejected)
 			srv.metrics = &Metrics{RequestsReceived: srv.metrics.RequestsReceived, RequestsCompleted: srv.metrics.RequestsCompleted, RequestsRejected: rejected}
 

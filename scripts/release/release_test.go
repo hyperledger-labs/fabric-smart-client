@@ -658,6 +658,7 @@ func TestAPIDiff(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name   string
+		base   map[string]string // files added to the release base
 		change map[string]string
 		remove string
 		want   []string // the lines of the error; none for a compatible change
@@ -689,6 +690,22 @@ func TestAPIDiff(t *testing.T) {
 			"a/a.go": "package a\n\nfunc F() {}\n\ntype I interface{ M(); N() }\n\ntype S interface {\n\tN()\n\tsealed()\n}\n",
 		}, want: []string{"example.com/m:", "- ./a.I.N: added (default, pkcs11)"}},
 		{
+			name: "a method added to an interface opted out only at head", change: map[string]string{
+				"a/a.go":   "package a\n\nfunc F() {}\n\ntype I interface{ M(); N() }\n\ntype S interface {\n\tN()\n\tsealed()\n}\n",
+				optOutFile: "a I\n",
+			},
+			want: []string{"example.com/m:", "- ./a.I.N: added (default, pkcs11)"},
+		},
+		{name: "a method added to an opted-out interface", base: map[string]string{optOutFile: "# a comment\na I\n"}, change: map[string]string{
+			"a/a.go": "package a\n\nfunc F() {}\n\ntype I interface{ M(); N() }\n\ntype S interface {\n\tN()\n\tsealed()\n}\n",
+		}},
+		{
+			name: "a method removed from an opted-out interface", base: map[string]string{optOutFile: "a I\n"}, change: map[string]string{
+				"a/a.go": "package a\n\nfunc F() {}\n\ntype I interface{ N() }\n\ntype S interface {\n\tN()\n\tsealed()\n}\n",
+			},
+			want: []string{"example.com/m:", "- ./a.I.M: removed (default, pkcs11)"},
+		},
+		{
 			name: "a removed package", remove: "gone/gone.go",
 			want: []string{"example.com/m:", "- package example.com/m/gone: removed (default, pkcs11)"},
 		},
@@ -704,6 +721,9 @@ func TestAPIDiff(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir := newRepo(t, files)
+			if tc.base != nil {
+				commit(t, dir, tc.base)
+			}
 			run(t, dir, "tag", "v0.1.0")
 			if tc.remove != "" {
 				run(t, dir, "rm", "-q", tc.remove)
