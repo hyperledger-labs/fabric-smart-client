@@ -14,10 +14,13 @@ import (
 )
 
 const (
-	OK    = 200
+	// OK is the [Message] status of a regular message.
+	OK = 200
+	// ERROR is the [Message] status of an error message, as [Session.SendError] sends it.
 	ERROR = 500
 )
 
+// Message is a message received on a [Session].
 type Message struct {
 	SessionID    string // Session Identifier
 	ContextID    string // Context Identifier
@@ -38,8 +41,9 @@ type Message struct {
 	Versions []byte
 }
 
+// String returns the session, context, caller and endpoint of m, for logging.
 func (m *Message) String() string {
-	return fmt.Sprintf("[session:%s,context:%s,caller:%s,endpoint:%s",
+	return fmt.Sprintf("[session:%s,context:%s,caller:%s,endpoint:%s]",
 		m.SessionID,
 		m.ContextID,
 		m.Caller,
@@ -75,14 +79,16 @@ type SessionInfo struct {
 	Closed bool
 }
 
+// String returns the fields of i except LocalPKID, for logging.
 func (i *SessionInfo) String() string {
 	return fmt.Sprintf("session info [%s,%s,%s,%s,%s,%v]", i.ID, i.Caller, i.CallerViewID, i.RemoteEndpoint, i.RemotePKID, i.Closed)
 }
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/session.go -fake-name Session . Session
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/session.go -fake-name Session . Session
 
 // Session encapsulates a communication channel to an endpoint
 type Session interface {
+	// Info returns the [SessionInfo] of the session.
 	Info() SessionInfo
 
 	// Send sends the payload to the endpoint with the passed context.

@@ -18,7 +18,7 @@ import (
 
 // stepsDirs hold the golden steps files, <dialect>-<store>.steps, of every FSC store.
 var stepsDirs = []string{
-	"internal/view/services/storage/driver/sql/testdata/steps",
+	"internal/view/storage/schema/testdata/steps",
 	"internal/fabric/storage/schema/testdata/steps",
 }
 

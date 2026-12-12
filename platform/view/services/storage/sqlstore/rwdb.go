@@ -10,8 +10,6 @@ import (
 	"context"
 	"database/sql"
 	"time"
-
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
 // Defaults of the connection pools of a persistence whose options leave them unset.
@@ -34,12 +32,4 @@ type RWDB struct {
 // DBObject is a store that creates its own schema.
 type DBObject interface {
 	CreateSchema(ctx context.Context) error
-}
-
-// Close closes readDB and writeDB, once if they are the same pool.
-func Close(readDB, writeDB *sql.DB) error {
-	if readDB == writeDB {
-		return readDB.Close()
-	}
-	return errors.Join(readDB.Close(), writeDB.Close())
 }

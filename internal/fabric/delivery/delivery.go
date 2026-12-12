@@ -20,6 +20,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/committer"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -88,7 +89,7 @@ type Delivery struct {
 	channelConfig     driver.ChannelConfig
 	NetworkName       string
 	LocalMembership   driver.LocalMembership
-	ConfigService     driver.ConfigService
+	ConfigService     config.Network
 	Services          Services
 	Ledger            driver.Ledger
 	callback          driver.BlockCallback
@@ -148,7 +149,7 @@ func New(
 	networkName string,
 	channelConfig driver.ChannelConfig,
 	localMembership driver.LocalMembership,
-	configService driver.ConfigService,
+	configService config.Network,
 	peerClients Services,
 	ledger driver.Ledger,
 	callback driver.BlockCallback,
@@ -243,7 +244,7 @@ func (d *Delivery) connAttempt(endpoint string) {
 	}
 	if d.conn == nil || endpoint != d.connEndpoint {
 		d.conn.Set(connstate.Disconnected)
-		d.conn = d.connMetrics.Tracker(d.NetworkName, d.channel, ComponentDelivery, endpoint)
+		d.conn = d.connMetrics.Tracker(connstate.Labels{Network: d.NetworkName, Channel: d.channel, Component: ComponentDelivery, Endpoint: endpoint})
 		d.connEndpoint = endpoint
 	}
 	d.conn.Set(s)
@@ -586,7 +587,7 @@ func (d *Delivery) connect(ctx context.Context) (DeliverStream, context.CancelFu
 	// first cleanup everything
 	d.cleanup()
 
-	peerConnConf := d.ConfigService.PickPeer(driver.PeerForDelivery)
+	peerConnConf := d.ConfigService.PickPeer(config.PeerForDelivery)
 	if peerConnConf == nil {
 		return nil, nil, errors.New("no peer configured for delivery")
 	}

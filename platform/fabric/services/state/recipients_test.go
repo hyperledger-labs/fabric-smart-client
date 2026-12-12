@@ -20,15 +20,15 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
@@ -104,8 +104,8 @@ func sign(t *testing.T, p ProofContext) []byte {
 // testKMS loads ownNodeID as the node identity.
 type testKMS struct{}
 
-func (testKMS) Load(vdriver.KMSConfigProvider) (view.Identity, view.Signer, view.Verifier, error) {
-	return ownNodeID, nil, nil, nil
+func (testKMS) Load(context.Context, kmsdriver.Config) (*kmsdriver.Identity, error) {
+	return &kmsdriver.Identity{ID: ownNodeID}, nil
 }
 
 type nopConfig struct{}
@@ -160,7 +160,7 @@ type recipientsEnv struct {
 }
 
 // newRecipientsEnv wires a view context whose session is session and whose
-// services are nsp (absent when nil), a node identity provider for ownNodeID,
+// services are nsp (absent when nil), a node identity service for ownNodeID,
 // a rejections counter, and an endpoint service backed by an in-memory binding
 // store with a resolver "other" for otherNodeID. A session without an ID gets
 // sessionID.
@@ -172,9 +172,9 @@ func newRecipientsEnv(t *testing.T, session *mockSession, nsp *fabric.NetworkSer
 	store := newTestBindingStore()
 	es, err := endpoint.NewService(store)
 	require.NoError(t, err)
-	_, err = es.AddResolver("other", "", "", nil, nil, otherNodeID)
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "other", ID: otherNodeID})
 	require.NoError(t, err)
-	idp, err := id.NewProvider(nopConfig{}, nopSigService{}, es, testKMS{})
+	idService, err := id.NewService(nopConfig{}, nopSigService{}, es, testKMS{})
 	require.NoError(t, err)
 	rc := &rejectionCounter{counts: map[string]float64{}}
 	rejections := security.NewRejections(rc)
@@ -191,8 +191,8 @@ func newRecipientsEnv(t *testing.T, session *mockSession, nsp *fabric.NetworkSer
 				}
 			case reflect.TypeFor[*endpoint.Service]():
 				return es, nil
-			case reflect.TypeFor[*id.Provider]():
-				return idp, nil
+			case reflect.TypeFor[*id.Service]():
+				return idService, nil
 			case reflect.TypeFor[*security.Rejections]():
 				return rejections, nil
 			}

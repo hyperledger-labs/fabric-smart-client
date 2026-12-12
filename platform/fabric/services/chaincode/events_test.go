@@ -13,10 +13,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/chaincode"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 func TestEventsView(t *testing.T) {
@@ -40,7 +40,7 @@ func TestEventsView(t *testing.T) {
 		require.ErrorContains(t, err, "no chaincode specified")
 
 		// view.Context GetService network error
-		mockCtx := &mock.Context{}
+		mockCtx := &vmock.Context{}
 		mockCtx.GetServiceReturns(nil, errors.New("network error"))
 
 		v2 := chaincode.NewListenToEventsView("my-chaincode", mockCallback)

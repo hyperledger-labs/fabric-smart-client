@@ -14,8 +14,8 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
@@ -78,7 +78,7 @@ func expectMigrated(m sqlmock.Sqlmock, checkOnly bool, steps int) {
 // validConfig builds a Config the driver accepts: GetOpts only requires a
 // non-empty data source, and no connection is made to it.
 func validConfig() driver.Config {
-	cp := &mock.Config{}
+	cp := &vmock.StorageConfig{}
 	cp.UnmarshalKeyCalls(func(_ string, val any) error {
 		o, ok := val.(*postgres.Config)
 		if !ok {
@@ -93,7 +93,7 @@ func validConfig() driver.Config {
 // emptyConfig leaves the data source empty, which GetOpts rejects. It is the
 // cheapest way to reach every constructor's config-failure branch.
 func emptyConfig() driver.Config {
-	return &mock.Config{}
+	return &vmock.StorageConfig{}
 }
 
 func TestNewNamedDriver(t *testing.T) {
@@ -177,7 +177,7 @@ func TestNewPersistencePassesParams(t *testing.T) {
 func TestNewPersistenceSkipCreateTable(t *testing.T) {
 	t.Parallel()
 
-	cp := &mock.Config{}
+	cp := &vmock.StorageConfig{}
 	cp.UnmarshalKeyCalls(func(_ string, val any) error {
 		o, ok := val.(*postgres.Config)
 		if !ok {
@@ -214,7 +214,7 @@ func TestNewPersistenceSkipCreateTable(t *testing.T) {
 func TestNewPersistenceBadTablePrefix(t *testing.T) {
 	t.Parallel()
 
-	cp := &mock.Config{}
+	cp := &vmock.StorageConfig{}
 	cp.UnmarshalKeyCalls(func(_ string, val any) error {
 		o, ok := val.(*postgres.Config)
 		if !ok {

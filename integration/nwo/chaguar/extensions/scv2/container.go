@@ -88,7 +88,7 @@ const committerProcesses = "$BINS_PATH/[c]ommitter start"
 // names is empty, and returns once they have exited. Each committer's database keeps
 // running, and the mock orderer, which runs in a container of its own, is not touched: it
 // holds its blocks in memory only, so restarting it would lose the blocks the sidecars
-// resume from. For the same reason nwo offers no way to restart the Fabric-x orderer.
+// resume from. For the same reason nwo offers no way to restart the Chaguar orderer.
 //
 // The test fails if a name matches no committer, or if a committer has no service
 // running, which is also how a change to the image that committerProcesses no longer
@@ -161,7 +161,7 @@ func (e *Extension) launchContainers() {
 	// organization can run a committer of its own against the one orderer. Committers reach
 	// it through its network alias, the orderer host in the config block, see
 	// fxnetwork.OrdererHost.
-	logger.Infof("Run fabric-x mock orderer container on port %v", orderingServicePort)
+	logger.Infof("Run Chaguar mock orderer container on port %v", orderingServicePort)
 	// The orderer reads only its own settings from the first committer's configuration, and
 	// its env from the topology's orderer env rather than from the committer's.
 	ordererCfg := e.committers[0].containerConfig()
@@ -175,7 +175,7 @@ func (e *Extension) launchContainers() {
 	// Each committer runs in a container of its own, with its own database.
 	for _, c := range e.committers {
 		sidecarPort, queryServicePort := c.ports()
-		logger.Infof("Run fabric-x committer container [%s] on ports: sidecar=%v query=%v", c.containerName(), sidecarPort, queryServicePort)
+		logger.Infof("Run Chaguar committer container [%s] on ports: sidecar=%v query=%v", c.containerName(), sidecarPort, queryServicePort)
 		e.runContainer(c.containerName(), nil, c.containerConfig(), []string{"db", "committer"},
 			[]int{sidecarPort, queryServicePort},
 			[]mount.Mount{crypto, block},

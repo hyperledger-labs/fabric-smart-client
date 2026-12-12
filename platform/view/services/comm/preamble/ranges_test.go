@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 func TestHighest(t *testing.T) {
@@ -34,7 +36,7 @@ func TestHighest(t *testing.T) {
 
 func TestPeerRange(t *testing.T) {
 	t.Parallel()
-	p := &Preamble{Ranges: []*ComponentRange{{Component: "iou", Min: 1, Max: 2}}}
+	p := &preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: "iou", Min: 1, Max: 2}}}
 	require.Equal(t, Range{1, 2}, PeerRange(p, "iou"))
 	require.Equal(t, DefaultRange, PeerRange(p, "view"), "a component the peer does not list")
 	require.Equal(t, DefaultRange, PeerRange(nil, "iou"), "a peer without a preamble")
@@ -52,13 +54,13 @@ func unregisterComponentAlias(name string) {
 func TestBuiltInChaguarAlias(t *testing.T) {
 	t.Parallel()
 	for listed, read := range map[string]string{"chaguar": "fabricx", "fabricx": "chaguar"} {
-		peer := &Preamble{Ranges: []*ComponentRange{{Component: listed, Min: 2, Max: 3}}}
+		peer := &preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: listed, Min: 2, Max: 3}}}
 		require.Equal(t, Range{2, 3}, PeerRange(peer, read))
 		v, ok := StatedVersion(map[string]uint32{listed: 2}, read)
 		require.True(t, ok)
 		require.Equal(t, uint32(2), v)
 	}
-	_, ok := ListedRange(&Preamble{Ranges: []*ComponentRange{{Component: "view", Min: 1, Max: 1}}}, "chaguar")
+	_, ok := ListedRange(&preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: "view", Min: 1, Max: 1}}}, "chaguar")
 	require.False(t, ok, "a peer that lists neither name")
 }
 
@@ -67,9 +69,9 @@ func TestComponentAlias(t *testing.T) { //nolint:paralleltest
 	RegisterComponentAlias("iou-new", "iou")
 	t.Cleanup(func() { unregisterComponentAlias("iou") })
 
-	onlyAlias := &Preamble{Ranges: []*ComponentRange{{Component: "iou-new", Min: 2, Max: 3}}}
+	onlyAlias := &preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: "iou-new", Min: 2, Max: 3}}}
 	require.Equal(t, Range{2, 3}, PeerRange(onlyAlias, "iou"), "a peer that lists only the alias")
-	both := &Preamble{Ranges: []*ComponentRange{{Component: "iou-new", Min: 2, Max: 3}, {Component: "iou", Min: 1, Max: 2}}}
+	both := &preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: "iou-new", Min: 2, Max: 3}, {Component: "iou", Min: 1, Max: 2}}}
 	require.Equal(t, Range{1, 2}, PeerRange(both, "iou"), "the name wins over its alias")
 	require.Equal(t, DefaultRange, PeerRange(onlyAlias, "view"))
 
@@ -123,12 +125,13 @@ func TestSetComponents(t *testing.T) { //nolint:paralleltest
 func TestRegisterComponent(t *testing.T) { //nolint:paralleltest
 	t.Cleanup(func() { require.NoError(t, SetComponents(FSCComponents)) })
 
-	RegisterComponent("iou", 1, 2)
+	RegisterComponent("iou", Range{Min: 1, Max: 2})
 	r, ok := LocalRange("iou")
 	require.True(t, ok)
 	require.Equal(t, Range{1, 2}, r)
 	require.Len(t, Components(), len(FSCComponents)+1, "FSC's components stay")
-	require.PanicsWithError(t, "component [iou] registered twice: [1, 2] and [2, 3]", func() { RegisterComponent("iou", 2, 3) })
-	require.Panics(t, func() { RegisterComponent("view", 1, 2) }, "an FSC component cannot be registered again")
-	require.Panics(t, func() { RegisterComponent("Bad/Name", 1, 1) })
+	require.PanicsWithError(t, "component [iou] registered twice: [1, 2] and [2, 3]", func() { RegisterComponent("iou", Range{Min: 2, Max: 3}) })
+	require.Panics(t, func() { RegisterComponent("view", Range{Min: 1, Max: 2}) }, "an FSC component cannot be registered again")
+	require.Panics(t, func() { RegisterComponent("Bad/Name", Range{Min: 1, Max: 1}) })
+	require.Panics(t, func() { RegisterComponent("empty", Range{Min: 3, Max: 2}) }, "an empty range")
 }

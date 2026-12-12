@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
@@ -27,6 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type (
@@ -45,14 +47,14 @@ func TestNewFactory(t *testing.T) {
 	qsProv := &mockQueryServiceProvider{}
 	lmProv := &mockListenerManagerProvider{}
 
-	vaultCtor := func(string, fdriver.ConfigService, fstore.VaultStore) (fdriver.Vault, error) { return nil, nil }
+	vaultCtor := func(string, config.Network, fstore.VaultStore) (fdriver.Vault, error) { return nil, nil }
 	ledgerCtor := LedgerConstructor(func(string, fdriver.FabricNetworkService, fdriver.ChaincodeManager) (fdriver.Ledger, error) {
 		return nil, nil
 	})
 	rwsetCtor := RWSetLoaderConstructor(func(string, fdriver.FabricNetworkService, fdriver.EnvelopeService, fdriver.EndorserTransactionService, frwset.RWSetInspector) (fdriver.RWSetLoader, error) {
 		return nil, nil
 	})
-	deliveryCtor := DeliveryConstructor(func(fdriver.FabricNetworkService, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
+	deliveryCtor := DeliveryConstructor(func(fdriver.FabricNetworkService, config.Network, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
 		return nil, nil
 	})
 	membershipCtor := MembershipConstructor(func(string) fmembership.MembershipService { return nil })
@@ -162,7 +164,7 @@ type stubLocalMembership struct {
 	fdriver.LocalMembership
 }
 
-func (*stubLocalMembership) DefaultSigningIdentity() fdriver.SigningIdentity {
+func (*stubLocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return nil
 }
 
@@ -202,7 +204,7 @@ func defaultTestProvider(
 ) *factory {
 	return NewFactory(
 		nil, nil, nil,
-		func(string, fdriver.ConfigService, fstore.VaultStore) (fdriver.Vault, error) {
+		func(string, config.Network, fstore.VaultStore) (fdriver.Vault, error) {
 			return v, nil
 		},
 		&stubChannelConfigProvider{channels: []string{"mychannel"}},
@@ -212,7 +214,7 @@ func defaultTestProvider(
 		func(string, fdriver.FabricNetworkService, fdriver.EnvelopeService, fdriver.EndorserTransactionService, frwset.RWSetInspector) (fdriver.RWSetLoader, error) {
 			return &stubRWSetLoader{}, nil
 		},
-		func(fdriver.FabricNetworkService, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
+		func(fdriver.FabricNetworkService, config.Network, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
 			return d, nil
 		},
 		func(string) fmembership.MembershipService {
@@ -232,12 +234,12 @@ func TestNewChannel_UnconfiguredChannel(t *testing.T) {
 
 	p := defaultTestProvider(&stubVault{}, &stubDelivery{}, &cmock.QueryService{}, &mockListenerManager{})
 	built := false
-	p.newVault = func(string, fdriver.ConfigService, fstore.VaultStore) (fdriver.Vault, error) {
+	p.newVault = func(string, config.Network, fstore.VaultStore) (fdriver.Vault, error) {
 		built = true
 		return &stubVault{}, nil
 	}
 
-	ch, err := p.NewChannel(newTestNetwork(), "typo", false)
+	ch, err := p.NewChannel(newTestNetwork(), newTestNetwork().configService, "typo", false)
 	require.ErrorContains(t, err, "channel [typo] is not configured under fabric.testnet.channels")
 	assert.Nil(t, ch)
 	assert.False(t, built, "no part of the channel is built")
@@ -247,12 +249,12 @@ func TestNewChannel_FailingVault(t *testing.T) {
 	t.Parallel()
 
 	p := defaultTestProvider(&stubVault{}, &stubDelivery{}, &cmock.QueryService{}, &mockListenerManager{})
-	p.newVault = func(string, fdriver.ConfigService, fstore.VaultStore) (fdriver.Vault, error) {
+	p.newVault = func(string, config.Network, fstore.VaultStore) (fdriver.Vault, error) {
 		return nil, assert.AnError
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating vault for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -266,7 +268,7 @@ func TestNewChannel_FailingRWSetLoader(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating RWSetLoader for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -280,7 +282,7 @@ func TestNewChannel_FailingLedger(t *testing.T) {
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating ledger for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -289,12 +291,12 @@ func TestNewChannel_FailingDelivery(t *testing.T) {
 	t.Parallel()
 
 	p := defaultTestProvider(&stubVault{}, &stubDelivery{}, &cmock.QueryService{}, &mockListenerManager{})
-	p.newDelivery = func(fdriver.FabricNetworkService, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
+	p.newDelivery = func(fdriver.FabricNetworkService, config.Network, string, delivery.Services, fdriver.Ledger, delivery.Vault, fdriver.BlockCallback) (network.DeliveryService, error) {
 		return nil, assert.AnError
 	}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating delivery for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -306,7 +308,7 @@ func TestNewChannel_FailingListenerManager(t *testing.T) {
 	p.finalityManagerProvider = &mockListenerManagerProvider{err: assert.AnError}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed creating listener manager for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -318,7 +320,7 @@ func TestNewChannel_FailingConfigMonitor(t *testing.T) {
 	p.queryServiceProvider = &mockQueryServiceProvider{err: assert.AnError}
 
 	nw := newTestNetwork()
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.ErrorContains(t, err, "failed starting channel config monitor for channel [mychannel]")
 	assert.Nil(t, ch)
 }
@@ -335,7 +337,7 @@ func TestNewChannel_SuccessAndClose(t *testing.T) {
 	p := defaultTestProvider(v, d, qs, lm)
 	nw := newTestNetwork()
 
-	ch, err := p.NewChannel(nw, "mychannel", false)
+	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	assert.Equal(t, "mychannel", ch.Name())
@@ -352,7 +354,7 @@ func TestNewChannel_SuccessAndClose(t *testing.T) {
 	assert.False(t, chImpl.Monitor.IsRunning())
 }
 
-// TestNewChannel_NoBlockCommitPath checks that a fabricx channel never feeds
+// TestNewChannel_NoBlockCommitPath checks that a Chaguar channel never feeds
 // delivered blocks to a committer: delivery gets no block callback and is not
 // started, and the committer is the finality-only committerService, not the
 // generic committer whose per-header-type Handlers would process transactions.
@@ -366,12 +368,12 @@ func TestNewChannel_NoBlockCommitPath(t *testing.T) {
 		called   bool
 		callback fdriver.BlockCallback
 	)
-	p.newDelivery = func(_ fdriver.FabricNetworkService, _ string, _ delivery.Services, _ fdriver.Ledger, _ delivery.Vault, cb fdriver.BlockCallback) (network.DeliveryService, error) {
+	p.newDelivery = func(_ fdriver.FabricNetworkService, _ config.Network, _ string, _ delivery.Services, _ fdriver.Ledger, _ delivery.Vault, cb fdriver.BlockCallback) (network.DeliveryService, error) {
 		called, callback = true, cb
 		return &stubDelivery{}, nil
 	}
 
-	ch, err := p.NewChannel(newTestNetwork(), "mychannel", false)
+	ch, err := p.NewChannel(newTestNetwork(), newTestNetwork().configService, "mychannel", false)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ch.Close() })
 
@@ -398,7 +400,7 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		p := defaultTestProvider(v, d, qs, lm)
 		nw := newTestNetwork()
 
-		ch, err := p.NewChannel(nw, "mychannel", false)
+		ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 		require.NoError(t, err)
 
 		err = ch.Close()
@@ -419,7 +421,7 @@ func TestChannel_Close_ErrorPropagation(t *testing.T) {
 		p := defaultTestProvider(v, d, qs, lm)
 		nw := newTestNetwork()
 
-		ch, err := p.NewChannel(nw, "mychannel", false)
+		ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
 		require.NoError(t, err)
 
 		chImpl, ok := ch.(*channel)

@@ -7,16 +7,17 @@ SPDX-License-Identifier: Apache-2.0
 package server
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // NewFromConfig builds the node's web listener from fsc.web. It returns an error when
 // fsc.web.address is empty or not host:port, or when fsc.web.tls does not resolve: a listener
 // is never returned with weaker TLS than the configuration describes.
 func NewFromConfig(c driver.ConfigService) (*Server, error) {
-	addr, err := tlsconfig.ListenAddress(c, "fsc.web")
+	addr, err := grpcconn.ListenAddress(c, "fsc.web")
 	if err != nil {
 		return nil, err
 	}

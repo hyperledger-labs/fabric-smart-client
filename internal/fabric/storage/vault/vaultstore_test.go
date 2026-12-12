@@ -15,7 +15,6 @@ import (
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault/vaulttest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -47,15 +46,13 @@ type matrixItem struct {
 func paginationMatrix(t *testing.T) []matrixItem {
 	t.Helper()
 
-	offset, err := pagination.Offset(0, 2)
+	offset, err := vstore.NewOffsetPagination(vstore.OffsetSpec{Offset: 0, PageSize: 2})
 	require.NoError(t, err)
 
 	return []matrixItem{
 		{
-			pagination: pagination.None(),
-			deserialize: func(data []byte) (vstore.Pagination, error) {
-				return pagination.NoneFromRaw(data)
-			},
+			pagination:  vstore.NewNoPagination(),
+			deserialize: vstore.NoPaginationFromRaw,
 			sqlForward: []string{
 				"SELECT * FROM test",
 				"SELECT * FROM test LIMIT 0", // This makes sure that no rows are returned, so we get the same behaviour as for offset pagination
@@ -69,10 +66,8 @@ func paginationMatrix(t *testing.T) []matrixItem {
 			},
 		},
 		{
-			pagination: offset,
-			deserialize: func(data []byte) (vstore.Pagination, error) {
-				return pagination.OffsetFromRaw(data)
-			},
+			pagination:  offset,
+			deserialize: vstore.OffsetPaginationFromRaw,
 			sqlForward: []string{
 				"SELECT * FROM test LIMIT 2",
 				"SELECT * FROM test LIMIT 2 OFFSET 2",
@@ -94,8 +89,11 @@ func paginationMatrix(t *testing.T) []matrixItem {
 // renderPaginated builds the query the store would build for this pagination.
 // The vault store does not expose its SQL, so this mirrors the shape produced
 // by vaultReader.queryStatus and asserts on it directly.
-func renderPaginated(pag vstore.Pagination) (string, []sqlbuild.Param) {
-	p := pagination.Paging(pag)
+func renderPaginated(t *testing.T, pag vstore.Pagination) (string, []sqlbuild.Param) {
+	t.Helper()
+	limit, offset, err := vstore.PageWindow(pag)
+	require.NoError(t, err)
+	p := sqlbuild.Paging{Limit: limit, Offset: offset}
 	return sqlbuild.New().
 		WriteString("SELECT * FROM test").
 		WritePaging(p).
@@ -133,7 +131,7 @@ func testPagination(t *testing.T, store fstore.VaultStore) {
 		page := 0
 		for ; true; page++ {
 			// We don't need to build the query here but we do it just to test that it was build correctly
-			query, args := renderPaginated(pag)
+			query, args := renderPaginated(t, pag)
 			require.Equal(t, item.sqlForward[page], query)
 			require.Equal(t, item.argsForward[page], args)
 
@@ -167,7 +165,7 @@ func testPagination(t *testing.T, store fstore.VaultStore) {
 			require.NoError(t, err)
 		}
 		for ; page >= 0; page-- {
-			query, _ := renderPaginated(pag)
+			query, _ := renderPaginated(t, pag)
 			require.Equal(t, item.sqlBackward[page], query)
 			var txIDs []string
 			txIDs, pag = readPage(t, store, pag)
@@ -260,7 +258,7 @@ func testOneMore(t *testing.T, store fstore.VaultStore) {
 	require.NoError(t, err)
 	require.Equal(t, fstore.TxStatusCode(valid), tx.Code)
 
-	txids, _ := readPage(t, store, pagination.None())
+	txids, _ := readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025", "txid3"}, txids)
 
 	last, err := store.GetLast(context.Background())
@@ -276,7 +274,7 @@ func testOneMore(t *testing.T, store fstore.VaultStore) {
 	require.Equal(t, "txid3", last.TxID)
 
 	// iterate again
-	txids, _ = readPage(t, store, pagination.None())
+	txids, _ = readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025", "txid3", "txid4"}, txids)
 
 	// update the busy tx
@@ -288,7 +286,7 @@ func testOneMore(t *testing.T, store fstore.VaultStore) {
 	require.Equal(t, "txid4", last.TxID)
 
 	// iterate again
-	txids, _ = readPage(t, store, pagination.None())
+	txids, _ = readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025", "txid3", "txid4"}, txids)
 }
 
@@ -308,7 +306,7 @@ func testKeepsValid(t *testing.T, store fstore.VaultStore) {
 func testVaultStore(t *testing.T, store fstore.VaultStore) {
 	t.Helper()
 
-	txids, _ := readPage(t, store, pagination.None())
+	txids, _ := readPage(t, store, vstore.NewNoPagination())
 	require.Empty(t, txids)
 
 	err := store.SetStatuses(context.Background(), fstore.TxStatusCode(valid), "",
@@ -333,7 +331,7 @@ func testVaultStore(t *testing.T, store fstore.VaultStore) {
 	require.NoError(t, err)
 	require.Equal(t, "txid1025", last.TxID)
 
-	txids, _ = readPage(t, store, pagination.None())
+	txids, _ = readPage(t, store, vstore.NewNoPagination())
 	require.Equal(t, []string{"txid1", "txid2", "txid10", "txid12", "txid21", "txid100", "txid200", "txid1025"}, txids)
 
 	itr, err = store.GetTxStatuses(context.Background(), "boh")

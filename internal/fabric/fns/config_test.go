@@ -29,17 +29,17 @@ fabric:
       - Name: default-channel
 `
 
-func newTestProvider(t *testing.T, raw string) *config.Provider {
+func newTestService(t *testing.T, raw string) *config.Service {
 	t.Helper()
-	p, err := (&config.Provider{}).ProvideFromRaw([]byte(raw))
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(raw))
 	require.NoError(t, err)
-	return p
+	return cs
 }
 
 func TestNewConfig(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"default"}, cfg.Names())
 	assert.Equal(t, "default", cfg.DefaultName())
@@ -51,11 +51,11 @@ func TestNewConfig(t *testing.T) {
 
 func TestNewConfig_EmptyIsAllowed(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, `
+	cs := newTestService(t, `
 fabric:
   enabled: true
 `)
-	cfg, err := NewConfig(p)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 	assert.Empty(t, cfg.Names())
 	assert.Empty(t, cfg.DefaultName())
@@ -63,11 +63,11 @@ fabric:
 
 func TestAddNetwork_IntoEmptyConfig(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, `
+	cs := newTestService(t, `
 fabric:
   enabled: true
 `)
-	cfg, err := NewConfig(p)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 	require.Empty(t, cfg.Names())
 
@@ -86,7 +86,7 @@ fabric:
 
 func TestNewConfig_RejectsMultipleExplicitDefaults(t *testing.T) {
 	t.Parallel()
-	_, err := NewConfig(newTestProvider(t, `
+	_, err := NewConfig(newTestService(t, `
 fabric:
   enabled: true
   network1:
@@ -108,7 +108,7 @@ func TestNewConfig_RejectsExplicitDefaultAlongsideNamedDefault(t *testing.T) {
 	t.Parallel()
 	// the network named "default" is implicitly the default, so a second network explicitly
 	// marking itself as default is also ambiguous.
-	_, err := NewConfig(newTestProvider(t, `
+	_, err := NewConfig(newTestService(t, `
 fabric:
   enabled: true
   default:
@@ -127,8 +127,8 @@ fabric:
 
 func TestAddNetwork_RejectsSecondDefault(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 	require.Equal(t, "default", cfg.DefaultName())
 
@@ -149,8 +149,8 @@ fabric:
 
 func TestAddNetwork_Valid(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	err = cfg.AddNetwork([]byte(`
@@ -176,8 +176,8 @@ fabric:
 // other is merged.
 func TestAddNetwork_RejectsCaseCollidingNetworks(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	validator := NetworkConfigValidatorFunc(func(string, ConfigProvider) error {
@@ -193,7 +193,7 @@ fabric:
 `), validator)
 	require.ErrorContains(t, err, "configuration keys [fabric.Network1] and [fabric.network1] collide after lowercasing")
 	assert.ElementsMatch(t, []string{"default"}, cfg.Names())
-	assert.False(t, p.IsSet("fabric.network1"))
+	assert.False(t, cs.IsSet("fabric.network1"))
 }
 
 // TestAddNetwork_RejectsKeysOutsideNetworks checks that a payload cannot change keys the
@@ -221,8 +221,8 @@ func TestAddNetwork_RejectsKeysOutsideNetworks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := newTestProvider(t, "fsc:\n  id: alice\n"+baseYAML)
-			cfg, err := NewConfig(p)
+			cs := newTestService(t, "fsc:\n  id: alice\n"+baseYAML)
+			cfg, err := NewConfig(cs)
 			require.NoError(t, err)
 
 			validator := NetworkConfigValidatorFunc(func(string, ConfigProvider) error {
@@ -231,17 +231,17 @@ func TestAddNetwork_RejectsKeysOutsideNetworks(t *testing.T) {
 			})
 			require.EqualError(t, cfg.AddNetwork([]byte(tc.payload), validator), tc.wantErr)
 			assert.ElementsMatch(t, []string{"default"}, cfg.Names())
-			assert.Equal(t, "alice", p.GetString("fsc.id"))
-			assert.Equal(t, "fabric", p.GetString("fabric.default.driver"))
-			assert.True(t, p.GetBool("fabric.enabled"))
+			assert.Equal(t, "alice", cs.GetString("fsc.id"))
+			assert.Equal(t, "fabric", cs.GetString("fabric.default.driver"))
+			assert.True(t, cs.GetBool("fabric.enabled"))
 		})
 	}
 }
 
 func TestAddNetwork_AcceptsUnchangedEnabled(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	require.NoError(t, cfg.AddNetwork([]byte("fabric:\n  enabled: true\n  newnet:\n    driver: fabric\n")))
@@ -250,8 +250,8 @@ func TestAddNetwork_AcceptsUnchangedEnabled(t *testing.T) {
 
 func TestNewConfig_RejectsNestedNetworks(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, "fabric:\n  net:\n    driver: fabric\n  net.tls:\n    driver: fabric\n")
-	_, err := NewConfig(p)
+	cs := newTestService(t, "fabric:\n  net:\n    driver: fabric\n  net.tls:\n    driver: fabric\n")
+	_, err := NewConfig(cs)
 	require.EqualError(t, err, "fabric network [net.tls] is nested under fabric network [net]")
 }
 
@@ -277,21 +277,21 @@ func TestAddNetwork_RejectsNestedNetworks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p := newTestProvider(t, tc.live)
-			cfg, err := NewConfig(p)
+			cs := newTestService(t, tc.live)
+			cfg, err := NewConfig(cs)
 			require.NoError(t, err)
 
 			require.ErrorContains(t, cfg.AddNetwork([]byte(tc.payload)), tc.wantErr)
 			assert.ElementsMatch(t, []string{"default"}, cfg.Names())
-			assert.False(t, p.IsSet("fabric.default.tls.driver"))
+			assert.False(t, cs.IsSet("fabric.default.tls.driver"))
 		})
 	}
 }
 
 func TestAddNetwork_RejectsExistingNetwork(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	err = cfg.AddNetwork([]byte(`
@@ -315,8 +315,8 @@ func TestAddNetwork_RejectsBadNetworkName(t *testing.T) {
 	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p := newTestProvider(t, baseYAML)
-			cfg, err := NewConfig(p)
+			cs := newTestService(t, baseYAML)
+			cfg, err := NewConfig(cs)
 			require.NoError(t, err)
 
 			err = cfg.AddNetwork([]byte(`
@@ -332,8 +332,8 @@ fabric:
 
 func TestAddNetwork_EmptyNetworkName(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	err = cfg.AddNetwork([]byte(`
@@ -348,8 +348,8 @@ fabric:
 
 func TestAddNetwork_RejectsBadChannelName(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	err = cfg.AddNetwork([]byte(`
@@ -365,8 +365,8 @@ fabric:
 
 func TestAddNetwork_RejectsDuplicateChannelWithinNetwork(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	err = cfg.AddNetwork([]byte(`
@@ -384,8 +384,8 @@ fabric:
 
 func TestAddNetwork_AllowsSameChannelNameAcrossNetworks(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	err = cfg.AddNetwork([]byte(`
@@ -401,8 +401,8 @@ fabric:
 
 func TestAddNetwork_RunsCustomValidators(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	cfg, err := NewConfig(p)
+	cs := newTestService(t, baseYAML)
+	cfg, err := NewConfig(cs)
 	require.NoError(t, err)
 
 	var seenNetwork string
@@ -443,8 +443,8 @@ fabric:
 
 func TestFSNProvider_AddNetwork(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
-	provider, err := NewFSNProvider(p, nil, nil)
+	cs := newTestService(t, baseYAML)
+	provider, err := NewFSNProvider(cs, nil, nil)
 	require.NoError(t, err)
 
 	err = provider.AddNetwork([]byte(`
@@ -460,11 +460,11 @@ fabric:
 
 func TestFSNProvider_AddNetwork_RunsConfiguredValidators(t *testing.T) {
 	t.Parallel()
-	p := newTestProvider(t, baseYAML)
+	cs := newTestService(t, baseYAML)
 	reject := NetworkConfigValidatorFunc(func(networkName string, _ ConfigProvider) error {
 		return errors.Errorf("network [%s] rejected by policy", networkName)
 	})
-	provider, err := NewFSNProvider(p, nil, []NetworkConfigValidator{reject})
+	provider, err := NewFSNProvider(cs, nil, []NetworkConfigValidator{reject})
 	require.NoError(t, err)
 
 	err = provider.AddNetwork([]byte(`
@@ -491,7 +491,7 @@ func TestNewConfig_DriverAlias(t *testing.T) { //nolint:paralleltest // swaps th
 	rec := recordLogs(t)
 	warnedDriverAlias.Delete("old")
 	t.Cleanup(func() { warnedDriverAlias.Delete("old") })
-	p := newTestProvider(t, `
+	cs := newTestService(t, `
 fabric:
   enabled: true
   old:
@@ -501,7 +501,7 @@ fabric:
     driver: fabric
 `)
 	for range 2 {
-		cfg, err := NewConfig(p)
+		cfg, err := NewConfig(cs)
 		require.NoError(t, err)
 		for _, name := range []string{"old", "new"} {
 			c, err := cfg.Config(name)
@@ -509,7 +509,7 @@ fabric:
 			assert.Equal(t, "fabric", c.Driver, name)
 		}
 	}
-	provider, err := NewFSNProvider(p, []NamedDriver{{Name: "fabric", Driver: &fakeDriver{}}}, nil)
+	provider, err := NewFSNProvider(cs, []NamedDriver{{Name: "fabric", Driver: &fakeDriver{}}}, nil)
 	require.NoError(t, err)
 	_, err = provider.FabricNetworkService("old")
 	require.NoError(t, err)

@@ -13,6 +13,7 @@ import (
 	"github.com/hyperledger/fabric-lib-go/bccsp/factory"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/deferred"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership/channelconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
@@ -170,7 +171,7 @@ func (s *Service) IsIdemixMSP(mspID string) (bool, error) {
 	return false, nil
 }
 
-func (s *Service) OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+func (s *Service) OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	res, err := s.config.Get()
 	if err != nil {
 		return "", nil, err

@@ -5,28 +5,39 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package driver defines the contracts a communication host implements: a P2P host that opens
-// and accepts streams to other nodes, its streams, and the provider that builds it.
+// and accepts streams to other nodes, its streams, and the factory that builds it.
+//
+// Code outside FSC may implement the interfaces of this package, so they never gain methods;
+// a new capability comes as a new interface. An interface that FSC implements and applications
+// only call says so in its doc, and may gain methods in a minor release.
 package driver
 
 import (
 	"context"
 	"io"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 type (
-	PeerID        = string
+	// PeerID is the public-key identifier of a node, as [P2PHost.PeerID] returns it.
+	PeerID = string
+	// PeerIPAddress is the network address of a peer.
 	PeerIPAddress = string
-	StreamHash    = string
+	// StreamHash identifies a stream: sessions whose [StreamInfo] hashes to the same
+	// StreamHash share one stream, see [P2PHost.StreamHash].
+	StreamHash = string
 )
 
-// GeneratorProvider provides the hosts and generates their PKs. An implementation that does
+// HostFactory makes a new P2P host on every call to NewHost. An implementation that does
 // I/O to build a host, beyond reading local files, does it under ctx.
-type GeneratorProvider interface {
-	GetNewHost(ctx context.Context) (P2PHost, error)
+type HostFactory interface {
+	// NewHost returns a new P2P host.
+	NewHost(ctx context.Context) (P2PHost, error)
 }
 
+// StreamInfo describes the stream a session needs to a remote peer, for [P2PHost.NewStream]
+// and [P2PHost.StreamHash].
 type StreamInfo struct {
 	// Always available
 	RemotePeerID PeerID
@@ -38,6 +49,8 @@ type StreamInfo struct {
 	SessionID string
 }
 
+// P2PHost is a communication host: it opens streams to other nodes and accepts the streams
+// they open to it.
 type P2PHost interface {
 	// PeerID returns the identifier of this (local) host. It is the
 	// cryptographically verified public-key identifier of the local node, i.e.
@@ -67,6 +80,8 @@ type P2PHost interface {
 // reply on it for another session. The stream is removed when reading from it fails and closed
 // when the node stops.
 type SharedStreamsHost interface {
+	// SharedStreams reports whether the host's streams are shared between sessions, as
+	// described for [SharedStreamsHost].
 	SharedStreams() bool
 }
 
@@ -75,6 +90,7 @@ type SharedStreamsHost interface {
 // comm layer calls it when the peer refuses new work because it drains before it stops, so that
 // a load balancer in front of the peer's replicas can route the new connection elsewhere.
 type RetiringHost interface {
+	// Retire makes the next stream to peerID use a new connection.
 	Retire(peerID PeerID)
 }
 
@@ -83,9 +99,11 @@ type RetiringHost interface {
 // stream or its connection opened, or nil when the peer runs a release that sends none. A
 // transport refuses a peer whose framing epoch differs before it hands out the stream.
 type PreambleStream interface {
-	Preamble() *preamble.Preamble
+	// Preamble returns the preamble the peer sent, or nil if it sent none.
+	Preamble() *preamblepb.Preamble
 }
 
+// P2PStream is a stream to a remote peer that a [P2PHost] opened or accepted.
 type P2PStream interface {
 	// RemotePeerID returns the peerID of the peer we are connected to (passed with P2PHost.NewStream)
 	RemotePeerID() PeerID

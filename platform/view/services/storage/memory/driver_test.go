@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // Fakes for error injection testing
@@ -40,10 +41,6 @@ func (f *fakePersistence) CreateSchema(context.Context) error {
 }
 
 func (*fakePersistence) Close() error {
-	return nil
-}
-
-func (*fakePersistence) Stats() any {
 	return nil
 }
 
@@ -79,25 +76,15 @@ func TestDriverWithDBProvider(t *testing.T) {
 	require.Equal(t, dbProvider, d.dbProvider)
 }
 
-//nolint:paralleltest,tparallel
+// TestDriver runs the storage driver suite against NewDriver.
+func TestDriver(t *testing.T) {
+	t.Parallel()
+
+	storagetest.Run(t, func(*testing.T) driver.Driver { return NewDriver() })
+}
+
 func TestDriver_NewKVS(t *testing.T) {
-	t.Run("success without params", func(t *testing.T) {
-		d := NewDriver()
-		kvs, err := d.NewKVS(t.Context(), driver.PersistenceName(t.Name()))
-
-		require.NoError(t, err)
-		require.NotNil(t, kvs)
-		require.NoError(t, kvs.Close())
-	})
-
-	t.Run("success with params", func(t *testing.T) {
-		d := NewDriver()
-		kvs, err := d.NewKVS(t.Context(), driver.PersistenceName(t.Name()), "alice", "bob")
-
-		require.NoError(t, err)
-		require.NotNil(t, kvs)
-		require.NoError(t, kvs.Close())
-	})
+	t.Parallel()
 
 	t.Run("error from dbProvider", func(t *testing.T) {
 		t.Parallel()
@@ -106,7 +93,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		kvs, err := d.NewKVS(t.Context(), "test")
+		kvs, err := d.NewKVS(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, kvs)
@@ -114,25 +101,8 @@ func TestDriver_NewKVS(t *testing.T) {
 	})
 }
 
-//nolint:paralleltest,tparallel
 func TestDriver_NewBinding(t *testing.T) {
-	cases := []struct {
-		name   string
-		params []string
-	}{
-		{name: "success without params"},
-		{name: "success with params", params: []string{"alice"}},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			d := &Driver{dbProvider: sqlite.NewDBProvider()}
-			bs, err := d.NewBinding(t.Context(), driver.PersistenceName(t.Name()), tc.params...)
-
-			require.NoError(t, err)
-			require.NotNil(t, bs)
-		})
-	}
+	t.Parallel()
 
 	t.Run("error from dbProvider", func(t *testing.T) {
 		t.Parallel()
@@ -141,7 +111,7 @@ func TestDriver_NewBinding(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		bs, err := d.NewBinding(t.Context(), "test")
+		bs, err := d.NewBinding(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, bs)
@@ -149,25 +119,8 @@ func TestDriver_NewBinding(t *testing.T) {
 	})
 }
 
-//nolint:paralleltest,tparallel
 func TestDriver_NewSignerInfo(t *testing.T) {
-	cases := []struct {
-		name   string
-		params []string
-	}{
-		{name: "success without params"},
-		{name: "success with params", params: []string{"alice", "bob"}},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			d := &Driver{dbProvider: sqlite.NewDBProvider()}
-			sis, err := d.NewSignerInfo(t.Context(), driver.PersistenceName(t.Name()), tc.params...)
-
-			require.NoError(t, err)
-			require.NotNil(t, sis)
-		})
-	}
+	t.Parallel()
 
 	t.Run("error from dbProvider", func(t *testing.T) {
 		t.Parallel()
@@ -176,7 +129,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		sis, err := d.NewSignerInfo(t.Context(), "test")
+		sis, err := d.NewSignerInfo(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, sis)
@@ -184,25 +137,8 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 	})
 }
 
-//nolint:paralleltest,tparallel
 func TestDriver_NewAuditInfo(t *testing.T) {
-	cases := []struct {
-		name   string
-		params []string
-	}{
-		{name: "success without params"},
-		{name: "success with params", params: []string{"alice"}},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			d := &Driver{dbProvider: sqlite.NewDBProvider()}
-			ais, err := d.NewAuditInfo(t.Context(), driver.PersistenceName(t.Name()), tc.params...)
-
-			require.NoError(t, err)
-			require.NotNil(t, ais)
-		})
-	}
+	t.Parallel()
 
 	t.Run("error from dbProvider", func(t *testing.T) {
 		t.Parallel()
@@ -211,7 +147,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		ais, err := d.NewAuditInfo(t.Context(), "test")
+		ais, err := d.NewAuditInfo(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, ais)

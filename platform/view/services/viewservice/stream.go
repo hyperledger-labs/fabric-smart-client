@@ -7,17 +7,21 @@ SPDX-License-Identifier: Apache-2.0
 package viewservice
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/stream.go -fake-name Stream . Stream
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/view_stream.go -fake-name ViewStream . Stream
 
-// Stream models a communication stream.
+// Stream connects a view to the client that started it with client.Client.StreamCallView;
+// [GetStream] returns it to that view. Messages travel as JSON, in order in each direction.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Stream interface {
-	// Recv receives a message from the stream.
+	// Recv blocks until the client sends its next message and decodes it into m. It returns
+	// an error once the client has closed the stream or the call has ended.
 	Recv(m any) error
-	// Send sends a message to the stream.
+	// Send encodes m as JSON and sends it to the client.
 	Send(m any) error
 }
 

@@ -16,10 +16,10 @@ import (
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 	"google.golang.org/grpc"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
@@ -122,7 +122,7 @@ func (*ClientWrapper) Close() {
 	// Don't do anything
 }
 
-func NewClientProvider(configService driver.ConfigService, signer view.Signer) *ClientProvider {
+func NewClientProvider(configService config.Network, signer view.Signer) *ClientProvider {
 	address := func(cc grpcconn.ConnectionConfig) string { return cc.Address }
 	return &ClientProvider{
 		cachePeer: lazy.NewProviderWithKeyMapper(address, func(cc grpcconn.ConnectionConfig) (PeerClient, error) {
@@ -150,7 +150,7 @@ func (p *ClientProvider) OrdererClient(cc grpcconn.ConnectionConfig) (OrdererCli
 }
 
 // buildClient returns a new client of cc that signs with signer.
-func buildClient(configService driver.ConfigService, signer view.Signer, cc grpcconn.ConnectionConfig) (*ClientWrapper, error) {
+func buildClient(configService config.Network, signer view.Signer, cc grpcconn.ConnectionConfig) (*ClientWrapper, error) {
 	logger.Debugf("Creating new peer GRPCClient for address [%s]", cc.Address)
 
 	// An entry's connectionTimeout overrides the network keepalive value. Zero means

@@ -31,13 +31,18 @@ var apiPasses = []struct{ name, tags string }{
 	{"pkcs11", "pkcs11"},
 }
 
+// optOutFile lists, as "<package> <interface>" lines with repository-relative packages, the
+// exported interfaces that may gain methods in a minor release; internal/layout keeps it.
+const optOutFile = "internal/layout/testdata/opt-out-interfaces.txt"
+
 // generatedRe matches the first line of a generated Go file, as `go generate` defines it.
 var generatedRe = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
 
 // apiDiff fails when the Go API of the released modules at rev head in dir is incompatible
 // with their API at release base: exactly what `apidiff -m -incompatible` reports, in either
 // pass of apiPasses, without internal packages (apidiff skips them), test helpers and
-// generated test doubles (see testHelper and testDouble). Both trees come from git, so files
+// generated test doubles (see testHelper and testDouble), and without methods added to the
+// interfaces optOutFile lists at both base and head (see optedOut). Both trees come from git, so files
 // a checkout does not track take no part. The error lists each change, grouped by module,
 // with the passes that found it.
 func apiDiff(dir string, base semver, head string) error {
@@ -61,6 +66,19 @@ func apiDiff(dir string, base semver, head string) error {
 	mods, err := moduleDirs(dir, base.String())
 	if err != nil {
 		return err
+	}
+	optOut, err := readOptOut(filepath.Join(headTree, optOutFile))
+	if err != nil {
+		return err
+	}
+	baseOptOut, err := readOptOut(filepath.Join(baseTree, optOutFile))
+	if err != nil {
+		return err
+	}
+	for line := range optOut {
+		if !baseOptOut[line] {
+			delete(optOut, line)
+		}
 	}
 
 	var report strings.Builder
@@ -92,7 +110,7 @@ func apiDiff(dir string, base semver, head string) error {
 					continue // the heading
 				}
 				pkg := filepath.Join(m, filepath.FromSlash(strings.TrimPrefix(changedPackage(c, modPath), modPath)))
-				if testHelper(pkg) || testDouble(filepath.Join(headTree, pkg)) || testDouble(filepath.Join(baseTree, pkg)) {
+				if testHelper(pkg) || testDouble(filepath.Join(headTree, pkg)) || testDouble(filepath.Join(baseTree, pkg)) || optedOut(c, filepath.ToSlash(pkg), optOut) {
 					continue
 				}
 				if passes[c] == nil {
@@ -186,9 +204,44 @@ func changedPackage(change, modPath string) string {
 	return modPath + "/" + rel
 }
 
+// readOptOut returns the lines of the opt-out list at file, without blank lines and comments;
+// a missing file lists nothing.
+func readOptOut(file string) (map[string]bool, error) {
+	raw, err := os.ReadFile(file)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed reading %s", file)
+	}
+	list := map[string]bool{}
+	for line := range strings.Lines(string(raw)) {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			list[line] = true
+		}
+	}
+	return list, nil
+}
+
+// optedOut tells whether change, which apidiff reports in the package at the
+// repository-relative path pkg, is a method added to an interface optOut lists. apidiff writes
+// such a change as "./a/b.I.M: added", or "I.M: added" in the module's root package.
+func optedOut(change, pkg string, optOut map[string]bool) bool {
+	subject, msg, _ := strings.Cut(change, ": ")
+	if msg != "added" {
+		return false
+	}
+	if rel, ok := strings.CutPrefix(subject, "./"); ok {
+		subject = rel[strings.LastIndex(rel, "/")+1:]
+		_, subject, _ = strings.Cut(subject, ".")
+	}
+	iface, method, ok := strings.Cut(subject, ".")
+	return ok && !strings.Contains(method, ".") && optOut[path.Clean(pkg)+" "+iface]
+}
+
 // testHelper tells whether the package at path pkg is a test helper, which is importable but
 // outside the compatibility promise: its last path element is testing, testpb, or its
-// parent's name followed by "test", as connstate/connstatetest. internal/layout applies the
+// parent's name followed by "test", as storage/storagetest. internal/layout applies the
 // same rule when it lists the public packages.
 func testHelper(pkg string) bool {
 	pkg = filepath.ToSlash(pkg)

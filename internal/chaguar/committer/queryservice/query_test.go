@@ -25,10 +25,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -757,7 +757,7 @@ func TestQueryService_ReportsConnectionState(t *testing.T) {
 	qs := queryservice.NewRemoteQueryService(&config.Config{RequestTimeout: time.Second}, func(*grpc.ClientConn) (committerpb.QueryServiceClient, *grpc.ClientConn, error) {
 		return client, testConn(t, "committer"), nil
 	}, func(endpoint string) *connstate.Tracker {
-		return m.Tracker("net", "ch", queryservice.ComponentChaguarQuery, endpoint)
+		return m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: queryservice.ComponentChaguarQuery, Endpoint: endpoint})
 	})
 	answer := &committerpb.TxStatusResponse{Statuses: []*committerpb.TxStatus{{}}}
 

@@ -179,7 +179,7 @@ The view module collects these `dig` value groups. A module adds to one in
 | Group constant        | Name                       | Entry type           | Holds                                                     |
 | --------------------- | -------------------------- | -------------------- | --------------------------------------------------------- |
 | `HostProvidersGroup`  | `fsc-host-providers`       | `HostProviderEntry`  | comm host providers, one per `fsc.p2p.type`               |
-| `PolicyCheckersGroup` | `fsc-view-policy-checkers` | `PolicyCheckerEntry` | `driver.PolicyChecker`s of the view service               |
+| `PolicyCheckersGroup` | `fsc-view-policy-checkers` | `PolicyCheckerEntry` | `viewservice.PolicyChecker`s of the view service          |
 | `ReadinessGatesGroup` | `fsc-readiness-gates`      | `ReadinessGateEntry` | readiness gates of `GET /readyz`                          |
 | `StoreOpenersGroup`   | `fsc-store-openers`        | `StoreOpenerEntry`   | store openers that `node migrate` calls                   |
 | `DBDriversGroup`      | `fsc-db-drivers`           | `DBDriverEntry`      | storage drivers, by the persistence type that names them  |

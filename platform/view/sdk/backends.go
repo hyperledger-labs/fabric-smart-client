@@ -15,11 +15,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/web"
+	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/web"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
+	webserver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // backendsGroup is the dig group the SDK collects backends from.
@@ -49,7 +50,7 @@ func (b *grpcBackend) Mount(svc viewgrpcserver.Service) error {
 	if b.server == nil {
 		return errors.New("fsc.grpc listener is not enabled")
 	}
-	protos.RegisterViewServiceServer(b.server, svc)
+	viewservicepb.RegisterViewServiceServer(b.server, svc)
 	return nil
 }
 
@@ -67,17 +68,17 @@ func newWebBackend(server WebServer, c driver.ConfigService) backend {
 	return &webBackend{
 		server:  server,
 		timeout: viewgrpcserver.RemoteViewTimeout(c),
-		maxRecv: cmp.Or(c.GetInt(webMaxRecvMsgSizeKey), protos.DefaultHTTPMaxRecvMsgSize),
+		maxRecv: cmp.Or(c.GetInt(webMaxRecvMsgSizeKey), viewservicepb.DefaultHTTPMaxRecvMsgSize),
 	}
 }
 
 func (*webBackend) Name() string { return "web" }
 
 func (b *webBackend) Mount(svc viewgrpcserver.Service) error {
-	b.server.RegisterHandler(protos.ProcessCommandHTTPPath,
-		otelhttp.NewHandler(web.NewProcessCommandHandler(svc, b.maxRecv, b.timeout), "view-service-process-command"), false)
-	b.server.RegisterHandler(protos.StreamCommandHTTPPath,
-		otelhttp.NewHandler(web.NewStreamCommandHandler(svc, b.maxRecv), "view-service-stream-command"), false)
+	b.server.RegisterHandler(viewservicepb.ProcessCommandHTTPPath,
+		otelhttp.NewHandler(web.NewProcessCommandHandler(svc, b.maxRecv, b.timeout), "view-service-process-command"), webserver.NoClientAuth)
+	b.server.RegisterHandler(viewservicepb.StreamCommandHTTPPath,
+		otelhttp.NewHandler(web.NewStreamCommandHandler(svc, b.maxRecv), "view-service-stream-command"), webserver.NoClientAuth)
 	return nil
 }
 
@@ -130,7 +131,7 @@ type drainGate struct {
 	state drainState
 }
 
-func (g drainGate) ProcessCommand(ctx context.Context, sc *protos.SignedCommand) (*protos.SignedCommandResponse, error) {
+func (g drainGate) ProcessCommand(ctx context.Context, sc *viewservicepb.SignedCommand) (*viewservicepb.SignedCommandResponse, error) {
 	done, ok := g.state.TryTrack()
 	if !ok {
 		return nil, errDraining
@@ -139,7 +140,7 @@ func (g drainGate) ProcessCommand(ctx context.Context, sc *protos.SignedCommand)
 	return g.Service.ProcessCommand(ctx, sc)
 }
 
-func (g drainGate) StreamCommand(server protos.ViewService_StreamCommandServer) error {
+func (g drainGate) StreamCommand(server viewservicepb.ViewService_StreamCommandServer) error {
 	done, ok := g.state.TryTrack()
 	if !ok {
 		return errDraining

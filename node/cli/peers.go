@@ -15,12 +15,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/ws"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket/ws"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 )
@@ -196,7 +197,7 @@ func checkPeers(ctx context.Context, w io.Writer, peers []peer, dial readPreambl
 			_, _ = fmt.Fprintf(w, "peer [%s] at [%s]: unreachable: %v\n", p.name, p.address, err)
 			continue
 		}
-		var remote *preamble.Preamble
+		var remote *preamblepb.Preamble
 		if raw == nil {
 			_, _ = fmt.Fprintf(w, "peer [%s] at [%s]: no preamble, it runs an FSC release without version ranges\n", p.name, p.address)
 		} else {
@@ -228,7 +229,7 @@ func checkPeers(ctx context.Context, w io.Writer, peers []peer, dial readPreambl
 // highest version in both. A component remote announces under its alias has that range (see
 // preamble.ListedRange); one remote announces under neither name, or every component of a nil
 // remote, has preamble.DefaultRange.
-func compareRange(c preamble.Component, remote *preamble.Preamble) (string, bool) {
+func compareRange(c preamble.Component, remote *preamblepb.Preamble) (string, bool) {
 	r, announced := preamble.DefaultRange, ", not announced by the peer, so"
 	if pr, ok := preamble.ListedRange(remote, c.Name); ok {
 		r, announced = pr, " peer"

@@ -23,12 +23,22 @@ type ChannelProvider interface {
 	Channel(name string) (driver.Channel, error)
 }
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../mock/transaction_factory.go -fake-name TransactionFactory . Factory
+
+// Factory creates the transactions of one [driver.TransactionType] for a
+// transaction manager.
+type Factory interface {
+	// NewTransaction creates a transaction on spec.Channel. It ignores
+	// spec.TransactionType, which the manager picks the factory by.
+	NewTransaction(ctx context.Context, spec driver.TransactionSpec) (driver.Transaction, error)
+}
+
 type Manager struct {
-	factories map[driver.TransactionType]driver.TransactionFactory
+	factories map[driver.TransactionType]Factory
 }
 
 func NewManager() *Manager {
-	return &Manager{factories: map[driver.TransactionType]driver.TransactionFactory{}}
+	return &Manager{factories: map[driver.TransactionType]Factory{}}
 }
 
 // ComputeTxID returns ComputeTxID(id). It never fails.
@@ -106,7 +116,7 @@ func (m *Manager) NewTransactionFromEnvelopeBytes(ctx context.Context, channel s
 	return &WrappedTransaction{Transaction: tx, TransactionType: driver.TransactionType(cht)}, nil
 }
 
-func (m *Manager) AddTransactionFactory(tt driver.TransactionType, factory driver.TransactionFactory) {
+func (m *Manager) AddTransactionFactory(tt driver.TransactionType, factory Factory) {
 	m.factories[tt] = factory
 }
 

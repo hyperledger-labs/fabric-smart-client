@@ -223,7 +223,7 @@ func TestPostProcessTx(t *testing.T) {
 
 	c := &Committer{
 		ChannelConfig: &fake.ChannelConfig{IDValue: "chan1"},
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 				return nil
 			},
@@ -428,7 +428,7 @@ func TestCommitTXBusyPath(t *testing.T) {
 				return nil
 			},
 		},
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 				return nil
 			},
@@ -540,7 +540,7 @@ func TestCommitUnknownStoredEnvelopePath(t *testing.T) {
 				return rws, nil, nil
 			},
 		},
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 		},
 	}
@@ -640,7 +640,7 @@ func TestCommitUnknownAdditionalPaths(t *testing.T) {
 					return &fake.ProcessedTransaction{ResultsBytes: []byte("rws")}, int32(cb.HeaderType_ENDORSER_TRANSACTION), nil
 				},
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 		}
@@ -1261,7 +1261,7 @@ func TestCommitAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-commit-post"},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error {
 					return errors.New("process-failed")
 				},
@@ -1277,7 +1277,7 @@ func TestCommitAdditionalBranches(t *testing.T) {
 		c := &Committer{
 			logger:        logger,
 			ChannelConfig: &fake.ChannelConfig{IDValue: "ch-commit-vault"},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 			Vault: &fake.Vault{

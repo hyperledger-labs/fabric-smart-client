@@ -5,7 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package sig provides the signature service: it keeps the signers and verifiers registered
-// for identities and deserializes identities into verifiers.
+// for identities and deserializes identities into verifiers. NewSigner and NewVerifier build
+// an ECDSA or ML-DSA signer and verifier from a PEM private key or a public key.
 package sig
 
 import (
@@ -14,51 +15,66 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
+
+type signerEntry struct {
+	Signer     view.Signer
+	DebugStack []byte
+}
 
 type verifierEntry struct {
 	Verifier   view.Verifier
 	DebugStack []byte
 }
 
+// Service is the signature service: it keeps the signers, verifiers and audit info registered
+// for identities, and deserializes an identity it holds no signer or verifier for.
 type Service struct {
 	deserializer driver.SigDeserializer
-	signerKVS    dbdriver.SignerInfoStore
-	auditInfoKVS dbdriver.AuditInfoStore
+	signerKVS    vstore.SignerInfoStore
+	auditInfoKVS vstore.AuditInfoStore
 
 	mutex     sync.RWMutex
-	signers   map[string]driver.SignerEntry
+	signers   map[string]signerEntry
 	verifiers map[string]verifierEntry
 }
 
-func NewService(deserializer driver.SigDeserializer, auditInfoKVS dbdriver.AuditInfoStore, signerKVS dbdriver.SignerInfoStore) *Service {
+// NewService returns a Service that deserializes identities with deserializer, keeps audit
+// info in auditInfoKVS and records the identities it binds signers to in signerKVS, which may
+// be nil.
+func NewService(deserializer driver.SigDeserializer, auditInfoKVS vstore.AuditInfoStore, signerKVS vstore.SignerInfoStore) *Service {
 	return &Service{
 		signerKVS:    signerKVS,
 		auditInfoKVS: auditInfoKVS,
-		signers:      map[string]driver.SignerEntry{},
+		signers:      map[string]signerEntry{},
 		verifiers:    map[string]verifierEntry{},
 		deserializer: deserializer,
 	}
 }
 
+// GetService returns the [Service] registered in sp, or an error if there is none.
 func GetService(sp view.ServiceProvider) (*Service, error) {
 	return lookup.Get[*Service](sp)
 }
 
+// RegisterSigner binds signer, and verifier if it is not nil, to identity, and records identity
+// in the signer store. If a signer is already bound to identity, it keeps that one, registers
+// no verifier and returns nil. It returns an error if signer is nil or the signer store fails,
+// in which case signer is not bound.
 func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error {
 	if signer == nil {
 		return errors.New("invalid signer, expected a valid instance")
 	}
 
 	idHash := identity.UniqueID()
-	entry := driver.SignerEntry{Signer: signer}
+	entry := signerEntry{Signer: signer}
 	if logger.IsEnabledFor(logging.DebugLevel) {
 		entry.DebugStack = debug.Stack()
 	}
@@ -80,10 +96,12 @@ func (o *Service) RegisterSigner(ctx context.Context, identity view.Identity, si
 			return err
 		}
 	}
-	logger.DebugfContext(ctx, "signer for [%s][%s] registered, no verifier passed", idHash, logging.Identifier(signer))
+	logger.DebugfContext(ctx, "signer for [%s][%s] registered, with verifier: %t", idHash, logging.Identifier(signer), verifier != nil)
 	return nil
 }
 
+// RegisterVerifier binds verifier to identity unless a verifier is already bound to it, in
+// which case it keeps that one and returns nil. It returns an error if verifier is nil.
 func (o *Service) RegisterVerifier(identity view.Identity, verifier view.Verifier) error {
 	if verifier == nil {
 		return errors.New("invalid verifier, expected a valid instance")
@@ -104,18 +122,24 @@ func (o *Service) RegisterVerifier(identity view.Identity, verifier view.Verifie
 	return nil
 }
 
+// RegisterAuditInfo stores info as the audit info of identity.
 func (o *Service) RegisterAuditInfo(ctx context.Context, identity view.Identity, info []byte) error {
 	return o.auditInfoKVS.PutAuditInfo(ctx, identity, info)
 }
 
+// GetAuditInfo returns the audit info stored for identity.
 func (o *Service) GetAuditInfo(ctx context.Context, identity view.Identity) ([]byte, error) {
 	return o.auditInfoKVS.GetAuditInfo(ctx, identity)
 }
 
+// IsMe reports whether a signer is bound to identity, see [Service.AreMe].
 func (o *Service) IsMe(ctx context.Context, identity view.Identity) bool {
 	return len(o.AreMe(ctx, identity)) > 0
 }
 
+// AreMe returns the unique IDs of those identities a signer is bound to, in this process or
+// in the signer store, in no particular order. If the signer store fails, the identities only
+// it could confirm are left out.
 func (o *Service) AreMe(ctx context.Context, identities ...view.Identity) []string {
 	result := sets.New[string]()
 	notFound := make([]view.Identity, 0)
@@ -145,6 +169,8 @@ func (o *Service) AreMe(ctx context.Context, identities ...view.Identity) []stri
 	return result.ToSlice()
 }
 
+// Info returns a description of id that the deserializer builds from its audit info, or a
+// string naming id as unidentified if either step fails.
 func (o *Service) Info(ctx context.Context, id view.Identity) string {
 	auditInfo, err := o.GetAuditInfo(ctx, id)
 	if err != nil {
@@ -159,6 +185,8 @@ func (o *Service) Info(ctx context.Context, id view.Identity) string {
 	return info
 }
 
+// GetSigner returns the signer bound to identity, or else deserializes one and binds it. It
+// returns an error if no signer is bound and none can be deserialized.
 func (o *Service) GetSigner(identity view.Identity) (view.Signer, error) {
 	idHash := identity.UniqueID()
 	logger.Debugf("get signer for [%s]", idHash)
@@ -176,7 +204,7 @@ func (o *Service) GetSigner(identity view.Identity) (view.Signer, error) {
 		if err != nil {
 			return nil, errors.Wrapf(err, "failed deserializing identity for signer [%s]", identity)
 		}
-		newEntry := driver.SignerEntry{Signer: signer}
+		newEntry := signerEntry{Signer: signer}
 		if logger.IsEnabledFor(logging.DebugLevel) {
 			newEntry.DebugStack = debug.Stack()
 		}
@@ -244,6 +272,9 @@ func (o *Service) deserializeVerifier(identity view.Identity) (view.Verifier, er
 	return verifier, nil
 }
 
+// GetSigningIdentity returns the signer of identity, see [Service.GetSigner], as a
+// view.SigningIdentity: the signer itself if it is one, otherwise one that signs with it and
+// verifies with the verifier [Service.GetVerifier] returns for identity.
 func (o *Service) GetSigningIdentity(identity view.Identity) (view.SigningIdentity, error) {
 	signer, err := o.GetSigner(identity)
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 // Range is the range of versions of one component's formats, Min to Max inclusive.
@@ -67,7 +68,7 @@ func init() {
 	}
 }
 
-// RegisterComponent adds the component name, at versions minVersion to maxVersion, to the ones
+// RegisterComponent adds the component name, at the versions of r, to the ones
 // this binary publishes in its preamble and negotiates with. An application calls it for each
 // component it owns when its SDK is built or in main, before the node starts, so that the
 // commands that start no node, such as `node version` and `node peers --check`, report it too.
@@ -76,10 +77,10 @@ func init() {
 //
 // Components belong to the binary, not to one node: every node of the process publishes the
 // same, as with the FSC version. A stream that opened before the call keeps the preamble it sent.
-func RegisterComponent(name string, minVersion, maxVersion uint32) {
+func RegisterComponent(name string, r Range) {
 	registerMu.Lock()
 	defer registerMu.Unlock()
-	cs := append(slices.Clone(Components()), Component{Name: name, Range: Range{Min: minVersion, Max: maxVersion}})
+	cs := append(slices.Clone(Components()), Component{Name: name, Range: r})
 	if err := SetComponents(cs); err != nil {
 		panic(err)
 	}
@@ -132,7 +133,7 @@ func LocalRange(name string) (Range, bool) {
 
 // PeerRange returns the range p, a peer's preamble, lists for the named component (see
 // ListedRange), and DefaultRange if p is nil or lists neither the name nor its alias.
-func PeerRange(p *Preamble, name string) Range {
+func PeerRange(p *preamblepb.Preamble, name string) Range {
 	if r, ok := ListedRange(p, name); ok {
 		return r
 	}
@@ -142,7 +143,7 @@ func PeerRange(p *Preamble, name string) Range {
 // ListedRange returns the range for the named component in p, a peer's preamble, or else the
 // range p lists for the component's alias (see RegisterComponentAlias), and false if p is nil
 // or lists neither.
-func ListedRange(p *Preamble, name string) (Range, bool) {
+func ListedRange(p *preamblepb.Preamble, name string) (Range, bool) {
 	alias, hasAlias := componentAlias(name)
 	var r Range
 	found := false
@@ -227,9 +228,9 @@ const MaxVersionsSize = MaxSize
 // EncodeVersions encodes versions, by component, in component order, failing if the result
 // exceeds MaxVersionsSize.
 func EncodeVersions(versions map[string]uint32) ([]byte, error) {
-	vs := &ComponentVersions{}
+	vs := &preamblepb.ComponentVersions{}
 	for _, c := range slices.Sorted(maps.Keys(versions)) {
-		vs.Versions = append(vs.Versions, &ComponentVersion{Component: c, Version: versions[c]})
+		vs.Versions = append(vs.Versions, &preamblepb.ComponentVersion{Component: c, Version: versions[c]})
 	}
 	raw, err := proto.Marshal(vs)
 	if err != nil {
@@ -250,7 +251,7 @@ func DecodeVersions(raw []byte) (map[string]uint32, error) {
 	if len(raw) > MaxVersionsSize {
 		return nil, errors.Errorf("versions of %d bytes exceed %d", len(raw), MaxVersionsSize)
 	}
-	vs := &ComponentVersions{}
+	vs := &preamblepb.ComponentVersions{}
 	if err := proto.Unmarshal(raw, vs); err != nil {
 		return nil, errors.Wrap(err, "failed unmarshalling versions")
 	}

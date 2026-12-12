@@ -16,17 +16,16 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/keys"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// Marshaller is the custom marshaller for fabricx that handles serialization and deserialization
-// of read-write sets to/from the FabricX protobuf format. It is stateless and safe for concurrent
-// use: the namespace version information required for marshalling is passed to Marshal per call
-// rather than stored on the marshaller.
+// Marshaller is the custom marshaller for Chaguar that handles serialization and deserialization
+// of read-write sets to/from the Chaguar protobuf format. It is stateless and safe for concurrent
+// use: the namespace version information required for marshalling is passed to
+// [Marshaller.Marshal] per call rather than stored on the marshaller.
 type Marshaller struct{}
 
 // NewMarshaller creates a new Marshaller instance.
@@ -34,12 +33,12 @@ func NewMarshaller() *Marshaller {
 	return &Marshaller{}
 }
 
-// Marshal serializes a ReadWriteSet into FabricX protobuf format for the given transaction ID.
+// Marshal serializes a ReadWriteSet into Chaguar protobuf format for the given transaction ID.
 // nsInfo maps each namespace to its version information and must contain an entry for every
 // namespace present in the RWSet. Returns an error if a namespace is missing from nsInfo or if
-// marshalling fails. Taking nsInfo as a parameter keeps the marshaller stateless and race-free.
+// marshalling fails.
 func (*Marshaller) Marshal(txID string, rws *fdriver.ReadWriteSet, nsInfo map[vstore.Namespace]fdriver.RawVersion) ([]byte, error) {
-	logger.Debugf("Marshal rws into fabricx proto [txID=%v]", txID)
+	logger.Debugf("Marshal rws into Chaguar proto [txID=%v]", txID)
 
 	type namespaceType struct {
 		ns           vstore.Namespace
@@ -162,11 +161,12 @@ func printVer(v *uint64) string {
 	return "nil"
 }
 
-// RWSetFromBytes deserializes a ReadWriteSet from FabricX protobuf format.
+// RWSetFromBytes deserializes a ReadWriteSet from Chaguar protobuf format.
 // If namespaces are specified, only those namespaces will be included in the result.
 // It also returns the namespace versions carried by the serialized transaction, so a
 // reconstructed RWSet re-serializes to the versions it arrived with.
-// Returns an error if deserialization fails; see Append for what counts as malformed.
+// Returns an error if deserialization fails; see [Marshaller.Append] for what counts as
+// malformed.
 func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*fdriver.ReadWriteSet, map[vstore.Namespace]fdriver.RawVersion, error) {
 	rws := fdriver.EmptyRWSet()
 	nsVersions, err := m.Append(&rws, raw, namespaces...)
@@ -176,7 +176,7 @@ func (m *Marshaller) RWSetFromBytes(raw []byte, namespaces ...string) (*fdriver.
 	return &rws, nsVersions, nil
 }
 
-// Append deserializes FabricX protobuf data and appends it to an existing ReadWriteSet.
+// Append deserializes Chaguar protobuf data and appends it to an existing ReadWriteSet.
 // If namespaces are specified, only those namespaces are processed and every other
 // namespace in the payload is skipped; with none specified the whole payload is appended.
 //
@@ -206,7 +206,7 @@ func (*Marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, namespa
 		return nil, errors.Wrapf(err, "unmarshal tx from [len=%d][%s]", len(raw), logging.SHA256Base64(raw))
 	}
 
-	logger.Debugf("Unmarshalled fabricx tx namespaces=%d", len(txIn.GetNamespaces()))
+	logger.Debugf("Unmarshalled Chaguar tx namespaces=%d", len(txIn.GetNamespaces()))
 
 	// An empty filter means "every namespace"; otherwise only the listed ones are kept.
 	var wanted map[vstore.Namespace]struct{}
@@ -224,7 +224,7 @@ func (*Marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, namespa
 				continue
 			}
 		}
-		if err := keys.ValidateNs(txNs.GetNsId()); err != nil {
+		if err := vstore.ValidateNs(txNs.GetNsId()); err != nil {
 			return nil, err
 		}
 		txNamespaces = append(txNamespaces, txNs)
@@ -261,8 +261,7 @@ func (*Marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, namespa
 	return nsVersions, nil
 }
 
-// MarshalVersion encodes a uint64 version number into a protobuf varint byte slice.
-// This is used for encoding version information in the FabricX format.
+// MarshalVersion encodes v as a protobuf varint; [UnmarshalVersion] decodes it.
 func MarshalVersion(v uint64) []byte {
 	return protowire.AppendVarint(nil, v)
 }

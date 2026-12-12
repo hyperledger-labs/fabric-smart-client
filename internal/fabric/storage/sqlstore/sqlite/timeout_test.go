@@ -18,15 +18,15 @@ import (
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 const testQueryTimeout = 500 * time.Millisecond
 
 func openTimeoutVault(t *testing.T, dataSource string) *VaultStore {
 	t.Helper()
-	cp := sqlite.NewConfigReader(drivertest.MockConfig(sqlite.Config{DataSource: dataSource, QueryTimeout: testQueryTimeout}))
+	cp := sqlite.NewConfigReader(storagetest.Persistences(sqlite.Config{DataSource: dataSource, QueryTimeout: testQueryTimeout}))
 	store, err := sqlite.NewPersistence(t.Context(), cp, sqlite.NewDBProvider(), "", NewVaultStore)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
@@ -87,12 +87,12 @@ func TestVaultStoreQueryTimeoutIterator(t *testing.T) {
 		require.NoError(t, store.Store(ctx, fstore.TxWrites{Writes: fstore.VaultWrites{"ns": {k: {Raw: []byte(k), Version: []byte("v")}}}}))
 	}
 
-	it, err := store.GetStateRange(ctx, "ns", "", "")
+	it, err := store.GetStateRange(ctx, "ns", vstore.KeyRange{})
 	require.NoError(t, err)
 	require.Equal(t, []vstore.PKey{"k1", "k2", "k3"}, rangeKeys(t, it))
 	it.Close()
 
-	it, err = store.GetStateRange(ctx, "ns", "", "")
+	it, err = store.GetStateRange(ctx, "ns", vstore.KeyRange{})
 	require.NoError(t, err)
 	defer it.Close()
 	_, err = it.Next()

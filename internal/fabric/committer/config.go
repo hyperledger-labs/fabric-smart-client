@@ -9,14 +9,13 @@ package committer
 import (
 	"context"
 	"strconv"
-	"strings"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 const ConfigTXPrefix = "configtx_"
@@ -81,7 +80,7 @@ func (c *Committer) loadConfigs(ctx context.Context, from uint64) error {
 		case driver.Valid:
 			c.logger.Debugf("config block available, txID [%s], loading...", txID)
 
-			key, err := compose.CreateCompositeKey(&strings.Builder{}, channelConfigKey, strconv.FormatUint(sequence, 10))
+			key, err := vstore.CreateCompositeKey(channelConfigKey, strconv.FormatUint(sequence, 10))
 			if err != nil {
 				return errors.Wrap(err, "cannot create configtx rws key")
 			}

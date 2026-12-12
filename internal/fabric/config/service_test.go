@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -26,7 +26,7 @@ import (
 
 func TestNewService_missingConfig(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	m.IsSetReturns(false)
 	// when defaultConfig=false and fabric.<name> is not set, error expected
 	_, err := config.NewService(m, "mynet", false)
@@ -35,11 +35,11 @@ func TestNewService_missingConfig(t *testing.T) {
 
 // NewService must reject a network still carrying ordering.tlsEnabled. This pins the call
 // site, not the check: the keys are relative to the network, so the prefix has to be prepended
-// by CheckRemovedNetworkKeys — wiring up the node-scoped CheckRemovedKeys here instead compiles
+// by checkRemovedNetworkKeys — wiring up the node-scoped tlsconfig.CheckRemovedConfigKeys here instead compiles
 // fine and silently matches nothing.
 func TestNewService_rejectsRemovedOrderingTLSKey(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	m.IsSetStub = func(key string) bool {
 		// fabric.mynet present, plus the removed key the operator left behind.
 		return key == "fabric.mynet" || key == "fabric.mynet.ordering.tlsenabled"
@@ -53,13 +53,13 @@ func TestNewService_rejectsRemovedOrderingTLSKey(t *testing.T) {
 
 func TestNewService_defaultsAndOrderers(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	// simulate fabric.mynet present
 	m.IsSetReturnsOnCall(0, true)   // called for fabric.mynet check
 	m.GetStringReturnsOnCall(0, "") // fabric.mynetdriver -> default
 
 	// orderers: return a slice with one connection config. Their TLS is resolved from the
-	// network block through tlsconfig now, not carried on flat fields.
+	// network block through tlsconfig, not carried on flat fields.
 	orderers := []*grpcconn.ConnectionConfig{{Address: "o:7050"}}
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
 		// support both key formats used across tests
@@ -103,7 +103,7 @@ func TestNewService_defaultsAndOrderers(t *testing.T) {
 
 func TestClientKeepAliveConfig_UnmarshalError(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	m.GetDurationReturns(time.Minute) // keepalive.time is positive
 	m.UnmarshalKeyReturnsOnCall(0, errors.New("boom"))
 
@@ -116,7 +116,7 @@ func TestClientKeepAliveConfig_UnmarshalError(t *testing.T) {
 
 func TestVaultAndMSPSettings(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	// fabric prefix empty
 	m.GetStringReturnsOnCall(0, "50")         // vault.txidstore.cache.size (string that parses)
 	m.GetStringReturnsOnCall(1, "defaultMSP") // defaultMSP
@@ -232,7 +232,7 @@ func TestCommitterFinalityUnknownTXTimeout(t *testing.T) {
 
 func newServiceWithPeers(t *testing.T, peers []*grpcconn.ConnectionConfig) *config.Service {
 	t.Helper()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	m.IsSetReturnsOnCall(0, true) // fabric.network present for NewService
 	m.GetStringReturnsOnCall(0, "")
 	m.UnmarshalKeyStub = func(key string, rawVal any) error {
@@ -271,11 +271,11 @@ func TestCreatePeerMapAndPickPeer(t *testing.T) {
 	})
 
 	// pick a peer for query — ensure non-nil
-	p := svc.PickPeer(driver.PeerForQuery)
+	p := svc.PickPeer(config.PeerForQuery)
 	require.NotNil(t, p)
 
 	// No peer declares usage: finality, and PeerForAnything is empty too.
-	require.Nil(t, svc.PickPeer(driver.PeerForFinality))
+	require.Nil(t, svc.PickPeer(config.PeerForFinality))
 }
 
 func TestPickPeer_SkipsCoolingDown(t *testing.T) {
@@ -287,7 +287,7 @@ func TestPickPeer_SkipsCoolingDown(t *testing.T) {
 	})
 	svc.ReportFailure("A")
 	for range 100 {
-		require.Equal(t, "B", svc.PickPeer(driver.PeerForDelivery).Address)
+		require.Equal(t, "B", svc.PickPeer(config.PeerForDelivery).Address)
 	}
 }
 
@@ -302,7 +302,7 @@ func TestPickPeer_AllCoolingFallsBack(t *testing.T) {
 	svc.ReportFailure("B")
 	seen := map[string]bool{}
 	for range 100 {
-		p := svc.PickPeer(driver.PeerForDelivery)
+		p := svc.PickPeer(config.PeerForDelivery)
 		require.NotNil(t, p)
 		seen[p.Address] = true
 	}
@@ -321,14 +321,14 @@ func TestPickPeer_CooldownExpires(t *testing.T) {
 
 	svc.ReportFailure("A")
 	for range 100 {
-		require.Equal(t, "B", svc.PickPeer(driver.PeerForDelivery).Address)
+		require.Equal(t, "B", svc.PickPeer(config.PeerForDelivery).Address)
 	}
 
 	// Exactly endpointCooldown later, A is eligible again.
 	now = now.Add(config.EndpointCooldown)
 	seen := map[string]bool{}
 	for range 100 {
-		seen[svc.PickPeer(driver.PeerForDelivery).Address] = true
+		seen[svc.PickPeer(config.PeerForDelivery).Address] = true
 	}
 	require.True(t, seen["A"], "A must be picked again once its cooldown has expired")
 }
@@ -386,7 +386,7 @@ func TestSetConfigOrderers_concurrentWithReaders(t *testing.T) {
 
 func TestServiceGetters(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 	// Initialize with some basic setup to avoid NewService errors
 	m.IsSetStub = setsAllButRejectedKeys
 	m.GetStringReturns("")
@@ -449,11 +449,11 @@ func TestServiceGetters(t *testing.T) {
 
 func TestService_MoreCases(t *testing.T) {
 	t.Parallel()
-	m := &mock.ConfigService{}
+	m := &vmock.ConfigService{}
 
 	t.Run("NewService_Errors", func(t *testing.T) {
 		t.Parallel()
-		m := &mock.ConfigService{}
+		m := &vmock.ConfigService{}
 		m.IsSetStub = setsAllButRejectedKeys
 		// Error in readItems (orderers)
 		m.UnmarshalKeyReturnsOnCall(0, errors.New("orderer-err"))
@@ -509,7 +509,7 @@ func TestService_MoreCases(t *testing.T) {
 
 	t.Run("PickPeer_Fallback", func(t *testing.T) {
 		t.Parallel()
-		m := &mock.ConfigService{}
+		m := &vmock.ConfigService{}
 		m.IsSetStub = setsAllButRejectedKeys
 		m.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "fabric.mynet.peers" {
@@ -526,14 +526,14 @@ func TestService_MoreCases(t *testing.T) {
 		require.NoError(t, err)
 
 		// should fallback to anything
-		picked := svc.PickPeer(driver.PeerForQuery)
+		picked := svc.PickPeer(config.PeerForQuery)
 		require.NotNil(t, picked)
 		require.Equal(t, "p1", picked.Address)
 	})
 
 	t.Run("TranslatePath", func(t *testing.T) {
 		t.Parallel()
-		m := &mock.ConfigService{}
+		m := &vmock.ConfigService{}
 		svc := config.NewBareService(m)
 		m.TranslatePathReturns("translated-path")
 		require.Equal(t, "translated-path", svc.TranslatePath("original-path"))
@@ -541,7 +541,7 @@ func TestService_MoreCases(t *testing.T) {
 
 	t.Run("Channels", func(t *testing.T) {
 		t.Parallel()
-		m := &mock.ConfigService{}
+		m := &vmock.ConfigService{}
 		m.IsSetStub = setsAllButRejectedKeys
 		m.UnmarshalKeyStub = func(key string, rawVal any) error {
 			if key == "fabric.mynet.channels" {
@@ -612,10 +612,10 @@ func TestNewService_sizeSettings(t *testing.T) {
 			t.Parallel()
 
 			raw := "fabric:\n  mynet:\n    default: true\n    " + tt.network
-			p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte(raw))
+			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
 
-			svc, err := config.NewService(p, "mynet", true)
+			svc, err := config.NewService(cs, "mynet", true)
 			if len(tt.wantErr) == 0 {
 				require.NoError(t, err)
 				tt.check(t, svc)
@@ -645,7 +645,7 @@ func setsAllButRejectedKeys(key string) bool {
 }
 
 // The keepalive accessors read fabric.<network>.keepalive, loaded through the real
-// configuration provider so that key lookup, prefixing and decoding are all covered.
+// configuration service so that key lookup, prefixing and decoding are all covered.
 func TestKeepAliveAccessors(t *testing.T) {
 	t.Parallel()
 
@@ -701,9 +701,9 @@ fabric:
 			if tt.keepalive != "" {
 				raw += "\n    keepalive:" + tt.keepalive
 			}
-			p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte(raw))
+			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
-			svc, err := config.NewService(p, "mynet", true)
+			svc, err := config.NewService(cs, "mynet", true)
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.wantConfig, svc.ClientKeepAliveConfig())
@@ -730,10 +730,10 @@ func TestNewService_vaultPersistence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      " + tt.vault))
+			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      " + tt.vault))
 			require.NoError(t, err)
 
-			svc, err := config.NewService(p, "mynet", true)
+			svc, err := config.NewService(cs, "mynet", true)
 			if tt.wantErr {
 				require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 				assert.NotContains(t, err.Error(), "SECRET")
@@ -749,10 +749,10 @@ func TestNewService_vaultPersistence(t *testing.T) {
 // override. It turns a valid persistence name into a map, and the error must not print the dataSource.
 func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltest // t.Setenv
 	t.Setenv("CORE_FABRIC_MYNET_VAULT_PERSISTENCE_OPTS_DATASOURCE", "host=db password=SECRET")
-	p, err := (&vconfig.Provider{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      persistence: mydb"))
+	cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      persistence: mydb"))
 	require.NoError(t, err)
 
-	_, err = config.NewService(p, "mynet", true)
+	_, err = config.NewService(cs, "mynet", true)
 	require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 	assert.NotContains(t, err.Error(), "SECRET")
 }
@@ -761,7 +761,7 @@ func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltes
 func TestNewService_driverAlias(t *testing.T) {
 	t.Parallel()
 	for configured, want := range map[string]string{"generic": "fabric", "fabric": "fabric", "": "fabric", "other": "other"} {
-		m := &mock.ConfigService{}
+		m := &vmock.ConfigService{}
 		m.IsSetReturnsOnCall(0, true)
 		m.GetStringReturnsOnCall(0, configured)
 		svc, err := config.NewService(m, "mynet", false)

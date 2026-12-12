@@ -14,11 +14,11 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 )
 
 // ErrRejectedTransaction is wrapped by the errors ValidateReceived returns for a
@@ -116,7 +116,7 @@ func ValidateReceived(tx *fabric.Transaction) error {
 func checkReceived(viewCtx view.Context, peer view.Identity, tx *fabric.Transaction) error {
 	err := ValidateReceived(tx)
 	if errors.Is(err, ErrRejectedTransaction) {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindInvalidTx, peer, tx.ID(), err.Error())
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.Rejection{Kind: rejection.KindInvalidTx, Peer: peer, Ref: tx.ID(), Reason: err.Error()})
 	}
 	return err
 }

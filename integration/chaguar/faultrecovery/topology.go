@@ -24,7 +24,7 @@ import (
 	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
-// Topology returns Fabric-x with two organizations, each running a committer (see
+// Topology returns Chaguar with two organizations, each running a committer (see
 // Org2Committer), and the FSC nodes of faultrecovery.FSCTopology with the given Postgres
 // database prefix.
 func Topology(dbPrefix string) []api.Topology {

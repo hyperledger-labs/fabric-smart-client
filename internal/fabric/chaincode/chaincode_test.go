@@ -26,10 +26,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/chaincode/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/discovery"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
@@ -56,7 +55,7 @@ type chaincodeTestFixture struct {
 	ChannelConfig   *fdrivermock.ChannelConfig
 	LocalMembership *fdrivermock.LocalMembership
 	Services        *mock.Services
-	SignerService   *vdrivermock.SigService
+	SignerService   *vmock.SigService
 	Broadcaster     *mock.Broadcaster
 	Finality        *fdrivermock.Finality
 	MSPProvider     *mock.MSPProvider
@@ -86,7 +85,7 @@ func setupTestChaincode(t *testing.T, configure ...func(cs *fdrivermock.ConfigSe
 	mockCC := &fdrivermock.ChannelConfig{}
 	mockLM := &fdrivermock.LocalMembership{}
 	mockServices := &mock.Services{}
-	mockSS := &vdrivermock.SigService{}
+	mockSS := &vmock.SigService{}
 	mockB := &mock.Broadcaster{}
 	mockF := &fdrivermock.Finality{}
 	mockMSPProv := &mock.MSPProvider{}
@@ -175,7 +174,7 @@ func setupDiscoveryTest(t *testing.T, configure ...func(cs *fdrivermock.ConfigSe
 	})
 	fix.Services.PeerClientReturns(mockPC, nil)
 
-	mockSigner := &viewmock.SigningIdentity{}
+	mockSigner := &vmock.SigningIdentity{}
 	mockSigner.SerializeReturns([]byte("mock-creator"), nil)
 	fix.LocalMembership.DefaultSigningIdentityReturns(mockSigner)
 
@@ -230,7 +229,7 @@ func setupInvokeTest(t *testing.T) *invokeTestFixture {
 	mockPC.AddressReturns("localhost:7051")
 	fix.Services.PeerClientReturns(mockPC, nil)
 
-	mockSigner := &viewmock.SigningIdentity{}
+	mockSigner := &vmock.SigningIdentity{}
 	mockSigner.SerializeReturns([]byte("mock-creator"), nil)
 	mockSigner.SignReturns([]byte("mock-signature"), nil)
 	fix.LocalMembership.DefaultSigningIdentityReturns(mockSigner)

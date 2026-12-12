@@ -18,9 +18,7 @@ import (
 
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/pagination"
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -42,7 +40,7 @@ func newVaultMockWithIso(t *testing.T, il vsqlstore.IsolationLevelMapper) (*sqls
 	t.Helper()
 	db, mockDB, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	require.NoError(t, err)
-	return sqlstore.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, il, 0, isqlstore.DollarPlaceholder), mockDB
+	return sqlstore.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, il, 0, vsqlstore.DollarPlaceholder), mockDB
 }
 
 // defaultIsoMapper maps every isolation level to the default one.
@@ -79,7 +77,7 @@ var readerCalls = map[string]func(r fstore.LockedVaultReader) error{
 		return err
 	},
 	"GetStateRange": func(r fstore.LockedVaultReader) error {
-		_, err := r.GetStateRange(context.Background(), "ns", "a", "z")
+		_, err := r.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 		return err
 	},
 	"GetAllStates": func(r fstore.LockedVaultReader) error {
@@ -103,7 +101,7 @@ var readerCalls = map[string]func(r fstore.LockedVaultReader) error{
 		return err
 	},
 	"GetAllTxStatuses": func(r fstore.LockedVaultReader) error {
-		_, err := r.GetAllTxStatuses(context.Background(), pagination.None())
+		_, err := r.GetAllTxStatuses(context.Background(), vstore.NewNoPagination())
 		return err
 	},
 }
@@ -205,7 +203,7 @@ func TestTxVaultReader_DelegatesAfterOpen(t *testing.T) {
 			args:  []sqldriver.Value{"ns", "a", "z"},
 			cols:  stateCols,
 			run: func(r fstore.LockedVaultReader) error {
-				_, err := r.GetStateRange(context.Background(), "ns", "a", "z")
+				_, err := r.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 				return err
 			},
 		},
@@ -545,7 +543,7 @@ func TestVaultReads_RowErrorIsWrapped(t *testing.T) {
 			return err
 		},
 		"GetStateRange": func(s *sqlstore.VaultStore) error {
-			it, err := s.GetStateRange(context.Background(), "ns", "a", "z")
+			it, err := s.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 			if err != nil {
 				return err
 			}
@@ -559,7 +557,7 @@ func TestVaultReads_RowErrorIsWrapped(t *testing.T) {
 			db, mockDB, err := sqlmock.New()
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = db.Close() })
-			store := sqlstore.NewVaultStore(db, db, vaultTables, &postgres.ErrorMapper{}, idKey, defaultIsoMapper{}, 0, isqlstore.DollarPlaceholder)
+			store := sqlstore.NewVaultStore(db, db, vaultTables, &postgres.ErrorMapper{}, idKey, defaultIsoMapper{}, 0, vsqlstore.DollarPlaceholder)
 			mockDB.ExpectQuery("SELECT").WillReturnRows(
 				sqlmock.NewRows([]string{"a", "b", "c"}).AddRow("x", "y", "z").RowError(0, io.ErrUnexpectedEOF))
 

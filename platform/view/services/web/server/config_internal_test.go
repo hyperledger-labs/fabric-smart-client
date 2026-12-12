@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 )
 
 func TestNewFromConfig(t *testing.T) {
@@ -20,18 +20,18 @@ func TestNewFromConfig(t *testing.T) {
 
 	t.Run("enabled without address fails", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   web:
     enabled: true
 `)
-		_, err := NewFromConfig(p)
+		_, err := NewFromConfig(cs)
 		require.ErrorContains(t, err, "fsc.web.address is not set")
 	})
 
 	t.Run("invalid tls fails", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   web:
     enabled: true
@@ -41,19 +41,19 @@ fsc:
         files:
           - non-existent.crt
 `)
-		_, err := NewFromConfig(p)
+		_, err := NewFromConfig(cs)
 		require.ErrorContains(t, err, "failed resolving fsc.web.tls")
 	})
 
 	t.Run("enabled succeeds", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   web:
     enabled: true
     address: 127.0.0.1:0
 `)
-		ws, err := NewFromConfig(p)
+		ws, err := NewFromConfig(cs)
 		require.NoError(t, err)
 		require.NotNil(t, ws)
 	})
@@ -62,7 +62,7 @@ fsc:
 // The web listener resolves through the same parent, and keeps its three-way client auth.
 func TestNewFromConfigTLSOptionalClientAuth(t *testing.T) {
 	t.Parallel()
-	p := configtest.ProviderFrom(t, `
+	cs := configtest.ServiceFrom(t, `
 fsc:
   tls:
     enabled: true
@@ -79,7 +79,7 @@ fsc:
           - ca.crt
 `)
 
-	s, err := NewFromConfig(p)
+	s, err := NewFromConfig(cs)
 	require.NoError(t, err)
 	got := s.options.TLS
 	require.True(t, got.UseTLS)

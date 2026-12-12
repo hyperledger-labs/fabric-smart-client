@@ -20,6 +20,7 @@ import (
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
@@ -505,14 +506,14 @@ type stubMembershipService struct {
 }
 
 func (*stubMembershipService) Update(*cb.Envelope) error { return nil }
-func (*stubMembershipService) OrdererConfig(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+func (*stubMembershipService) OrdererConfig(config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	return "", nil, nil
 }
 
 type stubFNS struct {
 	driver.FabricNetworkService
 	name            string
-	configService   driver.ConfigService
+	configService   config.Network
 	orderingService driver.Ordering
 	localMembership driver.LocalMembership
 }
@@ -529,7 +530,7 @@ func TestStartChannelConfigMonitor_QueryServiceError(t *testing.T) {
 	nw := &stubFNS{name: "testnet"}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, "mychannel", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to get query service for channel")
 	assert.Nil(t, monitor)
 }
@@ -550,7 +551,7 @@ func TestStartChannelConfigMonitor_NewConfigError(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, "mychannel", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to create channel config monitor config")
 	assert.Nil(t, monitor)
 }
@@ -568,7 +569,7 @@ func TestStartChannelConfigMonitor_NewMonitorError(t *testing.T) {
 	memService := &stubMembershipService{}
 
 	// Channel name empty causes NewChannelConfigMonitor to fail
-	monitor, err := startChannelConfigMonitor(nw, "", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(nw, nw.configService, "", memService, qsProvider)
 	require.ErrorContains(t, err, "failed to create channel config monitor for channel []")
 	assert.Nil(t, monitor)
 }
@@ -593,7 +594,7 @@ func TestStartChannelConfigMonitor_SuccessAndStop(t *testing.T) {
 	}
 	memService := &stubMembershipService{}
 
-	monitor, err := startChannelConfigMonitor(nw, "mychannel", memService, qsProvider)
+	monitor, err := startChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
 	require.NoError(t, err)
 	require.NotNil(t, monitor)
 	assert.True(t, monitor.IsRunning())

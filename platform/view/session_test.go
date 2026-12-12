@@ -44,7 +44,7 @@ func TestMessage_String(t *testing.T) {
 				"session:session-1",
 				"context:ctx-1",
 				"caller:view-caller",
-				"endpoint:endpoint-1",
+				"endpoint:endpoint-1]",
 			},
 		},
 		{

@@ -14,8 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	vsqlstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -42,7 +41,7 @@ func NewVaultStore(dbs *vsqlstore.RWDB, table vsqlstore.TableName) (*VaultStore,
 // buildVaultStore is the internal constructor.
 func buildVaultStore(readDB, writeDB *sql.DB, tables sqlstore.VaultTables, timeout vsqlstore.QueryTimeout) *VaultStore {
 	return &VaultStore{
-		VaultStore: sqlstore.NewVaultStore(writeDB, readDB, tables, &ipostgres.ErrorMapper{}, encodeKey, ipostgres.IsolationLevels, timeout, isqlstore.DollarPlaceholder),
+		VaultStore: sqlstore.NewVaultStore(writeDB, readDB, tables, &ipostgres.ErrorMapper{}, encodeKey, ipostgres.IsolationLevels, timeout, vsqlstore.DollarPlaceholder),
 		tables:     tables,
 		writeDB:    writeDB,
 	}

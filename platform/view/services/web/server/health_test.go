@@ -34,7 +34,7 @@ func readyz(t *testing.T, m *connstate.Metrics) (int, []connstate.Status) {
 func TestReadyz_NotReadyBeforeFirstConnect(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connecting)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Connecting)
 
 	code, body := readyz(t, m)
 	assert.Equal(t, http.StatusServiceUnavailable, code)
@@ -44,7 +44,7 @@ func TestReadyz_NotReadyBeforeFirstConnect(t *testing.T) {
 func TestReadyz_ReadyWhileReconnecting(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	tr := m.Tracker("net", "ch", "delivery", "peer0:7051")
+	tr := m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"})
 	tr.Set(connstate.Connected)
 	tr.Set(connstate.Reconnecting)
 
@@ -56,9 +56,9 @@ func TestReadyz_ReadyWhileReconnecting(t *testing.T) {
 func TestReadyz_ReadyAfterPeerSwitch(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connected)
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Disconnected)
-	m.Tracker("net", "ch", "delivery", "peer1:7051").Set(connstate.Reconnecting)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Connected)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Disconnected)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer1:7051"}).Set(connstate.Reconnecting)
 
 	code, _ := readyz(t, m)
 	assert.Equal(t, http.StatusOK, code)
@@ -67,8 +67,8 @@ func TestReadyz_ReadyAfterPeerSwitch(t *testing.T) {
 func TestReadyz_NotReadyWhenStopped(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "", "orderer", "orderer:7050").Set(connstate.Connected)
-	tr := m.Tracker("net", "ch", "delivery", "peer0:7051")
+	m.Tracker(connstate.Labels{Network: "net", Component: "orderer", Endpoint: "orderer:7050"}).Set(connstate.Connected)
+	tr := m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"})
 	tr.Set(connstate.Connected)
 	tr.Set(connstate.Stopped)
 
@@ -80,8 +80,8 @@ func TestReadyz_NotReadyWhenStopped(t *testing.T) {
 func TestReadyz_OneEntryPerComponent(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Stopped)
-	m.Tracker("net", "ch", "delivery", "peer1:7051").Set(connstate.Connecting)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Stopped)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer1:7051"}).Set(connstate.Connecting)
 
 	code, body := readyz(t, m)
 	assert.Equal(t, http.StatusServiceUnavailable, code)
@@ -91,7 +91,7 @@ func TestReadyz_OneEntryPerComponent(t *testing.T) {
 func TestHealthz_IgnoresComponents(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Stopped)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Stopped)
 
 	rec := httptest.NewRecorder()
 	server.Healthz(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
@@ -109,7 +109,7 @@ func TestReadyz_GateNotReady(t *testing.T) {
 	t.Parallel()
 	// A gate that is not ready wins over connections that are; a nil gate is skipped.
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connected)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Connected)
 
 	rec := httptest.NewRecorder()
 	server.Readyz(m, nil, gate{}, gate{reason: "draining", notReady: true}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
@@ -120,7 +120,7 @@ func TestReadyz_GateNotReady(t *testing.T) {
 func TestReadyz_GatesReadyKeepsConnstate(t *testing.T) {
 	t.Parallel()
 	m := connstate.NewMetrics(&disabled.Provider{})
-	m.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connecting)
+	m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Connecting)
 
 	rec := httptest.NewRecorder()
 	server.Readyz(m, gate{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))

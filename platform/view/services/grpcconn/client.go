@@ -90,15 +90,16 @@ func NewClient(config ClientConfig) (*Client, error) {
 func (client *Client) parseSecureOptions(opts SecureOptions) error {
 	// Mutual TLS without a keypair is a configuration mistake this client cannot recover
 	// from, and it is worth naming here: SecureOptions reaching this path are not always
-	// resolved by tlsconfig, which rejects the same combination at startup.
+	// resolved from the configuration's tls blocks, and that resolution rejects the same
+	// combination at startup.
 	if opts.RequireClientCert && (len(opts.Certificate) == 0 || len(opts.Key) == 0) {
 		return errors.New("both Key and Certificate are required when using mutual TLS")
 	}
 	// A client presents its keypair only when mutual TLS is asked for. TLSConfig loads any
 	// keypair it is handed, because for a listener that keypair is the server certificate —
-	// so the client side has to withhold it here. tlsconfig.buildClient clears the same two
-	// fields for the same reason, which is what makes an explicit clientAuthEnabled:false a
-	// way to say "do not present a certificate to this endpoint".
+	// so the client side has to withhold it here. Resolving a client tls block clears the
+	// same two fields for the same reason, which is what makes an explicit
+	// clientAuthEnabled:false a way to say "do not present a certificate to this endpoint".
 	if !opts.RequireClientCert {
 		opts.Certificate, opts.Key = nil, nil
 	}

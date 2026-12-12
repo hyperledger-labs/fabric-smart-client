@@ -9,17 +9,20 @@ package sdk
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
-	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // servedLeaf returns the leaf certificate a fresh TLS handshake with addr gets. No SNI is sent
@@ -33,11 +36,11 @@ func servedLeaf(t *testing.T, addr string) []byte {
 	return c.ConnectionState().PeerCertificates[0].Raw
 }
 
-// Both default listeners serve a certificate renewed on disk from the next handshake on,
-// once their reloader has re-read the files, and report its expiry.
+// Both default listeners serve a certificate renewed on disk from a handshake after the next
+// reload, and report its expiry.
 func TestListenersServeReloadedCertificate(t *testing.T) {
 	t.Parallel()
-	p, ca := configtest.ProviderWithCA(t, `
+	cs, ca := configtest.ServiceWithCA(t, `
 fsc:
   tls:
     enabled: true
@@ -45,7 +48,7 @@ fsc:
       file: server.crt
     key:
       file: server.key
-    reloadInterval: 1h
+    reloadInterval: 1s
   grpc:
     enabled: true
     address: 127.0.0.1:0
@@ -53,45 +56,45 @@ fsc:
     enabled: true
     address: 127.0.0.1:0
 `)
-	ws, err := newWebServer(p)
+	ws, err := newWebServer(cs)
 	require.NoError(t, err)
 	require.NoError(t, ws.Start())
 	t.Cleanup(func() { _ = ws.Stop(context.Background()) })
-	gs, err := newGRPCServer(p)
+	gs, err := newGRPCServer(cs)
 	require.NoError(t, err)
 	go func() { _ = gs.Start() }()
 	t.Cleanup(func() { _ = gs.Stop(context.Background()) })
 
 	addrs := map[string]string{
-		"web":  ws.(*web.Server).Addr(),
-		"grpc": gs.(*viewgrpc.Server).Address(),
+		"web":  ws.(*server.Server).Addr(),
+		"grpc": gs.(*grpcconn.Server).Address(),
 	}
 	before := servedLeaf(t, addrs["web"])
 
 	kp, err := ca.NewServerCertKeyPair("127.0.0.1")
 	require.NoError(t, err)
-	dir := filepath.Dir(p.TranslatePath("server.crt"))
+	dir := filepath.Dir(cs.TranslatePath("server.crt"))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "server.crt"), kp.Cert, 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "server.key"), kp.Key, 0o600))
 
 	for name, addr := range addrs {
-		require.Equal(t, before, servedLeaf(t, addr), "%s: not re-read before the interval", name)
+		require.Eventually(t, func() bool { return string(servedLeaf(t, addr)) != string(before) },
+			5*time.Second, 50*time.Millisecond, "%s: renewed certificate after a reload", name)
 	}
-	require.NoError(t, ws.(certReloaderOwner).CertReloader().Reload())
-	require.NoError(t, gs.(certReloaderOwner).CertReloader().Reload())
-	for name, addr := range addrs {
-		require.NotEqual(t, before, servedLeaf(t, addr), "%s: renewed certificate on the next handshake", name)
-	}
+	b, _ := pem.Decode(kp.Cert)
+	require.NotNil(t, b)
+	renewed, err := x509.ParseCertificate(b.Bytes)
+	require.NoError(t, err)
 
-	gauges := map[string]*mock.Gauge{}
-	provider := &mock.Provider{}
+	gauges := map[string]*vmock.Gauge{}
+	provider := &vmock.MetricsProvider{}
 	provider.NewGaugeCalls(func(o metrics.GaugeOpts) metrics.Gauge {
 		require.Equal(t, "fsc", o.Namespace)
 		require.Equal(t, "tls", o.Subsystem)
 		require.Equal(t, "cert_not_after", o.Name)
-		parent := &mock.Gauge{}
+		parent := &vmock.Gauge{}
 		parent.WithCalls(func(lv ...string) metrics.Gauge {
-			g := &mock.Gauge{}
+			g := &vmock.Gauge{}
 			gauges[lv[1]] = g
 			return g
 		})
@@ -99,9 +102,9 @@ fsc:
 	})
 	reportCertExpiry(provider, gs, ws, nil)
 	require.Len(t, gauges, 2, "no metrics label without an own operations listener")
-	for name, owner := range map[string]any{"grpc": gs, "web": ws} {
-		want := owner.(certReloaderOwner).CertReloader().NotAfter().Unix()
-		require.NotZero(t, want)
-		require.Equal(t, want, int64(gauges[name].SetArgsForCall(0)), name)
+	for _, name := range []string{"grpc", "web"} {
+		g := gauges[name]
+		require.Positive(t, g.SetCallCount(), name)
+		require.Equal(t, renewed.NotAfter.Unix(), int64(g.SetArgsForCall(g.SetCallCount()-1)), name)
 	}
 }

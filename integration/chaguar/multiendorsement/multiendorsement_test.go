@@ -115,7 +115,7 @@ func UpdateNamespacePolicy(ii *integration.Infrastructure, name, policy string, 
 func CheckNamespaceExists(ii *integration.Infrastructure, name string, version int) {
 	exp := network.Namespace{Name: name, Version: version}
 
-	// first we find out fabric-x platform
+	// first we find out the Chaguar platform
 	fx := nwochaguar.FxPlatform(ii)
 	Expect(fx).NotTo(BeNil())
 	Eventually(fx.Network.TryListInstalledNames, timeout, interval).Should(ContainElements(exp), "namespace '%s' should be present with version %d after update", name, version)

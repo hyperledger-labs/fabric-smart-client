@@ -16,13 +16,13 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn/testpb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
-	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // inFlightHandler stands in for a view that ignores cancellation: once entered, it blocks
@@ -35,8 +35,8 @@ type inFlightHandler struct {
 
 func newInFlightHandler(t *testing.T) *inFlightHandler {
 	t.Helper()
-	p := configtest.ProviderFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, memory.NewNamedDriver(sqlite.NewDBProvider())))
+	cs := configtest.ServiceFrom(t, "")
+	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 	return &inFlightHandler{kvs: kvsInst, entered: make(chan struct{}), release: make(chan struct{}), err: make(chan error, 1)}
 }
@@ -67,10 +67,10 @@ func (h *inFlightHandler) requireKVSClosedAfterHandler(t *testing.T) {
 // Serve is spawned, and a handler that outlives the web server's shutdown grace period.
 func TestServe_KVSOutlivesInFlightWebRequest(t *testing.T) { //nolint:paralleltest // relies on shutdown timing
 	h := newInFlightHandler(t)
-	ws := web.NewServer(web.Options{ListenAddress: "127.0.0.1:0"})
+	ws := server.NewServer(server.Options{ListenAddress: "127.0.0.1:0"})
 	ws.RegisterHandler("/slow", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		h.handle(r.Context())
-	}), false)
+	}), server.NoClientAuth)
 
 	stop, err := startServe(t.Context(), nil, ws, operationsServer{}, nil, &grpcStoppedGate{})
 	require.NoError(t, err)
@@ -101,7 +101,7 @@ func (s inFlightEmptyService) EmptyCall(ctx context.Context, _ *testpb.Empty) (*
 // running after grpc.Server.Stop cancelled its context and closed its connection.
 func TestServe_KVSOutlivesInFlightGRPCCall(t *testing.T) { //nolint:paralleltest // relies on shutdown timing
 	h := newInFlightHandler(t)
-	gs, err := viewgrpc.NewServer("127.0.0.1:0", viewgrpc.ServerConfig{})
+	gs, err := grpcconn.NewServer("127.0.0.1:0", grpcconn.ServerConfig{})
 	require.NoError(t, err)
 	testpb.RegisterEmptyServiceServer(gs.Server(), inFlightEmptyService{inFlightHandler: h})
 

@@ -70,12 +70,15 @@ type ExitError struct {
 	Err  error
 }
 
+// Error returns the message of Err, or "exit code" and Code when Err is nil.
 func (e *ExitError) Error() string {
 	if e.Err == nil {
 		return "exit code " + strconv.Itoa(e.Code)
 	}
 	return e.Err.Error()
 }
+
+// Unwrap returns Err.
 func (e *ExitError) Unwrap() error { return e.Err }
 
 // migrateExitCode returns the exit code of a Migrate error. A joined error, such as
@@ -162,11 +165,14 @@ existing store (run node migrate for it), 1 the command failed, 2 invalid argume
 			if len(forget) > 0 {
 				opts = append(opts, migrate.WithForgetOpeners(forget...))
 			}
+			if check {
+				opts = append(opts, migrate.WithCheckOnly())
+			}
 			if sql {
 				opts = append(opts, migrate.WithSQLOutput(cmd.OutOrStdout()))
 			}
 			// No signal handler: a migrator waiting for the lock must die on SIGTERM.
-			if err := m.Migrate(cmd.Context(), check || sql, opts...); err != nil {
+			if err := m.Migrate(cmd.Context(), opts...); err != nil {
 				code := migrateExitCode(err)
 				// With --sql, the pending steps are the ones the script holds, unless
 				// it leaves out a contract step the binary requires.

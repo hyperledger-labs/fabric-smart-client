@@ -30,11 +30,10 @@ func (r *request) ID() string {
 }
 
 type processorManager struct {
-	mu                sync.RWMutex
-	channelProvider   ChannelProvider
-	defaultProcessor  driver.Processor
-	processors        map[string]driver.Processor
-	channelProcessors map[string]map[string]driver.Processor
+	mu               sync.RWMutex
+	channelProvider  ChannelProvider
+	defaultProcessor driver.Processor
+	processors       map[string]driver.Processor
 }
 
 func NewProcessorManager(
@@ -42,10 +41,9 @@ func NewProcessorManager(
 	defaultProcessor driver.Processor,
 ) *processorManager {
 	return &processorManager{
-		channelProvider:   channelProvider,
-		defaultProcessor:  defaultProcessor,
-		processors:        map[string]driver.Processor{},
-		channelProcessors: map[string]map[string]driver.Processor{},
+		channelProvider:  channelProvider,
+		defaultProcessor: defaultProcessor,
+		processors:       map[string]driver.Processor{},
 	}
 }
 
@@ -86,7 +84,6 @@ func (m *processorManager) ProcessByID(ctx context.Context, channel string, txID
 	for _, ns := range rws.Namespaces() {
 		logger.Debugf("process transaction namespace [%s,%s,%s]", channel, txID, ns)
 
-		// TODO: search channel first
 		p, ok := m.processor(ns)
 		if ok {
 			logger.Debugf("process transaction namespace, using custom processor [%s,%s,%s]", channel, txID, ns)
@@ -136,16 +133,5 @@ func (m *processorManager) SetDefaultProcessor(processor driver.Processor) error
 	defer m.mu.Unlock()
 
 	m.defaultProcessor = processor
-	return nil
-}
-
-func (m *processorManager) AddChannelProcessor(channel, ns string, processor driver.Processor) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.channelProcessors[channel] == nil {
-		m.channelProcessors[channel] = map[string]driver.Processor{}
-	}
-	m.channelProcessors[channel][ns] = processor
 	return nil
 }

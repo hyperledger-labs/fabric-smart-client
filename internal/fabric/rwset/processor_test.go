@@ -39,15 +39,6 @@ func TestProcessorManagerConfigurationHelpers(t *testing.T) {
 	defaultP := &fdrivermock.Processor{}
 	require.NoError(t, pm.SetDefaultProcessor(defaultP))
 	require.Same(t, defaultP, pm.defaultProcessor)
-
-	// AddChannelProcessor creates the per-channel map on first use for a channel.
-	require.NoError(t, pm.AddChannelProcessor("ch1", "ns2", custom))
-	require.Same(t, custom, pm.channelProcessors["ch1"]["ns2"])
-
-	second := &fdrivermock.Processor{}
-	require.NoError(t, pm.AddChannelProcessor("ch1", "ns3", second))
-	require.Same(t, custom, pm.channelProcessors["ch1"]["ns2"])
-	require.Same(t, second, pm.channelProcessors["ch1"]["ns3"])
 }
 
 func TestProcessorManagerProcessByID(t *testing.T) {
@@ -175,9 +166,6 @@ func TestProcessorManagerConcurrentRegistrationAndDispatch(t *testing.T) {
 		})
 		wg.Go(func() {
 			require.NoError(t, pm.AddProcessor(fmt.Sprintf("ns%d", i), &fdrivermock.Processor{}))
-		})
-		wg.Go(func() {
-			require.NoError(t, pm.AddChannelProcessor("ch1", fmt.Sprintf("ns%d", i), &fdrivermock.Processor{}))
 		})
 		wg.Go(func() {
 			require.NoError(t, pm.SetDefaultProcessor(&fdrivermock.Processor{}))

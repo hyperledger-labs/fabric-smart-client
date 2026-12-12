@@ -21,7 +21,7 @@ import (
 
 const (
 	// ViewCallsOperationsMetric is the counter of view calls run by an FSC node.
-	ViewCallsOperationsMetric = "fsc_view_services_view_calls_operations"
+	ViewCallsOperationsMetric = "fsc_view_viewservice_calls_operations"
 )
 
 // Reporter queries a Prometheus server for the metrics scraped from FSC nodes.

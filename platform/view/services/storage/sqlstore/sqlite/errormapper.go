@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sqlite
 
 import (
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 )
 
 // ErrorMapper maps modernc SQLite errors onto the sentinels of the storage driver package,

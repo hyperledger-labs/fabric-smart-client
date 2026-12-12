@@ -13,14 +13,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 func openSQLiteKVS(t *testing.T, dataSource string, skipCreate bool) *isqlite.KeyValueStore {
 	t.Helper()
-	store, err := NewPersistence(t.Context(), NewConfigReader(drivertest.MockConfig(Config{
+	store, err := NewPersistence(t.Context(), NewConfigReader(storagetest.Persistences(Config{
 		DataSource:      dataSource,
 		SkipCreateTable: skipCreate,
 	})), NewDBProvider(), "", isqlite.NewKeyValueStore)
@@ -63,7 +64,7 @@ func TestKVSReordersPrimaryKey(t *testing.T) {
 	got, err := store.GetState(ctx, "ns-b", "k1")
 	require.NoError(t, err)
 	require.Equal(t, []byte("b1"), got)
-	it, err := store.GetStateRangeScanIterator(ctx, "ns-a", "k1", "k3")
+	it, err := store.GetStateRangeScanIterator(ctx, "ns-a", driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllValues(it)
 	require.NoError(t, err)

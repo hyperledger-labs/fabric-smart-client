@@ -20,7 +20,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/buildinfo"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/schema"
-	viewsql "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/driver/sql"
+	viewschema "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/schema"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
@@ -60,10 +60,10 @@ func TestFormat(t *testing.T) {
 // TestJSON checks that --json prints a report with every component and every registered store,
 // with the steps of the golden files. The view and Fabric SDKs register these lists when built.
 func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide schemas and components
-	migrate.RegisterSchemas("view", viewsql.Schemas)
+	migrate.RegisterSchemas("view", viewschema.Schemas)
 	migrate.RegisterSchemas("fabric", schema.Schemas)
 	// An application component is reported without any SDK installed.
-	preamble.RegisterComponent("iou", 1, 2)
+	preamble.RegisterComponent("iou", preamble.Range{Min: 1, Max: 2})
 	t.Cleanup(func() { require.NoError(t, preamble.SetComponents(preamble.FSCComponents)) })
 	cmd := versionCmd()
 	var out bytes.Buffer
@@ -87,7 +87,7 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 
 	want := map[string]string{}
 	for _, dir := range []string{
-		"../../internal/view/services/storage/driver/sql/testdata/steps",
+		"../../internal/view/storage/schema/testdata/steps",
 		"../../internal/fabric/storage/schema/testdata/steps",
 	} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.steps"))

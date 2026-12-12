@@ -137,7 +137,7 @@ func (p *Provider) newManager(key managerKey) (finalityapi.Manager, error) {
 		return nil, err
 	}
 	lm.newConn = func(endpoint string) *connstate.Tracker {
-		return p.connState.Tracker(key.network, key.channel, ComponentChaguarNotification, endpoint)
+		return p.connState.Tracker(connstate.Labels{Network: key.network, Channel: key.channel, Component: ComponentChaguarNotification, Endpoint: endpoint})
 	}
 
 	// run reconnects the notification stream itself and returns only once

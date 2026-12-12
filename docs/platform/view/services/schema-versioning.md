@@ -89,7 +89,7 @@ func TestOrderStoreSteps(t *testing.T) {
 ```
 
 The FSC stores keep their golden files under
-`internal/view/services/storage/driver/sql/testdata/steps` and
+`internal/view/storage/schema/testdata/steps` and
 `internal/fabric/storage/schema/testdata/steps`, one per dialect and
 store. On every pull request, `scripts/check-step-files.sh` checks that each
 step file of the latest release tag is a line prefix of the file at HEAD, so a
@@ -158,7 +158,8 @@ A store built through the FSC constructors is migrated automatically. A store an
 application builds with its own constructor calls
 `migrate.CreateSchema(ctx, writeDB, dialect, tablePrefix, store, opts...)` in
 place of `CreateSchema(ctx)`, with `opts` from the persistence's
-`ConfigReader.MigrateOptions(skipCreateTable)`, as the FSC constructors do. On
+`ConfigReader.MigrateOptions()`, plus `migrate.WithCheckOnly()` when the
+persistence sets `skipCreateTable: true`, as the FSC constructors do. On
 SQLite, pass the single-connection write pool. To honor the persistence's
 `queryTimeout`, derive each statement's context with
 `sqlstore.QueryTimeout(cfg.QueryTimeout).Context(ctx)`, and close an iterator

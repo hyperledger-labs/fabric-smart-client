@@ -178,7 +178,7 @@ A libp2p node registers `/fsc/view/2.0.0` and `/fsc/view/1.0.0` and dials
 supports, so a peer that only knows `1.0.0` gets a stream without a preamble. A
 preamble that arrives and is refused, because it is malformed, too large or
 names another epoch, is counted in
-`fsc_view_services_comm_host_websocket_ws_rejected_streams{reason="version"}`
+`fsc_view_comm_host_websocket_ws_rejected_streams{reason="version"}`
 (server side) and
 `fsc_view_services_comm_host_libp2p_rejected_streams{reason="version"}` (see
 [Metrics](../monitoring_metrics.md)). They are counted by the transport, not by
@@ -196,11 +196,12 @@ each other's sessions, whichever opens them.
   and `chaguar` a second time as `fabricx` with the same range
   (`preamble.FSCComponents`), and states its versions under both names. An
   application adds its own with
-  `preamble.RegisterComponent(name, min, max)` when its SDK is built or in
-  `main`, before the node starts, so that `node version` and
-  `node peers --check` report them without starting a node. A name registered
-  twice panics, naming both ranges. Names match `[a-z0-9-]+`. The components
-  belong to the process: every node it runs publishes the same.
+  `preamble.RegisterComponent(name, preamble.Range{Min: min, Max: max})` when
+  its SDK is built or in `main`, before the node starts, so that
+  `node version` and `node peers --check` report them without starting a
+  node. A name registered twice panics, naming both ranges. Names match
+  `[a-z0-9-]+`. The components belong to the process: every node it runs
+  publishes the same.
 - **Aliases**: `preamble.RegisterComponentAlias(alias, name)` gives a component
   a second name, so that a component can be renamed across releases. A peer
   that lists or states `alias` and not `name` counts as listing or stating
@@ -212,18 +213,17 @@ each other's sessions, whichever opens them.
   Every binary publishes both, with or without the platform, and an initiator
   that cannot read a peer's range for one of its components sends nothing. A
   responder checks a stated version under its name or its alias.
-- **Choosing**: an initiator session (one this node opened with `NewSession` or
-  `NewSessionWithID`) chooses, per local component, the highest version in both
-  ranges, from the preamble of the stream its first message goes on, and states
-  the result in `ViewPacket.versions` (an encoded `preamble.ComponentVersions`
+- **Choosing**: an initiator session (one this node opened with `NewSession`)
+  chooses, per local component, the highest version in both ranges, from the
+  preamble of the stream its first message goes on, and states
+  the result in `ViewPacket.versions` (an encoded `preamblepb.ComponentVersions`
   of at most 4 KiB, refused before it is decoded) on that message and every
   later one it sends, so a session's versions never change and the responder
   learns them from whichever message reaches it first. Messages of a session the
   node did not open carry none. A component the peer does not list, or every
   component of a peer without a preamble, counts as `{1, 1}`. A component
   without overlap gets version 0, and the session sends nothing (see the next
-  item). Two nodes that open a session with an agreed ID (`NewSessionWithID`)
-  each negotiate and pick the same version.
+  item).
 - **Reading the version**: `view.SessionVersion(ctx, session, component)`, or
   `Version` on a session that implements `view.VersionedSession`, returns the
   version. On an initiator session the first call, or the first `Send`,
@@ -258,7 +258,7 @@ each other's sessions, whichever opens them.
 
 A first message, one that reaches the master session, either starts a responder
 view or is answered with an error the initiator did not ask for. The view P2P
-service (`internal/view/services/view/p2p`) sends every such error through one
+service (`internal/view/viewservice/p2p`) sends every such error through one
 path:
 
 - **Reasons and payload**: The payload is `<reason>: <detail>`.
@@ -326,7 +326,7 @@ path:
   working, and the next session dials again, so a load balancer in front of the
   peer's replicas can route it to a replica that is not draining.
 - **Observability**: Rejections are logged at debug level only, since the peer
-  controls their rate; `fsc_view_services_view_p2p_rejections{reason}` counts
+  controls their rate; `fsc_view_viewservice_p2p_rejections{reason}` counts
   them (see [Metrics](../monitoring_metrics.md#p2p-service)).
 
 ## Trust and access control

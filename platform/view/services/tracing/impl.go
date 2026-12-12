@@ -25,7 +25,7 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/grpc/credentials"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"

@@ -42,9 +42,9 @@ import (
 // To add fields or a name segment, use With or Named rather than wrapping a Logger: a
 // line reports the caller of the Logger method, which for a wrapper is the wrapper.
 //
-// Logger is implemented by FSC, and methods may be added to it. To write a test double,
-// embed a Logger, for example one from loggingtest.NewTestLogger, and override the methods the test
-// needs. The other methods go to the embedded Logger, so it must be set:
+// Implemented by FSC only; methods may be added in minor releases. To write a test double,
+// embed a Logger, for example one from loggingtest.NewTestLogger, and override the methods
+// the test needs. The other methods go to the embedded Logger, so it must be set:
 //
 //	type countingLogger struct {
 //		logging.Logger
@@ -323,7 +323,8 @@ func newNamedLogger(replacements map[string]string, params []string, skip int) (
 
 // LoggerName returns the name [GetLogger] gives a logger created with params in the
 // package at pkgPath: the path with "/" replaced by ".", params appended, and the
-// registered replacers (see [RegisterReplacer]) applied.
+// registered replacers (see [RegisterReplacer]) applied. It exists for tooling that
+// computes logger names without creating loggers, such as FSC's layout test.
 func LoggerName(pkgPath string, params ...string) string {
 	return deriveName(pkgPath, getReplacers(), params...)
 }

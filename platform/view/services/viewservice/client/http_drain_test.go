@@ -15,17 +15,19 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/web"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/web"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // statusStream is a view service whose StreamCommand ends with err.
 type statusStream struct {
-	protos.UnimplementedViewServiceServer
+	viewservicepb.UnimplementedViewServiceServer
 	err error
 }
 
-func (s statusStream) StreamCommand(protos.ViewService_StreamCommandServer) error { return s.err }
+func (s statusStream) StreamCommand(viewservicepb.ViewService_StreamCommandServer) error {
+	return s.err
+}
 
 // A stream a draining node refuses, or whose view its shutdown cancelled, reaches the client as
 // the gRPC status the gRPC transport would report, so the client can tell "retry elsewhere" from
@@ -38,7 +40,7 @@ func TestWSCommandClientMapsDrainStatuses(t *testing.T) {
 		want codes.Code
 	}{
 		{"draining", status.Error(codes.Unavailable, "node is draining"), codes.Unavailable},
-		{"cancelled by shutdown", status.Error(codes.Aborted, protos.AbortedByShutdownMessage), codes.Aborted},
+		{"cancelled by shutdown", status.Error(codes.Aborted, viewservicepb.AbortedByShutdownMessage), codes.Aborted},
 		{"other error", status.Error(codes.Internal, "boom"), codes.Unknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

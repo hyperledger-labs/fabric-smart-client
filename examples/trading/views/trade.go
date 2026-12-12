@@ -206,7 +206,7 @@ func (*SellerView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := session.JSON(viewCtx)
+	s := session.NewJSONFromContext(viewCtx)
 	offer := &Message{}
 	if err := s.ReceiveWithTimeout(offer, time.Minute); err != nil {
 		return nil, errors.Wrap(err, "failed receiving the offer")

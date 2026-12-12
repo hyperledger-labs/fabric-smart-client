@@ -63,10 +63,10 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		return nil
 	}
 	err := errors.Join(
-		// Re-provide the already-registered *viewconfig.Provider singleton under the
+		// Re-provide the already-registered *config.Service singleton under the
 		// fns.DynamicConfigService interface, so that fns.NewConfig, fns.NewProvider and
 		// newFNSProvider can depend on the narrower interface instead of the concrete type.
-		c.Provide(vsdk.Identity[*config.Provider](), dig.As(new(fns.DynamicConfigService))),
+		c.Provide(vsdk.Identity[*config.Service](), dig.As(new(fns.DynamicConfigService))),
 		c.Provide(fns.NewConfig),
 		c.Provide(fns.NewProvider),
 		c.Provide(newFabricDriver, dig.Group("fabric-platform-drivers")),
@@ -74,7 +74,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(newFNSProvider),
 		c.Provide(vsdk.Identity[*fns.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
 		c.Provide(vsdk.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
-		c.Provide(vsdk.Identity[*id.Provider](), dig.As(new(identity.ViewIdentityProvider))),
+		c.Provide(vsdk.Identity[*id.Service](), dig.As(new(identity.ViewIdentityProvider))),
 		c.Provide(fabric.NewNetworkServiceProvider),
 		c.Provide(vault.NewProvider, dig.As(new(state.VaultProvider))),
 

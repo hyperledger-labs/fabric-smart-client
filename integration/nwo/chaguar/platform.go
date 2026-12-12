@@ -96,7 +96,7 @@ func (*PlatformFactory) New(registry api.Context, t api.Topology, builder api.Bu
 		panic(fmt.Sprintf("expected *chaguar.Topology, got %T", t))
 	}
 
-	// create a new fabricx network
+	// create a new Chaguar network
 	first := fxTopo.AllCommitters()[0]
 	n := network.New(
 		registry,
@@ -170,7 +170,7 @@ func (p *Platform) committer() *scv2.Extension {
 			return c
 		}
 	}
-	ginkgo.Fail("fabricx platform runs no committer")
+	ginkgo.Fail("Chaguar platform runs no committer")
 	return nil
 }
 

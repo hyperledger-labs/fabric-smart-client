@@ -17,8 +17,7 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// ctxKey is a distinct comparable type used as a context key in these tests, following
-// the pattern used elsewhere in the repo (e.g. grpc/logging, web/server/middleware).
+// ctxKey is a distinct comparable type used as a context key in these tests.
 type ctxKey struct{ name string }
 
 func newObservedLogger() (Logger, *observer.ObservedLogs) {

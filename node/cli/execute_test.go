@@ -72,7 +72,7 @@ func TestCommandsUnderCustomRoot(t *testing.T) {
 	root.SetArgs([]string{"node", "migrate", "--check", "--contract"})
 	require.NoError(t, root.Execute())
 	require.Equal(t, []bool{true}, n.checkOnly)
-	require.Len(t, n.opts[0], 1)
+	require.Len(t, n.opts[0], 2)
 
 	n.migrateErr = errors.New("unreachable")
 	root.SetArgs([]string{"node", "migrate"})
@@ -103,7 +103,7 @@ func TestNoConfigFile(t *testing.T) {
 	require.NoError(t, root.Execute())
 	for _, args := range [][]string{{"node", "migrate"}, {"node", "peers", "--check"}, {"node", "start"}} {
 		root.SetArgs(args)
-		require.ErrorIs(t, root.Execute(), config.ErrNotFound, "%v", args)
+		require.ErrorIs(t, root.Execute(), config.ErrConfigFileNotFound, "%v", args)
 	}
 }
 

@@ -18,8 +18,8 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
-	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
@@ -118,9 +118,9 @@ func newLibp2pSignedParty(
 	require.NoError(t, es.AddPublicKeyExtractor(ecdsaPKExtractor{}))
 	es.SetPublicKeyIDSynthesizer(PKIDSynthesizer{})
 
-	_, err = es.AddResolver(name, "", "", map[string]string{string(endpoint.P2PPort): self.Address}, nil, selfKey.pkixPub)
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: name, Addresses: map[string]string{string(endpoint.P2PPort): self.Address}, ID: selfKey.pkixPub})
 	require.NoError(t, err)
-	_, err = es.AddResolver("remote-"+name, "", "", map[string]string{string(endpoint.P2PPort): remote.Address}, nil, remoteKey.pkixPub)
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "remote-" + name, Addresses: map[string]string{string(endpoint.P2PPort): remote.Address}, ID: remoteKey.pkixPub})
 	require.NoError(t, err)
 
 	// --- sig service --------------------------------------------------------

@@ -27,25 +27,49 @@ type TxIDComponents struct {
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/chaincode_invocation.go -fake-name ChaincodeInvocation . ChaincodeInvocation
 
 // ChaincodeInvocation models a client-side chaincode invocation
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ChaincodeInvocation interface {
+	// Endorse collects the endorsements of the invocation and returns the signed
+	// transaction envelope without submitting it.
 	Endorse(ctx context.Context) (Envelope, error)
 
+	// Query evaluates the invocation on the endorsers and returns the payload of
+	// their response. It fails unless every endorser endorses the invocation and all
+	// return the same status, message and payload.
 	Query(ctx context.Context) ([]byte, error)
 
+	// Submit endorses the invocation, submits the transaction for ordering and waits
+	// until it is final. It returns the transaction ID and the payload of the
+	// endorsers' response.
 	Submit(ctx context.Context) (string, []byte, error)
 
+	// WithTransientEntry adds the transient entry k with value v to the proposal. v
+	// must be a []byte, string, int, int64 or uint64; any other type is an error.
 	WithTransientEntry(k string, v any) (ChaincodeInvocation, error)
 
+	// WithEndorsersByMSPIDs restricts the endorsers to peers of the given MSPs.
 	WithEndorsersByMSPIDs(mspIDs ...string) ChaincodeInvocation
 
+	// WithEndorsersFromMyOrg restricts the endorsers to peers of the signer's MSP,
+	// unless WithEndorsersByMSPIDs names the MSPs.
 	WithEndorsersFromMyOrg() ChaincodeInvocation
 
+	// WithSignerIdentity sets the identity that signs the proposal and the
+	// transaction. An invocation without one fails.
 	WithSignerIdentity(id view.Identity) ChaincodeInvocation
 
+	// WithTxID sets the nonce and creator the transaction ID is computed from. An
+	// empty creator is set to the signer, an empty nonce to a random one.
 	WithTxID(id TxIDComponents) ChaincodeInvocation
 
+	// WithEndorsersByConnConfig sends the proposal to the peers at the given
+	// connections instead of discovering the endorsers.
 	WithEndorsersByConnConfig(ccs ...*grpcconn.ConnectionConfig) ChaincodeInvocation
 
+	// WithImplicitCollections selects as endorsers the peers of the given MSPs, as
+	// the implicit collections of those organizations require; it takes precedence
+	// over WithEndorsersByMSPIDs.
 	WithImplicitCollections(mspIDs ...string) ChaincodeInvocation
 
 	// WithMatchEndorsementPolicy enforces that the query is performed against a set of peers that satisfy the
@@ -75,19 +99,30 @@ type DiscoveredPeer struct {
 }
 
 // ChaincodeDiscover models a client-side chaincode's endorsers discovery operation
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ChaincodeDiscover interface {
 	// Call invokes the discovery service and returns the discovered peers. The query ends
 	// when ctx does, or when the channel's discovery timeout expires, whichever is first.
 	Call(ctx context.Context) ([]DiscoveredPeer, error)
+	// WithFilterByMSPIDs restricts the discovered peers to those of the given MSPs.
 	WithFilterByMSPIDs(mspIDs ...string) ChaincodeDiscover
+	// WithImplicitCollections discovers the peers of each of the given MSPs; it takes
+	// precedence over WithFilterByMSPIDs.
 	WithImplicitCollections(mspIDs ...string) ChaincodeDiscover
 }
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/chaincode.go -fake-name Chaincode . Chaincode
 
 // Chaincode exposes chaincode-related functions
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Chaincode interface {
+	// NewInvocation returns an invocation of function with args, using the
+	// channel's retry settings. Each arg must be a []byte, string, int, int64 or
+	// uint64; another type makes the invocation fail when it runs.
 	NewInvocation(function string, args ...any) ChaincodeInvocation
+	// NewDiscover returns a discovery of the endorsers of this chaincode.
 	NewDiscover() ChaincodeDiscover
 	// IsAvailable reports whether discovery finds an endorser of this chaincode, under ctx.
 	IsAvailable(ctx context.Context) (bool, error)
@@ -99,6 +134,8 @@ type Chaincode interface {
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/chaincode_manager.go -fake-name ChaincodeManager . ChaincodeManager
 
 // ChaincodeManager manages chaincodes
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ChaincodeManager interface {
 	// Chaincode returns a chaincode handler for the passed chaincode name
 	Chaincode(name string) Chaincode

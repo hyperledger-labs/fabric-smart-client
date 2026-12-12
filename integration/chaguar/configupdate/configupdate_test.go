@@ -60,7 +60,7 @@ func NewTestSuite(commType nwofsc.P2PCommunicationType, nodeOpts *integration.Re
 // TestSucceeded drives the IOU flow across three channel configuration changes, one of
 // which lands while a node is down.
 //
-// Every IOU call goes through approver1: the fabricx namespace endorsement policy is
+// Every IOU call goes through approver1: the Chaguar namespace endorsement policy is
 // Unanimity("Org1") and only approver1 is in Org1. approver2 is here to be asserted on,
 // not to endorse.
 func (s *TestSuite) TestSucceeded() {
@@ -103,7 +103,7 @@ func (s *TestSuite) TestSucceeded() {
 
 	By("changing the configuration a third time, while one node is down")
 	// The fabric platform replays stored configuration transactions from the node's vault
-	// on start-up. Fabricx has no such replay: the config monitor's first poll fetches
+	// on start-up. Chaguar has no such replay: the config monitor's first poll fetches
 	// only the latest configuration. What is worth testing here is therefore not that a
 	// restarted node re-applies what it already had, but that a node absent for an update
 	// converges on the configuration it missed.

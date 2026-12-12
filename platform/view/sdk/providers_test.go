@@ -13,31 +13,32 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
-func newMuxDriver(p vdriver.ConfigService, drivers ...dbdriver.NamedDriver[dbdriver.Driver]) multiplexed.Driver {
+func newMuxDriver(p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) multiplexed.Driver {
 	return newMultiplexedDriver(struct {
 		dig.In
-		Config  vdriver.ConfigService
-		Drivers []dbdriver.NamedDriver[dbdriver.Driver] `group:"fsc-db-drivers"`
+		Config  driver.ConfigService
+		Drivers []vstore.NamedDriver[vstore.Driver] `group:"fsc-db-drivers"`
 	}{
 		Config:  p,
 		Drivers: drivers,
 	})
 }
 
-func newKMSDriverFrom(p vdriver.ConfigService, drivers ...vdriver.NamedKMSDriver) (vdriver.KMSDriver, error) {
+func newKMSDriverFrom(p driver.ConfigService, drivers ...kmsdriver.NamedDriver) (kmsdriver.Driver, error) {
 	return newKMSDriver(struct {
 		dig.In
-		Config  vdriver.ConfigService
-		Drivers []vdriver.NamedKMSDriver `group:"fsc-kms-drivers"`
+		Config  driver.ConfigService
+		Drivers []kmsdriver.NamedDriver `group:"fsc-kms-drivers"`
 	}{
 		Config:  p,
 		Drivers: drivers,
@@ -45,7 +46,7 @@ func newKMSDriverFrom(p vdriver.ConfigService, drivers ...vdriver.NamedKMSDriver
 }
 
 type fakeKMSDriver struct {
-	vdriver.KMSDriver
+	kmsdriver.Driver
 }
 
 func TestNewTracerProvider(t *testing.T) {
@@ -53,8 +54,8 @@ func TestNewTracerProvider(t *testing.T) {
 
 	t.Run("success with default config", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, "")
-		tp, err := newTracerProvider(&disabled.Provider{}, p)
+		cs := configtest.ServiceFrom(t, "")
+		tp, err := newTracerProvider(&disabled.Provider{}, cs)
 		require.NoError(t, err)
 		assert.NotNil(t, tp.Base)
 		assert.NotNil(t, tp.Backed)
@@ -63,7 +64,7 @@ func TestNewTracerProvider(t *testing.T) {
 
 	t.Run("error with invalid tls config", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   tracing:
     provider: otlp
@@ -73,7 +74,7 @@ fsc:
         cert:
           file: non-existent-cert.crt
 `)
-		_, err := newTracerProvider(&disabled.Provider{}, p)
+		_, err := newTracerProvider(&disabled.Provider{}, cs)
 		require.Error(t, err)
 	})
 }
@@ -81,9 +82,9 @@ fsc:
 func TestNewMultiplexedDriver(t *testing.T) {
 	t.Parallel()
 
-	p := configtest.ProviderFrom(t, "")
+	cs := configtest.ServiceFrom(t, "")
 	namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
-	d := newMuxDriver(p, namedDriver)
+	d := newMuxDriver(cs, namedDriver)
 	assert.NotNil(t, d)
 }
 
@@ -92,9 +93,9 @@ func TestNewKMSDriver(t *testing.T) {
 
 	t.Run("default to file driver success", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, "")
+		cs := configtest.ServiceFrom(t, "")
 		mockDriver := &fakeKMSDriver{}
-		d, err := newKMSDriverFrom(p, vdriver.NamedKMSDriver{Name: "file", Driver: mockDriver})
+		d, err := newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: mockDriver})
 		require.NoError(t, err)
 		require.NotNil(t, d)
 		assert.Equal(t, mockDriver, d)
@@ -102,15 +103,15 @@ func TestNewKMSDriver(t *testing.T) {
 
 	t.Run("custom driver success", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   identity:
     type: vault
 `)
 		mockDriver := &fakeKMSDriver{}
-		d, err := newKMSDriverFrom(p,
-			vdriver.NamedKMSDriver{Name: "file", Driver: &fakeKMSDriver{}},
-			vdriver.NamedKMSDriver{Name: "vault", Driver: mockDriver},
+		d, err := newKMSDriverFrom(cs,
+			kmsdriver.NamedDriver{Name: "file", Driver: &fakeKMSDriver{}},
+			kmsdriver.NamedDriver{Name: "vault", Driver: mockDriver},
 		)
 		require.NoError(t, err)
 		require.NotNil(t, d)
@@ -119,12 +120,12 @@ fsc:
 
 	t.Run("driver not found error", func(t *testing.T) {
 		t.Parallel()
-		p := configtest.ProviderFrom(t, `
+		cs := configtest.ServiceFrom(t, `
 fsc:
   identity:
     type: hsm
 `)
-		_, err := newKMSDriverFrom(p, vdriver.NamedKMSDriver{Name: "file", Driver: &fakeKMSDriver{}})
+		_, err := newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: &fakeKMSDriver{}})
 		require.EqualError(t, err, "unknown fsc.identity.type [hsm]")
 	})
 }

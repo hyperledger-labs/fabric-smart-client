@@ -16,14 +16,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlstoretest"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlstoretest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // tempDataSource returns a data source for a fresh database file under t's temp dir.
@@ -34,8 +34,8 @@ func tempDataSource(t *testing.T, name string) string {
 }
 
 // driverConfig returns a driver.Config whose persistence options unmarshal to c.
-func driverConfig(c Config) *mock.Config {
-	cp := &mock.Config{}
+func driverConfig(c Config) *vmock.StorageConfig {
+	cp := &vmock.StorageConfig{}
 	cp.UnmarshalKeyCalls(func(_ string, v any) error {
 		if ptr, ok := v.(*Config); ok {
 			*ptr = c
@@ -46,19 +46,16 @@ func driverConfig(c Config) *mock.Config {
 	return cp
 }
 
-// TestDriverKVS runs the shared key-value suite against stores built through NewDriver, so
+// TestDriver runs the storage driver suite against stores built through NewDriver, so
 // the config path, the DB provider and NewPersistence are exercised end to end.
-func TestDriverKVS(t *testing.T) {
+func TestDriver(t *testing.T) {
 	t.Parallel()
 
-	ds := tempDataSource(t, "kvs")
-
-	sqlstoretest.TestCases(t, func(string) (driver.KeyValueStore, error) {
-		// A fresh driver per store, as the Postgres test does, so each case gets its own
-		// connection: the suite closes every store it is given.
-		return NewDriver(driverConfig(Config{DataSource: ds})).NewKVS(t.Context(), "")
-	}, func(p driver.KeyValueStore) *isqlstore.KeyValueStore {
-		return p.(*isqlite.KeyValueStore).KeyValueStore
+	ds := tempDataSource(t, "driver")
+	storagetest.Run(t, func(*testing.T) driver.Driver {
+		// A fresh driver per store, so each case gets its own connection: the suite closes
+		// every key-value store it is given.
+		return NewDriver(driverConfig(Config{DataSource: ds}))
 	})
 }
 
@@ -68,14 +65,14 @@ func TestDriverBinding(t *testing.T) {
 
 	d := NewDriver(driverConfig(Config{DataSource: tempDataSource(t, "binding")}))
 
-	s, err := d.NewBinding(t.Context(), "")
+	s, err := d.NewBinding(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
 
-	store, ok := s.(*isqlite.BindingStore)
+	store, ok := s.(*idsqlite.BindingStore)
 	require.True(t, ok, "driver returns the sqlite binding store")
 
-	sqlstoretest.TestPutBindingsMultipleEphemeralsCommon(t, store.BindingStore)
-	sqlstoretest.TestManyManyPutBindingsCommon(t, store.BindingStore)
+	sqlstoretest.TestPutBindingsMultipleEphemerals(t, store.BindingStore)
+	sqlstoretest.TestManyManyPutBindings(t, store.BindingStore)
 }
 
 // TestNewNamedDriver checks the driver registers under the sqlite persistence type.
@@ -83,7 +80,7 @@ func TestDriverBinding(t *testing.T) {
 // kept, so the next call with a live context opens the store.
 func TestNewPersistence_CancelledContext(t *testing.T) {
 	t.Parallel()
-	cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: "file:" + filepath.Join(t.TempDir(), "kvs.db")}))
+	cp := NewConfigReader(storagetest.Persistences(Config{DataSource: "file:" + filepath.Join(t.TempDir(), "kvs.db")}))
 	dbp := NewDBProvider()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -112,7 +109,7 @@ func TestDriverReportsMissingDataSource(t *testing.T) {
 
 	d := NewDriver(driverConfig(Config{}))
 
-	_, err := d.NewKVS(t.Context(), "")
+	_, err := d.NewKVS(t.Context(), driver.StoreSpec{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing data source")
 }
@@ -155,7 +152,7 @@ func TestNewPersistenceSchema(t *testing.T) {
 
 	open := func(t *testing.T, c Config, wrap func(*schemaStore) sqlstore.DBObject) sqlstore.DBObject {
 		t.Helper()
-		p, err := NewPersistence(t.Context(), NewConfigReader(drivertest.MockConfig(c)), NewDBProvider(), "", newGenericStore(wrap))
+		p, err := NewPersistence(t.Context(), NewConfigReader(storagetest.Persistences(c)), NewDBProvider(), "", newGenericStore(wrap))
 		require.NoError(t, err)
 		return p
 	}
@@ -190,7 +187,7 @@ func TestNewPersistenceSchema(t *testing.T) {
 	t.Run("SkipCreateTable refuses a pending store", func(t *testing.T) {
 		t.Parallel()
 		ds := tempDataSource(t, "versionedskip")
-		_, err := NewPersistence(t.Context(), NewConfigReader(drivertest.MockConfig(Config{DataSource: ds, SkipCreateTable: true})), NewDBProvider(), "", newGenericStore(versioned))
+		_, err := NewPersistence(t.Context(), NewConfigReader(storagetest.Persistences(Config{DataSource: ds, SkipCreateTable: true})), NewDBProvider(), "", newGenericStore(versioned))
 		require.ErrorIs(t, err, migrate.ErrPending)
 
 		dbs, err := NewDBProvider().Get(t.Context(), Opts{DataSource: ds})

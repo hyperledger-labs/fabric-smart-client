@@ -327,29 +327,30 @@ func (i *Interceptor) Bytes() ([]byte, error) {
 }
 
 func (i *Interceptor) Equals(other any, nss ...string) error {
-	switch o := other.(type) {
+	return equalRWSets(&i.rws, other, nss)
+}
+
+// equalRWSets returns nil if other, an *Interceptor or *Inspector, has the same
+// reads, writes and metadata writes as rws in the namespaces nss, or in all
+// namespaces if nss is empty.
+func equalRWSets(rws *driver.ReadWriteSet, other any, nss []string) error {
+	var o *driver.ReadWriteSet
+	switch other := other.(type) {
 	case *Interceptor:
-		if err := i.rws.Reads.Equals(o.rws.Reads, nss...); err != nil {
-			return errors.Wrap(err, "reads do not match")
-		}
-		if err := i.rws.Writes.Equals(o.rws.Writes, nss...); err != nil {
-			return errors.Wrap(err, "writes do not match")
-		}
-		if err := i.rws.MetaWrites.Equals(o.rws.MetaWrites, nss...); err != nil {
-			return errors.Wrap(err, "meta writes do not match")
-		}
+		o = &other.rws
 	case *Inspector:
-		if err := i.rws.Reads.Equals(o.Rws.Reads, nss...); err != nil {
-			return errors.Wrap(err, "reads do not match")
-		}
-		if err := i.rws.Writes.Equals(o.Rws.Writes, nss...); err != nil {
-			return errors.Wrap(err, "writes do not match")
-		}
-		if err := i.rws.MetaWrites.Equals(o.Rws.MetaWrites, nss...); err != nil {
-			return errors.Wrap(err, "meta writes do not match")
-		}
+		o = &other.Rws
 	default:
 		return errors.Errorf("cannot compare to a value of type [%T]", other)
+	}
+	if err := rws.Reads.Equals(o.Reads, nss...); err != nil {
+		return errors.Wrap(err, "reads do not match")
+	}
+	if err := rws.Writes.Equals(o.Writes, nss...); err != nil {
+		return errors.Wrap(err, "writes do not match")
+	}
+	if err := rws.MetaWrites.Equals(o.MetaWrites, nss...); err != nil {
+		return errors.Wrap(err, "meta writes do not match")
 	}
 	return nil
 }

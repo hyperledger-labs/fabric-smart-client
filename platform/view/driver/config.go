@@ -10,7 +10,11 @@ import (
 	"time"
 )
 
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/config_service.go -fake-name ConfigService . ConfigService
+
 // ConfigService models a configuration registry
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ConfigService interface {
 	// GetString returns the value associated with the key as a string
 	GetString(key string) string
@@ -26,8 +30,6 @@ type ConfigService interface {
 	IsSet(key string) bool
 	// UnmarshalKey takes a single key and unmarshals it into a Struct
 	UnmarshalKey(key string, rawVal any) error
-	// ConfigFileUsed returns the file used to populate the config registry
-	ConfigFileUsed() string
 	// GetPath allows configuration strings that specify a (config-file) relative path
 	GetPath(key string) string
 	// TranslatePath translates the passed path relative to the config path

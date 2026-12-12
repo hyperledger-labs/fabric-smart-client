@@ -12,9 +12,9 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
@@ -24,12 +24,12 @@ import (
 func TestIteratorReturnsRowError(t *testing.T) {
 	t.Parallel()
 
-	db, mock, err := sqlmock.New()
+	db, sqlMock, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
 	readErr := errors.New("connection reset by peer")
-	mock.ExpectQuery("SELECT").WillReturnRows(
+	sqlMock.ExpectQuery("SELECT").WillReturnRows(
 		sqlmock.NewRows([]string{"v"}).AddRow("a").AddRow("b").RowError(1, readErr))
 
 	rows, err := db.QueryContext(t.Context(), "SELECT v FROM t")
@@ -54,7 +54,7 @@ func TestWrappedIteratorWrapsErrors(t *testing.T) {
 
 	readErr := errors.New("connection reset by peer")
 	scanErr := errors.New("bad column")
-	wrapper := &mock.SQLErrorWrapper{}
+	wrapper := &vmock.SQLErrorWrapper{}
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(driver.ErrConnectionLost, err.Error()) }
 
 	db, sqlMock, err := sqlmock.New()

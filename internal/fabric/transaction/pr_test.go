@@ -15,7 +15,7 @@ import (
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 )
 
 func createValidProposalResponse(tb testing.TB) *pb.ProposalResponse { //nolint:unparam
@@ -68,7 +68,7 @@ func TestProposalResponse(t *testing.T) {
 	require.NotEmpty(t, b)
 
 	// Test VerifyEndorsement
-	mockVerifier := &viewmock.Verifier{}
+	mockVerifier := &vmock.Verifier{}
 	mockVerifier.VerifyReturns(nil)
 	mockProvider := &fdrivermock.VerifierProvider{}
 	mockProvider.GetVerifierReturns(mockVerifier, nil)

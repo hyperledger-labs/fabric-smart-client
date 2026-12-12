@@ -359,7 +359,7 @@ When `GetSession(caller, party)` is called:
 3. If not found, resolve the party identity:
    - Try the party identity as-is
    - Try resolving via endpoint service
-   - Try resolving as a label via identity provider
+   - Try resolving as a label via the identity service
 4. Create a new session to the resolved identity
 5. Cache and return the session
 
@@ -484,12 +484,12 @@ When `GetService(type)` is called:
 
 ## Remote view API access control
 
-The remote view API (gRPC and HTTP, see
-[View service over HTTP](view-service-http.md)) passes every command through one
-`server.PolicyChecker`, on unary and stream calls alike. The server calls it
-after validating the header and the binding to the client TLS certificate, and
-before the replay check, so a refused command is not remembered as accepted. The
-view SDK builds that checker from two parts:
+The remote view API (gRPC and HTTP, see [View service over
+HTTP](view-service-http.md)) passes every command through one
+`viewservice.PolicyChecker`, on unary and stream calls alike. The server calls
+it after validating the header and the binding to the client TLS certificate,
+and before the replay check, so a refused command is not remembered as accepted.
+The view SDK builds that checker from two parts:
 
 1. `server.AccessControlChecker` accepts a command only if its creator is the
    node's identity or one of `fsc.view.remote.clients`, and its signature
@@ -509,7 +509,7 @@ other commands through:
 // as a string) -> the views it may call.
 type viewACL map[string][]string
 
-func (a viewACL) Check(_ context.Context, _ *protos.SignedCommand, c *protos.Command) error {
+func (a viewACL) Check(_ context.Context, _ *viewservicepb.SignedCommand, c *viewservicepb.Command) error {
 	call := c.GetCallView()
 	if call == nil {
 		return nil // not a view call
@@ -548,10 +548,10 @@ Rules for a group checker:
   goes away.
 
 The group is the supported extension point. A decorator of the
-`driver.PolicyChecker` binding (`platform/view/driver`) receives the SDK's
-checker and returns the one the view service uses instead, so the access control
-checker runs only if the decorator calls it, and dig allows one decorator of the
-binding per container.
+`viewservice.PolicyChecker` binding (`platform/view/services/viewservice`)
+receives the SDK's checker and returns the one the view service uses instead, so
+the access control checker runs only if the decorator calls it, and dig allows
+one decorator of the binding per container.
 
 ### Concurrent commands
 
@@ -676,12 +676,12 @@ The [configuration reference](../../../configuration.md) describes each key.
 
 The view service exports Prometheus metrics, among them:
 
-- `fsc_view_services_view_contexts`: Current number of active contexts (gauge)
+- `fsc_view_viewservice_contexts`: Current number of active contexts (gauge)
 - `fsc_shutdown_draining`: 1 while the node drains running views before it stops
   (gauge)
-- `fsc_view_services_view_p2p_rejections{reason}`: First P2P messages the node
+- `fsc_view_viewservice_p2p_rejections{reason}`: First P2P messages the node
   refused (counter)
-- `fsc_view_services_view_grpc_server_requests_rejected{reason}`: View API
+- `fsc_view_viewservice_grpc_server_requests_rejected{reason}`: View API
   commands the server refused (counter)
 
 The full list, with labels and operational notes, is in the
@@ -708,19 +708,19 @@ The view service uses structured logging:
 ## Code references
 
 | Component                          | File Path                                        |
-| :--------------------------------- | :----------------------------------------------- |
-| View Manager                       | `internal/view/services/view/manager.go`         |
-| View Context                       | `internal/view/services/view/context.go`         |
-| Context Factory                    | `internal/view/services/view/context.go`         |
-| Child Context                      | `internal/view/services/view/child.go`           |
+| ---------------------------------- | ------------------------------------------------ |
+| View Manager                       | `internal/view/viewservice/manager.go`           |
+| View Context                       | `internal/view/viewservice/context.go`           |
+| Context Factory                    | `internal/view/viewservice/context.go`           |
+| Child Context                      | `internal/view/viewservice/child.go`             |
 | View Registry                      | `platform/view/services/viewservice/registry.go` |
-| Session Manager                    | `internal/view/services/view/sessions.go`        |
-| View Execution                     | `internal/view/services/view/run.go`             |
-| Service Provider                   | `internal/view/services/view/sp.go`              |
-| P2P Service                        | `internal/view/services/view/p2p/service.go`     |
+| Session Manager                    | `internal/view/viewservice/sessions.go`          |
+| View Execution                     | `internal/view/viewservice/run.go`               |
+| Service Provider                   | `internal/view/viewservice/sp.go`                |
+| P2P Service                        | `internal/view/viewservice/p2p/service.go`       |
 | Error Definitions                  | `platform/view/errors.go`                        |
-| Remote view service (gRPC)         | `internal/view/services/view/grpc/server/`       |
-| Remote view service (HTTP binding) | `internal/view/services/view/web/`               |
+| Remote view service (gRPC)         | `internal/view/viewservice/grpc/server/`         |
+| Remote view service (HTTP binding) | `internal/view/viewservice/web/`                 |
 
 ## Related documentation
 

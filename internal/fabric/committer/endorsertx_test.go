@@ -163,7 +163,7 @@ func TestCommitEndorserTransaction(t *testing.T) {
 					return nil
 				},
 			},
-			ProcessorManager: &fake.ProcessorManager{},
+			TxProcessor: &fake.ProcessorManager{},
 		}
 		processed, err := c.CommitEndorserTransaction(t.Context(), "tx4", 10, 5, nil, &FinalityEvent{TxID: "tx4"})
 		require.NoError(t, err)
@@ -419,7 +419,7 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 					return stderrors.New("vault-commit-failed")
 				},
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 		}
@@ -446,7 +446,7 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				},
 				CommitTxFn: func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error { return nil },
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 			TransactionManager: &fake.TransactionManager{
@@ -480,7 +480,7 @@ func TestHandleEndorserTransactionAdditionalBranches(t *testing.T) {
 				},
 				CommitTxFn: func(context.Context, driver.TxID, driver.BlockNum, driver.TxNum) error { return nil },
 			},
-			ProcessorManager: &fake.ProcessorManager{
+			TxProcessor: &fake.ProcessorManager{
 				ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 			},
 			TransactionManager: &fake.TransactionManager{

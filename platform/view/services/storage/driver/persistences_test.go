@@ -72,10 +72,10 @@ fsc:
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			cp, err := (&config.Provider{}).ProvideFromRaw([]byte(tt.yaml))
+			cs, err := (&config.Service{}).ProvideFromRaw([]byte(tt.yaml))
 			require.NoError(t, err)
 
-			got, err := NewPersistences(cp).GetDriverType(tt.persistence)
+			got, err := NewPersistences(cs).GetDriverType(tt.persistence)
 			if tt.errContains != "" {
 				require.ErrorContains(t, err, tt.errContains)
 				return
@@ -107,10 +107,10 @@ func TestGetPersistenceName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			cp, err := (&config.Provider{}).ProvideFromRaw([]byte("store: " + tt.value))
+			cs, err := (&config.Service{}).ProvideFromRaw([]byte("store: " + tt.value))
 			require.NoError(t, err)
 
-			got, err := GetPersistenceName(cp, "store.persistence")
+			got, err := GetPersistenceName(cs, "store.persistence")
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				require.ErrorContains(t, err, "store.persistence")

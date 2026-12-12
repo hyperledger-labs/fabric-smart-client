@@ -33,7 +33,7 @@ type fscNode interface {
 	Install(ctx context.Context) error
 	Start(ctx context.Context) error
 	Stop(ctx context.Context) error
-	Migrate(ctx context.Context, checkOnly bool, opts ...migrate.Option) error
+	Migrate(ctx context.Context, opts ...migrate.Option) error
 	Config() (driver.ConfigService, error)
 }
 

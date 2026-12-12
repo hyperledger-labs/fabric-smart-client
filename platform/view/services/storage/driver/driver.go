@@ -7,6 +7,15 @@ SPDX-License-Identifier: Apache-2.0
 // Package driver holds the storage contracts: the stores and their drivers, the
 // key-value store, pagination, isolation levels and the errors store drivers
 // return, and the key, value and transaction types stores are keyed by.
+//
+// It also holds what a store driver builds on: the paginations (NewNoPagination,
+// NewEmptyPagination, NewOffsetPagination), NewPageIterator and PageWindow for reading
+// a page, the composite keys (CreateCompositeKey, SplitCompositeKey and the range
+// of a partial key), and ValidateNs for namespaces.
+//
+// Code outside FSC may implement the interfaces of this package, so they never gain methods;
+// a new capability comes as a new interface. An interface that FSC implements and applications
+// only call says so in its doc, and may gain methods in a minor release.
 package driver
 
 import (
@@ -49,51 +58,67 @@ type UnversionedRead struct {
 	Raw RawValue
 }
 
-// IsolationLevel is the isolation level of a database transaction.
+// IsolationLevel is the isolation level of a database transaction. A driver
+// returns an error for a level its database does not run: the SQLite and memory
+// drivers accept LevelDefault and LevelSerializable, and the Postgres driver every
+// level except LevelWriteCommitted and LevelLinearizable.
 type IsolationLevel int
 
 const (
+	// LevelDefault is the default isolation level of the database.
 	LevelDefault IsolationLevel = iota
+	// LevelReadUncommitted is the READ UNCOMMITTED isolation level.
 	LevelReadUncommitted
+	// LevelReadCommitted is the READ COMMITTED isolation level.
 	LevelReadCommitted
+	// LevelWriteCommitted is the WRITE COMMITTED isolation level.
 	LevelWriteCommitted
+	// LevelRepeatableRead is the REPEATABLE READ isolation level.
 	LevelRepeatableRead
+	// LevelSnapshot is the SNAPSHOT isolation level.
 	LevelSnapshot
+	// LevelSerializable is the SERIALIZABLE isolation level.
 	LevelSerializable
+	// LevelLinearizable is the LINEARIZABLE isolation level.
 	LevelLinearizable
 )
 
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/error_wrapper.go -fake-name SQLErrorWrapper . SQLErrorWrapper
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/error_wrapper.go -fake-name SQLErrorWrapper . SQLErrorWrapper
 
 // SQLErrorWrapper wraps driver-specific SQL errors into the common errors defined in this package.
 type SQLErrorWrapper interface {
+	// WrapError returns an error wrapping the error of this package that the
+	// given error maps to, such as [ErrUniqueKeyViolation], or the given error
+	// unchanged if it maps to none.
 	WrapError(error) error
 }
+
+// KeyRange is the range of keys [Start, End) of a range read. A zero Start reads from the
+// first key, a zero End to the last one.
+type KeyRange struct {
+	Start PKey
+	End   PKey
+}
+
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/key_value_store.go -fake-name KeyValueStore . KeyValueStore
 
 // KeyValueStore models a key-value storage place
 type KeyValueStore interface {
 	// SetState sets the given value for the given namespace, key, and version
 	SetState(ctx context.Context, namespace Namespace, key PKey, value RawValue) error
-	// SetStates sets the given values for the given namespace, key, and version
-	SetStates(ctx context.Context, namespace Namespace, kvs map[PKey]RawValue) map[PKey]error
 	// GetState gets the value and version for given namespace and key
 	GetState(ctx context.Context, namespace Namespace, key PKey) (RawValue, error)
 	// DeleteState deletes the given namespace and key
 	DeleteState(ctx context.Context, namespace Namespace, key PKey) error
-	// DeleteStates deletes the given namespace and keys
-	DeleteStates(ctx context.Context, namespace Namespace, keys ...PKey) map[PKey]error
-	// GetStateRangeScanIterator returns an iterator that contains all the key-values between given key ranges.
-	// startKey is included in the results and endKey is excluded. An empty startKey refers to the first available key
-	// and an empty endKey refers to the last available key. For scanning all the keys, both the startKey and the endKey
-	// can be supplied as empty strings. However, a full scan should be used judiciously for performance reasons.
-	GetStateRangeScanIterator(ctx context.Context, namespace Namespace, startKey, endKey PKey) (iterators.Iterator[*UnversionedRead], error)
+	// GetStateRangeScanIterator returns an iterator over the key-values of namespace whose keys
+	// fall in r, sorted by key. A zero KeyRange scans the whole namespace, which should be used
+	// judiciously for performance reasons.
+	GetStateRangeScanIterator(ctx context.Context, namespace Namespace, r KeyRange) (iterators.Iterator[*UnversionedRead], error)
 	// GetStateSetIterator returns an iterator that contains all the values for the passed keys.
 	// The order is not respected.
 	GetStateSetIterator(ctx context.Context, ns Namespace, keys ...PKey) (iterators.Iterator[*UnversionedRead], error)
 	// Close closes this persistence instance
 	Close() error
-	// Stats returns driver specific statistics of the datastore
-	Stats() any
 }
 
 // PersistenceName is the key of a persistence configuration in the core.yaml under fsc.persistences.
@@ -102,6 +127,8 @@ type KeyValueStore interface {
 type PersistenceName string
 
 // PersistenceConfig reads the section under fsc.persistences in the core.yaml
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type PersistenceConfig interface {
 	// GetDriverType returns the persistence type (memory, postgres, sqlite) of a specific persistence config.
 	// Corresponds to fsc.persistences.{{persistence_name}}.type.
@@ -115,9 +142,11 @@ type PersistenceConfig interface {
 	UnmarshalDriverOpts(name PersistenceName, v any) error
 }
 
-//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o mock/config.go -fake-name Config . Config
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/storage_config.go -fake-name StorageConfig . Config
 
 // Config provides access to the underlying configuration
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Config interface {
 	// IsSet checks to see if the key has been set in any of the data locations
 	IsSet(key string) bool
@@ -135,13 +164,29 @@ type NamedDriver[D any] struct {
 	Driver D
 }
 
+//go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/storage_driver.go -fake-name StorageDriver . Driver
+
+// Driver opens the stores of the persistences of its type.
 type Driver interface {
-	// NewKVS returns a new KeyValueStore for the passed data source and config
-	NewKVS(context.Context, PersistenceName, ...string) (KeyValueStore, error)
-	// NewBinding returns a new BindingStore for the passed data source and config
-	NewBinding(context.Context, PersistenceName, ...string) (BindingStore, error)
-	// NewSignerInfo returns a new SignerInfoStore for the passed data source and config
-	NewSignerInfo(context.Context, PersistenceName, ...string) (SignerInfoStore, error)
-	// NewAuditInfo returns a new AuditInfoStore for the passed data source and config
-	NewAuditInfo(context.Context, PersistenceName, ...string) (AuditInfoStore, error)
+	// NewKVS returns the KeyValueStore spec names.
+	NewKVS(ctx context.Context, spec StoreSpec) (KeyValueStore, error)
+	// NewBinding returns the BindingStore spec names.
+	NewBinding(ctx context.Context, spec StoreSpec) (BindingStore, error)
+	// NewSignerInfo returns the SignerInfoStore spec names.
+	NewSignerInfo(ctx context.Context, spec StoreSpec) (SignerInfoStore, error)
+	// NewAuditInfo returns the AuditInfoStore spec names.
+	NewAuditInfo(ctx context.Context, spec StoreSpec) (AuditInfoStore, error)
+}
+
+// StoreSpec names the store a [Driver] opens.
+type StoreSpec struct {
+	// Persistence is the configuration under fsc.persistences the store reads. Empty selects
+	// the default persistence.
+	Persistence PersistenceName
+	// Scope keeps apart stores that share a persistence. The SQL drivers, and the memory
+	// driver with its one in-memory database per node, add the scope, joined with "_", to
+	// the table names, so two stores of one kind and one persistence share their data when
+	// their scopes join to the same string: {"a", "b"} and {"a_b"} do. Empty is the
+	// unscoped store.
+	Scope []string
 }

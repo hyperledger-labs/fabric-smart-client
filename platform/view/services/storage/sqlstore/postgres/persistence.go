@@ -52,7 +52,7 @@ func NewDBProviderWithMetrics(m *connstate.Metrics, p metrics.Provider) DBProvid
 		}
 		label := dataSourceLabel(o.DataSource)
 		// Pools are never closed, so the monitor runs until the process exits.
-		go monitorDB(context.WithoutCancel(ctx), dbs.WriteDB, label, defaultPingInterval, m.Tracker("", "", connstate.ComponentDatabase, label), p)
+		go monitorDB(context.WithoutCancel(ctx), dbs.WriteDB, label, defaultPingInterval, m.Tracker(connstate.Labels{Component: connstate.ComponentDatabase, Endpoint: label}), p)
 		return dbs, nil
 	})
 }

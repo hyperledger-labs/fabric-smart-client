@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc"
 
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
@@ -67,9 +68,9 @@ type eventsPublisher struct{}
 
 func (eventsPublisher) Publish(context.Context, vdriver.Event) {}
 
-func fabricEnabledConfigWithNetwork(t *testing.T) *config.Provider {
+func fabricEnabledConfigWithNetwork(t *testing.T) *config.Service {
 	t.Helper()
-	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   testnet:
@@ -83,7 +84,7 @@ fabric:
         default: true
 `))
 	require.NoError(t, err)
-	return p
+	return cs
 }
 
 func TestNewDriver(t *testing.T) {
@@ -126,6 +127,7 @@ type channelFactoryHarness struct {
 	queryServiceProvider    *cmock.Provider
 	finalityManagerProvider finality.ManagerProvider
 	fnsMock                 *fdrivermock.FabricNetworkService
+	config                  fconfig.Network
 }
 
 func newChannelFactoryHarness(t *testing.T) *channelFactoryHarness {
@@ -168,6 +170,7 @@ func newChannelFactoryHarness(t *testing.T) *channelFactoryHarness {
 		queryServiceProvider:    mockQSProvider,
 		finalityManagerProvider: &fakeListenerManagerProvider{},
 		fnsMock:                 fnsMock,
+		config:                  confService,
 	}
 }
 
@@ -263,7 +266,7 @@ func TestNewChannelFactory(t *testing.T) {
 			if channel == "" {
 				channel = "default-channel"
 			}
-			ch, err := channelFactory.NewChannel(h.fnsMock, channel, false)
+			ch, err := channelFactory.NewChannel(h.fnsMock, h.config, channel, false)
 			if tt.expectedErr != "" {
 				require.ErrorContains(t, err, tt.expectedErr)
 				require.Nil(t, ch)

@@ -9,7 +9,8 @@ package postgres
 import (
 	"context"
 
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -17,9 +18,12 @@ import (
 )
 
 const (
+	// Persistence is the persistence type of the Postgres driver.
 	Persistence driver.PersistenceType = "postgres"
 )
 
+// NewNamedDriver returns a Postgres Driver named [Persistence] that reads its
+// persistences from config and opens their databases through dbProvider.
 func NewNamedDriver(config driver.Config, dbProvider DBProvider) driver.NamedDriver[driver.Driver] {
 	return driver.NamedDriver[driver.Driver]{
 		Name:   Persistence,
@@ -27,6 +31,7 @@ func NewNamedDriver(config driver.Config, dbProvider DBProvider) driver.NamedDri
 	}
 }
 
+// NewDriver returns a Postgres Driver that reads its persistences from config.
 func NewDriver(config driver.Config) *Driver {
 	return newDriverWithDBProvider(config, NewDBProvider())
 }
@@ -38,25 +43,31 @@ func newDriverWithDBProvider(config driver.Config, dbProvider DBProvider) *Drive
 	}
 }
 
+// Driver is a [driver.Driver] that keeps each store in the Postgres database
+// of the store's persistence.
 type Driver struct {
 	cp         *ConfigReader
 	dbProvider DBProvider
 }
 
-func (d *Driver) NewKVS(ctx context.Context, name driver.PersistenceName, params ...string) (driver.KeyValueStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, ipostgres.NewKeyValueStore, params...)
+// NewKVS implements [driver.Driver].
+func (d *Driver) NewKVS(ctx context.Context, spec driver.StoreSpec) (driver.KeyValueStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, ipostgres.NewKeyValueStore, spec.Scope...)
 }
 
-func (d *Driver) NewBinding(ctx context.Context, name driver.PersistenceName, params ...string) (driver.BindingStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, ipostgres.NewBindingStore, params...)
+// NewBinding implements [driver.Driver].
+func (d *Driver) NewBinding(ctx context.Context, spec driver.StoreSpec) (driver.BindingStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idpostgres.NewBindingStore, spec.Scope...)
 }
 
-func (d *Driver) NewSignerInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.SignerInfoStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, ipostgres.NewSignerInfoStore, params...)
+// NewSignerInfo implements [driver.Driver].
+func (d *Driver) NewSignerInfo(ctx context.Context, spec driver.StoreSpec) (driver.SignerInfoStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idpostgres.NewSignerInfoStore, spec.Scope...)
 }
 
-func (d *Driver) NewAuditInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.AuditInfoStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, ipostgres.NewAuditInfoStore, params...)
+// NewAuditInfo implements [driver.Driver].
+func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (driver.AuditInfoStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idpostgres.NewAuditInfoStore, spec.Scope...)
 }
 
 // NewPersistence constructs a V backed by the postgres persistence configured under name and
@@ -85,9 +96,12 @@ func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader,
 	if err != nil {
 		return zero, err
 	}
-	migrateOpts, err := cfg.MigrateOptions(o.SkipCreateTable)
+	migrateOpts, err := cfg.MigrateOptions()
 	if err != nil {
 		return zero, err
+	}
+	if o.SkipCreateTable {
+		migrateOpts = append(migrateOpts, migrate.WithCheckOnly())
 	}
 	if err := migrate.CreateSchema(ctx, dbs.WriteDB, migrate.Postgres, opts.TablePrefix, p, migrateOpts...); err != nil {
 		return zero, err

@@ -18,13 +18,13 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -277,7 +277,7 @@ func (v *endorseView) Call(viewCtx view.Context) (any, error) {
 	}
 	err = ch.Vault().StoreTransaction(viewCtx.Context(), v.tx.ID(), txRaw)
 	if errors.Is(err, vstore.ErrConflict) {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindStoreConflict, sessionCaller(viewCtx), v.tx.ID(), "a different transaction is stored under this txID")
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.Rejection{Kind: rejection.KindStoreConflict, Peer: sessionCaller(viewCtx), Ref: v.tx.ID(), Reason: "a different transaction is stored under this txID"})
 	}
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed storing tx env [%s]", v.tx.ID())

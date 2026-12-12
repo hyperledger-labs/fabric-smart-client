@@ -32,18 +32,18 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/web"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
+	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/web"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // ecdsaID is a signing identity serialized as its PEM certificate, the form
@@ -81,14 +81,14 @@ func (i *ecdsaID) Verify(msg, sig []byte) error {
 // keys resolves signers and verifiers for the identities the node knows.
 type keys map[string]*ecdsaID
 
-func (k keys) GetVerifier(id viewapi.Identity) (viewapi.Verifier, error) {
+func (k keys) GetVerifier(id view.Identity) (view.Verifier, error) {
 	if i, ok := k[string(id)]; ok {
 		return i, nil
 	}
 	return nil, errors.New("unknown identity")
 }
 
-func (k keys) GetSigner(id viewapi.Identity) (viewapi.Signer, error) {
+func (k keys) GetSigner(id view.Identity) (view.Signer, error) {
 	if i, ok := k[string(id)]; ok {
 		return i, nil
 	}
@@ -100,9 +100,9 @@ type ids struct {
 	clients []*ecdsaID
 }
 
-func (i ids) DefaultIdentity() viewapi.Identity { return i.node.cert }
-func (i ids) Clients() []viewapi.Identity {
-	out := make([]viewapi.Identity, len(i.clients))
+func (i ids) DefaultIdentity() view.Identity { return i.node.cert }
+func (i ids) Clients() []view.Identity {
+	out := make([]view.Identity, len(i.clients))
 	for n, c := range i.clients {
 		out[n] = c.cert
 	}
@@ -112,22 +112,22 @@ func (i ids) Clients() []viewapi.Identity {
 // Views the suite calls.
 type echoView struct{ in []byte }
 
-func (v echoView) Call(viewapi.Context) (any, error) { return v.in, nil }
+func (v echoView) Call(view.Context) (any, error) { return v.in, nil }
 
 type failView struct{}
 
-func (failView) Call(viewapi.Context) (any, error) { return nil, errors.New("view says no") }
+func (failView) Call(view.Context) (any, error) { return nil, errors.New("view says no") }
 
 type slowView struct{}
 
-func (slowView) Call(ctx viewapi.Context) (any, error) {
+func (slowView) Call(ctx view.Context) (any, error) {
 	<-ctx.Context().Done()
 	return nil, ctx.Context().Err()
 }
 
 type chatView struct{}
 
-func (chatView) Call(ctx viewapi.Context) (any, error) {
+func (chatView) Call(ctx view.Context) (any, error) {
 	s, err := viewservice.GetStream(ctx)
 	if err != nil {
 		return nil, err
@@ -142,9 +142,9 @@ func (chatView) Call(ctx viewapi.Context) (any, error) {
 	return []byte("done"), nil
 }
 
-type factory func(in []byte) viewapi.View
+type factory func(in []byte) view.View
 
-func (f factory) NewView(in []byte) (viewapi.View, error) { return f(in), nil }
+func (f factory) NewView(in []byte) (view.View, error) { return f(in), nil }
 
 // node is one view service served on both transports.
 type node struct {
@@ -159,33 +159,33 @@ func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
 	k := keys{string(nodeID.cert): nodeID, string(allowed.cert): allowed}
 	idp := ids{node: nodeID, clients: []*ecdsaID{allowed}}
 
-	ip := &mock.IdentityProvider{}
+	ip := &iviewservicemock.IdentityProvider{}
 	ip.DefaultIdentityReturns(nodeID.cert)
 	registry := viewservice.NewRegistry()
-	metrics := internalview.NewMetrics(&disabled.Provider{})
-	cf := internalview.NewContextFactory(&viewmock.ServiceProvider{}, &mock.SessionFactory{}, &mock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &mock.LocalIdentityChecker{})
-	manager := internalview.NewManager(ip, registry, metrics, cf, internalview.NewDefaultRunner())
-	require.NoError(t, registry.RegisterFactory("echo", factory(func(in []byte) viewapi.View { return echoView{in: in} })))
-	require.NoError(t, registry.RegisterFactory("fail", factory(func([]byte) viewapi.View { return failView{} })))
-	require.NoError(t, registry.RegisterFactory("slow", factory(func([]byte) viewapi.View { return slowView{} })))
-	require.NoError(t, registry.RegisterFactory("chat", factory(func([]byte) viewapi.View { return chatView{} })))
+	metrics := iviewservice.NewMetrics(&disabled.Provider{})
+	cf := iviewservice.NewContextFactory(&vmock.ServiceProvider{}, &iviewservicemock.SessionFactory{}, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
+	manager := iviewservice.NewManager(ip, registry, metrics, cf, iviewservice.NewDefaultRunner())
+	require.NoError(t, registry.RegisterFactory("echo", factory(func(in []byte) view.View { return echoView{in: in} })))
+	require.NoError(t, registry.RegisterFactory("fail", factory(func([]byte) view.View { return failView{} })))
+	require.NoError(t, registry.RegisterFactory("slow", factory(func([]byte) view.View { return slowView{} })))
+	require.NoError(t, registry.RegisterFactory("chat", factory(func([]byte) view.View { return chatView{} })))
 
 	marshaller, err := server.NewResponseMarshaler(idp, k)
 	require.NoError(t, err)
-	svc, err := server.NewViewServiceServer(marshaller, server.NewAccessControlChecker(idp, k),
+	svc, err := server.NewServer(marshaller, server.NewAccessControlChecker(idp, k),
 		server.NewMetrics(&disabled.Provider{}), noop.NewTracerProvider(), server.BindToVerifiedClientCert, 15*time.Minute)
 	require.NoError(t, err)
 	server.InstallViewHandler(manager, svc, 200*time.Millisecond)
 
 	gs, err := grpcconn.NewServer("127.0.0.1:0", grpcconn.ServerConfig{SecOpts: serverTLS})
 	require.NoError(t, err)
-	protos.RegisterViewServiceServer(gs.Server(), svc)
+	viewservicepb.RegisterViewServiceServer(gs.Server(), svc)
 	go func() { _ = gs.Start() }()
 	t.Cleanup(func() { _ = gs.Stop(context.Background()) })
 
 	mux := http.NewServeMux()
-	mux.Handle(protos.ProcessCommandHTTPPath, web.NewProcessCommandHandler(svc, protos.DefaultHTTPMaxRecvMsgSize, time.Minute))
-	mux.Handle(protos.StreamCommandHTTPPath, web.NewStreamCommandHandler(svc, protos.DefaultHTTPMaxRecvMsgSize))
+	mux.Handle(viewservicepb.ProcessCommandHTTPPath, web.NewProcessCommandHandler(svc, viewservicepb.DefaultHTTPMaxRecvMsgSize, time.Minute))
+	mux.Handle(viewservicepb.StreamCommandHTTPPath, web.NewStreamCommandHandler(svc, viewservicepb.DefaultHTTPMaxRecvMsgSize))
 	hs := httptest.NewUnstartedServer(mux)
 	if serverTLS.UseTLS {
 		cfg, err := serverTLS.TLSConfig()
@@ -201,7 +201,7 @@ func newNode(t *testing.T, serverTLS grpcconn.SecureOptions) *node {
 	return &node{grpcAddr: gs.Address(), httpAddr: httpAddr, allowed: allowed}
 }
 
-func (n *node) client(t *testing.T, transport client.TransportType, id client.SigningIdentity) *client.Client {
+func (n *node) client(t *testing.T, transport client.TransportType, id view.SerializableSigner) *client.Client {
 	t.Helper()
 	addr := n.grpcAddr
 	if transport == client.TransportHTTP {
@@ -349,7 +349,7 @@ func TestReplayAcrossTransports(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, grpcconn.SecureOptions{})
 	c := n.client(t, client.TransportHTTP, n.allowed)
-	sc, err := c.CreateSignedCommand(&protos.Command_CallView{CallView: &protos.CallView{Fid: "echo"}}, n.allowed)
+	sc, err := c.CreateSignedCommand(&viewservicepb.Command_CallView{CallView: &viewservicepb.CallView{Fid: "echo"}}, n.allowed)
 	require.NoError(t, err)
 
 	for i, tr := range transports {
@@ -358,7 +358,7 @@ func TestReplayAcrossTransports(t *testing.T) {
 		scr, err := svc.ProcessCommand(t.Context(), sc)
 		require.NoError(t, err)
 		_ = closer.Close()
-		cr := &protos.CommandResponse{}
+		cr := &viewservicepb.CommandResponse{}
 		require.NoError(t, proto.Unmarshal(scr.Response, cr))
 		if i == 0 {
 			require.Nil(t, cr.GetErr(), "first delivery is accepted")

@@ -10,7 +10,8 @@ import (
 	"context"
 	"time"
 
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -18,9 +19,12 @@ import (
 )
 
 const (
+	// Persistence is the persistence type of the SQLite driver.
 	Persistence driver.PersistenceType = "sqlite"
 )
 
+// NewNamedDriver returns a SQLite Driver named [Persistence] that reads its
+// persistences from config and opens their databases through dbProvider.
 func NewNamedDriver(config driver.Config, dbProvider DBProvider) driver.NamedDriver[driver.Driver] {
 	return driver.NamedDriver[driver.Driver]{
 		Name:   Persistence,
@@ -28,6 +32,7 @@ func NewNamedDriver(config driver.Config, dbProvider DBProvider) driver.NamedDri
 	}
 }
 
+// NewDriver returns a SQLite Driver that reads its persistences from config.
 func NewDriver(config driver.Config) *Driver {
 	return newDriverWithDBProvider(config, NewDBProvider())
 }
@@ -39,25 +44,31 @@ func newDriverWithDBProvider(config driver.Config, dbProvider DBProvider) *Drive
 	}
 }
 
+// Driver is a [driver.Driver] that keeps each store in the SQLite database
+// of the store's persistence.
 type Driver struct {
 	cp         *ConfigReader
 	dbProvider DBProvider
 }
 
-func (d *Driver) NewKVS(ctx context.Context, name driver.PersistenceName, params ...string) (driver.KeyValueStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewKeyValueStore, params...)
+// NewKVS implements [driver.Driver].
+func (d *Driver) NewKVS(ctx context.Context, spec driver.StoreSpec) (driver.KeyValueStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, isqlite.NewKeyValueStore, spec.Scope...)
 }
 
-func (d *Driver) NewBinding(ctx context.Context, name driver.PersistenceName, params ...string) (driver.BindingStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewBindingStore, params...)
+// NewBinding implements [driver.Driver].
+func (d *Driver) NewBinding(ctx context.Context, spec driver.StoreSpec) (driver.BindingStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idsqlite.NewBindingStore, spec.Scope...)
 }
 
-func (d *Driver) NewSignerInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.SignerInfoStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewSignerInfoStore, params...)
+// NewSignerInfo implements [driver.Driver].
+func (d *Driver) NewSignerInfo(ctx context.Context, spec driver.StoreSpec) (driver.SignerInfoStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idsqlite.NewSignerInfoStore, spec.Scope...)
 }
 
-func (d *Driver) NewAuditInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.AuditInfoStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewAuditInfoStore, params...)
+// NewAuditInfo implements [driver.Driver].
+func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (driver.AuditInfoStore, error) {
+	return NewPersistence(ctx, d.cp, d.dbProvider, spec.Persistence, idsqlite.NewAuditInfoStore, spec.Scope...)
 }
 
 // NewPersistence constructs a V backed by the sqlite persistence configured under name and
@@ -71,9 +82,12 @@ func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader,
 	if err != nil {
 		return zero, err
 	}
-	migrateOpts, err := cfg.MigrateOptions(o.SkipCreateTable)
+	migrateOpts, err := cfg.MigrateOptions()
 	if err != nil {
 		return zero, err
+	}
+	if o.SkipCreateTable {
+		migrateOpts = append(migrateOpts, migrate.WithCheckOnly())
 	}
 	opts := Opts{
 		DataSource:      o.DataSource,

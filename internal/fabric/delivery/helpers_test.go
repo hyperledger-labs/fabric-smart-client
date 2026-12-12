@@ -20,9 +20,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
@@ -166,11 +168,11 @@ func (m *mockDeliverStream) Recv() (*pb.DeliverResponse, error) {
 // --- Infrastructure mocks ---
 
 type mockConfigService struct {
-	driver.ConfigService
+	config.Network
 	peerConf *grpcconn.ConnectionConfig
 }
 
-func (m *mockConfigService) PickPeer(driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (m *mockConfigService) PickPeer(config.PeerFunctionType) *grpcconn.ConnectionConfig {
 	return m.peerConf
 }
 
@@ -210,10 +212,10 @@ func (m *mockFlakyServices) PeerClient(grpcconn.ConnectionConfig) (peerclient.Pe
 
 type mockLocalMembership struct {
 	driver.LocalMembership
-	id driver.SigningIdentity
+	id view.SerializableSigner
 }
 
-func (m *mockLocalMembership) DefaultSigningIdentity() driver.SigningIdentity {
+func (m *mockLocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return m.id
 }
 
@@ -252,9 +254,6 @@ func (*mockTransactionManager) NewTransactionFromBytes(context.Context, string, 
 
 func (*mockTransactionManager) NewTransactionFromEnvelopeBytes(context.Context, string, []byte) (driver.Transaction, error) {
 	return nil, nil
-}
-
-func (*mockTransactionManager) AddTransactionFactory(driver.TransactionType, driver.TransactionFactory) {
 }
 
 func (*mockTransactionManager) NewProcessedTransactionFromEnvelopePayload([]byte) (driver.ProcessedTransaction, int32, error) {

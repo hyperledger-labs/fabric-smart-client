@@ -15,7 +15,7 @@ type VerifyingIdentity interface {
 	Verify(message, signature []byte) error
 }
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/signing_identity.go -fake-name SigningIdentity . SigningIdentity
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/signing_identity.go -fake-name SigningIdentity . SigningIdentity
 
 // SigningIdentity is an identity that holds the private material to sign messages.
 type SigningIdentity interface {
@@ -28,7 +28,7 @@ type SigningIdentity interface {
 	GetPublicVersion() VerifyingIdentity
 }
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/signer.go -fake-name Signer . Signer
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/signer.go -fake-name Signer . Signer
 
 // Signer is an interface which wraps the Sign method.
 type Signer interface {
@@ -36,7 +36,15 @@ type Signer interface {
 	Sign(message []byte) ([]byte, error)
 }
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/verifier.go -fake-name Verifier . Verifier
+// SerializableSigner is a signer that can serialize the identity it signs for.
+type SerializableSigner interface {
+	Signer
+
+	// Serialize returns the byte representation of the signer's identity.
+	Serialize() ([]byte, error)
+}
+
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/verifier.go -fake-name Verifier . Verifier
 
 // Verifier is an interface which wraps the Verify method.
 type Verifier interface {

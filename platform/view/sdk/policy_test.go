@@ -13,11 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // stubChecker returns err and counts its calls.
@@ -26,7 +27,7 @@ type stubChecker struct {
 	calls int
 }
 
-func (s *stubChecker) Check(context.Context, *protos.SignedCommand, *protos.Command) error {
+func (s *stubChecker) Check(context.Context, *viewservicepb.SignedCommand, *viewservicepb.Command) error {
 	s.calls++
 	return s.err
 }
@@ -34,8 +35,8 @@ func (s *stubChecker) Check(context.Context, *protos.SignedCommand, *protos.Comm
 // policyCheckers accepts only if every checker does, and runs none after the first refusal.
 func TestPolicyCheckers(t *testing.T) {
 	t.Parallel()
-	signed := &protos.SignedCommand{Command: []byte("cmd"), Signature: []byte("sig")}
-	command := &protos.Command{Header: &protos.Header{Creator: []byte("client")}}
+	signed := &viewservicepb.SignedCommand{Command: []byte("cmd"), Signature: []byte("sig")}
+	command := &viewservicepb.Command{Header: &viewservicepb.Header{Creator: []byte("client")}}
 	denied := errors.Wrap(view.ErrDenied, "view [admin] not allowed")
 
 	for _, tc := range []struct {
@@ -87,7 +88,7 @@ func TestNewPolicyChecker(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		sdk  func(driver.SDK) driver.SDK
-		want driver.PolicyChecker
+		want viewservice.PolicyChecker
 	}{
 		{name: "no group checker", sdk: func(s driver.SDK) driver.SDK { return s }, want: policyCheckers{ac}},
 		{name: "nested SDK", sdk: func(s driver.SDK) driver.SDK { return &policySDK{SDK: s} }, want: policyCheckers{ac, server.YesPolicyChecker{}}},
@@ -99,7 +100,7 @@ func TestNewPolicyChecker(t *testing.T) {
 			require.NoError(t, c.Provide(func() *server.AccessControlChecker { return ac }))
 			require.NoError(t, c.Provide(newPolicyChecker))
 
-			require.NoError(t, c.Invoke(func(pc driver.PolicyChecker) { require.Equal(t, tc.want, pc) }))
+			require.NoError(t, c.Invoke(func(pc viewservice.PolicyChecker) { require.Equal(t, tc.want, pc) }))
 		})
 	}
 }

@@ -572,7 +572,7 @@ func (t *Transaction) Envelope() (driver.Envelope, error) {
 	return NewEnvelopeFromEnv(env)
 }
 
-func (t *Transaction) generateProposal(signer driver.SigningIdentity) error {
+func (t *Transaction) generateProposal(signer view.SerializableSigner) error {
 	logger.Debugf("generate proposal...")
 	// Build the spec
 	params := append([][]byte{[]byte(t.TFunction)}, t.TParameters...)
@@ -624,7 +624,7 @@ func (t *Transaction) recordProposalResponse(response *pb.ProposalResponse) erro
 	return nil
 }
 
-func (t *Transaction) getProposalResponse(ctx context.Context, signer driver.SigningIdentity) (*pb.ProposalResponse, error) {
+func (t *Transaction) getProposalResponse(ctx context.Context, signer view.SerializableSigner) (*pb.ProposalResponse, error) {
 	rwSetHandle, err := t.GetRWSet(ctx)
 	if err != nil {
 		return nil, err

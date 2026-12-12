@@ -268,7 +268,7 @@ func (i *Invoke) WithRetrySleep(duration time.Duration) driver.ChaincodeInvocati
 	return i
 }
 
-func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal, []*pb.ProposalResponse, driver.SigningIdentity, error) {
+func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal, []*pb.ProposalResponse, view.SerializableSigner, error) {
 	var peerClients []peerclient.PeerClient
 	defer func() {
 		for _, pCli := range peerClients {
@@ -381,7 +381,7 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 	return txID, prop, responses, signer, nil
 }
 
-func (i *Invoke) prepareProposal(signer driver.SigningIdentity) (*pb.SignedProposal, *pb.Proposal, string, error) {
+func (i *Invoke) prepareProposal(signer view.SerializableSigner) (*pb.SignedProposal, *pb.Proposal, string, error) {
 	spec, err := i.getChaincodeSpec()
 	if err != nil {
 		return nil, nil, "", err

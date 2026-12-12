@@ -11,21 +11,21 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlstoretest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlstoretest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
-func newBindingStoreForTests(tb testing.TB) *ipostgres.BindingStore {
+func newBindingStoreForTests(tb testing.TB) *idpostgres.BindingStore {
 	tb.Helper()
 
 	pgConnStr := setupDB(tb)
 	tb.Log("postgres ready")
 
-	cp := NewConfigReader(drivertest.MockConfig(Config{
+	cp := NewConfigReader(storagetest.Persistences(Config{
 		DataSource: pgConnStr,
 	}))
-	db, err := NewPersistence(tb.Context(), cp, NewDBProvider(), "", ipostgres.NewBindingStore)
+	db, err := NewPersistence(tb.Context(), cp, NewDBProvider(), "", idpostgres.NewBindingStore)
 	require.NoError(tb, err)
 	return db
 }
@@ -33,65 +33,65 @@ func newBindingStoreForTests(tb testing.TB) *ipostgres.BindingStore {
 func TestPutBindingsMultipleEphemeralsPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsMultipleEphemeralsCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsMultipleEphemerals(t, db.BindingStore)
 }
 
 func TestManyManyPutBindingsPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestManyManyPutBindingsCommon(t, db.BindingStore)
+	sqlstoretest.TestManyManyPutBindings(t, db.BindingStore)
 }
 
 func TestPutBindingsRefusesKnownLongTermAsEphemeralPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsRefusesKnownLongTermAsEphemeralCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsRefusesKnownLongTermAsEphemeral(t, db.BindingStore)
 }
 
 func TestPutBindingsConflictKeepsRowAndReturnsNilPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsConflictKeepsRowAndReturnsNilCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsConflictKeepsRowAndReturnsNil(t, db.BindingStore)
 }
 
 func TestPutBindingsDoesNotFollowRemoteRedirectPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsDoesNotFollowRemoteRedirectCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsDoesNotFollowRemoteRedirect(t, db.BindingStore)
 }
 
 func TestPutBindingsDoesNotFollowPreUpgradeRedirectPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsDoesNotFollowPreUpgradeRedirectCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsDoesNotFollowPreUpgradeRedirect(t, db.BindingStore)
 }
 
 func TestReplaceBindingReplacesPlantedRowPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestReplaceBindingReplacesPlantedRowCommon(t, db.BindingStore)
+	sqlstoretest.TestReplaceBindingReplacesPlantedRow(t, db.BindingStore)
 }
 
 func TestPutBindingsConcurrentSameEphemeralPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsConcurrentSameEphemeralCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsConcurrentSameEphemeral(t, db.BindingStore)
 }
 
 func TestPutBindingsUnknownLongTermIsFirstWriteWinsPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestPutBindingsUnknownLongTermIsFirstWriteWinsCommon(t, db.BindingStore)
+	sqlstoretest.TestPutBindingsUnknownLongTermIsFirstWriteWins(t, db.BindingStore)
 }
 
 func TestReplaceBindingDoesNotFollowPlantedRedirectPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestReplaceBindingDoesNotFollowPlantedRedirectCommon(t, db.BindingStore)
+	sqlstoretest.TestReplaceBindingDoesNotFollowPlantedRedirect(t, db.BindingStore)
 }
 
 func TestReplaceBindingDoesNotRepairPlantedLongTermRowPostgres(t *testing.T) {
 	t.Parallel()
 	db := newBindingStoreForTests(t)
-	sqlstoretest.TestReplaceBindingDoesNotRepairPlantedLongTermRowCommon(t, db.BindingStore)
+	sqlstoretest.TestReplaceBindingDoesNotRepairPlantedLongTermRow(t, db.BindingStore)
 }

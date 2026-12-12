@@ -10,7 +10,7 @@ import (
 	"github.com/Chaguar/common/api/committerpb"
 	"google.golang.org/grpc"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -18,6 +18,8 @@ import (
 )
 
 // GRPCClientProvider provides gRPC client connections for a given network.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 //
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/grpc_client_provider.go --fake-name GRPCClientProvider . GRPCClientProvider
 type GRPCClientProvider interface {
@@ -48,8 +50,8 @@ func NewProvider(grpcClientProvider GRPCClientProvider, queryServiceProvider que
 }
 
 // Ledger returns the ledger of the specified network, built on the first call and cached.
-// It ignores the channel.
-func (p *Provider) Ledger(network, _ string) (driver.Ledger, error) {
+// A Chaguar network has one ledger, whatever the channel.
+func (p *Provider) Ledger(network string) (driver.Ledger, error) {
 	return p.ledgers.Get(network)
 }
 

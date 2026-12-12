@@ -36,29 +36,40 @@ Each package of a platform, apart from its protobuf packages (`protos/` or
   between platforms, the data types they exchange with those types' own
   methods, and the error sentinels the contracts document. It holds no service
   and no node state. `platform/view/driver` holds the
-  configuration, signer, service registry, event, KMS, module and SDK
-  contracts;
+  configuration, signer, service registry, event, module and SDK contracts;
   `platform/fabric/driver` holds the Fabric contracts and the ledger contracts
   that Fabric and Chaguar share. A subsystem with pluggable implementations of
-  its own keeps its contracts next to them in `services/<name>/driver`, as
-  storage does in `platform/view/services/storage/driver`, which also holds
+  its own keeps its contracts next to them in `services/<name>/driver`, as the
+  P2P host does in `platform/view/services/comm/driver`, the KMS in
+  `platform/view/services/id/kms/driver`, and storage in
+  `platform/view/services/storage/driver`, which also holds
   the `NamedDriver` and `PersistenceType` that store drivers are selected by
   and the key, value and transaction types that stores are keyed by. The
   storage drivers themselves are in `storage/memory`, `storage/multiplexed`
-  and `storage/sqlstore`.
+  and `storage/sqlstore`. Code outside FSC may implement the interfaces of a
+  driver package, so they never gain methods. An interface that FSC implements
+  and applications only call, such as `driver.Registry` or most of
+  `platform/fabric/driver`, says so in its doc and may (see
+  [Exported interfaces](conventions.md#exported-interfaces)). A driver package
+  imports only `pkg/`, platform packages and other driver packages, so its
+  contracts name no service. Two service packages are the exception:
+  `platform/fabric/driver` imports `platform/view/services/grpcconn` for the
+  connection settings it exchanges, and `platform/view/services/comm/driver`
+  imports the preamble messages of `comm/preamble/preamblepb`.
 - **A service**, `platform/<platform>/services/<name>`, is a component with
   node-lifetime state that the SDK builds once per node and that others look
   up: configuration, endpoints, signers, identities, the view manager. Its
   package holds the service's public API: its type or interface, its
   configuration, a `GetX(sp)` accessor, and a constructor if applications build
   it. An implementation applications never use is under root
-  `internal/<platform>`: `internal/view` mirrors the `services/<name>` split
-  one to one, while `internal/fabric` and `internal/chaguar` are flat, one
-  directory per component rather than one per service (see
-  [The Fabric family's implementation](#the-fabric-familys-implementation)).
+  `internal/<platform>`, flat, one directory per component rather than one
+  per service (see
+  [The Fabric family's implementation](#the-fabric-familys-implementation)
+  and [The view implementation](#the-view-implementation)).
   Something stateless is not a service: a new contract goes to the driver
-  package, a new helper to `pkg/` or `internal/`. A few stateless libraries
-  are public under `services/`, such as `platform/view/services/grpcconn`,
+  package, a new helper to `pkg/` or `internal/`. A few libraries that are
+  not node-wide services are public under `services/`:
+  `platform/view/services/grpcconn`, which builds gRPC clients and servers,
   `comm/preamble` and `metrics/disabled`.
 - **The SDK package**, `platform/<platform>/sdk`, is wiring only: the SDK type
   and its lifecycle, its dig registrations, and the entry types of extension
@@ -66,10 +77,10 @@ Each package of a platform, apart from its protobuf packages (`protos/` or
   `platform/view/driver`. A constructor or configuration parser lives with the
   service it builds.
 
-A driver package contains no mocks. A mock of a contract that the tests of
-several packages share lives in the test-helper package `driver/mock`, such as
-`platform/view/driver/mock`; a mock only one package's tests use is generated
-in that package's `mock/` directory.
+No public package contains mocks or fakes. The fake of a public contract is
+generated once into its platform's `internal/<platform>/mock`, and the fake of
+an internal interface next to it; [Mocks and fakes](mocks.md#declaring-a-mock)
+gives the rule.
 
 ## Module layout
 
@@ -96,14 +107,14 @@ the layout of every layer, so it is in the top one.
 
 `internal/fabric` groups into:
 
-- **Network and its services**: `network` (the channel and its factory),
-  `fns` (the per-network configuration and the network service provider),
-  `config`, `endpoint` (peer and orderer address resolution), `delivery`
-  (the block delivery client), `discovery` (Fabric service discovery),
-  `ordering` (the CFT and BFT ordering clients), `peerclient` (the gRPC
-  connection to a peer), `committer` (applies delivered blocks to the
-  vault), `chaincode` (chaincode invocation and discovery), `membership`,
-  `finality` (waits for a transaction's commit), `metrics`.
+- **Network and its services**: `network` (the channel and its factory, and the
+  finality that waits for a transaction's commit), `fns` (the per-network
+  configuration and the network service provider), `config`, `endpoint` (peer
+  and orderer address resolution), `delivery` (the block delivery client),
+  `discovery` (Fabric service discovery), `ordering` (the CFT and BFT ordering
+  clients), `peerclient` (the gRPC connection to a peer), `committer` (applies
+  delivered blocks to the vault), `chaincode` (chaincode invocation and
+  discovery), `membership`, `metrics`.
 - **Identity and MSP**: `identity`, `msp`.
 - **Storage**: `storage` (the endorser transaction, envelope and metadata
   stores, with `storage/driver`, `storage/memory`, `storage/multiplexed`,
@@ -122,6 +133,20 @@ and finality the same way; `committer` (with `committer/config` and
 `committer/queryservice`) is the Chaguar committer, which the Fabric family
 has no equivalent of; `network` is the Chaguar network driver;
 `chaguarpb` registers the Chaguar transaction format with `fabricpb`.
+
+### The view implementation
+
+`internal/view` holds the implementation behind `platform/view`, flat in the
+same way: one directory per component, `internal/view/<name>`, without the
+`services` level of the public packages. `comm` is the P2P node and its
+websocket host, `viewservice` is the view manager and its contexts with the
+gRPC, P2P and web front ends of the view service, and `storage` holds the SQL
+implementation of the view stores. `config`, `endpoint`, `events`, `id`, `sig`
+and `web` hold what applications do not use of the public package with the
+same name. `certreload` reloads the TLS certificates of the gRPC and web
+listeners, `tlsconfig` turns the `tls` blocks of the configuration into
+`grpcconn.SecureOptions`, `connstatetest` records connection states in tests,
+and `mock` holds fakes of public contracts.
 
 A new platform follows the same rule: its implementation goes under root
 `internal/<platform>`, flat, as its own layer in the table above.
@@ -245,8 +270,9 @@ SDK's `Install`, and invokes after it.
 looks them up in the registry. The platform SDKs register these, and a view may
 rely on them on any node that runs the SDK:
 
-- view SDK: `*comm.Service`, `*config.Provider`, `*endpoint.Service`,
-  `*id.Provider`, `*kvs.KVS`, `*sig.Service`, `tracing.Provider`,
+- view SDK: `*config.Service`, `driver.ConfigService`, `*endpoint.Service`,
+  `*id.Service`, `*kvs.KVS`, `metrics.Provider`, `*security.Rejections`,
+  `*sig.Service`, `tracing.Provider`, `viewservice.IdentityProvider`,
   `viewservice.Manager`, `*viewservice.Registry`.
 - Fabric SDK: `*fabric.NetworkServiceProvider`, `state.VaultProvider`.
 - Chaguar SDK: `finality.ManagerProvider`, `queryservice.Provider`,
@@ -255,12 +281,20 @@ rely on them on any node that runs the SDK:
 The Fabric module builds on the view module and the Chaguar module on the
 Fabric module, so a node with the Chaguar SDK also has the services listed
 before it. An application SDK
-registers only the services its own views need. `TestRegisteredServices` in
-`internal/layout` compares every `viewsdk.Register` call under `platform/`
-with
+registers only the services its own views need.
+
+The registry finds a service by assignability: a lookup of an interface type
+returns any registered service that implements it. Registering an interface type
+such as `viewservice.IdentityProvider` adds no lookup that `*id.Service` does
+not already answer; it names the interface views may rely on.
+
+`TestRegisteredServices` in `internal/layout` compares every `viewsdk.Register`
+call under `platform/` with
 [`internal/layout/testdata/registered-services.txt`](../../internal/layout/testdata/registered-services.txt),
 so adding or dropping a registration shows in review. Regenerate the file with
-`go test ./internal/layout -update`.
+`go test ./internal/layout -update`. `TestRegisteredServicesArePublic` checks
+that every registered type is exported and declared in a public package, since a
+view cannot name any other type.
 
 **A service that connects at start.** Some services can only be built by
 talking to another system: they dial a node, read a remote configuration or
@@ -334,10 +368,10 @@ the backends are internal to the view module: an application configures them
 through `fsc.grpc`, `fsc.web` and `fsc.view.remote`.
 
 **Restricting who calls which view.** Every command on the remote view API
-passes the `driver.PolicyChecker` the view SDK provides: the built-in signature
-and client check, then every checker in `viewsdk.PolicyCheckersGroup`. Provide
-one from a module's `Install`; a refusal wraps `view.ErrDenied`. Details and an
-ACL example:
+passes the `viewservice.PolicyChecker` the view SDK provides: the built-in
+signature and client check, then every checker in `viewsdk.PolicyCheckersGroup`.
+Provide one from a module's `Install`; a refusal wraps `view.ErrDenied`. Details
+and an ACL example:
 [View Service](../platform/view/services/view-service.md#remote-view-api-access-control).
 
 ```go
@@ -350,9 +384,17 @@ that `fsc.p2p.type` names, compared case-insensitively. The host providers are
 (`viewsdk.HostProvidersGroup`); the view module provides the `websocket` one.
 A module adds a type by providing an entry in its `Install`; only the
 constructor of the configured type runs. Install fails on an `fsc.p2p.type` no
-entry has, and on two entries of one type:
+entry has, and on two entries of one type. The constructor gets the node's
+configuration, endpoint, metrics and tracing services in a `viewsdk.HostDeps`
+and returns a `driver.HostFactory` of `platform/view/services/comm/driver`,
+whose `NewHost` builds the host. The kit `comm/commtest` checks a host
+implementation (see [Testing](testing.md#shared-test-helpers)):
 
 ```go
+func newNATSHost(deps viewsdk.HostDeps) (driver.HostFactory, error) {
+	return nats.NewHostFactory(deps.Config, deps.Metrics)
+}
+
 c.Provide(func() viewsdk.HostProviderEntry {
 	return viewsdk.HostProviderEntry{Provider: viewsdk.HostProvider{Type: "nats", New: newNATSHost}}
 })

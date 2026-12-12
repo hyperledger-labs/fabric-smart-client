@@ -17,12 +17,12 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -44,7 +44,7 @@ var ErrNotFound = errors.New("not found")
 
 // PublicKeyExtractor extracts public keys from identities for PKI operations.
 //
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/key_extractor.go -fake-name PublicKeyExtractor . PublicKeyExtractor
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/key_extractor.go -fake-name PublicKeyExtractor . PublicKeyExtractor
 type PublicKeyExtractor interface {
 	// ExtractPublicKey returns the public key corresponding to the passed identity.
 	// Returns nil and an error if the public key cannot be extracted.
@@ -53,11 +53,34 @@ type PublicKeyExtractor interface {
 
 // PublicKeyIDSynthesizer generates unique identifiers from public keys.
 //
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/id_synth.go -fake-name PublicKeyIDSynthesizer . PublicKeyIDSynthesizer
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/id_synth.go -fake-name PublicKeyIDSynthesizer . PublicKeyIDSynthesizer
 type PublicKeyIDSynthesizer interface {
 	// PublicKeyID generates a unique identifier for the given public key.
 	// Returns an error if the key type is unsupported or cannot be processed.
 	PublicKeyID(any) ([]byte, error)
+}
+
+// ResolverSpec describes a resolver to AddResolver and UpdateResolver. Unlike ResolverInfo,
+// which is what the Service holds for a registered resolver, its addresses are keyed by the
+// port names as configured and it has no PKI ID, which the Service derives from ID. The
+// Service copies Aliases and ID, so the caller may reuse them.
+type ResolverSpec struct {
+	// Name is the node's name; AddResolver merges a spec into the resolver of the same name.
+	// An empty name leaves the resolver out of the name index, so unnamed resolvers are never
+	// merged.
+	Name string
+	// Domain is the node's domain; with Name, it indexes the resolver as name.domain.
+	Domain string
+	// Organization is the organization the node belongs to, empty if none is configured.
+	Organization string
+	// Addresses maps port names (Listen, View, P2P, matched case-insensitively) to
+	// addresses. Nil means the node has no address; an unknown or repeated port name is an
+	// error.
+	Addresses map[string]string
+	// Aliases are further names the resolver is found by; nil means none.
+	Aliases []string
+	// ID is the node's identity. Nil leaves the resolver unindexed by identity.
+	ID []byte
 }
 
 // ResolverInfo carries information about a resolver including its identity,
@@ -108,11 +131,6 @@ func (r *Resolver) GetAddress(port PortName) string { return r.info.Addresses[po
 // GetAddresses returns all addresses mapped by port name.
 func (r *Resolver) GetAddresses() map[PortName]string { return r.info.Addresses }
 
-// BindingStore is an alias for driver.BindingStore, so that the package mocks it locally.
-//
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/binding_store.go -fake-name BindingStore . BindingStore
-type BindingStore = driver.BindingStore
-
 // Service manages endpoint resolution, identity binding, and PKI extraction
 // for the view service layer.
 type Service struct {
@@ -122,7 +140,7 @@ type Service struct {
 	// no resolver.
 	resolversMap   map[string]*Resolver
 	resolversMutex sync.RWMutex
-	bindingKVS     driver.BindingStore
+	bindingKVS     vstore.BindingStore
 
 	rejectionsCounter atomic.Pointer[security.Rejections]
 
@@ -132,7 +150,7 @@ type Service struct {
 }
 
 // NewService returns a new instance of the view-sdk endpoint service
-func NewService(bindingKVS BindingStore) (*Service, error) {
+func NewService(bindingKVS vstore.BindingStore) (*Service, error) {
 	er := &Service{
 		bindingKVS:             bindingKVS,
 		publicKeyExtractors:    []PublicKeyExtractor{},
@@ -210,7 +228,7 @@ func (r *Service) Bind(ctx context.Context, longTerm view.Identity, ephemeralIDs
 		return nil
 	}
 	storeErr := r.bindingKVS.PutBindings(ctx, longTerm, toBind...)
-	if storeErr != nil && !errors.Is(storeErr, driver.ErrBindingRefused) {
+	if storeErr != nil && !errors.Is(storeErr, vstore.ErrBindingRefused) {
 		return errors.WithMessage(storeErr, "failed storing bindings")
 	}
 
@@ -246,11 +264,11 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	toBind, refused, conflicting := r.splitBindable(longTerm, []view.Identity{ephemeral})
 	if len(refused) != 0 {
 		r.reportRefused(ctx, longTerm)
-		return errors.Wrapf(driver.ErrBindingRefused, "[%s] is the identity of a resolver", ephemeral)
+		return errors.Wrapf(vstore.ErrBindingRefused, "[%s] is the identity of a resolver", ephemeral)
 	}
 	if len(conflicting) != 0 {
 		r.reportConflict(ctx, longTerm)
-		return errors.Wrapf(driver.ErrBindingRefused, "[%s] belongs to another resolver by configuration", ephemeral)
+		return errors.Wrapf(vstore.ErrBindingRefused, "[%s] belongs to another resolver by configuration", ephemeral)
 	}
 	if len(toBind) == 0 {
 		return nil
@@ -261,7 +279,7 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	}
 	// not atomic with the checks above; safe because the caller proved ownership of ephemeral
 	if err := r.bindingKVS.ReplaceBinding(ctx, longTerm, ephemeral); err != nil {
-		if errors.Is(err, driver.ErrBindingRefused) {
+		if errors.Is(err, vstore.ErrBindingRefused) {
 			r.reportRefused(ctx, longTerm)
 		}
 		return errors.WithMessage(err, "failed storing binding")
@@ -276,15 +294,11 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	return nil
 }
 
-// The view SDK sets, through security.SetEndpointRejections, the counter Bind, BindProven,
-// AddResolver and AddLocalIdentities report refused and conflicting bindings to. Without one,
-// the reports are discarded.
-func init() {
-	security.SetEndpointRejections = func(service any, rj *security.Rejections) {
-		if s, ok := service.(*Service); ok {
-			s.rejectionsCounter.Store(rj)
-		}
-	}
+// SetRejections makes Bind, BindProven, AddResolver and AddLocalIdentities report the
+// bindings they refuse and the conflicting ones to rj. Until it is called, the reports
+// are discarded. It is safe to call concurrently with those methods.
+func (r *Service) SetRejections(rj *security.Rejections) {
+	r.rejectionsCounter.Store(rj)
 }
 
 func (r *Service) rejections() *security.Rejections {
@@ -331,12 +345,12 @@ func (r *Service) splitBindable(longTerm view.Identity, ephemeralIDs []view.Iden
 // reportConflict counts a bind of an ephemeral that another long-term identity, or another
 // resolver, already has; Rejections.Report writes the rate-limited warn line.
 func (r *Service) reportConflict(ctx context.Context, longTerm view.Identity) {
-	r.rejections().Report(ctx, security.KindBindingConflict, longTerm, "", "ephemeral already bound to another long-term identity")
+	r.rejections().Report(ctx, security.Rejection{Kind: security.KindBindingConflict, Peer: longTerm, Reason: "ephemeral already bound to another long-term identity"})
 }
 
 // reportRefused counts a refused bind; Rejections.Report writes the rate-limited warn line.
 func (r *Service) reportRefused(ctx context.Context, longTerm view.Identity) {
-	r.rejections().Report(ctx, security.KindBindingRefused, longTerm, "", "long-term identity bound as ephemeral")
+	r.rejections().Report(ctx, security.Rejection{Kind: security.KindBindingRefused, Peer: longTerm, Reason: "long-term identity bound as ephemeral"})
 }
 
 // sameLongTerm reports whether a and b are bound to the same long-term identity.
@@ -438,10 +452,10 @@ func (r *Service) IdentityByName(name string) (view.Identity, error) {
 	return nil, errors.Wrapf(ErrNotFound, "no resolver called [%s]", name)
 }
 
-// UpdateResolver looks up the resolver that name matches in the index (by name,
-// name.domain, alias, address, ID or PKI ID), replaces its addresses with the given ones,
-// adds the given aliases it does not have yet, and returns its ID. domain, organization
-// and id are ignored for an existing resolver.
+// UpdateResolver looks up the resolver that spec.Name matches in the index (by name,
+// name.domain, alias, address, ID or PKI ID), replaces its addresses with spec.Addresses,
+// adds the aliases of spec it does not have yet, and returns its ID. Domain, Organization
+// and ID of spec are ignored for an existing resolver.
 //
 // The resolver is replaced by an updated copy at the same position in Resolvers. The copy
 // is indexed like a newly added resolver, taking over its keys from any other resolver
@@ -449,26 +463,19 @@ func (r *Service) IdentityByName(name string) (view.Identity, error) {
 // addresses, are removed unless another resolver holds them. Resolvers obtained before
 // the update keep the old addresses.
 //
-// If name matches no resolver, UpdateResolver behaves like AddResolver. An empty name
+// If spec.Name matches no resolver, UpdateResolver behaves like AddResolver. An empty name
 // matches no resolver. UpdateResolver returns an error, and changes nothing, if an address
 // key is not a port name accepted by AddResolver.
-func (r *Service) UpdateResolver(
-	name string,
-	domain string,
-	organization string,
-	addresses map[string]string,
-	aliases []string,
-	id []byte,
-) (view.Identity, error) {
-	logger.Debugf("updating resolver [%s,%s,%s,%v,%v,%s]", name, domain, organization, addresses, aliases, view.Identity(id))
+func (r *Service) UpdateResolver(spec ResolverSpec) (view.Identity, error) {
+	logger.Debugf("updating resolver [%s,%s,%s,%v,%v,%s]", spec.Name, spec.Domain, spec.Organization, spec.Addresses, spec.Aliases, view.Identity(spec.ID))
 
-	ports, err := ConvertAddresses(addresses)
+	ports, err := ConvertAddresses(spec.Addresses)
 	if err != nil {
-		return nil, errors.WithMessagef(err, "failed updating resolver [%s]", name)
+		return nil, errors.WithMessagef(err, "failed updating resolver [%s]", spec.Name)
 	}
 
 	r.resolversMutex.Lock()
-	old, ok := r.resolversMap[name]
+	old, ok := r.resolversMap[spec.Name]
 	if ok {
 		old.pkiLock.RLock()
 		updated := &Resolver{info: old.info}
@@ -476,7 +483,7 @@ func (r *Service) UpdateResolver(
 		updated.info.Addresses = ports
 		updated.info.Aliases = slices.Clone(old.info.Aliases)
 		updated.identities = slices.Clone(old.identities)
-		for _, alias := range aliases {
+		for _, alias := range spec.Aliases {
 			if len(alias) != 0 && !slices.Contains(updated.info.Aliases, alias) {
 				updated.info.Aliases = append(updated.info.Aliases, alias)
 			}
@@ -493,37 +500,31 @@ func (r *Service) UpdateResolver(
 	}
 	r.resolversMutex.Unlock()
 
-	return r.AddResolver(name, domain, organization, addresses, aliases, id)
+	return r.AddResolver(spec)
 }
 
-// AddResolver registers a resolver and returns nil. If name already matches a resolver in
-// the index (by name, name.domain, alias, address, ID or PKI ID), AddResolver registers id and
-// aliases as identities of that resolver, as AddLocalIdentities does, and returns the
-// resolver's identity instead; addresses are only validated, and domain and organization
-// are ignored. Node configurations
+// AddResolver registers the resolver spec describes and returns nil. If spec.Name already
+// matches a resolver in the index (by name, name.domain, alias, address, ID or PKI ID),
+// AddResolver registers the ID and aliases of spec as identities of that resolver, as
+// AddLocalIdentities does, and returns the resolver's identity instead; addresses are only
+// validated, and Domain and Organization are ignored. Node configurations
 // rely on this: replicas of a node share its name, and a Fabric resolver attaches a node's MSP
 // identity to its FSC identity by reusing the node's name. Since they are not stored, these
-// identities follow the configuration on every start. id and aliases must come from local
-// configuration or be the node's own.
+// identities follow the configuration on every start. spec.ID and spec.Aliases must come from
+// local configuration or be the node's own.
 //
-// An empty name matches no resolver, so each resolver without a name is registered
+// An empty spec.Name matches no resolver, so each resolver without a name is registered
 // separately and is reachable only by its aliases, addresses, ID and PKI ID. The config
 // loaders reject entries without a name, so only programmatic callers register such
 // resolvers.
 //
 // Each address key must name a PortName (Listen, View or P2P), compared case-insensitively,
 // at most once; AddResolver returns an error, and registers nothing, for any other key.
-func (r *Service) AddResolver(
-	name string,
-	domain string,
-	organization string,
-	addresses map[string]string,
-	aliases []string,
-	id []byte,
-) (view.Identity, error) {
-	logger.Debugf("adding resolver [%s,%s,%s,%v,%v,%s]", name, domain, organization, addresses, aliases, view.Identity(id))
+func (r *Service) AddResolver(spec ResolverSpec) (view.Identity, error) {
+	name, aliases, id := spec.Name, slices.Clone(spec.Aliases), slices.Clone(spec.ID)
+	logger.Debugf("adding resolver [%s,%s,%s,%v,%v,%s]", name, spec.Domain, spec.Organization, spec.Addresses, aliases, view.Identity(id))
 
-	ports, err := ConvertAddresses(addresses)
+	ports, err := ConvertAddresses(spec.Addresses)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed adding resolver [%s]", name)
 	}
@@ -543,8 +544,8 @@ func (r *Service) AddResolver(
 
 	newResolver := &Resolver{info: ResolverInfo{
 		Name:         name,
-		Domain:       domain,
-		Organization: organization,
+		Domain:       spec.Domain,
+		Organization: spec.Organization,
 		Addresses:    ports,
 		Aliases:      aliases,
 		ID:           id,

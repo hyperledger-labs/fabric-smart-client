@@ -21,9 +21,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type stubTransactionFactory struct {
@@ -67,7 +67,7 @@ func TestManagerTransactionFactory(t *testing.T) {
 		m := NewManager(nil)
 		m.transactionFactories.Store(driver.EndorserTransaction, "not-a-factory")
 
-		require.PanicsWithValue(t, "retrieved factory is not driver.TransactionFactory", func() {
+		require.PanicsWithValue(t, "retrieved factory is not transaction.Factory", func() {
 			_, _ = m.transactionFactory(driver.EndorserTransaction)
 		})
 	})
@@ -187,7 +187,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 	})
 }
 
-// endorsedChaguarTx returns the JSON of an endorsed Fabric-x transaction, as Transaction.Bytes
+// endorsedChaguarTx returns the JSON of an endorsed Chaguar transaction, as Transaction.Bytes
 // produces it, the same transaction as an envelope, and a manager that decodes both.
 func endorsedChaguarTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 	t.Helper()
@@ -198,7 +198,7 @@ func endorsedChaguarTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 		TTxID: "tx1", TNonce: []byte("nonce"), TCreator: creator,
 		TChannel: "channel1", TChaincode: "cc", TFunction: "invoke", channel: endorsingChannel(), rwSetHandle: rws,
 	}
-	require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &viewmock.Signer{}))
+	require.NoError(t, tx.EndorseWithSigner(t.Context(), creator, &vmock.Signer{}))
 	jsonRaw, err := tx.Bytes()
 	require.NoError(t, err)
 	envRaw, err = fabricpb.EnvelopeFromJSONFor(jsonRaw, chaguarpb.Platform)
@@ -245,7 +245,7 @@ func TestNewTransactionFromBytesRejectsOtherPlatform(t *testing.T) {
 }
 
 // A keyless Fabric envelope, which a node routes to its default network, is refused by a
-// Fabric-x network instead of being decoded as an empty transaction.
+// Chaguar network instead of being decoded as an empty transaction.
 func TestNewTransactionFromBytesRejectsKeylessFabricEnvelope(t *testing.T) {
 	t.Parallel()
 	_, _, m := endorsedChaguarTx(t)

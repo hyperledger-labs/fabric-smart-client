@@ -28,16 +28,18 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // releaseDirRe matches the name of a release's fixture directory under testdata.
@@ -225,7 +227,7 @@ func TestFixturesSQLite(t *testing.T) {
 			require.Zero(t, n, "the fixture must hold no triggers or views: they run SQL when the test opens it")
 			require.NoError(t, db.Close())
 
-			cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{DataSource: "file:" + path}))
+			cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: "file:" + path}))
 			dbp := vsqlite.NewDBProvider()
 			rw, err := dbp.Get(t.Context(), vsqlite.Opts{DataSource: "file:" + path})
 			require.NoError(t, err)
@@ -234,9 +236,9 @@ func TestFixturesSQLite(t *testing.T) {
 				must(sqlite.NewVaultStore(rw, tableNames(t, "net", "ch")))(t))
 			var s fixtureStores
 			s.kvs = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewKeyValueStore))(t)
-			s.bind = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewBindingStore, "default"))(t)
-			s.sign = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewSignerInfoStore, "default"))(t)
-			s.aud = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewAuditInfoStore, "default"))(t)
+			s.bind = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", idsqlite.NewBindingStore, "default"))(t)
+			s.sign = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", idsqlite.NewSignerInfoStore, "default"))(t)
+			s.aud = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", idsqlite.NewAuditInfoStore, "default"))(t)
 			s.etx = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", sqlite.NewEndorseTxStore, "default"))(t)
 			s.meta = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", sqlite.NewMetadataStore, "default"))(t)
 			s.env = must(vsqlite.NewPersistence(t.Context(), cp, dbp, "", sqlite.NewEnvelopeStore, "default"))(t)
@@ -366,15 +368,15 @@ func TestPostgresFixtures(t *testing.T) {
 			require.NoError(t, err)
 			restorePostgres(t, rw.WriteDB, fixture)
 
-			cp := vpostgres.NewConfigReader(drivertest.MockConfig(vpostgres.Config{DataSource: ds}))
+			cp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{DataSource: ds}))
 			runContract(t, rw.WriteDB, migrate.Postgres,
 				must(postgres.NewEndorseTxStore(rw, tableNames(t, "default")))(t),
 				must(postgres.NewVaultStore(rw, tableNames(t, "net", "ch")))(t))
 			var s fixtureStores
 			s.kvs = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewKeyValueStore))(t)
-			s.bind = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewBindingStore, "default"))(t)
-			s.sign = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewSignerInfoStore, "default"))(t)
-			s.aud = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", ipostgres.NewAuditInfoStore, "default"))(t)
+			s.bind = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", idpostgres.NewBindingStore, "default"))(t)
+			s.sign = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", idpostgres.NewSignerInfoStore, "default"))(t)
+			s.aud = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", idpostgres.NewAuditInfoStore, "default"))(t)
 			s.etx = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", postgres.NewEndorseTxStore, "default"))(t)
 			s.meta = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", postgres.NewMetadataStore, "default"))(t)
 			s.env = must(vpostgres.NewPersistence(t.Context(), cp, dbp, "", postgres.NewEnvelopeStore, "default"))(t)

@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
@@ -71,7 +71,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		"fsc.p2p.opts.websocket.keepalive.interval",
 		"fsc.p2p.opts.websocket.keepalive.timeout",
 	)
-	r.Decode("fsc.p2p.opts.websocket.tls", &tlsconfig.TLS{})
+	r.Decode("fsc.p2p.opts.websocket.tls", &tlsconfig.PeerTLS{})
 
 	persistences, ok := r.RawSubtree("fsc.persistences")
 	require.True(t, ok, "fsc.persistences is not documented")
@@ -106,7 +106,7 @@ func TestReferenceConfiguration(t *testing.T) {
 	r.Decode("fsc.tracing", &tracing.Config{}, "otlp.tls")
 	r.Decode("fsc.tracing.otlp.tls", &tlsconfig.ClientTLS{})
 
-	// Decoded into a type unexported from internal/view/services/endpoint, whose
+	// Decoded into a type unexported from internal/view/endpoint, whose
 	// TestReferenceResolvers checks it.
 	r.Delegate("fsc.endpoint.resolvers")
 

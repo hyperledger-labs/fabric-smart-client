@@ -21,7 +21,7 @@ import (
 )
 
 // createSecOpts used to merge a CA file with CA bytes here. That behaviour now lives in two
-// places, each tested where it happens: reading the configured files is tlsconfig's
+// places, each tested where it happens: reading the configured files is the Resolve* functions'
 // resolution, and combining them with anchors discovered from a channel's MSPs is the augment
 // performed by the membership and chaincode discovery paths.
 //

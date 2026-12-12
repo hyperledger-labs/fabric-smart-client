@@ -13,31 +13,31 @@ import (
 // ErrNotImplemented signals that a function is not implemented
 var ErrNotImplemented = errors.New("not implemented")
 
-// ErrTxNotFound signals that the ledger holds no transaction with the requested ID. The
-// Chaguar ledger's GetTransactionByID returns an error wrapping it when the committer
-// answers that it has no such transaction; the Fabric ledger does not use it.
+// ErrTxNotFound signals that the ledger holds no transaction with the requested ID. A
+// ledger's GetTransactionByID may return an error wrapping it for an unknown ID; the
+// Fabric ledger does not use it.
 var ErrTxNotFound = errors.New("tx not found")
 
 // ErrFinalityTimeout signals that waiting for transaction finality timed out.
 //
 // On a Fabric network, IsFinal returns an error that wraps it and names the
 // last known status of the transaction when the channel's finality timeout
-// elapses. A Chaguar network has no such timeout: its IsFinal waits for ctx.
+// elapses. A driver without such a timeout waits for ctx.
 var ErrFinalityTimeout = errors.New("finality timeout")
 
 // ErrTransactionInvalid signals that a transaction has status Invalid, for
 // instance because a concurrent transaction changed a key it read first.
 //
-// IsFinal wraps it when the status of the transaction is Invalid, on Fabric and
-// on Chaguar, and for no other outcome: a timeout, an Unknown status or a
+// IsFinal wraps it when the status of the transaction is Invalid, on every
+// driver, and for no other outcome: a timeout, an Unknown status or a
 // failed broadcast does not wrap it. The error text names the transaction and,
 // where known, the reason. A caller can rebuild such a transaction and submit
 // it again.
 //
 // A duplicate-txID verdict that this node did not check against its vault
 // does not wrap it, because the envelope rejected as a duplicate may be a copy
-// of a transaction that committed as valid: the DUPLICATE_TXID of the peer that
-// IsFinal asks on Fabric, and REJECTED_DUPLICATE_TX_ID on Chaguar.
+// of a transaction that committed as valid, such as the DUPLICATE_TXID of the
+// peer that IsFinal asks on Fabric.
 //
 // On Fabric, Invalid is this node's verdict. A transaction that Fabric
 // committed as valid is Invalid on a node that refused to commit it because

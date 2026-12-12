@@ -11,7 +11,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
 )
 
 var logger = logging.MustGetLogger()
@@ -128,11 +127,11 @@ func (c *NWOContext) SetConnectionConfig(name string, cc *grpcconn.ConnectionCon
 	c.ConnectionConfigs[name] = cc
 }
 
-func (c *NWOContext) SetClientSigningIdentity(name string, id client.SigningIdentity) {
+func (c *NWOContext) SetClientSigningIdentity(name string, id view.SerializableSigner) {
 	c.ClientSigningIdentities[name] = id
 }
 
-func (c *NWOContext) SetAdminSigningIdentity(name string, id client.SigningIdentity) {
+func (c *NWOContext) SetAdminSigningIdentity(name string, id view.SerializableSigner) {
 	c.AdminSigningIdentities[name] = id
 }
 
@@ -144,7 +143,7 @@ func (c *NWOContext) ConnectionConfig(name string) *grpcconn.ConnectionConfig {
 	return c.ConnectionConfigs[name]
 }
 
-func (c *NWOContext) ClientSigningIdentity(name string) client.SigningIdentity {
+func (c *NWOContext) ClientSigningIdentity(name string) view.SerializableSigner {
 	return c.ClientSigningIdentities[name]
 }
 
@@ -164,7 +163,7 @@ func (c *NWOContext) GetViewIdentityAliases(name string) []string {
 	return c.ViewIdentityAliases[name]
 }
 
-func (c *NWOContext) AdminSigningIdentity(name string) client.SigningIdentity {
+func (c *NWOContext) AdminSigningIdentity(name string) view.SerializableSigner {
 	return c.AdminSigningIdentities[name]
 }
 

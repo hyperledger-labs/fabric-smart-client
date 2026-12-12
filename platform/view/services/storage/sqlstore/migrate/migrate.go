@@ -158,7 +158,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/db"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/db"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 )
@@ -204,7 +204,9 @@ var errAppliedMeanwhile = errors.New("step applied meanwhile")
 type Dialect string
 
 const (
-	SQLite   Dialect = "sqlite"
+	// SQLite is the SQLite dialect.
+	SQLite Dialect = "sqlite"
+	// Postgres is the Postgres dialect.
 	Postgres Dialect = "postgres"
 )
 
@@ -257,8 +259,11 @@ func (s Step) Hash() string {
 
 // Execer runs statements. *sql.DB, *sql.Conn and *sql.Tx implement it.
 type Execer interface {
+	// ExecContext runs query with args without returning rows.
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	// QueryContext runs query with args and returns its rows.
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	// QueryRowContext runs query with args and returns at most one row.
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
@@ -281,7 +286,7 @@ type options struct {
 }
 
 // Option configures Migrate.
-type Option func(*options)
+type Option func(*options) error
 
 // processOptions apply before the options of every Migrate call; see
 // SetProcessOptions.
@@ -307,15 +312,17 @@ func SetProcessOptions(opts ...Option) (restore func()) {
 	}
 }
 
-func newOptions(opts []Option) options {
+func newOptions(opts []Option) (options, error) {
 	processOptionsMu.Lock()
 	opts = append(slices.Clone(processOptions), opts...)
 	processOptionsMu.Unlock()
 	o := options{}
 	for _, opt := range opts {
-		opt(&o)
+		if err := opt(&o); err != nil {
+			return options{}, errors.WithMessage(err, "failed applying migrate option")
+		}
 	}
-	return o
+	return o, nil
 }
 
 // WithCheckOnly makes Migrate run no step and create nothing. It returns
@@ -323,7 +330,20 @@ func newOptions(opts []Option) options {
 // call CreateSchema on a store that is not Versioned. This is the behavior a
 // store needs under skipCreateTable: true.
 func WithCheckOnly() Option {
-	return func(o *options) { o.checkOnly = true }
+	return func(o *options) error {
+		o.checkOnly = true
+		return nil
+	}
+}
+
+// CheckOnly reports whether opts make Migrate run no step: they hold WithCheckOnly or
+// WithSQLOutput. It ignores an option that fails and the options SetProcessOptions set.
+func CheckOnly(opts ...Option) bool {
+	var o options
+	for _, opt := range opts {
+		_ = opt(&o)
+	}
+	return o.checkOnly
 }
 
 // WithSQLOutput makes Migrate print the steps it would run to w as a Postgres
@@ -335,9 +355,10 @@ func WithCheckOnly() Option {
 // SQLite store.
 func WithSQLOutput(w io.Writer) Option {
 	sc := &script{w: w, tables: map[string]bool{}, stores: map[string]bool{}}
-	return func(o *options) {
+	return func(o *options) error {
 		o.checkOnly = true
 		o.script = sc
+		return nil
 	}
 }
 
@@ -345,7 +366,10 @@ func WithSQLOutput(w io.Writer) Option {
 // documentation. With WithCheckOnly, pending contract steps count as pending,
 // and a binary that lacks the first one fails the check with ErrOlderOpener.
 func WithContract() Option {
-	return func(o *options) { o.contract = true }
+	return func(o *options) error {
+		o.contract = true
+		return nil
+	}
 }
 
 // WithForgetOpeners makes Migrate delete the rows of nodes from the store's
@@ -354,20 +378,32 @@ func WithContract() Option {
 // its FSC id: forget a node only once none of its replicas runs a binary that
 // lacks the contract step.
 func WithForgetOpeners(nodes ...string) Option {
-	return func(o *options) { o.forgetOpeners = append(o.forgetOpeners, nodes...) }
+	return func(o *options) error {
+		o.forgetOpeners = append(o.forgetOpeners, nodes...)
+		return nil
+	}
 }
 
 // WithNode sets the node recorded in the openers table, the node's FSC id.
 // Without it the node is recorded as the empty string.
 func WithNode(id string) Option {
-	return func(o *options) { o.node = id }
+	return func(o *options) error {
+		o.node = id
+		return nil
+	}
 }
 
 // WithLockTimeout bounds how long a Postgres migrator waits for the migration
 // lock; it then fails with an error that names the holder. Zero, the default,
-// waits until ctx ends.
+// waits until ctx ends. A negative d makes Migrate fail.
 func WithLockTimeout(d time.Duration) Option {
-	return func(o *options) { o.lockTimeout = d }
+	return func(o *options) error {
+		if d < 0 {
+			return errors.Errorf("lock timeout must not be negative, got %s", d)
+		}
+		o.lockTimeout = d
+		return nil
+	}
 }
 
 var (
@@ -390,11 +426,15 @@ func InProgress() bool { return inProgress.Load() > 0 }
 // CreateSchema prepares obj's schema: it runs Migrate with opts if obj
 // implements Versioned, and obj.CreateSchema otherwise. db is the pool Migrate
 // uses; see the package documentation for which pool each dialect needs.
-func CreateSchema(ctx context.Context, db *sql.DB, d Dialect, prefix string, obj interface{ CreateSchema(context.Context) error }, opts ...Option) error {
+func CreateSchema(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, obj interface{ CreateSchema(context.Context) error }, opts ...Option) error {
 	if v, ok := obj.(Versioned); ok {
-		return Migrate(ctx, db, d, prefix, v, opts...)
+		return Migrate(ctx, sqlDB, d, prefix, v, opts...)
 	}
-	if newOptions(opts).checkOnly {
+	o, err := newOptions(opts)
+	if err != nil {
+		return err
+	}
+	if o.checkOnly {
 		return nil
 	}
 	return obj.CreateSchema(ctx)
@@ -410,8 +450,11 @@ func CreateSchema(ctx context.Context, db *sql.DB, d Dialect, prefix string, obj
 // when a binary that lacks a contract step opens the store, and an error naming
 // the store and the step when a step fails. The package documentation describes
 // contract steps and the locking.
-func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versioned, opts ...Option) error {
-	o := newOptions(opts)
+func Migrate(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, v Versioned, opts ...Option) error {
+	o, err := newOptions(opts)
+	if err != nil {
+		return err
+	}
 	store, steps := v.StoreName(), v.Steps()
 	var required *Step
 	for i, s := range steps {
@@ -436,11 +479,11 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 	if o.script != nil && d != Postgres {
 		return errors.Errorf("store [%s]: the SQL script supports Postgres only, not %s", store, d)
 	}
-	if err := register(db, table, store, v); err != nil {
+	if err := register(sqlDB, table, store, v); err != nil {
 		return err
 	}
 
-	version, readableBy, err := readVersion(ctx, db, d, table, store, len(steps))
+	version, readableBy, err := readVersion(ctx, sqlDB, d, table, store, len(steps))
 	if err != nil {
 		return err
 	}
@@ -452,7 +495,7 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		// A store without a row whose primary table exists was created by a
 		// binary without versioning, which may still read it. A script holds
 		// the Go steps of a fresh store only.
-		exists, err := tableExists(ctx, db, d, store)
+		exists, err := tableExists(ctx, sqlDB, d, store)
 		if err != nil {
 			return errors.Wrapf(err, "store [%s]: failed to look up its table", store)
 		}
@@ -466,7 +509,7 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		logHeldBack(store, pending[contract:])
 	}
 	if o.checkOnly && contract >= 0 && o.contract {
-		if err := checkOpeners(ctx, db, d, openers, store, pending[contract]); err != nil {
+		if err := checkOpeners(ctx, sqlDB, d, openers, store, pending[contract]); err != nil {
 			return err
 		}
 	}
@@ -477,17 +520,17 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		return errors.Wrapf(ErrPending, "store [%s] is at version %d, binary expects %d; pending: %s", store, version, len(steps), describe(runnable))
 	}
 	if !o.checkOnly && len(o.forgetOpeners) > 0 {
-		if err := forgetOpeners(ctx, db, d, openers, store, o.forgetOpeners); err != nil {
+		if err := forgetOpeners(ctx, sqlDB, d, openers, store, o.forgetOpeners); err != nil {
 			return err
 		}
 	}
 	if len(runnable) > 0 && !o.checkOnly {
-		if err := run(ctx, db, d, table, openers, store, runnable, len(steps), o, fresh); err != nil {
+		if err := run(ctx, sqlDB, d, table, openers, store, runnable, len(steps), o, fresh); err != nil {
 			return err
 		}
 	} else if !o.checkOnly {
 		// A database migrated before the openers table existed has none yet.
-		ok, err := tableExists(ctx, db, d, openers)
+		ok, err := tableExists(ctx, sqlDB, d, openers)
 		if err != nil {
 			return errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, openers)
 		}
@@ -495,12 +538,12 @@ func Migrate(ctx context.Context, db *sql.DB, d Dialect, prefix string, v Versio
 		// was fresh to another migrator: waiting for its lock lets recordOpener see
 		// the step instead of refusing the store.
 		if !ok || required != nil && required.Version > version {
-			if err := run(ctx, db, d, table, openers, store, nil, len(steps), o, false); err != nil {
+			if err := run(ctx, sqlDB, d, table, openers, store, nil, len(steps), o, false); err != nil {
 				return err
 			}
 		}
 	}
-	return recordOpener(ctx, db, d, table, openers, store, o, len(steps), required)
+	return recordOpener(ctx, sqlDB, d, table, openers, store, o, len(steps), required)
 }
 
 // logHeldBack logs that the contract step held[0] waits for node migrate
@@ -511,8 +554,8 @@ func logHeldBack(store string, held []Step) {
 
 // forgetOpeners deletes the rows of nodes for store from the openers table, if
 // the table exists.
-func forgetOpeners(ctx context.Context, db *sql.DB, d Dialect, openers, store string, nodes []string) error {
-	ok, err := tableExists(ctx, db, d, openers)
+func forgetOpeners(ctx context.Context, sqlDB *sql.DB, d Dialect, openers, store string, nodes []string) error {
+	ok, err := tableExists(ctx, sqlDB, d, openers)
 	if err != nil {
 		return errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, openers)
 	}
@@ -520,7 +563,7 @@ func forgetOpeners(ctx context.Context, db *sql.DB, d Dialect, openers, store st
 		return nil
 	}
 	for _, node := range nodes {
-		res, err := db.ExecContext(ctx, "DELETE FROM "+openers+" WHERE store = $1 AND node = $2", store, node) //nolint:gosec // table name comes from configuration, not user input
+		res, err := sqlDB.ExecContext(ctx, "DELETE FROM "+openers+" WHERE store = $1 AND node = $2", store, node) //nolint:gosec // table name comes from configuration, not user input
 		if err != nil {
 			return errors.Wrapf(err, "store [%s]: failed to forget opener [%s]", store, node)
 		}
@@ -624,12 +667,12 @@ func quoteLiteral(s string) string { return "'" + strings.ReplaceAll(s, "'", "''
 // the snapshot it took before waiting, so only a later statement sees the step.
 // Migrate makes sure both tables exist unless WithCheckOnly is set; then a
 // missing table fails the open. The upsert needs SELECT, INSERT and UPDATE.
-func recordOpener(ctx context.Context, db *sql.DB, d Dialect, table, openers, store string, o options, latest int, required *Step) (err error) {
+func recordOpener(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store string, o options, latest int, required *Step) (err error) {
 	now := "CURRENT_TIMESTAMP" // UTC on SQLite
 	if d == Postgres {
 		now = "(now() AT TIME ZONE 'UTC')"
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	tx, err := sqlDB.BeginTx(ctx, nil)
 	if err != nil {
 		return errors.Wrapf(err, "store [%s]: failed to record opener in [%s]", store, openers)
 	}
@@ -674,11 +717,11 @@ func describe(steps []Step) string {
 // step runs only with o.contract, or on a fresh store that no binary lacking
 // the step has opened since and on which no other migrator applied a step
 // meanwhile; otherwise run stops before it.
-func run(ctx context.Context, db *sql.DB, d Dialect, table, openers, store string, pending []Step, latest int, o options, fresh bool) error {
+func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store string, pending []Step, latest int, o options, fresh bool) error {
 	inProgress.Add(1)
 	defer inProgress.Add(-1)
 
-	conn, err := db.Conn(ctx)
+	conn, err := sqlDB.Conn(ctx)
 	if err != nil {
 		return errors.Wrapf(err, "store [%s]: failed to get connection", store)
 	}
@@ -731,10 +774,10 @@ var (
 	registered   = map[registeredKey]reflect.Type{}
 )
 
-func register(db *sql.DB, table, store string, v Versioned) error {
+func register(sqlDB *sql.DB, table, store string, v Versioned) error {
 	registeredMu.Lock()
 	defer registeredMu.Unlock()
-	key, typ := registeredKey{db: db, table: table, store: store}, reflect.TypeOf(v)
+	key, typ := registeredKey{db: sqlDB, table: table, store: store}, reflect.TypeOf(v)
 	if other, ok := registered[key]; ok && other != typ {
 		return errors.Errorf("store [%s] in [%s] is used by both %v and %v", store, table, other, typ)
 	}

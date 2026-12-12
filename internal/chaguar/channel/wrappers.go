@@ -13,6 +13,7 @@ import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
+	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	fmembership "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/membership"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
@@ -29,7 +30,7 @@ import (
 
 type VaultConstructor = func(
 	channelName string,
-	configService fdriver.ConfigService,
+	configService fconfig.Network,
 	vaultStore fstore.VaultStore,
 ) (fdriver.Vault, error)
 
@@ -49,6 +50,7 @@ type RWSetLoaderConstructor func(
 
 type DeliveryConstructor func(
 	nw fdriver.FabricNetworkService,
+	cfg fconfig.Network,
 	channel string,
 	peerClients delivery.Services,
 	ledger fdriver.Ledger,
@@ -148,14 +150,14 @@ func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
 }
 
 // startChannelConfigMonitor creates and starts the channel configuration monitor
-func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider) (*config.ChannelConfigMonitor, error) {
+func startChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Network, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider) (*config.ChannelConfigMonitor, error) {
 	// Get query service for this channel
 	qs, err := qsProvider.Get(nw.Name(), channel)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get query service for channel [%s]", channel)
 	}
 
-	monitorConfig, err := config.NewConfig(nw.ConfigService())
+	monitorConfig, err := config.NewConfig(cfg)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to create channel config monitor config for channel [%s]", channel)
 	}
@@ -169,7 +171,7 @@ func startChannelConfigMonitor(nw fdriver.FabricNetworkService, channel string, 
 		qs,
 		channelMembershipService,
 		orderingServiceAdapter,
-		nw.ConfigService(),
+		cfg,
 		nw.Name(),
 		channel,
 	)
@@ -196,7 +198,7 @@ func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grp
 	if !ok {
 		return errors.New("ordering service is not an *ordering.ChannelConfigMonitor")
 	}
-	// Translate "arma" to BFT for backward compatibility with fabric-x-orderer,
+	// Translate "arma" to BFT for backward compatibility with the Chaguar orderer,
 	// which uses "arma" as the consensus type in genesis blocks.
 	if consensusType == armaConsensusType {
 		consensusType = ordering.BFT
@@ -205,7 +207,7 @@ func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grp
 }
 
 // committerService implements the driver.Committer interface to offer only the finality service.
-// The rest is not implemented because not needed by fabric-x
+// Its other methods are not implemented, because Chaguar does not need them.
 type committerService struct {
 	finalityService fdriver.Finality
 }

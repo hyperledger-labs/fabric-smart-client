@@ -32,9 +32,9 @@ type Ping struct{}
 
 func (*Ping) Call(viewCtx view.Context) (any, error) {
 	// Retrieve responder identity
-	identityProvider, err := id.GetProvider(viewCtx)
-	assert.NoError(err, "failed getting identity provider")
-	responder := identityProvider.Identity("bob")
+	idService, err := id.GetService(viewCtx)
+	assert.NoError(err, "failed getting identity service")
+	responder := idService.Identity("bob")
 
 	// Open a session to the responder
 	session, err := viewCtx.GetSession(viewCtx.Initiator(), responder)

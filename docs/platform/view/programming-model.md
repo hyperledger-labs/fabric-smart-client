@@ -108,7 +108,7 @@ higher-level APIs.
 
 The example in
 [`integration/fsc/stoprestart/initiator.go`](../../../integration/fsc/stoprestart/initiator.go)
-uses the identity provider to resolve the party named `bob`, then opens a
+uses the identity service to resolve the party named `bob`, then opens a
 session to that identity.
 
 ### Services
@@ -227,11 +227,11 @@ type Initiator struct {
 }
 
 func (i *Initiator) Call(viewCtx view.Context) (any, error) {
-	identityProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	responder := identityProvider.Identity(i.party)
+	responder := idService.Identity(i.party)
 
 	session, err := viewCtx.GetSession(viewCtx.Initiator(), responder)
 	if err != nil {
@@ -361,7 +361,7 @@ toSeller, err := commsession.NewJSON(viewCtx, viewCtx.Initiator(), seller)
 _, err = viewCtx.RunView(state.NewCollectEndorsementsView(tx, me, seller))
 
 // Responder: negotiate on its session, then sign the transaction it receives on it.
-toBuyer := commsession.JSON(viewCtx)
+toBuyer := commsession.NewJSONFromContext(viewCtx)
 // ... exchange messages on toBuyer ...
 tx, err := state.ReceiveTransaction(viewCtx)
 _, err = viewCtx.RunView(state.NewEndorseView(tx))
@@ -895,12 +895,14 @@ with the range it supports, when its SDK is built or in `main`, before the node
 starts:
 
 ```go
-preamble.RegisterComponent("iou", 1, 2) // platform/view/services/comm/preamble
+// preamble is platform/view/services/comm/preamble
+preamble.RegisterComponent("iou", preamble.Range{Min: 1, Max: 2})
 ```
 
 Registering before the node starts lets `node version` and `node peers --check`,
 which start no node, report the component too. A name registered twice,
-including one of FSC's (`view`, `fabric`, `fabricx`), panics.
+including one of FSC's (`view`, `fabric`, `chaguar` and its alias `fabricx`),
+panics.
 
 A view reads the version of its session before it encodes a message, and the
 receiving side reads it before it decodes:

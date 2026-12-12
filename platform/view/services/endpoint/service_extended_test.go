@@ -18,16 +18,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 )
 
 func TestBind(t *testing.T) {
 	t.Parallel()
 	t.Run("bind single ephemeral identity", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 
 		service, err := endpoint.NewService(bindingStore)
@@ -48,7 +48,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("bind multiple ephemeral identities", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 
 		service, err := endpoint.NewService(bindingStore)
@@ -69,7 +69,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("filter out identities equal to longTerm", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 
 		service, err := endpoint.NewService(bindingStore)
@@ -91,7 +91,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("no binding when all ephemeral IDs equal longTerm", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 
 		service, err := endpoint.NewService(bindingStore)
@@ -108,7 +108,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("no binding when no ephemeral IDs provided", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 
 		service, err := endpoint.NewService(bindingStore)
@@ -124,7 +124,7 @@ func TestBind(t *testing.T) {
 
 	t.Run("error from binding store", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		expectedErr := errors.New("storage error")
 		bindingStore.PutBindingsReturns(expectedErr)
 
@@ -156,7 +156,7 @@ func TestIsBoundTo(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			bindingStore := &mock.BindingStore{}
+			bindingStore := &vmock.BindingStore{}
 			bindingStore.GetLongTermCalls(func(_ context.Context, id view.Identity) (view.Identity, error) {
 				return tc.longTerms[string(id)], tc.err
 			})
@@ -172,31 +172,17 @@ func TestUpdateResolver(t *testing.T) {
 	t.Parallel()
 	t.Run("update existing resolver addresses", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		// Add initial resolver
 		id := []byte("alice-id")
-		_, err = service.AddResolver(
-			"alice",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			[]string{"alice-alias"},
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"alice-alias"}, ID: id})
 		require.NoError(t, err)
 
 		// Update with new addresses
-		newID, err := service.UpdateResolver(
-			"alice",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:9090", "view": "localhost:9091"},
-			[]string{"alice-alias", "new-alias"},
-			id,
-		)
+		newID, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9090", "view": "localhost:9091"}, Aliases: []string{"alice-alias", "new-alias"}, ID: id})
 		require.NoError(t, err)
 		assert.Equal(t, view.Identity(id), newID)
 
@@ -210,30 +196,16 @@ func TestUpdateResolver(t *testing.T) {
 
 	t.Run("update adds new aliases", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("bob-id")
-		_, err = service.AddResolver(
-			"bob",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			[]string{"bob-alias"},
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"bob-alias"}, ID: id})
 		require.NoError(t, err)
 
 		// Update with new alias
-		_, err = service.UpdateResolver(
-			"bob",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			[]string{"bob-alias", "bob-new-alias"},
-			id,
-		)
+		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"bob-alias", "bob-new-alias"}, ID: id})
 		require.NoError(t, err)
 
 		// Verify new alias works
@@ -244,19 +216,19 @@ func TestUpdateResolver(t *testing.T) {
 
 	t.Run("update reindexes addresses and records new aliases", func(t *testing.T) {
 		t.Parallel()
-		service, err := endpoint.NewService(&mock.BindingStore{})
+		service, err := endpoint.NewService(&vmock.BindingStore{})
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:1010"}, []string{"alice-alias"}, aliceID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, Aliases: []string{"alice-alias"}, ID: aliceID})
 		require.NoError(t, err)
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:3030"}, nil, bobID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:3030"}, ID: bobID})
 		require.NoError(t, err)
 		stale, err := service.GetResolver(context.Background(), aliceID)
 		require.NoError(t, err)
 
-		_, err = service.UpdateResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:2020"}, []string{"alice-alias", "alice2"}, aliceID)
+		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, Aliases: []string{"alice-alias", "alice2"}, ID: aliceID})
 		require.NoError(t, err)
 
 		// a resolver obtained before the update keeps the old address
@@ -283,19 +255,19 @@ func TestUpdateResolver(t *testing.T) {
 
 	t.Run("update keeps the PKI ID index", func(t *testing.T) {
 		t.Parallel()
-		service, err := endpoint.NewService(&mock.BindingStore{})
+		service, err := endpoint.NewService(&vmock.BindingStore{})
 		require.NoError(t, err)
-		extractor := &mock.PublicKeyExtractor{}
+		extractor := &vmock.PublicKeyExtractor{}
 		extractor.ExtractPublicKeyReturns([]byte("alice-pk"), nil)
 		require.NoError(t, service.AddPublicKeyExtractor(extractor))
-		synthesizer := &mock.PublicKeyIDSynthesizer{}
+		synthesizer := &vmock.PublicKeyIDSynthesizer{}
 		synthesizer.PublicKeyIDReturns([]byte("alice-pki"), nil)
 		service.SetPublicKeyIDSynthesizer(synthesizer)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:1010"}, nil, aliceID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: aliceID})
 		require.NoError(t, err)
-		_, err = service.UpdateResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:2020"}, nil, aliceID)
+		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, ID: aliceID})
 		require.NoError(t, err)
 
 		id, err := service.GetIdentity("", []byte("alice-pki"))
@@ -305,17 +277,17 @@ func TestUpdateResolver(t *testing.T) {
 
 	t.Run("update keeps an old address another resolver took over", func(t *testing.T) {
 		t.Parallel()
-		service, err := endpoint.NewService(&mock.BindingStore{})
+		service, err := endpoint.NewService(&vmock.BindingStore{})
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:1010"}, nil, aliceID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: aliceID})
 		require.NoError(t, err)
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:1010"}, nil, bobID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: bobID})
 		require.NoError(t, err)
 
-		_, err = service.UpdateResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:2020"}, nil, aliceID)
+		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, ID: aliceID})
 		require.NoError(t, err)
 
 		id, err := service.GetIdentity("localhost:1010", nil)
@@ -325,20 +297,13 @@ func TestUpdateResolver(t *testing.T) {
 
 	t.Run("update non-existent resolver adds it", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("charlie-id")
-		newID, err := service.UpdateResolver(
-			"charlie",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			[]string{"charlie-alias"},
-			id,
-		)
+		newID, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "charlie", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"charlie-alias"}, ID: id})
 		require.NoError(t, err)
 		assert.Nil(t, newID)
 
@@ -353,7 +318,7 @@ func TestSetPublicKeyIDSynthesizer(t *testing.T) {
 	t.Parallel()
 	t.Run("set custom synthesizer", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -375,14 +340,7 @@ func TestSetPublicKeyIDSynthesizer(t *testing.T) {
 
 		// Add a resolver and verify custom synthesizer is used
 		id := []byte("test-id")
-		_, err = service.AddResolver(
-			"test",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			nil,
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		// The custom synthesizer should have been called
@@ -405,7 +363,7 @@ func TestExtractPKI(t *testing.T) {
 
 	t.Run("extract with single extractor", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -426,7 +384,7 @@ func TestExtractPKI(t *testing.T) {
 
 	t.Run("extract with multiple extractors", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -456,7 +414,7 @@ func TestExtractPKI(t *testing.T) {
 
 	t.Run("no extractors returns nil", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -467,7 +425,7 @@ func TestExtractPKI(t *testing.T) {
 
 	t.Run("all extractors fail returns nil", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -485,7 +443,7 @@ func TestExtractPKI(t *testing.T) {
 
 	t.Run("nil extractor returns error", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -510,19 +468,12 @@ func TestResolveIdentities(t *testing.T) {
 	t.Parallel()
 	t.Run("resolve single endpoint", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("alice-id")
-		_, err = service.AddResolver(
-			"alice",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			nil,
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		ids, err := service.ResolveIdentities("alice")
@@ -533,16 +484,16 @@ func TestResolveIdentities(t *testing.T) {
 
 	t.Run("resolve multiple endpoints", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
 		bobID := []byte("bob-id")
 
-		_, err = service.AddResolver("alice", "example.com", "", map[string]string{"p2p": "localhost:8080"}, nil, aliceID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: aliceID})
 		require.NoError(t, err)
-		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:8081"}, nil, bobID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8081"}, ID: bobID})
 		require.NoError(t, err)
 
 		ids, err := service.ResolveIdentities("alice", "bob")
@@ -554,7 +505,7 @@ func TestResolveIdentities(t *testing.T) {
 
 	t.Run("error when endpoint not found", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -565,12 +516,12 @@ func TestResolveIdentities(t *testing.T) {
 
 	t.Run("error on first of multiple endpoints", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver("bob", "example.com", "", map[string]string{"p2p": "localhost:8081"}, nil, bobID)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8081"}, ID: bobID})
 		require.NoError(t, err)
 
 		_, err = service.ResolveIdentities("non-existent", "bob")
@@ -606,7 +557,7 @@ func TestResolveWithBinding(t *testing.T) {
 	t.Parallel()
 	t.Run("resolve ephemeral identity through binding", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
@@ -614,14 +565,7 @@ func TestResolveWithBinding(t *testing.T) {
 		ephemeralID := []byte("ephemeral-id")
 
 		// Add resolver for long-term identity
-		_, err = service.AddResolver(
-			"alice",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			nil,
-			longTermID,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: longTermID})
 		require.NoError(t, err)
 
 		// Setup binding store to return long-term ID for ephemeral ID
@@ -640,7 +584,7 @@ func TestResolveWithBinding(t *testing.T) {
 
 	t.Run("resolve returns nil when identity not found", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.GetLongTermReturns([]byte("unknown-id"), nil)
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
@@ -655,7 +599,7 @@ func TestConcurrency(t *testing.T) {
 	t.Parallel()
 	t.Run("concurrent resolver additions", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.PutBindingsReturns(nil)
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
@@ -669,14 +613,7 @@ func TestConcurrency(t *testing.T) {
 				defer wg.Done()
 				name := string(rune('a' + idx))
 				id := []byte(name + "-id")
-				_, err := service.AddResolver(
-					name,
-					"example.com",
-					"",
-					map[string]string{"p2p": "localhost:8080"},
-					nil,
-					id,
-				)
+				_, err := service.AddResolver(endpoint.ResolverSpec{Name: name, Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 				assert.NoError(t, err)
 			}(i)
 		}
@@ -688,19 +625,12 @@ func TestConcurrency(t *testing.T) {
 
 	t.Run("concurrent resolver updates", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(
-			"test",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			nil,
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		var wg sync.WaitGroup
@@ -710,14 +640,7 @@ func TestConcurrency(t *testing.T) {
 		for i := range numGoroutines {
 			go func(_ int) {
 				defer wg.Done()
-				_, err := service.UpdateResolver(
-					"test",
-					"example.com",
-					"",
-					map[string]string{"p2p": "localhost:9000"},
-					nil,
-					id,
-				)
+				_, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9000"}, ID: id})
 				assert.NoError(t, err)
 			}(i)
 		}
@@ -726,20 +649,13 @@ func TestConcurrency(t *testing.T) {
 
 	t.Run("concurrent reads and writes", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.GetLongTermReturns(nil, nil)
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(
-			"test",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			nil,
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		var wg sync.WaitGroup
@@ -763,14 +679,7 @@ func TestConcurrency(t *testing.T) {
 				// Writer
 				go func() {
 					defer wg.Done()
-					_, err := service.UpdateResolver(
-						"test",
-						"example.com",
-						"",
-						map[string]string{"p2p": "localhost:9000"},
-						nil,
-						id,
-					)
+					_, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9000"}, ID: id})
 					assert.NoError(t, err)
 				}()
 			}
@@ -783,7 +692,7 @@ func TestEdgeCases(t *testing.T) {
 	t.Parallel()
 	t.Run("empty identity", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.GetLongTermReturns(nil, nil)
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
@@ -794,7 +703,7 @@ func TestEdgeCases(t *testing.T) {
 
 	t.Run("nil identity", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		bindingStore.GetLongTermReturns(nil, nil)
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
@@ -805,19 +714,12 @@ func TestEdgeCases(t *testing.T) {
 
 	t.Run("resolver with empty addresses", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(
-			"test",
-			"example.com",
-			"",
-			map[string]string{},
-			nil,
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{}, ID: id})
 		require.NoError(t, err)
 
 		resolver, err := service.GetResolver(context.Background(), id)
@@ -827,19 +729,12 @@ func TestEdgeCases(t *testing.T) {
 
 	t.Run("resolver with nil aliases", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(
-			"test",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			nil,
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		resolver, err := service.GetResolver(context.Background(), id)
@@ -849,19 +744,12 @@ func TestEdgeCases(t *testing.T) {
 
 	t.Run("resolver with empty string aliases", func(t *testing.T) {
 		t.Parallel()
-		bindingStore := &mock.BindingStore{}
+		bindingStore := &vmock.BindingStore{}
 		service, err := endpoint.NewService(bindingStore)
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(
-			"test",
-			"example.com",
-			"",
-			map[string]string{"p2p": "localhost:8080"},
-			[]string{"", "valid-alias", ""},
-			id,
-		)
+		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"", "valid-alias", ""}, ID: id})
 		require.NoError(t, err)
 
 		// Empty aliases should be ignored

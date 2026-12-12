@@ -89,9 +89,9 @@
   ],
   "dropped_next": [],
   "tested_with": {
+    "chaguar_committer": "1.0.7",
+    "chaguar_tools": "v1.0.3",
     "fabric": "3.1.4",
-    "fabric_x_committer": "1.0.7",
-    "fabric_x_tools": "v1.0.3",
     "go": "1.27.3",
     "postgres": "16.2"
   }

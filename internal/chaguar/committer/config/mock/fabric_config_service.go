@@ -208,7 +208,7 @@ type FabricConfigService struct {
 	pickOrdererReturnsOnCall map[int]struct {
 		result1 *grpcconn.ConnectionConfig
 	}
-	PickPeerStub        func(driver.PeerFunctionType) *grpcconn.ConnectionConfig
+	PickPeerStub        func(config.PeerFunctionType) *grpcconn.ConnectionConfig
 	pickPeerMutex       sync.RWMutex
 	pickPeerArgsForCall []FabricConfigServicePickPeerArgs
 	pickPeerReturns     struct {
@@ -333,7 +333,7 @@ type FabricConfigServiceIsSetArgs struct {
 
 // FabricConfigServicePickPeerArgs holds the arguments of one call to PickPeer.
 type FabricConfigServicePickPeerArgs struct {
-	Arg1 driver.PeerFunctionType
+	Arg1 config.PeerFunctionType
 }
 
 // FabricConfigServiceRawSubtreeArgs holds the arguments of one call to RawSubtree.
@@ -1552,7 +1552,7 @@ func (fake *FabricConfigService) PickOrdererReturnsOnCall(i int, result1 *grpcco
 	}{result1}
 }
 
-func (fake *FabricConfigService) PickPeer(arg1 driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (fake *FabricConfigService) PickPeer(arg1 config.PeerFunctionType) *grpcconn.ConnectionConfig {
 	fake.pickPeerMutex.Lock()
 	ret, specificReturn := fake.pickPeerReturnsOnCall[len(fake.pickPeerArgsForCall)]
 	fake.pickPeerArgsForCall = append(fake.pickPeerArgsForCall, FabricConfigServicePickPeerArgs{arg1})
@@ -1575,13 +1575,13 @@ func (fake *FabricConfigService) PickPeerCallCount() int {
 	return len(fake.pickPeerArgsForCall)
 }
 
-func (fake *FabricConfigService) PickPeerCalls(stub func(driver.PeerFunctionType) *grpcconn.ConnectionConfig) {
+func (fake *FabricConfigService) PickPeerCalls(stub func(config.PeerFunctionType) *grpcconn.ConnectionConfig) {
 	fake.pickPeerMutex.Lock()
 	defer fake.pickPeerMutex.Unlock()
 	fake.PickPeerStub = stub
 }
 
-func (fake *FabricConfigService) PickPeerArgsForCall(i int) driver.PeerFunctionType {
+func (fake *FabricConfigService) PickPeerArgsForCall(i int) config.PeerFunctionType {
 	fake.pickPeerMutex.RLock()
 	defer fake.pickPeerMutex.RUnlock()
 	argsForCall := fake.pickPeerArgsForCall[i]

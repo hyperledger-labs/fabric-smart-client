@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package endorsers holds what the Fabric and Fabric-x endorsers suites share: the FSC
+// Package endorsers holds what the Fabric and Chaguar endorsers suites share: the FSC
 // nodes, the helpers that drive them, and the specs both suites run. An app spreads its
 // transactions over several endorser nodes of one organization, any one of which satisfies
 // the namespace's endorsement policy, and fails over between them; see views.EndorseAnyView.

@@ -243,7 +243,7 @@ func (s *service) IsMe(ctx context.Context, id view.Identity) bool {
 
 // DefaultSigningIdentity returns the signing identity that goes with the
 // network's default identity, or nil if no identity loader has supplied one yet.
-func (s *service) DefaultSigningIdentity() fdriver.SigningIdentity {
+func (s *service) DefaultSigningIdentity() view.SerializableSigner {
 	d, _ := s.defaults.TryGet()
 	return d.signing
 }

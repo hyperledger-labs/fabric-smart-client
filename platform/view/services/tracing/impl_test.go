@@ -130,7 +130,7 @@ func TestUnmarshalTracingConfig_SkipsOTLPTLS(t *testing.T) {
 	// yaml skip tag is missing.
 	core := "fsc:\n  tracing:\n    provider: otlp\n    otlp:\n      address: 127.0.0.1:4317\n      tls:\n        enabled: true\n        serverRootCAs: [/nonexistent.pem]\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(core), 0o600))
-	cs, err := config.NewProvider(dir)
+	cs, err := config.NewService(dir)
 	require.NoError(t, err)
 
 	var c tracing.Config
@@ -155,7 +155,7 @@ func providerFromYAML(t *testing.T, tracingYAML string) (tracing.Provider, error
 	dir := t.TempDir()
 	core := "fsc:\n  tracing:\n    " + tracingYAML + "\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(core), 0o600))
-	cs, err := config.NewProvider(dir)
+	cs, err := config.NewService(dir)
 	require.NoError(t, err)
 	return tracing.NewProviderFromConfigService(cs)
 }

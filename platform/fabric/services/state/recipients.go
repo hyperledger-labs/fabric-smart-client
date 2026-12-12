@@ -15,13 +15,13 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/session"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 )
 
 // recipientData carries a recipient identity and the sender's proof that it
@@ -489,11 +489,11 @@ func (v *respondExchangeRecipientIdentitiesView) Call(viewCtx view.Context) (any
 // ownNode returns this node's FSC identity, the one remote nodes see as the
 // Caller of sessions it opens.
 func ownNode(viewCtx view.Context) (view.Identity, error) {
-	p, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
-		return nil, errors.WithMessage(err, "failed getting node identity provider")
+		return nil, errors.WithMessage(err, "failed getting node identity service")
 	}
-	return p.DefaultIdentity(), nil
+	return idService.DefaultIdentity(), nil
 }
 
 // initiatorNodes returns this node's FSC identity and that of the node session
@@ -566,7 +566,7 @@ var errChannelUnavailable = errors.New("recipient verification unavailable: chan
 func verifyProof(viewCtx view.Context, fns *fabric.NetworkService, channel string, p ProofContext, proof []byte) error {
 	reason, err := checkProof(fns, channel, p, proof)
 	if err != nil && reason != "" {
-		security.GetRejections(viewCtx).Report(viewCtx.Context(), rejection.KindRecipientProof, p.SignerNode, "", reason)
+		security.GetRejections(viewCtx).Report(viewCtx.Context(), security.Rejection{Kind: rejection.KindRecipientProof, Peer: p.SignerNode, Reason: reason})
 	}
 	return err
 }

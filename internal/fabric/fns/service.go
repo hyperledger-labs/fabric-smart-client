@@ -9,7 +9,6 @@ package fns
 import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
@@ -22,9 +21,9 @@ type provider struct {
 }
 
 // ConfigService is the per-network configuration surface exposed by the generic Fabric driver:
-// the view driver.ConfigService plus MSP- and resolver-related accessors.
+// config.Network plus MSP- and resolver-related accessors.
 type ConfigService interface {
-	driver.ConfigService
+	config.Network
 	Resolvers() ([]config.Resolver, error)
 	MSPCacheSize() int
 	DefaultMSP() string

@@ -95,7 +95,7 @@ func (qe *queryExecutor) GetStateMetadata(ctx context.Context, namespace vstore.
 // GetStateRange always returns an error: the committer's query service reads
 // states by key only. docs/platform/chaguar/README.md describes how an
 // application lists states without range queries.
-func (*queryExecutor) GetStateRange(_ context.Context, _ vstore.Namespace, _, _ vstore.PKey) (fdriver.VersionedResultsIterator, error) {
+func (*queryExecutor) GetStateRange(_ context.Context, _ vstore.Namespace, _ vstore.KeyRange) (fdriver.VersionedResultsIterator, error) {
 	return nil, errors.New("GetStateRange not supported by VaultX QueryService")
 }
 
@@ -215,9 +215,26 @@ func (r *rwSetWrapper) SetState(ctx context.Context, namespace vstore.Namespace,
 	return err
 }
 
-// GetState retrieves the state for a given namespace and key.
-// It first checks the local write set, then queries the remote storage if needed.
-// The behavior can be controlled with GetStateOpt options.
+// stateOpt returns the single option of opts, or FromBoth if there is none.
+func stateOpt(opts []fdriver.GetStateOpt) (fdriver.GetStateOpt, error) {
+	switch len(opts) {
+	case 0:
+		return fdriver.FromBoth, nil
+	case 1:
+		switch opts[0] {
+		case fdriver.FromStorage, fdriver.FromIntermediate, fdriver.FromBoth:
+			return opts[0], nil
+		}
+		return 0, errors.Errorf("invalid get option [%v]", opts[0])
+	default:
+		return 0, errors.Errorf("a single getoption is supported, %d provided", len(opts))
+	}
+}
+
+// GetState retrieves the state for a given namespace and key. With no option or
+// FromBoth it checks the local write set first and then queries the remote storage;
+// FromIntermediate reads only the write set, FromStorage only the remote storage. It
+// returns an error for more than one option.
 //
 // The write-set check, the remote query and the read-set update are three separate
 // critical sections, not one atomic operation. A SetState for the same key that lands in
@@ -235,20 +252,18 @@ func (r *rwSetWrapper) SetState(ctx context.Context, namespace vstore.Namespace,
 // caller acted on the earlier value, and replacing the recorded version would let a
 // simulation built on stale data pass the committer's version check.
 func (r *rwSetWrapper) GetState(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...fdriver.GetStateOpt) (vstore.RawValue, error) {
-	// Check writes first
-	r.mu.Lock()
-	val, exists := r.rws.Writes[namespace][key]
-	r.mu.Unlock()
-	if exists {
-		return val, nil
+	opt, err := stateOpt(opts)
+	if err != nil {
+		return nil, err
 	}
-
-	// Check if we should look in storage
-	opt := fdriver.FromBoth
-	if len(opts) > 0 {
-		opt = opts[0]
+	if opt != fdriver.FromStorage {
+		r.mu.Lock()
+		val, exists := r.rws.Writes[namespace][key]
+		r.mu.Unlock()
+		if exists {
+			return val, nil
+		}
 	}
-
 	if opt == fdriver.FromIntermediate {
 		return nil, nil
 	}
@@ -307,20 +322,21 @@ func (r *rwSetWrapper) DeleteState(ctx context.Context, namespace vstore.Namespa
 	return err
 }
 
-// GetStateMetadata retrieves metadata for a given namespace and key.
-// It checks the local metadata writes first, returning nil if not found.
+// GetStateMetadata retrieves metadata for a given namespace and key. It reads
+// the local metadata writes and the field-mapping store as GetState reads the
+// write set and the remote storage, and returns nil if neither has it.
 func (r *rwSetWrapper) GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...fdriver.GetStateOpt) (vstore.Metadata, error) {
-	// Check in-flight meta writes first.
-	r.mu.Lock()
-	meta, exists := r.rws.MetaWrites[namespace][key]
-	r.mu.Unlock()
-	if exists {
-		return meta, nil
+	opt, err := stateOpt(opts)
+	if err != nil {
+		return nil, err
 	}
-
-	opt := fdriver.FromBoth
-	if len(opts) > 0 {
-		opt = opts[0]
+	if opt != fdriver.FromStorage {
+		r.mu.Lock()
+		meta, exists := r.rws.MetaWrites[namespace][key]
+		r.mu.Unlock()
+		if exists {
+			return meta, nil
+		}
 	}
 	if opt == fdriver.FromIntermediate || r.v.mds == nil {
 		return nil, nil
@@ -389,24 +405,31 @@ func (r *rwSetWrapper) GetReadVersion(ns vstore.Namespace, key vstore.PKey) (fdr
 }
 
 // GetReadAt returns the i-th read (key, value) in the specified namespace.
-// The value is loaded from the QueryService. Returns an error if the index is out of bounds
-// or if the value cannot be retrieved.
+// The value is loaded from the QueryService. Returns an error if the index is out of bounds,
+// if the value cannot be retrieved, or if the committed version of the key differs from the
+// version of the read.
 func (r *rwSetWrapper) GetReadAt(ctx context.Context, ns vstore.Namespace, i int) (vstore.PKey, vstore.RawValue, error) {
 	key, err := r.GetReadKeyAt(ns, i)
 	if err != nil {
 		return "", nil, err
 	}
 
-	// Get the value from storage
 	vaultValue, err := r.v.queryService.GetState(ctx, ns, key)
 	if err != nil {
 		return "", nil, errors.Wrapf(err, "failed to get read at index %d for namespace=%s", i, ns)
 	}
-	if vaultValue == nil {
-		return key, nil, nil
+	var value vstore.RawValue
+	var version fdriver.RawVersion // nil for a key that does not exist
+	if vaultValue != nil {
+		value, version = vaultValue.Raw, vaultValue.Version
 	}
 
-	return key, vaultValue.Raw, nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if recorded, _ := r.rws.ReadSet.Get(ns, key); !bytes.Equal(recorded, version) {
+		return "", nil, errors.Errorf("invalid read [%s:%s]: read at version [%x], committed at version [%x]", ns, key, recorded, version)
+	}
+	return key, value, nil
 }
 
 // GetWriteAt returns the i-th write (key, value) in the specified namespace.
@@ -454,15 +477,15 @@ func (r *rwSetWrapper) Namespaces() []vstore.Namespace {
 	return slices.Collect(maps.Keys(nss))
 }
 
-// Bytes serializes this RWSet to bytes in FabricX protobuf format.
+// Bytes serializes this RWSet to bytes in Chaguar protobuf format.
 //
 // Serialization is a pure function of RWSet state: namespace versions were resolved when
 // each namespace was first touched, so Bytes() performs no network I/O and repeated calls
 // return identical bytes. That matters because the endorsement digest covers NsVersion,
 // and the endorsement flow serializes the same RWSet once per endorsing party.
 //
-// The result is memoized, but only as an optimization — the cache holds no correctness
-// weight now that the inputs cannot change underneath it.
+// The result is memoized. The inputs cannot change, so the memoized bytes are the same as a
+// fresh serialization.
 func (r *rwSetWrapper) Bytes() ([]byte, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

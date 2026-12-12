@@ -13,8 +13,8 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -24,18 +24,24 @@ var logger = logging.MustGetLogger()
 
 // ResponderOption configures a responder registration. The options are the ones this
 // package provides; callers combine them but cannot define their own.
-type ResponderOption func(*responderEntry)
+type ResponderOption func(*responderEntry) error
 
 // WithAuthorizer sets the authorizer that must accept the remote node before the responder
 // starts.
 func WithAuthorizer(a view.ResponderAuthorizer) ResponderOption {
-	return func(e *responderEntry) { e.authorizer = a }
+	return func(e *responderEntry) error {
+		e.authorizer = a
+		return nil
+	}
 }
 
 // WithIdentity sets the identity the responder runs as. Without it, the responder runs as the
 // node's default identity.
 func WithIdentity(id view.Identity) ResponderOption {
-	return func(e *responderEntry) { e.id = id }
+	return func(e *responderEntry) error {
+		e.id = id
+		return nil
+	}
 }
 
 // WithProtocol also registers the responder under the protocol name "<component>/<name>", so
@@ -43,9 +49,16 @@ func WithIdentity(id view.Identity) ResponderOption {
 // initiator view states the name by implementing view.ProtocolView. component and name must match
 // [a-z0-9-]+. A responder registered for one name answers sessions under it from initiators
 // of any type; it is still found by the type path of initiatedBy, for peers whose initiator
-// declares no name.
+// declares no name. A registration with a name that does not match fails.
 func WithProtocol(component, name string) ResponderOption {
-	return func(e *responderEntry) { e.protocol = component + "/" + name }
+	return func(e *responderEntry) error {
+		protocol := component + "/" + name
+		if !iviewservice.IsProtocolName(protocol) {
+			return errors.Errorf("invalid protocol name [%s]: want [a-z0-9-]+/[a-z0-9-]+", protocol)
+		}
+		e.protocol = protocol
+		return nil
+	}
 }
 
 // responderEntry is what an initiator ID resolves to: the responder and how it runs.
@@ -154,16 +167,15 @@ func (cm *Registry) RegisterResponderWithOptions(responder view.View, initiatedB
 	}
 	entry := &responderEntry{view: responder}
 	for _, opt := range opts {
-		opt(entry)
+		if err := opt(entry); err != nil {
+			return errors.WithMessage(err, "failed applying responder option")
+		}
 	}
 
 	cm.viewsSync.Lock()
 	defer cm.viewsSync.Unlock()
 
 	logger.Debugf("registering responder [%s] for initiator [%s] with identity [%s] and protocol [%s]", view.GetIdentifier(responder), initiatedByID, entry.id, entry.protocol)
-	if entry.protocol != "" && !internalview.IsProtocolName(entry.protocol) {
-		return errors.Errorf("invalid protocol name [%s]: want [a-z0-9-]+/[a-z0-9-]+", entry.protocol)
-	}
 	if len(initiatedByID) == 0 {
 		if entry.authorizer != nil || entry.protocol != "" {
 			return errors.New("an authorizer or protocol needs an initiator")

@@ -9,9 +9,12 @@ package sqlstore
 import (
 	"database/sql"
 
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// IsolationLevelMapper maps a storage isolation level to the database/sql level of a database.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type IsolationLevelMapper interface {
-	Map(level dbdriver.IsolationLevel) (sql.IsolationLevel, error)
+	Map(level driver.IsolationLevel) (sql.IsolationLevel, error)
 }
