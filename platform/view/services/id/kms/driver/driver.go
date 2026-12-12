@@ -51,7 +51,7 @@ type Driver interface {
 type Name string
 
 // NamedDriver is a Driver with the name the view SDK selects it by, as the view SDK collects
-// them in the kms-drivers dig group.
+// them in the fsc-kms-drivers dig group.
 type NamedDriver struct {
 	Name   Name
 	Driver Driver

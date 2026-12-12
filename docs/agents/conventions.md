@@ -30,8 +30,9 @@ finished:
   as a side change in an unrelated PR.
 - New exported signatures of public packages follow
   [Parameters](../dev/conventions.md#parameters) and
-  [Results](../dev/conventions.md#results). Existing view and node code that
-  breaks them changes only in #2999.
+  [Results](../dev/conventions.md#results). Existing signatures that break
+  Parameters are listed in `internal/layout/testdata/parameter-exceptions.txt`,
+  which only shrinks; never add a line for new code.
 - A commit that renames a type renames the values, fields and receivers named
   after it
   ([Values, fields and receivers](../dev/conventions.md#values-fields-and-receivers)).

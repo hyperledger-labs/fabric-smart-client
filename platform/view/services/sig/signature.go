@@ -38,7 +38,7 @@ func hash(ecdsaKey bool, message []byte) []byte {
 	return digest[:]
 }
 
-// signer implements driver.Signer over a key already imported into BCCSP.
+// signer implements view.Signer over a key already imported into BCCSP.
 type signer struct {
 	csp   bccsp.BCCSP
 	key   bccsp.Key
@@ -54,7 +54,7 @@ func (s *signer) Sign(message []byte) ([]byte, error) {
 	return sig, nil
 }
 
-// verifier implements driver.Verifier over a key already imported into BCCSP.
+// verifier implements view.Verifier over a key already imported into BCCSP.
 type verifier struct {
 	csp   bccsp.BCCSP
 	key   bccsp.Key
@@ -74,7 +74,7 @@ func (v *verifier) Verify(message, sigma []byte) error {
 	return nil
 }
 
-// NewSigner returns a driver.Signer for the private key in keyPEM, a PEM
+// NewSigner returns a [view.Signer] for the private key in keyPEM, a PEM
 // block holding a PKCS#8-encoded *ecdsa.PrivateKey or *mldsa.PrivateKey.
 // Signing goes through BCCSP: ECDSA signs sha256(message) and returns a
 // low-S DER (r, s); ML-DSA signs message directly, so BCCSP rejects an
@@ -115,7 +115,7 @@ func NewSigner(keyPEM []byte) (view.Signer, error) {
 	}
 }
 
-// NewVerifier returns a driver.Verifier for pub, a *ecdsa.PublicKey or a
+// NewVerifier returns a [view.Verifier] for pub, a *ecdsa.PublicKey or a
 // *mldsa.PublicKey. Verification goes through BCCSP: ECDSA verifies a
 // low-S DER (r, s) over sha256(message); ML-DSA verifies a signature over
 // message directly, so BCCSP rejects an empty message for an ML-DSA

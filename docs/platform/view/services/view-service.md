@@ -68,9 +68,6 @@ The `Manager` is the central orchestrator responsible for:
 - `NewResponderContext(ctx, contextID, session, me, remote)`: Creates or joins a
   context for responding to a remote request, and returns the func that releases
   it
-- `RegisterFactory(id, factory)`: Registers a factory for creating views by ID
-- `RegisterResponder(responder, initiatedBy)`: Registers a responder view for a
-  given initiator
 
 #### View context
 
@@ -370,7 +367,7 @@ When `GetSession(caller, party)` is called:
 The `RunViewNow` function is the core view execution engine:
 
 ```go
-func RunViewNow(parent ParentContext, v View, opts ...view.RunViewOption) (any, error)
+func RunViewNow(parent ParentContext, v view.View, opts ...view.RunViewOption) (any, error)
 ```
 
 **Execution Flow:**
@@ -405,17 +402,23 @@ under another one, such as a deadline for one step, run it on
 
 ### Helper functions
 
+`AsResponderCall`, `AsInitiatorCall` and `RunCall` are in `platform/view`;
+`Initiate`, `WrapContext` and `RunView` are in
+`platform/view/services/viewservice`.
+
 - `Initiate(context, view)`: Shortcut for initiating a new protocol
-- `AsResponder(context, session, func)`: Temporarily act as a responder
+- `AsResponderCall(context, session, func)`: Temporarily act as a responder
 - `AsInitiatorCall(context, initiator, func)`: Temporarily act as an initiator
 - `RunCall(context, func)`: Execute a function as a view
 - `WrapContext(ctx, viewCtx)`: The view context `viewCtx` with `ctx` as its Go
   context; `WrapContext(ctx, viewCtx).RunView(v)` runs `v` in a child context
-  under `ctx`. It panics if `viewCtx` is not a `ParentContext`.
+  under `ctx`. It panics if `viewCtx` is not a context the view manager
+  created, or one derived from it.
 - `RunView(ctx, viewCtx, view, opts...)`: Run a view in a goroutine, in a child
   context of `viewCtx` under `ctx`, or in `viewCtx` itself under `ctx` with
-  `WithSameContext()`. `viewCtx` must be a `ParentContext`;
-  otherwise, and when the view fails, `RunView` logs an error.
+  `WithSameContext()`. `viewCtx` must be a context the view manager created,
+  or one derived from it; otherwise, and when the view fails, `RunView` logs an
+  error.
 
 ## Error handling
 
@@ -719,6 +722,7 @@ The view service uses structured logging:
 | Service Provider                   | `internal/view/viewservice/sp.go`                |
 | P2P Service                        | `internal/view/viewservice/p2p/service.go`       |
 | Error Definitions                  | `platform/view/errors.go`                        |
+| View service errors                | `platform/view/services/viewservice/errors.go`   |
 | Remote view service (gRPC)         | `internal/view/viewservice/grpc/server/`         |
 | Remote view service (HTTP binding) | `internal/view/viewservice/web/`                 |
 

@@ -223,17 +223,18 @@ conventions for review; no linter checks them.
   (including `github.com/Chaguar/common`). In a Fabric file,
   `platform/view/driver` is `vdriver`; in a Chaguar file,
   `internal/fabric/network` is `fnetwork`. The storage drivers are `fstore`
-  (Fabric) and `vstore` (view). A fake is imported as the name of the package
-  it fakes plus `mock`: `transactionmock`, `finalitymock`. Two clashing
-  packages of the same platform each take an alias that says which one it is:
-  `channelconfig` and `committerconfig`, `finalityapi` and `finalityimpl`, and
-  `isqlstore` for the internal view store.
+  (Fabric) and `vstore` (view). Two clashing packages of the same platform
+  each take an alias that says which one it is: `channelconfig` and
+  `committerconfig`, `finalityapi` and `finalityimpl`, and `isqlstore` for the
+  internal view store.
 - Some packages always carry their alias, clash or not. The Fabric protos carry
   Fabric's aliases: `cb` for common, `pb` for peer, `ab` for orderer, `msppb`
   for msp. In a Chaguar file, where Chaguar's own `msppb` keeps its name, the
   Fabric one is `fmsppb`. The shared fakes are `vmock` for
   `internal/view/mock`, `fdrivermock` for `internal/fabric/mock` and `cmock`
-  for `internal/chaguar/mock`.
+  for `internal/chaguar/mock`. Any other fake is imported as `mock`, or, where
+  a test wants to say whose fake it is, as the name or alias of the faked
+  package plus `mock`: `transactionmock`, `finalitymock`, `iviewservicemock`.
 - A variable never shadows an imported package; rename the variable.
 
 ### Values, fields and receivers
@@ -370,10 +371,7 @@ func (s *Store) GetWithContext(ctx context.Context, key string) ([]byte, error)
 A `Stop` that waits, for goroutines, in-flight requests or a flush, and that
 applications implement or replace takes a context, and its deadline bounds the
 wait. A `Close()` that implements `io.Closer`, such as a storage driver's,
-keeps its signature. The SDKs, the web and gRPC servers and `Node.Stop` do not
-follow this rule yet; the issue
-[Bound the shutdown by a context](https://github.com/hyperledger-labs/fabric-smart-client/issues/2843)
-tracks them.
+keeps its signature.
 
 The `contextcheck` linter in `make lint` reports a function that calls
 something taking a context without passing its own on. Where the detachment is

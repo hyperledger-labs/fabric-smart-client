@@ -158,14 +158,17 @@ misspelled one fails only when the node starts:
 | `WithTablePrefix(name, prefix)`      | renders `tablePrefix`, so the persistence's tables are named `<prefix>_…`                                          |
 | `WithPostgresTLS(name)`              | starts the database with a generated CA and server certificate, and the node connects with `ssl_mode: verify-full` |
 
+In the example, `driver` is `platform/view/services/storage/driver`, whose
+`DefaultPersistence` names the default persistence:
+
 ```go
 NodeOptions: map[string][]node.Option{
     "borrower": {
-        fabric.WithTablePrefix(common.DefaultPersistence, "borrower"),
+        fabric.WithTablePrefix(driver.DefaultPersistence, "borrower"),
         fabric.WithPostgresPersistence("kvs", postgrestest.DefaultConfig(postgrestest.WithDBName("borrower-kvs-db"))),
         fabric.WithStorePersistence("fsc_kvs", "kvs"),
     },
-    "lender": {fabric.WithPostgresTLS(common.DefaultPersistence)},
+    "lender": {fabric.WithPostgresTLS(driver.DefaultPersistence)},
 },
 ```
 

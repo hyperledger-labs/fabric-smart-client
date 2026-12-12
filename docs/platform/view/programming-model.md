@@ -410,7 +410,7 @@ Registration happens during node startup inside the setup function passed to
 An FSC application is a Go module that depends on FSC:
 
 ```bash
-go get github.com/hyperledger-labs/fabric-smart-client@v0.28.0
+go get github.com/hyperledger-labs/fabric-smart-client@latest
 ```
 
 Use the latest release tag. These pages describe `main`, which can contain
@@ -908,7 +908,7 @@ A view reads the version of its session before it encodes a message, and the
 receiving side reads it before it decodes:
 
 ```go
-v, err := viewapi.SessionVersion(viewCtx.Context(), session, "iou")
+v, err := view.SessionVersion(viewCtx.Context(), session, "iou")
 if err != nil {
 	return nil, err // no version both nodes support
 }

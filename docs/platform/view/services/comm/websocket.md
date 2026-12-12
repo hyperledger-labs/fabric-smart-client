@@ -47,13 +47,13 @@ graph TD
     Host --> Server[websocket.server]
 
     subgraph "WebSocket Layer"
-        Client --> MultiplexedProvider[websocket.MultiplexedProvider]
+        Client --> MultiplexedProvider[ws.MultiplexedProvider]
         Server --> MultiplexedProvider
     end
 
     subgraph "Protocol Flow"
         MultiplexedProvider --> WSConn[websocket.Conn]
-        WSConn --> Stream[websocket.stream]
+        WSConn --> Stream[ws.stream]
         Stream --> Accumulator[delimitedReader]
     end
 ```

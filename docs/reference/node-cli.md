@@ -40,15 +40,15 @@ func main() {
 }
 ```
 
-`node.New("")` reads `core.yaml` from `FSCNODE_CFG_PATH` or the current
-directory and returns an error for a file it cannot read or parse.
-`cli.Execute` runs the commands below under a root command named after the
-binary, so help text and shell completion use that name, and exits with the
-[exit code](#exit-codes) of a failing command. Its second argument, which may be
-`nil`, is the setup function. It runs only for
-`node start`, after the SDK is installed and before the node serves, so the
-views it registers are there for the first session or view call. When it
-returns an error, the node stops and the command exits 1.
+`node.New("")` reads `core.yaml` from `FSCNODE_CFG_PATH`, or else from the
+current directory or `/etc/hyperledger-labs/fabric-smart-client-node`, and
+returns an error for a file it cannot read or parse. `cli.Execute` runs the
+commands below under a root command named after the binary, so help text and
+shell completion use that name, and exits with the [exit code](#exit-codes) of a
+failing command. Its second argument, which may be `nil`, is the setup function.
+It runs only for `node start`, after the SDK is installed and before the node
+serves, so the views it registers are there for the first session or view call.
+When it returns an error, the node stops and the command exits 1.
 
 Build your node:
 
@@ -127,8 +127,9 @@ Starts the FSC node that:
 
 The node requires a `core.yaml` file in:
 
-- Current directory, OR
-- Directory specified by `FSCNODE_CFG_PATH` environment variable
+- the directory `FSCNODE_CFG_PATH` names, if it is set, and only there
+- otherwise the current directory, then
+  `/etc/hyperledger-labs/fabric-smart-client-node`
 
 See [Configuration Guide](../configuration.md) for complete configuration
 options.
@@ -349,7 +350,8 @@ All environment variables of the node command use the `FSCNODE_` prefix. Keys of
 
 **Type:** String (directory path)
 
-**Default:** `./` (current directory)
+**Default:** unset; the node then searches `./` (current directory), then
+`/etc/hyperledger-labs/fabric-smart-client-node` if it exists
 
 **Example:**
 

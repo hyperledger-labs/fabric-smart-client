@@ -27,9 +27,12 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// EventID identifies the event listeners register for, a transaction ID.
 type EventID = string
 
+// EventInfo is an event a [ListenerManager] delivers to the listeners of its ID.
 type EventInfo interface {
+	// ID returns the ID listeners register for to receive this event.
 	ID() EventID
 }
 
@@ -41,9 +44,12 @@ type EventInfoMapper[T EventInfo] interface {
 	// txID in the block, so a forged envelope cannot reach listeners ahead of the
 	// honest one.
 	MapTxData(ctx context.Context, tx []byte, block *cb.BlockMetadata, blockNum driver.BlockNum, txNum driver.TxNum) (map[vstore.Namespace]T, error)
+	// MapProcessedTx maps tx, a transaction fetched from the ledger, to its
+	// events.
 	MapProcessedTx(tx *fabric.ProcessedTransaction) ([]T, error)
 }
 
+// ListenerEntry is a listener registered with a [ListenerManager] for an event ID.
 type ListenerEntry[T EventInfo] interface {
 	// Namespace returns the namespace this entry refers to. It can be empty.
 	Namespace() vstore.Namespace
@@ -53,11 +59,23 @@ type ListenerEntry[T EventInfo] interface {
 	Equals(other ListenerEntry[T]) bool
 }
 
+// QueryByIDService looks up on the ledger the events whose listeners timed out
+// in a [ListenerManager].
 type QueryByIDService[T EventInfo] interface {
+	// QueryByID looks up the events of the IDs in evicted and sends them on
+	// the returned channel in batches; the manager notifies the listeners in
+	// evicted of each event it receives, until the channel is closed.
+	// startingBlock is the last block the manager has processed; the events
+	// may be in earlier blocks.
 	QueryByID(ctx context.Context, startingBlock driver.BlockNum, evicted map[EventID][]ListenerEntry[T]) (<-chan []T, error)
 }
 
+// Delivery is the block source of a [ListenerManager].
 type Delivery interface {
+	// ScanBlock invokes callback on each block, as [driver.Delivery.ScanBlock]
+	// does, until callback returns true or an error, or background ends. The
+	// manager calls it only once, so it reconnects after connection failures
+	// itself.
 	ScanBlock(background context.Context, callback driver.BlockCallback) error
 }
 
@@ -86,6 +104,10 @@ type ListenerManagerConfig struct {
 	Sequential bool
 }
 
+// ListenerManager scans the blocks of a [Delivery], maps their transactions to
+// events with an [EventInfoMapper], and notifies the listeners registered for
+// each event's ID. It keeps recent events, so a listener added after its event
+// is notified right away.
 type ListenerManager[T EventInfo] struct {
 	ctx    context.Context
 	logger logging.Logger
@@ -103,6 +125,9 @@ type ListenerManager[T EventInfo] struct {
 	sequential                 bool
 }
 
+// NewListenerManager returns a [ListenerManager] configured by config and starts
+// scanning delivery on a new goroutine, until ctx ends. If config sets a
+// ListenerTimeout, the listeners that time out are passed to queryService.
 func NewListenerManager[T EventInfo](
 	ctx context.Context,
 	logger logging.Logger,
@@ -246,6 +271,12 @@ func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) error
 	return nil
 }
 
+// AddEventListener registers e for the event with ID id. If the manager already
+// holds that event, it notifies e on a new goroutine and does not register it;
+// otherwise e is notified once, for the next event with that ID, and then
+// removed. If the manager's configuration sets a ListenerTimeout and no event
+// arrives in time, e is notified of the event its [QueryByIDService] finds
+// instead.
 func (m *ListenerManager[T]) AddEventListener(id EventID, e ListenerEntry[T]) error {
 	m.mu.RLock()
 	if event, ok := m.events.Get(id); ok {
@@ -270,6 +301,9 @@ func (m *ListenerManager[T]) AddEventListener(id EventID, e ListenerEntry[T]) er
 	return nil
 }
 
+// AddPermanentEventListener registers e for every event with ID id; it cannot be
+// removed. If the manager already holds that event, it also notifies e of
+// it on a new goroutine.
 func (m *ListenerManager[T]) AddPermanentEventListener(id EventID, e ListenerEntry[T]) error {
 	m.mu.Lock()
 	m.logger.Debugf("checking if value has been added meanwhile for [%s]", id)
@@ -285,6 +319,9 @@ func (m *ListenerManager[T]) AddPermanentEventListener(id EventID, e ListenerEnt
 	return nil
 }
 
+// RemoveEventListener removes the listener registered with AddEventListener
+// for id that is [ListenerEntry.Equals] to e. It returns an error if no
+// listener was registered for id.
 func (m *ListenerManager[T]) RemoveEventListener(id EventID, e ListenerEntry[T]) error {
 	m.logger.Debugf("manually invoked listener removal for [%s]", id)
 	m.mu.Lock()

@@ -80,8 +80,8 @@ var topLayers = map[string]int{
 
 // layer returns the layer of the package at the module-relative path rel. A package under
 // internal/view, internal/fabric or internal/chaguar has the layer of its platform
-// (internal/fabric/x is in the fabric layer), internal/node and internal/layout are in the
-// node layer, and any other package under internal/ is in the pkg layer.
+// (internal/fabric/x is in the fabric layer), internal/layout is in the node layer, and any
+// other package under internal/ is in the pkg layer.
 func layer(rel string) (int, error) {
 	elems := strings.Split(rel, "/")
 	switch elems[0] {
@@ -91,7 +91,7 @@ func layer(rel string) (int, error) {
 				return l, nil
 			}
 			// internal/layout checks every layer, so it sits above them all.
-			if elems[1] == "node" || elems[1] == "layout" {
+			if elems[1] == "layout" {
 				return layerNode, nil
 			}
 		}

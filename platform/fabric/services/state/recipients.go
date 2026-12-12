@@ -89,6 +89,9 @@ type requestRecipientIdentityView struct {
 	Other view.Identity
 }
 
+// RequestRecipientIdentity asks other for a recipient identity, verifies the proof of
+// ownership that comes with it against the default channel of the default network, binds
+// the identity to other's FSC node identity, and returns it.
 func RequestRecipientIdentity(viewCtx view.Context, other view.Identity) (view.Identity, error) {
 	recipientIdentityBoxed, err := viewCtx.RunView(&requestRecipientIdentityView{Other: other})
 	if err != nil {

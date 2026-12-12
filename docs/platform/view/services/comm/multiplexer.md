@@ -24,9 +24,10 @@ TCP/TLS connections for every logical session between peers.
    slow stream holds up the others on the same physical connection for at most
    5 seconds, or half the keepalive timeout if that is shorter (see **Bounded
    Delivery** below).
-4. **Stream Wrapper** (`websocket.stream`): Implements `host.P2PStream`. It
-   handles context cancellation, returns `io.ErrClosedPipe` on closed writes,
-   and ensures atomic framing (via `delimitedReader`).
+4. **Stream Wrapper** (`ws.stream`): Implements `P2PStream` of
+   `platform/view/services/comm/driver`. It handles context cancellation,
+   returns `websocket.ErrCloseSent` on closed writes, and ensures atomic framing
+   (via `delimitedReader`).
 
 ### Diagram
 
@@ -103,11 +104,11 @@ type MultiplexedMessage struct {
 ### Connection closure
 
 1. **Sub-Connection Close**:
-   - Local: `subConn.Close()` is called. It cancels the stream context and sends
-     a `MultiplexedMessage` with `Err: "EOF"` to the remote peer. Subsequent
-     writes return `io.ErrClosedPipe`.
+   - Local: the stream's `Close` cancels the stream context and calls
+     `subConn.Close()`, which sends a `MultiplexedMessage` with `Err: "EOF"` to
+     the remote peer. Subsequent writes return `websocket.ErrCloseSent`.
    - Remote: A message with `Err != ""` is received. The local `subConn` is
-     closed, and `io.EOF` (or the specific error) is delivered to the reader.
+     closed, and the reader of the stream gets `io.EOF`.
 
 2. **Physical Connection Close**:
    - Occurs on network error, explicit `Kill()`, or security violation.

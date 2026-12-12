@@ -35,14 +35,20 @@ func (o *orderingView) Call(viewCtx view.Context) (any, error) {
 	return tx, nil
 }
 
+// NewOrderingAndFinalityView returns a view that broadcasts tx to the ordering service and then
+// runs [NewFinalityView] on it.
 func NewOrderingAndFinalityView(tx *Transaction) view.View {
 	return &orderingView{tx: tx, finality: true}
 }
 
+// NewOrderingAndFinalityWithTimeoutView is [NewOrderingAndFinalityView] with the finality wait
+// bounded by timeout, as in [NewFinalityWithTimeoutView].
 func NewOrderingAndFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) view.View {
 	return &orderingView{tx: tx, finality: true, timeout: timeout}
 }
 
+// NewOrderingView returns a view that broadcasts tx to the ordering service and returns tx,
+// without waiting for finality.
 func NewOrderingView(tx *Transaction) view.View {
 	return &orderingView{tx: tx, finality: false}
 }

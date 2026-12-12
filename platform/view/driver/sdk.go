@@ -31,10 +31,13 @@ type SDK interface {
 	Install(ctx context.Context) error
 	// Start starts what the SDK serves.
 	Start(ctx context.Context) error
+	// PostStart runs the work that needs every Start to have returned.
 	PostStart(ctx context.Context) error
+	// Stop releases what Start started, waiting for it until ctx is done.
 	Stop(ctx context.Context) error
 	// Container returns the dig container the SDK provides its services into. SDKs
 	// nested in each other share one container.
 	Container() *dig.Container
+	// ConfigService returns the node configuration the SDK installs its modules with.
 	ConfigService() ConfigService
 }

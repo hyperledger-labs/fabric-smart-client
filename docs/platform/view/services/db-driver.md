@@ -47,8 +47,9 @@ fallback persistence (`default`).
 A store is a logical partition of the project storage, e.g. identity info,
 transactions, ledger state. It consists of one or more underlying tables and
 exposes querying functionality through an interface. A store can also have
-references to other stores (e.g. foreign keys, joins). It has one implementation
-per persistence type, e.g.:
+references to other stores (e.g. foreign keys, joins). It has one internal
+implementation per SQL database, e.g. for the binding store in
+`internal/view/storage/identitystore`:
 
 - `memory`: no store of its own; the driver uses the SQLite stores
   (`sqlite.NewBindingStore` and so on) on an in-memory database

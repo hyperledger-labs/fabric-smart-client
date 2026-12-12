@@ -24,8 +24,8 @@ function.
 
 ### What goes in which package
 
-Each package of a platform, apart from its protobuf packages (`protos/` or
-`<name>pb`), is one of four kinds, and its path says which:
+Each package of a platform, apart from its protobuf packages (`<name>pb`), is
+one of four kinds, and its path says which:
 
 - **The platform package**, `platform/<platform>`, is the API an application
   programs against: views, sessions, contexts and identities in
@@ -67,20 +67,22 @@ Each package of a platform, apart from its protobuf packages (`protos/` or
   [The Fabric family's implementation](#the-fabric-familys-implementation)
   and [The view implementation](#the-view-implementation)).
   Something stateless is not a service: a new contract goes to the driver
-  package, a new helper to `pkg/` or `internal/`. A few libraries that are
-  not node-wide services are public under `services/`:
+  package, a new helper to `pkg/` or `internal/`. Some libraries that are not
+  node-wide services are public under `services/`, among them
   `platform/view/services/grpcconn`, which builds gRPC clients and servers,
-  `comm/preamble` and `metrics/disabled`.
-- **The SDK package**, `platform/<platform>/sdk`, is wiring only: the SDK type
-  and its lifecycle, its dig registrations, and the entry types of extension
-  points. The contract every SDK implements, `driver.SDK`, is in
+  `comm/preamble`, `comm/session`, `metrics/connstate`, `metrics/disabled`,
+  `storage/sqlstore/migrate` and `viewservice/client`.
+- **The SDK package**, `platform/<platform>/sdk`, is wiring only: the platform's
+  `Module` and its phases, its dig registrations, and the entry types of
+  extension points. The contracts, `driver.Module` and `driver.SDK`, are in
   `platform/view/driver`. A constructor or configuration parser lives with the
   service it builds.
 
-No public package contains mocks or fakes. The fake of a public contract is
-generated once into its platform's `internal/<platform>/mock`, and the fake of
-an internal interface next to it; [Mocks and fakes](mocks.md#declaring-a-mock)
-gives the rule.
+No public package of the root module or of a module released with it contains
+mocks or fakes. The fake of a public contract is generated once into its
+platform's `internal/<platform>/mock`, and the fake of an internal interface
+goes there too when tests across the platform share it; [Mocks and
+fakes](mocks.md#declaring-a-mock) gives the defaults and the other cases.
 
 ## Module layout
 
@@ -92,7 +94,7 @@ The root module is split into layers, lowest first:
 | `view`    | `platform/view/`, `internal/view/`                        |
 | `fabric`  | `platform/fabric/`, `internal/fabric/`                    |
 | `chaguar` | `platform/chaguar/`, `internal/chaguar/`                  |
-| `node`    | `node/`, `internal/node/`, `internal/layout/`, `scripts/` |
+| `node`    | `node/`, `internal/layout/`, `scripts/`                   |
 
 A package imports packages of its own layer and of the layers below it, never
 of a layer above; test files count. A package under `internal/view`,
@@ -141,9 +143,11 @@ same way: one directory per component, `internal/view/<name>`, without the
 `services` level of the public packages. `comm` is the P2P node and its
 websocket host, `viewservice` is the view manager and its contexts with the
 gRPC, P2P and web front ends of the view service, and `storage` holds the SQL
-implementation of the view stores. `config`, `endpoint`, `events`, `id`, `sig`
-and `web` hold what applications do not use of the public package with the
-same name. `certreload` reloads the TLS certificates of the gRPC and web
+implementation of the view stores. `config`, `endpoint`, `id`, `sig` and `web`
+hold what applications do not use of the public package with the same name,
+and `events` holds the event bus behind the event contracts of
+`platform/view/driver`. `lookup` gets a service from a `view.ServiceProvider` by
+its type. `certreload` reloads the TLS certificates of the gRPC and web
 listeners, `tlsconfig` turns the `tls` blocks of the configuration into
 `grpcconn.SecureOptions`, `connstatetest` records connection states in tests,
 and `mock` holds fakes of public contracts.

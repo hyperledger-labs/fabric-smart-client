@@ -140,8 +140,8 @@ workflow runs them nightly, on demand, and on pull requests that change a suite,
 the release build, or code two releases share: the SQL stores of the view and
 Fabric platforms and their schema steps, the stream preamble, the protobuf
 messages of `internal/fabric/fabricpb` and `internal/chaguar/chaguarpb`, the
-Chaguar transaction IDs of `internal/chaguar/transaction`, and the IOU
-views and SDK that `chaguar-mixedversion` runs at the previous release. The
+Chaguar transaction IDs of `internal/chaguar/transaction`, and the IOU and
+finality views that `chaguar-mixedversion` runs at the previous release. The
 workflow runs each target in a job of its own, and a failure of either fails the
 run. A failed nightly run opens the issue `Mixed versions nightly run failed`,
 labeled `testing` and `ci`, or comments on it if it is open; the next successful

@@ -186,7 +186,7 @@ func (r *Service) Resolve(ctx context.Context, id view.Identity) (view.Identity,
 // GetResolver returns the resolver of id: the resolver the index holds under id, or else the
 // resolver of the long-term identity the binding store holds for id. The index holds a resolver
 // under its identities and also under its name, name.domain, aliases, addresses and PKI ID, so a
-// match, even one whose GetId is a given node's identity, does not show that id is an identity
+// match, even one whose GetID is a given node's identity, does not show that id is an identity
 // of that node; use [Service.IsBoundTo] for that. If no resolver matches, the error wraps
 // [ErrNotFound]; an error of the binding store is returned as is.
 func (r *Service) GetResolver(ctx context.Context, id view.Identity) (*Resolver, error) {

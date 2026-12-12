@@ -16,10 +16,14 @@ type IdentityProvider struct {
 	ip              driver.IdentityProvider
 }
 
+// DefaultIdentity returns the node's default identity on the network, or nil if none
+// has been loaded yet.
 func (i *IdentityProvider) DefaultIdentity() view.Identity {
 	return i.localMembership.DefaultIdentity()
 }
 
+// Identity returns the identity of the endpoint resolver that label names, and an
+// error if there is none.
 func (i *IdentityProvider) Identity(label string) (view.Identity, error) {
 	return i.ip.Identity(label)
 }

@@ -27,6 +27,8 @@ import (
 // Implemented by FSC only; methods may be added in minor releases.
 type EndorsementsOnProposalTransaction interface {
 	Network() string
+	// EndorseProposalResponseWithIdentity adds id's endorsement of the transaction's read-write
+	// set.
 	EndorseProposalResponseWithIdentity(ctx context.Context, id view.Identity) error
 	ProposalResponses() ([][]byte, error)
 	FabricNetworkService() *fabric.NetworkService
@@ -228,6 +230,9 @@ type endorsementsOnProposalResponderView struct {
 	identities []view.Identity
 }
 
+// NewEndorsementOnProposalResponderView returns the responder view that adds the endorsement
+// of tx's read-write set by each of identities, or by the default identity if identities is
+// empty, and sends all of tx's proposal responses back on the session. It returns tx.
 func NewEndorsementOnProposalResponderView(tx EndorsementsOnProposalTransaction, identities ...view.Identity) view.View {
 	return &endorsementsOnProposalResponderView{tx: tx, identities: identities}
 }

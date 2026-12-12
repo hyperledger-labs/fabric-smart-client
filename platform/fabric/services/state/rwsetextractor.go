@@ -30,6 +30,9 @@ func NewRWSetProcessor(network Network) *RWSetProcessor {
 	return &RWSetProcessor{network: network}
 }
 
+// Process copies, for each write of namespace ns in rws, the field mapping the channel's
+// metadata service holds in the transient data of tx into the write's state metadata. It
+// does nothing for a transaction the metadata service does not know.
 func (r *RWSetProcessor) Process(ctx context.Context, _ driver.Request, tx driver.ProcessTransaction, rws *fabric.RWSet, ns string) error {
 	txID := tx.ID()
 

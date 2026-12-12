@@ -98,10 +98,17 @@ func newVault(ch driver.Channel) *Vault {
 	}
 }
 
+// NewQueryExecutor returns a [driver.QueryExecutor] that reads the committed state of
+// the vault. Call its Done method when finished. On Fabric the executor holds the
+// vault's lock from its first read until Done, so commits wait for it: call Done
+// promptly, and do not wait for finality while holding one. On Chaguar it reads the
+// committer's state by key only.
 func (v *Vault) NewQueryExecutor(ctx context.Context) (driver.QueryExecutor, error) {
 	return v.vault.NewQueryExecutor(ctx)
 }
 
+// Status returns the validation code of the transaction id and its message, and
+// [driver.Unknown] for a transaction the vault does not know.
 func (v *Vault) Status(ctx context.Context, id string) (driver.ValidationCode, string, error) {
 	return v.vault.Status(ctx, id)
 }

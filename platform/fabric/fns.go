@@ -111,6 +111,8 @@ type NetworkServiceProvider struct {
 	byName          lazy.Provider[driver.FabricNetworkService, *NetworkService]
 }
 
+// NewNetworkServiceProvider returns a provider that creates the [NetworkService] of a
+// network on first use and returns the same one for its name and every id that resolves to it.
 func NewNetworkServiceProvider(fnsProvider driver.FabricNetworkServiceProvider, subscriber vdriver.Subscriber) *NetworkServiceProvider {
 	nsp := &NetworkServiceProvider{fnsProvider: fnsProvider, subscriber: subscriber}
 	nsp.byName = lazy.NewProviderWithKeyMapper(driver.FabricNetworkService.Name, func(fns driver.FabricNetworkService) (*NetworkService, error) {
@@ -140,6 +142,8 @@ func (p *NetworkServiceProvider) FabricNetworkService(id string) (*NetworkServic
 	return p.networkServices.Get(id)
 }
 
+// GetNetworkServiceProvider returns the [NetworkServiceProvider] registered in sp, and an
+// error if sp has none.
 func GetNetworkServiceProvider(sp view.ServiceProvider) (*NetworkServiceProvider, error) {
 	return lookup.Get[*NetworkServiceProvider](sp)
 }

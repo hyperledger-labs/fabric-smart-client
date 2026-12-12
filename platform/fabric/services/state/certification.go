@@ -112,6 +112,8 @@ func (n *Namespace) resolveCertifier() Certifier {
 	return &chaincodeCertifier{}
 }
 
+// VerifyInputCertificationAt verifies the certification of the input at index, whose key is
+// key, with the [Certifier] the node uses.
 func (n *Namespace) VerifyInputCertificationAt(ctx context.Context, index int, key string) error {
 	return n.resolveCertifier().VerifyInputCertificationAt(ctx, n, index, key)
 }
@@ -236,10 +238,13 @@ func (*chaincodeCertifier) CertifyInput(ctx context.Context, n *Namespace, id st
 // is none, and for a state hidden as a whole checks the value against its preimage.
 type TrustedReadCertifier struct{}
 
+// CertifyInput does nothing and returns nil.
 func (*TrustedReadCertifier) CertifyInput(_ context.Context, _ *Namespace, _ string) error {
 	return nil
 }
 
+// VerifyInputCertificationAt checks that the input at index of n, whose key is key, has a
+// committed value and, for a state hidden as a whole, that the value matches its preimage.
 func (*TrustedReadCertifier) VerifyInputCertificationAt(ctx context.Context, n *Namespace, index int, key string) error {
 	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {

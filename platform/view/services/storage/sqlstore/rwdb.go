@@ -31,5 +31,6 @@ type RWDB struct {
 
 // DBObject is a store that creates its own schema.
 type DBObject interface {
+	// CreateSchema creates the store's tables and indexes under ctx.
 	CreateSchema(ctx context.Context) error
 }

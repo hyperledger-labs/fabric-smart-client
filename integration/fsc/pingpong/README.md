@@ -446,7 +446,7 @@ import (
 	fscnode "github.com/hyperledger-labs/fabric-smart-client/node"
 	fsccli "github.com/hyperledger-labs/fabric-smart-client/node/cli"
 
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
+	viewregistry "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	pingpong "github.com/hyperledger-labs/fabric-smart-client/integration/fsc/pingpong"
 )
 
@@ -456,11 +456,11 @@ func main() {
 		panic(err)
 	}
 	fsccli.Execute(n, func() error {
-		s, err := n.GetService(reflect.TypeFor[*viewservice.Registry]())
+		s, err := n.GetService(reflect.TypeFor[*viewregistry.Registry]())
 		if err != nil {
 			return err
 		}
-		registry := s.(*viewservice.Registry)
+		registry := s.(*viewregistry.Registry)
 		if err := registry.RegisterResponder(&pingpong.Responder{}, &pingpong.Initiator{}); err != nil {
 			return err
 		}
@@ -676,8 +676,6 @@ fsc:
         - ./../../crypto/peerOrganizations/fsc.example.com/peers/initiator.fsc.example.com/tls/ca.crt
   tracing:
     provider: none
-    udp:
-      address: 127.0.0.1:8125
   metrics:
     # metrics provider: prometheus, none or disabled
     provider: none

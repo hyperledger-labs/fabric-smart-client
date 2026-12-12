@@ -15,6 +15,8 @@ type SignerService struct {
 	sigService driver.SigService
 }
 
+// GetSigner returns the signer for id from the network's signature service, and an
+// error if the node cannot sign as id.
 func (s *SignerService) GetSigner(id view.Identity) (view.Signer, error) {
 	return s.sigService.GetSigner(id)
 }

@@ -146,8 +146,17 @@ if err := CheckCommitment(written, bid); err != nil {
 	return nil, err
 }
 // ...
-if err := vault.GetState(ctx, Namespace, bid.AuctionID, auction); err != nil {
+read, err := qe.GetState(ctx, Namespace, bid.AuctionID)
+if err != nil {
 	return nil, errors.Wrapf(err, "failed reading auction [%s]", bid.AuctionID)
+}
+if read == nil || len(read.Raw) == 0 {
+	return nil, errors.Errorf("auction [%s] not found", bid.AuctionID)
+}
+// ...
+auction := &states.Auction{}
+if err := json.Unmarshal(read.Raw, auction); err != nil {
+	return nil, errors.Wrapf(err, "failed decoding auction [%s]", bid.AuctionID)
 }
 if auction.Status != states.Open {
 	return nil, errors.Errorf("auction [%s] is not open", bid.AuctionID)

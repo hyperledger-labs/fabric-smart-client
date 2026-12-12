@@ -16,28 +16,38 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// ReadWriteSet is the reads, writes and metadata writes of a transaction, per namespace.
 type ReadWriteSet struct {
 	ReadSet
 	WriteSet
 	MetaWriteSet
 }
 
+// KeyedMetaWrites maps each key of a namespace to the metadata written for it.
 type KeyedMetaWrites map[string]vstore.Metadata
 
+// Equals returns nil if w and o hold the same keys and metadata, and otherwise an
+// error naming the first key that differs.
 func (w KeyedMetaWrites) Equals(o KeyedMetaWrites) error {
 	return entriesEqual(w, o, func(a, b vstore.Metadata) error { return entriesEqual(a, b, valuesEqual) })
 }
 
+// NamespaceKeyedMetaWrites maps each namespace to its [KeyedMetaWrites].
 type NamespaceKeyedMetaWrites map[vstore.Namespace]KeyedMetaWrites
 
+// Equals returns nil if w and o hold the same metadata writes in the namespaces nss,
+// or in all namespaces if nss is empty, and otherwise an error naming the first difference.
 func (w NamespaceKeyedMetaWrites) Equals(o NamespaceKeyedMetaWrites, nss ...string) error {
 	return entriesEqual(w, o, KeyedMetaWrites.Equals, nss...)
 }
 
+// MetaWriteSet is the metadata writes of a transaction.
 type MetaWriteSet struct {
 	MetaWrites NamespaceKeyedMetaWrites
 }
 
+// Add sets a copy of meta as the metadata written for key in ns, replacing any
+// earlier one. It fails if ns is not a valid namespace.
 func (w *MetaWriteSet) Add(ns, key string, meta map[string][]byte) error {
 	if err := vstore.ValidateNs(ns); err != nil {
 		return err
@@ -59,40 +69,54 @@ func (w *MetaWriteSet) Add(ns, key string, meta map[string][]byte) error {
 	return nil
 }
 
+// Get returns the metadata written for key in ns, or nil if there is none.
 func (w *MetaWriteSet) Get(ns, key string) map[string][]byte {
 	return w.MetaWrites[ns][key]
 }
 
+// In reports whether metadata is written for key in ns.
 func (w *MetaWriteSet) In(ns, key string) bool {
 	_, in := w.MetaWrites[ns][key]
 	return in
 }
 
+// Clear removes the metadata writes of ns.
 func (w *MetaWriteSet) Clear(ns string) {
 	w.MetaWrites[ns] = KeyedMetaWrites{}
 }
 
+// NamespaceWrites maps each key of a namespace to the value written for it.
 type NamespaceWrites map[vstore.PKey]vstore.RawValue
 
+// Keys returns the written keys in no particular order.
 func (w NamespaceWrites) Keys() []string {
 	return slices.AppendSeq(make([]string, 0, len(w)), maps.Keys(w))
 }
 
+// Equals returns nil if w and o hold the same keys and values, and otherwise an
+// error naming the first key that differs.
 func (w NamespaceWrites) Equals(o NamespaceWrites) error {
 	return entriesEqual(w, o, valuesEqual)
 }
 
+// Writes maps each namespace to its [NamespaceWrites].
 type Writes map[vstore.Namespace]NamespaceWrites
 
+// Equals returns nil if w and o hold the same writes in the namespaces nss, or in
+// all namespaces if nss is empty, and otherwise an error naming the first difference.
 func (w Writes) Equals(o Writes, nss ...string) error {
 	return entriesEqual(w, o, NamespaceWrites.Equals, nss...)
 }
 
+// WriteSet is the writes of a transaction, with the order in which each namespace's
+// keys were first written.
 type WriteSet struct {
 	Writes        Writes
 	OrderedWrites map[string][]string
 }
 
+// Add sets a copy of value as the value written for key in ns, replacing any earlier
+// one. It fails if ns is not a valid namespace.
 func (w *WriteSet) Add(ns, key string, value []byte) error {
 	if err := vstore.ValidateNs(ns); err != nil {
 		return err
@@ -115,10 +139,14 @@ func (w *WriteSet) Add(ns, key string, value []byte) error {
 	return nil
 }
 
+// Get returns the value written for key in ns, or nil if there is none or the write
+// deletes key; [WriteSet.In] tells the two apart.
 func (w *WriteSet) Get(ns, key string) []byte {
 	return w.Writes[ns][key]
 }
 
+// GetAt returns the i-th key written in ns, in the order of first write, and false if
+// i is out of range.
 func (w *WriteSet) GetAt(ns string, i int) (key string, in bool) {
 	slice := w.OrderedWrites[ns]
 	if i < 0 || i > len(slice)-1 {
@@ -128,33 +156,44 @@ func (w *WriteSet) GetAt(ns string, i int) (key string, in bool) {
 	return slice[i], true
 }
 
+// In reports whether key is written in ns.
 func (w *WriteSet) In(ns, key string) bool {
 	_, in := w.Writes[ns][key]
 	return in
 }
 
+// Clear removes the writes of ns.
 func (w *WriteSet) Clear(ns string) {
 	w.Writes[ns] = map[string][]byte{}
 	w.OrderedWrites[ns] = []string{}
 }
 
+// NamespaceReads maps each key read in a namespace to the version read.
 type NamespaceReads map[string]RawVersion
 
+// Equals returns nil if r and o hold the same keys and versions, and otherwise an
+// error naming the first key that differs.
 func (r NamespaceReads) Equals(o NamespaceReads) error {
 	return entriesEqual(r, o, valuesEqual)
 }
 
+// Reads maps each namespace to its [NamespaceReads].
 type Reads map[vstore.Namespace]NamespaceReads
 
+// Equals returns nil if r and o hold the same reads in the namespaces nss, or in all
+// namespaces if nss is empty, and otherwise an error naming the first difference.
 func (r Reads) Equals(o Reads, nss ...vstore.Namespace) error {
 	return entriesEqual(r, o, NamespaceReads.Equals, nss...)
 }
 
+// ReadSet is the reads of a transaction, with the order in which each namespace's keys
+// were first read.
 type ReadSet struct {
 	Reads        Reads
 	OrderedReads map[string][]string
 }
 
+// Add records that key was read in ns at version, replacing any earlier version.
 func (r *ReadSet) Add(ns vstore.Namespace, key string, version RawVersion) {
 	nsMap, in := r.Reads[ns]
 	if !in {
@@ -171,11 +210,14 @@ func (r *ReadSet) Add(ns vstore.Namespace, key string, version RawVersion) {
 	}
 }
 
+// Get returns the version read for key in ns, and false if key was not read.
 func (r *ReadSet) Get(ns vstore.Namespace, key string) (RawVersion, bool) {
 	entry, in := r.Reads[ns][key]
 	return entry, in
 }
 
+// GetAt returns the i-th key read in ns, in the order of first read, and false if i is
+// out of range.
 func (r *ReadSet) GetAt(ns vstore.Namespace, i int) (string, bool) {
 	slice := r.OrderedReads[ns]
 	if i < 0 || i > len(slice)-1 {
@@ -185,6 +227,7 @@ func (r *ReadSet) GetAt(ns vstore.Namespace, i int) (string, bool) {
 	return slice[i], true
 }
 
+// Clear removes the reads of ns.
 func (r *ReadSet) Clear(ns vstore.Namespace) {
 	r.Reads[ns] = map[string]RawVersion{}
 	r.OrderedReads[ns] = []string{}

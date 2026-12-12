@@ -20,7 +20,7 @@ type VaultRead struct {
 	Version RawVersion
 }
 
-// VersionedResultsIterator iterates over the [VaultRead]s of a range query.
+// VersionedResultsIterator iterates over the [VaultRead] values of a range query.
 type VersionedResultsIterator = iterators.Iterator[*VaultRead]
 
 // QueryExecutor reads the committed state of a vault. Call Done when finished.

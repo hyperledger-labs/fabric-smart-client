@@ -16,5 +16,7 @@ import (
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type IsolationLevelMapper interface {
+	// Map returns the database/sql level of level, or an error if the database does not
+	// support it.
 	Map(level driver.IsolationLevel) (sql.IsolationLevel, error)
 }

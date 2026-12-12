@@ -40,7 +40,7 @@ a change adds, wires or replaces a service:
   an import you introduce: fix the import instead. Add one by hand only for a
   violation that is already on `main`, when rebasing onto it.
 - When `TestPublicAPIExposesNoInternalType` fails, move the type the public
-  symbol names into a public API package (as `ChaincodeEvent` went to
-  `platform/fabric/driver`) or stop the symbol from naming it; do not move the
+  symbol names into a public API package (as `platform/fabric/driver` holds
+  `ChaincodeEvent`) or stop the symbol from naming it; do not move the
   whole internal package back. The libp2p host and the chaincode query module
   import no root `internal/` package.

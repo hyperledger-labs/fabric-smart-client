@@ -22,7 +22,7 @@ type stream struct {
 	preamble *preamblepb.Preamble
 }
 
-// Preamble implements commhost.PreambleStream.
+// Preamble implements driver.PreambleStream.
 func (s *stream) Preamble() *preamblepb.Preamble { return s.preamble }
 
 func (s *stream) RemotePeerID() driver.PeerID {
