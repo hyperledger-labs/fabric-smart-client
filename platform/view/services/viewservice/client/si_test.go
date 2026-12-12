@@ -16,13 +16,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sig/sigtest"
 )
 
 func TestNewX509SigningIdentityMLDSA(t *testing.T) {
 	t.Parallel()
 
-	certPEM, keyPEM := signaturetest.NewKeyPair(t, signaturetest.MLDSA65)
+	certPEM, keyPEM := sigtest.NewKeyPair(t, sigtest.MLDSA65)
 
 	dir := t.TempDir()
 	certPath := filepath.Join(dir, "cert.pem")

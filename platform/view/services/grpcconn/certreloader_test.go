@@ -19,13 +19,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 )
 
 // reloaderFixture writes a server keypair to a temp dir and returns a reloader over it plus a
 // func that overwrites the files with a fresh keypair from the same CA.
-func reloaderFixture(t *testing.T, interval time.Duration) (*viewgrpc.CertReloader, string, func() *tlsgen.CertKeyPair) {
+func reloaderFixture(t *testing.T, interval time.Duration) (*grpcconn.CertReloader, string, func() *tlsgen.CertKeyPair) {
 	t.Helper()
 	dir := t.TempDir()
 	ca, err := tlsgen.NewCA()
@@ -39,14 +39,14 @@ func reloaderFixture(t *testing.T, interval time.Duration) (*viewgrpc.CertReload
 		return kp
 	}
 	kp := rotate()
-	r, err := viewgrpc.NewCertReloader(viewgrpc.SecureOptions{
+	r, err := grpcconn.NewCertReloader(grpcconn.SecureOptions{
 		Certificate: kp.Cert, Key: kp.Key, CertFile: certFile, KeyFile: keyFile, ReloadInterval: interval,
 	})
 	require.NoError(t, err)
 	return r, dir, rotate
 }
 
-func served(t *testing.T, r *viewgrpc.CertReloader) []byte {
+func served(t *testing.T, r *grpcconn.CertReloader) []byte {
 	t.Helper()
 	c, err := r.GetCertificate(&tls.ClientHelloInfo{})
 	require.NoError(t, err)
@@ -168,6 +168,6 @@ func TestNewCertReloaderRejectsMismatchedPair(t *testing.T) {
 	require.NoError(t, err)
 	b, err := ca.NewServerCertKeyPair("127.0.0.1")
 	require.NoError(t, err)
-	_, err = viewgrpc.NewCertReloader(viewgrpc.SecureOptions{Certificate: a.Cert, Key: b.Key})
+	_, err = grpcconn.NewCertReloader(grpcconn.SecureOptions{Certificate: a.Cert, Key: b.Key})
 	require.Error(t, err)
 }

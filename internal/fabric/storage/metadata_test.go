@@ -17,8 +17,8 @@ import (
 	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // mockMetadataStore is an in-memory implementation of driver2.MetadataStore for testing.
@@ -117,7 +117,7 @@ func TestMetadataPropagatesErrors(t *testing.T) {
 
 func TestNewMetadataStoreMemory(t *testing.T) {
 	t.Parallel()
-	cp := drivertest.MockTypeConfig(mem.Persistence, struct{}{})
+	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider()))
 	store, err := NewMetadataStore(t.Context(), cp, d)
 	require.NoError(t, err)

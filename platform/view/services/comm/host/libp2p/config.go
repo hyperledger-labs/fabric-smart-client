@@ -9,12 +9,12 @@ package libp2p
 import (
 	"time"
 
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 type libp2pConfig interface {
 	PrivateKeyPath() string
-	ListenAddress() commhost.PeerIPAddress
+	ListenAddress() driver.PeerIPAddress
 	ConnManagerLowWater() int
 	ConnManagerHighWater() int
 	ConnManagerGracePeriod() time.Duration
@@ -28,7 +28,7 @@ type configService interface {
 }
 
 type config struct {
-	listenAddress          commhost.PeerIPAddress
+	listenAddress          driver.PeerIPAddress
 	privateKeyPath         string
 	connManagerLowWater    int
 	connManagerHighWater   int
@@ -38,7 +38,9 @@ type config struct {
 // bootstrapNodeKey names a bootstrap node; libp2p hosts ignore it.
 const bootstrapNodeKey = "fsc.p2p.opts.libp2p.bootstrapNode"
 
-func NewConfig(cs configService) *config {
+// newConfig reads the libp2p host configuration from cs, with the connection manager defaults for
+// the keys cs does not set.
+func newConfig(cs configService) *config {
 	if v := cs.GetString(bootstrapNodeKey); v != "" {
 		logger.Warnf("libp2p: ignoring %s [%s]: libp2p nodes need no bootstrap node, remove the key", bootstrapNodeKey, v)
 	}
@@ -68,7 +70,7 @@ func NewConfig(cs configService) *config {
 }
 
 func (c *config) PrivateKeyPath() string                { return c.privateKeyPath }
-func (c *config) ListenAddress() commhost.PeerIPAddress { return c.listenAddress }
+func (c *config) ListenAddress() driver.PeerIPAddress   { return c.listenAddress }
 func (c *config) ConnManagerLowWater() int              { return c.connManagerLowWater }
 func (c *config) ConnManagerHighWater() int             { return c.connManagerHighWater }
 func (c *config) ConnManagerGracePeriod() time.Duration { return c.connManagerGracePeriod }

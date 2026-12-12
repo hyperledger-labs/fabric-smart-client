@@ -3,9 +3,9 @@
 The view service is reachable on two transports: gRPC on the `fsc.grpc` listener
 and HTTP on the `fsc.web` listener. The HTTP binding carries the same messages
 as the gRPC service (`ViewService` in
-`platform/view/services/viewservice/protos`), encoded as
+`platform/view/services/viewservice/viewservicepb`), encoded as
 [protojson](https://protobuf.dev/programming-guides/json/), and its handlers
-call the same `protos.ViewServiceServer` instance that serves gRPC.
+call the same `viewservicepb.ViewServiceServer` instance that serves gRPC.
 Authentication, authorization, the binding to the client TLS certificate, replay
 protection, the view timeout and response signing are therefore one
 implementation for both transports, and a command accepted on one transport is a
@@ -36,13 +36,13 @@ the hash of the command it sent. It presents its TLS keypair only when
 | `POST`            | `/v1/ViewService/ProcessCommand` | request body `SignedCommand`, response body `SignedCommandResponse` |
 | `GET` (WebSocket) | `/v1/ViewService/StreamCommand`  | text frames, see [Streams](#streams)                                |
 
-The paths are `protos.ProcessCommandHTTPPath` and
-`protos.StreamCommandHTTPPath`. Bodies and frames are protojson; `bytes` fields
-are base64 strings. Both ends ignore unknown fields, as gRPC does, so nodes and
-clients of different versions interoperate when a message gains a field. The
-`response` field of a `SignedCommandResponse` holds the binary encoding of a
-`CommandResponse`, exactly as on gRPC, so a client decodes and checks it the
-same way on both transports.
+The paths are `viewservicepb.ProcessCommandHTTPPath` and
+`viewservicepb.StreamCommandHTTPPath`. Bodies and frames are protojson; `bytes`
+fields are base64 strings. Both ends ignore unknown fields, as gRPC does, so
+nodes and clients of different versions interoperate when a message gains a
+field. The `response` field of a `SignedCommandResponse` holds the binary
+encoding of a `CommandResponse`, exactly as on gRPC, so a client decodes and
+checks it the same way on both transports.
 
 ## Errors
 

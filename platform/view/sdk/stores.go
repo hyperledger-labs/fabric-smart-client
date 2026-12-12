@@ -11,32 +11,31 @@ import (
 
 	"go.uber.org/dig"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
-// StoreOpenerEntry provides a vdriver.StoreOpener into StoreOpenersGroup, whose entries
+// StoreOpenerEntry provides a driver.StoreOpener into StoreOpenersGroup, whose entries
 // `node migrate` calls. A module provides one in Install. The view module collects the
 // group in Init, so an entry provided later is not reached.
 type StoreOpenerEntry struct {
 	dig.Out
-	Opener vdriver.StoreOpener `group:"fsc-store-openers"`
+	Opener driver.StoreOpener `group:"fsc-store-openers"`
 }
 
-// StoreOpenerFunc adapts a function to a vdriver.StoreOpener.
+// StoreOpenerFunc adapts a function to a driver.StoreOpener.
 type StoreOpenerFunc func(ctx context.Context) error
 
 // OpenStores calls f.
 func (f StoreOpenerFunc) OpenStores(ctx context.Context) error { return f(ctx) }
 
-// storeOpeners is the vdriver.StoreOpener registered in the node's registry. It calls every
+// storeOpeners is the driver.StoreOpener registered in the node's registry. It calls every
 // entry of the group and joins their errors.
-type storeOpeners []vdriver.StoreOpener
+type storeOpeners []driver.StoreOpener
 
 func (s storeOpeners) OpenStores(ctx context.Context) error {
 	var errs []error
@@ -50,8 +49,8 @@ func (s storeOpeners) OpenStores(ctx context.Context) error {
 // as one storeOpeners. The view module's Init calls it, once every module has installed.
 func registerStoreOpeners(in struct {
 	dig.In
-	Registry vdriver.Registry
-	Openers  []vdriver.StoreOpener `group:"fsc-store-openers"`
+	Registry driver.Registry
+	Openers  []driver.StoreOpener `group:"fsc-store-openers"`
 },
 ) error {
 	return in.Registry.RegisterService(storeOpeners(in.Openers))
@@ -76,9 +75,9 @@ func newViewStoreOpener(c *dig.Container) StoreOpenerEntry {
 	return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error {
 		err := errors.Join(
 			c.Invoke(func(*kvs.KVS) {}),
-			c.Invoke(func(driver.BindingStore) {}),
-			c.Invoke(func(driver.SignerInfoStore) {}),
-			c.Invoke(func(driver.AuditInfoStore) {}),
+			c.Invoke(func(vstore.BindingStore) {}),
+			c.Invoke(func(vstore.SignerInfoStore) {}),
+			c.Invoke(func(vstore.AuditInfoStore) {}),
 		)
 		return errors.Join(err, c.Invoke(func(d multiplexed.Driver) error {
 			if d.FellBackToMemory() {
@@ -89,15 +88,28 @@ func newViewStoreOpener(c *dig.Container) StoreOpenerEntry {
 	})}
 }
 
-// The store providers have no context: the SDK builds its stores in Install, which takes none.
-func newBindingStore(cp driver.Config, d multiplexed.Driver) (driver.BindingStore, error) {
-	return storage.NewBindingStore(context.Background(), cp, d)
+// The store providers open their store on the persistence that fsc.<store>.persistence
+// names. They have no context: the SDK builds its stores in Install, which takes none.
+func newBindingStore(cfg vstore.Config, d multiplexed.Driver) (vstore.BindingStore, error) {
+	name, err := vstore.GetPersistenceName(cfg, "fsc.binding.persistence")
+	if err != nil {
+		return nil, err
+	}
+	return d.NewBinding(context.Background(), name, "default")
 }
 
-func newSignerInfoStore(cp driver.Config, d multiplexed.Driver) (driver.SignerInfoStore, error) {
-	return storage.NewSignerInfoStore(context.Background(), cp, d)
+func newSignerInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.SignerInfoStore, error) {
+	name, err := vstore.GetPersistenceName(cfg, "fsc.signerinfo.persistence")
+	if err != nil {
+		return nil, err
+	}
+	return d.NewSignerInfo(context.Background(), name, "default")
 }
 
-func newAuditInfoStore(cp driver.Config, d multiplexed.Driver) (driver.AuditInfoStore, error) {
-	return storage.NewAuditInfoStore(context.Background(), cp, d)
+func newAuditInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.AuditInfoStore, error) {
+	name, err := vstore.GetPersistenceName(cfg, "fsc.auditinfo.persistence")
+	if err != nil {
+		return nil, err
+	}
+	return d.NewAuditInfo(context.Background(), name, "default")
 }

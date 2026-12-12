@@ -186,8 +186,8 @@ func TestCoreTemplate_LoggingFormat(t *testing.T) {
 			topology.SetLogging("", tc.format)
 			core := renderCoreTemplate(t, node.CoreTemplate, topology)
 
-			// Parse with the node's own configuration provider, which is what reads logging.format.
-			cfg, err := (&config.Provider{}).ProvideFromRaw([]byte(core))
+			// Parse with the node's own configuration service, which is what reads logging.format.
+			cfg, err := (&config.Service{}).ProvideFromRaw([]byte(core))
 			require.NoError(t, err)
 			require.Equal(t, tc.want, cfg.GetString("logging.format"))
 		})

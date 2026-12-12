@@ -15,7 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // Transport carries signed view commands to a node's view service. The Client builds, signs
@@ -24,7 +24,7 @@ import (
 type Transport interface {
 	// Open returns a view service client and a closer that releases what Open acquired.
 	// It fails with the gRPC status of ctx (Canceled or DeadlineExceeded) if ctx has ended.
-	Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error)
+	Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error)
 	// Certificate returns the client TLS certificate the transport presents, or nil. Commands
 	// name its hash, which the view service checks against the connection.
 	Certificate() *tls.Certificate
@@ -48,7 +48,7 @@ type grpcTransport struct {
 
 // Open dials the node. The dial waits for the connection until ctx ends or the connection
 // timeout passes, whichever comes first.
-func (t *grpcTransport) Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error) {
+func (t *grpcTransport) Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, status.FromContextError(err).Err()
 	}
@@ -59,7 +59,7 @@ func (t *grpcTransport) Open(ctx context.Context) (protos.ViewServiceClient, io.
 		}
 		return nil, nil, errors.Wrapf(err, "failed creating connection to [%s]", t.address)
 	}
-	return protos.NewViewServiceClient(conn), conn, nil
+	return viewservicepb.NewViewServiceClient(conn), conn, nil
 }
 
 func (t *grpcTransport) Certificate() *tls.Certificate {

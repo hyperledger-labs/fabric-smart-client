@@ -10,7 +10,8 @@ import (
 	"context"
 	"time"
 
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -49,15 +50,15 @@ func (d *Driver) NewKVS(ctx context.Context, name driver.PersistenceName, params
 }
 
 func (d *Driver) NewBinding(ctx context.Context, name driver.PersistenceName, params ...string) (driver.BindingStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewBindingStore, params...)
+	return NewPersistence(ctx, d.cp, d.dbProvider, name, idsqlite.NewBindingStore, params...)
 }
 
 func (d *Driver) NewSignerInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.SignerInfoStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewSignerInfoStore, params...)
+	return NewPersistence(ctx, d.cp, d.dbProvider, name, idsqlite.NewSignerInfoStore, params...)
 }
 
 func (d *Driver) NewAuditInfo(ctx context.Context, name driver.PersistenceName, params ...string) (driver.AuditInfoStore, error) {
-	return NewPersistence(ctx, d.cp, d.dbProvider, name, isqlite.NewAuditInfoStore, params...)
+	return NewPersistence(ctx, d.cp, d.dbProvider, name, idsqlite.NewAuditInfoStore, params...)
 }
 
 // NewPersistence constructs a V backed by the sqlite persistence configured under name and

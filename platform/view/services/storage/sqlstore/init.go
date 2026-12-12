@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package sqlstore
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/db"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/db"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 

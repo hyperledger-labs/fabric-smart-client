@@ -23,11 +23,11 @@ type VersionInitiator struct{}
 
 // Call implements view.View.
 func (v *VersionInitiator) Call(viewCtx view.Context) (any, error) {
-	identityProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting identity provider")
+		return nil, errors.Wrap(err, "failed getting identity service")
 	}
-	s, err := viewCtx.GetSession(v, identityProvider.Identity("responder"))
+	s, err := viewCtx.GetSession(v, idService.Identity("responder"))
 	if err != nil {
 		return nil, err
 	}

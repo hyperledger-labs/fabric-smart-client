@@ -15,11 +15,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
-	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // servedLeaf returns the leaf certificate a fresh TLS handshake with addr gets. No SNI is sent
@@ -37,7 +37,7 @@ func servedLeaf(t *testing.T, addr string) []byte {
 // once their reloader has re-read the files, and report its expiry.
 func TestListenersServeReloadedCertificate(t *testing.T) {
 	t.Parallel()
-	p, ca := configtest.ProviderWithCA(t, `
+	cs, ca := configtest.ServiceWithCA(t, `
 fsc:
   tls:
     enabled: true
@@ -53,24 +53,24 @@ fsc:
     enabled: true
     address: 127.0.0.1:0
 `)
-	ws, err := newWebServer(p)
+	ws, err := newWebServer(cs)
 	require.NoError(t, err)
 	require.NoError(t, ws.Start())
 	t.Cleanup(func() { _ = ws.Stop(context.Background()) })
-	gs, err := newGRPCServer(p)
+	gs, err := newGRPCServer(cs)
 	require.NoError(t, err)
 	go func() { _ = gs.Start() }()
 	t.Cleanup(func() { _ = gs.Stop(context.Background()) })
 
 	addrs := map[string]string{
-		"web":  ws.(*web.Server).Addr(),
-		"grpc": gs.(*viewgrpc.Server).Address(),
+		"web":  ws.(*server.Server).Addr(),
+		"grpc": gs.(*grpcconn.Server).Address(),
 	}
 	before := servedLeaf(t, addrs["web"])
 
 	kp, err := ca.NewServerCertKeyPair("127.0.0.1")
 	require.NoError(t, err)
-	dir := filepath.Dir(p.TranslatePath("server.crt"))
+	dir := filepath.Dir(cs.TranslatePath("server.crt"))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "server.crt"), kp.Cert, 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "server.key"), kp.Key, 0o600))
 

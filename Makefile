@@ -199,7 +199,7 @@ GO_TEST_PARAMS ?= -race -cover
 # go test starts packages in argument order. Listing the slowest first keeps one of them
 # from running alone at the end while the other slots idle. go test skips a package's
 # second match.
-SLOW_TEST_PKGS = ./scripts/release ./internal/fabric/storage/sqlstore/sqlite ./internal/view/services/comm/host/websocket/ws ./internal/view/services/comm/host/websocket
+SLOW_TEST_PKGS = ./scripts/release ./internal/fabric/storage/sqlstore/sqlite ./internal/view/comm/host/websocket/ws ./internal/view/comm/host/websocket
 TEST_PKGS ?= $(SLOW_TEST_PKGS) $(GO_PACKAGES)
 # The packages of TEST_PKGS with a test file that mentions Postgres. --run '(Postgres)'
 # selects tests by top-level name, and test names live in _test.go files, so this set
@@ -321,7 +321,7 @@ INTEGRATION_TARGETS += fabric-iou-libp2p
 INTEGRATION_TARGETS += fabric-iouhsm
 INTEGRATION_TARGETS += fabric-runtimeconfig
 INTEGRATION_TARGETS += fabric-twonets
-# A Fabric and a Fabric-x network on the same nodes; needs the Fabric-x binaries too.
+# A Fabric and a Chaguar network on the same nodes; needs the Chaguar binaries too.
 INTEGRATION_TARGETS += fabric-mixednets
 
 ## chaguar section

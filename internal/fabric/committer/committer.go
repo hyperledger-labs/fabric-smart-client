@@ -27,14 +27,13 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rejection"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
@@ -839,7 +838,7 @@ func (c *Committer) applyConfigCommit(ctx context.Context, txID driver.TxID, blo
 	}
 	defer rws.Done()
 
-	key, err := compose.CreateCompositeKey(&strings.Builder{}, channelConfigKey, strconv.FormatUint(seq, 10))
+	key, err := vstore.CreateCompositeKey(channelConfigKey, strconv.FormatUint(seq, 10))
 	if err != nil {
 		return errors.Wrap(err, "cannot create configtx rws key")
 	}

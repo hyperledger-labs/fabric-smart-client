@@ -143,7 +143,7 @@ func newProviderWithDriver(t *testing.T, d Driver) *FSNProvider {
 	t.Helper()
 
 	provider, err := NewFSNProvider(
-		newTestProvider(t, baseYAML),
+		newTestService(t, baseYAML),
 		[]NamedDriver{{Name: "fabric", Driver: d}},
 		nil,
 	)
@@ -219,7 +219,7 @@ fabric:
       - Name: ch
 `
 	d := &blockingDriver{block: "slow", entered: make(chan struct{}), release: make(chan struct{})}
-	provider, err := NewFSNProvider(newTestProvider(t, twoNetworksYAML), []NamedDriver{{Name: "blocking", Driver: d}}, nil)
+	provider, err := NewFSNProvider(newTestService(t, twoNetworksYAML), []NamedDriver{{Name: "blocking", Driver: d}}, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { close(d.release) }) // frees the slow build if the test fails first
 
@@ -276,7 +276,7 @@ func TestFabricNetworkService_UnknownNetwork(t *testing.T) {
 func TestNewFNS_DriverNotRegistered(t *testing.T) {
 	t.Parallel()
 
-	provider, err := NewFSNProvider(newTestProvider(t, baseYAML), nil, nil)
+	provider, err := NewFSNProvider(newTestService(t, baseYAML), nil, nil)
 	require.NoError(t, err)
 
 	_, err = provider.FabricNetworkService("default")
@@ -508,7 +508,7 @@ fabric:
 	working := &stubDriver{nw: nw}
 
 	provider, err := NewFSNProvider(
-		newTestProvider(t, noDriverYAML),
+		newTestService(t, noDriverYAML),
 		[]NamedDriver{{Name: "failing", Driver: failing}, {Name: "working", Driver: working}},
 		nil,
 	)
@@ -535,7 +535,7 @@ fabric:
 `
 
 	provider, err := NewFSNProvider(
-		newTestProvider(t, noDriverYAML),
+		newTestService(t, noDriverYAML),
 		[]NamedDriver{{Name: "failing", Driver: &stubDriver{err: errors.New("cannot handle this network")}}},
 		nil,
 	)
@@ -584,7 +584,7 @@ func TestValidateIdentifier(t *testing.T) {
 func TestAddNetwork_RejectsEmptyChannelName(t *testing.T) {
 	t.Parallel()
 
-	provider, err := NewFSNProvider(newTestProvider(t, baseYAML), nil, nil)
+	provider, err := NewFSNProvider(newTestService(t, baseYAML), nil, nil)
 	require.NoError(t, err)
 
 	err = provider.AddNetwork([]byte(`
@@ -606,7 +606,7 @@ func TestNewFabricNetworkServiceProvider_KeepsLogging(t *testing.T) { //nolint:p
 	var buf bytes.Buffer
 	require.NoError(t, logging.Init(logging.Config{LogSpec: "debug", Writer: &buf}))
 
-	_, err := NewFSNProvider(newTestProvider(t, baseYAML+"logging:\n  spec: info\n"), nil, nil)
+	_, err := NewFSNProvider(newTestService(t, baseYAML+"logging:\n  spec: info\n"), nil, nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, "debug", flogging.Global.Spec(), "spec reset to the config file's")

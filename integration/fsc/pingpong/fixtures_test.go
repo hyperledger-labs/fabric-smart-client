@@ -29,28 +29,28 @@ var fixtureNodeDirs = []string{
 func TestFixturesExerciseTLSInheritance(t *testing.T) {
 	t.Parallel()
 	for _, dir := range fixtureNodeDirs {
-		p, err := config.NewProvider(dir)
+		cs, err := config.NewService(dir)
 		require.NoError(t, err, dir)
 
-		parent, ok := p.RawSubtree("fsc.tls")
+		parent, ok := cs.RawSubtree("fsc.tls")
 		require.True(t, ok, "%s: fsc.tls parent must be present", dir)
 		require.Equal(t, true, parent["enabled"])
 		require.Contains(t, parent, "cert")
 		require.Contains(t, parent, "key")
 
-		_, ok = p.RawSubtree("fsc.grpc.tls")
+		_, ok = cs.RawSubtree("fsc.grpc.tls")
 		require.False(t, ok, "%s: fsc.grpc.tls must be absent, inheriting every field", dir)
 
-		web, ok := p.RawSubtree("fsc.web.tls")
+		web, ok := cs.RawSubtree("fsc.web.tls")
 		require.True(t, ok, "%s: fsc.web.tls must be a partial override", dir)
 		require.Contains(t, web, "clientrootcas")
 		require.NotContains(t, web, "cert", "%s: web must inherit the keypair", dir)
 
 		// The trap this fixture exists to hold open: the leaf key is absent, so any code
-		// reading it directly sees false. Only resolution through tlsconfig inherits.
-		require.False(t, p.GetBool("fsc.web.tls.enabled"),
+		// reading it directly sees false. Only resolution through grpcconn inherits.
+		require.False(t, cs.GetBool("fsc.web.tls.enabled"),
 			"%s: the leaf must be absent, or this fixture stops testing inheritance", dir)
-		require.False(t, p.GetBool("fsc.grpc.tls.enabled"), dir)
+		require.False(t, cs.GetBool("fsc.grpc.tls.enabled"), dir)
 	}
 }
 

@@ -30,14 +30,14 @@ import (
 	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 )
 
-// NetworkOf returns the network of the fabricx platform in the running infrastructure.
+// NetworkOf returns the network of the Chaguar platform in the running infrastructure.
 // It aborts the running spec unless the infrastructure holds exactly one.
 func NetworkOf(ii *integration.Infrastructure) *fxnetwork.Network {
 	platforms := ii.NWOCtx.PlatformsByType(nwochaguar.TopologyName)
-	gomega.Expect(platforms).To(gomega.HaveLen(1), "expected exactly one fabricx platform")
+	gomega.Expect(platforms).To(gomega.HaveLen(1), "expected exactly one Chaguar platform")
 
 	p, ok := platforms[0].(*nwochaguar.Platform)
-	gomega.Expect(ok).To(gomega.BeTrue(), "expected the fabricx platform to be a *chaguar.Platform")
+	gomega.Expect(ok).To(gomega.BeTrue(), "expected the Chaguar platform to be a *chaguar.Platform")
 
 	return p.Network
 }
@@ -106,8 +106,8 @@ func SetBatchTimeout(n *fxnetwork.Network, timeout time.Duration) {
 // which is roughly 15ms ahead of the committer applying it. Waiting here rather than at
 // each call site means no caller can read back the configuration it just replaced.
 func submit(n *fxnetwork.Network, current, updated *cb.Config, orgs ...string) {
-	gomega.Expect(n.Channels).NotTo(gomega.BeEmpty(), "the fabricx topology declares no channel")
-	gomega.Expect(n.Orderers).NotTo(gomega.BeEmpty(), "the fabricx topology declares no orderer")
+	gomega.Expect(n.Channels).NotTo(gomega.BeEmpty(), "the Chaguar topology declares no channel")
+	gomega.Expect(n.Orderers).NotTo(gomega.BeEmpty(), "the Chaguar topology declares no orderer")
 
 	fxnetwork.UpdateConfig(n, n.Orderers[0], n.Channels[0].Name, current, updated, orgs...)
 
@@ -117,7 +117,7 @@ func submit(n *fxnetwork.Network, current, updated *cb.Config, orgs ...string) {
 		"the committer never served a configuration newer than sequence [%d]", current.GetSequence())
 }
 
-// unsupportedCapability is a capability name no fabric-x binary defines. Requiring it in
+// unsupportedCapability is a capability name no Chaguar binary defines. Requiring it in
 // the Application group is refused by membership.capabilitiesSupported and accepted by the
 // committer, which never checks capability support, so a spec can check that a node keeps
 // the configuration in force when it refuses a new one.

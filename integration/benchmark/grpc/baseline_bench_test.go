@@ -30,7 +30,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/benchmark"
 	benchviews "github.com/hyperledger-labs/fabric-smart-client/integration/benchmark/views"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 func BenchmarkGRPCBaseline(b *testing.B) {
@@ -50,7 +50,7 @@ func runGRPCBaseline(b *testing.B, w string) {
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
-			resp, err := client.ProcessCommand(b.Context(), &protos.SignedCommand{})
+			resp, err := client.ProcessCommand(b.Context(), &viewservicepb.SignedCommand{})
 			require.NoError(b, err)
 			require.NotNil(b, resp)
 		}
@@ -116,12 +116,12 @@ func makeSelfSignedCert() (skPEM, crtPEM []byte, err error) {
 }
 
 type serverImpl struct {
-	protos.UnimplementedViewServiceServer
+	viewservicepb.UnimplementedViewServiceServer
 
 	workload view.View
 }
 
-func (s *serverImpl) ProcessCommand(_ context.Context, _ *protos.SignedCommand) (*protos.SignedCommandResponse, error) {
+func (s *serverImpl) ProcessCommand(_ context.Context, _ *viewservicepb.SignedCommand) (*viewservicepb.SignedCommandResponse, error) {
 	resp, err := s.workload.Call(nil)
 	if err != nil {
 		return nil, err
@@ -130,10 +130,10 @@ func (s *serverImpl) ProcessCommand(_ context.Context, _ *protos.SignedCommand) 
 	// TODO include resp in signed response
 	_ = resp
 
-	return &protos.SignedCommandResponse{}, nil
+	return &viewservicepb.SignedCommandResponse{}, nil
 }
 
-func (*serverImpl) StreamCommand(_ grpc.BidiStreamingServer[protos.SignedCommand, protos.SignedCommandResponse]) error {
+func (*serverImpl) StreamCommand(_ grpc.BidiStreamingServer[viewservicepb.SignedCommand, viewservicepb.SignedCommandResponse]) error {
 	panic("Not needed")
 }
 
@@ -180,7 +180,7 @@ func setupBaselineServer(tb testing.TB, workloadType string) string {
 
 	srv := &serverImpl{workload: v}
 
-	protos.RegisterViewServiceServer(grpcServer, srv)
+	viewservicepb.RegisterViewServiceServer(grpcServer, srv)
 	go func() {
 		_ = grpcServer.Serve(lis)
 	}()
@@ -193,7 +193,7 @@ func setupBaselineServer(tb testing.TB, workloadType string) string {
 }
 
 // setupBaselineClient creates a grpc client
-func setupBaselineClient(tb testing.TB, srvEndpoint string) (protos.ViewServiceClient, func()) {
+func setupBaselineClient(tb testing.TB, srvEndpoint string) (viewservicepb.ViewServiceClient, func()) {
 	tb.Helper()
 
 	rootPool := x509.NewCertPool()
@@ -214,7 +214,7 @@ func setupBaselineClient(tb testing.TB, srvEndpoint string) (protos.ViewServiceC
 	)
 	require.NoError(tb, err)
 
-	return protos.NewViewServiceClient(conn), func() {
+	return viewservicepb.NewViewServiceClient(conn), func() {
 		assert.NoError(tb, conn.Close())
 	}
 }

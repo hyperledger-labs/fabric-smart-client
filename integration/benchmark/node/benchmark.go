@@ -28,7 +28,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // grpcBufferSize is used to increase the grpc read and write buffer sizes from default 32k to 128k
@@ -139,7 +139,7 @@ func SetupClient(confPath string) (*benchmark.ViewClient, func(), error) {
 		SignF:       signer.Sign,
 		Creator:     signerIdentity,
 		TLSCertHash: tlsCertHash,
-		Client:      protos.NewViewServiceClient(conn),
+		Client:      viewservicepb.NewViewServiceClient(conn),
 	}
 	closeFunc := func() {
 		if err := conn.Close(); err != nil {

@@ -12,9 +12,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/keys"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type ReadWriteSet struct {
@@ -23,13 +22,13 @@ type ReadWriteSet struct {
 	MetaWriteSet
 }
 
-type KeyedMetaWrites map[string]driver.Metadata
+type KeyedMetaWrites map[string]vstore.Metadata
 
 func (w KeyedMetaWrites) Equals(o KeyedMetaWrites) error {
-	return entriesEqual(w, o, func(a, b driver.Metadata) error { return entriesEqual(a, b, valuesEqual) })
+	return entriesEqual(w, o, func(a, b vstore.Metadata) error { return entriesEqual(a, b, valuesEqual) })
 }
 
-type NamespaceKeyedMetaWrites map[driver.Namespace]KeyedMetaWrites
+type NamespaceKeyedMetaWrites map[vstore.Namespace]KeyedMetaWrites
 
 func (w NamespaceKeyedMetaWrites) Equals(o NamespaceKeyedMetaWrites, nss ...string) error {
 	return entriesEqual(w, o, KeyedMetaWrites.Equals, nss...)
@@ -40,7 +39,7 @@ type MetaWriteSet struct {
 }
 
 func (w *MetaWriteSet) Add(ns, key string, meta map[string][]byte) error {
-	if err := keys.ValidateNs(ns); err != nil {
+	if err := vstore.ValidateNs(ns); err != nil {
 		return err
 	}
 
@@ -73,7 +72,7 @@ func (w *MetaWriteSet) Clear(ns string) {
 	w.MetaWrites[ns] = KeyedMetaWrites{}
 }
 
-type NamespaceWrites map[driver.PKey]driver.RawValue
+type NamespaceWrites map[vstore.PKey]vstore.RawValue
 
 func (w NamespaceWrites) Keys() []string {
 	return slices.AppendSeq(make([]string, 0, len(w)), maps.Keys(w))
@@ -83,7 +82,7 @@ func (w NamespaceWrites) Equals(o NamespaceWrites) error {
 	return entriesEqual(w, o, valuesEqual)
 }
 
-type Writes map[driver.Namespace]NamespaceWrites
+type Writes map[vstore.Namespace]NamespaceWrites
 
 func (w Writes) Equals(o Writes, nss ...string) error {
 	return entriesEqual(w, o, NamespaceWrites.Equals, nss...)
@@ -95,7 +94,7 @@ type WriteSet struct {
 }
 
 func (w *WriteSet) Add(ns, key string, value []byte) error {
-	if err := keys.ValidateNs(ns); err != nil {
+	if err := vstore.ValidateNs(ns); err != nil {
 		return err
 	}
 
@@ -145,9 +144,9 @@ func (r NamespaceReads) Equals(o NamespaceReads) error {
 	return entriesEqual(r, o, valuesEqual)
 }
 
-type Reads map[driver.Namespace]NamespaceReads
+type Reads map[vstore.Namespace]NamespaceReads
 
-func (r Reads) Equals(o Reads, nss ...driver.Namespace) error {
+func (r Reads) Equals(o Reads, nss ...vstore.Namespace) error {
 	return entriesEqual(r, o, NamespaceReads.Equals, nss...)
 }
 
@@ -156,10 +155,10 @@ type ReadSet struct {
 	OrderedReads map[string][]string
 }
 
-func (r *ReadSet) Add(ns driver.Namespace, key string, version RawVersion) {
+func (r *ReadSet) Add(ns vstore.Namespace, key string, version RawVersion) {
 	nsMap, in := r.Reads[ns]
 	if !in {
-		nsMap = make(map[driver.Namespace]RawVersion)
+		nsMap = make(map[vstore.Namespace]RawVersion)
 
 		r.Reads[ns] = nsMap
 		r.OrderedReads[ns] = make([]string, 0, 8)
@@ -172,12 +171,12 @@ func (r *ReadSet) Add(ns driver.Namespace, key string, version RawVersion) {
 	}
 }
 
-func (r *ReadSet) Get(ns driver.Namespace, key string) (RawVersion, bool) {
+func (r *ReadSet) Get(ns vstore.Namespace, key string) (RawVersion, bool) {
 	entry, in := r.Reads[ns][key]
 	return entry, in
 }
 
-func (r *ReadSet) GetAt(ns driver.Namespace, i int) (string, bool) {
+func (r *ReadSet) GetAt(ns vstore.Namespace, i int) (string, bool) {
 	slice := r.OrderedReads[ns]
 	if i < 0 || i > len(slice)-1 {
 		return "", false
@@ -186,7 +185,7 @@ func (r *ReadSet) GetAt(ns driver.Namespace, i int) (string, bool) {
 	return slice[i], true
 }
 
-func (r *ReadSet) Clear(ns driver.Namespace) {
+func (r *ReadSet) Clear(ns vstore.Namespace) {
 	r.Reads[ns] = map[string]RawVersion{}
 	r.OrderedReads[ns] = []string{}
 }
@@ -195,7 +194,7 @@ func (r *ReadSet) Clear(ns driver.Namespace) {
 // o, restricted to the keys in nss when given: a key held by one map only, or a
 // key whose values compare differently, with the compare error wrapped in the
 // key. The error names keys, never values.
-func entriesEqual[T any](r, o map[string]T, compare func(T, T) error, nss ...driver.Namespace) error {
+func entriesEqual[T any](r, o map[string]T, compare func(T, T) error, nss ...vstore.Namespace) error {
 	rKeys := getKeys(r, nss...)
 	sort.Strings(rKeys)
 	for _, key := range rKeys {
@@ -230,7 +229,7 @@ func valuesEqual(a, b []byte) error {
 	return errors.Errorf("values differ [len=%d]!=[len=%d]", len(a), len(b))
 }
 
-func getKeys[V any](m map[driver.Namespace]V, nss ...driver.Namespace) []string {
+func getKeys[V any](m map[vstore.Namespace]V, nss ...vstore.Namespace) []string {
 	metaWriteNamespaces := slices.AppendSeq(make([]string, 0, len(m)), maps.Keys(m))
 	if len(nss) == 0 {
 		return metaWriteNamespaces

@@ -26,11 +26,11 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	webclient "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/client"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/wsproto"
+	webclient "github.com/hyperledger-labs/fabric-smart-client/internal/view/web/client"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/web/wsproto"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	viewgrpc "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // idleConnTimeout is how long an idle pooled connection to the view service is kept.
@@ -39,8 +39,8 @@ const idleConnTimeout = 90 * time.Second
 // maxErrorBody bounds the body of a non-200 response quoted in an error.
 const maxErrorBody = 4 << 10
 
-// httpTransport reaches the view service's HTTP binding (protos.ProcessCommandHTTPPath). It
-// is its own protos.ViewServiceClient: ProcessCommand is a protojson POST, StreamCommand a
+// httpTransport reaches the view service's HTTP binding (viewservicepb.ProcessCommandHTTPPath). It
+// is its own viewservicepb.ViewServiceClient: ProcessCommand is a protojson POST, StreamCommand a
 // WebSocket of wsproto frames. gRPC call options do not apply and are ignored.
 type httpTransport struct {
 	url, wsURL     string
@@ -64,7 +64,7 @@ type HTTPClient struct {
 
 // NewHTTPClient returns an HTTPClient for the listener cc describes. It returns an error when
 // mutual TLS is required without a keypair, or when the TLS material does not load.
-func NewHTTPClient(cc *viewgrpc.ConnectionConfig) (*HTTPClient, error) {
+func NewHTTPClient(cc *grpcconn.ConnectionConfig) (*HTTPClient, error) {
 	opts := cc.TLS
 	if opts.RequireClientCert && (len(opts.Certificate) == 0 || len(opts.Key) == 0) {
 		return nil, errors.New("both Key and Certificate are required when using mutual TLS")
@@ -76,7 +76,7 @@ func NewHTTPClient(cc *viewgrpc.ConnectionConfig) (*HTTPClient, error) {
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed building client TLS")
 	}
-	timeout := cmp.Or(cc.ConnectionTimeout, viewgrpc.DefaultConnectionTimeout)
+	timeout := cmp.Or(cc.ConnectionTimeout, grpcconn.DefaultConnectionTimeout)
 	c := &HTTPClient{
 		Client: &http.Client{Transport: otelhttp.NewTransport(&http.Transport{
 			TLSClientConfig: tlsConfig,
@@ -97,7 +97,7 @@ func NewHTTPClient(cc *viewgrpc.ConnectionConfig) (*HTTPClient, error) {
 	return c, nil
 }
 
-func newHTTPTransport(cc *viewgrpc.ConnectionConfig) (*httpTransport, error) {
+func newHTTPTransport(cc *grpcconn.ConnectionConfig) (*httpTransport, error) {
 	// The same client rules as the gRPC transport, so both present the same certificate.
 	c, err := NewHTTPClient(cc)
 	if err != nil {
@@ -109,13 +109,13 @@ func newHTTPTransport(cc *viewgrpc.ConnectionConfig) (*httpTransport, error) {
 		client:         c.Client,
 		tlsConfig:      c.tlsConfig,
 		cert:           c.cert,
-		maxRecvMsgSize: cmp.Or(cc.MaxRecvMsgSize, protos.DefaultHTTPMaxRecvMsgSize),
+		maxRecvMsgSize: cmp.Or(cc.MaxRecvMsgSize, viewservicepb.DefaultHTTPMaxRecvMsgSize),
 	}, nil
 }
 
 // Open returns t itself: the HTTP client pools connections, so there is nothing to release.
 // Every request t sends is bounded by the context of its call.
-func (t *httpTransport) Open(ctx context.Context) (protos.ViewServiceClient, io.Closer, error) {
+func (t *httpTransport) Open(ctx context.Context) (viewservicepb.ViewServiceClient, io.Closer, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, status.FromContextError(err).Err()
 	}
@@ -128,12 +128,12 @@ func (t *httpTransport) Certificate() *tls.Certificate { return t.cert }
 // status of ctx, as a gRPC call does. A 503 answer (a draining or busy node) becomes a gRPC
 // Unavailable status and a 409 answer (a view the node's shutdown cancelled) an Aborted one,
 // as the gRPC transport would report them.
-func (t *httpTransport) ProcessCommand(ctx context.Context, sc *protos.SignedCommand, _ ...grpc.CallOption) (*protos.SignedCommandResponse, error) {
+func (t *httpTransport) ProcessCommand(ctx context.Context, sc *viewservicepb.SignedCommand, _ ...grpc.CallOption) (*viewservicepb.SignedCommandResponse, error) {
 	body, err := protojson.Marshal(sc)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed encoding command")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.url+protos.ProcessCommandHTTPPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.url+viewservicepb.ProcessCommandHTTPPath, bytes.NewReader(body))
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating request")
 	}
@@ -164,15 +164,15 @@ func (t *httpTransport) ProcessCommand(ctx context.Context, sc *protos.SignedCom
 	if len(raw) > t.maxRecvMsgSize {
 		return nil, errors.Errorf("response larger than [%d] bytes", t.maxRecvMsgSize)
 	}
-	scr := &protos.SignedCommandResponse{}
+	scr := &viewservicepb.SignedCommandResponse{}
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(raw, scr); err != nil {
 		return nil, errors.Wrap(err, "response is not a SignedCommandResponse")
 	}
 	return scr, nil
 }
 
-func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (protos.ViewService_StreamCommandClient, error) {
-	conn, err := webclient.OpenWSClientConnContextWithLimit(ctx, t.wsURL+protos.StreamCommandHTTPPath, t.tlsConfig, int64(t.maxRecvMsgSize))
+func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (viewservicepb.ViewService_StreamCommandClient, error) {
+	conn, err := webclient.OpenWSClientConnContextWithLimit(ctx, t.wsURL+viewservicepb.StreamCommandHTTPPath, t.tlsConfig, int64(t.maxRecvMsgSize))
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, status.FromContextError(ctx.Err()).Err()
@@ -184,7 +184,7 @@ func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption)
 	return &wsCommandClient{conn: conn, ctx: ctx, stop: stop}, nil
 }
 
-// wsCommandClient is a protos.ViewService_StreamCommandClient over a WebSocket. Headers and
+// wsCommandClient is a viewservicepb.ViewService_StreamCommandClient over a WebSocket. Headers and
 // trailers have no WebSocket equivalent and are empty.
 type wsCommandClient struct {
 	conn *websocket.Conn
@@ -193,7 +193,7 @@ type wsCommandClient struct {
 	stop func() bool
 }
 
-func (c *wsCommandClient) Send(m *protos.SignedCommand) error {
+func (c *wsCommandClient) Send(m *viewservicepb.SignedCommand) error {
 	return c.ctxErr(wsproto.Write(c.conn, m))
 }
 
@@ -206,8 +206,8 @@ func (c *wsCommandClient) ctxErr(err error) error {
 	return err
 }
 
-func (c *wsCommandClient) Recv() (*protos.SignedCommandResponse, error) {
-	m := &protos.SignedCommandResponse{}
+func (c *wsCommandClient) Recv() (*viewservicepb.SignedCommandResponse, error) {
+	m := &viewservicepb.SignedCommandResponse{}
 	if err := c.read(m); err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (c *wsCommandClient) read(m proto.Message) error {
 	switch {
 	case ce.Code == websocket.CloseTryAgainLater:
 		return status.Error(codes.Unavailable, ce.Text)
-	case ce.Code == websocket.CloseInternalServerErr && ce.Text == protos.AbortedByShutdownMessage:
+	case ce.Code == websocket.CloseInternalServerErr && ce.Text == viewservicepb.AbortedByShutdownMessage:
 		return status.Error(codes.Aborted, ce.Text)
 	}
 	return err

@@ -15,7 +15,7 @@ import (
 	"github.com/Chaguar/common/api/applicationpb"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )

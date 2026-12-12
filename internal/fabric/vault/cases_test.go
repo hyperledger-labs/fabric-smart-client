@@ -17,10 +17,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/utils/compose"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
 
 type ValidationCode = driver.ValidationCode
@@ -428,10 +428,10 @@ func TTestKeyEncoding(t *testing.T, ddb fstore.VaultStore, _ artifactsProvider) 
 	t.Helper()
 	ctx := t.Context()
 	const ns = "ns"
-	composite := compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "alice")
-	childLetter := compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "alice", "xyz")
-	childDigit := compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "alice", "123")
-	sibling := compose.CreateCompositeKeyOrPanic(&strings.Builder{}, "Token", "bob")
+	composite := kvs.MustCreateCompositeKey("Token", []string{"alice"})
+	childLetter := kvs.MustCreateCompositeKey("Token", []string{"alice", "xyz"})
+	childDigit := kvs.MustCreateCompositeKey("Token", []string{"alice", "123"})
+	sibling := kvs.MustCreateCompositeKey("Token", []string{"bob"})
 	keys := []vstore.PKey{composite, childLetter, childDigit, sibling, "?0?Token?0?alice?0?", `\x41`}
 
 	writes := fstore.VaultWrites{ns: {}}
@@ -454,7 +454,7 @@ func TTestKeyEncoding(t *testing.T, ddb fstore.VaultStore, _ artifactsProvider) 
 		require.Equal(t, []byte(k), meta["k"], "key [%q]", k)
 	}
 
-	start, end, err := compose.CreateRangeKeysForPartialCompositeKey("Token", "alice")
+	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", "alice")
 	require.NoError(t, err)
 	it, err := ddb.GetStateRange(ctx, ns, start, end)
 	require.NoError(t, err)

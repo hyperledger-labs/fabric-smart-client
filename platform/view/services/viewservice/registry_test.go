@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
@@ -40,7 +40,7 @@ func TestRegistry(t *testing.T) {
 	require.Contains(t, err.Error(), "no factory found")
 
 	// NewView - panic in factory
-	factory.NewViewStub = func(_ []byte) (viewapi.View, error) {
+	factory.NewViewStub = func(_ []byte) (view.View, error) {
 		panic("factory-panic")
 	}
 	_, err = registry.NewView("v1", nil)
@@ -68,15 +68,15 @@ func TestRegistry(t *testing.T) {
 	require.Error(t, err)
 
 	// RegisterResponderWithIdentity / ExistResponderForCaller
-	err = registry.RegisterResponderWithIdentity(responder, viewapi.Identity("id"), "initiator2")
+	err = registry.RegisterResponderWithIdentity(responder, view.Identity("id"), "initiator2")
 	require.NoError(t, err)
 
 	// Test RegisterResponderWithIdentity with view
-	err = registry.RegisterResponderWithIdentity(responder, viewapi.Identity("id"), v)
+	err = registry.RegisterResponderWithIdentity(responder, view.Identity("id"), v)
 	require.NoError(t, err)
 
 	// Test RegisterResponderWithIdentity with invalid type
-	err = registry.RegisterResponderWithIdentity(responder, viewapi.Identity("id"), 123)
+	err = registry.RegisterResponderWithIdentity(responder, view.Identity("id"), 123)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "must be a view or a string")
 
@@ -88,7 +88,7 @@ func TestRegistry(t *testing.T) {
 	r2, id, err := registry.ExistResponderForCaller("initiator2")
 	require.NoError(t, err)
 	require.Equal(t, responder, r2)
-	require.Equal(t, viewapi.Identity("id"), id)
+	require.Equal(t, view.Identity("id"), id)
 
 	// ExistResponderForCaller - not found
 	_, _, err = registry.ExistResponderForCaller("not-found")
@@ -102,19 +102,19 @@ func TestRegistry(t *testing.T) {
 	err = registry.RegisterResponder(responder, "") // This registers it as initiator
 	require.NoError(t, err)
 
-	v3, err := registry.GetView(viewapi.GetIdentifier(responder))
+	v3, err := registry.GetView(view.GetIdentifier(responder))
 	require.NoError(t, err)
 	require.Equal(t, responder, v3)
 
 	// GetIdentifier / GetName
-	require.NotEmpty(t, viewapi.GetIdentifier(v))
+	require.NotEmpty(t, view.GetIdentifier(v))
 	require.NotEmpty(t, registry.GetIdentifier(v))
-	require.NotEmpty(t, viewapi.GetName(v))
-	require.Equal(t, "<nil view>", viewapi.GetIdentifier(nil))
-	require.Equal(t, "<nil view>", viewapi.GetName(nil))
+	require.NotEmpty(t, view.GetName(v))
+	require.Equal(t, "<nil view>", view.GetIdentifier(nil))
+	require.Equal(t, "<nil view>", view.GetName(nil))
 
 	// GetRegistry
-	sp := internalview.NewServiceProvider()
+	sp := iviewservice.NewServiceProvider()
 	err = sp.RegisterService(registry)
 	require.NoError(t, err)
 	got, err := viewservice.GetRegistry(sp)

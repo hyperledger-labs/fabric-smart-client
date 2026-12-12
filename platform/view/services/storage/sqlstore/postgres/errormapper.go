@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package postgres
 
 import (
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 )
 
 // ErrorMapper maps pgx errors onto the sentinels of the storage driver package,

@@ -23,7 +23,7 @@ import (
 // never answers blocks the spec for as long as Ginkgo lets it -- two runs during
 // development hung for over twenty minutes. Bounding each call turns that into a failure
 // that names the call which hung and arrives in two minutes, which is why the sibling
-// fabricx suites define their own helpers rather than reusing the shared ones (see
+// Chaguar suites define their own helpers rather than reusing the shared ones (see
 // integration/chaguar/iou/commands_test.go). Do not replace these with the
 // integration/fabric/common/iou equivalents.
 const defaultViewTimeout = 2 * time.Minute

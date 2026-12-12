@@ -454,15 +454,15 @@ func (r *rwSetWrapper) Namespaces() []vstore.Namespace {
 	return slices.Collect(maps.Keys(nss))
 }
 
-// Bytes serializes this RWSet to bytes in FabricX protobuf format.
+// Bytes serializes this RWSet to bytes in Chaguar protobuf format.
 //
 // Serialization is a pure function of RWSet state: namespace versions were resolved when
 // each namespace was first touched, so Bytes() performs no network I/O and repeated calls
 // return identical bytes. That matters because the endorsement digest covers NsVersion,
 // and the endorsement flow serializes the same RWSet once per endorsing party.
 //
-// The result is memoized, but only as an optimization — the cache holds no correctness
-// weight now that the inputs cannot change underneath it.
+// The result is memoized. The inputs cannot change, so the memoized bytes are the same as a
+// fresh serialization.
 func (r *rwSetWrapper) Bytes() ([]byte, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

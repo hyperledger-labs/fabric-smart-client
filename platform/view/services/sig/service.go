@@ -5,7 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package sig provides the signature service: it keeps the signers and verifiers registered
-// for identities and deserializes identities into verifiers.
+// for identities and deserializes identities into verifiers. NewSigner and NewVerifier build
+// an ECDSA or ML-DSA signer and verifier from a PEM private key or a public key.
 package sig
 
 import (
@@ -14,13 +15,13 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 type verifierEntry struct {
@@ -30,15 +31,15 @@ type verifierEntry struct {
 
 type Service struct {
 	deserializer driver.SigDeserializer
-	signerKVS    dbdriver.SignerInfoStore
-	auditInfoKVS dbdriver.AuditInfoStore
+	signerKVS    vstore.SignerInfoStore
+	auditInfoKVS vstore.AuditInfoStore
 
 	mutex     sync.RWMutex
 	signers   map[string]driver.SignerEntry
 	verifiers map[string]verifierEntry
 }
 
-func NewService(deserializer driver.SigDeserializer, auditInfoKVS dbdriver.AuditInfoStore, signerKVS dbdriver.SignerInfoStore) *Service {
+func NewService(deserializer driver.SigDeserializer, auditInfoKVS vstore.AuditInfoStore, signerKVS vstore.SignerInfoStore) *Service {
 	return &Service{
 		signerKVS:    signerKVS,
 		auditInfoKVS: auditInfoKVS,

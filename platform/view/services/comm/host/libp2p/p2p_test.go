@@ -24,8 +24,10 @@ import (
 	"github.com/multiformats/go-multiaddr"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/commtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 )
@@ -46,46 +48,25 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func TestP2PLayerTestRound(t *testing.T) {
+func TestConformance(t *testing.T) {
 	t.Parallel()
-	node1, node2 := setupTwoNodes(t)
-	comm.P2PLayerTestRound(t, node1, node2)
+	commtest.Run(t, newHosts)
 }
 
-func TestSessionsTestRound(t *testing.T) {
-	t.Parallel()
-	node1, node2 := setupTwoNodes(t)
-	comm.SessionsTestRound(t, node1, node2)
-}
-
-func TestSessionsForMPCTestRound(t *testing.T) {
-	t.Parallel()
-	node1, node2 := setupTwoNodes(t)
-	comm.SessionsForMPCTestRound(t, node1, node2)
-}
-
-// The 100 sessions start at once on nodes that are not connected yet.
-func TestSessionsMultipleMessagesTestRound(t *testing.T) {
-	t.Parallel()
-	node1, node2 := setupTwoNodes(t)
-	comm.SessionsMultipleMessagesTestRound(t, node1, node2)
-}
-
-func TestSessionsTwoNodesTestRound(t *testing.T) {
-	t.Parallel()
-	nodes := setupNodes(t, 3)
-	comm.SessionsNodesTestRound(t, nodes[0], nodes[1:], 2)
-}
-
-// A node starts while its peer is not listening yet, and reaches the peer once it is.
-func TestStartWhilePeerDown(t *testing.T) {
-	t.Parallel()
-	addrs := freeLibP2PAddresses(t, 2)
-	aSK, aID := generateKey(t)
-	bSK, bID := generateKey(t)
-	a := newTestNode(t, aSK, aID, addrs[0])
-	b := newTestNode(t, bSK, bID, addrs[1])
-	comm.SessionsTestRound(t, a, b)
+// newHosts builds n libp2p hosts, each with a key of its own, that are not connected yet.
+func newHosts(tb testing.TB, n int) ([]driver.P2PHost, []driver.PeerIPAddress) {
+	tb.Helper()
+	addrs := freeLibP2PAddresses(tb, n)
+	hosts := make([]driver.P2PHost, n)
+	for i, addr := range addrs {
+		sk, _ := generateKey(tb)
+		cfg := &mock.LibP2PConfig{}
+		cfg.ListenAddressReturns(addr)
+		h, err := newLibP2PHost(cfg, sk, newMetrics(&disabled.Provider{}))
+		require.NoError(tb, err)
+		hosts[i] = h
+	}
+	return hosts, addrs
 }
 
 // Two nodes that are not connected send to each other at the same moment.
@@ -177,7 +158,7 @@ func TestSessionChurn_NoLostReplies(t *testing.T) {
 	require.NoError(t, err)
 	go func() {
 		for msg := range master.Receive() {
-			s, err := z.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil) //nolint:contextcheck // NewResponderSession takes no context, as in comm.SessionsMultipleMessagesTestRound
+			s, err := z.NewResponderSession(msg.SessionID, msg.ContextID, msg.FromEndpoint, msg.FromPKID, nil, nil) //nolint:contextcheck // NewResponderSession takes no context, as in the SessionsMultipleMessages round of commtest
 			if err != nil {
 				continue
 			}
@@ -250,29 +231,29 @@ func TestSessionClosedWhenPeerDies(t *testing.T) {
 	}
 }
 
-func generateKey(t *testing.T) (crypto.PrivKey, string) {
-	t.Helper()
+func generateKey(tb testing.TB) (crypto.PrivKey, string) {
+	tb.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	privKey, pubKey, err := crypto.ECDSAKeyPairFromKey(priv)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	ID, err := peer.IDFromPublicKey(pubKey)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	return privKey, ID.String()
 }
 
-func freeLibP2PAddresses(t *testing.T, n int) []string {
-	t.Helper()
+func freeLibP2PAddresses(tb testing.TB, n int) []string {
+	tb.Helper()
 	listeners := make([]net.Listener, n)
 	addresses := make([]string, n)
 	for i := range n {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
+		require.NoError(tb, err)
 		listeners[i] = l
 		addresses[i] = fmt.Sprintf("/ip4/127.0.0.1/tcp/%d", l.Addr().(*net.TCPAddr).Port)
 	}
 	for _, l := range listeners {
-		require.NoError(t, l.Close())
+		require.NoError(tb, l.Close())
 	}
 	return addresses
 }

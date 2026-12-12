@@ -470,7 +470,7 @@ func (t *testLocalMembership) IsMe(_ context.Context, id view.Identity) bool {
 	return t.defaultIdentity.Equal(id)
 }
 
-func (*testLocalMembership) DefaultSigningIdentity() driver.SigningIdentity {
+func (*testLocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return nil
 }
 

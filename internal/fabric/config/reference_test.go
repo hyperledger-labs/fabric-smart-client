@@ -13,14 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
 // TestReferenceConfiguration checks the fabric section of docs/configuration.md against the
-// Fabric platform code that reads it. Fabric-x sections inside the network block are checked
-// by the Fabric-x platform's reference test.
+// Fabric platform code that reads it. Chaguar sections inside the network block are checked
+// by the Chaguar platform's reference test.
 func TestReferenceConfiguration(t *testing.T) {
 	t.Parallel()
 	r := configtest.Load(t)
@@ -43,7 +42,7 @@ func TestReferenceConfiguration(t *testing.T) {
 		network+".vault.txidstore.cache.size",
 	)
 
-	r.Decode(network+".tls", &tlsconfig.ClientTLS{})
+	r.Decode(network+".tls", &grpcconn.ClientTLS{})
 	r.Decode(network+".keepalive", &grpcconn.ClientKeepAliveConfig{}, "connectionTimeout")
 	r.DecodeEndpoints(network + ".orderers")
 	r.DecodeEndpoints(network + ".peers")

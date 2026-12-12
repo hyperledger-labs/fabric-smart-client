@@ -72,15 +72,15 @@ Full FSC node benchmarks via View API and gRPC View API:
 
 ### 4. Comm benchmarks (`comm/`)
 
-P2P communication layer benchmarks, each run against both the WebSocket and the
-libp2p transport:
+P2P communication layer benchmarks. `BenchmarkComm` runs the sub-benchmarks
+of `commtest.Bench` (`platform/view/services/comm/commtest`) against both the
+WebSocket and the libp2p transport:
 
-- **`BenchmarkRoundTrip`**: steady-state request/echo latency on one session, 64
-  B to 1 MiB payloads
-- **`BenchmarkSessionSetup`**: full session lifecycle (open, one exchange,
-  close)
-- **`BenchmarkParallelRoundTrip`**: concurrent senders, one session each
-- **`BenchmarkMesh`**: full mesh of 3 or 5 nodes, 1 or 4 sessions per pair, all
+- **`RoundTrip`**: steady-state request/echo latency on one session, 64 B to
+  1 MiB payloads
+- **`SessionSetup`**: full session lifecycle (open, one exchange, close)
+- **`ParallelRoundTrip`**: concurrent senders, one session each
+- **`Mesh`**: full mesh of 3 or 5 nodes, 1 or 4 sessions per pair, all
   exchanging at once
 - Each reports p50/p99 latency and allocations next to the mean
 - See `comm/README.md` for details and a known libp2p limitation

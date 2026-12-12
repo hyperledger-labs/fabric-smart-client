@@ -81,14 +81,14 @@ type Node struct {
 // that error, so commands that need no configuration, such as `version`, still run. Any other
 // configuration error is returned.
 func New(confPath string) (*Node, error) {
-	cfg, err := config.NewProvider(confPath)
-	if !errors.Is(err, config.ErrNotFound) {
+	cfg, err := config.NewService(confPath)
+	if !errors.Is(err, config.ErrConfigFileNotFound) {
 		if err != nil {
 			return nil, err
 		}
 		return newNode(cfg)
 	}
-	cfg, rawErr := (&config.Provider{}).ProvideFromRaw(nil)
+	cfg, rawErr := (&config.Service{}).ProvideFromRaw(nil)
 	if rawErr != nil {
 		return nil, rawErr
 	}
@@ -100,7 +100,7 @@ func New(confPath string) (*Node, error) {
 	return n, nil
 }
 
-func newNode(cfg *config.Provider) (*Node, error) {
+func newNode(cfg *config.Service) (*Node, error) {
 	registry := sdk.NewServiceRegistry()
 	if err := registry.RegisterService(cfg); err != nil {
 		return nil, err
@@ -386,11 +386,11 @@ func (n *Node) Config() (driver.ConfigService, error) {
 	if n.configErr != nil {
 		return nil, n.configErr
 	}
-	p, err := config.GetProvider(n.registry)
+	configService, err := config.GetService(n.registry)
 	if err != nil {
 		return nil, err
 	}
-	return p, nil
+	return configService, nil
 }
 
 func (n *Node) RegisterService(service any) error {

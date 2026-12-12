@@ -25,7 +25,7 @@ func TestNamespace(t *testing.T) {
 		pkgPath, namespace, subsystem string
 	}{
 		{mod + "platform/view/services/comm", "fsc_view_services", "comm"},
-		{mod + "internal/view/services/comm", "fsc_view_services", "comm"},
+		{mod + "internal/view/comm", "fsc_view", "comm"},
 		{mod + "internal/fabric/committer", "fsc_fabric", "committer"},
 		{mod + "internal/chaguar/foo", "fsc_chaguar", "foo"},
 		// Other internal/ trees keep their path below the module.

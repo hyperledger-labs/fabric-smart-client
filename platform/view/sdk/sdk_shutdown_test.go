@@ -23,19 +23,19 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configtest"
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
-	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/p2p/mock"
-	viewapi "github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
+	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
-	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 // fakeDrain is a drainState whose drain the test starts with drain().
@@ -136,14 +136,14 @@ func (h *handlerServer) serve(t helperT, path string) *httptest.ResponseRecorder
 // startSDK starts a view SDK with deps and returns it.
 func startSDK(t *testing.T, deps sdkDeps) driver.SDK {
 	t.Helper()
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})
 	c := s.Container()
 
 	sess := &viewmock.Session{}
-	sess.ReceiveReturns(make(chan *viewapi.Message))
+	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
 	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
@@ -191,20 +191,20 @@ func (n *networkSDK) Stop(ctx context.Context) error {
 // KVS only in its own Stop, which the wrapper calls last.
 func TestSDK_StopOrder(t *testing.T) {
 	t.Parallel()
-	p := configtest.ProviderFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(p, newMuxDriver(p, memory.NewNamedDriver(sqlite.NewDBProvider())))
+	cs := configtest.ServiceFrom(t, "")
+	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 
-	registry := internalview.NewServiceProvider()
-	require.NoError(t, registry.RegisterService(p))
+	registry := viewservice.NewServiceProvider()
+	require.NoError(t, registry.RegisterService(cs))
 	viewSDK := Compose(registry, &Module{})
 	c := viewSDK.Container()
 	outer := &networkSDK{SDK: viewSDK, kvs: kvsInst}
 	sess := &viewmock.Session{}
-	sess.ReceiveReturns(make(chan *viewapi.Message))
+	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
-	tp, err := newTracerProvider(&disabled.Provider{}, p)
+	tp, err := newTracerProvider(&disabled.Provider{}, cs)
 	require.NoError(t, err)
 	wireSDKDeps(t, c, tp, commMock, sdkDeps{kvs: kvsInst})
 
@@ -220,8 +220,8 @@ func TestSDK_StopOrder(t *testing.T) {
 
 func TestSDK_StopBeforeStart(t *testing.T) {
 	t.Parallel()
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	require.NoError(t, Compose(registry, &Module{}).Stop(context.Background()))
 }
@@ -233,45 +233,45 @@ func TestDrainGate(t *testing.T) {
 
 	_, reason := g.NotReady()
 	require.False(t, reason)
-	_, err := g.ProcessCommand(t.Context(), &protos.SignedCommand{})
+	_, err := g.ProcessCommand(t.Context(), &viewservicepb.SignedCommand{})
 	require.Equal(t, codes.Unimplemented, status.Code(err), "passes through before the drain")
 
 	d.drain()
 	r, notReady := g.NotReady()
 	require.True(t, notReady)
 	require.Equal(t, "draining", r)
-	_, err = g.ProcessCommand(t.Context(), &protos.SignedCommand{})
+	_, err = g.ProcessCommand(t.Context(), &viewservicepb.SignedCommand{})
 	require.Equal(t, codes.Unavailable, status.Code(err))
 	require.Equal(t, codes.Unavailable, status.Code(g.StreamCommand(nil)))
 }
 
 // closeHost is a P2P host that records Close, which the comm layer calls when it stops.
 type closeHost struct {
-	host.P2PHost
+	commdriver.P2PHost
 	closed chan struct{}
 	once   sync.Once
 }
 
-func (*closeHost) PeerID() host.PeerID                                { return "me" }
-func (*closeHost) Start(context.Context, func(host.P2PStream)) error  { return nil }
-func (h *closeHost) Close() error                                     { h.once.Do(func() { close(h.closed) }); return nil }
-func (h *closeHost) GetNewHost(context.Context) (host.P2PHost, error) { return h, nil }
-func (*closeHost) StreamHash(host.StreamInfo) host.StreamHash         { return "" }
+func (*closeHost) PeerID() commdriver.PeerID                               { return "me" }
+func (*closeHost) Start(context.Context, func(commdriver.P2PStream)) error { return nil }
+func (h *closeHost) Close() error                                          { h.once.Do(func() { close(h.closed) }); return nil }
+func (h *closeHost) NewHost(context.Context) (commdriver.P2PHost, error)   { return h, nil }
+func (*closeHost) StreamHash(commdriver.StreamInfo) commdriver.StreamHash  { return "" }
 
 // The comm layer outlives the node context: responders cancelled with it can still reply, and
 // only Stop, after the servers, closes the host.
 func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	t.Parallel()
 	h := &closeHost{closed: make(chan struct{})}
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	commSvc, err := comm.NewService(h, nil, cfg, &disabled.Provider{})
 	require.NoError(t, err)
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})
 	c := s.Container()
 	sess := &viewmock.Session{}
-	sess.ReceiveReturns(make(chan *viewapi.Message))
+	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
 	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
@@ -309,13 +309,13 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	exporter := keptSpans{tracetest.NewInMemoryExporter()}
 	base := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter, sdktrace.WithBatchTimeout(time.Hour)))
 
-	registry := internalview.NewServiceProvider()
-	cfg := configtest.ProviderFrom(t, "")
+	registry := viewservice.NewServiceProvider()
+	cfg := configtest.ServiceFrom(t, "")
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})
 	c := s.Container()
 	sess := &viewmock.Session{}
-	sess.ReceiveReturns(make(chan *viewapi.Message))
+	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
 	tp, err := newTracerProvider(&disabled.Provider{}, cfg)

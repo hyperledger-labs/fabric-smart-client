@@ -23,7 +23,7 @@ import (
 )
 
 var _ = Describe("EndToEnd", func() {
-	Describe("A Fabric and a Fabric-x network", Label(fsc.WebSocket), func() {
+	Describe("A Fabric and a Chaguar network", Label(fsc.WebSocket), func() {
 		s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 			ii, err := integration.New(integration.FabricAndChaguarPort.StartPortForNode(), "", mixednets.Topology()...)
 			if err != nil {
@@ -41,7 +41,7 @@ var _ = Describe("EndToEnd", func() {
 				{Initiator: "bob", Endorser: "alice", Network: "fx", Namespace: "ns2"},
 			})
 		})
-		It("keeps committing on Fabric while the Fabric-x committer is down", func() {
+		It("keeps committing on Fabric while the Chaguar committer is down", func() {
 			fabDelivery := fsc.Connection{Network: "fab", Component: fabricdelivery.ComponentDelivery}
 			fxNotification := fsc.Connection{Network: "fx", Component: chaguarfinality.ComponentChaguarNotification}
 			s.II.EventuallyConnectionState("alice", fabDelivery, connstate.Connected, time.Minute)

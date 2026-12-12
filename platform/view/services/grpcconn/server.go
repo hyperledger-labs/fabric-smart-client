@@ -4,8 +4,22 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package grpc builds the gRPC clients and servers of an FSC node: their configuration,
+// Package grpcconn builds the gRPC clients and servers of an FSC node: their configuration,
 // TLS credentials with certificate reloading, keepalive options and connection metrics.
+//
+// It also resolves, merges, validates and loads the TLS configuration of every FSC surface:
+// one server-side template and one client-side template, reused everywhere, with the
+// composite of the two on surfaces that both listen and dial. A block is written in the
+// nested form Hyperledger Fabric uses (cert: {file: ...}, rootCAs: {files: [...]}), and
+// every field is a pointer, so a field the configuration omits inherits from the parent
+// block while a field it sets overrides that parent even when the value is false or an
+// empty list.
+//
+// Resolving a block decodes it strictly, so an unknown key is an error naming both the key
+// and the block; reads every file it names; validates the combination; and yields one
+// [SecureOptions] holding the PEM contents, ready for a listener or a dialer. The
+// configuration keys, and the replacements for those no longer supported, are documented in
+// docs/configuration.md.
 package grpcconn
 
 import (

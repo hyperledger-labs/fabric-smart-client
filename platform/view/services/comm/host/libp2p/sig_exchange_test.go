@@ -18,8 +18,8 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm"
-	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/id/ecdsa"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"

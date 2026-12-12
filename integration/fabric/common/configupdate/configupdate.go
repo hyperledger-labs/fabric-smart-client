@@ -142,7 +142,7 @@ func ConfigSequenceOn(g gomega.Gomega, ii *integration.Infrastructure, node stri
 // BatchTimeoutOf extracts the BatchTimeout from a channel configuration. It aborts the
 // running spec through Gomega if the configuration does not carry one.
 //
-// The fabricx configupdate suite shares it: the value is read the same way on both platforms.
+// The Chaguar configupdate suite shares it: the value is read the same way on both platforms.
 func BatchTimeoutOf(config *common.Config) time.Duration {
 	group, ok := config.ChannelGroup.Groups[OrdererGroupKey]
 	gomega.Expect(ok).To(gomega.BeTrue(), "channel config has no [%s] group", OrdererGroupKey)
@@ -161,7 +161,7 @@ func BatchTimeoutOf(config *common.Config) time.Duration {
 
 // ExpectConfigSequence waits until every node in nodes reports channel configuration
 // sequence want through ConfigSequenceOn. A configuration reaches a node asynchronously,
-// over delivery on Fabric and through the config monitor's next poll on Fabric-x, so it
+// over delivery on Fabric and through the config monitor's next poll on Chaguar, so it
 // polls for up to a minute rather than asserting once. The configseq view is the same on
 // both platforms, so this serves both.
 func ExpectConfigSequence(ii *integration.Infrastructure, want int, nodes ...string) {

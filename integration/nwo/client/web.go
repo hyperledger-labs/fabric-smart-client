@@ -13,7 +13,6 @@ import (
 
 	dto "github.com/prometheus/client_model/go"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -64,12 +63,12 @@ func NewHTTPViewClient(confDir string, tracerProvider tracing.Provider) (*viewcl
 	if err != nil {
 		return nil, err
 	}
-	configProvider, err := config.NewProvider(confDir)
+	configService, err := config.NewService(confDir)
 	if err != nil {
 		return nil, err
 	}
 	signer, err := viewclient.NewX509SigningIdentity(
-		configProvider.GetPath("fsc.identity.cert.file"), configProvider.GetPath("fsc.identity.key.file"))
+		configService.GetPath("fsc.identity.cert.file"), configService.GetPath("fsc.identity.key.file"))
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed loading fsc.identity")
 	}
@@ -113,18 +112,18 @@ func (c *WebClient) Ready() error {
 // NewWebConnectionConfigFromFSC returns the connection to an FSC node's web listener, read
 // from the node's configuration directory.
 //
-// The node's own TLS material is resolved through tlsconfig, so it is inherited from fsc.tls
+// The node's own TLS material is resolved through grpcconn, so it is inherited from fsc.tls
 // exactly as the listener inherits it. Reading fsc.web.tls.enabled directly would report
 // false for a node that inherits the field, and the client would then dial plaintext against
 // a TLS listener.
 func NewWebConnectionConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, error) {
-	configProvider, err := config.NewProvider(confDir)
+	configService, err := config.NewService(confDir)
 	if err != nil {
 		return nil, err
 	}
-	tlsOpts, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", "fsc.web.tls")
+	tlsOpts, err := grpcconn.ResolveServer(configService, "fsc.tls", "fsc.web.tls")
 	if err != nil {
 		return nil, errors.Wrap(err, "failed resolving fsc.web.tls")
 	}
-	return selfConnection(configProvider.GetString("fsc.web.address"), tlsOpts)
+	return selfConnection(configService.GetString("fsc.web.address"), tlsOpts)
 }

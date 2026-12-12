@@ -21,7 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
-	iendpoint "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/endpoint"
+	iendpoint "github.com/hyperledger-labs/fabric-smart-client/internal/view/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	vendpoint "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
@@ -87,7 +87,7 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	dir := t.TempDir()
 	core := strings.NewReplacer("ALICE_FABRIC_CERT", aliceFabricCert, "ALICE_CERT", aliceCert).Replace(rotationCore)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(core), 0o600))
-	cp, err := vconfig.NewProvider(dir)
+	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
 
 	own, err := id.LoadIdentity(ownCert)
@@ -96,12 +96,12 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	require.NoError(t, err)
 
 	// view SDK Install
-	loader, err := iendpoint.NewResolversLoader(cp, es, defaultIdentity(own))
+	loader, err := iendpoint.NewResolversLoader(cs, es, defaultIdentity(own))
 	require.NoError(t, err)
 	require.NoError(t, loader.LoadResolvers())
 
 	// Fabric network start
-	fabricConfig, err := config.NewService(cp, "default", true)
+	fabricConfig, err := config.NewService(cs, "default", true)
 	require.NoError(t, err)
 	resolverService, err := endpoint.NewResolverService(fabricConfig, es)
 	require.NoError(t, err)

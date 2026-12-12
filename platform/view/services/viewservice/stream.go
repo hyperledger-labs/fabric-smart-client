@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package viewservice
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 

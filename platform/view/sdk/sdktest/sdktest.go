@@ -67,7 +67,6 @@ func (c *configService) GetBool(key string) bool                { return c.bools
 func (*configService) GetStringSlice(string) []string           { return nil }
 func (*configService) IsSet(string) bool                        { return false }
 func (*configService) UnmarshalKey(string, any) error           { return nil }
-func (*configService) ConfigFileUsed() string                   { return "" }
 func (*configService) GetPath(string) string                    { return "" }
 func (*configService) TranslatePath(string) string              { return "" }
 func (*configService) RawSubtree(string) (map[string]any, bool) { return nil, false }

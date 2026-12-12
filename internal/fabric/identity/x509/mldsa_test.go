@@ -29,15 +29,15 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/msp"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature/signaturetest"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sig/sigtest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 // writeMLDSASignerMSP writes signcerts/ and keystore/ for an ML-DSA signer
 // under dir, as a PKCS#11 BCCSP would be pointed at.
 func writeMLDSASignerMSP(t *testing.T, dir string) {
 	t.Helper()
-	certPEM, keyPEM := signaturetest.NewKeyPair(t, signaturetest.MLDSA65)
+	certPEM, keyPEM := sigtest.NewKeyPair(t, sigtest.MLDSA65)
 
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "signcerts"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "signcerts", "cert.pem"), certPEM, 0o644))
@@ -47,10 +47,10 @@ func writeMLDSASignerMSP(t *testing.T, dir string) {
 
 func testDeserializeVerifierAlg(t *testing.T, alg string) {
 	t.Helper()
-	certPEM, keyPEM := signaturetest.NewKeyPair(t, alg)
+	certPEM, keyPEM := sigtest.NewKeyPair(t, alg)
 	raw := serializeIdentity(t, "Org1MSP", certPEM)
 
-	s, err := signature.NewSigner(keyPEM)
+	s, err := sig.NewSigner(keyPEM)
 	require.NoError(t, err)
 	msg := []byte("msp verifier roundtrip " + alg)
 	sig, err := s.Sign(msg)
@@ -73,12 +73,12 @@ func testDeserializeVerifierAlg(t *testing.T, alg string) {
 
 func TestDeserializeVerifierMLDSA(t *testing.T) {
 	t.Parallel()
-	testDeserializeVerifierAlg(t, signaturetest.MLDSA65)
+	testDeserializeVerifierAlg(t, sigtest.MLDSA65)
 }
 
 func TestDeserializeVerifierECDSAUnchanged(t *testing.T) {
 	t.Parallel()
-	testDeserializeVerifierAlg(t, signaturetest.ECDSA)
+	testDeserializeVerifierAlg(t, sigtest.ECDSA)
 }
 
 func TestNewSigningIdentityPKCS11RefusesMLDSA(t *testing.T) {

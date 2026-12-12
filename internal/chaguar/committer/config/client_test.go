@@ -215,10 +215,8 @@ func TestClientProvider_CachesPerNetwork(t *testing.T) {
 	require.Equal(t, 2, fakeConfigProvider.QueryServiceConfigCallCount())
 }
 
-// TestClientProvider_TLS13 is the port of the old package's TestClientConn_Integration: the
-// TLS 1.3 requirement that used to be hardcoded in fabricx's own TransportCredentials now
-// comes from the endpoint's resolved TLS, and must still produce a working handshake against
-// a TLS 1.3 server.
+// TestClientProvider_TLS13 checks that a committer endpoint whose resolved TLS requires
+// version 1.3 completes a handshake with a TLS 1.3 server.
 func TestClientProvider_TLS13(t *testing.T) {
 	t.Parallel()
 

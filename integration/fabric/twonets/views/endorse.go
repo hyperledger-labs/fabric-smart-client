@@ -43,11 +43,11 @@ func (e *Endorse) Call(viewCtx view.Context) (any, error) {
 		return nil, err
 	}
 	me := tx.FabricNetworkService().IdentityProvider().DefaultIdentity()
-	idProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
 		return nil, err
 	}
-	other := idProvider.Identity(e.Endorser)
+	other := idService.Identity(e.Endorser)
 	if _, err := viewCtx.RunView(state.NewCollectEndorsementsView(tx, me, other)); err != nil {
 		return nil, errors.WithMessagef(err, "network [%s]: collecting endorsements", e.Network)
 	}

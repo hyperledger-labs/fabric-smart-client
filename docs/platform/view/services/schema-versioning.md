@@ -89,7 +89,7 @@ func TestOrderStoreSteps(t *testing.T) {
 ```
 
 The FSC stores keep their golden files under
-`internal/view/services/storage/driver/sql/testdata/steps` and
+`internal/view/storage/schema/testdata/steps` and
 `internal/fabric/storage/schema/testdata/steps`, one per dialect and
 store. On every pull request, `scripts/check-step-files.sh` checks that each
 step file of the latest release tag is a line prefix of the file at HEAD, so a

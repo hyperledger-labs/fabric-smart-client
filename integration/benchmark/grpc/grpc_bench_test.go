@@ -21,12 +21,12 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/benchmark"
 	benchviews "github.com/hyperledger-labs/fabric-smart-client/integration/benchmark/views"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view/grpc/server"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/client"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 const (
@@ -129,12 +129,12 @@ func setupCrypto(tb testing.TB) (certPath, keyPath string) {
 
 type serverConfig struct {
 	workload   view.View
-	signer     client.SigningIdentity
+	signer     view.SerializableSigner
 	idProvider *benchmark.MockIdentityProvider
 }
 
 type clientConfig struct {
-	signer client.SigningIdentity
+	signer view.SerializableSigner
 }
 
 type (
@@ -233,7 +233,7 @@ func WithClientECDSASigner(certPath, keyPath string) ClientOption {
 	}
 }
 
-// setupServer create a grpc server using the grpc server impl in `internal/view/services/view/grpc/server`
+// setupServer create a grpc server using the grpc server impl in `internal/view/viewservice/grpc/server`
 func setupServer(tb testing.TB, opts ...ServerOption) string {
 	tb.Helper()
 
@@ -269,7 +269,7 @@ func setupServer(tb testing.TB, opts ...ServerOption) string {
 	require.NoError(tb, err)
 	require.NotNil(tb, grpcSrv)
 
-	srv, err := server.NewViewServiceServer(tm,
+	srv, err := server.NewServer(tm,
 		&server.YesPolicyChecker{},
 		server.NewMetrics(&disabled.Provider{}),
 		noop.NewTracerProvider(),
@@ -287,7 +287,7 @@ func setupServer(tb testing.TB, opts ...ServerOption) string {
 	server.InstallViewHandler(vm, srv, 0)
 
 	// register grpc impl with grpc server
-	protos.RegisterViewServiceServer(grpcSrv.Server(), srv)
+	viewservicepb.RegisterViewServiceServer(grpcSrv.Server(), srv)
 
 	// start the actual grpc server
 	go func() {
@@ -336,7 +336,7 @@ func setupClient(tb testing.TB, srvEndpoint string, opts ...ClientOption) (*benc
 		SignF:       cfg.signer.Sign,
 		Creator:     signerIdentity,
 		TLSCertHash: tlsCertHash,
-		Client:      protos.NewViewServiceClient(conn),
+		Client:      viewservicepb.NewViewServiceClient(conn),
 	}
 
 	return cli, func() {

@@ -7,7 +7,10 @@
   names: the platform package, `driver/`, `services/<name>/` or `sdk/`
 - **Integration tests** → `integration/<platform-name>/<test-name>/`
 - **Libraries that import no platform code** → `pkg/` (for example
-  `pkg/errors/`)
+  `pkg/errors/`). Packages under `pkg/` import nothing from `internal/`, test
+  files included, so that each stands on its own and could move to a module of
+  its own. A helper that both a `pkg/` package and FSC tooling need is
+  therefore exported from `pkg/`. `internal/layout` checks the rule.
 - **Implementation that is not API**, shared across platforms or modules →
   `internal/`; see [Module layout](architecture.md#module-layout)
 - **Network orchestration** → `integration/nwo/`
@@ -95,9 +98,7 @@ A service is a node-wide component whose state lives as long as the node. Its
 package exports a `Service` type and a `GetService(sp view.ServiceProvider)`
 function that returns it, as `endpoint.Service` and `endpoint.GetService` do.
 A component that is a provider or a manager instead names its accessor after
-that type, as `tracing.GetProvider` and `viewservice.GetManager` do. The
-`config` and `id` providers are services but name their accessor
-`GetProvider`.
+that type, as `tracing.GetProvider` and `viewservice.GetManager` do.
 
 The Fabric and Chaguar platforms also call a component of one network or one
 channel a service, such as `fabric.NetworkService`, `fabric.ConfigService` and
@@ -178,15 +179,17 @@ duplicate.
 ### Protobuf packages
 
 The generated protobuf code of the root module lives in packages named
-`<name>pb`, such as `fabricpb`, `chaguarpb` and `testpb`. The older packages
-`viewservice/protos`, `comm/preamble` and the internal view `comm` package keep
-their names. The integration test infrastructure is not covered by this rule.
+`<name>pb`, such as `fabricpb`, `chaguarpb`, `viewservicepb`, `preamblepb`
+and `testpb`. The integration test infrastructure is not covered by this
+rule.
 
 ### Import names
 
-This rule and the next one cover `platform/fabric`, `platform/chaguar`,
-`internal/fabric` and `internal/chaguar`. They are conventions for review; no
-linter checks them.
+This rule and the next one cover `platform/view`, `platform/fabric`,
+`platform/chaguar`, `internal/view`, `internal/fabric` and `internal/chaguar`.
+Elsewhere, such as in `node/`, `pkg/`, nwo and the examples, they apply to the
+code a change touches, so those trees follow them as they are edited. They are
+conventions for review; no linter checks them.
 
 - Import a package under its own name. Rename an import only when its name
   clashes with another import or with the file's package; then name the alias
@@ -445,12 +448,12 @@ for the trust and identity model.
 - `fsc` section → view platform; `fabric` section → Fabric.
 - Detailed examples: [`docs/configuration.md`](../configuration.md).
 - `docs/configuration.md` is pinned by reference tests built on
-  [`internal/view/services/config/configtest`](../../internal/view/services/config/configtest):
+  [`internal/view/config/configtest`](../../internal/view/config/configtest):
   each platform's `TestReferenceConfiguration` (`platform/view/services/config`,
   `internal/fabric/config`,
   `internal/chaguar/committer/config`) claims its sections, strictly
   decoding the ones read into a struct and listing the keys read one at a time;
-  `TestReferenceResolvers` (`internal/view/services/endpoint`) checks
+  `TestReferenceResolvers` (`internal/view/endpoint`) checks
   `fsc.endpoint.resolvers`. A documented key that no test claims fails, and
   `TestReferenceSectionsOwned` (in the same `configtest` package) fails on a
   top-level section with no owning test. Adding, renaming or removing a key

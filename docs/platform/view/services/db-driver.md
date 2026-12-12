@@ -308,7 +308,7 @@ migrate when the node opens them, or refuse to open under
 `node version --json` lists the schema steps of the stores in
 `migrate.Schemas()`. An SDK package registers its stores from its `init`, before
 any SDK installs, so the command needs no configuration: the view SDK registers
-`sql.Schemas` of `internal/view/services/storage/driver/sql`, the Fabric SDK
+`schema.Schemas` of `internal/view/storage/schema`, the Fabric SDK
 that of `internal/fabric/storage/schema`. Each list builds its stores on
 an empty `RWDB` with the default table names, and `TestSteps` checks it against
 the golden files under `testdata/steps`, so a store with a golden file cannot be

@@ -12,9 +12,9 @@ import (
 	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/signature"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 type Deserializer struct{}
@@ -29,7 +29,7 @@ func (*Deserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed parsing received public key")
 	}
-	verifier, err := signature.NewVerifier(genericPublicKey)
+	verifier, err := sig.NewVerifier(genericPublicKey)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed creating verifier")
 	}

@@ -13,12 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
 
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlstoretest"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlstoretest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
@@ -35,7 +35,7 @@ func TestPostgres(t *testing.T) {
 	pgConnStr := setupDB(t)
 	t.Log("postgres ready")
 
-	cp := NewConfigReader(drivertest.MockConfig(Config{
+	cp := NewConfigReader(storagetest.Persistences(Config{
 		DataSource: pgConnStr,
 	}))
 	sqlstoretest.TestCases(t, func(string) (driver.KeyValueStore, error) {
@@ -46,6 +46,17 @@ func TestPostgres(t *testing.T) {
 	t.Run("DBMonitor", func(t *testing.T) {
 		t.Parallel()
 		testDBMonitorExportsMetrics(t, pgConnStr)
+	})
+}
+
+// TestDriverPostgres runs the storage driver suite against stores built through NewDriver on one
+// database.
+func TestDriverPostgres(t *testing.T) {
+	t.Parallel()
+
+	ds := setupDB(t)
+	storagetest.Run(t, func(*testing.T) driver.Driver {
+		return NewDriver(storagetest.MockTypeConfig(Persistence, Config{DataSource: ds}))
 	})
 }
 
@@ -70,7 +81,7 @@ func TestPostgresWithTLS(t *testing.T) {
 	pgConnStr, caPath := setupDBWithTLS(t)
 	t.Log("postgres with TLS ready")
 
-	cp := NewConfigReader(drivertest.MockConfig(Config{
+	cp := NewConfigReader(storagetest.Persistences(Config{
 		DataSource: pgConnStr,
 		TLSConfig: &TLSConfig{
 			Enabled:      true,

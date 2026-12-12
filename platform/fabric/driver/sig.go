@@ -17,8 +17,3 @@ type VerifierProvider interface {
 	// GetVerifier returns a Verifier for the passed identity.
 	GetVerifier(identity view.Identity) (view.Verifier, error)
 }
-
-type SigningIdentity interface {
-	Serialize() ([]byte, error)
-	Sign(msg []byte) ([]byte, error)
-}

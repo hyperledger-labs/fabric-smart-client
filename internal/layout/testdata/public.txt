@@ -27,16 +27,19 @@ platform/view/driver
 platform/view/sdk
 platform/view/services/comm/driver
 platform/view/services/comm/preamble
+platform/view/services/comm/preamble/preamblepb
 platform/view/services/comm/session
 platform/view/services/config
 platform/view/services/endpoint
 platform/view/services/grpcconn
 platform/view/services/id
+platform/view/services/id/kms/driver
 platform/view/services/metrics
 platform/view/services/metrics/connstate
 platform/view/services/metrics/disabled
 platform/view/services/metrics/operations
 platform/view/services/metrics/prometheus
+platform/view/services/security
 platform/view/services/sig
 platform/view/services/storage/driver
 platform/view/services/storage/kvs
@@ -49,5 +52,5 @@ platform/view/services/storage/sqlstore/sqlite
 platform/view/services/tracing
 platform/view/services/viewservice
 platform/view/services/viewservice/client
-platform/view/services/viewservice/protos
+platform/view/services/viewservice/viewservicepb
 platform/view/services/web/server

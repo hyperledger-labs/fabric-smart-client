@@ -22,14 +22,15 @@ import (
 	gwebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/comm/host/websocket/ws"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket/ws"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
-func encoded(t *testing.T, mutate func(p *preamble.Preamble)) []byte {
+func encoded(t *testing.T, mutate func(p *preamblepb.Preamble)) []byte {
 	t.Helper()
 	p := preamble.Local()
 	mutate(p)
@@ -42,17 +43,17 @@ func encoded(t *testing.T, mutate func(p *preamble.Preamble)) []byte {
 func TestCheckPeers(t *testing.T) {
 	t.Parallel()
 	same := preamble.LocalBytes()
-	otherEpoch := encoded(t, func(p *preamble.Preamble) { p.FramingEpoch++ })
-	disjoint := encoded(t, func(p *preamble.Preamble) {
-		p.Ranges[1] = &preamble.ComponentRange{Component: "fabric", Min: 3, Max: 4}
+	otherEpoch := encoded(t, func(p *preamblepb.Preamble) { p.FramingEpoch++ })
+	disjoint := encoded(t, func(p *preamblepb.Preamble) {
+		p.Ranges[1] = &preamblepb.ComponentRange{Component: "fabric", Min: 3, Max: 4}
 	})
-	overlap := encoded(t, func(p *preamble.Preamble) {
-		p.Ranges[1] = &preamble.ComponentRange{Component: "fabric", Min: 2, Max: 3}
+	overlap := encoded(t, func(p *preamblepb.Preamble) {
+		p.Ranges[1] = &preamblepb.ComponentRange{Component: "fabric", Min: 2, Max: 3}
 	})
-	withoutView := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[1:] })
-	withoutChaguar := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[:2] })
-	v031 := encoded(t, func(p *preamble.Preamble) { p.Ranges = append(p.Ranges[:2], p.Ranges[3]) })
-	v1 := encoded(t, func(p *preamble.Preamble) { p.Ranges = p.Ranges[:3] })
+	withoutView := encoded(t, func(p *preamblepb.Preamble) { p.Ranges = p.Ranges[1:] })
+	withoutChaguar := encoded(t, func(p *preamblepb.Preamble) { p.Ranges = p.Ranges[:2] })
+	v031 := encoded(t, func(p *preamblepb.Preamble) { p.Ranges = append(p.Ranges[:2], p.Ranges[3]) })
+	v1 := encoded(t, func(p *preamblepb.Preamble) { p.Ranges = p.Ranges[:3] })
 
 	for name, tc := range map[string]struct {
 		peers map[string][]byte // nil value: no preamble; missing from replies: unreachable
@@ -110,7 +111,7 @@ func TestCheckPeersCountsUnannouncedAsVersionOne(t *testing.T) { //nolint:parall
 
 func rawConfig(t *testing.T, yaml string) driver.ConfigService {
 	t.Helper()
-	cfg, err := (&config.Provider{}).ProvideFromRaw([]byte(yaml))
+	cfg, err := (&config.Service{}).ProvideFromRaw([]byte(yaml))
 	require.NoError(t, err)
 	return cfg
 }
@@ -141,7 +142,7 @@ func TestPeersCmd(t *testing.T) {
 		require.Equal(t, ExitUsage, code(run(poisoned, args...)), "%v", args)
 	}
 
-	require.Equal(t, ExitFailed, code(run(configured(nil, config.ErrNotFound), "--check")))
+	require.Equal(t, ExitFailed, code(run(configured(nil, config.ErrConfigFileNotFound), "--check")))
 	err := run(configured(rawConfig(t, "fsc:\n  p2p:\n    type: libp2p\n"), nil), "--check")
 	require.Equal(t, ExitFailed, code(err))
 	require.ErrorContains(t, err, "fsc.p2p.type [libp2p] is not supported")
@@ -206,7 +207,7 @@ fsc:
     - {name: trusted, identity: {path: impostor.crt}}
     - {name: responder, identity: {path: impostor.crt}, addresses: {P2P: "127.0.0.1:3"}}
 `))
-	cfg, err := config.NewProvider(dir)
+	cfg, err := config.NewService(dir)
 	require.NoError(t, err)
 	peers, dial, err := configuredPeers(cfg)
 	require.NoError(t, err)
@@ -286,7 +287,7 @@ fsc:
     resolvers:
     - {name: responder, identity: {path: responder.crt}, addresses: {P2P: "localhost:`+port+`"}}
 `), 0o600))
-			cfg, err := config.NewProvider(dir)
+			cfg, err := config.NewService(dir)
 			require.NoError(t, err)
 			peers, dial, err := configuredPeers(cfg)
 			require.NoError(t, err)

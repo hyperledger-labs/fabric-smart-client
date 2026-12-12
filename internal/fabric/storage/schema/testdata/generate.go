@@ -28,13 +28,16 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // Network and channel of the vault, the table-name parameters a Fabric node
@@ -47,14 +50,14 @@ var vaultKeys = []string{"plain", "\x00Token\x00alice\x00", "end" + string(utf8.
 
 func main() {
 	if len(os.Args) != 2 {
-		fail(fmt.Errorf("usage: generate <output dir>"))
+		fail(errors.New("usage: generate <output dir>"))
 	}
 	out := os.Args[1]
 	ctx := context.Background()
 
 	sqlitePath := filepath.Join(out, "fsc.sqlite")
 	_ = os.Remove(sqlitePath)
-	cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{DataSource: "file:" + sqlitePath}))
+	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: "file:" + sqlitePath}))
 	dbp := vsqlite.NewDBProvider()
 	fail(write(ctx,
 		func() (stores, error) {
@@ -63,13 +66,13 @@ func main() {
 			if s.kvs, err = vsqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewKeyValueStore); err != nil {
 				return s, err
 			}
-			if s.bind, err = vsqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewBindingStore, "default"); err != nil {
+			if s.bind, err = vsqlite.NewPersistence(ctx, cp, dbp, "", idsqlite.NewBindingStore, "default"); err != nil {
 				return s, err
 			}
-			if s.sign, err = vsqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewSignerInfoStore, "default"); err != nil {
+			if s.sign, err = vsqlite.NewPersistence(ctx, cp, dbp, "", idsqlite.NewSignerInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.aud, err = vsqlite.NewPersistence(ctx, cp, dbp, "", isqlite.NewAuditInfoStore, "default"); err != nil {
+			if s.aud, err = vsqlite.NewPersistence(ctx, cp, dbp, "", idsqlite.NewAuditInfoStore, "default"); err != nil {
 				return s, err
 			}
 			if s.etx, err = vsqlite.NewPersistence(ctx, cp, dbp, "", sqlite.NewEndorseTxStore, "default"); err != nil {
@@ -96,7 +99,7 @@ func main() {
 	terminate, ds, err := postgrestest.StartPostgres(ctx, postgrestest.ConfigFromEnv(), nil)
 	fail(err)
 	defer terminate()
-	pcp := vpostgres.NewConfigReader(drivertest.MockConfig(vpostgres.Config{DataSource: ds}))
+	pcp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{DataSource: ds}))
 	pdbp := vpostgres.NewDBProvider()
 	fail(write(ctx,
 		func() (stores, error) {
@@ -105,13 +108,13 @@ func main() {
 			if s.kvs, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewKeyValueStore); err != nil {
 				return s, err
 			}
-			if s.bind, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewBindingStore, "default"); err != nil {
+			if s.bind, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", idpostgres.NewBindingStore, "default"); err != nil {
 				return s, err
 			}
-			if s.sign, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewSignerInfoStore, "default"); err != nil {
+			if s.sign, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", idpostgres.NewSignerInfoStore, "default"); err != nil {
 				return s, err
 			}
-			if s.aud, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", ipostgres.NewAuditInfoStore, "default"); err != nil {
+			if s.aud, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", idpostgres.NewAuditInfoStore, "default"); err != nil {
 				return s, err
 			}
 			if s.etx, err = vpostgres.NewPersistence(ctx, pcp, pdbp, "", postgres.NewEndorseTxStore, "default"); err != nil {

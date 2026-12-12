@@ -16,21 +16,22 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
+	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	idsqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // openAllStores opens every FSC store type on dataSource and returns the
 // first error.
 func openAllStores(t *testing.T, dataSource string, skipCreate bool) ([]sqlstore.DBObject, error) {
 	t.Helper()
-	cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{DataSource: dataSource, SkipCreateTable: skipCreate}))
+	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: dataSource, SkipCreateTable: skipCreate}))
 	var stores []sqlstore.DBObject
 	dbp := vsqlite.NewDBProvider()
 	for _, open := range []func() (sqlstore.DBObject, error){
@@ -38,13 +39,13 @@ func openAllStores(t *testing.T, dataSource string, skipCreate bool) ([]sqlstore
 			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewKeyValueStore)
 		},
 		func() (sqlstore.DBObject, error) {
-			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewBindingStore)
+			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", idsqlite.NewBindingStore)
 		},
 		func() (sqlstore.DBObject, error) {
-			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewSignerInfoStore)
+			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", idsqlite.NewSignerInfoStore)
 		},
 		func() (sqlstore.DBObject, error) {
-			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", isqlite.NewAuditInfoStore)
+			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", idsqlite.NewAuditInfoStore)
 		},
 		func() (sqlstore.DBObject, error) {
 			return vsqlite.NewPersistence(t.Context(), cp, dbp, "", sqlite.NewEndorseTxStore)
@@ -122,9 +123,9 @@ func TestStepOneMatchesCreateSchema(t *testing.T) {
 	require.NoError(t, err)
 	for _, build := range []func() (sqlstore.DBObject, error){
 		func() (sqlstore.DBObject, error) { return isqlite.NewKeyValueStore(plain, table) },
-		func() (sqlstore.DBObject, error) { return isqlite.NewBindingStore(plain, table) },
-		func() (sqlstore.DBObject, error) { return isqlite.NewSignerInfoStore(plain, table) },
-		func() (sqlstore.DBObject, error) { return isqlite.NewAuditInfoStore(plain, table) },
+		func() (sqlstore.DBObject, error) { return idsqlite.NewBindingStore(plain, table) },
+		func() (sqlstore.DBObject, error) { return idsqlite.NewSignerInfoStore(plain, table) },
+		func() (sqlstore.DBObject, error) { return idsqlite.NewAuditInfoStore(plain, table) },
 		func() (sqlstore.DBObject, error) { return sqlite.NewEndorseTxStore(plain, table) },
 		func() (sqlstore.DBObject, error) { return sqlite.NewMetadataStore(plain, table) },
 		func() (sqlstore.DBObject, error) { return sqlite.NewEnvelopeStore(plain, table) },

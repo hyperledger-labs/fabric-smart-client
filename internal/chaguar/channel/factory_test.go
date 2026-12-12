@@ -27,6 +27,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
 type (
@@ -162,7 +163,7 @@ type stubLocalMembership struct {
 	fdriver.LocalMembership
 }
 
-func (*stubLocalMembership) DefaultSigningIdentity() fdriver.SigningIdentity {
+func (*stubLocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	return nil
 }
 
@@ -352,7 +353,7 @@ func TestNewChannel_SuccessAndClose(t *testing.T) {
 	assert.False(t, chImpl.Monitor.IsRunning())
 }
 
-// TestNewChannel_NoBlockCommitPath checks that a fabricx channel never feeds
+// TestNewChannel_NoBlockCommitPath checks that a Chaguar channel never feeds
 // delivered blocks to a committer: delivery gets no block callback and is not
 // started, and the committer is the finality-only committerService, not the
 // generic committer whose per-header-type Handlers would process transactions.

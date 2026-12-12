@@ -67,9 +67,9 @@ type eventsPublisher struct{}
 
 func (eventsPublisher) Publish(context.Context, vdriver.Event) {}
 
-func fabricEnabledConfigWithNetwork(t *testing.T) *config.Provider {
+func fabricEnabledConfigWithNetwork(t *testing.T) *config.Service {
 	t.Helper()
-	p, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
   testnet:
@@ -83,7 +83,7 @@ fabric:
         default: true
 `))
 	require.NoError(t, err)
-	return p
+	return cs
 }
 
 func TestNewDriver(t *testing.T) {
