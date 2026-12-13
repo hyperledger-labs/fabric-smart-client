@@ -40,10 +40,10 @@ func (i *Initiator) Call(viewCtx view.Context) (any, error) {
 	tracer := tracerProvider.Tracer("stoprestart")
 
 	// Retrieve responder identity
-	identityProvider, err := id.GetProvider(viewCtx)
-	assert.NoError(err, "failed getting identity provider")
-	responder := identityProvider.Identity("bob")
-	responder2 := identityProvider.Identity("bob_alias")
+	idService, err := id.GetService(viewCtx)
+	assert.NoError(err, "failed getting identity service")
+	responder := idService.Identity("bob")
+	responder2 := idService.Identity("bob_alias")
 	assert.Equal(responder, responder2, "expected same identity for bob and its alias")
 
 	// Open a session to the responder

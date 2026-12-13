@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlstoretest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // TestKeyDataStoresPostgres runs sqlstoretest.TestKeyDataStore for each key-data store
@@ -28,7 +28,7 @@ func TestKeyDataStoresPostgres(t *testing.T) {
 
 	pgConnStr := postgrestest.NewTestDB(t)
 
-	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: pgConnStr}))
+	cp := postgres.NewConfigReader(storagetest.Persistences(postgres.Config{DataSource: pgConnStr}))
 	dbProvider := postgres.NewDBProvider()
 
 	for name, tc := range map[string]struct {
@@ -76,7 +76,7 @@ func openEndorseTxContract(t *testing.T) sqlstoretest.EndorseTxContract {
 	require.NoError(t, err)
 	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
-	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: ds}))
+	cp := postgres.NewConfigReader(storagetest.Persistences(postgres.Config{DataSource: ds}))
 	return sqlstoretest.EndorseTxContract{
 		Store:        sqlstoretest.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
 		DB:           rw.WriteDB,
@@ -146,7 +146,7 @@ func openVaultContract(t *testing.T) sqlstoretest.VaultContract {
 	require.NoError(t, err)
 	require.NoError(t, unversioned.CreateSchema(t.Context()))
 
-	cp := postgres.NewConfigReader(drivertest.MockConfig(postgres.Config{DataSource: ds}))
+	cp := postgres.NewConfigReader(storagetest.Persistences(postgres.Config{DataSource: ds}))
 	return sqlstoretest.VaultContract{
 		Store:      unversioned,
 		DB:         rw.WriteDB,

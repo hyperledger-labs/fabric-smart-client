@@ -1,0 +1,66 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package websocket
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"io"
+	"slices"
+	"sync"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+)
+
+type clientStreamProvider interface {
+	NewClientStream(ctx context.Context, info driver.StreamInfo, src driver.PeerID, config *tls.Config) (driver.P2PStream, error)
+	io.Closer
+}
+
+type client struct {
+	// tlsConfig is the outbound TLS configuration trusting only the configured root CAs, or
+	// nil when TLS is disabled. Every stream gets a clone extended with the extra CAs.
+	tlsConfig      *tls.Config
+	caPoolProvider ExtraCAPoolProvider
+	nodeID         driver.PeerID
+	streamProvider clientStreamProvider
+
+	// mu guards the cached trust pool. OpenStream runs for every stream, including streams
+	// that reuse an established connection, so the pool is rebuilt only when the extra CAs
+	// change.
+	mu       sync.Mutex
+	extraCAs [][]byte
+	rootCAs  *x509.CertPool
+}
+
+func (c *client) OpenStream(ctx context.Context, info driver.StreamInfo) (driver.P2PStream, error) {
+	tlsConfig := c.tlsConfig
+	if tlsConfig != nil {
+		tlsConfig = tlsConfig.Clone()
+		tlsConfig.RootCAs = c.currentRootCAs()
+	}
+	return c.streamProvider.NewClientStream(ctx, info, c.nodeID, tlsConfig)
+}
+
+// currentRootCAs returns the configured root CAs plus the extra CAs the provider supplies now,
+// so peers whose anchors are discovered after startup can be dialed. A withdrawn anchor is no
+// longer trusted for new connections; a connection the stream provider already established and
+// reuses for later streams stays open.
+func (c *client) currentRootCAs() *x509.CertPool {
+	var extraCAs [][]byte
+	if c.caPoolProvider != nil {
+		extraCAs = c.caPoolProvider.ExtraCAs()
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.rootCAs == nil || !slices.EqualFunc(extraCAs, c.extraCAs, bytes.Equal) {
+		c.extraCAs, c.rootCAs = extraCAs, withExtraCAs(c.tlsConfig.RootCAs, extraCAs)
+	}
+	return c.rootCAs
+}

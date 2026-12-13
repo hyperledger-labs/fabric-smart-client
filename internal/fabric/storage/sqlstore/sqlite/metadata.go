@@ -10,7 +10,7 @@ import (
 	"database/sql"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	vsqlstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 

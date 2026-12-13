@@ -16,7 +16,6 @@ import (
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -74,21 +73,21 @@ func (c *MetricsClient) Metrics() (map[string]*dto.MetricFamily, error) {
 // NewMetricsClientConfigFromFSC locates an FSC node's metrics endpoint the way the node
 // serves it, read from the node's configuration directory: on fsc.metrics.address with
 // fsc.metrics.tls when the address is set, and on fsc.web otherwise. TLS is resolved through
-// tlsconfig, so it is inherited from fsc.tls exactly as the listener inherits it. The
+// grpcconn, so it is inherited from fsc.tls exactly as the listener inherits it. The
 // listener's server certificate doubles as the trust anchor and as the client certificate;
 // the endpoint requires the latter unless fsc.metrics.clientAuthRequired is false. On a
 // listener of its own, that certificate must chain to the listener's clientRootCAs and
 // allow client authentication.
 func NewMetricsClientConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, error) {
-	configProvider, err := config.NewProvider(confDir)
+	configService, err := config.NewService(confDir)
 	if err != nil {
 		return nil, err
 	}
-	addr, key := configProvider.GetString("fsc.metrics.address"), "fsc.metrics.tls"
+	addr, key := configService.GetString("fsc.metrics.address"), "fsc.metrics.tls"
 	if addr == "" {
-		addr, key = configProvider.GetString("fsc.web.address"), "fsc.web.tls"
+		addr, key = configService.GetString("fsc.web.address"), "fsc.web.tls"
 	}
-	tlsOpts, err := tlsconfig.ResolveServer(configProvider, "fsc.tls", key)
+	tlsOpts, err := grpcconn.ResolveServer(configService, "fsc.tls", key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed resolving %s", key)
 	}

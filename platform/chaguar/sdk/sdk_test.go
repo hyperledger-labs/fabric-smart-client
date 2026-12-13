@@ -48,34 +48,34 @@ func TestWiring_Disabled(t *testing.T) {
 
 func TestSDK_Install_FabricDisabled(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	require.NoError(t, compose(t, cfgProvider, &Module{}).Install(t.Context()))
+	require.NoError(t, compose(t, cs, &Module{}).Install(t.Context()))
 }
 
 func TestSDK_Install_BelowError(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
 	belowErr := errors.New("below-install-failed")
-	s := compose(t, cfgProvider, &failingModule{installErr: belowErr}, &Module{})
+	s := compose(t, cs, &failingModule{installErr: belowErr}, &Module{})
 	require.ErrorIs(t, s.Install(t.Context()), belowErr)
 }
 
 func TestSDK_Start_FabricDisabled(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: false
 `))
 	require.NoError(t, err)
-	s := compose(t, cfgProvider, &Module{})
+	s := compose(t, cs, &Module{})
 	require.NoError(t, s.Install(t.Context()))
 	require.NoError(t, s.Start(t.Context()))
 }
@@ -97,19 +97,19 @@ func TestModule_Start_Success(t *testing.T) {
 // returned.
 func TestSDK_Start_BelowError(t *testing.T) {
 	t.Parallel()
-	cfgProvider, err := (&config.Provider{}).ProvideFromRaw([]byte(`
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
 fabric:
   enabled: true
 `))
 	require.NoError(t, err)
 	belowErr := errors.New("below-start-failed")
-	s := compose(t, cfgProvider, &failingModule{startErr: belowErr}, &Module{enabled: true})
+	s := compose(t, cs, &failingModule{startErr: belowErr}, &Module{enabled: true})
 	require.NoError(t, s.Container().Provide(func() *finality.Provider { return finality.NewProvider(nil, nil, nil) }))
 	require.ErrorIs(t, s.Start(t.Context()), belowErr)
 }
 
 // compose returns the SDK of mods on a node whose registry holds cfg.
-func compose(t *testing.T, cfg *config.Provider, mods ...driver.Module) driver.SDK {
+func compose(t *testing.T, cfg *config.Service, mods ...driver.Module) driver.SDK {
 	t.Helper()
 	r := vsdk.NewServiceRegistry()
 	require.NoError(t, r.RegisterService(cfg))

@@ -18,7 +18,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
@@ -39,9 +39,9 @@ func TestStoreOpenerReachesEntriesProvidedBeforeInstall(t *testing.T) {
 		}))
 		require.NoError(t, c.Invoke(registerStoreOpeners))
 
-		s, err := r.GetService(new(vdriver.StoreOpener))
+		s, err := r.GetService(new(driver.StoreOpener))
 		require.NoError(t, err)
-		err = s.(vdriver.StoreOpener).OpenStores(t.Context())
+		err = s.(driver.StoreOpener).OpenStores(t.Context())
 		if want == nil {
 			require.NoError(t, err)
 		} else {
@@ -115,7 +115,7 @@ func storeOpenersIn(t *testing.T, c *dig.Container) (s storeOpeners) {
 	t.Helper()
 	require.NoError(t, c.Invoke(func(in struct {
 		dig.In
-		Openers []vdriver.StoreOpener `group:"fsc-store-openers"`
+		Openers []driver.StoreOpener `group:"fsc-store-openers"`
 	},
 	) {
 		s = in.Openers

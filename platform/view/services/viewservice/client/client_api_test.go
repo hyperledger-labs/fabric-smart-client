@@ -13,8 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/protos"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
 func TestNewClient_Returns_Error_For_Missing_Config(t *testing.T) {
@@ -41,7 +42,7 @@ func TestCallView_Returns_Error_When_Response_Is_Missing(t *testing.T) {
 	t.Parallel()
 
 	// A response that answers the command but carries no CallViewResponse.
-	c := newTestClient(&fakeProtosVSC{answer: &protos.CommandResponse{}})
+	c := newTestClient(&fakeProtosVSC{answer: &viewservicepb.CommandResponse{}})
 
 	result, err := c.CallView(context.Background(), "myView", []byte("payload"))
 
@@ -86,4 +87,4 @@ func (stubSigningIdentity) Sign(_ []byte) ([]byte, error) {
 	return []byte("signature"), nil
 }
 
-var _ SigningIdentity = stubSigningIdentity{}
+var _ view.SerializableSigner = stubSigningIdentity{}

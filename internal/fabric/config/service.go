@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -101,10 +100,10 @@ func NewService(configService vdriver.ConfigService, name string, defaultConfig 
 	}
 
 	networkTLSKey := fmt.Sprintf("fabric.%stls", prefix)
-	if err := tlsconfig.CheckRemovedNetworkKeys(configService, fmt.Sprintf("fabric.%s", prefix)); err != nil {
+	if err := checkRemovedNetworkKeys(configService, fmt.Sprintf("fabric.%s", prefix)); err != nil {
 		return nil, err
 	}
-	networkTLS, err := tlsconfig.ResolveClient(configService, networkTLSKey)
+	networkTLS, err := grpcconn.ResolveClient(configService, networkTLSKey)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "invalid TLS configuration under %s", networkTLSKey)
 	}
@@ -443,7 +442,7 @@ func createChannelMap(channels []*Channel) (map[string]*Channel, string, error) 
 // resolveEndpointTLS resolves each endpoint's client-side TLS, inheriting per field from the
 // network's tls block.
 func resolveEndpointTLS(configService vdriver.ConfigService, networkTLSKey, prefix, key string, endpoints []*grpcconn.ConnectionConfig) error {
-	resolved, err := tlsconfig.ResolveEndpointClients(configService, networkTLSKey,
+	resolved, err := grpcconn.ResolveEndpointClients(configService, networkTLSKey,
 		fmt.Sprintf("fabric.%s%s", prefix, key), len(endpoints))
 	if err != nil {
 		return err
@@ -477,4 +476,4 @@ func readItems[T any](configService vdriver.ConfigService, prefix, key string) (
 // The network config service must satisfy Source, or per-network TLS resolution needs an
 // adapter. The node configuration would not do: Service prefixes every key
 // with fabric.<network>., and the unprefixed accessors would read the wrong block.
-var _ tlsconfig.Source = (*Service)(nil)
+var _ grpcconn.ConfigSource = (*Service)(nil)

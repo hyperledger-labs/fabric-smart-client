@@ -14,6 +14,8 @@ import (
 
 const EndpointCooldown = endpointCooldown
 
+var CheckRemovedNetworkKeys = checkRemovedNetworkKeys
+
 func (s *Service) SetNow(now func() time.Time) { s.now = now }
 
 // NewBareService returns a Service over c without the checks and defaults of

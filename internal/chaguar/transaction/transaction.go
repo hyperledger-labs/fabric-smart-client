@@ -598,7 +598,7 @@ func (t *Transaction) Envelope() (driver.Envelope, error) {
 	return NewEnvelope(t.TTxID, env), nil
 }
 
-func (t *Transaction) generateProposal(signer driver.SigningIdentity) error {
+func (t *Transaction) generateProposal(signer view.SerializableSigner) error {
 	// Build the spec
 	params := append([][]byte{[]byte(t.TFunction)}, t.TParameters...)
 	input := pb.ChaincodeInput{
@@ -651,7 +651,7 @@ func (t *Transaction) recordProposalResponse(response *pb.ProposalResponse) erro
 	return nil
 }
 
-func (t *Transaction) getProposalResponse(ctx context.Context, signer driver.SigningIdentity) (*pb.ProposalResponse, error) {
+func (t *Transaction) getProposalResponse(ctx context.Context, signer view.SerializableSigner) (*pb.ProposalResponse, error) {
 	txID := t.ID()
 	signedProposal := t.SignedProposal()
 	if signedProposal == nil {

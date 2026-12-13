@@ -17,12 +17,12 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/security"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/security"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -111,7 +111,7 @@ func (r *Resolver) GetAddresses() map[PortName]string { return r.info.Addresses 
 // BindingStore is an alias for driver.BindingStore, so that the package mocks it locally.
 //
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/binding_store.go -fake-name BindingStore . BindingStore
-type BindingStore = driver.BindingStore
+type BindingStore = vstore.BindingStore
 
 // Service manages endpoint resolution, identity binding, and PKI extraction
 // for the view service layer.
@@ -122,7 +122,7 @@ type Service struct {
 	// no resolver.
 	resolversMap   map[string]*Resolver
 	resolversMutex sync.RWMutex
-	bindingKVS     driver.BindingStore
+	bindingKVS     vstore.BindingStore
 
 	rejectionsCounter atomic.Pointer[security.Rejections]
 
@@ -210,7 +210,7 @@ func (r *Service) Bind(ctx context.Context, longTerm view.Identity, ephemeralIDs
 		return nil
 	}
 	storeErr := r.bindingKVS.PutBindings(ctx, longTerm, toBind...)
-	if storeErr != nil && !errors.Is(storeErr, driver.ErrBindingRefused) {
+	if storeErr != nil && !errors.Is(storeErr, vstore.ErrBindingRefused) {
 		return errors.WithMessage(storeErr, "failed storing bindings")
 	}
 
@@ -246,11 +246,11 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	toBind, refused, conflicting := r.splitBindable(longTerm, []view.Identity{ephemeral})
 	if len(refused) != 0 {
 		r.reportRefused(ctx, longTerm)
-		return errors.Wrapf(driver.ErrBindingRefused, "[%s] is the identity of a resolver", ephemeral)
+		return errors.Wrapf(vstore.ErrBindingRefused, "[%s] is the identity of a resolver", ephemeral)
 	}
 	if len(conflicting) != 0 {
 		r.reportConflict(ctx, longTerm)
-		return errors.Wrapf(driver.ErrBindingRefused, "[%s] belongs to another resolver by configuration", ephemeral)
+		return errors.Wrapf(vstore.ErrBindingRefused, "[%s] belongs to another resolver by configuration", ephemeral)
 	}
 	if len(toBind) == 0 {
 		return nil
@@ -261,7 +261,7 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	}
 	// not atomic with the checks above; safe because the caller proved ownership of ephemeral
 	if err := r.bindingKVS.ReplaceBinding(ctx, longTerm, ephemeral); err != nil {
-		if errors.Is(err, driver.ErrBindingRefused) {
+		if errors.Is(err, vstore.ErrBindingRefused) {
 			r.reportRefused(ctx, longTerm)
 		}
 		return errors.WithMessage(err, "failed storing binding")
@@ -276,15 +276,11 @@ func (r *Service) BindProven(ctx context.Context, longTerm, ephemeral view.Ident
 	return nil
 }
 
-// The view SDK sets, through security.SetEndpointRejections, the counter Bind, BindProven,
-// AddResolver and AddLocalIdentities report refused and conflicting bindings to. Without one,
-// the reports are discarded.
-func init() {
-	security.SetEndpointRejections = func(service any, rj *security.Rejections) {
-		if s, ok := service.(*Service); ok {
-			s.rejectionsCounter.Store(rj)
-		}
-	}
+// SetRejections makes Bind, BindProven, AddResolver and AddLocalIdentities report the
+// bindings they refuse and the conflicting ones to rj. Until it is called, the reports
+// are discarded. It is safe to call concurrently with those methods.
+func (r *Service) SetRejections(rj *security.Rejections) {
+	r.rejectionsCounter.Store(rj)
 }
 
 func (r *Service) rejections() *security.Rejections {

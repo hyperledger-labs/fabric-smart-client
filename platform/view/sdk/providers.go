@@ -13,14 +13,15 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-func newTracerProvider(metricsProvider metrics.Provider, configService vdriver.ConfigService) (tracerProviders, error) {
+func newTracerProvider(metricsProvider metrics.Provider, configService driver.ConfigService) (tracerProviders, error) {
 	base, err := tracing.NewProviderFromConfigService(configService)
 	if err != nil {
 		return tracerProviders{}, err
@@ -48,8 +49,8 @@ type tracerProviders struct {
 
 func newMultiplexedDriver(in struct {
 	dig.In
-	Config  vdriver.ConfigService
-	Drivers []dbdriver.NamedDriver[dbdriver.Driver] `group:"fsc-db-drivers"`
+	Config  driver.ConfigService
+	Drivers []vstore.NamedDriver[vstore.Driver] `group:"fsc-db-drivers"`
 },
 ) multiplexed.Driver {
 	return multiplexed.NewDriver(in.Config, in.Drivers...)
@@ -57,10 +58,10 @@ func newMultiplexedDriver(in struct {
 
 func newKMSDriver(in struct {
 	dig.In
-	Config  vdriver.ConfigService
-	Drivers []vdriver.NamedKMSDriver `group:"fsc-kms-drivers"`
+	Config  driver.ConfigService
+	Drivers []kmsdriver.NamedDriver `group:"fsc-kms-drivers"`
 },
-) (vdriver.KMSDriver, error) {
+) (kmsdriver.Driver, error) {
 	driverName := cmp.Or(in.Config.GetString("fsc.identity.type"), "file")
 	for _, d := range in.Drivers {
 		if string(d.Name) == driverName {

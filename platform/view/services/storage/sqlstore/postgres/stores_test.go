@@ -13,7 +13,8 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
-	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/postgres"
+	idpostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore/postgres"
+	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
@@ -59,7 +60,7 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 			"SELECT id FROM " + "test_sign",
 			"INSERT INTO " + "test_sign",
 			func(dbs *sqlstore.RWDB) error {
-				s, err := ipostgres.NewSignerInfoStore(dbs, table)
+				s, err := idpostgres.NewSignerInfoStore(dbs, table)
 				if err != nil {
 					return err
 				}
@@ -67,7 +68,7 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 				return err
 			},
 			func(dbs *sqlstore.RWDB) error {
-				s, err := ipostgres.NewSignerInfoStore(dbs, table)
+				s, err := idpostgres.NewSignerInfoStore(dbs, table)
 				if err != nil {
 					return err
 				}

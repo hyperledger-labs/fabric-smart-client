@@ -16,7 +16,6 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/keys"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -225,7 +224,7 @@ func (*Marshaller) Append(destination *fdriver.ReadWriteSet, raw []byte, namespa
 				continue
 			}
 		}
-		if err := keys.ValidateNs(txNs.GetNsId()); err != nil {
+		if err := vstore.ValidateNs(txNs.GetNsId()); err != nil {
 			return nil, err
 		}
 		txNamespaces = append(txNamespaces, txNs)

@@ -26,10 +26,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // ecdsaSigner signs with a P-256 key. ECDSA signatures are randomized, so two
@@ -52,7 +52,7 @@ func (s *ecdsaSigner) Sign(message []byte) ([]byte, error) {
 // in-memory SQLite persistence.
 func newRealEndorseTxStore(t *testing.T) storage.EndorseTxStore {
 	t.Helper()
-	cp := drivertest.MockTypeConfig(mem.Persistence, struct{}{})
+	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(vsqlite.NewDBProvider()))
 	s, err := storage.NewEndorseTxStore(t.Context(), cp, d, t.Name())
 	require.NoError(t, err)
@@ -227,7 +227,7 @@ func TestStoreTransactionAcrossContractStep(t *testing.T) {
 	raw, err := sqlite.NewEndorseTxStore(rw, table)
 	require.NoError(t, err)
 	require.NoError(t, raw.CreateSchema(t.Context()))
-	cp := drivertest.MockTypeConfig(sqlite.Persistence, vsqlite.Config{DataSource: ds})
+	cp := storagetest.MockTypeConfig(sqlite.Persistence, vsqlite.Config{DataSource: ds})
 	open := func() (driver.EndorserTransactionService, error) {
 		s, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, sqlite.NewNamedDriver(cp, dbp)))
 		if err != nil {

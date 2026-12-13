@@ -11,29 +11,29 @@ import (
 
 	"github.com/libp2p/go-libp2p/core/network"
 
-	commhost "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 )
 
 type stream struct {
 	network.Stream
-	info commhost.StreamInfo
+	info driver.StreamInfo
 	// preamble is the peer's, read when the stream opened; nil on viewProtocol.
-	preamble *preamble.Preamble
+	preamble *preamblepb.Preamble
 }
 
 // Preamble implements commhost.PreambleStream.
-func (s *stream) Preamble() *preamble.Preamble { return s.preamble }
+func (s *stream) Preamble() *preamblepb.Preamble { return s.preamble }
 
-func (s *stream) RemotePeerID() commhost.PeerID {
+func (s *stream) RemotePeerID() driver.PeerID {
 	return s.Conn().RemotePeer().String()
 }
 
-func (s *stream) RemotePeerAddress() commhost.PeerIPAddress {
+func (s *stream) RemotePeerAddress() driver.PeerIPAddress {
 	return s.Conn().RemoteMultiaddr().String()
 }
 
-func (s *stream) Hash() commhost.StreamHash {
+func (s *stream) Hash() driver.StreamHash {
 	return streamHash(s.info)
 }
 
@@ -50,6 +50,6 @@ func (s *stream) Close() error {
 // An incoming stream carries no session metadata, so a per-session key would never match it and
 // every reply would open a second stream, quickly reaching libp2p's per-peer stream limit.
 // Shared streams are not closed when a session closes (see SharedStreams).
-func streamHash(info commhost.StreamInfo) commhost.StreamHash {
+func streamHash(info driver.StreamInfo) driver.StreamHash {
 	return info.RemotePeerID
 }

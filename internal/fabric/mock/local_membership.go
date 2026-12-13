@@ -34,14 +34,14 @@ type LocalMembership struct {
 	defaultIdentityReturnsOnCall map[int]struct {
 		result1 view.Identity
 	}
-	DefaultSigningIdentityStub        func() driver.SigningIdentity
+	DefaultSigningIdentityStub        func() view.SerializableSigner
 	defaultSigningIdentityMutex       sync.RWMutex
 	defaultSigningIdentityArgsForCall []struct{}
 	defaultSigningIdentityReturns     struct {
-		result1 driver.SigningIdentity
+		result1 view.SerializableSigner
 	}
 	defaultSigningIdentityReturnsOnCall map[int]struct {
-		result1 driver.SigningIdentity
+		result1 view.SerializableSigner
 	}
 	GetIdentityByIDStub        func(context.Context, string) (view.Identity, error)
 	getIdentityByIDMutex       sync.RWMutex
@@ -207,7 +207,7 @@ func (fake *LocalMembership) DefaultIdentityReturnsOnCall(i int, result1 view.Id
 	}{result1}
 }
 
-func (fake *LocalMembership) DefaultSigningIdentity() driver.SigningIdentity {
+func (fake *LocalMembership) DefaultSigningIdentity() view.SerializableSigner {
 	fake.defaultSigningIdentityMutex.Lock()
 	ret, specificReturn := fake.defaultSigningIdentityReturnsOnCall[len(fake.defaultSigningIdentityArgsForCall)]
 	fake.defaultSigningIdentityArgsForCall = append(fake.defaultSigningIdentityArgsForCall, struct{}{})
@@ -230,32 +230,32 @@ func (fake *LocalMembership) DefaultSigningIdentityCallCount() int {
 	return len(fake.defaultSigningIdentityArgsForCall)
 }
 
-func (fake *LocalMembership) DefaultSigningIdentityCalls(stub func() driver.SigningIdentity) {
+func (fake *LocalMembership) DefaultSigningIdentityCalls(stub func() view.SerializableSigner) {
 	fake.defaultSigningIdentityMutex.Lock()
 	defer fake.defaultSigningIdentityMutex.Unlock()
 	fake.DefaultSigningIdentityStub = stub
 }
 
-func (fake *LocalMembership) DefaultSigningIdentityReturns(result1 driver.SigningIdentity) {
+func (fake *LocalMembership) DefaultSigningIdentityReturns(result1 view.SerializableSigner) {
 	fake.defaultSigningIdentityMutex.Lock()
 	defer fake.defaultSigningIdentityMutex.Unlock()
 	fake.DefaultSigningIdentityStub = nil
 	fake.defaultSigningIdentityReturns = struct {
-		result1 driver.SigningIdentity
+		result1 view.SerializableSigner
 	}{result1}
 }
 
-func (fake *LocalMembership) DefaultSigningIdentityReturnsOnCall(i int, result1 driver.SigningIdentity) {
+func (fake *LocalMembership) DefaultSigningIdentityReturnsOnCall(i int, result1 view.SerializableSigner) {
 	fake.defaultSigningIdentityMutex.Lock()
 	defer fake.defaultSigningIdentityMutex.Unlock()
 	fake.DefaultSigningIdentityStub = nil
 	if fake.defaultSigningIdentityReturnsOnCall == nil {
 		fake.defaultSigningIdentityReturnsOnCall = make(map[int]struct {
-			result1 driver.SigningIdentity
+			result1 view.SerializableSigner
 		})
 	}
 	fake.defaultSigningIdentityReturnsOnCall[i] = struct {
-		result1 driver.SigningIdentity
+		result1 view.SerializableSigner
 	}{result1}
 }
 

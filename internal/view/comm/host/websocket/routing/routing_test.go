@@ -1,0 +1,191 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package routing
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
+)
+
+// fakeEndpointService returns canned identities and resolvers, and counts
+// GetResolver calls so tests can check that a failed identity lookup stops
+// before resolving.
+type fakeEndpointService struct {
+	identity      view.Identity
+	identityErr   error
+	resolver      *endpoint.Resolver
+	resolverErr   error
+	resolverCalls atomic.Int32
+}
+
+func (f *fakeEndpointService) GetIdentity(string, []byte) (view.Identity, error) {
+	return f.identity, f.identityErr
+}
+
+func (f *fakeEndpointService) GetResolver(context.Context, view.Identity) (*endpoint.Resolver, error) {
+	f.resolverCalls.Add(1)
+
+	return f.resolver, f.resolverErr
+}
+
+func resolverWith(name, p2pAddress string) *endpoint.Resolver {
+	return endpoint.NewResolver(endpoint.ResolverInfo{
+		Name:      name,
+		Addresses: map[endpoint.PortName]string{endpoint.P2PPort: p2pAddress},
+	})
+}
+
+// --- selection strategies ---
+
+func TestAlwaysFirst(t *testing.T) {
+	t.Parallel()
+	pick := AlwaysFirst()
+	require.Equal(t, "a", pick([]string{"a", "b", "c"}))
+	require.Equal(t, "only", pick([]string{"only"}))
+}
+
+// The counter is incremented before it is used, so the first selection is
+// index 1 rather than index 0. Rotation is still even; this pins the sequence
+// so a change to the increment order is visible.
+func TestRoundRobin(t *testing.T) {
+	t.Parallel()
+	pick := RoundRobin()
+	set := []string{"a", "b", "c"}
+	require.Equal(t, []string{"b", "c", "a", "b", "c", "a"}, []string{
+		pick(set), pick(set), pick(set), pick(set), pick(set), pick(set),
+	})
+}
+
+// Each call to RoundRobin returns a closure with its own counter.
+func TestRoundRobin_IndependentCounters(t *testing.T) {
+	t.Parallel()
+	set := []string{"a", "b"}
+	first, second := RoundRobin(), RoundRobin()
+	require.Equal(t, first(set), second(set))
+}
+
+func TestRandom(t *testing.T) {
+	t.Parallel()
+	pick := Random()
+	set := []string{"a", "b", "c"}
+	seen := map[string]bool{}
+	for range 100 {
+		got := pick(set)
+		require.Contains(t, set, got)
+		seen[got] = true
+	}
+	require.Greater(t, len(seen), 1, "100 draws from 3 values should not all be the same")
+}
+
+// --- serviceDiscovery ---
+
+type stubIDRouter struct {
+	addrs []driver.PeerIPAddress
+	ok    bool
+}
+
+func (s stubIDRouter) Lookup(context.Context, driver.PeerID) ([]driver.PeerIPAddress, bool) {
+	return s.addrs, s.ok
+}
+
+// The strategy picks a non-first address so the test fails if Lookup ignores
+// the strategy and returns the first endpoint.
+func TestServiceDiscovery_Lookup(t *testing.T) {
+	t.Parallel()
+	last := func(addrs []driver.PeerIPAddress) driver.PeerIPAddress { return addrs[len(addrs)-1] }
+	d := NewServiceDiscovery(stubIDRouter{addrs: []driver.PeerIPAddress{"a", "b"}, ok: true}, last)
+	require.Equal(t, driver.PeerIPAddress("b"), d.Lookup(t.Context(), "peer"))
+}
+
+func TestServiceDiscovery_LookupMiss(t *testing.T) {
+	t.Parallel()
+	d := NewServiceDiscovery(stubIDRouter{ok: false}, AlwaysFirst())
+	require.Equal(t, driver.PeerIPAddress(""), d.Lookup(t.Context(), "peer"))
+}
+
+// A router can report success with no addresses; the strategy would panic on
+// an empty slice, so Lookup guards on the length.
+func TestServiceDiscovery_LookupEmptySet(t *testing.T) {
+	t.Parallel()
+	d := NewServiceDiscovery(stubIDRouter{addrs: []driver.PeerIPAddress{}, ok: true}, AlwaysFirst())
+	require.Equal(t, driver.PeerIPAddress(""), d.Lookup(t.Context(), "peer"))
+}
+
+// --- EndpointServiceIDRouter ---
+
+func TestEndpointServiceIDRouter_Lookup(t *testing.T) {
+	t.Parallel()
+	es := &fakeEndpointService{identity: view.Identity("id"), resolver: resolverWith("fsc.alice", "127.0.0.1:9000")}
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
+	require.True(t, ok)
+	require.Equal(t, []driver.PeerIPAddress{"127.0.0.1:9000"}, addrs)
+}
+
+func TestEndpointServiceIDRouter_IdentityFails(t *testing.T) {
+	t.Parallel()
+	es := &fakeEndpointService{identityErr: errors.New("no identity")}
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
+	require.False(t, ok)
+	require.Empty(t, addrs)
+	require.Equal(t, int32(0), es.resolverCalls.Load(), "must not resolve when the identity lookup failed")
+}
+
+func TestEndpointServiceIDRouter_ResolverFails(t *testing.T) {
+	t.Parallel()
+	es := &fakeEndpointService{identity: view.Identity("id"), resolverErr: errors.New("no resolver")}
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
+	require.False(t, ok)
+	require.Empty(t, addrs)
+}
+
+// A resolver with no P2P address is not a usable route.
+func TestEndpointServiceIDRouter_NoP2PAddress(t *testing.T) {
+	t.Parallel()
+	es := &fakeEndpointService{identity: view.Identity("id"), resolver: resolverWith("fsc.alice", "")}
+	addrs, ok := NewEndpointServiceIDRouter(es).Lookup(t.Context(), "peer")
+	require.False(t, ok)
+	require.Empty(t, addrs)
+}
+
+// --- StaticIDRouter ---
+
+func TestStaticIDRouter(t *testing.T) {
+	t.Parallel()
+	r := StaticIDRouter{
+		"alice": {"127.0.0.1:1000", "127.0.0.1:1001"},
+		"bob":   {"127.0.0.1:2000"},
+	}
+
+	addrs, ok := r.Lookup(t.Context(), "alice")
+	require.True(t, ok)
+	require.Len(t, addrs, 2)
+
+	_, ok = r.Lookup(t.Context(), "carol")
+	require.False(t, ok)
+}
+
+func TestStaticIDRouter_ReverseLookup(t *testing.T) {
+	t.Parallel()
+	r := StaticIDRouter{"alice": {"127.0.0.1:1000", "127.0.0.1:1001"}}
+
+	// Any of a peer's addresses maps back to it.
+	id, ok := r.ReverseLookup("127.0.0.1:1001")
+	require.True(t, ok)
+	require.Equal(t, driver.PeerID("alice"), id)
+
+	id, ok = r.ReverseLookup("127.0.0.1:9999")
+	require.False(t, ok)
+	require.Empty(t, id)
+}

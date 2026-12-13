@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/uuid"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/web/server/middleware"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -32,7 +31,7 @@ var shutdownGracePeriod = 5 * time.Second
 type Options struct {
 	ListenAddress string
 	// TLS is the resolved server-side TLS for this listener. Resolution, validation and
-	// file loading all happen in internal/view/services/tlsconfig before it gets here.
+	// file loading all happen in platform/view/services/grpcconn before it gets here.
 	TLS grpcconn.SecureOptions
 }
 
@@ -195,10 +194,14 @@ func (s *Server) initializeServer() {
 }
 
 func (*Server) HandlerChain(h http.Handler, secure bool) http.Handler {
-	if secure {
-		return middleware.NewChain(middleware.RequireCert(), middleware.WithRequestID(uuid.New)).Handler(h)
+	if h == nil {
+		h = http.DefaultServeMux
 	}
-	return middleware.NewChain(middleware.WithRequestID(uuid.New)).Handler(h)
+	h = withRequestID(h, uuid.New)
+	if secure {
+		h = requireCert(h)
+	}
+	return h
 }
 
 // RegisterHandler registers into the ServeMux a handler chain that borrows

@@ -21,11 +21,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	vpostgres "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 	vsqlite "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // OpenMemoryVault returns a vault store on an in-memory SQLite database; params name its tables.
@@ -35,7 +35,7 @@ func OpenMemoryVault(ctx context.Context, params ...string) (driver.VaultStore, 
 
 // OpenSqliteVault returns a vault store on the SQLite file key.sqlite in tempDir.
 func OpenSqliteVault(ctx context.Context, key, tempDir string) (driver.VaultStore, error) {
-	cp := vsqlite.NewConfigReader(drivertest.MockConfig(vsqlite.Config{
+	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{
 		DataSource: fmt.Sprintf("%s.sqlite", path.Join(tempDir, key)),
 	}))
 	return vsqlite.NewPersistence(ctx, cp, vsqlite.NewDBProvider(), "", sqlite.NewVaultStore)
@@ -54,7 +54,7 @@ func RunTests(m *testing.M) int {
 // database dropped when tb finishes.
 func OpenTestPostgresVault(tb testing.TB) driver.VaultStore {
 	tb.Helper()
-	cp := vpostgres.NewConfigReader(drivertest.MockConfig(vpostgres.Config{
+	cp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{
 		DataSource:   postgrestest.NewTestDB(tb),
 		MaxOpenConns: 50,
 	}))
@@ -76,7 +76,7 @@ func OpenPostgresVault(ctx context.Context, name string) (driver.VaultStore, fun
 		return nil, nil, err
 	}
 
-	cp := vpostgres.NewConfigReader(drivertest.MockConfig(vpostgres.Config{
+	cp := vpostgres.NewConfigReader(storagetest.Persistences(vpostgres.Config{
 		DataSource:   pgConnStr,
 		MaxOpenConns: 50,
 	}))

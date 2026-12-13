@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	dbdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	dbmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	drivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed/mock"
 )
@@ -29,7 +29,7 @@ func TestNewDriver(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		namedDrivers  []dbdriver.NamedDriver[dbdriver.Driver]
+		namedDrivers  []driver.NamedDriver[driver.Driver]
 		expectedCount int
 		checkDrivers  func(*testing.T, Driver)
 	}{
@@ -40,26 +40,26 @@ func TestNewDriver(t *testing.T) {
 		},
 		{
 			name: "single named driver",
-			namedDrivers: []dbdriver.NamedDriver[dbdriver.Driver]{
+			namedDrivers: []driver.NamedDriver[driver.Driver]{
 				{Name: "postgres", Driver: &mock.Driver{}},
 			},
 			expectedCount: 1,
 			checkDrivers: func(t *testing.T, d Driver) {
 				t.Helper()
-				require.Contains(t, d.drivers, dbdriver.PersistenceType("postgres"))
+				require.Contains(t, d.drivers, driver.PersistenceType("postgres"))
 			},
 		},
 		{
 			name: "multiple named drivers",
-			namedDrivers: []dbdriver.NamedDriver[dbdriver.Driver]{
+			namedDrivers: []driver.NamedDriver[driver.Driver]{
 				{Name: "postgres", Driver: &mock.Driver{}},
 				{Name: "sqlite", Driver: &mock.Driver{}},
 			},
 			expectedCount: 2,
 			checkDrivers: func(t *testing.T, d Driver) {
 				t.Helper()
-				require.Contains(t, d.drivers, dbdriver.PersistenceType("postgres"))
-				require.Contains(t, d.drivers, dbdriver.PersistenceType("sqlite"))
+				require.Contains(t, d.drivers, driver.PersistenceType("postgres"))
+				require.Contains(t, d.drivers, driver.PersistenceType("sqlite"))
 			},
 		},
 	}
@@ -68,7 +68,7 @@ func TestNewDriver(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			config := &dbmock.Config{}
+			config := &drivermock.Config{}
 			d := NewDriver(config, tt.namedDrivers...)
 
 			require.NotNil(t, d)
@@ -91,16 +91,16 @@ func TestDriver_NewKVS(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewKVSReturns(&mock.KeyValueStore{}, nil)
 
-		config := &dbmock.Config{}
+		config := &drivermock.Config{}
 		config.IsSetReturns(true)
 		config.UnmarshalKeyStub = func(_ string, v any) error {
-			if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+			if ptr, ok := v.(*driver.PersistenceType); ok {
 				*ptr = "postgres"
 			}
 			return nil
 		}
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "postgres", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "postgres", Driver: mockDriver})
 		kvs, err := d.NewKVS(t.Context(), "test-persistence")
 
 		require.NoError(t, err)
@@ -113,16 +113,16 @@ func TestDriver_NewKVS(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewKVSReturns(&mock.KeyValueStore{}, nil)
 
-		config := &dbmock.Config{}
+		config := &drivermock.Config{}
 		config.IsSetReturns(true)
 		config.UnmarshalKeyStub = func(_ string, v any) error {
-			if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+			if ptr, ok := v.(*driver.PersistenceType); ok {
 				*ptr = "postgres"
 			}
 			return nil
 		}
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "postgres", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "postgres", Driver: mockDriver})
 		kvs, err := d.NewKVS(t.Context(), "test-persistence", "param1", "param2")
 
 		require.NoError(t, err)
@@ -136,9 +136,9 @@ func TestDriver_NewKVS(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewKVSReturns(&mock.KeyValueStore{}, nil)
 
-		config := &dbmock.Config{}
+		config := &drivermock.Config{}
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: memory.Persistence, Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: memory.Persistence, Driver: mockDriver})
 		require.False(t, d.FellBackToMemory())
 		kvs, err := d.NewKVS(t.Context(), "")
 
@@ -150,7 +150,7 @@ func TestDriver_NewKVS(t *testing.T) {
 	t.Run("error from config", func(t *testing.T) {
 		t.Parallel()
 
-		config := &dbmock.Config{}
+		config := &drivermock.Config{}
 		config.IsSetReturns(true)
 		config.UnmarshalKeyReturns(errors.New("config error"))
 
@@ -165,10 +165,10 @@ func TestDriver_NewKVS(t *testing.T) {
 	t.Run("driver not found", func(t *testing.T) {
 		t.Parallel()
 
-		config := &dbmock.Config{}
+		config := &drivermock.Config{}
 		config.IsSetReturns(true)
 		config.UnmarshalKeyStub = func(_ string, v any) error {
-			if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+			if ptr, ok := v.(*driver.PersistenceType); ok {
 				*ptr = "postgres"
 			}
 			return nil
@@ -189,16 +189,16 @@ func TestDriver_NewKVS(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewKVSReturns(nil, errors.New("driver error"))
 
-		config := &dbmock.Config{}
+		config := &drivermock.Config{}
 		config.IsSetReturns(true)
 		config.UnmarshalKeyStub = func(_ string, v any) error {
-			if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+			if ptr, ok := v.(*driver.PersistenceType); ok {
 				*ptr = "postgres"
 			}
 			return nil
 		}
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "postgres", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "postgres", Driver: mockDriver})
 		kvs, err := d.NewKVS(t.Context(), "test-persistence")
 
 		require.Error(t, err)
@@ -213,10 +213,10 @@ func TestDriver_NewBinding(t *testing.T) {
 	mockDriver := &mock.Driver{}
 	mockDriver.NewBindingReturns(&mock.BindingStore{}, nil)
 
-	config := &dbmock.Config{}
+	config := &drivermock.Config{}
 	config.IsSetReturns(true)
 	config.UnmarshalKeyStub = func(_ string, v any) error {
-		if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+		if ptr, ok := v.(*driver.PersistenceType); ok {
 			*ptr = "sqlite"
 		}
 		return nil
@@ -228,7 +228,7 @@ func TestDriver_NewBinding(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewBindingReturns(&mock.BindingStore{}, nil)
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "sqlite", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "sqlite", Driver: mockDriver})
 
 		bs, err := d.NewBinding(t.Context(), "test", "param1")
 		require.NoError(t, err)
@@ -241,7 +241,7 @@ func TestDriver_NewBinding(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewBindingReturns(nil, errors.New("binding error"))
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "sqlite", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "sqlite", Driver: mockDriver})
 
 		bs, err := d.NewBinding(t.Context(), "test")
 		require.Error(t, err)
@@ -252,10 +252,10 @@ func TestDriver_NewBinding(t *testing.T) {
 func TestDriver_NewSignerInfo(t *testing.T) {
 	t.Parallel()
 
-	config := &dbmock.Config{}
+	config := &drivermock.Config{}
 	config.IsSetReturns(true)
 	config.UnmarshalKeyStub = func(_ string, v any) error {
-		if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+		if ptr, ok := v.(*driver.PersistenceType); ok {
 			*ptr = "postgres"
 		}
 		return nil
@@ -267,7 +267,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewSignerInfoReturns(&mock.SignerInfoStore{}, nil)
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "postgres", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "postgres", Driver: mockDriver})
 
 		sis, err := d.NewSignerInfo(t.Context(), "test", "param1")
 		require.NoError(t, err)
@@ -280,7 +280,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewSignerInfoReturns(nil, errors.New("signer error"))
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "postgres", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "postgres", Driver: mockDriver})
 
 		sis, err := d.NewSignerInfo(t.Context(), "test")
 		require.Error(t, err)
@@ -291,10 +291,10 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 func TestDriver_NewAuditInfo(t *testing.T) {
 	t.Parallel()
 
-	config := &dbmock.Config{}
+	config := &drivermock.Config{}
 	config.IsSetReturns(true)
 	config.UnmarshalKeyStub = func(_ string, v any) error {
-		if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+		if ptr, ok := v.(*driver.PersistenceType); ok {
 			*ptr = "memory"
 		}
 		return nil
@@ -306,7 +306,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewAuditInfoReturns(&mock.AuditInfoStore{}, nil)
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "memory", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "memory", Driver: mockDriver})
 
 		ais, err := d.NewAuditInfo(t.Context(), "test", "param1", "param2")
 		require.NoError(t, err)
@@ -319,7 +319,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 		mockDriver := &mock.Driver{}
 		mockDriver.NewAuditInfoReturns(nil, errors.New("audit error"))
 
-		d := NewDriver(config, dbdriver.NamedDriver[dbdriver.Driver]{Name: "memory", Driver: mockDriver})
+		d := NewDriver(config, driver.NamedDriver[driver.Driver]{Name: "memory", Driver: mockDriver})
 
 		ais, err := d.NewAuditInfo(t.Context(), "test")
 		require.Error(t, err)
@@ -332,9 +332,9 @@ func TestDriver_getDriver(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		persistence dbdriver.PersistenceName
+		persistence driver.PersistenceName
 		undefined   bool
-		driverType  dbdriver.PersistenceType
+		driverType  driver.PersistenceType
 		configErr   error
 		registered  bool
 		expectErr   bool
@@ -385,27 +385,27 @@ func TestDriver_getDriver(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			config := &dbmock.Config{}
+			config := &drivermock.Config{}
 			config.IsSetReturns(!tt.undefined)
 			if tt.configErr != nil {
 				config.UnmarshalKeyReturns(tt.configErr)
 			} else {
 				config.UnmarshalKeyStub = func(_ string, v any) error {
-					if ptr, ok := v.(*dbdriver.PersistenceType); ok {
+					if ptr, ok := v.(*driver.PersistenceType); ok {
 						*ptr = tt.driverType
 					}
 					return nil
 				}
 			}
 
-			var namedDrivers []dbdriver.NamedDriver[dbdriver.Driver]
+			var namedDrivers []driver.NamedDriver[driver.Driver]
 			if tt.registered {
 				mockDriver := &mock.Driver{}
 				driverName := tt.driverType
 				if driverName == "" {
 					driverName = memory.Persistence
 				}
-				namedDrivers = []dbdriver.NamedDriver[dbdriver.Driver]{{Name: driverName, Driver: mockDriver}}
+				namedDrivers = []driver.NamedDriver[driver.Driver]{{Name: driverName, Driver: mockDriver}}
 			}
 
 			d := NewDriver(config, namedDrivers...)

@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -26,7 +25,7 @@ import (
 // through readDB and writing through writeDB. Its queries use $N placeholders,
 // which both SQLite and Postgres accept.
 func NewEndorseTxStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper vstore.SQLErrorWrapper, timeout vsqlstore.QueryTimeout) *EndorseTxStore {
-	return &EndorseTxStore{p: isqlstore.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
+	return &EndorseTxStore{p: vsqlstore.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
 }
 
 // envelopeStep is the contract step after which the store holds transactions as envelopes.
@@ -45,7 +44,7 @@ const EnvelopePageSize = 1000
 // contract step 2 has run. Readers also accept the JSON transactions stored before the step
 // and those that do not convert.
 type EndorseTxStore struct {
-	p *isqlstore.SimpleKeyDataStore
+	p *vsqlstore.SimpleKeyDataStore
 }
 
 func (s *EndorseTxStore) GetEndorseTx(ctx context.Context, key string) ([]byte, error) {

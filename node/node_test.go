@@ -89,7 +89,7 @@ type storeOpenerSDK struct {
 func (s *storeOpenerSDK) Install(context.Context) error {
 	return s.n.RegisterService(storeOpenerFunc(func(context.Context) error {
 		var opts struct{ SkipCreateTable bool }
-		if err := s.n.config.(*config.Provider).UnmarshalKey("fsc.persistences.mydb.opts", &opts); err != nil {
+		if err := s.n.config.(*config.Service).UnmarshalKey("fsc.persistences.mydb.opts", &opts); err != nil {
 			return err
 		}
 		s.skipped = append(s.skipped, opts.SkipCreateTable)
@@ -294,6 +294,6 @@ func TestNew_NotFound(t *testing.T) {
 	n, err := New("./does-not-exist")
 	require.NoError(t, err)
 	_, err = n.Config()
-	require.ErrorIs(t, err, config.ErrNotFound)
-	require.ErrorIs(t, n.Start(t.Context()), config.ErrNotFound)
+	require.ErrorIs(t, err, config.ErrConfigFileNotFound)
+	require.ErrorIs(t, n.Start(t.Context()), config.ErrConfigFileNotFound)
 }

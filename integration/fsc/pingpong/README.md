@@ -123,11 +123,11 @@ type Initiator struct {
 }
 
 func (p *Initiator) Call(viewCtx view.Context) (any, error) {
-  identityProvider, err := id.GetProvider(viewCtx)
+  idService, err := id.GetService(viewCtx)
   if err != nil {
-    return nil, errors.Wrap(err, "failed getting identity provider")
+    return nil, errors.Wrap(err, "failed getting identity service")
   }
-  responder := identityProvider.Identity("responder")
+  responder := idService.Identity("responder")
 
   rounds := p.rounds()
   for round := range rounds {

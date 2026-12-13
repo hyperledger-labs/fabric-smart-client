@@ -90,7 +90,7 @@ func TestNewServiceChainIDMismatch(t *testing.T) {
 	require.ErrorContains(t, err, "298")
 }
 
-// TestConfigUnmarshalDurations checks that FSC's config provider decodes the "evm" section the
+// TestConfigUnmarshalDurations checks that FSC's configuration service decodes the "evm" section the
 // way examples/evmiou/nwo/evm.RenderExtension renders it, in particular the finality poll
 // interval/timeout, rendered as Go duration strings ("1s", "1m0s"), into time.Duration.
 func TestConfigUnmarshalDurations(t *testing.T) {
@@ -107,11 +107,11 @@ func TestConfigUnmarshalDurations(t *testing.T) {
     pollInterval: "1s"
     timeout: "1m0s"
 `)
-	p, err := (&config.Provider{}).ProvideFromRaw(raw)
+	cs, err := (&config.Service{}).ProvideFromRaw(raw)
 	require.NoError(t, err)
 
 	var cfg Config
-	require.NoError(t, p.UnmarshalKey("evm", &cfg))
+	require.NoError(t, cs.UnmarshalKey("evm", &cfg))
 
 	assert.Equal(t, "http://127.0.0.1:8545", cfg.Endpoint)
 	assert.Equal(t, int64(298), cfg.ChainID)

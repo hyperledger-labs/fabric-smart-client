@@ -98,7 +98,7 @@ func (f *FinishedView) Call(viewCtx view.Context) (any, error) {
 // runRound runs v in a context of its own, bounded by roundTimeout and cancelled as soon as the
 // round is over. Every round gets a fresh, short-lived context so that a stale round's
 // cancellation can never affect a later one that happens to reuse the same cached stream; see
-// the regression tests in internal/view/services/comm/host/websocket/ws/context_detachment_test.go.
+// the regression tests in internal/view/comm/host/websocket/ws/context_detachment_test.go.
 func runRound(viewCtx view.Context, v view.View) (any, error) {
 	ctx, cancel := context.WithTimeout(viewCtx.Context(), roundTimeout)
 	defer cancel()
@@ -125,11 +125,11 @@ type Initiator struct {
 func (*Initiator) Protocol() (component, name string) { return "pingpong", "ping" }
 
 func (p *Initiator) Call(viewCtx view.Context) (any, error) {
-	identityProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting identity provider")
+		return nil, errors.Wrap(err, "failed getting identity service")
 	}
-	responder := identityProvider.Identity("responder")
+	responder := idService.Identity("responder")
 
 	rounds := p.rounds()
 	logger.DebugfContext(viewCtx.Context(), "ping pong with [%s] over [%d] rounds", responder, rounds)
@@ -157,9 +157,9 @@ func (p *Initiator) rounds() int {
 type Unhosted struct{}
 
 func (*Unhosted) Call(viewCtx view.Context) (any, error) {
-	identityProvider, err := id.GetProvider(viewCtx)
+	idService, err := id.GetService(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting identity provider")
+		return nil, errors.Wrap(err, "failed getting identity service")
 	}
-	return (&PingView{responder: identityProvider.Identity("responder")}).Call(viewCtx)
+	return (&PingView{responder: idService.Identity("responder")}).Call(viewCtx)
 }

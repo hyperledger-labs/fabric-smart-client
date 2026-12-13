@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	host "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 )
 
 type LibP2PConfig struct {
@@ -40,14 +40,14 @@ type LibP2PConfig struct {
 	connManagerLowWaterReturnsOnCall map[int]struct {
 		result1 int
 	}
-	ListenAddressStub        func() host.PeerIPAddress
+	ListenAddressStub        func() driver.PeerIPAddress
 	listenAddressMutex       sync.RWMutex
 	listenAddressArgsForCall []struct{}
 	listenAddressReturns     struct {
-		result1 host.PeerIPAddress
+		result1 driver.PeerIPAddress
 	}
 	listenAddressReturnsOnCall map[int]struct {
-		result1 host.PeerIPAddress
+		result1 driver.PeerIPAddress
 	}
 	PrivateKeyPathStub        func() string
 	privateKeyPathMutex       sync.RWMutex
@@ -219,7 +219,7 @@ func (fake *LibP2PConfig) ConnManagerLowWaterReturnsOnCall(i int, result1 int) {
 	}{result1}
 }
 
-func (fake *LibP2PConfig) ListenAddress() host.PeerIPAddress {
+func (fake *LibP2PConfig) ListenAddress() driver.PeerIPAddress {
 	fake.listenAddressMutex.Lock()
 	ret, specificReturn := fake.listenAddressReturnsOnCall[len(fake.listenAddressArgsForCall)]
 	fake.listenAddressArgsForCall = append(fake.listenAddressArgsForCall, struct{}{})
@@ -242,32 +242,32 @@ func (fake *LibP2PConfig) ListenAddressCallCount() int {
 	return len(fake.listenAddressArgsForCall)
 }
 
-func (fake *LibP2PConfig) ListenAddressCalls(stub func() host.PeerIPAddress) {
+func (fake *LibP2PConfig) ListenAddressCalls(stub func() driver.PeerIPAddress) {
 	fake.listenAddressMutex.Lock()
 	defer fake.listenAddressMutex.Unlock()
 	fake.ListenAddressStub = stub
 }
 
-func (fake *LibP2PConfig) ListenAddressReturns(result1 host.PeerIPAddress) {
+func (fake *LibP2PConfig) ListenAddressReturns(result1 driver.PeerIPAddress) {
 	fake.listenAddressMutex.Lock()
 	defer fake.listenAddressMutex.Unlock()
 	fake.ListenAddressStub = nil
 	fake.listenAddressReturns = struct {
-		result1 host.PeerIPAddress
+		result1 driver.PeerIPAddress
 	}{result1}
 }
 
-func (fake *LibP2PConfig) ListenAddressReturnsOnCall(i int, result1 host.PeerIPAddress) {
+func (fake *LibP2PConfig) ListenAddressReturnsOnCall(i int, result1 driver.PeerIPAddress) {
 	fake.listenAddressMutex.Lock()
 	defer fake.listenAddressMutex.Unlock()
 	fake.ListenAddressStub = nil
 	if fake.listenAddressReturnsOnCall == nil {
 		fake.listenAddressReturnsOnCall = make(map[int]struct {
-			result1 host.PeerIPAddress
+			result1 driver.PeerIPAddress
 		})
 	}
 	fake.listenAddressReturnsOnCall[i] = struct {
-		result1 host.PeerIPAddress
+		result1 driver.PeerIPAddress
 	}{result1}
 }
 

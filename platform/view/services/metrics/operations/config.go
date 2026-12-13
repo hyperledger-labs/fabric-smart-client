@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package operations
 
 import (
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/metrics/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
@@ -24,7 +23,7 @@ var logger = logging.MustGetLogger()
 // to true, because /logspec changes the process-wide log spec; only an explicit false
 // serves the endpoints without a certificate.
 func NewOptionsFromConfig(c driver.ConfigService) (*Options, error) {
-	requireClientCert, warning, err := opsconfig.ClientAuth(c)
+	requireClientCert, warning, err := ResolveClientAuth(c)
 	if err != nil {
 		return nil, err
 	}

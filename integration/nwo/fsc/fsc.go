@@ -42,6 +42,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring/otlp"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
@@ -1097,11 +1098,11 @@ func (p *Platform) Peer(orgName, peerName string) *nwonode.Peer {
 	return nil
 }
 
-func (p *Platform) GetSigningIdentity(peer *nwonode.Peer) (viewserviceclient.SigningIdentity, error) {
+func (p *Platform) GetSigningIdentity(peer *nwonode.Peer) (view.SerializableSigner, error) {
 	return viewserviceclient.NewX509SigningIdentity(p.LocalMSPIdentityCert(peer), p.LocalMSPPrivateKey(peer))
 }
 
-func (p *Platform) GetAdminSigningIdentity(peer *nwonode.Peer) (viewserviceclient.SigningIdentity, error) {
+func (p *Platform) GetAdminSigningIdentity(peer *nwonode.Peer) (view.SerializableSigner, error) {
 	return viewserviceclient.NewX509SigningIdentity(p.AdminLocalMSPIdentityCert(peer), p.AdminLocalMSPPrivateKey(peer))
 }
 

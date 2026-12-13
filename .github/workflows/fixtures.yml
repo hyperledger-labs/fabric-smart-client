@@ -2,8 +2,9 @@ name: Storage fixtures
 
 # Generates the storage fixtures of the latest release with testdata/generate.sh
 # and opens them with the fixture tests (FSC_FIXTURE_DIR, see fixtures_test.go).
-# This fails when generate.go no longer builds against a release, which nothing
-# else compiles (it is //go:build ignore), and before a release's fixture
+# This fails when a release's generate.go no longer builds against that release
+# (it is //go:build ignore; make fixture-generator, a job of golangci-lint.yml,
+# compiles only the checked-out copy), and before a release's fixture
 # directory is committed, it tests that release's data anyway.
 on:
   schedule:
@@ -17,8 +18,9 @@ on:
       - 'internal/fabric/storage/schema/**'
       - 'internal/fabric/storage/sqlstore/**'
       - 'platform/view/services/storage/sqlstore/**'
-      - 'internal/view/services/storage/sqlstore/**'
-      - 'internal/view/services/storage/driver/sql/**'
+      - 'internal/view/storage/sqlstore/**'
+      - 'internal/view/storage/schema/**'
+      - 'internal/view/storage/identitystore/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

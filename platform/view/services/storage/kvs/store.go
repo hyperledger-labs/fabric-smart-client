@@ -9,15 +9,15 @@ package kvs
 import (
 	"context"
 
-	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 )
 
 // newKeyValueStore constructs a KeyValueStore backed by the persistence configured under
 // "fsc.kvs.persistence", resolved through d and opened under ctx.
-func newKeyValueStore(ctx context.Context, cp driver.Config, d multiplexed.Driver, params ...string) (driver.KeyValueStore, error) {
-	name, err := driver.GetPersistenceName(cp, "fsc.kvs.persistence")
+func newKeyValueStore(ctx context.Context, cp vstore.Config, d multiplexed.Driver, params ...string) (vstore.KeyValueStore, error) {
+	name, err := vstore.GetPersistenceName(cp, "fsc.kvs.persistence")
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +27,7 @@ func newKeyValueStore(ctx context.Context, cp driver.Config, d multiplexed.Drive
 // NewFromConfig returns the node's default KVS: the store fsc.kvs.persistence names, opened
 // through d, in the "_default" namespace, with the cache size of fsc.kvs.cache.size
 // (DefaultCacheSize if unset; an error if below 1).
-func NewFromConfig(c vdriver.ConfigService, d multiplexed.Driver) (*KVS, error) {
+func NewFromConfig(c driver.ConfigService, d multiplexed.Driver) (*KVS, error) {
 	size, err := cacheSizeFromConfig(c)
 	if err != nil {
 		return nil, err

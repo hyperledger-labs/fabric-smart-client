@@ -1,0 +1,58 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
+)
+
+// recordingWriteDB records the statements run through ExecContext.
+type recordingWriteDB struct {
+	sqlstore.WriteDB
+	queries []string
+}
+
+func (r *recordingWriteDB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	r.queries = append(r.queries, query)
+	return r.WriteDB.ExecContext(ctx, query, args...)
+}
+
+// The SQLite binding and signer-info stores write ? placeholders, which
+// SQLite binds in time linear in their number.
+func TestStoresWriteQuestionPlaceholders(t *testing.T) {
+	t.Parallel()
+
+	dbs := openRWDB(t, tempDataSource(t, "placeholders"), 0)
+	// Create the tables without recording: the migration steps write $N by hand.
+	require.NoError(t, buildBindingStore(dbs.ReadDB, dbs.WriteDB, "fsc_bind", 0).CreateSchema(t.Context()))
+	require.NoError(t, buildSignerInfoStore(dbs.ReadDB, dbs.WriteDB, "fsc_sign", 0).CreateSchema(t.Context()))
+
+	ctx := t.Context()
+	for name, write := range map[string]func(sqlstore.WriteDB) error{
+		"binding": func(w sqlstore.WriteDB) error {
+			return buildBindingStore(dbs.ReadDB, w, "fsc_bind", 0).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
+		},
+		"signerinfo": func(w sqlstore.WriteDB) error {
+			return buildSignerInfoStore(dbs.ReadDB, w, "fsc_sign", 0).PutSigner(ctx, view.Identity("signer"))
+		},
+	} {
+		rec := &recordingWriteDB{WriteDB: dbs.WriteDB}
+		require.NoError(t, write(rec), name)
+		require.NotEmpty(t, rec.queries, name)
+		for _, q := range rec.queries {
+			require.Contains(t, q, "?", name)
+			require.NotContains(t, q, "$", name)
+		}
+	}
+}

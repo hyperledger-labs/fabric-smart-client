@@ -36,7 +36,7 @@ func (*Module) Install(*dig.Container, driver.ConfigService) error { return nil 
 //   - tickets.promoter: the promoter's node name (default "promoter");
 //   - tickets.demo: true enables the web page and the hold parameter.
 func (*Module) Init(_ context.Context, c *dig.Container) error {
-	return c.Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr viewservice.Manager, cfg *config.Provider) error {
+	return c.Invoke(func(ws viewsdk.WebServer, registry driver.Registry, mgr viewservice.Manager, cfg *config.Service) error {
 		clients, err := readCerts(cfg.GetPath(ClientsKey))
 		if err != nil {
 			return errors.WithMessagef(err, "failed reading [%s]", ClientsKey)

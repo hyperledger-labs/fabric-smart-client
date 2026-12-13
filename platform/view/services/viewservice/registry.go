@@ -13,8 +13,8 @@ import (
 	"runtime/debug"
 	"sync"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/lookup"
-	internalview "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/view"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/lookup"
+	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
@@ -161,7 +161,7 @@ func (cm *Registry) RegisterResponderWithOptions(responder view.View, initiatedB
 	defer cm.viewsSync.Unlock()
 
 	logger.Debugf("registering responder [%s] for initiator [%s] with identity [%s] and protocol [%s]", view.GetIdentifier(responder), initiatedByID, entry.id, entry.protocol)
-	if entry.protocol != "" && !internalview.IsProtocolName(entry.protocol) {
+	if entry.protocol != "" && !iviewservice.IsProtocolName(entry.protocol) {
 		return errors.Errorf("invalid protocol name [%s]: want [a-z0-9-]+/[a-z0-9-]+", entry.protocol)
 	}
 	if len(initiatedByID) == 0 {

@@ -16,9 +16,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/services/storage/sqlstore/sqlite"
+	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/drivertest"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
 
 // TestKVSQueryTimeoutIsPerPersistence checks that queryTimeout reaches a store built
@@ -35,7 +35,7 @@ func TestKVSQueryTimeoutIsPerPersistence(t *testing.T) {
 	ds := fmt.Sprintf("file:%s?_pragma=busy_timeout(%d)", file, busyTimeout.Milliseconds())
 	provider := NewDBProvider()
 	open := func(timeout time.Duration) driver.KeyValueStore {
-		cp := NewConfigReader(drivertest.MockConfig(Config{DataSource: ds, QueryTimeout: timeout}))
+		cp := NewConfigReader(storagetest.Persistences(Config{DataSource: ds, QueryTimeout: timeout}))
 		store, err := NewPersistence(t.Context(), cp, provider, "", isqlite.NewKeyValueStore)
 		require.NoError(t, err)
 		return store

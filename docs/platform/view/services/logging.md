@@ -58,20 +58,20 @@ A node also has these names:
 
 These prefixes are a good start when you look into one part of a node:
 
-| Prefix                                       | What it covers                       |
-| -------------------------------------------- | ------------------------------------ |
-| `fsc.node`                                   | node start and stop                  |
-| `fsc.platform.view.sdk`                      | starting and stopping the servers    |
-| `fsc.platform.view.services.grpc.server`     | the gRPC server                      |
-| `fsc.platform.view.services.web.server`      | the web server                       |
-| `fsc.platform.view.services.metrics`         | the operations endpoints and metrics |
-| `fsc.platform.view.services.comm`            | sessions and messages between nodes  |
-| `fsc.platform.view.services.view`            | views                                |
-| `fsc.platform.view.services.storage`         | databases                            |
-| `fsc.platform.fabric.committer`              | Fabric transaction commit            |
-| `fsc.platform.fabric.delivery`               | Fabric block delivery                |
-| `fsc.platform.fabric.ordering`               | Fabric ordering service              |
-| `fsc.platform.chaguar`                       | the Chaguar platform                 |
+| Prefix                                                            | What it covers                       |
+| ----------------------------------------------------------------- | ------------------------------------ |
+| `fsc.node`                                                        | node start and stop                  |
+| `fsc.platform.view.sdk`                                           | starting and stopping the servers    |
+| `fsc.platform.view.sdk.grpc`                                      | the gRPC server and its calls        |
+| `fsc.platform.view.services.web.server`                           | the web server                       |
+| `fsc.platform.view.services.metrics`                              | the operations endpoints and metrics |
+| `fsc.platform.view.comm`                                          | sessions and messages between nodes  |
+| `fsc.platform.view.viewservice`                                   | views                                |
+| `fsc.platform.view.services.storage`, `fsc.platform.view.storage` | databases                            |
+| `fsc.platform.fabric.committer`                                   | Fabric transaction commit            |
+| `fsc.platform.fabric.delivery`                                    | Fabric block delivery                |
+| `fsc.platform.fabric.ordering`                                    | Fabric ordering service              |
+| `fsc.platform.chaguar`                                            | the Chaguar platform                 |
 
 ## The logging spec
 
@@ -137,7 +137,7 @@ With the node's TLS files:
 curl --cacert tls/ca.crt --cert tls/client.crt --key tls/client.key \
   https://node.example.com:20002/logspec
 curl --cacert tls/ca.crt --cert tls/client.crt --key tls/client.key \
-  -X PUT -d '{"spec":"grpc=error:libp2p=warn:fsc.platform.view.services.comm=debug:info"}' \
+  -X PUT -d '{"spec":"grpc=error:libp2p=warn:fsc.platform.view.comm=debug:info"}' \
   https://node.example.com:20002/logspec
 ```
 
@@ -246,7 +246,7 @@ carries a span, the line has the fields `trace_id` and `span_id`. These are the
 names the OpenTelemetry specification uses for log formats other than OTLP:
 
 ```text
-2026-11-23 10:15:04.123 UTC [fsc.platform.view.services.view] RunView -> INFO 01a view started trace_id=4bf92f3577b34da6a3ce929d0e0e4736 span_id=00f067aa0ba902b7
+2026-11-23 10:15:04.123 UTC [fsc.platform.view.viewservice] RunView -> INFO 01a view started trace_id=4bf92f3577b34da6a3ce929d0e0e4736 span_id=00f067aa0ba902b7
 ```
 
 A trace ID names one request, a view and the sessions it opens, on every node it

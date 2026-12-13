@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 // Package postgrestest starts Postgres containers for tests: one per test package, shared
 // through [NewTestDB], or one of a test's own through [StartPostgres]. Production code must not
 // import it, as it links the Docker client.
+//
+// The integration harness uses it too: integration/nwo/fsc starts the Postgres containers of
+// a topology with it, and the faultrecovery and mixedversion topologies configure their
+// databases through [ContainerConfig]. That is why the package lives in the root module and the
+// root module requires the Docker client.
 package postgrestest
 
 import (

@@ -18,7 +18,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/knadh/koanf/v2"
 
-	"github.com/hyperledger-labs/fabric-smart-client/internal/view/services/config/configparse"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configparse"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
