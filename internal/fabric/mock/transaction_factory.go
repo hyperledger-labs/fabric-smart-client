@@ -9,6 +9,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
@@ -136,4 +137,4 @@ func (fake *TransactionFactory) recordInvocation(key string, args []interface{})
 	fake.invocations[key] = append(fake.invocations[key], args)
 }
 
-var _ driver.TransactionFactory = new(TransactionFactory)
+var _ transaction.Factory = new(TransactionFactory)

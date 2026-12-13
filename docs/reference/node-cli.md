@@ -97,10 +97,10 @@ see [shutdown](../platform/view/services/shutdown.md). The context passed to
 `Stop` bounds the shutdown: once it is done, `Stop` stops without waiting for
 running work. `Stop` returns the errors of the SDKs and, when its context ended
 before the SDKs had stopped, an error that wraps the context's error.
-`n.Migrate(ctx, checkOnly, opts...)` does what `node migrate` does, with
-`migrate.WithContract()`, `migrate.WithForgetOpeners(...)` and
-`migrate.WithSQLOutput(w)` in place of `--contract`, `--forget-opener` and
-`--sql`.
+`n.Migrate(ctx, opts...)` does what `node migrate` does, with
+`migrate.WithCheckOnly()`, `migrate.WithContract()`,
+`migrate.WithForgetOpeners(...)` and `migrate.WithSQLOutput(w)` in place of
+`--check`, `--contract`, `--forget-opener` and `--sql`.
 
 ## Commands
 

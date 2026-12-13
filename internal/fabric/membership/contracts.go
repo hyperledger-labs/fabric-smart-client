@@ -9,6 +9,7 @@ package membership
 import (
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
@@ -27,5 +28,5 @@ type MembershipService interface {
 	// current channel configuration, with the TLS settings from cs applied. It
 	// fails if the configuration carries no orderer section, and reports
 	// driver.ErrNotInitialized or driver.ErrConfigRejected while none is in force.
-	OrdererConfig(cs driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
+	OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error)
 }

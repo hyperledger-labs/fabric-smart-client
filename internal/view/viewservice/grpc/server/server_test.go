@@ -27,8 +27,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
 )
 
@@ -261,7 +261,7 @@ func TestReplayGuard_ForgetsAfterRetention(t *testing.T) {
 func TestRejectedRequestsAreCounted(t *testing.T) {
 	t.Parallel()
 	srv, _ := countingServer(t)
-	rejected := &mock.Counter{}
+	rejected := &vmock.Counter{}
 	rejected.WithReturns(rejected)
 	srv.metrics = &Metrics{RequestsReceived: srv.metrics.RequestsReceived, RequestsCompleted: srv.metrics.RequestsCompleted, RequestsRejected: rejected}
 
@@ -400,12 +400,12 @@ func TestMaxMessageSize(t *testing.T) {
 // limitedServer returns a server that runs at most limit commands at once. Its CallView
 // processor and streamer signal on started and then block until release yields; rejected
 // counts every rejection.
-func limitedServer(t *testing.T, limit int) (srv *Server, started, release chan struct{}, rejected *mock.Counter) {
+func limitedServer(t *testing.T, limit int) (srv *Server, started, release chan struct{}, rejected *vmock.Counter) {
 	t.Helper()
 	srv, err := NewServer(&stubMarshaller{}, YesPolicyChecker{}, NewMetrics(&disabled.Provider{}),
 		noop.NewTracerProvider(), BindToVerifiedClientCert, time.Minute, WithMaxConcurrentRequests(limit))
 	require.NoError(t, err)
-	rejected = &mock.Counter{}
+	rejected = &vmock.Counter{}
 	rejected.WithReturns(rejected)
 	srv.metrics.RequestsRejected = rejected
 	started, release = make(chan struct{}), make(chan struct{})

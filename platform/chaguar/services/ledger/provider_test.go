@@ -15,8 +15,8 @@ import (
 	"google.golang.org/grpc"
 
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 func TestProvider_Ledger(t *testing.T) {
@@ -27,19 +27,19 @@ func TestProvider_Ledger(t *testing.T) {
 	p := ledger.NewProvider(mockGRPC, mockQS)
 
 	// Test successful ledger creation
-	l, err := p.Ledger("test-net", "")
+	l, err := p.Ledger("test-net")
 	require.NoError(t, err)
 	require.NotNil(t, l)
 
 	// Test singleton behavior: same network should reuse the same ledger
 	// by checking that GRPCClientProvider.NotificationServiceClient is called only once
-	l2, err := p.Ledger("test-net", "")
+	l2, err := p.Ledger("test-net")
 	require.NoError(t, err)
 	require.NotNil(t, l2)
 	require.Equal(t, 1, mockGRPC.NotificationServiceClientCallCount())
 
 	// Test different network results in another call
-	l3, err := p.Ledger("test-net2", "")
+	l3, err := p.Ledger("test-net2")
 	require.NoError(t, err)
 	require.NotNil(t, l3)
 	require.Equal(t, 2, mockGRPC.NotificationServiceClientCallCount())
@@ -47,7 +47,7 @@ func TestProvider_Ledger(t *testing.T) {
 
 func TestGetLedgerProvider(t *testing.T) {
 	t.Parallel()
-	fakeSP := &viewmock.ServiceProvider{}
+	fakeSP := &vmock.ServiceProvider{}
 	p := ledger.NewProvider(nil, nil)
 
 	fakeSP.GetServiceReturns(p, nil)
@@ -70,7 +70,7 @@ func TestProvider_NewLedger_GRPCClientError(t *testing.T) {
 
 	p := ledger.NewProvider(mockGRPC, mockQS)
 
-	l, err := p.Ledger("test-net", "")
+	l, err := p.Ledger("test-net")
 	require.Error(t, err)
 	require.Nil(t, l)
 	require.Equal(t, expectedErr, err)
@@ -78,7 +78,7 @@ func TestProvider_NewLedger_GRPCClientError(t *testing.T) {
 
 func TestGetLedgerProvider_Error(t *testing.T) {
 	t.Parallel()
-	fakeSP := &viewmock.ServiceProvider{}
+	fakeSP := &vmock.ServiceProvider{}
 	expectedErr := errors.New("service not found")
 	fakeSP.GetServiceReturns(nil, expectedErr)
 

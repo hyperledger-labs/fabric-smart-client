@@ -15,6 +15,8 @@ import (
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/vault.go -fake-name Vault . Vault
 
 // Vault models a key value store that can be updated by committing rwsets.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Vault interface {
 	// NewQueryExecutor gives handle to a query executor.
 	// A client can obtain more than one 'QueryExecutor's for parallel execution.
@@ -34,13 +36,22 @@ type Vault interface {
 	// Then bob creates an identical RWSet using NewRWSetFromBytes with the marshaled RW set from alice.
 	NewRWSetFromBytes(ctx context.Context, txID TxID, rwset []byte) (RWSet, error)
 
+	// Status returns the validation code of txID and its message, [Unknown] for a
+	// transaction the vault does not know.
 	Status(ctx context.Context, txID TxID) (ValidationCode, string, error)
 
+	// Statuses returns the validation statuses of txIDs: one entry for each
+	// transaction the vault knows, matched by TxID, in no particular order. A
+	// driver may also return an entry with code Unknown for a transaction it
+	// does not know.
 	Statuses(ctx context.Context, txIDs ...TxID) ([]TxValidationStatus, error)
 
 	// InspectRWSet returns an ephemeral RWSet for this ledger whose content is unmarshalled
 	// from the passed bytes.
 	// If namespaces is not empty, the returned RWSet will be filtered by the passed namespaces.
+	// On a Fabric network the RWSet is read-only: its writes return errors, and its
+	// GetState and GetStateMetadata read its write set, whatever the option.
 	InspectRWSet(ctx context.Context, rwset []byte, namespaces ...vstore.Namespace) (RWSet, error)
+	// Close releases the vault's resources.
 	Close() error
 }

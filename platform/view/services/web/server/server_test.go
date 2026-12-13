@@ -22,8 +22,8 @@ import (
 	"github.com/tedsuo/ifrit"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations/fakes"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
@@ -102,7 +102,7 @@ func TestServer(t *testing.T) {
 		t.Parallel()
 		f := newTLSFixture(t)
 		srv := newServer(t, f.options)
-		srv.RegisterHandler(someURL, &fakes.Handler{Code: http.StatusOK, Text: "secure"}, true)
+		srv.RegisterHandler(someURL, textHandler("secure"), server.RequireClientCert)
 		require.NoError(t, srv.Start())
 
 		resp, err := f.client(true).Get(fmt.Sprintf("https://%s%s", srv.Addr(), someURL))
@@ -121,7 +121,7 @@ func TestServer(t *testing.T) {
 		f.options.TLS.RequireClientCert = false
 		f.options.TLS.ClientRootCAs = nil // no client CAs at all: NoClientCert
 		srv := newServer(t, f.options)
-		srv.RegisterHandler(someURL, &fakes.Handler{Code: http.StatusOK, Text: "open"}, false)
+		srv.RegisterHandler(someURL, textHandler("open"), server.NoClientAuth)
 		require.NoError(t, srv.Start())
 
 		resp, err := f.client(false).Get(fmt.Sprintf("https://%s%s", srv.Addr(), someURL))
@@ -129,6 +129,23 @@ func TestServer(t *testing.T) {
 		defer func() { _ = resp.Body.Close() }()
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 	})
+
+	for _, auth := range []server.ClientAuth{0, server.RequireClientCert, 42} {
+		t.Run(fmt.Sprintf("refuses a client without a certificate for ClientAuth(%d)", int(auth)), func(t *testing.T) {
+			t.Parallel()
+			f := newTLSFixture(t)
+			f.options.TLS.RequireClientCert = false
+			f.options.TLS.ClientRootCAs = nil
+			srv := newServer(t, f.options)
+			srv.RegisterHandler(someURL, textHandler("secure"), auth)
+			require.NoError(t, srv.Start())
+
+			resp, err := f.client(false).Get(fmt.Sprintf("https://%s%s", srv.Addr(), someURL))
+			require.NoError(t, err)
+			defer func() { _ = resp.Body.Close() }()
+			require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		})
+	}
 
 	t.Run("does not host an insecure endpoint for additional APIs by default when TLS is disabled", func(t *testing.T) {
 		t.Parallel()
@@ -203,4 +220,19 @@ func requireReceive[T any](t *testing.T, ch <-chan T) T {
 		var zero T
 		return zero
 	}
+}
+
+// textHandler answers every request with 200 and text.
+func textHandler(text string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(text))
+	})
+}
+
+// Without TLS there is no certificate, so ReportCertExpiry leaves the gauge alone.
+func TestReportCertExpiryWithoutTLS(t *testing.T) {
+	t.Parallel()
+	g := &vmock.Gauge{}
+	newServer(t, server.Options{ListenAddress: "127.0.0.1:0"}).ReportCertExpiry(g)
+	require.Zero(t, g.SetCallCount())
 }

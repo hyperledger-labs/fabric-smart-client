@@ -18,7 +18,9 @@ type RunViewOptions struct {
 	SameContext bool
 }
 
-// CompileRunViewOptions compiles a set of RunViewOption to a RunViewOptions
+// CompileRunViewOptions applies opts to empty RunViewOptions and returns them, or the first
+// option's error. It exists for implementations of [Context], whose RunView reads the options
+// it is passed.
 func CompileRunViewOptions(opts ...RunViewOption) (*RunViewOptions, error) {
 	txOptions := &RunViewOptions{}
 	for _, opt := range opts {
@@ -73,9 +75,9 @@ type MutableContext interface {
 	PutService(v any) error
 }
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/context.go -fake-name Context . Context
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/context.go -fake-name Context . Context
 
-//go:generate counterfeiter -header ../../scripts/mock-header.txt -o mock/service_provider.go -fake-name ServiceProvider . ServiceProvider
+//go:generate counterfeiter -header ../../scripts/mock-header.txt -o ../../internal/view/mock/service_provider.go -fake-name ServiceProvider . ServiceProvider
 
 // ServiceProvider returns the services registered with a node.
 type ServiceProvider interface {
@@ -87,6 +89,8 @@ type ServiceProvider interface {
 }
 
 // Context gives a view information about the environment in which it is in execution.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Context interface {
 	ServiceProvider
 

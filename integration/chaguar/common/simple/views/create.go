@@ -114,7 +114,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	l, err := lp.Ledger(network.Name(), ch.Name())
+	l, err := lp.Ledger(network.Name())
 	if err != nil {
 		return nil, err
 	}

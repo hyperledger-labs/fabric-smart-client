@@ -13,10 +13,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 func TestChildContext(t *testing.T) {
@@ -30,11 +30,11 @@ func TestChildContext(t *testing.T) {
 	require.Equal(t, "parent-id", child.ID())
 	require.Equal(t, view.Identity("me"), child.Me())
 
-	session := &viewmock.Session{}
+	session := &vmock.Session{}
 	child2 := viewservice.NewChildContextFromParentAndSession(parent, session)
 	require.Equal(t, session, child2.Session())
 
-	initiator := &viewmock.View{}
+	initiator := &vmock.View{}
 	child3 := viewservice.NewChildContextFromParentAndInitiator(parent, initiator)
 	require.Equal(t, initiator, child3.Initiator())
 

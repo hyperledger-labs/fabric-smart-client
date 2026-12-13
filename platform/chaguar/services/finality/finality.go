@@ -16,6 +16,8 @@ import (
 
 // Manager registers and removes the listeners that are notified when a
 // transaction is final.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Manager interface {
 	// AddFinalityListener registers listener for txID; it is called with the status
 	// of txID once txID is final.
@@ -26,6 +28,8 @@ type Manager interface {
 
 // ManagerProvider returns the Manager of a network and channel. The
 // Chaguar SDK registers one; an application SDK depends on this interface to get it.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ManagerProvider interface {
 	// Manager returns the Manager of network and channel, built on the first call and
 	// shared afterwards.

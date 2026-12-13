@@ -20,6 +20,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 )
 
@@ -63,7 +64,7 @@ func newWebsocketSignedParty(
 
 	// --- endpoint service ---------------------------------------------------
 	drv := memory.NewDriver()
-	bindingStore, err := drv.NewBinding(t.Context(), "")
+	bindingStore, err := drv.NewBinding(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
 	es, err := endpoint.NewService(bindingStore)
 	require.NoError(t, err)
@@ -75,17 +76,17 @@ func newWebsocketSignedParty(
 	// Register both parties. The identity of each resolver is its certificate;
 	// the endpoint service indexes it by the synthesized PKID as well, which is
 	// what SessionInfo.RemotePKID carries.
-	_, err = es.AddResolver(name, "", "", map[string]string{string(endpoint.P2PPort): self.Address}, nil, selfCert)
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: name, Addresses: map[string]string{string(endpoint.P2PPort): self.Address}, ID: selfCert})
 	require.NoError(t, err)
-	_, err = es.AddResolver("remote-"+name, "", "", map[string]string{string(endpoint.P2PPort): remote.Address}, nil, remoteCert)
+	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "remote-" + name, Addresses: map[string]string{string(endpoint.P2PPort): remote.Address}, ID: remoteCert})
 	require.NoError(t, err)
 
 	// --- sig service --------------------------------------------------------
 	deserializer := sig.NewMultiplexDeserializer()
 	deserializer.AddDeserializer(&x509.Deserializer{})
-	signerStore, err := drv.NewSignerInfo(t.Context(), "")
+	signerStore, err := drv.NewSignerInfo(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
-	auditStore, err := drv.NewAuditInfo(t.Context(), "")
+	auditStore, err := drv.NewAuditInfo(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)
 	sigService := sig.NewService(deserializer, auditStore, signerStore)
 

@@ -1,0 +1,10 @@
+# The exported functions and methods of public packages whose parameters break the
+# Parameters rule of docs/dev/conventions.md, as "<package>.<name>: <reason>". The list
+# may only shrink: go test ./internal/layout -update drops the lines that no longer hold.
+pkg/errors.Is: source, target
+platform/view/services/comm/preamble.Highest: a, b
+platform/view/services/comm/preamble.RegisterComponentAlias: alias, name
+platform/view/services/endpoint.Service.IsBoundTo: a, b
+platform/view/services/storage/driver.BindingStore.HaveSameBinding: this, that
+platform/view/services/viewservice.Registry.ResponderForCaller: protocol, caller
+platform/view/services/viewservice.WithProtocol: component, name

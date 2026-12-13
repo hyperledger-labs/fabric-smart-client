@@ -175,8 +175,8 @@ type SecureOptions struct {
 	// PEM-encoded private key to be used for TLS communication
 	Key []byte
 	// CertFile and KeyFile are the paths Certificate and Key were read from, when they came
-	// from files. A listener with a positive ReloadInterval re-reads them every interval
-	// (see [CertReloader]). Server-side only.
+	// from files. A listener with a positive ReloadInterval re-reads them every interval and
+	// serves the new pair from the next handshake on. Server-side only.
 	CertFile, KeyFile string
 	// ReloadInterval is how often a listener re-reads CertFile and KeyFile; zero never does.
 	// Server-side only.

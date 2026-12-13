@@ -47,7 +47,7 @@ func TestFixturesExerciseTLSInheritance(t *testing.T) {
 		require.NotContains(t, web, "cert", "%s: web must inherit the keypair", dir)
 
 		// The trap this fixture exists to hold open: the leaf key is absent, so any code
-		// reading it directly sees false. Only resolution through grpcconn inherits.
+		// reading it directly sees false. Only resolution through tlsconfig inherits.
 		require.False(t, cs.GetBool("fsc.web.tls.enabled"),
 			"%s: the leaf must be absent, or this fixture stops testing inheritance", dir)
 		require.False(t, cs.GetBool("fsc.grpc.tls.enabled"), dir)

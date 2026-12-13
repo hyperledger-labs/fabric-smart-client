@@ -44,6 +44,7 @@ var UnversionedCases = []struct {
 }{
 	{"UnversionedSimple", TTestUnversionedSimple},
 	{"UnversionedRange", TTestUnversionedRange},
+	{"OpenRangeBounds", TTestOpenRangeBounds},
 	{"NonUTF8keys", TTestNonUTF8keys},
 }
 
@@ -86,7 +87,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	populateDB(t, db, ns, entries)
 	defer cleanupDB(t, db, ns)
 
-	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
+	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{})
 	require.NoError(t, err)
 	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -98,7 +99,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 		{Key: "k3", Raw: []byte("k3_value")},
 	}, res)
 
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -110,7 +111,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	require.Len(t, res, 3)
 	require.Equal(t, expected, res)
 
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadFirst(itr, 2)
 	require.NoError(t, err)
@@ -126,7 +127,7 @@ func TTestRangeQueries(t *testing.T, db driver.KeyValueStore) {
 		{Key: "k111", Raw: []byte("k111_value")},
 		{Key: "k2", Raw: []byte("k2_value")},
 	}
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -186,10 +187,12 @@ func TTestSimpleReadWrite(t *testing.T, db driver.KeyValueStore) {
 
 func populateDB(t *testing.T, db driver.KeyValueStore, ns string, entries map[string]driver.RawValue) {
 	t.Helper()
-	require.Empty(t, db.SetStates(t.Context(), ns, entries))
+	for k, v := range entries {
+		require.NoError(t, db.SetState(t.Context(), ns, k, v))
+	}
 
 	// let's check that we only have
-	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, "", "")
+	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, driver.KeyRange{})
 	require.NoError(t, err)
 
 	res, err := iterators.ReadAllValues(itr)
@@ -205,19 +208,15 @@ func populateDB(t *testing.T, db driver.KeyValueStore, ns string, entries map[st
 
 func cleanupDB(t *testing.T, db driver.KeyValueStore, ns string) {
 	t.Helper()
-	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, "", "")
+	itr, err := db.GetStateRangeScanIterator(t.Context(), ns, driver.KeyRange{})
 	require.NoError(t, err)
 
 	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
 
-	var keys []string
 	for _, r := range res {
-		keys = append(keys, r.Key)
+		require.NoError(t, db.DeleteState(t.Context(), ns, r.Key))
 	}
-
-	errs := db.DeleteStates(t.Context(), ns, keys...)
-	require.Empty(t, errs)
 }
 
 func TTestGetNonExistent(t *testing.T, db driver.KeyValueStore) {
@@ -280,7 +279,7 @@ func TTestRangeQueries1(t *testing.T, db driver.KeyValueStore) {
 	populateDB(t, db, ns, entries)
 	defer cleanupDB(t, db, ns)
 
-	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
+	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{})
 	require.NoError(t, err)
 	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -292,7 +291,7 @@ func TTestRangeQueries1(t *testing.T, db driver.KeyValueStore) {
 		{Key: "k3", Raw: []byte("k3_value")},
 	}, res)
 
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -326,7 +325,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	}
 	wg.Wait()
 
-	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
+	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{})
 	require.NoError(t, err)
 	res, err := iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -338,7 +337,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 		{Key: "k3", Raw: []byte("k3_value")},
 	}, res)
 
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -350,7 +349,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 	require.Len(t, res, 3)
 	require.Equal(t, expected, res)
 
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadFirst(itr, 2)
 	require.NoError(t, err)
@@ -366,7 +365,7 @@ func TTestMultiWritesAndRangeQueries(t *testing.T, db driver.KeyValueStore) {
 		{Key: "k111", Raw: []byte("k111_value")},
 		{Key: "k2", Raw: []byte("k2_value")},
 	}
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 	res, err = iterators.ReadAllValues(itr)
 	require.NoError(t, err)
@@ -410,7 +409,7 @@ func TTestCompositeKeys(t *testing.T, db driver.KeyValueStore) {
 		t.Helper()
 		startKey, endKey, err := driver.CreateRangeKeysForPartialCompositeKey(keyPrefix, attrs...)
 		require.NoError(t, err)
-		itr, err := db.GetStateRangeScanIterator(context.Background(), ns, startKey, endKey)
+		itr, err := db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: startKey, End: endKey})
 		require.NoError(t, err)
 		res, err := iterators.ReadAllValues(itr)
 		require.NoError(t, err)
@@ -496,6 +495,31 @@ func TTestNonUTF8keys(t *testing.T, db driver.KeyValueStore) {
 	require.Nil(t, v)
 }
 
+// TTestOpenRangeBounds checks that an empty start key reads from the first key, an empty end
+// key reads to the last one, and the end key is excluded.
+func TTestOpenRangeBounds(t *testing.T, db driver.KeyValueStore) {
+	t.Helper()
+	ns := "openrange"
+	defer cleanupDB(t, db, ns)
+	for _, k := range []driver.PKey{"a", "b", "c"} {
+		require.NoError(t, db.SetState(t.Context(), ns, k, []byte(k)))
+	}
+	keys := func(start, end driver.PKey) []driver.PKey {
+		itr, err := db.GetStateRangeScanIterator(t.Context(), ns, driver.KeyRange{Start: start, End: end})
+		require.NoError(t, err)
+		res, err := iterators.ReadAllValues(itr)
+		require.NoError(t, err)
+		var out []driver.PKey
+		for _, r := range res {
+			out = append(out, r.Key)
+		}
+		return out
+	}
+	require.Equal(t, []driver.PKey{"a", "b", "c"}, keys("", ""))
+	require.Equal(t, []driver.PKey{"b", "c"}, keys("b", ""))
+	require.Equal(t, []driver.PKey{"a"}, keys("", "b"))
+}
+
 func TTestUnversionedRange(t *testing.T, db driver.KeyValueStore) {
 	t.Helper()
 	var err error
@@ -512,7 +536,7 @@ func TTestUnversionedRange(t *testing.T, db driver.KeyValueStore) {
 	err = db.SetState(context.Background(), ns, "k111", []byte("k111_value"))
 	require.NoError(t, err)
 
-	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, "", "")
+	itr, err := db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{})
 	require.NoError(t, err)
 
 	res, err := iterators.ReadAllValues(itr)
@@ -526,7 +550,7 @@ func TTestUnversionedRange(t *testing.T, db driver.KeyValueStore) {
 		{Key: "k3", Raw: []byte("k3_value")},
 	}, res)
 
-	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, "k1", "k3")
+	itr, err = db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: "k1", End: "k3"})
 	require.NoError(t, err)
 
 	res, err = iterators.ReadAllValues(itr)

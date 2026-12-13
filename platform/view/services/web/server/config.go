@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package server
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -20,7 +21,7 @@ func NewFromConfig(c driver.ConfigService) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	tlsOpts, err := grpcconn.ResolveServer(c, "fsc.tls", "fsc.web.tls")
+	tlsOpts, err := tlsconfig.ResolveServer(c, "fsc.tls", "fsc.web.tls")
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed resolving fsc.web.tls")
 	}

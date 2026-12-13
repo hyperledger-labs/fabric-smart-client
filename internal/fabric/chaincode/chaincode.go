@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -63,7 +64,7 @@ type Chaincode struct {
 	name            string
 	NetworkID       string
 	ChannelID       string
-	ConfigService   driver.ConfigService
+	ConfigService   config.Network
 	ChannelConfig   driver.ChannelConfig
 	NumRetries      uint
 	RetrySleep      time.Duration
@@ -91,7 +92,7 @@ type Chaincode struct {
 func NewChaincode(
 	ctx context.Context,
 	name string,
-	configService driver.ConfigService,
+	configService config.Network,
 	channelConfig driver.ChannelConfig,
 	localMembership driver.LocalMembership,
 	peerClients Services,

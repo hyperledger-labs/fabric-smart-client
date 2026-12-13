@@ -17,6 +17,11 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// errReadOnly is the error of every write to an Inspector.
+var errReadOnly = errors.New("an inspected rwset is read-only")
+
+// Inspector is the read-only RWSet of Vault.InspectRWSet. Its GetState and
+// GetStateMetadata read the write set, whatever the option.
 type Inspector struct {
 	Rws driver.ReadWriteSet
 }
@@ -26,35 +31,56 @@ func (*Inspector) IsClosed() bool {
 }
 
 func (*Inspector) SetState(context.Context, vstore.Namespace, vstore.PKey, vstore.RawValue) error {
-	panic("programming error: the rwset inspector is read-only")
+	return errReadOnly
 }
 
 func (*Inspector) AddReadAt(_ context.Context, _ vstore.Namespace, _ string, _ driver.RawVersion) error {
-	panic("programming error: the rwset inspector is read-only")
+	return errReadOnly
 }
 
-func (i *Inspector) GetState(_ context.Context, namespace vstore.Namespace, key vstore.PKey, _ ...driver.GetStateOpt) (vstore.RawValue, error) {
+func (i *Inspector) GetState(_ context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...driver.GetStateOpt) (vstore.RawValue, error) {
+	if err := checkStateOpts(opts); err != nil {
+		return nil, err
+	}
 	return i.Rws.WriteSet.Get(namespace, key), nil
 }
 
+// checkStateOpts returns an error for more than one option or an unknown one.
+func checkStateOpts(opts []driver.GetStateOpt) error {
+	if len(opts) > 1 {
+		return errors.Errorf("a single getoption is supported, %d provided", len(opts))
+	}
+	if len(opts) == 1 && opts[0] != driver.FromStorage && opts[0] != driver.FromIntermediate && opts[0] != driver.FromBoth {
+		return errors.Errorf("invalid get option %+v", opts)
+	}
+	return nil
+}
+
 func (*Inspector) GetDirectState(context.Context, vstore.Namespace, vstore.PKey) ([]byte, error) {
-	panic("programming error: no access to query executor")
+	return nil, errors.New("an inspected rwset has no ledger")
 }
 
 func (*Inspector) DeleteState(context.Context, vstore.Namespace, vstore.PKey) error {
-	panic("programming error: the rwset inspector is read-only")
+	return errReadOnly
 }
 
-func (i *Inspector) GetStateMetadata(_ context.Context, namespace vstore.Namespace, key vstore.PKey, _ ...driver.GetStateOpt) (vstore.Metadata, error) {
+func (i *Inspector) GetStateMetadata(_ context.Context, namespace vstore.Namespace, key vstore.PKey, opts ...driver.GetStateOpt) (vstore.Metadata, error) {
+	if err := checkStateOpts(opts); err != nil {
+		return nil, err
+	}
 	return i.Rws.MetaWriteSet.Get(namespace, key), nil
 }
 
 func (*Inspector) SetStateMetadata(context.Context, vstore.Namespace, vstore.PKey, vstore.Metadata) error {
-	panic("programming error: the rwset inspector is read-only")
+	return errReadOnly
 }
 
-func (*Inspector) SetStateMetadatas(_ context.Context, _ vstore.Namespace, _ map[vstore.PKey]fstore.VaultMetadataValue) map[vstore.PKey]error {
-	panic("programming error: the rwset inspector is read-only")
+func (*Inspector) SetStateMetadatas(_ context.Context, _ vstore.Namespace, kvs map[vstore.PKey]fstore.VaultMetadataValue) map[vstore.PKey]error {
+	errs := make(map[vstore.PKey]error, len(kvs))
+	for key := range kvs {
+		errs[key] = errReadOnly
+	}
+	return errs
 }
 
 func (i *Inspector) GetReadKeyAt(ns vstore.Namespace, pos int) (vstore.PKey, error) {
@@ -73,18 +99,10 @@ func (i *Inspector) GetReadVersion(ns vstore.Namespace, key vstore.PKey) (driver
 	return version, nil
 }
 
-func (i *Inspector) GetReadAt(ctx context.Context, ns vstore.Namespace, pos int) (vstore.PKey, vstore.RawValue, error) {
-	key, in := i.Rws.ReadSet.GetAt(ns, pos)
-	if !in {
-		return "", nil, errors.Errorf("no read at position %d for namespace %s", pos, ns)
-	}
-
-	val, err := i.GetState(ctx, ns, key)
-	if err != nil {
-		return "", nil, err
-	}
-
-	return key, val, nil
+// GetReadAt returns an error: an inspected rwset has no ledger to load the read from.
+// GetReadKeyAt and GetReadVersion return the read itself.
+func (*Inspector) GetReadAt(_ context.Context, ns vstore.Namespace, pos int) (vstore.PKey, vstore.RawValue, error) {
+	return "", nil, errors.Errorf("cannot load read at position %d for namespace %s: an inspected rwset has no ledger", pos, ns)
 }
 
 func (i *Inspector) GetWriteAt(ns vstore.Namespace, pos int) (vstore.PKey, vstore.RawValue, error) {
@@ -117,12 +135,14 @@ func (i *Inspector) Namespaces() []vstore.Namespace {
 	return slices.Collect(maps.Keys(mergedMaps))
 }
 
+// Bytes returns an error: an inspected rwset has no transaction ID to
+// serialize it with.
 func (*Inspector) Bytes() ([]byte, error) {
-	panic("programming error: unexpected call")
+	return nil, errors.New("cannot serialize an inspected rwset")
 }
 
-func (*Inspector) Equals(_ any, _ ...vstore.Namespace) error {
-	panic("programming error: unexpected call")
+func (i *Inspector) Equals(other any, nss ...vstore.Namespace) error {
+	return equalRWSets(&i.Rws, other, nss)
 }
 
 func (*Inspector) Done() {

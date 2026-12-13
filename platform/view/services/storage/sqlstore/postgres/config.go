@@ -54,20 +54,26 @@ func (c *Config) Opts() Opts {
 	}
 }
 
+// NewConfigReader returns a ConfigReader over config.
 func NewConfigReader(config config) *ConfigReader {
 	return &ConfigReader{config: config}
 }
 
+// ConfigReader reads the configuration of Postgres persistences.
 type ConfigReader struct {
 	config config
 }
 
-// MigrateOptions returns the migrate options of a persistence with the given
-// skipCreateTable; see sqlstore.MigrateOptions.
-func (r *ConfigReader) MigrateOptions(skipCreateTable bool) ([]migrate.Option, error) {
-	return sqlstore.MigrateOptions(r.config, skipCreateTable)
+// MigrateOptions returns the node-wide migrate options of its persistences; see
+// sqlstore.MigrateOptions.
+func (r *ConfigReader) MigrateOptions() ([]migrate.Option, error) {
+	return sqlstore.MigrateOptions(r.config)
 }
 
+// GetOpts returns the configuration of the persistence name, with its tables
+// named after params. It fails if DataSource is empty or QueryTimeout is
+// invalid, and sets unset MaxIdleConns and MaxIdleTime to the pool defaults. With TLS enabled, it registers the TLS
+// configuration and points DataSource at it.
 func (r *ConfigReader) GetOpts(name driver.PersistenceName, params ...string) (*Config, error) {
 	o := &Config{}
 	if err := r.config.UnmarshalDriverOpts(name, o); err != nil {

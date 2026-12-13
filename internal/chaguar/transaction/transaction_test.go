@@ -34,10 +34,9 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/chaguarpb"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 )
@@ -962,8 +961,8 @@ func TestEndorseWithIdentity(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
 		fakeFNS := &fdrivermock.FabricNetworkService{}
-		fakeSS := &vdrivermock.SigService{}
-		fakeSigner := &viewmock.Signer{}
+		fakeSS := &vmock.SigService{}
+		fakeSigner := &vmock.Signer{}
 		fakeSigner.SignReturns([]byte("sig"), nil)
 		fakeFNS.SignerServiceReturns(fakeSS)
 		fakeSS.GetSignerReturns(fakeSigner, nil)
@@ -1061,16 +1060,16 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		mockSetup     func(*fdrivermock.FabricNetworkService, *vdrivermock.SigService)
+		mockSetup     func(*fdrivermock.FabricNetworkService, *vmock.SigService)
 		rwsetPayload  []byte
 		withProposal  bool
 		expectedError string
 	}{
 		{
 			name: "success",
-			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vdrivermock.SigService) {
+			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vmock.SigService) {
 				fns.SignerServiceReturns(ss)
-				fakeSigner := &viewmock.Signer{}
+				fakeSigner := &vmock.Signer{}
 				fakeSigner.SignReturns([]byte("sig"), nil)
 				ss.GetSignerReturns(fakeSigner, nil)
 			},
@@ -1079,7 +1078,7 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 		},
 		{
 			name: "signer service fails",
-			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vdrivermock.SigService) {
+			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vmock.SigService) {
 				fns.SignerServiceReturns(ss)
 				ss.GetSignerReturns(nil, errors.New("signer not found"))
 			},
@@ -1088,9 +1087,9 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 		},
 		{
 			name: "proposal response generation fails",
-			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vdrivermock.SigService) {
+			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vmock.SigService) {
 				fns.SignerServiceReturns(ss)
-				fakeSigner := &viewmock.Signer{}
+				fakeSigner := &vmock.Signer{}
 				fakeSigner.SignReturns([]byte("sig"), nil)
 				ss.GetSignerReturns(fakeSigner, nil)
 			},
@@ -1103,7 +1102,7 @@ func TestEndorseProposalResponseWithIdentity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			fakeFNS := &fdrivermock.FabricNetworkService{}
-			fakeSS := &vdrivermock.SigService{}
+			fakeSS := &vmock.SigService{}
 			tc.mockSetup(fakeFNS, fakeSS)
 
 			fakeRWSet := &fdrivermock.RWSet{}
@@ -1148,19 +1147,19 @@ func TestEndorseProposalWithIdentity(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		mockSetup     func(*fdrivermock.FabricNetworkService, *vdrivermock.SigService)
+		mockSetup     func(*fdrivermock.FabricNetworkService, *vmock.SigService)
 		expectedError string
 	}{
 		{
 			name: "success",
-			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vdrivermock.SigService) {
+			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vmock.SigService) {
 				fns.SignerServiceReturns(ss)
 				ss.GetSignerReturns(&testSerializableSigner{creator: testID, signRes: []byte("prop-sig")}, nil)
 			},
 		},
 		{
 			name: "signer service fails",
-			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vdrivermock.SigService) {
+			mockSetup: func(fns *fdrivermock.FabricNetworkService, ss *vmock.SigService) {
 				fns.SignerServiceReturns(ss)
 				ss.GetSignerReturns(nil, errors.New("identity not found"))
 			},
@@ -1172,7 +1171,7 @@ func TestEndorseProposalWithIdentity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			fakeFNS := &fdrivermock.FabricNetworkService{}
-			fakeSS := &vdrivermock.SigService{}
+			fakeSS := &vmock.SigService{}
 			tc.mockSetup(fakeFNS, fakeSS)
 
 			tx := &Transaction{
@@ -1386,9 +1385,9 @@ func endorsingChannel() *fdrivermock.Channel {
 }
 
 // fnsWithSigner returns a network service whose signer service hands out signer.
-func fnsWithSigner(signer view.Signer, err error) (*fdrivermock.FabricNetworkService, *vdrivermock.SigService) {
+func fnsWithSigner(signer view.Signer, err error) (*fdrivermock.FabricNetworkService, *vmock.SigService) {
 	fns := &fdrivermock.FabricNetworkService{}
-	ss := &vdrivermock.SigService{}
+	ss := &vmock.SigService{}
 	fns.SignerServiceReturns(ss)
 	ss.GetSignerReturns(signer, err)
 	return fns, ss
@@ -1502,7 +1501,7 @@ func TestEndorseDelegatesWithCreator(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			fakeSigner := &viewmock.Signer{}
+			fakeSigner := &vmock.Signer{}
 			fakeSigner.SignReturns([]byte("sig"), nil)
 			fns, ss := fnsWithSigner(fakeSigner, nil)
 			fakeRWSet := &fdrivermock.RWSet{}
@@ -2075,7 +2074,7 @@ func TestCancelledContextStopsEndorsementAndStoreTransient(t *testing.T) {
 	t.Run("endorsement", func(t *testing.T) {
 		t.Parallel()
 		_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
-		fakeSigner := &viewmock.Signer{}
+		fakeSigner := &vmock.Signer{}
 		fakeSigner.SignReturns([]byte("sig"), nil)
 		fns, _ := fnsWithSigner(fakeSigner, nil)
 		fakeRWSet := &fdrivermock.RWSet{}
@@ -2095,7 +2094,7 @@ func TestCancelledContextStopsEndorsementAndStoreTransient(t *testing.T) {
 	t.Run("endorsement opening the read-write set", func(t *testing.T) {
 		t.Parallel()
 		_, creator := mustSerializedIdentityWithRealCert(t, "Org1MSP")
-		fakeSigner := &viewmock.Signer{}
+		fakeSigner := &vmock.Signer{}
 		fakeSigner.SignReturns([]byte("sig"), nil)
 		fns, _ := fnsWithSigner(fakeSigner, nil)
 		sp, err := newSignedProposal(testSignedProposalBytes(t))

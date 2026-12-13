@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package network
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
@@ -21,13 +22,13 @@ import (
 
 var logger = logging.MustGetLogger()
 
-type NewChannelFunc = func(network driver.FabricNetworkService, name string, quiet bool) (driver.Channel, error)
+type NewChannelFunc = func(network driver.FabricNetworkService, cfg config.Network, name string, quiet bool) (driver.Channel, error)
 
 type Network struct {
 	name   string
 	driver string
 
-	configService      driver.ConfigService
+	configService      config.Network
 	localMembership    driver.LocalMembership
 	idProvider         driver.IdentityProvider
 	processorManager   driver.ProcessorManager
@@ -45,7 +46,7 @@ type Network struct {
 
 func NewNetwork(
 	name string,
-	config driver.ConfigService,
+	config config.Network,
 	idProvider driver.IdentityProvider,
 	localMembership driver.LocalMembership,
 	sigService vdriver.SigService,
@@ -83,7 +84,7 @@ func (n *Network) Channel(name string) (driver.Channel, error) {
 
 func (n *Network) openChannel(name string) (driver.Channel, error) {
 	logger.Debugf("Channel [%s] not found, allocate resources", name)
-	ch, err := n.NewChannel(n, name, n.ConfigService().IsChannelQuiet(name))
+	ch, err := n.NewChannel(n, n.configService, name, n.configService.IsChannelQuiet(name))
 	if err != nil {
 		return nil, errors.Wrap(err, "error allocating channel")
 	}
@@ -139,11 +140,12 @@ func (n *Network) ConfigService() driver.ConfigService {
 
 func (n *Network) Init() error {
 	n.processorManager = rwset.NewProcessorManager(n, nil)
-	n.transactionManager = transaction.NewManager()
-	n.transactionManager.AddTransactionFactory(
+	tm := transaction.NewManager()
+	tm.AddTransactionFactory(
 		driver.EndorserTransaction,
 		transaction.NewEndorserTransactionFactory(n.Name(), n, n.sigService),
 	)
+	n.transactionManager = tm
 	n.Ordering = ordering.NewService(
 		func(channelID string) (driver.EndorserTransactionService, error) {
 			ch, err := n.Channel(channelID)

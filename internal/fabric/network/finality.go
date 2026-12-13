@@ -12,11 +12,11 @@ import (
 
 	ab "github.com/hyperledger/fabric-protos-go-apiv2/orderer"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/delivery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
@@ -28,7 +28,7 @@ type peerClientProvider interface {
 type deliveryFinality struct {
 	Logger                 logging.Logger
 	Channel                string
-	ConfigService          driver.ConfigService
+	ConfigService          config.Network
 	PeerClients            peerClientProvider
 	DefaultSigningIdentity view.SerializableSigner
 	WaitForEventTimeout    time.Duration
@@ -38,7 +38,7 @@ type deliveryFinality struct {
 func newDeliveryFinality(
 	logger logging.Logger,
 	channel string,
-	configService driver.ConfigService,
+	configService config.Network,
 	peerClients peerClientProvider,
 	defaultSigningIdentity view.SerializableSigner,
 	waitForEventTimeout time.Duration,
@@ -71,7 +71,7 @@ func (f *deliveryFinality) IsFinal(ctx context.Context, txID string) error {
 	var eventCh chan delivery.TxEvent
 	var cancelFunc context.CancelFunc
 
-	peerConnConf := f.ConfigService.PickPeer(driver.PeerForFinality)
+	peerConnConf := f.ConfigService.PickPeer(config.PeerForFinality)
 	if peerConnConf == nil {
 		return errors.New("no peer configured for finality")
 	}

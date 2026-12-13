@@ -83,7 +83,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		),
 
 		// Events
-		c.Provide(simple.NewEventBus, dig.As(new(driver.EventSystem), new(driver.Publisher), new(driver.Subscriber))),
+		c.Provide(simple.NewEventBus, dig.As(new(driver.Publisher), new(driver.Subscriber))),
 
 		// Storage service
 		c.Provide(postgres.NewDBProviderWithMetrics),
@@ -112,7 +112,7 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(file.NewDriver, dig.Group(KMSDriversGroup)),
 		c.Provide(
 			Identity[*id.Service](),
-			dig.As(new(iendpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(iviewservice.IdentityProvider), new(p2p.IdentityProvider)),
+			dig.As(new(iendpoint.IdentityService), new(viewgrpcserver.IdentityProvider), new(iviewservice.IdentityProvider), new(p2p.IdentityProvider), new(viewservice.IdentityProvider)),
 		),
 
 		// View Manager
@@ -218,14 +218,16 @@ func (*Module) Init(_ context.Context, c *dig.Container) error {
 	// Register services in driver.Registry
 	err := errors.Join(
 		c.Invoke(registerStoreOpeners),
-		Register[*comm.Service](c),
 		Register[*config.Service](c),
+		Register[driver.ConfigService](c),
 		Register[*endpoint.Service](c),
 		Register[*id.Service](c),
 		Register[*kvs.KVS](c),
+		Register[metrics.Provider](c),
 		Register[*security.Rejections](c),
 		Register[*sig.Service](c),
 		Register[tracing.Provider](c),
+		Register[viewservice.IdentityProvider](c),
 		Register[viewservice.Manager](c),
 		Register[*viewservice.Registry](c),
 	)

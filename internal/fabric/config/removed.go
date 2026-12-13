@@ -13,7 +13,7 @@ import (
 // removedNetworkKeys holds keys RELATIVE to one Fabric network, checked by
 // checkRemovedNetworkKeys with a "fabric.<network>." prefix. A network's name is only known
 // at runtime, so these cannot be stored fully qualified. Removed keys of the node's own
-// configuration are in grpcconn.CheckRemovedConfigKeys.
+// configuration are in tlsconfig.CheckRemovedConfigKeys.
 //
 // The ordering.* pair shadowed the network block for orderer connections alone, so the same
 // two settings had two homes and the narrower one silently won. The network block now applies

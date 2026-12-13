@@ -61,9 +61,9 @@ type VaultReader interface {
 	// GetStates returns the states for the given specific namespace - key pairs.
 	GetStates(ctx context.Context, namespace vstore.Namespace, keys ...vstore.PKey) (TxStateIterator, error)
 
-	// GetStateRange returns the states of namespace with keys in [startKey, endKey),
+	// GetStateRange returns the states of namespace with keys in r,
 	// sorted by key in byte order.
-	GetStateRange(ctx context.Context, namespace vstore.Namespace, startKey, endKey vstore.PKey) (TxStateIterator, error)
+	GetStateRange(ctx context.Context, namespace vstore.Namespace, r vstore.KeyRange) (TxStateIterator, error)
 
 	// GetAllStates returns all states for a given namespace. Only used for testing purposes.
 	GetAllStates(ctx context.Context, namespace vstore.Namespace) (TxStateIterator, error)

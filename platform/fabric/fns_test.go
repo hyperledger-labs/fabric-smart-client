@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
@@ -89,7 +89,7 @@ func TestNetworkServiceProvider(t *testing.T) {
 	require.Same(t, ns, ns3)
 
 	// test Get functions: the service provider fails to resolve the provider
-	msp := &viewmock.ServiceProvider{}
+	msp := &vmock.ServiceProvider{}
 	msp.GetServiceReturns(nil, errors.New("failed getting fabric network service provider"))
 
 	names, err := GetFabricNetworkNames(msp)
@@ -137,7 +137,7 @@ func TestFabricNetworkFreeFunctions(t *testing.T) {
 	// GetNetworkServiceProvider, which type-asserts *NetworkServiceProvider, so the
 	// service provider must hand back a *NetworkServiceProvider.
 	provider := NewNetworkServiceProvider(mfnsProv, nil)
-	sp := &viewmock.ServiceProvider{}
+	sp := &vmock.ServiceProvider{}
 	sp.GetServiceReturns(provider, nil)
 
 	defFNS, err := GetDefaultFNS(sp)

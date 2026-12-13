@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 type sampleService struct {
@@ -33,7 +33,7 @@ func TestVisualize(t *testing.T) {
 func TestRegister(t *testing.T) {
 	t.Parallel()
 
-	registry := &mock.ServiceRegistry{}
+	registry := &vmock.ServiceRegistry{}
 	container := dig.New()
 	require.NoError(t, container.Provide(func() driver.Registry {
 		return registry

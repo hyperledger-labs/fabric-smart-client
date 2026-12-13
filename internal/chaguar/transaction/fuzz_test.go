@@ -16,7 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 )
 
 // This file fuzzes the decoders that read bytes another organization controls on Chaguar:
@@ -59,7 +59,7 @@ func FuzzChaguarNewProposalResponseFromBytes(f *testing.F) {
 		require.True(t, ok)
 		_ = fxpr.PR()
 		provider := &fdrivermock.VerifierProvider{}
-		provider.GetVerifierReturns(&viewmock.Verifier{}, nil)
+		provider.GetVerifierReturns(&vmock.Verifier{}, nil)
 		_ = fxpr.VerifyEndorsement(provider)
 	})
 }

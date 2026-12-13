@@ -37,8 +37,8 @@ func NewJSON(viewCtx view.Context, caller view.View, party view.Identity) (*JSON
 	return newJSONSession(s, viewCtx.Context()), nil
 }
 
-// JSON wraps the session of viewCtx in a JSON session.
-func JSON(viewCtx view.Context) *JSONSession {
+// NewJSONFromContext wraps the session of viewCtx in a JSON session.
+func NewJSONFromContext(viewCtx view.Context) *JSONSession {
 	return newJSONSession(viewCtx.Session(), viewCtx.Context())
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/prometheus"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // registration records one call to RegisterHandler.
@@ -29,8 +30,8 @@ type fakeServer struct {
 	registered []registration
 }
 
-func (s *fakeServer) RegisterHandler(path string, _ http.Handler, secure bool) {
-	s.registered = append(s.registered, registration{path: path, secure: secure})
+func (s *fakeServer) RegisterHandler(path string, _ http.Handler, auth web.ClientAuth) {
+	s.registered = append(s.registered, registration{path: path, secure: auth != web.NoClientAuth})
 }
 
 func (s *fakeServer) paths() []string {
@@ -80,20 +81,25 @@ func TestNewOperationSystemRegistersLogspec(t *testing.T) {
 	require.Contains(t, server.paths(), "/logspec")
 }
 
-// TestNewOperationSystemRequireClientCert checks the flag is passed through to
-// every handler the system registers.
-func TestNewOperationSystemRequireClientCert(t *testing.T) {
+// TestNewOperationSystemClientAuth checks that the client authentication of the
+// options reaches every handler the system registers, and that the zero value
+// requires a client certificate.
+func TestNewOperationSystemClientAuth(t *testing.T) {
 	t.Parallel()
 
-	for _, requireClientCert := range []bool{false, true} {
+	for auth, secure := range map[web.ClientAuth]bool{
+		web.NoClientAuth:      false,
+		web.RequireClientCert: true,
+		0:                     true,
+	} {
 		_, server, _ := newTestSystem(t,
-			&Options{Metrics: MetricsOptions{Provider: "prometheus"}, RequireClientCert: requireClientCert},
+			&Options{Metrics: MetricsOptions{Provider: "prometheus"}, ClientAuth: auth},
 			&prometheus.Provider{},
 		)
 
-		require.NotEmpty(t, server.registered)
+		require.ElementsMatch(t, []string{"/metrics", "/logspec"}, server.paths(), "client auth %s", auth)
 		for _, r := range server.registered {
-			require.Equal(t, requireClientCert, r.secure, "handler %q", r.path)
+			require.Equal(t, secure, r.secure, "handler %q, client auth %s", r.path, auth)
 		}
 	}
 }

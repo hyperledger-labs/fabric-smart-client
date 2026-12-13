@@ -9,13 +9,13 @@ import (
 	"sync"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
+	configa "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 )
 
 type MembershipService struct {
-	OrdererConfigStub        func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)
+	OrdererConfigStub        func(configa.Network) (string, []*grpcconn.ConnectionConfig, error)
 	ordererConfigMutex       sync.RWMutex
 	ordererConfigArgsForCall []MembershipServiceOrdererConfigArgs
 	ordererConfigReturns     struct {
@@ -44,7 +44,7 @@ type MembershipService struct {
 
 // MembershipServiceOrdererConfigArgs holds the arguments of one call to OrdererConfig.
 type MembershipServiceOrdererConfigArgs struct {
-	Arg1 driver.ConfigService
+	Arg1 configa.Network
 }
 
 // MembershipServiceUpdateArgs holds the arguments of one call to Update.
@@ -52,7 +52,7 @@ type MembershipServiceUpdateArgs struct {
 	Arg1 *common.Envelope
 }
 
-func (fake *MembershipService) OrdererConfig(arg1 driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error) {
+func (fake *MembershipService) OrdererConfig(arg1 configa.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	fake.ordererConfigMutex.Lock()
 	ret, specificReturn := fake.ordererConfigReturnsOnCall[len(fake.ordererConfigArgsForCall)]
 	fake.ordererConfigArgsForCall = append(fake.ordererConfigArgsForCall, MembershipServiceOrdererConfigArgs{arg1})
@@ -75,13 +75,13 @@ func (fake *MembershipService) OrdererConfigCallCount() int {
 	return len(fake.ordererConfigArgsForCall)
 }
 
-func (fake *MembershipService) OrdererConfigCalls(stub func(driver.ConfigService) (string, []*grpcconn.ConnectionConfig, error)) {
+func (fake *MembershipService) OrdererConfigCalls(stub func(configa.Network) (string, []*grpcconn.ConnectionConfig, error)) {
 	fake.ordererConfigMutex.Lock()
 	defer fake.ordererConfigMutex.Unlock()
 	fake.OrdererConfigStub = stub
 }
 
-func (fake *MembershipService) OrdererConfigArgsForCall(i int) driver.ConfigService {
+func (fake *MembershipService) OrdererConfigArgsForCall(i int) configa.Network {
 	fake.ordererConfigMutex.RLock()
 	defer fake.ordererConfigMutex.RUnlock()
 	argsForCall := fake.ordererConfigArgsForCall[i]

@@ -381,7 +381,7 @@ func (*BrowseViewFactory) NewView(in []byte) (view.View, error) {
 type BoardView struct{}
 
 func (*BoardView) Call(viewCtx view.Context) (any, error) {
-	s := session.JSON(viewCtx)
+	s := session.NewJSONFromContext(viewCtx)
 	browse := &Browse{}
 	if err := s.ReceiveWithTimeout(browse, time.Minute); err != nil {
 		return nil, errors.Wrap(err, "failed receiving the request")

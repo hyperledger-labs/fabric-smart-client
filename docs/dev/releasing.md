@@ -290,11 +290,16 @@ outside FSC from compiling. It runs:
 
 It refuses a removed or renamed exported identifier, a changed signature, a
 removed package, and a method added to an exported interface, since code outside
-FSC may implement it. It allows every addition, such as a new function, struct
-field or package. It checks the default build and the build with
-`-tags pkcs11`, and reads both trees from git, so untracked files take no part.
+FSC may implement it. A method added to an interface that
+`internal/layout/testdata/opt-out-interfaces.txt` lists at both the base and the
+head passes: FSC implements those interfaces and applications only call them
+(see [Exported interfaces](conventions.md#exported-interfaces)). An interface
+the list gains in the same change does not count yet. It allows every
+addition, such as a new function, struct field or package. It checks the
+default build and the build with `-tags pkcs11`, and reads both trees from git,
+so untracked files take no part.
 It skips `internal/` packages, test helpers (a package named `testing` or
-`testpb`, or after its parent followed by `test`, as `connstate/connstatetest`)
+`testpb`, or after its parent followed by `test`, as `storage/storagetest`)
 and generated test doubles: a directory named `mock`, `mocks`, `fake` or `fakes`
 whose Go files are all generated. A dependency update alone passes, since
 `apidiff` compares the types of other modules by name only. Behavior changes are
@@ -319,7 +324,9 @@ module, the `integration` module and its nwo harness included;
 `internal/layout/testdata/public.txt` lists the public packages of the root
 module (see [Module layout](architecture.md#module-layout)). It does not cover
 `internal/` packages, test helpers, or generated mocks and fakes, which are
-regenerated whenever their interface changes.
+regenerated whenever their interface changes. The interfaces whose doc says
+"Implemented by FSC only; methods may be added in minor releases." may gain
+methods in a minor release.
 
 So the `API check` workflow also runs on every PR into `main`. It reads the
 major version `N` from the `module` line of the root `go.mod` (no suffix is 1)

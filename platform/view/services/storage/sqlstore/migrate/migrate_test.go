@@ -1151,3 +1151,13 @@ func (d *dyingStep) kill(t *testing.T, admin *sql.DB, logs *loggingtest.Recorder
 	require.NoError(t, admin.QueryRowContext(t.Context(), "SELECT pg_terminate_backend($1)", d.pid).Scan(&ok))
 	require.True(t, ok, "backend %d not terminated", d.pid)
 }
+
+// An option that fails stops Migrate and CreateSchema before they touch the database.
+func TestFailingOption(t *testing.T) {
+	t.Parallel()
+	bad := migrate.WithLockTimeout(-time.Second)
+	require.ErrorContains(t, migrate.Migrate(t.Context(), nil, migrate.SQLite, "fsc", &store{name: "s"}, bad), "lock timeout must not be negative")
+	plain := &plainStore{}
+	require.ErrorContains(t, migrate.CreateSchema(t.Context(), nil, migrate.SQLite, "fsc", plain, bad), "lock timeout must not be negative")
+	require.Zero(t, plain.calls)
+}

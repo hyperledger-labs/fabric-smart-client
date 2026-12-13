@@ -18,13 +18,13 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	viewgrpcserver "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/grpc/server"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
@@ -292,7 +292,7 @@ fsc:
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
-	sess := &viewmock.Session{}
+	sess := &vmock.Session{}
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
@@ -363,7 +363,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 			if tc.p2pErr != nil {
 				commMock.MasterSessionReturns(nil, tc.p2pErr)
 			} else {
-				sess := &viewmock.Session{}
+				sess := &vmock.Session{}
 				sess.ReceiveReturns(make(chan *view.Message))
 				commMock.MasterSessionReturns(sess, nil)
 			}

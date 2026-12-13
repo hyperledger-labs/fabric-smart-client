@@ -17,10 +17,10 @@ import (
 
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	vsqlstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
@@ -87,7 +87,7 @@ func TestVaultSQL_SetStatuses_WrapsError(t *testing.T) {
 	db, mockDB, err := sqlmock.New()
 	require.NoError(t, err)
 	mockDB.ExpectExec("INSERT INTO status").WillReturnError(errors.New("connection reset by peer"))
-	wrapper := &mock.SQLErrorWrapper{}
+	wrapper := &vmock.SQLErrorWrapper{}
 	wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(vstore.ErrConnectionLost, err.Error()) }
 	store := sqlstore.NewVaultStore(db, db, vaultTables, wrapper, idKey, isoMapper{}, 0, vsqlstore.DollarPlaceholder)
 
@@ -172,7 +172,7 @@ func TestVaultSQL_QueryState(t *testing.T) {
 			query: "SELECT pkey, kversion, val FROM state WHERE (ns = $1 AND (pkey >= $2 AND pkey < $3)) ORDER BY pkey ASC",
 			args:  []sqldriver.Value{"ns", "a", "z"},
 			run: func(store *sqlstore.VaultStore) error {
-				_, err := store.GetStateRange(context.Background(), "ns", "a", "z")
+				_, err := store.GetStateRange(context.Background(), "ns", vstore.KeyRange{Start: "a", End: "z"})
 				return err
 			},
 		},
@@ -181,7 +181,7 @@ func TestVaultSQL_QueryState(t *testing.T) {
 			query: "SELECT pkey, kversion, val FROM state WHERE (ns = $1 AND (1=1)) ORDER BY pkey ASC",
 			args:  []sqldriver.Value{"ns"},
 			run: func(store *sqlstore.VaultStore) error {
-				_, err := store.GetStateRange(context.Background(), "ns", "", "")
+				_, err := store.GetStateRange(context.Background(), "ns", vstore.KeyRange{})
 				return err
 			},
 		},
@@ -222,9 +222,9 @@ func TestVaultSQL_GetStateMetadata(t *testing.T) {
 func TestVaultSQL_QueryStatus(t *testing.T) {
 	t.Parallel()
 
-	offset10, err := vstore.OffsetPagination(10, 5)
+	offset10, err := vstore.NewOffsetPagination(vstore.OffsetSpec{Offset: 10, PageSize: 5})
 	require.NoError(t, err)
-	offset0, err := vstore.OffsetPagination(0, 5)
+	offset0, err := vstore.NewOffsetPagination(vstore.OffsetSpec{Offset: 0, PageSize: 5})
 	require.NoError(t, err)
 
 	for _, tc := range []struct {
@@ -264,7 +264,7 @@ func TestVaultSQL_QueryStatus(t *testing.T) {
 			name:  "GetAllTxStatuses none",
 			query: "SELECT tx_id, code, message FROM status",
 			run: func(store *sqlstore.VaultStore) error {
-				_, err := store.GetAllTxStatuses(context.Background(), vstore.NoPagination())
+				_, err := store.GetAllTxStatuses(context.Background(), vstore.NewNoPagination())
 				return err
 			},
 		},
@@ -272,7 +272,7 @@ func TestVaultSQL_QueryStatus(t *testing.T) {
 			name:  "GetAllTxStatuses empty",
 			query: "SELECT tx_id, code, message FROM status LIMIT 0",
 			run: func(store *sqlstore.VaultStore) error {
-				_, err := store.GetAllTxStatuses(context.Background(), vstore.EmptyPagination())
+				_, err := store.GetAllTxStatuses(context.Background(), vstore.NewEmptyPagination())
 				return err
 			},
 		},

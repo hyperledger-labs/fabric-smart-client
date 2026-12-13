@@ -11,20 +11,20 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint/mock"
 )
 
 func TestCheckLenderID(t *testing.T) {
 	t.Parallel()
 
-	ep, err := endpoint.NewService(&mock.BindingStore{})
+	ep, err := endpoint.NewService(&vmock.BindingStore{})
 	require.NoError(t, err)
 	borrowerID, lenderID := view.Identity("borrower_id"), view.Identity("lender_id")
-	_, err = ep.AddResolver("borrower", "", "", nil, nil, borrowerID)
+	_, err = ep.AddResolver(endpoint.ResolverSpec{Name: "borrower", ID: borrowerID})
 	require.NoError(t, err)
-	_, err = ep.AddResolver("lender", "", "", nil, nil, lenderID)
+	_, err = ep.AddResolver(endpoint.ResolverSpec{Name: "lender", ID: lenderID})
 	require.NoError(t, err)
 
 	require.NoError(t, checkLenderID(t.Context(), ep, borrowerID, lenderID))

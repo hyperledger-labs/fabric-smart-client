@@ -18,6 +18,7 @@ import (
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/cache"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/discovery"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -218,7 +219,7 @@ func (d *Discovery) query(ctx context.Context, req *discovery.Request) (discover
 			pCli.Close()
 		}
 	}()
-	peerConnConf := d.chaincode.ConfigService.PickPeer(driver.PeerForDiscovery)
+	peerConnConf := d.chaincode.ConfigService.PickPeer(config.PeerForDiscovery)
 	if peerConnConf == nil {
 		return nil, errors.New("no peer configured for discovery")
 	}

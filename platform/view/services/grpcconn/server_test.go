@@ -29,6 +29,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/sig/sigtest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -1489,4 +1490,15 @@ func TestSetClientRootCAsNoTLS(t *testing.T) {
 	err = srv.SetClientRootCAs(nil)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "TLS is not enabled")
+}
+
+// Without TLS there is no certificate, so ReportCertExpiry leaves the gauge alone.
+func TestReportCertExpiryWithoutTLS(t *testing.T) {
+	t.Parallel()
+	srv, err := grpcconn.NewServer("127.0.0.1:0", grpcconn.ServerConfig{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = srv.Stop(context.Background()) })
+	g := &vmock.Gauge{}
+	srv.ReportCertExpiry(g)
+	require.Zero(t, g.SetCallCount())
 }

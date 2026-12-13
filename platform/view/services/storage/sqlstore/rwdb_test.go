@@ -14,31 +14,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-func TestClose(t *testing.T) {
-	t.Parallel()
-
-	t.Run("closes same DB once", func(t *testing.T) {
-		t.Parallel()
-		db, err := sql.Open("sqlite", ":memory:")
-		require.NoError(t, err)
-
-		require.NoError(t, Close(db, db))
-		require.Error(t, db.Ping())
-	})
-
-	t.Run("closes different DBs", func(t *testing.T) {
-		t.Parallel()
-		readDB, err := sql.Open("sqlite", ":memory:")
-		require.NoError(t, err)
-		writeDB, err := sql.Open("sqlite", ":memory:")
-		require.NoError(t, err)
-
-		require.NoError(t, Close(readDB, writeDB))
-		require.Error(t, readDB.Ping())
-		require.Error(t, writeDB.Ping())
-	})
-}
-
 func TestRWDB(t *testing.T) {
 	t.Parallel()
 

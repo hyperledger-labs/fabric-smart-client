@@ -15,10 +15,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/storagetest"
 )
@@ -71,7 +71,7 @@ func TestGetOptsMissingDataSource(t *testing.T) {
 func TestGetOptsUnmarshalError(t *testing.T) {
 	t.Parallel()
 
-	raw := &mock.Config{}
+	raw := &vmock.StorageConfig{}
 	raw.UnmarshalKeyReturns(errors.New("bad config"))
 	cp := NewConfigReader(driver.NewPersistences(raw))
 

@@ -65,7 +65,7 @@ func TestNode_MigrateAfterInstall(t *testing.T) {
 	sdk := &countingSDK{}
 	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.Install(t.Context()))
-	require.Error(t, n.Migrate(t.Context(), false))
+	require.Error(t, n.Migrate(t.Context()))
 	require.Equal(t, 1, sdk.installs)
 }
 
@@ -114,7 +114,7 @@ func TestNode_MigrateAppliesOptions(t *testing.T) { //nolint:paralleltest // pro
 		require.NoError(t, err)
 		require.NoError(t, n.InstallSDK(&storeSDK{db: db}))
 		require.NoError(t, n.RegisterService(storeOpenerFunc(func(context.Context) error { return nil })))
-		return n.Migrate(t.Context(), false, opts...)
+		return n.Migrate(t.Context(), opts...)
 	}
 
 	require.NoError(t, run(), "without WithContract the contract step waits")
@@ -134,9 +134,9 @@ func TestNode_MigratedNodeIsSingleUse(t *testing.T) {
 	sdk := &countingSDK{}
 	require.NoError(t, n.InstallSDK(sdk))
 	require.NoError(t, n.RegisterService(storeOpenerFunc(func(context.Context) error { return nil })))
-	require.NoError(t, n.Migrate(t.Context(), false))
+	require.NoError(t, n.Migrate(t.Context()))
 	require.ErrorContains(t, n.Start(t.Context()), "migrated")
-	require.ErrorContains(t, n.Migrate(t.Context(), false), "migrated")
+	require.ErrorContains(t, n.Migrate(t.Context()), "migrated")
 	require.Equal(t, 1, sdk.installs)
 }
 

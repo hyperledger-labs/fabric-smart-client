@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 )
 
 func TestEnvelope_GetData(t *testing.T) {
@@ -57,5 +57,5 @@ func TestEnvelope_PutData_Conflict(t *testing.T) {
 }
 
 func mockEnvelopeStore(db *sql.DB) *sqlstore.EnvelopeStore {
-	return sqlstore.NewEnvelopeStore(db, db, "test_table", &mock.SQLErrorWrapper{}, 0)
+	return sqlstore.NewEnvelopeStore(db, db, "test_table", &vmock.SQLErrorWrapper{}, 0)
 }

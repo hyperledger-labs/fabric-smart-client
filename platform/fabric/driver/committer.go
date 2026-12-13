@@ -59,14 +59,18 @@ func (c ValidationCode) String() string {
 }
 
 // Committer models the committer service
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Committer interface {
+	// Start starts the committer's background work, which runs until ctx ends. It
+	// does not block.
 	Start(ctx context.Context) error
 
 	// ProcessNamespace registers namespaces whose transactions are committed even if this node
 	// holds no record of them, such as transactions it did not take part in. On a Fabric
 	// network, a node that lost its vault replays the channel from the genesis block and
-	// rebuilds only the transactions of a registered namespace. On a Chaguar network it does
-	// nothing and returns nil.
+	// rebuilds only the transactions of a registered namespace. A driver that cannot replay
+	// the channel does nothing and returns nil.
 	ProcessNamespace(nss ...vstore.Namespace) error
 
 	// AddFinalityListener registers a listener for transaction status for the passed transaction id.

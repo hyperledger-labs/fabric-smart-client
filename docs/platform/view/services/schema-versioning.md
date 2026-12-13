@@ -158,7 +158,8 @@ A store built through the FSC constructors is migrated automatically. A store an
 application builds with its own constructor calls
 `migrate.CreateSchema(ctx, writeDB, dialect, tablePrefix, store, opts...)` in
 place of `CreateSchema(ctx)`, with `opts` from the persistence's
-`ConfigReader.MigrateOptions(skipCreateTable)`, as the FSC constructors do. On
+`ConfigReader.MigrateOptions()`, plus `migrate.WithCheckOnly()` when the
+persistence sets `skipCreateTable: true`, as the FSC constructors do. On
 SQLite, pass the single-connection write pool. To honor the persistence's
 `queryTimeout`, derive each statement's context with
 `sqlstore.QueryTimeout(cfg.QueryTimeout).Context(ctx)`, and close an iterator

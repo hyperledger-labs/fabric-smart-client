@@ -10,6 +10,7 @@ import (
 	"crypto/tls"
 	"time"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
@@ -122,7 +123,7 @@ func (c *Config) normalizeKeepAlive() {
 
 // ServiceBackend defines the interface for retrieving configuration values. It is satisfied
 // by a Fabric network's config service, which is why it can resolve TLS: the accessors below
-// are exactly grpcconn.Source plus UnmarshalKey.
+// are exactly tlsconfig.ConfigSource plus UnmarshalKey.
 //
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/service_backend.go --fake-name ServiceBackend . ServiceBackend
 type ServiceBackend interface {
@@ -143,7 +144,7 @@ type ServiceBackend interface {
 // configures no minVersion gets 1.3 here rather than the shared 1.2 floor other gRPC clients
 // fall back to.
 func resolveEndpointTLS(backend ServiceBackend, key string, endpoints []grpcconn.ConnectionConfig) error {
-	resolved, err := grpcconn.ResolveEndpointClients(backend, "tls", key+".endpoints", len(endpoints))
+	resolved, err := tlsconfig.ResolveEndpointClients(backend, "tls", key+".endpoints", len(endpoints))
 	if err != nil {
 		return err
 	}

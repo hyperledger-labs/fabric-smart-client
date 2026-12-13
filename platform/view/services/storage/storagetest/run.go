@@ -22,7 +22,8 @@ import (
 // Run tests the driver that newDriver returns, as a subtest per case. Each
 // key-value case gets a store from a fresh driver's NewKVS and closes it;
 // the key-value cases leave no keys behind, so newDriver may return drivers
-// that share one database. The binding, signer-info and audit-info cases open
+// that share one database. The scope case checks that two key-value stores of
+// one persistence with different scopes do not see each other's keys. The binding, signer-info and audit-info cases open
 // their store with and without table name params and check the contract of
 // its interface in [driver]; they leave rows keyed by the test name.
 func Run(t *testing.T, newDriver func(t *testing.T) driver.Driver) {
@@ -30,12 +31,14 @@ func Run(t *testing.T, newDriver func(t *testing.T) driver.Driver) {
 
 	for _, c := range slices.Concat(sqlstoretest.Cases, sqlstoretest.UnversionedCases) {
 		t.Run("KVS/"+c.Name, func(t *testing.T) {
-			kvs, err := newDriver(t).NewKVS(t.Context(), "")
+			kvs, err := newDriver(t).NewKVS(t.Context(), driver.StoreSpec{})
 			require.NoError(t, err)
 			defer func() { require.NoError(t, kvs.Close()) }()
 			c.Fn(t, kvs)
 		})
 	}
+
+	t.Run("KVS/Scope", func(t *testing.T) { testKVSScope(t, newDriver(t)) })
 
 	for _, params := range [][]string{nil, {"alice", "bob"}} {
 		suffix := "/" + strings.Join(params, "_")
@@ -53,7 +56,7 @@ func identities(t *testing.T) (alice, bob view.Identity) {
 
 func testBinding(t *testing.T, d driver.Driver, params []string) {
 	t.Helper()
-	s, err := d.NewBinding(t.Context(), "", params...)
+	s, err := d.NewBinding(t.Context(), driver.StoreSpec{Scope: params})
 	require.NoError(t, err)
 	longTerm, ephemeral := identities(t)
 
@@ -70,7 +73,7 @@ func testBinding(t *testing.T, d driver.Driver, params []string) {
 // existing, and that putting one twice is not an error.
 func testSignerInfo(t *testing.T, d driver.Driver, params []string) {
 	t.Helper()
-	s, err := d.NewSignerInfo(t.Context(), "", params...)
+	s, err := d.NewSignerInfo(t.Context(), driver.StoreSpec{Scope: params})
 	require.NoError(t, err)
 	alice, bob := identities(t)
 
@@ -87,7 +90,7 @@ func testSignerInfo(t *testing.T, d driver.Driver, params []string) {
 // keeps the first value.
 func testAuditInfo(t *testing.T, d driver.Driver, params []string) {
 	t.Helper()
-	s, err := d.NewAuditInfo(t.Context(), "", params...)
+	s, err := d.NewAuditInfo(t.Context(), driver.StoreSpec{Scope: params})
 	require.NoError(t, err)
 	alice, bob := identities(t)
 	// Not valid UTF-8 and containing a NUL, so a column that is not binary rejects it.
@@ -104,4 +107,25 @@ func testAuditInfo(t *testing.T, d driver.Driver, params []string) {
 	unknown, err := s.GetAuditInfo(t.Context(), bob)
 	require.NoError(t, err)
 	assert.Empty(t, unknown, "an identity with no audit info returns nothing")
+}
+
+// testKVSScope writes a key through a store of one scope and checks that a store of the same
+// persistence under another scope does not see it.
+func testKVSScope(t *testing.T, d driver.Driver) {
+	t.Helper()
+	a, err := d.NewKVS(t.Context(), driver.StoreSpec{Scope: []string{"scopea"}})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, a.Close()) }()
+	b, err := d.NewKVS(t.Context(), driver.StoreSpec{Scope: []string{"scopeb"}})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, b.Close()) }()
+
+	require.NoError(t, a.SetState(t.Context(), "ns", "key", []byte("value")))
+	defer func() { require.NoError(t, a.DeleteState(t.Context(), "ns", "key")) }()
+	v, err := b.GetState(t.Context(), "ns", "key")
+	require.NoError(t, err)
+	require.Nil(t, v, "a store of another scope sees the key")
+	v, err = a.GetState(t.Context(), "ns", "key")
+	require.NoError(t, err)
+	require.Equal(t, []byte("value"), v)
 }

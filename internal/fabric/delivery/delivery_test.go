@@ -21,11 +21,12 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/connstatetest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate/connstatetest"
 )
 
 // mockVault implements Vault for testing
@@ -726,12 +727,12 @@ func TestRunReceiverReconnects(t *testing.T) {
 // mockPeerSequence hands out the configured peers in order and then keeps
 // returning the last one, so a test can make a reconnect land on another peer.
 type mockPeerSequence struct {
-	driver.ConfigService
+	config.Network
 	mu    sync.Mutex
 	peers []string
 }
 
-func (m *mockPeerSequence) PickPeer(driver.PeerFunctionType) *grpcconn.ConnectionConfig {
+func (m *mockPeerSequence) PickPeer(config.PeerFunctionType) *grpcconn.ConnectionConfig {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	addr := m.peers[0]
@@ -745,7 +746,7 @@ func (*mockPeerSequence) ReportFailure(string) {}
 
 // newConnStateDelivery returns a Delivery that reports connection state into a
 // recorder and reads from stream through services.
-func newConnStateDelivery(t *testing.T, configService driver.ConfigService, svcs Services) (*Delivery, *connstatetest.Recorder) {
+func newConnStateDelivery(t *testing.T, configService config.Network, svcs Services) (*Delivery, *connstatetest.Recorder) {
 	t.Helper()
 	m, rec := connstatetest.NewMetrics()
 	return &Delivery{

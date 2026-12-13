@@ -54,7 +54,7 @@ func TestDiscardedBusyTxCommittedWhenOrderedLater(t *testing.T) {
 				return &fake.ProcessedTransaction{}, int32(cb.HeaderType_ENDORSER_TRANSACTION), nil
 			},
 		},
-		ProcessorManager: &fake.ProcessorManager{},
+		TxProcessor: &fake.ProcessorManager{},
 	}
 	// Stands in for decoding the block envelope into the vault.
 	c.RWSetLoader = &fake.RWSetLoader{

@@ -12,10 +12,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 type runningViewService struct{}
@@ -55,7 +55,7 @@ func TestRunViewMutableContext(t *testing.T) {
 		t.Run(name+"/ResetSessions", func(t *testing.T) {
 			t.Parallel()
 			root := newRootContext(t)
-			session := &viewmock.Session{}
+			session := &vmock.Session{}
 			session.InfoReturns(view.SessionInfo{ID: "s1"})
 			require.NoError(t, root.PutSessionByID("v", view.Identity("bob"), session))
 			wrap(root, func(c view.Context) (any, error) {
@@ -69,7 +69,7 @@ func TestRunViewMutableContext(t *testing.T) {
 		})
 		t.Run(name+"/ResetSessions keeps the default session", func(t *testing.T) {
 			t.Parallel()
-			session := &viewmock.Session{}
+			session := &vmock.Session{}
 			session.InfoReturns(view.SessionInfo{ID: "s1", Caller: view.Identity("alice")})
 			root, err := viewservice.NewContext(t.Context(), viewservice.NewServiceProvider(), "ctx", nil, &iviewservicemock.EndpointService{}, &iviewservicemock.IdentityProvider{}, nil, session, view.Identity("alice"), emptyTracer, nil)
 			require.NoError(t, err)

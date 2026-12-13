@@ -39,7 +39,7 @@ type fakeServer struct {
 
 func newFakeServer() *fakeServer { return &fakeServer{} }
 
-func (*fakeServer) RegisterHandler(_ string, _ http.Handler, _ bool) {}
+func (*fakeServer) RegisterHandler(_ string, _ http.Handler, _ web.ClientAuth) {}
 
 func (f *fakeServer) Start() error {
 	f.startedFl.Store(true)
@@ -320,7 +320,7 @@ func (*fakeIdentityProvider) Clients() []view.Identity       { return nil }
 func TestMountHealth(t *testing.T) {
 	t.Parallel()
 	cs := connstate.NewMetrics(&disabled.Provider{})
-	cs.Tracker("net", "ch", "delivery", "peer0:7051").Set(connstate.Connecting)
+	cs.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: "delivery", Endpoint: "peer0:7051"}).Set(connstate.Connecting)
 
 	ws, err := newWebServer(configtest.ServiceFrom(t, "fsc:\n  web:\n    enabled: true\n    address: 127.0.0.1:0\n"))
 	require.NoError(t, err)

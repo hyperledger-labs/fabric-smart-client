@@ -104,16 +104,26 @@ The driver interface, from `platform/view/services/storage/driver/driver.go`:
 
 ```go
 type Driver interface {
-	// NewKVS returns a new KeyValueStore for the passed data source and config
-	NewKVS(context.Context, PersistenceName, ...string) (KeyValueStore, error)
-	// NewBinding returns a new BindingStore for the passed data source and config
-	NewBinding(context.Context, PersistenceName, ...string) (BindingStore, error)
-	// NewSignerInfo returns a new SignerInfoStore for the passed data source and config
-	NewSignerInfo(context.Context, PersistenceName, ...string) (SignerInfoStore, error)
-	// NewAuditInfo returns a new AuditInfoStore for the passed data source and config
-	NewAuditInfo(context.Context, PersistenceName, ...string) (AuditInfoStore, error)
+	// NewKVS returns the KeyValueStore spec names.
+	NewKVS(ctx context.Context, spec StoreSpec) (KeyValueStore, error)
+	// NewBinding returns the BindingStore spec names.
+	NewBinding(ctx context.Context, spec StoreSpec) (BindingStore, error)
+	// NewSignerInfo returns the SignerInfoStore spec names.
+	NewSignerInfo(ctx context.Context, spec StoreSpec) (SignerInfoStore, error)
+	// NewAuditInfo returns the AuditInfoStore spec names.
+	NewAuditInfo(ctx context.Context, spec StoreSpec) (AuditInfoStore, error)
+}
+
+type StoreSpec struct {
+	Persistence PersistenceName // empty selects the default persistence
+	Scope       []string        // keeps apart stores that share a persistence
 }
 ```
+
+`spec.Persistence` names the configuration under `fsc.persistences`. Stores of
+one kind and one persistence see each other's data only if their `Scope` is
+equal: the SQL drivers add the scope to the table names, the memory driver opens
+one database per scope.
 
 Each method opens the pool, waits for the database and prepares the schema
 under its context, so a cancelled context fails it. A Postgres pool waits for
@@ -135,9 +145,9 @@ view stores use the suffixes `kvs`, `bind`, `sign` and `aud`; the Fabric
 stores `etx`, `meta`, `env`, and `vstate` and `vstatus` for the vault.
 
 > [!NOTE]
-> Although these methods have different names and return different stores, their
-> signatures have the same input parameters for the sake of uniformity, code
-> re-use, and maintainability.
+> Although these methods have different names and return different stores, they
+> all take a context and a `StoreSpec`, for the sake of uniformity, code re-use,
+> and maintainability.
 
 ## Config
 
@@ -237,7 +247,7 @@ The constructors pass the options from `sqlstore.MigrateOptions`:
 `<prefix>_schema_openers` (see
 [Database layout](database-layout.md#schema-openers-table)), and
 `migrate.WithLockTimeout` with `fsc.storage.migrationLockTimeout`. With
-`skipCreateTable: true` they also pass `migrate.WithCheckOnly()`: no step runs,
+`skipCreateTable: true` they add `migrate.WithCheckOnly()`: no step runs,
 no table is created, `CreateSchema(ctx)` is not called, and a `Versioned` store
 with steps pending fails with `migrate.ErrPending`, naming the store, both
 versions and each pending step. The open still records the opener, so the node
@@ -338,9 +348,9 @@ If you want to add a new store (e.g. `TransactionStore`), you will need to:
 
 ```go
 type Driver interface {
-	NewKVS(context.Context, PersistenceName, ...string) (KeyValueStore, error)
+	NewKVS(ctx context.Context, spec StoreSpec) (KeyValueStore, error)
 	...
-	NewTransaction(context.Context, PersistenceName, ...string) (TransactionStore, error)
+	NewTransaction(ctx context.Context, spec StoreSpec) (TransactionStore, error)
 }
 ```
 

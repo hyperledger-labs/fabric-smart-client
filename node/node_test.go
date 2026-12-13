@@ -8,6 +8,7 @@ package node
 
 import (
 	"context"
+	"io"
 	"path/filepath"
 	"testing"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // mockSDK is a minimal driver.SDK for testing; PostStart and Stop do nothing.
@@ -102,25 +104,25 @@ type storeOpenerFunc func(context.Context) error
 func (f storeOpenerFunc) OpenStores(ctx context.Context) error { return f(ctx) }
 
 // Migrate installs every SDK without starting it and calls the registered
-// StoreOpener with skipCreateTable forced to checkOnly; the opener's error is
-// returned.
+// StoreOpener with skipCreateTable forced to whether the options only check; the
+// opener's error is returned.
 func TestNode_Migrate(t *testing.T) {
 	t.Parallel()
 
-	for _, checkOnly := range []bool{false, true} {
+	for _, opts := range [][]migrate.Option{nil, {migrate.WithCheckOnly()}, {migrate.WithSQLOutput(io.Discard)}} {
 		n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 		require.NoError(t, err)
 		sdk := &storeOpenerSDK{n: n}
 		require.NoError(t, n.InstallSDK(sdk))
-		require.NoError(t, n.Migrate(t.Context(), checkOnly))
-		require.Equal(t, []bool{checkOnly}, sdk.skipped)
+		require.NoError(t, n.Migrate(t.Context(), opts...))
+		require.Equal(t, []bool{opts != nil}, sdk.skipped)
 		require.False(t, sdk.started)
 	}
 
 	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
 	require.NoError(t, n.InstallSDK(&storeOpenerSDK{n: n, err: errors.New("pending")}))
-	require.ErrorContains(t, n.Migrate(t.Context(), true), "pending")
+	require.ErrorContains(t, n.Migrate(t.Context(), migrate.WithCheckOnly()), "pending")
 }
 
 // An SDK that fails Install after registering the StoreOpener does not hide the
@@ -131,7 +133,7 @@ func TestNode_Migrate_InstallFails(t *testing.T) {
 	require.NoError(t, err)
 	installErr, openErr := errors.New("kvs pending"), errors.New("vault pending")
 	require.NoError(t, n.InstallSDK(&failingInstallSDK{storeOpenerSDK{n: n, err: openErr}, installErr}))
-	err = n.Migrate(t.Context(), true)
+	err = n.Migrate(t.Context(), migrate.WithCheckOnly())
 	require.ErrorIs(t, err, installErr)
 	require.ErrorIs(t, err, openErr)
 }
@@ -152,7 +154,7 @@ func TestNode_Migrate_NoStoreOpener(t *testing.T) {
 	t.Parallel()
 	n, err := New(filepath.Join("..", "platform", "view", "services", "config", "testdata"))
 	require.NoError(t, err)
-	require.ErrorContains(t, n.Migrate(t.Context(), false), "no store opener registered")
+	require.ErrorContains(t, n.Migrate(t.Context()), "no store opener registered")
 }
 
 func TestNode_ID(t *testing.T) {

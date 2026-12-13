@@ -12,11 +12,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
-	viewservicemock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/mock"
 )
 
 func TestSessionsDelete(t *testing.T) {
@@ -37,7 +37,7 @@ func TestServiceProviderString(t *testing.T) {
 func TestStream(t *testing.T) {
 	t.Parallel()
 	sp := iviewservice.NewServiceProvider()
-	mockStream := &viewservicemock.Stream{}
+	mockStream := &vmock.ViewStream{}
 	err := sp.RegisterService(mockStream)
 	require.NoError(t, err)
 

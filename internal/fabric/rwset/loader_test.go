@@ -16,8 +16,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	transactionmock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
 )
 
 // TestGetRWSetFromETx_DoesNotValidate checks that the loader reads back a
@@ -37,7 +37,7 @@ func TestGetRWSetFromETx_DoesNotValidate(t *testing.T) {
 	channels.ChannelReturns(ch, nil)
 
 	tm := transaction.NewManager()
-	tm.AddTransactionFactory(driver.EndorserTransaction, transaction.NewEndorserTransactionFactory("network", channels, &vdrivermock.SigService{}))
+	tm.AddTransactionFactory(driver.EndorserTransaction, transaction.NewEndorserTransactionFactory("network", channels, &vmock.SigService{}))
 	stored, err := tm.NewTransaction(t.Context(), driver.TransactionSpec{TransactionType: driver.EndorserTransaction, Creator: []byte("creator"), Nonce: []byte("nonce"), TxID: "tx1", Channel: "channel"})
 	require.NoError(t, err)
 	raw, err := stored.Bytes()

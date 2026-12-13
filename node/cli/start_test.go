@@ -49,8 +49,8 @@ func (n *fakeNode) Stop(ctx context.Context) error {
 	return nil
 }
 
-func (n *fakeNode) Migrate(_ context.Context, checkOnly bool, opts ...migrate.Option) error {
-	n.checkOnly = append(n.checkOnly, checkOnly)
+func (n *fakeNode) Migrate(_ context.Context, opts ...migrate.Option) error {
+	n.checkOnly = append(n.checkOnly, migrate.CheckOnly(opts...))
 	n.opts = append(n.opts, opts)
 	return n.migrateErr
 }
@@ -196,7 +196,7 @@ func TestServe_SecondSignalCancelsStop(t *testing.T) { //nolint:paralleltest // 
 	require.Equal(t, int32(1), calls.Load())
 }
 
-// --check selects checkOnly; --contract and --forget-opener become migrate options.
+// --check, --sql, --contract and --forget-opener become migrate options; --check and --sql only check.
 func TestMigrateCmd(t *testing.T) {
 	t.Parallel()
 	n := newFakeNode()
@@ -206,7 +206,7 @@ func TestMigrateCmd(t *testing.T) {
 		require.NoError(t, cmd.Execute())
 	}
 	require.Equal(t, []bool{false, true, false, true, true}, n.checkOnly)
-	require.Equal(t, []int{0, 0, 2, 1, 2}, []int{len(n.opts[0]), len(n.opts[1]), len(n.opts[2]), len(n.opts[3]), len(n.opts[4])})
+	require.Equal(t, []int{0, 1, 2, 1, 2}, []int{len(n.opts[0]), len(n.opts[1]), len(n.opts[2]), len(n.opts[3]), len(n.opts[4])})
 }
 
 // Each outcome of Migrate gives its exit code; a joined error, one per store,

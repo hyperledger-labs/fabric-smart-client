@@ -17,7 +17,7 @@ import (
 
 func TestNewLocalBidirectionalChannel(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "contextID", "endpoint", []byte("pkid"))
+	ch, err := NewLocalBidirectionalChannel("contextID")
 	require.NoError(t, err)
 	require.NotNil(t, ch)
 	require.NotNil(t, ch.LeftSession())
@@ -26,7 +26,7 @@ func TestNewLocalBidirectionalChannel(t *testing.T) {
 
 func TestLocalBidirectionalChannel_SendReceive(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	payload := []byte("hello")
 	require.NoError(t, ch.LeftSession().Send(t.Context(), payload))
@@ -44,7 +44,7 @@ func TestLocalBidirectionalChannel_SendReceive(t *testing.T) {
 
 func TestLocalBidirectionalChannel_BidirectionalCommunication(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	right := ch.RightSession()
@@ -70,7 +70,7 @@ func TestLocalBidirectionalChannel_BidirectionalCommunication(t *testing.T) {
 
 func TestLocalBidirectionalChannel_SendError(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	errPayload := []byte("something went wrong")
 	require.NoError(t, ch.LeftSession().SendError(t.Context(), errPayload))
@@ -87,7 +87,7 @@ func TestLocalBidirectionalChannel_SendError(t *testing.T) {
 
 func TestLocalBidirectionalChannel_CloseReceive(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	left.Close()
@@ -96,7 +96,7 @@ func TestLocalBidirectionalChannel_CloseReceive(t *testing.T) {
 
 func TestLocalBidirectionalChannel_SendAfterClose(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	left.Close()
@@ -107,7 +107,7 @@ func TestLocalBidirectionalChannel_SendAfterClose(t *testing.T) {
 
 func TestLocalBidirectionalChannel_SendErrorAfterClose(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	left.Close()
@@ -118,21 +118,20 @@ func TestLocalBidirectionalChannel_SendErrorAfterClose(t *testing.T) {
 
 func TestLocalBidirectionalChannel_Info(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", []byte("pkid"))
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
 	info := left.Info()
 	require.False(t, info.Closed)
-	require.Equal(t, "endpoint", info.RemoteEndpoint)
-	require.Equal(t, []byte("pkid"), info.RemotePKID)
-	require.Equal(t, []byte("pkid"), info.LocalPKID)
+	require.Empty(t, info.RemoteEndpoint)
+	require.Nil(t, info.RemotePKID)
 	left.Close()
 	require.True(t, left.Info().Closed)
 }
 
 func TestLocalBidirectionalChannel_SendWithContext(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	payload := []byte("with context")
 	require.NoError(t, ch.LeftSession().Send(t.Context(), payload))
@@ -148,7 +147,7 @@ func TestLocalBidirectionalChannel_SendWithContext(t *testing.T) {
 
 func TestLocalBidirectionalChannel_SendWithCancelledContext(t *testing.T) {
 	t.Parallel()
-	ch, err := NewLocalBidirectionalChannel("caller", "ctx", "endpoint", nil)
+	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

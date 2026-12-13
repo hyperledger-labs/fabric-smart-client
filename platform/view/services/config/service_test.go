@@ -106,7 +106,7 @@ func TestEnvSubstitution(t *testing.T) { //nolint:paralleltest // t.Setenv
 	assert.Equal(t, "new", cs.GetString("non.existent.key"))
 	assert.Equal(t, 1, cs.GetInt("nested.keys.one"))
 	assert.Equal(t, "yes", cs.GetString("core.isFine"))
-	assert.NotContains(t, cs.Backend.Keys(), "corepack.enable.auto.pin")
+	assert.NotContains(t, cs.backend.Keys(), "corepack.enable.auto.pin")
 }
 
 func testMerge(t *testing.T, cs *Service) {
@@ -531,21 +531,6 @@ fsc:
 	assert.Equal(t, map[string]any{"ssl_mode": "require"}, tls)
 	// "___" reads as "__" then "_", so no level after the first can start with "_".
 	assert.Equal(t, "a_.b", envKeyReplacer.Replace("a___b"))
-}
-
-// ForceSkipCreateTable overrides skipCreateTable on every persistence, whether
-// or not the file sets it, and the value reaches a persistence's options.
-func TestForceSkipCreateTable(t *testing.T) {
-	t.Parallel()
-
-	cs, err := NewService("./testdata")
-	require.NoError(t, err)
-	for _, skip := range []bool{true, false} {
-		require.NoError(t, cs.ForceSkipCreateTable(skip))
-		var opts struct{ SkipCreateTable bool }
-		require.NoError(t, cs.UnmarshalKey("fsc.persistences.mydb.opts", &opts))
-		require.Equal(t, skip, opts.SkipCreateTable)
-	}
 }
 
 // TestInvalidLoggingConfig checks an invalid logging setting fails loading the

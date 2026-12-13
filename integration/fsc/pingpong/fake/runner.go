@@ -90,7 +90,7 @@ func (c *DelegatedContext) GetSession(caller view.View, party view.Identity, _ .
 			}
 
 			// instantiate the mock view
-			biChannel, err := session.NewLocalBidirectionalChannel("", c.ID(), "", nil)
+			biChannel, err := session.NewLocalBidirectionalChannel(c.ID())
 			if err != nil {
 				return nil, errors.Wrap(err, "failed creating session")
 			}

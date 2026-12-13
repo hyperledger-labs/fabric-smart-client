@@ -20,13 +20,21 @@ import (
 
 var logger = logging.MustGetLogger()
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/sig_service.go -fake-name SigService . SigService
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/id_sig_service.go -fake-name IDSigService . SigService
 
+// SigService is the signer service the [Service] registers the default identity with.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type SigService interface {
+	// RegisterSigner binds signer and verifier to identity.
 	RegisterSigner(ctx context.Context, identity view.Identity, signer view.Signer, verifier view.Verifier) error
 }
 
+// EndpointService resolves the labels passed to [Service.Identity].
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type EndpointService interface {
+	// GetIdentity returns the identity of label or, if pkid is not empty, of pkid.
 	GetIdentity(label string, pkid []byte) (view.Identity, error)
 }
 

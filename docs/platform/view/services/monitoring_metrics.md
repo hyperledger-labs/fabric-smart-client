@@ -182,7 +182,7 @@ initialized by `platform/view/services/metrics/operations/system.go`.
 Alert on `fsc_tls_cert_not_after - time()` falling below the renewal margin. A
 failed reload leaves the value unchanged, so a renewed certificate that is
 refused still shows up as an approaching expiry. The gauge is set by
-`platform/view/services/grpcconn/certreloader.go`.
+`internal/view/certreload/reloader.go`.
 
 ### View runtime
 

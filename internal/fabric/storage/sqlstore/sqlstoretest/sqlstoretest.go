@@ -828,7 +828,7 @@ func TestVaultStoreManyWrites(t *testing.T, store fstore.VaultStore) {
 	require.NoError(t, err)
 	require.Equal(t, fstore.TxStatusValid, st.Code)
 
-	it, err := store.GetStateRange(ctx, "ns", "", "")
+	it, err := store.GetStateRange(ctx, "ns", vstore.KeyRange{})
 	require.NoError(t, err)
 	reads, err := iterators.ReadAllPointers(it)
 	require.NoError(t, err)

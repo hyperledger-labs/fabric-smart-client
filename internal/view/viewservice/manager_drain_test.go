@@ -16,19 +16,18 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	iviewservicemock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
-	metricsmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
 // blockingView blocks in Call until release is closed, or, if honorCancel, until its context
 // is done.
-func blockingView(entered chan<- struct{}, release <-chan struct{}, honorCancel bool) *viewmock.View {
-	v := &viewmock.View{}
+func blockingView(entered chan<- struct{}, release <-chan struct{}, honorCancel bool) *vmock.View {
+	v := &vmock.View{}
 	v.CallCalls(func(c view.Context) (any, error) {
 		close(entered)
 		if honorCancel {
@@ -84,7 +83,7 @@ func TestManagerDrain_IgnoresLeakedContexts(t *testing.T) {
 	t.Parallel()
 	m, _ := newResponderManager()
 	// A context from InitiateContext that nobody deletes runs no view.
-	_, err := m.InitiateContext(t.Context(), &viewmock.View{})
+	_, err := m.InitiateContext(t.Context(), &vmock.View{})
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
@@ -125,11 +124,11 @@ func TestManagerDrain_ReturnsAtDeadlineWhenViewIgnoresCancel(t *testing.T) {
 
 func TestManagerDrain_SetsGauge(t *testing.T) {
 	t.Parallel()
-	draining := &metricsmock.Gauge{}
-	p := &metricsmock.Provider{}
+	draining := &vmock.Gauge{}
+	p := &vmock.MetricsProvider{}
 	p.NewGaugeReturns(draining)
-	p.NewCounterReturns(&metricsmock.Counter{})
-	p.NewHistogramReturns(&metricsmock.Histogram{})
+	p.NewCounterReturns(&vmock.Counter{})
+	p.NewHistogramReturns(&vmock.Histogram{})
 	metrics := iviewservice.NewMetrics(p)
 	require.Equal(t, "fsc", p.NewGaugeArgsForCall(1).Namespace)
 	require.Equal(t, "draining", p.NewGaugeArgsForCall(1).Name)
@@ -137,7 +136,7 @@ func TestManagerDrain_SetsGauge(t *testing.T) {
 
 	ip := &iviewservicemock.IdentityProvider{}
 	registry := viewservice.NewRegistry()
-	cf := iviewservice.NewContextFactory(&viewmock.ServiceProvider{}, &iviewservicemock.SessionFactory{}, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
+	cf := iviewservice.NewContextFactory(&vmock.ServiceProvider{}, &iviewservicemock.SessionFactory{}, &iviewservicemock.EndpointService{}, ip, noop.NewTracerProvider(), metrics, &iviewservicemock.LocalIdentityChecker{})
 	m := iviewservice.NewManager(ip, registry, metrics, cf, iviewservice.NewDefaultRunner())
 
 	require.NoError(t, m.Drain(t.Context()))
@@ -161,7 +160,7 @@ func TestManagerIsParty(t *testing.T) {
 	require.False(t, m.IsParty("unknown", []byte("pkid-alice")))
 
 	// An initiator context is not a responder context.
-	ic, err := m.InitiateContext(t.Context(), &viewmock.View{})
+	ic, err := m.InitiateContext(t.Context(), &vmock.View{})
 	require.NoError(t, err)
 	require.False(t, m.IsParty(ic.ID(), []byte("pkid-alice")))
 }
@@ -199,7 +198,7 @@ func TestManager_InitiatorContextNotCancelledOnReturn(t *testing.T) {
 	t.Parallel()
 	m, _ := newResponderManager()
 	var viewCtx context.Context
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallCalls(func(c view.Context) (any, error) {
 		viewCtx = c.Context()
 		return "ok", nil
@@ -241,7 +240,7 @@ func TestManagerDrain_CancelledKeepsViewError(t *testing.T) {
 	m, _ := newResponderManager()
 	viewErr := errors.New("submit interrupted")
 	entered := make(chan struct{})
-	v := &viewmock.View{}
+	v := &vmock.View{}
 	v.CallCalls(func(c view.Context) (any, error) {
 		close(entered)
 		<-c.Context().Done()

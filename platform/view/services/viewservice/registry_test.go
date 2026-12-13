@@ -12,9 +12,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	iviewservice "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice"
 )
 
@@ -24,11 +24,11 @@ func TestRegistry(t *testing.T) {
 	require.NotNil(t, registry)
 
 	// RegisterFactory / NewView
-	factory := &mock.Factory{}
+	factory := &vmock.ViewFactory{}
 	err := registry.RegisterFactory("v1", factory)
 	require.NoError(t, err)
 
-	v := &mock.View{}
+	v := &vmock.View{}
 	factory.NewViewReturns(v, nil)
 	v2, err := registry.NewView("v1", nil)
 	require.NoError(t, err)
@@ -48,8 +48,8 @@ func TestRegistry(t *testing.T) {
 	require.Contains(t, err.Error(), "panic creating view")
 
 	// RegisterResponderFactory
-	rfactory := &mock.Factory{}
-	responder := &mock.View{}
+	rfactory := &vmock.ViewFactory{}
+	responder := &vmock.View{}
 	rfactory.NewViewReturns(responder, nil)
 	err = registry.RegisterResponderFactory(rfactory, "initiator")
 	require.NoError(t, err)

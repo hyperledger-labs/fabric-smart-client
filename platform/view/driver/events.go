@@ -8,8 +8,8 @@ package driver
 
 import "context"
 
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/listener.go -fake-name Listener . Listener
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/event.go -fake-name Event . Event
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/event_listener.go -fake-name EventListener . Listener
+//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/view/mock/event.go -fake-name Event . Event
 
 // Subscriber registers listeners for the events published on a topic.
 type Subscriber interface {
@@ -37,10 +37,4 @@ type Event interface {
 	Topic() string
 	// Message returns the content of the event.
 	Message() any
-}
-
-// EventSystem publishes events and registers their listeners.
-type EventSystem interface {
-	Subscriber
-	Publisher
 }

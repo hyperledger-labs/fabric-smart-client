@@ -25,17 +25,18 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	p2pmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice/p2p/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/viewservice/viewservicepb"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // fakeDrain is a drainState whose drain the test starts with drain().
@@ -93,7 +94,7 @@ func newHandlerServer() *handlerServer {
 	return &handlerServer{fakeServer: newFakeServer(), handlers: map[string]http.Handler{}}
 }
 
-func (h *handlerServer) RegisterHandler(path string, handler http.Handler, _ bool) {
+func (h *handlerServer) RegisterHandler(path string, handler http.Handler, _ web.ClientAuth) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.handlers[path] = handler
@@ -142,7 +143,7 @@ func startSDK(t *testing.T, deps sdkDeps) driver.SDK {
 	s := Compose(registry, &Module{})
 	c := s.Container()
 
-	sess := &viewmock.Session{}
+	sess := &vmock.Session{}
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
@@ -200,7 +201,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	viewSDK := Compose(registry, &Module{})
 	c := viewSDK.Container()
 	outer := &networkSDK{SDK: viewSDK, kvs: kvsInst}
-	sess := &viewmock.Session{}
+	sess := &vmock.Session{}
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
@@ -270,7 +271,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})
 	c := s.Container()
-	sess := &viewmock.Session{}
+	sess := &vmock.Session{}
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
@@ -314,7 +315,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	require.NoError(t, registry.RegisterService(cfg))
 	s := Compose(registry, &Module{})
 	c := s.Container()
-	sess := &viewmock.Session{}
+	sess := &vmock.Session{}
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)

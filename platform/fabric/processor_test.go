@@ -39,7 +39,6 @@ type mockProcessorManagerInner struct {
 	driver.ProcessorManager
 	AddProcessorCount        int
 	SetDefaultProcessorCount int
-	AddChannelProcessorCount int
 	LastError                error
 
 	LastProcessor driver.Processor
@@ -53,12 +52,6 @@ func (m *mockProcessorManagerInner) AddProcessor(_ string, p driver.Processor) e
 
 func (m *mockProcessorManagerInner) SetDefaultProcessor(p driver.Processor) error {
 	m.SetDefaultProcessorCount++
-	m.LastProcessor = p
-	return m.LastError
-}
-
-func (m *mockProcessorManagerInner) AddChannelProcessor(_, _ string, p driver.Processor) error {
-	m.AddChannelProcessorCount++
 	m.LastProcessor = p
 	return m.LastError
 }

@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 package metrics
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/provider.go -fake-name Provider . Provider
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/metrics_provider.go -fake-name MetricsProvider . Provider
 
 // A Provider is an abstraction for a metrics provider. It is a factory for
 // Counter, Gauge, and Histogram meters.
@@ -19,7 +19,7 @@ type Provider interface {
 	NewHistogram(HistogramOpts) Histogram
 }
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/counter.go -fake-name Counter . Counter
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/counter.go -fake-name Counter . Counter
 
 // A Counter represents a monotonically increasing value.
 type Counter interface {
@@ -55,7 +55,7 @@ type CounterOpts struct {
 	LabelHelp map[string]string
 }
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/gauge.go -fake-name Gauge . Gauge
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/gauge.go -fake-name Gauge . Gauge
 
 // A Gauge is a meter that expresses the current value of some metric.
 type Gauge interface {
@@ -94,7 +94,7 @@ type GaugeOpts struct {
 	LabelHelp map[string]string
 }
 
-//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o mock/histogram.go -fake-name Histogram . Histogram
+//go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/view/mock/histogram.go -fake-name Histogram . Histogram
 
 // A Histogram is a meter that records an observed value into quantized
 // buckets.
@@ -103,6 +103,7 @@ type Histogram interface {
 	// observation. This must be used to provide values for all LabelNames
 	// provided to HistogramOpts.
 	With(labelValues ...string) Histogram
+	// Observe records value in the histogram.
 	Observe(value float64)
 }
 

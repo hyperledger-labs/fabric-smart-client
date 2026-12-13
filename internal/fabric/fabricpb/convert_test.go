@@ -19,11 +19,10 @@ import (
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction/mock"
+	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
-	vdrivermock "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver/mock"
-	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
 var testKey = &driver.ChannelKey{Platform: "generic", Channel: "channel", GenesisHash: []byte("genesis")}
@@ -33,12 +32,12 @@ var testKey = &driver.ChannelKey{Platform: "generic", Channel: "channel", Genesi
 type fabricNode struct {
 	manager *transaction.Manager
 	channel *fdrivermock.Channel
-	signer  *viewmock.Signer
+	signer  *vmock.Signer
 }
 
 func newFabricNode(tb testing.TB) *fabricNode {
 	tb.Helper()
-	n := &fabricNode{channel: &fdrivermock.Channel{}, signer: &viewmock.Signer{}}
+	n := &fabricNode{channel: &fdrivermock.Channel{}, signer: &vmock.Signer{}}
 	rwset := &fdrivermock.RWSet{}
 	rwset.BytesReturns([]byte("rwset-bytes"), nil)
 	vault := &fdrivermock.Vault{}
@@ -53,7 +52,7 @@ func newFabricNode(tb testing.TB) *fabricNode {
 	provider := &mock.ChannelProvider{}
 	provider.ChannelReturns(n.channel, nil)
 	n.signer.SignReturns([]byte("sig"), nil)
-	sigService := &vdrivermock.SigService{}
+	sigService := &vmock.SigService{}
 	sigService.GetSignerReturns(n.signer, nil)
 
 	n.manager = transaction.NewManager()

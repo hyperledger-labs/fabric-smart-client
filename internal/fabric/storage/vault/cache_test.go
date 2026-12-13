@@ -78,7 +78,7 @@ func (*mockVaultStore) GetStates(_ context.Context, _ vstore.Namespace, _ ...vst
 	return nil, nil
 }
 
-func (*mockVaultStore) GetStateRange(_ context.Context, _ vstore.Namespace, _, _ vstore.PKey) (fstore.TxStateIterator, error) {
+func (*mockVaultStore) GetStateRange(_ context.Context, _ vstore.Namespace, _ vstore.KeyRange) (fstore.TxStateIterator, error) {
 	return nil, nil
 }
 

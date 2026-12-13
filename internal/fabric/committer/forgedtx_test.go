@@ -106,8 +106,8 @@ func TestForgedEnvelopeDoesNotDiscardValidOne(t *testing.T) {
 				return &fake.ProcessedTransaction{ResultsBytes: mustMarshalProto(t, &cb.Envelope{Payload: payload})}, int32(cb.HeaderType_ENDORSER_TRANSACTION), nil
 			},
 		},
-		ProcessorManager: &fake.ProcessorManager{},
-		EventsPublisher:  &fake.Publisher{},
+		TxProcessor:     &fake.ProcessorManager{},
+		EventsPublisher: &fake.Publisher{},
 	}
 
 	metadata := make([][]byte, int(cb.BlockMetadataIndex_TRANSACTIONS_FILTER)+1)

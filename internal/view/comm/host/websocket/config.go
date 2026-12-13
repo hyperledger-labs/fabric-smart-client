@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/tlsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
@@ -85,7 +86,7 @@ type ExtraCAPoolProvider interface {
 }
 
 // NewConfig returns the websocket P2P configuration, resolving
-// fsc.p2p.opts.websocket.tls through [grpcconn] so an unknown key under it is an error
+// fsc.p2p.opts.websocket.tls through [tlsconfig] so an unknown key under it is an error
 // rather than a silent discard.
 //
 // The transport keypair is fsc.identity and CANNOT be a separate credential:
@@ -101,9 +102,9 @@ type ExtraCAPoolProvider interface {
 func NewConfig(cs configService) (*config, error) {
 	identityCertPath := cs.GetPath("fsc.identity.cert.file")
 
-	serverTLS, clientTLS, err := grpcconn.ResolveWebsocketP2P(cs, websocketTLSKey,
-		&grpcconn.TLSFile{File: identityCertPath},
-		&grpcconn.TLSFile{File: cs.GetPath("fsc.identity.key.file")})
+	serverTLS, clientTLS, err := tlsconfig.ResolveWebsocketP2P(cs, websocketTLSKey,
+		&tlsconfig.TLSFile{File: identityCertPath},
+		&tlsconfig.TLSFile{File: cs.GetPath("fsc.identity.key.file")})
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed resolving %s", websocketTLSKey)
 	}
@@ -391,7 +392,7 @@ func withExtraCAs(pool *x509.CertPool, extraCAs [][]byte) *x509.CertPool {
 }
 
 // NewRootCAPoolFromPEM builds a certificate pool from PEM material that has already been
-// read, which is the form [grpcconn] resolution produces.
+// read, which is the form [tlsconfig] resolution produces.
 func NewRootCAPoolFromPEM(rootCAs [][]byte) (*x509.CertPool, error) {
 	caCertPool := x509.NewCertPool()
 	for _, caCert := range rootCAs {

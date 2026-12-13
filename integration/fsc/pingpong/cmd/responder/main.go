@@ -24,7 +24,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed creating node: %v", err)
 	}
-	preamble.RegisterComponent(pingpong.TestComponent, 1, 2)
+	preamble.RegisterComponent(pingpong.TestComponent, preamble.Range{Min: 1, Max: 2})
 	if err := n.InstallSDK(viewsdk.Compose(n, &viewsdk.Module{}, libp2psupport.Module{})); err != nil {
 		log.Fatalf("failed installing SDK: %v", err)
 	}

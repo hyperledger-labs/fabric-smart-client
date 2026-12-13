@@ -58,7 +58,7 @@ func TestCommitConfigRetriesATransientVaultFailure(t *testing.T) {
 		Vault:             v,
 		ChannelConfig:     &fake.ChannelConfig{IDValue: "ch"},
 		MembershipService: &fake.MembershipService{},
-		ProcessorManager: &fake.ProcessorManager{
+		TxProcessor: &fake.ProcessorManager{
 			ProcessByIDFn: func(context.Context, string, driver.TxID) error { return nil },
 		},
 	}

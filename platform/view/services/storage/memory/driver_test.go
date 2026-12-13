@@ -44,10 +44,6 @@ func (*fakePersistence) Close() error {
 	return nil
 }
 
-func (*fakePersistence) Stats() any {
-	return nil
-}
-
 var _ sqlstore.DBObject = (*fakePersistence)(nil)
 
 func TestNewNamedDriver(t *testing.T) {
@@ -97,7 +93,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		kvs, err := d.NewKVS(t.Context(), "test")
+		kvs, err := d.NewKVS(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, kvs)
@@ -115,7 +111,7 @@ func TestDriver_NewBinding(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		bs, err := d.NewBinding(t.Context(), "test")
+		bs, err := d.NewBinding(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, bs)
@@ -133,7 +129,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		sis, err := d.NewSignerInfo(t.Context(), "test")
+		sis, err := d.NewSignerInfo(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, sis)
@@ -151,7 +147,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 		fakeProvider := &fakeDbProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
-		ais, err := d.NewAuditInfo(t.Context(), "test")
+		ais, err := d.NewAuditInfo(t.Context(), driver.StoreSpec{Persistence: "test"})
 
 		require.Error(t, err)
 		require.Nil(t, ais)

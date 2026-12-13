@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/states"
 	"github.com/hyperledger-labs/fabric-smart-client/examples/tickets/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	web "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/web/server"
 )
 
 // The web UI: server-rendered pages that call the same views as the API.
@@ -74,12 +75,12 @@ func (p *page) Banner() string {
 }
 
 func mountUI(ws WebServer, h *handlers) {
-	ws.RegisterHandler("GET /{$}", http.HandlerFunc(h.uiPage), false)
-	ws.RegisterHandler("GET /static/", http.FileServerFS(files), false)
+	ws.RegisterHandler("GET /{$}", http.HandlerFunc(h.uiPage), web.NoClientAuth)
+	ws.RegisterHandler("GET /static/", http.FileServerFS(files), web.NoClientAuth)
 	// The forms take no login, but they accept posts only from the node's own
 	// page, so another web site the user visits cannot submit them.
 	post := func(pattern string, f http.HandlerFunc) {
-		ws.RegisterHandler(pattern, http.NewCrossOriginProtection().Handler(f), false)
+		ws.RegisterHandler(pattern, http.NewCrossOriginProtection().Handler(f), web.NoClientAuth)
 	}
 	if h.promoter {
 		post("POST /ui/events", h.uiCreate)

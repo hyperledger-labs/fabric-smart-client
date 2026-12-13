@@ -204,7 +204,9 @@ var errAppliedMeanwhile = errors.New("step applied meanwhile")
 type Dialect string
 
 const (
-	SQLite   Dialect = "sqlite"
+	// SQLite is the SQLite dialect.
+	SQLite Dialect = "sqlite"
+	// Postgres is the Postgres dialect.
 	Postgres Dialect = "postgres"
 )
 
@@ -257,8 +259,11 @@ func (s Step) Hash() string {
 
 // Execer runs statements. *sql.DB, *sql.Conn and *sql.Tx implement it.
 type Execer interface {
+	// ExecContext runs query with args without returning rows.
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	// QueryContext runs query with args and returns its rows.
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	// QueryRowContext runs query with args and returns at most one row.
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
@@ -281,7 +286,7 @@ type options struct {
 }
 
 // Option configures Migrate.
-type Option func(*options)
+type Option func(*options) error
 
 // processOptions apply before the options of every Migrate call; see
 // SetProcessOptions.
@@ -307,15 +312,17 @@ func SetProcessOptions(opts ...Option) (restore func()) {
 	}
 }
 
-func newOptions(opts []Option) options {
+func newOptions(opts []Option) (options, error) {
 	processOptionsMu.Lock()
 	opts = append(slices.Clone(processOptions), opts...)
 	processOptionsMu.Unlock()
 	o := options{}
 	for _, opt := range opts {
-		opt(&o)
+		if err := opt(&o); err != nil {
+			return options{}, errors.WithMessage(err, "failed applying migrate option")
+		}
 	}
-	return o
+	return o, nil
 }
 
 // WithCheckOnly makes Migrate run no step and create nothing. It returns
@@ -323,7 +330,20 @@ func newOptions(opts []Option) options {
 // call CreateSchema on a store that is not Versioned. This is the behavior a
 // store needs under skipCreateTable: true.
 func WithCheckOnly() Option {
-	return func(o *options) { o.checkOnly = true }
+	return func(o *options) error {
+		o.checkOnly = true
+		return nil
+	}
+}
+
+// CheckOnly reports whether opts make Migrate run no step: they hold WithCheckOnly or
+// WithSQLOutput. It ignores an option that fails and the options SetProcessOptions set.
+func CheckOnly(opts ...Option) bool {
+	var o options
+	for _, opt := range opts {
+		_ = opt(&o)
+	}
+	return o.checkOnly
 }
 
 // WithSQLOutput makes Migrate print the steps it would run to w as a Postgres
@@ -335,9 +355,10 @@ func WithCheckOnly() Option {
 // SQLite store.
 func WithSQLOutput(w io.Writer) Option {
 	sc := &script{w: w, tables: map[string]bool{}, stores: map[string]bool{}}
-	return func(o *options) {
+	return func(o *options) error {
 		o.checkOnly = true
 		o.script = sc
+		return nil
 	}
 }
 
@@ -345,7 +366,10 @@ func WithSQLOutput(w io.Writer) Option {
 // documentation. With WithCheckOnly, pending contract steps count as pending,
 // and a binary that lacks the first one fails the check with ErrOlderOpener.
 func WithContract() Option {
-	return func(o *options) { o.contract = true }
+	return func(o *options) error {
+		o.contract = true
+		return nil
+	}
 }
 
 // WithForgetOpeners makes Migrate delete the rows of nodes from the store's
@@ -354,20 +378,32 @@ func WithContract() Option {
 // its FSC id: forget a node only once none of its replicas runs a binary that
 // lacks the contract step.
 func WithForgetOpeners(nodes ...string) Option {
-	return func(o *options) { o.forgetOpeners = append(o.forgetOpeners, nodes...) }
+	return func(o *options) error {
+		o.forgetOpeners = append(o.forgetOpeners, nodes...)
+		return nil
+	}
 }
 
 // WithNode sets the node recorded in the openers table, the node's FSC id.
 // Without it the node is recorded as the empty string.
 func WithNode(id string) Option {
-	return func(o *options) { o.node = id }
+	return func(o *options) error {
+		o.node = id
+		return nil
+	}
 }
 
 // WithLockTimeout bounds how long a Postgres migrator waits for the migration
 // lock; it then fails with an error that names the holder. Zero, the default,
-// waits until ctx ends.
+// waits until ctx ends. A negative d makes Migrate fail.
 func WithLockTimeout(d time.Duration) Option {
-	return func(o *options) { o.lockTimeout = d }
+	return func(o *options) error {
+		if d < 0 {
+			return errors.Errorf("lock timeout must not be negative, got %s", d)
+		}
+		o.lockTimeout = d
+		return nil
+	}
 }
 
 var (
@@ -394,7 +430,11 @@ func CreateSchema(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, 
 	if v, ok := obj.(Versioned); ok {
 		return Migrate(ctx, sqlDB, d, prefix, v, opts...)
 	}
-	if newOptions(opts).checkOnly {
+	o, err := newOptions(opts)
+	if err != nil {
+		return err
+	}
+	if o.checkOnly {
 		return nil
 	}
 	return obj.CreateSchema(ctx)
@@ -411,7 +451,10 @@ func CreateSchema(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, 
 // the store and the step when a step fails. The package documentation describes
 // contract steps and the locking.
 func Migrate(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, v Versioned, opts ...Option) error {
-	o := newOptions(opts)
+	o, err := newOptions(opts)
+	if err != nil {
+		return err
+	}
 	store, steps := v.StoreName(), v.Steps()
 	var required *Step
 	for i, s := range steps {

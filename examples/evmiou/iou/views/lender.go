@@ -26,7 +26,7 @@ func (*CreateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := session.JSON(viewCtx)
+	s := session.NewJSONFromContext(viewCtx)
 	var p CreateProposal
 	if err := s.ReceiveWithTimeout(&p, receiveTimeout); err != nil {
 		return nil, errors.Wrap(err, "lender: failed receiving the proposal")
@@ -64,7 +64,7 @@ func (*UpdateIOUResponderView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := session.JSON(viewCtx)
+	s := session.NewJSONFromContext(viewCtx)
 	var p UpdateProposal
 	if err := s.ReceiveWithTimeout(&p, receiveTimeout); err != nil {
 		return nil, errors.Wrap(err, "lender: failed receiving the proposal")

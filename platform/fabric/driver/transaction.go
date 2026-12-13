@@ -14,48 +14,85 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
+// TransactionType identifies the kind of a transaction by the header type of its
+// envelope.
 type TransactionType int32
 
 const (
+	// EndorserTransaction is the type of an endorser transaction.
 	EndorserTransaction = TransactionType(cb.HeaderType_ENDORSER_TRANSACTION)
 )
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/envelope.go -fake-name Envelope . Envelope
 
+// Envelope is a transaction envelope.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Envelope interface {
+	// TxID returns the ID of the envelope's transaction.
 	TxID() string
+	// Bytes returns the serialized envelope.
 	Bytes() ([]byte, error)
+	// FromBytes sets the envelope to the serialized envelope raw.
 	FromBytes(raw []byte) error
+	// String returns a human-readable form of the envelope.
 	String() string
 }
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/proposal_response.go -fake-name ProposalResponse . ProposalResponse
 
+// ProposalResponse is an endorser's response to a proposal.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type ProposalResponse interface {
+	// Endorser returns the serialized identity of the endorser.
 	Endorser() []byte
+	// Payload returns the payload the endorsement covers.
 	Payload() []byte
+	// EndorserSignature returns the endorser's signature.
 	EndorserSignature() []byte
+	// Results returns the serialized read-write set the endorser produced.
 	Results() []byte
+	// ResponseStatus returns the status of the endorser's response.
 	ResponseStatus() int32
+	// ResponseMessage returns the message of the endorser's response.
 	ResponseMessage() string
+	// Bytes returns the serialized proposal response.
 	Bytes() ([]byte, error)
+	// VerifyEndorsement returns nil if the endorser's signature is valid, checked
+	// with the verifier provider gives for the endorser, and an error otherwise.
 	VerifyEndorsement(provider VerifierProvider) error
 }
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/proposal.go -fake-name Proposal . Proposal
 
+// Proposal is a transaction proposal.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Proposal interface {
+	// Header returns the serialized header of the proposal.
 	Header() []byte
+	// Payload returns the serialized payload of the proposal.
 	Payload() []byte
 }
 
+// TransientMap is the transient data of a transaction, keyed by name. It travels
+// with the transaction but is not part of what is committed.
 type TransientMap map[string][]byte
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/metadata_service.go -fake-name MetadataService . MetadataService
 
+// MetadataService stores the transient data and field mappings of
+// transactions.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type MetadataService interface {
+	// Exists reports whether transient data is stored for txid. It also reports
+	// false when the store cannot be read.
 	Exists(ctx context.Context, txid string) bool
+	// StoreTransient stores transientMap as the transient data of txid.
 	StoreTransient(ctx context.Context, txid string, transientMap TransientMap) error
+	// LoadTransient returns the transient data stored for txid.
 	LoadTransient(ctx context.Context, txid string) (TransientMap, error)
 	// PutFieldMapping persists a hash-hiding field-mapping preimage keyed by
 	// (ns, key, valueDigest), where valueDigest = sha256(committed on-ledger value).
@@ -70,20 +107,31 @@ type MetadataService interface {
 
 // EnvelopeService stores the envelopes of a channel's transactions, keyed by
 // transaction ID.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type EnvelopeService interface {
 	// Exists reports whether an envelope is stored for txid. An error means the
 	// store could not be read, so the answer is unknown: callers must not treat
 	// it as a missing envelope.
 	Exists(ctx context.Context, txid string) (bool, error)
+	// StoreEnvelope stores env, a serialized envelope, under txid.
 	StoreEnvelope(ctx context.Context, txid string, env []byte) error
+	// LoadEnvelope returns the envelope stored under txid.
 	LoadEnvelope(ctx context.Context, txid string) ([]byte, error)
 }
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/endorser_transaction_service.go -fake-name EndorserTransactionService . EndorserTransactionService
 
+// EndorserTransactionService stores the endorser transactions of a channel.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type EndorserTransactionService interface {
+	// Exists reports whether a transaction is stored under txid. It also reports
+	// false when the store cannot be read.
 	Exists(ctx context.Context, txid string) bool
+	// StoreTransaction stores raw, a serialized transaction, under txid.
 	StoreTransaction(ctx context.Context, txid string, raw []byte) error
+	// LoadTransaction returns the transaction stored under txid.
 	LoadTransaction(ctx context.Context, txid string) ([]byte, error)
 }
 
@@ -91,7 +139,6 @@ type EndorserTransactionService interface {
 type TransactionSpec struct {
 	// TransactionType picks the factory in TransactionManager.NewTransaction;
 	// the zero value matches none, so set it, usually to EndorserTransaction.
-	// A TransactionFactory ignores it.
 	TransactionType TransactionType
 	// Creator is the identity that creates the transaction. Nil stays nil; no
 	// factory substitutes a default identity.
@@ -99,8 +146,8 @@ type TransactionSpec struct {
 	// Nonce is the transaction nonce; empty draws a random one.
 	Nonce []byte
 	// TxID is the transaction ID. Empty makes the Fabric factory compute it
-	// from Nonce and Creator, and the Chaguar factory compute it only when
-	// Creator is set.
+	// from Nonce and Creator; another factory may compute it only when Creator
+	// is set.
 	TxID string
 	// Channel names the channel the transaction is for.
 	Channel string
@@ -111,7 +158,7 @@ type ProposalSpec struct {
 	// Chaincode is the name of the chaincode to invoke.
 	Chaincode string
 	// Version is the chaincode version. On Fabric an empty Version is read
-	// from the chaincode when endorsing; Chaguar sends it as given.
+	// from the chaincode when endorsing; another driver may send it as given.
 	Version string
 	// Function is the chaincode function to call.
 	Function string
@@ -120,39 +167,53 @@ type ProposalSpec struct {
 	Params []string
 }
 
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/transaction_factory.go -fake-name TransactionFactory . TransactionFactory
-
-type TransactionFactory interface {
-	// NewTransaction creates a transaction on spec.Channel. It ignores
-	// spec.TransactionType, which the TransactionManager picks the factory by.
-	NewTransaction(ctx context.Context, spec TransactionSpec) (Transaction, error)
-}
-
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/transaction_manager.go -fake-name TransactionManager . TransactionManager
 
+// TransactionManager creates transactions, envelopes and proposal responses.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type TransactionManager interface {
 	// ComputeTxID returns the txID of a transaction with id's nonce and creator, setting an
 	// empty nonce to a random one.
 	ComputeTxID(id *TxIDComponents) (string, error)
+	// NewEnvelope returns an empty envelope, to fill with [Envelope.FromBytes].
 	NewEnvelope() Envelope
+	// NewProposalResponseFromBytes decodes a serialized proposal response.
 	NewProposalResponseFromBytes(raw []byte) (ProposalResponse, error)
 	// NewTransaction creates a transaction with the factory of spec.TransactionType.
 	NewTransaction(ctx context.Context, spec TransactionSpec) (Transaction, error)
+	// NewTransactionFromBytes decodes a transaction serialized by
+	// [Transaction.Bytes], on channel.
 	NewTransactionFromBytes(ctx context.Context, channel string, raw []byte) (Transaction, error)
+	// NewTransactionFromEnvelopeBytes decodes the transaction in raw, a serialized
+	// envelope, on channel.
 	NewTransactionFromEnvelopeBytes(ctx context.Context, channel string, raw []byte) (Transaction, error)
-	AddTransactionFactory(tt TransactionType, factory TransactionFactory)
+	// NewProcessedTransactionFromEnvelopePayload decodes the transaction in a
+	// serialized envelope payload, and returns it with its header type.
 	NewProcessedTransactionFromEnvelopePayload(envelopePayload []byte) (ProcessedTransaction, int32, error)
+	// NewProcessedTransactionFromEnvelopeRaw decodes the transaction in a serialized
+	// envelope.
 	NewProcessedTransactionFromEnvelopeRaw(envelope []byte) (ProcessedTransaction, error)
+	// NewProcessedTransaction decodes a serialized processed transaction.
 	NewProcessedTransaction(pt []byte) (ProcessedTransaction, error)
 }
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/transaction.go -fake-name Transaction . Transaction
 
+// Transaction is a transaction of a network: its proposal, read-write set,
+// transient data and endorsements.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Transaction interface {
+	// Creator returns the identity that created the transaction.
 	Creator() view.Identity
+	// Nonce returns the transaction nonce.
 	Nonce() []byte
+	// ID returns the transaction ID.
 	ID() string
+	// Network returns the name of the network the transaction is bound to.
 	Network() string
+	// Channel returns the name of the transaction's channel.
 	Channel() string
 	// Function returns the chaincode function the transaction invokes. Fabric does not
 	// require a committed transaction to name one, so for a transaction read from an
@@ -170,35 +231,80 @@ type Transaction interface {
 	// ChaincodeVersion returns the chaincode version the invocation spec states. It can be
 	// empty, see Chaincode.
 	ChaincodeVersion() string
+	// SetFromBytes sets the transaction to raw, a transaction serialized by Bytes.
+	// It fails if a proposal response does not endorse the transaction's signed
+	// proposal. It does not validate data received from another node.
 	SetFromBytes(raw []byte) error
+	// SetFromEnvelopeBytes sets the transaction to the one in raw, a serialized
+	// envelope. It fails if the endorsements do not sign the envelope's proposal.
 	SetFromEnvelopeBytes(raw []byte) error
+	// Proposal returns the transaction's proposal.
 	Proposal() Proposal
+	// SignedProposal returns the transaction's signed proposal, or nil if it has
+	// none yet.
 	SignedProposal() SignedProposal
+	// SetProposal sets the chaincode invocation the transaction proposes.
 	SetProposal(p ProposalSpec)
+	// AppendParameter appends p to the parameters of the transaction.
 	AppendParameter(p []byte)
+	// SetParameterAt replaces the i-th parameter with p. It fails if there is no
+	// such parameter.
 	SetParameterAt(i int, p []byte) error
+	// Transient returns the transient data of the transaction.
 	Transient() TransientMap
+	// Close releases the transaction's read-write set, if it has one.
 	Close()
+	// GetRWSet returns the read-write set of the transaction: the one of its
+	// proposal responses, the one it was serialized with, or a new one, in that
+	// order.
 	GetRWSet(ctx context.Context) (RWSet, error)
+	// Bytes returns the serialized transaction, transient data included, which
+	// SetFromBytes reads.
 	Bytes() ([]byte, error)
+	// Endorse is EndorseWithIdentity with the transaction's creator.
 	Endorse(ctx context.Context) error
+	// EndorseWithIdentity signs the proposal with identity if the transaction has
+	// no signed proposal yet, adds identity's endorsement if the transaction has a
+	// read-write set, and stores the transient data. Endorsing releases the
+	// read-write set, as Close does.
 	EndorseWithIdentity(ctx context.Context, identity view.Identity) error
+	// EndorseProposal signs the transaction's proposal with its creator.
 	EndorseProposal(ctx context.Context) error
+	// EndorseProposalResponseWithIdentity adds identity's endorsement of the
+	// transaction's read-write set, then releases the read-write set as Close does.
+	// The transaction must have a signed proposal.
 	EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error
+	// AppendProposalResponse adds response, a proposal response of the same driver,
+	// unless the transaction already has one of the same endorser.
 	AppendProposalResponse(response ProposalResponse) error
+	// ProposalResponses returns the proposal responses of the transaction.
 	ProposalResponses() ([]ProposalResponse, error)
+	// ProposalResponse returns the serialized proposal response this transaction
+	// last produced by endorsing.
 	ProposalResponse() ([]byte, error)
+	// BytesNoTransient is Bytes without the transient data.
 	BytesNoTransient() ([]byte, error)
+	// Envelope returns the envelope that submits the transaction with its
+	// endorsements.
 	Envelope() (Envelope, error)
 }
 
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o ../../../internal/fabric/mock/signed_proposal.go -fake-name SignedProposal . SignedProposal
 
+// SignedProposal is a signed transaction proposal.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type SignedProposal interface {
+	// ProposalBytes returns the serialized proposal.
 	ProposalBytes() []byte
+	// Signature returns the signature over ProposalBytes.
 	Signature() []byte
+	// ProposalHash returns the hash of the proposal that endorsements sign.
 	ProposalHash() []byte
+	// ChaincodeName returns the name of the chaincode the proposal invokes.
 	ChaincodeName() string
+	// ChaincodeVersion returns the chaincode version the proposal names, possibly
+	// empty.
 	ChaincodeVersion() string
 	// Internal returns the internal representation of the signed proposal
 	Internal() any

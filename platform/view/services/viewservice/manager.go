@@ -14,6 +14,8 @@ import (
 )
 
 // Manager starts views on a node. The view SDK registers one in the node's service registry.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type Manager interface {
 	// NewView returns a new view instance from the factory registered for id, built from in.
 	NewView(id string, in []byte) (view.View, error)
@@ -28,6 +30,8 @@ func GetManager(sp view.ServiceProvider) (Manager, error) {
 }
 
 // IdentityProvider gives the identities of a node: the default one and those with a label.
+//
+// Implemented by FSC only; methods may be added in minor releases.
 type IdentityProvider interface {
 	// Identity returns the identity for the given label.
 	Identity(string) view.Identity
