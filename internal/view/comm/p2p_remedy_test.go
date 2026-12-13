@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/commpb"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
@@ -333,6 +334,62 @@ func TestConcurrentFirstSendsShareOneStream(t *testing.T) {
 	wg.Wait()
 	assert.Equal(t, int32(1), h.dials.Load())
 	_ = p.Stop(context.Background())
+}
+
+// A sender that missed the stream cache while another sender's dial was in flight, and asks
+// for a stream only after that dial ended, gets the stream the dial opened instead of dialing
+// again: the dial sharing forgets a dial once it ends.
+func TestLateFirstSendReusesTheDialedStream(t *testing.T) {
+	t.Parallel()
+	h := &slowSharedHost{}
+	p, err := NewNode(t.Context(), h, &disabled.Provider{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
+	info := driver.StreamInfo{RemotePeerID: "peer"}
+	hash := h.StreamHash(info)
+
+	first, err := p.newOutgoingStream(t.Context(), info, hash)
+	require.NoError(t, err)
+	late, err := p.newOutgoingStream(t.Context(), info, hash)
+	require.NoError(t, err)
+
+	require.Same(t, first, late)
+	require.Equal(t, int32(1), h.dials.Load())
+}
+
+// brokenWriteStream is a held stream whose writes fail while it still reads, as a stream whose
+// write side broke before its read loop noticed.
+type brokenWriteStream struct{ *heldStream }
+
+func (*brokenWriteStream) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+// firstBrokenHost is a sharedStreamsHost whose first stream fails its writes; the next ones work.
+type firstBrokenHost struct {
+	sharedStreamsHost
+	dials atomic.Int32
+}
+
+func (h *firstBrokenHost) NewStream(context.Context, driver.StreamInfo) (driver.P2PStream, error) {
+	if h.dials.Add(1) == 1 {
+		return &brokenWriteStream{newHeldStream()}, nil
+	}
+	return newHeldStream(), nil
+}
+
+// A send whose cached streams all fail to write opens a new stream, rather than reusing the one
+// it just failed on.
+func TestSendAfterCachedStreamsFailDialsAgain(t *testing.T) {
+	t.Parallel()
+	h := &firstBrokenHost{}
+	p, err := NewNode(t.Context(), h, &disabled.Provider{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = p.Stop(context.Background()) })
+	info := driver.StreamInfo{RemotePeerID: "peer"}
+	_, err = p.newOutgoingStream(t.Context(), info, h.StreamHash(info))
+	require.NoError(t, err)
+
+	require.NoError(t, p.sendTo(t.Context(), info, &commpb.ViewPacket{}, nil))
+	require.Equal(t, int32(2), h.dials.Load())
 }
 
 func TestDispatcherSkipsLeaseOnClosingSession(t *testing.T) {

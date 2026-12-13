@@ -11,6 +11,7 @@ import (
 	"context"
 	goio "io"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -294,10 +295,13 @@ func (p *P2PNode) retireIfDraining(msg *view.Message) {
 	}
 }
 
-func (p *P2PNode) sendWithCachedStreams(streamHash string, msg proto.Message, sess *NetworkStreamSession) error {
+// sendWithCachedStreams sends msg on the first live cached stream for streamHash that accepts
+// it, and leases that stream to sess. It returns the streams it tried, and an error wrapping
+// errStreamNotFound if none accepted msg.
+func (p *P2PNode) sendWithCachedStreams(streamHash string, msg proto.Message, sess *NetworkStreamSession) ([]*streamHandler, error) {
 	if len(streamHash) == 0 {
 		logger.Debugf("empty stream hash probably because of uninitialized data. New stream must be created.")
-		return errors.Wrap(errStreamNotFound, "stream hash is empty")
+		return nil, errors.Wrap(errStreamNotFound, "stream hash is empty")
 	}
 	p.streamsMutex.RLock()
 	streams := p.streams[streamHash]
@@ -307,23 +311,25 @@ func (p *P2PNode) sendWithCachedStreams(streamHash string, msg proto.Message, se
 	p.streamsMutex.RUnlock()
 
 	logger.Debugf("send msg to stream hash [%s] of [%d] with #stream [%d]", streamHash, totalNumStreams, len(streamsCopy))
+	var tried []*streamHandler
 	for _, stream := range streamsCopy {
 		if stream.isDead() || stream.isClosed() {
 			continue
 		}
+		tried = append(tried, stream)
 		err := stream.send(msg)
 		if err == nil {
 			logger.Debugf("sent msg with stream [%s]", stream.stream.Hash())
 			if sess != nil {
 				sess.lease(stream)
 			}
-			return nil
+			return tried, nil
 		}
 		// TODO: handle the case in which there's an error
 		logger.Warnf("error while sending message to stream with hash [%s], trying the next one: %s", streamHash, err)
 	}
 
-	return errors.Wrapf(errStreamNotFound, "all [%d] streams for hash [%s] failed to send", len(streamsCopy), streamHash)
+	return tried, errors.Wrapf(errStreamNotFound, "all [%d] streams for hash [%s] failed to send", len(streamsCopy), streamHash)
 }
 
 // sendTo sends the passed messaged to the p2p peer with the passed ID.
@@ -333,11 +339,12 @@ func (p *P2PNode) sendTo(ctx context.Context, info driver.StreamInfo, msg proto.
 	logger.Debugf("send to [%s:%s:%s]", info.SessionID, info.RemotePeerID, info.RemotePeerAddress)
 	streamHash := p.host.StreamHash(info)
 	logger.Debugf("for stream hash [%s]: [%s]", info.SessionID, streamHash)
-	if err := p.sendWithCachedStreams(streamHash, msg, sess); !errors.Is(err, errStreamNotFound) {
+	tried, err := p.sendWithCachedStreams(streamHash, msg, sess)
+	if !errors.Is(err, errStreamNotFound) {
 		return errors.Wrap(err, "error while sending message to cached stream")
 	}
 
-	sh, err := p.newOutgoingStream(ctx, info, streamHash)
+	sh, err := p.newOutgoingStream(ctx, info, streamHash, tried...)
 	if err != nil {
 		return err
 	}
@@ -360,8 +367,10 @@ func (p *P2PNode) sendTo(ctx context.Context, info driver.StreamInfo, msg proto.
 // sessions to a peer would open a stream per session, and libp2p resets those beyond its limit of
 // inbound streams per protocol and peer. The callers that share a stream also share the result
 // of the dial made with the first caller's ctx, including its error, and wait for it whatever
-// their own ctx.
-func (p *P2PNode) newOutgoingStream(ctx context.Context, info driver.StreamInfo, streamHash driver.StreamHash) (*streamHandler, error) {
+// their own ctx. A caller that missed the stream cache while a dial was in flight, and arrives
+// once it ended, gets the stream it opened: the shared dial first looks for a live stream
+// other than the ones in tried, the streams the caller has already failed to send on.
+func (p *P2PNode) newOutgoingStream(ctx context.Context, info driver.StreamInfo, streamHash driver.StreamHash, tried ...*streamHandler) (*streamHandler, error) {
 	open := func() (*streamHandler, error) {
 		logger.Debugf("new stream [%s]", info.SessionID)
 		nwStream, err := p.host.NewStream(ctx, info)
@@ -374,12 +383,30 @@ func (p *P2PNode) newOutgoingStream(ctx context.Context, info driver.StreamInfo,
 	if !p.sharedStreams || len(streamHash) == 0 {
 		return open()
 	}
-	v, err, _ := p.newStreams.Do(streamHash, func() (any, error) { return open() })
+	v, err, _ := p.newStreams.Do(streamHash, func() (any, error) {
+		if sh := p.liveStream(streamHash, tried); sh != nil {
+			return sh, nil
+		}
+		return open()
+	})
 	if err != nil {
 		return nil, err
 	}
 	sh, _ := v.(*streamHandler)
 	return sh, nil
+}
+
+// liveStream returns the first stream for streamHash that is neither dead nor closed nor in
+// skip, or nil.
+func (p *P2PNode) liveStream(streamHash driver.StreamHash, skip []*streamHandler) *streamHandler {
+	p.streamsMutex.RLock()
+	defer p.streamsMutex.RUnlock()
+	for _, sh := range p.streams[streamHash] {
+		if !sh.isDead() && !sh.isClosed() && !slices.Contains(skip, sh) {
+			return sh
+		}
+	}
+	return nil
 }
 
 // streamPreamble returns the preamble the peer sent on the first live stream for info, the one

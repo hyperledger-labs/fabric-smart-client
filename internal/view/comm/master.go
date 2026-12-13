@@ -120,7 +120,8 @@ func (p *P2PNode) newNetworkStreamSession(sessionID, endpointAddress, contextID,
 func (p *P2PNode) ReplyError(_ context.Context, sessionID, contextID, endpoint string, pkid, payload []byte) error {
 	info := driver.StreamInfo{RemotePeerID: string(pkid), RemotePeerAddress: endpoint, ContextID: contextID, SessionID: sessionID}
 	packet := &commpb.ViewPacket{SessionID: sessionID, ContextID: contextID, Status: view.ERROR, Payload: payload}
-	return p.sendWithCachedStreams(p.host.StreamHash(info), packet, nil)
+	_, err := p.sendWithCachedStreams(p.host.StreamHash(info), packet, nil)
+	return err
 }
 
 func (p *P2PNode) NewSession(callerViewID, contextID, endpoint string, pkid []byte) (view.Session, error) {
