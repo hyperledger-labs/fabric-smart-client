@@ -45,10 +45,11 @@ Releases cut before this directory existed have no files here.
   the others from version pins in the `Makefile` (`postgres` without the image
   suffix). The table `tested` in `scripts/release/data.go` lists each component
   with its key, its pin and its column in the release notes. A key names one
-  component for good, so releases stay comparable: a renamed component keeps
-  its key (`fabric_x_committer` and `fabric_x_tools` are the Chaguar committer
-  and tools), a dropped component is missing from later releases, and a new
-  component gets a key that was never used before.
+  component, so releases stay comparable. Released data keeps the keys it was
+  published with, and `oldKeys` in the same file maps a renamed key to its old
+  one: v0.32.0 renamed `fabric_x_committer` and `fabric_x_tools` to
+  `chaguar_committer` and `chaguar_tools`. A dropped component is missing from
+  later releases, and a new component gets a key that was never used before.
 
 The field names are fixed: fields are added, never renamed or removed. The
 output is deterministic, so the file of a release can be regenerated and

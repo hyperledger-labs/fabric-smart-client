@@ -38,7 +38,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	if network.ConfigService().DriverName() == chaguar.DriverName {
 		assert.NoError(err, "failed checking ACL, fabric driver [%s]", network.ConfigService().DriverName())
 	} else {
-		// CheckACL is currently implemented only for fabricx
+		// CheckACL is currently implemented only for Chaguar
 		assert.True(errors.Is(err, driver.ErrNotImplemented), "expected driver.ErrNotImplemented, fabric driver is [%s]", network.ConfigService().DriverName())
 	}
 

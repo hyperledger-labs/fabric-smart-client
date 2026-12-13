@@ -196,7 +196,7 @@ func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grp
 	if !ok {
 		return errors.New("ordering service is not an *ordering.ChannelConfigMonitor")
 	}
-	// Translate "arma" to BFT for backward compatibility with fabric-x-orderer,
+	// Translate "arma" to BFT for backward compatibility with the Chaguar orderer,
 	// which uses "arma" as the consensus type in genesis blocks.
 	if consensusType == armaConsensusType {
 		consensusType = ordering.BFT
@@ -205,7 +205,7 @@ func (a *orderingServiceAdapter) Configure(consensusType string, orderers []*grp
 }
 
 // committerService implements the driver.Committer interface to offer only the finality service.
-// The rest is not implemented because not needed by fabric-x
+// Its other methods are not implemented, because Chaguar does not need them.
 type committerService struct {
 	finalityService fdriver.Finality
 }

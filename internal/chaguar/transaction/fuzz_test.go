@@ -19,7 +19,7 @@ import (
 	viewmock "github.com/hyperledger-labs/fabric-smart-client/platform/view/mock"
 )
 
-// This file fuzzes the decoders that read bytes another organization controls on Fabric-x:
+// This file fuzzes the decoders that read bytes another organization controls on Chaguar:
 // the proposal responses an endorsement collector receives and the envelopes a responder
 // receives. Each target either fails or returns a value whose accessors don't panic.
 

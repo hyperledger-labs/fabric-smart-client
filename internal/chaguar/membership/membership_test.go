@@ -397,7 +397,7 @@ func TestService_GetVerifier(t *testing.T) {
 	})
 }
 
-// TestAccessorsBeforeFirstUpdate is the fabricx counterpart of the generic
+// TestAccessorsBeforeFirstUpdate is the Chaguar counterpart of the generic
 // service's regression test: every accessor must report the startup condition
 // rather than dereferencing a nil channelconfig.Resources.
 func TestAccessorsBeforeFirstUpdate(t *testing.T) {

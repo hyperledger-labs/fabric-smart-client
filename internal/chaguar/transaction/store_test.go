@@ -40,7 +40,7 @@ func (s *ecdsaSerializableSigner) Sign(message []byte) ([]byte, error) {
 
 func (s *ecdsaSerializableSigner) Serialize() ([]byte, error) { return s.creator, nil }
 
-// TestEndorseTransactionServiceStoresChaguarTransactions stores Fabric-x
+// TestEndorseTransactionServiceStoresChaguarTransactions stores Chaguar
 // transactions, which are serialized without a SerializedTransaction wrapper,
 // endorsed with a real ECDSA key under one txID. Two endorsements of the same
 // signed proposal and read-write set differ in their signatures and are the

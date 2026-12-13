@@ -51,7 +51,11 @@ func notes(dir, repo string, d Data, changelog string) (string, error) {
 	for _, t := range tested {
 		names = append(names, t.heading)
 		seps = append(seps, "---")
-		versions = append(versions, d.TestedWith[t.key])
+		v, ok := d.TestedWith[t.key]
+		if !ok {
+			v = d.TestedWith[oldKeys[t.key]]
+		}
+		versions = append(versions, v)
 	}
 	fmt.Fprintf(&b, "| %s |\n|%s|\n| %s |\n\n", strings.Join(names, " | "), strings.Join(seps, "|"), strings.Join(versions, " | "))
 	fmt.Fprintf(&b, "Every store's schema steps and the component version ranges are in the [release data](%s%s/%s/%s.json).\n\n",

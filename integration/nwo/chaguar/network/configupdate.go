@@ -134,7 +134,7 @@ func GetConfig(n *Network) *cb.Config {
 // rejects, or a broadcast the ordering service refuses, aborts the running spec through
 // Gomega.
 //
-// Fabric-X has no component that does this on a client's behalf, which is why it lives
+// Chaguar has no component that does this on a client's behalf, which is why it lives
 // here: the mock orderer in the committer test node only batches what is broadcast to it.
 func UpdateConfig(n *Network, o *topology.Orderer, channel string, current, updated *cb.Config, orgs ...string) {
 	// The Orderer group's Admins policy gates an Orderer-group change, so the orderer's
@@ -216,7 +216,7 @@ func adminSigner(n *Network, o *topology.Orderer) *signer.Signer {
 // peerAdminSigner is the given organization's peer Admin identity.
 //
 // It mirrors adminSigner, but resolves credentials through the organization's first peer
-// rather than an orderer: Fabric-X strips Fabric peers from the running network, yet keeps
+// rather than an orderer: Chaguar strips Fabric peers from the running network, yet keeps
 // their crypto material and topology.Peer registration, which is the same pattern
 // createNSCommon already relies on (via PeersInOrg and PeerUserMSPDir) to reach a peer
 // organization's Admin identity for namespace deployment. It aborts the running spec
@@ -259,7 +259,7 @@ func signConfigUpdate(admin *signer.Signer, configUpdate []byte) *cb.ConfigSigna
 // broadcast submits an envelope to the ordering service and waits for its status.
 //
 // It dials the orderer itself rather than through network.Broadcast: that helper
-// dials with RequireClientCert false, and the fabricx topology sets ClientAuthRequired,
+// dials with RequireClientCert false, and the Chaguar topology sets ClientAuthRequired,
 // so the orderer closes the connection with "tls: certificate required".
 func broadcast(n *Network, o *topology.Orderer, env *cb.Envelope) {
 	addr := n.OrdererAddress(o, network.ListenPort)

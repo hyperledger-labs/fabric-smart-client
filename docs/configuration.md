@@ -622,7 +622,8 @@ fabric:
   mynetwork: # unique name of the fabric network configuration
     # it is the driver to use to provide the implementations of the Fabric API (client-side)
     # `fabric` supports Fabric 2.x, `chaguar` supports Chaguar; `generic` and
-    # `fabricx`, deprecated aliases of `fabric` and `chaguar`, log a warning
+    # `fabricx`, deprecated aliases of `fabric` and `chaguar`, log a warning;
+    # v1.0.0 removes `fabricx`
     driver: fabric
     # defines whether this is the default fabric network: the network a view builds a
     # transaction on when it names none. A transaction received from another node is

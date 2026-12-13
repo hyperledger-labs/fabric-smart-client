@@ -1202,7 +1202,7 @@ func TestEndorseProposalWithIdentity(t *testing.T) {
 	}
 }
 
-// serializedRWSet builds a valid FabricX-encoded read-write set, so tests exercise the
+// serializedRWSet builds a valid Chaguar-encoded read-write set, so tests exercise the
 // dedup path with the kind of payload it actually sees rather than an opaque blob.
 func serializedRWSet(t *testing.T) []byte {
 	t.Helper()
@@ -2005,8 +2005,8 @@ func TestSetFromBytes_CreatorFromProposal(t *testing.T) {
 }
 
 // TestChaguarSetFromBytes_ResponseMustNameProposalTxID pins the only binding
-// between a Fabric-x proposal response and the signed proposal: the txID in
-// Response.Payload. Fabric-x responses carry no ProposalResponsePayload, so
+// between a Chaguar proposal response and the signed proposal: the txID in
+// Response.Payload. Chaguar responses carry no ProposalResponsePayload, so
 // there is no proposal hash to compare.
 func TestChaguarSetFromBytes_ResponseMustNameProposalTxID(t *testing.T) {
 	t.Parallel()

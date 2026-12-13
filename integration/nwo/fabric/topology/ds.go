@@ -66,7 +66,7 @@ type Consortium struct {
 }
 
 // Consensus names the ordering service type of a network: "etcdraft", which
-// fabric.NewTopologyWithName sets, "BFT" for SmartBFT, or "arma" for Fabric-x. A BFT
+// fabric.NewTopologyWithName sets, "BFT" for SmartBFT, or "arma" for Chaguar. A BFT
 // network needs the V3_0 channel capability on its profiles, and FSC's BFT broadcaster
 // needs at least four orderers.
 type Consensus struct {

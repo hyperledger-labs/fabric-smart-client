@@ -263,6 +263,6 @@ func unpackResults(payloadRaw []byte) ([]byte, error) {
 		return nil, errors.Errorf("only HeaderType_MESSAGE Transactions are supported, provided type %d", chdr.Type)
 	}
 
-	// For FabricX, Payload.Data contains the serialized rwset (applicationpb.Tx)
+	// For Chaguar, Payload.Data contains the serialized rwset (applicationpb.Tx)
 	return payl.Data, nil
 }

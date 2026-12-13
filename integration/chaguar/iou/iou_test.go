@@ -108,7 +108,7 @@ func (s *TestSuite) TestSucceeded() {
 	CheckState(s.II, "lender", iouState, 10)
 
 	// approver1, not approver2: the iou namespace policy is AND ('Org1MSP.member') and
-	// fabric-x checks it against the transaction's own signature set, so an update
+	// Chaguar checks it against the transaction's own signature set, so an update
 	// endorsed by borrower (Org2), lender (Org3) and approver2 (Org2) is rejected
 	// ABORTED_SIGNATURE_INVALID. The create-with-approver2 assertion above documents this.
 	By("updating the iou")
@@ -129,7 +129,7 @@ func CheckNamespaceExists(ii *integration.Infrastructure, name string, version i
 
 	exp := network.Namespace{Name: name, Version: version}
 
-	// first we find out fabric-x platform
+	// first we find out the Chaguar platform
 	fx := fxPlatform(ii)
 	Expect(fx).NotTo(BeNil())
 	Eventually(fx.Network.TryListInstalledNames, timeout, interval).Should(ContainElements(exp), "namespace '%s' should be present with version %d after update", name, version)

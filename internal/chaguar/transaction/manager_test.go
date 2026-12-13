@@ -187,7 +187,7 @@ func TestManagerNewTransactionFromBytes(t *testing.T) {
 	})
 }
 
-// endorsedChaguarTx returns the JSON of an endorsed Fabric-x transaction, as Transaction.Bytes
+// endorsedChaguarTx returns the JSON of an endorsed Chaguar transaction, as Transaction.Bytes
 // produces it, the same transaction as an envelope, and a manager that decodes both.
 func endorsedChaguarTx(t *testing.T) (jsonRaw, envRaw []byte, m *Manager) {
 	t.Helper()
@@ -245,7 +245,7 @@ func TestNewTransactionFromBytesRejectsOtherPlatform(t *testing.T) {
 }
 
 // A keyless Fabric envelope, which a node routes to its default network, is refused by a
-// Fabric-x network instead of being decoded as an empty transaction.
+// Chaguar network instead of being decoded as an empty transaction.
 func TestNewTransactionFromBytesRejectsKeylessFabricEnvelope(t *testing.T) {
 	t.Parallel()
 	_, _, m := endorsedChaguarTx(t)

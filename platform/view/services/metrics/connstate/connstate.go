@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package connstate exports the connection state of FSC's long-lived client connections
-// (orderer, delivery, Fabric-x notification and query services, database) as the
+// (orderer, delivery, Chaguar notification and query services, database) as the
 // fsc_connection_* metric families, all labeled by network, channel, component, and endpoint.
 package connstate
 

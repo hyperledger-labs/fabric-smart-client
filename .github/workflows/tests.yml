@@ -236,7 +236,7 @@ jobs:
       # near-identical copies; pull requests and the utest jobs read main's
       # entry. fabric-iou builds both flavours the Fabric suites need: the
       # plain ginkgo test binary and the -race/-coverpkg node binaries;
-      # Fabric-x jobs rebuild only their own extra packages. The name must
+      # Chaguar jobs rebuild only their own extra packages. The name must
       # stay a target of `make list-integration-tests`, or nothing saves the
       # cache and every job builds cold again. The save runs only after a
       # passing test, when every binary has been built; a failed run leaves

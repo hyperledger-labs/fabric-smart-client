@@ -22,8 +22,8 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// Loader reconstructs read-write sets of fabricx transactions from stored envelopes and
-// endorser transactions. Fabricx envelopes are always of type HeaderType_MESSAGE and the
+// Loader reconstructs read-write sets of Chaguar transactions from stored envelopes and
+// endorser transactions. Chaguar envelopes are always of type HeaderType_MESSAGE and the
 // loader decodes them itself; it does not dispatch to pluggable payload handlers.
 type Loader struct {
 	Network            string
@@ -155,7 +155,7 @@ func (l *Loader) GetInspectingRWSetFromEnv(ctx context.Context, txID driver.TxID
 	return rws, pt, nil
 }
 
-// unmarshalEnvelope parses raw and checks that it is a fabricx transaction envelope for
+// unmarshalEnvelope parses raw and checks that it is a Chaguar transaction envelope for
 // txID on the loader's channel.
 func (l *Loader) unmarshalEnvelope(txID driver.TxID, raw []byte) (*cb.Payload, *cb.ChannelHeader, error) {
 	_, payl, chdr, err := protoutil.UnmarshalTx(raw)

@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package faultrecovery holds what the Fabric and Fabric-x faultrecovery suites share:
+// Package faultrecovery holds what the Fabric and Chaguar faultrecovery suites share:
 // the FSC nodes, their views, the helpers that drive them, and the specs both suites run.
 package faultrecovery
 

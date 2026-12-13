@@ -46,11 +46,10 @@ const maxResponseBytes = 64 << 20
 
 // JSONRPCClient is the EVMClient implementation over HTTP JSON-RPC. It speaks plain eth_* methods,
 // so it works against any standard node (Besu is the acceptance backend, anvil the inner loop, and
-// an fabric-x-evm gateway is just another endpoint).
+// a Chaguar EVM gateway, https://github.com/Chaguar/evm, is just another endpoint).
 //
 // It is deliberately dependency-free: the requests and the hex-quantity encoding the Ethereum JSON-RPC
-// spec mandates are handled here rather than pulled from go-ethereum, whose license is a hard blocker
-// .
+// spec mandates are handled here rather than pulled from go-ethereum, whose license is a hard blocker.
 type JSONRPCClient struct {
 	endpoint string
 	http     *http.Client

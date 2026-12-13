@@ -127,7 +127,7 @@ func allOrderers() []string {
 }
 
 // requireSharedEndpoint asserts that every logical orderer resolves to the
-// endpoint of orderer1 -- the only orderer the fabric-x committer container
+// endpoint of orderer1 -- the only orderer the Chaguar committer container
 // actually binds -- while keeping four distinct consenter identities.
 func requireSharedEndpoint(t *testing.T, conf configtx) {
 	t.Helper()

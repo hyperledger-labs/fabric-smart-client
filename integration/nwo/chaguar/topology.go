@@ -87,7 +87,7 @@ func WithEnv(key, value string) CommitterOption {
 	}
 }
 
-// Topology extends the fabric topology with fabricx-specific committer options.
+// Topology extends the fabric topology with Chaguar-specific committer options.
 //
 // Every organization with a peer runs a committer, named CommitterName(org), the way each
 // Fabric organization runs <org>_peer_0. AddCommitter adds more, such as a second one in an
@@ -207,7 +207,7 @@ func NewDefaultTopology() *Topology {
 	return NewTopologyWithName(DefaultTopologyName).SetDefault()
 }
 
-// NewTopologyWithName returns a fabricx topology with the given name.
+// NewTopologyWithName returns a Chaguar topology with the given name.
 func NewTopologyWithName(name string) *Topology {
 	topo := fabric.NewTopologyWithName(name)
 
@@ -217,7 +217,7 @@ func NewTopologyWithName(name string) *Topology {
 	topo.TLSEnabled = true
 	topo.ClientAuthRequired = true
 
-	// set fabricx specific settings
+	// set Chaguar specific settings
 	topo.TopologyType = PlatformName
 	topo.Driver = chaguar.DriverName
 

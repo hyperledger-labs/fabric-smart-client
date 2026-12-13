@@ -18,7 +18,7 @@ import (
 // applies a configuration independently, so specs assert on all of them.
 var AllNodes = []string{"borrower", "lender", "approver1", "approver2"}
 
-// Topology returns the fabricx IOU topology, in which every FSC node can additionally
+// Topology returns the Chaguar IOU topology, in which every FSC node can additionally
 // report the sequence of the channel configuration it holds, through the configseq view.
 //
 // Nothing else about that topology needs changing for these specs, so it is taken as it

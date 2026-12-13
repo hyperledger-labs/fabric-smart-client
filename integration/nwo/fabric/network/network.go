@@ -86,7 +86,7 @@ type Network struct {
 
 	// BinSubdir is the subdirectory of $FAB_BINS the network's binaries are
 	// looked up in. Empty for fabric, whose distribution puts them directly in
-	// $FAB_BINS; the fabricx platform sets it so that the Chaguar tools do not
+	// $FAB_BINS; the Chaguar platform sets it so that the Chaguar tools do not
 	// have to overwrite the fabric ones of the same name. It is not a fallback:
 	// a network declaring a subdirectory never reads the other toolchain's
 	// binaries.

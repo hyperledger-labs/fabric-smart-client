@@ -44,7 +44,7 @@ updates:
           - minor
           - patch
     ignore:
-      # Fabric, Fabric-x, and IBM's crypto libs are updated by hand on a
+      # Fabric, Chaguar, and IBM's crypto libs are updated by hand on a
       # regular cadence instead -- see "Dependency Management" in
       # docs/dev/development.md. This also suppresses Dependabot's
       # security-update PRs for these deps, not just the weekly ones -- a

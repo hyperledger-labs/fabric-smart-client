@@ -29,10 +29,10 @@ var olderRelease = os.Getenv("FSC_OLDER_RELEASE")
 // fails the spec.
 const refusalTimeout = 20 * time.Second
 
-// A node of the current tree supports only version 2 of fabric and fabricx, and a node of
-// olderRelease only version 1, so the two have no common version. Whichever opens the session,
-// it fails at once with an error that says so, instead of misreading a message or waiting for
-// an answer.
+// A node of the current tree supports only version 2 of the fabric and chaguar components, and
+// a node of olderRelease only version 1, so the two have no common version. Whichever opens the
+// session, it fails at once with an error that says so, instead of misreading a message or
+// waiting for an answer.
 var _ = Describe("A release without version negotiation", Label(fsc.WebSocket), func() {
 	BeforeEach(func() { Expect(olderRelease).NotTo(BeEmpty(), "set FSC_OLDER_RELEASE") })
 

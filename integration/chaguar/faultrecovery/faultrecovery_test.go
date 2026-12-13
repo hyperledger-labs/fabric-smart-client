@@ -64,7 +64,7 @@ func newInfrastructure(topologies ...api.Topology) (*integration.Infrastructure,
 }
 
 // The specs share one network: each must leave it healthy, see faultrecovery.ShareNetwork.
-var _ = Describe("Fault Recovery with Fabric-x", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
+var _ = Describe("Fault Recovery with Chaguar", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		return newInfrastructure(fxfaultrecovery.Topology(dbPrefix)...)
 	})
@@ -126,7 +126,7 @@ var _ = Describe("Fault Recovery with Fabric-x", Ordered, ContinueOnFailure, Lab
 			txIDs[i] = faultrecovery.Order(s.II, tx)
 		}
 
-		// A Fabric-x node learns finality from the committer's notification and query
+		// A Chaguar node learns finality from the committer's notification and query
 		// services, not from its own database, so bob settles the txs while its database is
 		// still down.
 		for i, txID := range txIDs {
@@ -205,13 +205,13 @@ var _ = Describe("Fault Recovery with Fabric-x", Ordered, ContinueOnFailure, Lab
 
 // Bob's two replicas sit behind a load balancer; alice has two replicas without one. The
 // specs share one network and must leave every replica running, see
-// faultrecovery.ShareNetwork. A Fabric-x node keeps no ledger state, so faultrecovery.Query
+// faultrecovery.ShareNetwork. A Chaguar node keeps no ledger state, so faultrecovery.Query
 // and the finality of a tx already final answer from the committer's query service on
 // every replica. What a replica holds of its own is its notification stream and its
 // database connection, which expectStreamedFinality and the connection states check. Each
 // replica of bob reaches the committer's notification service through a proxy of its own,
 // so a spec can cut the stream of one replica.
-var _ = Describe("Fault Recovery with Fabric-x and replicas", Ordered, ContinueOnFailure, Label(fsc.WebSocket, replication), func() {
+var _ = Describe("Fault Recovery with Chaguar and replicas", Ordered, ContinueOnFailure, Label(fsc.WebSocket, replication), func() {
 	var notificationProxies faultrecovery.ReplicaProxies
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		ii, err := newInfrastructure(fxfaultrecovery.ReplicatedTopology(dbPrefix)...)
@@ -285,7 +285,7 @@ var _ = Describe("Fault Recovery with Fabric-x and replicas", Ordered, ContinueO
 // Its own Describe, so the fault proxies and the keepalive apply to these specs only.
 // Each spec heals what it partitions, so the specs share one network, see
 // faultrecovery.ShareNetwork.
-var _ = Describe("Fault Recovery with Fabric-x during a network partition", Ordered, ContinueOnFailure, Label(fsc.WebSocket, partition), func() {
+var _ = Describe("Fault Recovery with Chaguar during a network partition", Ordered, ContinueOnFailure, Label(fsc.WebSocket, partition), func() {
 	var proxies *fxfaultrecovery.FaultProxies
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		ii, err := newInfrastructure(fxfaultrecovery.Topology(dbPrefix)...)
@@ -356,7 +356,7 @@ func expectStreamedFinality(ii *integration.Infrastructure) {
 
 // Org2 runs two committers, so bob and charlie list both. The specs share one network, see
 // faultrecovery.ShareNetwork.
-var _ = Describe("Fault Recovery with Fabric-x and two committers in one organization", Ordered, ContinueOnFailure, Label(fsc.WebSocket, committerFailover), func() {
+var _ = Describe("Fault Recovery with Chaguar and two committers in one organization", Ordered, ContinueOnFailure, Label(fsc.WebSocket, committerFailover), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		return newInfrastructure(fxfaultrecovery.CommitterFailoverTopology(dbPrefix)...)
 	})
@@ -409,8 +409,8 @@ var _ = Describe("Fault Recovery with Fabric-x and two committers in one organiz
 
 		// The ledger API moves to the second committer too: LedgerOf succeeds only if
 		// GetBlockByTxID, GetTxByID, GetBlockchainInfo and GetBlockByNumber all answer while the
-		// first committer is down. BlockHasTx is not checked: a Fabric-x envelope parsed from
-		// block data carries no txID, so it is false on Fabric-x whichever committer answers.
+		// first committer is down. BlockHasTx is not checked: a Chaguar envelope parsed from
+		// block data carries no txID, so it is false on Chaguar whichever committer answers.
 		ledger := faultrecovery.LedgerOf(s.II, "bob", txs[0].TxID, "unknown-tx")
 		Expect(ledger.LedgerHeight).To(BeNumerically(">", ledger.BlockNumber))
 
@@ -420,7 +420,7 @@ var _ = Describe("Fault Recovery with Fabric-x and two committers in one organiz
 	})
 })
 
-var _ = Describe("Fault Recovery with Fabric-x after an identity rotation", Ordered, ContinueOnFailure, Label(fsc.WebSocket, rotation), func() {
+var _ = Describe("Fault Recovery with Chaguar after an identity rotation", Ordered, ContinueOnFailure, Label(fsc.WebSocket, rotation), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
 		return newInfrastructure(fxfaultrecovery.RotationTopology(dbPrefix)...)
 	})

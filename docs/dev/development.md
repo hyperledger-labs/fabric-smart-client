@@ -390,8 +390,8 @@ ls $FAB_BINS/chaguar    # Chaguar tools
 
 Every `fabric-*` suite fails while generating artifacts when the `configtxgen`
 and `cryptogen` in `$FAB_BINS` are the Chaguar ones rather than fabric's. This
-happens when the `make install-fabricx-tools` of an older checkout installed
-them directly into `$FAB_BINS` instead of a subdirectory.
+happens when an older checkout installed the Chaguar tools directly into
+`$FAB_BINS` instead of a subdirectory.
 `make install-fabric-bins` will not repair it, because it skips the download
 whenever `bin/peer version` already matches `FABRIC_VERSION`. Remove the
 directory and re-install once:

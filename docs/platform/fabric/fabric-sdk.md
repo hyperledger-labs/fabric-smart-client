@@ -23,7 +23,7 @@ It consists of the following layers:
 The endorser views (`platform/fabric/services/endorser`) and the state views
 (`platform/fabric/services/state`) exchange transactions, endorsement responses
 and finality requests with other nodes. Their formats are versioned per session
-through the `fabric` component (Fabric networks) and the `fabricx` component
+through the `fabric` component (Fabric networks) and the `chaguar` component
 (Chaguar networks); FSC supports version 2 of both, so a session with a node of
 a release that supports only version 1 is refused (see
 [Format negotiation](../view/services/comm/readme.md#format-negotiation)). A

@@ -14,7 +14,7 @@ import (
 )
 
 // consenter is one identity the mock ordering service signs blocks as. The
-// fabric-x committer container binds a single ordering endpoint, so the BFT
+// Chaguar committer container binds a single ordering endpoint, so the BFT
 // client's 3f+1 consenters are distinguished by their MSP identity alone.
 type consenter struct {
 	MSPID  string

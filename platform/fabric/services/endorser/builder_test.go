@@ -385,7 +385,7 @@ func TestNewTransactionFromBytes_RejectsUnknownChannelKey(t *testing.T) {
 	for name, key := range map[string]*driver.ChannelKey{
 		"genesis hash": {Platform: "fabric", Channel: "ch1", GenesisHash: []byte("other")},
 		"channel":      {Platform: "fabric", Channel: "ch2", GenesisHash: []byte("genesis1")},
-		"platform":     {Platform: "fabricx", Channel: "ch1", GenesisHash: []byte("genesis1")},
+		"platform":     {Platform: "chaguar", Channel: "ch1", GenesisHash: []byte("genesis1")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -480,14 +480,14 @@ func TestNewTransactionFromEnvelopeBytes(t *testing.T) {
 
 // Routing consults only a channel that a network of the key's platform has
 // configured: a key naming another channel, or another platform, never makes the
-// node open a channel, which would allocate its resources (the Fabric-x driver
+// node open a channel, which would allocate its resources (the Chaguar driver
 // opens a channel of any name). The key matches what an unconfigured ch9 of net2
 // would report, so only the configuration check keeps it from matching.
 func TestNewTransactionFromBytes_ConsultsOnlyConfiguredChannels(t *testing.T) {
 	t.Parallel()
 	for name, key := range map[string]*driver.ChannelKey{
 		"unconfigured channel": {Platform: "fabric", Channel: "ch9", GenesisHash: []byte("genesis2")},
-		"other platform":       {Platform: "fabricx", Channel: "ch1", GenesisHash: []byte("genesis2")},
+		"other platform":       {Platform: "chaguar", Channel: "ch1", GenesisHash: []byte("genesis2")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

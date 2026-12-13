@@ -72,7 +72,7 @@ type Config struct {
 	// gets its own connection, and the first one that is not failing is used; see
 	// ClientProvider.
 	//
-	// It is the shared ConnectionConfig rather than a Fabric-x type of its own: address,
+	// It is the shared ConnectionConfig rather than a Chaguar type of its own: address,
 	// connection timeout, resolved TLS and message size are the same four things a Fabric
 	// peer or orderer endpoint configures, under the same yaml keys.
 	Endpoints []grpcconn.ConnectionConfig `yaml:"endpoints,omitempty"`
@@ -140,7 +140,7 @@ type ServiceBackend interface {
 }
 
 // resolveEndpointTLS resolves each endpoint's client-side TLS, inheriting per field from the
-// network's tls block. Fabric-x committer services require TLS 1.3, so a deployment that
+// network's tls block. Chaguar committer services require TLS 1.3, so a deployment that
 // configures no minVersion gets 1.3 here rather than the shared 1.2 floor other gRPC clients
 // fall back to.
 func resolveEndpointTLS(backend ServiceBackend, key string, endpoints []grpcconn.ConnectionConfig) error {

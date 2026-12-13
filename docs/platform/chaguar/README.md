@@ -10,7 +10,7 @@ and integration test targets are named `chaguar`.
 The driver is named `chaguar`: a network selects it with `driver: chaguar` in
 `core.yaml`, and `DriverName()` and `driver.ChannelKey.Platform` say `chaguar`.
 `driver: fabricx` selects it too, as a deprecated alias, and the node logs one
-warning per network that names it.
+warning per network that names it. v1.0.0 removes the alias.
 
 A node writes `chaguar` in the `platform` field of the transaction envelopes and
 finality requests it sends and stores. It reads `fabricx`, the name v0.31 nodes

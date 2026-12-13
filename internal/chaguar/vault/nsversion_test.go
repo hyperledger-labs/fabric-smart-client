@@ -289,7 +289,7 @@ func TestRWSet_EveryMutatorPinsNamespace(t *testing.T) {
 			raw, err := rws.Bytes()
 			require.NoError(t, err)
 
-			// SetStateMetadata alone produces no namespace in the FabricX encoding, which
+			// SetStateMetadata alone produces no namespace in the Chaguar encoding, which
 			// only carries reads and writes; the rest must carry the pinned version.
 			if name != "SetStateMetadata" {
 				require.Equal(t, uint64(7), nsVersionOf(t, raw, "ns1"))

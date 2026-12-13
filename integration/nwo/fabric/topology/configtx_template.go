@@ -199,7 +199,7 @@ Profiles:{{ range .Profiles }}
       ConsenterMapping:{{ range .Orderers }}{{ with $w.Orderer . }}
       {{- $arma := eq $w.Consensus.Type "arma" }}
       {{- $endpoint := . }}
-      {{- /* arma runs against the fabric-x committer container, which binds a single
+      {{- /* arma runs against the Chaguar committer container, which binds a single
              ordering endpoint. Every logical consenter therefore shares the address
              and TLS material of the network's first orderer -- the one the container
              binds -- while keeping its own id and signing identity. */}}

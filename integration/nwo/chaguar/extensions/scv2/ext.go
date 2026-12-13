@@ -37,7 +37,7 @@ type CommitterConfig struct {
 	EnvVars      map[string]string
 }
 
-// Extension contributes the Fabric-x committers of a network: the mock orderer, in a
+// Extension contributes the Chaguar committers of a network: the mock orderer, in a
 // container of its own, and one container per committer, each with its own sidecar identity,
 // database and ports, all reading the same blocks from that orderer.
 type Extension struct {

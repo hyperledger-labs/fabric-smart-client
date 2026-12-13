@@ -54,7 +54,8 @@ type CallMsg struct {
 }
 
 // EVMClient abstracts the JSON-RPC surface the network driver depends on. It is intentionally
-// minimal and backend-agnostic so the driver works against any EVM node, including fabric-x-evm.
+// minimal and backend-agnostic so the driver works against any EVM node, including the
+// Chaguar EVM gateway (https://github.com/Chaguar/evm).
 // State-reading calls take an explicit block tag (for example "finalized") so callers control the
 // consistency/finality of the data they read.
 type EVMClient interface {

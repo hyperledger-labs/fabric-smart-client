@@ -275,8 +275,8 @@ func TestQueryServiceConfigCarriesMessageSize(t *testing.T) {
 }
 
 // TestEndpointTLSDefaultsToTLS13 covers a deployment that configures no TLS version for a
-// committer endpoint: the shared tlsconfig package leaves that as 1.2-1.3, but fabric-x
-// requires 1.3, so the fabric-x config layer must raise the floor by itself rather than
+// committer endpoint: the shared tlsconfig package leaves that as 1.2-1.3, but Chaguar
+// requires 1.3, so the Chaguar config layer must raise the floor by itself rather than
 // silently negotiating down to 1.2.
 func TestEndpointTLSDefaultsToTLS13(t *testing.T) {
 	t.Parallel()
@@ -298,7 +298,7 @@ func TestEndpointTLSDefaultsToTLS13(t *testing.T) {
 }
 
 // TestEndpointTLSHonorsExplicitMinVersion covers the opposite case: a deployment that does
-// configure a minVersion must get exactly that value, not the fabric-x default.
+// configure a minVersion must get exactly that value, not the Chaguar default.
 func TestEndpointTLSHonorsExplicitMinVersion(t *testing.T) {
 	t.Parallel()
 

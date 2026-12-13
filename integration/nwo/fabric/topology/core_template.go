@@ -315,7 +315,7 @@ fabric:
         {{- end }}
         {{ if .Usage }}usage: {{ .Usage }} {{ end }}
     {{- end }}
-    # applies only to FabricX
+    # applies only to Chaguar
     configMonitor:
       pollInterval: 1s
     channels: {{ range .Channels }}
