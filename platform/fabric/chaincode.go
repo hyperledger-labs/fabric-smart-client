@@ -172,6 +172,7 @@ func (i *ChaincodeInvocation) WithEndorsersFromMyOrg() *ChaincodeInvocation {
 	return i
 }
 
+// WithInvokerIdentity sets the identity that signs the invocation, like WithSignerIdentity.
 func (i *ChaincodeInvocation) WithInvokerIdentity(id view.Identity) *ChaincodeInvocation {
 	i.WithSignerIdentity(id)
 	return i
@@ -228,6 +229,7 @@ type ChaincodeQuery struct {
 	err        error
 }
 
+// Call runs the query, like Query.
 func (q *ChaincodeQuery) Call(ctx context.Context) ([]byte, error) {
 	return q.Query(ctx)
 }
@@ -274,11 +276,13 @@ func (q *ChaincodeQuery) WithEndorsersFromMyOrg() *ChaincodeQuery {
 	return q
 }
 
+// WithInvokerIdentity sets the identity that signs the query, like WithSignerIdentity.
 func (q *ChaincodeQuery) WithInvokerIdentity(id view.Identity) *ChaincodeQuery {
 	q.WithSignerIdentity(id)
 	return q
 }
 
+// WithTxID sets the components the transaction ID is computed from.
 func (q *ChaincodeQuery) WithTxID(id driver.TxIDComponents) *ChaincodeQuery {
 	q.invocation.WithTxID(id)
 	return q
@@ -329,6 +333,8 @@ type ChaincodeEndorse struct {
 	err        error
 }
 
+// Call returns the error a builder method recorded, if any, and otherwise collects the
+// endorsements and returns the signed transaction envelope without submitting it.
 func (e *ChaincodeEndorse) Call(ctx context.Context) (*Envelope, error) {
 	if e.err != nil {
 		return nil, e.err
@@ -367,11 +373,13 @@ func (e *ChaincodeEndorse) WithEndorsersFromMyOrg() *ChaincodeEndorse {
 	return e
 }
 
+// WithInvokerIdentity sets the identity that signs the invocation.
 func (e *ChaincodeEndorse) WithInvokerIdentity(id view.Identity) *ChaincodeEndorse {
 	e.invocation.WithSignerIdentity(id)
 	return e
 }
 
+// WithTxID sets the components the transaction ID is computed from.
 func (e *ChaincodeEndorse) WithTxID(id driver.TxIDComponents) *ChaincodeEndorse {
 	e.invocation.WithTxID(id)
 	return e

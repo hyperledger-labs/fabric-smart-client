@@ -22,8 +22,11 @@ var logger = logging.MustGetLogger()
 // WriteDB is the pool a store writes through: a *sql.DB, or a wrapper such as
 // the SQLite one that retries a busy database.
 type WriteDB interface {
+	// BeginTx starts a transaction, as [sql.DB.BeginTx] does.
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
+	// ExecContext runs query without returning rows, as [sql.DB.ExecContext] does.
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	// Close closes the pool, as [sql.DB.Close] does.
 	Close() error
 }
 
@@ -53,6 +56,8 @@ func InitSchema(ctx context.Context, db WriteDB, schemas ...string) (err error) 
 	return err
 }
 
+// QueryUniqueContext runs query on db and scans the single column of its first row into a T.
+// If query returns no row, it returns the zero value of T and a nil error.
 func QueryUniqueContext[T any](ctx context.Context, db *sql.DB, query string, args ...any) (T, error) {
 	logger.Debug(query, args)
 	row := db.QueryRowContext(ctx, query, args...)

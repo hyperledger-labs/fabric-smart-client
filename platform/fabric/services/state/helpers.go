@@ -16,6 +16,7 @@ func getVaultProvider(sp view.ServiceProvider) (VaultProvider, error) {
 	return lookup.Get[VaultProvider](sp)
 }
 
+// GetVault returns the vault of the default channel of the default network.
 func GetVault(sp view.ServiceProvider) (Vault, error) {
 	vp, err := getVaultProvider(sp)
 	if err != nil {
@@ -32,6 +33,7 @@ func GetVault(sp view.ServiceProvider) (Vault, error) {
 	return ws, nil
 }
 
+// GetVaultForChannel returns the vault of channel on the default network.
 func GetVaultForChannel(sp view.ServiceProvider, channel string) (Vault, error) {
 	vp, err := getVaultProvider(sp)
 	if err != nil {

@@ -16,9 +16,8 @@ specs that inject faults,
   compatible: Panurus imports them.
 - `integration/fabric/mixedversion/views` runs at the previous release too:
   change it only compatibly, using API that release has. So do the views of
-  `integration/fabric/common/iou/views` and `integration/fabric/common/views`
-  and the SDK of `integration/chaguar/common/iou`, which
-  `integration/chaguar/mixedversion` runs: a change to a view's input or
+  `integration/fabric/common/iou/views` and `integration/fabric/common/views`,
+  which `integration/chaguar/mixedversion` runs: a change to a view's input or
   behaviour needs a new view name, and that suite copies the topology rather
   than call `iou.Topology`. See
   [Nodes of another release](../dev/integration-tests/authoring.md#nodes-of-another-release).
@@ -28,7 +27,7 @@ specs that inject faults,
   contexts.
 - On Fabric, the nodes that endorse for a namespace register it with
   `ProcessNamespace` before the first block with a transaction of it, for
-  example with the `SDK` of
+  example with the `Module` of
   `integration/fabric/common/faultrecovery/sdk`; otherwise a node that handles a
   request after the transaction's block keeps the transaction `Busy`. See
   [Several endorsers that each satisfy the policy](../platform/fabric/fabric-sdk.md#several-endorsers-that-each-satisfy-the-policy).

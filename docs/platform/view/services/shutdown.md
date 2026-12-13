@@ -25,8 +25,8 @@ node's binary one node at a time relies on this; see
    admitted, and a responder from the moment its first message is admitted,
    until it returns. Only the view API and P2P refuse new work: a view the
    application starts itself with `InitiateView` during the drain still runs and
-   is waited for. Goroutines a view starts itself, such as with `view.RunView`,
-   are not waited for.
+   is waited for. Goroutines a view starts itself, such as with
+   `viewservice.RunView`, are not waited for.
 3. At the timeout, every initiator view still running is cancelled with
    `view.ErrCancelledByShutdown`, and the node waits at most one more second for
    them to return. It does not wait for a view that ignores cancellation. A

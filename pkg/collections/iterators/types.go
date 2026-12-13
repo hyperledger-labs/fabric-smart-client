@@ -31,7 +31,10 @@ type ConsumeFunc[V any] func(V) error
 // Reducer folds the elements of an Iterator into a single result of type S,
 // starting from Produce and applying Reduce for each element in turn.
 type Reducer[V any, S any] interface {
+	// Produce returns the initial result, before any element is folded in.
 	Produce() S
+	// Reduce returns the result of folding element V into result S; an error
+	// stops the reduction.
 	Reduce(S, V) (S, error)
 }
 

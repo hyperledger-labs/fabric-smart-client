@@ -16,7 +16,12 @@ import (
 // Only this package implements it, so callers consume it and it may gain
 // methods.
 type Holder[V any] interface {
+	// Get returns the value, calling the provider if no value is held. It is
+	// safe for concurrent use; a provider error is returned and nothing is
+	// kept, so the next Get calls the provider again.
 	Get() (V, error)
+	// Reset releases a held value through the closer and drops it, so the
+	// next Get produces a new one. It returns the closer's error.
 	Reset() error
 	sealed()
 }

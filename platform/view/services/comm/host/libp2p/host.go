@@ -103,8 +103,8 @@ func newLibP2PHost(config libp2pConfig, priv crypto.PrivKey, metrics *metrics) (
 
 // PeerID returns the local node's libp2p peer identifier as a string. This is
 // the value peers observe as the remote peer ID (and SessionInfo.RemotePKID)
-// when communicating with this node. It shadows the embedded libp2phost.Host.ID(),
-// which returns a peer.ID, to satisfy the host.P2PHost interface.
+// when communicating with this node. It implements driver.P2PHost; the embedded
+// libp2phost.Host.ID() returns the same identifier as a peer.ID.
 func (h *host) PeerID() driver.PeerID {
 	return h.peerID
 }

@@ -8,6 +8,7 @@ package state
 
 import "github.com/hyperledger-labs/fabric-smart-client/platform/view"
 
+// Identities is a list of identities.
 type Identities []view.Identity
 
 // Count returns the number of identities in the list
@@ -15,6 +16,7 @@ func (i Identities) Count() int {
 	return len(i)
 }
 
+// Filter returns the identities for which f returns true, in order.
 func (i Identities) Filter(f func(identity view.Identity) bool) Identities {
 	res := []view.Identity{}
 	for _, identity := range i {
@@ -25,6 +27,7 @@ func (i Identities) Filter(f func(identity view.Identity) bool) Identities {
 	return res
 }
 
+// Others returns the identities not equal to me, in order.
 func (i Identities) Others(me view.Identity) Identities {
 	res := []view.Identity{}
 	for _, identity := range i {
@@ -58,6 +61,7 @@ func (i Identities) Match(ids []view.Identity) bool {
 	return true
 }
 
+// Contain reports whether id is in the list.
 func (i Identities) Contain(id view.Identity) bool {
 	for _, identity := range i {
 		if identity.Equal(id) {

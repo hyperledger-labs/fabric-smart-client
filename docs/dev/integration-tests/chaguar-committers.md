@@ -116,6 +116,8 @@ import (
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
+	fabricsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 )
 
 func Topology() []api.Topology {

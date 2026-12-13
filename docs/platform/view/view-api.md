@@ -5,9 +5,10 @@ View platform. It is the set of contracts application code implements and
 consumes when defining protocols, opening sessions, composing nested views, and
 interacting with node services.
 
-The public contracts are defined in the `platform/view` package. The
-runtime implementation, factory registration, and responder dispatching live in
-`platform/view/services/view`.
+The public contracts are defined in the `platform/view` package. The registry of
+view factories and responders, the view manager interface and `WrapContext` are
+in `platform/view/services/viewservice`; the view manager and its contexts are
+internal (`internal/view/viewservice`).
 
 This document focuses on the public API and its runtime semantics. For the
 internal orchestration model, see the [View service](services/view-service.md).
@@ -38,10 +39,11 @@ The typical lifecycle is:
 Two packages are relevant when writing and exposing views:
 
 - `platform/view`: Public contracts for view code.
-- `platform/view/services/view`: Runtime implementation, factory registration,
-  and responder registration.
+- `platform/view/services/viewservice`: The registry of factories and
+  responders, the view manager interface, and running views.
 
-The first package is the programming API. The second package is the runtime that
+The first package is the programming API. The second package registers the
+factories and responders and gives access to the internal view manager that
 instantiates and dispatches those contracts.
 
 ## View
@@ -170,7 +172,7 @@ Sometimes a nested view needs a context of its own:
   `context.WithoutCancel(viewCtx.Context())` and keeps the trace.
 
 For these, wrap the view context with `WrapContext` from
-`platform/view/services/view` and run the view on the wrapper:
+`platform/view/services/viewservice` and run the view on the wrapper:
 
 ```go
 ctx, cancel := context.WithTimeout(viewCtx.Context(), roundTimeout)
@@ -185,8 +187,7 @@ on it runs `v` in a child context, as on `viewCtx`, so `AsResponder`,
 `viewCtx.Context()`. Derive `ctx` from `viewCtx.Context()` unless the work is
 detached on purpose; a context from `context.Background()` loses the trace and
 outlives the request. `WrapContext` panics if the view context is not one the
-view manager created or derived; in a test, use `mock.ParentContext` rather
-than `mock.Context`.
+view manager created or derived.
 
 The [pingpong sample](../../../integration/fsc/pingpong/README.md) runs each
 round this way, in `runRound`.
@@ -465,10 +466,10 @@ The distinction between `Message.Caller` and `SessionInfo.Caller` is important:
 `view.Identity` is the identity type used by the View API:
 
 ```go
-type Identity = identity.Identity
+type Identity []byte
 ```
 
-It is an alias to the lower-level identity representation used by FSC. Views
+It wraps the byte representation of a lower-level identity. Views
 should treat it as an opaque identity value. The runtime, endpoint service, and
 communication layer are responsible for resolving it, comparing aliases, and
 binding it to authenticated peers.
@@ -476,14 +477,14 @@ binding it to authenticated peers.
 ## Factories and registration
 
 The public `platform/view` package defines the contracts a view implements.
-Exposing those views through a node uses the runtime package
-`platform/view/services/view`.
+Exposing those views through a node uses
+`platform/view/services/viewservice`.
 
-The runtime factory contract is:
+The factory contract, `view.Factory` in `platform/view`, is:
 
 ```go
 type Factory interface {
-    NewView(in []byte) (view.View, error)
+    NewView(in []byte) (View, error)
 }
 ```
 
@@ -493,7 +494,7 @@ Factories are used to construct view instances from external calls such as:
 - gRPC view calls;
 - web view calls.
 
-The runtime registration methods include:
+The registration methods of `viewservice.Registry` include:
 
 - `RegisterFactory(id, factory)`: Associates an external view identifier such as
   `create` or `query` with a factory.

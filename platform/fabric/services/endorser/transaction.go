@@ -49,6 +49,7 @@ func (t *Transaction) FunctionAndParameters() (string, []string) {
 	return t.Transaction.Function(), params
 }
 
+// SetProposal sets the chaincode invocation the transaction proposes.
 func (t *Transaction) SetProposal(p driver.ProposalSpec) {
 	t.Transaction.SetProposal(p)
 }
@@ -73,10 +74,14 @@ func (t *Transaction) SetParameterAt(i int, p []byte) error {
 	return t.Transaction.SetParameterAt(i, p)
 }
 
+// RWSet returns the read-write set of the transaction, as [fabric.Transaction.GetRWSet] does.
 func (t *Transaction) RWSet(ctx context.Context) (*fabric.RWSet, error) {
 	return t.Transaction.GetRWSet(ctx)
 }
 
+// Results returns the serialized read-write set of the transaction. It calls
+// Done on the read-write set; on Fabric, later writes through [Transaction.RWSet]
+// then fail.
 func (t *Transaction) Results(ctx context.Context) ([]byte, error) {
 	rwset, err := t.RWSet(ctx)
 	if err != nil {
@@ -111,22 +116,30 @@ func (t *Transaction) BytesNoTransient() ([]byte, error) {
 	return t.Transaction.BytesNoTransient()
 }
 
+// Creator returns the identity that created the transaction.
 func (t *Transaction) Creator() view.Identity {
 	return t.Transaction.Creator()
 }
 
+// Endorse is EndorseWithIdentity with the transaction's creator.
 func (t *Transaction) Endorse(ctx context.Context) error {
 	return t.Transaction.Endorse(ctx)
 }
 
+// EndorseWithIdentity endorses the transaction with identity, as
+// [fabric.Transaction.EndorseWithIdentity] does.
 func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Identity) error {
 	return t.Transaction.EndorseWithIdentity(ctx, identity)
 }
 
+// EndorseProposal signs the transaction's proposal with its creator. It
+// releases the read-write set, as [fabric.Transaction.Close] does.
 func (t *Transaction) EndorseProposal(ctx context.Context) error {
 	return t.Transaction.EndorseProposal(ctx)
 }
 
+// EndorseProposalResponseWithIdentity adds identity's endorsement of the transaction's
+// read-write set, as [fabric.Transaction.EndorseProposalResponseWithIdentity] does.
 func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
 	return t.Transaction.EndorseProposalResponseWithIdentity(ctx, identity)
 }
@@ -195,6 +208,8 @@ func endorsedBy(responses []*fabric.ProposalResponse, providers []driver.Verifie
 	return err
 }
 
+// GetSignatureOf returns the endorser signature of the first proposal response party endorsed,
+// or nil, with a nil error, if party endorsed none.
 func (t *Transaction) GetSignatureOf(party view.Identity) ([]byte, error) {
 	responses, err := t.Transaction.ProposalResponses()
 	if err != nil {

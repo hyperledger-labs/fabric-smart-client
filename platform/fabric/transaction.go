@@ -53,6 +53,7 @@ func WithNetwork(network string) TransactionOption {
 	}
 }
 
+// WithCreator sets the identity that creates the transaction.
 func WithCreator(creator view.Identity) TransactionOption {
 	return func(o *transactionOptions) error {
 		o.Creator = creator
@@ -182,6 +183,7 @@ func NewTransaction(fns *NetworkService, tx driver.Transaction) *Transaction {
 	return &Transaction{fns: fns, tx: tx}
 }
 
+// Creator returns the identity that created the transaction.
 func (t *Transaction) Creator() view.Identity {
 	return t.tx.Creator()
 }
@@ -254,6 +256,7 @@ func (t *Transaction) SignedProposal() *SignedProposal {
 	return &SignedProposal{s: t.tx.SignedProposal()}
 }
 
+// SetProposal sets the chaincode invocation the transaction proposes.
 func (t *Transaction) SetProposal(p driver.ProposalSpec) {
 	t.tx.SetProposal(p)
 }
@@ -274,6 +277,9 @@ func (t *Transaction) Close() {
 	t.tx.Close()
 }
 
+// GetRWSet returns the read-write set of the transaction: the open one if there is
+// one, otherwise the one of its proposal responses, the one it was serialized with,
+// or a new one, in that order.
 func (t *Transaction) GetRWSet(ctx context.Context) (*RWSet, error) {
 	rws, err := t.tx.GetRWSet(ctx)
 	if err != nil {
@@ -286,18 +292,27 @@ func (t *Transaction) Bytes() ([]byte, error) {
 	return t.tx.Bytes()
 }
 
+// Endorse is EndorseWithIdentity with the transaction's creator.
 func (t *Transaction) Endorse(ctx context.Context) error {
 	return t.tx.Endorse(ctx)
 }
 
+// EndorseWithIdentity signs the proposal with identity if the transaction has no
+// signed proposal yet, adds identity's endorsement if the transaction has a read-write
+// set, and stores the transient data. Endorsing releases the read-write set, as Close does.
 func (t *Transaction) EndorseWithIdentity(ctx context.Context, identity view.Identity) error {
 	return t.tx.EndorseWithIdentity(ctx, identity)
 }
 
+// EndorseProposal signs the transaction's proposal with its creator. It
+// releases the read-write set, as Close does.
 func (t *Transaction) EndorseProposal(ctx context.Context) error {
 	return t.tx.EndorseProposal(ctx)
 }
 
+// EndorseProposalResponseWithIdentity adds identity's endorsement of the transaction's
+// read-write set, then releases the read-write set as Close does. The transaction
+// must have a signed proposal.
 func (t *Transaction) EndorseProposalResponseWithIdentity(ctx context.Context, identity view.Identity) error {
 	return t.tx.EndorseProposalResponseWithIdentity(ctx, identity)
 }
@@ -366,6 +381,8 @@ func (t *TransactionManager) compile(opts []TransactionOption) (*txopts.Options,
 	return options, nil
 }
 
+// NewTransaction creates a transaction on the channel opts name, the default channel
+// if they name none. It fails if opts name a network other than this one.
 func (t *TransactionManager) NewTransaction(ctx context.Context, opts ...TransactionOption) (*Transaction, error) {
 	options, err := t.compile(opts)
 	if err != nil {
@@ -416,6 +433,8 @@ func (t *TransactionManager) NewTransactionFromBytes(ctx context.Context, raw []
 	}, nil
 }
 
+// NewTransactionFromEnvelopeBytes decodes the transaction in raw, a serialized
+// envelope, on the channel opts name. It does not validate data received from a peer.
 func (t *TransactionManager) NewTransactionFromEnvelopeBytes(ctx context.Context, raw []byte, opts ...TransactionOption) (*Transaction, error) {
 	options, err := t.compile(opts)
 	if err != nil {

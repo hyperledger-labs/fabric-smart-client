@@ -57,10 +57,15 @@ type DBProvider interface {
 	Get(ctx context.Context, opts Opts) (*sqlstore.RWDB, error)
 }
 
+// NewDBProvider returns a DBProvider that opens a read pool and a write pool of one
+// connection for each DataSource.
 func NewDBProvider() DBProvider { return sqlstore.NewPools(key, open) }
 
 func key(o Opts) string { return o.DataSource }
 
+// Opts are the connection options a DBProvider opens one SQLite database with.
+// MaxOpenConns, MaxIdleConns and MaxIdleTime apply to the read pool; the write pool has one
+// connection.
 type Opts struct {
 	DataSource      string
 	SkipPragmas     bool

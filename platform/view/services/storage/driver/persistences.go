@@ -75,6 +75,8 @@ func (c *Persistences) UnmarshalKey(key string, v any) error {
 	return c.configProvider.UnmarshalKey(key, v)
 }
 
+// UnmarshalDriverOpts unmarshals the opts of the persistence name, fsc.persistences.<name>.opts,
+// into v; an empty name selects DefaultPersistence.
 func (c *Persistences) UnmarshalDriverOpts(name PersistenceName, v any) error {
 	return c.configProvider.UnmarshalKey(persistenceKey(name)+".opts", v)
 }

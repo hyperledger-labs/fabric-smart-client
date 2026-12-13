@@ -160,8 +160,8 @@ release.
   every FSC component, so a session with it fails on `fabric`, `chaguar` and
   `fabricx` (see [Format negotiation](#format-negotiation)).
 - **Where nodes find it**: the transport attaches the peer's preamble to the
-  stream (`host.PreambleStream`), and a session negotiates from the preamble of
-  the stream it sends on.
+  stream (`PreambleStream` of `platform/view/services/comm/driver`), and a
+  session negotiates from the preamble of the stream it sends on.
 
 | Transport | Client to server                                                                                                             | Server to client                                       | Refusal                                                                                                                |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
@@ -321,10 +321,11 @@ path:
   remote view's error as text, so a client of a view that failed this way
   matches the text.
 - **Redial after `draining`**: An initiator whose session gets a `draining:`
-  reply retires its cached connections to that peer (`host.RetiringHost`; on
-  WebSocket, the multiplexed WebSocket). Sessions already open on them keep
-  working, and the next session dials again, so a load balancer in front of the
-  peer's replicas can route it to a replica that is not draining.
+  reply retires its cached connections to that peer (`driver.RetiringHost` of
+  the comm driver; on WebSocket, the multiplexed WebSocket). Sessions already
+  open on them keep working, and the next session dials again, so a load
+  balancer in front of the peer's replicas can route it to a replica that is not
+  draining.
 - **Observability**: Rejections are logged at debug level only, since the peer
   controls their rate; `fsc_view_viewservice_p2p_rejections{reason}` counts
   them (see [Metrics](../monitoring_metrics.md#p2p-service)).

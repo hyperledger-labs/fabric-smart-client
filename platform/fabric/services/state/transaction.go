@@ -81,6 +81,8 @@ func NewAnonymousTransaction(viewCtx view.Context) (*Transaction, error) {
 	}, nil
 }
 
+// NewTransactionFromBytes decodes a state transaction received from the caller of the
+// session of viewCtx, as [endorser.NewTransactionFromBytes] does.
 func NewTransactionFromBytes(viewCtx view.Context, raw []byte) (*Transaction, error) {
 	tx, err := endorser.NewTransactionFromBytes(viewCtx, raw)
 	return wrapReceived(tx, err)
@@ -130,6 +132,9 @@ func ReceiveTransaction(viewCtx view.Context) (*Transaction, error) {
 	return cctx, nil
 }
 
+// ReceiveTransactionFrom reads a state transaction from party, on the session the initiator
+// has with party, waiting up to 10 seconds for it, and decodes and validates it as
+// [endorser.NewTransactionFromPeer] does.
 func ReceiveTransactionFrom(viewCtx view.Context, party view.Identity) (*Transaction, error) {
 	txBoxed, err := viewCtx.RunView(newReceiveTransactionFromView(party), view.WithSameContext())
 	if err != nil {
@@ -242,6 +247,8 @@ func (v *sendTransactionBackView) Call(viewCtx view.Context) (any, error) {
 	return nil, nil
 }
 
+// SendAndReceiveTransaction sends tx to party and returns the transaction party sends back,
+// as [ReceiveTransactionFrom] reads it.
 func SendAndReceiveTransaction(viewCtx view.Context, tx *Transaction, party view.Identity) (*Transaction, error) {
 	_, err := viewCtx.RunView(newSendTransactionView(tx, party), view.WithSameContext())
 	if err != nil {
@@ -251,6 +258,8 @@ func SendAndReceiveTransaction(viewCtx view.Context, tx *Transaction, party view
 	return ReceiveTransactionFrom(viewCtx, party)
 }
 
+// SendBackAndReceiveTransaction sends tx back on the context's session and returns the
+// transaction that arrives next on it, as [ReceiveTransaction] reads it.
 func SendBackAndReceiveTransaction(viewCtx view.Context, tx *Transaction) (*Transaction, error) {
 	_, err := viewCtx.RunView(newSendTransactionBackView(tx), view.WithSameContext())
 	if err != nil {

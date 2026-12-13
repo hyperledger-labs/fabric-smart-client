@@ -77,7 +77,8 @@ make chaincode-images
 ```
 
 Rebuild them whenever you change a chaincode under
-`integration/fabric/*/chaincode*` or `integration/nwo/fabric/chaincode/base`.
+`integration/fabric/*/chaincode*`, `integration/nwo/fabric/chaincode/base` or
+`examples/assettransfer/chaincode`.
 
 To install a specific Fabric version, set the `FABRIC_VERSION` variable:
 
@@ -129,8 +130,8 @@ suite then starts no Besu container. See
 
 ### Set `FAB_BINS`
 
-Most integration tests require Fabric(x) binaries to launch a local test
-network. Set the `FAB_BINS` environment variable to point to the directory
+Most integration tests require the Fabric or Chaguar binaries to launch a local
+test network. Set the `FAB_BINS` environment variable to point to the directory
 containing these binaries:
 
 ```bash
@@ -340,10 +341,10 @@ which gates only on findings new to the branch.
 
 Scheduled workflows run what is too slow for every pull request: the fuzz
 targets, the storage fixtures of the latest release, and the
-`fabric-mixedversion` suite, which runs nodes of the latest release next to
-nodes of the current tree. `fabric-mixedversion` also runs on pull requests that
-change the code two releases share, such as schema steps or stored and wire
-formats, and a failed nightly run of it opens or comments on the issue
+`fabric-mixedversion` and `chaguar-mixedversion` suites, which run nodes of the
+latest release next to nodes of the current tree. Both also run on pull requests
+that change the code two releases share, such as schema steps or stored and wire
+formats, and a failed nightly run opens or comments on the issue
 `Mixed versions nightly run failed` (see
 [Integration Tests](integration-tests/README.md#in-ci)). Start one by hand from
 the Actions tab when a change affects them.

@@ -22,10 +22,10 @@ including YAML files and environment variables.
   runtime.
 - **Multi-source Loading:**
 
-  - **YAML Files:** By default, the service looks for a `core.yaml` file in
-    several locations (current directory,
-    `/etc/hyperledger-labs/fabric-smart-client-node`, or the path specified by
-    the `FSCNODE_CFG_PATH` environment variable). The first location that
+  - **YAML Files:** The service looks for a `core.yaml` file in the directory
+    `FSCNODE_CFG_PATH` names, if it is set, and only there; otherwise in the
+    directory passed to `node.New`, if any, the current directory and
+    `/etc/hyperledger-labs/fabric-smart-client-node`. The first location that
     contains a `core.yaml` is used; if that file cannot be opened, read or
     parsed (including a configured path that is a file rather than a directory),
     loading fails instead of moving on to the next location.
@@ -44,8 +44,6 @@ including YAML files and environment variables.
   converted to an absolute path relative to the configuration file's location.
 - **Configuration Merging:** The service supports dynamically merging additional
   configuration from byte buffers (YAML format) at runtime.
-- **Events:** It provides an event system to notify listeners when the
-  configuration is merged or updated.
 
 ## Environment variable substitution
 

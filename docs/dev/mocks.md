@@ -20,19 +20,31 @@ needs to assert _how_ the dependency was called, use a mock.
 
 ### Declaring a mock
 
-Generated mocks are not API: no public package has a `mock/` directory, and
-`TestNoPublicMocks` in `internal/layout` fails if one appears. Every interface
-has at most one generated fake, and its `//go:generate` directive sits next to
-the interface. Where the fake goes depends on the package that declares the
-interface:
+Generated mocks are not API. In the root module and the modules released with
+it, no public package has a `mock`, `mocks`, `fake` or `fakes` directory, and
+`TestNoPublicMocks` in `internal/layout` fails if one appears. The `integration`
+and `examples` modules are not released and keep their test doubles where their
+tests need them. Every interface has at most one generated fake. The table gives
+the default home of a fake:
 
 | Interface declared in | Fake generated into | Imported as |
 | --- | --- | --- |
 | a public package of the view platform, such as `platform/view`, `platform/view/driver` or `platform/view/services/storage/driver` | `internal/view/mock` | `vmock` |
 | a public package of the Fabric platform, such as `platform/fabric/driver` | `internal/fabric/mock` | `fdrivermock` |
 | a public package of the Chaguar platform | `internal/chaguar/mock` | `cmock` |
-| an internal package | its own `mock/` directory | `<package>mock` |
+| an internal package | its platform's `internal/<platform>/mock` when tests across the platform share the fake, otherwise a `mock/` directory next to the interface | the platform's alias, or `mock` (see below) |
+| another package or module, faked for one package's tests | the `mock/` directory of that package, with the directive in that package | `mock` |
 | a module released with the root module, such as the libp2p host | that module's `internal/mock` | `mock` |
+
+`internal/fabric/mock.ConfigService`, the fake of
+`internal/fabric/config.Network`, is one that tests across Fabric and Chaguar
+share. These are defaults, and a fake may live elsewhere where that is more
+useful: the fakes of `internal/fabric/identity/driver/mock` serve that package's
+neighbours `identity`, `identity/idemix` and `identity/x509`, and a fake that
+sibling packages share can stay in the `mock/` where it is generated. Only the
+directory rule above is checked by a test. A test imports such a `mock/` as
+`mock`, or as the name or alias of the faked package plus `mock` where that
+reads better, as `iviewservicemock` and `p2pmock` do.
 
 The fake carries the interface's name. When two packages of one platform
 declare interfaces with the same name, the fake of the second one takes its
@@ -40,7 +52,10 @@ package's name as a prefix, as `IDSigService` does for `id.SigService` next to
 `SigService` of `platform/view/driver`. A name that says nothing without its
 package, such as `Config`, `Driver` or `Provider`, takes the name of what it
 belongs to as a prefix even without a clash: `StorageConfig`, `StorageDriver`,
-`MetricsProvider`, `ViewFactory`, `EventListener` and `ViewStream`.
+`MetricsProvider`, `ViewFactory`, `EventListener` and `ViewStream`. A few fakes
+are named otherwise, such as `ConfigService` for `config.Network`, and
+`FakeQueryServiceClient`, counterfeiter's default name for a directive without
+`-fake-name`.
 
 A directive in a public package points `-o` at the shared internal package:
 
@@ -49,7 +64,13 @@ A directive in a public package points `-o` at the shared internal package:
 ```
 
 The `.` package path mocks an interface of the directive's own package. A
-directive in an internal package writes next to it:
+directive for an internal interface whose fake tests across the platform share
+writes into its platform's shared package, as `-o ../mock/config_service.go`
+does in `internal/fabric/config`. A directive that
+names another package's interface writes its fake into its own package's
+`mock/`, as `internal/fabric/chaincode/chaincode_test.go` and
+`internal/chaguar/committer/config/provider.go` do. Any other directive writes
+next to the interface:
 
 ```go
 //go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/query_service.go -fake-name QueryService . QueryService
@@ -95,7 +116,7 @@ To regenerate only the mocks for one package, run `go generate` scoped to that
 directory, from the module that holds it:
 
 ```bash
-go generate ./internal/chaguar/transaction/...
+go generate ./internal/chaguar/finality/...
 ```
 
 ### Invariant: mock directories must be pure counterfeiter output
@@ -142,7 +163,7 @@ type QE struct {
     Metadata map[string][]byte
 }
 
-func (qe QE) GetState(_ context.Context, _ driver.Namespace, pkey driver.PKey) (*driver.VaultRead, error) {
+func (qe QE) GetState(_ context.Context, _ vstore.Namespace, pkey vstore.PKey) (*driver.VaultRead, error) {
     return &driver.VaultRead{Key: pkey, Raw: qe.State.Raw, Version: qe.State.Version}, nil
 }
 ```
@@ -155,24 +176,23 @@ only care about a few methods):
 
 ```go
 // internal/fabric/network/fake/fakes.go
-type Committer struct {
+type PeerClient struct {
     mock.Mock
 }
 
-func (m *Committer) AddFinalityListener(ctx context.Context, txID string, listener fdriver.FinalityListener) error {
-    args := m.Called(ctx, txID, listener)
-    return args.Error(0)
-}
+func (p *PeerClient) Address() string { return p.Called().String(0) }
 
 // No-op methods that the test doesn't care about
-func (m *Committer) Start(ctx context.Context) error { return nil }
+func (*PeerClient) EndorserClient(context.Context) (pb.EndorserClient, error) {
+    return nil, nil
+}
 ```
 
 Set up expectations the testify way:
 
 ```go
-committer := &fake.Committer{}
-committer.On("AddFinalityListener", txID, mock.Anything).Return(nil)
+peerClient := &fake.PeerClient{}
+peerClient.On("Address").Return("peer0:7051")
 ```
 
 ### Integration test fakes
@@ -186,15 +206,17 @@ satisfy the relevant interfaces — no generation needed.
 The right location for a test double depends on how it was created and how
 widely it is used.
 
-**`mock/` directory** — counterfeiter-generated doubles only, always, under an
-`internal/` directory (see [Declaring a mock](#declaring-a-mock)). No
-handwritten code ever belongs here.
+**`mock/` directory** — counterfeiter-generated doubles only; [Declaring a
+mock](#declaring-a-mock) says where each one goes. No handwritten code ever
+belongs here.
 
 **`fake/` (or `fakes/`) directory** — handwritten doubles that are shared across
 more than one test file or package, or that are too complex to sit inline:
 conditional logic in any method body, state fields that drive behavior, or more
-than ~5 methods. Like a `mock/` directory, it sits under an `internal/`
-directory.
+than ~5 methods. In the root module and the released modules it sits under an
+`internal/` directory, next to the code it fakes or the code whose tests use it,
+as `internal/fabric/network/fake` does for the tests of
+`internal/fabric/network`.
 
 **Inline in `_test.go`** — handwritten doubles used only in a single test file,
 where all of the following hold:

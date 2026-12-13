@@ -227,7 +227,7 @@ Benchmark output includes:
 Example output:
 
 ```text
-BenchmarkAPIGRPC/w=ecdsa/f=1/nc=2-16    236702    23670 TPS    654140 ns/op (p5)    847374 ns/op (p95)
+BenchmarkAPIGRPC/w=sign/f=1/nc=2-16    236702    23670 TPS    654140 ns/op (p5)    847374 ns/op (p95)
 ```
 
 ## Benchmark comparison guide
@@ -246,7 +246,7 @@ go test -bench='Benchmark(GRPCBaseline|GRPCImpl)' -benchmem -count=10 ./grpc/
 Compare f=0 vs f=1 in `BenchmarkAPI` to measure view factory overhead:
 
 ```bash
-go test -bench='BenchmarkAPI/w=ecdsa' -benchmem -count=10 ./node/
+go test -bench='BenchmarkAPI/w=sign' -benchmem -count=10 ./node/
 ```
 
 ### Connection scaling

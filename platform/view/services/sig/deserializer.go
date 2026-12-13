@@ -28,12 +28,16 @@ func NewMultiplexDeserializer() *MultiplexDeserializer {
 	}
 }
 
+// AddDeserializer appends newD to the deserializers the MultiplexDeserializer tries, in the
+// order they were added.
 func (d *MultiplexDeserializer) AddDeserializer(newD driver.SigDeserializer) {
 	d.deserializersMutex.Lock()
 	d.deserializers = append(d.deserializers, newD)
 	d.deserializersMutex.Unlock()
 }
 
+// DeserializeVerifier returns the verifier of the first deserializer that deserializes raw,
+// or an error listing the error of each deserializer.
 func (d *MultiplexDeserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	var errs []error
 
@@ -53,6 +57,8 @@ func (d *MultiplexDeserializer) DeserializeVerifier(raw []byte) (view.Verifier, 
 	return nil, errors.Errorf("failed deserialization [%v]", errs)
 }
 
+// DeserializeSigner returns the signer of the first deserializer that deserializes raw, or
+// an error listing the error of each deserializer.
 func (d *MultiplexDeserializer) DeserializeSigner(raw []byte) (view.Signer, error) {
 	var errs []error
 

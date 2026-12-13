@@ -191,6 +191,10 @@ func (s *Client) streamCommand(ctx context.Context, sc *viewservicepb.SignedComm
 	return closer, scc, nil
 }
 
+// CreateSignedCommand wraps payload, a *viewservicepb.Command_CallView, in a command whose
+// header carries a random nonce, the client's time, the serialized signingIdentity and, if
+// the client has a TLS certificate, its hash, and signs the command with signingIdentity. Any
+// other payload type returns an error wrapping [viewservice.ErrCommandNotRecognized].
 func (s *Client) CreateSignedCommand(payload any, signingIdentity view.SerializableSigner) (*viewservicepb.SignedCommand, error) {
 	command, err := commandFromPayload(payload)
 	if err != nil {

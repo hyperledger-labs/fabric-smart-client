@@ -74,9 +74,10 @@ writer and have its own record kept. These stores are therefore write-once:
 The SQL stores insert with `ON CONFLICT DO NOTHING` and, when no row was
 inserted, read the stored record back and compare bytes. The envelope and
 endorsed-transaction stores refuse an empty record, which their existence check
-would report as absent. Their rows are never deleted, and updated only by the
-endorse-tx store's contract step 2, which rewrites a JSON transaction as the
-envelope of the same transaction (see
+would report as absent. Their rows are never deleted, and updated only by two
+contract steps of the endorse-tx store: step 2 rewrites a JSON transaction as
+the envelope of the same transaction, and step 3 replaces a platform alias in a
+stored envelope or JSON transaction with the platform's name (see
 [Schema migrations](services/schema-migrations.md#contract-steps)). The record
 read back is therefore the one that won, and of two concurrent writers of
 different records exactly one succeeds.

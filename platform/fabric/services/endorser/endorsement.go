@@ -303,6 +303,9 @@ func (v *endorseView) Call(viewCtx view.Context) (any, error) {
 	return v.tx, nil
 }
 
+// NewEndorseView returns the responder view that endorses tx, received from the session's
+// caller, with each of ids, or with the default identity if ids is empty, stores tx in the
+// vault, and sends the proposal responses back on the session. It returns tx.
 func NewEndorseView(tx *Transaction, ids ...view.Identity) view.View {
 	return &endorseView{tx: tx, identities: ids}
 }

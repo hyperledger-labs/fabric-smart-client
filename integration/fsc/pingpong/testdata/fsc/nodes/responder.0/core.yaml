@@ -79,8 +79,6 @@ fsc:
         - ./../../crypto/peerOrganizations/fsc.example.com/peers/responder.fsc.example.com/tls/ca.crt
   tracing:
     provider: none
-    udp:
-      address: 127.0.0.1:8125
   metrics:
     # metrics provider is one of prometheus, or disabled
     provider: none

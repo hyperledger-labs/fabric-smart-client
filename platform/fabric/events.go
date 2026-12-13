@@ -20,7 +20,7 @@ const (
 	defaultRecvTimeout = 10 * time.Millisecond
 )
 
-// EventListener implements the event.Listener interface and provides
+// EventListener implements the [vdriver.Listener] interface and provides
 // a best-effort mechanism for receiving chaincode events.
 //
 // It buffers up to 10 pending events. When the buffer is full, a new event waits up to

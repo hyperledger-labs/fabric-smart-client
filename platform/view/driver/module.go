@@ -26,18 +26,21 @@ type Module interface {
 // connect or start goroutines that outlive the call. Modules initialize bottom-up, the module
 // the others build on first. Init does its I/O under ctx.
 type Initializer interface {
+	// Init builds the module's services from c.
 	Init(ctx context.Context, c *dig.Container) error
 }
 
 // Starter is a Module that listens, connects or starts goroutines. Modules start top-down, so
 // the view module, which every other module builds on, opens its listeners last.
 type Starter interface {
+	// Start starts the module's listeners, connections and goroutines.
 	Start(ctx context.Context, c *dig.Container) error
 }
 
 // PostStarter is a Module with work that needs every module started. Modules post-start
 // bottom-up.
 type PostStarter interface {
+	// PostStart runs the module's work that needs every module started.
 	PostStart(ctx context.Context, c *dig.Container) error
 }
 
@@ -46,6 +49,7 @@ type PostStarter interface {
 // SDK.Stop does; the modules of an SDK share one ctx, so a module that runs out of time
 // leaves the modules below it a done ctx.
 type Stopper interface {
+	// Stop stops the module's components, waiting for them until ctx is done.
 	Stop(ctx context.Context) error
 }
 
@@ -55,6 +59,7 @@ type Stopper interface {
 // the tag `group:"fsc-store-openers"`. OpenStores opens every store and joins the errors of
 // those that fail.
 type StoreOpener interface {
+	// OpenStores opens every store and joins the errors of those that fail.
 	OpenStores(ctx context.Context) error
 }
 
@@ -64,5 +69,6 @@ type StoreOpener interface {
 // node refuse new work and returns once running work has finished. When ctx is done first, it
 // returns promptly, even if some work ignores cancellation.
 type Drainer interface {
+	// Drain refuses new work and returns once running work has finished or ctx is done.
 	Drain(ctx context.Context) error
 }

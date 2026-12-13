@@ -60,6 +60,8 @@ func newNamespace(tx *endorser.Transaction) *Namespace {
 	}
 }
 
+// Present reports whether the transaction's read-write set has this namespace. It returns
+// false if the read-write set cannot be obtained.
 func (n *Namespace) Present(ctx context.Context) bool {
 	rwSet, err := n.tx.RWSet(ctx)
 	if err != nil {
@@ -385,6 +387,12 @@ func (n *Namespace) GetOutputByID(ctx context.Context, id string, state any) err
 	return errors.Errorf("transaction does not write [%s:%s]", n.namespace(), id)
 }
 
+// Delete adds to the transaction a write that deletes state, whose key is derived as
+// [Namespace.AddOutput] derives it. The state must carry its key, as an AutoLinearState
+// or a LinearState with its ID set does; for any other state the derived key is new and
+// random (a LinearState without an ID is given it), so nothing stored is deleted. It
+// returns an error if the read-write set cannot be obtained, the key cannot be derived,
+// or the write fails.
 func (n *Namespace) Delete(ctx context.Context, state any) error {
 	var err error
 	rwSet, err := n.tx.RWSet(ctx)

@@ -62,7 +62,7 @@ handler:
    stream. A peer on another framing epoch gets its stream reset. On
    `/fsc/view/1.0.0` the stream carries no preamble. See
    [Stream preamble](./readme.md#stream-preamble).
-3. **Stream Wrapping**: The raw libp2p stream is wrapped into an `fsc.stream`
+3. **Stream Wrapping**: The raw libp2p stream is wrapped into a `libp2p.stream`
    object, which provides a unified interface for the Comm layer.
 4. **Peer Info Extraction**: The remote Peer ID and Multiaddress are extracted
    from the underlying connection.

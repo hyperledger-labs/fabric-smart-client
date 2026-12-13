@@ -43,8 +43,8 @@ var ErrFinalityTimeout = errors.New("finality timeout")
 // committed as valid is Invalid on a node that refused to commit it because
 // its read-write set does not match the endorsed one or another envelope is
 // stored under its ID; only a faulty or dishonest endorser causes this. A
-// transaction discarded with DiscardTx before a block orders it is Invalid
-// too, and becomes Valid if a block then orders it as valid.
+// transaction the committer marks Invalid because a block orders an invalid
+// envelope under its ID becomes Valid if a later block orders it as valid.
 var ErrTransactionInvalid = errors.New("transaction invalid")
 
 // ErrNotInitialized signals that a service cannot answer yet because the

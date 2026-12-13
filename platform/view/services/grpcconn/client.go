@@ -222,6 +222,8 @@ func (client *Client) NewConnection(ctx context.Context, address string) (*grpc.
 	return conn, nil
 }
 
+// Close closes every connection NewConnection returned. It logs a connection that fails
+// to close and goes on with the others.
 func (client *Client) Close() {
 	commLogger.Debugf("closing %d grpc connections", len(client.grpcConns))
 	for _, grpcCon := range client.grpcConns {

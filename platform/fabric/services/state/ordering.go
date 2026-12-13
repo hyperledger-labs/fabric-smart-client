@@ -20,6 +20,8 @@ func NewOrderingAndFinalityView(tx *Transaction) view.View {
 	return endorser.NewOrderingAndFinalityView(tx.tx)
 }
 
+// NewOrderingAndFinalityWithTimeoutView is [NewOrderingAndFinalityView] with the wait for
+// finality bounded by timeout.
 func NewOrderingAndFinalityWithTimeoutView(tx *Transaction, timeout time.Duration) view.View {
 	return endorser.NewOrderingAndFinalityWithTimeoutView(tx.tx, timeout)
 }

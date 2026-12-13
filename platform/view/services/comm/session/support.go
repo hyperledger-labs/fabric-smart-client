@@ -5,8 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package session provides helpers for the sessions views talk over: reading and writing JSON
-// messages, local bidirectional channels between two views in one process, typed rejection
-// errors, and random nonces.
+// messages, local bidirectional channels between two views in one process, and typed rejection
+// errors.
 package session
 
 import (

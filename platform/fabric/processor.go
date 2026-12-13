@@ -16,6 +16,7 @@ import (
 // form of driver.Processor: it receives the [RWSet] wrapper instead of a
 // driver.RWSet, and [ProcessorManager] adapts it to the driver contract.
 type Processor interface {
+	// Process processes rws, the read-write set of tx, in the namespace ns.
 	Process(ctx context.Context, req driver.Request, tx driver.ProcessTransaction, rws *RWSet, ns string) error
 }
 

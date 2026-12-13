@@ -176,7 +176,7 @@ func (*LenderView) Call(ctx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if commands.Count() != 1 || commands.At(0).Name != "create" || !commands.At(0).Ids.Match(parties) {
+	if commands.Count() != 1 || commands.At(0).Name != "create" || !commands.At(0).IDs.Match(parties) {
 		return nil, errors.New("expected one create command between borrower and lender")
 	}
 	numInputs, err := tx.NumInputs(ctx.Context())

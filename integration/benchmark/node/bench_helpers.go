@@ -25,7 +25,7 @@ import (
 )
 
 // ViewManager is the minimal interface needed for API benchmarks.
-// It is satisfied by the value returned from viewregistry.GetManager().
+// It is satisfied by the value returned from viewservice.GetManager.
 type ViewManager interface {
 	NewView(id string, in []byte) (view.View, error)
 	InitiateView(ctx context.Context, view view.View) (any, error)
