@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -54,7 +55,7 @@ func newRealEndorseTxStore(t *testing.T) storage.EndorseTxStore {
 	t.Helper()
 	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(vsqlite.NewDBProvider()))
-	s, err := storage.NewEndorseTxStore(t.Context(), cp, d, t.Name())
+	s, err := storage.NewEndorseTxStore(t.Context(), cp, d, strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	return s
 }

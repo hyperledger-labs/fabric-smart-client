@@ -11,6 +11,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -80,7 +81,7 @@ func TestEndorseTransactionServiceStoresChaguarTransactions(t *testing.T) {
 	require.NotEqual(t, first, retry, "the two endorsements carry different signatures")
 
 	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
-	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider())), t.Name())
+	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider())), strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	ets := transaction.NewEndorseTransactionService(store, "network", "channel")
 	ctx := t.Context()

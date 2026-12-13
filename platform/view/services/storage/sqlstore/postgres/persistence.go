@@ -31,20 +31,13 @@ const driverName = "pgx"
 // reachable when Opts.StartupConnectTimeout is not set.
 const DefaultStartupConnectTimeout = 60 * time.Second
 
-// DBProvider returns the connection pool for a set of Opts. Implementations share one
-// pool among all callers that pass the same DataSource.
-type DBProvider interface {
-	// Get returns the pool of opts.DataSource, opening it under ctx if it is not open yet.
-	Get(ctx context.Context, opts Opts) (*sqlstore.RWDB, error)
-}
-
 // NewDBProvider returns a DBProvider that opens each pool with Open and reports no metrics.
-func NewDBProvider() DBProvider { return sqlstore.NewPools(key, Open) }
+func NewDBProvider() sqlstore.DBProvider[Opts] { return sqlstore.NewPools(key, Open) }
 
 // NewDBProviderWithMetrics returns a DBProvider that opens each pool with Open and then
 // monitors it for the lifetime of the process: it reports the pool's reachability as the
 // database component of the connection-state metrics and exports its pool statistics.
-func NewDBProviderWithMetrics(m *connstate.Metrics, p metrics.Provider) DBProvider {
+func NewDBProviderWithMetrics(m *connstate.Metrics, p metrics.Provider) sqlstore.DBProvider[Opts] {
 	return sqlstore.NewPools(key, func(ctx context.Context, o Opts) (*sqlstore.RWDB, error) {
 		dbs, err := Open(ctx, o)
 		if err != nil {

@@ -24,7 +24,7 @@ const (
 
 // NewNamedDriver returns a Postgres Driver named [Persistence] that reads its
 // persistences from config and opens their databases through dbProvider.
-func NewNamedDriver(config driver.Config, dbProvider DBProvider) driver.NamedDriver[driver.Driver] {
+func NewNamedDriver(config driver.Config, dbProvider sqlstore.DBProvider[Opts]) driver.NamedDriver[driver.Driver] {
 	return driver.NamedDriver[driver.Driver]{
 		Name:   Persistence,
 		Driver: newDriverWithDBProvider(config, dbProvider),
@@ -36,7 +36,7 @@ func NewDriver(config driver.Config) *Driver {
 	return newDriverWithDBProvider(config, NewDBProvider())
 }
 
-func newDriverWithDBProvider(config driver.Config, dbProvider DBProvider) *Driver {
+func newDriverWithDBProvider(config driver.Config, dbProvider sqlstore.DBProvider[Opts]) *Driver {
 	return &Driver{
 		cp:         NewConfigReader(driver.NewPersistences(config)),
 		dbProvider: dbProvider,
@@ -47,7 +47,7 @@ func newDriverWithDBProvider(config driver.Config, dbProvider DBProvider) *Drive
 // of the store's persistence.
 type Driver struct {
 	cp         *ConfigReader
-	dbProvider DBProvider
+	dbProvider sqlstore.DBProvider[Opts]
 }
 
 // NewKVS implements [driver.Driver].
@@ -74,7 +74,7 @@ func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (drive
 // params under ctx: it resolves the connection options and the table name, opens the database, and invokes
 // constructor to build the store, preparing its schema with migrate.CreateSchema. With skipCreateTable it runs no
 // schema step and fails with migrate.ErrPending if the store has steps pending.
-func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader, dbProvider DBProvider, name driver.PersistenceName, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
+func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader, dbProvider sqlstore.DBProvider[Opts], name driver.PersistenceName, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
 	var zero V
 
 	o, err := cfg.GetOpts(name, params...)

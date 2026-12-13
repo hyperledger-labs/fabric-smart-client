@@ -22,12 +22,12 @@ const Persistence driver.PersistenceType = "memory"
 // Driver is a [driver.Driver] that keeps each store in an in-memory SQLite
 // database, so the data is lost on restart.
 type Driver struct {
-	dbProvider sqlite.DBProvider
+	dbProvider sqlstore.DBProvider[sqlite.Opts]
 }
 
 // NewNamedDriver returns a memory Driver named [Persistence] that opens its
 // databases through dbProvider.
-func NewNamedDriver(dbProvider sqlite.DBProvider) driver.NamedDriver[driver.Driver] {
+func NewNamedDriver(dbProvider sqlstore.DBProvider[sqlite.Opts]) driver.NamedDriver[driver.Driver] {
 	return driver.NamedDriver[driver.Driver]{
 		Name:   Persistence,
 		Driver: &Driver{dbProvider: dbProvider},
@@ -61,6 +61,6 @@ func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (drive
 
 // newPersistence constructs a V backed by an in-memory sqlite database, using params to compute
 // its table names.
-func newPersistence[V sqlstore.DBObject](ctx context.Context, dbProvider sqlite.DBProvider, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
+func newPersistence[V sqlstore.DBObject](ctx context.Context, dbProvider sqlstore.DBProvider[sqlite.Opts], constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
 	return sqlite.NewPersistenceWithOpts(ctx, dbProvider, Opts(params...), 0, constructor)
 }

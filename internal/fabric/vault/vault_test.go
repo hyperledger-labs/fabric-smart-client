@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -243,7 +244,7 @@ func TestPostgres(t *testing.T) { //nolint:tparallel
 func newMemoryVault(t *testing.T) (*Vault, fstore.VaultStore) {
 	t.Helper()
 
-	ddb, err := vaulttest.OpenMemoryVault(t.Context(), t.Name())
+	ddb, err := vaulttest.OpenMemoryVault(t.Context(), strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	require.NotNil(t, ddb)
 	t.Cleanup(func() { _ = ddb.Close() })
@@ -383,7 +384,7 @@ func TestVaultSetDiscarded(t *testing.T) {
 func TestVaultClose(t *testing.T) {
 	t.Parallel()
 
-	ddb, err := vaulttest.OpenMemoryVault(t.Context(), t.Name())
+	ddb, err := vaulttest.OpenMemoryVault(t.Context(), strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 
 	provider := &testArtifactProvider{
@@ -415,7 +416,7 @@ func TestCommitTX_StoreFailureLeavesNoWrites(t *testing.T) {
 
 	// in-memory stores share one SQLite database and are kept apart by name;
 	// the suffix keeps this store's tables apart from the clean vault below
-	ddb, err := vaulttest.OpenMemoryVault(t.Context(), t.Name()+"-failing")
+	ddb, err := vaulttest.OpenMemoryVault(t.Context(), strings.ReplaceAll(t.Name(), "_", "-")+"-failing")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ddb.Close() })
 	provider := &testArtifactProvider{

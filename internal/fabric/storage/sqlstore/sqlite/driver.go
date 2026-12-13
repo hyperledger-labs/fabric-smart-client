@@ -12,6 +12,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
@@ -21,14 +22,14 @@ const (
 	Persistence vstore.PersistenceType = "sqlite"
 )
 
-func NewNamedDriver(config vstore.Config, dbProvider sqlite.DBProvider) driver.NamedDriver {
+func NewNamedDriver(config vstore.Config, dbProvider sqlstore.DBProvider[sqlite.Opts]) driver.NamedDriver {
 	return driver.NamedDriver{
 		Name:   Persistence,
 		Driver: NewDriverWithDBProvider(config, dbProvider),
 	}
 }
 
-func NewDriverWithDBProvider(config vstore.Config, dbProvider sqlite.DBProvider) *Driver {
+func NewDriverWithDBProvider(config vstore.Config, dbProvider sqlstore.DBProvider[sqlite.Opts]) *Driver {
 	return &Driver{
 		cp:         sqlite.NewConfigReader(vstore.NewPersistences(config)),
 		dbProvider: dbProvider,
@@ -37,7 +38,7 @@ func NewDriverWithDBProvider(config vstore.Config, dbProvider sqlite.DBProvider)
 
 type Driver struct {
 	cp         *sqlite.ConfigReader
-	dbProvider sqlite.DBProvider
+	dbProvider sqlstore.DBProvider[sqlite.Opts]
 }
 
 func (d *Driver) NewEndorseTx(ctx context.Context, name vstore.PersistenceName, params ...string) (driver.EndorseTxStore, error) {

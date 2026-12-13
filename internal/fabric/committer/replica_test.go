@@ -101,7 +101,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 	t.Run("a replica that receives a block after another committed it", func(t *testing.T) {
 		t.Parallel()
-		store := newStore(t, "replicas_live")
+		store := newStore(t, "replicas-live")
 		a, msA := replica(store)
 		b, msB := replica(store)
 
@@ -118,7 +118,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 	t.Run("a replica that reloads while another is committing", func(t *testing.T) {
 		t.Parallel()
-		store := newStore(t, "replicas_restart")
+		store := newStore(t, "replicas-restart")
 		a, _ := replica(store)
 		require.NoError(t, a.CommitConfig(t.Context(), 0, rawConfig(0), configEnvelope(0)))
 
@@ -139,7 +139,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 	t.Run("replicas committing the same block at once", func(t *testing.T) {
 		t.Parallel()
-		store := newStore(t, "replicas_concurrent")
+		store := newStore(t, "replicas-concurrent")
 		a, _ := replica(store)
 		b, msB := replica(store)
 
@@ -155,7 +155,7 @@ func TestCommitConfigAcrossReplicasSharingAVault(t *testing.T) {
 
 	t.Run("a replica whose delivery resumes past a config block", func(t *testing.T) {
 		t.Parallel()
-		store := newStore(t, "replicas_resume")
+		store := newStore(t, "replicas-resume")
 		a, _ := replica(store)
 		require.NoError(t, a.CommitConfig(t.Context(), 0, rawConfig(0), configEnvelope(0)))
 

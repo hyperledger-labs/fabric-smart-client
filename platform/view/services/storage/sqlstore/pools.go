@@ -12,8 +12,17 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 )
 
-// Pools opens one connection pool per data source and shares it among all
-// callers. The postgres and sqlite DBProviders are Pools.
+// DBProvider returns the connection pools for a set of options O, such as
+// postgres.Opts or sqlite.Opts. Implementations open one RWDB per data source
+// and share it among all callers that pass the same data source.
+type DBProvider[O any] interface {
+	// Get returns the pools of the data source of opts, opening them under ctx
+	// on the first Get of that data source.
+	Get(ctx context.Context, opts O) (*RWDB, error)
+}
+
+// Pools is the DBProvider of the postgres and sqlite packages: it opens one
+// connection pool per data source and shares it among all callers.
 type Pools[O any] struct {
 	p lazy.Provider[poolRequest[O], *RWDB]
 }

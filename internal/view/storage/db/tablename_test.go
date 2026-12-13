@@ -25,6 +25,12 @@ func TestEscapeTableName(t *testing.T) {
 		{[]string{"alpha", "testchannel"}, "alpha__testchannel"},
 		{[]string{"alpha", "test-channel"}, "alpha__test_dchannel"},
 		{[]string{"alpha", "test-channel", "other.param"}, "alpha__test_dchannel__other_fparam"},
+		// Digits are allowed, as Fabric allows them in network and channel names.
+		{[]string{"net1", "ch1"}, "net1__ch1"},
+		{[]string{"default"}, "default"},
+		{[]string{"a", "b"}, "a__b"},
+		{[]string{"my-net", "mychannel"}, "my_dnet__mychannel"},
+		{[]string{"net-1.2", "3ch"}, "net_d1_f2__3ch"},
 	}
 	for _, c := range cases {
 		out, err := escapeForTableName(c.input...)
@@ -35,14 +41,52 @@ func TestEscapeTableName(t *testing.T) {
 
 func TestEscapeTableNameError(t *testing.T) {
 	t.Parallel()
-	cases := [][]string{
-		{"alpha", "testchannel!"},
-		{"alpha", "test-#channel"},
+	for _, tc := range []struct {
+		parts []string
+		want  string
+	}{
+		{[]string{"alpha", "testchannel!"}, "scope part [testchannel!] contains unsupported characters"},
+		{[]string{"alpha", "test-#channel"}, "scope part [test-#channel] contains unsupported characters"},
+		// A "_" in a part would make {"a_b"} and {"a", "b"} the same table.
+		{[]string{"a_b"}, "scope part [a_b] contains '_'"},
+		{[]string{"net", "my_channel"}, "scope part [my_channel] contains '_'"},
+	} {
+		_, err := escapeForTableName(tc.parts...)
+		require.ErrorContains(t, err, tc.want, "%v", tc.parts)
 	}
-	for _, c := range cases {
-		_, err := escapeForTableName(c...)
-		require.Error(t, err)
+}
+
+// Scopes that differ give different table names, and the names FSC builds today do not change.
+func TestTableName_ScopesDoNotCollide(t *testing.T) {
+	t.Parallel()
+	f, err := NewTableNameCreator("fsc").GetFormatter("")
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		parts []string
+		want  string
+	}{
+		{[]string{"default"}, "fsc_default_vault"},
+		{[]string{"a", "b"}, "fsc_a__b_vault"},
+		{[]string{"my-net", "mychannel"}, "fsc_my_dnet__mychannel_vault"},
+		{[]string{"net1", "ch1"}, "fsc_net1__ch1_vault"},
+	} {
+		got, err := f.Format("vault", tc.parts...)
+		require.NoError(t, err, "%v", tc.parts)
+		require.Equal(t, tc.want, got, "%v", tc.parts)
 	}
+	_, err = f.Format("vault", "a_b")
+	require.ErrorContains(t, err, "scope part [a_b] contains '_'")
+}
+
+// Without a prefix, a table name must still start with a letter or "_".
+func TestTableNameFormatter_FormatLeadingDigit(t *testing.T) {
+	t.Parallel()
+	f := &tableNameFormatter{}
+	_, err := f.Format("vault", "1net")
+	require.ErrorContains(t, err, "invalid table name [1net_vault]")
+	name, err := f.Format("vault", "net1")
+	require.NoError(t, err)
+	require.Equal(t, "net1_vault", name)
 }
 
 func TestNewTableNameCreator(t *testing.T) {
@@ -178,7 +222,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		name, err := formatter.Format("users")
 		require.NoError(t, err)
@@ -189,7 +232,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		name, err := formatter.Format("user_data")
 		require.NoError(t, err)
@@ -200,7 +242,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		name, err := formatter.Format("users", "alpha")
 		require.NoError(t, err)
@@ -211,7 +252,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		name, err := formatter.Format("users", "alpha", "beta")
 		require.NoError(t, err)
@@ -222,7 +262,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		name, err := formatter.Format("users", "test-channel")
 		require.NoError(t, err)
@@ -233,7 +272,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		name, err := formatter.Format("users", "other.param")
 		require.NoError(t, err)
@@ -244,18 +282,15 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
-		name, err := formatter.Format("users", "test_param")
-		require.NoError(t, err)
-		require.Equal(t, "test_test__param_users", name)
+		_, err := formatter.Format("users", "test_param")
+		require.ErrorContains(t, err, "scope part [test_param] contains '_'")
 	})
 
 	t.Run("invalid name with dash", func(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		_, err := formatter.Format("invalid-name")
 		require.Error(t, err)
@@ -266,7 +301,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "test_",
-			r:      validName,
 		}
 		_, err := formatter.Format("users123")
 		require.Error(t, err)
@@ -277,7 +311,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		t.Parallel()
 		formatter := &tableNameFormatter{
 			prefix: "",
-			r:      validName,
 		}
 		name, err := formatter.Format("users")
 		require.NoError(t, err)
@@ -336,23 +369,22 @@ func TestEscapeForTableName_EdgeCases(t *testing.T) {
 
 	t.Run("param with all special chars", func(t *testing.T) {
 		t.Parallel()
-		result, err := escapeForTableName("test-channel.param_value")
+		result, err := escapeForTableName("test-channel.param1")
 		require.NoError(t, err)
-		require.Equal(t, "test_dchannel_fparam__value", result)
+		require.Equal(t, "test_dchannel_fparam1", result)
 	})
 
 	t.Run("multiple params with special chars", func(t *testing.T) {
 		t.Parallel()
-		result, err := escapeForTableName("test-channel", "other.param", "value_name")
+		result, err := escapeForTableName("test-channel", "other.param", "value2")
 		require.NoError(t, err)
-		require.Equal(t, "test_dchannel__other_fparam__value__name", result)
+		require.Equal(t, "test_dchannel__other_fparam__value2", result)
 	})
 
-	t.Run("param with consecutive underscores", func(t *testing.T) {
+	t.Run("param with an underscore is rejected", func(t *testing.T) {
 		t.Parallel()
-		result, err := escapeForTableName("test__value")
-		require.NoError(t, err)
-		require.Equal(t, "test____value", result)
+		_, err := escapeForTableName("test__value")
+		require.ErrorContains(t, err, "scope part [test__value] contains '_'")
 	})
 
 	t.Run("param with consecutive dashes", func(t *testing.T) {
@@ -437,6 +469,8 @@ func TestValidNameRegex(t *testing.T) {
 			"a",
 			"A",
 			"_",
+			"users123",
+			"fsc_net1__ch1_vault",
 		}
 		for _, name := range validNames {
 			require.True(t, validName.MatchString(name), "expected %s to be valid", name)
@@ -446,7 +480,6 @@ func TestValidNameRegex(t *testing.T) {
 	t.Run("invalid names", func(t *testing.T) {
 		t.Parallel()
 		invalidNames := []string{
-			"users123",
 			"user-data",
 			"user.data",
 			"user data",

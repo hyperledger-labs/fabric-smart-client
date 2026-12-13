@@ -184,9 +184,9 @@ type StoreSpec struct {
 	// the default persistence.
 	Persistence PersistenceName
 	// Scope keeps apart stores that share a persistence. The SQL drivers, and the memory
-	// driver with its one in-memory database per node, add the scope, joined with "_", to
-	// the table names, so two stores of one kind and one persistence share their data when
-	// their scopes join to the same string: {"a", "b"} and {"a_b"} do. Empty is the
+	// driver with its one in-memory database per node, add the scope to the table names,
+	// so different scopes give different tables. A part may hold letters, digits, '-' and
+	// '.'; a part that holds '_' or any other character fails the open. Empty is the
 	// unscoped store.
 	Scope []string
 }
