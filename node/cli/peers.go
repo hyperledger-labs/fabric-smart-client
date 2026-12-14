@@ -47,7 +47,7 @@ reads the preamble the peer sends, disconnects, and reports per component whethe
 binary's range of wire format versions overlaps the peer's. It opens no session, starts no
 view, opens no database and changes nothing. Only websocket P2P is supported.
 
-Exit codes: 0 every peer is compatible, 11 a peer's framing epoch differs or a component's
+Exit codes: 0 every peer is compatible, 14 a peer's framing epoch differs or a component's
 ranges do not overlap, 1 a peer could not be reached or the command failed, 2 invalid arguments.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 {

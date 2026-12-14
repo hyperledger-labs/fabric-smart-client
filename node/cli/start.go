@@ -60,7 +60,7 @@ const (
 	// existing store; run node migrate for it.
 	ExitGoStep = 13
 	// ExitIncompatible means `node peers --check` found a peer this binary cannot talk to.
-	ExitIncompatible = 11
+	ExitIncompatible = 14
 )
 
 // ExitError is an error that sets the process exit code; Execute exits with
