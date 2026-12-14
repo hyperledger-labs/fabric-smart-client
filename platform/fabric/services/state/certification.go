@@ -102,19 +102,19 @@ type Certifier interface {
 // for a network that Fabric's own driver runs, whatever is registered, so that a node that
 // also runs another platform still checks the endorsements of its Fabric inputs. For a
 // network of another driver it returns the Certifier registered on the transaction's
-// service provider, falling back to chaincodeCertifier when none is registered.
+// service provider, falling back to chaincodeCertifier when none is registered. A
+// transaction without a network service also gets chaincodeCertifier.
 func (n *Namespace) resolveCertifier() Certifier {
-	if fns := n.tx.FabricNetworkService(); fns != nil && fns.ConfigService().DriverName() == fabric.DriverName {
+	if fns := n.tx.FabricNetworkService(); fns == nil || fns.ConfigService().DriverName() == fabric.DriverName {
 		return &chaincodeCertifier{}
 	}
-	// n.tx.Provider may be nil in unit tests that exercise pure type-checking paths;
-	// guard so resolution degrades to the default rather than panicking.
-	if n.tx.ServiceProvider == nil {
-		return &chaincodeCertifier{}
-	}
-	if s, err := n.tx.GetService(reflect.TypeFor[Certifier]()); err == nil {
-		if c, ok := s.(Certifier); ok {
-			return c
+	// n.tx.ServiceProvider may be nil in unit tests; guard so resolution degrades to the
+	// default rather than panicking.
+	if n.tx.ServiceProvider != nil {
+		if s, err := n.tx.GetService(reflect.TypeFor[Certifier]()); err == nil {
+			if c, ok := s.(Certifier); ok {
+				return c
+			}
 		}
 	}
 	return &chaincodeCertifier{}

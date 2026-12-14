@@ -47,9 +47,9 @@ func (t *transientStore) GetTransient(key string) []byte {
 func TestResolveCertifierDefaultsToChaincode(t *testing.T) {
 	t.Parallel()
 
-	// A Namespace whose tx.Provider resolves no Certifier service must fall back
-	// to chaincodeCertifier.
-	tx, _, _ := newTestStateTransaction("assetns")
+	// On a network of another driver, a Namespace whose tx.Provider resolves no Certifier
+	// service must fall back to chaincodeCertifier.
+	tx, _, _ := newTestStateTransactionOn("assetns", "chaguar")
 	tx.ServiceProvider = &mockServiceProvider{
 		getFn: func(any) (any, error) { return nil, errors.New("not found") },
 	}
@@ -107,6 +107,19 @@ func TestResolveCertifierPerNetwork(t *testing.T) {
 	require.True(t, ok, "a Fabric network uses chaincodeCertifier, got %T", fabricTx.resolveCertifier())
 	_, ok = otherTx.resolveCertifier().(*TrustedReadCertifier)
 	require.True(t, ok, "another network uses the registered certifier, got %T", otherTx.resolveCertifier())
+}
+
+// A transaction without a network service gets chaincodeCertifier, not the registered one.
+func TestResolveCertifierWithoutNetworkService(t *testing.T) {
+	t.Parallel()
+
+	etx := newTestEndorserTransactionWithRWSet(newTestRWSet())
+	etx.ServiceProvider = registering(&TrustedReadCertifier{})
+	tx := &Transaction{Transaction: etx, Namespace: newNamespace(etx)}
+
+	c := tx.resolveCertifier()
+	_, ok := c.(*chaincodeCertifier)
+	require.True(t, ok, "expected chaincodeCertifier, got %T", c)
 }
 
 // newCertifierNamespace builds a Namespace whose input at index 0 reads `committed` from the
