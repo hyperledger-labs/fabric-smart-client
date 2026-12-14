@@ -45,23 +45,26 @@ without parameters:
 
 1. the configured `tablePrefix` for the selected persistence
 2. optional naming parameters such as `default`, network name, or channel name,
-   joined with `_` and then escaped as below, so the separator appears as `__`
+   each escaped as below and joined with `__`
 3. a store-specific suffix such as `kvs`, `bind`, `env`, or `vstate`
 
 If no `tablePrefix` is set, FSC uses `fsc`. A prefix may contain only letters
-and underscores, may be at most 100 characters long, and is lowercased. After
-escaping, the parameters may contain only letters and underscores, so a network
-or channel name with a digit (such as `channel1`) is rejected and the store
-fails to open.
+and underscores, may be at most 100 characters long, and is lowercased. A
+parameter may contain letters, digits, `-` and `.`. A parameter with `_` or any
+other character fails the open of the store with an error that names it:
+allowing `_` would give the parameters `a_b` and `a`, `b` the same table.
+
+Table names ignore letter case in SQLite and Postgres, so parameters that differ
+only in case, such as `Net` and `net`, name the same table. Postgres also cuts a
+table name after 63 bytes, so two long names that agree in their first 63 bytes
+name the same table.
 
 ### Parameter escaping
 
-When table names include parameters, FSC escapes special characters before
-composing the final name:
+FSC escapes each parameter on its own before composing the final name:
 
 | Character | Escaped form |
 | --------- | ------------ |
-| `_`       | `__`         |
 | `-`       | `_d`         |
 | `.`       | `_f`         |
 
@@ -71,6 +74,8 @@ With the default prefix `fsc`:
 - parameter `default` plus suffix `bind` becomes `fsc_default_bind`
 - parameters `default`, `testchannel` plus suffix `vstate` become
   `fsc_default__testchannel_vstate`
+- parameters `net1`, `my-channel` plus suffix `vstate` become
+  `fsc_net1__my_dchannel_vstate`
 
 ## Logical store map
 

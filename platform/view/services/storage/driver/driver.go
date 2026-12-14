@@ -184,9 +184,12 @@ type StoreSpec struct {
 	// the default persistence.
 	Persistence PersistenceName
 	// Scope keeps apart stores that share a persistence. The SQL drivers, and the memory
-	// driver with its one in-memory database per node, add the scope to the table names,
-	// so different scopes give different tables. A part may hold letters, digits, '-' and
-	// '.'; a part that holds '_' or any other character fails the open. Empty is the
-	// unscoped store.
+	// driver, whose one in-memory database is shared by every node in the process, add the
+	// scope to the table names, so different scopes give different tables, with two
+	// exceptions: table names ignore letter case, so scopes that differ only in case share
+	// their tables, and Postgres cuts names after 63 bytes, so long scopes that agree in
+	// their first bytes can share them too. A part may hold letters, digits, '-' and '.';
+	// a part that holds '_' or any other character fails the open. Empty is the unscoped
+	// store.
 	Scope []string
 }

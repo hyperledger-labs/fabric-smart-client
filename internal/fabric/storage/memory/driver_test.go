@@ -23,19 +23,16 @@ import (
 // uniqueTable returns a table-name parameter that is unique on every call. The memory driver
 // shares one in-memory database across the whole test process, so a fixed name would see the
 // rows of earlier runs under -count=N and of other tests running in parallel. A scope part may
-// hold letters, digits, '-' and '.', so the test name and the random text keep only letters
-// and digits and are joined with '-'.
+// hold letters, digits, '-' and '.', so the test name keeps only letters and digits and is
+// joined with '-' to the random text, which is base32.
 func uniqueTable(t *testing.T) string {
 	t.Helper()
-	alnum := func(s string) string {
-		return strings.Map(func(r rune) rune {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				return r
-			}
-			return -1
-		}, s)
-	}
-	return alnum(t.Name()) + "-" + alnum(rand.Text())
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return -1
+	}, t.Name()) + "-" + rand.Text()
 }
 
 func TestNewDriver_NotNil(t *testing.T) {

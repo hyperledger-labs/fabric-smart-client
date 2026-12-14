@@ -31,6 +31,9 @@ func TestEscapeTableName(t *testing.T) {
 		{[]string{"a", "b"}, "a__b"},
 		{[]string{"my-net", "mychannel"}, "my_dnet__mychannel"},
 		{[]string{"net-1.2", "3ch"}, "net_d1_f2__3ch"},
+		// Empty parts keep the names they had when the parts were joined before escaping.
+		{[]string{"a", ""}, "a__"},
+		{[]string{"", "a"}, "__a"},
 	}
 	for _, c := range cases {
 		out, err := escapeForTableName(c.input...)
@@ -315,45 +318,6 @@ func TestTableNameFormatter_Format(t *testing.T) {
 		name, err := formatter.Format("users")
 		require.NoError(t, err)
 		require.Equal(t, "users", name)
-	})
-}
-
-func TestReplacer(t *testing.T) {
-	t.Parallel()
-
-	t.Run("underscore replacer", func(t *testing.T) {
-		t.Parallel()
-		r := newReplacer("_", "__")
-		result := r.Escape("test_value")
-		require.Equal(t, "test__value", result)
-	})
-
-	t.Run("dash replacer", func(t *testing.T) {
-		t.Parallel()
-		r := newReplacer("-", "_d")
-		result := r.Escape("test-value")
-		require.Equal(t, "test_dvalue", result)
-	})
-
-	t.Run("dot replacer", func(t *testing.T) {
-		t.Parallel()
-		r := newReplacer("\\.", "_f")
-		result := r.Escape("test.value")
-		require.Equal(t, "test_fvalue", result)
-	})
-
-	t.Run("no match", func(t *testing.T) {
-		t.Parallel()
-		r := newReplacer("-", "_d")
-		result := r.Escape("testvalue")
-		require.Equal(t, "testvalue", result)
-	})
-
-	t.Run("multiple matches", func(t *testing.T) {
-		t.Parallel()
-		r := newReplacer("-", "_d")
-		result := r.Escape("test-value-name")
-		require.Equal(t, "test_dvalue_dname", result)
 	})
 }
 

@@ -212,16 +212,10 @@ func TestReplicasDuringIdentityRotation(t *testing.T) {
 }
 
 // newRotationStore returns an empty binding store. The memory driver shares one SQLite
-// database per process; a random table name keeps runs apart. Table names allow only letters.
+// database per process; a random scope keeps runs apart.
 func newRotationStore(t *testing.T) driver.BindingStore {
 	t.Helper()
-	table := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return 'a' + r - '0'
-		}
-		return r
-	}, strings.ReplaceAll(uuid.New(), "-", ""))
-	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{"rotation", table}})
+	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{"rotation", uuid.New()}})
 	require.NoError(t, err)
 	return store
 }

@@ -1448,10 +1448,11 @@ has not run; `node migrate` runs it. A schema managed entirely outside FSC must
 declare the vault state table's `pkey` as `BYTEA` with `PRIMARY KEY (ns, pkey)`,
 the key-value store table the same way, and record each store in
 `<prefix>_schema_versions`. To convert an existing vault `TEXT` column by hand,
-run:
+run the following, where `<params>` are the escaped network and channel names
+(see [Table naming](platform/view/services/database-layout.md#table-naming)):
 
 ```sql
-ALTER TABLE <prefix>_vstate ALTER COLUMN pkey TYPE BYTEA USING
+ALTER TABLE <prefix>_<params>_vstate ALTER COLUMN pkey TYPE BYTEA USING
   decode(replace(replace(encode(convert_to(pkey, 'UTF8'), 'hex'), '3f303f', '00'), '3f313f', 'f48fbfbf'), 'hex');
 ```
 
