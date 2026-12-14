@@ -122,9 +122,11 @@ type StoreSpec struct {
 ```
 
 `spec.Persistence` names the configuration under `fsc.persistences`. Stores of
-one kind and one persistence see each other's data only if their `Scope` is
-equal: the SQL drivers add the scope to the table names, the memory driver opens
-one database per scope.
+one kind and one persistence with different `Scope`s keep their data apart: the
+SQL drivers, and the memory driver, whose one in-memory database is shared by
+every node in the process, add the scope to the table names. The rules for a
+scope, and the exceptions, are in
+[Table naming](database-layout.md#table-naming).
 
 Each method opens the pool, waits for the database and prepares the schema
 under its context, so a cancelled context fails it. A Postgres pool waits for

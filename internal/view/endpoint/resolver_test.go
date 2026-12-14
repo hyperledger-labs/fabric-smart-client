@@ -9,6 +9,7 @@ package endpoint
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -477,7 +478,7 @@ func aliasConfig(certFile string) *mockConfig {
 func TestResolverStartupWithAliases(t *testing.T) {
 	t.Parallel()
 	certFile := newCertFile(t)
-	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{t.Name()}})
+	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{strings.ReplaceAll(t.Name(), "_", "-")}})
 	require.NoError(t, err)
 	svc, err := viewendpoint.NewService(store)
 	require.NoError(t, err)
@@ -501,7 +502,7 @@ func TestResolverStartupWithAliases(t *testing.T) {
 // in its binding store still point at the old certificate.
 func TestResolverStartupWithStaleAliasRows(t *testing.T) {
 	t.Parallel()
-	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{t.Name()}})
+	store, err := memory.NewDriver().NewBinding(t.Context(), driver.StoreSpec{Scope: []string{strings.ReplaceAll(t.Name(), "_", "-")}})
 	require.NoError(t, err)
 
 	oldCert := newCertFile(t)

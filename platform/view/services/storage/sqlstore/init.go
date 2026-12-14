@@ -23,8 +23,10 @@ type PersistenceConstructor[V DBObject] func(dbs *RWDB, table TableName) (V, err
 // NewTableName returns the TableName of the stores of a persistence with the
 // table prefix prefix: "<prefix>_<params>_<suffix>", with prefix "fsc" if
 // empty. params keep the names of stores that share a prefix distinct, such as
-// the vaults of different channels. It fails if prefix is not a valid
-// identifier; the TableName fails if a param is not.
+// the vaults of different channels: each param is escaped on its own and the
+// params are joined with "__". It fails if prefix is not a valid identifier;
+// the TableName fails if a param holds a character other than letters, digits,
+// '-' and '.'.
 func NewTableName(prefix string, params ...string) (TableName, error) {
 	nc, err := ncProvider.GetFormatter(prefix)
 	if err != nil {

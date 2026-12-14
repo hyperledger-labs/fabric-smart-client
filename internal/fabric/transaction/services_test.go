@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package transaction_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -85,7 +86,7 @@ func newRealMetadataStore(t *testing.T) storage.MetadataStore {
 	t.Helper()
 	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
 	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider()))
-	s, err := storage.NewMetadataStore(t.Context(), cp, d, t.Name())
+	s, err := storage.NewMetadataStore(t.Context(), cp, d, strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	return s
 }

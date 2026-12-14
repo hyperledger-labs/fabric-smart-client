@@ -22,16 +22,17 @@ import (
 
 // uniqueTable returns a table-name parameter that is unique on every call. The memory driver
 // shares one in-memory database across the whole test process, so a fixed name would see the
-// rows of earlier runs under -count=N and of other tests running in parallel. Non-letters are
-// dropped from the random text because table names allow only letters and underscores.
+// rows of earlier runs under -count=N and of other tests running in parallel. A scope part may
+// hold letters, digits, '-' and '.', so the test name keeps only letters and digits and is
+// joined with '-' to the random text, which is base32.
 func uniqueTable(t *testing.T) string {
 	t.Helper()
-	return t.Name() + "_" + strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return r
 		}
 		return -1
-	}, rand.Text())
+	}, t.Name()) + "-" + rand.Text()
 }
 
 func TestNewDriver_NotNil(t *testing.T) {

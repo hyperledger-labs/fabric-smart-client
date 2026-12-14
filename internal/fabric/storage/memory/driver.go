@@ -20,10 +20,10 @@ import (
 const Persistence vstore.PersistenceType = "memory"
 
 type Driver struct {
-	dbProvider vsqlite.DBProvider
+	dbProvider sqlstore.DBProvider[vsqlite.Opts]
 }
 
-func NewNamedDriver(dbProvider vsqlite.DBProvider) driver.NamedDriver {
+func NewNamedDriver(dbProvider sqlstore.DBProvider[vsqlite.Opts]) driver.NamedDriver {
 	return driver.NamedDriver{
 		Name:   Persistence,
 		Driver: NewDriverWithDBProvider(dbProvider),
@@ -34,7 +34,7 @@ func NewDriver() *Driver {
 	return NewDriverWithDBProvider(vsqlite.NewDBProvider())
 }
 
-func NewDriverWithDBProvider(dbProvider vsqlite.DBProvider) *Driver {
+func NewDriverWithDBProvider(dbProvider sqlstore.DBProvider[vsqlite.Opts]) *Driver {
 	return &Driver{dbProvider: dbProvider}
 }
 
@@ -56,6 +56,6 @@ func (d *Driver) NewVault(ctx context.Context, _ vstore.PersistenceName, params 
 
 // newPersistence constructs a V backed by an in-memory sqlite database, using params to compute
 // its table names.
-func newPersistence[V sqlstore.DBObject](ctx context.Context, dbProvider vsqlite.DBProvider, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
+func newPersistence[V sqlstore.DBObject](ctx context.Context, dbProvider sqlstore.DBProvider[vsqlite.Opts], constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
 	return vsqlite.NewPersistenceWithOpts(ctx, dbProvider, memory.Opts(params...), 0, constructor)
 }

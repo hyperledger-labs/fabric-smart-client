@@ -25,7 +25,7 @@ const (
 
 // NewNamedDriver returns a SQLite Driver named [Persistence] that reads its
 // persistences from config and opens their databases through dbProvider.
-func NewNamedDriver(config driver.Config, dbProvider DBProvider) driver.NamedDriver[driver.Driver] {
+func NewNamedDriver(config driver.Config, dbProvider sqlstore.DBProvider[Opts]) driver.NamedDriver[driver.Driver] {
 	return driver.NamedDriver[driver.Driver]{
 		Name:   Persistence,
 		Driver: newDriverWithDBProvider(config, dbProvider),
@@ -37,7 +37,7 @@ func NewDriver(config driver.Config) *Driver {
 	return newDriverWithDBProvider(config, NewDBProvider())
 }
 
-func newDriverWithDBProvider(config driver.Config, dbProvider DBProvider) *Driver {
+func newDriverWithDBProvider(config driver.Config, dbProvider sqlstore.DBProvider[Opts]) *Driver {
 	return &Driver{
 		cp:         NewConfigReader(driver.NewPersistences(config)),
 		dbProvider: dbProvider,
@@ -48,7 +48,7 @@ func newDriverWithDBProvider(config driver.Config, dbProvider DBProvider) *Drive
 // of the store's persistence.
 type Driver struct {
 	cp         *ConfigReader
-	dbProvider DBProvider
+	dbProvider sqlstore.DBProvider[Opts]
 }
 
 // NewKVS implements [driver.Driver].
@@ -75,7 +75,7 @@ func (d *Driver) NewAuditInfo(ctx context.Context, spec driver.StoreSpec) (drive
 // params under ctx: it resolves the connection options and the migrate options of the persistence and calls
 // NewPersistenceWithOpts. With skipCreateTable it runs no schema step and fails with migrate.ErrPending if
 // the store has steps pending.
-func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader, dbProvider DBProvider, name driver.PersistenceName, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
+func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader, dbProvider sqlstore.DBProvider[Opts], name driver.PersistenceName, constructor sqlstore.PersistenceConstructor[V], params ...string) (V, error) {
 	var zero V
 
 	o, err := cfg.GetOpts(name, params...)
@@ -105,7 +105,7 @@ func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader,
 // constructor, naming its tables after opts.TablePrefix and opts.TableNameParams, and prepares its
 // schema under ctx with migrate.CreateSchema and migrateOpts. queryTimeout bounds each statement of the
 // store; zero adds no deadline.
-func NewPersistenceWithOpts[V sqlstore.DBObject](ctx context.Context, dbProvider DBProvider, opts Opts, queryTimeout time.Duration, constructor sqlstore.PersistenceConstructor[V], migrateOpts ...migrate.Option) (V, error) {
+func NewPersistenceWithOpts[V sqlstore.DBObject](ctx context.Context, dbProvider sqlstore.DBProvider[Opts], opts Opts, queryTimeout time.Duration, constructor sqlstore.PersistenceConstructor[V], migrateOpts ...migrate.Option) (V, error) {
 	var zero V
 
 	table, err := sqlstore.NewTableName(opts.TablePrefix, opts.TableNameParams...)

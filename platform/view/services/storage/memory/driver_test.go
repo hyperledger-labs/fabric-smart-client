@@ -99,6 +99,17 @@ func TestDriver_NewKVS(t *testing.T) {
 		require.Nil(t, kvs)
 		require.Contains(t, err.Error(), "error opening db")
 	})
+
+	// A "_" in a scope part would make {"a_b"} and {"a", "b"} the same table, so the open fails
+	// and names the part.
+	t.Run("scope part with an underscore", func(t *testing.T) {
+		t.Parallel()
+
+		kvs, err := NewDriver().NewKVS(t.Context(), driver.StoreSpec{Scope: []string{"a_b"}})
+
+		require.ErrorContains(t, err, "scope part [a_b] contains '_'")
+		require.Nil(t, kvs)
+	})
 }
 
 func TestDriver_NewBinding(t *testing.T) {

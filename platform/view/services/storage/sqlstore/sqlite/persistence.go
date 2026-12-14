@@ -50,16 +50,9 @@ const driverName = "sqlite"
 
 var logger = logging.MustGetLogger()
 
-// DBProvider returns the connection pools for a set of Opts. Implementations share
-// the pools among all callers that pass the same DataSource.
-type DBProvider interface {
-	// Get returns the pools of opts.DataSource, opening them under ctx if they are not open yet.
-	Get(ctx context.Context, opts Opts) (*sqlstore.RWDB, error)
-}
-
 // NewDBProvider returns a DBProvider that opens a read pool and a write pool of one
 // connection for each DataSource.
-func NewDBProvider() DBProvider { return sqlstore.NewPools(key, open) }
+func NewDBProvider() sqlstore.DBProvider[Opts] { return sqlstore.NewPools(key, open) }
 
 func key(o Opts) string { return o.DataSource }
 

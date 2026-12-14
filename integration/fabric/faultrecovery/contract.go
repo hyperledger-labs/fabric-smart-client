@@ -72,7 +72,7 @@ func (ContractProbeModule) Start(ctx context.Context, c *dig.Container) error {
 }
 
 func openContractProbeIn(ctx context.Context, c *dig.Container) error {
-	return c.Invoke(func(config driver.Config, dbProvider postgres.DBProvider) error {
+	return c.Invoke(func(config driver.Config, dbProvider sqlstore.DBProvider[postgres.Opts]) error {
 		return openContractProbe(ctx, config, dbProvider)
 	})
 }
@@ -115,7 +115,7 @@ func (contractProbe) CreateSchema(context.Context) error {
 // openContractProbe opens, under ctx, the contract probe store with the steps the node's
 // contractProbeStepsKey sets, through the default Postgres persistence. It does nothing
 // when the key is unset.
-func openContractProbe(ctx context.Context, config driver.Config, dbProvider postgres.DBProvider) error {
+func openContractProbe(ctx context.Context, config driver.Config, dbProvider sqlstore.DBProvider[postgres.Opts]) error {
 	if !config.IsSet(contractProbeStepsKey) {
 		return nil
 	}
