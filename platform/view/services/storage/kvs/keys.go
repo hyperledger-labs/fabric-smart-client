@@ -13,13 +13,13 @@ import (
 // CreateCompositeKey builds a composite key from objectType and attributes, using the
 // encoding of the Fabric chaincode shim. See driver.CreateCompositeKey.
 func CreateCompositeKey(objectType string, attributes []string) (string, error) {
-	return driver.CreateCompositeKey(objectType, attributes...)
+	return driver.CreateCompositeKey(objectType, attributes)
 }
 
 // MustCreateCompositeKey is like CreateCompositeKey but panics if objectType or an
 // attribute is invalid.
 func MustCreateCompositeKey(objectType string, attributes []string) string {
-	k, err := driver.CreateCompositeKey(objectType, attributes...)
+	k, err := driver.CreateCompositeKey(objectType, attributes)
 	if err != nil {
 		panic(err)
 	}

@@ -22,7 +22,7 @@ const (
 // CreateCompositeKey returns the composite key of objectType and attributes, in the
 // encoding of the Fabric chaincode shim. It returns an error if objectType or an
 // attribute is not valid UTF-8 or contains U+0000 or U+10FFFF.
-func CreateCompositeKey(objectType string, attributes ...string) (string, error) {
+func CreateCompositeKey(objectType string, attributes []string) (string, error) {
 	if err := validateCompositeKeyAttribute(objectType); err != nil {
 		return "", err
 	}
@@ -42,8 +42,8 @@ func CreateCompositeKey(objectType string, attributes ...string) (string, error)
 
 // CreateRangeKeysForPartialCompositeKey returns the start and end keys of a range scan
 // that covers every composite key beginning with the given objectType and attributes.
-func CreateRangeKeysForPartialCompositeKey(objectType string, attributes ...string) (startKey, endKey string, err error) {
-	startKey, err = CreateCompositeKey(objectType, attributes...)
+func CreateRangeKeysForPartialCompositeKey(objectType string, attributes []string) (startKey, endKey string, err error) {
+	startKey, err = CreateCompositeKey(objectType, attributes)
 	if err != nil {
 		return "", "", err
 	}

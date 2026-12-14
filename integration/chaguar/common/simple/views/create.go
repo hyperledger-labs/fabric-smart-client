@@ -110,7 +110,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 	}
 
 	// exercise the ledger service
-	lp, err := ledger.GetLedgerProvider(viewCtx)
+	lp, err := ledger.GetProvider(viewCtx)
 	if err != nil {
 		return nil, err
 	}

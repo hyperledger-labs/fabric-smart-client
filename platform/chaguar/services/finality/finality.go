@@ -26,12 +26,13 @@ type Manager interface {
 	RemoveFinalityListener(ctx context.Context, txID string, listener driver.FinalityListener) error
 }
 
-// ManagerProvider returns the Manager of a network and channel. The
+// ManagerProvider returns the Manager of a network. All channels of a network
+// share its Manager, which holds one notification stream to the committer. The
 // Chaguar SDK registers one; an application SDK depends on this interface to get it.
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type ManagerProvider interface {
-	// Manager returns the Manager of network and channel, built on the first call and
+	// Manager returns the Manager of network, built on the first call and
 	// shared afterwards.
-	Manager(network, channel string) (Manager, error)
+	Manager(network string) (Manager, error)
 }

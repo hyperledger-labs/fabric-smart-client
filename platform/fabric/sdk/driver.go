@@ -48,8 +48,7 @@ func newFabricDriver(in struct {
 	KVS             *kvs.KVS
 	AuditInfoKVS    vstore.AuditInfoStore
 	SignerKVS       vstore.SignerInfoStore
-	TracerProvider  tracing.Provider
-	ChannelFactory  network.ChannelFactory `name:"fabric-channel-factory"`
+	ChannelFactory  channelFactory
 },
 ) fns.NamedDriver {
 	d := fns.NamedDriver{
@@ -68,6 +67,9 @@ func newFabricDriver(in struct {
 	}
 	return d
 }
+
+// channelFactory is the dig key of the Fabric channel factory newFabricDriver consumes.
+type channelFactory network.ChannelFactory
 
 func newFabricChannelFactory(in struct {
 	dig.In

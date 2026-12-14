@@ -18,7 +18,7 @@ import (
 func newTestJSONSession(t *testing.T, ch chan *view.Message) *JSONSession {
 	t.Helper()
 	s := &mockSession{ch: ch}
-	return newJSONSession(s, t.Context())
+	return newJSONSession(s)
 }
 
 func TestJSONSession_ReceiveSuccess(t *testing.T) {
@@ -29,7 +29,7 @@ func TestJSONSession_ReceiveSuccess(t *testing.T) {
 	ch <- &view.Message{Payload: []byte(data), Status: view.OK}
 	js := newTestJSONSession(t, ch)
 	var result payload
-	require.NoError(t, js.Receive(&result))
+	require.NoError(t, js.Receive(t.Context(), &result))
 	require.Equal(t, "test", result.Name)
 }
 
@@ -37,7 +37,7 @@ func TestJSONSession_ReceiveTimeout(t *testing.T) {
 	t.Parallel()
 	ch := make(chan *view.Message)
 	js := newTestJSONSession(t, ch)
-	err := js.ReceiveWithTimeout(nil, 50*time.Millisecond)
+	err := js.ReceiveWithTimeout(t.Context(), nil, 50*time.Millisecond)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "time out reached")
 }
@@ -48,7 +48,7 @@ func TestJSONSession_ReceiveErrorMessage(t *testing.T) {
 	ch <- &view.Message{Payload: []byte("remote error"), Status: view.ERROR}
 	js := newTestJSONSession(t, ch)
 	var result any
-	err := js.Receive(&result)
+	err := js.Receive(t.Context(), &result)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "received error from remote")
 }
@@ -59,7 +59,7 @@ func TestJSONSession_ReceiveNilMessage(t *testing.T) {
 	ch <- nil
 	js := newTestJSONSession(t, ch)
 	var result any
-	err := js.Receive(&result)
+	err := js.Receive(t.Context(), &result)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "received message is nil")
 }
@@ -70,7 +70,7 @@ func TestJSONSession_ReceiveInvalidJSON(t *testing.T) {
 	ch <- &view.Message{Payload: []byte("not-json"), Status: view.OK}
 	js := newTestJSONSession(t, ch)
 	var result map[string]string
-	err := js.Receive(&result)
+	err := js.Receive(t.Context(), &result)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "failed unmarshalling state")
 }
@@ -79,7 +79,7 @@ func TestJSONSession_Send(t *testing.T) {
 	t.Parallel()
 	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
-	js := newJSONSession(ch.LeftSession(), t.Context())
+	js := newJSONSession(ch.LeftSession())
 	type payload struct{ Name string }
 	require.NoError(t, js.Send(t.Context(), payload{Name: "hello"}))
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
@@ -96,7 +96,7 @@ func TestJSONSession_SendError(t *testing.T) {
 	t.Parallel()
 	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
-	js := newJSONSession(ch.LeftSession(), t.Context())
+	js := newJSONSession(ch.LeftSession())
 	require.NoError(t, js.SendError(t.Context(), "something failed"))
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		select {
@@ -112,7 +112,7 @@ func TestJSONSession_SendRaw(t *testing.T) {
 	t.Parallel()
 	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
-	js := newJSONSession(ch.LeftSession(), t.Context())
+	js := newJSONSession(ch.LeftSession())
 	raw := []byte("raw bytes")
 	require.NoError(t, js.SendRaw(t.Context(), raw))
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
@@ -129,7 +129,7 @@ func TestJSONSession_Info(t *testing.T) {
 	t.Parallel()
 	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
-	js := newJSONSession(ch.LeftSession(), t.Context())
+	js := newJSONSession(ch.LeftSession())
 	require.Equal(t, ch.LeftSession().Info().ID, js.Info().ID)
 }
 
@@ -138,19 +138,42 @@ func TestJSONSession_Session(t *testing.T) {
 	ch, err := NewLocalBidirectionalChannel("ctx")
 	require.NoError(t, err)
 	left := ch.LeftSession()
-	js := newJSONSession(left, t.Context())
+	js := newJSONSession(left)
 	require.Equal(t, left, js.Session())
 }
 
+// TestJSONSession_ContextCancelled checks that cancelling ctx ends a blocked
+// receive at once, long before its timeout.
 func TestJSONSession_ContextCancelled(t *testing.T) {
 	t.Parallel()
-	ch := make(chan *view.Message)
+	js := newTestJSONSession(t, make(chan *view.Message))
 	ctx, cancel := context.WithCancel(t.Context())
-	js := newJSONSession(&mockSession{ch: ch}, ctx)
+	errCh := make(chan error, 1)
+	go func() {
+		var result any
+		errCh <- js.ReceiveWithTimeout(ctx, &result, time.Hour)
+	}()
 	cancel()
-	var result any
-	err := js.ReceiveWithTimeout(&result, time.Second)
-	require.Error(t, err)
+	select {
+	case err := <-errCh:
+		require.ErrorIs(t, err, context.Canceled)
+		require.ErrorContains(t, err, "ctx done on session")
+	case <-time.After(5 * time.Second):
+		require.Fail(t, "receive did not return when ctx was cancelled")
+	}
+}
+
+// TestJSONSession_TimeoutBeforeContext checks that d ends a receive whose
+// ctx is still live, with the timeout error and not the ctx's.
+func TestJSONSession_TimeoutBeforeContext(t *testing.T) {
+	t.Parallel()
+	js := newTestJSONSession(t, make(chan *view.Message))
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	_, err := js.ReceiveRawWithTimeout(ctx, 10*time.Millisecond)
+	require.ErrorContains(t, err, "time out reached on session")
+	require.NotErrorIs(t, err, context.DeadlineExceeded)
+	require.NoError(t, ctx.Err())
 }
 
 func TestJSONSession_ReceiveRaw(t *testing.T) {
@@ -158,7 +181,7 @@ func TestJSONSession_ReceiveRaw(t *testing.T) {
 	ch := make(chan *view.Message, 1)
 	ch <- &view.Message{Payload: []byte("raw"), Status: view.OK}
 	js := newTestJSONSession(t, ch)
-	raw, err := js.ReceiveRaw()
+	raw, err := js.ReceiveRaw(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, []byte("raw"), raw)
 }
@@ -199,9 +222,9 @@ func TestJSONSession_ReceiveFailureIsReturnedNotLogged(t *testing.T) { //nolint:
 				cancel()
 			}
 			defer cancel()
-			js := newJSONSession(&mockSession{ch: ch, id: "s1"}, ctx)
+			js := newJSONSession(&mockSession{ch: ch, id: "s1"})
 
-			_, err := js.ReceiveRawWithTimeout(50 * time.Millisecond)
+			_, err := js.ReceiveRawWithTimeout(ctx, 50*time.Millisecond)
 
 			require.ErrorContains(t, err, tc.wantErr)
 			if tc.cancel {

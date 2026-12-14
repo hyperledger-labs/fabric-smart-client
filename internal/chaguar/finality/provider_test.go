@@ -9,6 +9,7 @@ package finality
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -172,7 +173,7 @@ func TestProvider_Initialize(t *testing.T) {
 		require.ErrorIs(t, err, driver.ErrNotInitialized,
 			"a nil context must leave the Provider uninitialized")
 
-		lm, err := provider.Manager("network1", "channel1")
+		lm, err := provider.Manager("network1")
 		require.Nil(t, lm)
 		require.ErrorIs(t, err, driver.ErrNotInitialized)
 
@@ -204,7 +205,7 @@ func TestProvider_Initialize(t *testing.T) {
 
 		var wg sync.WaitGroup
 		wg.Go(func() { provider.Initialize(ctx) })
-		wg.Go(func() { _, _ = provider.Manager("network1", "channel1") })
+		wg.Go(func() { _, _ = provider.Manager("network1") })
 		wg.Wait()
 	})
 }
@@ -217,7 +218,7 @@ func TestProvider_Manager(t *testing.T) {
 		provider := NewProvider(mockGRPC, nil, nil)
 
 		// Don't call Initialize
-		lm, err := provider.Manager("network1", "channel1")
+		lm, err := provider.Manager("network1")
 		require.Nil(t, lm)
 		require.ErrorIs(t, err, driver.ErrNotInitialized,
 			"Should report the startup condition when Provider is not initialized")
@@ -244,7 +245,7 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		manager, err := provider.Manager("network1", "channel1")
+		manager, err := provider.Manager("network1")
 
 		require.NoError(t, err, "Manager should succeed")
 		require.NotNil(t, manager, "Manager should not be nil")
@@ -258,18 +259,20 @@ func TestProvider_Manager(t *testing.T) {
 		}
 
 		// Verify manager is stored
-		storedManager, _ := provider.managers.Peek(managerKey{"network1", "channel1"})
+		storedManager, _ := provider.managers.Peek("network1")
 
 		require.Same(t, manager, storedManager, "Manager should be stored in map with correct key")
 	})
 
-	t.Run("Returns_Existing_Manager_Singleton_Pattern", func(t *testing.T) {
+	t.Run("Returns_One_Manager_Per_Network", func(t *testing.T) {
 		t.Parallel()
 		mockGRPC := &mockGRPCClientProvider{}
 		provider := NewProvider(mockGRPC, nil, nil)
 
-		// Mock with stream that blocks
+		// Each call of newNotificationManager opens a notification stream.
+		var streams atomic.Int32
 		provider.newNotificationManager = func(_ string, _ GRPCClientProvider, _ config.Config) (*notificationListenerManager, error) {
+			streams.Add(1)
 			return setupMockNotificationManager(t, func(ctx context.Context, stream *mock.SidecarService_OpenNotificationStreamClient) {
 				stream.RecvStub = func() (*committerpb.NotificationResponse, error) {
 					<-ctx.Done()
@@ -281,22 +284,17 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		// Create first manager
-		manager1, err1 := provider.Manager("network1", "channel1")
+		manager1, err1 := provider.Manager("network1")
 		require.NoError(t, err1)
-
-		// Wait for goroutine to start
-
-		// Request same manager again
-		manager2, err2 := provider.Manager("network1", "channel1")
+		manager2, err2 := provider.Manager("network1")
 		require.NoError(t, err2)
 
-		// Should be the exact same instance
-		require.Same(t, manager1, manager2, "Should return same manager instance for same network:channel")
-		require.Equal(t, 1, provider.managers.Length(), "Should only create manager once")
+		require.Same(t, manager1, manager2, "the same network must get the same manager")
+		require.Equal(t, int32(1), streams.Load(), "one network must open one notification stream")
+		require.Equal(t, 1, provider.managers.Length())
 	})
 
-	t.Run("Different_Network_Channel_Get_Different_Managers", func(t *testing.T) {
+	t.Run("Different_Networks_Get_Different_Managers", func(t *testing.T) {
 		t.Parallel()
 		mockGRPC := &mockGRPCClientProvider{}
 		provider := NewProvider(mockGRPC, nil, nil)
@@ -313,21 +311,14 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		manager1, err1 := provider.Manager("network1", "channel1")
+		manager1, err1 := provider.Manager("network1")
 		require.NoError(t, err1)
 
-		manager2, err2 := provider.Manager("network1", "channel2")
+		manager2, err2 := provider.Manager("network2")
 		require.NoError(t, err2)
 
-		manager3, err3 := provider.Manager("network2", "channel1")
-		require.NoError(t, err3)
-
-		// All should be different instances
-		require.NotSame(t, manager1, manager2, "Different channels should have different managers")
-		require.NotSame(t, manager1, manager3, "Different networks should have different managers")
-		require.NotSame(t, manager2, manager3, "Different combinations should have different managers")
-
-		require.Equal(t, 3, provider.managers.Length(), "Should create 3 different managers")
+		require.NotSame(t, manager1, manager2, "Different networks should have different managers")
+		require.Equal(t, 2, provider.managers.Length(), "Should create 2 different managers")
 	})
 
 	t.Run("Manager_Removed_When_Context_Canceled", func(t *testing.T) {
@@ -351,7 +342,7 @@ func TestProvider_Manager(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		provider.Initialize(ctx)
 
-		_, err := provider.Manager("network1", "channel1")
+		_, err := provider.Manager("network1")
 		require.NoError(t, err)
 
 		// Wait for listen to start
@@ -362,7 +353,7 @@ func TestProvider_Manager(t *testing.T) {
 
 		// run() returns once its context ends, and the provider then drops the manager
 		require.EventuallyWithT(t, func(collect *assert.CollectT) {
-			_, exists := provider.managers.Peek(managerKey{"network1", "channel1"})
+			_, exists := provider.managers.Peek("network1")
 			require.False(collect, exists, "Manager should be removed from map")
 		}, managerTimeout, managerTick, "Manager should be removed after context cancellation")
 	})
@@ -382,14 +373,14 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		manager, err := provider.Manager("network1", "channel1")
+		manager, err := provider.Manager("network1")
 
 		require.Error(t, err, "Should return error from newNotificationManager")
 		require.Nil(t, manager, "Manager should be nil on error")
 		require.Equal(t, expectedErr, err, "Should return the exact error")
 
 		// Manager should not be stored
-		_, exists := provider.managers.Peek(managerKey{"network1", "channel1"})
+		_, exists := provider.managers.Peek("network1")
 
 		require.False(t, exists, "Failed manager should not be stored")
 	})
@@ -420,7 +411,7 @@ func TestProvider_Manager(t *testing.T) {
 			wg.Add(1)
 			go func(idx int) {
 				defer wg.Done()
-				mgr, err := provider.Manager("network1", "channel1")
+				mgr, err := provider.Manager("network1")
 				assert.NoError(t, err)
 				managers[idx] = mgr
 			}(i)
@@ -459,7 +450,7 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		_, err := provider.Manager("network1", "channel1")
+		_, err := provider.Manager("network1")
 		require.NoError(t, err)
 
 		require.Equal(t, 1, fakeConfigProvider.callCount())
@@ -488,7 +479,7 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		_, err := provider.Manager("network1", "channel1")
+		_, err := provider.Manager("network1")
 		require.NoError(t, err)
 		require.True(t, called)
 		require.Equal(t, config.DefaultConfig(), receivedCfg, "no configProvider means newNotificationManager must receive the fully-defaulted config")
@@ -510,12 +501,12 @@ func TestProvider_Manager(t *testing.T) {
 		ctx := t.Context()
 		provider.Initialize(ctx)
 
-		manager, err := provider.Manager("network1", "channel1")
+		manager, err := provider.Manager("network1")
 		require.Error(t, err)
 		require.Nil(t, manager)
 		require.ErrorIs(t, err, expectedErr)
 
-		_, exists := provider.managers.Peek(managerKey{"network1", "channel1"})
+		_, exists := provider.managers.Peek("network1")
 		require.False(t, exists, "failed manager must not be stored")
 	})
 }

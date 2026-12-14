@@ -15,13 +15,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
 // NewSimpleKeyDataStore returns a simple key-data store over table, reading
 // through readDB and writing through writeDB. Its queries use $N placeholders,
 // which both SQLite and Postgres accept. timeout bounds each statement.
-func NewSimpleKeyDataStore(writeDB WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout QueryTimeout) *SimpleKeyDataStore {
+func NewSimpleKeyDataStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout) *SimpleKeyDataStore {
 	return &SimpleKeyDataStore{
 		table:        table,
 		errorWrapper: errorWrapper,
@@ -37,8 +38,8 @@ type SimpleKeyDataStore struct {
 	table        string
 	errorWrapper driver.SQLErrorWrapper
 	readDB       *sql.DB
-	writeDB      WriteDB
-	timeout      QueryTimeout
+	writeDB      sqlstore.WriteDB
+	timeout      sqlstore.QueryTimeout
 }
 
 // GetData returns the value stored under key, or nil if key has none.
@@ -50,7 +51,7 @@ func (db *SimpleKeyDataStore) GetData(ctx context.Context, key string) ([]byte, 
 	logger.Debug(query)
 	ctx, cancel := db.timeout.Context(ctx)
 	defer cancel()
-	data, err := QueryUniqueContext[[]byte](ctx, db.readDB, query, params...)
+	data, err := sqlstore.QueryUniqueContext[[]byte](ctx, db.readDB, query, params...)
 	return data, db.errorWrapper.WrapError(err)
 }
 
@@ -107,7 +108,7 @@ func (db *SimpleKeyDataStore) insert(ctx context.Context, key string, data []byt
 
 // execInsert runs an INSERT ... ON CONFLICT DO NOTHING and reports whether it
 // inserted a row, under timeout.
-func execInsert(ctx context.Context, writeDB WriteDB, timeout QueryTimeout, errorWrapper driver.SQLErrorWrapper, query string, params ...any) (bool, error) {
+func execInsert(ctx context.Context, writeDB sqlstore.WriteDB, timeout sqlstore.QueryTimeout, errorWrapper driver.SQLErrorWrapper, query string, params ...any) (bool, error) {
 	ctx, cancel := timeout.Context(ctx)
 	defer cancel()
 	result, err := writeDB.ExecContext(ctx, query, params...)
@@ -132,7 +133,7 @@ func checkStored(key string, stored, data []byte) error {
 
 // CreateSchema creates the store's table if it does not exist.
 func (db *SimpleKeyDataStore) CreateSchema(ctx context.Context) error {
-	return InitSchema(ctx, db.writeDB, db.schema())
+	return sqlstore.InitSchema(ctx, db.writeDB, db.schema())
 }
 
 // StoreName returns the table name; it identifies the store in the versions table.

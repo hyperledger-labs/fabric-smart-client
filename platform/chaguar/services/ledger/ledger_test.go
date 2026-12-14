@@ -34,6 +34,16 @@ func newLedger(client committerpb.SidecarServiceClient, queryService *cmock.Quer
 	}, queryService)
 }
 
+// blockOf returns raw as the ledger returns it from GetBlockByNumber.
+func blockOf(t *testing.T, raw *cb.Block) driver.Block {
+	t.Helper()
+	client := &finalitymock.SidecarServiceClient{}
+	client.GetBlockByNumberReturns(raw, nil)
+	b, err := newLedger(client, &cmock.QueryService{}).GetBlockByNumber(t.Context(), raw.GetHeader().GetNumber())
+	require.NoError(t, err)
+	return b
+}
+
 func TestLedger_GetLedgerInfo(t *testing.T) {
 	t.Parallel()
 	fakeBlockClient := &finalitymock.SidecarServiceClient{}
@@ -169,41 +179,18 @@ func TestLedger_GetBlockByNumber(t *testing.T) {
 	blockNum := uint64(5)
 	expectedBlock := &cb.Block{
 		Header: &cb.BlockHeader{Number: blockNum},
+		Data:   &cb.BlockData{Data: [][]byte{[]byte("tx0")}},
 	}
 	fakeBlockClient.GetBlockByNumberReturns(expectedBlock, nil)
 
 	block, err := l.GetBlockByNumber(t.Context(), blockNum)
 	require.NoError(t, err)
 	require.NotNil(t, block)
-
-	b, ok := block.(*ledger.Block)
-	require.True(t, ok)
-	require.Equal(t, blockNum, b.Header.Number)
+	require.Equal(t, []byte("tx0"), block.DataAt(0))
 
 	require.Equal(t, 1, fakeBlockClient.GetBlockByNumberCallCount())
-}
-
-func TestProcessedTransaction_IsValid(t *testing.T) {
-	t.Parallel()
-	pt := ledger.NewProcessedTransaction("", nil, int32(committerpb.Status_COMMITTED), nil)
-	require.True(t, pt.IsValid())
-
-	pt = ledger.NewProcessedTransaction("", nil, int32(committerpb.Status_ABORTED_SIGNATURE_INVALID), nil)
-	require.False(t, pt.IsValid())
-}
-
-func TestProcessedTransaction_Envelope(t *testing.T) {
-	t.Parallel()
-	env := []byte("test-payload")
-	pt := ledger.NewProcessedTransaction("", nil, int32(committerpb.Status_COMMITTED), env)
-	require.Equal(t, env, pt.Envelope())
-}
-
-func TestProcessedTransaction_Results(t *testing.T) {
-	t.Parallel()
-	results := []byte("rwset-data")
-	pt := ledger.NewProcessedTransaction("", results, int32(committerpb.Status_COMMITTED), nil)
-	require.Equal(t, results, pt.Results())
+	_, arg, _ := fakeBlockClient.GetBlockByNumberArgsForCall(0)
+	require.Equal(t, blockNum, arg.GetNumber())
 }
 
 func TestLedger_GetLedgerInfo_Error(t *testing.T) {
@@ -438,13 +425,11 @@ func TestBlock_DataAt(t *testing.T) {
 		[]byte("tx2"),
 		[]byte("tx3"),
 	}
-	block := &ledger.Block{
-		Block: &cb.Block{
-			Data: &cb.BlockData{
-				Data: data,
-			},
+	block := blockOf(t, &cb.Block{
+		Data: &cb.BlockData{
+			Data: data,
 		},
-	}
+	})
 
 	assert.Equal(t, data[0], block.DataAt(0))
 	assert.Equal(t, data[1], block.DataAt(1))
@@ -476,41 +461,44 @@ func TestBlock_ProcessedTransaction(t *testing.T) {
 	envRaw, err := protoutil.Marshal(env)
 	require.NoError(t, err)
 
-	// Create block with transaction
-	validationCode := byte(committerpb.Status_COMMITTED)
-	block := &ledger.Block{
-		Block: &cb.Block{
-			Data: &cb.BlockData{
-				Data: [][]byte{envRaw},
-			},
-			Metadata: &cb.BlockMetadata{
-				Metadata: [][]byte{
-					nil,
-					nil,
-					{validationCode},
-				},
+	// Create block with one committed and one aborted transaction
+	committed := byte(committerpb.Status_COMMITTED)
+	aborted := byte(committerpb.Status_ABORTED_SIGNATURE_INVALID)
+	block := blockOf(t, &cb.Block{
+		Data: &cb.BlockData{
+			Data: [][]byte{envRaw, envRaw},
+		},
+		Metadata: &cb.BlockMetadata{
+			Metadata: [][]byte{
+				nil,
+				nil,
+				{committed, aborted},
 			},
 		},
-	}
+	})
 
 	pt, err := block.ProcessedTransaction(0)
 	require.NoError(t, err)
 	require.NotNil(t, pt)
 	assert.Equal(t, txID, pt.TxID())
 	assert.Equal(t, []byte("rwset-data"), pt.Results())
-	assert.Equal(t, int32(validationCode), pt.ValidationCode())
+	assert.Equal(t, envRaw, pt.Envelope())
+	assert.Equal(t, int32(committed), pt.ValidationCode())
 	assert.True(t, pt.IsValid())
+
+	pt, err = block.ProcessedTransaction(1)
+	require.NoError(t, err)
+	assert.Equal(t, int32(aborted), pt.ValidationCode())
+	assert.False(t, pt.IsValid())
 }
 
 func TestBlock_ProcessedTransaction_UnmarshalError(t *testing.T) {
 	t.Parallel()
-	block := &ledger.Block{
-		Block: &cb.Block{
-			Data: &cb.BlockData{
-				Data: [][]byte{[]byte("invalid-tx-data")},
-			},
+	block := blockOf(t, &cb.Block{
+		Data: &cb.BlockData{
+			Data: [][]byte{[]byte("invalid-tx-data")},
 		},
-	}
+	})
 
 	pt, err := block.ProcessedTransaction(0)
 	require.Error(t, err)
@@ -525,39 +513,23 @@ func TestBlock_ProcessedTransaction_InvalidPayload(t *testing.T) {
 	envRaw, err := protoutil.Marshal(env)
 	require.NoError(t, err)
 
-	block := &ledger.Block{
-		Block: &cb.Block{
-			Data: &cb.BlockData{
-				Data: [][]byte{envRaw},
-			},
-			Metadata: &cb.BlockMetadata{
-				Metadata: [][]byte{
-					nil,
-					nil,
-					{byte(committerpb.Status_COMMITTED)},
-				},
+	block := blockOf(t, &cb.Block{
+		Data: &cb.BlockData{
+			Data: [][]byte{envRaw},
+		},
+		Metadata: &cb.BlockMetadata{
+			Metadata: [][]byte{
+				nil,
+				nil,
+				{byte(committerpb.Status_COMMITTED)},
 			},
 		},
-	}
+	})
 
 	pt, err := block.ProcessedTransaction(0)
 	require.Error(t, err)
 	require.Nil(t, pt)
 	require.ErrorContains(t, err, "failed to unmarshal tx at index [0]")
-}
-
-func TestProcessedTransaction_TxID(t *testing.T) {
-	t.Parallel()
-	txID := "test-tx-id"
-	pt := ledger.NewProcessedTransaction(txID, nil, 0, nil)
-	assert.Equal(t, txID, pt.TxID())
-}
-
-func TestProcessedTransaction_ValidationCode(t *testing.T) {
-	t.Parallel()
-	code := int32(committerpb.Status_COMMITTED)
-	pt := ledger.NewProcessedTransaction("", nil, code, nil)
-	assert.Equal(t, code, pt.ValidationCode())
 }
 
 // committers is a client factory over two committers, a and b, with the connections connA

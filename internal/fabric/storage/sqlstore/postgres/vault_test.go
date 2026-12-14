@@ -359,7 +359,7 @@ func TestPostgresVaultStoreConvertsTextKeys(t *testing.T) {
 		require.Equal(t, driver.RawVersion("v"), read.Version)
 	}
 
-	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", "alice")
+	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", []string{"alice"})
 	require.NoError(t, err)
 	it, err := store.GetStateRange(ctx, "ns", vstore.KeyRange{Start: start, End: end})
 	require.NoError(t, err)

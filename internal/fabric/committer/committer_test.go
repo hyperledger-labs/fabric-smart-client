@@ -1066,7 +1066,7 @@ func TestCommitEndorserTransactionSkipsTxCommittedByAnotherReplica(t *testing.T)
 // replicaVault is a vault whose status turns Valid after the first read, as when
 // another replica sharing the vault commits the transaction in between. It maps
 // a read-write set when one is loaded or opened and unmaps it on CommitTX, as
-// the generic vault does.
+// the Fabric vault does.
 func replicaVault() (*fake.Vault, map[driver.TxID]bool) {
 	mapped := map[driver.TxID]bool{}
 	reads := 0

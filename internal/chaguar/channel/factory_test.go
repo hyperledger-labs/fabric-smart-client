@@ -154,7 +154,7 @@ type mockListenerManagerProvider struct {
 	err     error
 }
 
-func (m *mockListenerManagerProvider) Manager(string, string) (finality.Manager, error) {
+func (m *mockListenerManagerProvider) Manager(string) (finality.Manager, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.manager, m.err
@@ -309,7 +309,7 @@ func TestNewChannel_FailingListenerManager(t *testing.T) {
 
 	nw := newTestNetwork()
 	ch, err := p.NewChannel(nw, nw.configService, "mychannel", false)
-	require.ErrorContains(t, err, "failed creating listener manager for channel [mychannel]")
+	require.ErrorContains(t, err, "failed creating listener manager of network [testnet] for channel [mychannel]")
 	assert.Nil(t, ch)
 }
 
@@ -357,7 +357,7 @@ func TestNewChannel_SuccessAndClose(t *testing.T) {
 // TestNewChannel_NoBlockCommitPath checks that a Chaguar channel never feeds
 // delivered blocks to a committer: delivery gets no block callback and is not
 // started, and the committer is the finality-only committerService, not the
-// generic committer whose per-header-type Handlers would process transactions.
+// Fabric committer whose per-header-type Handlers would process transactions.
 func TestNewChannel_NoBlockCommitPath(t *testing.T) {
 	t.Parallel()
 

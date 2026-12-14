@@ -556,7 +556,7 @@ func (n *notificationListenerManager) AddFinalityListener(ctx context.Context, t
 		return errors.New("listener nil")
 	}
 	// An empty txID can never appear in a committer notification, so the entry it
-	// would create is unremovable. The generic driver already rejects this (see
+	// would create is unremovable. The Fabric driver already rejects this (see
 	// internal/fabric/committer/listenermgr.go); keep the message
 	// identical so both drivers behave the same for the same API call.
 	if len(txID) == 0 {

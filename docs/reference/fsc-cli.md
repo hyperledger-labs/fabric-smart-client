@@ -39,7 +39,7 @@ fsccli version
 
 ```text
 fsccli:
- Go version: go1.25.0
+ Go version: go1.27.5
  OS/Arch: darwin/arm64
 ```
 

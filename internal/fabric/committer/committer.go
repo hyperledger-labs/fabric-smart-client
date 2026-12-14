@@ -849,7 +849,7 @@ func (c *Committer) applyConfigCommit(ctx context.Context, txID driver.TxID, blo
 	}
 	defer rws.Done()
 
-	key, err := vstore.CreateCompositeKey(channelConfigKey, strconv.FormatUint(seq, 10))
+	key, err := vstore.CreateCompositeKey(channelConfigKey, []string{strconv.FormatUint(seq, 10)})
 	if err != nil {
 		return errors.Wrap(err, "cannot create configtx rws key")
 	}

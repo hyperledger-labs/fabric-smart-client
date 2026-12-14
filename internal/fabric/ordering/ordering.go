@@ -197,7 +197,7 @@ const defaultConnectionPoolSize = 10
 
 // connectionPoolSize returns configService.OrdererConnectionPoolSize, or
 // defaultConnectionPoolSize, with a warning, when that is not positive. The configuration
-// service of the generic driver rejects such a value when it loads.
+// service of the Fabric driver rejects such a value when it loads.
 func connectionPoolSize(configService config.Network) int {
 	n := configService.OrdererConnectionPoolSize()
 	if n > 0 {

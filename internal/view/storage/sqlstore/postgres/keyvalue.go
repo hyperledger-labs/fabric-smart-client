@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
@@ -53,7 +54,7 @@ func buildKeyValueStore(readDB, writeDB *sql.DB, table string, timeout sqlstore.
 	errorWrapper := &ErrorMapper{}
 
 	return &KeyValueStore{
-		KeyValueStore: isqlstore.NewKeyValueStore(writeDB, readDB, table, errorWrapper, timeout, sqlstore.DollarPlaceholder),
+		KeyValueStore: isqlstore.NewKeyValueStore(writeDB, readDB, table, errorWrapper, timeout, sqlbuild.Dollar),
 		writeDB:       writeDB,
 		table:         table,
 	}

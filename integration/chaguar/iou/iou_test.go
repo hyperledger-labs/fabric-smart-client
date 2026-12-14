@@ -118,19 +118,10 @@ func (s *TestSuite) TestSucceeded() {
 }
 
 func CheckNamespaceExists(ii *integration.Infrastructure, name string, version int) {
-	fxPlatform := func(ii *integration.Infrastructure) *nwochaguar.Platform {
-		for _, t := range ii.NWO.Platforms {
-			if fx, ok := t.(*nwochaguar.Platform); ok {
-				return fx
-			}
-		}
-		return nil
-	}
-
 	exp := network.Namespace{Name: name, Version: version}
 
 	// first we find out the Chaguar platform
-	fx := fxPlatform(ii)
+	fx := nwochaguar.GetPlatform(ii)
 	Expect(fx).NotTo(BeNil())
 	Eventually(fx.Network.TryListInstalledNames, timeout, interval).Should(ContainElements(exp), "namespace '%s' should be present with version %d after update", name, version)
 }

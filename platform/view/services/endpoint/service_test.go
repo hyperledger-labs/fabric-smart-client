@@ -47,7 +47,7 @@ func TestPKIResolveConcurrency(t *testing.T) {
 	for range 100 {
 		go func() {
 			defer wg.Done()
-			svc.PkiResolve(resolver)
+			endpoint.PkiResolve(svc, resolver)
 		}()
 	}
 	wg.Wait()
@@ -336,7 +336,7 @@ func TestUpdateResolver_EmptyNameAddsResolver(t *testing.T) {
 	require.Equal(t, view.Identity("second_id"), id)
 }
 
-// TestResolversRacesWithPkiResolve copies a resolver's PKI while PkiResolve writes it.
+// TestResolversRacesWithPkiResolve copies a resolver's PKI while pkiResolve writes it.
 // Run with -race.
 func TestResolversRacesWithPkiResolve(t *testing.T) {
 	t.Parallel()

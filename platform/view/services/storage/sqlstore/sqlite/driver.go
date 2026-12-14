@@ -89,15 +89,7 @@ func NewPersistence[V sqlstore.DBObject](ctx context.Context, cfg *ConfigReader,
 	if o.SkipCreateTable {
 		migrateOpts = append(migrateOpts, migrate.WithCheckOnly())
 	}
-	opts := Opts{
-		DataSource:      o.DataSource,
-		SkipPragmas:     o.SkipPragmas,
-		MaxOpenConns:    o.MaxOpenConns,
-		MaxIdleConns:    *o.MaxIdleConns,
-		MaxIdleTime:     *o.MaxIdleTime,
-		TablePrefix:     o.TablePrefix,
-		TableNameParams: o.TableNameParams,
-	}
+	opts := o.Opts()
 	return NewPersistenceWithOpts(ctx, dbProvider, opts, o.QueryTimeout, constructor, migrateOpts...)
 }
 

@@ -102,8 +102,8 @@ type ResolverInfo struct {
 //
 // Once a Resolver is registered with a Service, the Service never modifies it except to set
 // the public-key ID. UpdateResolver registers an updated copy instead, so a Resolver returned
-// by GetResolver or Resolver does not reflect later updates. Read the public-key ID through
-// Service.PkiResolve.
+// by [Service.GetResolver] or [Service.Resolver] does not reflect later updates.
+// [Service.Resolver] returns the public-key ID with the Resolver.
 type Resolver struct {
 	info    ResolverInfo
 	pkiLock sync.RWMutex // guards info.PKI
@@ -550,7 +550,7 @@ func (r *Service) AddResolver(spec ResolverSpec) (view.Identity, error) {
 		Aliases:      aliases,
 		ID:           id,
 	}}
-	pkiID := r.PkiResolve(newResolver)
+	pkiID := r.pkiResolve(newResolver)
 
 	r.resolversMutex.Lock()
 	// a resolver with the same name, such as one a replica's entry or a Fabric entry reuses
@@ -707,7 +707,7 @@ func (r *Service) Resolver(ctx context.Context, id view.Identity) (*Resolver, []
 	if err != nil {
 		return nil, nil, err
 	}
-	return resolver, r.PkiResolve(resolver), nil
+	return resolver, r.pkiResolve(resolver), nil
 }
 
 // Resolvers returns a copy of all registered resolver information.
@@ -716,7 +716,7 @@ func (r *Service) Resolvers() []ResolverInfo {
 	defer r.resolversMutex.RUnlock()
 
 	// PKI is written under pkiLock, not resolversMutex. Copy each resolver while
-	// holding that lock so the copy does not race with PkiResolve. The lock order
+	// holding that lock so the copy does not race with pkiResolve. The lock order
 	// is resolversMutex then pkiLock.
 	var res []ResolverInfo
 	for _, resolver := range r.resolvers {
@@ -782,9 +782,9 @@ func (r *Service) unindexResolver(resolver *Resolver) {
 	maps.DeleteFunc(r.resolversMap, func(_ string, value *Resolver) bool { return value == resolver })
 }
 
-// PkiResolve extracts and caches the PKI ID for a resolver.
+// pkiResolve extracts and caches the PKI ID for a resolver.
 // It uses double-checked locking to ensure thread-safe lazy initialization.
-func (r *Service) PkiResolve(resolver *Resolver) []byte {
+func (r *Service) pkiResolve(resolver *Resolver) []byte {
 	resolver.pkiLock.RLock()
 	if len(resolver.info.PKI) != 0 {
 		resolver.pkiLock.RUnlock()

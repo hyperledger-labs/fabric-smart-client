@@ -21,6 +21,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -52,7 +53,7 @@ var logger = logging.MustGetLogger()
 
 // NewDBProvider returns a DBProvider that opens a read pool and a write pool of one
 // connection for each DataSource.
-func NewDBProvider() sqlstore.DBProvider[Opts] { return sqlstore.NewPools(key, open) }
+func NewDBProvider() sqlstore.DBProvider[Opts] { return isqlstore.NewPools(key, open) }
 
 func key(o Opts) string { return o.DataSource }
 

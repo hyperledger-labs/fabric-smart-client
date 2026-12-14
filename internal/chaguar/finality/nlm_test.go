@@ -567,7 +567,7 @@ func TestNotificationListenerManager(t *testing.T) {
 
 		require.Error(t, err)
 		require.EqualError(t, err, "tx id must be not empty",
-			"message must match the generic driver's, so both drivers agree")
+			"message must match the Fabric driver's, so both drivers agree")
 
 		nlm.handlersMu.RLock()
 		_, exists := nlm.handlers[""]

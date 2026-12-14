@@ -20,7 +20,7 @@ type provider struct {
 	defaultName   string
 }
 
-// ConfigService is the per-network configuration surface exposed by the generic Fabric driver:
+// ConfigService is the per-network configuration surface exposed by the Fabric driver:
 // config.Network plus MSP- and resolver-related accessors.
 type ConfigService interface {
 	config.Network

@@ -82,7 +82,7 @@ func (p *Provider) buildLedger(network string) (driver.Ledger, error) {
 	return NewWithClientFactory(newClient, qs), nil
 }
 
-// GetLedgerProvider returns the Provider registered with sp, and an error if none is.
-func GetLedgerProvider(sp view.ServiceProvider) (*Provider, error) {
+// GetProvider returns the Provider registered with sp, and an error if none is.
+func GetProvider(sp view.ServiceProvider) (*Provider, error) {
 	return lookup.Get[*Provider](sp)
 }

@@ -30,7 +30,7 @@ import (
 
 // OpenMemoryVault returns a vault store on an in-memory SQLite database; params name its tables.
 func OpenMemoryVault(ctx context.Context, params ...string) (driver.VaultStore, error) {
-	return vault.NewStore(ctx, "", multiplexed.NewDriver(&vmock.StorageConfig{}, mem.NewNamedDriver(vsqlite.NewDBProvider())), params...)
+	return vault.NewStore(ctx, "", multiplexed.NewDriver(&vmock.StorageConfig{}, memory.NewNamedDriver(vsqlite.NewDBProvider())), params...)
 }
 
 // OpenSqliteVault returns a vault store on the SQLite file key.sqlite in tempDir.

@@ -20,11 +20,10 @@ const defaultReceiveTimeout = 10 * time.Second
 
 var logger = logging.MustGetLogger()
 
-// JSONSession sends and receives JSON-encoded values on a session, under the go context of the
-// view context it was made from.
+// JSONSession sends and receives JSON-encoded values on a session. Each send and receive runs
+// under the go context passed to it.
 type JSONSession struct {
-	s   view.Session
-	ctx context.Context
+	s view.Session
 }
 
 // NewJSON returns the session from caller to party, obtained from viewCtx, wrapped in a JSON session.
@@ -34,28 +33,30 @@ func NewJSON(viewCtx view.Context, caller view.View, party view.Identity) (*JSON
 	if err != nil {
 		return nil, err
 	}
-	return newJSONSession(s, viewCtx.Context()), nil
+	logger.DebugfContext(viewCtx.Context(), "Open json session to [%s]", logging.Eval(s.Info))
+	return newJSONSession(s), nil
 }
 
 // NewJSONFromContext wraps the session of viewCtx in a JSON session.
 func NewJSONFromContext(viewCtx view.Context) *JSONSession {
-	return newJSONSession(viewCtx.Session(), viewCtx.Context())
+	s := viewCtx.Session()
+	logger.DebugfContext(viewCtx.Context(), "Open json session to [%s]", logging.Eval(s.Info))
+	return newJSONSession(s)
 }
 
-func newJSONSession(s view.Session, ctx context.Context) *JSONSession {
-	logger.DebugfContext(ctx, "Open json session to [%s]", logging.Eval(s.Info))
-	return &JSONSession{s: s, ctx: ctx}
+func newJSONSession(s view.Session) *JSONSession {
+	return &JSONSession{s: s}
 }
 
 // Receive unmarshals the next message into state; ReceiveWithTimeout with a 10s timeout.
-func (j *JSONSession) Receive(state any) error {
-	return j.ReceiveWithTimeout(state, defaultReceiveTimeout)
+func (j *JSONSession) Receive(ctx context.Context, state any) error {
+	return j.ReceiveWithTimeout(ctx, state, defaultReceiveTimeout)
 }
 
-// ReceiveWithTimeout unmarshals into state the next message received within d. An error reply
-// returns RejectionError's error.
-func (j *JSONSession) ReceiveWithTimeout(state any, d time.Duration) error {
-	raw, err := j.ReceiveRawWithTimeout(d)
+// ReceiveWithTimeout unmarshals into state the next message received within d, or before ctx
+// ends. An error reply returns RejectionError's error.
+func (j *JSONSession) ReceiveWithTimeout(ctx context.Context, state any, d time.Duration) error {
+	raw, err := j.ReceiveRawWithTimeout(ctx, d)
 	if err != nil {
 		return err
 	}
@@ -67,18 +68,18 @@ func (j *JSONSession) ReceiveWithTimeout(state any, d time.Duration) error {
 }
 
 // ReceiveRaw returns the payload of the next message; ReceiveRawWithTimeout with a 10s timeout.
-func (j *JSONSession) ReceiveRaw() ([]byte, error) {
-	return j.ReceiveRawWithTimeout(defaultReceiveTimeout)
+func (j *JSONSession) ReceiveRaw(ctx context.Context) ([]byte, error) {
+	return j.ReceiveRawWithTimeout(ctx, defaultReceiveTimeout)
 }
 
 // ReceiveRawWithTimeout returns the payload of the next message received within d, or before
-// the go context of the session ends. An error reply returns RejectionError's error.
-func (j *JSONSession) ReceiveRawWithTimeout(d time.Duration) ([]byte, error) {
-	timeout := time.NewTimer(d)
-	defer timeout.Stop()
+// ctx ends. If ctx ends first, the error wraps ctx.Err(). An error reply returns RejectionError's
+// error.
+func (j *JSONSession) ReceiveRawWithTimeout(ctx context.Context, d time.Duration) ([]byte, error) {
+	timeoutCtx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
 
-	// TODO: use opts
-	logger.DebugfContext(j.ctx, "Wait to receive")
+	logger.DebugfContext(ctx, "Wait to receive")
 	ch := j.s.Receive()
 	var raw []byte
 	select {
@@ -90,12 +91,13 @@ func (j *JSONSession) ReceiveRawWithTimeout(d time.Duration) ([]byte, error) {
 			return nil, RejectionError(msg)
 		}
 		raw = msg.Payload
-	case <-timeout.C:
+	case <-timeoutCtx.Done():
+		if err := ctx.Err(); err != nil {
+			return nil, errors.Wrapf(err, "ctx done on session [%s]", j.Info().ID)
+		}
 		return nil, errors.Errorf("time out reached on session [%s]", j.Info().ID)
-	case <-j.ctx.Done():
-		return nil, errors.Wrapf(j.ctx.Err(), "ctx done on session [%s]", j.Info().ID)
 	}
-	logger.DebugfContext(j.ctx, "json session, received message [%s]", logging.SHA256Base64(raw))
+	logger.DebugfContext(ctx, "json session, received message [%s]", logging.SHA256Base64(raw))
 	return raw, nil
 }
 

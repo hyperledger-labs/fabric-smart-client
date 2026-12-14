@@ -9,10 +9,9 @@ import (
 	"context"
 	"sync"
 
-	"go.opentelemetry.io/otel/trace"
-
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type ParentContext struct {

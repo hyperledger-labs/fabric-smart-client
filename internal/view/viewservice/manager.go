@@ -30,8 +30,6 @@ const (
 var logger = logging.MustGetLogger()
 
 // DisposableContext extends view.Context with additional functions for lifecycle management.
-//
-//go:generate counterfeiter -header ../../../scripts/mock-header.txt -o mock/disposable_context.go -fake-name DisposableContext . DisposableContext
 type DisposableContext interface {
 	view.Context
 	// Dispose releases all resources held by the context.

@@ -4,11 +4,17 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package chaguar holds the name and the key-version encoding of the Chaguar platform.
-// Importing it registers the Chaguar transaction format.
+// Package chaguar holds the driver name and the key-version encoding of the Chaguar platform.
+// An application uses a Chaguar network through platform/fabric, as it uses a Fabric network: the Chaguar driver implements the
+// contracts of platform/fabric/driver, and platform/chaguar/sdk wires it into the Fabric
+// module. The services only Chaguar has, which applications call directly, are in
+// platform/chaguar/services/queryservice, platform/chaguar/services/finality and
+// platform/chaguar/services/ledger.
 //
-// A Chaguar network implements the contracts of platform/fabric/driver. Where they
-// leave a choice to the driver, it behaves as follows:
+// Importing this package registers the Chaguar transaction format.
+//
+// Where the contracts of platform/fabric/driver leave a choice to the driver, the Chaguar
+// driver behaves as follows:
 //
 //   - Committer.ProcessNamespace does nothing and returns nil: the node does not
 //     replay the channel.

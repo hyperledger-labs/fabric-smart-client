@@ -213,7 +213,7 @@ func (c *ParallelCollectEndorsementsOnProposalView) collectEndorsement(
 		answerChan <- &answer{err: err, party: party}
 		return
 	}
-	reply, err := s.ReceiveRawWithTimeout(timeout)
+	reply, err := s.ReceiveRawWithTimeout(viewCtx.Context(), timeout)
 	var prs [][]byte
 	if err == nil {
 		prs, err = decodeResponses(reply)

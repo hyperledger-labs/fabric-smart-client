@@ -4,9 +4,9 @@
 
 ```text
 platform/
-├── view/      # Core: P2P comm, view execution, identity, storage, metrics/tracing
+├── view/      # Base, imports no other platform: P2P comm, views, identity, storage, metrics
 ├── fabric/    # Fabric integration: chaincode, endorsement, vault, RWSet
-└── chaguar/   # Chaguar integration (same structure as fabric/)
+└── chaguar/   # Chaguar driver behind platform/fabric, and the services only Chaguar has
 ```
 
 Each platform has an `sdk/sdk.go` whose `Module` wires its services with
@@ -20,7 +20,9 @@ needs per-platform behavior, the platform built on it registers it. The
 transaction formats are an example: `internal/fabric/fabricpb` defines the
 `TransactionEnvelope` and the Fabric format, and `internal/chaguar/chaguarpb`
 registers the Chaguar format with `RegisterTransactionFormat` in an `init`
-function.
+function. Chaguar has no `driver/` package, because its contracts with the
+platform are those of `platform/fabric/driver`; its service interfaces sit in
+`services/<name>`, as `viewservice.Manager` does.
 
 ### What goes in which package
 

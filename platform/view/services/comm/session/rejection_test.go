@@ -108,7 +108,7 @@ func TestReceiveHelpersReturnRejectionError(t *testing.T) {
 	})
 	t.Run("json ReceiveRaw", func(t *testing.T) {
 		t.Parallel()
-		_, err := newJSONSession(rejection(), t.Context()).ReceiveRaw()
+		_, err := newJSONSession(rejection()).ReceiveRaw(t.Context())
 		check(t, err)
 	})
 }

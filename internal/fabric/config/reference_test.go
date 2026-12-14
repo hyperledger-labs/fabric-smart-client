@@ -27,7 +27,7 @@ func TestReferenceConfiguration(t *testing.T) {
 	const network = configtest.Network
 
 	// fabric.enabled, and the network's default and driver, are read by internal/fabric/fns.
-	// default and driver decode into core.FSNConfig from the whole network block, which
+	// default and driver decode into fns.FSNConfig from the whole network block, which
 	// holds every other network key too, so no strict decode can check them.
 	r.Read(
 		"fabric.enabled",

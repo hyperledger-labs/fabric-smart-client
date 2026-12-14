@@ -104,7 +104,7 @@ func (b *BuyView) Call(viewCtx view.Context) (any, error) {
 	var price uint64
 	for agreed := false; !agreed; {
 		answer := &Message{}
-		if err := s.ReceiveWithTimeout(answer, time.Minute); err != nil {
+		if err := s.ReceiveWithTimeout(viewCtx.Context(), answer, time.Minute); err != nil {
 			return nil, errors.Wrap(err, "failed receiving the seller's answer")
 		}
 		switch answer.Decision {
@@ -208,7 +208,7 @@ func (*SellerView) Call(viewCtx view.Context) (any, error) {
 	}
 	s := session.NewJSONFromContext(viewCtx)
 	offer := &Message{}
-	if err := s.ReceiveWithTimeout(offer, time.Minute); err != nil {
+	if err := s.ReceiveWithTimeout(viewCtx.Context(), offer, time.Minute); err != nil {
 		return nil, errors.Wrap(err, "failed receiving the offer")
 	}
 	if offer.Decision != Offer {
@@ -271,7 +271,7 @@ func (*SellerView) Call(viewCtx view.Context) (any, error) {
 			return nil, nil
 		}
 		answer := &Message{}
-		if err := s.ReceiveWithTimeout(answer, time.Minute); err != nil {
+		if err := s.ReceiveWithTimeout(viewCtx.Context(), answer, time.Minute); err != nil {
 			return nil, errors.Wrap(err, "failed receiving the buyer's answer")
 		}
 		switch answer.Decision {

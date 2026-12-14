@@ -15,11 +15,12 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 // The committer retries a block only on a failure the store's error wrapper has
@@ -39,7 +40,7 @@ func TestPut_MapsConnectionLoss(t *testing.T) {
 		},
 		"PutSigner": {
 			put: func(ctx context.Context, db *sql.DB) error {
-				return identitystore.NewSignerInfoStore(db, db, "t", mapper, 0, sqlstore.DollarPlaceholder).PutSigner(ctx, view.Identity("signer"))
+				return identitystore.NewSignerInfoStore(db, db, "t", mapper, 0, sqlbuild.Dollar).PutSigner(ctx, view.Identity("signer"))
 			},
 		},
 		"PutAuditInfo": {
@@ -55,7 +56,7 @@ func TestPut_MapsConnectionLoss(t *testing.T) {
 				m.ExpectQuery("SELECT").WillReturnRows(sqlmock.NewRows([]string{"long_term_id"}))
 			},
 			put: func(ctx context.Context, db *sql.DB) error {
-				return identitystore.NewBindingStore(db, db, "t", mapper, 0, sqlstore.DollarPlaceholder).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
+				return identitystore.NewBindingStore(db, db, "t", mapper, 0, sqlbuild.Dollar).PutBindings(ctx, view.Identity("lt"), view.Identity("eph"))
 			},
 		},
 	} {

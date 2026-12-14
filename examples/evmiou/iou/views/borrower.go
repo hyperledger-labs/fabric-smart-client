@@ -72,7 +72,7 @@ func (v *CreateIOUView) create(viewCtx view.Context, forgeLenderSig bool) (any, 
 		return nil, errors.Wrapf(err, "failed sending the proposal to lender [%s]", v.Lender)
 	}
 	var e CreateEndorsement
-	if err := ls.ReceiveWithTimeout(&e, receiveTimeout); err != nil {
+	if err := ls.ReceiveWithTimeout(viewCtx.Context(), &e, receiveTimeout); err != nil {
 		return nil, errors.Wrapf(err, "lender [%s] did not endorse the create", v.Lender)
 	}
 	c := e.Create
@@ -115,7 +115,7 @@ func (v *CreateIOUView) create(viewCtx view.Context, forgeLenderSig bool) (any, 
 		return nil, errors.Wrapf(err, "failed sending the request to approver [%s]", v.Approver)
 	}
 	var resp ApprovalResponse
-	if err := as.ReceiveWithTimeout(&resp, receiveTimeout); err != nil {
+	if err := as.ReceiveWithTimeout(viewCtx.Context(), &resp, receiveTimeout); err != nil {
 		return nil, errors.Wrapf(err, "approver [%s] did not approve the create", v.Approver)
 	}
 
@@ -195,7 +195,7 @@ func (v *UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrapf(err, "failed sending the proposal to lender [%s]", v.Lender)
 	}
 	var e UpdateEndorsement
-	if err := ls.ReceiveWithTimeout(&e, receiveTimeout); err != nil {
+	if err := ls.ReceiveWithTimeout(viewCtx.Context(), &e, receiveTimeout); err != nil {
 		return nil, errors.Wrapf(err, "lender [%s] did not endorse the update", v.Lender)
 	}
 	if err := verifyEVM(digest, e.EVMSig, stored.Lender, "lender"); err != nil {
@@ -218,7 +218,7 @@ func (v *UpdateIOUView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrapf(err, "failed sending the request to approver [%s]", v.Approver)
 	}
 	var resp ApprovalResponse
-	if err := as.ReceiveWithTimeout(&resp, receiveTimeout); err != nil {
+	if err := as.ReceiveWithTimeout(viewCtx.Context(), &resp, receiveTimeout); err != nil {
 		return nil, errors.Wrapf(err, "approver [%s] did not approve the update", v.Approver)
 	}
 

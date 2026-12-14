@@ -131,3 +131,28 @@ func TestGetOptsQueryTimeout(t *testing.T) {
 		require.ErrorContains(t, err, "persistence [default]", value)
 	}
 }
+
+// TestConfigOpts checks that Opts copies every pool option of the Config.
+func TestConfigOpts(t *testing.T) {
+	t.Parallel()
+
+	idleConns, idleTime := 3, 7*time.Second
+	c := &Config{
+		DataSource:      "file:test.db",
+		SkipPragmas:     true,
+		MaxOpenConns:    5,
+		MaxIdleConns:    &idleConns,
+		MaxIdleTime:     &idleTime,
+		TablePrefix:     "fsc",
+		TableNameParams: []string{"a", "b"},
+	}
+	require.Equal(t, Opts{
+		DataSource:      "file:test.db",
+		SkipPragmas:     true,
+		MaxOpenConns:    5,
+		MaxIdleConns:    3,
+		MaxIdleTime:     7 * time.Second,
+		TablePrefix:     "fsc",
+		TableNameParams: []string{"a", "b"},
+	}, c.Opts())
+}

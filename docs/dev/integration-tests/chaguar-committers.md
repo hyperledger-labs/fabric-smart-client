@@ -78,24 +78,24 @@ without `SC_ORDERER_SEND_GENESIS_BLOCK` it does not deliver block 0.
 ### Example
 
 ```go
-fxTopo := nwochaguar.NewDefaultTopology()
-fxTopo.AddOrganizationsByName("Org1", "Org2") // runs Org1_committer_0 and Org2_committer_0
+chaguarTopo := nwochaguar.NewDefaultTopology()
+chaguarTopo.AddOrganizationsByName("Org1", "Org2") // runs Org1_committer_0 and Org2_committer_0
 
 // run the image that `make build-image-test-node` builds in a Chaguar committer
 // checkout
-fxTopo.WithCommitterImage("docker.io/lfdtchaguar/committer-test-node:latest")
+chaguarTopo.WithCommitterImage("docker.io/lfdtchaguar/committer-test-node:latest")
 
 // increase the orderer's block size and turn on its debug logging
-fxTopo.
+chaguarTopo.
     WithOrdererEnv("SC_ORDERER_BLOCK_SIZE", "10").
     WithOrdererEnv("SC_ORDERER_LOGGING_LOGSPEC", "debug")
 
 // remove a default committer env var entirely, on every committer
-fxTopo.WithCommitterEnv("SC_VC_LOGGING_LOGSPEC", "")
+chaguarTopo.WithCommitterEnv("SC_VC_LOGGING_LOGSPEC", "")
 
 // add a second committer to Org1, Org1_committer_1, and a third one named and logging at debug
-fxTopo.AddCommitter("Org1")
-fxTopo.AddCommitter("Org1", nwochaguar.WithName("audit"), nwochaguar.WithEnv("SC_SIDECAR_LOGGING_LOGSPEC", "debug"))
+chaguarTopo.AddCommitter("Org1")
+chaguarTopo.AddCommitter("Org1", nwochaguar.WithName("audit"), nwochaguar.WithEnv("SC_SIDECAR_LOGGING_LOGSPEC", "debug"))
 ```
 
 ## Example: a simple Chaguar network topology
@@ -121,12 +121,12 @@ import (
 )
 
 func Topology() []api.Topology {
-	fxTopo := nwochaguar.NewDefaultTopology()
-	fxTopo.AddOrganizationsByName("Org1", "Org2")
+	chaguarTopo := nwochaguar.NewDefaultTopology()
+	chaguarTopo.AddOrganizationsByName("Org1", "Org2")
 	// set the namespace creation policy to Org1
-	fxTopo.SetNamespaceApproverOrgs("Org1")
+	chaguarTopo.SetNamespaceApproverOrgs("Org1")
 	// define a namespace named "iou" with Org1 as endorser
-	fxTopo.AddNamespace("iou", topology.Unanimity("Org1"))
+	chaguarTopo.AddNamespace("iou", topology.Unanimity("Org1"))
 
 	fscTopo := fsc.NewTopology()
 	fscTopo.AddNodeByName("alice").
@@ -139,7 +139,7 @@ func Topology() []api.Topology {
 	// install the view, Fabric and Chaguar modules on every node
 	fscTopo.AddModules(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{})
 
-	return []api.Topology{fxTopo, fscTopo}
+	return []api.Topology{chaguarTopo, fscTopo}
 }
 ```
 

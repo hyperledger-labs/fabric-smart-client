@@ -1738,7 +1738,7 @@ func TestTransactionSetFromEnvelopeBytesEndorserTransaction(t *testing.T) {
 		require.ErrorContains(t, tx.SetFromEnvelopeBytes(raw), "get channel [channel1]")
 	})
 
-	// Fabric's committer never reads the invocation spec, so the generic unpacker
+	// Fabric's committer never reads the invocation spec, so the Fabric unpacker
 	// accepts one without arguments or input, and the transaction reads them as empty.
 	for name, input := range map[string]*pb.ChaincodeInput{"empty args": {}, "nil input": nil} {
 		t.Run("accepts an envelope with "+name, func(t *testing.T) {
@@ -1770,7 +1770,7 @@ func TestTransactionSetFromEnvelopeBytesEndorserTransaction(t *testing.T) {
 		})
 	}
 
-	// The generic unpacker accepts only endorser transactions, so the
+	// The Fabric unpacker accepts only endorser transactions, so the
 	// HeaderType_MESSAGE envelope this package assembles for ordering is rejected.
 	t.Run("rejects an envelope from Envelope()", func(t *testing.T) {
 		t.Parallel()

@@ -101,7 +101,7 @@ func (db *AuditInfoStore) schema() string {
 	);`, db.table)
 }
 
-// execInsert and checkStored are copies of the ones of sqlstore.SimpleKeyDataStore, the
+// execInsert and checkStored are copies of the ones of isqlstore.SimpleKeyDataStore, the
 // other store that writes a value once and then only checks it.
 func execInsert(ctx context.Context, writeDB sqlstore.WriteDB, timeout sqlstore.QueryTimeout, errorWrapper driver.SQLErrorWrapper, query string, params ...any) (bool, error) {
 	ctx, cancel := timeout.Context(ctx)

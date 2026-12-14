@@ -46,13 +46,6 @@ func (m *mockConfig) UnmarshalKey(key string, rawVal any) error {
 	return decodeYAML(val, rawVal)
 }
 
-func (m *mockConfig) UnmarshalDriverOpts(name driver.PersistenceName, v any) error {
-	if opts, ok := m.values[string(name)+"Opts"]; ok {
-		return decodeYAML(opts, v)
-	}
-	return nil
-}
-
 // decodeYAML mirrors the production config decoder
 // (config.Service.UnmarshalKey), which decodes using the "yaml" struct tag.
 // Using it here ensures the test exercises the same tag resolution as the real
@@ -512,7 +505,7 @@ func TestRegisterTLSConnectionMemoized(t *testing.T) {
 	assert.Equal(t, dataSource, name5)
 }
 
-func TestTLSConfigProvider(t *testing.T) { //nolint:paralleltest
+func TestConfigReaderTLS(t *testing.T) { //nolint:paralleltest
 	tempDir := t.TempDir()
 	certPath, _ := generateSelfSignedCert(t, tempDir)
 
@@ -521,7 +514,7 @@ func TestTLSConfigProvider(t *testing.T) { //nolint:paralleltest
 	// tags (in particular the `tls` block -> Config.TLSConfig).
 	mockCfg := &mockConfig{
 		values: map[string]any{
-			"dbOpts": map[string]any{
+			"fsc.persistences.db.opts": map[string]any{
 				"dataSource": "host=localhost port=5432 dbname=test",
 				"tls": map[string]any{
 					"enabled":        true,
@@ -529,7 +522,7 @@ func TestTLSConfigProvider(t *testing.T) { //nolint:paralleltest
 					"root_cert_path": certPath,
 				},
 			},
-			"otherOpts": map[string]any{
+			"fsc.persistences.other.opts": map[string]any{
 				"dataSource": "host=localhost port=5432 dbname=test",
 				"tls": map[string]any{
 					"enabled":  true,
@@ -540,9 +533,9 @@ func TestTLSConfigProvider(t *testing.T) { //nolint:paralleltest
 	}
 
 	t.Run("Persistence specific TLS config", func(t *testing.T) { //nolint:paralleltest
-		provider := NewConfigReader(mockCfg)
+		cr := NewConfigReader(driver.NewPersistences(mockCfg))
 
-		opts, err := provider.GetOpts("db")
+		opts, err := cr.GetOpts("db")
 		require.NoError(t, err)
 		assert.Contains(t, opts.DataSource, "registeredConnConfig")
 
@@ -550,9 +543,9 @@ func TestTLSConfigProvider(t *testing.T) { //nolint:paralleltest
 	})
 
 	t.Run("Other TLS config", func(t *testing.T) { //nolint:paralleltest
-		provider := NewConfigReader(mockCfg)
+		cr := NewConfigReader(driver.NewPersistences(mockCfg))
 
-		opts, err := provider.GetOpts("other")
+		opts, err := cr.GetOpts("other")
 		require.NoError(t, err)
 		assert.Contains(t, opts.DataSource, "registeredConnConfig")
 

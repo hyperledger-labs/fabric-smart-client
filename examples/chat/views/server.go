@@ -41,7 +41,7 @@ type Server struct {
 func (s *Server) Call(ctx view.Context) (any, error) {
 	js := session.NewJSONFromContext(ctx)
 	req := &Request{}
-	if err := js.ReceiveWithTimeout(req, exchangeTimeout); err != nil {
+	if err := js.ReceiveWithTimeout(ctx.Context(), req, exchangeTimeout); err != nil {
 		return nil, errors.Wrap(err, "failed receiving request")
 	}
 	caller := js.Info().Caller
@@ -223,18 +223,18 @@ func request(ctx view.Context, v view.View, party view.Identity, out any, wait t
 	if err := sendWithTimeout(ctx.Context(), js, out); err != nil {
 		return nil, err
 	}
-	return receiveReply(js, wait)
+	return receiveReply(ctx.Context(), js, wait)
 }
 
 type receiver interface {
-	ReceiveWithTimeout(state any, d time.Duration) error
+	ReceiveWithTimeout(ctx context.Context, state any, d time.Duration) error
 }
 
 // receiveReply waits at most wait for the Reply on r. A refusal is returned as its sentinel
 // (see local), so that errors.Is works and the user reads the sentinel's text.
-func receiveReply(r receiver, wait time.Duration) (*Reply, error) {
+func receiveReply(ctx context.Context, r receiver, wait time.Duration) (*Reply, error) {
 	reply := &Reply{}
-	if err := r.ReceiveWithTimeout(reply, wait); err != nil {
+	if err := r.ReceiveWithTimeout(ctx, reply, wait); err != nil {
 		return nil, local(errors.Wrap(err, "failed receiving reply"))
 	}
 	return reply, nil

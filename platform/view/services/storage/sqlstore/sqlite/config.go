@@ -9,18 +9,12 @@ package sqlite
 import (
 	"time"
 
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
-
-// config models the DB configuration: the opts of each persistence, and the
-// node-wide keys that sqlstore.MigrateOptions reads.
-type config interface {
-	UnmarshalDriverOpts(name driver.PersistenceName, v any) error
-	sqlstore.NodeConfig
-}
 
 // Config is the SQLite persistence configuration read from the persistence opts.
 type Config struct {
@@ -37,20 +31,40 @@ type Config struct {
 	QueryTimeout time.Duration
 }
 
-// NewConfigReader returns a ConfigReader over config.
-func NewConfigReader(config config) *ConfigReader {
-	return &ConfigReader{config: config}
+// Opts returns the connection options that a [sqlstore.DBProvider] and
+// [NewPersistenceWithOpts] take. c must have MaxIdleConns and MaxIdleTime set,
+// as [ConfigReader.GetOpts] leaves it; otherwise Opts panics.
+func (c *Config) Opts() Opts {
+	return Opts{
+		DataSource:      c.DataSource,
+		SkipPragmas:     c.SkipPragmas,
+		MaxOpenConns:    c.MaxOpenConns,
+		MaxIdleConns:    *c.MaxIdleConns,
+		MaxIdleTime:     *c.MaxIdleTime,
+		TablePrefix:     c.TablePrefix,
+		TableNameParams: c.TableNameParams,
+	}
+}
+
+// NewConfigReader returns a ConfigReader over persistences, which
+// [driver.NewPersistences] builds from the node configuration. persistences
+// must not be nil.
+func NewConfigReader(persistences *driver.Persistences) *ConfigReader {
+	return &ConfigReader{persistences: persistences}
 }
 
 // ConfigReader reads the configuration of SQLite persistences.
 type ConfigReader struct {
-	config config
+	persistences *driver.Persistences
 }
 
-// MigrateOptions returns the node-wide migrate options of its persistences; see
-// sqlstore.MigrateOptions.
+// MigrateOptions returns the node-wide migrate options of its persistences: the
+// node's FSC id (fsc.id), which every open records in the openers table, and the
+// migration lock timeout (fsc.storage.migrationLockTimeout). Add
+// [migrate.WithCheckOnly] for a persistence that sets SkipCreateTable. It fails
+// if the timeout is negative or a key does not decode.
 func (r *ConfigReader) MigrateOptions() ([]migrate.Option, error) {
-	return sqlstore.MigrateOptions(r.config)
+	return isqlstore.MigrateOptions(r.persistences)
 }
 
 // GetOpts returns the configuration of the persistence name, with its tables
@@ -58,7 +72,7 @@ func (r *ConfigReader) MigrateOptions() ([]migrate.Option, error) {
 // invalid, and sets unset MaxIdleConns and MaxIdleTime to the pool defaults.
 func (r *ConfigReader) GetOpts(name driver.PersistenceName, params ...string) (*Config, error) {
 	o := &Config{}
-	if err := r.config.UnmarshalDriverOpts(name, o); err != nil {
+	if err := r.persistences.UnmarshalDriverOpts(name, o); err != nil {
 		return nil, err
 	}
 	if len(o.DataSource) == 0 {

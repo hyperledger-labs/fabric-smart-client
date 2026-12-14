@@ -45,14 +45,14 @@ func TestProvider_Ledger(t *testing.T) {
 	require.Equal(t, 2, mockGRPC.NotificationServiceClientCallCount())
 }
 
-func TestGetLedgerProvider(t *testing.T) {
+func TestGetProvider(t *testing.T) {
 	t.Parallel()
 	fakeSP := &vmock.ServiceProvider{}
 	p := ledger.NewProvider(nil, nil)
 
 	fakeSP.GetServiceReturns(p, nil)
 
-	lp, err := ledger.GetLedgerProvider(fakeSP)
+	lp, err := ledger.GetProvider(fakeSP)
 	require.NoError(t, err)
 	require.Equal(t, p, lp)
 
@@ -76,13 +76,13 @@ func TestProvider_NewLedger_GRPCClientError(t *testing.T) {
 	require.Equal(t, expectedErr, err)
 }
 
-func TestGetLedgerProvider_Error(t *testing.T) {
+func TestGetProvider_Error(t *testing.T) {
 	t.Parallel()
 	fakeSP := &vmock.ServiceProvider{}
 	expectedErr := errors.New("service not found")
 	fakeSP.GetServiceReturns(nil, expectedErr)
 
-	lp, err := ledger.GetLedgerProvider(fakeSP)
+	lp, err := ledger.GetProvider(fakeSP)
 	require.Error(t, err)
 	require.Nil(t, lp)
 	require.ErrorContains(t, err, "failed getting service [*ledger.Provider]")

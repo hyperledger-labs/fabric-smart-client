@@ -155,9 +155,9 @@ func invoke(ctx context.Context) error {
 	}
 	tlsOpts := grpcconn.SecureOptions{UseTLS: true, ServerRootCAs: [][]byte{caPEM}}
 
-	// --tlsCert/--tlsKey were previously collected and then never read, so a peer enforcing
-	// client authentication rejected the CLI however they were set. Both are needed: a
-	// certificate without its key cannot complete a handshake.
+	// --tlsCert and --tlsKey give the client certificate and key the CLI presents to a
+	// peer that requires client authentication. They come as a pair: a certificate
+	// without its key cannot complete a handshake.
 	if config.TLSConfig.CertPath != "" || config.TLSConfig.KeyPath != "" {
 		if config.TLSConfig.CertPath == "" || config.TLSConfig.KeyPath == "" {
 			return errors.New("both --tlsCert and --tlsKey are required for client authentication")

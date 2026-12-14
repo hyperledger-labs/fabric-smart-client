@@ -73,10 +73,10 @@ type QueryByIDService[T EventInfo] interface {
 // Delivery is the block source of a [ListenerManager].
 type Delivery interface {
 	// ScanBlock invokes callback on each block, as [driver.Delivery.ScanBlock]
-	// does, until callback returns true or an error, or background ends. The
+	// does, until callback returns true or an error, or ctx ends. The
 	// manager calls it only once, so it reconnects after connection failures
 	// itself.
-	ScanBlock(background context.Context, callback driver.BlockCallback) error
+	ScanBlock(ctx context.Context, callback driver.BlockCallback) error
 }
 
 // ListenerManagerConfig configures a ListenerManager. Its zero value processes one block

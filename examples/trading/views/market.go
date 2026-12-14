@@ -360,7 +360,7 @@ func (b *BrowseView) Call(viewCtx view.Context) (any, error) {
 		return nil, errors.Wrap(err, "failed asking the market")
 	}
 	var listings []*states.Listing
-	if err := s.ReceiveWithTimeout(&listings, time.Minute); err != nil {
+	if err := s.ReceiveWithTimeout(viewCtx.Context(), &listings, time.Minute); err != nil {
 		return nil, errors.Wrap(err, "failed receiving the listings")
 	}
 	return listings, nil
@@ -383,7 +383,7 @@ type BoardView struct{}
 func (*BoardView) Call(viewCtx view.Context) (any, error) {
 	s := session.NewJSONFromContext(viewCtx)
 	browse := &Browse{}
-	if err := s.ReceiveWithTimeout(browse, time.Minute); err != nil {
+	if err := s.ReceiveWithTimeout(viewCtx.Context(), browse, time.Minute); err != nil {
 		return nil, errors.Wrap(err, "failed receiving the request")
 	}
 

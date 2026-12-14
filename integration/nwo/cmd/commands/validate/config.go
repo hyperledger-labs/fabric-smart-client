@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"strings"
 
-	fabriccore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
@@ -55,7 +55,7 @@ func ValidateConfig(confPath string) (Report, error) {
 	}
 
 	if configService.IsSet("fabric") {
-		fabricConfig, err := fabriccore.NewConfig(configService)
+		fabricConfig, err := fns.NewConfig(configService)
 		if err != nil {
 			return report, errors.Wrap(err, "invalid fabric configuration")
 		}

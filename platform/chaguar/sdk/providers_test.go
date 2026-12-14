@@ -57,7 +57,7 @@ type fakeListenerManagerProvider struct {
 	err error
 }
 
-func (f *fakeListenerManagerProvider) Manager(string, string) (finality.Manager, error) {
+func (f *fakeListenerManagerProvider) Manager(string) (finality.Manager, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -246,7 +246,7 @@ func TestNewChannelFactory(t *testing.T) {
 			customize: func(h *channelFactoryHarness) {
 				h.finalityManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
 			},
-			expectedErr: "failed creating listener manager for channel [default-channel]",
+			expectedErr: "failed creating listener manager of network [testnet] for channel [default-channel]",
 		},
 	}
 

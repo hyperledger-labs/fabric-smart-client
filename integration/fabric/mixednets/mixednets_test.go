@@ -47,7 +47,7 @@ var _ = Describe("EndToEnd", func() {
 			s.II.EventuallyConnectionState("alice", fabDelivery, connstate.Connected, time.Minute)
 			s.II.EventuallyConnectionState("alice", fxNotification, connstate.Connected, time.Minute)
 
-			committer := nwochaguar.FxPlatform(s.II)
+			committer := nwochaguar.GetPlatform(s.II)
 			committer.StopCommitter()
 			s.II.EventuallyConnectionState("alice", fxNotification, connstate.Reconnecting, time.Minute)
 

@@ -38,6 +38,7 @@ type ledger struct {
 // than the one it started with. When a call fails with codes.Unavailable, it takes a client
 // again with the failed connection as skip and retries the call once, so the ledger follows
 // the node to another committer of its organization. The first call passes a nil skip.
+// Tests use it to build a ledger on a fake sidecar.
 func NewWithClientFactory(newClient func(skip *grpc.ClientConn) (committerpb.SidecarServiceClient, *grpc.ClientConn, error), queryService queryservice.QueryService) driver.Ledger {
 	return &ledger{
 		newClient:    newClient,
@@ -116,7 +117,7 @@ func (l *ledger) GetTransactionByID(ctx context.Context, txID string) (driver.Pr
 		return nil, errors.Wrapf(err, "failed to marshal envelope for txID [%s]", txID)
 	}
 
-	return &ProcessedTransaction{
+	return &processedTransaction{
 		txID:           txID,
 		results:        results,
 		validationCode: txStatus,
@@ -146,17 +147,17 @@ func (l *ledger) GetBlockNumberByTxID(ctx context.Context, txID string) (uint64,
 
 // GetBlockByNumber returns the block at the given block number.
 func (l *ledger) GetBlockByNumber(ctx context.Context, number uint64) (driver.Block, error) {
-	block, err := call(l, func(client committerpb.SidecarServiceClient) (*cb.Block, error) {
+	raw, err := call(l, func(client committerpb.SidecarServiceClient) (*cb.Block, error) {
 		return client.GetBlockByNumber(ctx, &committerpb.BlockNumber{Number: number})
 	})
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to get block by number [%d]", number)
 	}
-	return &Block{Block: block}, nil
+	return &block{Block: raw}, nil
 }
 
-// Block wraps a Fabric block to provide ledger.Block functionality.
-type Block struct {
+// block implements driver.Block on a block the committer returns.
+type block struct {
 	*cb.Block
 }
 
@@ -165,7 +166,7 @@ type Block struct {
 // out-of-bounds index (which a malicious or buggy remote committer can
 // trigger simply by returning a block whose Data.Data is shorter than the
 // caller expects) returns nil rather than panicking.
-func (b *Block) DataAt(i int) []byte {
+func (b *block) DataAt(i int) []byte {
 	data := b.GetData().GetData()
 	if i < 0 || i >= len(data) {
 		return nil
@@ -174,7 +175,7 @@ func (b *Block) DataAt(i int) []byte {
 }
 
 // ProcessedTransaction returns the ProcessedTransaction at the passed index within the block.
-func (b *Block) ProcessedTransaction(i int) (driver.ProcessedTransaction, error) {
+func (b *block) ProcessedTransaction(i int) (driver.ProcessedTransaction, error) {
 	data := b.GetData().GetData()
 	if i < 0 || i >= len(data) {
 		return nil, errors.Errorf("index [%d] out of range for block data of length [%d]", i, len(data))
@@ -200,7 +201,7 @@ func (b *Block) ProcessedTransaction(i int) (driver.ProcessedTransaction, error)
 		return nil, errors.Errorf("index [%d] out of range for transactions filter of length [%d]", i, len(txFilter))
 	}
 
-	return &ProcessedTransaction{
+	return &processedTransaction{
 		txID:           chdr.TxId,
 		results:        results,
 		validationCode: int32(txFilter[i]),
@@ -208,41 +209,36 @@ func (b *Block) ProcessedTransaction(i int) (driver.ProcessedTransaction, error)
 	}, nil
 }
 
-// ProcessedTransaction implements the driver.ProcessedTransaction interface.
-type ProcessedTransaction struct {
+// processedTransaction implements the driver.ProcessedTransaction interface.
+type processedTransaction struct {
 	txID           string
 	results        []byte
 	validationCode int32
 	envelope       []byte
 }
 
-// NewProcessedTransaction creates a new ProcessedTransaction with the given parameters.
-func NewProcessedTransaction(txID string, results []byte, validationCode int32, envelope []byte) *ProcessedTransaction {
-	return &ProcessedTransaction{txID: txID, results: results, validationCode: validationCode, envelope: envelope}
-}
-
 // TxID returns the transaction ID.
-func (t *ProcessedTransaction) TxID() string {
+func (t *processedTransaction) TxID() string {
 	return t.txID
 }
 
 // Results returns the transaction results.
-func (t *ProcessedTransaction) Results() []byte {
+func (t *processedTransaction) Results() []byte {
 	return t.results
 }
 
 // ValidationCode returns the validation code of the transaction.
-func (t *ProcessedTransaction) ValidationCode() int32 {
+func (t *processedTransaction) ValidationCode() int32 {
 	return t.validationCode
 }
 
 // IsValid returns true if the transaction was committed (validation code 0).
-func (t *ProcessedTransaction) IsValid() bool {
+func (t *processedTransaction) IsValid() bool {
 	return t.validationCode == int32(committerpb.Status_COMMITTED)
 }
 
 // Envelope returns the raw transaction envelope.
-func (t *ProcessedTransaction) Envelope() []byte {
+func (t *processedTransaction) Envelope() []byte {
 	return t.envelope
 }
 

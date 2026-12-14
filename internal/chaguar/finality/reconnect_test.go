@@ -368,12 +368,12 @@ func TestProvider_ManagerKeptAfterStreamFailure(t *testing.T) {
 	}
 	p.Initialize(t.Context())
 
-	held, err := p.Manager("net", "ch")
+	held, err := p.Manager("net")
 	require.NoError(t, err)
 	fn.next(t).fail()
 	s2 := fn.next(t)
 
-	again, err := p.Manager("net", "ch")
+	again, err := p.Manager("net")
 	require.NoError(t, err)
 	require.Same(t, held, again, "the provider keeps the manager across stream failures")
 

@@ -1478,7 +1478,7 @@ func TestServerConfigMessageSize(t *testing.T) {
 }
 
 // SetClientRootCAs is exported and reachable on a server created without TLS,
-// where gServer.tls is nil and there is no configuration to add authorities to.
+// where the server's tls field is nil and there is no configuration to add authorities to.
 func TestSetClientRootCAsNoTLS(t *testing.T) {
 	t.Parallel()
 

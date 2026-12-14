@@ -27,12 +27,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	fabconfigupdate "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/configupdate"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
-	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 )
 
 // NetworkOf returns the network of the Chaguar platform in the running infrastructure.
 // It aborts the running spec unless the infrastructure holds exactly one.
-func NetworkOf(ii *integration.Infrastructure) *fxnetwork.Network {
+func NetworkOf(ii *integration.Infrastructure) *network.Network {
 	platforms := ii.NWOCtx.PlatformsByType(nwochaguar.TopologyName)
 	gomega.Expect(platforms).To(gomega.HaveLen(1), "expected exactly one Chaguar platform")
 
@@ -63,9 +63,9 @@ func ExpectConfigSequence(ii *integration.Infrastructure, want int, nodes ...str
 }
 
 // BatchTimeout returns the orderer BatchTimeout in the channel configuration the committer
-// currently holds. Like [fxnetwork.GetConfig], it queries the committer on every call.
-func BatchTimeout(n *fxnetwork.Network) time.Duration {
-	return fabconfigupdate.BatchTimeoutOf(fxnetwork.GetConfig(n))
+// currently holds. Like [network.GetConfig], it queries the committer on every call.
+func BatchTimeout(n *network.Network) time.Duration {
+	return fabconfigupdate.BatchTimeoutOf(network.GetConfig(n))
 }
 
 // SetBatchTimeout submits a channel configuration update setting the orderer's
@@ -79,8 +79,8 @@ func BatchTimeout(n *fxnetwork.Network) time.Duration {
 // is what the channel config monitor re-reads before reconfiguring the ordering service,
 // and because the mock orderer ignores the value itself -- so changing it exercises the
 // configuration path without disturbing the running network.
-func SetBatchTimeout(n *fxnetwork.Network, timeout time.Duration) {
-	current := fxnetwork.GetConfig(n)
+func SetBatchTimeout(n *network.Network, timeout time.Duration) {
+	current := network.GetConfig(n)
 	gomega.Expect(fabconfigupdate.BatchTimeoutOf(current)).NotTo(gomega.Equal(timeout),
 		"BatchTimeout is already [%s]; an update that changes nothing cannot be computed", timeout)
 
@@ -97,22 +97,22 @@ func SetBatchTimeout(n *fxnetwork.Network, timeout time.Duration) {
 // the peer-org Admins named in orgs, and returns once the committer serves a configuration
 // newer than current.
 //
-// orgs is passed straight through to [fxnetwork.UpdateConfig]: pass none for an
+// orgs is passed straight through to [network.UpdateConfig]: pass none for an
 // Orderer-group change, which the orderer's own admin signature already authorizes, or
 // enough peer organizations to satisfy an Application- or Channel-group value's Admins
 // policy.
 //
-// [fxnetwork.UpdateConfig] returns as soon as the ordering service accepts the envelope,
+// [network.UpdateConfig] returns as soon as the ordering service accepts the envelope,
 // which is roughly 15ms ahead of the committer applying it. Waiting here rather than at
 // each call site means no caller can read back the configuration it just replaced.
-func submit(n *fxnetwork.Network, current, updated *cb.Config, orgs ...string) {
+func submit(n *network.Network, current, updated *cb.Config, orgs ...string) {
 	gomega.Expect(n.Channels).NotTo(gomega.BeEmpty(), "the Chaguar topology declares no channel")
 	gomega.Expect(n.Orderers).NotTo(gomega.BeEmpty(), "the Chaguar topology declares no orderer")
 
-	fxnetwork.UpdateConfig(n, n.Orderers[0], n.Channels[0].Name, current, updated, orgs...)
+	network.UpdateConfig(n, n.Orderers[0], n.Channels[0].Name, current, updated, orgs...)
 
 	gomega.Eventually(func() uint64 {
-		return fxnetwork.GetConfig(n).GetSequence()
+		return network.GetConfig(n).GetSequence()
 	}, 60*time.Second, time.Second).Should(gomega.BeNumerically(">", current.GetSequence()),
 		"the committer never served a configuration newer than sequence [%d]", current.GetSequence())
 }
@@ -132,8 +132,8 @@ const unsupportedCapability = "V99_0"
 // The Application group's Admins policy is MAJORITY Admins over its three organizations
 // (Org1, Org2, Org3), so the update is co-signed by Org1 and Org2's peer Admins -- two of
 // three -- alongside the orderer admin [submit] always signs with.
-func RequireUnsupportedCapability(n *fxnetwork.Network) {
-	current := fxnetwork.GetConfig(n)
+func RequireUnsupportedCapability(n *network.Network) {
+	current := network.GetConfig(n)
 	updated := cloneConfig(current)
 
 	group, ok := updated.ChannelGroup.Groups[channelconfig.ApplicationGroupKey]

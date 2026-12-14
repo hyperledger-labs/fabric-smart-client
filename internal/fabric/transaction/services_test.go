@@ -14,7 +14,7 @@ import (
 
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
-	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -84,8 +84,8 @@ func TestFieldMappingRoundTrip(t *testing.T) {
 // miss behaviour of the actual storage stack is exercised.
 func newRealMetadataStore(t *testing.T) storage.MetadataStore {
 	t.Helper()
-	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
-	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider()))
+	cp := storagetest.MockTypeConfig(memory.Persistence, struct{}{})
+	d := multiplexed.NewDriver(cp, memory.NewNamedDriver(sqlite.NewDBProvider()))
 	s, err := storage.NewMetadataStore(t.Context(), cp, d, strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	return s

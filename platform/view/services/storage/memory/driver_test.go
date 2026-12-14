@@ -21,11 +21,11 @@ import (
 
 // Fakes for error injection testing
 
-type fakeDbProvider struct {
+type fakeDBProvider struct {
 	err error
 }
 
-func (f *fakeDbProvider) Get(ctx context.Context, _ sqlite.Opts) (*sqlstore.RWDB, error) {
+func (f *fakeDBProvider) Get(ctx context.Context, _ sqlite.Opts) (*sqlstore.RWDB, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -90,7 +90,7 @@ func TestDriver_NewKVS(t *testing.T) {
 		t.Parallel()
 
 		expectedErr := errors.New("db provider error")
-		fakeProvider := &fakeDbProvider{err: expectedErr}
+		fakeProvider := &fakeDBProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
 		kvs, err := d.NewKVS(t.Context(), driver.StoreSpec{Persistence: "test"})
@@ -119,7 +119,7 @@ func TestDriver_NewBinding(t *testing.T) {
 		t.Parallel()
 
 		expectedErr := errors.New("db provider error")
-		fakeProvider := &fakeDbProvider{err: expectedErr}
+		fakeProvider := &fakeDBProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
 		bs, err := d.NewBinding(t.Context(), driver.StoreSpec{Persistence: "test"})
@@ -137,7 +137,7 @@ func TestDriver_NewSignerInfo(t *testing.T) {
 		t.Parallel()
 
 		expectedErr := errors.New("db provider error")
-		fakeProvider := &fakeDbProvider{err: expectedErr}
+		fakeProvider := &fakeDBProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
 		sis, err := d.NewSignerInfo(t.Context(), driver.StoreSpec{Persistence: "test"})
@@ -155,7 +155,7 @@ func TestDriver_NewAuditInfo(t *testing.T) {
 		t.Parallel()
 
 		expectedErr := errors.New("db provider error")
-		fakeProvider := &fakeDbProvider{err: expectedErr}
+		fakeProvider := &fakeDBProvider{err: expectedErr}
 		d := &Driver{dbProvider: fakeProvider}
 
 		ais, err := d.NewAuditInfo(t.Context(), driver.StoreSpec{Persistence: "test"})
@@ -170,7 +170,7 @@ func TestNewPersistence_ConstructorError(t *testing.T) {
 	t.Parallel()
 
 	expectedErr := errors.New("constructor error")
-	fakeProvider := &fakeDbProvider{}
+	fakeProvider := &fakeDBProvider{}
 	failingConstructor := func(*sqlstore.RWDB, sqlstore.TableName) (*fakePersistence, error) {
 		return nil, expectedErr
 	}
@@ -186,7 +186,7 @@ func TestNewPersistence_CreateSchemaError(t *testing.T) {
 	t.Parallel()
 
 	expectedErr := errors.New("create schema error")
-	fakeProvider := &fakeDbProvider{}
+	fakeProvider := &fakeDBProvider{}
 	failingConstructor := func(*sqlstore.RWDB, sqlstore.TableName) (*fakePersistence, error) {
 		return &fakePersistence{createSchemaErr: expectedErr}, nil
 	}

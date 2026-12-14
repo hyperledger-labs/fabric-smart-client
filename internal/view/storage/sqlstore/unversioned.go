@@ -31,7 +31,7 @@ type KeyValueStore struct {
 
 	errorWrapper driver.SQLErrorWrapper
 	timeout      sqlstore.QueryTimeout
-	placeholder  sqlstore.Placeholder
+	placeholder  sqlbuild.Placeholder
 }
 
 // Table returns the name of the store's table.
@@ -49,7 +49,7 @@ func (db *KeyValueStore) ErrorWrapper() driver.SQLErrorWrapper { return db.error
 // NewKeyValueStore returns a key-value store over table, reading through readDB
 // and writing through writeDB. Its queries write their parameters in style
 // placeholder, which the database must bind. timeout bounds each statement.
-func NewKeyValueStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout, placeholder sqlstore.Placeholder) *KeyValueStore {
+func NewKeyValueStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout, placeholder sqlbuild.Placeholder) *KeyValueStore {
 	return &KeyValueStore{
 		readDB:       readDB,
 		writeDB:      writeDB,
@@ -79,7 +79,7 @@ func (db *KeyValueStore) GetStateRangeScanIterator(ctx context.Context, ns drive
 	if len(r.End) != 0 {
 		conds = append(conds, sqlbuild.Lt("pkey", []byte(r.End)))
 	}
-	query, params := NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("SELECT pkey, val FROM " + db.table).
 		WriteWhere(sqlbuild.And(conds...)).
 		WriteString(" ORDER BY pkey ASC").
@@ -102,7 +102,7 @@ func (db *KeyValueStore) queryReads(ctx context.Context, query string, params ..
 }
 
 func (db *KeyValueStore) GetState(ctx context.Context, namespace driver.Namespace, key driver.PKey) (driver.RawValue, error) {
-	query, params := NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("SELECT val FROM " + db.table).
 		WriteWhere(hasKeysCondition(namespace, key)).
 		Build()
@@ -115,7 +115,7 @@ func (db *KeyValueStore) GetStateSetIterator(ctx context.Context, ns driver.Name
 	if len(keys) == 0 {
 		return iterators.Empty[*driver.UnversionedRead](), nil
 	}
-	query, params := NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("SELECT pkey, val FROM " + db.table).
 		WriteWhere(hasKeysCondition(ns, keys...)).
 		Build()
@@ -144,7 +144,7 @@ func (db *KeyValueStore) DeleteStates(ctx context.Context, namespace driver.Name
 	if len(namespace) == 0 {
 		return repeatValue(keys, errors.New("ns or key is empty"))
 	}
-	query, params := NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("DELETE FROM " + db.table).
 		WriteWhere(hasKeysCondition(namespace, keys...)).
 		Build()
@@ -198,7 +198,7 @@ func (db *KeyValueStore) upsertStates(ctx context.Context, ns driver.Namespace, 
 	for pkey, val := range vals {
 		rows = append(rows, sqlbuild.Tuple{ns, []byte(pkey), val})
 	}
-	query, params := NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("INSERT INTO " + db.table + " (ns,pkey,val) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (ns, pkey) DO UPDATE SET val = EXCLUDED.val").

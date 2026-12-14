@@ -69,14 +69,6 @@ func TestNewClientRejectsUnknownTransport(t *testing.T) {
 	require.EqualError(t, err, "unknown view client transport [carrier-pigeon]")
 }
 
-func TestValidateClientConfig_Returns_Error_For_Missing_Connection_Config(t *testing.T) {
-	t.Parallel()
-
-	err := ValidateClientConfig(Config{})
-
-	require.EqualError(t, err, "missing fsc peer connection config")
-}
-
 type stubSigningIdentity struct{}
 
 func (stubSigningIdentity) Serialize() ([]byte, error) {

@@ -16,12 +16,12 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 var (
@@ -204,8 +204,8 @@ func TestClose(t *testing.T) {
 	require.NoError(t, sqlMock.ExpectationsWereMet())
 }
 
-func mockKeyValueStore(write, read *sql.DB) *isqlstore.KeyValueStore {
-	return isqlstore.NewKeyValueStore(write, read, "kv_table", &dummyErrorWrapper{}, 0, sqlstore.DollarPlaceholder)
+func mockKeyValueStore(write, read *sql.DB) *sqlstore.KeyValueStore {
+	return sqlstore.NewKeyValueStore(write, read, "kv_table", &dummyErrorWrapper{}, 0, sqlbuild.Dollar)
 }
 
 // The range and set iterators pass query and row-read errors through the
@@ -213,8 +213,8 @@ func mockKeyValueStore(write, read *sql.DB) *isqlstore.KeyValueStore {
 func TestKeyValueStoreIterators_WrapErrors(t *testing.T) {
 	t.Parallel()
 
-	iterate := map[string]func(s *isqlstore.KeyValueStore) error{
-		"GetStateRangeScanIterator": func(s *isqlstore.KeyValueStore) error {
+	iterate := map[string]func(s *sqlstore.KeyValueStore) error{
+		"GetStateRangeScanIterator": func(s *sqlstore.KeyValueStore) error {
 			it, err := s.GetStateRangeScanIterator(t.Context(), "ns", driver.KeyRange{Start: "a", End: "z"})
 			if err != nil {
 				return err
@@ -222,7 +222,7 @@ func TestKeyValueStoreIterators_WrapErrors(t *testing.T) {
 			_, err = iterators.ReadAllPointers(it)
 			return err
 		},
-		"GetStateSetIterator": func(s *isqlstore.KeyValueStore) error {
+		"GetStateSetIterator": func(s *sqlstore.KeyValueStore) error {
 			it, err := s.GetStateSetIterator(t.Context(), "ns", "k")
 			if err != nil {
 				return err
@@ -248,7 +248,7 @@ func TestKeyValueStoreIterators_WrapErrors(t *testing.T) {
 				wrapper := &vmock.SQLErrorWrapper{}
 				wrapper.WrapErrorStub = func(err error) error { return errors.Wrap(driver.ErrConnectionLost, err.Error()) }
 
-				err = run(isqlstore.NewKeyValueStore(db, db, "kv_table", wrapper, 0, sqlstore.DollarPlaceholder))
+				err = run(sqlstore.NewKeyValueStore(db, db, "kv_table", wrapper, 0, sqlbuild.Dollar))
 				require.ErrorIs(t, err, driver.ErrConnectionLost)
 				require.ErrorContains(t, err, dbErr.Error())
 			})
