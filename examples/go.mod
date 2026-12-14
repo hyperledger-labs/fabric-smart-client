@@ -21,7 +21,7 @@ require (
 	github.com/hyperledger/fabric-contract-api-go/v2 v2.2.4
 	github.com/hyperledger/fabric-protos-go-apiv2 v0.3.7
 	github.com/moby/moby/api v1.57.1
-	github.com/moby/moby/client v0.6.3
+	github.com/moby/moby/client v0.6.4
 	github.com/onsi/ginkgo/v2 v2.36.0
 	github.com/onsi/gomega v1.45.0
 	github.com/sigstore/protobuf-specs v0.5.3-0.20261112181914-a84bc5ff572a
