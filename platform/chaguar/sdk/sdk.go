@@ -4,9 +4,14 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package sdk is the Chaguar platform's SDK: [Module] wires the Chaguar platform driver. A
-// node composes it on top of the view and Fabric modules:
-// viewsdk.Compose(r, &viewsdk.Module{}, &fabricsdk.Module{}, &Module{}).
+// Package sdk is the Chaguar platform's SDK. Its [Module] adds the Chaguar driver to the
+// Fabric module's drivers (the "fabric-platform-drivers" dig group) and registers the
+// Chaguar services: the finality manager provider, the query service provider, the ledger
+// provider and the state certifier. The package does not import the Fabric SDK, yet it
+// needs the Fabric module, which reads that group and opens the networks. A node composes
+// Module on top of the view and Fabric modules:
+// viewsdk.Compose(r, &viewsdk.Module{}, &fabricsdk.Module{}, &Module{}). Like the Fabric
+// module, it does nothing unless `fabric.enabled` is set.
 package sdk
 
 import (
@@ -76,7 +81,7 @@ func (m *Module) Init(_ context.Context, c *dig.Container) error {
 	if !m.enabled {
 		return nil
 	}
-	// Backward compatibility with SP
+	// Views look these services up by type through their view.ServiceProvider.
 	return errors.Join(
 		vsdk.Register[finality.ManagerProvider](c),
 		vsdk.Register[queryservice.Provider](c),

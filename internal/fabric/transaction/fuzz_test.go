@@ -22,10 +22,9 @@ import (
 )
 
 // This file fuzzes the byte-deserialization entry points that a remote, untrusted
-// peer can reach directly: platform/fabric/services/endorser/flow.go's
-// receiveTransactionView.Call and platform/fabric/services/state/transaction.go's
-// receiveTransactionView.Call both read a raw []byte payload off an inbound P2P
-// session and hand it, unvalidated, to Builder.NewTransactionFromBytes /
+// peer can reach directly: platform/fabric/services/state/transaction.go's
+// receiveTransactionView.Call reads a raw []byte payload off an inbound P2P
+// session and hands it, unvalidated, to Builder.NewTransactionFromBytes /
 // NewTransactionFromEnvelopeBytes, which bottom out in the functions fuzzed here.
 //
 // Two panics that used to be reachable here are now fixed and covered by dedicated

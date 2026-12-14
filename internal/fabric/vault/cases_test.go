@@ -454,7 +454,7 @@ func TTestKeyEncoding(t *testing.T, ddb fstore.VaultStore, _ artifactsProvider) 
 		require.Equal(t, []byte(k), meta["k"], "key [%q]", k)
 	}
 
-	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", "alice")
+	start, end, err := vstore.CreateRangeKeysForPartialCompositeKey("Token", []string{"alice"})
 	require.NoError(t, err)
 	it, err := ddb.GetStateRange(ctx, ns, vstore.KeyRange{Start: start, End: end})
 	require.NoError(t, err)

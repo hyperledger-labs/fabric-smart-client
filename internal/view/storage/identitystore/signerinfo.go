@@ -12,7 +12,6 @@ import (
 	"fmt"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
-	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -24,7 +23,7 @@ import (
 // readDB and writing through writeDB. Its queries write their parameters in
 // style placeholder, which the database must bind. timeout bounds each
 // statement.
-func NewSignerInfoStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout, placeholder sqlstore.Placeholder) *SignerInfoStore {
+func NewSignerInfoStore(writeDB sqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout sqlstore.QueryTimeout, placeholder sqlbuild.Placeholder) *SignerInfoStore {
 	return &SignerInfoStore{
 		table:        table,
 		errorWrapper: errorWrapper,
@@ -41,7 +40,7 @@ type SignerInfoStore struct {
 	readDB       *sql.DB
 	writeDB      sqlstore.WriteDB
 	timeout      sqlstore.QueryTimeout
-	placeholder  sqlstore.Placeholder
+	placeholder  sqlbuild.Placeholder
 }
 
 func (db *SignerInfoStore) FilterExistingSigners(ctx context.Context, ids ...view.Identity) ([]view.Identity, error) {
@@ -53,7 +52,7 @@ func (db *SignerInfoStore) FilterExistingSigners(ctx context.Context, ids ...vie
 		inverseMap[idHash] = id
 	}
 
-	query, params := isqlstore.NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("SELECT id FROM " + db.table).
 		WriteWhere(sqlbuild.In("id", idHashes...)).
 		Build()
@@ -82,7 +81,7 @@ func (db *SignerInfoStore) FilterExistingSigners(ctx context.Context, ids ...vie
 }
 
 func (db *SignerInfoStore) PutSigner(ctx context.Context, id view.Identity) error {
-	query, params := isqlstore.NewBuilder(db.placeholder).
+	query, params := sqlbuild.NewWith(db.placeholder).
 		WriteString("INSERT INTO " + db.table + " (id) VALUES ").
 		WriteTuples([]sqlbuild.Tuple{{id.UniqueID()}}).
 		Build()

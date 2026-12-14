@@ -161,8 +161,8 @@ application nodes. It maintains a persistent bidirectional gRPC stream to the
 [Chaguar committer](https://github.com/Chaguar/committer)'s
 `SidecarService` (`OpenNotificationStream`), which pushes notifications as
 transactions are committed, invalidated, or timed out. The connection to the
-committer is re-used and shared among all active listeners for a given network
-and channel.
+committer is re-used and shared among all active listeners of a network, across
+all its channels.
 
 ### API
 
@@ -214,23 +214,25 @@ answered.
   channel's committer has wrapped it, the manager also asks the query service
   for the status of the pending transactions each time the stream fails or a
   connection attempt fails, and once a new stream has re-requested them; the
-  attempts are spaced by the jittered backoff above. The manager is shared per
-  channel, so this holds for every listener on it. A transaction the query
-  service reports as committed or invalid is settled with that status, and with
-  the query service's message if it gives one, without waiting for
-  `requestTimeout`, even while the stream is still down. A stream that stops
-  delivering without failing triggers no query until the gRPC keepalive
-  (`keepalive` in the `notificationService` config, off by default) detects the
-  dead connection and the stream fails; without keepalive, only `listenerTTL`
-  bounds that wait. A query that fails, for instance because the committer is
-  down altogether, is logged as a warning and retried on the next attempt, and
-  `listenerTTL` still bounds the wait. A timed-out `Unknown` from the committer
-  is still re-resolved from the query service.
+  attempts are spaced by the jittered backoff above. The manager is shared by
+  all channels of the network, so this holds for every listener on it. A
+  transaction the query service reports as committed or invalid is settled with
+  that status, and with the query service's message if it gives one, without
+  waiting for `requestTimeout`, even while the stream is still down. A stream
+  that stops delivering without failing triggers no query until the gRPC
+  keepalive (`keepalive` in the `notificationService` config, off by default)
+  detects the dead connection and the stream fails; without keepalive, only
+  `listenerTTL` bounds that wait. A query that fails, for instance because the
+  committer is down altogether, is logged as a warning and retried on the next
+  attempt, and `listenerTTL` still bounds the wait. A timed-out `Unknown` from
+  the committer is still re-resolved from the query service.
 - **Bounded handler concurrency**: at most `handlerWorkers` (default 16)
-  callbacks run concurrently, buffered by a queue of `handlerQueueSize` (default
-  1000). When every worker is busy and the queue is full, a transaction stays
-  registered with the status the committer sent and is retried on the next
-  sweep, so delivery is delayed rather than lost; see
+  callbacks run concurrently, for all channels of the network together, so a
+  stuck listener on one channel delays delivery on all of them. A queue of
+  `handlerQueueSize` (default 1000) buffers them. When every worker is busy and
+  the queue is full, a transaction stays registered with the status the
+  committer sent and is retried on the next sweep, so delivery is delayed rather
+  than lost; see
   [notification service tuning](configuration.md#notification-service-tuning).
 - **Shutdown does not wait on stuck handlers**: when the node shuts down,
   everything still registered is queued for settlement, the queue is closed so

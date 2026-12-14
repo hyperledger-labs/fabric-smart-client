@@ -70,7 +70,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(fns.NewConfig),
 		c.Provide(fns.NewProvider),
 		c.Provide(newFabricDriver, dig.Group("fabric-platform-drivers")),
-		c.Provide(newFabricChannelFactory, dig.Name("fabric-channel-factory")),
+		c.Provide(newFabricChannelFactory, dig.As(new(channelFactory))),
 		c.Provide(newFNSProvider),
 		c.Provide(vsdk.Identity[*fns.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
 		c.Provide(vsdk.Identity[*endpoint.Service](), dig.As(new(identity.EndpointService))),
@@ -80,7 +80,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 
 		c.Provide(postgres.NewNamedDriver, dig.Group("fabric-db-drivers")),
 		c.Provide(sqlite.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		c.Provide(mem.NewNamedDriver, dig.Group("fabric-db-drivers")),
+		c.Provide(memory.NewNamedDriver, dig.Group("fabric-db-drivers")),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(newMetadataStore),
 		c.Provide(newEnvelopeStore),

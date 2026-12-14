@@ -80,7 +80,7 @@ func (c *Committer) loadConfigs(ctx context.Context, from uint64) error {
 		case driver.Valid:
 			c.logger.Debugf("config block available, txID [%s], loading...", txID)
 
-			key, err := vstore.CreateCompositeKey(channelConfigKey, strconv.FormatUint(sequence, 10))
+			key, err := vstore.CreateCompositeKey(channelConfigKey, []string{strconv.FormatUint(sequence, 10)})
 			if err != nil {
 				return errors.Wrap(err, "cannot create configtx rws key")
 			}

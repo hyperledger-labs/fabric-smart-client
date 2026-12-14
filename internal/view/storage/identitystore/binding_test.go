@@ -15,9 +15,9 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 func TestGetLongTerm(t *testing.T) {
@@ -226,5 +226,5 @@ func TestReplaceBinding(t *testing.T) {
 }
 
 func mockBindingStore(db *sql.DB) *identitystore.BindingStore {
-	return identitystore.NewBindingStore(db, db, "bindings", passthroughErrorWrapper(), 0, sqlstore.DollarPlaceholder)
+	return identitystore.NewBindingStore(db, db, "bindings", passthroughErrorWrapper(), 0, sqlbuild.Dollar)
 }

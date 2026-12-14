@@ -37,13 +37,12 @@ func endorsementEntry(mspID, sig string) *applicationpb.EndorsementWithIdentity 
 	}
 }
 
-// TestVerifyEndorsementRejectsMultipleEndorsementsPerNamespace proves the fix
-// for the original "only checks items[0]" gap: a namespace endorsement set
-// carrying more than one EndorsementWithIdentity entry -- exactly the shape a
-// malicious or compromised endorsing peer would return to smuggle a forged,
-// never-verified entry past the first, genuinely-checked one -- is now
-// rejected outright, rather than silently accepted with only the first entry
-// checked.
+// TestVerifyEndorsementRejectsMultipleEndorsementsPerNamespace checks that a
+// namespace endorsement set carrying more than one EndorsementWithIdentity
+// entry -- exactly the shape a malicious or compromised endorsing peer would
+// return to smuggle a forged, never-verified entry past the first,
+// genuinely-checked one -- is rejected outright, rather than accepted with
+// only the first entry checked.
 func TestVerifyEndorsementRejectsMultipleEndorsementsPerNamespace(t *testing.T) {
 	t.Parallel()
 
@@ -124,9 +123,9 @@ func TestMergeProposalResponseEndorsementsSmugglesUnverifiedEndorsement(t *testi
 }
 
 // TestEndorsementVerificationBypassIsRejectedEndToEnd chains both halves
-// together to prove the full, end-to-end fix: a malicious proposal response
-// carrying a genuine first entry plus a second, forged EndorsementWithIdentity
-// entry is now rejected by VerifyEndorsement -- the check every caller relies
+// together end to end: a malicious proposal response carrying a genuine first
+// entry plus a second, forged EndorsementWithIdentity entry is rejected by
+// VerifyEndorsement -- the check every caller relies
 // on before accepting a peer's response, see
 // platform/fabric/services/endorser/endorsement.go and
 // endorsement_proposal.go -- so it never reaches AppendProposalResponse or
@@ -172,7 +171,7 @@ func TestEndorsementVerificationBypassIsRejectedEndToEnd(t *testing.T) {
 		return nil
 	}
 
-	// The client-side verification gate now rejects the malicious response
+	// The client-side verification gate rejects the malicious response
 	// outright, before it can ever be appended and merged into the final
 	// transaction that would be signed and submitted.
 	err = pr.VerifyEndorsement(fakeProvider)
@@ -180,10 +179,10 @@ func TestEndorsementVerificationBypassIsRejectedEndToEnd(t *testing.T) {
 	require.Contains(t, err.Error(), "expected exactly one endorsement")
 }
 
-// TestVerifyEndorsementRejectsMismatchedClaimedIdentity proves the fix for the
-// second, independent gap: VerifyEndorsement resolves the cryptographic
+// TestVerifyEndorsementRejectsMismatchedClaimedIdentity checks the second,
+// independent gate: VerifyEndorsement resolves the cryptographic
 // verifier from the ProposalResponse's OWN endorser identity
-// (p.pr.Endorsement.Endorser), and now also cross-checks that the identity
+// (p.pr.Endorsement.Endorser), and also cross-checks that the identity
 // claimed by the single EndorsementWithIdentity entry actually corresponds to
 // that same endorser, rather than accepting it at face value.
 //
@@ -201,7 +200,7 @@ func TestVerifyEndorsementRejectsMismatchedClaimedIdentity(t *testing.T) {
 	// The ProposalResponse's real endorser is Org1MSP (this is who
 	// GetVerifier below will resolve a verifier for, and who genuinely
 	// produced the signature). But the endorsement's claimed Identity says
-	// "Org2MSP" -- a lie the fix must catch.
+	// "Org2MSP" -- a lie VerifyEndorsement must catch.
 	endorser, _ := mustEndorserAndIdentity(t, "Org1MSP")
 
 	pr, err := NewProposalResponseFromResponse(&pb.ProposalResponse{

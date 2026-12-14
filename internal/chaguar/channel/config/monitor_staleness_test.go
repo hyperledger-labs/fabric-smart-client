@@ -24,7 +24,7 @@ import (
 // configEnvelopeWithSequence builds a well-formed *cb.Envelope wrapping a
 // marshaled Payload wrapping a marshaled ConfigEnvelope carrying the given
 // Config.Sequence -- the envelope-embedded sequence number that
-// checkAndUpdate now cross-validates against the remote-reported Version.
+// checkAndUpdate cross-validates against the remote-reported Version.
 func configEnvelopeWithSequence(t *testing.T, sequence uint64) *cb.Envelope {
 	t.Helper()
 
@@ -42,19 +42,18 @@ func configEnvelopeWithSequence(t *testing.T, sequence uint64) *cb.Envelope {
 }
 
 // TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
-// proves the fix: ChannelConfigMonitor.checkAndUpdate no longer trusts the
-// remote-reported ConfigTransactionInfo.Version field in isolation. It now
-// also cross-validates the config sequence number embedded in the envelope's
-// own content (Config.Sequence), so a malicious/compromised committer cannot
+// checks that ChannelConfigMonitor.checkAndUpdate does not trust the
+// remote-reported ConfigTransactionInfo.Version field in isolation. It also
+// cross-validates the config sequence number embedded in the envelope's own
+// content (Config.Sequence), so a malicious/compromised committer cannot
 // suppress a genuinely new config merely by reporting a stale Version.
 //
-// This test replays the same attack the original PoC demonstrated: after one
-// legitimate update (version 1 / sequence 1 -> envelope A), the fake service
-// starts serving a distinct envelope B with a genuinely higher embedded
-// Config.Sequence (as if the real channel config changed, e.g. new orderer
-// endpoints or membership) while still reporting the same stale Version: 1.
-// Unlike before the fix, the monitor now detects the advanced sequence number
-// and applies the update anyway.
+// After one legitimate update (version 1 / sequence 1 -> envelope A), the fake
+// service starts serving a distinct envelope B with a genuinely higher
+// embedded Config.Sequence (as if the real channel config changed, e.g. new
+// orderer endpoints or membership) while still reporting the same stale
+// Version: 1. The monitor detects the advanced sequence number and applies the
+// update anyway.
 func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale(t *testing.T) {
 	t.Parallel()
 
@@ -115,8 +114,8 @@ func TestMonitorDetectsGenuinelyDifferentConfigViaSequenceEvenWhenVersionIsStale
 	require.Same(t, envelopeB, appliedLast)
 }
 
-// TestMonitorSkipsUpdateWhenNeitherVersionNorSequenceAdvanced proves the
-// complementary, non-regressed behavior: once a config has been applied, a
+// TestMonitorSkipsUpdateWhenNeitherVersionNorSequenceAdvanced checks the
+// complementary behavior: once a config has been applied, a
 // subsequent poll that serves the exact same envelope/version (no genuine
 // change at all) must still be recognized as "nothing new" and not trigger a
 // redundant call to applyConfigUpdate.

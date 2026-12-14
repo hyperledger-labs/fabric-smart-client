@@ -54,12 +54,12 @@ func (f *ExtendedPlatformFactory) WithExtensions(exts ...ExtensionFactory) *Exte
 func NewPlatformFactory() *ExtendedPlatformFactory {
 	return NewChaguarPlatformFactory().WithExtensions(
 		func(platform *Platform, _ api.Context, t api.Topology, _ api.Builder) fabricnetwork.Extension {
-			fxTopo, ok := t.(*Topology)
+			topo, ok := t.(*Topology)
 			if !ok {
 				panic(fmt.Sprintf("expected *chaguar.Topology, got %T", t))
 			}
 			var cfgs []scv2.CommitterConfig
-			for _, c := range fxTopo.AllCommitters() {
+			for _, c := range topo.AllCommitters() {
 				cfgs = append(cfgs, scv2.CommitterConfig{
 					SidecarName:  c.Name,
 					SidecarOrg:   c.Org,
@@ -69,7 +69,7 @@ func NewPlatformFactory() *ExtendedPlatformFactory {
 					EnvVars:      c.EnvVars,
 				})
 			}
-			return scv2.NewExtension(fxTopo.Topology, platform.Network, fxTopo.OrdererEnvVars, cfgs...)
+			return scv2.NewExtension(topo.Topology, platform.Network, topo.OrdererEnvVars, cfgs...)
 		})
 }
 
@@ -91,16 +91,16 @@ func (*PlatformFactory) Name() string {
 }
 
 func (*PlatformFactory) New(registry api.Context, t api.Topology, builder api.Builder) *Platform {
-	fxTopo, ok := t.(*Topology)
+	topo, ok := t.(*Topology)
 	if !ok {
 		panic(fmt.Sprintf("expected *chaguar.Topology, got %T", t))
 	}
 
 	// create a new Chaguar network
-	first := fxTopo.AllCommitters()[0]
+	first := topo.AllCommitters()[0]
 	n := network.New(
 		registry,
-		fxTopo.Topology,
+		topo.Topology,
 		builder,
 		[]fabricnetwork.ChaincodeProcessor{},
 		common.UniqueName(),
@@ -117,7 +117,8 @@ func (*PlatformFactory) New(registry api.Context, t api.Topology, builder api.Bu
 	return p
 }
 
-func FxPlatform(ii *integration.Infrastructure) *Platform {
+// GetPlatform returns the Chaguar platform of ii, or nil when ii has none.
+func GetPlatform(ii *integration.Infrastructure) *Platform {
 	for _, t := range ii.NWO.Platforms {
 		if fx, ok := t.(*Platform); ok {
 			return fx

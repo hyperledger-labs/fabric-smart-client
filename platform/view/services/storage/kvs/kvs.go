@@ -222,7 +222,7 @@ func (o *KVS) Delete(ctx context.Context, id string) error {
 // composite keys, as built by CreateCompositeKey, that start with prefix and attrs.
 // The caller must close the returned Iterator.
 func (o *KVS) GetByPartialCompositeID(ctx context.Context, prefix string, attrs []string) (Iterator, error) {
-	startKey, endKey, err := driver.CreateRangeKeysForPartialCompositeKey(prefix, attrs...)
+	startKey, endKey, err := driver.CreateRangeKeysForPartialCompositeKey(prefix, attrs)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building composite key")
 	}

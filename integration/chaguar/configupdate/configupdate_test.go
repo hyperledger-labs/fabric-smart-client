@@ -13,10 +13,10 @@ import (
 	"github.com/onsi/gomega"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
-	fxconfigupdate "github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/configupdate"
+	commonconfigupdate "github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/configupdate"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/configupdate"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
-	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	nwofsc "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 )
 
@@ -64,26 +64,26 @@ func NewTestSuite(commType nwofsc.P2PCommunicationType, nodeOpts *integration.Re
 // Unanimity("Org1") and only approver1 is in Org1. approver2 is here to be asserted on,
 // not to endorse.
 func (s *TestSuite) TestSucceeded() {
-	n := fxconfigupdate.NetworkOf(s.II)
+	n := commonconfigupdate.NetworkOf(s.II)
 
 	InitApprover(s.II, "approver1")
 	InitApprover(s.II, "approver2")
 
 	By("transacting on the channel's initial configuration")
-	gomega.Expect(fxnetwork.GetConfig(n).GetSequence()).To(gomega.BeNumerically("==", 0))
+	gomega.Expect(network.GetConfig(n).GetSequence()).To(gomega.BeNumerically("==", 0))
 	iouState := CreateIOU(s.II, 10, "approver1")
 	CheckState(s.II, "borrower", iouState, 10)
 	CheckState(s.II, "lender", iouState, 10)
 
 	By("checking every node starts from the genesis configuration")
-	fxconfigupdate.ExpectConfigSequence(s.II, 0, configupdate.AllNodes...)
+	commonconfigupdate.ExpectConfigSequence(s.II, 0, configupdate.AllNodes...)
 
 	By("changing the channel configuration while the FSC nodes are running")
-	fxconfigupdate.SetBatchTimeout(n, 2*time.Second)
-	gomega.Expect(fxconfigupdate.BatchTimeout(n)).To(gomega.Equal(2 * time.Second))
+	commonconfigupdate.SetBatchTimeout(n, 2*time.Second)
+	gomega.Expect(commonconfigupdate.BatchTimeout(n)).To(gomega.Equal(2 * time.Second))
 
 	By("checking every node applied the first configuration update")
-	fxconfigupdate.ExpectConfigSequence(s.II, 1, configupdate.AllNodes...)
+	commonconfigupdate.ExpectConfigSequence(s.II, 1, configupdate.AllNodes...)
 
 	By("transacting again, which requires the nodes to have followed the change")
 	second := CreateIOU(s.II, 20, "approver1")
@@ -91,11 +91,11 @@ func (s *TestSuite) TestSucceeded() {
 	CheckState(s.II, "lender", second, 20)
 
 	By("changing the configuration a second time, so more than one update is on the ledger")
-	fxconfigupdate.SetBatchTimeout(n, 500*time.Millisecond)
-	gomega.Expect(fxconfigupdate.BatchTimeout(n)).To(gomega.Equal(500 * time.Millisecond))
+	commonconfigupdate.SetBatchTimeout(n, 500*time.Millisecond)
+	gomega.Expect(commonconfigupdate.BatchTimeout(n)).To(gomega.Equal(500 * time.Millisecond))
 
 	By("checking every node applied the second configuration update")
-	fxconfigupdate.ExpectConfigSequence(s.II, 2, configupdate.AllNodes...)
+	commonconfigupdate.ExpectConfigSequence(s.II, 2, configupdate.AllNodes...)
 
 	third := CreateIOU(s.II, 30, "approver1")
 	CheckState(s.II, "borrower", third, 30)
@@ -108,12 +108,12 @@ func (s *TestSuite) TestSucceeded() {
 	// restarted node re-applies what it already had, but that a node absent for an update
 	// converges on the configuration it missed.
 	s.II.StopFSCNode("borrower")
-	fxconfigupdate.SetBatchTimeout(n, 3*time.Second)
-	gomega.Expect(fxconfigupdate.BatchTimeout(n)).To(gomega.Equal(3 * time.Second))
+	commonconfigupdate.SetBatchTimeout(n, 3*time.Second)
+	gomega.Expect(commonconfigupdate.BatchTimeout(n)).To(gomega.Equal(3 * time.Second))
 	s.II.StartFSCNode("borrower")
 
 	By("checking the node that was down caught up on the configuration it missed")
-	fxconfigupdate.ExpectConfigSequence(s.II, 3, configupdate.AllNodes...)
+	commonconfigupdate.ExpectConfigSequence(s.II, 3, configupdate.AllNodes...)
 
 	By("transacting once more through the node that was down")
 	fourth := CreateIOU(s.II, 40, "approver1")
@@ -146,34 +146,34 @@ func (s *TestSuite) TestSucceeded() {
 // calls it synchronously on a one-second ticker, the next round starts as soon as the
 // previous one gives up. That is current behaviour, not a fault in this test.
 func (s *TestSuite) TestRefused() {
-	n := fxconfigupdate.NetworkOf(s.II)
+	n := commonconfigupdate.NetworkOf(s.II)
 
 	InitApprover(s.II, "approver1")
 
 	By("transacting on the channel's initial configuration")
 	iouState := CreateIOU(s.II, 10, "approver1")
 	CheckState(s.II, "borrower", iouState, 10)
-	fxconfigupdate.ExpectConfigSequence(s.II, 0, configupdate.AllNodes...)
+	commonconfigupdate.ExpectConfigSequence(s.II, 0, configupdate.AllNodes...)
 
 	By("applying a configuration the nodes accept, so a stalled monitor fails here")
-	fxconfigupdate.SetBatchTimeout(n, 2*time.Second)
-	fxconfigupdate.ExpectConfigSequence(s.II, 1, configupdate.AllNodes...)
+	commonconfigupdate.SetBatchTimeout(n, 2*time.Second)
+	commonconfigupdate.ExpectConfigSequence(s.II, 1, configupdate.AllNodes...)
 
 	By("submitting a configuration requiring a capability no node supports")
-	fxconfigupdate.RequireUnsupportedCapability(n)
+	commonconfigupdate.RequireUnsupportedCapability(n)
 
 	// Asserting that the committer accepted it is what stops this spec from passing for
 	// the wrong reason: were the committer to start refusing the capability itself, every
 	// node would stay at sequence 1 and the spec would still be green.
 	By("checking the committer accepted the configuration")
 	gomega.Eventually(func() uint64 {
-		return fxnetwork.GetConfig(n).GetSequence()
+		return network.GetConfig(n).GetSequence()
 	}, 60*time.Second, time.Second).Should(gomega.BeNumerically("==", 2))
 
 	By("checking no node adopts it")
 	for _, node := range configupdate.AllNodes {
 		gomega.Consistently(func(g gomega.Gomega) int {
-			return fxconfigupdate.ConfigSequenceOn(g, s.II, node)
+			return commonconfigupdate.ConfigSequenceOn(g, s.II, node)
 		}, 10*time.Second, time.Second).Should(gomega.Equal(1),
 			"node [%s] adopted a configuration it cannot support", node)
 	}

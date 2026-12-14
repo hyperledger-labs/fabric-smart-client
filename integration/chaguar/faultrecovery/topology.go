@@ -16,7 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
-	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	chaguarsdk "github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk"
@@ -70,9 +70,9 @@ func chaguarTopology() *nwochaguar.Topology {
 // CommitterEndpoints returns the notification and query service addresses of the committer
 // name of org, as an FSC node lists them in its core.yaml.
 func CommitterEndpoints(ii *integration.Infrastructure, org, name string) (notification, query string) {
-	n := nwochaguar.FxPlatform(ii).Network
+	n := nwochaguar.GetPlatform(ii).Network
 	committer := n.Peer(org, name)
 	gomega.Expect(committer).NotTo(gomega.BeNil(), "no committer [%s] in [%s]", name, org)
 	return fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committer, fabricnetwork.ListenPort)),
-		fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committer, fxnetwork.QueryServicePortName))
+		fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committer, network.QueryServicePortName))
 }

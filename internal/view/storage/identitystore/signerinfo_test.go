@@ -14,11 +14,11 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 type dummyUniqueErrorWrapper struct{}
@@ -172,7 +172,7 @@ func TestPutSigner_UniqueViolation(t *testing.T) {
 
 func mockSignerInfoStore(db *sql.DB, isdummyUniqueErrorWrapper bool) *identitystore.SignerInfoStore {
 	if isdummyUniqueErrorWrapper {
-		return identitystore.NewSignerInfoStore(db, db, "signer_info", &dummyUniqueErrorWrapper{}, 0, sqlstore.DollarPlaceholder)
+		return identitystore.NewSignerInfoStore(db, db, "signer_info", &dummyUniqueErrorWrapper{}, 0, sqlbuild.Dollar)
 	}
-	return identitystore.NewSignerInfoStore(db, db, "signer_info", passthroughErrorWrapper(), 0, sqlstore.DollarPlaceholder)
+	return identitystore.NewSignerInfoStore(db, db, "signer_info", passthroughErrorWrapper(), 0, sqlbuild.Dollar)
 }

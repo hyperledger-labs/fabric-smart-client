@@ -14,6 +14,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/deadline"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -39,7 +40,7 @@ func NewVaultStore(dbs *vsqlstore.RWDB, table vsqlstore.TableName) (*VaultStore,
 
 func buildVaultStore(readDB *sql.DB, writeDB vsqlstore.WriteDB, tables sqlstore.VaultTables, timeout vsqlstore.QueryTimeout) *VaultStore {
 	return &VaultStore{
-		VaultStore: sqlstore.NewVaultStore(writeDB, readDB, tables, &isqlite.ErrorMapper{}, encodeKey, isqlite.IsolationLevels, timeout, vsqlstore.QuestionPlaceholder),
+		VaultStore: sqlstore.NewVaultStore(writeDB, readDB, tables, &isqlite.ErrorMapper{}, encodeKey, isqlite.IsolationLevels, timeout, sqlbuild.Question),
 		tables:     tables,
 		readDB:     readDB,
 		writeDB:    writeDB,

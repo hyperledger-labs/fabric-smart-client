@@ -397,7 +397,7 @@ func TTestCompositeKeys(t *testing.T, db driver.KeyValueStore) {
 	defer cleanupDB(t, db, ns)
 	key := func(attrs ...string) string {
 		t.Helper()
-		k, err := driver.CreateCompositeKey(keyPrefix, attrs...)
+		k, err := driver.CreateCompositeKey(keyPrefix, attrs)
 		require.NoError(t, err)
 		return k
 	}
@@ -407,7 +407,7 @@ func TTestCompositeKeys(t *testing.T, db driver.KeyValueStore) {
 	}
 	scan := func(attrs ...string) []driver.UnversionedRead {
 		t.Helper()
-		startKey, endKey, err := driver.CreateRangeKeysForPartialCompositeKey(keyPrefix, attrs...)
+		startKey, endKey, err := driver.CreateRangeKeysForPartialCompositeKey(keyPrefix, attrs)
 		require.NoError(t, err)
 		itr, err := db.GetStateRangeScanIterator(context.Background(), ns, driver.KeyRange{Start: startKey, End: endKey})
 		require.NoError(t, err)

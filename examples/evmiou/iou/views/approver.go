@@ -34,7 +34,7 @@ func (*ApproverView) Call(viewCtx view.Context) (any, error) {
 	}
 	s := session.NewJSONFromContext(viewCtx)
 	var req ApprovalRequest
-	if err := s.ReceiveWithTimeout(&req, receiveTimeout); err != nil {
+	if err := s.ReceiveWithTimeout(viewCtx.Context(), &req, receiveTimeout); err != nil {
 		return nil, errors.Wrap(err, "approver: failed receiving the request")
 	}
 

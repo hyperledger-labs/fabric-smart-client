@@ -16,6 +16,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/retry"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
@@ -32,13 +33,13 @@ const driverName = "pgx"
 const DefaultStartupConnectTimeout = 60 * time.Second
 
 // NewDBProvider returns a DBProvider that opens each pool with Open and reports no metrics.
-func NewDBProvider() sqlstore.DBProvider[Opts] { return sqlstore.NewPools(key, Open) }
+func NewDBProvider() sqlstore.DBProvider[Opts] { return isqlstore.NewPools(key, Open) }
 
 // NewDBProviderWithMetrics returns a DBProvider that opens each pool with Open and then
 // monitors it for the lifetime of the process: it reports the pool's reachability as the
 // database component of the connection-state metrics and exports its pool statistics.
 func NewDBProviderWithMetrics(m *connstate.Metrics, p metrics.Provider) sqlstore.DBProvider[Opts] {
-	return sqlstore.NewPools(key, func(ctx context.Context, o Opts) (*sqlstore.RWDB, error) {
+	return isqlstore.NewPools(key, func(ctx context.Context, o Opts) (*sqlstore.RWDB, error) {
 		dbs, err := Open(ctx, o)
 		if err != nil {
 			return nil, err

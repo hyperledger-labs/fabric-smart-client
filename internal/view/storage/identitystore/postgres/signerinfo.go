@@ -9,6 +9,7 @@ package postgres
 import (
 	"database/sql"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore"
 	ipostgres "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
@@ -27,5 +28,5 @@ func NewSignerInfoStore(dbs *sqlstore.RWDB, table sqlstore.TableName) (*SignerIn
 }
 
 func buildSignerInfoStore(readDB, writeDB *sql.DB, table string, timeout sqlstore.QueryTimeout) *SignerInfoStore {
-	return &SignerInfoStore{SignerInfoStore: identitystore.NewSignerInfoStore(writeDB, readDB, table, &ipostgres.ErrorMapper{}, timeout, sqlstore.DollarPlaceholder)}
+	return &SignerInfoStore{SignerInfoStore: identitystore.NewSignerInfoStore(writeDB, readDB, table, &ipostgres.ErrorMapper{}, timeout, sqlbuild.Dollar)}
 }

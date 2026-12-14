@@ -15,7 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
-	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
 	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 )
@@ -49,7 +49,7 @@ func (p *FaultProxies) Close() {
 // It assumes bob has one replica. Call it after the network is generated and before it
 // starts; the proxies forward until Close.
 func SetFaultProxies(ii *integration.Infrastructure) *FaultProxies {
-	n := nwochaguar.FxPlatform(ii).Network
+	n := nwochaguar.GetPlatform(ii).Network
 	notification := bobNotificationAddress(n)
 	p := &FaultProxies{
 		Notification: faultrecovery.StartProxy(notification),
@@ -73,7 +73,7 @@ func SetFaultProxies(ii *integration.Infrastructure) *FaultProxies {
 // The query service stays direct. It returns the proxies by replica unique name. Call it
 // after the network is generated and before it starts; the proxies forward until Close.
 func SetReplicaNotificationProxies(ii *integration.Infrastructure) faultrecovery.ReplicaProxies {
-	n := nwochaguar.FxPlatform(ii).Network
+	n := nwochaguar.GetPlatform(ii).Network
 	notification := bobNotificationAddress(n)
 	proxies := faultrecovery.ReplicaProxies{}
 	for _, r := range ii.FscPlatform.Peers {
@@ -91,7 +91,7 @@ func SetReplicaNotificationProxies(ii *integration.Infrastructure) faultrecovery
 
 // bobNotificationAddress returns the address of the notification service of Org2's
 // committer, which bob, in Org2, uses.
-func bobNotificationAddress(n *fxnetwork.Network) string {
+func bobNotificationAddress(n *network.Network) string {
 	committer := n.Peer("Org2", Org2Committer)
 	gomega.ExpectWithOffset(1, committer).NotTo(gomega.BeNil(), "no committer peer for bob")
 	return fmt.Sprintf("127.0.0.1:%d", n.PeerPort(committer, fabricnetwork.ListenPort))
@@ -99,7 +99,7 @@ func bobNotificationAddress(n *fxnetwork.Network) string {
 
 // fabricOf returns the section of network n in core, a core.yaml of bob, which holds his
 // notification and query services.
-func fabricOf(n *fxnetwork.Network, core map[string]any) map[string]any {
+func fabricOf(n *network.Network, core map[string]any) map[string]any {
 	fabric, ok := core["fabric"].(map[string]any)[n.Topology().Name()].(map[string]any)
 	gomega.ExpectWithOffset(1, ok).To(gomega.BeTrue(), "core.yaml of bob has no fabric.%s", n.Topology().Name())
 	return fabric

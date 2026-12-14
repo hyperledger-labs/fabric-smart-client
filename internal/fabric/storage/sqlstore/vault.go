@@ -64,7 +64,7 @@ type KeyEncoder func(vstore.PKey) any
 // converts each state key before it is bound to a query; stored keys are scanned
 // back into strings unchanged. timeout bounds each statement; a backend's Store
 // applies it to its whole write transaction.
-func NewVaultStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, tables VaultTables, errorWrapper vstore.SQLErrorWrapper, encodeKey KeyEncoder, il vsqlstore.IsolationLevelMapper, timeout vsqlstore.QueryTimeout, placeholder vsqlstore.Placeholder) *VaultStore {
+func NewVaultStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, tables VaultTables, errorWrapper vstore.SQLErrorWrapper, encodeKey KeyEncoder, il isqlstore.IsolationLevelMapper, timeout vsqlstore.QueryTimeout, placeholder sqlbuild.Placeholder) *VaultStore {
 	return &VaultStore{
 		vaultReader: &vaultReader{
 			readDB:       readDB,
@@ -93,7 +93,7 @@ type VaultStore struct {
 	readDB       *sql.DB
 	writeDB      vsqlstore.WriteDB
 	GlobalLock   sync.RWMutex
-	il           vsqlstore.IsolationLevelMapper
+	il           isqlstore.IsolationLevelMapper
 	// Timeout bounds each statement of the store, and the write transaction of a
 	// backend's Store as a whole.
 	Timeout vsqlstore.QueryTimeout
@@ -103,7 +103,7 @@ func (s *VaultStore) NewTxLockVaultReader(ctx context.Context, txID driver.TxID,
 	logger.DebugfContext(ctx, "acquire tx id lock for [%s]", txID)
 
 	// Ignore conflicts in case replicas create the same entry when receiving the envelope
-	query, params := isqlstore.NewBuilder(s.placeholder).
+	query, params := sqlbuild.NewWith(s.placeholder).
 		WriteString("INSERT INTO " + s.tables.StatusTable + " (tx_id,code) VALUES ").
 		WriteTuples([]sqlbuild.Tuple{{txID, fstore.TxStatusBusy}}).
 		WriteString(" ON CONFLICT DO NOTHING").
@@ -179,7 +179,7 @@ func (s *VaultStore) SetStatuses(ctx context.Context, code fstore.TxStatusCode, 
 		rows[i] = sqlbuild.Tuple{txID, code, message}
 	}
 
-	b := isqlstore.NewBuilder(s.placeholder).
+	b := sqlbuild.NewWith(s.placeholder).
 		WriteString("INSERT INTO " + s.tables.StatusTable + " (tx_id,code,message) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code, message = EXCLUDED.message")
@@ -217,7 +217,7 @@ func (s *VaultStore) SetStatusesBusy(txIDs []driver.TxID) (string, []any, error)
 		rows[i] = sqlbuild.Tuple{txID, fstore.TxStatusBusy}
 	}
 
-	b := isqlstore.NewBuilder(s.placeholder).
+	b := sqlbuild.NewWith(s.placeholder).
 		WriteString("INSERT INTO " + s.tables.StatusTable + " (tx_id,code) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (tx_id) DO UPDATE SET code = EXCLUDED.code")
@@ -275,7 +275,7 @@ func (s *VaultStore) WriteStates(ctx context.Context, tx *sql.Tx, writes fstore.
 // upsertStatesQuery builds the upsert statement for rows, which must not repeat
 // an (ns, pkey).
 func (s *VaultStore) upsertStatesQuery(rows []sqlbuild.Tuple) (string, []any) {
-	return isqlstore.NewBuilder(s.placeholder).
+	return sqlbuild.NewWith(s.placeholder).
 		WriteString("INSERT INTO " + s.tables.StateTable + " (ns,pkey,val,kversion,metadata) VALUES ").
 		WriteTuples(rows).
 		WriteString(" ON CONFLICT (ns,pkey) DO UPDATE SET val = EXCLUDED.val, kversion = EXCLUDED.kversion, metadata = EXCLUDED.metadata").
@@ -334,7 +334,7 @@ func (s *VaultStore) validTxIDs(ctx context.Context, tx *sql.Tx, txIDs []driver.
 		return valid, nil
 	}
 
-	query, params := isqlstore.NewBuilder(s.placeholder).
+	query, params := sqlbuild.NewWith(s.placeholder).
 		WriteString("SELECT tx_id FROM " + s.tables.StatusTable).
 		WriteWhere(sqlbuild.And(sqlbuild.In("tx_id", txIDs...), sqlbuild.Eq("code", fstore.TxStatusValid))).
 		Build()
@@ -361,7 +361,7 @@ func (s *VaultStore) validTxIDs(ctx context.Context, tx *sql.Tx, txIDs []driver.
 // local discard does not keep the discard reason. It returns the SQL query string
 // and the corresponding argument slice ready for execution.
 func (s *VaultStore) SetStatusesValid(txIDs []driver.TxID) (string, []any, error) {
-	query, params := isqlstore.NewBuilder(s.placeholder).
+	query, params := sqlbuild.NewWith(s.placeholder).
 		WriteString("UPDATE " + s.tables.StatusTable + " SET message = '', code = ").
 		WriteParam(fstore.TxStatusValid).
 		WriteWhere(sqlbuild.In("tx_id", txIDs...)).
@@ -532,7 +532,7 @@ type vaultReader struct {
 	tables       VaultTables
 	errorWrapper vstore.SQLErrorWrapper
 	timeout      vsqlstore.QueryTimeout
-	placeholder  vsqlstore.Placeholder
+	placeholder  sqlbuild.Placeholder
 }
 
 // queryRows runs query on readDB and returns an iterator over its rows decoded by
@@ -568,7 +568,7 @@ func (r *vaultReader) GetStates(ctx context.Context, namespace vstore.Namespace,
 }
 
 func (r *vaultReader) GetStateRange(ctx context.Context, namespace vstore.Namespace, kr vstore.KeyRange) (fstore.TxStateIterator, error) {
-	query, params := isqlstore.NewBuilder(r.placeholder).
+	query, params := sqlbuild.NewWith(r.placeholder).
 		WriteString("SELECT pkey, kversion, val FROM " + r.tables.StateTable).
 		WriteWhere(sqlbuild.And(sqlbuild.Eq("ns", namespace), betweenKeys("pkey", kr.Start, kr.End, r.encodeKey))).
 		WriteString(" ORDER BY pkey ASC").
@@ -600,7 +600,7 @@ func betweenKeys(col string, start, end vstore.PKey, encode KeyEncoder) sqlbuild
 // queryState runs a SELECT on the state table filtered by where and returns
 // an iterator over the matching rows.
 func (r *vaultReader) queryState(ctx context.Context, where sqlbuild.Condition) (fstore.TxStateIterator, error) {
-	query, params := isqlstore.NewBuilder(r.placeholder).
+	query, params := sqlbuild.NewWith(r.placeholder).
 		WriteString("SELECT pkey, kversion, val FROM " + r.tables.StateTable).
 		WriteWhere(where).
 		Build()
@@ -610,7 +610,7 @@ func (r *vaultReader) queryState(ctx context.Context, where sqlbuild.Condition) 
 }
 
 func (r *vaultReader) GetStateMetadata(ctx context.Context, namespace vstore.Namespace, key vstore.PKey) (vstore.Metadata, driver.RawVersion, error) {
-	query, params := isqlstore.NewBuilder(r.placeholder).
+	query, params := sqlbuild.NewWith(r.placeholder).
 		WriteString("SELECT metadata, kversion FROM " + r.tables.StateTable).
 		WriteWhere(sqlbuild.And(sqlbuild.Eq("ns", namespace), sqlbuild.Eq("pkey", r.encodeKey(key)))).
 		Build()
@@ -684,7 +684,7 @@ func (r *vaultReader) queryStatus(ctx context.Context, where sqlbuild.Condition,
 		return nil, err
 	}
 	pag := sqlbuild.Paging{Limit: limit, Offset: offset}
-	query, params := isqlstore.NewBuilder(r.placeholder).
+	query, params := sqlbuild.NewWith(r.placeholder).
 		WriteString("SELECT tx_id, code, message FROM " + r.tables.StatusTable).
 		WriteWhere(where).
 		WritePaging(pag).

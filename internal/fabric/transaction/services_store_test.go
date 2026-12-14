@@ -20,7 +20,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
-	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
@@ -53,8 +53,8 @@ func (s *ecdsaSigner) Sign(message []byte) ([]byte, error) {
 // in-memory SQLite persistence.
 func newRealEndorseTxStore(t *testing.T) storage.EndorseTxStore {
 	t.Helper()
-	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
-	d := multiplexed.NewDriver(cp, mem.NewNamedDriver(vsqlite.NewDBProvider()))
+	cp := storagetest.MockTypeConfig(memory.Persistence, struct{}{})
+	d := multiplexed.NewDriver(cp, memory.NewNamedDriver(vsqlite.NewDBProvider()))
 	s, err := storage.NewEndorseTxStore(t.Context(), cp, d, strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	return s

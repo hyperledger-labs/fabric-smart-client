@@ -235,8 +235,7 @@ func TestTransaction_SetFromEnvelopeBytesAcceptsEmptyChaincodeArgs(t *testing.T)
 // Unlike the Args[0] bug, this requires no crafted ChaincodeInvocationSpec at all:
 // an envelope whose Payload is empty (or whose payload bytes simply omit the Header
 // field) is enough. It is reachable through the exact same responder call chain:
-// platform/fabric/services/endorser/flow.go and
-// platform/fabric/services/state/transaction.go's receiveTransactionView.Call feed
+// platform/fabric/services/state/transaction.go's receiveTransactionView.Call feeds
 // raw, unvalidated bytes from an inbound P2P session into
 // NewTransactionFromEnvelopeBytes -> SetFromEnvelopeBytes -> UnpackEnvelopeFromBytes
 // -> UnpackEnvelopePayload.

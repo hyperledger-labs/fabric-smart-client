@@ -10,8 +10,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
-	fxendorsers "github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/endorsers"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/endorsers"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/endorsers"
+	fendorsers "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/endorsers"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
@@ -20,7 +20,7 @@ import (
 // The specs share one network: each must leave it healthy, see faultrecovery.ShareNetwork.
 var _ = Describe("Endorsers with Chaguar", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(integration.ChaguarEndorsersPort.StartPortForNode(), "", fxendorsers.Topology()...)
+		ii, err := integration.New(integration.ChaguarEndorsersPort.StartPortForNode(), "", endorsers.Topology()...)
 		if err != nil {
 			return nil, err
 		}
@@ -30,5 +30,5 @@ var _ = Describe("Endorsers with Chaguar", Ordered, ContinueOnFailure, Label(fsc
 		return ii, nil
 	})
 	faultrecovery.ShareNetwork(s)
-	endorsers.Specs(s)
+	fendorsers.Specs(s)
 })

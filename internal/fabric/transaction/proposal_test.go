@@ -112,9 +112,8 @@ func TestUnpackSignedProposal(t *testing.T) {
 //   - UnpackEnvelopePayload (envelope.go): Function: string(cis.ChaincodeSpec.Input.Args[0])
 //
 // Both of these are reached directly from raw, attacker-controlled bytes coming off
-// the wire: platform/fabric/services/endorser/flow.go's receiveTransactionView.Call
-// and platform/fabric/services/state/transaction.go's receiveTransactionView.Call
-// both read a []byte payload from a P2P session and pass it straight into
+// the wire: platform/fabric/services/state/transaction.go's receiveTransactionView.Call
+// reads a []byte payload from a P2P session and passes it straight into
 // NewTransactionFromBytes. A remote peer sending a proposal/transaction payload whose
 // ChaincodeInput has an empty Args slice must get a rejected transaction, not a
 // crashed responder goroutine.

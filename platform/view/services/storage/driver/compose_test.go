@@ -14,32 +14,32 @@ import (
 
 func TestCreateCompositeKey(t *testing.T) {
 	t.Parallel()
-	key, err := CreateCompositeKey("myType", "attr1", "attr2")
+	key, err := CreateCompositeKey("myType", []string{"attr1", "attr2"})
 	require.NoError(t, err)
 	require.NotEmpty(t, key)
 }
 
 func TestCreateCompositeKey_InvalidUTF8(t *testing.T) {
 	t.Parallel()
-	_, err := CreateCompositeKey("myType", string([]byte{0xFF, 0xFE}))
+	_, err := CreateCompositeKey("myType", []string{string([]byte{0xFF, 0xFE})})
 	require.Error(t, err)
 }
 
 func TestCreateCompositeKey_ForbiddenMinRune(t *testing.T) {
 	t.Parallel()
-	_, err := CreateCompositeKey("myType", string(rune(0)))
+	_, err := CreateCompositeKey("myType", []string{string(rune(0))})
 	require.Error(t, err)
 }
 
 func TestCreateCompositeKey_ForbiddenMaxRune(t *testing.T) {
 	t.Parallel()
-	_, err := CreateCompositeKey("myType", string(rune(0x10FFFF)))
+	_, err := CreateCompositeKey("myType", []string{string(rune(0x10FFFF))})
 	require.Error(t, err)
 }
 
 func TestCreateRangeKeysForPartialCompositeKey(t *testing.T) {
 	t.Parallel()
-	start, end, err := CreateRangeKeysForPartialCompositeKey("ot", "1")
+	start, end, err := CreateRangeKeysForPartialCompositeKey("ot", []string{"1"})
 	require.NoError(t, err)
 	require.Equal(t, "\x00ot\x001\x00", start)
 	require.Equal(t, start+"\U0010FFFF", end)
@@ -49,7 +49,7 @@ func TestCreateRangeKeysForPartialCompositeKey(t *testing.T) {
 	require.True(t, start <= inside && inside < end)
 	require.False(t, start <= outside && outside < end)
 
-	_, _, err = CreateRangeKeysForPartialCompositeKey("ot\x00")
+	_, _, err = CreateRangeKeysForPartialCompositeKey("ot\x00", nil)
 	require.ErrorContains(t, err, "U+0000")
 }
 
@@ -74,7 +74,7 @@ func TestSplitCompositeKey(t *testing.T) {
 
 func mustKey(t *testing.T, objectType string, attributes ...string) string {
 	t.Helper()
-	k, err := CreateCompositeKey(objectType, attributes...)
+	k, err := CreateCompositeKey(objectType, attributes)
 	require.NoError(t, err)
 	return k
 }

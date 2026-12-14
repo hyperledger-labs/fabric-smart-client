@@ -15,7 +15,7 @@ import (
 // CreateRangeKeysForPartialCompositeKey returns the start and end keys of a range scan
 // over all composite keys that begin with objectType and attributes.
 func CreateRangeKeysForPartialCompositeKey(objectType string, attributes []string) (startKey, endKey string, err error) {
-	return driver.CreateRangeKeysForPartialCompositeKey(objectType, attributes...)
+	return driver.CreateRangeKeysForPartialCompositeKey(objectType, attributes)
 }
 
 // SplitCompositeKey splits a composite key into its objectType and attributes.

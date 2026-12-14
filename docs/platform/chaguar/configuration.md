@@ -61,7 +61,9 @@ example, the finality listeners a view application registers via
 `ch.Committer().AddFinalityListener(ctx, txID, listener)`, with `ch` from
 `_, ch, err := fabric.GetChannel(sp, network, channel)`. It subscribes to the
 transaction on the notification stream and invokes the listener's `OnStatus`
-callback once the committer reports an outcome.
+callback once the committer reports an outcome. A node runs one such client per
+network, shared by all its channels, so the handler limits below apply to the
+listeners of every channel together.
 
 | Key                             | Default  | What it controls                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

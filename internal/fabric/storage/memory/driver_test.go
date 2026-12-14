@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package mem_test
+package memory_test
 
 import (
 	"crypto/rand"
@@ -37,19 +37,19 @@ func uniqueTable(t *testing.T) string {
 
 func TestNewDriver_NotNil(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	require.NotNil(t, d)
 }
 
 func TestNewDriverWithDBProvider_NotNil(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriverWithDBProvider(sqlite.NewDBProvider())
+	d := memory.NewDriverWithDBProvider(sqlite.NewDBProvider())
 	require.NotNil(t, d)
 }
 
 func TestNewEndorseTx_CRUD(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	store, err := d.NewEndorseTx(t.Context(), vstore.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
@@ -75,7 +75,7 @@ func TestNewEndorseTx_CRUD(t *testing.T) {
 
 func TestNewMetadata_CRUD(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	store, err := d.NewMetadata(t.Context(), vstore.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
@@ -101,7 +101,7 @@ func TestNewMetadata_CRUD(t *testing.T) {
 
 func TestNewEnvelope_CRUD(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	store, err := d.NewEnvelope(t.Context(), vstore.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
@@ -127,7 +127,7 @@ func TestNewEnvelope_CRUD(t *testing.T) {
 
 func TestNewVault_CRUD(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	store, err := d.NewVault(t.Context(), vstore.PersistenceName(t.Name()), uniqueTable(t))
 	require.NoError(t, err)
 	require.NotNil(t, store)
@@ -153,7 +153,7 @@ func TestNewVault_CRUD(t *testing.T) {
 
 func TestNewEndorseTx_MultipleInstances(t *testing.T) {
 	t.Parallel()
-	d := mem.NewDriver()
+	d := memory.NewDriver()
 	table := uniqueTable(t)
 
 	store1, err := d.NewEndorseTx(t.Context(), vstore.PersistenceName(t.Name()+"_1"), table, "alpha")

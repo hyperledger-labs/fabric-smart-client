@@ -25,15 +25,15 @@ import (
 // sentinel so the assertions can match it with errors.Is rather than on text.
 var errFake = errors.New("fake failure")
 
-// fakeDbProvider hands out a pre-built RWDB instead of dialling a server, so the
+// fakeDBProvider hands out a pre-built RWDB instead of dialling a server, so the
 // driver surface is exercised without a database. A nil err yields dbs.
-type fakeDbProvider struct {
+type fakeDBProvider struct {
 	dbs  *sqlstore.RWDB
 	err  error
 	opts []postgres.Opts
 }
 
-func (p *fakeDbProvider) Get(_ context.Context, o postgres.Opts) (*sqlstore.RWDB, error) {
+func (p *fakeDBProvider) Get(_ context.Context, o postgres.Opts) (*sqlstore.RWDB, error) {
 	p.opts = append(p.opts, o)
 	if p.err != nil {
 		return nil, p.err
@@ -99,7 +99,7 @@ func emptyConfig() driver.Config {
 func TestNewNamedDriver(t *testing.T) {
 	t.Parallel()
 
-	nd := NewNamedDriver(validConfig(), &fakeDbProvider{})
+	nd := NewNamedDriver(validConfig(), &fakeDBProvider{})
 	require.Equal(t, Persistence, nd.Name)
 	require.Equal(t, driver.PersistenceType("postgres"), nd.Name)
 	require.NotNil(t, nd.Driver)
@@ -108,7 +108,7 @@ func TestNewNamedDriver(t *testing.T) {
 func TestNewDriverWithDBProvider(t *testing.T) {
 	t.Parallel()
 
-	p := &fakeDbProvider{}
+	p := &fakeDBProvider{}
 	d := NewDriverWithDBProvider(validConfig(), p)
 	require.NotNil(t, d.cp)
 	require.Same(t, p, d.dbProvider)
@@ -132,7 +132,7 @@ func TestDriverStoreConstructors(t *testing.T) {
 		t.Run(name+"/valid", func(t *testing.T) {
 			t.Parallel()
 			dbs, _ := mockDB(t, false, tc.steps)
-			s, err := tc.newStore(NewDriverWithDBProvider(validConfig(), &fakeDbProvider{dbs: dbs}))
+			s, err := tc.newStore(NewDriverWithDBProvider(validConfig(), &fakeDBProvider{dbs: dbs}))
 			require.NoError(t, err)
 			require.NotNil(t, s)
 		})
@@ -140,13 +140,13 @@ func TestDriverStoreConstructors(t *testing.T) {
 		t.Run(name+"/invalid config", func(t *testing.T) {
 			t.Parallel()
 			dbs, _ := mockDB(t, false, tc.steps)
-			_, err := tc.newStore(NewDriverWithDBProvider(emptyConfig(), &fakeDbProvider{dbs: dbs}))
+			_, err := tc.newStore(NewDriverWithDBProvider(emptyConfig(), &fakeDBProvider{dbs: dbs}))
 			require.ErrorContains(t, err, "missing data source")
 		})
 
 		t.Run(name+"/db open failure", func(t *testing.T) {
 			t.Parallel()
-			p := &fakeDbProvider{err: errFake}
+			p := &fakeDBProvider{err: errFake}
 			_, err := tc.newStore(NewDriverWithDBProvider(validConfig(), p))
 			require.ErrorContains(t, err, "error opening db")
 			require.ErrorIs(t, err, errFake)
@@ -160,7 +160,7 @@ func TestNewPersistencePassesParams(t *testing.T) {
 	t.Parallel()
 
 	dbs, _ := mockDB(t, false, 3)
-	p := &fakeDbProvider{dbs: dbs}
+	p := &fakeDBProvider{dbs: dbs}
 	d := NewDriverWithDBProvider(validConfig(), p)
 
 	_, err := d.NewEndorseTx(t.Context(), "", "chan", "ns")
@@ -191,7 +191,7 @@ func TestNewPersistenceSkipCreateTable(t *testing.T) {
 	t.Run("up to date", func(t *testing.T) {
 		t.Parallel()
 		dbs, m := mockDB(t, true, 2)
-		store, err := NewDriverWithDBProvider(cp, &fakeDbProvider{dbs: dbs}).NewVault(t.Context(), "")
+		store, err := NewDriverWithDBProvider(cp, &fakeDBProvider{dbs: dbs}).NewVault(t.Context(), "")
 		require.NoError(t, err)
 		require.NotNil(t, store)
 		require.NoError(t, m.ExpectationsWereMet())
@@ -205,7 +205,7 @@ func TestNewPersistenceSkipCreateTable(t *testing.T) {
 		m.ExpectQuery("SELECT to_regclass").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 		// The vault has a contract step, so Migrate checks whether its table exists.
 		m.ExpectQuery("SELECT to_regclass").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
-		_, err = NewDriverWithDBProvider(cp, &fakeDbProvider{dbs: &sqlstore.RWDB{ReadDB: db, WriteDB: db}}).NewVault(t.Context(), "")
+		_, err = NewDriverWithDBProvider(cp, &fakeDBProvider{dbs: &sqlstore.RWDB{ReadDB: db, WriteDB: db}}).NewVault(t.Context(), "")
 		require.ErrorIs(t, err, migrate.ErrPending)
 		require.NoError(t, m.ExpectationsWereMet())
 	})
@@ -227,7 +227,7 @@ func TestNewPersistenceBadTablePrefix(t *testing.T) {
 	})
 
 	dbs, _ := mockDB(t, false, 2)
-	d := NewDriverWithDBProvider(cp, &fakeDbProvider{dbs: dbs})
+	d := NewDriverWithDBProvider(cp, &fakeDBProvider{dbs: dbs})
 
 	_, err := d.NewEndorseTx(t.Context(), "")
 	require.ErrorContains(t, err, "illegal character in table prefix")
@@ -238,7 +238,7 @@ func TestNewPersistenceConstructorError(t *testing.T) {
 	t.Parallel()
 
 	dbs, _ := mockDB(t, false, 2)
-	d := NewDriverWithDBProvider(validConfig(), &fakeDbProvider{dbs: dbs})
+	d := NewDriverWithDBProvider(validConfig(), &fakeDBProvider{dbs: dbs})
 
 	_, err := postgres.NewPersistence(t.Context(), d.cp, d.dbProvider, "",
 		func(*sqlstore.RWDB, sqlstore.TableName) (*VaultStore, error) { return nil, errFake })

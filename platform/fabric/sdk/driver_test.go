@@ -17,7 +17,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
-	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
@@ -164,9 +163,9 @@ func TestStoreProviders(t *testing.T) {
 	require.NotNil(t, envelopeStore)
 }
 
-// TestNewFabricDriver exercises the newFabricDriver dig constructor. gdriver.NewProvider (and the sig/identity
+// TestNewFabricDriver exercises the newFabricDriver dig constructor. network.NewDriver (and the sig/identity
 // sub-constructors it calls) only store their dependencies at construction, so typed-nil deps are
-// enough to drive the body and confirm it returns the generic driver under the expected name.
+// enough to drive the body and confirm it returns the Fabric driver under the expected name.
 func TestNewFabricDriver(t *testing.T) {
 	t.Parallel()
 
@@ -180,8 +179,7 @@ func TestNewFabricDriver(t *testing.T) {
 		KVS             *kvs.KVS
 		AuditInfoKVS    vstore.AuditInfoStore
 		SignerKVS       vstore.SignerInfoStore
-		TracerProvider  tracing.Provider
-		ChannelFactory  network.ChannelFactory `name:"fabric-channel-factory"`
+		ChannelFactory  channelFactory
 	}{
 		MetricsProvider: &disabled.Provider{},
 	})

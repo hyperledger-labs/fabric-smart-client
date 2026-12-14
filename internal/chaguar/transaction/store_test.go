@@ -19,7 +19,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fabricpb"
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
-	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -80,8 +80,8 @@ func TestEndorseTransactionServiceStoresChaguarTransactions(t *testing.T) {
 	first, retry := endorse("v1"), endorse("v1")
 	require.NotEqual(t, first, retry, "the two endorsements carry different signatures")
 
-	cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
-	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, mem.NewNamedDriver(sqlite.NewDBProvider())), strings.ReplaceAll(t.Name(), "_", "-"))
+	cp := storagetest.MockTypeConfig(memory.Persistence, struct{}{})
+	store, err := storage.NewEndorseTxStore(t.Context(), cp, multiplexed.NewDriver(cp, memory.NewNamedDriver(sqlite.NewDBProvider())), strings.ReplaceAll(t.Name(), "_", "-"))
 	require.NoError(t, err)
 	ets := transaction.NewEndorseTransactionService(store, "network", "channel")
 	ctx := t.Context()

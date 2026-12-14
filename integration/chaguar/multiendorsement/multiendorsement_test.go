@@ -97,7 +97,7 @@ func (s *TestSuite) TestMultiEndorsementMerge() {
 }
 
 func UpdateNamespacePolicy(ii *integration.Infrastructure, name, policy string, version int) {
-	fx := nwochaguar.FxPlatform(ii)
+	fx := nwochaguar.GetPlatform(ii)
 	Expect(fx).NotTo(BeNil())
 
 	c := &topology.ChannelChaincode{
@@ -116,7 +116,7 @@ func CheckNamespaceExists(ii *integration.Infrastructure, name string, version i
 	exp := network.Namespace{Name: name, Version: version}
 
 	// first we find out the Chaguar platform
-	fx := nwochaguar.FxPlatform(ii)
+	fx := nwochaguar.GetPlatform(ii)
 	Expect(fx).NotTo(BeNil())
 	Eventually(fx.Network.TryListInstalledNames, timeout, interval).Should(ContainElements(exp), "namespace '%s' should be present with version %d after update", name, version)
 }

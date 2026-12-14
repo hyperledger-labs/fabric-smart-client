@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package views
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -74,7 +75,7 @@ func TestRefusals(t *testing.T) {
 	t.Parallel()
 	overTheWire := func(err error) error {
 		msg := &view.Message{Status: view.ERROR, Payload: session.ErrorPayload(refuse(err))}
-		_, got := receiveReply(failingReceiver{session.RejectionError(msg)}, time.Second)
+		_, got := receiveReply(t.Context(), failingReceiver{session.RejectionError(msg)}, time.Second)
 		return got
 	}
 	for _, sentinel := range []error{ErrNotOnline, ErrOrgOnly, ErrNotMember} {
@@ -92,7 +93,9 @@ func TestRefusals(t *testing.T) {
 // failingReceiver is a session whose receive fails with err.
 type failingReceiver struct{ err error }
 
-func (f failingReceiver) ReceiveWithTimeout(any, time.Duration) error { return f.err }
+func (f failingReceiver) ReceiveWithTimeout(context.Context, any, time.Duration) error {
+	return f.err
+}
 
 // TestCheckText checks what a direct message may contain, the same as a post.
 func TestCheckText(t *testing.T) {

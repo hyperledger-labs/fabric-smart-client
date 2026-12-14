@@ -18,12 +18,13 @@ import (
 
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/postgres"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
-	vsqlstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
 var errIsoMap = errors.New("unsupported isolation level")
@@ -36,11 +37,11 @@ func (failingIsoMapper) Map(vstore.IsolationLevel) (sql.IsolationLevel, error) {
 	return sql.LevelDefault, errIsoMap
 }
 
-func newVaultMockWithIso(t *testing.T, il vsqlstore.IsolationLevelMapper) (*sqlstore.VaultStore, sqlmock.Sqlmock) {
+func newVaultMockWithIso(t *testing.T, il isqlstore.IsolationLevelMapper) (*sqlstore.VaultStore, sqlmock.Sqlmock) {
 	t.Helper()
 	db, mockDB, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	require.NoError(t, err)
-	return sqlstore.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, il, 0, vsqlstore.DollarPlaceholder), mockDB
+	return sqlstore.NewVaultStore(db, db, vaultTables, passthroughWrapper{}, idKey, il, 0, sqlbuild.Dollar), mockDB
 }
 
 // defaultIsoMapper maps every isolation level to the default one.
@@ -557,7 +558,7 @@ func TestVaultReads_RowErrorIsWrapped(t *testing.T) {
 			db, mockDB, err := sqlmock.New()
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = db.Close() })
-			store := sqlstore.NewVaultStore(db, db, vaultTables, &postgres.ErrorMapper{}, idKey, defaultIsoMapper{}, 0, vsqlstore.DollarPlaceholder)
+			store := sqlstore.NewVaultStore(db, db, vaultTables, &postgres.ErrorMapper{}, idKey, defaultIsoMapper{}, 0, sqlbuild.Dollar)
 			mockDB.ExpectQuery("SELECT").WillReturnRows(
 				sqlmock.NewRows([]string{"a", "b", "c"}).AddRow("x", "y", "z").RowError(0, io.ErrUnexpectedEOF))
 

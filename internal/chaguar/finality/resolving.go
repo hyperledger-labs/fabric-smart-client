@@ -66,8 +66,10 @@ type proxyKey struct {
 // on it each time its stream fails or cannot be opened, and once a new stream has
 // re-requested them, so one that became final during the outage is settled, with
 // resolver's message, without waiting for the committer's timeout. The provider shares
-// one such manager per channel, so this applies to every listener registered on it, also
-// to those registered on inner directly.
+// one such manager per network, so this applies to every listener registered on it, also
+// to those registered on inner directly. Every channel of the network wraps the same
+// manager, and the resolver of the last wrapper answers for all of them; each channel's
+// resolver queries the network's committer, so any of them gives the same answer.
 func NewResolvingListenerManager(inner finalityapi.Manager, resolver TxStatusResolver) *ResolvingListenerManager {
 	if nlm, ok := inner.(*notificationListenerManager); ok {
 		nlm.resolver.Store(&resolver)
@@ -93,7 +95,7 @@ func NewResolvingListenerManager(inner finalityapi.Manager, resolver TxStatusRes
 //
 // The status query runs before this call returns, under ctx, so a cancelled ctx ends it.
 func (m *ResolvingListenerManager) AddFinalityListener(ctx context.Context, txID driver.TxID, listener driver.FinalityListener) error {
-	// Same message as the inner manager and the generic committer, so the same API call
+	// Same message as the inner manager and the Fabric committer, so the same API call
 	// behaves the same way on every driver.
 	if len(txID) == 0 {
 		return errors.New("tx id must be not empty")
@@ -105,7 +107,7 @@ func (m *ResolvingListenerManager) AddFinalityListener(ctx context.Context, txID
 	if code, message, ok := m.resolve(ctx, txID); ok {
 		logger.Debugf("txID=%s is already final [%d]; settling without subscribing", txID, code)
 		// Off the caller's goroutine: a listener is entitled to block, and one that calls
-		// back into this manager would deadlock on mu. The generic driver is asynchronous
+		// back into this manager would deadlock on mu. The Fabric driver is asynchronous
 		// here too -- its status poller invokes later, never inside registration.
 		// The listener runs after this call returns, so it keeps ctx's values but not its
 		// cancellation.

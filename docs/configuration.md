@@ -775,11 +775,9 @@ fabric:
       # It defaults to 10; a value below 1 is a startup error.
       connectionPoolSize: 10
       #
-      # ordering.tlsEnabled and ordering.tlsClientAuthRequired have been REMOVED. They existed
-      # to shadow the network tls block for orderer connections alone, which meant the same
-      # two settings had two homes and the narrower one silently won. The network block now
-      # applies to every connection; to differ for one orderer, set tls: on that entry under
-      # orderers: below. A stale key here is a startup error naming its replacement.
+      # ordering.tlsEnabled and ordering.tlsClientAuthRequired are startup errors that name
+      # their replacement. The network tls block applies to every connection, orderers
+      # included; to differ for one orderer, set tls: on that entry under orderers: below.
 
     # List of orderers on top of those discovered in the channel
     # This is optional and as such it should be left to those orderers discovered on the channel
@@ -797,11 +795,8 @@ fabric:
         maxSendMsgSize: 104857600
         # Per-orderer TLS. Every field is inherited from the network's tls block above; set
         # only what differs for this endpoint. Omit the block entirely to inherit all of it.
-        #
-        # This replaces the flat per-endpoint keys: tlsEnabled and tlsDisabled become
-        # enabled, tlsClientSideAuth becomes clientAuthEnabled, tlsRootCertFile becomes
-        # rootCAs.files, and serverNameOverride moves inside. A stale flat key is a startup
-        # error naming the key, not a silently ignored line.
+        # A flat per-endpoint TLS key, such as tlsEnabled, is a startup error that
+        # names the key; Migrating TLS configuration below lists its replacement.
         tls:
           enabled: false
           clientAuthEnabled: true

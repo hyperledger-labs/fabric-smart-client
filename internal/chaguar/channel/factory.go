@@ -101,9 +101,9 @@ func (f *factory) NewChannel(nw driver.FabricNetworkService, cfg fconfig.Network
 	}
 
 	// Create finality service using the listener manager provider
-	listenerManager, err := f.finalityManagerProvider.Manager(nw.Name(), channelName)
+	listenerManager, err := f.finalityManagerProvider.Manager(nw.Name())
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed creating listener manager for channel [%s]", channelName)
+		return nil, errors.Wrapf(err, "failed creating listener manager of network [%s] for channel [%s]", nw.Name(), channelName)
 	}
 	// The committer's notification stream reports each transaction once, so the manager
 	// on its own cannot answer for one it has already reported. The vault resolves status

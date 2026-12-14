@@ -14,9 +14,9 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
-	fxconfigupdate "github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/configupdate"
-	fxfaultrecovery "github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/faultrecovery"
-	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/common/configupdate"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/chaguar/faultrecovery"
+	ffaultrecovery "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/faultrecovery/views"
 	cviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
@@ -48,7 +48,7 @@ var (
 	query        = fsc.Connection{Component: chaguarqs.ComponentChaguarQuery}
 	database     = fsc.Connection{Component: connstate.ComponentDatabase}
 
-	// bobReplicas are the replica IDs of bob in faultrecovery.ReplicatedFSCTopology.
+	// bobReplicas are the replica IDs of bob in ffaultrecovery.ReplicatedFSCTopology.
 	bobReplicas = []string{"fsc.bob.0", "fsc.bob.1"}
 )
 
@@ -63,57 +63,57 @@ func newInfrastructure(topologies ...api.Topology) (*integration.Infrastructure,
 	return ii, nil
 }
 
-// The specs share one network: each must leave it healthy, see faultrecovery.ShareNetwork.
+// The specs share one network: each must leave it healthy, see ffaultrecovery.ShareNetwork.
 var _ = Describe("Fault Recovery with Chaguar", Ordered, ContinueOnFailure, Label(fsc.WebSocket), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		return newInfrastructure(fxfaultrecovery.Topology(dbPrefix)...)
+		return newInfrastructure(faultrecovery.Topology(dbPrefix)...)
 	})
-	faultrecovery.ShareNetwork(s)
+	ffaultrecovery.ShareNetwork(s)
 
 	It("commits a transaction on a healthy network", func() {
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 	})
 
-	faultrecovery.CrashSpecs(s, "bob")
-	faultrecovery.CrashSpecs(s, "charlie")
-	faultrecovery.ClientSpecs(s)
-	faultrecovery.ViewSpecs(s)
-	faultrecovery.DependencySpecs(s, dbPrefix)
-	faultrecovery.HostileSpecs(s)
+	ffaultrecovery.CrashSpecs(s, "bob")
+	ffaultrecovery.CrashSpecs(s, "charlie")
+	ffaultrecovery.ClientSpecs(s)
+	ffaultrecovery.ViewSpecs(s)
+	ffaultrecovery.DependencySpecs(s, dbPrefix)
+	ffaultrecovery.HostileSpecs(s)
 
 	It("applies a config update made while down", func() {
-		n := fxconfigupdate.NetworkOf(s.II)
-		original := fxconfigupdate.BatchTimeout(n)
-		before := fxconfigupdate.ConfigSequenceOn(Default, s.II, "bob")
+		n := configupdate.NetworkOf(s.II)
+		original := configupdate.BatchTimeout(n)
+		before := configupdate.ConfigSequenceOn(Default, s.II, "bob")
 
 		// Bob endorses the tx, then misses the configuration change and the tx's commit.
 		// The mock orderer ignores BatchTimeout, so changing it leaves ordering alone.
-		tx := faultrecovery.Endorse(s.II, 1)
+		tx := ffaultrecovery.Endorse(s.II, 1)
 		s.II.StopFSCNode("bob")
-		fxconfigupdate.SetBatchTimeout(n, original+500*time.Millisecond)
-		faultrecovery.Order(s.II, tx)
+		configupdate.SetBatchTimeout(n, original+500*time.Millisecond)
+		ffaultrecovery.Order(s.II, tx)
 		s.II.StartFSCNode("bob")
 
 		// Bob's channel config monitor reads the new configuration from the committer's
 		// query service on its next poll and applies it, so the sequence moves on bob too.
-		fxconfigupdate.ExpectConfigSequence(s.II, before+1, "bob", "alice")
-		faultrecovery.WaitFinal(s.II, tx.TxID)
+		configupdate.ExpectConfigSequence(s.II, before+1, "bob", "alice")
+		ffaultrecovery.WaitFinal(s.II, tx.TxID)
 		// A new tx needs bob to endorse it on the new configuration.
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 
 		// Leave the shared network's BatchTimeout as this spec found it.
-		fxconfigupdate.SetBatchTimeout(n, original)
-		fxconfigupdate.ExpectConfigSequence(s.II, before+2, "alice", "bob")
+		configupdate.SetBatchTimeout(n, original)
+		configupdate.ExpectConfigSequence(s.II, before+2, "alice", "bob")
 	})
 
 	It("resumes commits after Postgres restart", func() {
-		db := faultrecovery.DBName(dbPrefix, "bob")
+		db := ffaultrecovery.DBName(dbPrefix, "bob")
 
 		// Endorsing writes to bob's database, so the txs are endorsed before the outage
 		// and ordered during it.
 		txs := make([]*views.Endorsed, 3)
 		for i := range txs {
-			txs[i] = faultrecovery.Endorse(s.II, i)
+			txs[i] = ffaultrecovery.Endorse(s.II, i)
 		}
 
 		s.II.StopPostgres(db)
@@ -123,31 +123,31 @@ var _ = Describe("Fault Recovery with Chaguar", Ordered, ContinueOnFailure, Labe
 		s.II.EventuallyConnectionState("bob", database, connstate.Reconnecting, time.Minute)
 		txIDs := make([]string, len(txs))
 		for i, tx := range txs {
-			txIDs[i] = faultrecovery.Order(s.II, tx)
+			txIDs[i] = ffaultrecovery.Order(s.II, tx)
 		}
 
 		// A Chaguar node learns finality from the committer's notification and query
 		// services, not from its own database, so bob settles the txs while its database is
 		// still down.
 		for i, txID := range txIDs {
-			faultrecovery.ExpectSettled(s.II, "bob", txID, i)
+			ffaultrecovery.ExpectSettled(s.II, "bob", txID, i)
 		}
 
 		s.II.StartPostgres(db)
 		s.II.EventuallyConnectionState("bob", database, connstate.Connected, time.Minute)
 		// Endorsing writes to bob's database, so a new tx commits only once it is back.
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 	})
 
 	It("keeps committing while another org's committer is down", func() {
-		committers := nwochaguar.FxPlatform(s.II)
-		committers.StopCommitter(fxfaultrecovery.Org2Committer)
+		committers := nwochaguar.GetPlatform(s.II)
+		committers.StopCommitter(faultrecovery.Org2Committer)
 		// Starting running services fails, so the cleanup restarts them only if the spec
 		// fails while they are down.
 		down := true
 		DeferCleanup(func() {
 			if down {
-				committers.StartCommitter(fxfaultrecovery.Org2Committer)
+				committers.StartCommitter(faultrecovery.Org2Committer)
 			}
 		})
 		s.II.EventuallyConnectionState("bob", notification, connstate.Reconnecting, time.Minute)
@@ -155,24 +155,24 @@ var _ = Describe("Fault Recovery with Chaguar", Ordered, ContinueOnFailure, Labe
 		// Bob endorses without its committer; alice's committer reports the txs final.
 		txIDs := make([]string, 3)
 		for i := range txIDs {
-			txIDs[i] = faultrecovery.Order(s.II, faultrecovery.Endorse(s.II, i))
+			txIDs[i] = ffaultrecovery.Order(s.II, ffaultrecovery.Endorse(s.II, i))
 		}
-		faultrecovery.WaitFinalOn(s.II, "alice", txIDs...)
+		ffaultrecovery.WaitFinalOn(s.II, "alice", txIDs...)
 		s.II.EventuallyConnectionState("alice", notification, connstate.Connected, time.Minute)
 
 		// Org2's committer catches up from the orderer, so bob settles the txs too.
-		committers.StartCommitter(fxfaultrecovery.Org2Committer)
+		committers.StartCommitter(faultrecovery.Org2Committer)
 		down = false
 		s.II.EventuallyConnectionState("bob", notification, connstate.Connected, time.Minute)
 		for i, txID := range txIDs {
-			faultrecovery.ExpectSettled(s.II, "bob", txID, i)
+			ffaultrecovery.ExpectSettled(s.II, "bob", txID, i)
 		}
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 	})
 
 	It("survives committer restart", func() {
-		committer := nwochaguar.FxPlatform(s.II)
-		tx := faultrecovery.Endorse(s.II, 1)
+		committer := nwochaguar.GetPlatform(s.II)
+		tx := ffaultrecovery.Endorse(s.II, 1)
 
 		// Bob's finality call starts while the committer is down, and the transaction is
 		// ordered after the restart, so the restarted sidecar has to deliver it.
@@ -196,7 +196,7 @@ var _ = Describe("Fault Recovery with Chaguar", Ordered, ContinueOnFailure, Labe
 		s.II.EventuallyConnectionState("bob", query, connstate.Reconnecting, time.Minute)
 		committer.StartCommitter()
 
-		faultrecovery.Order(s.II, tx)
+		ffaultrecovery.Order(s.II, tx)
 		// The finality view fails unless the listener is told Valid.
 		Eventually(final, 5*time.Minute).Should(Receive(BeNil()))
 		s.II.EventuallyConnectionState("bob", notification, connstate.Connected, time.Minute)
@@ -205,42 +205,42 @@ var _ = Describe("Fault Recovery with Chaguar", Ordered, ContinueOnFailure, Labe
 
 // Bob's two replicas sit behind a load balancer; alice has two replicas without one. The
 // specs share one network and must leave every replica running, see
-// faultrecovery.ShareNetwork. A Chaguar node keeps no ledger state, so faultrecovery.Query
+// ffaultrecovery.ShareNetwork. A Chaguar node keeps no ledger state, so ffaultrecovery.Query
 // and the finality of a tx already final answer from the committer's query service on
 // every replica. What a replica holds of its own is its notification stream and its
 // database connection, which expectStreamedFinality and the connection states check. Each
 // replica of bob reaches the committer's notification service through a proxy of its own,
 // so a spec can cut the stream of one replica.
 var _ = Describe("Fault Recovery with Chaguar and replicas", Ordered, ContinueOnFailure, Label(fsc.WebSocket, replication), func() {
-	var notificationProxies faultrecovery.ReplicaProxies
+	var notificationProxies ffaultrecovery.ReplicaProxies
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := newInfrastructure(fxfaultrecovery.ReplicatedTopology(dbPrefix)...)
+		ii, err := newInfrastructure(faultrecovery.ReplicatedTopology(dbPrefix)...)
 		if err != nil {
 			return nil, err
 		}
 		notificationProxies.Close()
-		notificationProxies = fxfaultrecovery.SetReplicaNotificationProxies(ii)
+		notificationProxies = faultrecovery.SetReplicaNotificationProxies(ii)
 		return ii, nil
 	})
-	faultrecovery.ShareNetwork(s)
+	ffaultrecovery.ShareNetwork(s)
 	AfterAll(func() { notificationProxies.Close() })
 
 	It("commits through the load balancer", func() {
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 10)).To(HaveLen(10))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 10)).To(HaveLen(10))
 		// Alice multiplexes her sessions to bob over one connection, held by one replica.
 		Expect(s.II.FscPlatform.LoadBalancer("bob").Connections()).To(HaveLen(1))
 		expectStreamedFinality(s.II)
 	})
 
-	faultrecovery.FailoverSpecs(s, notification, func() faultrecovery.ReplicaProxies { return notificationProxies })
+	ffaultrecovery.FailoverSpecs(s, notification, func() ffaultrecovery.ReplicaProxies { return notificationProxies })
 
 	It("settles txs ordered while Postgres is down on every replica", func() {
-		db := faultrecovery.DBName(dbPrefix, "bob")
+		db := ffaultrecovery.DBName(dbPrefix, "bob")
 		// Endorsing writes to bob's database, so these txs are endorsed before the outage
 		// and ordered during it, while bob's responder waits on their finality.
 		txs := make([]*views.Endorsed, 3)
 		for i := range txs {
-			txs[i] = faultrecovery.Endorse(s.II, i)
+			txs[i] = ffaultrecovery.Endorse(s.II, i)
 		}
 
 		s.II.StopPostgres(db)
@@ -256,7 +256,7 @@ var _ = Describe("Fault Recovery with Chaguar and replicas", Ordered, ContinueOn
 		}
 		during := make([]string, len(txs))
 		for i, tx := range txs {
-			during[i] = faultrecovery.Order(s.II, tx)
+			during[i] = ffaultrecovery.Order(s.II, tx)
 		}
 		s.II.StartPostgres(db)
 		down = false
@@ -266,16 +266,16 @@ var _ = Describe("Fault Recovery with Chaguar and replicas", Ordered, ContinueOn
 
 		for _, r := range bobReplicas {
 			for i, txID := range during {
-				faultrecovery.ExpectSettled(s.II, r, txID, i)
+				ffaultrecovery.ExpectSettled(s.II, r, txID, i)
 			}
 		}
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 3)).To(HaveLen(3))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 3)).To(HaveLen(3))
 	})
 
 	// Query and the finality of a tx already final answer from the committer's query
 	// service, so the rolling restart specs show that the committer holds the txs; the
 	// streamed finality shows that each restarted replica serves again.
-	faultrecovery.RollingRestartSpecs(s, notification)
+	ffaultrecovery.RollingRestartSpecs(s, notification)
 
 	It("streams finality on every replica after the rolling restart", func() {
 		expectStreamedFinality(s.II)
@@ -284,21 +284,21 @@ var _ = Describe("Fault Recovery with Chaguar and replicas", Ordered, ContinueOn
 
 // Its own Describe, so the fault proxies and the keepalive apply to these specs only.
 // Each spec heals what it partitions, so the specs share one network, see
-// faultrecovery.ShareNetwork.
+// ffaultrecovery.ShareNetwork.
 var _ = Describe("Fault Recovery with Chaguar during a network partition", Ordered, ContinueOnFailure, Label(fsc.WebSocket, partition), func() {
-	var proxies *fxfaultrecovery.FaultProxies
+	var proxies *faultrecovery.FaultProxies
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := newInfrastructure(fxfaultrecovery.Topology(dbPrefix)...)
+		ii, err := newInfrastructure(faultrecovery.Topology(dbPrefix)...)
 		if err != nil {
 			return nil, err
 		}
 		if proxies != nil {
 			proxies.Close()
 		}
-		proxies = fxfaultrecovery.SetFaultProxies(ii)
+		proxies = faultrecovery.SetFaultProxies(ii)
 		return ii, nil
 	})
-	faultrecovery.ShareNetwork(s)
+	ffaultrecovery.ShareNetwork(s)
 	AfterAll(func() {
 		if proxies != nil {
 			proxies.Close()
@@ -312,11 +312,11 @@ var _ = Describe("Fault Recovery with Chaguar during a network partition", Order
 		DeferCleanup(proxies.Notification.Heal)
 		// Only the keepalive notices: the committer pushes nothing while no tx is ordered.
 		s.II.EventuallyConnectionState("bob", notification, connstate.Reconnecting,
-			fxfaultrecovery.KeepaliveTime+fxfaultrecovery.KeepaliveTimeout+10*time.Second)
+			faultrecovery.KeepaliveTime+faultrecovery.KeepaliveTimeout+10*time.Second)
 
 		proxies.Notification.Heal()
 		s.II.EventuallyConnectionState("bob", notification, connstate.Connected, 2*time.Minute)
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 	})
 })
 
@@ -329,7 +329,7 @@ func expectStreamedFinality(ii *integration.Infrastructure) {
 		replica string
 		err     error
 	}
-	tx := faultrecovery.Endorse(ii, 1)
+	tx := ffaultrecovery.Endorse(ii, 1)
 	final := make(chan result, len(bobReplicas))
 	for _, r := range bobReplicas {
 		go func() {
@@ -343,7 +343,7 @@ func expectStreamedFinality(ii *integration.Infrastructure) {
 	// registration's status query. A view that registers late still settles Valid from the
 	// query service, so a short sleep weakens the check without failing it.
 	time.Sleep(2 * time.Second)
-	faultrecovery.Order(ii, tx)
+	ffaultrecovery.Order(ii, tx)
 	for range bobReplicas {
 		var res result
 		EventuallyWithOffset(1, final, 2*time.Minute).Should(Receive(&res))
@@ -355,23 +355,23 @@ func expectStreamedFinality(ii *integration.Infrastructure) {
 }
 
 // Org2 runs two committers, so bob and charlie list both. The specs share one network, see
-// faultrecovery.ShareNetwork.
+// ffaultrecovery.ShareNetwork.
 var _ = Describe("Fault Recovery with Chaguar and two committers in one organization", Ordered, ContinueOnFailure, Label(fsc.WebSocket, committerFailover), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		return newInfrastructure(fxfaultrecovery.CommitterFailoverTopology(dbPrefix)...)
+		return newInfrastructure(faultrecovery.CommitterFailoverTopology(dbPrefix)...)
 	})
-	faultrecovery.ShareNetwork(s)
+	ffaultrecovery.ShareNetwork(s)
 
 	It("fails over to the organization's second committer", func() {
-		committers := nwochaguar.FxPlatform(s.II)
-		secondNotification, secondQuery := fxfaultrecovery.CommitterEndpoints(s.II, "Org2", fxfaultrecovery.Org2SecondCommitter)
+		committers := nwochaguar.GetPlatform(s.II)
+		secondNotification, secondQuery := faultrecovery.CommitterEndpoints(s.II, "Org2", faultrecovery.Org2SecondCommitter)
 
 		// Bob endorses the txs and starts waiting for their finality while both committers run.
 		// Nothing reports when his listeners are registered, so the stop below may come before
 		// or after; either way bob can learn the txs' finality only through the second committer.
 		txs := make([]*views.Endorsed, 3)
 		for i := range txs {
-			txs[i] = faultrecovery.Endorse(s.II, i)
+			txs[i] = ffaultrecovery.Endorse(s.II, i)
 		}
 		finals := make([]chan error, len(txs))
 		for i, tx := range txs {
@@ -386,20 +386,20 @@ var _ = Describe("Fault Recovery with Chaguar and two committers in one organiza
 			}()
 		}
 
-		committers.StopCommitter(fxfaultrecovery.Org2Committer)
+		committers.StopCommitter(faultrecovery.Org2Committer)
 		down := true
 		// Restarts the first committer only if the spec fails while it is down.
 		DeferCleanup(func() {
 			if down {
-				committers.StartCommitter(fxfaultrecovery.Org2Committer)
+				committers.StartCommitter(faultrecovery.Org2Committer)
 			}
 		})
 
 		// Ordered after the stop, so bob can only learn their finality through the second
 		// committer.
 		for i, tx := range txs {
-			faultrecovery.Order(s.II, tx)
-			faultrecovery.ExpectSettled(s.II, "bob", tx.TxID, i)
+			ffaultrecovery.Order(s.II, tx)
+			ffaultrecovery.ExpectSettled(s.II, "bob", tx.TxID, i)
 		}
 		for _, final := range finals {
 			Eventually(final, 5*time.Minute).Should(Receive(BeNil()))
@@ -411,19 +411,19 @@ var _ = Describe("Fault Recovery with Chaguar and two committers in one organiza
 		// GetBlockByTxID, GetTxByID, GetBlockchainInfo and GetBlockByNumber all answer while the
 		// first committer is down. BlockHasTx is not checked: a Chaguar envelope parsed from
 		// block data carries no txID, so it is false on Chaguar whichever committer answers.
-		ledger := faultrecovery.LedgerOf(s.II, "bob", txs[0].TxID, "unknown-tx")
+		ledger := ffaultrecovery.LedgerOf(s.II, "bob", txs[0].TxID, "unknown-tx")
 		Expect(ledger.LedgerHeight).To(BeNumerically(">", ledger.BlockNumber))
 
-		committers.StartCommitter(fxfaultrecovery.Org2Committer)
+		committers.StartCommitter(faultrecovery.Org2Committer)
 		down = false
-		Expect(faultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
 	})
 })
 
 var _ = Describe("Fault Recovery with Chaguar after an identity rotation", Ordered, ContinueOnFailure, Label(fsc.WebSocket, rotation), func() {
 	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		return newInfrastructure(fxfaultrecovery.RotationTopology(dbPrefix)...)
+		return newInfrastructure(faultrecovery.RotationTopology(dbPrefix)...)
 	})
-	faultrecovery.ShareNetwork(s)
-	faultrecovery.RotationSpecs(s)
+	ffaultrecovery.ShareNetwork(s)
+	ffaultrecovery.RotationSpecs(s)
 })

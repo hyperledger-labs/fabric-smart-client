@@ -15,28 +15,28 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
-// TestAddFinalityListenerRecoversAfterStreamFailure proves the fix for the
-// permanent deadlock this manager used to suffer once the underlying gRPC
-// notification stream failed (e.g. a malicious/compromised committer endpoint
-// drops or errors the stream -- trivially triggerable by closing the
-// connection, and also naturally triggered by a normal server restart):
+// TestAddFinalityListenerRecoversAfterStreamFailure checks that the manager
+// does not deadlock once the underlying gRPC notification stream fails (e.g.
+// a malicious/compromised committer endpoint drops or errors the stream --
+// trivially triggerable by closing the connection, and also naturally
+// triggered by a normal server restart):
 //
 //  1. listen() exits (all three of its internal goroutines unwind via the
 //     errgroup once Recv() returns an error).
-//  2. Nothing ever drains n.requestQueue again, since the "sender" goroutine
-//     that used to read from it is gone.
-//  3. The *next* call to AddFinalityListener for any new txID now detects,
-//     via streamCtx, that the stream that would have serviced its send is
-//     dead, and returns an error promptly instead of blocking forever while
-//     holding handlersMu.
+//  2. Nothing drains n.requestQueue any more, since the "sender" goroutine
+//     that read from it is gone.
+//  3. The *next* call to AddFinalityListener for any new txID detects, via
+//     streamCtx, that the stream that would have serviced its send is dead,
+//     and returns an error promptly instead of blocking forever while holding
+//     handlersMu.
 //  4. Because the lock is released promptly, every subsequent call to
 //     AddFinalityListener/RemoveFinalityListener, for ANY txID on this
 //     manager, is never blocked behind it.
 //
-// Before the fix, a single dropped/failed gRPC connection to the committer's
-// notification stream permanently bricked finality tracking for the affected
-// network/channel. Now, AddFinalityListener fails fast with an error,
-// leaving the manager (and, crucially, handlersMu) usable.
+// So a single dropped/failed gRPC connection to the committer's notification
+// stream does not stop finality tracking for the affected network:
+// AddFinalityListener fails fast with an error, leaving the manager (and,
+// crucially, handlersMu) usable.
 func TestAddFinalityListenerRecoversAfterStreamFailure(t *testing.T) {
 	t.Parallel()
 
@@ -52,12 +52,12 @@ func TestAddFinalityListenerRecoversAfterStreamFailure(t *testing.T) {
 	}()
 
 	// Wait for listen() to fully unwind (its goroutines exit because Recv
-	// failed), confirming the sender goroutine that used to drain
-	// requestQueue is now gone.
+	// failed), confirming the sender goroutine that drains requestQueue is
+	// gone.
 	select {
 	case <-listenErr:
 		// listen() has exited; its internal goroutines (including the one
-		// that used to drain requestQueue) are gone.
+		// that drains requestQueue) are gone.
 	case <-time.After(timeout):
 		t.Fatal("listen() did not exit after simulated stream failure")
 	}
@@ -85,7 +85,7 @@ func TestAddFinalityListenerRecoversAfterStreamFailure(t *testing.T) {
 	nlm.handlersMu.RUnlock()
 	require.False(t, exists, "a failed AddFinalityListener call must not leave a dangling handler entry")
 
-	// Prove the lock is genuinely free: RemoveFinalityListener for a
+	// Check that the lock is genuinely free: RemoveFinalityListener for a
 	// completely unrelated txID -- which only needs the same mutex, not the
 	// dead stream -- must also complete promptly.
 	removeDone := make(chan struct{})

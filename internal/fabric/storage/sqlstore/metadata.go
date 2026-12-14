@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 
+	isqlstore "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	vsqlstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
@@ -19,13 +20,13 @@ import (
 // through readDB and writing through writeDB. Its queries use $N placeholders,
 // which both SQLite and Postgres accept.
 func NewMetadataStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, table string, errorWrapper driver.SQLErrorWrapper, timeout vsqlstore.QueryTimeout) *MetadataStore {
-	return &MetadataStore{p: vsqlstore.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
+	return &MetadataStore{p: isqlstore.NewSimpleKeyDataStore(writeDB, readDB, table, errorWrapper, timeout)}
 }
 
 // MetadataStore stores transaction metadata by key. The first value written
 // under a key wins.
 type MetadataStore struct {
-	p *vsqlstore.SimpleKeyDataStore
+	p *isqlstore.SimpleKeyDataStore
 }
 
 func (s *MetadataStore) GetMetadata(ctx context.Context, key string) ([]byte, error) {

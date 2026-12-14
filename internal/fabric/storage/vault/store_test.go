@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
-	mem "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
@@ -34,8 +34,8 @@ func TestNewStore_DigitsInNetworkAndChannel(t *testing.T) {
 		},
 		"memory": func(t *testing.T) multiplexed.Driver {
 			t.Helper()
-			cp := storagetest.MockTypeConfig(mem.Persistence, struct{}{})
-			return multiplexed.NewDriver(cp, mem.NewNamedDriver(vsqlite.NewDBProvider()))
+			cp := storagetest.MockTypeConfig(memory.Persistence, struct{}{})
+			return multiplexed.NewDriver(cp, memory.NewNamedDriver(vsqlite.NewDBProvider()))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -61,8 +61,6 @@ platform/view/services/metrics/operations Logger
 platform/view/services/metrics/operations Server
 platform/view/services/storage/driver Config
 platform/view/services/storage/driver PersistenceConfig
-platform/view/services/storage/sqlstore IsolationLevelMapper
-platform/view/services/storage/sqlstore NodeConfig
 platform/view/services/viewservice IdentityProvider
 platform/view/services/viewservice Manager
 platform/view/services/viewservice Stream

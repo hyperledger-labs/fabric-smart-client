@@ -335,10 +335,9 @@ func TestTransaction_SetFromBytesBindsResponsesToSignedProposal(t *testing.T) {
 // empty with an error, instead of indexing Args[0] and panicking with an
 // index-out-of-range runtime error.
 //
-// This is directly attacker-reachable: platform/fabric/services/endorser/flow.go's
-// receiveTransactionView.Call and platform/fabric/services/state/transaction.go's
-// receiveTransactionView.Call both read a raw []byte payload off an inbound P2P
-// session and pass it straight to Builder.NewTransactionFromBytes ->
+// This is directly attacker-reachable: platform/fabric/services/state/transaction.go's
+// receiveTransactionView.Call reads a raw []byte payload off an inbound P2P
+// session and passes it straight to Builder.NewTransactionFromBytes ->
 // Manager.NewTransactionFromBytes -> Transaction.SetFromBytes. A remote peer sending
 // a transaction payload whose embedded proposal has zero chaincode arguments must get
 // a rejected transaction, not a crashed responder goroutine.

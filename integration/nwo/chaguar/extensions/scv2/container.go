@@ -23,13 +23,13 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
-	"github.com/moby/moby/api/types/network"
+	dockernetwork "github.com/moby/moby/api/types/network"
 	dcli "github.com/moby/moby/client"
 	"github.com/onsi/gomega"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/credentials"
 
-	fxnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common/docker"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
@@ -56,7 +56,7 @@ func (e *Extension) ordererContainerName() string {
 func (c *committer) ports() (sidecar, query int) {
 	n := c.ext.network
 	return int(n.PeerPort(c.sidecarPeer(), fabricnetwork.ListenPort)),
-		int(n.PeerPort(c.sidecarPeer(), fxnetwork.QueryServicePortName))
+		int(n.PeerPort(c.sidecarPeer(), network.QueryServicePortName))
 }
 
 // orderingPort returns the host port of the mock orderer.
@@ -160,14 +160,14 @@ func (e *Extension) launchContainers() {
 	// while the orderer keeps the blocks every other committer reads, and so that each
 	// organization can run a committer of its own against the one orderer. Committers reach
 	// it through its network alias, the orderer host in the config block, see
-	// fxnetwork.OrdererHost.
+	// network.OrdererHost.
 	logger.Infof("Run Chaguar mock orderer container on port %v", orderingServicePort)
 	// The orderer reads only its own settings from the first committer's configuration, and
 	// its env from the topology's orderer env rather than from the committer's.
 	ordererCfg := e.committers[0].containerConfig()
 	ordererCfg.EnvVarOverrides = e.ordererEnvVars
 	ordererCfg.OrdererYAML = ordererYAML(ordererConsenters(e.network))
-	e.runContainer(e.ordererContainerName(), []string{fxnetwork.OrdererHost}, ordererCfg, []string{"orderer"},
+	e.runContainer(e.ordererContainerName(), []string{network.OrdererHost}, ordererCfg, []string{"orderer"},
 		[]int{orderingServicePort},
 		[]mount.Mount{crypto, block},
 	)
@@ -235,8 +235,8 @@ func (e *Extension) runContainer(name string, aliases []string, cfg containerCon
 				Mounts:       mounts,
 				PortBindings: docker.PortBindings(ports...),
 			},
-			NetworkingConfig: &network.NetworkingConfig{
-				EndpointsConfig: map[string]*network.EndpointSettings{
+			NetworkingConfig: &dockernetwork.NetworkingConfig{
+				EndpointsConfig: map[string]*dockernetwork.EndpointSettings{
 					e.network.NetworkID: {Aliases: aliases},
 				},
 			},

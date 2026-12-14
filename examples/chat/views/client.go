@@ -61,7 +61,7 @@ type Deliver struct {
 func (d *Deliver) Call(ctx view.Context) (any, error) {
 	js := session.NewJSONFromContext(ctx)
 	var msg Message
-	if err := js.ReceiveWithTimeout(&msg, exchangeTimeout); err != nil {
+	if err := js.ReceiveWithTimeout(ctx.Context(), &msg, exchangeTimeout); err != nil {
 		return nil, errors.Wrap(err, "failed receiving message")
 	}
 	d.inbox.Put(msg)
@@ -77,7 +77,7 @@ type ReceiveDM struct {
 func (r *ReceiveDM) Call(ctx view.Context) (any, error) {
 	js := session.NewJSONFromContext(ctx)
 	var dm DM
-	if err := js.ReceiveWithTimeout(&dm, exchangeTimeout); err != nil {
+	if err := js.ReceiveWithTimeout(ctx.Context(), &dm, exchangeTimeout); err != nil {
 		return nil, errors.Wrap(err, "failed receiving direct message")
 	}
 	from, _, err := whoIs(ctx, js.Info().Caller)

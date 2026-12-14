@@ -15,7 +15,6 @@ import (
 	finalitymock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality/mock"
 	cmock "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/protoutil"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
 )
 
 // validMessageEnvelope builds a minimal, well-formed HeaderType_MESSAGE
@@ -40,12 +39,12 @@ func validMessageEnvelope(t *testing.T, txID string) []byte {
 	return envRaw
 }
 
-// TestGetBlockNumberByTxIDNilHeaderReturnsError proves the fix: a compromised
-// or buggy remote SidecarServiceClient (the gRPC connection to the
-// committer) can return err == nil together with a *committerpb.Block whose
-// Header field is unset -- a perfectly valid, zero-value protobuf message.
-// GetBlockNumberByTxID must now return a wrapped error instead of panicking
-// with a nil-pointer dereference.
+// TestGetBlockNumberByTxIDNilHeaderReturnsError checks that
+// GetBlockNumberByTxID returns a wrapped error instead of panicking with a
+// nil-pointer dereference when a compromised or buggy remote
+// SidecarServiceClient (the gRPC connection to the committer) returns
+// err == nil together with a *committerpb.Block whose Header field is unset --
+// a perfectly valid, zero-value protobuf message.
 func TestGetBlockNumberByTxIDNilHeaderReturnsError(t *testing.T) {
 	t.Parallel()
 
@@ -64,10 +63,10 @@ func TestGetBlockNumberByTxIDNilHeaderReturnsError(t *testing.T) {
 	})
 }
 
-// TestBlockProcessedTransactionShortTransactionsFilterReturnsError proves the
-// fix: a malicious GetBlockByNumber response whose TRANSACTIONS_FILTER byte
-// slice is shorter than Data.Data (fewer status bytes than transactions) must
-// now cause ProcessedTransaction to return an error instead of panicking with
+// TestBlockProcessedTransactionShortTransactionsFilterReturnsError checks
+// that a malicious GetBlockByNumber response whose TRANSACTIONS_FILTER byte
+// slice is shorter than Data.Data (fewer status bytes than transactions)
+// causes ProcessedTransaction to return an error instead of panicking with
 // an index-out-of-range.
 func TestBlockProcessedTransactionShortTransactionsFilterReturnsError(t *testing.T) {
 	t.Parallel()
@@ -104,17 +103,15 @@ func TestBlockProcessedTransactionShortTransactionsFilterReturnsError(t *testing
 	})
 }
 
-// TestBlockDataAtOutOfRangeReturnsNil proves the fix: DataAt has no error
-// return in the driver.Block interface, so an out-of-bounds index must return
-// nil rather than panicking with an index-out-of-range.
+// TestBlockDataAtOutOfRangeReturnsNil checks that DataAt returns nil for an
+// out-of-bounds index rather than panicking with an index-out-of-range: the
+// driver.Block interface gives it no error return.
 func TestBlockDataAtOutOfRangeReturnsNil(t *testing.T) {
 	t.Parallel()
 
-	block := &ledger.Block{
-		Block: &cb.Block{
-			Data: &cb.BlockData{Data: [][]byte{[]byte("tx0")}},
-		},
-	}
+	block := blockOf(t, &cb.Block{
+		Data: &cb.BlockData{Data: [][]byte{[]byte("tx0")}},
+	})
 
 	require.NotPanics(t, func() {
 		require.Nil(t, block.DataAt(1))
@@ -122,18 +119,16 @@ func TestBlockDataAtOutOfRangeReturnsNil(t *testing.T) {
 	})
 }
 
-// TestBlockProcessedTransactionMissingMetadataReturnsError proves that a
+// TestBlockProcessedTransactionMissingMetadataReturnsError checks that a
 // block with no Metadata at all (another perfectly valid zero-value protobuf
 // shape a compromised committer could return) is rejected with an error
 // rather than panicking on a nil Metadata dereference.
 func TestBlockProcessedTransactionMissingMetadataReturnsError(t *testing.T) {
 	t.Parallel()
 
-	block := &ledger.Block{
-		Block: &cb.Block{
-			Data: &cb.BlockData{Data: [][]byte{validMessageEnvelope(t, "tx0")}},
-		},
-	}
+	block := blockOf(t, &cb.Block{
+		Data: &cb.BlockData{Data: [][]byte{validMessageEnvelope(t, "tx0")}},
+	})
 
 	require.NotPanics(t, func() {
 		pt, err := block.ProcessedTransaction(0)

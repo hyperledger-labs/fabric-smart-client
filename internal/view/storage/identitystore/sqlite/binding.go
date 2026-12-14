@@ -9,6 +9,7 @@ package sqlite
 import (
 	"database/sql"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/storage/sqlbuild"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/identitystore"
 	isqlite "github.com/hyperledger-labs/fabric-smart-client/internal/view/storage/sqlstore/sqlite"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -33,7 +34,7 @@ func NewBindingStore(dbs *sqlstore.RWDB, table sqlstore.TableName) (*BindingStor
 func buildBindingStore(readDB *sql.DB, writeDB sqlstore.WriteDB, table string, timeout sqlstore.QueryTimeout) *BindingStore {
 	errorWrapper := &isqlite.ErrorMapper{}
 	return &BindingStore{
-		BindingStore: identitystore.NewBindingStore(readDB, writeDB, table, errorWrapper, timeout, sqlstore.QuestionPlaceholder),
+		BindingStore: identitystore.NewBindingStore(readDB, writeDB, table, errorWrapper, timeout, sqlbuild.Question),
 		table:        table,
 		writeDB:      writeDB,
 		errorWrapper: errorWrapper,

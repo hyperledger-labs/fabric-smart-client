@@ -52,16 +52,16 @@ func NewPersistences(configProvider Config) *Persistences {
 // an error when a non-empty name has no block under fsc.persistences, or when the referenced
 // block does not set a type, so that a misspelled name or key is reported instead of being
 // mistaken for an unconfigured store.
-func (c *Persistences) GetDriverType(name PersistenceName) (PersistenceType, error) {
+func (p *Persistences) GetDriverType(name PersistenceName) (PersistenceType, error) {
 	key := persistenceKey(name)
-	if !c.configProvider.IsSet(key) {
+	if !p.configProvider.IsSet(key) {
 		if len(name) == 0 {
 			return "", nil
 		}
 		return "", errors.Errorf("persistence [%s] is not defined under fsc.persistences", name)
 	}
 	var d PersistenceType
-	if err := c.configProvider.UnmarshalKey(key+".type", &d); err != nil {
+	if err := p.configProvider.UnmarshalKey(key+".type", &d); err != nil {
 		return "", errors.Wrapf(err, "failed to unmarshal %s.type", key)
 	}
 	if len(d) == 0 {
@@ -71,14 +71,14 @@ func (c *Persistences) GetDriverType(name PersistenceName) (PersistenceType, err
 }
 
 // UnmarshalKey unmarshals the value of any configuration key, such as fsc.id, into v.
-func (c *Persistences) UnmarshalKey(key string, v any) error {
-	return c.configProvider.UnmarshalKey(key, v)
+func (p *Persistences) UnmarshalKey(key string, v any) error {
+	return p.configProvider.UnmarshalKey(key, v)
 }
 
 // UnmarshalDriverOpts unmarshals the opts of the persistence name, fsc.persistences.<name>.opts,
 // into v; an empty name selects DefaultPersistence.
-func (c *Persistences) UnmarshalDriverOpts(name PersistenceName, v any) error {
-	return c.configProvider.UnmarshalKey(persistenceKey(name)+".opts", v)
+func (p *Persistences) UnmarshalDriverOpts(name PersistenceName, v any) error {
+	return p.configProvider.UnmarshalKey(persistenceKey(name)+".opts", v)
 }
 
 // persistenceKey returns the configuration key of the named persistence block, mapping an

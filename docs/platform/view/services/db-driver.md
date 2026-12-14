@@ -245,7 +245,7 @@ inside the step's transaction; both change nothing on a table that already has
 the current layout. `CreateSchema(ctx)` on an FSC store still creates the tables
 and runs the same probes, without recording a version.
 
-The constructors pass the options from `sqlstore.MigrateOptions`:
+The constructors pass the options from `ConfigReader.MigrateOptions()`:
 `migrate.WithNode` with the node's `fsc.id`, which every open records in
 `<prefix>_schema_openers` (see
 [Database layout](database-layout.md#schema-openers-table)), and
@@ -289,7 +289,7 @@ To add schema steps to a store of your own, see
 opener calls every entry of the dig value group `fsc-store-openers`. The view
 SDK provides an entry for its stores and the Fabric SDK one for the endorse tx,
 metadata and envelope stores and the vault of every channel configured for a
-network on the generic driver. An application module whose stores should be
+network on the Fabric driver. An application module whose stores should be
 migrated by the command provides an entry in `Install`, because the view module
 collects the group when it initializes:
 

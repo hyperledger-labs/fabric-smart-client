@@ -37,7 +37,7 @@ type SessionFactoryNewSessionArgs struct {
 	Arg4 []byte
 }
 
-func (fake *SessionFactory) NewSession(arg1, arg2, arg3 string, arg4 []byte) (view.Session, error) {
+func (fake *SessionFactory) NewSession(arg1 string, arg2 string, arg3 string, arg4 []byte) (view.Session, error) {
 	var arg4Copy []byte
 	if arg4 != nil {
 		arg4Copy = make([]byte, len(arg4))

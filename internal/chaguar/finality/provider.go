@@ -39,9 +39,10 @@ type ServiceConfigProvider interface {
 }
 
 // NewProvider creates a new instance of the Provider, which implements finality.ManagerProvider.
-// This provider manages the lifecycle of finality.Manager instances, ensuring one per
-// network/channel combination. Each manager reports the state of its notification stream to
-// connState under the chaguar_notification component; a nil connState reports nothing.
+// This provider manages the lifecycle of finality.Manager instances, one per network, each
+// with its own notification stream. Each manager reports the state of its notification stream
+// to connState under the chaguar_notification component, with an empty channel label; a nil
+// connState reports nothing.
 func NewProvider(grpcClientProvider GRPCClientProvider, configProvider ServiceConfigProvider, connState *connstate.Metrics) *Provider {
 	p := &Provider{
 		grpcClientProvider:     grpcClientProvider,
@@ -54,8 +55,6 @@ func NewProvider(grpcClientProvider GRPCClientProvider, configProvider ServiceCo
 	return p
 }
 
-type managerKey struct{ network, channel string }
-
 // Provider implements finality.ManagerProvider and manages finality.Manager instances.
 //
 // The root context for the listening goroutines is not available when the
@@ -66,7 +65,7 @@ type Provider struct {
 	configProvider         ServiceConfigProvider
 	grpcClientProvider     GRPCClientProvider
 	connState              *connstate.Metrics
-	managers               lazy.Provider[managerKey, finalityapi.Manager]
+	managers               lazy.Provider[string, finalityapi.Manager]
 
 	// baseCtx holds the root context of all Manager goroutines, installed by
 	// Initialize. It is a deferred.Holder because Manager reads it without
@@ -114,44 +113,44 @@ func (p *Provider) Initialize(ctx context.Context) {
 	})
 }
 
-// Manager returns the Manager of network and channel, built on the first call and shared afterwards.
+// Manager returns the Manager of network, built on the first call and shared afterwards.
 // A new manager is served in the background until the base context ends, reconnecting
 // its notification stream whenever it fails; see notificationListenerManager.run.
-func (p *Provider) Manager(network, channel string) (finalityapi.Manager, error) {
-	return p.managers.Get(managerKey{network: network, channel: channel})
+func (p *Provider) Manager(network string) (finalityapi.Manager, error) {
+	return p.managers.Get(network)
 }
 
-func (p *Provider) newManager(key managerKey) (finalityapi.Manager, error) {
+func (p *Provider) newManager(network string) (finalityapi.Manager, error) {
 	// Read once, so that the manager built here and the context its goroutine
 	// runs on come from the same read.
 	baseCtx, err := p.baseCtx.Get()
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := p.resolveConfig(key.network)
+	cfg, err := p.resolveConfig(network)
 	if err != nil {
 		return nil, err
 	}
-	lm, err := p.newNotificationManager(key.network, p.grpcClientProvider, cfg)
+	lm, err := p.newNotificationManager(network, p.grpcClientProvider, cfg)
 	if err != nil {
 		return nil, err
 	}
 	lm.newConn = func(endpoint string) *connstate.Tracker {
-		return p.connState.Tracker(connstate.Labels{Network: key.network, Channel: key.channel, Component: ComponentChaguarNotification, Endpoint: endpoint})
+		return p.connState.Tracker(connstate.Labels{Network: network, Component: ComponentChaguarNotification, Endpoint: endpoint})
 	}
 
 	// run reconnects the notification stream itself and returns only once
-	// baseCtx ends, so the manager stays cached, and usable by the channel
-	// that holds it, across stream failures.
+	// baseCtx ends, so the manager stays cached, and usable by the channels
+	// that hold it, across stream failures.
 	go func() {
-		logger.Debugf("Starting notification listener manager for %v", key)
+		logger.Debugf("Starting notification listener manager for network %s", network)
 		if err := lm.run(baseCtx); err != nil && !errors.Is(err, context.Canceled) {
-			logger.Errorf("Notification listener manager stopped unexpectedly for %v: %s", key, err)
+			logger.Errorf("Notification listener manager stopped unexpectedly for network %s: %s", network, err)
 		}
-		p.managers.Delete(key)
-		logger.Debugf("manager removed for %v", key)
+		p.managers.Delete(network)
+		logger.Debugf("manager removed for network %s", network)
 	}()
-	logger.Debugf("manager is created and listening for %v", key)
+	logger.Debugf("manager is created and listening for network %s", network)
 	return lm, nil
 }
 

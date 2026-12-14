@@ -189,88 +189,88 @@ func newServerFromListener(listener net.Listener, serverConfig ServerConfig) (*S
 
 // SetServerCertificate serves cert from the next TLS handshake on, until the next reload.
 // A cert whose leaf does not parse is refused with a warning. It panics when TLS is disabled.
-func (gServer *Server) SetServerCertificate(cert tls.Certificate) {
-	if err := gServer.certs.Set(cert); err != nil {
+func (s *Server) SetServerCertificate(cert tls.Certificate) {
+	if err := s.certs.Set(cert); err != nil {
 		commLogger.Warnf("keeping the current TLS certificate: %v", err)
 	}
 }
 
 // ReportCertExpiry sets g to the expiry of the served TLS certificate in Unix seconds, now and
 // after every reload. It does nothing when TLS is disabled.
-func (gServer *Server) ReportCertExpiry(g metrics.Gauge) {
-	if gServer.certs != nil {
-		gServer.certs.ReportExpiry(g)
+func (s *Server) ReportCertExpiry(g metrics.Gauge) {
+	if s.certs != nil {
+		s.certs.ReportExpiry(g)
 	}
 }
 
 // Address returns the listen address for this Server instance
-func (gServer *Server) Address() string {
-	return gServer.address
+func (s *Server) Address() string {
+	return s.address
 }
 
 // Listener returns the net.Listener for the Server instance
-func (gServer *Server) Listener() net.Listener {
-	return gServer.listener
+func (s *Server) Listener() net.Listener {
+	return s.listener
 }
 
 // Server returns the grpc.Server for the Server instance
-func (gServer *Server) Server() *grpc.Server {
-	return gServer.server
+func (s *Server) Server() *grpc.Server {
+	return s.server
 }
 
 // RegisterService registers a gRPC service on the server, so Server is a
 // grpc.ServiceRegistrar. It must be called before Start.
-func (gServer *Server) RegisterService(desc *grpc.ServiceDesc, impl any) {
-	gServer.server.RegisterService(desc, impl)
+func (s *Server) RegisterService(desc *grpc.ServiceDesc, impl any) {
+	s.server.RegisterService(desc, impl)
 }
 
 // ServerCertificate returns the TLS certificate the server currently presents. It panics
 // when TLS is disabled.
-func (gServer *Server) ServerCertificate() tls.Certificate {
-	cert, _ := gServer.certs.GetCertificate(nil)
+func (s *Server) ServerCertificate() tls.Certificate {
+	cert, _ := s.certs.GetCertificate(nil)
 	return *cert
 }
 
 // TLSEnabled is a flag indicating whether or not TLS is enabled for the
 // Server instance
-func (gServer *Server) TLSEnabled() bool {
-	return gServer.tls != nil
+func (s *Server) TLSEnabled() bool {
+	return s.tls != nil
 }
 
 // MutualTLSRequired is a flag indicating whether or not client certificates
 // are required for this Server instance
-func (gServer *Server) MutualTLSRequired() bool {
-	return gServer.TLSEnabled() &&
-		gServer.tls.Config().ClientAuth == tls.RequireAndVerifyClientCert
+func (s *Server) MutualTLSRequired() bool {
+	return s.TLSEnabled() &&
+		s.tls.Config().ClientAuth == tls.RequireAndVerifyClientCert
 }
 
 // Start starts the underlying grpc.Server, and the periodic certificate reload when one is
 // configured. It blocks until the server stops.
-func (gServer *Server) Start() error {
-	gServer.certs.Start()
+func (s *Server) Start() error {
+	s.certs.Start()
 	// if health check is enabled, set the health status for all registered services
-	if gServer.healthServer != nil {
-		for name := range gServer.server.GetServiceInfo() {
-			gServer.healthServer.SetServingStatus(
+	if s.healthServer != nil {
+		for name := range s.server.GetServiceInfo() {
+			s.healthServer.SetServingStatus(
 				name,
 				healthpb.HealthCheckResponse_SERVING,
 			)
 		}
 
-		gServer.healthServer.SetServingStatus(
+		s.healthServer.SetServingStatus(
 			"",
 			healthpb.HealthCheckResponse_SERVING,
 		)
 	}
-	return gServer.server.Serve(gServer.listener)
+	return s.server.Serve(s.listener)
 }
 
 // SetNotServing makes the health service report NOT_SERVING for the server and every
 // registered service, so that health-checking clients and load balancers stop sending new
 // calls while running ones finish. It does nothing without HealthCheckEnabled.
-func (gServer *Server) SetNotServing() {
-	if gServer.healthServer != nil {
-		gServer.healthServer.Shutdown()
+func (s *Server) SetNotServing() {
+	if s.healthServer != nil {
+		s.healthServer.Shutdown()
 	}
 }
 
@@ -280,27 +280,27 @@ func (gServer *Server) SetNotServing() {
 // and Stop returns an error wrapping ctx.Err(). With a ctx that is already done, it still
 // closes the listener, the connections close in the background, and it may return that
 // error even when no handler is running.
-func (gServer *Server) Stop(ctx context.Context) error {
-	gServer.certs.Stop()
+func (s *Server) Stop(ctx context.Context) error {
+	s.certs.Stop()
 	done := make(chan struct{})
 	go func() {
-		gServer.server.Stop()
+		s.server.Stop()
 		close(done)
 	}()
 	var err error
 	select {
 	case <-done:
 	case <-ctx.Done():
-		err = errors.Wrapf(ctx.Err(), "grpc server [%s]: stopped waiting for in-flight handlers", gServer.address)
+		err = errors.Wrapf(ctx.Err(), "grpc server [%s]: stopped waiting for in-flight handlers", s.address)
 	}
 	// grpc.Server.Stop closes only the listeners it serves; a server stopped before Start
 	// would otherwise keep its address bound. Closing a served listener again is harmless.
-	_ = gServer.listener.Close()
+	_ = s.listener.Close()
 	return err
 }
 
 // internal function to add a PEM-encoded clientRootCA
-func (gServer *Server) appendClientRootCA(clientRoot []byte) error {
+func (s *Server) appendClientRootCA(clientRoot []byte) error {
 	certs, subjects, err := pemToX509Certs(clientRoot)
 	if err != nil {
 		return errors.WithMessage(err, "failed to append client root certificate(s)")
@@ -312,9 +312,9 @@ func (gServer *Server) appendClientRootCA(clientRoot []byte) error {
 
 	for i, cert := range certs {
 		// first add to the ClientCAs
-		gServer.tls.AddClientRootCA(cert)
+		s.tls.AddClientRootCA(cert)
 		// add it to our clientRootCAs map using subject as key
-		gServer.clientRootCAs[subjects[i]] = cert
+		s.clientRootCAs[subjects[i]] = cert
 	}
 
 	return nil
@@ -324,11 +324,11 @@ func (gServer *Server) appendClientRootCA(clientRoot []byte) error {
 // certificates based on a list of PEM-encoded X509 certificate authorities.
 // It reports an error when TLS is disabled, since there is no TLS
 // configuration to hold the authorities.
-func (gServer *Server) SetClientRootCAs(clientRoots [][]byte) error {
-	gServer.lock.Lock()
-	defer gServer.lock.Unlock()
+func (s *Server) SetClientRootCAs(clientRoots [][]byte) error {
+	s.lock.Lock()
+	defer s.lock.Unlock()
 
-	if !gServer.TLSEnabled() {
+	if !s.TLSEnabled() {
 		return errors.New("failed to set client root certificate(s): TLS is not enabled")
 	}
 
@@ -351,7 +351,7 @@ func (gServer *Server) SetClientRootCAs(clientRoots [][]byte) error {
 		certPool.AddCert(clientRoot)
 	}
 
-	gServer.clientRootCAs = clientRootCAs
-	gServer.tls.SetClientCAs(certPool)
+	s.clientRootCAs = clientRootCAs
+	s.tls.SetClientCAs(certPool)
 	return nil
 }
