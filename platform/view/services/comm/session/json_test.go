@@ -142,15 +142,25 @@ func TestJSONSession_Session(t *testing.T) {
 	require.Equal(t, left, js.Session())
 }
 
+// TestJSONSession_ContextCancelled checks that cancelling ctx ends a blocked
+// receive at once, long before its timeout.
 func TestJSONSession_ContextCancelled(t *testing.T) {
 	t.Parallel()
 	js := newTestJSONSession(t, make(chan *view.Message))
 	ctx, cancel := context.WithCancel(t.Context())
+	errCh := make(chan error, 1)
+	go func() {
+		var result any
+		errCh <- js.ReceiveWithTimeout(ctx, &result, time.Hour)
+	}()
 	cancel()
-	var result any
-	err := js.ReceiveWithTimeout(ctx, &result, time.Minute)
-	require.ErrorIs(t, err, context.Canceled)
-	require.ErrorContains(t, err, "ctx done on session")
+	select {
+	case err := <-errCh:
+		require.ErrorIs(t, err, context.Canceled)
+		require.ErrorContains(t, err, "ctx done on session")
+	case <-time.After(5 * time.Second):
+		require.Fail(t, "receive did not return when ctx was cancelled")
+	}
 }
 
 // TestJSONSession_TimeoutBeforeContext checks that d ends a receive whose
