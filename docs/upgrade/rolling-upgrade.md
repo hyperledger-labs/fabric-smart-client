@@ -47,7 +47,7 @@ every organization involved to upgrade in the same window.
    ```
 
    `node peers --check` reports a peer of a release without version ranges as
-   `no preamble`, and exits 11 if the new binary has no common version with it.
+   `no preamble`, and exits 14 if the new binary has no common version with it.
    `node migrate --check` exits 10 if the new binary requires a contract step
    that has not run on a store: run `node migrate --contract` first, with the
    binary the node runs now or the new one, as the release guide says.

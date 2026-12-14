@@ -263,11 +263,11 @@ Only `fsc.p2p.type: websocket` is supported; with libp2p the command exits 1.
 | Exit code | Meaning                                                                                         |
 | --------- | ----------------------------------------------------------------------------------------------- |
 | `0`       | every peer is compatible                                                                        |
-| `11`      | a peer's framing epoch differs, or a component's ranges do not overlap                          |
+| `14`      | a peer's framing epoch differs, or a component's ranges do not overlap                          |
 | `1`       | a peer could not be reached, or the command could not run: configuration, identity or transport |
 | `2`       | invalid arguments, including a missing `--check`; nothing was dialed                            |
 
-When peers fail for different reasons, `1` wins over `11`.
+When peers fail for different reasons, `1` wins over `14`.
 
 ### `version`
 
@@ -425,4 +425,4 @@ the wait.
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `0`                   | Clean shutdown                                                                                                               |
 | `1`                   | Error during startup or operation                                                                                            |
-| `2`, `10`, `11`, `12` | `node migrate` and `node peers --check`; see [`node migrate`](#node-migrate) and [`node peers --check`](#node-peers---check) |
+| `2`, `10` to `14`     | `node migrate` and `node peers --check`; see [`node migrate`](#node-migrate) and [`node peers --check`](#node-peers---check) |
