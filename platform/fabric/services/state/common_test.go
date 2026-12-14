@@ -402,11 +402,17 @@ func newTestEndorserTransactionWithRWSet(rwset *testRWSet) *endorser.Transaction
 }
 
 func newTestStateTransaction(ns string) (*Transaction, *testRWSet, *testDriverTransaction) {
+	return newTestStateTransactionOn(ns, fabric.DriverName)
+}
+
+// newTestStateTransactionOn is newTestStateTransaction on a network that the driver named
+// driverName runs.
+func newTestStateTransactionOn(ns, driverName string) (*Transaction, *testRWSet, *testDriverTransaction) {
 	rwset := newTestRWSet()
 	driverTx := newTestDriverTransaction(rwset)
 	driverTx.chaincode = ns
 	conf := &fdrivermock.ConfigService{}
-	conf.DriverNameReturns("fabric")
+	conf.DriverNameReturns(driverName)
 	fns := &fdrivermock.FabricNetworkService{}
 	fns.ConfigServiceReturns(conf)
 	endorserTx := &endorser.Transaction{Transaction: fabric.NewTransaction(fabric.NewNetworkService(nil, fns, "net"), driverTx)}

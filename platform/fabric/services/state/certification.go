@@ -85,9 +85,11 @@ func certificationKey(key string) (string, error) {
 }
 
 // Certifier verifies and (on the default path) produces certification for input
-// states. A node uses the Certifier registered as a service or, if none is
-// registered, one that verifies chaincode endorsements. A platform can register a
-// [TrustedReadCertifier], which trusts the vault's committed read.
+// states. A transaction on a network that Fabric's own driver runs always uses
+// the certifier that verifies chaincode endorsements. On a network of another
+// driver, a node uses the Certifier registered as a service or, if none is
+// registered, the chaincode one. A platform can register a [TrustedReadCertifier],
+// which trusts the vault's committed read.
 type Certifier interface {
 	// CertifyInput certifies the input state id of n.
 	CertifyInput(ctx context.Context, n *Namespace, id string) error
@@ -96,17 +98,23 @@ type Certifier interface {
 	VerifyInputCertificationAt(ctx context.Context, n *Namespace, index int, key string) error
 }
 
-// resolveCertifier returns the Certifier registered on the transaction's service
-// provider, falling back to chaincodeCertifier (the Fabric default) when none is
-// registered. Dispatch is by injected certifier, not by the stored type string.
+// resolveCertifier returns the certifier of the transaction's network: chaincodeCertifier
+// for a network that Fabric's own driver runs, whatever is registered, so that a node that
+// also runs another platform still checks the endorsements of its Fabric inputs. For a
+// network of another driver it returns the Certifier registered on the transaction's
+// service provider, falling back to chaincodeCertifier when none is registered.
 func (n *Namespace) resolveCertifier() Certifier {
+	if fns := n.tx.FabricNetworkService(); fns != nil && fns.ConfigService().DriverName() == fabric.DriverName {
+		return &chaincodeCertifier{}
+	}
 	// n.tx.Provider may be nil in unit tests that exercise pure type-checking paths;
 	// guard so resolution degrades to the default rather than panicking.
-	if n.tx.ServiceProvider != nil {
-		if s, err := n.tx.GetService(reflect.TypeFor[Certifier]()); err == nil {
-			if c, ok := s.(Certifier); ok {
-				return c
-			}
+	if n.tx.ServiceProvider == nil {
+		return &chaincodeCertifier{}
+	}
+	if s, err := n.tx.GetService(reflect.TypeFor[Certifier]()); err == nil {
+		if c, ok := s.(Certifier); ok {
+			return c
 		}
 	}
 	return &chaincodeCertifier{}

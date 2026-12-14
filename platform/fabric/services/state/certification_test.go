@@ -66,23 +66,47 @@ func (*stubCertifier) VerifyInputCertificationAt(context.Context, *Namespace, in
 	return nil
 }
 
-func TestResolveCertifierUsesRegistered(t *testing.T) {
-	t.Parallel()
-
-	// When a Certifier is registered on the provider, it is resolved (not the default).
-	registered := &stubCertifier{}
-	tx, _, _ := newTestStateTransaction("assetns")
-	tx.ServiceProvider = &mockServiceProvider{
+// registering returns a service provider on which certifier is the registered Certifier.
+func registering(certifier Certifier) *mockServiceProvider {
+	return &mockServiceProvider{
 		getFn: func(v any) (any, error) {
 			if rt, ok := v.(reflect.Type); ok && rt == reflect.TypeFor[Certifier]() {
-				return registered, nil
+				return certifier, nil
 			}
 			return nil, errors.New("not found")
 		},
 	}
+}
+
+func TestResolveCertifierUsesRegistered(t *testing.T) {
+	t.Parallel()
+
+	// On a network of another driver, a Certifier registered on the provider is resolved
+	// (not the default).
+	registered := &stubCertifier{}
+	tx, _, _ := newTestStateTransactionOn("assetns", "chaguar")
+	tx.ServiceProvider = registering(registered)
 
 	c := tx.resolveCertifier()
 	require.Same(t, registered, c)
+}
+
+// On a node that runs Fabric and another platform, which registers its certifier, a Fabric
+// transaction still verifies chaincode endorsements, and only the other platform's
+// transactions use the registered certifier.
+func TestResolveCertifierPerNetwork(t *testing.T) {
+	t.Parallel()
+
+	sp := registering(&TrustedReadCertifier{})
+	fabricTx, _, _ := newTestStateTransactionOn("assetns", fabric.DriverName)
+	fabricTx.ServiceProvider = sp
+	otherTx, _, _ := newTestStateTransactionOn("assetns", "chaguar")
+	otherTx.ServiceProvider = sp
+
+	_, ok := fabricTx.resolveCertifier().(*chaincodeCertifier)
+	require.True(t, ok, "a Fabric network uses chaincodeCertifier, got %T", fabricTx.resolveCertifier())
+	_, ok = otherTx.resolveCertifier().(*TrustedReadCertifier)
+	require.True(t, ok, "another network uses the registered certifier, got %T", otherTx.resolveCertifier())
 }
 
 // newCertifierNamespace builds a Namespace whose input at index 0 reads `committed` from the

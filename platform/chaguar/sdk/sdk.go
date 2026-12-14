@@ -64,7 +64,8 @@ func (m *Module) Install(c *dig.Container, cfg driver.ConfigService) error {
 		// On Chaguar the committer QueryService serves authoritative reads, so state
 		// inputs are certified by trusting the vault's committed read rather than by
 		// chaincode endorsement. Register the trusted-read certifier as the state
-		// Certifier; the state package resolves it per network.
+		// Certifier; the state package uses it for the networks Fabric's own driver
+		// does not run, and the chaincode certifier for the Fabric networks.
 		c.Provide(func() state.Certifier { return &state.TrustedReadCertifier{} }),
 	)
 	return err
