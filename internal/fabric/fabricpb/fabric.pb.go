@@ -32,7 +32,7 @@ const (
 type TransactionEnvelope struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// platform is the driver name of the sender's network (ChannelKey.Platform), such as
-	// "generic" for Fabric. It is never empty, and it selects the format of payload.
+	// "fabric" for Fabric. It is never empty, and it selects the format of payload.
 	Platform string `protobuf:"bytes,1,opt,name=platform,proto3" json:"platform,omitempty"`
 	// channel_genesis_hash is the header hash of the channel's block 0 (ChannelKey.GenesisHash).
 	// It is empty when the sender had no channel key, and the receiver then uses its default
@@ -45,7 +45,7 @@ type TransactionEnvelope struct {
 	// local to each node.
 	NetworkHint string `protobuf:"bytes,4,opt,name=network_hint,json=networkHint,proto3" json:"network_hint,omitempty"`
 	// payload is the marshaled transaction in the format of platform: a Transaction for
-	// "generic".
+	// "fabric".
 	Payload       []byte `protobuf:"bytes,5,opt,name=payload,proto3" json:"payload,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

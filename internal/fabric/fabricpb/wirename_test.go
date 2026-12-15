@@ -19,14 +19,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
-// A Fabric node knows its platform as "fabric" and writes "generic", the only name nodes
-// before v0.32 read, into the transactions it sends and stores; it reads both names.
+// A Fabric node writes "fabric" into the transactions it sends and stores, and reads
+// "generic", the name v0.32 and older nodes write, as "fabric".
 func TestFabricWireName(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, "fabric", fabric.DriverName)
 	require.Equal(t, fabric.DriverName, fabricpb.CanonicalPlatform("generic"))
-	require.Equal(t, "generic", fabricpb.WirePlatform(fabric.DriverName))
-	require.Equal(t, testFlat, fabricpb.WirePlatform(testFlat), "other platforms write their own name")
 
 	sender := newFabricNode(t)
 	local := &driver.ChannelKey{Platform: fabric.DriverName, Channel: "channel", GenesisHash: []byte("genesis")}
@@ -40,32 +38,33 @@ func TestFabricWireName(t *testing.T) {
 	require.NoError(t, err)
 	msg := &fabricpb.TransactionEnvelope{}
 	require.NoError(t, proto.Unmarshal(env, msg))
-	require.Equal(t, "generic", msg.GetPlatform())
+	require.Equal(t, fabric.DriverName, msg.GetPlatform())
 	require.Equal(t, local, fabricpb.EnvelopeKey(msg))
 	back, err := fabricpb.JSONFor(env, fabric.DriverName)
 	require.NoError(t, err)
 	requireWireKey(t, back)
 
-	// An envelope whose platform field reads "fabric" instead of "generic" reads the same.
-	msg.Platform = fabric.DriverName
+	// An envelope and a channel key that say "generic" read the same.
+	msg.Platform = "generic"
 	renamed, err := proto.Marshal(msg)
 	require.NoError(t, err)
-	_, err = fabricpb.JSONFor(renamed, fabric.DriverName)
+	back, err = fabricpb.JSONFor(renamed, fabric.DriverName)
 	require.NoError(t, err)
+	requireWireKey(t, back)
 	var outer transaction.SerializedTransaction
 	require.NoError(t, json.Unmarshal(raw, &outer))
-	outer.Key.Platform = fabric.DriverName
+	outer.Key.Platform = "generic"
 	renamedJSON, err := json.Marshal(&outer)
 	require.NoError(t, err)
 	_, err = fabricpb.EnvelopeFromJSONFor(renamedJSON, fabric.DriverName)
 	require.NoError(t, err)
 }
 
-// requireWireKey checks that raw, a serialized Fabric transaction, names its platform "generic".
+// requireWireKey checks that raw, a serialized Fabric transaction, names its platform "fabric".
 func requireWireKey(t *testing.T, raw []byte) {
 	t.Helper()
 	var outer transaction.SerializedTransaction
 	require.NoError(t, json.Unmarshal(raw, &outer))
 	require.NotNil(t, outer.Key)
-	require.Equal(t, "generic", outer.Key.Platform)
+	require.Equal(t, fabric.DriverName, outer.Key.Platform)
 }

@@ -40,30 +40,6 @@ import (
 // Platform is the driver name of Fabric networks, as driver.ChannelKey.Platform holds it.
 const Platform = "fabric"
 
-// fabricWireName is the name of Fabric in what a node sends and stores: envelopes and the
-// channel keys of transaction JSON. Nodes before v0.32 know Fabric only by it, so a node writes
-// it, and reads it as an alias of Platform.
-const fabricWireName = "generic"
-
-// WirePlatform returns the name a node writes for platform into the envelopes and channel keys
-// it sends and stores: "generic" for Fabric, platform itself for any other.
-func WirePlatform(platform string) string {
-	if platform == Platform {
-		return fabricWireName
-	}
-	return platform
-}
-
-// WireKey returns key with its platform as WirePlatform writes it, or nil if key is nil.
-func WireKey(key *driver.ChannelKey) *driver.ChannelKey {
-	if key == nil {
-		return nil
-	}
-	k := *key
-	k.Platform = WirePlatform(k.Platform)
-	return &k
-}
-
 // ErrNoChannelKey is returned by EnvelopeFromJSON for a transaction whose JSON does not tell its
 // platform: one that is not wrapped in a Fabric SerializedTransaction and carries no channel key.
 var ErrNoChannelKey = errors.New("cannot tell the platform of a transaction without a channel key")
@@ -125,17 +101,18 @@ func TransactionFormatOf(platform string) (TransactionFormat, bool) {
 }
 
 // aliases maps another name a platform's envelopes may carry to the platform's driver name.
-// formatsMu guards it.
-var aliases = map[string]string{fabricWireName: Platform}
+// "generic" is the name of Fabric that v0.32 and older nodes write, and that stores hold until
+// contract step 4 of the endorse-tx store renames it. formatsMu guards it.
+var aliases = map[string]string{"generic": Platform}
 
 // RegisterPlatformAlias makes alias another name of the platform whose driver is named platform:
 // an envelope, a finality request or the channel key of a JSON transaction that names alias is
 // read as one that names platform, and a network whose configured driver is alias uses the driver
-// platform, with a deprecation warning. It lets
-// a platform's driver name change across releases while nodes of both run side by side; what a
-// node writes keeps its own driver name, except for Fabric (see WirePlatform). A platform registers its alias next to its transaction
-// format. It panics if alias is empty, equals platform, or is already an alias: two parts of a
-// binary claiming one name is a programming error.
+// platform, with a deprecation warning. It lets a platform's driver name change across releases
+// while nodes of both run side by side; what a node writes keeps its own driver name. A platform
+// registers its alias next to its transaction format. It panics if alias is empty, equals
+// platform, or is already an alias: two parts of a binary claiming one name is a programming
+// error.
 func RegisterPlatformAlias(alias, platform string) {
 	if alias == "" || alias == platform {
 		panic("invalid alias [" + alias + "] of platform [" + platform + "]")
@@ -327,7 +304,7 @@ func fabricToJSON(env *TransactionEnvelope) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return marshalJSON(&wrapperJSON{Type: driver.EndorserTransaction, Raw: inner, Key: WireKey(EnvelopeKey(env))})
+	return marshalJSON(&wrapperJSON{Type: driver.EndorserTransaction, Raw: inner, Key: EnvelopeKey(env)})
 }
 
 // EnvelopeFromJSON converts raw, the JSON of a transaction, into a marshaled
@@ -407,7 +384,7 @@ func EnvelopeFromJSONFor(raw []byte, want string) ([]byte, error) {
 		genesisHash = key.GenesisHash
 	}
 	env, err := deterministic.Marshal(&TransactionEnvelope{
-		Platform:           WirePlatform(platform),
+		Platform:           platform,
 		ChannelGenesisHash: genesisHash,
 		Channel:            tx.TChannel,
 		NetworkHint:        tx.TNetwork,

@@ -135,9 +135,10 @@ integration suites run it.
 A `TransactionEnvelope` carries what the receiver needs to pick the local
 network and channel before it decodes the transaction:
 
-- `platform`: the name of the sender's platform, `generic` for Fabric and
-  `chaguar` for Chaguar (`fabricx` from v0.31 nodes). A node also reads
-  `fabric` as Fabric. It selects the format of `payload`.
+- `platform`: the name of the sender's platform, `fabric` for Fabric and
+  `chaguar` for Chaguar. A node also reads `generic`, the name v0.32 and older
+  nodes write, as Fabric, and `fabricx`, the name v0.31 nodes write, as
+  Chaguar. It selects the format of `payload`.
 - `channel_genesis_hash` and `channel`: the channel key. The receiver routes the
   transaction to the local network that has a channel with this name and genesis
   hash, as it does for the key in a JSON transaction. Without a genesis hash it

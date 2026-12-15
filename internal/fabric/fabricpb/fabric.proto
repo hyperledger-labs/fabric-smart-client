@@ -21,7 +21,7 @@ option go_package = "github.com/hyperledger-labs/fabric-smart-client/internal/fa
 // of the platform the envelope names.
 message TransactionEnvelope {
   // platform is the driver name of the sender's network (ChannelKey.Platform), such as
-  // "generic" for Fabric. It is never empty, and it selects the format of payload.
+  // "fabric" for Fabric. It is never empty, and it selects the format of payload.
   string platform = 1;
   // channel_genesis_hash is the header hash of the channel's block 0 (ChannelKey.GenesisHash).
   // It is empty when the sender had no channel key, and the receiver then uses its default
@@ -34,7 +34,7 @@ message TransactionEnvelope {
   // local to each node.
   string network_hint = 4;
   // payload is the marshaled transaction in the format of platform: a Transaction for
-  // "generic".
+  // "fabric".
   bytes payload = 5;
 }
 

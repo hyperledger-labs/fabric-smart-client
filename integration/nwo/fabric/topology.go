@@ -112,9 +112,8 @@ func NewTopologyWithName(name string) *topology.Topology {
 	return &topology.Topology{
 		TopologyName: name,
 		TopologyType: "fabric",
-		// "generic", not "fabric": the released nodes of the mixed-version suites do not know "fabric".
-		Driver:     "generic",
-		TLSEnabled: true,
+		Driver:       "fabric",
+		TLSEnabled:   true,
 		Logging: &topology.Logging{
 			Spec:   "grpc=error:info",
 			Format: "'%{color}%{time:2006-01-02 15:04:05.000 MST} [%{module}] %{shortfunc} -> %{level:.4s} %{id:03x}%{color:reset} %{message}'",

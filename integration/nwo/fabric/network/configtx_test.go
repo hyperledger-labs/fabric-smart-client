@@ -78,7 +78,7 @@ func generateConfigTx(t *testing.T, consensusType string, profileOrderers []stri
 	topo := &topology.Topology{
 		TopologyName: "default",
 		TopologyType: "fabric",
-		Driver:       "generic",
+		Driver:       "fabric",
 		Default:      true,
 		Consensus:    &topology.Consensus{Type: consensusType},
 		Orderers:     orderers,
