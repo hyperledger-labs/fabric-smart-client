@@ -26,8 +26,8 @@ type Range struct{ Min, Max uint32 }
 func (r Range) Contains(v uint32) bool { return r.Min <= v && v <= r.Max }
 
 // Component is a named part of a binary that owns wire formats, with the range of their
-// versions the binary supports. FSC owns view, fabric and chaguar, which it also publishes as
-// fabricx; an application adds its own for its own protocols.
+// versions the binary supports. FSC owns view, fabric and chaguar; an application adds its own
+// for its own protocols.
 type Component struct {
 	Name  string
 	Range Range
@@ -39,15 +39,12 @@ type Component struct {
 var DefaultRange = Range{Min: 1, Max: 1}
 
 // FSCComponents are the components FSC owns, at the ranges this release supports. The
-// component chaguar belongs to the Chaguar platform. It is listed a second time as fabricx, its
-// name up to v0.31, with the same range, so that a v0.31 peer, which looks for fabricx only,
-// finds it in the preamble and in the stated versions. Each of the two names is an alias of the
-// other (see RegisterComponentAlias), so this binary also reads a peer that lists one of them.
+// component chaguar belongs to the Chaguar platform; every binary publishes it, with or without
+// the platform.
 var FSCComponents = []Component{
 	{Name: "view", Range: Range{1, 1}},
 	{Name: "fabric", Range: Range{2, 2}},
 	{Name: "chaguar", Range: Range{2, 2}},
-	{Name: "fabricx", Range: Range{2, 2}},
 }
 
 // componentName is the form of a component name. It never contains '/', so a protocol name
@@ -174,22 +171,16 @@ func StatedVersion(versions map[string]uint32, name string) (uint32, bool) {
 var (
 	// aliasMu guards aliases.
 	aliasMu sync.RWMutex
-	// aliases holds the alias of each component that has one, by component name. The Chaguar
-	// platform's component is published as both chaguar and fabricx, and each name is the
-	// other's alias: a v0.31 peer lists only fabricx, and a later release only chaguar. The
-	// aliases are built in, not registered by the Chaguar platform, because every binary
-	// publishes the component, with or without the platform, and an initiator sends nothing to
-	// a peer whose range for one of its components it cannot read.
-	aliases = map[string]string{"chaguar": "fabricx", "fabricx": "chaguar"}
+	// aliases holds the alias of each component that has one, by component name.
+	aliases = map[string]string{}
 )
 
 // RegisterComponentAlias makes alias another name of the component name: a peer that lists or
 // states alias, and not name, is read as listing or stating name. It lets a component's name
 // change across releases while nodes of both run side by side; this binary keeps publishing and
-// stating name. The owner of the component registers it, before the node starts; the aliases
-// of chaguar and fabricx are built in. It panics if alias is invalid (see SetComponents) or equals
-// name, name already has an alias, or alias is already one: two parts of a binary claiming one
-// name is a programming error.
+// stating name. The owner of the component registers it, before the node starts. It panics if
+// alias is invalid (see SetComponents) or equals name, name already has an alias, or alias is
+// already one: two parts of a binary claiming one name is a programming error.
 func RegisterComponentAlias(alias, name string) {
 	if !componentName.MatchString(alias) || len(alias) > MaxStringSize || alias == name {
 		panic("invalid alias [" + alias + "] of component [" + name + "]")

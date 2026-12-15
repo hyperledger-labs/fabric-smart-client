@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package p2p_test
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -38,18 +37,21 @@ func TestService_UnsupportedVersionIsRejected(t *testing.T) {
 	require.Equal(t, 1, rt.cl.ReplyErrorCallCount())
 }
 
-// TestService_ChaguarStatedUnderEitherName checks that a first message stating the Chaguar
-// component only as fabricx, as a v0.31 initiator does, or only as chaguar, as a v1 initiator
-// does, gets a responder.
-func TestService_ChaguarStatedUnderEitherName(t *testing.T) {
+// TestService_ChaguarStatedAsFabricx checks that a first message stating the Chaguar component
+// as chaguar, as v0.32 and later initiators do, gets a responder, and one stating it only as
+// fabricx, as a v0.31 initiator does, is rejected: such an initiator states no version of
+// chaguar, which then counts as version 1.
+func TestService_ChaguarStatedAsFabricx(t *testing.T) {
 	t.Parallel()
-	rt := newRejectTest(t, 2)
-	for i, name := range []string{"fabricx", "chaguar"} {
-		id := fmt.Sprintf("sess%d", i)
-		rt.sendMsg(&view.Message{ContextID: id, SessionID: id, Caller: "hosted", Versions: versions(t, map[string]uint32{"view": 1, "fabric": 2, name: 2})})
-		rt.wait(rt.runner.entered, "the responder to run")
-	}
-	require.Zero(t, rt.cl.ReplyErrorCallCount())
+	rt := newRejectTest(t, 1)
+	rt.sendMsg(&view.Message{ContextID: "ctx", SessionID: "sess", Caller: "hosted", Versions: versions(t, map[string]uint32{"view": 1, "fabric": 2, "fabricx": 2})})
+	require.Eventually(t, func() bool { return rt.cl.ReplyErrorCallCount() == 1 }, 5*time.Second, 5*time.Millisecond)
+	_, _, payload := rt.cl.ReplyErrorArgsForCall(0)
+	require.Equal(t, "no_common_version: chaguar 1 not in [2, 2]", string(payload))
+
+	rt.sendMsg(&view.Message{ContextID: "ctx2", SessionID: "sess2", Caller: "hosted", Versions: versions(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2})})
+	rt.wait(rt.runner.entered, "the responder to run")
+	require.Equal(t, 1, rt.cl.ReplyErrorCallCount())
 }
 
 func versions(t *testing.T, m map[string]uint32) []byte {

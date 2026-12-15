@@ -75,7 +75,7 @@ fabric:
   enabled: true
   testnet:
     default: true
-    driver: fabricx
+    driver: chaguar
     configMonitor:
       maxRetries: 0
       pollInterval: 1m

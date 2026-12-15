@@ -21,7 +21,7 @@ import (
 )
 
 // previousRelease is the FSC release the specs run some nodes at: a module version, such
-// as v0.31.0, or the absolute path of a checkout. The Makefile sets it to the latest
+// as v0.32.0, or the absolute path of a checkout. The Makefile sets it to the latest
 // release tag.
 var previousRelease = os.Getenv("FSC_PREVIOUS_RELEASE")
 
@@ -32,13 +32,8 @@ var previousRelease = os.Getenv("FSC_PREVIOUS_RELEASE")
 // as skipped.
 func requirePreviousRelease() {
 	Expect(previousRelease).NotTo(BeEmpty(), "set FSC_PREVIOUS_RELEASE")
-	// The suite is at fabricx/mixedversion in v0.31.
-	ok := false
-	for _, pkg := range []string{"chaguar/mixedversion", "fabricx/mixedversion"} {
-		has, err := fsc.ReleaseHasPackage(previousRelease, pkg)
-		Expect(err).NotTo(HaveOccurred())
-		ok = ok || has
-	}
+	ok, err := fsc.ReleaseHasPackage(previousRelease, "chaguar/mixedversion")
+	Expect(err).NotTo(HaveOccurred())
 	Expect(ok).To(BeTrue(), "FSC release "+previousRelease+" predates the Chaguar mixed-version suite")
 }
 

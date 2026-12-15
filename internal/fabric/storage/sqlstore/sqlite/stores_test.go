@@ -121,6 +121,11 @@ func TestEndorseTxPlatformContractSQLite(t *testing.T) {
 	sqlstoretest.TestEndorseTxPlatformContract(t, openEndorseTxContract(t))
 }
 
+func TestEndorseTxPlatformStepRetiredNameSQLite(t *testing.T) {
+	t.Parallel()
+	sqlstoretest.TestEndorseTxPlatformStepRetiredName(t, openEndorseTxContract(t))
+}
+
 func TestEndorseTxPlatformStepSQLite(t *testing.T) {
 	t.Parallel()
 	sqlstoretest.TestEndorseTxPlatformStep(t, openEndorseTxContract(t))

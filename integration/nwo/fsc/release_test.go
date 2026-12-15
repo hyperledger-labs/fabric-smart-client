@@ -120,7 +120,6 @@ func TestSDKImportsAt(t *testing.T) {
 	src := []byte(`import (
 	sdk "` + fscModule + `/platform/view/sdk"
 	sdk1 "` + fscModule + `/platform/fabric/sdk"
-	sdk2 "` + fscModule + `/platform/chaguar/sdk"
 	viewregistry "` + fscModule + `/platform/view/services/viewservice"
 	views "` + fscModule + `/integration/fabric/mixedversion/views"
 )`)
@@ -135,7 +134,6 @@ func TestSDKImportsAt(t *testing.T) {
 	assert.Equal(t, strings.NewReplacer(
 		"/platform/view/sdk\"", "/platform/view/sdk/dig\"",
 		"/platform/fabric/sdk\"", "/platform/fabric/sdk/dig\"",
-		"/platform/chaguar/sdk\"", "/platform/fabricx/sdk/dig\"",
 		"/platform/view/services/viewservice\"", "/platform/view/services/view\"",
 	).Replace(string(src)), string(got))
 
@@ -166,11 +164,6 @@ func TestLegacyModules(t *testing.T) {
 			"libp2p.NewFrom(sdk1.NewSDK(n))",
 			[]string{fsc + "/integration/nwo/fsc/support/libp2p", fsc + "/platform/fabric/sdk"},
 		},
-		"chaguar": {
-			modulesNode(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}),
-			"sdk2.NewSDK(n)",
-			[]string{fsc + "/platform/chaguar/sdk"},
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -190,6 +183,8 @@ func TestLegacyModulesRejects(t *testing.T) {
 	require.ErrorContains(t, err, "node [n]: module [github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk.Module] has no constructor at a release before v0.32")
 	_, err = legacyNode(modulesNode(&viewsdk.Module{}, libp2p.Module{}, &fabricsdk.Module{}))
 	require.ErrorContains(t, err, "module [github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk.Module] has no constructor")
+	_, err = legacyNode(modulesNode(&viewsdk.Module{}, &fabricsdk.Module{}, &chaguarsdk.Module{}))
+	require.ErrorContains(t, err, "module [github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/sdk.Module] has no constructor", "no previous release before v0.32 runs Chaguar nodes")
 	_, err = legacyNode(modulesNode(&viewsdk.Module{}, &legacyTestModule{}))
 	require.ErrorContains(t, err, "module [github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc.legacyTestModule] has no constructor")
 }

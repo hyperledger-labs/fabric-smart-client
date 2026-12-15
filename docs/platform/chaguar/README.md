@@ -9,23 +9,21 @@ and integration test targets are named `chaguar`.
 
 The driver is named `chaguar`: a network selects it with `driver: chaguar` in
 `core.yaml`, and `DriverName()` and `driver.ChannelKey.Platform` say `chaguar`.
-`driver: fabricx` selects it too, as a deprecated alias, and the node logs one
-warning per network that names it. v1.0.0 removes the alias.
+A node with a network configured as `driver: fabricx`, the name of the driver up
+to v0.31, fails at start with an error that says to set `driver: chaguar`.
 
 A node writes `chaguar` in the `platform` field of the transaction envelopes and
-finality requests it sends and stores. It reads `fabricx`, the name v0.31 nodes
-write and older stores hold, as `chaguar`; the `internal/chaguar/chaguarpb`
-package registers the alias with `fabricpb.RegisterPlatformAlias`. Contract
-step 3 of the endorse-tx store renames `fabricx` to `chaguar` in the envelopes
-and JSON transactions it holds; it runs with `node migrate --contract` once no
-v0.31 replica opens the store (see
+finality requests it sends and stores, and reads only `chaguar`: an envelope or
+finality request that names `fabricx` is refused as one of an unknown platform.
+The node refuses an endorse-tx store on which contract step 3 has not run. v0.32
+binaries rename `fabricx` to `chaguar` in that step; this binary's step 3 fails
+if a stored envelope or JSON transaction still names `fabricx`, and says to run
+the step with v0.32.0 (see
 [Contract steps](../view/services/schema-migrations.md#contract-steps)).
 
 Every node publishes the component of the platform in the comm preamble as
-`chaguar` and as `fabricx`, with the same range, and states its version under
-both names; it reads a peer that lists or states either name. A v0.31 node finds
-`fabricx`, and a node of a later release that publishes only `chaguar` is read
-too (see [Format negotiation](../view/services/comm/readme.md#format-negotiation)).
+`chaguar` (see
+[Format negotiation](../view/services/comm/readme.md#format-negotiation)).
 
 The Chaguar platform driver builds on the existing Fabric platform
 implementation and replaces only the components necessary for Chaguar-specific

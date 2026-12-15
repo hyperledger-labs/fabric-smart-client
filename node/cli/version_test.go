@@ -79,8 +79,8 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 	for _, c := range r.Components {
 		components[c.Name] = c
 	}
-	require.Len(t, components, 5)
-	for _, name := range []string{"view", "fabric", "chaguar", "fabricx"} {
+	require.Len(t, components, 4)
+	for _, name := range []string{"view", "fabric", "chaguar"} {
 		require.Contains(t, components, name)
 	}
 	require.Equal(t, component{Name: "iou", Min: 1, Max: 2}, components["iou"])

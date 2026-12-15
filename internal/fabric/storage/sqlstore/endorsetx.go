@@ -36,6 +36,11 @@ const envelopeStep = 2
 // platform's current name, except Fabric's.
 const platformStep = 3
 
+// retiredChaguarName is the name of the Chaguar platform up to v0.31. v0.32's step 3 renames it
+// to "chaguar"; this binary reads it as an unknown platform, so its step 3 refuses a store that
+// still holds it.
+const retiredChaguarName = "fabricx"
+
 // fabricStep is the contract step that renames Fabric's alias "generic" to "fabric".
 const fabricStep = 4
 
@@ -116,12 +121,15 @@ func (s *EndorseTxStore) StoreName() string { return s.p.StoreName() }
 // Steps returns the store's schema steps. Step 1 creates the table if it does not exist. Step 2, a
 // required contract step, rewrites every JSON transaction that converts (see [toEnvelope]) as its
 // envelope; binaries that read only JSON refuse the store afterwards, and this binary refuses it
-// before. Steps 3 and 4 are contract steps that this binary does not require; they rename the
-// platform of stored transactions that name it by an alias to its current name (see
-// [EndorseTxStore.toCanonicalPlatforms]). Step 3, of v0.32, leaves Fabric's names as they are,
-// as v0.32 writes "generic"; step 4 renames "generic" to "fabric" and any other alias too. They
-// are contract steps so that each runs only once no binary that writes the old name opens the
-// store, and leaves no row with it behind; this binary reads both names before and after them.
+// before. Steps 3 and 4 are contract steps; they rename the platform of stored transactions
+// that name it by an alias to its current name (see [EndorseTxStore.toCanonicalPlatforms]).
+// Step 3, of v0.32, leaves Fabric's names as they are, as v0.32 writes "generic"; step 4
+// renames "generic" to "fabric" and any other alias too. They are contract steps so that each
+// runs only once no binary that writes the old name opens the store, and leaves no row with it
+// behind. Step 3 is required: this binary refuses the store before it, as it does not read
+// "fabricx", the name step 3 of v0.32 renames, and its own step 3 fails on a row that still names
+// it (see [EndorseTxStore.platformStep]). Step 4 is not required: this binary reads both
+// "generic" and "fabric" before and after it.
 func (s *EndorseTxStore) Steps() []migrate.Step {
 	return append(s.p.Steps(), migrate.Step{
 		Version:  envelopeStep,
@@ -130,12 +138,11 @@ func (s *EndorseTxStore) Steps() []migrate.Step {
 		Contract: true,
 		Required: true,
 	}, migrate.Step{
-		Version: platformStep,
-		Name:    "platforms by their current names",
-		Go: func(ctx context.Context, q migrate.Execer) error {
-			return s.toCanonicalPlatforms(ctx, q, v032Platform)
-		},
+		Version:  platformStep,
+		Name:     "platforms by their current names",
+		Go:       s.platformStep,
 		Contract: true,
+		Required: true,
 	}, migrate.Step{
 		Version: fabricStep,
 		Name:    "Fabric by its current name",
@@ -205,6 +212,33 @@ func (s *EndorseTxStore) toEnvelopes(ctx context.Context, q migrate.Execer) erro
 	}
 	logger.Infof("store [%s]: rewrote %d transaction(s) as envelopes; %d changed meanwhile and were left as is", table, converted, changed)
 	return nil
+}
+
+// platformStep is step 3: it fails if a stored transaction names the retired platform
+// "fabricx", which this binary does not rename, and renames platforms as v0.32 did otherwise
+// (see v032Platform). Rows of a platform this binary has no format for, such as "chaguar" in a
+// binary without the Chaguar platform, do not fail it.
+func (s *EndorseTxStore) platformStep(ctx context.Context, q migrate.Execer) error {
+	retired := 0
+	err := forEachPage(ctx, q, s.p.StoreName(), func(page []envelopeRow) error {
+		for _, r := range page {
+			// withPlatform only reads here: the rename keeps every name.
+			withPlatform(r.data, func(p string) string {
+				if p == retiredChaguarName {
+					retired++
+				}
+				return p
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if retired > 0 {
+		return errors.Errorf("%d transaction(s) name the retired platform [%s]; run node migrate --contract with v0.32.0 first", retired, retiredChaguarName)
+	}
+	return s.toCanonicalPlatforms(ctx, q, v032Platform)
 }
 
 // v032Platform is the name step 3 renames platform to, as v0.32 released the step: the

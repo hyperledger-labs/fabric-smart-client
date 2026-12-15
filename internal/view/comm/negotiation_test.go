@@ -109,11 +109,11 @@ func peerWith(ranges ...*preamblepb.ComponentRange) *preamblepb.Preamble {
 	return &preamblepb.Preamble{FramingEpoch: preamble.FramingEpoch, Ranges: ranges}
 }
 
-// currentFabric are the fabric, chaguar and fabricx ranges of a peer of this release.
-var currentFabric = []*preamblepb.ComponentRange{{Component: "fabric", Min: 2, Max: 2}, {Component: "chaguar", Min: 2, Max: 2}, {Component: "fabricx", Min: 2, Max: 2}}
+// currentFabric are the fabric and chaguar ranges of a peer of this release.
+var currentFabric = []*preamblepb.ComponentRange{{Component: "fabric", Min: 2, Max: 2}, {Component: "chaguar", Min: 2, Max: 2}}
 
-// TestInitiatorNegotiates runs against the default components: view at {1, 1}, fabric, chaguar
-// and fabricx at {2, 2}; the peer's range decides the version and whether one overlaps.
+// TestInitiatorNegotiates runs against the default components: view at {1, 1}, fabric and
+// chaguar at {2, 2}; the peer's range decides the version and whether one overlaps.
 func TestInitiatorNegotiates(t *testing.T) {
 	t.Parallel()
 
@@ -128,7 +128,7 @@ func TestInitiatorNegotiates(t *testing.T) {
 		require.Len(t, packets, 2)
 		for _, p := range packets {
 			require.Equal(t, "pingpong/ping", p.GetProtocol())
-			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2}, statedVersions(t, p))
+			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2}, statedVersions(t, p))
 		}
 		require.Equal(t, []byte("one"), packets[0].GetPayload(), "payload bytes are unchanged")
 	})
@@ -177,49 +177,59 @@ func TestInitiatorNegotiates(t *testing.T) {
 	})
 }
 
-// The Chaguar component negotiates version 2 with a peer that lists it as fabricx only (v0.31),
-// under both names (this release) and as chaguar only (v1), in a binary with or without the
-// Chaguar platform: the aliases are built in. The initiator states both names, and a responder
-// reads a version stated under either.
+// The Chaguar component negotiates version 2 with a peer that lists it as chaguar, alone (v0.33
+// and later) or next to fabricx (v0.32), and the initiator states it as chaguar only. A peer
+// that lists it as fabricx only (v0.31) supports version 1 of chaguar, so a session with it
+// fails; so does a responder session whose initiator states only fabricx.
 func TestChaguarComponentNegotiates(t *testing.T) {
 	t.Parallel()
-	for name, chaguar := range map[string][]*preamblepb.ComponentRange{
-		"v0.31": {{Component: "fabricx", Min: 2, Max: 2}},
-		"both":  {{Component: "chaguar", Min: 2, Max: 2}, {Component: "fabricx", Min: 2, Max: 2}},
-		"v1":    {{Component: "chaguar", Min: 2, Max: 2}},
+	peer := func(chaguar ...*preamblepb.ComponentRange) *preamblepb.Preamble {
+		return peerWith(append([]*preamblepb.ComponentRange{
+			{Component: "view", Min: 1, Max: 1},
+			{Component: "fabric", Min: 2, Max: 2},
+		}, chaguar...)...)
+	}
+	for name, p := range map[string]*preamblepb.Preamble{
+		"v0.32": peer(&preamblepb.ComponentRange{Component: "chaguar", Min: 2, Max: 2}, &preamblepb.ComponentRange{Component: "fabricx", Min: 2, Max: 2}),
+		"v0.33": peer(&preamblepb.ComponentRange{Component: "chaguar", Min: 2, Max: 2}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s, h := newInitiatorSession(t, peerWith(append([]*preamblepb.ComponentRange{
-				{Component: "view", Min: 1, Max: 1},
-				{Component: "fabric", Min: 2, Max: 2},
-			}, chaguar...)...))
-			for _, c := range []string{"chaguar", "fabricx"} {
-				v, err := view.SessionVersion(t.Context(), s, c)
-				require.NoError(t, err)
-				require.Equal(t, uint32(2), v, c)
-			}
+			s, h := newInitiatorSession(t, p)
+			v, err := view.SessionVersion(t.Context(), s, "chaguar")
+			require.NoError(t, err)
+			require.Equal(t, uint32(2), v)
 			s.SetProtocol("pingpong/ping")
 			require.NoError(t, s.Send(t.Context(), []byte("x")))
 			packets := h.packets(t)
 			require.Len(t, packets, 1)
-			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2}, statedVersions(t, packets[0]))
+			require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2}, statedVersions(t, packets[0]))
 		})
 	}
+	t.Run("v0.31", func(t *testing.T) {
+		t.Parallel()
+		s, h := newInitiatorSession(t, peer(&preamblepb.ComponentRange{Component: "fabricx", Min: 2, Max: 2}))
+		err := s.Send(t.Context(), []byte("x"))
+		require.ErrorIs(t, err, view.ErrNoCommonVersion)
+		require.EqualError(t, err, "component [chaguar]: local [2, 2], peer [1, 1]: no common version")
+		require.Empty(t, h.packets(t))
+	})
 
 	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = p.Stop(context.Background()) })
-	for _, stated := range []string{"fabricx", "chaguar"} {
+	for stated, ok := range map[string]bool{"chaguar": true, "fabricx": false} {
 		raw, err := preamble.EncodeVersions(map[string]uint32{"view": 1, "fabric": 2, stated: 2})
 		require.NoError(t, err)
 		r, err := p.NewResponderSession("stated-"+stated, "ctx", "addr", []byte("peer"), view.Identity("caller"), &view.Message{SessionID: "stated-" + stated, Versions: raw, Ctx: t.Context()})
 		require.NoError(t, err)
-		for _, c := range []string{"chaguar", "fabricx"} {
-			v, err := view.SessionVersion(t.Context(), r, c)
-			require.NoError(t, err)
-			require.Equal(t, uint32(2), v, "%s stated as %s", c, stated)
+		v, err := view.SessionVersion(t.Context(), r, "chaguar")
+		if !ok {
+			require.ErrorIs(t, err, view.ErrNoCommonVersion, "chaguar stated as %s", stated)
+			continue
 		}
+		require.NoError(t, err)
+		require.Equal(t, uint32(2), v, "chaguar stated as %s", stated)
 	}
 }
 
@@ -233,13 +243,13 @@ func TestComponentAliasNegotiates(t *testing.T) {
 	t.Parallel()
 	s, h := newInitiatorSession(t, peerWith(
 		&preamblepb.ComponentRange{Component: fabricAlias, Min: 2, Max: 3},
-		&preamblepb.ComponentRange{Component: "fabricx", Min: 2, Max: 2},
+		&preamblepb.ComponentRange{Component: "chaguar", Min: 2, Max: 2},
 	))
 	v, err := view.SessionVersion(t.Context(), s, "fabric")
 	require.NoError(t, err)
 	require.Equal(t, uint32(2), v)
 	require.NoError(t, s.Send(t.Context(), nil))
-	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2, "fabricx": 2}, statedVersions(t, h.packets(t)[0]), "the initiator states its own names")
+	require.Equal(t, map[string]uint32{"view": 1, "fabric": 2, "chaguar": 2}, statedVersions(t, h.packets(t)[0]), "the initiator states its own names")
 
 	p, err := NewNode(t.Context(), &mockHost{}, &disabled.Provider{})
 	require.NoError(t, err)

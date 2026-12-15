@@ -164,9 +164,9 @@ func TestKeylessChaguar(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// A transaction names the platform chaguar, and an envelope of a v0.31 node, which names it
-// fabricx, decodes on a Chaguar network.
-func TestFabricxAlias(t *testing.T) {
+// A transaction names the platform chaguar, and an envelope that names it fabricx, as v0.31
+// nodes write, is refused as one of an unknown platform.
+func TestFabricxRefused(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, "chaguar", chaguarpb.Platform)
 	key := &driver.ChannelKey{Platform: chaguarpb.Platform, Channel: "channel", GenesisHash: []byte("genesis")}
@@ -178,13 +178,15 @@ func TestFabricxAlias(t *testing.T) {
 	require.Equal(t, "chaguar", msg.GetPlatform())
 
 	msg.Platform = "fabricx"
-	aliased, err := proto.Marshal(&msg)
+	old, err := proto.Marshal(&msg)
 	require.NoError(t, err)
-	require.Equal(t, chaguarpb.Platform, fabricpb.EnvelopeKey(&msg).Platform)
-	back, err := fabricpb.JSONFor(aliased, chaguarpb.Platform)
-	require.NoError(t, err)
-	_, err = newChaguarNode(t).manager.NewTransactionFromBytes(t.Context(), "channel", back)
-	require.NoError(t, err)
+	require.Equal(t, "fabricx", fabricpb.CanonicalPlatform("fabricx"), "fabricx is no alias")
+	_, err = fabricpb.JSONFor(old, "")
+	require.ErrorIs(t, err, fabricpb.ErrNoFormat)
+	_, err = fabricpb.JSONFromEnvelope(old)
+	require.ErrorIs(t, err, fabricpb.ErrNoFormat)
+	_, err = fabricpb.JSONFor(old, chaguarpb.Platform)
+	require.ErrorContains(t, err, "transaction for platform [fabricx] on a [chaguar] network")
 }
 
 func TestChaguarFormat(t *testing.T) {

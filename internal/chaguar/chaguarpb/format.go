@@ -10,13 +10,6 @@ SPDX-License-Identifier: Apache-2.0
 // transaction is exchanged and stored as a fabricpb.TransactionEnvelope whose payload is a
 // Transaction. platform/chaguar and the Chaguar transaction core import the package, so the
 // format is available to every conversion in a process that uses the Chaguar platform.
-//
-// The init function also registers "fabricx", the name v0.31 nodes write and older stored
-// envelopes carry, as an alias of "chaguar" (fabricpb.RegisterPlatformAlias), so that
-// envelopes and finality requests naming either decode on a Chaguar network, and step 3 of the
-// endorse-tx store renames stored "fabricx" transactions to "chaguar". The preamble component of
-// the platform is published as both "chaguar" and "fabricx"; the preamble package holds both
-// names.
 package chaguarpb
 
 import (
@@ -37,7 +30,6 @@ func init() {
 		ToPayload: toPayload,
 		ToJSON:    toJSON,
 	})
-	fabricpb.RegisterPlatformAlias("fabricx", Platform)
 }
 
 // txJSON has the JSON field names of a Chaguar Transaction: the fields it shares with Fabric

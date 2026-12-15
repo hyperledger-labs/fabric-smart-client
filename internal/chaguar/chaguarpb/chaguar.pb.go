@@ -28,8 +28,7 @@ const (
 )
 
 // Transaction is a Chaguar transaction as it is assembled, endorsed and passed between nodes.
-// It is the payload of a fsc.fabric.v1.TransactionEnvelope whose platform is "chaguar", or
-// "fabricx", the name v0.31 nodes write.
+// It is the payload of a fsc.fabric.v1.TransactionEnvelope whose platform is "chaguar".
 type Transaction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// base holds the fields Chaguar transactions share with Fabric ones.

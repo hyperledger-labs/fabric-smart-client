@@ -113,6 +113,27 @@ func TestFinalityViewFactory_ProtoNoGenesisHashUsesDefaultNetwork(t *testing.T) 
 	require.Equal(t, 1, fin1.IsFinalCallCount())
 }
 
+// A request whose platform is neither a driver nor an alias of one, such as a platform's name
+// after its alias is gone, finds no network even with the genesis hash and channel of one.
+func TestFinalityViewFactory_ProtoUnregisteredPlatformErrors(t *testing.T) {
+	t.Parallel()
+	f, fin1, fin2 := newFinalityFixture(t)
+	in, err := proto.Marshal(&fabricpb.FinalityRequest{
+		TxId:               "tx1",
+		Platform:           "retired-platform",
+		ChannelGenesisHash: net2Key.GenesisHash,
+		Channel:            "ch1",
+	})
+	require.NoError(t, err)
+
+	v, err := (&FinalityViewFactory{}).NewView(in)
+	require.NoError(t, err)
+	_, err = v.Call(f.ctx)
+	require.ErrorContains(t, err, "no local network matches")
+	require.ErrorContains(t, err, "[retired-platform]")
+	require.Zero(t, fin1.IsFinalCallCount()+fin2.IsFinalCallCount())
+}
+
 func TestFinalityViewFactory_ProtoUnknownKeyErrors(t *testing.T) {
 	t.Parallel()
 	f, _, _ := newFinalityFixture(t)

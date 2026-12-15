@@ -56,6 +56,22 @@ fabric:
 	require.NoError(t, compose(t, cs, &Module{}).Install(t.Context()))
 }
 
+// A network configured with driver fabricx, the name of the Chaguar driver up to v0.31, fails
+// the node at Install and names the driver to set.
+func TestSDK_Install_RetiredDriver(t *testing.T) {
+	t.Parallel()
+	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
+fabric:
+  enabled: true
+  current:
+    driver: chaguar
+  old:
+    driver: fabricx
+`))
+	require.NoError(t, err)
+	require.EqualError(t, compose(t, cs, &Module{}).Install(t.Context()), "fabric network [old]: driver [fabricx] is no longer supported; set driver: chaguar")
+}
+
 func TestSDK_Install_BelowError(t *testing.T) {
 	t.Parallel()
 	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
