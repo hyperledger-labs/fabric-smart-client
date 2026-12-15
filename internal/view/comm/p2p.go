@@ -363,13 +363,12 @@ func (p *P2PNode) sendTo(ctx context.Context, info driver.StreamInfo, msg proto.
 }
 
 // newOutgoingStream opens a stream for info and starts reading from it. On a sharedStreams host,
-// concurrent callers with the same stream hash share one stream: otherwise a burst of first
-// sessions to a peer would open a stream per session, and libp2p resets those beyond its limit of
-// inbound streams per protocol and peer. The callers that share a stream also share the result
-// of the dial made with the first caller's ctx, including its error, and wait for it whatever
-// their own ctx. A caller that missed the stream cache while a dial was in flight, and arrives
-// once it ended, gets the stream it opened: the shared dial first looks for a live stream
-// other than the ones in tried, the streams the caller has already failed to send on.
+// it returns a live stream for streamHash that is not in tried, the streams the caller has
+// already failed to send on, if there is one; otherwise concurrent callers with the same stream
+// hash share one new stream: a burst of first sessions to a peer would open a stream per
+// session, and libp2p resets those beyond its limit of inbound streams per protocol and peer.
+// The callers that share a stream also share the result of the dial made with the first
+// caller's ctx, including its error, and wait for it whatever their own ctx.
 func (p *P2PNode) newOutgoingStream(ctx context.Context, info driver.StreamInfo, streamHash driver.StreamHash, tried ...*streamHandler) (*streamHandler, error) {
 	open := func() (*streamHandler, error) {
 		logger.Debugf("new stream [%s]", info.SessionID)
@@ -417,15 +416,7 @@ func (p *P2PNode) liveStream(streamHash driver.StreamHash, skip []*streamHandler
 // session to its negotiated stream if replicas of different releases must run behind one ID.
 func (p *P2PNode) streamPreamble(ctx context.Context, info driver.StreamInfo, sess *NetworkStreamSession) (*preamblepb.Preamble, error) {
 	hash := p.host.StreamHash(info)
-	var sh *streamHandler
-	p.streamsMutex.RLock()
-	for _, s := range p.streams[hash] {
-		if !s.isDead() && !s.isClosed() {
-			sh = s
-			break
-		}
-	}
-	p.streamsMutex.RUnlock()
+	sh := p.liveStream(hash, nil)
 	if sh == nil {
 		var err error
 		if sh, err = p.newOutgoingStream(ctx, info, hash); err != nil {

@@ -92,16 +92,15 @@ In libp2p mode, the `PeerID` is the primary identifier.
   attacks. The system reads the varint-encoded length prefix and validates it
   before allocating the target buffer.
 - **Stream Sharing**: The `StreamHash` for libp2p is the `RemotePeerID`, so all
-  sessions to a peer share its streams. Sessions that need a stream to a peer
-  while there is none wait for one new stream instead of opening one each, also
-  when they ask just after it opened, which keeps a burst of new sessions under
-  libp2p's limit of inbound streams per protocol and peer (by default 64, raised
-  with the memory available). A send that fails on every shared stream opens a
-  new one. Closing a
-  session does not close a shared stream, because the remote may still reply on
-  it for another session. A shared stream is removed when reading from it fails
-  (for example, the peer goes away or the connection is trimmed) and closed when
-  the node stops.
+  sessions to a peer share its streams. Sessions that find no stream to a peer
+  share one new stream instead of opening one each, and a session that asks once
+  it is open uses it. This keeps a burst of new sessions under libp2p's limit of
+  inbound streams per protocol and peer (by default 64, raised with the memory
+  available). A send that fails on every shared stream opens a new one. Closing
+  a session does not close a shared stream, because the remote may still reply
+  on it for another session. A shared stream is removed when reading from it
+  fails (for example, the peer goes away or the connection is trimmed) and
+  closed when the node stops.
 
 ## Trust and access control
 
