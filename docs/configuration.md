@@ -6,6 +6,8 @@ key the node reads, with its default and meaning. Its top-level sections are:
 - `logging`: log format and levels.
 - `fsc`: the node itself (identity, TLS, gRPC, P2P, storage and persistences,
   views, web server, tracing, metrics, endpoints), read by the View platform.
+  The Fabric platform reads the store keys `fsc.endorsetx`, `fsc.metadata` and
+  `fsc.envelope`.
 - `fabric`: one entry per Fabric or Chaguar network, read by the Fabric and
   Chaguar platforms. A node that installs only the View SDK leaves it out.
 
@@ -228,6 +230,7 @@ fsc:
       # ------------------- libp2p specific options -------------------------
       # Only needed when type == libp2p
       libp2p:
+        # bootstrapNode is ignored: libp2p hosts log a warning that names it. Remove the key.
         # Connection manager settings for libp2p
         connManager:
           # Low water mark - when the number of connections drops below this, the connection manager
@@ -285,14 +288,16 @@ fsc:
           serverNameOverride: ""
 
   # ------------------- KVS Configuration -------------------------
-  # Internal key/value store used by the node to store information
-  # such as bindings (eg resolvers)
+  # The node's internal key/value store: values stored as JSON in one namespace, cached in memory.
   kvs:
     cache:
       # Sets the maximum number of cached items.
       # If not specified, default is 100. Must be >= 1: the cache cannot be
       # disabled, and a size below 1 is rejected at startup.
       size:
+    # The fsc.persistences entry the KVS opens. Unset uses default, or memory if default is
+    # not defined. A name with no entry under fsc.persistences fails startup.
+    persistence: default
 
   # Schema migrations of every SQL persistence. See docs/platform/view/services/schema-migrations.md.
   storage:
@@ -328,6 +333,28 @@ fsc:
       opts:
         dataSource: host=localhost port=5432 user=postgres password=example dbname=tokendb sslmode=disable
         maxOpenConns: 20
+  # The fsc.persistences entry each store opens. Unset uses default, or memory if default is
+  # not defined. A name with no entry under fsc.persistences fails startup.
+  # The binding store: ephemeral identities bound to their long-term identity.
+  binding:
+    persistence: default
+  # The signer info store: the identities known as signers.
+  signerinfo:
+    persistence: default
+  # The audit info store: audit information of identities.
+  auditinfo:
+    persistence: default
+  # ------------------- Fabric store persistences -------------------------
+  # Read by the Fabric platform; Fabric and Chaguar networks use these stores.
+  # The endorse tx store: endorsed transactions.
+  endorsetx:
+    persistence: default
+  # The metadata store: transaction metadata.
+  metadata:
+    persistence: default
+  # The envelope store: transaction envelopes.
+  envelope:
+    persistence: default
   # ------------------- View Configuration -------------------------
   view:
     # The remote view API: the view service as reachable from other processes. It is off
