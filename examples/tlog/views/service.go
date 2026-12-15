@@ -262,13 +262,13 @@ func logServiceOf(viewCtx view.Context) (*LogService, error) {
 	return ls, nil
 }
 
-// queryServiceOf returns the committer query service of the default channel.
+// queryServiceOf returns the committer query service of the default network.
 func queryServiceOf(viewCtx view.Context) (queryservice.QueryService, error) {
-	network, ch, err := fabric.GetDefaultChannel(viewCtx)
+	network, err := fabric.GetDefaultFNS(viewCtx)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting the default channel")
+		return nil, errors.Wrap(err, "failed getting the default network")
 	}
-	qs, err := queryservice.GetQueryService(viewCtx, network.Name(), ch.Name())
+	qs, err := queryservice.GetQueryService(viewCtx, network.Name())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the query service")
 	}

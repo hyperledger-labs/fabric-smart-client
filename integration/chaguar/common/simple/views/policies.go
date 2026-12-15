@@ -25,12 +25,12 @@ type NamespacePoliciesResult struct {
 type NamespacePoliciesView struct{}
 
 func (*NamespacePoliciesView) Call(viewCtx view.Context) (any, error) {
-	network, ch, err := fabric.GetDefaultChannel(viewCtx)
+	network, err := fabric.GetDefaultFNS(viewCtx)
 	if err != nil {
 		return nil, err
 	}
 
-	qs, err := queryservice.GetQueryService(viewCtx, network.Name(), ch.Name())
+	qs, err := queryservice.GetQueryService(viewCtx, network.Name())
 	if err != nil {
 		return nil, err
 	}

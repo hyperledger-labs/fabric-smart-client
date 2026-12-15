@@ -124,11 +124,11 @@ that type, as `tracing.GetProvider` and `viewservice.GetManager` do.
 
 The Fabric and Chaguar platforms also call a component of one network or one
 channel a service, such as `fabric.NetworkService`, `fabric.ConfigService` and
-`queryservice.QueryService`. It is reached through its network and channel:
-`fabric.GetFabricNetworkService(sp, network)` returns the `NetworkService` of a
-network, whose `ConfigService()` returns its configuration, and
-`queryservice.GetQueryService(sp, network, channel)` returns the query service
-of a channel.
+`queryservice.QueryService`. It is reached through the network or channel it
+belongs to: `fabric.GetFabricNetworkService(sp, network)` returns the
+`NetworkService` of a network, whose `ConfigService()` returns its
+configuration, and `queryservice.GetQueryService(sp, network)` returns the
+query service of a network, which all its channels share.
 
 ### Providers and factories
 

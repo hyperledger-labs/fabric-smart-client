@@ -757,7 +757,7 @@ func TestQueryService_ReportsConnectionState(t *testing.T) {
 	qs := queryservice.NewRemoteQueryService(&config.Config{RequestTimeout: time.Second}, func(*grpc.ClientConn) (committerpb.QueryServiceClient, *grpc.ClientConn, error) {
 		return client, testConn(t, "committer"), nil
 	}, func(endpoint string) *connstate.Tracker {
-		return m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: queryservice.ComponentChaguarQuery, Endpoint: endpoint})
+		return m.Tracker(connstate.Labels{Network: "net", Component: queryservice.ComponentChaguarQuery, Endpoint: endpoint})
 	})
 	answer := &committerpb.TxStatusResponse{Statuses: []*committerpb.TxStatus{{}}}
 

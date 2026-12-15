@@ -146,11 +146,11 @@ func classifyRefusal(err error) error {
 // txStatus asks the committer for a transaction's status. final is false
 // while the committer has not decided it, or when the question fails.
 func txStatus(viewCtx view.Context, txID string) (status int32, final bool) {
-	fns, ch, err := fabric.GetDefaultChannel(viewCtx)
+	fns, err := fabric.GetDefaultFNS(viewCtx)
 	if err != nil {
 		return 0, false
 	}
-	qs, err := queryservice.GetQueryService(viewCtx, fns.Name(), ch.Name())
+	qs, err := queryservice.GetQueryService(viewCtx, fns.Name())
 	if err != nil {
 		return 0, false
 	}

@@ -60,20 +60,19 @@ type QueryService interface {
 
 //go:generate counterfeiter -header ../../../../scripts/mock-header.txt -o ../../../../internal/chaguar/mock/provider.go -fake-name Provider . Provider
 
-// Provider returns the query service of a network and channel.
+// Provider returns the query service of a network.
 //
 // Implemented by FSC only; methods may be added in minor releases.
 type Provider interface {
-	// Get returns the [QueryService] of network and channel.
-	Get(network, channel string) (QueryService, error)
+	// Get returns the [QueryService] of network.
+	Get(network string) (QueryService, error)
 }
 
-// GetQueryService returns the query service of network and channel from the Provider that
-// sp holds.
-func GetQueryService(sp view.ServiceProvider, network, channel string) (QueryService, error) {
+// GetQueryService returns the query service of network from the Provider that sp holds.
+func GetQueryService(sp view.ServiceProvider, network string) (QueryService, error) {
 	provider, err := lookup.Get[Provider](sp)
 	if err != nil {
 		return nil, err
 	}
-	return provider.Get(network, channel)
+	return provider.Get(network)
 }

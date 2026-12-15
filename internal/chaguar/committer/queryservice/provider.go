@@ -48,45 +48,41 @@ func NewProvider(grpcClientProvider GRPCClientProvider, configProvider ServiceCo
 		ConfigProvider:     configProvider,
 		ConnState:          connState,
 	}
-	r.services = lazy.NewProvider(func(k serviceKey) (queryserviceapi.QueryService, error) {
-		return r.newQueryService(k.network, k.channel)
-	})
+	r.services = lazy.NewProvider(r.newQueryService)
 	return r
 }
-
-type serviceKey struct{ network, channel string }
 
 type RemoteQueryServiceProvider struct {
 	GRPCClientProvider GRPCClientProvider
 	ConfigProvider     ServiceConfigProvider
 	ConnState          *connstate.Metrics
 
-	services lazy.Provider[serviceKey, queryserviceapi.QueryService]
+	services lazy.Provider[string, queryserviceapi.QueryService]
 }
 
-// Get returns the query service of network and channel, built on the first call and shared
-// afterwards. A failed build is not cached, so the next call builds again.
-func (r *RemoteQueryServiceProvider) Get(network, channel string) (queryserviceapi.QueryService, error) {
-	return r.services.Get(serviceKey{network: network, channel: channel})
+// Get returns the query service of network, built on the first call and shared by every
+// channel of network afterwards. A failed build is not cached, so the next call builds again.
+func (r *RemoteQueryServiceProvider) Get(network string) (queryserviceapi.QueryService, error) {
+	return r.services.Get(network)
 }
 
-func (r *RemoteQueryServiceProvider) newQueryService(network, channel string) (queryserviceapi.QueryService, error) {
+func (r *RemoteQueryServiceProvider) newQueryService(network string) (queryserviceapi.QueryService, error) {
 	// Get config for the query service
 	cfg, err := r.ConfigProvider.QueryServiceConfig(network)
 	if err != nil {
-		return nil, errors.Wrapf(err, "get config for [network=%s, channel=%s]", network, channel)
+		return nil, errors.Wrapf(err, "get config for [network=%s]", network)
 	}
 
 	newClient := func(skip *grpc.ClientConn) (committerpb.QueryServiceClient, *grpc.ClientConn, error) {
 		cc, err := r.GRPCClientProvider.QueryServiceClient(network, skip)
 		if err != nil {
-			return nil, nil, errors.Wrapf(err, "get grpc client for query service [network=%s, channel=%s]", network, channel)
+			return nil, nil, errors.Wrapf(err, "get grpc client for query service [network=%s]", network)
 		}
 		return committerpb.NewQueryServiceClient(cc), cc, nil
 	}
 	// newConn returns the series of the endpoint that answered a query.
 	newConn := func(endpoint string) *connstate.Tracker {
-		return r.ConnState.Tracker(connstate.Labels{Network: network, Channel: channel, Component: ComponentChaguarQuery, Endpoint: endpoint})
+		return r.ConnState.Tracker(connstate.Labels{Network: network, Component: ComponentChaguarQuery, Endpoint: endpoint})
 	}
 
 	return NewRemoteQueryService(cfg, newClient, newConn), nil

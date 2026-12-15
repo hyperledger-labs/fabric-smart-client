@@ -18,15 +18,15 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 )
 
-// stubQSProvider returns a fixed query service or error and records the requested network and channel.
+// stubQSProvider returns a fixed query service or error and records the requested network.
 type stubQSProvider struct {
-	qs               queryservice.QueryService
-	err              error
-	network, channel string
+	qs      queryservice.QueryService
+	err     error
+	network string
 }
 
-func (p *stubQSProvider) Get(network, channel string) (queryservice.QueryService, error) {
-	p.network, p.channel = network, channel
+func (p *stubQSProvider) Get(network string) (queryservice.QueryService, error) {
+	p.network = network
 	return p.qs, p.err
 }
 
@@ -51,7 +51,6 @@ func TestNew(t *testing.T) {
 		v, err := vault.New(cs, "ch1", p, &fdrivermock.MetadataStore{})
 		require.NoError(t, err)
 		require.Equal(t, "net1", p.network)
-		require.Equal(t, "ch1", p.channel)
 
 		qe, err := v.NewQueryExecutor(context.Background())
 		require.NoError(t, err)
