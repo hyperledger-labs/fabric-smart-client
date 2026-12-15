@@ -116,7 +116,7 @@ func TestJSON(t *testing.T) { //nolint:paralleltest // registers process-wide sc
 	for key := range contract {
 		wantContract[key] = false
 	}
-	for _, key := range []string{"postgres-vault 2", "sqlite-vault 2", "postgres-endorsetx 2", "sqlite-endorsetx 2", "postgres-endorsetx 3", "sqlite-endorsetx 3"} {
+	for _, key := range []string{"postgres-vault 2", "sqlite-vault 2", "postgres-endorsetx 2", "sqlite-endorsetx 2", "postgres-endorsetx 3", "sqlite-endorsetx 3", "postgres-endorsetx 4", "sqlite-endorsetx 4"} {
 		wantContract[key] = true
 	}
 	require.Equal(t, wantContract, contract)
