@@ -21,7 +21,7 @@ import (
 
 func TestDeserializer_DeserializeVerifier(t *testing.T) {
 	t.Parallel()
-	id, signer, _, err := NewSigner()
+	id, signer, err := NewSigner()
 	require.NoError(t, err)
 
 	des := &Deserializer{}

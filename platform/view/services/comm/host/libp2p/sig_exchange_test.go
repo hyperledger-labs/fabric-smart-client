@@ -12,6 +12,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/pem"
 	"testing"
 
 	"github.com/libp2p/go-libp2p/core/crypto"
@@ -19,19 +20,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
-	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 // libp2pKey bundles everything derived from a node's key-pair that the signed
-// exchange needs: the raw ECDSA private key (to sign), the PKIX-encoded public
-// key (used as the node's identity), the libp2p private key (to instantiate the
-// host), and the libp2p peer ID string (which is what the comm layer reports as
-// the PKID).
+// exchange needs: the PEM-encoded PKCS#8 private key (to sign), the
+// PKIX-encoded public key (used as the node's identity), the libp2p private
+// key (to instantiate the host), and the libp2p peer ID string (which is what
+// the comm layer reports as the PKID).
 type libp2pKey struct {
-	priv    *ecdsa.PrivateKey
+	privPEM []byte
 	pkixPub []byte
 	cryptoK crypto.PrivKey
 	peerID  string
@@ -43,11 +43,14 @@ func newLibp2pKey(t *testing.T) libp2pKey {
 	require.NoError(t, err)
 	pkixPub, err := x509.MarshalPKIXPublicKey(&priv.PublicKey)
 	require.NoError(t, err)
+	privDER, err := x509.MarshalPKCS8PrivateKey(priv)
+	require.NoError(t, err)
+	privPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privDER})
 	cryptoK, cryptoPub, err := crypto.ECDSAKeyPairFromKey(priv)
 	require.NoError(t, err)
 	id, err := peer.IDFromPublicKey(cryptoPub)
 	require.NoError(t, err)
-	return libp2pKey{priv: priv, pkixPub: pkixPub, cryptoK: cryptoK, peerID: id.String()}
+	return libp2pKey{privPEM: privPEM, pkixPub: pkixPub, cryptoK: cryptoK, peerID: id.String()}
 }
 
 // ecdsaPKExtractor extracts the ECDSA public key from an identity that is the
@@ -64,8 +67,11 @@ func (ecdsaPKExtractor) ExtractPublicKey(id view.Identity) (any, error) {
 type ecdsaSigDeserializer struct{}
 
 func (ecdsaSigDeserializer) DeserializeVerifier(raw []byte) (view.Verifier, error) {
-	_, v, err := idecdsa.NewIdentityFromBytes(raw)
-	return v, err
+	pk, err := x509.ParsePKIXPublicKey(raw)
+	if err != nil {
+		return nil, err
+	}
+	return sig.NewVerifier(pk)
 }
 
 func (ecdsaSigDeserializer) DeserializeSigner(_ []byte) (view.Signer, error) {
@@ -128,7 +134,8 @@ func newLibp2pSignedParty(
 	// caches populated by RegisterSigner / GetVerifier deserialization.
 	sigService := sig.NewService(ecdsaSigDeserializer{}, nil, nil)
 
-	signer := &idecdsa.Signer{PrivateKey: selfKey.priv}
+	signer, err := sig.NewSigner(selfKey.privPEM)
+	require.NoError(t, err)
 	require.NoError(t, sigService.RegisterSigner(ctx, selfKey.pkixPub, signer, nil))
 
 	return &comm.SignedExchangeParty{

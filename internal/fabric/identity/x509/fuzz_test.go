@@ -18,7 +18,7 @@ import (
 // same proto.Unmarshal -> PemDecodeKey -> *ecdsa.PublicKey path as DeserializeVerifier,
 // so a single target covers both without a duplicated seed corpus.
 func FuzzDeserializeVerifier(f *testing.F) {
-	validID, _, _, err := NewSigner()
+	validID, _, err := NewSigner()
 	require.NoError(f, err)
 	f.Add([]byte(validID))
 

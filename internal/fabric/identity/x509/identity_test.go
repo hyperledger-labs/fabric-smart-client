@@ -7,6 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package x509
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/pem"
 	"path/filepath"
 	"testing"
@@ -69,4 +72,42 @@ func TestGetCertFromPem_Errors(t *testing.T) {
 	_, err = getCertFromPem(badCert)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "failed to parse x509 cert")
+}
+
+func TestNewIdentityFromBytes(t *testing.T) {
+	t.Parallel()
+	id, signer, err := NewSigner()
+	require.NoError(t, err)
+
+	identity, verifier, err := NewIdentityFromBytes(id)
+	require.NoError(t, err)
+	require.Equal(t, id, identity)
+
+	msg := []byte("test message")
+	sig, err := signer.Sign(msg)
+	require.NoError(t, err)
+	require.NoError(t, verifier.Verify(msg, sig))
+	require.ErrorContains(t, verifier.Verify([]byte("different"), sig), "signature not valid")
+}
+
+func TestNewIdentityFromBytes_Errors(t *testing.T) {
+	t.Parallel()
+	_, _, err := NewIdentityFromBytes([]byte("garbage"))
+	require.ErrorContains(t, err, "failed unmarshalling to msp serialized identity")
+
+	_, _, err = NewIdentityFromBytes(serializeIdentity(t, "msp1", []byte("not pem")))
+	require.ErrorContains(t, err, "failed parsing received public key")
+}
+
+func TestNewIdentityFromBytes_PrivateKey(t *testing.T) {
+	t.Parallel()
+	// A private key decodes, but sig.NewVerifier takes only public keys.
+	sk, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	skPEM, err := PemEncodeKey(sk)
+	require.NoError(t, err)
+	si := serializeIdentity(t, "msp1", skPEM)
+
+	_, _, err = NewIdentityFromBytes(si)
+	require.ErrorContains(t, err, "failed creating verifier")
 }

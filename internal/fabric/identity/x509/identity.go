@@ -14,7 +14,10 @@ import (
 	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"google.golang.org/protobuf/proto"
 
+	vx509 "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 func Serialize(mspID, certPath string) ([]byte, error) {
@@ -109,4 +112,26 @@ func getCertFromPem(idBytes []byte) (*x509.Certificate, error) {
 	}
 
 	return cert, nil
+}
+
+// NewIdentityFromBytes parses raw as a serialized MSP identity whose IdBytes
+// hold a PEM public key or certificate, and returns raw with a verifier for
+// that key. A key that [sig.NewVerifier] does not support is an error.
+func NewIdentityFromBytes(raw []byte) (view.Identity, view.Verifier, error) {
+	mspSI := &msppb.SerializedIdentity{}
+	err := proto.Unmarshal(raw, mspSI)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "failed unmarshalling to msp serialized identity")
+	}
+
+	genericPublicKey, err := vx509.PemDecodeKey(mspSI.IdBytes)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "failed parsing received public key")
+	}
+	verifier, err := sig.NewVerifier(genericPublicKey)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "failed creating verifier")
+	}
+
+	return raw, verifier, nil
 }
