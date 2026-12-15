@@ -30,6 +30,27 @@ party the node opens sessions to needs a `P2P` address.
   `libp2p`; see
   [libp2p log lines](../logging.md#libp2p-log-lines).
 
+## Enabling the host
+
+The root module does not link libp2p. A node that runs on it requires the
+module `github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p`
+at the version of the root module, and adds the `Module` of its `sdk` package
+after the view module:
+
+```go
+import (
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	libp2psdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p/sdk"
+)
+
+s := viewsdk.Compose(registry, &viewsdk.Module{}, libp2psdk.Module{})
+```
+
+The module only adds the `libp2p` host type. The node uses it when
+`fsc.p2p.type` is `libp2p` (the `fsc.p2p` section is shown at the end of
+[Trust and access control](#trust-and-access-control)); with any other type the
+node keeps its other host, so one binary serves both transports.
+
 ## Internal architecture
 
 The libp2p transport implementation is centered around the `libp2p.host` struct.
@@ -158,6 +179,7 @@ fsc:
 | Host Implementation | `platform/view/services/comm/host/libp2p/host.go`     |
 | Stream Wrapper      | `platform/view/services/comm/host/libp2p/stream.go`   |
 | Configuration       | `platform/view/services/comm/host/libp2p/provider.go` |
+| SDK Module          | `platform/view/services/comm/host/libp2p/sdk/sdk.go`  |
 | Protobuf Reader     | `internal/view/comm/io/reader.go`                     |
 | Metrics             | `platform/view/services/comm/host/libp2p/metrics.go`  |
 

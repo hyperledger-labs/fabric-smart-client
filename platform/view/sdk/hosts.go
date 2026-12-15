@@ -32,7 +32,9 @@ type HostProvider struct {
 }
 
 // HostDeps are the node services a HostProvider builds its host factory from. The view
-// module sets every field; a HostProvider may rely on none being nil.
+// module sets every field; a HostProvider may rely on none being nil. Before New runs, the
+// view module has added to Endpoint the public key extractor of PEM-encoded x509
+// certificates, so a host for x509 identities needs to add no extractor of its own.
 type HostDeps struct {
 	Config   driver.ConfigService
 	Endpoint *endpoint.Service
@@ -59,12 +61,9 @@ func websocketHost() HostProviderEntry {
 	}}
 }
 
-// newWebSocketHostFactory registers the websocket PK extractor and ID synthesizer with
-// endpointService and returns the factory of websocket hosts that config describes.
+// newWebSocketHostFactory registers the websocket ID synthesizer with endpointService and
+// returns the factory of websocket hosts that config describes.
 func newWebSocketHostFactory(config driver.ConfigService, endpointService *endpoint.Service, tracerProvider tracing.Provider, metricsProvider metrics.Provider) (commdriver.HostFactory, error) {
-	if err := endpointService.AddPublicKeyExtractor(&comm.PKExtractor{}); err != nil {
-		return nil, err
-	}
 	r := routing.NewEndpointServiceIDRouter(endpointService)
 	discovery := routing.NewServiceDiscovery(r, routing.Random())
 	endpointService.SetPublicKeyIDSynthesizer(&websocket.PKIDSynthesizer{})
@@ -114,7 +113,8 @@ func checkHostProvider(in hostProviders) error {
 	return err
 }
 
-// newHostFactory builds the host factory of the type that fsc.p2p.type names.
+// newHostFactory adds the x509 public key extractor to the endpoint service and builds the
+// host factory of the type that fsc.p2p.type names.
 func newHostFactory(in struct {
 	dig.In
 	Config          driver.ConfigService
@@ -126,6 +126,9 @@ func newHostFactory(in struct {
 ) (commdriver.HostFactory, error) {
 	p, err := selectHostProvider(hostProviders{Config: in.Config, Providers: in.Providers})
 	if err != nil {
+		return nil, err
+	}
+	if err := in.EndpointService.AddPublicKeyExtractor(&comm.PKExtractor{}); err != nil {
 		return nil, err
 	}
 	return p.New(HostDeps{Config: in.Config, Endpoint: in.EndpointService, Metrics: in.Metrics, Tracing: in.Tracer})
