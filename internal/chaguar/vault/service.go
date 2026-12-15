@@ -20,7 +20,7 @@ var logger = logging.MustGetLogger()
 // New creates a new Vault instance for the specified channel using the provided configuration
 // and query service provider.
 //
-// It retrieves the query service for the network and channel from the provider, then creates
+// It retrieves the query service of the network from the provider, then creates
 // a Vault that uses this query service for remote state queries.
 //
 // Parameters:
@@ -32,7 +32,7 @@ var logger = logging.MustGetLogger()
 //   - *Vault: A new vault instance configured with the query service
 //   - error: An error if the query service cannot be obtained
 func New(configService config.Network, channel string, queryServiceProvider queryservice.Provider, metadataKVS storage.MetadataStore) (*Vault, error) {
-	queryService, err := queryServiceProvider.Get(configService.NetworkName(), channel)
+	queryService, err := queryServiceProvider.Get(configService.NetworkName())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting query service")
 	}

@@ -74,7 +74,7 @@ func (p *Provider) buildLedger(network string) (driver.Ledger, error) {
 	}
 
 	// get the query service
-	qs, err := p.queryServiceProvider.Get(network, "")
+	qs, err := p.queryServiceProvider.Get(network)
 	if err != nil {
 		return nil, err
 	}

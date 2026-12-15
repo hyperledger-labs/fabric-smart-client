@@ -573,7 +573,7 @@ func TestQueryService_MonitorReportsConnected(t *testing.T) {
 	qs := queryserviceimpl.NewRemoteQueryService(&committerconfig.Config{RequestTimeout: time.Second}, func(*grpc.ClientConn) (committerpb.QueryServiceClient, *grpc.ClientConn, error) {
 		return client, testConn(t, "committer"), nil
 	}, func(endpoint string) *connstate.Tracker {
-		return m.Tracker(connstate.Labels{Network: "testnet", Channel: "mychannel", Component: queryserviceimpl.ComponentChaguarQuery, Endpoint: endpoint})
+		return m.Tracker(connstate.Labels{Network: "testnet", Component: queryserviceimpl.ComponentChaguarQuery, Endpoint: endpoint})
 	})
 
 	monitor, err := channelconfig.NewChannelConfigMonitor(&channelconfig.Config{

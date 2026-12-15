@@ -71,7 +71,7 @@ func TestQueryService_FailsOverWhenConnectedEndpointStops(t *testing.T) {
 		}
 		return committerpb.NewQueryServiceClient(cc), cc, nil
 	}, func(endpoint string) *connstate.Tracker {
-		return m.Tracker(connstate.Labels{Network: "net", Channel: "ch", Component: queryservice.ComponentChaguarQuery, Endpoint: endpoint})
+		return m.Tracker(connstate.Labels{Network: "net", Component: queryservice.ComponentChaguarQuery, Endpoint: endpoint})
 	})
 
 	st, err := qs.GetTransactionStatus(t.Context(), "tx1")

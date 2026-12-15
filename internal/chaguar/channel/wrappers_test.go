@@ -526,7 +526,7 @@ type mockQueryServiceProvider struct {
 	err error
 }
 
-func (m *mockQueryServiceProvider) Get(string, string) (queryservice.QueryService, error) {
+func (m *mockQueryServiceProvider) Get(string) (queryservice.QueryService, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.qs, m.err
@@ -562,7 +562,7 @@ func TestNewChannelConfigMonitor_QueryServiceError(t *testing.T) {
 	memService := &stubMembershipService{}
 
 	monitor, err := newChannelConfigMonitor(nw, nw.configService, "mychannel", memService, qsProvider)
-	require.ErrorContains(t, err, "failed to get query service for channel")
+	require.ErrorContains(t, err, "failed to get query service for network [testnet]")
 	assert.Nil(t, monitor)
 }
 

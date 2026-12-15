@@ -28,7 +28,7 @@ func (*ApproveView) Call(viewCtx view.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	qs, err := queryservice.GetQueryService(viewCtx, network.Name(), ch.Name())
+	qs, err := queryservice.GetQueryService(viewCtx, network.Name())
 	if err != nil {
 		return nil, err
 	}

@@ -24,11 +24,11 @@ import (
 // readStates returns the committed values of keys; a key that does not exist
 // is missing from the result.
 func readStates(ctx context.Context, sp view.ServiceProvider, keys ...string) (map[string][]byte, error) {
-	fns, ch, err := fabric.GetDefaultChannel(sp)
+	fns, err := fabric.GetDefaultFNS(sp)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed getting the default channel")
+		return nil, errors.Wrap(err, "failed getting the default network")
 	}
-	qs, err := queryservice.GetQueryService(sp, fns.Name(), ch.Name())
+	qs, err := queryservice.GetQueryService(sp, fns.Name())
 	if err != nil {
 		return nil, errors.Wrap(err, "failed getting the query service")
 	}

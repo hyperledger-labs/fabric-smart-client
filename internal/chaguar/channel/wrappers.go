@@ -161,10 +161,9 @@ func (*fakeVault) GetLastBlock(context.Context) (uint64, error) {
 
 // newChannelConfigMonitor creates the channel configuration monitor without starting it.
 func newChannelConfigMonitor(nw fdriver.FabricNetworkService, cfg fconfig.Network, channel string, channelMembershipService fmembership.MembershipService, qsProvider queryservice.Provider) (*config.ChannelConfigMonitor, error) {
-	// Get query service for this channel
-	qs, err := qsProvider.Get(nw.Name(), channel)
+	qs, err := qsProvider.Get(nw.Name())
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed to get query service for channel [%s]", channel)
+		return nil, errors.Wrapf(err, "failed to get query service for network [%s]", nw.Name())
 	}
 
 	monitorConfig, err := config.NewConfig(cfg)
