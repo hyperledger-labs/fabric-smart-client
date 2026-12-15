@@ -44,9 +44,22 @@ type ConfigSource interface {
 	IsSet(key string) bool
 }
 
-// ResolveServer resolves the server half of key, inheriting per field from parentKey. This is
-// the only surface with a parent block: every listener may inherit from fsc.tls.
-func ResolveServer(src ConfigSource, parentKey, key string) (grpcconn.SecureOptions, error) {
+// The configuration keys of the server TLS blocks. Every listener block inherits per field
+// from parentKey.
+const (
+	parentKey = "fsc.tls"
+	// GRPCKey is the TLS block of the gRPC view service listener.
+	GRPCKey = "fsc.grpc.tls"
+	// WebKey is the TLS block of the REST web server listener.
+	WebKey = "fsc.web.tls"
+	// MetricsKey is the TLS block of the dedicated metrics listener.
+	MetricsKey = "fsc.metrics.tls"
+)
+
+// ResolveServer resolves the server half of key, inheriting per field from the fsc.tls block.
+// Servers are the only surface with a parent block: every listener (GRPCKey, WebKey,
+// MetricsKey) may inherit from fsc.tls.
+func ResolveServer(src ConfigSource, key string) (grpcconn.SecureOptions, error) {
 	parentRaw, _ := src.RawSubtree(parentKey)
 	parent, err := decode[ServerTLS](parentKey, parentRaw)
 	if err != nil {

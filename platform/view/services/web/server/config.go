@@ -21,7 +21,7 @@ func NewFromConfig(c driver.ConfigService) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	tlsOpts, err := tlsconfig.ResolveServer(c, "fsc.tls", "fsc.web.tls")
+	tlsOpts, err := tlsconfig.ResolveServer(c, tlsconfig.WebKey)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed resolving fsc.web.tls")
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id"
 )
@@ -86,7 +87,7 @@ func (r *ResolversLoader) LoadResolvers() error {
 	if err != nil {
 		return errors.Wrapf(err, "failed to convert address [%s]", p2pAddress)
 	}
-	nodeID := r.config.GetString("fsc.id")
+	nodeID := r.config.GetString(config.IDKey)
 	if len(nodeID) == 0 {
 		return errors.New("fsc.id is required")
 	}

@@ -8,7 +8,6 @@ package prometheus
 
 import (
 	"fmt"
-	"maps"
 	"reflect"
 	"runtime"
 	"slices"
@@ -18,6 +17,7 @@ import (
 	prom "github.com/prometheus/client_golang/prometheus"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/replacer"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -43,32 +43,19 @@ const (
 	callerSkipFrames = 3
 )
 
-var (
-	replacersMutex sync.RWMutex
-	replacers      = metrics.NamespaceReplacers()
-)
+var replacers = replacer.New(metrics.NamespaceReplacers())
 
 // RegisterReplacer makes the namespace derived from a package path replace s with
 // replaceWith wherever s occurs, for names derived after the call. Where registered
 // strings overlap at the same position, the longest one is replaced. It panics if s is
 // already registered.
 func RegisterReplacer(s, replaceWith string) {
-	replacersMutex.Lock()
-	defer replacersMutex.Unlock()
-
-	_, ok := replacers[s]
-	if ok {
-		panic("replacer already exists")
-	}
-
-	replacers[s] = replaceWith
+	replacers.Register(s, replaceWith)
 }
 
 // copyReplacers returns a copy of the registered replacers.
 func copyReplacers() map[string]string {
-	replacersMutex.RLock()
-	defer replacersMutex.RUnlock()
-	return maps.Clone(replacers)
+	return replacers.Snapshot()
 }
 
 func (*Provider) applyNamespaceSubsystem(namespace, subsystem *string) {

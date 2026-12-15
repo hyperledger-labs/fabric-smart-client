@@ -43,6 +43,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	vconfig "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres"
@@ -403,7 +404,7 @@ func (p *Platform) setClients(node *nwonode.Replica) {
 	// GRPC client
 	grpcClient, err := viewserviceclient.NewClient(
 		&viewserviceclient.Config{
-			ID:               k.String("fsc.id"),
+			ID:               k.String(vconfig.IDKey),
 			ConnectionConfig: p.Context.ConnectionConfig(node.UniqueName),
 		},
 		p.Context.ClientSigningIdentity(node.Name),

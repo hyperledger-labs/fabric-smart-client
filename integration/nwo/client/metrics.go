@@ -84,11 +84,11 @@ func NewMetricsClientConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, 
 	if err != nil {
 		return nil, err
 	}
-	addr, key := configService.GetString("fsc.metrics.address"), "fsc.metrics.tls"
+	addr, key := configService.GetString("fsc.metrics.address"), tlsconfig.MetricsKey
 	if addr == "" {
-		addr, key = configService.GetString("fsc.web.address"), "fsc.web.tls"
+		addr, key = configService.GetString("fsc.web.address"), tlsconfig.WebKey
 	}
-	tlsOpts, err := tlsconfig.ResolveServer(configService, "fsc.tls", key)
+	tlsOpts, err := tlsconfig.ResolveServer(configService, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed resolving %s", key)
 	}

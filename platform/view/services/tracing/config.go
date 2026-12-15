@@ -8,14 +8,13 @@ package tracing
 
 import (
 	"fmt"
-	"maps"
 	"runtime"
 	"strings"
-	"sync"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/replacer"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics"
 )
 
@@ -33,34 +32,21 @@ type MetricsOpts struct {
 	LabelNames []LabelName
 }
 
-var (
-	replacersMutex sync.RWMutex
-	replacers      = metrics.NamespaceReplacers()
-)
+var replacers = replacer.New(metrics.NamespaceReplacers())
 
 // RegisterReplacer makes the namespace derived from a package path replace s with
 // replaceWith wherever s occurs, for names derived after the call. Where registered
 // strings overlap at the same position, the longest one is replaced. It panics if s is
 // already registered.
 func RegisterReplacer(s, replaceWith string) {
-	replacersMutex.Lock()
-	defer replacersMutex.Unlock()
-
-	_, ok := replacers[s]
-	if ok {
-		panic("replacer already exists")
-	}
-
-	replacers[s] = replaceWith
+	replacers.Register(s, replaceWith)
 }
 
 // replacersSnapshot returns a snapshot of the registered replacer map. The returned
 // map is a copy: callers can read or mutate it freely without affecting the
 // internal state or racing with concurrent RegisterReplacer calls.
 func replacersSnapshot() map[string]string {
-	replacersMutex.RLock()
-	defer replacersMutex.RUnlock()
-	return maps.Clone(replacers)
+	return replacers.Snapshot()
 }
 
 func WithMetricsOpts(o MetricsOpts) trace.TracerOption {

@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var logger = logging.MustGetLogger()
@@ -34,10 +35,7 @@ const DriversGroup = "fabric-platform-drivers"
 
 // NamedDriver associates a Driver implementation with the name a network's
 // configuration (FSNConfig.Driver) can reference to select it.
-type NamedDriver struct {
-	Name string
-	Driver
-}
+type NamedDriver = vdriver.NamedDriver[string, Driver]
 
 // FSNProvider is the driver.FabricNetworkServiceProvider implementation: it lazily builds and
 // caches, one per network name, the driver.FabricNetworkService for every Fabric network known
@@ -83,7 +81,7 @@ func NewFSNProvider(configService DynamicConfigService, namedDrivers []NamedDriv
 	}
 	drivers := map[string]Driver{}
 	for _, d := range namedDrivers {
-		drivers[d.Name] = d
+		drivers[d.Name] = d.Driver
 	}
 	provider := &FSNProvider{
 		config:        fnsConfig,

@@ -43,11 +43,11 @@ fsc:
 	require.NoError(t, err)
 	require.NotNil(t, ops.Own, "an address of its own means a listener of its own")
 
-	metricsTLS, err := tlsconfig.ResolveServer(cs, "fsc.tls", "fsc.metrics.tls")
+	metricsTLS, err := tlsconfig.ResolveServer(cs, tlsconfig.MetricsKey)
 	require.NoError(t, err)
 	require.False(t, metricsTLS.UseTLS, "explicit false must beat the inherited true")
 
-	web, err := tlsconfig.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
+	web, err := tlsconfig.ResolveServer(cs, tlsconfig.WebKey)
 	require.NoError(t, err)
 	require.True(t, web.UseTLS, "and must not disturb the sibling listener")
 }

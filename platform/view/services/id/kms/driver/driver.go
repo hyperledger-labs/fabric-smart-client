@@ -17,6 +17,7 @@ import (
 	"context"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 //go:generate counterfeiter -header ../../../../../../scripts/mock-header.txt -o ../../../../../../internal/view/mock/kms_config.go -fake-name KMSConfig . Config
@@ -52,7 +53,4 @@ type Name string
 
 // NamedDriver is a Driver with the name the view SDK selects it by, as the view SDK collects
 // them in the fsc-kms-drivers dig group.
-type NamedDriver struct {
-	Name   Name
-	Driver Driver
-}
+type NamedDriver = vdriver.NamedDriver[Name, Driver]

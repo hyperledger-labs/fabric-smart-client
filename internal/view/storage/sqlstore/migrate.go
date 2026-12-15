@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
 )
 
@@ -32,7 +33,7 @@ func MigrateOptions(c NodeConfig) ([]migrate.Option, error) {
 		id      string
 		timeout time.Duration
 	)
-	if err := c.UnmarshalKey("fsc.id", &id); err != nil {
+	if err := c.UnmarshalKey(config.IDKey, &id); err != nil {
 		return nil, errors.Wrap(err, "failed to read fsc.id")
 	}
 	if err := c.UnmarshalKey(migrationLockTimeoutKey, &timeout); err != nil {

@@ -144,7 +144,7 @@ func CheckTLSConfig(configService driver.ConfigService) error {
 		if n := configService.GetInt(webMaxRecvMsgSizeKey); n < 0 {
 			return errors.Errorf("[%s] must not be negative, got [%d]", webMaxRecvMsgSizeKey, n)
 		}
-		if _, err := tlsconfig.ResolveServer(configService, "fsc.tls", "fsc.web.tls"); err != nil {
+		if _, err := tlsconfig.ResolveServer(configService, tlsconfig.WebKey); err != nil {
 			return errors.WithMessage(err, "invalid fsc.web TLS configuration")
 		}
 	}

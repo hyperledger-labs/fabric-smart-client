@@ -72,3 +72,13 @@ type Drainer interface {
 	// Drain refuses new work and returns once running work has finished or ctx is done.
 	Drain(ctx context.Context) error
 }
+
+// NamedDriver is a driver D with the name N that a node's configuration selects it by. The
+// platforms collect their drivers as NamedDriver values in dig groups; two drivers of one name
+// in a group fail the node at startup.
+type NamedDriver[N ~string, D any] struct {
+	// Name is the name the configuration selects Driver by.
+	Name N
+	// Driver is the driver itself.
+	Driver D
+}

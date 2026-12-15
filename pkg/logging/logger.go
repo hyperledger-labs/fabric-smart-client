@@ -23,6 +23,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/internal/zaplog"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/replacer"
 )
 
 // Logger writes log lines under a logger name.
@@ -334,18 +335,9 @@ func deriveName(pkgPath string, replacements map[string]string, params ...string
 	return replaceLongestFirst(strings.Join(nameParts, "."), replacements)
 }
 
-// replaceLongestFirst returns s with every occurrence of a key of replacements replaced
-// by its value. It scans s once from left to right and does not scan a replaced part
-// again; where several keys match at the same position, the longest one wins. The
-// result does not depend on the iteration order of replacements.
-func replaceLongestFirst(s string, replacements map[string]string) string {
-	keys := slices.SortedFunc(maps.Keys(replacements), func(a, b string) int { return len(b) - len(a) })
-	oldnew := make([]string, 0, 2*len(keys))
-	for _, k := range keys {
-		oldnew = append(oldnew, k, replacements[k])
-	}
-	return strings.NewReplacer(oldnew...).Replace(s)
-}
+// replaceLongestFirst is replacer.Replace, the longest-match replacement logger names
+// share with metric namespaces and tracer names.
+var replaceLongestFirst = replacer.Replace
 
 // getPackageName returns the package path of the function skip frames above it.
 func getPackageName(skip int) (string, error) {
