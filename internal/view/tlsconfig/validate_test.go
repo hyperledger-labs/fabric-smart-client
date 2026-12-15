@@ -19,7 +19,7 @@ import (
 type resolveFn func(ConfigSource) (grpcconn.SecureOptions, error)
 
 func server(key string) resolveFn {
-	return func(s ConfigSource) (grpcconn.SecureOptions, error) { return ResolveServer(s, "fsc.tls", key) }
+	return func(s ConfigSource) (grpcconn.SecureOptions, error) { return ResolveServer(s, key) }
 }
 
 func client(key string) resolveFn {

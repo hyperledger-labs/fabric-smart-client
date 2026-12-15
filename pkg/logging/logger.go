@@ -10,7 +10,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"runtime"
 	"slices"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/internal/zaplog"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/replacer"
 )
 
 // Logger writes log lines under a logger name.
@@ -331,20 +331,7 @@ func LoggerName(pkgPath string, params ...string) string {
 
 func deriveName(pkgPath string, replacements map[string]string, params ...string) string {
 	nameParts := append(strings.Split(pkgPath, "/"), params...)
-	return replaceLongestFirst(strings.Join(nameParts, "."), replacements)
-}
-
-// replaceLongestFirst returns s with every occurrence of a key of replacements replaced
-// by its value. It scans s once from left to right and does not scan a replaced part
-// again; where several keys match at the same position, the longest one wins. The
-// result does not depend on the iteration order of replacements.
-func replaceLongestFirst(s string, replacements map[string]string) string {
-	keys := slices.SortedFunc(maps.Keys(replacements), func(a, b string) int { return len(b) - len(a) })
-	oldnew := make([]string, 0, 2*len(keys))
-	for _, k := range keys {
-		oldnew = append(oldnew, k, replacements[k])
-	}
-	return strings.NewReplacer(oldnew...).Replace(s)
+	return replacer.Replace(strings.Join(nameParts, "."), replacements)
 }
 
 // getPackageName returns the package path of the function skip frames above it.
@@ -376,10 +363,7 @@ func NewSpecHandler() http.Handler {
 	return httpadmin.NewSpecHandler()
 }
 
-// getReplacers returns a copy of the registered replacers, so the caller can range over
-// it without holding the lock.
+// getReplacers returns a copy of the registered replacers.
 func getReplacers() map[string]string {
-	replacersMutex.RLock()
-	defer replacersMutex.RUnlock()
-	return maps.Clone(replacers)
+	return replacers.Snapshot()
 }

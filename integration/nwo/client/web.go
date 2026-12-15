@@ -122,7 +122,7 @@ func NewWebConnectionConfigFromFSC(confDir string) (*grpcconn.ConnectionConfig, 
 	if err != nil {
 		return nil, err
 	}
-	tlsOpts, err := tlsconfig.ResolveServer(configService, "fsc.tls", "fsc.web.tls")
+	tlsOpts, err := tlsconfig.ResolveServer(configService, tlsconfig.WebKey)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed resolving fsc.web.tls")
 	}

@@ -8,8 +8,9 @@ package metrics
 
 import (
 	"maps"
-	"slices"
 	"strings"
+
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/replacer"
 )
 
 // namespaceReplacers drop the module path and the platform/ level. A package under
@@ -42,18 +43,6 @@ func NamespaceReplacers() map[string]string {
 func Namespace(pkgPath string, replacements map[string]string, params ...string) (namespace, subsystem string) {
 	parts := append(strings.Split(pkgPath, "/"), params...)
 	subsystem = parts[len(parts)-1]
-	namespace = replaceLongestFirst(strings.Join(parts[:len(parts)-1], "_"), replacements)
+	namespace = replacer.Replace(strings.Join(parts[:len(parts)-1], "_"), replacements)
 	return namespace, subsystem
-}
-
-// replaceLongestFirst scans s once from left to right and does not scan a replaced part
-// again; where several keys match at the same position, the longest one wins.
-// pkg/logging has the same function: pkg/ imports no platform code.
-func replaceLongestFirst(s string, replacements map[string]string) string {
-	keys := slices.SortedFunc(maps.Keys(replacements), func(a, b string) int { return len(b) - len(a) })
-	oldnew := make([]string, 0, 2*len(keys))
-	for _, k := range keys {
-		oldnew = append(oldnew, k, replacements[k])
-	}
-	return strings.NewReplacer(oldnew...).Replace(s)
 }

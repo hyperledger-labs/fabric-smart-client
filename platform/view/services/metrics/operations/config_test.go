@@ -168,7 +168,7 @@ func TestLogspecClientAuth(t *testing.T) { //nolint:paralleltest // mutates the 
 			require.NotEqual(t, injected, baseline)
 			opts, err := NewOptionsFromConfig(cs)
 			require.NoError(t, err)
-			tlsOpts, err := tlsconfig.ResolveServer(cs, "fsc.tls", "fsc.web.tls")
+			tlsOpts, err := tlsconfig.ResolveServer(cs, tlsconfig.WebKey)
 			require.NoError(t, err)
 			srv := server.NewServer(server.Options{ListenAddress: "127.0.0.1:0", TLS: tlsOpts})
 			require.NoError(t, srv.Start())

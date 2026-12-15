@@ -87,7 +87,7 @@ func TestResolveServerInheritsFromParent(t *testing.T) {
 		},
 	}}
 
-	got, err := ResolveServer(src, "fsc.tls", "fsc.grpc.tls")
+	got, err := ResolveServer(src, "fsc.grpc.tls")
 	require.NoError(t, err)
 	require.True(t, got.UseTLS, "enabled inherited from fsc.tls")
 	require.NotEmpty(t, got.Certificate, "cert inherited and loaded")
@@ -116,7 +116,7 @@ func TestResolveServerVersionRange(t *testing.T) {
 
 	t.Run("inherited from the parent block", func(t *testing.T) {
 		t.Parallel()
-		got, err := ResolveServer(src, "fsc.tls", "fsc.grpc.tls")
+		got, err := ResolveServer(src, "fsc.grpc.tls")
 		require.NoError(t, err)
 		require.Equal(t, uint16(tls.VersionTLS13), got.MinVersion)
 		require.Zero(t, got.MaxVersion, "an unset ceiling stays unset")
@@ -128,7 +128,7 @@ func TestResolveServerVersionRange(t *testing.T) {
 			"fsc.tls":      src.subtrees["fsc.tls"],
 			"fsc.grpc.tls": {"minversion": 771},
 		}}
-		got, err := ResolveServer(override, "fsc.tls", "fsc.grpc.tls")
+		got, err := ResolveServer(override, "fsc.grpc.tls")
 		require.NoError(t, err)
 		require.Equal(t, uint16(tls.VersionTLS12), got.MinVersion, "child's minVersion wins over the parent's")
 	})
@@ -144,7 +144,7 @@ func TestResolveServerVersionRange(t *testing.T) {
 				"maxversion": 772,
 			},
 		}}
-		got, err := ResolveServer(ceiling, "fsc.tls", "fsc.grpc.tls")
+		got, err := ResolveServer(ceiling, "fsc.grpc.tls")
 		require.NoError(t, err)
 		require.Equal(t, uint16(tls.VersionTLS13), got.MaxVersion, "an explicit ceiling is not dropped")
 	})
@@ -163,7 +163,7 @@ func TestResolveServerAbsentChildIsFine(t *testing.T) {
 		},
 	}}
 
-	got, err := ResolveServer(src, "fsc.tls", "fsc.web.tls")
+	got, err := ResolveServer(src, "fsc.web.tls")
 	require.NoError(t, err)
 	require.True(t, got.UseTLS, "a surface with no block of its own is the parent's")
 }
@@ -187,7 +187,7 @@ func TestResolveServerClientAuthDefaults(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ws.RequireClientCert, "websocket requires client certificates")
 
-	rpc, err := ResolveServer(src, "fsc.tls", "fsc.grpc.tls")
+	rpc, err := ResolveServer(src, "fsc.grpc.tls")
 	require.NoError(t, err)
 	require.False(t, rpc.RequireClientCert, "every other surface defaults to false")
 }
@@ -348,7 +348,7 @@ func TestResolveRejectsUnknownKey(t *testing.T) {
 		"fsc.grpc.tls": {"clientauthrequird": true},
 	}}
 
-	_, err := ResolveServer(src, "fsc.tls", "fsc.grpc.tls")
+	_, err := ResolveServer(src, "fsc.grpc.tls")
 	require.ErrorContains(t, err, "clientauthrequird")
 	require.ErrorContains(t, err, "fsc.grpc.tls")
 }
@@ -360,7 +360,7 @@ func TestResolveServerRejectsClientOnlyKey(t *testing.T) {
 		"fsc.grpc.tls": {"rootcas": map[string]any{"files": []any{"ca.crt"}}},
 	}}
 
-	_, err := ResolveServer(src, "fsc.tls", "fsc.grpc.tls")
+	_, err := ResolveServer(src, "fsc.grpc.tls")
 	require.ErrorContains(t, err, "rootcas")
 }
 
@@ -406,18 +406,18 @@ func TestResolveServerReloadInterval(t *testing.T) {
 		}}
 	}
 
-	got, err := ResolveServer(src(nil), "fsc.tls", "fsc.grpc.tls")
+	got, err := ResolveServer(src(nil), "fsc.grpc.tls")
 	require.NoError(t, err)
 	require.Equal(t, 30*time.Second, got.ReloadInterval, "inherited from fsc.tls")
 	require.Equal(t, filepath.Join(dir, cert), got.CertFile)
 	require.Equal(t, filepath.Join(dir, key), got.KeyFile)
 
-	got, err = ResolveServer(src(map[string]any{"reloadinterval": "0s"}), "fsc.tls", "fsc.grpc.tls")
+	got, err = ResolveServer(src(map[string]any{"reloadinterval": "0s"}), "fsc.grpc.tls")
 	require.NoError(t, err)
 	require.Zero(t, got.ReloadInterval, "an explicit 0 turns an inherited interval off")
 
 	for _, bad := range []string{"-1s", "30"} {
-		_, err = ResolveServer(src(map[string]any{"reloadinterval": bad}), "fsc.tls", "fsc.grpc.tls")
+		_, err = ResolveServer(src(map[string]any{"reloadinterval": bad}), "fsc.grpc.tls")
 		require.ErrorContains(t, err, "reloadInterval", bad)
 		require.ErrorContains(t, err, "fsc.grpc.tls", bad)
 	}

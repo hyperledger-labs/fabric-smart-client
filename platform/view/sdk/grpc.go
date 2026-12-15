@@ -51,7 +51,7 @@ func newGRPCServer(c driver.ConfigService) (GRPCServer, error) {
 // resolved and every configured certificate loaded and validated. It returns an error
 // rather than a partially configured server when fsc.grpc.tls does not resolve.
 func grpcServerConfig(c driver.ConfigService) (grpcconn.ServerConfig, error) {
-	secOpts, err := tlsconfig.ResolveServer(c, "fsc.tls", "fsc.grpc.tls")
+	secOpts, err := tlsconfig.ResolveServer(c, tlsconfig.GRPCKey)
 	if err != nil {
 		return grpcconn.ServerConfig{}, errors.WithMessage(err, "failed resolving fsc.grpc.tls")
 	}

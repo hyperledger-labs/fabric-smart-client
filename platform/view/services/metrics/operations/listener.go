@@ -24,7 +24,7 @@ import (
 func ResolveListener(c driver.ConfigService) (string, grpcconn.SecureOptions, error) {
 	addr := c.GetString("fsc.metrics.address")
 	if addr == "" {
-		if _, ok := c.RawSubtree("fsc.metrics.tls"); ok {
+		if _, ok := c.RawSubtree(tlsconfig.MetricsKey); ok {
 			return "", grpcconn.SecureOptions{}, errors.New(
 				"fsc.metrics.tls has no effect without fsc.metrics.address: the operations " +
 					"endpoints share the fsc.web listener and its TLS. Set fsc.metrics.address " +
@@ -32,7 +32,7 @@ func ResolveListener(c driver.ConfigService) (string, grpcconn.SecureOptions, er
 		}
 		return "", grpcconn.SecureOptions{}, nil
 	}
-	tlsOpts, err := tlsconfig.ResolveServer(c, "fsc.tls", "fsc.metrics.tls")
+	tlsOpts, err := tlsconfig.ResolveServer(c, tlsconfig.MetricsKey)
 	if err != nil {
 		return "", grpcconn.SecureOptions{}, errors.WithMessage(err, "failed resolving fsc.metrics.tls")
 	}
@@ -83,13 +83,13 @@ func listenerAsksForCert(c driver.ConfigService) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	key := "fsc.metrics.tls"
+	key := tlsconfig.MetricsKey
 	if addr == "" {
 		if !c.GetBool("fsc.web.enabled") {
 			return "", true, nil
 		}
-		key = "fsc.web.tls"
-		if tlsOpts, err = tlsconfig.ResolveServer(c, "fsc.tls", key); err != nil {
+		key = tlsconfig.WebKey
+		if tlsOpts, err = tlsconfig.ResolveServer(c, key); err != nil {
 			return "", false, errors.WithMessagef(err, "failed resolving %s", key)
 		}
 	}

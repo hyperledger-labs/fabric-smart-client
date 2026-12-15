@@ -17,6 +17,7 @@ import (
 // it fail the node at startup.
 const DriversGroup = "fabric-db-drivers"
 
+// NamedDriver is a Fabric storage Driver registered for the persistences of type Name.
 type NamedDriver = vstore.NamedDriver[Driver]
 
 // MetadataStore stores transaction metadata by key. The first value written

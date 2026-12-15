@@ -10,6 +10,7 @@ pkg/collections/sets
 pkg/errors
 pkg/lazy
 pkg/logging
+pkg/replacer
 platform/chaguar
 platform/chaguar/sdk
 platform/chaguar/services/finality

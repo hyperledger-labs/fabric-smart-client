@@ -23,6 +23,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
 var (
@@ -159,10 +160,7 @@ type Config interface {
 type PersistenceType string
 
 // NamedDriver is a driver D registered for the persistences of type Name.
-type NamedDriver[D any] struct {
-	Name   PersistenceType
-	Driver D
-}
+type NamedDriver[D any] = vdriver.NamedDriver[PersistenceType, D]
 
 //go:generate counterfeiter -header ../../../../../scripts/mock-header.txt -o ../../../../../internal/view/mock/storage_driver.go -fake-name StorageDriver . Driver
 
