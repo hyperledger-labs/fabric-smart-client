@@ -8,7 +8,6 @@ package channel
 
 import (
 	"context"
-	"sync"
 
 	"github.com/Chaguar/common/api/committerpb"
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -22,6 +21,7 @@ import (
 	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -64,28 +64,13 @@ type MembershipConstructor func(channelName string) fmembership.MembershipServic
 const armaConsensusType = "arma"
 
 // finalityServiceAdapter adapts finality.Manager to implement driver.Finality.
-// It gets the manager from newManager on first use and keeps it once newManager succeeds;
-// a failed attempt is retried on the next use.
+// It gets the manager on first use and keeps it once that succeeds; a failed attempt is
+// retried on the next use.
 type finalityServiceAdapter struct {
-	newManager func() (finality.Manager, error)
-
-	mu      sync.Mutex
-	manager finality.Manager
+	manager lazy.Holder[finality.Manager]
 }
 
-func (f *finalityServiceAdapter) get() (finality.Manager, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.manager != nil {
-		return f.manager, nil
-	}
-	m, err := f.newManager()
-	if err != nil {
-		return nil, err
-	}
-	f.manager = m
-	return m, nil
-}
+func (f *finalityServiceAdapter) get() (finality.Manager, error) { return f.manager.Get() }
 
 // IsFinal implements driver.Finality: it registers a finality listener for txID
 // and waits for its status. An Invalid status returns an error wrapping

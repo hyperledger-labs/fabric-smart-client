@@ -87,14 +87,10 @@ func (n *Network) Driver() string {
 	return n.driver
 }
 
-// Open opens the channel name, or the default channel when name is empty, under ctx, unless it
-// is open already. The node opens every configured channel when it starts; Channel, Ledger and
+// Open opens the channel name under ctx, unless it is open already. The node opens every configured channel when it starts; Channel, Ledger and
 // Committer only look channels up. A failed open leaves the channel closed, so a later Open
 // tries again.
 func (n *Network) Open(ctx context.Context, name string) error {
-	if len(name) == 0 {
-		name = n.ConfigService().DefaultChannel()
-	}
 	_, err := n.channels.Get(openRequest{ctx: ctx, name: name})
 	return err
 }

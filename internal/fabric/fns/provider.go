@@ -96,7 +96,9 @@ func NewFSNProvider(configService DynamicConfigService, namedDrivers []NamedDriv
 // up with the others: once Open has run, AddNetwork opens its channels under ctx as Open does;
 // once Start has run, it also starts their committers and deliveries under the context Start
 // was given, which outlives ctx. Before Open, Open and Start take the new networks with the
-// others.
+// others. On a failure the new networks stay configured, so adding them again fails because
+// they already exist: the channels opened and the committers started before the failure keep
+// running until Stop, and a new network after the failing one is neither opened nor started.
 //
 // The configuration is checked against the built-in Fabric naming rules for networks and
 // channels, and against every NetworkConfigValidator this provider was configured with.

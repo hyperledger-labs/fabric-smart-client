@@ -161,7 +161,7 @@ func TestNetworkChannel_BuildsDoNotBlockOtherChannels(t *testing.T) {
 	t.Cleanup(func() { close(release) }) // frees the slow open if the test fails first
 	var opened []string
 	n, err := NewNetwork("net", stubConfigService{}, nil, nil, nil, nil,
-		func(ctx context.Context, _ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
+		func(_ context.Context, _ driver.FabricNetworkService, _ config.Network, name string, _ bool) (driver.Channel, error) {
 			if name == "slow" {
 				close(entered)
 				<-release

@@ -57,8 +57,8 @@ func registerStoreOpeners(in struct {
 }
 
 // migratingGate reports the node not ready with reason "migrating" while a store
-// of this process runs schema steps or waits for the migration lock, such as a
-// vault converted when its channel opens after the listeners started.
+// of this process runs schema steps or waits for the migration lock after the
+// listeners started, such as the vault of a channel of a network added at runtime.
 type migratingGate struct{}
 
 func (migratingGate) NotReady() (string, bool) { return "migrating", migrate.InProgress() }

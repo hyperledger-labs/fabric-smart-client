@@ -17,6 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
@@ -108,7 +109,7 @@ func (f *factory) NewChannel(_ context.Context, nw driver.FabricNetworkService, 
 	}
 
 	finalityService := &finalityServiceAdapter{
-		newManager: func() (finality.Manager, error) {
+		manager: lazy.NewHolder(func() (finality.Manager, error) {
 			listenerManager, err := f.finalityManagerProvider.Manager(nw.Name())
 			if err != nil {
 				return nil, errors.Wrapf(err, "failed creating listener manager of network [%s] for channel [%s]", nw.Name(), channelName)
@@ -117,7 +118,7 @@ func (f *factory) NewChannel(_ context.Context, nw driver.FabricNetworkService, 
 			// on its own cannot answer for one it has already reported. The vault resolves status
 			// through the query service; see finality.ResolvingListenerManager and issue #1714.
 			return finalityimpl.NewResolvingListenerManager(listenerManager, vault), nil
-		},
+		}, nil),
 	}
 
 	monitor, err := newChannelConfigMonitor(nw, cfg, channelName, channelMembershipService, f.queryServiceProvider)

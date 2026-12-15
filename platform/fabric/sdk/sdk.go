@@ -44,9 +44,9 @@ func init() { migrate.RegisterSchemas("fabric", schema.Schemas) }
 // nothing and every phase does nothing.
 type Module struct {
 	enabled bool
-	// fnsProvider is the provider Init opened; running is set once PostStart started it,
-	// and Stop stops and clears it.
-	fnsProvider, running *fns.FSNProvider
+	// fnsProvider is the provider Init opened, set before it opens the first channel; Stop
+	// stops and clears it.
+	fnsProvider *fns.FSNProvider
 }
 
 var (
@@ -128,19 +128,19 @@ func (m *Module) PostStart(ctx context.Context, _ *dig.Container) error {
 	if err := m.fnsProvider.Start(ctx); err != nil {
 		return errors.Wrap(err, "failed starting fabric network service provider")
 	}
-	m.running = m.fnsProvider
 	return nil
 }
 
-// Stop stops the Fabric networks, and with them delivery and the committer. Modules stop
-// top-down, so the KVS and the other services of the view module outlive them. The networks
-// close without a context, so ctx does not bound it; Node.Stop's teardown timeout does.
+// Stop closes the channels Init opened, and stops the delivery and committer PostStart started,
+// also when the node failed to start after Init. Modules stop top-down, so the KVS and the other
+// services of the view module outlive them. The networks close without a context, so ctx does
+// not bound it; Node.Stop's teardown timeout does.
 func (m *Module) Stop(context.Context) error {
-	if m.running == nil {
+	if m.fnsProvider == nil {
 		return nil
 	}
-	p := m.running
-	m.running = nil
+	p := m.fnsProvider
+	m.fnsProvider = nil
 	return errors.WithMessage(p.Stop(), "failed stopping fabric network service provider")
 }
 

@@ -25,6 +25,7 @@ import (
 	fdrivermock "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/mock"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/peerclient"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -147,7 +148,7 @@ func TestFinalityListener_OnStatus(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_Valid(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -169,7 +170,7 @@ func TestFinalityServiceAdapter_IsFinal_Valid(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_Invalid(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -193,7 +194,7 @@ func TestFinalityServiceAdapter_IsFinal_Invalid(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_Duplicate(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -231,7 +232,7 @@ func TestFinalityServiceAdapter_IsFinal_ResolvedFromVault(t *testing.T) {
 			qs := &cmock.QueryService{}
 			qs.GetTransactionStatusesReturns(map[string]int32{"tx-final": int32(tc.status)}, nil)
 			adapter := &finalityServiceAdapter{
-				manager: finalityimpl.NewResolvingListenerManager(&mockListenerManager{}, vault.NewVault(qs, nil)),
+				manager: holderOf[finality.Manager](finalityimpl.NewResolvingListenerManager(&mockListenerManager{}, vault.NewVault(qs, nil))),
 			}
 
 			err := adapter.IsFinal(t.Context(), "tx-final")
@@ -248,7 +249,7 @@ func TestFinalityServiceAdapter_IsFinal_ResolvedFromVault(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_Unknown(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -270,7 +271,7 @@ func TestFinalityServiceAdapter_IsFinal_Unknown(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_UnexpectedStatus(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -291,7 +292,7 @@ func TestFinalityServiceAdapter_IsFinal_UnexpectedStatus(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_AddListenerError(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{addErr: assert.AnError}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	err := adapter.IsFinal(t.Context(), "tx-err")
 	require.ErrorContains(t, err, "failed to add finality listener")
@@ -300,7 +301,7 @@ func TestFinalityServiceAdapter_IsFinal_AddListenerError(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_ContextCancelled(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // Cancel immediately
@@ -312,7 +313,7 @@ func TestFinalityServiceAdapter_IsFinal_ContextCancelled(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_RemoveListenerError(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{removeErr: assert.AnError}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -332,7 +333,7 @@ func TestFinalityServiceAdapter_IsFinal_RemoveListenerError(t *testing.T) {
 func TestFinalityServiceAdapter_IsFinal_DoubleNotification(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	adapter := &finalityServiceAdapter{manager: mgr}
+	adapter := adapterFor(mgr)
 
 	ctx := t.Context()
 
@@ -370,13 +371,13 @@ func TestFinalityServiceAdapter_Get_RetriesUntilSuccess(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
 	calls := 0
-	adapter := &finalityServiceAdapter{newManager: func() (finality.Manager, error) {
+	adapter := &finalityServiceAdapter{manager: lazy.NewHolder(func() (finality.Manager, error) {
 		calls++
 		if calls == 1 {
 			return nil, assert.AnError
 		}
 		return mgr, nil
-	}}
+	}, nil)}
 
 	require.ErrorIs(t, adapter.IsFinal(t.Context(), "tx1"), assert.AnError)
 	m, err := adapter.get()
@@ -389,7 +390,7 @@ func TestFinalityServiceAdapter_Get_RetriesUntilSuccess(t *testing.T) {
 
 func TestCommitterService_Listeners_ManagerError(t *testing.T) {
 	t.Parallel()
-	fs := &finalityServiceAdapter{newManager: func() (finality.Manager, error) { return nil, assert.AnError }}
+	fs := &finalityServiceAdapter{manager: lazy.NewHolder(func() (finality.Manager, error) { return nil, assert.AnError }, nil)}
 	cs := &committerService{finalityService: fs}
 	require.ErrorIs(t, cs.AddFinalityListener(t.Context(), "tx1", nil), assert.AnError)
 	require.ErrorIs(t, cs.RemoveFinalityListener(t.Context(), "tx1", nil), assert.AnError)
@@ -405,7 +406,7 @@ func TestCommitterService_IsFinal_NilFinalityService(t *testing.T) {
 func TestCommitterService_IsFinal_WithFinalityService(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	fs := &finalityServiceAdapter{manager: mgr}
+	fs := adapterFor(mgr)
 	cs := &committerService{finalityService: fs}
 
 	ctx := t.Context()
@@ -430,7 +431,7 @@ func TestCommitterService_AddFinalityListener_NilService(t *testing.T) {
 func TestCommitterService_AddFinalityListener_WithAdapter(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	fs := &finalityServiceAdapter{manager: mgr}
+	fs := adapterFor(mgr)
 	cs := &committerService{finalityService: fs}
 
 	require.NoError(t, cs.AddFinalityListener(t.Context(), "tx-add", nil))
@@ -447,7 +448,7 @@ func TestCommitterService_RemoveFinalityListener_NilService(t *testing.T) {
 func TestCommitterService_RemoveFinalityListener_WithAdapter(t *testing.T) {
 	t.Parallel()
 	mgr := &mockListenerManager{}
-	fs := &finalityServiceAdapter{manager: mgr}
+	fs := adapterFor(mgr)
 	cs := &committerService{finalityService: fs}
 
 	require.NoError(t, cs.RemoveFinalityListener(t.Context(), "tx-rm", nil))
@@ -634,3 +635,13 @@ func TestNewChannelConfigMonitor_NotStarted(t *testing.T) {
 // --- ResolvingListenerManager compile-time check ---
 
 var _ finality.Manager = (*mockListenerManager)(nil)
+
+// holderOf returns a holder that already has v.
+func holderOf[V any](v V) lazy.Holder[V] {
+	return lazy.NewHolder(func() (V, error) { return v, nil }, nil)
+}
+
+// adapterFor returns an adapter whose manager is m.
+func adapterFor(m finality.Manager) *finalityServiceAdapter {
+	return &finalityServiceAdapter{manager: holderOf(m)}
+}
