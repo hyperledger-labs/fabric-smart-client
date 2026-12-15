@@ -85,10 +85,9 @@ type Chaincode struct {
 // NewChaincode creates a Chaincode handler. configService and channelConfig are
 // required and must not be nil.
 //
-// Discovery results are cached for the lifetime of the returned Chaincode.
-// The TTL of the cached results can be set via the `ChannelConfig.DiscoveryTimeout()`
-// of the channelConfig parameter. If not set, the default `DiscoveryCacheTimeout` is used.
-// The cache's background eviction goroutine is stopped when ctx is cancelled.
+// The discovery result cache lives as long as the returned Chaincode, and keeps each
+// result for channelConfig.DiscoveryDefaultTTL(). The cache's background eviction
+// goroutine is stopped when ctx is cancelled.
 func NewChaincode(
 	ctx context.Context,
 	name string,
@@ -101,11 +100,6 @@ func NewChaincode(
 	finality driver.Finality,
 	mspProvider MSPProvider,
 ) *Chaincode {
-	timeout := DiscoveryCacheTimeout
-	if channelConfig.DiscoveryTimeout() > 0 {
-		timeout = channelConfig.DiscoveryDefaultTTL()
-	}
-
 	return &Chaincode{
 		name:                  name,
 		NetworkID:             configService.NetworkName(),
@@ -120,7 +114,7 @@ func NewChaincode(
 		Broadcaster:           broadcaster,
 		Finality:              finality,
 		MSPProvider:           mspProvider,
-		discoveryResultsCache: cache.NewTimeoutCache[string, discovery.Response](ctx, timeout, nil),
+		discoveryResultsCache: cache.NewTimeoutCache[string, discovery.Response](ctx, channelConfig.DiscoveryDefaultTTL(), nil),
 	}
 }
 

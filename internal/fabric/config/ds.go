@@ -75,8 +75,11 @@ type Delivery struct {
 	SleepAfterFailure time.Duration `yaml:"SleepAfterFailure,omitempty"`
 }
 
+// Discovery configures a channel's discovery: Timeout bounds a discovery request and the wait
+// for the channel configuration, and TTL is how long discovery results stay cached.
 type Discovery struct {
 	Timeout time.Duration `yaml:"Timeout,omitempty"`
+	TTL     time.Duration `yaml:"TTL,omitempty"`
 }
 
 type CommitterFinality struct {
@@ -127,8 +130,13 @@ func (c *Channel) ID() string {
 	return c.Name
 }
 
+// DiscoveryDefaultTTL returns how long discovery results stay cached: discovery.ttl, or 5
+// minutes if it is unset or not positive.
 func (c *Channel) DiscoveryDefaultTTL() time.Duration {
-	return cmp.Or(c.Discovery.Timeout, 5*time.Minute)
+	if c.Discovery.TTL <= 0 {
+		return 5 * time.Minute
+	}
+	return c.Discovery.TTL
 }
 
 func (c *Channel) CommitParallelism() int {
@@ -198,6 +206,8 @@ func (c *Channel) DeliveryBufferSize() int {
 	return c.Delivery.BufferSize
 }
 
+// DiscoveryTimeout returns how long a discovery request may take, and how long discovery
+// waits for the channel configuration: discovery.timeout, or 20 seconds if it is unset.
 func (c *Channel) DiscoveryTimeout() time.Duration {
 	return cmp.Or(c.Discovery.Timeout, 20*time.Second)
 }

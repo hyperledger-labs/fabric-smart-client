@@ -55,9 +55,12 @@ type ChannelConfig interface {
 	// invocation; see [ChaincodeInvocation.WithRetrySleep].
 	GetRetrySleep() time.Duration
 	// DiscoveryDefaultTTL returns how long a discovery result stays cached: the
-	// channel's discovery timeout, or 5 minutes if it is unset.
+	// channel's discovery.ttl, or 5 minutes if it is unset or not positive.
 	DiscoveryDefaultTTL() time.Duration
-	// DiscoveryTimeout returns how long a discovery query may take.
+	// DiscoveryTimeout returns how long a discovery query may take, and how long
+	// discovery waits for the channel configuration: the channel's
+	// discovery.timeout, or 20 seconds if it is unset. It does not affect how long
+	// results stay cached.
 	DiscoveryTimeout() time.Duration
 }
 

@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	discoverypb "github.com/hyperledger/fabric-protos-go-apiv2/discovery"
 	pb "github.com/hyperledger/fabric-protos-go-apiv2/peer"
@@ -24,10 +23,6 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
-)
-
-const (
-	DiscoveryCacheTimeout = time.Minute
 )
 
 type Discovery struct {

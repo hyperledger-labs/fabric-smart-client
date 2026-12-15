@@ -983,7 +983,12 @@ fabric:
           sleepAfterFailure: 10s
         # section about the discovery service
         discovery:
+          # How long a discovery request may take, and how long discovery waits for the
+          # channel configuration. Default: 20s.
           timeout: 10s
+          # How long discovery results stay cached. Default, and for a value that is
+          # not positive: 5m.
+          ttl: 5m
 
     # ----------------------- Fabric Driver Configuration ---------------------------
     # Internal vault used to keep track of the RW sets assembled by this node during in progress transactions
