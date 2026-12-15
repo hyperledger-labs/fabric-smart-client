@@ -354,11 +354,12 @@ func TestDiscovery_NewDiscovery(t *testing.T) {
 
 	t.Run("from chaincode channel config", func(t *testing.T) {
 		t.Parallel()
-		// The discovery cache's TTL is now sized once, from ChannelConfig,
-		// when the Chaincode (and its cache) is constructed - so the custom
-		// TTL must be stubbed before that construction happens.
+		// The discovery cache's TTL is sized once, from ChannelConfig, when the
+		// Chaincode (and its cache) is constructed, so the custom TTL must be
+		// stubbed before that construction happens. A zero discovery timeout
+		// does not affect the TTL.
 		fix := setupDiscoveryTest(t, func(_ *fdrivermock.ConfigService, cc *fdrivermock.ChannelConfig) {
-			cc.DiscoveryTimeoutReturns(2 * time.Second)
+			cc.DiscoveryTimeoutReturns(0)
 			cc.DiscoveryDefaultTTLReturns(10 * time.Millisecond)
 		})
 		fix.ChannelResponse.EndorsersReturns([]*discovery.Peer{fix.Peer}, nil)

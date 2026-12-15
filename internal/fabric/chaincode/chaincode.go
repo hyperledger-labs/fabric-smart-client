@@ -85,9 +85,9 @@ type Chaincode struct {
 // NewChaincode creates a Chaincode handler. configService and channelConfig are
 // required and must not be nil.
 //
-// Discovery results are cached for the lifetime of the returned Chaincode, each for
-// channelConfig.DiscoveryDefaultTTL(). The cache's background eviction goroutine is
-// stopped when ctx is cancelled.
+// The discovery result cache lives as long as the returned Chaincode, and keeps each
+// result for channelConfig.DiscoveryDefaultTTL(). The cache's background eviction
+// goroutine is stopped when ctx is cancelled.
 func NewChaincode(
 	ctx context.Context,
 	name string,

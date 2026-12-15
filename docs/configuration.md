@@ -986,7 +986,8 @@ fabric:
           # How long a discovery request may take, and how long discovery waits for the
           # channel configuration. Default: 20s.
           timeout: 10s
-          # How long discovery results stay cached. Default: 5m.
+          # How long discovery results stay cached. Default, and for a value that is
+          # not positive: 5m.
           ttl: 5m
 
     # ----------------------- Fabric Driver Configuration ---------------------------

@@ -19,7 +19,7 @@ import (
 )
 
 // discoveryChannel loads a core.yaml whose channel ch has the discovery block discovery, and
-// returns that channel's configuration.
+// returns that channel's discovery timeout and TTL.
 func discoveryChannel(t *testing.T, discovery string) (timeout, ttl time.Duration) {
 	t.Helper()
 	dir := t.TempDir()
@@ -46,6 +46,7 @@ func TestDiscoveryTimeoutAndTTL(t *testing.T) {
 		"timeout only": {"        discovery:\n          timeout: 10s\n", 10 * time.Second, 5 * time.Minute},
 		"ttl only":     {"        discovery:\n          ttl: 30s\n", 20 * time.Second, 30 * time.Second},
 		"both":         {"        discovery:\n          timeout: 10s\n          ttl: 30s\n", 10 * time.Second, 30 * time.Second},
+		"negative ttl": {"        discovery:\n          ttl: -1s\n", 20 * time.Second, 5 * time.Minute},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

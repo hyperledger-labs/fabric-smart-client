@@ -131,9 +131,12 @@ func (c *Channel) ID() string {
 }
 
 // DiscoveryDefaultTTL returns how long discovery results stay cached: discovery.ttl, or 5
-// minutes if it is unset.
+// minutes if it is unset or not positive.
 func (c *Channel) DiscoveryDefaultTTL() time.Duration {
-	return cmp.Or(c.Discovery.TTL, 5*time.Minute)
+	if c.Discovery.TTL <= 0 {
+		return 5 * time.Minute
+	}
+	return c.Discovery.TTL
 }
 
 func (c *Channel) CommitParallelism() int {
