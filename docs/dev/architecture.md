@@ -399,7 +399,10 @@ constructor of the configured type runs. Install fails on an `fsc.p2p.type` no
 entry has, and on two entries of one type. The constructor gets the node's
 configuration, endpoint, metrics and tracing services in a `viewsdk.HostDeps`
 and returns a `driver.HostFactory` of `platform/view/services/comm/driver`,
-whose `NewHost` builds the host. The kit `comm/commtest` checks a host
+whose `NewHost` builds the host. Before the constructor runs, the view module
+adds the public key extractor of PEM-encoded x509 certificates to the endpoint
+service, so a host for x509 identities sets only its public key ID synthesizer.
+The kit `comm/commtest` checks a host
 implementation (see [Testing](testing.md#shared-test-helpers)):
 
 ```go
@@ -412,8 +415,9 @@ c.Provide(func() viewsdk.HostProviderEntry {
 })
 ```
 
-nwo's libp2p support SDK (`integration/nwo/fsc/support/libp2p`) adds the
-`libp2p` host this way.
+The libp2p host module adds the `libp2p` host this way, with the `Module` of
+its `sdk` package (see
+[Enabling the host](../platform/view/services/comm/libp2p.md#enabling-the-host)).
 
 **Reporting application readiness.** `GET /readyz` answers 503 while a gate in
 the `fsc-readiness-gates` dig group is not ready, with the gate's reason in the

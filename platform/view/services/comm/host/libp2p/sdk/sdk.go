@@ -1,0 +1,36 @@
+/*
+Copyright IBM Corp. All Rights Reserved.
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+// Package sdk installs the libp2p host on a node. A node lists Module after the view
+// module: viewsdk.Compose(r, &viewsdk.Module{}, sdk.Module{}).
+package sdk
+
+import (
+	"go.uber.org/dig"
+
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
+	viewsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
+	commdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p"
+)
+
+// Module adds the libp2p host, which a node uses when fsc.p2p.type is libp2p.
+type Module struct{}
+
+// Install provides the libp2p host into the view SDK's host providers.
+func (Module) Install(c *dig.Container, _ driver.ConfigService) error {
+	return c.Provide(hostProvider)
+}
+
+func hostProvider() viewsdk.HostProviderEntry {
+	return viewsdk.HostProviderEntry{Provider: viewsdk.HostProvider{
+		Type: libp2p.P2PCommunicationType,
+		New: func(deps viewsdk.HostDeps) (commdriver.HostFactory, error) {
+			deps.Endpoint.SetPublicKeyIDSynthesizer(libp2p.PKIDSynthesizer{})
+			return libp2p.NewHostFactory(deps.Config, deps.Metrics), nil
+		},
+	}}
+}

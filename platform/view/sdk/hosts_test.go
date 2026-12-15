@@ -7,6 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 package sdk
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,6 +21,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/viewservice"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
 )
 
 type stubHostFactory struct{ driver.HostFactory }
@@ -54,6 +61,23 @@ func TestHostProviderSelectedByType(t *testing.T) {
 	require.NotContains(t, err.Error(), "fsc.p2p.type")
 	require.NoError(t, c.Invoke(func(f driver.HostFactory) {
 		require.Same(t, fake, f)
+	}))
+}
+
+// A host provider that registers no public key extractor still resolves x509 peers: the
+// view module registers the x509 extractor for every host type.
+func TestHostProviderResolvesX509WithoutExtractor(t *testing.T) {
+	t.Parallel()
+	c, err := installWithHost(t, "fakenet", fakeEntry("fakenet", &stubHostFactory{}))
+	require.ErrorContains(t, err, "failed registering type")
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	require.NoError(t, err)
+	cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	require.NoError(t, c.Invoke(func(_ driver.HostFactory, es *endpoint.Service) {
+		require.NotEmpty(t, es.ExtractPKI(cert))
 	}))
 }
 
