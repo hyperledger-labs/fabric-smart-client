@@ -345,10 +345,12 @@ Components that report connection state:
 
 Operational notes:
 
-- Each series is keyed by all four labels, so a node serving several channels or
-  networks has one series per channel for the same endpoint, except `orderer`,
-  `chaguar_notification` and `chaguar_query`, which have one per network. Group
-  alerts by `network` and `channel` as well as `component`.
+- Each series is keyed by all four labels, and only `delivery` sets `channel`:
+  it has one series per channel and endpoint. `orderer`, `chaguar_notification`
+  and `chaguar_query` have one per network and endpoint, and `database` one per
+  data source, with neither `network` nor `channel`. Group alerts by
+  `component`, then by `network` and `channel` for `delivery` and by `network`
+  for the other network components.
 - `delivery`, `chaguar_notification` and `database` retry on their own: alert
   when one of them stays at `reconnecting` longer than you can tolerate, or when
   `fsc_connection_reconnects` keeps rising. `orderer` and `chaguar_query` change
