@@ -38,15 +38,16 @@ one of four kinds, and its path says which:
   between platforms, the data types they exchange with those types' own
   methods, and the error sentinels the contracts document. It holds no service
   and no node state. `platform/view/driver` holds the
-  configuration, signer, service registry, event, module and SDK contracts;
+  configuration, signer, service registry, event, module and SDK contracts and
+  the generic `NamedDriver` that the platforms collect their drivers as;
   `platform/fabric/driver` holds the Fabric contracts and the ledger contracts
   that Fabric and Chaguar share. A subsystem with pluggable implementations of
   its own keeps its contracts next to them in `services/<name>/driver`, as the
   P2P host does in `platform/view/services/comm/driver`, the KMS in
   `platform/view/services/id/kms/driver`, and storage in
-  `platform/view/services/storage/driver`, which also holds
-  the `NamedDriver` and `PersistenceType` that store drivers are selected by
-  and the key, value and transaction types that stores are keyed by. The
+  `platform/view/services/storage/driver`, which also holds the `NamedDriver`
+  alias and the `PersistenceType` that store drivers are selected by, and the
+  key, value and transaction types that stores are keyed by. The
   storage drivers themselves are in `storage/memory`, `storage/multiplexed`
   and `storage/sqlstore`. Code outside FSC may implement the interfaces of a
   driver package, so they never gain methods. An interface that FSC implements

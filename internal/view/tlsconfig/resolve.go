@@ -45,7 +45,7 @@ type ConfigSource interface {
 }
 
 // The configuration keys of the server TLS blocks. Every listener block inherits per field
-// from parentKey.
+// from fsc.tls.
 const (
 	parentKey = "fsc.tls"
 	// GRPCKey is the TLS block of the gRPC view service listener.

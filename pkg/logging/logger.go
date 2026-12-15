@@ -10,7 +10,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"runtime"
 	"slices"
@@ -332,12 +331,8 @@ func LoggerName(pkgPath string, params ...string) string {
 
 func deriveName(pkgPath string, replacements map[string]string, params ...string) string {
 	nameParts := append(strings.Split(pkgPath, "/"), params...)
-	return replaceLongestFirst(strings.Join(nameParts, "."), replacements)
+	return replacer.Replace(strings.Join(nameParts, "."), replacements)
 }
-
-// replaceLongestFirst is replacer.Replace, the longest-match replacement logger names
-// share with metric namespaces and tracer names.
-var replaceLongestFirst = replacer.Replace
 
 // getPackageName returns the package path of the function skip frames above it.
 func getPackageName(skip int) (string, error) {
@@ -368,10 +363,7 @@ func NewSpecHandler() http.Handler {
 	return httpadmin.NewSpecHandler()
 }
 
-// getReplacers returns a copy of the registered replacers, so the caller can range over
-// it without holding the lock.
+// getReplacers returns a copy of the registered replacers.
 func getReplacers() map[string]string {
-	replacersMutex.RLock()
-	defer replacersMutex.RUnlock()
-	return maps.Clone(replacers)
+	return replacers.Snapshot()
 }

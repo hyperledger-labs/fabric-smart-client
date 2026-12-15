@@ -4,8 +4,8 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-// Package replacer holds the longest-match name replacement that logger names, metric
-// namespaces and tracer namespaces share, and a registry of such replacements.
+// Package replacer replaces substrings by longest match and keeps a registry of
+// replacements that is safe for concurrent use.
 package replacer
 
 import (
@@ -61,9 +61,4 @@ func (r *Registry) Snapshot() map[string]string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return maps.Clone(r.m)
-}
-
-// Replace is [Replace] with the replacements registered in r.
-func (r *Registry) Replace(s string) string {
-	return Replace(s, r.Snapshot())
 }

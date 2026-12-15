@@ -18,11 +18,46 @@ import (
 func TestReplace(t *testing.T) {
 	t.Parallel()
 
-	m := map[string]string{"a.b": "x", "a.b.c": "y", "c": "z"}
-	assert.Equal(t, "y.d", replacer.Replace("a.b.c.d", m), "longest match wins")
-	assert.Equal(t, "x.d.z", replacer.Replace("a.b.d.c", m), "every occurrence is replaced")
-	assert.Equal(t, "q.r", replacer.Replace("q.r", m), "no match leaves the name")
-	assert.Equal(t, "q.r", replacer.Replace("q.r", nil))
+	tests := []struct {
+		name         string
+		s            string
+		replacements map[string]string
+		expected     string
+	}{
+		{name: "no replacements", s: "a.b.c", expected: "a.b.c"},
+		{name: "a key that does not match", s: "a.b.c", replacements: map[string]string{"x": "y"}, expected: "a.b.c"},
+		{name: "every occurrence", s: "a.b.a", replacements: map[string]string{"a": "x"}, expected: "x.b.x"},
+		{
+			name:         "the longest of overlapping keys wins",
+			s:            "a.b.c.d",
+			replacements: map[string]string{"a.b": "short", "a.b.c": "long"},
+			expected:     "long.d",
+		},
+		{
+			name:         "a match that starts earlier wins over a longer one that starts later",
+			s:            "x.a.b.c",
+			replacements: map[string]string{"x.a": "S", "a.b.c": "L"},
+			expected:     "S.b.c",
+		},
+		{
+			name:         "a replaced part is not scanned again",
+			s:            "a.b",
+			replacements: map[string]string{"a": "b", "b": "c"},
+			expected:     "b.c",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// A map ranges in a different order on each call, so repeat to catch a
+			// result that depends on it.
+			for range 100 {
+				assert.Equal(t, tc.expected, replacer.Replace(tc.s, tc.replacements))
+			}
+		})
+	}
 }
 
 func TestRegistry(t *testing.T) {
@@ -31,18 +66,16 @@ func TestRegistry(t *testing.T) {
 	initial := map[string]string{"a": "x"}
 	r := replacer.New(initial)
 	initial["b"] = "leak"
-	assert.Equal(t, "xb", r.Replace("ab"), "New copies initial")
+	assert.Equal(t, "xb", replacer.Replace("ab", r.Snapshot()), "New copies initial")
 
 	r.Register("ab", "y")
-	assert.Equal(t, "y", r.Replace("ab"))
+	assert.Equal(t, "y", replacer.Replace("ab", r.Snapshot()))
 	assert.PanicsWithValue(t, "replacer already exists", func() { r.Register("ab", "z") })
-	assert.Equal(t, "y", r.Replace("ab"), "the first registration stands")
+	assert.Equal(t, "y", replacer.Replace("ab", r.Snapshot()), "the first registration stands")
 
 	s := r.Snapshot()
 	s["q"] = "leak"
 	assert.NotContains(t, r.Snapshot(), "q", "Snapshot returns a copy")
-
-	assert.Equal(t, "y", replacer.New(nil).Replace("y"))
 }
 
 func TestRegistryConcurrent(t *testing.T) {
@@ -52,8 +85,8 @@ func TestRegistryConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 20 {
 		wg.Go(func() { r.Register(string(rune('a'+i)), "_") })
-		wg.Go(func() { _ = r.Replace("abcdefghijklmnopqrst") })
+		wg.Go(func() { _ = r.Snapshot() })
 	}
 	wg.Wait()
-	assert.Equal(t, "____________________", r.Replace("abcdefghijklmnopqrst"))
+	assert.Equal(t, "____________________", replacer.Replace("abcdefghijklmnopqrst", r.Snapshot()))
 }

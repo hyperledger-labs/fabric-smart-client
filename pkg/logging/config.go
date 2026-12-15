@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/replacer"
 )
 
 // Config configures the logging of the process; see [Init].
@@ -96,32 +97,23 @@ var initLogger = MustGetLogger()
 
 func otelSanitize() bool { return otelSanitizeEnabled.Load() }
 
-var (
-	replacersMutex sync.RWMutex
-	// replacers start by shortening the module path to fsc. A package under internal/view,
-	// internal/fabric or internal/chaguar is named as if it were under the platform/
-	// directory of the same platform, so its logger names the platform, and a package that
-	// moves between the two trees keeps its logger name.
-	replacers = map[string]string{
-		"github.com.hyperledger-labs.fabric-smart-client":                   "fsc",
-		"github.com.hyperledger-labs.fabric-smart-client.internal.view.":    "fsc.platform.view.",
-		"github.com.hyperledger-labs.fabric-smart-client.internal.fabric.":  "fsc.platform.fabric.",
-		"github.com.hyperledger-labs.fabric-smart-client.internal.chaguar.": "fsc.platform.chaguar.",
-	}
-)
+// replacers start by shortening the module path to fsc. A package under internal/view,
+// internal/fabric or internal/chaguar is named as if it were under the platform/
+// directory of the same platform, so its logger names the platform, and a package that
+// moves between the two trees keeps its logger name.
+var replacers = replacer.New(map[string]string{
+	"github.com.hyperledger-labs.fabric-smart-client":                   "fsc",
+	"github.com.hyperledger-labs.fabric-smart-client.internal.view.":    "fsc.platform.view.",
+	"github.com.hyperledger-labs.fabric-smart-client.internal.fabric.":  "fsc.platform.fabric.",
+	"github.com.hyperledger-labs.fabric-smart-client.internal.chaguar.": "fsc.platform.chaguar.",
+})
 
 // RegisterReplacer makes [GetLogger] and [MustGetLogger] replace s with replaceWith in
 // the names of loggers created after the call, wherever s occurs. Where registered
 // strings overlap at the same position, the longest one is replaced. It panics if s is
 // already registered.
 func RegisterReplacer(s, replaceWith string) {
-	replacersMutex.Lock()
-	defer replacersMutex.Unlock()
-
-	if _, ok := replacers[s]; ok {
-		panic("replacer already exists")
-	}
-	replacers[s] = replaceWith
+	replacers.Register(s, replaceWith)
 }
 
 var (

@@ -99,6 +99,8 @@ func NewProviderFromConfigService(confService driver.ConfigService) (Provider, e
 		return nil, errors.WithMessagef(err, "failed resolving %s", otlpTLSKey)
 	}
 	c.Otlp.TLS = tlsOpts
+	// fsc.id is config.IDKey; importing services/config here would add fsnotify and the
+	// koanf parsers and providers to the libp2p module, whose tests import this package.
 	return buildProviderFromConfig(c, confService.GetString("fsc.id"))
 }
 
