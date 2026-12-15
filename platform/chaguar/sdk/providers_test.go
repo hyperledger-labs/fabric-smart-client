@@ -134,8 +134,7 @@ func newChannelFactoryHarness(t *testing.T) *channelFactoryHarness {
 	t.Helper()
 
 	cfg := fabricEnabledConfigWithNetwork(t)
-	configProvider, err := fns.NewProvider(cfg)
-	require.NoError(t, err)
+	configProvider := fns.NewProvider(cfg)
 
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)

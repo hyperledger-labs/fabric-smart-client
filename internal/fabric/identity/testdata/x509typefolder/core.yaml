@@ -1,7 +1,8 @@
 fabric:
-  defaultMSP: Admin@org1.example.com
-  msps:
-  - id: pineapple
-    mspType: bccsp-folder
-    mspID: bccsp
-    path: ./msps
+  default:
+    defaultMSP: Admin@org1.example.com
+    msps:
+    - id: pineapple
+      mspType: bccsp-folder
+      mspID: bccsp
+      path: ./msps

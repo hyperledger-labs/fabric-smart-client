@@ -101,7 +101,7 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	require.NoError(t, loader.LoadResolvers())
 
 	// Fabric network start
-	fabricConfig, err := config.NewService(cs, "default", true)
+	fabricConfig, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	resolverService, err := endpoint.NewResolverService(fabricConfig, es)
 	require.NoError(t, err)

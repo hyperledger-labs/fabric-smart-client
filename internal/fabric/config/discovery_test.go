@@ -27,7 +27,7 @@ func discoveryChannel(t *testing.T, discovery string) (timeout, ttl time.Duratio
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(core), 0o600))
 	cs, err := vconfig.NewService(dir)
 	require.NoError(t, err)
-	svc, err := config.NewService(cs, "default", true)
+	svc, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	ch := svc.Channel("ch")
 	require.NotNil(t, ch)

@@ -641,54 +641,53 @@ func TestGetFabricNetworkServiceProvider(t *testing.T) {
 	})
 }
 
-// TestNewFNS_NoDriverNamedTriesAll checks that a network which names no driver is offered to
-// every registered driver in turn, and the first that yields a network wins.
-func TestNewFNS_NoDriverNamedTriesAll(t *testing.T) {
-	t.Parallel()
-
-	const noDriverYAML = `
+// noDriverYAML configures a default network that names no driver and a second network that
+// names the chaguar driver.
+const noDriverYAML = `
 fabric:
   enabled: true
   default:
     default: true
     channels:
       - Name: default-channel
+  other:
+    driver: chaguar
+    channels:
+      - Name: other-channel
 `
 
-	nw, _ := newStubFNS("default-channel")
-	failing := &stubDriver{err: errors.New("cannot handle this network")}
-	working := &stubDriver{nw: nw}
+// TestNewFNS_NoDriverNamedSelectsFabric checks that a network which names no driver is built by
+// the fabric driver, even when another registered driver could build it too.
+func TestNewFNS_NoDriverNamedSelectsFabric(t *testing.T) {
+	t.Parallel()
 
+	fabricNW, _ := newStubFNS("default-channel")
+	chaguarNW, _ := newStubFNS("other-channel")
 	provider, err := NewFSNProvider(
 		newTestService(t, noDriverYAML),
-		[]NamedDriver{{Name: "failing", Driver: failing}, {Name: "working", Driver: working}},
+		[]NamedDriver{{Name: "chaguar", Driver: &stubDriver{nw: chaguarNW}}, {Name: "fabric", Driver: &stubDriver{nw: fabricNW}}},
 		nil,
 	)
 	require.NoError(t, err)
 
 	got, err := provider.FabricNetworkService("default")
-
 	require.NoError(t, err)
-	assert.Same(t, nw, got)
+	assert.Same(t, fabricNW, got)
+
+	got, err = provider.FabricNetworkService("other")
+	require.NoError(t, err)
+	assert.Same(t, chaguarNW, got)
 }
 
-// TestNewFNS_NoDriverNamedAndNoneWork checks the error when no registered driver can build
-// the network.
-func TestNewFNS_NoDriverNamedAndNoneWork(t *testing.T) {
+// TestNewFNS_NoDriverNamedFabricNotRegistered checks that a network which names no driver
+// fails when the fabric driver is not registered, rather than falling back to another driver.
+func TestNewFNS_NoDriverNamedFabricNotRegistered(t *testing.T) {
 	t.Parallel()
 
-	const noDriverYAML = `
-fabric:
-  enabled: true
-  default:
-    default: true
-    channels:
-      - Name: default-channel
-`
-
+	nw, _ := newStubFNS("default-channel")
 	provider, err := NewFSNProvider(
 		newTestService(t, noDriverYAML),
-		[]NamedDriver{{Name: "failing", Driver: &stubDriver{err: errors.New("cannot handle this network")}}},
+		[]NamedDriver{{Name: "chaguar", Driver: &stubDriver{nw: nw}}},
 		nil,
 	)
 	require.NoError(t, err)
@@ -696,7 +695,7 @@ fabric:
 	_, err = provider.FabricNetworkService("default")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no network driver found")
+	assert.Contains(t, err.Error(), "driver [fabric] is not registered")
 }
 
 // TestValidateIdentifier covers the three ways an identifier can be rejected.

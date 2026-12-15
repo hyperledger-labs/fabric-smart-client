@@ -28,8 +28,8 @@ func TestNewService_missingConfig(t *testing.T) {
 	t.Parallel()
 	m := &vmock.ConfigService{}
 	m.IsSetReturns(false)
-	// when defaultConfig=false and fabric.<name> is not set, error expected
-	_, err := config.NewService(m, "mynet", false)
+	// fabric.<name> is not set, error expected
+	_, err := config.NewService(m, "mynet")
 	require.Error(t, err)
 }
 
@@ -45,7 +45,7 @@ func TestNewService_rejectsRemovedOrderingTLSKey(t *testing.T) {
 		return key == "fabric.mynet" || key == "fabric.mynet.ordering.tlsenabled"
 	}
 
-	_, err := config.NewService(m, "mynet", false)
+	_, err := config.NewService(m, "mynet")
 	require.ErrorContains(t, err, "fabric.mynet.ordering.tlsenabled")
 	require.ErrorContains(t, err, "has been removed")
 	require.ErrorContains(t, err, "fabric.mynet.tls.enabled")
@@ -90,7 +90,7 @@ func TestNewService_defaultsAndOrderers(t *testing.T) {
 	}
 	m.TranslatePathReturns("TRANSLATED:o.pem")
 
-	svc, err := config.NewService(m, "mynet", false)
+	svc, err := config.NewService(m, "mynet")
 	require.NoError(t, err)
 	require.Equal(t, "mynet", svc.NetworkName())
 	require.Equal(t, fabricpb.Platform, svc.DriverName())
@@ -256,7 +256,7 @@ func newServiceWithPeers(t *testing.T, peers []*grpcconn.ConnectionConfig) *conf
 	}
 	m.TranslatePathReturns("TR")
 
-	svc, err := config.NewService(m, "test", false)
+	svc, err := config.NewService(m, "test")
 	require.NoError(t, err)
 
 	return svc
@@ -390,7 +390,7 @@ func TestServiceGetters(t *testing.T) {
 	// Initialize with some basic setup to avoid NewService errors
 	m.IsSetStub = setsAllButRejectedKeys
 	m.GetStringReturns("")
-	svc, err := config.NewService(m, "mynet", true)
+	svc, err := config.NewService(m, "mynet")
 	require.NoError(t, err)
 
 	// Reset mock for subsequent calls to have more control
@@ -457,14 +457,14 @@ func TestService_MoreCases(t *testing.T) {
 		m.IsSetStub = setsAllButRejectedKeys
 		// Error in readItems (orderers)
 		m.UnmarshalKeyReturnsOnCall(0, errors.New("orderer-err"))
-		_, err := config.NewService(m, "mynet", false)
+		_, err := config.NewService(m, "mynet")
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "orderer-err")
 
 		// Error in readItems (peers)
 		m.UnmarshalKeyReturnsOnCall(0, nil) // orderers ok
 		m.UnmarshalKeyReturnsOnCall(1, errors.New("peer-err"))
-		_, err = config.NewService(m, "mynet", false)
+		_, err = config.NewService(m, "mynet")
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "peer-err")
 
@@ -472,7 +472,7 @@ func TestService_MoreCases(t *testing.T) {
 		m.UnmarshalKeyReturnsOnCall(0, nil) // orderers ok
 		m.UnmarshalKeyReturnsOnCall(1, nil) // peers ok
 		m.UnmarshalKeyReturnsOnCall(2, errors.New("channel-err"))
-		_, err = config.NewService(m, "mynet", false)
+		_, err = config.NewService(m, "mynet")
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "channel-err")
 
@@ -485,7 +485,7 @@ func TestService_MoreCases(t *testing.T) {
 			}
 			return nil
 		}
-		_, err = config.NewService(m, "mynet", false)
+		_, err = config.NewService(m, "mynet")
 		require.Error(t, err)
 	})
 
@@ -522,7 +522,7 @@ func TestService_MoreCases(t *testing.T) {
 			}
 			return nil
 		}
-		svc, err := config.NewService(m, "mynet", false)
+		svc, err := config.NewService(m, "mynet")
 		require.NoError(t, err)
 
 		// should fallback to anything
@@ -554,7 +554,7 @@ func TestService_MoreCases(t *testing.T) {
 			}
 			return nil
 		}
-		svc, err := config.NewService(m, "mynet", false)
+		svc, err := config.NewService(m, "mynet")
 		require.NoError(t, err)
 
 		require.Equal(t, "ch1", svc.DefaultChannel())
@@ -615,7 +615,7 @@ func TestNewService_sizeSettings(t *testing.T) {
 			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
 
-			svc, err := config.NewService(cs, "mynet", true)
+			svc, err := config.NewService(cs, "mynet")
 			if len(tt.wantErr) == 0 {
 				require.NoError(t, err)
 				tt.check(t, svc)
@@ -703,7 +703,7 @@ fabric:
 			}
 			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte(raw))
 			require.NoError(t, err)
-			svc, err := config.NewService(cs, "mynet", true)
+			svc, err := config.NewService(cs, "mynet")
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.wantConfig, svc.ClientKeepAliveConfig())
@@ -733,7 +733,7 @@ func TestNewService_vaultPersistence(t *testing.T) {
 			cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      " + tt.vault))
 			require.NoError(t, err)
 
-			svc, err := config.NewService(cs, "mynet", true)
+			svc, err := config.NewService(cs, "mynet")
 			if tt.wantErr {
 				require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 				assert.NotContains(t, err.Error(), "SECRET")
@@ -752,7 +752,7 @@ func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltes
 	cs, err := (&vconfig.Service{}).ProvideFromRaw([]byte("fabric:\n  mynet:\n    default: true\n    vault:\n      persistence: mydb"))
 	require.NoError(t, err)
 
-	_, err = config.NewService(cs, "mynet", true)
+	_, err = config.NewService(cs, "mynet")
 	require.ErrorContains(t, err, "fabric.mynet.vault.persistence")
 	assert.NotContains(t, err.Error(), "SECRET")
 }
@@ -764,7 +764,7 @@ func TestNewService_driverAlias(t *testing.T) {
 		m := &vmock.ConfigService{}
 		m.IsSetReturnsOnCall(0, true)
 		m.GetStringReturnsOnCall(0, configured)
-		svc, err := config.NewService(m, "mynet", false)
+		svc, err := config.NewService(m, "mynet")
 		require.NoError(t, err, configured)
 		require.Equal(t, want, svc.DriverName(), configured)
 	}
