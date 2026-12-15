@@ -695,7 +695,7 @@ func TestForgedGossipEnvelopeRejected(t *testing.T) {
 		digest := sha256.Sum256(payload)
 		r, s, err := ecdsa.Sign(rand.Reader, attackerKey, digest[:])
 		require.NoError(t, err)
-		s, _, err = x509msp.ToLowS(&attackerKey.PublicKey, s)
+		s, err = utils.ToLowS(&attackerKey.PublicKey, s)
 		require.NoError(t, err)
 		sig, err := utils.MarshalECDSASignature(r, s)
 		require.NoError(t, err)
@@ -827,7 +827,7 @@ func signWithTestPeerKey(message []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, _, err = x509msp.ToLowS(&testPeerKey.PublicKey, s)
+	s, err = utils.ToLowS(&testPeerKey.PublicKey, s)
 	if err != nil {
 		return nil, err
 	}

@@ -15,7 +15,6 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm/host/websocket"
-	idecdsa "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/ecdsa"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/endpoint"
@@ -91,7 +90,7 @@ func newWebsocketSignedParty(
 	sigService := sig.NewService(deserializer, auditStore, signerStore)
 
 	// Register this node's signer using the secret key of its comm key-pair.
-	signer, err := idecdsa.NewSignerFromPEM(mustReadFile(t, selfTLS.key))
+	signer, err := sig.NewSigner(mustReadFile(t, selfTLS.key))
 	require.NoError(t, err)
 	require.NoError(t, sigService.RegisterSigner(ctx, selfCert, signer, nil))
 

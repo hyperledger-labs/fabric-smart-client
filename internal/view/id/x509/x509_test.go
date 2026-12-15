@@ -10,7 +10,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
 	stdx509 "crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -21,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
 )
 
 func TestPemDecodeCert(t *testing.T) {
@@ -44,6 +44,8 @@ func TestPemDecodeKey(t *testing.T) {
 	t.Parallel()
 
 	privateKey, certPEM, publicKeyPEM, privateKeyPEM := newTestMaterial(t, "bob")
+	testMessage := []byte("test message for verification")
+	signature := signMessage(t, privateKeyPEM, testMessage)
 
 	key, err := PemDecodeKey(privateKeyPEM)
 	require.NoError(t, err)
@@ -56,10 +58,8 @@ func TestPemDecodeKey(t *testing.T) {
 	publicKeyOut, ok := key.(*ecdsa.PublicKey)
 	require.True(t, ok)
 	require.True(t, privateKey.PublicKey.Equal(publicKeyOut))
-	testMessage := []byte("test message for verification")
-	signature, err := signMessage(t, privateKey, testMessage)
+	verifier, err := sig.NewVerifier(publicKeyOut)
 	require.NoError(t, err)
-	verifier := NewVerifier(publicKeyOut)
 	require.NoError(t, verifier.Verify(testMessage, signature), "public key extracted from PEM should verify signatures")
 
 	key, err = PemDecodeKey(certPEM)
@@ -67,44 +67,43 @@ func TestPemDecodeKey(t *testing.T) {
 	publicKeyOut, ok = key.(*ecdsa.PublicKey)
 	require.True(t, ok)
 	require.True(t, privateKey.PublicKey.Equal(publicKeyOut))
-	require.NoError(t, NewVerifier(publicKeyOut).Verify(testMessage, signature), "public key extracted from certificate should verify signatures")
-
-	_, err = PemDecodeKey([]byte("not pem"))
-	require.EqualError(t, err, "bytes are not PEM encoded")
-
-	wrongType := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: []byte("abc")})
-	_, err = PemDecodeKey(wrongType)
-	require.EqualError(t, err, "bad key type RSA PRIVATE KEY")
+	verifier, err = sig.NewVerifier(publicKeyOut)
+	require.NoError(t, err)
+	require.NoError(t, verifier.Verify(testMessage, signature), "public key extracted from certificate should verify signatures")
 }
 
-func TestVerifierAndDeserializer(t *testing.T) {
+func TestPemDecodeKey_Errors(t *testing.T) {
 	t.Parallel()
 
-	privateKey, certPEM, publicKeyPEM, _ := newTestMaterial(t, "charlie")
+	_, err := PemDecodeKey([]byte("not pem"))
+	require.EqualError(t, err, "bytes are not PEM encoded")
+
+	for _, tc := range []struct {
+		blockType string
+		err       string
+	}{
+		{"RSA PRIVATE KEY", "bad key type RSA PRIVATE KEY"},
+		{"PRIVATE KEY", "pem bytes are not PKCS8 encoded"},
+		{"PUBLIC KEY", "pem bytes are not PKIX encoded"},
+		{"CERTIFICATE", "pem bytes are not cert encoded"},
+	} {
+		_, err := PemDecodeKey(pem.EncodeToMemory(&pem.Block{Type: tc.blockType, Bytes: []byte("bad data")}))
+		require.ErrorContains(t, err, tc.err, tc.blockType)
+	}
+}
+
+func TestDeserializer(t *testing.T) {
+	t.Parallel()
+
+	_, certPEM, publicKeyPEM, privateKeyPEM := newTestMaterial(t, "charlie")
 	message := []byte("hello world")
-
-	digest := sha256Digest(message)
-	r, s, err := ecdsa.Sign(rand.Reader, privateKey, digest)
-	require.NoError(t, err)
-
-	lowS, modified, err := ToLowS(&privateKey.PublicKey, s)
-	require.NoError(t, err)
-	require.False(t, modified && lowS == nil)
-
-	signature, err := MarshalECDSASignature(r, lowS)
-	require.NoError(t, err)
-
-	verifier := NewVerifier(&privateKey.PublicKey)
-	require.NoError(t, verifier.Verify(message, signature))
-
-	badSignature, err := MarshalECDSASignature(r, new(big.Int).Sub(privateKey.Params().N, lowS))
-	require.NoError(t, err)
-	require.EqualError(t, verifier.Verify(message, badSignature), "signature is not in lowS")
+	signature := signMessage(t, privateKeyPEM, message)
 
 	deserializer := &Deserializer{}
 	decodedVerifier, err := deserializer.DeserializeVerifier(publicKeyPEM)
 	require.NoError(t, err)
 	require.NoError(t, decodedVerifier.Verify(message, signature))
+	require.Error(t, decodedVerifier.Verify([]byte("different"), signature))
 
 	info, err := deserializer.Info(certPEM, nil)
 	require.NoError(t, err)
@@ -117,48 +116,6 @@ func TestVerifierAndDeserializer(t *testing.T) {
 
 	_, err = deserializer.DeserializeSigner(certPEM)
 	require.EqualError(t, err, "not supported")
-}
-
-func TestIsLowSAndToLowS(t *testing.T) {
-	t.Parallel()
-
-	privateKey, _, _, _ := newTestMaterial(t, "delta")
-
-	halfOrder := new(big.Int).Rsh(privateKey.Params().N, 1)
-	isLow, err := IsLowS(&privateKey.PublicKey, new(big.Int).Set(halfOrder))
-	require.NoError(t, err)
-	require.True(t, isLow)
-
-	highS := new(big.Int).Sub(privateKey.Params().N, big.NewInt(1))
-	isLow, err = IsLowS(&privateKey.PublicKey, new(big.Int).Set(highS))
-	require.NoError(t, err)
-	require.False(t, isLow)
-
-	normalized, modified, err := ToLowS(&privateKey.PublicKey, highS)
-	require.NoError(t, err)
-	require.True(t, modified)
-	require.Equal(t, big.NewInt(1), normalized)
-
-	normalized, modified, err = ToLowS(&privateKey.PublicKey, new(big.Int).Set(halfOrder))
-	require.NoError(t, err)
-	require.False(t, modified)
-	require.Equal(t, halfOrder, normalized)
-}
-
-func TestVerifyRejectsInvalidEncodings(t *testing.T) {
-	t.Parallel()
-
-	privateKey, _, _, _ := newTestMaterial(t, "echo")
-	verifier := NewVerifier(&privateKey.PublicKey)
-
-	err := verifier.Verify([]byte("msg"), []byte("not asn1"))
-	require.Error(t, err)
-
-	validLowS, err := signMessage(t, privateKey, []byte("msg"))
-	require.NoError(t, err)
-
-	err = verifier.Verify([]byte("different"), validLowS)
-	require.EqualError(t, err, "signature not valid")
 }
 
 func newTestMaterial(t *testing.T, commonName string) (key *ecdsa.PrivateKey, cert, pubKeyPEM, privKeyPEM []byte) {
@@ -196,28 +153,12 @@ func newTestMaterial(t *testing.T, commonName string) (key *ecdsa.PrivateKey, ce
 	return privateKey, certPEM, publicKeyPEM, privateKeyPEM
 }
 
-func signMessage(t *testing.T, privateKey *ecdsa.PrivateKey, message []byte) ([]byte, error) {
+func signMessage(t *testing.T, privateKeyPEM, message []byte) []byte {
 	t.Helper()
 
-	digest := sha256Digest(message)
-	r, s, err := ecdsa.Sign(rand.Reader, privateKey, digest)
-	if err != nil {
-		return nil, err
-	}
-
-	lowS, _, err := ToLowS(&privateKey.PublicKey, s)
-	if err != nil {
-		return nil, err
-	}
-
-	signature, err := MarshalECDSASignature(r, lowS)
-	if err != nil {
-		return nil, err
-	}
-	return signature, nil
-}
-
-func sha256Digest(message []byte) []byte {
-	sum := sha256.Sum256(message)
-	return sum[:]
+	signer, err := sig.NewSigner(privateKeyPEM)
+	require.NoError(t, err)
+	signature, err := signer.Sign(message)
+	require.NoError(t, err)
+	return signature
 }

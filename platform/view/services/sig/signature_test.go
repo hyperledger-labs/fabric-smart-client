@@ -12,8 +12,11 @@ import (
 	"crypto/elliptic"
 	"crypto/mldsa"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/pem"
+	"math/big"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -90,6 +93,65 @@ func TestMLDSAInterop(t *testing.T) {
 			nativeSig, err := sk.Sign(rand.Reader, msg, nil)
 			require.NoError(t, err)
 			require.NoError(t, v.Verify(msg, nativeSig))
+		})
+	}
+}
+
+// TestECDSAInterop pins sig's ECDSA to crypto/ecdsa: a signature from NewSigner is a low-S
+// DER (r, s) over sha256(message) that ecdsa.Verify accepts, NewVerifier accepts a low-S
+// signature made with crypto/ecdsa, and rejects its high-S twin, which is just as valid to
+// crypto/ecdsa but malleable.
+func TestECDSAInterop(t *testing.T) {
+	t.Parallel()
+
+	type derSignature struct{ R, S *big.Int }
+	der := func(t *testing.T, r, s *big.Int) []byte {
+		t.Helper()
+		raw, err := asn1.Marshal(derSignature{r, s})
+		require.NoError(t, err)
+		return raw
+	}
+
+	for name, curve := range map[string]elliptic.Curve{"P-256": elliptic.P256(), "P-384": elliptic.P384(), "P-521": elliptic.P521()} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			sk, err := ecdsa.GenerateKey(curve, rand.Reader)
+			require.NoError(t, err)
+			raw, err := x509.MarshalPKCS8PrivateKey(sk)
+			require.NoError(t, err)
+			keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: raw})
+			msg := []byte("ecdsa interop " + name)
+			digest := sha256.Sum256(msg)
+			n := curve.Params().N
+			halfN := new(big.Int).Rsh(n, 1)
+
+			// A signature from NewSigner is low-S and verifies with crypto/ecdsa directly.
+			s, err := sig.NewSigner(keyPEM)
+			require.NoError(t, err)
+			signature, err := s.Sign(msg)
+			require.NoError(t, err)
+			var parsed derSignature
+			rest, err := asn1.Unmarshal(signature, &parsed)
+			require.NoError(t, err)
+			require.Empty(t, rest)
+			require.LessOrEqual(t, parsed.S.Cmp(halfN), 0, "NewSigner signs low-S")
+			require.True(t, ecdsa.Verify(&sk.PublicKey, digest[:], parsed.R, parsed.S))
+
+			// NewVerifier accepts a crypto/ecdsa signature normalized to low-S.
+			v, err := sig.NewVerifier(&sk.PublicKey)
+			require.NoError(t, err)
+			r, sNative, err := ecdsa.Sign(rand.Reader, sk, digest[:])
+			require.NoError(t, err)
+			if sNative.Cmp(halfN) > 0 {
+				sNative.Sub(n, sNative)
+			}
+			require.NoError(t, v.Verify(msg, der(t, r, sNative)))
+
+			// Its high-S twin verifies with crypto/ecdsa but NewVerifier rejects it.
+			high := new(big.Int).Sub(n, sNative)
+			require.True(t, ecdsa.Verify(&sk.PublicKey, digest[:], r, high))
+			require.Error(t, v.Verify(msg, der(t, r, high)))
 		})
 	}
 }

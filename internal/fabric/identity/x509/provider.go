@@ -15,6 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/driver"
+	vx509 "github.com/hyperledger-labs/fabric-smart-client/internal/view/id/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/sig"
@@ -133,7 +134,7 @@ func (*Provider) DeserializeVerifier(raw []byte) (view.Verifier, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to unmarshal to msp.SerializedIdentity{}")
 	}
-	genericPublicKey, err := PemDecodeKey(si.IdBytes)
+	genericPublicKey, err := vx509.PemDecodeKey(si.IdBytes)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed parsing received public key")
 	}
