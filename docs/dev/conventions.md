@@ -473,7 +473,8 @@ for the trust and identity model.
 ## Configuration
 
 - One `core.yaml` per node.
-- `fsc` section → view platform; `fabric` section → Fabric.
+- `fsc` section → view platform, except the store keys `fsc.endorsetx`,
+  `fsc.metadata` and `fsc.envelope` → Fabric; `fabric` section → Fabric.
 - Detailed examples: [`docs/configuration.md`](../configuration.md).
 - `docs/configuration.md` is pinned by reference tests built on
   [`internal/view/config/configtest`](../../internal/view/config/configtest):
@@ -482,7 +483,8 @@ for the trust and identity model.
   `internal/chaguar/committer/config`) claims its sections, strictly
   decoding the ones read into a struct and listing the keys read one at a time;
   `TestReferenceResolvers` (`internal/view/endpoint`) checks
-  `fsc.endpoint.resolvers`. A documented key that no test claims fails, and
+  `fsc.endpoint.resolvers`, and the Fabric test checks the Fabric store keys
+  under `fsc`. A documented key that no test claims fails, and
   `TestReferenceSectionsOwned` (in the same `configtest` package) fails on a
   top-level section with no owning test. Adding, renaming or removing a key
   means updating the document and the reference test of the component that

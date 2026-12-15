@@ -18,8 +18,9 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
 
-// TestReferenceConfiguration checks the fabric section of docs/configuration.md against the
-// Fabric platform code that reads it. Chaguar sections inside the network block are checked
+// TestReferenceConfiguration checks the fabric section of docs/configuration.md, and the
+// fsc.endorsetx, fsc.metadata and fsc.envelope store keys, against the Fabric platform code
+// that reads them. Chaguar sections inside the network block are checked
 // by the Chaguar platform's reference test.
 func TestReferenceConfiguration(t *testing.T) {
 	t.Parallel()
@@ -62,5 +63,7 @@ func TestReferenceConfiguration(t *testing.T) {
 
 	r.Delegate(network+".queryService", network+".notificationService", network+".configMonitor")
 
-	r.RequireComplete("fabric")
+	r.Read("fsc.endorsetx.persistence", "fsc.metadata.persistence", "fsc.envelope.persistence")
+
+	r.RequireComplete("fabric", "fsc.endorsetx", "fsc.metadata", "fsc.envelope")
 }

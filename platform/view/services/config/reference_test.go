@@ -110,5 +110,14 @@ func TestReferenceConfiguration(t *testing.T) {
 	// TestReferenceResolvers checks it.
 	r.Delegate("fsc.endpoint.resolvers")
 
+	r.Read(
+		"fsc.kvs.persistence",
+		"fsc.binding.persistence",
+		"fsc.signerinfo.persistence",
+		"fsc.auditinfo.persistence",
+	)
+	// The Fabric platform's stores read these; its TestReferenceConfiguration checks them.
+	r.Delegate("fsc.endorsetx", "fsc.metadata", "fsc.envelope")
+
 	r.RequireComplete("logging", "fsc")
 }

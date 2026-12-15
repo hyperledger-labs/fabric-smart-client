@@ -1,10 +1,11 @@
 # Fabric platform configuration
 
 A Fabric node's settings live in the `fabric` section of the shared FSC
-`core.yaml`, next to the `logging` and `fsc` sections every node has. Every key
-is listed in the [node configuration reference](../../configuration.md); this
-page covers how a node with several networks matches a transaction to one of
-them.
+`core.yaml`, next to the `logging` and `fsc` sections every node has. From
+`fsc`, the Fabric platform reads the store keys `fsc.endorsetx`, `fsc.metadata`
+and `fsc.envelope`. Every key is listed in the
+[node configuration reference](../../configuration.md); this page covers how a
+node with several networks matches a transaction to one of them.
 
 ## Several networks on one node
 
