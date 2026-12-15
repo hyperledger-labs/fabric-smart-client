@@ -33,8 +33,11 @@ func NewEndorseTxStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, table string, 
 const envelopeStep = 2
 
 // platformStep is the contract step that renames the platform of stored transactions to the
-// platform's current name.
+// platform's current name, except Fabric's.
 const platformStep = 3
+
+// fabricStep is the contract step that renames Fabric's alias "generic" to "fabric".
+const fabricStep = 4
 
 // EnvelopePageSize is the number of rows the envelope and platform steps read and rewrite at a
 // time.
@@ -113,11 +116,12 @@ func (s *EndorseTxStore) StoreName() string { return s.p.StoreName() }
 // Steps returns the store's schema steps. Step 1 creates the table if it does not exist. Step 2, a
 // required contract step, rewrites every JSON transaction that converts (see [toEnvelope]) as its
 // envelope; binaries that read only JSON refuse the store afterwards, and this binary refuses it
-// before. Step 3, a contract step that this binary does not require, renames the platform of
-// stored transactions that name it by an alias to the name this binary writes, which keeps Fabric
-// as "generic" (see [EndorseTxStore.toCanonicalPlatforms]). It is a contract step so that it runs
-// only once no binary that writes the old name opens the store, and leaves no row with it behind;
-// this binary reads both names before and after it.
+// before. Steps 3 and 4 are contract steps that this binary does not require; they rename the
+// platform of stored transactions that name it by an alias to its current name (see
+// [EndorseTxStore.toCanonicalPlatforms]). Step 3, of v0.32, leaves Fabric's names as they are,
+// as v0.32 writes "generic"; step 4 renames "generic" to "fabric" and any other alias too. They
+// are contract steps so that each runs only once no binary that writes the old name opens the
+// store, and leaves no row with it behind; this binary reads both names before and after them.
 func (s *EndorseTxStore) Steps() []migrate.Step {
 	return append(s.p.Steps(), migrate.Step{
 		Version:  envelopeStep,
@@ -126,9 +130,18 @@ func (s *EndorseTxStore) Steps() []migrate.Step {
 		Contract: true,
 		Required: true,
 	}, migrate.Step{
-		Version:  platformStep,
-		Name:     "platforms by their current names",
-		Go:       s.toCanonicalPlatforms,
+		Version: platformStep,
+		Name:    "platforms by their current names",
+		Go: func(ctx context.Context, q migrate.Execer) error {
+			return s.toCanonicalPlatforms(ctx, q, v032Platform)
+		},
+		Contract: true,
+	}, migrate.Step{
+		Version: fabricStep,
+		Name:    "Fabric by its current name",
+		Go: func(ctx context.Context, q migrate.Execer) error {
+			return s.toCanonicalPlatforms(ctx, q, fabricpb.CanonicalPlatform)
+		},
 		Contract: true,
 	})
 }
@@ -194,20 +207,29 @@ func (s *EndorseTxStore) toEnvelopes(ctx context.Context, q migrate.Execer) erro
 	return nil
 }
 
-// toCanonicalPlatforms renames the platform of every stored transaction that names it by an alias
-// (see fabricpb.RegisterPlatformAlias) to the name this binary writes (fabricpb.WirePlatform of
-// fabricpb.CanonicalPlatform), so Fabric rows keep "generic": the platform field of an envelope,
-// and the platform of the top-level channel key of a JSON transaction, which step 2 leaves as JSON
-// when it does not convert. It reads and rewrites as toEnvelopes does, in pages, and only rows
-// that still hold the bytes it read; the other fields of a row keep their values. Other rows, and
-// rows that do not decode, stay unchanged. A binary without a platform's alias registered leaves
-// the platform's rows as they are.
-func (s *EndorseTxStore) toCanonicalPlatforms(ctx context.Context, q migrate.Execer) error {
+// v032Platform is the name step 3 renames platform to, as v0.32 released the step: the
+// platform's current name (fabricpb.CanonicalPlatform), except that Fabric's names stay as they
+// are. A released step must not change what it does to the rows of its release, and v0.32 rows
+// name Fabric "generic".
+func v032Platform(platform string) string {
+	if p := fabricpb.CanonicalPlatform(platform); p != fabricpb.Platform {
+		return p
+	}
+	return platform
+}
+
+// toCanonicalPlatforms renames the platform of every stored transaction to rename of it: the
+// platform field of an envelope, and the platform of the top-level channel key of a JSON
+// transaction, which step 2 leaves as JSON when it does not convert. It reads and rewrites as
+// toEnvelopes does, in pages, and only rows that still hold the bytes it read; the other fields
+// of a row keep their values. Other rows, and rows that do not decode, stay unchanged. A binary
+// without a platform's alias registered leaves the platform's rows as they are.
+func (s *EndorseTxStore) toCanonicalPlatforms(ctx context.Context, q migrate.Execer, rename func(string) string) error {
 	table := s.p.StoreName()
 	read, renamed, changed := 0, 0, 0
 	err := forEachPage(ctx, q, table, func(page []envelopeRow) error {
 		for _, r := range page {
-			data, ok := withCanonicalPlatform(r.data)
+			data, ok := withPlatform(r.data, rename)
 			if !ok {
 				continue
 			}
@@ -232,13 +254,12 @@ func (s *EndorseTxStore) toCanonicalPlatforms(ctx context.Context, q migrate.Exe
 	return nil
 }
 
-// withCanonicalPlatform returns data, a stored transaction, with its platform renamed to the
-// name a node writes for it (fabricpb.WirePlatform of fabricpb.CanonicalPlatform), and false if data names no platform by an alias or does not
-// decode. An envelope (first byte 0x0a) is marshaled again deterministically, keeping its other
-// fields and unknown ones. A JSON object (first byte '{') keeps the values of its other members;
+// withPlatform returns data, a stored transaction, with its platform renamed to rename of it,
+// and false if rename leaves the platform as it is or data does not decode. An envelope (first
+// byte 0x0a) is marshaled again deterministically, keeping its other fields and unknown ones. A JSON object (first byte '{') keeps the values of its other members;
 // it is encoded again by encoding/json, compact, with its members in key order and HTML
 // characters in strings escaped, so its bytes change beyond the platform.
-func withCanonicalPlatform(data []byte) ([]byte, bool) {
+func withPlatform(data []byte, rename func(string) string) ([]byte, bool) {
 	if len(data) == 0 {
 		return nil, false
 	}
@@ -248,7 +269,7 @@ func withCanonicalPlatform(data []byte) ([]byte, bool) {
 		if proto.Unmarshal(data, env) != nil {
 			return nil, false
 		}
-		p := fabricpb.WirePlatform(fabricpb.CanonicalPlatform(env.GetPlatform()))
+		p := rename(env.GetPlatform())
 		if p == env.GetPlatform() {
 			return nil, false
 		}
@@ -264,7 +285,7 @@ func withCanonicalPlatform(data []byte) ([]byte, bool) {
 		if json.Unmarshal(tx["Key"], &key) != nil {
 			return nil, false
 		}
-		p := fabricpb.WirePlatform(fabricpb.CanonicalPlatform(key.Platform))
+		p := rename(key.Platform)
 		if p == key.Platform {
 			return nil, false
 		}

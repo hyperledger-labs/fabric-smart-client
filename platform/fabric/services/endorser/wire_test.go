@@ -61,7 +61,7 @@ func TestWireBytes(t *testing.T) {
 			require.Equal(t, want, out)
 			env := &fabricpb.TransactionEnvelope{}
 			require.NoError(t, proto.Unmarshal(out, env))
-			require.Equal(t, fabricpb.WirePlatform(driverName), env.GetPlatform(), "Fabric envelopes carry \"generic\"")
+			require.Equal(t, driverName, env.GetPlatform())
 		})
 	}
 

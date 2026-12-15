@@ -255,7 +255,7 @@ func TestNewTransactionFromBytesRejectsKeylessFabricEnvelope(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = m.NewTransactionFromBytes(t.Context(), "channel1", env)
-	require.ErrorContains(t, err, "transaction for platform [generic] on a [chaguar] network")
+	require.ErrorContains(t, err, "transaction for platform [fabric] on a [chaguar] network")
 }
 
 func TestManagerNewTransactionFromEnvelopeBytes(t *testing.T) {

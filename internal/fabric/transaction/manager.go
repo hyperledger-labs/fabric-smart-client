@@ -198,7 +198,7 @@ func (w *WrappedTransaction) BytesNoTransient() ([]byte, error) {
 }
 
 func (w *WrappedTransaction) wrap(raw []byte) ([]byte, error) {
-	return json.Marshal(&SerializedTransaction{Type: w.TransactionType, Raw: raw, Key: fabricpb.WireKey(ChannelKeyOf(w.Transaction))})
+	return json.Marshal(&SerializedTransaction{Type: w.TransactionType, Raw: raw, Key: ChannelKeyOf(w.Transaction)})
 }
 
 // channelKeyOfTimeout bounds how long ChannelKeyOf waits for the key of a channel

@@ -25,7 +25,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
-var testKey = &driver.ChannelKey{Platform: "generic", Channel: "channel", GenesisHash: []byte("genesis")}
+var testKey = &driver.ChannelKey{Platform: fabric.DriverName, Channel: "channel", GenesisHash: []byte("genesis")}
 
 // fabricNode is a Fabric transaction manager wired to mocks that let its
 // transactions endorse themselves.
@@ -146,7 +146,7 @@ func TestDecodesWithFabricProtosAlone(t *testing.T) {
 
 	var msg fabricpb.TransactionEnvelope
 	require.NoError(t, proto.Unmarshal(env, &msg))
-	require.Equal(t, "generic", msg.GetPlatform())
+	require.Equal(t, fabric.DriverName, msg.GetPlatform())
 	require.Equal(t, "channel", msg.GetChannel())
 	require.Equal(t, "network", msg.GetNetworkHint())
 	var payload fabricpb.Transaction
@@ -219,7 +219,7 @@ func TestNoKey(t *testing.T) {
 	var msg fabricpb.TransactionEnvelope
 	require.NoError(t, proto.Unmarshal(env, &msg))
 	require.Empty(t, msg.GetChannelGenesisHash())
-	require.Equal(t, "generic", msg.GetPlatform())
+	require.Equal(t, fabric.DriverName, msg.GetPlatform())
 
 	var outer transaction.SerializedTransaction
 	require.NoError(t, json.Unmarshal(roundTrip(t, raw), &outer))

@@ -117,6 +117,8 @@ type EndorseTxContract struct {
 	Step func(context.Context, migrate.Execer) error
 	// PlatformStep is the Go function of step 3, which renames platforms to their current names.
 	PlatformStep func(context.Context, migrate.Execer) error
+	// FabricStep is the Go function of step 4, which renames Fabric's alias "generic" to "fabric".
+	FabricStep func(context.Context, migrate.Execer) error
 	// MigrateSteps migrates the store as a binary that knows only its first n steps, with opts.
 	MigrateSteps func(n int, opts ...migrate.Option) error
 	// Concurrent, if set, writes rows from outside the step's transaction while it runs; if
@@ -586,6 +588,94 @@ func TestEndorseTxPlatformStep(t *testing.T, c EndorseTxContract) {
 	again, err := c.Store.Get(ctx, "old-json")
 	require.NoError(t, err)
 	require.Equal(t, got, again, "a second run does not encode the JSON again")
+}
+
+// TestEndorseTxFabricContract checks that step 4 is a contract step this binary does not
+// require: after a binary of the previous release (steps 1 to 3) ran on the store, which leaves
+// a "generic" envelope as it is, this binary opens the store with the step pending; node migrate
+// --contract refuses while the older binary's opener row is recorded, and renames the platform
+// to "fabric" once that row is forgotten.
+func TestEndorseTxFabricContract(t *testing.T, c EndorseTxContract) {
+	t.Helper()
+	ctx := t.Context()
+	old := platformEnvelope(t, "generic", "tx1")
+	insertRows(t, c, map[string][]byte{"k": old})
+	require.NoError(t, c.MigrateSteps(3, migrate.WithContract(), migrate.WithNode("previous")))
+
+	require.NoError(t, c.Open(), "this binary opens the store with step 4 pending")
+	got, err := c.Store.Get(ctx, "k")
+	require.NoError(t, err)
+	require.Equal(t, old, got, "step 3 keeps \"generic\", and step 4 waits for node migrate --contract")
+
+	require.ErrorIs(t, c.Contract(), migrate.ErrOlderOpener, "a binary without the step still opens the store")
+	require.NoError(t, c.MigrateSteps(4, migrate.WithContract(), migrate.WithForgetOpeners("previous")))
+	got, err = c.Store.Get(ctx, "k")
+	require.NoError(t, err)
+	require.Equal(t, platformEnvelope(t, "fabric", "tx1"), got)
+}
+
+// TestEndorseTxFabricStep fills c's table with Fabric envelopes and JSON transactions that name
+// their platform "generic" or "fabric", and runs step 4 while another writer replaces one of
+// the "generic" envelopes after the step read it. Every other "generic" transaction then names
+// "fabric" and is otherwise unchanged; the concurrent write and the "fabric" rows are kept; a
+// second run changes nothing.
+func TestEndorseTxFabricStep(t *testing.T, c EndorseTxContract) {
+	t.Helper()
+	ctx := t.Context()
+	requireContract(t, c.Open, c.Contract)
+
+	unchanged := map[string][]byte{
+		"fabric-env":  platformEnvelope(t, "fabric", "tx1"),
+		"fabric-json": platformTxJSON("fabric", "tx2"),
+		"etx":         []byte("etx"),
+	}
+	// EndorseTxJSON gives the JSON this binary writes, whose channel key names "fabric".
+	wrapped := EndorseTxJSON(t, 1)
+	genericWrapped := bytes.Replace(wrapped, []byte(`"platform":"fabric"`), []byte(`"platform":"generic"`), 1)
+	require.NotEqual(t, wrapped, genericWrapped, "the wrapper carries a channel key naming fabric")
+	rows := maps.Clone(unchanged)
+	rows["generic-env"] = platformEnvelope(t, "generic", "tx3")
+	rows["generic-json"] = platformTxJSON("generic", "tx4")
+	rows["generic-wrapped"] = genericWrapped
+	rows["concurrent"] = platformEnvelope(t, "generic", "tx5")
+	insertRows(t, c, rows)
+
+	newer := platformEnvelope(t, "fabric", "tx9")
+	runStepWithConcurrentWrite(t, c.DB, c.Concurrent, c.FabricStep,
+		"UPDATE "+c.Table+" SET data = $1 WHERE key = $2", newer, "concurrent")
+
+	check := func(msg string) {
+		t.Helper()
+		for k, v := range unchanged {
+			got, err := c.Store.Get(ctx, k)
+			require.NoError(t, err)
+			require.Equal(t, v, got, "[%s] is unchanged %s", k, msg)
+		}
+		got, err := c.Store.Get(ctx, "generic-env")
+		require.NoError(t, err)
+		require.Equal(t, platformEnvelope(t, "fabric", "tx3"), got, "the envelope names fabric %s", msg)
+		got, err = c.Store.Get(ctx, "generic-json")
+		require.NoError(t, err)
+		require.JSONEq(t, string(platformTxJSON("fabric", "tx4")), string(got), "the channel key names fabric %s", msg)
+		got, err = c.Store.Get(ctx, "generic-wrapped")
+		require.NoError(t, err)
+		require.JSONEq(t, string(wrapped), string(got), "the wrapper's channel key names fabric %s", msg)
+		got, err = c.Store.Get(ctx, "concurrent")
+		require.NoError(t, err)
+		require.Equal(t, newer, got, "the concurrent write is kept %s", msg)
+	}
+	check("after the step")
+	before, err := c.Store.Get(ctx, "generic-json")
+	require.NoError(t, err)
+	tx, err := c.DB.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback() }()
+	require.NoError(t, c.FabricStep(ctx, tx))
+	require.NoError(t, tx.Commit())
+	check("after a second run")
+	again, err := c.Store.Get(ctx, "generic-json")
+	require.NoError(t, err)
+	require.Equal(t, before, again, "a second run does not encode the JSON again")
 }
 
 // VaultContract is a vault on tables that existed before the vault was versioned, so that its

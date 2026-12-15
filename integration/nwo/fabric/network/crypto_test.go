@@ -29,7 +29,7 @@ func TestGenerateCryptoConfig_PublicKeyAlgorithm(t *testing.T) { //nolint:parall
 	topo := &topology.Topology{
 		TopologyName: "default",
 		TopologyType: "fabric",
-		Driver:       "generic",
+		Driver:       "fabric",
 		Default:      true,
 		Organizations: []*topology.Organization{
 			{ID: "Org1", Name: "Org1", MSPID: "Org1MSP", Domain: "org1.example.com", PublicKeyAlgorithm: "mldsa65", TLSPublicKeyAlgorithm: "mldsa44", UserSpecs: []topology.UserSpec{{Name: "alice"}}, CA: &topology.CA{Hostname: "myca"}},

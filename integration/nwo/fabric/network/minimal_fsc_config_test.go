@@ -28,7 +28,7 @@ func newTestFSCPeer(t *testing.T) (*Network, *topology.Peer) {
 	topo := &topology.Topology{
 		TopologyName: "default",
 		TopologyType: "fabric",
-		Driver:       "generic",
+		Driver:       "fabric",
 		Default:      true,
 		Consortiums:  []*topology.Consortium{{Name: "SampleConsortium"}},
 	}

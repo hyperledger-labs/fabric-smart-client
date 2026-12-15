@@ -83,6 +83,7 @@ func openEndorseTxContract(t *testing.T) sqlstoretest.EndorseTxContract {
 		Table:        unversioned.StoreName(),
 		Step:         unversioned.Steps()[1].Go,
 		PlatformStep: unversioned.Steps()[2].Go,
+		FabricStep:   unversioned.Steps()[3].Go,
 		MigrateSteps: func(n int, opts ...migrate.Option) error {
 			// Its own pool: Migrate ties a store to one type per database handle, and an older
 			// binary is another process.
@@ -125,6 +126,16 @@ func TestEndorseTxPlatformContractPostgres(t *testing.T) {
 func TestEndorseTxPlatformStepPostgres(t *testing.T) {
 	t.Parallel()
 	sqlstoretest.TestEndorseTxPlatformStep(t, openEndorseTxContract(t))
+}
+
+func TestEndorseTxFabricContractPostgres(t *testing.T) {
+	t.Parallel()
+	sqlstoretest.TestEndorseTxFabricContract(t, openEndorseTxContract(t))
+}
+
+func TestEndorseTxFabricStepPostgres(t *testing.T) {
+	t.Parallel()
+	sqlstoretest.TestEndorseTxFabricStep(t, openEndorseTxContract(t))
 }
 
 func TestEndorseTxWritesAfterContractPostgres(t *testing.T) {
