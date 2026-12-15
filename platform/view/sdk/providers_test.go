@@ -25,12 +25,12 @@ import (
 
 func newMuxDriver(t *testing.T, p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) multiplexed.Driver {
 	t.Helper()
-	d, err := newMuxDriverE(p, drivers...)
+	d, err := newMuxDriverFrom(p, drivers...)
 	require.NoError(t, err)
 	return d
 }
 
-func newMuxDriverE(p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) (multiplexed.Driver, error) {
+func newMuxDriverFrom(p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) (multiplexed.Driver, error) {
 	return newMultiplexedDriver(struct {
 		dig.In
 		Config  driver.ConfigService
@@ -142,16 +142,22 @@ fsc:
 func TestDriverGroupsRejectDuplicateNames(t *testing.T) {
 	t.Parallel()
 	cs := configtest.ServiceFrom(t, "")
-	db := memory.NewNamedDriver(sqlite.NewDBProvider())
 
-	_, err := newMuxDriverE(cs, db, vstore.NamedDriver[vstore.Driver]{Name: "other", Driver: db.Driver})
-	require.NoError(t, err)
-	_, err = newMuxDriverE(cs, db, db)
-	require.EqualError(t, err, "two storage drivers are named ["+string(db.Name)+"] in the fsc-db-drivers group")
+	t.Run("storage", func(t *testing.T) {
+		t.Parallel()
+		db := memory.NewNamedDriver(sqlite.NewDBProvider())
+		_, err := newMuxDriverFrom(cs, db, vstore.NamedDriver[vstore.Driver]{Name: "other", Driver: db.Driver})
+		require.NoError(t, err)
+		_, err = newMuxDriverFrom(cs, db, db)
+		require.EqualError(t, err, "two storage drivers are named ["+string(db.Name)+"] in the fsc-db-drivers group")
+	})
 
-	kms := &fakeKMSDriver{}
-	_, err = newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: kms}, kmsdriver.NamedDriver{Name: "hsm", Driver: kms})
-	require.NoError(t, err)
-	_, err = newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: kms}, kmsdriver.NamedDriver{Name: "file", Driver: kms})
-	require.EqualError(t, err, "two KMS drivers are named [file] in the fsc-kms-drivers group")
+	t.Run("kms", func(t *testing.T) {
+		t.Parallel()
+		kms := &fakeKMSDriver{}
+		_, err := newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: kms}, kmsdriver.NamedDriver{Name: "hsm", Driver: kms})
+		require.NoError(t, err)
+		_, err = newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: kms}, kmsdriver.NamedDriver{Name: "file", Driver: kms})
+		require.EqualError(t, err, "two KMS drivers are named [file] in the fsc-kms-drivers group")
+	})
 }

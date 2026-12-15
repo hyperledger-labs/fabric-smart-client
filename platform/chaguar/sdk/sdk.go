@@ -5,10 +5,10 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package sdk is the Chaguar platform's SDK. Its [Module] adds the Chaguar driver to the
-// Fabric module's drivers (the [fsdk.PlatformDriversGroup] dig group) and registers the
+// Fabric module's drivers (the "fabric-platform-drivers" dig group) and registers the
 // Chaguar services: the finality manager provider, the query service provider, the ledger
-// provider and the state certifier. It needs the Fabric module, which reads that group and
-// opens the networks. A node composes
+// provider and the state certifier. The package does not import the Fabric SDK, yet it
+// needs the Fabric module, which reads that group and opens the networks. A node composes
 // Module on top of the view and Fabric modules:
 // viewsdk.Compose(r, &viewsdk.Module{}, &fabricsdk.Module{}, &Module{}). Like the Fabric
 // module, it does nothing unless `fabric.enabled` is set.
@@ -23,11 +23,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
 	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
-	fsdk "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	vsdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
@@ -58,7 +58,7 @@ func (m *Module) Install(c *dig.Container, cfg driver.ConfigService) error {
 	}
 	err := errors.Join(
 		// Register the Chaguar platform driver
-		c.Provide(newDriver, dig.Group(fsdk.PlatformDriversGroup)),
+		c.Provide(newDriver, dig.Group(fns.DriversGroup)),
 		c.Provide(newChannelFactory, dig.As(new(channelFactory))),
 		c.Provide(config.NewProvider, dig.As(
 			new(config.ServiceConfigProvider),

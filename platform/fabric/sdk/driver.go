@@ -221,15 +221,19 @@ func newEnvelopeStore(config vdriver.ConfigService, drivers multiplexed.Driver) 
 }
 
 // newMultiplexedDriver builds the storage driver of the Fabric stores over the drivers of
-// DBDriversGroup. It fails if two of them share a name.
+// fstore.DriversGroup. It fails if two of them share a name.
 func newMultiplexedDriver(in struct {
 	dig.In
 	ConfigService vdriver.ConfigService
 	Drivers       []fstore.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 },
 ) (multiplexed.Driver, error) {
-	if name, dup := firstDuplicate(in.Drivers, func(d fstore.NamedDriver) vstore.PersistenceType { return d.Name }); dup {
-		return multiplexed.Driver{}, errors.Errorf("two storage drivers are named [%s] in the %s group", name, DBDriversGroup)
+	seen := map[vstore.PersistenceType]bool{}
+	for _, d := range in.Drivers {
+		if seen[d.Name] {
+			return multiplexed.Driver{}, errors.Errorf("two storage drivers are named [%s] in the %s group", d.Name, fstore.DriversGroup)
+		}
+		seen[d.Name] = true
 	}
 	return multiplexed.NewDriver(in.ConfigService, in.Drivers...), nil
 }

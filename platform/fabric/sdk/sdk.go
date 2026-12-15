@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/state/vault"
+	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/schema"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
@@ -49,17 +50,6 @@ type Module struct {
 	fnsProvider *fns.FSNProvider
 }
 
-// The dig groups of the Fabric module. A module provides into a group with dig.Group and the
-// group's name; a name must be unique in the group, or the node fails at startup.
-const (
-	// PlatformDriversGroup holds the Fabric platform drivers, by the name a network's driver
-	// key selects.
-	PlatformDriversGroup = "fabric-platform-drivers"
-	// DBDriversGroup holds the storage drivers of the Fabric stores, by the persistence type
-	// that selects them.
-	DBDriversGroup = "fabric-db-drivers"
-)
-
 var (
 	_ vdriver.Initializer = (*Module)(nil)
 	_ vdriver.PostStarter = (*Module)(nil)
@@ -79,7 +69,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(vsdk.Identity[*config.Service](), dig.As(new(fns.DynamicConfigService))),
 		c.Provide(fns.NewConfig),
 		c.Provide(fns.NewProvider),
-		c.Provide(newFabricDriver, dig.Group(PlatformDriversGroup)),
+		c.Provide(newFabricDriver, dig.Group(fns.DriversGroup)),
 		c.Provide(newFabricChannelFactory, dig.As(new(channelFactory))),
 		c.Provide(newFNSProvider),
 		c.Provide(vsdk.Identity[*fns.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
@@ -88,9 +78,9 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(fabric.NewNetworkServiceProvider),
 		c.Provide(vault.NewProvider, dig.As(new(state.VaultProvider))),
 
-		c.Provide(postgres.NewNamedDriver, dig.Group(DBDriversGroup)),
-		c.Provide(sqlite.NewNamedDriver, dig.Group(DBDriversGroup)),
-		c.Provide(memory.NewNamedDriver, dig.Group(DBDriversGroup)),
+		c.Provide(postgres.NewNamedDriver, dig.Group(fstore.DriversGroup)),
+		c.Provide(sqlite.NewNamedDriver, dig.Group(fstore.DriversGroup)),
+		c.Provide(memory.NewNamedDriver, dig.Group(fstore.DriversGroup)),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(newMetadataStore),
 		c.Provide(newEnvelopeStore),
