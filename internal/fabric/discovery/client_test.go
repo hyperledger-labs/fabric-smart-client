@@ -14,6 +14,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"net"
 	"os"
@@ -33,7 +34,6 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/protobuf/proto"
 
-	x509msp "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity/x509"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/grpcconn"
 )
@@ -835,13 +835,13 @@ func signWithTestPeerKey(message []byte) ([]byte, error) {
 }
 
 func peerIdentity(mspID string, _ int) []byte {
-	pubPEM, err := x509msp.PemEncodeKey(&testPeerKey.PublicKey)
+	pubDER, err := x509.MarshalPKIXPublicKey(&testPeerKey.PublicKey)
 	if err != nil {
 		panic(err)
 	}
 	sID := &msppb.SerializedIdentity{
 		Mspid:   mspID,
-		IdBytes: pubPEM,
+		IdBytes: pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}),
 	}
 	b, _ := proto.Marshal(sID)
 	return b

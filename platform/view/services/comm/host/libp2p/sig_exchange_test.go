@@ -26,10 +26,10 @@ import (
 )
 
 // libp2pKey bundles everything derived from a node's key-pair that the signed
-// exchange needs: the PEM-encoded PKCS#8 private key (to sign), the PKIX-encoded public
-// key (used as the node's identity), the libp2p private key (to instantiate the
-// host), and the libp2p peer ID string (which is what the comm layer reports as
-// the PKID).
+// exchange needs: the PEM-encoded PKCS#8 private key (to sign), the
+// PKIX-encoded public key (used as the node's identity), the libp2p private
+// key (to instantiate the host), and the libp2p peer ID string (which is what
+// the comm layer reports as the PKID).
 type libp2pKey struct {
 	privPEM []byte
 	pkixPub []byte

@@ -127,16 +127,20 @@ func TestECDSAInterop(t *testing.T) {
 			halfN := new(big.Int).Rsh(n, 1)
 
 			// A signature from NewSigner is low-S and verifies with crypto/ecdsa directly.
-			s, err := sig.NewSigner(keyPEM)
+			// A raw ECDSA signature is low-S half of the time, so one signature would
+			// not catch a signer that stopped normalizing.
+			signer, err := sig.NewSigner(keyPEM)
 			require.NoError(t, err)
-			signature, err := s.Sign(msg)
-			require.NoError(t, err)
-			var parsed derSignature
-			rest, err := asn1.Unmarshal(signature, &parsed)
-			require.NoError(t, err)
-			require.Empty(t, rest)
-			require.LessOrEqual(t, parsed.S.Cmp(halfN), 0, "NewSigner signs low-S")
-			require.True(t, ecdsa.Verify(&sk.PublicKey, digest[:], parsed.R, parsed.S))
+			for range 16 {
+				signature, err := signer.Sign(msg)
+				require.NoError(t, err)
+				var parsed derSignature
+				rest, err := asn1.Unmarshal(signature, &parsed)
+				require.NoError(t, err)
+				require.Empty(t, rest)
+				require.LessOrEqual(t, parsed.S.Cmp(halfN), 0, "NewSigner signs low-S")
+				require.True(t, ecdsa.Verify(&sk.PublicKey, digest[:], parsed.R, parsed.S))
+			}
 
 			// NewVerifier accepts a crypto/ecdsa signature normalized to low-S.
 			v, err := sig.NewVerifier(&sk.PublicKey)
@@ -151,7 +155,7 @@ func TestECDSAInterop(t *testing.T) {
 			// Its high-S twin verifies with crypto/ecdsa but NewVerifier rejects it.
 			high := new(big.Int).Sub(n, sNative)
 			require.True(t, ecdsa.Verify(&sk.PublicKey, digest[:], r, high))
-			require.Error(t, v.Verify(msg, der(t, r, high)))
+			require.ErrorContains(t, v.Verify(msg, der(t, r, high)), "Invalid S")
 		})
 	}
 }
