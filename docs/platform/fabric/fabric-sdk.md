@@ -137,8 +137,7 @@ network and channel before it decodes the transaction:
 
 - `platform`: the name of the sender's platform, `fabric` for Fabric and
   `chaguar` for Chaguar. A node also reads `generic`, the name v0.32 and older
-  nodes write, as Fabric, and `fabricx`, the name v0.31 nodes write, as
-  Chaguar. It selects the format of `payload`.
+  nodes write, as Fabric. It selects the format of `payload`.
 - `channel_genesis_hash` and `channel`: the channel key. The receiver routes the
   transaction to the local network that has a channel with this name and genesis
   hash, as it does for the key in a JSON transaction. Without a genesis hash it
@@ -159,12 +158,12 @@ Fabric format and a registry (`RegisterTransactionFormat`), and
 A platform may register a second name for itself with `RegisterPlatformAlias`; a
 receiver reads an envelope, a finality request or the channel key of a JSON
 transaction that carries the alias as one that carries the platform's driver
-name (`CanonicalPlatform`), and the Chaguar platform registers `fabricx` as the
-alias of `chaguar`. A network's `driver` may name an alias too: the node reads
-it as the platform's driver name and logs a deprecation warning once per
-network. A receiver refuses an envelope whose platform has no registered format,
-whose `channel` differs from the channel header of the signed proposal, or whose
-platform differs from the driver of the network that decodes it.
+name (`CanonicalPlatform`); `generic` is the alias of `fabric`. A network's
+`driver` may name an alias too: the node reads it as the platform's driver name
+and logs a deprecation warning once per network. A receiver refuses an envelope
+whose platform has no registered format, whose `channel` differs from the
+channel header of the signed proposal, or whose platform differs from the driver
+of the network that decodes it.
 
 The conversion is exact or fails. `fabricpb.EnvelopeFromJSON` refuses JSON it
 cannot carry without loss: a field the transaction JSON does not have, trailing

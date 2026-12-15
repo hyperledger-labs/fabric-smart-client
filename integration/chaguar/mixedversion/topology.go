@@ -33,10 +33,6 @@ import (
 // topology would break their build.
 func Topology() []api.Topology {
 	fabricTopology := nwochaguar.NewDefaultTopology()
-	// A v0.31 node knows the Chaguar driver only as fabricx, and every node reads the same
-	// generated core.yaml; the current tree reads fabricx as a deprecated alias of chaguar.
-	// Drop this once v0.32 is the previous release.
-	fabricTopology.Driver = "fabricx"
 	fabricTopology.AddOrganizationsByName("Org1", "Org2", "Org3")
 	fabricTopology.SetNamespaceApproverOrgs("Org1")
 	fabricTopology.AddNamespace("iou", topology.Unanimity("Org1"))

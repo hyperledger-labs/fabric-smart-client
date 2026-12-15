@@ -901,8 +901,7 @@ preamble.RegisterComponent("iou", preamble.Range{Min: 1, Max: 2})
 
 Registering before the node starts lets `node version` and `node peers --check`,
 which start no node, report the component too. A name registered twice,
-including one of FSC's (`view`, `fabric`, `chaguar` and its alias `fabricx`),
-panics.
+including one of FSC's (`view`, `fabric` and `chaguar`), panics.
 
 A view reads the version of its session before it encodes a message, and the
 receiving side reads it before it decodes:

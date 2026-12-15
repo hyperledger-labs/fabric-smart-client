@@ -117,7 +117,6 @@ func (p *Platform) buildAtRelease(node *nwonode.Replica, release string) (string
 var movedPackages = []struct{ current, old string }{
 	{"platform/view/sdk", "platform/view/sdk/dig"},
 	{"platform/fabric/sdk", "platform/fabric/sdk/dig"},
-	{"platform/chaguar/sdk", "platform/fabricx/sdk/dig"},
 	{"platform/view/services/viewservice", "platform/view/services/view"},
 }
 
@@ -128,13 +127,12 @@ var (
 	legacyPlatforms = []string{
 		fscModule + "/platform/view/sdk.Module",
 		fscModule + "/platform/fabric/sdk.Module",
-		fscModule + "/platform/chaguar/sdk.Module",
 	}
 	legacyLibp2p = fscModule + "/integration/nwo/fsc/support/libp2p.Module"
 )
 
 // legacyNode returns n, or, if n has modules, a copy whose SDK is the constructor chain a
-// release before v0.32 builds those modules with: the topmost of the view, Fabric and Chaguar
+// release before v0.32 builds those modules with: the topmost of the view and Fabric
 // modules becomes its package's NewSDK(n), and the libp2p support NewFrom(...) around it. The
 // copy imports only the module packages the chain names. A module list that does not start
 // with the view module, skips a platform or has another module fails, naming the module.

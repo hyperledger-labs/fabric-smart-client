@@ -253,11 +253,10 @@ component, both ranges and the version they use, the highest one in both ranges.
 A component the peer does not announce counts as version 1, and so does every
 component of a peer of a release without preambles, as in a session: the check
 fails if version 1 is outside this binary's range, such as for `fabric` and
-`chaguar`. A component the peer announces under its alias, such as `chaguar`
-as `fabricx` by a v0.31 peer, counts as announced: the binary prints a line for
-`chaguar` and one for `fabricx`, the name it also publishes, and both use the
-range the peer announced under either name. Run the new binary with the node's
-configuration and key material.
+`chaguar`. A v0.31 peer announces `chaguar` only as `fabricx`, so the check
+fails on `chaguar` for it. A component the peer announces under the component's
+alias (see `preamble.RegisterComponentAlias`) counts as announced. Run the new
+binary with the node's configuration and key material.
 Only `fsc.p2p.type: websocket` is supported; with libp2p the command exits 1.
 
 | Exit code | Meaning                                                                                         |
@@ -300,7 +299,7 @@ With `--json` it prints one JSON object for release tooling:
   "vcs_revision": "0123abcd",
   "vcs_modified": false,
   "framing_epoch": 1,
-  "components": [{"name": "view", "min": 1, "max": 1}, {"name": "fabric", "min": 1, "max": 2}, {"name": "chaguar", "min": 1, "max": 2}, {"name": "fabricx", "min": 1, "max": 2}],
+  "components": [{"name": "view", "min": 1, "max": 1}, {"name": "fabric", "min": 1, "max": 2}, {"name": "chaguar", "min": 1, "max": 2}],
   "stores": [{"type": "vault", "dialect": "postgres", "steps": [{"version": 1, "name": "create tables", "hash": "a9dffb69…", "contract": false}]}]
 }
 ```

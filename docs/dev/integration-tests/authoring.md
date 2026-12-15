@@ -86,11 +86,11 @@ module proxy or network access. The generated `main` imports the packages of
 every view and module the topology registers for the node, so those packages
 must exist, with the same API, at `release`. The platform modules are the
 exception: a release before v0.32 has no `sdk.Compose`, so nwo builds the
-node's modules there with that release's constructors, the topmost of the view,
-Fabric and Chaguar modules as its package's `NewSDK` and the libp2p support's
-`NewFrom` around it, and imports those packages from `platform/<p>/sdk/dig`
-(Chaguar's from `platform/fabricx/sdk/dig`). Any other module fails the build
-of such a node, naming the module. A suite that runs nodes of the previous
+node's modules there with that release's constructors, the topmost of the view
+and Fabric modules as its package's `NewSDK` and the libp2p support's `NewFrom`
+around it, and imports those packages from `platform/<p>/sdk/dig`. Any other
+module, the Chaguar one included, fails the build of such a node, naming the
+module. A suite that runs nodes of the previous
 release therefore keeps its views in a package of its own that changes only
 compatibly, and fails with a clear message when `fsc.ReleaseHasPackage` reports
 that the release predates the package. `integration/fabric/mixedversion` runs at

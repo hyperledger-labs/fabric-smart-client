@@ -123,6 +123,11 @@ func TestEndorseTxPlatformContractPostgres(t *testing.T) {
 	sqlstoretest.TestEndorseTxPlatformContract(t, openEndorseTxContract(t))
 }
 
+func TestEndorseTxPlatformStepRetiredNamePostgres(t *testing.T) {
+	t.Parallel()
+	sqlstoretest.TestEndorseTxPlatformStepRetiredName(t, openEndorseTxContract(t))
+}
+
 func TestEndorseTxPlatformStepPostgres(t *testing.T) {
 	t.Parallel()
 	sqlstoretest.TestEndorseTxPlatformStep(t, openEndorseTxContract(t))

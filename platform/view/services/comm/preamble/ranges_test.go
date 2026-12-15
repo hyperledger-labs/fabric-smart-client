@@ -49,21 +49,6 @@ func unregisterComponentAlias(name string) {
 	delete(aliases, name)
 }
 
-// A peer of v0.31 names the Chaguar component fabricx, a peer of v1 chaguar: every binary reads
-// either as the other, with or without the Chaguar platform.
-func TestBuiltInChaguarAlias(t *testing.T) {
-	t.Parallel()
-	for listed, read := range map[string]string{"chaguar": "fabricx", "fabricx": "chaguar"} {
-		peer := &preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: listed, Min: 2, Max: 3}}}
-		require.Equal(t, Range{2, 3}, PeerRange(peer, read))
-		v, ok := StatedVersion(map[string]uint32{listed: 2}, read)
-		require.True(t, ok)
-		require.Equal(t, uint32(2), v)
-	}
-	_, ok := ListedRange(&preamblepb.Preamble{Ranges: []*preamblepb.ComponentRange{{Component: "view", Min: 1, Max: 1}}}, "chaguar")
-	require.False(t, ok, "a peer that lists neither name")
-}
-
 // TestComponentAlias changes process-wide state, so it runs alone.
 func TestComponentAlias(t *testing.T) { //nolint:paralleltest
 	RegisterComponentAlias("iou-new", "iou")
@@ -96,7 +81,6 @@ func TestFSCComponents(t *testing.T) {
 		{Name: "view", Range: Range{1, 1}},
 		{Name: "fabric", Range: Range{2, 2}},
 		{Name: "chaguar", Range: Range{2, 2}},
-		{Name: "fabricx", Range: Range{2, 2}},
 	}, FSCComponents)
 }
 

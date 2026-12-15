@@ -700,7 +700,7 @@ var _ = Describe("Fault Recovery with Fabric during a long Postgres outage", Ord
 		// they require, so the run fails and names --contract, which then runs it.
 		migrated := s.II.MigrateFSCNode("bob")
 		Expect(migrated.ExitCode()).To(Equal(cli.ExitPending))
-		Expect(string(migrated.Err.Contents()) + string(migrated.Out.Contents())).To(ContainSubstring("store [fsc_default_etx]: step 2 [transactions as envelopes]: required contract step has not run; run node migrate --contract"))
+		Expect(string(migrated.Err.Contents()) + string(migrated.Out.Contents())).To(ContainSubstring("store [fsc_default_etx]: step 3 [platforms by their current names]: required contract step has not run; run node migrate --contract"))
 		Expect(s.II.MigrateFSCNode("bob", "--contract").ExitCode()).To(BeZero())
 		// --check passes only when every store is at its latest step.
 		Expect(s.II.MigrateFSCNode("bob", "--check").ExitCode()).To(BeZero())

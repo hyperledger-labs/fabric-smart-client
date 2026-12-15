@@ -16,6 +16,7 @@ package sdk
 
 import (
 	"context"
+	"strings"
 
 	"go.uber.org/dig"
 
@@ -42,11 +43,17 @@ var (
 	_ driver.Starter     = (*Module)(nil)
 )
 
-// Install provides the Chaguar driver and its services if `fabric.enabled` is set.
+// Install provides the Chaguar driver and its services if `fabric.enabled` is set. It fails if a
+// configured Fabric network names the driver "fabricx", the name of the Chaguar driver up to
+// v0.31: such a network sets `driver: chaguar`. A network added at runtime is not checked here;
+// with "fabricx" it fails to open because no driver of that name is registered.
 func (m *Module) Install(c *dig.Container, cfg driver.ConfigService) error {
 	m.enabled = cfg.GetBool("fabric.enabled")
 	if !m.enabled {
 		return nil
+	}
+	if err := checkRetiredDriver(cfg); err != nil {
+		return err
 	}
 	err := errors.Join(
 		// Register the Chaguar platform driver
@@ -74,6 +81,24 @@ func (m *Module) Install(c *dig.Container, cfg driver.ConfigService) error {
 		c.Provide(func() state.Certifier { return &state.TrustedReadCertifier{} }),
 	)
 	return err
+}
+
+// retiredDriver is the name of the Chaguar driver up to v0.31.
+const retiredDriver = "fabricx"
+
+// checkRetiredDriver fails, naming one of them, if a configured Fabric network's driver is
+// retiredDriver.
+func checkRetiredDriver(cfg driver.ConfigService) error {
+	networks, _ := cfg.RawSubtree("fabric")
+	for name := range networks {
+		if strings.EqualFold(name, "enabled") {
+			continue
+		}
+		if cfg.GetString("fabric."+name+".driver") == retiredDriver {
+			return errors.Errorf("fabric network [%s]: driver [%s] is no longer supported; set driver: chaguar", name, retiredDriver)
+		}
+	}
+	return nil
 }
 
 // Init registers the services that views look up in the registry.

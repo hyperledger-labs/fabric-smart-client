@@ -143,7 +143,7 @@ release.
 
 - **Content**: the FSC version and VCS revision, the framing epoch, and per
   component the range of wire format versions the binary supports: FSC's `view`
-  at `{1, 1}` and `fabric`, `chaguar` and `fabricx` at `{2, 2}`, and the
+  at `{1, 1}` and `fabric` and `chaguar` at `{2, 2}`, and the
   components the application registers (see
   [Format negotiation](#format-negotiation)).
 - **Framing epoch**: an integer (`preamble.FramingEpoch`, 1) raised only when
@@ -157,8 +157,8 @@ release.
   is refused.
 - **Older peers**: a peer of a release without preambles is accepted and has no
   preamble; WebSocket logs it once per peer. Such a peer supports version 1 of
-  every FSC component, so a session with it fails on `fabric`, `chaguar` and
-  `fabricx` (see [Format negotiation](#format-negotiation)).
+  every FSC component, so a session with it fails on `fabric` and `chaguar` (see
+  [Format negotiation](#format-negotiation)).
 - **Where nodes find it**: the transport attaches the peer's preamble to the
   stream (`PreambleStream` of `platform/view/services/comm/driver`), and a
   session negotiates from the preamble of the stream it sends on.
@@ -192,9 +192,8 @@ both support, so a node talks to peers of its own release and of the previous
 one at the same time. Two nodes without a common version of a component refuse
 each other's sessions, whichever opens them.
 
-- **Components**: every binary publishes FSC's `view`, `fabric` and `chaguar`,
-  and `chaguar` a second time as `fabricx` with the same range
-  (`preamble.FSCComponents`), and states its versions under both names. An
+- **Components**: every binary publishes FSC's `view`, `fabric` and `chaguar`
+  (`preamble.FSCComponents`), with or without the Chaguar platform. An
   application adds its own with
   `preamble.RegisterComponent(name, preamble.Range{Min: min, Max: max})` when
   its SDK is built or in `main`, before the node starts, so that
@@ -206,13 +205,8 @@ each other's sessions, whichever opens them.
   a second name, so that a component can be renamed across releases. A peer
   that lists or states `alias` and not `name` counts as listing or stating
   `name`; the node itself keeps publishing and stating `name`. A component has
-  at most one alias, and an alias registered twice panics. `chaguar`, the
-  component of the Chaguar platform, and `fabricx`, its name up to v0.31, are
-  built in as each other's alias: a v0.31 peer lists and states only `fabricx`,
-  and finds it by its exact name; a v1 peer lists and states only `chaguar`.
-  Every binary publishes both, with or without the platform, and an initiator
-  that cannot read a peer's range for one of its components sends nothing. A
-  responder checks a stated version under its name or its alias.
+  at most one alias, and an alias registered twice panics. FSC's components have
+  none. A responder checks a stated version under its name or its alias.
 - **Choosing**: an initiator session (one this node opened with `NewSession`)
   chooses, per local component, the highest version in both ranges, from the
   preamble of the stream its first message goes on, and states
