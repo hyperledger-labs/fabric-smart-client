@@ -58,7 +58,7 @@ func providerWithChannels(t *testing.T, channels ...*config.Channel) ChannelConf
 		}
 		return nil
 	}
-	svc, err := config.NewService(m, "net", false)
+	svc, err := config.NewService(m, "net")
 	require.NoError(t, err)
 
 	return NewChannelConfigProvider(stubConfigProvider{conf: svc})

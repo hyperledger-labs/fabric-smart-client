@@ -253,8 +253,8 @@ func (p *FSNProvider) FabricNetworkService(network string) (driver.FabricNetwork
 
 // newFNS instantiates the driver.FabricNetworkService for network by re-reading the live
 // configuration (so that a network added at runtime via AddNetwork is picked up) and
-// delegating to the driver named by its FSNConfig.Driver, or to every registered driver in
-// turn if none is specified.
+// delegating to the driver named by its FSNConfig.Driver, the fabric driver if the network
+// names none.
 func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error) {
 	fnsConfig, err := NewConfig(p.configService)
 	if err != nil {
@@ -265,34 +265,16 @@ func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error
 	if err != nil {
 		return nil, errors.WithMessagef(err, "failed to get configuration for [%s]", network)
 	}
-	if len(netConfig.Driver) != 0 {
-		logger.Debugf("instantiate Fabric Network Service [%s] with driver [%s]", network, netConfig.Driver)
-		// use the suggested driver
-		drv, ok := p.drivers[netConfig.Driver]
-		if !ok {
-			return nil, errors.Errorf("driver [%s] is not registered", netConfig.Driver)
-		}
-		nw, err := drv.New(network, network == p.config.defaultName)
-		if err != nil {
-			return nil, errors.Wrapf(err, "failed to create network [%s]", network)
-		}
-		return nw, nil
+	logger.Debugf("instantiate Fabric Network Service [%s] with driver [%s]", network, netConfig.Driver)
+	drv, ok := p.drivers[netConfig.Driver]
+	if !ok {
+		return nil, errors.Errorf("driver [%s] is not registered", netConfig.Driver)
 	}
-
-	logger.Debugf("no driver specified for network [%s], try all", network)
-
-	// try all available drivers
-	for _, d := range p.drivers {
-		nw, err := d.New(network, network == p.config.defaultName)
-		if err != nil {
-			logger.Warnf("failed to create network [%s]: %s", network, err)
-			continue
-		}
-		if nw != nil {
-			return nw, nil
-		}
+	nw, err := drv.New(network, network == p.config.defaultName)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed to create network [%s]", network)
 	}
-	return nil, errors.Errorf("no network driver found for [%s]", network)
+	return nw, nil
 }
 
 // GetFabricNetworkServiceProvider retrieves the driver.FabricNetworkServiceProvider registered

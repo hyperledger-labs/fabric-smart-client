@@ -29,10 +29,10 @@ var removedNetworkKeys = map[string]string{
 // checkRemovedNetworkKeys returns an error naming every no-longer-supported key of ONE Fabric
 // network present in the configuration, together with the key that replaces it.
 //
-// prefix is that network's key prefix, ending in a dot: "fabric.mynet." or "fabric." for the
-// default network. The entries in [removedNetworkKeys] are relative to it, so the prefix is
-// PREPENDED to reach the configured key — it is not a filter. Getting that backwards makes
-// every entry unreachable, since no relative key starts with "fabric.".
+// prefix is that network's key prefix, ending in a dot, such as "fabric.mynet.". The entries
+// in [removedNetworkKeys] are relative to it, so the prefix is PREPENDED to reach the
+// configured key — it is not a filter. Getting that backwards makes every entry unreachable,
+// since no relative key starts with "fabric.".
 //
 // It checks with IsSet, not RawSubtree: every key in the table is a leaf value, and
 // RawSubtree reports only subtrees.

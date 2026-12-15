@@ -34,7 +34,7 @@ const (
 
 func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
 	cs := &vmock.ConfigService{}
-	cs.IsSetReturns(false)
+	cs.IsSetStub = func(key string) bool { return key == "fabric.default" }
 
 	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
@@ -43,7 +43,7 @@ func TestRegisterIdemixLocalMSP(t *testing.T) { //nolint:paralleltest // idemix 
 
 	des := sig.NewMultiplexDeserializer()
 
-	configService, err := config.NewService(cs, "default", true)
+	configService, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	mspManager := identity.NewLocalMSPManager(configService, kvss, nil, nil, nil, des, testCacheSize)
 
@@ -67,7 +67,7 @@ func TestIdemixTypeFolder(t *testing.T) { //nolint:paralleltest // idemix key im
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
 	des := sig.NewMultiplexDeserializer()
-	configService, err := config.NewService(cs, "default", true)
+	configService, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	mspManager := identity.NewLocalMSPManager(configService, kvss, nil, nil, nil, des, testCacheSize)
 
@@ -83,7 +83,7 @@ func TestRegisterX509LocalMSP(t *testing.T) {
 	t.Parallel()
 
 	cs := &vmock.ConfigService{}
-	cs.IsSetReturns(false)
+	cs.IsSetStub = func(key string) bool { return key == "fabric.default" }
 
 	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
 	require.NoError(t, err)
@@ -92,7 +92,7 @@ func TestRegisterX509LocalMSP(t *testing.T) {
 
 	des := sig.NewMultiplexDeserializer()
 
-	configService, err := config.NewService(cs, "default", true)
+	configService, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	mspManager := identity.NewLocalMSPManager(configService, kvss, nil, nil, nil, des, testCacheSize)
 
@@ -118,7 +118,7 @@ func TestX509TypeFolder(t *testing.T) { //nolint:paralleltest // TestRefresh add
 
 	des := sig.NewMultiplexDeserializer()
 
-	configService, err := config.NewService(cs, "default", true)
+	configService, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	mspManager := identity.NewLocalMSPManager(configService, kvss, nil, nil, nil, des, testCacheSize)
 
@@ -140,7 +140,7 @@ func TestRefresh(t *testing.T) {
 	kvss, err := kvs.New(kvsStore, "", kvs.DefaultCacheSize)
 	require.NoError(t, err)
 	des := sig.NewMultiplexDeserializer()
-	configService, err := config.NewService(cs, "default", true)
+	configService, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	mspManager := identity.NewLocalMSPManager(configService, kvss, nil, nil, nil, des, testCacheSize)
 
@@ -211,7 +211,7 @@ type mspManager interface {
 func setup(t *testing.T) (mspManager, *mock.SignerService, *mock.BinderService, driver.Config) {
 	t.Helper()
 	cs := &vmock.ConfigService{}
-	cs.IsSetReturns(false)
+	cs.IsSetStub = func(key string) bool { return key == "fabric.default" }
 	cs.GetStringReturns("default_msp")
 
 	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), vstore.StoreSpec{})
@@ -221,7 +221,7 @@ func setup(t *testing.T) (mspManager, *mock.SignerService, *mock.BinderService, 
 
 	des := sig.NewMultiplexDeserializer()
 
-	configService, err := config.NewService(cs, "default", true)
+	configService, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 
 	signerService := &mock.SignerService{}

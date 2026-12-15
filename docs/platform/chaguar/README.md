@@ -10,7 +10,9 @@ and integration test targets are named `chaguar`.
 The driver is named `chaguar`: a network selects it with `driver: chaguar` in
 `core.yaml`, and `DriverName()` and `driver.ChannelKey.Platform` say `chaguar`.
 A node with a network configured as `driver: fabricx`, the name of the driver up
-to v0.31, fails at start with an error that says to set `driver: chaguar`.
+to v0.31, fails at start with an error that says to set `driver: chaguar`. A
+network with an empty or missing `driver` key gets the Fabric driver, so a
+Chaguar network always names `chaguar`.
 
 A node writes `chaguar` in the `platform` field of the transaction envelopes and
 finality requests it sends and stores, and reads only `chaguar`: an envelope or

@@ -217,8 +217,7 @@ func TestNewFabricChannelFactory(t *testing.T) {
 	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 
-	configProvider, err := fns.NewProvider(cfg)
-	require.NoError(t, err)
+	configProvider := fns.NewProvider(cfg)
 
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)
@@ -289,8 +288,7 @@ func newTestChannelFactory(t *testing.T, cfg *config.Service, d multiplexed.Driv
 	envelopeStore, err := newEnvelopeStore(cfg, d)
 	require.NoError(t, err)
 
-	configProvider, err := fns.NewProvider(cfg)
-	require.NoError(t, err)
+	configProvider := fns.NewProvider(cfg)
 
 	confService, err := configProvider.GetConfig("testnet")
 	require.NoError(t, err)

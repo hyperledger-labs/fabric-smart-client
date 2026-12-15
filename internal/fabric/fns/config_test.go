@@ -49,6 +49,21 @@ func TestNewConfig(t *testing.T) {
 	assert.Equal(t, "fabric", netConfig.Driver)
 }
 
+// TestNewConfig_NoDriverReadsFabric checks a network without a driver key reads as the fabric
+// driver, whether configured at startup or added with AddNetwork.
+func TestNewConfig_NoDriverReadsFabric(t *testing.T) {
+	t.Parallel()
+	cfg, err := NewConfig(newTestService(t, "fabric:\n  enabled: true\n  default:\n    default: true\n"))
+	require.NoError(t, err)
+	require.NoError(t, cfg.AddNetwork([]byte("fabric:\n  added:\n    channels:\n      - Name: mychannel\n")))
+
+	for _, name := range []string{"default", "added"} {
+		netConfig, err := cfg.Config(name)
+		require.NoError(t, err)
+		assert.Equal(t, "fabric", netConfig.Driver, name)
+	}
+}
+
 func TestNewConfig_EmptyIsAllowed(t *testing.T) {
 	t.Parallel()
 	cs := newTestService(t, `

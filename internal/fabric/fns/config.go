@@ -46,8 +46,8 @@ type FSNConfig struct {
 	// Default marks this network as the default one. At most one network may set this to true.
 	Default bool `yaml:"default,omitempty"`
 	// Driver is the name of the Driver that should be used to instantiate this network.
-	// If empty, every registered driver is tried in turn. A configured alias of a platform
-	// (see fabricpb.RegisterPlatformAlias) is read as the platform's driver name.
+	// If empty, it is read as fabricpb.Platform, the Fabric driver. A configured alias of a
+	// platform (see fabricpb.RegisterPlatformAlias) is read as the platform's driver name.
 	Driver string `yaml:"driver,omitempty"`
 }
 
@@ -382,10 +382,13 @@ func validateChannels(configProvider ConfigProvider, network string) error {
 // ponytail: grows with the number of network names, which are few.
 var warnedDriverAlias sync.Map
 
-// canonicalDriver returns the driver name configured for network, with an alias of a platform
-// replaced by the platform's driver name. It warns once per network that the alias is
-// deprecated.
+// canonicalDriver returns the driver name configured for network, with an empty name replaced
+// by fabricpb.Platform and an alias of a platform by the platform's driver name. It warns once
+// per network that the alias is deprecated.
 func canonicalDriver(network, configured string) string {
+	if len(configured) == 0 {
+		return fabricpb.Platform
+	}
 	canonical := fabricpb.CanonicalPlatform(configured)
 	if canonical != configured {
 		if _, warned := warnedDriverAlias.LoadOrStore(network, struct{}{}); !warned {

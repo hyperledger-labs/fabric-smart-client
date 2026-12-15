@@ -120,18 +120,15 @@ type Service struct {
 	now func() time.Time
 }
 
-// NewService creates a new Service instance by reading and translating the
-// provided configuration. The function reads orderers, peers and channels
-// using UnmarshalKey and performs minimal post-processing such as TLS path
-// translation.
-func NewService(configService vdriver.ConfigService, name string, defaultConfig bool) (*Service, error) {
-	var prefix string
-	if configService.IsSet("fabric." + name) {
-		prefix = name + "."
-	}
-	if len(prefix) == 0 && !defaultConfig {
+// NewService creates a new Service instance for the network configured under
+// fabric.<name>, failing if that section is not set. The function reads orderers,
+// peers and channels using UnmarshalKey and performs minimal post-processing such
+// as TLS path translation.
+func NewService(configService vdriver.ConfigService, name string) (*Service, error) {
+	if !configService.IsSet("fabric." + name) {
 		return nil, errors.Errorf("configuration for [%s] not found", name)
 	}
+	prefix := name + "."
 	driverName := configService.GetString(fmt.Sprintf("fabric.%sdriver", prefix))
 	if len(driverName) == 0 {
 		driverName = fabricpb.Platform
