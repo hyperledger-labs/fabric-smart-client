@@ -123,18 +123,20 @@ func fakeMultiplexedDriver(t *testing.T, cfg *config.Service) multiplexed.Driver
 // multiplexedDriverOver builds a multiplexed driver that serves the memory persistence with db.
 func multiplexedDriverOver(t *testing.T, cfg *config.Service, db fstore.Driver) multiplexed.Driver {
 	t.Helper()
+	d, err := multiplexedDriverOf(cfg, fstore.NamedDriver{Name: "memory", Driver: db})
+	require.NoError(t, err)
+	return d
+}
+
+// multiplexedDriverOf runs the newMultiplexedDriver dig constructor over drivers.
+func multiplexedDriverOf(cfg *config.Service, drivers ...fstore.NamedDriver) (multiplexed.Driver, error) {
 	return newMultiplexedDriver(struct {
 		dig.In
 		ConfigService vdriver.ConfigService
 		Drivers       []fstore.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 	}{
 		ConfigService: cfg,
-		Drivers: []fstore.NamedDriver{
-			{
-				Name:   "memory",
-				Driver: db,
-			},
-		},
+		Drivers:       drivers,
 	})
 }
 

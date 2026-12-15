@@ -429,7 +429,8 @@ the default (`info`) should see:
 ## Storage drivers
 
 Registered into the `fsc-db-drivers` DI group (view stores) and the
-`fabric-db-drivers` group (Fabric stores):
+`fabric-db-drivers` group (Fabric stores), by name; two drivers of one name in
+a group fail the node at startup:
 
 - **SQLite** (`modernc.org/sqlite`) — development.
 - **PostgreSQL** (`github.com/jackc/pgx/v5`) — production.

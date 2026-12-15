@@ -47,13 +47,18 @@ type tracerProviders struct {
 	Default tracing.Provider
 }
 
+// newMultiplexedDriver builds the storage driver over the drivers of DBDriversGroup. It fails if
+// two of them share a name.
 func newMultiplexedDriver(in struct {
 	dig.In
 	Config  driver.ConfigService
 	Drivers []vstore.NamedDriver[vstore.Driver] `group:"fsc-db-drivers"`
 },
-) multiplexed.Driver {
-	return multiplexed.NewDriver(in.Config, in.Drivers...)
+) (multiplexed.Driver, error) {
+	if name, dup := firstDuplicate(in.Drivers, func(d vstore.NamedDriver[vstore.Driver]) vstore.PersistenceType { return d.Name }); dup {
+		return multiplexed.Driver{}, errors.Errorf("two storage drivers are named [%s] in the %s group", name, DBDriversGroup)
+	}
+	return multiplexed.NewDriver(in.Config, in.Drivers...), nil
 }
 
 func newKMSDriver(in struct {
@@ -62,6 +67,9 @@ func newKMSDriver(in struct {
 	Drivers []kmsdriver.NamedDriver `group:"fsc-kms-drivers"`
 },
 ) (kmsdriver.Driver, error) {
+	if name, dup := firstDuplicate(in.Drivers, func(d kmsdriver.NamedDriver) kmsdriver.Name { return d.Name }); dup {
+		return nil, errors.Errorf("two KMS drivers are named [%s] in the %s group", name, KMSDriversGroup)
+	}
 	driverName := cmp.Or(in.Config.GetString("fsc.identity.type"), "file")
 	for _, d := range in.Drivers {
 		if string(d.Name) == driverName {
@@ -69,4 +77,19 @@ func newKMSDriver(in struct {
 		}
 	}
 	return nil, errors.Errorf("unknown fsc.identity.type [%s]", driverName)
+}
+
+// firstDuplicate returns the first name of items, as name gives it, that an earlier item
+// already had, and true; or the zero value and false if every name is distinct.
+func firstDuplicate[T any, N comparable](items []T, name func(T) N) (N, bool) {
+	seen := make(map[N]struct{}, len(items))
+	for _, it := range items {
+		n := name(it)
+		if _, ok := seen[n]; ok {
+			return n, true
+		}
+		seen[n] = struct{}{}
+	}
+	var zero N
+	return zero, false
 }

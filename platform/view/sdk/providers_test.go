@@ -23,7 +23,14 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
-func newMuxDriver(p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) multiplexed.Driver {
+func newMuxDriver(t *testing.T, p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) multiplexed.Driver {
+	t.Helper()
+	d, err := newMuxDriverE(p, drivers...)
+	require.NoError(t, err)
+	return d
+}
+
+func newMuxDriverE(p driver.ConfigService, drivers ...vstore.NamedDriver[vstore.Driver]) (multiplexed.Driver, error) {
 	return newMultiplexedDriver(struct {
 		dig.In
 		Config  driver.ConfigService
@@ -84,7 +91,7 @@ func TestNewMultiplexedDriver(t *testing.T) {
 
 	cs := configtest.ServiceFrom(t, "")
 	namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
-	d := newMuxDriver(cs, namedDriver)
+	d := newMuxDriver(t, cs, namedDriver)
 	assert.NotNil(t, d)
 }
 
@@ -128,4 +135,23 @@ fsc:
 		_, err := newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: &fakeKMSDriver{}})
 		require.EqualError(t, err, "unknown fsc.identity.type [hsm]")
 	})
+}
+
+// Two storage drivers, or two KMS drivers, of one name fail the node at startup with an error
+// that names it; distinct names do not.
+func TestDriverGroupsRejectDuplicateNames(t *testing.T) {
+	t.Parallel()
+	cs := configtest.ServiceFrom(t, "")
+	db := memory.NewNamedDriver(sqlite.NewDBProvider())
+
+	_, err := newMuxDriverE(cs, db, vstore.NamedDriver[vstore.Driver]{Name: "other", Driver: db.Driver})
+	require.NoError(t, err)
+	_, err = newMuxDriverE(cs, db, db)
+	require.EqualError(t, err, "two storage drivers are named ["+string(db.Name)+"] in the fsc-db-drivers group")
+
+	kms := &fakeKMSDriver{}
+	_, err = newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: kms}, kmsdriver.NamedDriver{Name: "hsm", Driver: kms})
+	require.NoError(t, err)
+	_, err = newKMSDriverFrom(cs, kmsdriver.NamedDriver{Name: "file", Driver: kms}, kmsdriver.NamedDriver{Name: "file", Driver: kms})
+	require.EqualError(t, err, "two KMS drivers are named [file] in the fsc-kms-drivers group")
 }
