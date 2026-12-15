@@ -241,13 +241,6 @@ func TestNewChannelFactory(t *testing.T) {
 			channel:     "typo",
 			expectedErr: "channel [typo] is not configured under fabric.testnet.channels",
 		},
-		{
-			name: "listener manager creation error",
-			customize: func(h *channelFactoryHarness) {
-				h.finalityManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
-			},
-			expectedErr: "failed creating listener manager of network [testnet] for channel [default-channel]",
-		},
 	}
 
 	for _, tt := range tests {
@@ -266,7 +259,7 @@ func TestNewChannelFactory(t *testing.T) {
 			if channel == "" {
 				channel = "default-channel"
 			}
-			ch, err := channelFactory.NewChannel(h.fnsMock, h.config, channel, false)
+			ch, err := channelFactory.NewChannel(t.Context(), h.fnsMock, h.config, channel, false)
 			if tt.expectedErr != "" {
 				require.ErrorContains(t, err, tt.expectedErr)
 				require.Nil(t, ch)
@@ -287,4 +280,18 @@ func TestNewChannelFactory(t *testing.T) {
 			require.NotNil(t, ch.RWSetLoader())
 		})
 	}
+
+	// The channel resolves its listener manager when its committer starts, so a failing
+	// listener manager provider fails Start, not the open.
+	t.Run("listener manager creation error", func(t *testing.T) {
+		t.Parallel()
+
+		h := newChannelFactoryHarness(t)
+		h.finalityManagerProvider = &fakeListenerManagerProvider{err: errors.New("listener-manager-failed")}
+		ch, err := h.buildChannelFactory().NewChannel(t.Context(), h.fnsMock, h.config, "default-channel", false)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, ch.Close()) })
+
+		require.ErrorContains(t, ch.Committer().Start(t.Context()), "failed creating listener manager of network [testnet] for channel [default-channel]")
+	})
 }

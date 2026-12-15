@@ -7,6 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package network
 
 import (
+	"context"
+	"slices"
+
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
@@ -22,7 +25,9 @@ import (
 
 var logger = logging.MustGetLogger()
 
-type NewChannelFunc = func(network driver.FabricNetworkService, cfg config.Network, name string, quiet bool) (driver.Channel, error)
+// NewChannelFunc opens the channel name of network under ctx: it opens the channel's stores and
+// replays its configuration. On failure it releases what it opened.
+type NewChannelFunc = func(ctx context.Context, network driver.FabricNetworkService, cfg config.Network, name string, quiet bool) (driver.Channel, error)
 
 type Network struct {
 	name   string
@@ -41,7 +46,14 @@ type Network struct {
 	Metrics *metrics.Metrics
 
 	NewChannel NewChannelFunc
-	channels   lazy.Provider[string, driver.Channel]
+	channels   lazy.Provider[openRequest, driver.Channel]
+}
+
+// openRequest names the channel to open and the context to open it under; the channel cache is
+// keyed by the name alone.
+type openRequest struct {
+	ctx  context.Context //nolint:containedctx // bounds one open, never kept
+	name string
 }
 
 func NewNetwork(
@@ -63,7 +75,7 @@ func NewNetwork(
 		Metrics:         fabricMetrics,
 		NewChannel:      newChannel,
 	}
-	n.channels = lazy.NewProvider(n.openChannel)
+	n.channels = lazy.NewProviderWithKeyMapper(func(r openRequest) string { return r.name }, n.openChannel)
 	return n, nil
 }
 
@@ -75,18 +87,33 @@ func (n *Network) Driver() string {
 	return n.driver
 }
 
+// Open opens the channel name under ctx, unless it is open already. The node opens every configured channel when it starts; Channel, Ledger and
+// Committer only look channels up. A failed open leaves the channel closed, so a later Open
+// tries again.
+func (n *Network) Open(ctx context.Context, name string) error {
+	_, err := n.channels.Get(openRequest{ctx: ctx, name: name})
+	return err
+}
+
+// Channel returns the open channel name, or the default channel when name is empty. A
+// configured channel that is not open fails with "channel [name] is not open".
 func (n *Network) Channel(name string) (driver.Channel, error) {
 	if len(name) == 0 {
 		name = n.ConfigService().DefaultChannel()
 	}
-	return n.channels.Get(name)
+	if ch, ok := n.channels.Peek(openRequest{name: name}); ok {
+		return ch, nil
+	}
+	if slices.Contains(n.ConfigService().ChannelIDs(), name) {
+		return nil, errors.Errorf("channel [%s] is not open", name)
+	}
+	return nil, errors.Errorf("channel [%s] is not configured on network [%s]", name, n.name)
 }
 
-func (n *Network) openChannel(name string) (driver.Channel, error) {
-	logger.Debugf("Channel [%s] not found, allocate resources", name)
-	ch, err := n.NewChannel(n, n.configService, name, n.configService.IsChannelQuiet(name))
+func (n *Network) openChannel(r openRequest) (driver.Channel, error) {
+	ch, err := n.NewChannel(r.ctx, n, n.configService, r.name, n.configService.IsChannelQuiet(r.name))
 	if err != nil {
-		return nil, errors.Wrap(err, "error allocating channel")
+		return nil, errors.Wrapf(err, "failed opening channel [%s:%s]", n.name, r.name)
 	}
 	return ch, nil
 }
@@ -99,7 +126,7 @@ func (n *Network) openChannel(name string) (driver.Channel, error) {
 func (n *Network) Close() error {
 	var errs []error
 	for _, name := range n.ConfigService().ChannelIDs() {
-		ch, ok := n.channels.Await(name)
+		ch, ok := n.channels.Await(openRequest{name: name})
 		if !ok {
 			continue
 		}

@@ -65,13 +65,13 @@ fabric:
 	fnsProvider, err := fns.NewFSNProvider(cs, nil, nil)
 	require.NoError(t, err)
 	m := &Module{enabled: true, fnsProvider: fnsProvider}
+	require.NoError(t, fnsProvider.Open(t.Context()), "Init opens the networks before PostStart")
 
 	require.NoError(t, m.PostStart(t.Context(), dig.New()))
-	require.Same(t, fnsProvider, m.running)
 
 	// Stop stops fnsProvider once.
 	require.NoError(t, m.Stop(context.Background()))
-	require.Nil(t, m.running)
+	require.Nil(t, m.fnsProvider)
 	require.NoError(t, m.Stop(context.Background()))
 }
 
@@ -150,7 +150,63 @@ fabric:
 	m := &Module{enabled: true, fnsProvider: fnsProvider}
 
 	require.ErrorContains(t, m.PostStart(t.Context(), dig.New()), "failed starting fabric network service provider")
-	require.Nil(t, m.running)
+}
+
+// stopRecordingDriver hands out one network service, which records whether it was closed.
+type stopRecordingDriver struct{ nw *stopRecordingFNS }
+
+func (d *stopRecordingDriver) New(string, bool) (driver.FabricNetworkService, error) {
+	return d.nw, nil
+}
+
+type stopRecordingFNS struct {
+	driver.FabricNetworkService
+	cs      *fdrivermock.ConfigService
+	openErr error
+	closed  bool
+}
+
+func (f *stopRecordingFNS) Open(context.Context, string) error  { return f.openErr }
+func (f *stopRecordingFNS) ConfigService() driver.ConfigService { return f.cs }
+func (f *stopRecordingFNS) Close() error                        { f.closed = true; return nil }
+
+// A node that fails to start after the Fabric module's Init, or in it, calls Stop, which closes
+// the channels Init opened although PostStart never ran. Init sets fnsProvider before it opens
+// the first channel, as the test does.
+func TestModule_Stop_AfterInitOnly(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		openErr error
+	}{
+		{name: "Init succeeded"},
+		{name: "Init failed opening a channel", openErr: errors.New("open exploded")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
+fabric:
+  enabled: true
+  testnet:
+    default: true
+    driver: stub
+`))
+			require.NoError(t, err)
+			nw := &stopRecordingFNS{cs: &fdrivermock.ConfigService{}, openErr: tc.openErr}
+			nw.cs.ChannelIDsReturns([]string{"ch"})
+			fnsProvider, err := fns.NewFSNProvider(cs, []fns.NamedDriver{{Name: "stub", Driver: &stopRecordingDriver{nw: nw}}}, nil)
+			require.NoError(t, err)
+			m := &Module{enabled: true, fnsProvider: fnsProvider}
+			if err := fnsProvider.Open(t.Context()); tc.openErr != nil {
+				require.ErrorIs(t, err, tc.openErr)
+			} else {
+				require.NoError(t, err)
+			}
+
+			require.NoError(t, m.Stop(t.Context()))
+			require.True(t, nw.closed, "Stop closes the networks Init opened")
+		})
+	}
 }
 
 // configWithNetwork builds a *fns.Config that has a network named "testnet" with driver "generic".
@@ -220,7 +276,7 @@ fabric:
 }
 
 // ---------------------------------------------------------------------------
-// registerDefaultProcessors tests
+// setDefaultProcessor tests
 // ---------------------------------------------------------------------------
 
 // processTx is a transaction on a channel, handed to a state processor.
@@ -257,7 +313,8 @@ func requireOwnProcessor(t *testing.T, name string, n *netWithProcessor) {
 	require.Equal(t, "ch-"+name, n.fns.ChannelArgsForCall(0))
 }
 
-// registerOn runs registerDefaultProcessors on cfg; nets are the networks the provider knows.
+// registerOn runs setDefaultProcessor on every network of cfg, as the network provider's setup
+// does when it starts them; nets are the networks the provider knows.
 func registerOn(t *testing.T, cfg *fns.Config, nets map[string]*netWithProcessor) error {
 	t.Helper()
 	fnsp := &fdrivermock.FabricNetworkServiceProvider{}
@@ -270,7 +327,13 @@ func registerOn(t *testing.T, cfg *fns.Config, nets map[string]*netWithProcessor
 		}
 		return nil, errors.New("unknown network")
 	}
-	return registerDefaultProcessors(cfg, fabric.NewNetworkServiceProvider(fnsp, nil))
+	nsp := fabric.NewNetworkServiceProvider(fnsp, nil)
+	for _, name := range cfg.Names() {
+		if err := setDefaultProcessor(nsp, name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // A node that starts with no Fabric networks, and adds them at runtime, registers nothing.

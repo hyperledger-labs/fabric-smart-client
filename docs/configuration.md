@@ -392,8 +392,8 @@ fsc:
   #                   first of these that holds:
   #                   - "draining" while the node drains before it stops (see fsc.shutdown);
   #                   - "migrating" while a store runs schema steps or waits for another
-  #                     node's migration, such as a vault converted on the first start after
-  #                     an upgrade (see docs/platform/view/services/schema-migrations.md);
+  #                     node's migration, such as the vault of a network added at runtime
+  #                     (see docs/platform/view/services/schema-migrations.md);
   #                   - "grpc server stopped" once fsc.grpc stopped serving on an error while
   #                     the node runs. The node keeps running without fsc.grpc and /healthz
   #                     stays 200, so alert on it or restart the node;

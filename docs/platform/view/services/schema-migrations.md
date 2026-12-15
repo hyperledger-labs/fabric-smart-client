@@ -34,13 +34,14 @@ the KVS it also converts an older layout: a Postgres vault `pkey` column of type
 On a large vault this rewrites the table under an exclusive lock and can take a
 long time.
 
-A vault migrates when its channel opens, after the web listener has started.
-While it does, `/healthz` answers 200 and `/readyz` answers 503 with reason
-`migrating`, so a load balancer sends the node no traffic and a liveness probe
-on `/healthz` does not restart it. The view stores migrate before the listener
-starts; their step 1 is short unless a large KVS needs its key reordered. For
-that case, give the first start a startup probe with enough time, or run
-`node migrate` first.
+The view stores and the vault of each configured channel migrate before the web
+listener starts: the Fabric module opens the channels in its `Init`. Until the
+listener is up, `/healthz` and `/readyz` do not answer, so a liveness probe can
+restart a node in the middle of a long conversion. Give the first start after
+an upgrade a startup probe with enough time, or run `node migrate` first. The
+vault of a network added at runtime migrates while the listener runs:
+`/healthz` answers 200 and `/readyz` answers 503 with reason `migrating`, so a
+load balancer sends the node no traffic.
 
 Back up the database before the first start. A converted `TEXT` vault must never
 be used by an FSC version that stores `pkey` as `TEXT` (see the warning in

@@ -62,7 +62,8 @@ func newStoreOpener(c *dig.Container) vsdk.StoreOpenerEntry {
 // checkStoreDrivers fails if a Fabric store has a persistence type with no in-tree Fabric
 // store driver. It reads the persistence names and opens no store: the store opener opens
 // the endorse tx, metadata and envelope stores, and the channels of a network that uses
-// the Fabric driver open their vaults only when the networks start, or later.
+// the Fabric driver open their vaults after this check, when Init opens the networks, or
+// when a network is added at runtime.
 func checkStoreDrivers(config vdriver.ConfigService, networks *fns.Config, configs fns.Provider, drivers multiplexed.Driver) error {
 	for _, key := range []string{"fsc.endorsetx.persistence", "fsc.metadata.persistence", "fsc.envelope.persistence"} {
 		name, err := vstore.GetPersistenceName(config, key)

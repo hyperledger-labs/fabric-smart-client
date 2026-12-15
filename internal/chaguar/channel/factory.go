@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package channel
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/channel/config"
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
 	fconfig "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
@@ -15,6 +17,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/pkg/lazy"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/queryservice"
@@ -65,9 +68,14 @@ func NewFactory(
 	}
 }
 
-// NewChannel opens the channel channelName of nw. A channel that fabric.<network>.channels
-// does not declare is an error, returned before any part of the channel is built.
-func (f *factory) NewChannel(nw driver.FabricNetworkService, cfg fconfig.Network, channelName string, _ bool) (driver.Channel, error) {
+// NewChannel builds the Chaguar channel channelName of nw. A channel that
+// fabric.<network>.channels does not declare is an error, returned before any part of the
+// channel is built. A Chaguar channel opens no store of its own: its vault reads through the
+// query service. NewChannel starts nothing and opens no connection: the channel gets its
+// finality listener manager and starts its channel configuration monitor when its committer
+// starts, with the committer's Start context, and stops the monitor when the channel closes.
+// IsFinal before then gets the listener manager on first use.
+func (f *factory) NewChannel(_ context.Context, nw driver.FabricNetworkService, cfg fconfig.Network, channelName string, _ bool) (driver.Channel, error) {
 	if _, err := f.channelConfigProvider.GetChannelConfig(nw.Name(), channelName); err != nil {
 		return nil, errors.Wrapf(err, "failed getting channel config for [%s]", channelName)
 	}
@@ -100,16 +108,22 @@ func (f *factory) NewChannel(nw driver.FabricNetworkService, cfg fconfig.Network
 		return nil, errors.Wrapf(err, "failed creating delivery for channel [%s]", channelName)
 	}
 
-	// Create finality service using the listener manager provider
-	listenerManager, err := f.finalityManagerProvider.Manager(nw.Name())
-	if err != nil {
-		return nil, errors.Wrapf(err, "failed creating listener manager of network [%s] for channel [%s]", nw.Name(), channelName)
-	}
-	// The committer's notification stream reports each transaction once, so the manager
-	// on its own cannot answer for one it has already reported. The vault resolves status
-	// through the query service; see finality.ResolvingListenerManager and issue #1714.
 	finalityService := &finalityServiceAdapter{
-		manager: finalityimpl.NewResolvingListenerManager(listenerManager, vault),
+		manager: lazy.NewHolder(func() (finality.Manager, error) {
+			listenerManager, err := f.finalityManagerProvider.Manager(nw.Name())
+			if err != nil {
+				return nil, errors.Wrapf(err, "failed creating listener manager of network [%s] for channel [%s]", nw.Name(), channelName)
+			}
+			// The committer's notification stream reports each transaction once, so the manager
+			// on its own cannot answer for one it has already reported. The vault resolves status
+			// through the query service; see finality.ResolvingListenerManager and issue #1714.
+			return finalityimpl.NewResolvingListenerManager(listenerManager, vault), nil
+		}, nil),
+	}
+
+	monitor, err := newChannelConfigMonitor(nw, cfg, channelName, channelMembershipService, f.queryServiceProvider)
+	if err != nil {
+		return nil, errors.Wrapf(err, "failed creating channel config monitor for channel [%s]", channelName)
 	}
 
 	c := &network.Channel{
@@ -125,12 +139,7 @@ func (f *factory) NewChannel(nw driver.FabricNetworkService, cfg fconfig.Network
 		ChannelMembershipService: channelMembershipService,
 		ChaincodeManagerService:  nil,
 		Platform:                 nw.ConfigService().DriverName(),
-		CommitterService:         &committerService{finalityService: finalityService},
-	}
-
-	monitor, err := startChannelConfigMonitor(nw, cfg, channelName, channelMembershipService, f.queryServiceProvider)
-	if err != nil {
-		return nil, errors.Wrapf(err, "failed starting channel config monitor for channel [%s]", channelName)
+		CommitterService:         &committerService{finalityService: finalityService, monitor: monitor},
 	}
 
 	return &channel{
@@ -144,9 +153,11 @@ type channel struct {
 	Monitor *config.ChannelConfigMonitor
 }
 
+// Close closes the channel and stops its channel configuration monitor if it runs.
 func (c *channel) Close() error {
-	return errors.Join(
-		c.Channel.Close(),
-		c.Monitor.Stop(),
-	)
+	err := c.Channel.Close()
+	if c.Monitor.IsRunning() {
+		err = errors.Join(err, c.Monitor.Stop())
+	}
+	return err
 }

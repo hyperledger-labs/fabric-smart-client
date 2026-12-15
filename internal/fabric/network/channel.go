@@ -22,7 +22,7 @@ import (
 type CommitterService interface {
 	driver.Finality
 	driver.Committer
-	ReloadConfigTransactions() error
+	ReloadConfigTransactions(ctx context.Context) error
 	Commit(ctx context.Context, block *cb.Block) error
 }
 
@@ -55,11 +55,8 @@ type Channel struct {
 	// cancel tears down the context that bounds the lifetime of resources owned by
 	// the channel's dependencies (e.g. the ChaincodeManagerService's per-chaincode
 	// discovery caches). It is invoked in Close.
-	//
-	// There is no channel-scoped context flowing from above the
-	// NewChannel/ChannelProvider construction path today, so that context is rooted
-	// at context.Background() in the provider; if that ever changes, it should
-	// derive from the higher-level context instead.
+	// That context keeps the values of the context the channel was opened under, but
+	// not its cancellation.
 	cancel context.CancelFunc
 
 	keyMu      sync.Mutex
@@ -73,8 +70,9 @@ type Channel struct {
 	keyWaiters int
 }
 
-func (c *Channel) Init() error {
-	if err := c.CommitterService.ReloadConfigTransactions(); err != nil {
+// Init replays the channel's configuration transactions under ctx.
+func (c *Channel) Init(ctx context.Context) error {
+	if err := c.CommitterService.ReloadConfigTransactions(ctx); err != nil {
 		return errors.WithMessage(err, "failed reloading config transactions")
 	}
 	return nil
