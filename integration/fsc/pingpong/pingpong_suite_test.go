@@ -24,10 +24,6 @@ var _ = AfterSuite(integration.CleanupBuildArtifacts)
 
 var _ = integration.ReportSpecProgress()
 
-func StartPort() int {
-	return integration.PingPongPort.StartPortForNode()
-}
-
 func StartPortWithGeneration() int {
 	return integration.PingPong2Port.StartPortForNode()
 }

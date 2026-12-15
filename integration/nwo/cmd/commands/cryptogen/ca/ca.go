@@ -135,55 +135,6 @@ func NewCA(
 	return ca, err
 }
 
-func LoadCA(baseDir string) (*CA, error) {
-	var ca *CA
-
-	// check baseDir exist
-	_, err := os.Stat(baseDir)
-	if err != nil {
-		return nil, err
-	}
-
-	// Load private key
-	signer, err := csp.LoadPrivateKey(baseDir)
-	if err != nil {
-		return nil, err
-	}
-
-	// load certificate
-	x509Cert, err := LoadCertificateECDSA(baseDir)
-	if err != nil {
-		return nil, err
-	}
-
-	// setup ca
-	ca = &CA{
-		Name:     x509Cert.Subject.CommonName,
-		Signer:   signer,
-		SignCert: x509Cert,
-	}
-	if len(x509Cert.Subject.Country) > 0 {
-		ca.Country = x509Cert.Subject.Country[0]
-	}
-	if len(x509Cert.Subject.Province) > 0 {
-		ca.Province = x509Cert.Subject.Province[0]
-	}
-	if len(x509Cert.Subject.Locality) > 0 {
-		ca.Locality = x509Cert.Subject.Locality[0]
-	}
-	if len(x509Cert.Subject.OrganizationalUnit) > 0 {
-		ca.OrganizationalUnit = x509Cert.Subject.OrganizationalUnit[0]
-	}
-	if len(x509Cert.Subject.StreetAddress) > 0 {
-		ca.StreetAddress = x509Cert.Subject.StreetAddress[0]
-	}
-	if len(x509Cert.Subject.PostalCode) > 0 {
-		ca.PostalCode = x509Cert.Subject.PostalCode[0]
-	}
-
-	return ca, err
-}
-
 // SignCertificate creates a signed certificate based on a built-in template
 // and saves it in baseDir/name. pub is the public key of the certificate
 // being signed; it need not be ECDSA, since the CA's own signing key signs

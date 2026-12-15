@@ -75,13 +75,6 @@ func New() *Packager {
 	}
 }
 
-func NewWithRegistry(pr PlatformRegistry) *Packager {
-	return &Packager{
-		PlatformRegistry: pr,
-		WriterFile:       WriteFile,
-	}
-}
-
 // PackageChaincode packages a chaincode.
 func (p *Packager) PackageChaincode(path, typ, label, outputFile string, replacer replacer.Func) error {
 	p.setInput(path, typ, label, outputFile)
