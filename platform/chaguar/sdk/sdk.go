@@ -23,6 +23,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/config"
 	queryserviceimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
 	finalityimpl "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/finality"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar/services/ledger"
@@ -57,7 +58,7 @@ func (m *Module) Install(c *dig.Container, cfg driver.ConfigService) error {
 	}
 	err := errors.Join(
 		// Register the Chaguar platform driver
-		c.Provide(newDriver, dig.Group("fabric-platform-drivers")),
+		c.Provide(newDriver, dig.Group(fns.DriversGroup)),
 		c.Provide(newChannelFactory, dig.As(new(channelFactory))),
 		c.Provide(config.NewProvider, dig.As(
 			new(config.ServiceConfigProvider),

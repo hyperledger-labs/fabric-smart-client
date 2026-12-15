@@ -23,14 +23,31 @@ import (
 func TestNewFNSProvider(t *testing.T) {
 	t.Parallel()
 
-	provider, err := newFNSProvider(struct {
+	provider, err := fnsProviderFrom(t)
+	require.NoError(t, err)
+	require.NotNil(t, provider)
+	require.Empty(t, provider.Names())
+}
+
+// fnsProviderFrom runs the newFNSProvider dig constructor over drivers.
+func fnsProviderFrom(t *testing.T, drivers ...fns.NamedDriver) (*fns.FSNProvider, error) {
+	t.Helper()
+	return newFNSProvider(struct {
 		dig.In
 		ConfigService fns.DynamicConfigService
 		Drivers       []fns.NamedDriver `group:"fabric-platform-drivers"`
 	}{
 		ConfigService: fabricEnabledConfig(t),
+		Drivers:       drivers,
 	})
+}
+
+// Two Fabric platform drivers of one name fail the node at startup with an error that names
+// it; distinct names do not.
+func TestNewFNSProviderRejectsDuplicateNames(t *testing.T) {
+	t.Parallel()
+	_, err := fnsProviderFrom(t, fns.NamedDriver{Name: "fabric"}, fns.NamedDriver{Name: "chaguar"})
 	require.NoError(t, err)
-	require.NotNil(t, provider)
-	require.Empty(t, provider.Names())
+	_, err = fnsProviderFrom(t, fns.NamedDriver{Name: "fabric"}, fns.NamedDriver{Name: "fabric"})
+	require.EqualError(t, err, "two Fabric platform drivers are named [fabric] in the fabric-platform-drivers group")
 }

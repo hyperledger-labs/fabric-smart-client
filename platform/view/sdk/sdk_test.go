@@ -372,7 +372,7 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 
 			gs := &fakeGRPCServer{}
 			tc.deps.grpcServer = gs
-			kvsInst, err := kvs.NewFromConfig(cfg, newMuxDriver(cfg, memory.NewNamedDriver(sqlite.NewDBProvider())))
+			kvsInst, err := kvs.NewFromConfig(cfg, newMuxDriver(t, cfg, memory.NewNamedDriver(sqlite.NewDBProvider())))
 			require.NoError(t, err)
 			tc.deps.kvs = kvsInst
 			if tc.deps.backends != nil {

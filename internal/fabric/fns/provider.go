@@ -28,6 +28,10 @@ type Driver interface {
 	New(network string, defaultNetwork bool) (driver.FabricNetworkService, error)
 }
 
+// DriversGroup is the dig group the Fabric and Chaguar modules provide their NamedDrivers
+// into. Two drivers of one name in it fail the node at startup.
+const DriversGroup = "fabric-platform-drivers"
+
 // NamedDriver associates a Driver implementation with the name a network's
 // configuration (FSNConfig.Driver) can reference to select it.
 type NamedDriver struct {

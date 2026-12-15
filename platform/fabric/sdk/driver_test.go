@@ -123,18 +123,20 @@ func fakeMultiplexedDriver(t *testing.T, cfg *config.Service) multiplexed.Driver
 // multiplexedDriverOver builds a multiplexed driver that serves the memory persistence with db.
 func multiplexedDriverOver(t *testing.T, cfg *config.Service, db fstore.Driver) multiplexed.Driver {
 	t.Helper()
+	d, err := multiplexedDriverFrom(cfg, fstore.NamedDriver{Name: "memory", Driver: db})
+	require.NoError(t, err)
+	return d
+}
+
+// multiplexedDriverFrom runs the newMultiplexedDriver dig constructor over drivers.
+func multiplexedDriverFrom(cfg *config.Service, drivers ...fstore.NamedDriver) (multiplexed.Driver, error) {
 	return newMultiplexedDriver(struct {
 		dig.In
 		ConfigService vdriver.ConfigService
 		Drivers       []fstore.NamedDriver `group:"fabric-db-drivers" optional:"false"`
 	}{
 		ConfigService: cfg,
-		Drivers: []fstore.NamedDriver{
-			{
-				Name:   "memory",
-				Driver: db,
-			},
-		},
+		Drivers:       drivers,
 	})
 }
 
@@ -372,4 +374,16 @@ func TestNewFabricChannelFactory_CancelledContext(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	require.ErrorContains(t, err, "failed creating vault store for channel [default-channel]")
 	require.Nil(t, ch)
+}
+
+// Two Fabric storage drivers of one name fail the node at startup with an error that names
+// it; distinct names do not.
+func TestNewMultiplexedDriverRejectsDuplicateNames(t *testing.T) {
+	t.Parallel()
+	cfg := fabricEnabledConfig(t)
+	db := &fakeDBDriver{}
+	_, err := multiplexedDriverFrom(cfg, fstore.NamedDriver{Name: "memory", Driver: db}, fstore.NamedDriver{Name: "sqlite", Driver: db})
+	require.NoError(t, err)
+	_, err = multiplexedDriverFrom(cfg, fstore.NamedDriver{Name: "memory", Driver: db}, fstore.NamedDriver{Name: "memory", Driver: db})
+	require.EqualError(t, err, "two storage drivers are named [memory] in the fabric-db-drivers group")
 }

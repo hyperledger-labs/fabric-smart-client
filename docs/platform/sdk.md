@@ -188,9 +188,20 @@ The constants and entry types are in `platform/view/sdk`. `dig` does not keep
 the order of a group, so values in a group must not depend on each other's
 order.
 
+The driver groups key their drivers by name: two drivers of one name in
+`fsc-db-drivers` or `fsc-kms-drivers` fail the node at startup.
+
+The Fabric module collects two driver groups of its own, under the same rule:
+`fabric-platform-drivers`, the platform drivers a network's `driver` key
+selects, and `fabric-db-drivers`, the storage drivers of the Fabric stores.
+They are not extension points: their entries are types of `internal/`, so only
+FSC's Fabric and Chaguar modules provide into them. An application cannot add a
+Fabric platform driver (see [Fabric drivers](fabric/drivers.md)), nor a
+storage driver for the Fabric stores (see below).
+
 A storage driver in `fsc-db-drivers` serves the view stores only. The Fabric
 stores open through the in-tree `memory`, `sqlite` and `postgres` drivers, and
-the Fabric module fails `Install` when one of them, or the vault of a network on
+the Fabric module fails `Init` when one of them, or the vault of a network on
 the Fabric driver, uses another persistence type.
 
 For further supported functionality and details on dependency injection, consult

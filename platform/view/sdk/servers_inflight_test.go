@@ -36,7 +36,7 @@ type inFlightHandler struct {
 func newInFlightHandler(t *testing.T) *inFlightHandler {
 	t.Helper()
 	cs := configtest.ServiceFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
+	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(t, cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 	return &inFlightHandler{kvs: kvsInst, entered: make(chan struct{}), release: make(chan struct{}), err: make(chan error, 1)}
 }

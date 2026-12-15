@@ -193,7 +193,7 @@ func (n *networkSDK) Stop(ctx context.Context) error {
 func TestSDK_StopOrder(t *testing.T) {
 	t.Parallel()
 	cs := configtest.ServiceFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
+	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(t, cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 
 	registry := viewservice.NewServiceProvider()

@@ -32,15 +32,16 @@ const (
 )
 
 // DBDriverEntry provides a storage driver into DBDriversGroup. A persistence whose type is
-// the driver's name uses it. dig does not preserve the order of a group, so which of two
-// drivers of the same name a persistence gets is undefined.
+// the driver's name uses it. A name must be unique in the group: two drivers of the same
+// name fail the node at startup.
 type DBDriverEntry struct {
 	dig.Out
 	Driver driver.NamedDriver[driver.Driver] `group:"fsc-db-drivers"`
 }
 
 // KMSDriverEntry provides a KMS driver into KMSDriversGroup. The node uses the driver whose
-// name fsc.identity.type names, "file" if unset; as with DBDriverEntry, a name must be unique.
+// name fsc.identity.type names, "file" if unset. A name must be unique in the group: two
+// drivers of the same name fail the node at startup.
 type KMSDriverEntry struct {
 	dig.Out
 	Driver kmsdriver.NamedDriver `group:"fsc-kms-drivers"`

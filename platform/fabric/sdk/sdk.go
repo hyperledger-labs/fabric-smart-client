@@ -16,6 +16,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/state/vault"
+	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/memory"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/schema"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/sqlstore/postgres"
@@ -68,7 +69,7 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(vsdk.Identity[*config.Service](), dig.As(new(fns.DynamicConfigService))),
 		c.Provide(fns.NewConfig),
 		c.Provide(fns.NewProvider),
-		c.Provide(newFabricDriver, dig.Group("fabric-platform-drivers")),
+		c.Provide(newFabricDriver, dig.Group(fns.DriversGroup)),
 		c.Provide(newFabricChannelFactory, dig.As(new(channelFactory))),
 		c.Provide(newFNSProvider),
 		c.Provide(vsdk.Identity[*fns.FSNProvider](), dig.As(new(driver.FabricNetworkServiceProvider))),
@@ -77,9 +78,9 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(fabric.NewNetworkServiceProvider),
 		c.Provide(vault.NewProvider, dig.As(new(state.VaultProvider))),
 
-		c.Provide(postgres.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		c.Provide(sqlite.NewNamedDriver, dig.Group("fabric-db-drivers")),
-		c.Provide(memory.NewNamedDriver, dig.Group("fabric-db-drivers")),
+		c.Provide(postgres.NewNamedDriver, dig.Group(fstore.DriversGroup)),
+		c.Provide(sqlite.NewNamedDriver, dig.Group(fstore.DriversGroup)),
+		c.Provide(memory.NewNamedDriver, dig.Group(fstore.DriversGroup)),
 		c.Provide(newMultiplexedDriver),
 		c.Provide(newMetadataStore),
 		c.Provide(newEnvelopeStore),

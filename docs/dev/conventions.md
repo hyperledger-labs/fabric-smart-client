@@ -191,8 +191,9 @@ internal packages may use a plain `func(*x)`.
 An implementation that configuration selects is a named entry in the SDK's dig
 group for its kind, such as `DBDriverEntry`, `KMSDriverEntry` and
 `HostProviderEntry`, and the entry is named by the configuration value that
-selects it. `sdk.HostProvider` keeps its name, although it is such an entry and
-not a provider.
+selects it. Two entries of one name in a group fail the node at startup.
+`sdk.HostProvider` keeps its name, although it is such an entry and not a
+provider.
 
 A package-level `RegisterX` registry holds only values that must exist before
 the SDK is built, such as `fabricpb.RegisterPlatformAlias`, and it panics on a
@@ -429,7 +430,8 @@ the default (`info`) should see:
 ## Storage drivers
 
 Registered into the `fsc-db-drivers` DI group (view stores) and the
-`fabric-db-drivers` group (Fabric stores):
+`fabric-db-drivers` group (Fabric stores), by name; two drivers of one name in
+a group fail the node at startup:
 
 - **SQLite** (`modernc.org/sqlite`) — development.
 - **PostgreSQL** (`github.com/jackc/pgx/v5`) — production.

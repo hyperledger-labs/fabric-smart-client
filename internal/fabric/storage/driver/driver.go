@@ -12,6 +12,11 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
+// DriversGroup is the dig group the Fabric module provides the storage drivers of the
+// Fabric stores into, by the persistence type that selects them. Two drivers of one name in
+// it fail the node at startup.
+const DriversGroup = "fabric-db-drivers"
+
 type NamedDriver = vstore.NamedDriver[Driver]
 
 // MetadataStore stores transaction metadata by key. The first value written
