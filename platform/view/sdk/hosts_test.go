@@ -55,9 +55,9 @@ func TestHostProviderSelectedByType(t *testing.T) {
 	t.Parallel()
 	fake := &stubHostFactory{}
 	c, err := installWithHost(t, "FakeNet", fakeEntry("fakenet", fake))
-	// The test configuration has no node identity, so Install fails later, registering
-	// the identity service; the host check comes first and passes.
-	require.ErrorContains(t, err, "failed registering type")
+	// The test configuration has no node identity, so Install fails later, loading it;
+	// the host check comes first and passes.
+	require.ErrorContains(t, err, "failed loading identities")
 	require.NotContains(t, err.Error(), "fsc.p2p.type")
 	require.NoError(t, c.Invoke(func(f driver.HostFactory) {
 		require.Same(t, fake, f)
@@ -69,7 +69,7 @@ func TestHostProviderSelectedByType(t *testing.T) {
 func TestHostProviderResolvesX509WithoutExtractor(t *testing.T) {
 	t.Parallel()
 	c, err := installWithHost(t, "fakenet", fakeEntry("fakenet", &stubHostFactory{}))
-	require.ErrorContains(t, err, "failed registering type")
+	require.ErrorContains(t, err, "failed loading identities")
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1)}

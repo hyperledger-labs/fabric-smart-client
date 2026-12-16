@@ -62,7 +62,7 @@ func TestNewTracerProvider(t *testing.T) {
 	t.Run("success with default config", func(t *testing.T) {
 		t.Parallel()
 		cs := configtest.ServiceFrom(t, "")
-		tp, err := newTracerProvider(&disabled.Provider{}, cs)
+		tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cs)
 		require.NoError(t, err)
 		assert.NotNil(t, tp.Base)
 		assert.NotNil(t, tp.Backed)
@@ -81,7 +81,7 @@ fsc:
         cert:
           file: non-existent-cert.crt
 `)
-		_, err := newTracerProvider(&disabled.Provider{}, cs)
+		_, err := newTracerProvider(t.Context(), &disabled.Provider{}, cs)
 		require.Error(t, err)
 	})
 }

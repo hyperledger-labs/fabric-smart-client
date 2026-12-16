@@ -38,12 +38,12 @@ func modules() []driver.Module {
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring(modules(), sdktest.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdktest.DryRunWiring(t.Context(), modules(), sdktest.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring(modules(), sdktest.WithBool("fabric.enabled", false)))
+	require.NoError(t, sdktest.DryRunWiring(t.Context(), modules(), sdktest.WithBool("fabric.enabled", false)))
 }
 
 func TestSDK_Install_FabricDisabled(t *testing.T) {

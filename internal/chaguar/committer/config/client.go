@@ -109,7 +109,7 @@ func dial(loadCfg func(string) (*Config, error)) func(string) ([]*grpc.ClientCon
 				continue
 			}
 
-			conn, err := client.NewConnection(context.Background(), endpoint.Address)
+			conn, err := client.NewConnection(context.Background(), endpoint.Address) //nolint:forbidigo // AsyncConnect: NewConnection does not wait and ignores ctx; the cached conn outlives any call
 			if err != nil {
 				errs = append(errs, err)
 				continue

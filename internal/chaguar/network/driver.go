@@ -8,6 +8,8 @@ SPDX-License-Identifier: Apache-2.0
 package network
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/transaction"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
@@ -53,9 +55,10 @@ func NewDriver(
 	}
 }
 
-// New returns the network service of name, with the Chaguar transaction manager set.
-func (d *Driver) New(name string, b bool) (fdriver.FabricNetworkService, error) {
-	net, err := d.p.New(name, b)
+// New returns the network service of name, built under ctx, with the Chaguar transaction
+// manager set.
+func (d *Driver) New(ctx context.Context, name string, b bool) (fdriver.FabricNetworkService, error) {
+	net, err := d.p.New(ctx, name, b)
 	if err != nil {
 		return nil, err
 	}

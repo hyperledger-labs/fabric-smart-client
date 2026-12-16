@@ -34,8 +34,9 @@ func WithString(key, value string) Option {
 // first at the bottom, in a dig container in dry-run mode, so dig checks that every
 // constructor's dependencies can be satisfied, without calling the constructors. It reports
 // missing dependencies, duplicate provisions and cycles. List the view module first, as a
-// node does. The SDK sees a configuration that is empty apart from the values opts set.
-func DryRunWiring(mods []driver.Module, opts ...Option) error {
+// node does. The SDK sees a configuration that is empty apart from the values opts set, and
+// installs and starts under ctx.
+func DryRunWiring(ctx context.Context, mods []driver.Module, opts ...Option) error {
 	config := &configService{strings: map[string]string{}, bools: map[string]bool{}}
 	for _, opt := range opts {
 		opt(config)
@@ -48,7 +49,6 @@ func DryRunWiring(mods []driver.Module, opts ...Option) error {
 	for _, m := range mods {
 		s = sdk.Wrap(s, m)
 	}
-	ctx := context.Background()
 	if err := s.Install(ctx); err != nil {
 		return err
 	}

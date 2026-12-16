@@ -28,7 +28,7 @@ type pkiExtractor interface {
 type endpointService interface {
 	pkiExtractor
 	Resolvers() []endpoint.ResolverInfo
-	UpdateResolver(spec endpoint.ResolverSpec) (view.Identity, error)
+	UpdateResolver(ctx context.Context, spec endpoint.ResolverSpec) (view.Identity, error)
 }
 
 type hostFactory struct {
@@ -119,7 +119,7 @@ func (h *hostWrapper) Start(ctx context.Context, newStreamCallback func(stream d
 	}
 	actualAddr := addrHost.Addr()
 	logger.Infof("Updating endpoint service for node [%s] with actual address [%s]", h.nodeID, actualAddr)
-	_, err := h.endpointService.UpdateResolver(endpoint.ResolverSpec{Name: h.nodeID, Addresses: map[string]string{string(endpoint.P2PPort): actualAddr}, ID: []byte(h.nodeID)})
+	_, err := h.endpointService.UpdateResolver(ctx, endpoint.ResolverSpec{Name: h.nodeID, Addresses: map[string]string{string(endpoint.P2PPort): actualAddr}, ID: []byte(h.nodeID)})
 	if err != nil {
 		logger.Errorf("failed to update endpoint service for node [%s]: %s", h.nodeID, err)
 	}

@@ -466,7 +466,7 @@ func (r *Service) IdentityByName(name string) (view.Identity, error) {
 // If spec.Name matches no resolver, UpdateResolver behaves like AddResolver. An empty name
 // matches no resolver. UpdateResolver returns an error, and changes nothing, if an address
 // key is not a port name accepted by AddResolver.
-func (r *Service) UpdateResolver(spec ResolverSpec) (view.Identity, error) {
+func (r *Service) UpdateResolver(ctx context.Context, spec ResolverSpec) (view.Identity, error) {
 	logger.Debugf("updating resolver [%s,%s,%s,%v,%v,%s]", spec.Name, spec.Domain, spec.Organization, spec.Addresses, spec.Aliases, view.Identity(spec.ID))
 
 	ports, err := ConvertAddresses(spec.Addresses)
@@ -500,7 +500,7 @@ func (r *Service) UpdateResolver(spec ResolverSpec) (view.Identity, error) {
 	}
 	r.resolversMutex.Unlock()
 
-	return r.AddResolver(spec)
+	return r.AddResolver(ctx, spec)
 }
 
 // AddResolver registers the resolver spec describes and returns nil. If spec.Name already
@@ -520,7 +520,7 @@ func (r *Service) UpdateResolver(spec ResolverSpec) (view.Identity, error) {
 //
 // Each address key must name a PortName (Listen, View or P2P), compared case-insensitively,
 // at most once; AddResolver returns an error, and registers nothing, for any other key.
-func (r *Service) AddResolver(spec ResolverSpec) (view.Identity, error) {
+func (r *Service) AddResolver(ctx context.Context, spec ResolverSpec) (view.Identity, error) {
 	name, aliases, id := spec.Name, slices.Clone(spec.Aliases), slices.Clone(spec.ID)
 	logger.Debugf("adding resolver [%s,%s,%s,%v,%v,%s]", name, spec.Domain, spec.Organization, spec.Addresses, aliases, view.Identity(id))
 
@@ -562,7 +562,7 @@ func (r *Service) AddResolver(spec ResolverSpec) (view.Identity, error) {
 	}
 	refused, conflicts := r.attach(resolver, ids)
 	r.resolversMutex.Unlock()
-	r.reportAttach(context.Background(), resolver.info.ID, refused, conflicts)
+	r.reportAttach(ctx, resolver.info.ID, refused, conflicts)
 	return resolver.info.ID, nil
 }
 

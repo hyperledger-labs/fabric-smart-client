@@ -54,6 +54,9 @@ type FabricNetworkServiceProvider interface {
 	Names() []string
 	// DefaultName returns the name of the default network.
 	DefaultName() string
-	// FabricNetworkService returns a FabricNetworkService instance for the passed parameters
+	// FabricNetworkService returns the FabricNetworkService of the network named id, or of
+	// the default network if id is empty. It returns an error naming the network if id names
+	// no configured network, or one the Fabric module has not opened yet: the module opens
+	// the configured networks in its Init.
 	FabricNetworkService(id string) (FabricNetworkService, error)
 }

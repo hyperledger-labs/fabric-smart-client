@@ -125,6 +125,7 @@ func (h *host) Start(ctx context.Context, newStreamCallback func(stream driver.P
 				ContextID:         id,
 				SessionID:         id,
 			},
+			ctx: ctx,
 		}
 		if err := h.openPreamble(ctx, st); err != nil {
 			// The stream handler has no caller to return to; this line is the only report.
@@ -199,7 +200,7 @@ func (h *host) NewStream(ctx context.Context, info driver.StreamInfo) (driver.P2
 	}
 	logger.Debugf("libp2p: successfully created new outgoing stream to peer [%s] on [%s]", ID, nwStream.Protocol())
 	info.RemotePeerID = nwStream.Conn().RemotePeer().String()
-	s := &stream{Stream: nwStream, info: info}
+	s := &stream{Stream: nwStream, info: info, ctx: context.WithoutCancel(ctx)}
 	if err := h.openPreamble(ctx, s); err != nil {
 		return nil, errors.Wrapf(err, "failed to open stream to [%s]", ID)
 	}

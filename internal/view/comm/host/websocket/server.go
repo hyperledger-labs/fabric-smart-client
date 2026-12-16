@@ -61,7 +61,7 @@ func (s *server) Start(newStreamCallback func(stream driver.P2PStream)) error {
 
 func (s *server) Close() error {
 	logger.Debugf("shutting down server on [%s]", s.srv.Addr)
-	shutdownCtx, shutdownRelease := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, shutdownRelease := context.WithTimeout(context.Background(), 10*time.Second) //nolint:forbidigo // called by host.Close, an io.Closer of driver.P2PHost, which gets no context; the timeout bounds the shutdown
 	defer shutdownRelease()
 	return s.srv.Shutdown(shutdownCtx)
 }

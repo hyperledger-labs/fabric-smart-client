@@ -25,8 +25,11 @@ var logger = logging.MustGetLogger()
 
 // Driver creates the Fabric network services of one network driver.
 type Driver interface {
-	// New returns a new network instance for the passed network and channel (if applicable)
-	New(network string, defaultNetwork bool) (driver.FabricNetworkService, error)
+	// New returns a new network service for network, which is the default network if
+	// defaultNetwork is set. It loads what the network needs, such as its local identities
+	// and endpoint resolvers, under ctx, which bounds the construction only: the returned
+	// network does not keep it.
+	New(ctx context.Context, network string, defaultNetwork bool) (driver.FabricNetworkService, error)
 }
 
 // DriversGroup is the dig group the Fabric and Chaguar modules provide their NamedDrivers
@@ -37,14 +40,14 @@ const DriversGroup = "fabric-platform-drivers"
 // configuration (FSNConfig.Driver) can reference to select it.
 type NamedDriver = vdriver.NamedDriver[string, Driver]
 
-// FSNProvider is the driver.FabricNetworkServiceProvider implementation: it lazily builds and
+// FSNProvider is the driver.FabricNetworkServiceProvider implementation: Open builds and
 // caches, one per network name, the driver.FabricNetworkService for every Fabric network known
-// to its Config, and supports adding further networks at runtime via AddNetwork.
+// to its Config, and AddNetwork does the same for networks added at runtime.
 type FSNProvider struct {
 	config *Config
 
 	configService DynamicConfigService
-	networks      lazy.Provider[string, driver.FabricNetworkService]
+	networks      lazy.Provider[networkInput, driver.FabricNetworkService]
 	drivers       map[string]Driver
 	validators    []NetworkConfigValidator
 
@@ -54,6 +57,13 @@ type FSNProvider struct {
 	opened     bool
 	startCtx   context.Context //nolint:containedctx // the node context the committers and deliveries of added networks run under
 	setup      func(network string) error
+}
+
+// networkInput is what newFNS builds a network from: its name, which keys the cache, and the
+// context the network is built under.
+type networkInput struct {
+	ctx  context.Context //nolint:containedctx // the context of the Open or AddNetwork that builds the network
+	name string
 }
 
 // channelOpener is the part of a driver.FabricNetworkService that opens its channels.
@@ -89,13 +99,14 @@ func NewFSNProvider(configService DynamicConfigService, namedDrivers []NamedDriv
 		drivers:       drivers,
 		validators:    validators,
 	}
-	provider.networks = lazy.NewProvider(provider.newFNS)
+	provider.networks = lazy.NewProviderWithKeyMapper(func(in networkInput) string { return in.name }, provider.newFNS)
 	return provider, nil
 }
 
 // AddNetwork validates the given raw yaml configuration and, if it describes one or more new
 // Fabric networks, merges it into the live configuration tree. Each new network then catches
-// up with the others: once Open has run, AddNetwork opens its channels under ctx as Open does;
+// up with the others: once Open has run, AddNetwork builds the network and opens its channels
+// under ctx as Open does;
 // once Start has run, it also starts their committers and deliveries under the context Start
 // was given, which outlives ctx. Before Open, Open and Start take the new networks with the
 // others. On a failure the new networks stay configured, so adding them again fails because
@@ -129,8 +140,10 @@ func (p *FSNProvider) AddNetwork(ctx context.Context, raw []byte) error {
 	return nil
 }
 
-// Open opens every configured Fabric network: it runs the network setup and opens each
-// configured channel under ctx, which opens the channel's stores and replays its configuration.
+// Open builds and opens every configured Fabric network under ctx: it builds the network
+// service, which loads its identities, runs the network setup and opens each configured
+// channel, which opens the channel's stores and replays its configuration. From then on
+// FabricNetworkService returns the network.
 // It starts nothing, so it runs in the Fabric module's Init: a module above it finds the
 // channels open from its own Init on, and can configure them before Start delivers blocks.
 func (p *FSNProvider) Open(ctx context.Context) error {
@@ -162,9 +175,9 @@ func (p *FSNProvider) Start(ctx context.Context) error {
 	return nil
 }
 
-// openNetwork runs the setup of network and opens its channels under ctx.
+// openNetwork builds network, if not built yet, runs its setup and opens its channels under ctx.
 func (p *FSNProvider) openNetwork(ctx context.Context, name string) error {
-	nw, err := p.FabricNetworkService(name)
+	nw, err := p.networks.Get(networkInput{ctx: ctx, name: name})
 	if err != nil {
 		return errors.Wrapf(err, "failed to open fabric network service [%s]", name)
 	}
@@ -216,7 +229,7 @@ func (p *FSNProvider) startNetwork(ctx context.Context, name string) error {
 func (p *FSNProvider) Stop() error {
 	var errs []error
 	for _, name := range p.config.Names() {
-		net, _ := p.networks.Await(name)
+		net, _ := p.networks.Await(networkInput{name: name})
 		closer, ok := net.(io.Closer)
 		if !ok {
 			continue
@@ -239,21 +252,30 @@ func (p *FSNProvider) DefaultName() string {
 	return p.config.DefaultName()
 }
 
-// FabricNetworkService returns the driver.FabricNetworkService for the given network name,
-// instantiating and caching it on first access. If network is empty, the default network is
-// used instead.
+// FabricNetworkService returns the driver.FabricNetworkService of the given network name, as
+// Open or AddNetwork built it; it builds nothing. If network is empty, the default network is
+// used instead. It returns an error naming the network if no such network is configured, or
+// if it is configured but has not been built yet: before Open, or while Open or AddNetwork is
+// still building it, or after building it failed.
 func (p *FSNProvider) FabricNetworkService(network string) (driver.FabricNetworkService, error) {
 	if len(network) == 0 {
 		network = p.config.DefaultName()
 	}
-	return p.networks.Get(network)
+	if nw, ok := p.networks.Peek(networkInput{name: network}); ok {
+		return nw, nil
+	}
+	if _, err := p.config.Config(network); err != nil {
+		return nil, err
+	}
+	return nil, errors.Errorf("fabric network [%s] is not open yet", network)
 }
 
-// newFNS instantiates the driver.FabricNetworkService for network by re-reading the live
-// configuration (so that a network added at runtime via AddNetwork is picked up) and
+// newFNS builds the driver.FabricNetworkService of in.name under in.ctx by re-reading the
+// live configuration (so that a network added at runtime via AddNetwork is picked up) and
 // delegating to the driver named by its FSNConfig.Driver, the fabric driver if the network
 // names none.
-func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error) {
+func (p *FSNProvider) newFNS(in networkInput) (driver.FabricNetworkService, error) {
+	network := in.name
 	fnsConfig, err := NewConfig(p.configService)
 	if err != nil {
 		return nil, errors.WithMessage(err, "failed to load configuration")
@@ -268,7 +290,7 @@ func (p *FSNProvider) newFNS(network string) (driver.FabricNetworkService, error
 	if !ok {
 		return nil, errors.Errorf("driver [%s] is not registered", netConfig.Driver)
 	}
-	nw, err := drv.New(network, network == p.config.defaultName)
+	nw, err := drv.New(in.ctx, network, network == p.config.defaultName)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to create network [%s]", network)
 	}

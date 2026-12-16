@@ -27,12 +27,12 @@ import (
 
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&vsdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", true)))
+	require.NoError(t, sdktest.DryRunWiring(t.Context(), []vdriver.Module{&vsdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", true)))
 }
 
 func TestWiring_Disabled(t *testing.T) {
 	t.Parallel()
-	assert.NoError(t, sdktest.DryRunWiring([]vdriver.Module{&vsdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", false)))
+	assert.NoError(t, sdktest.DryRunWiring(t.Context(), []vdriver.Module{&vsdk.Module{}, &Module{}}, sdktest.WithBool("fabric.enabled", false)))
 }
 
 func TestSDK_Lifecycle_FabricDisabled(t *testing.T) {
@@ -155,7 +155,7 @@ fabric:
 // stopRecordingDriver hands out one network service, which records whether it was closed.
 type stopRecordingDriver struct{ nw *stopRecordingFNS }
 
-func (d *stopRecordingDriver) New(string, bool) (driver.FabricNetworkService, error) {
+func (d *stopRecordingDriver) New(context.Context, string, bool) (driver.FabricNetworkService, error) {
 	return d.nw, nil
 }
 

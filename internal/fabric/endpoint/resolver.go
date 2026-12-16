@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package endpoint
 
 import (
+	"context"
 	"os"
 	"slices"
 
@@ -40,7 +41,7 @@ func (r *Resolver) GetIdentity() (view.Identity, error) {
 }
 
 type Service interface {
-	AddResolver(spec endpoint.ResolverSpec) (view.Identity, error)
+	AddResolver(ctx context.Context, spec endpoint.ResolverSpec) (view.Identity, error)
 	AddPublicKeyExtractor(extractor endpoint.PublicKeyExtractor) error
 }
 
@@ -72,7 +73,7 @@ func NewResolverService(cfg Config, service Service) (*ResolverService, error) {
 // otherwise, or if the identity cannot be loaded or the service rejects the entry. An entry
 // that reuses the name of a registered resolver, typically the FSC resolver of the same
 // node, has its identity bound to that resolver's identity, which becomes its RootID.
-func (r *ResolverService) LoadResolvers() error {
+func (r *ResolverService) LoadResolvers(ctx context.Context) error {
 	// Load Resolver
 	logger.Debugf("loading resolvers")
 	cfgResolvers, err := r.config.Resolvers()
@@ -117,7 +118,7 @@ func (r *ResolverService) LoadResolvers() error {
 		logger.Debugf("Resolver [%s,%s][%s] %s", resolver.Name, resolver.Domain, resolver.Addresses, view.Identity(resolver.Id))
 
 		// Add Resolver
-		rootID, err := r.service.AddResolver(endpoint.ResolverSpec{Name: resolver.Name, Domain: resolver.Domain, Addresses: resolver.Addresses, Aliases: resolver.Aliases, ID: resolver.Id})
+		rootID, err := r.service.AddResolver(ctx, endpoint.ResolverSpec{Name: resolver.Name, Domain: resolver.Domain, Addresses: resolver.Addresses, Aliases: resolver.Aliases, ID: resolver.Id})
 		if err != nil {
 			return errors.WithMessagef(err, "endpoint.resolvers[%d] [%s]", i, resolver.Name)
 		}

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package endpoint
 
 import (
+	"context"
 	"strings"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/view/comm"
@@ -56,7 +57,7 @@ type IdentityService interface {
 }
 
 type Backend interface {
-	AddResolver(spec endpoint.ResolverSpec) (view.Identity, error)
+	AddResolver(ctx context.Context, spec endpoint.ResolverSpec) (view.Identity, error)
 }
 
 type ResolversLoader struct {
@@ -80,7 +81,7 @@ func NewResolversLoader(config ConfigService, backend Backend, is IdentityServic
 // fsc.endpoint.resolvers. fsc.id must be set, and an entry must have a name and an
 // identity.path; LoadResolvers returns an error naming the key or entry otherwise, or if
 // the backend rejects a resolver.
-func (r *ResolversLoader) LoadResolvers() error {
+func (r *ResolversLoader) LoadResolvers(ctx context.Context) error {
 	// add default
 	p2pAddress := r.config.GetString("fsc.p2p.listenAddress")
 	address, err := convertAddress(r.config.GetString("fsc.p2p.listenAddress"))
@@ -91,7 +92,7 @@ func (r *ResolversLoader) LoadResolvers() error {
 	if len(nodeID) == 0 {
 		return errors.New("fsc.id is required")
 	}
-	_, err = r.backend.AddResolver(endpoint.ResolverSpec{Name: nodeID, Addresses: map[string]string{
+	_, err = r.backend.AddResolver(ctx, endpoint.ResolverSpec{Name: nodeID, Addresses: map[string]string{
 		string(endpoint.ViewPort): r.config.GetString("fsc.grpc.address"),
 		string(endpoint.P2PPort):  address,
 	}, ID: r.is.DefaultIdentity()})
@@ -127,7 +128,7 @@ func (r *ResolversLoader) LoadResolvers() error {
 			)
 
 			// Add entry
-			if _, err := r.backend.AddResolver(endpoint.ResolverSpec{Name: resolver.Name, Domain: resolver.Domain, Organization: resolver.Organization, Addresses: resolver.Addresses, Aliases: resolver.Aliases, ID: resolver.ID}); err != nil {
+			if _, err := r.backend.AddResolver(ctx, endpoint.ResolverSpec{Name: resolver.Name, Domain: resolver.Domain, Organization: resolver.Organization, Addresses: resolver.Addresses, Aliases: resolver.Aliases, ID: resolver.ID}); err != nil {
 				return errors.WithMessagef(err, "fsc.endpoint.resolvers[%d]", i)
 			}
 		}

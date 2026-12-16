@@ -273,6 +273,35 @@ SDK's `Install`, and invokes after it.
   depends on it, or `viewsdk.Register[T]`, which adds the service to the
   registry that views read with `GetService`.
 
+**A service built under the `Init` context.** A constructor provided in
+`Install` takes no context, so it must not open a store or do other I/O. A
+module builds such a service in its `Init`, under `ctx`, and provides the
+result with a constructor that returns it, so the services that depend on it
+resolve it as any other. The view module opens the KVS and the binding,
+signer info and audit info stores and builds the tracer providers this way,
+before it builds anything else; the Fabric module opens its endorse tx,
+metadata and envelope stores before it opens the networks. Modules initialize
+bottom-up, so every module above finds them in its own `Init` and `Start`. A
+service that fails to build is provided with its error, so whatever needs it
+fails with that error. Provide the result after the `Invoke` that built it,
+not inside it: a dry-run container, such as `sdktest.DryRunWiring` uses, calls
+no invoked function.
+
+```go
+func (Module) Init(ctx context.Context, c *dig.Container) error {
+    var (
+        s   *Store
+        err error
+    )
+    if ierr := c.Invoke(func(cfg driver.ConfigService) {
+        s, err = OpenStore(ctx, cfg)
+    }); ierr != nil {
+        return ierr
+    }
+    return c.Provide(func() (*Store, error) { return s, err })
+}
+```
+
 **The services views can rely on.** Views get services from their context, which
 looks them up in the registry. The platform SDKs register these, and a view may
 rely on them on any node that runs the SDK:
@@ -435,7 +464,11 @@ c.Provide(func() viewsdk.ReadinessGateEntry { return viewsdk.ReadinessGateEntry{
 
 FSC can run against multiple Fabric networks simultaneously. Network names are
 configured in `core.yaml`; access a specific network by name via
-`FabricNetworkService(networkName)`.
+`FabricNetworkService(networkName)`. The Fabric module's `Init` builds and opens
+every configured network under its context, and `AddNetwork` one added at
+runtime under the context it is given. `FabricNetworkService` builds nothing: it
+returns a network from then on, and an error naming the network before, so a
+module looks networks up from its own `Init` on, not in `Install`.
 
 ## Fabric transaction patterns
 

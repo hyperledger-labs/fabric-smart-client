@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package endpoint
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,7 +70,7 @@ type mockBackend struct {
 	organizations map[string]string
 }
 
-func (m *mockBackend) AddResolver(spec viewendpoint.ResolverSpec) (view.Identity, error) {
+func (m *mockBackend) AddResolver(_ context.Context, spec viewendpoint.ResolverSpec) (view.Identity, error) {
 	name, domain, organization, addresses, aliases, identity := spec.Name, spec.Domain, spec.Organization, spec.Addresses, spec.Aliases, spec.ID
 	if m.organizations != nil {
 		m.organizations[name] = organization
@@ -167,7 +168,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, &mockBackend{}, &mockIdentityService{})
 		require.NoError(t, err)
-		err = loader.LoadResolvers()
+		err = loader.LoadResolvers(t.Context())
 		require.ErrorContains(t, err, "failed to convert address [bad-addr]")
 	})
 
@@ -176,7 +177,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		cfg := &mockConfig{values: map[string]string{"fsc.p2p.listenAddress": "/ip4/127.0.0.1/tcp/9000"}}
 		loader, err := NewResolversLoader(cfg, &mockBackend{}, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		require.EqualError(t, loader.LoadResolvers(), "fsc.id is required")
+		require.EqualError(t, loader.LoadResolvers(t.Context()), "fsc.id is required")
 	})
 
 	// the endpoint service, not the loader, validates address keys
@@ -206,7 +207,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		require.NoError(t, err)
 		loader, err := NewResolversLoader(cfg, service, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		require.ErrorContains(t, loader.LoadResolvers(), "fsc.endpoint.resolvers[0]: failed adding resolver [peer1]: unknown address key [P2PAdress]")
+		require.ErrorContains(t, loader.LoadResolvers(t.Context()), "fsc.endpoint.resolvers[0]: failed adding resolver [peer1]: unknown address key [P2PAdress]")
 		require.Len(t, service.Resolvers(), 1, "only the default resolver is registered")
 	})
 
@@ -227,7 +228,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, backend, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		err = loader.LoadResolvers()
+		err = loader.LoadResolvers(t.Context())
 		require.ErrorContains(t, err, "failed adding default resolver")
 	})
 
@@ -247,7 +248,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, &mockBackend{}, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		err = loader.LoadResolvers()
+		err = loader.LoadResolvers(t.Context())
 		require.ErrorContains(t, err, "failed loading resolvers")
 	})
 
@@ -274,7 +275,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, &mockBackend{}, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		err = loader.LoadResolvers()
+		err = loader.LoadResolvers(t.Context())
 		require.ErrorContains(t, err, "fsc.endpoint.resolvers[0] [peer1]: failed loading identity.path [non-existent.crt]")
 	})
 
@@ -299,7 +300,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 			}
 			loader, err := NewResolversLoader(cfg, &mockBackend{}, &mockIdentityService{defaultID: view.Identity("def-id")})
 			require.NoError(t, err)
-			require.EqualError(t, loader.LoadResolvers(), tc.wantErr)
+			require.EqualError(t, loader.LoadResolvers(t.Context()), tc.wantErr)
 		})
 	}
 
@@ -345,7 +346,7 @@ func TestLoadResolvers_Errors(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, backend, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		err = loader.LoadResolvers()
+		err = loader.LoadResolvers(t.Context())
 		require.ErrorContains(t, err, "fsc.endpoint.resolvers[0]: fail adding entry resolver")
 	})
 }
@@ -376,7 +377,7 @@ func TestLoadResolvers_Success(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, backend, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		require.NoError(t, loader.LoadResolvers())
+		require.NoError(t, loader.LoadResolvers(t.Context()))
 		assert.Equal(t, "node1", addedName)
 		assert.Equal(t, "127.0.0.1:9000", addedAddresses[string(viewendpoint.P2PPort)])
 		assert.Equal(t, "127.0.0.1:9001", addedAddresses[string(viewendpoint.ViewPort)])
@@ -433,7 +434,7 @@ func TestLoadResolvers_Success(t *testing.T) {
 		}
 		loader, err := NewResolversLoader(cfg, backend, &mockIdentityService{defaultID: view.Identity("def-id")})
 		require.NoError(t, err)
-		require.NoError(t, loader.LoadResolvers())
+		require.NoError(t, loader.LoadResolvers(t.Context()))
 		assert.Equal(t, []string{"alias1", "alias2"}, aliases)
 		assert.Equal(t, map[string]string{"node1": "", "peer1": "org1"}, backend.organizations)
 	})
@@ -485,7 +486,7 @@ func TestResolverStartupWithAliases(t *testing.T) {
 
 	loader, err := NewResolversLoader(aliasConfig(certFile), svc, &mockIdentityService{defaultID: view.Identity("def-id")})
 	require.NoError(t, err)
-	require.NoError(t, loader.LoadResolvers())
+	require.NoError(t, loader.LoadResolvers(t.Context()))
 
 	responder, err := id.LoadIdentity(certFile)
 	require.NoError(t, err)
@@ -510,14 +511,14 @@ func TestResolverStartupWithStaleAliasRows(t *testing.T) {
 	require.NoError(t, err)
 	loader, err := NewResolversLoader(aliasConfig(oldCert), svc, &mockIdentityService{defaultID: view.Identity("def-id")})
 	require.NoError(t, err)
-	require.NoError(t, loader.LoadResolvers())
+	require.NoError(t, loader.LoadResolvers(t.Context()))
 
 	newCert := newCertFile(t)
 	svc, err = viewendpoint.NewService(store)
 	require.NoError(t, err)
 	loader, err = NewResolversLoader(aliasConfig(newCert), svc, &mockIdentityService{defaultID: view.Identity("def-id")})
 	require.NoError(t, err)
-	require.NoError(t, loader.LoadResolvers())
+	require.NoError(t, loader.LoadResolvers(t.Context()))
 
 	rotated, err := id.LoadIdentity(newCert)
 	require.NoError(t, err)
