@@ -25,14 +25,14 @@ type mockEnvelopeStore struct {
 	err  error
 }
 
-func (m *mockEnvelopeStore) GetEnvelope(_ context.Context, key string) ([]byte, error) {
+func (m *mockEnvelopeStore) GetData(_ context.Context, key string) ([]byte, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
 	return m.data[key], nil
 }
 
-func (m *mockEnvelopeStore) ExistsEnvelope(_ context.Context, key string) (bool, error) {
+func (m *mockEnvelopeStore) ExistData(_ context.Context, key string) (bool, error) {
 	if m.err != nil {
 		return false, m.err
 	}
@@ -40,7 +40,7 @@ func (m *mockEnvelopeStore) ExistsEnvelope(_ context.Context, key string) (bool,
 	return ok, nil
 }
 
-func (m *mockEnvelopeStore) PutEnvelope(_ context.Context, key string, etx []byte) error {
+func (m *mockEnvelopeStore) PutData(_ context.Context, key string, etx []byte) error {
 	if m.err != nil {
 		return m.err
 	}
@@ -49,7 +49,7 @@ func (m *mockEnvelopeStore) PutEnvelope(_ context.Context, key string, etx []byt
 }
 
 func newEnvelopeTestStore() *envelopeStore {
-	return &envelopeStore{e: &mockEnvelopeStore{data: make(map[string][]byte)}}
+	return &envelopeStore{keyDataStore{s: &mockEnvelopeStore{data: make(map[string][]byte)}}}
 }
 
 func TestEnvelopePutAndGet(t *testing.T) {
@@ -100,7 +100,7 @@ func TestEnvelopeUniqueKeyRouting(t *testing.T) {
 func TestEnvelopePropagatesErrors(t *testing.T) {
 	t.Parallel()
 	dbErr := errors.New("db error")
-	s := &envelopeStore{e: &mockEnvelopeStore{data: make(map[string][]byte), err: dbErr}}
+	s := &envelopeStore{keyDataStore{s: &mockEnvelopeStore{data: make(map[string][]byte), err: dbErr}}}
 	ctx := context.Background()
 	require.ErrorIs(t, s.PutEnvelope(ctx, Key{TxID: "tx1"}, []byte("data")), dbErr)
 	_, err := s.GetEnvelope(ctx, Key{TxID: "tx1"})

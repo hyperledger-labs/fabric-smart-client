@@ -17,45 +17,45 @@ import (
 func TestEnvelope_GetData(t *testing.T) {
 	t.Parallel()
 	GetData(t, func(db *sql.DB, key string) ([]byte, error) {
-		return mockEnvelopeStore(db).GetEnvelope(context.Background(), key)
+		return mockEnvelopeStore(db).GetData(context.Background(), key)
 	})
 }
 
 func TestEnvelope_GetData_NoData(t *testing.T) {
 	t.Parallel()
 	GetDataNoData(t, func(db *sql.DB, key string) ([]byte, error) {
-		return mockEnvelopeStore(db).GetEnvelope(context.Background(), key)
+		return mockEnvelopeStore(db).GetData(context.Background(), key)
 	})
 }
 
 func TestEnvelope_ExistData_True(t *testing.T) {
 	t.Parallel()
 	ExistDataTrue(t, func(db *sql.DB, key string) (bool, error) {
-		return mockEnvelopeStore(db).ExistsEnvelope(context.Background(), key)
+		return mockEnvelopeStore(db).ExistData(context.Background(), key)
 	})
 }
 
 func TestEnvelope_ExistData_False(t *testing.T) {
 	t.Parallel()
 	ExistDataFalse(t, func(db *sql.DB, key string) (bool, error) {
-		return mockEnvelopeStore(db).ExistsEnvelope(context.Background(), key)
+		return mockEnvelopeStore(db).ExistData(context.Background(), key)
 	})
 }
 
 func TestEnvelope_PutData_Success(t *testing.T) {
 	t.Parallel()
 	PutDataSuccess(t, func(db *sql.DB, key string, data []byte) error {
-		return mockEnvelopeStore(db).PutEnvelope(context.Background(), key, data)
+		return mockEnvelopeStore(db).PutData(context.Background(), key, data)
 	})
 }
 
 func TestEnvelope_PutData_Conflict(t *testing.T) {
 	t.Parallel()
 	PutDataStrictConflict(t, func(db *sql.DB, key string, data []byte) error {
-		return mockEnvelopeStore(db).PutEnvelope(context.Background(), key, data)
+		return mockEnvelopeStore(db).PutData(context.Background(), key, data)
 	})
 }
 
-func mockEnvelopeStore(db *sql.DB) *sqlstore.EnvelopeStore {
-	return sqlstore.NewEnvelopeStore(db, db, "test_table", &vmock.SQLErrorWrapper{}, 0)
+func mockEnvelopeStore(db *sql.DB) *sqlstore.KeyDataStore {
+	return sqlstore.NewWriteOnceStore(db, db, "test_table", &vmock.SQLErrorWrapper{}, 0)
 }

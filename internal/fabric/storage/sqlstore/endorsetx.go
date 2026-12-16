@@ -56,22 +56,22 @@ type EndorseTxStore struct {
 	p *isqlstore.SimpleKeyDataStore
 }
 
-func (s *EndorseTxStore) GetEndorseTx(ctx context.Context, key string) ([]byte, error) {
+func (s *EndorseTxStore) GetData(ctx context.Context, key string) ([]byte, error) {
 	return s.p.GetData(ctx, key)
 }
 
-func (s *EndorseTxStore) ExistsEndorseTx(ctx context.Context, key string) (bool, error) {
+func (s *EndorseTxStore) ExistData(ctx context.Context, key string) (bool, error) {
 	return s.p.ExistData(ctx, key)
 }
 
-// PutEndorseTx stores data under key. JSON that converts to an envelope (see [toEnvelope]) is
+// PutData stores data under key. JSON that converts to an envelope (see [toEnvelope]) is
 // stored as that envelope, the same bytes the contract step writes for it; any other data,
 // including JSON that does not tell its platform, is stored as given. Writing the value already
 // stored under key returns nil; writing different bytes returns an error wrapping
 // [vstore.ErrConflict] and keeps the stored value. A row an older release stored may hold the
 // JSON of a transaction offered now as an envelope: callers that can receive a transaction
 // twice compare the records on conflict.
-func (s *EndorseTxStore) PutEndorseTx(ctx context.Context, key string, data []byte) error {
+func (s *EndorseTxStore) PutData(ctx context.Context, key string, data []byte) error {
 	if env, err := toEnvelope(data); err == nil {
 		data = env
 	}

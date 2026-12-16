@@ -11,7 +11,6 @@ package storage
 import (
 	"context"
 
-	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -19,29 +18,23 @@ import (
 // NewEndorseTxStore constructs the EndorseTxStore keyed by Key, using the persistence configured
 // under "fsc.endorsetx.persistence" and resolved through d and opened under ctx.
 func NewEndorseTxStore(ctx context.Context, cp vstore.Config, d multiplexed.Driver, params ...string) (*endorseTxStore, error) {
-	name, err := vstore.GetPersistenceName(cp, "fsc.endorsetx.persistence")
+	s, err := openKeyDataStore(ctx, cp, "fsc.endorsetx.persistence", d.NewEndorseTx, params...)
 	if err != nil {
 		return nil, err
 	}
-	e, err := d.NewEndorseTx(ctx, name, params...)
-	if err != nil {
-		return nil, err
-	}
-	return &endorseTxStore{e: e}, nil
+	return &endorseTxStore{s}, nil
 }
 
-type endorseTxStore struct {
-	e fstore.EndorseTxStore
-}
+type endorseTxStore struct{ keyDataStore }
 
 func (s *endorseTxStore) GetEndorseTx(ctx context.Context, key Key) ([]byte, error) {
-	return s.e.GetEndorseTx(ctx, key.UniqueKey())
+	return s.get(ctx, key)
 }
 
 func (s *endorseTxStore) ExistsEndorseTx(ctx context.Context, key Key) (bool, error) {
-	return s.e.ExistsEndorseTx(ctx, key.UniqueKey())
+	return s.exists(ctx, key)
 }
 
 func (s *endorseTxStore) PutEndorseTx(ctx context.Context, key Key, etx []byte) error {
-	return s.e.PutEndorseTx(ctx, key.UniqueKey(), etx)
+	return s.put(ctx, key, etx)
 }

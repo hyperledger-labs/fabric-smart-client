@@ -132,13 +132,13 @@ type fixtureStores struct {
 		GetAuditInfo(context.Context, view.Identity) ([]byte, error)
 	}
 	etx interface {
-		GetEndorseTx(context.Context, string) ([]byte, error)
+		GetData(context.Context, string) ([]byte, error)
 	}
 	meta interface {
-		GetMetadata(context.Context, string) ([]byte, error)
+		GetData(context.Context, string) ([]byte, error)
 	}
 	env interface {
-		GetEnvelope(context.Context, string) ([]byte, error)
+		GetData(context.Context, string) ([]byte, error)
 	}
 	vault driver.VaultStore
 }
@@ -161,7 +161,7 @@ func checkRows(t *testing.T, s fixtureStores) {
 	info, err := s.aud.GetAuditInfo(ctx, view.Identity("audited"))
 	require.NoError(t, err)
 	assert.Equal(t, []byte("audit-info"), info)
-	for key, get := range map[string]func(context.Context, string) ([]byte, error){"etx": s.etx.GetEndorseTx, "meta": s.meta.GetMetadata, "env": s.env.GetEnvelope} {
+	for key, get := range map[string]func(context.Context, string) ([]byte, error){"etx": s.etx.GetData, "meta": s.meta.GetData, "env": s.env.GetData} {
 		got, err := get(ctx, key+"-key")
 		require.NoError(t, err)
 		assert.Equal(t, []byte(key), got)

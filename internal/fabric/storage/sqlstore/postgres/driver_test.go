@@ -264,19 +264,19 @@ func TestBuildStores(t *testing.T) {
 		"EndorseTx": {"test_chan_etx", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEndorseTxStore(dbs, table)
 			require.NoError(t, err)
-			_, err = s.GetEndorseTx(context.Background(), "k")
+			_, err = s.GetData(context.Background(), "k")
 			return err
 		}},
 		"Envelope": {"test_chan_env", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEnvelopeStore(dbs, table)
 			require.NoError(t, err)
-			_, err = s.GetEnvelope(context.Background(), "k")
+			_, err = s.GetData(context.Background(), "k")
 			return err
 		}},
 		"Metadata": {"test_chan_meta", func(dbs *sqlstore.RWDB) error {
 			s, err := NewMetadataStore(dbs, table)
 			require.NoError(t, err)
-			_, err = s.GetMetadata(context.Background(), "k")
+			_, err = s.GetData(context.Background(), "k")
 			return err
 		}},
 	} {
@@ -332,42 +332,42 @@ func TestBuildStoresUseReadAndWriteDBs(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			_, err = s.GetEndorseTx(context.Background(), "k")
+			_, err = s.GetData(context.Background(), "k")
 			return err
 		}, func(dbs *sqlstore.RWDB) error {
 			s, err := NewEndorseTxStore(dbs, table)
 			if err != nil {
 				return err
 			}
-			return s.PutEndorseTx(context.Background(), "k", []byte("v"))
+			return s.PutData(context.Background(), "k", []byte("v"))
 		}},
 		"Envelope": {"test_chan_env", func(dbs *sqlstore.RWDB) error {
 			s, err := NewEnvelopeStore(dbs, table)
 			if err != nil {
 				return err
 			}
-			_, err = s.GetEnvelope(context.Background(), "k")
+			_, err = s.GetData(context.Background(), "k")
 			return err
 		}, func(dbs *sqlstore.RWDB) error {
 			s, err := NewEnvelopeStore(dbs, table)
 			if err != nil {
 				return err
 			}
-			return s.PutEnvelope(context.Background(), "k", []byte("v"))
+			return s.PutData(context.Background(), "k", []byte("v"))
 		}},
 		"Metadata": {"test_chan_meta", func(dbs *sqlstore.RWDB) error {
 			s, err := NewMetadataStore(dbs, table)
 			if err != nil {
 				return err
 			}
-			_, err = s.GetMetadata(context.Background(), "k")
+			_, err = s.GetData(context.Background(), "k")
 			return err
 		}, func(dbs *sqlstore.RWDB) error {
 			s, err := NewMetadataStore(dbs, table)
 			if err != nil {
 				return err
 			}
-			return s.PutMetadata(context.Background(), "k", []byte("v"))
+			return s.PutData(context.Background(), "k", []byte("v"))
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
