@@ -8,6 +8,7 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,21 +36,23 @@ func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
 // another store.
 func TestStoreWriteRules(t *testing.T) {
 	t.Parallel()
-	for name, open := range map[string]func(*testing.T) (vstore.Config, multiplexed.Driver){
-		"memory": func(*testing.T) (vstore.Config, multiplexed.Driver) {
+	for name, open := range map[string]func(*testing.T) (vstore.Config, multiplexed.Driver, []string){
+		// The memory driver keeps every table of the process in one in-memory database, which
+		// the other tests of this package open too, so the stores get tables of their own.
+		"memory": func(*testing.T) (vstore.Config, multiplexed.Driver, []string) {
 			cp := storagetest.MockTypeConfig(memory.Persistence, struct{}{})
-			return cp, multiplexed.NewDriver(cp, memory.NewNamedDriver(sqlite.NewDBProvider()))
+			return cp, multiplexed.NewDriver(cp, memory.NewNamedDriver(sqlite.NewDBProvider())), []string{rand.Text()}
 		},
-		"sqlite": func(t *testing.T) (vstore.Config, multiplexed.Driver) {
+		"sqlite": func(t *testing.T) (vstore.Config, multiplexed.Driver, []string) {
 			t.Helper()
 			cp := storagetest.MockTypeConfig(fsqlite.Persistence, sqlite.Config{DataSource: "file:" + filepath.Join(t.TempDir(), "stores.sqlite")})
-			return cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, sqlite.NewDBProvider()))
+			return cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, sqlite.NewDBProvider())), nil
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cp, d := open(t)
-			checkWriteRules(t, cp, d)
+			cp, d, params := open(t)
+			checkWriteRules(t, cp, d, params...)
 		})
 	}
 }
@@ -72,15 +75,16 @@ type writeRuleStore struct {
 // bytes returns nil, and that a put of different bytes keeps the first value and fails with
 // [vstore.ErrConflict] on a write-once store and returns nil on the first-wins metadata store.
 // The stores write different bytes under one key, so two stores opened on one table fail it.
-func checkWriteRules(t *testing.T, cp vstore.Config, d multiplexed.Driver) {
+// params name the stores' tables, as they do for [NewEnvelopeStore].
+func checkWriteRules(t *testing.T, cp vstore.Config, d multiplexed.Driver, params ...string) {
 	t.Helper()
 	ctx := t.Context()
 
-	env, err := NewEnvelopeStore(ctx, cp, d)
+	env, err := NewEnvelopeStore(ctx, cp, d, params...)
 	require.NoError(t, err)
-	etx, err := NewEndorseTxStore(ctx, cp, d)
+	etx, err := NewEndorseTxStore(ctx, cp, d, params...)
 	require.NoError(t, err)
-	meta, err := NewMetadataStore(ctx, cp, d)
+	meta, err := NewMetadataStore(ctx, cp, d, params...)
 	require.NoError(t, err)
 
 	for name, s := range map[string]writeRuleStore{
