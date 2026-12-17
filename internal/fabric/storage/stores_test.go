@@ -8,6 +8,7 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"os"
 	"path/filepath"
 	"testing"
@@ -72,15 +73,19 @@ type writeRuleStore struct {
 // bytes returns nil, and that a put of different bytes keeps the first value and fails with
 // [vstore.ErrConflict] on a write-once store and returns nil on the first-wins metadata store.
 // The stores write different bytes under one key, so two stores opened on one table fail it.
+// The stores open their tables under a random scope: the memory driver keeps every table of
+// the process in one in-memory database, which the other tests of this package open too, each
+// on a pool of its own, and migrate does not serialize migrators on different pools.
 func checkWriteRules(t *testing.T, cp vstore.Config, d multiplexed.Driver) {
 	t.Helper()
 	ctx := t.Context()
+	scope := rand.Text()
 
-	env, err := NewEnvelopeStore(ctx, cp, d)
+	env, err := NewEnvelopeStore(ctx, cp, d, scope)
 	require.NoError(t, err)
-	etx, err := NewEndorseTxStore(ctx, cp, d)
+	etx, err := NewEndorseTxStore(ctx, cp, d, scope)
 	require.NoError(t, err)
-	meta, err := NewMetadataStore(ctx, cp, d)
+	meta, err := NewMetadataStore(ctx, cp, d, scope)
 	require.NoError(t, err)
 
 	for name, s := range map[string]writeRuleStore{
