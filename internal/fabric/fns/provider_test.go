@@ -35,10 +35,12 @@ type stubDriver struct {
 	err error
 
 	newCalls []string
+	newCtxs  []context.Context
 }
 
-func (d *stubDriver) New(network string, _ bool) (driver.FabricNetworkService, error) {
+func (d *stubDriver) New(ctx context.Context, network string, _ bool) (driver.FabricNetworkService, error) {
 	d.newCalls = append(d.newCalls, network)
+	d.newCtxs = append(d.newCtxs, ctx)
 
 	return d.nw, d.err
 }
@@ -180,23 +182,29 @@ func TestFSNProvider_DefaultName(t *testing.T) {
 	assert.Equal(t, "default", newProviderWithDriver(t, &stubDriver{}).DefaultName())
 }
 
-// TestFabricNetworkService_InstantiatesAndCaches checks the network is built on first
-// access and served from the cache afterwards.
-func TestFabricNetworkService_InstantiatesAndCaches(t *testing.T) {
+// TestFabricNetworkService_ReturnsWhatOpenBuilt checks the getter fails before Open, and
+// afterwards returns the network Open built under its context, without building it again.
+func TestFabricNetworkService_ReturnsWhatOpenBuilt(t *testing.T) {
 	t.Parallel()
 
 	nw, _ := newStubFNS("default-channel")
 	d := &stubDriver{nw: nw}
 	provider := newProviderWithDriver(t, d)
 
-	first, err := provider.FabricNetworkService("default")
-	require.NoError(t, err)
-	assert.Same(t, nw, first)
+	_, err := provider.FabricNetworkService("default")
+	require.ErrorContains(t, err, "fabric network [default] is not open")
+	assert.Empty(t, d.newCalls, "the getter builds nothing")
 
-	second, err := provider.FabricNetworkService("default")
-	require.NoError(t, err)
-	assert.Same(t, first, second)
-	assert.Len(t, d.newCalls, 1, "the driver is only asked once")
+	type key struct{}
+	require.NoError(t, provider.Open(context.WithValue(t.Context(), key{}, "open")))
+
+	for range 2 {
+		got, err := provider.FabricNetworkService("default")
+		require.NoError(t, err)
+		assert.Same(t, nw, got)
+	}
+	require.Len(t, d.newCalls, 1, "the driver is only asked once")
+	assert.Equal(t, "open", d.newCtxs[0].Value(key{}), "the network is built under the Open context")
 }
 
 // blockingDriver blocks New of the network named block until release delivers or closes. It
@@ -208,7 +216,7 @@ type blockingDriver struct {
 	release chan struct{}
 }
 
-func (d *blockingDriver) New(network string, _ bool) (driver.FabricNetworkService, error) {
+func (d *blockingDriver) New(_ context.Context, network string, _ bool) (driver.FabricNetworkService, error) {
 	if network == d.block {
 		close(d.entered)
 		<-d.release
@@ -221,50 +229,25 @@ func (d *blockingDriver) New(network string, _ bool) (driver.FabricNetworkServic
 	return nw, nil
 }
 
-// TestFabricNetworkService_BuildsDoNotBlockOtherNetworks checks a network still being
-// built does not hold up the build of another one.
-func TestFabricNetworkService_BuildsDoNotBlockOtherNetworks(t *testing.T) {
+// TestFabricNetworkService_DoesNotWaitForBuild checks a lookup of a network that Open is still
+// building fails at once instead of waiting for the build.
+func TestFabricNetworkService_DoesNotWaitForBuild(t *testing.T) {
 	t.Parallel()
 
-	const twoNetworksYAML = `
-fabric:
-  enabled: true
-  slow:
-    default: true
-    driver: blocking
-    channels:
-      - Name: ch
-  fast:
-    driver: blocking
-    channels:
-      - Name: ch
-`
-	d := &blockingDriver{block: "slow", entered: make(chan struct{}), release: make(chan struct{})}
-	provider, err := NewFSNProvider(newTestService(t, twoNetworksYAML), []NamedDriver{{Name: "blocking", Driver: d}}, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { close(d.release) }) // frees the slow build if the test fails first
+	d := &blockingDriver{block: "default", entered: make(chan struct{}), release: make(chan struct{})}
+	provider := newProviderWithDriver(t, d)
 
-	slowDone := make(chan error, 1)
-	go func() {
-		_, err := provider.FabricNetworkService("slow")
-		slowDone <- err
-	}()
+	opened := make(chan error, 1)
+	go func() { opened <- provider.Open(t.Context()) }()
 	<-d.entered
 
-	fastDone := make(chan error, 1)
-	go func() {
-		_, err := provider.FabricNetworkService("fast")
-		fastDone <- err
-	}()
-	select {
-	case err := <-fastDone:
-		require.NoError(t, err)
-	case <-time.After(2 * time.Second):
-		t.Fatal("building network [fast] waited for network [slow]")
-	}
+	_, err := provider.FabricNetworkService("default")
+	require.ErrorContains(t, err, "is not open")
 
-	d.release <- struct{}{}
-	require.NoError(t, <-slowDone)
+	close(d.release)
+	require.NoError(t, <-opened)
+	_, err = provider.FabricNetworkService("default")
+	require.NoError(t, err)
 }
 
 // TestFabricNetworkService_EmptyNameUsesDefault checks an empty name resolves to the
@@ -274,8 +257,10 @@ func TestFabricNetworkService_EmptyNameUsesDefault(t *testing.T) {
 
 	nw, _ := newStubFNS("default-channel")
 	d := &stubDriver{nw: nw}
+	provider := newProviderWithDriver(t, d)
+	require.NoError(t, provider.Open(t.Context()))
 
-	got, err := newProviderWithDriver(t, d).FabricNetworkService("")
+	got, err := provider.FabricNetworkService("")
 
 	require.NoError(t, err)
 	assert.Same(t, nw, got)
@@ -300,7 +285,7 @@ func TestNewFNS_DriverNotRegistered(t *testing.T) {
 	provider, err := NewFSNProvider(newTestService(t, baseYAML), nil, nil)
 	require.NoError(t, err)
 
-	_, err = provider.FabricNetworkService("default")
+	err = provider.Open(t.Context())
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "fabric")
@@ -312,7 +297,7 @@ func TestNewFNS_DriverFails(t *testing.T) {
 
 	d := &stubDriver{err: errors.New("driver exploded")}
 
-	_, err := newProviderWithDriver(t, d).FabricNetworkService("default")
+	err := newProviderWithDriver(t, d).Open(t.Context())
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "driver exploded")
@@ -559,8 +544,7 @@ func TestStop_KeepsStoppedNetworks(t *testing.T) {
 	nw, ch := newStubFNS("default-channel")
 	d := &stubDriver{nw: nw}
 	provider := newProviderWithDriver(t, d)
-	_, err := provider.FabricNetworkService("default")
-	require.NoError(t, err)
+	require.NoError(t, provider.Open(t.Context()))
 	var late driver.FabricNetworkService
 	ch.onClose = func() { late, _ = provider.FabricNetworkService("default") }
 
@@ -580,10 +564,7 @@ func TestStop_WaitsForNetworkBeingBuilt(t *testing.T) {
 	provider := newProviderWithDriver(t, d)
 
 	built := make(chan error, 1)
-	go func() {
-		_, err := provider.FabricNetworkService("default")
-		built <- err
-	}()
+	go func() { built <- provider.Open(t.Context()) }()
 	<-d.entered
 
 	stopped := make(chan error, 1)
@@ -669,6 +650,7 @@ func TestNewFNS_NoDriverNamedSelectsFabric(t *testing.T) {
 		nil,
 	)
 	require.NoError(t, err)
+	require.NoError(t, provider.Open(t.Context()))
 
 	got, err := provider.FabricNetworkService("default")
 	require.NoError(t, err)
@@ -692,7 +674,7 @@ func TestNewFNS_NoDriverNamedFabricNotRegistered(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	_, err = provider.FabricNetworkService("default")
+	err = provider.Open(t.Context())
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "driver [fabric] is not registered")

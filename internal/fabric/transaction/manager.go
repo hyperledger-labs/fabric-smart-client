@@ -216,8 +216,8 @@ func ChannelKeyOf(tx driver.Transaction) *driver.ChannelKey {
 	if !ok {
 		return nil
 	}
-	// Serialization takes no context, so the read gets a bound of its own.
-	ctx, cancel := context.WithTimeout(context.Background(), channelKeyOfTimeout)
+	// Serialization (Bytes, MarshalJSON) takes no context, so the read gets a bound of its own.
+	ctx, cancel := context.WithTimeout(context.Background(), channelKeyOfTimeout) //nolint:forbidigo // see above
 	defer cancel()
 	key, err := keyed.ChannelKey(ctx)
 	if err != nil {

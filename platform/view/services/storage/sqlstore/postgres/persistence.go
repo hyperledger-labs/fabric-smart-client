@@ -96,7 +96,7 @@ func waitForDB(ctx context.Context, db *sql.DB, label string, timeout time.Durat
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	attempt := 0
-	err := retry.NewBackoffRunner(retry.Infinitely, 100*time.Millisecond, 5*time.Second).RunContext(ctx, func() error {
+	err := retry.NewBackoffRunner(retry.Infinitely, 100*time.Millisecond, 5*time.Second).Run(ctx, func() error {
 		attempt++
 		pingCtx, cancel := context.WithTimeout(ctx, pingAttemptTimeout)
 		err := db.PingContext(pingCtx)

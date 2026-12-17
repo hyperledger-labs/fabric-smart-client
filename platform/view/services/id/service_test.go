@@ -52,7 +52,7 @@ func TestLoad(t *testing.T) {
 	cfg.TranslatePathReturnsOnCall(0, "./testdata/client/client.pem")
 	sigService := &vmock.IDSigService{}
 
-	idService, err := id.NewService(cfg, sigService, nil, &file.Driver{})
+	idService, err := id.NewService(t.Context(), cfg, sigService, nil, &file.Driver{})
 	require.NoError(t, err, "failed loading identities")
 
 	raw, err := id.LoadIdentity("./testdata/default/signcerts/default.pem")
@@ -75,7 +75,7 @@ func TestLoadClientIdentitiesFailsOnBadCert(t *testing.T) {
 	cfg.GetStringSliceReturns([]string{"./testdata/client/missing.pem"})
 	cfg.TranslatePathReturns("./testdata/client/missing.pem")
 
-	_, err := id.NewService(cfg, &vmock.IDSigService{}, nil, &file.Driver{})
+	_, err := id.NewService(t.Context(), cfg, &vmock.IDSigService{}, nil, &file.Driver{})
 	require.ErrorContains(t, err, "missing.pem")
 	require.Equal(t, "fsc.view.remote.clients", cfg.GetStringSliceArgsForCall(0))
 }
@@ -91,7 +91,7 @@ func TestNewServiceFailurePaths(t *testing.T) {
 		cfg.GetStringSliceReturns([]string{})
 		sigService := &vmock.IDSigService{}
 
-		_, err := id.NewService(cfg, sigService, nil, &file.Driver{})
+		_, err := id.NewService(t.Context(), cfg, sigService, nil, &file.Driver{})
 		require.ErrorContains(t, err, "failed loading identities")
 		require.ErrorContains(t, err, "failed loading default identity")
 	})
@@ -105,7 +105,7 @@ func TestNewServiceFailurePaths(t *testing.T) {
 		sigService := &vmock.IDSigService{}
 		sigService.RegisterSignerReturns(errors.New("register-failed"))
 
-		_, err := id.NewService(cfg, sigService, nil, &file.Driver{})
+		_, err := id.NewService(t.Context(), cfg, sigService, nil, &file.Driver{})
 		require.ErrorContains(t, err, "failed loading identities")
 		require.ErrorContains(t, err, "failed registering default identity signer")
 	})
@@ -123,7 +123,7 @@ func TestServiceIdentity(t *testing.T) {
 		sigService := &vmock.IDSigService{}
 		endpoint := &fakeEndpointService{identity: view.Identity([]byte("alice-id"))}
 
-		idService, err := id.NewService(cfg, sigService, endpoint, &file.Driver{})
+		idService, err := id.NewService(t.Context(), cfg, sigService, endpoint, &file.Driver{})
 		require.NoError(t, err)
 
 		got := idService.Identity("alice")
@@ -140,7 +140,7 @@ func TestServiceIdentity(t *testing.T) {
 		sigService := &vmock.IDSigService{}
 		endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
 
-		idService, err := id.NewService(cfg, sigService, endpoint, &file.Driver{})
+		idService, err := id.NewService(t.Context(), cfg, sigService, endpoint, &file.Driver{})
 		require.NoError(t, err)
 
 		got := idService.Identity("bob")
@@ -155,7 +155,7 @@ func TestServiceIdentity_UnknownLabelLogsAtDebug(t *testing.T) { //nolint:parall
 	cfg.GetPathReturnsOnCall(1, "./testdata/default/keystore/priv_sk")
 	cfg.GetStringSliceReturns([]string{})
 	endpoint := &fakeEndpointService{err: errors.New("lookup-failed")}
-	idService, err := id.NewService(cfg, &vmock.IDSigService{}, endpoint, &file.Driver{})
+	idService, err := id.NewService(t.Context(), cfg, &vmock.IDSigService{}, endpoint, &file.Driver{})
 	require.NoError(t, err)
 	logs := id.RecordLogs(t)
 

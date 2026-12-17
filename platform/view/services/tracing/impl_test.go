@@ -29,7 +29,7 @@ import (
 func TestNewProviderFromConfig_Disabled(t *testing.T) { //nolint:paralleltest // reads the OpenTelemetry globals, which other tests set
 	tp, prop := otel.GetTracerProvider(), otel.GetTextMapPropagator()
 	for _, provider := range []tracing.TracerType{"", tracing.None, "NONE"} {
-		p, err := tracing.NewProviderFromConfig(tracing.Config{Provider: provider})
+		p, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{Provider: provider})
 		require.NoError(t, err)
 		tracer := p.Tracer("test")
 
@@ -71,7 +71,7 @@ func TestNewProviderFromConfig_RemoteParent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			p, err := tracing.NewProviderFromConfig(tracing.Config{Provider: tracing.Console, Sampling: tracing.SamplingConfig{Ratio: tc.ratio}})
+			p, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{Provider: tracing.Console, Sampling: tracing.SamplingConfig{Ratio: tc.ratio}})
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, p.(*sdktrace.TracerProvider).Shutdown(context.Background())) })
 			_, span := p.Tracer("test").Start(trace.ContextWithRemoteSpanContext(t.Context(), remoteParent(tc.flags)), "child")
@@ -89,7 +89,7 @@ func TestNewProviderFromConfig_RatioOutOfRange(t *testing.T) {
 	t.Parallel()
 
 	for _, ratio := range []float64{-0.1, 1.5, math.NaN()} {
-		_, err := tracing.NewProviderFromConfig(tracing.Config{Provider: tracing.Console, Sampling: tracing.SamplingConfig{Ratio: ratio}})
+		_, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{Provider: tracing.Console, Sampling: tracing.SamplingConfig{Ratio: ratio}})
 		require.ErrorContains(t, err, "must be in [0, 1]", "ratio [%v]", ratio)
 	}
 }
@@ -157,13 +157,13 @@ func providerFromYAML(t *testing.T, tracingYAML string) (tracing.Provider, error
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "core.yaml"), []byte(core), 0o600))
 	cs, err := config.NewService(dir)
 	require.NoError(t, err)
-	return tracing.NewProviderFromConfigService(cs)
+	return tracing.NewProviderFromConfigService(t.Context(), cs)
 }
 
 func TestNewProviderFromConfig_Console(t *testing.T) {
 	t.Parallel()
 
-	p, err := tracing.NewProviderFromConfig(tracing.Config{
+	p, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{
 		Provider: tracing.Console,
 		Sampling: tracing.SamplingConfig{Ratio: 1.0},
 	})
@@ -183,7 +183,7 @@ func TestNewProviderFromConfig_File(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.Close())
 
-	p, err := tracing.NewProviderFromConfig(tracing.Config{
+	p, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{
 		Provider: tracing.File,
 		File:     tracing.FileConfig{Path: path},
 		Sampling: tracing.SamplingConfig{Ratio: 1.0},
@@ -195,7 +195,7 @@ func TestNewProviderFromConfig_File(t *testing.T) {
 func TestNewProviderFromConfig_File_EmptyPath(t *testing.T) {
 	t.Parallel()
 
-	_, err := tracing.NewProviderFromConfig(tracing.Config{
+	_, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{
 		Provider: tracing.File,
 		File:     tracing.FileConfig{Path: ""},
 	})
@@ -205,7 +205,7 @@ func TestNewProviderFromConfig_File_EmptyPath(t *testing.T) {
 func TestNewProviderFromConfig_Otlp_EmptyAddress(t *testing.T) {
 	t.Parallel()
 
-	_, err := tracing.NewProviderFromConfig(tracing.Config{
+	_, err := tracing.NewProviderFromConfig(t.Context(), tracing.Config{
 		Provider: tracing.Otlp,
 		Otlp:     tracing.OtlpConfig{Address: ""},
 	})

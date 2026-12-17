@@ -65,7 +65,7 @@ func TestResolverServiceLoadResolvers_ConfigError(t *testing.T) {
 	service, err := NewResolverService(cfg, backend)
 	require.NoError(t, err)
 
-	err = service.LoadResolvers()
+	err = service.LoadResolvers(t.Context())
 	require.ErrorIs(t, err, expectedErr)
 	require.Empty(t, backend.AddCalls)
 }
@@ -88,7 +88,7 @@ func TestResolverServiceLoadResolvers_StatError(t *testing.T) {
 	service, err := NewResolverService(cfg, backend)
 	require.NoError(t, err)
 
-	err = service.LoadResolvers()
+	err = service.LoadResolvers(t.Context())
 	require.ErrorContains(t, err, "endpoint.resolvers[0] [alice]: failed to stat identity.path [/path/does/not/exist]")
 	require.Empty(t, backend.AddCalls)
 }
@@ -109,7 +109,7 @@ func TestResolverServiceLoadResolvers_MissingNameOrPath(t *testing.T) {
 			backend := &fake.ResolverServiceBackend{}
 			service, err := NewResolverService(&fake.Config{ResolversList: []config.Resolver{tc.resolver}}, backend)
 			require.NoError(t, err)
-			require.EqualError(t, service.LoadResolvers(), tc.wantErr)
+			require.EqualError(t, service.LoadResolvers(t.Context()), tc.wantErr)
 			require.Empty(t, backend.AddCalls)
 		})
 	}
@@ -137,7 +137,7 @@ func TestResolverServiceLoadResolvers_AddResolverError(t *testing.T) {
 	service, err := NewResolverService(cfg, backend)
 	require.NoError(t, err)
 
-	err = service.LoadResolvers()
+	err = service.LoadResolvers(t.Context())
 	require.ErrorIs(t, err, expectedErr)
 	require.ErrorContains(t, err, "endpoint.resolvers[0] [alice]: add resolver failed")
 	require.Len(t, backend.AddCalls, 1)
@@ -180,7 +180,7 @@ func TestResolverServiceLoadResolvers_SuccessAndLookups(t *testing.T) {
 	service, err := NewResolverService(cfg, backend)
 	require.NoError(t, err)
 
-	err = service.LoadResolvers()
+	err = service.LoadResolvers(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 1, backend.AddPublicKeyCalls)
 	require.Len(t, backend.AddCalls, 2)

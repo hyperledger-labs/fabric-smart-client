@@ -45,11 +45,11 @@ type kvsAdapter struct {
 }
 
 func (k *kvsAdapter) Put(id string, state any) error {
-	return k.kvs.Put(context.Background(), id, state)
+	return k.kvs.Put(context.Background(), id, state) //nolint:forbidigo // see kvsAdapter
 }
 
 func (k *kvsAdapter) Get(id string, state any) error {
-	return k.kvs.Get(context.Background(), id, state)
+	return k.kvs.Get(context.Background(), id, state) //nolint:forbidigo // see kvsAdapter
 }
 
 type Provider struct {

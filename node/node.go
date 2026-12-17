@@ -227,7 +227,7 @@ func (n *Node) Migrate(ctx context.Context, opts ...migrate.Option) error {
 	}
 	n.migrated = true
 	checkOnly := migrate.CheckOnly(opts...)
-	// The store providers that Install runs take no context, so the options reach
+	// The SDKs' store constructors take no migrate options, so the options reach
 	// them process-wide.
 	defer migrate.SetProcessOptions(opts...)()
 	if err := forceSkipCreateTable(n.config, checkOnly); err != nil {

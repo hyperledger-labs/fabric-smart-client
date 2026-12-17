@@ -126,9 +126,9 @@ func TestService_CallerIsVerifiedPeerID(t *testing.T) {
 	es, err := endpoint.NewService(&vmock.BindingStore{})
 	require.NoError(t, err)
 	victimAddr := "127.0.0.1:20001"
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "victim", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): victimAddr}, ID: []byte("victim_id")})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "victim", Domain: "org1", Addresses: map[string]string{string(endpoint.P2PPort): victimAddr}, ID: []byte("victim_id")})
 	require.NoError(t, err)
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "attacker", Domain: "org2", Addresses: map[string]string{string(endpoint.P2PPort): "127.0.0.1:20002"}, ID: []byte("attacker_id")})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "attacker", Domain: "org2", Addresses: map[string]string{string(endpoint.P2PPort): "127.0.0.1:20002"}, ID: []byte("attacker_id")})
 	require.NoError(t, err)
 
 	vm := &viewManagerMock{HandleResponderCalled: make(chan struct{}, 10)}
@@ -188,7 +188,7 @@ func TestService_RunsRespondersForResolvedPeersOnly(t *testing.T) {
 	}
 
 	send("unknown", "mallory_id")
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "alice", ID: []byte("alice_id")})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", ID: []byte("alice_id")})
 	require.NoError(t, err)
 	send("added", "alice_id")
 	require.Eventually(t, func() bool { return slices.Contains(ranContexts(), "added") }, 5*time.Second, 5*time.Millisecond)

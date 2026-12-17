@@ -147,7 +147,7 @@ func startSDK(t *testing.T, deps sdkDeps) driver.SDK {
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
-	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cfg)
 	require.NoError(t, err)
 	wireSDKDeps(t, c, tp, commMock, deps)
 
@@ -193,7 +193,7 @@ func (n *networkSDK) Stop(ctx context.Context) error {
 func TestSDK_StopOrder(t *testing.T) {
 	t.Parallel()
 	cs := configtest.ServiceFrom(t, "")
-	kvsInst, err := kvs.NewFromConfig(cs, newMuxDriver(t, cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
+	kvsInst, err := kvs.NewFromConfig(t.Context(), cs, newMuxDriver(t, cs, memory.NewNamedDriver(sqlite.NewDBProvider())))
 	require.NoError(t, err)
 
 	registry := viewservice.NewServiceProvider()
@@ -205,7 +205,7 @@ func TestSDK_StopOrder(t *testing.T) {
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
-	tp, err := newTracerProvider(&disabled.Provider{}, cs)
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cs)
 	require.NoError(t, err)
 	wireSDKDeps(t, c, tp, commMock, sdkDeps{kvs: kvsInst})
 
@@ -275,7 +275,7 @@ func TestSDK_CommStopsInStopNotOnCancel(t *testing.T) {
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
-	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cfg)
 	require.NoError(t, err)
 	wireSDKDeps(t, c, tp, commMock, sdkDeps{comm: commSvc})
 
@@ -319,7 +319,7 @@ func TestSDK_StopExportsBufferedSpans(t *testing.T) {
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
-	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cfg)
 	require.NoError(t, err)
 	wireSDKDeps(t, c, tp, commMock)
 	require.NoError(t, c.Provide(func() trace.TracerProvider { return base }, dig.Name("base-tracer-provider")))

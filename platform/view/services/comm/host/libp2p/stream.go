@@ -18,6 +18,9 @@ import (
 type stream struct {
 	network.Stream
 	info driver.StreamInfo
+	// ctx is the host's lifetime context (see host.ctx); the stream outlives the call that
+	// opened it.
+	ctx context.Context
 	// preamble is the peer's, read when the stream opened; nil on viewProtocol.
 	preamble *preamblepb.Preamble
 }
@@ -37,7 +40,7 @@ func (s *stream) Hash() driver.StreamHash {
 	return streamHash(s.info)
 }
 
-func (*stream) Context() context.Context { return context.TODO() }
+func (s *stream) Context() context.Context { return s.ctx }
 
 func (s *stream) Close() error {
 	logger.Debugf("libp2p: Closing stream to [%s] (address: [%s], hash: [%s])...", s.RemotePeerID(), s.RemotePeerAddress(), s.Hash())

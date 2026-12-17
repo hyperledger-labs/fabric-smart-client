@@ -8,6 +8,7 @@ package sdk
 
 import (
 	"cmp"
+	"context"
 
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/dig"
@@ -21,8 +22,24 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
-func newTracerProvider(metricsProvider metrics.Provider, configService driver.ConfigService) (tracerProviders, error) {
-	base, err := tracing.NewProviderFromConfigService(configService)
+// provideTracerProviders builds the tracer providers under ctx and provides them in c. The
+// view module's Init calls it first, before any service that traces is built. A failure is
+// provided with the providers, so every service that needs them fails with it.
+func provideTracerProviders(ctx context.Context, c *dig.Container) error {
+	var (
+		tp    tracerProviders
+		tpErr error
+	)
+	if err := c.Invoke(func(m metrics.Provider, cs driver.ConfigService) {
+		tp, tpErr = newTracerProvider(ctx, m, cs)
+	}); err != nil {
+		return err
+	}
+	return provideOpened(c, tp, tpErr)
+}
+
+func newTracerProvider(ctx context.Context, metricsProvider metrics.Provider, configService driver.ConfigService) (tracerProviders, error) {
+	base, err := tracing.NewProviderFromConfigService(ctx, configService)
 	if err != nil {
 		return tracerProviders{}, err
 	}

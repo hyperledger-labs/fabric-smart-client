@@ -55,10 +55,10 @@ type stream struct {
 // Preamble implements host.PreambleStream.
 func (s *stream) Preamble() *preamblepb.Preamble { return s.preamble }
 
-// NewWSStream wraps conn into a stream. ctx only seeds the tracing parent for messages read off
-// this stream; it does not govern the stream's lifetime. All call sites deliberately pass a
-// context.Background()-derived ctx, since the underlying connection is cached and reused across
-// calls whose own contexts come and go. The stream's lifetime is instead governed by Close() (or
+// NewWSStream wraps conn into a stream. ctx supplies the values, such as the trace span, of the
+// messages read off this stream; it does not govern the stream's lifetime. Callers pass a context
+// without cancellation (context.WithoutCancel), since the underlying connection is cached and
+// reused across calls whose own contexts come and go. The stream's lifetime is instead governed by Close() (or
 // the connection erroring out); the <-ctx.Done() goroutine below is a safety net that in practice
 // is only ever triggered by Close()'s own s.cancel(), not by an external caller cancelling ctx.
 func NewWSStream(ctx context.Context, conn connection, info driver.StreamInfo) *stream {

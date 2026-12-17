@@ -87,7 +87,7 @@ var logger = logging.MustGetLogger()
 // resolving the OTLP collector's TLS so a bad block fails here rather than at first export.
 // An unset fsc.tracing.sampling.ratio defaults to 1, matching the OpenTelemetry SDK's
 // default of sampling every trace.
-func NewProviderFromConfigService(confService driver.ConfigService) (Provider, error) {
+func NewProviderFromConfigService(ctx context.Context, confService driver.ConfigService) (Provider, error) {
 	c := Config{Sampling: SamplingConfig{Ratio: 1}}
 	if err := confService.UnmarshalKey("fsc.tracing", &c); err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func NewProviderFromConfigService(confService driver.ConfigService) (Provider, e
 	c.Otlp.TLS = tlsOpts
 	// fsc.id is config.IDKey; importing services/config here would add fsnotify and the
 	// koanf parsers and providers to the libp2p module, whose tests import this package.
-	return buildProviderFromConfig(c, confService.GetString("fsc.id"))
+	return buildProviderFromConfig(ctx, c, confService.GetString("fsc.id"))
 }
 
 // otlpTLSKey is the configuration subtree holding the OTLP collector connection's TLS.
@@ -110,8 +110,8 @@ const otlpTLSKey = "fsc.tracing.otlp.tls"
 // NewProviderFromConfig returns a tracing provider from an already-populated [Config],
 // including any resolved TLS it carries. Nothing is defaulted: a zero Sampling.Ratio
 // samples no root spans.
-func NewProviderFromConfig(c Config) (Provider, error) {
-	return buildProviderFromConfig(c, ServiceName)
+func NewProviderFromConfig(ctx context.Context, c Config) (Provider, error) {
+	return buildProviderFromConfig(ctx, c, ServiceName)
 }
 
 // Validate reports whether c names a known provider, matched case-insensitively, with the
@@ -143,7 +143,7 @@ func (c Config) provider() TracerType {
 	return TracerType(strings.ToLower(string(c.Provider)))
 }
 
-func buildProviderFromConfig(c Config, serviceName string) (Provider, error) {
+func buildProviderFromConfig(ctx context.Context, c Config, serviceName string) (Provider, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -153,7 +153,7 @@ func buildProviderFromConfig(c Config, serviceName string) (Provider, error) {
 	switch c.provider() {
 	case Otlp:
 		logger.Debugf("OTLP tracer provider selected")
-		exporter, err = grpcExporter(&c.Otlp)
+		exporter, err = grpcExporter(ctx, &c.Otlp)
 	case File:
 		logger.Debugf("File tracing provider selected")
 		exporter, err = fileExporter(&c.File)
@@ -169,7 +169,7 @@ func buildProviderFromConfig(c Config, serviceName string) (Provider, error) {
 		return nil, errors.WithMessage(err, "failed to initialize span exporter")
 	}
 	logger.Debugf("Initializing tracing provider with sampling: %v", c.Sampling)
-	return providerWithExporter(context.Background(), exporter, c.Sampling, serviceName)
+	return providerWithExporter(ctx, exporter, c.Sampling, serviceName)
 }
 
 // rootIDsProvider is the provider of a node with tracing off. A span with a parent is the
@@ -210,7 +210,7 @@ func fileExporter(c *FileConfig) (sdktrace.SpanExporter, error) {
 	return stdouttrace.New(stdouttrace.WithPrettyPrint(), stdouttrace.WithWriter(f))
 }
 
-func grpcExporter(c *OtlpConfig) (sdktrace.SpanExporter, error) {
+func grpcExporter(ctx context.Context, c *OtlpConfig) (sdktrace.SpanExporter, error) {
 	opts := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(c.Address)}
 	tlsCfg, err := c.TLS.TLSConfig()
 	if err != nil {
@@ -225,7 +225,7 @@ func grpcExporter(c *OtlpConfig) (sdktrace.SpanExporter, error) {
 	}
 
 	logger.Debugf("Tracing enabled: otlp, TLS [%v]", tlsCfg != nil)
-	return otlptrace.New(context.Background(), otlptracegrpc.NewClient(opts...))
+	return otlptrace.New(ctx, otlptracegrpc.NewClient(opts...))
 }
 
 func providerWithExporter(ctx context.Context, exporter sdktrace.SpanExporter, sampling SamplingConfig, serviceName string) (*sdktrace.TracerProvider, error) {

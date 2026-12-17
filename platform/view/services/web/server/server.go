@@ -99,8 +99,7 @@ func (s *Server) Run(signals <-chan os.Signal, ready chan<- struct{}) error {
 	close(ready)
 
 	<-signals
-	// An ifrit runner gets no context; the signal is all it has.
-	return s.Stop(context.Background())
+	return s.Stop(context.Background()) //nolint:forbidigo // an ifrit runner gets no context; the signal is all it has
 }
 
 // Start binds the listen address and serves in the background. It returns an error if the
@@ -187,7 +186,7 @@ func (s *Server) track(h http.Handler) http.Handler {
 }
 
 func (s *Server) initializeServer() {
-	baseCtx, cancel := context.WithCancel(context.Background())
+	baseCtx, cancel := context.WithCancel(context.Background()) //nolint:forbidigo // the root of the server's own lifetime, the parent of every request's context; Stop cancels it
 	s.cancelRequests = cancel
 	s.mux = http.NewServeMux()
 	s.httpServer = &http.Server{

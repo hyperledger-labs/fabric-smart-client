@@ -92,10 +92,6 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		c.Provide(sqlite.NewNamedDriver, dig.Group(DBDriversGroup)),
 		c.Provide(memory.NewNamedDriver, dig.Group(DBDriversGroup)),
 		c.Provide(newMultiplexedDriver),
-		c.Provide(kvs.NewFromConfig),
-		c.Provide(newBindingStore),
-		c.Provide(newSignerInfoStore),
-		c.Provide(newAuditInfoStore),
 		c.Provide(func() StoreOpenerEntry { return newViewStoreOpener(c) }),
 
 		// Endpoint Service
@@ -106,8 +102,8 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		),
 		c.Provide(iendpoint.NewResolversLoader),
 
-		// Identity Service
-		c.Provide(id.NewService),
+		// The identity service is provided by Init, which loads the default identity under its
+		// context.
 		c.Provide(newKMSDriver),
 		c.Provide(file.NewDriver, dig.Group(KMSDriversGroup)),
 		c.Provide(
@@ -169,7 +165,6 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 		}),
 		c.Provide(operations.NewOptionsFromConfig),
 		c.Provide(operations.NewOperationSystem),
-		c.Provide(newTracerProvider),
 		// Metrics
 		c.Provide(func(o *operations.Options) metrics.Provider {
 			return operations.NewMetricsProvider(o.Metrics)
@@ -202,8 +197,10 @@ func (*Module) Install(c *dig.Container, _ driver.ConfigService) error {
 	return err
 }
 
-// Init checks the listener configuration and registers the view services in the registry.
-func (*Module) Init(_ context.Context, c *dig.Container) error {
+// Init checks the listener configuration, opens the view stores, builds the tracer providers
+// and loads the node's identities under ctx, registers the view services in the registry and
+// loads the endpoint resolvers under ctx.
+func (*Module) Init(ctx context.Context, c *dig.Container) error {
 	// Check the listener configuration before Start constructs the servers: newGRPCServer
 	// binds its listener during construction, and a configuration that does not mean what
 	// it says must fail with nothing listening, with the check's own error rather than a
@@ -212,6 +209,25 @@ func (*Module) Init(_ context.Context, c *dig.Container) error {
 		return err
 	}
 	if err := c.Invoke(checkHostProvider); err != nil {
+		return err
+	}
+
+	// Open the stores and build the tracer providers under ctx, before any service that
+	// needs them, in this module or in a module that initializes or starts after it.
+	if err := errors.Join(provideViewStores(ctx, c), provideTracerProviders(ctx, c)); err != nil {
+		return err
+	}
+
+	// The identity service loads the default identity under ctx; the endpoint service it
+	// needs reads the binding store provided above. Like a store, it is provided with the
+	// error of building it, so that the store openers below are still registered and
+	// node migrate --check reports every pending store.
+	var idService *id.Service
+	idErr := c.Invoke(func(cfg kmsdriver.Config, sigService id.SigService, endpointService id.EndpointService, kms kmsdriver.Driver) (err error) {
+		idService, err = id.NewService(ctx, cfg, sigService, endpointService, kms)
+		return err
+	})
+	if err := provideOpened(c, idService, idErr); err != nil {
 		return err
 	}
 
@@ -241,7 +257,7 @@ func (*Module) Init(_ context.Context, c *dig.Container) error {
 	}
 
 	// Load endpoint service's resolvers
-	if err := c.Invoke(func(resolverService *iendpoint.ResolversLoader) error { return resolverService.LoadResolvers() }); err != nil {
+	if err := c.Invoke(func(resolverService *iendpoint.ResolversLoader) error { return resolverService.LoadResolvers(ctx) }); err != nil {
 		return err
 	}
 	return nil

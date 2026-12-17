@@ -160,8 +160,7 @@ func (v *Vault) unmapInterceptors(txIDs ...driver.TxID) (map[driver.TxID]TxInter
 
 func (v *Vault) CommitTX(ctx context.Context, txID driver.TxID, block driver.BlockNum, indexInBloc driver.TxNum) error {
 	start := time.Now()
-	//nolint:contextcheck // commitTXs traces the commit in its own span, linked to the context of each transaction
-	err := v.commitTXs([]txCommitIndex{{
+	err := v.commitTXs(ctx, []txCommitIndex{{
 		ctx:         ctx,
 		txID:        txID,
 		block:       block,
@@ -171,8 +170,10 @@ func (v *Vault) CommitTX(ctx context.Context, txID driver.TxID, block driver.Blo
 	return err
 }
 
-func (v *Vault) commitTXs(txs []txCommitIndex) []error {
-	ctx, span := v.tracer.Start(context.Background(), "batch_commit_txs")
+// commitTXs commits txs in one batch, detached from ctx's cancellation so a
+// cancelled caller does not abort a commit midway.
+func (v *Vault) commitTXs(ctx context.Context, txs []txCommitIndex) []error {
+	ctx, span := v.tracer.Start(context.WithoutCancel(ctx), "batch_commit_txs")
 	defer span.End()
 	v.logger.Debugf("Commit %d transactions", len(txs))
 	start := time.Now()
@@ -191,7 +192,7 @@ func (v *Vault) commitTXs(txs []txCommitIndex) []error {
 	inputs := make([]commitInput, len(txs))
 	for i, tx := range txs {
 		inputs[i] = commitInput{txCommitIndex: tx, rws: interceptors[tx.txID].RWs()}
-		span.AddLink(trace.LinkFromContext(tx.ctx))
+		span.AddLink(trace.LinkFromContext(tx.ctx)) //nolint:contextcheck // links the batch span to each tx's own span
 	}
 
 	// A failure fails every tx in the batch. Transient ones (deadlock, lost

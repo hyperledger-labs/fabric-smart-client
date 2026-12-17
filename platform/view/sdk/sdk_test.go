@@ -97,7 +97,7 @@ fsc:
 	s := Compose(registry, &Module{})
 
 	err := s.Install(t.Context())
-	require.ErrorContains(t, err, "failed registering type")
+	require.ErrorContains(t, err, "failed loading identities")
 }
 
 func TestSDK_Install_RemovedKeys(t *testing.T) {
@@ -266,7 +266,7 @@ func TestSDK_Start_P2PFailure(t *testing.T) {
 	commLayerErr := errors.New("p2p-master-session-failure")
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(nil, commLayerErr)
-	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cfg)
 	require.NoError(t, err)
 
 	wireSDKDeps(t, c, tp, commMock)
@@ -296,7 +296,7 @@ fsc:
 	sess.ReceiveReturns(make(chan *view.Message))
 	commMock := &p2pmock.CommLayer{}
 	commMock.MasterSessionReturns(sess, nil)
-	tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cfg)
 	require.NoError(t, err)
 
 	viewSvc := wireSDKDeps(t, c, tp, commMock)
@@ -367,12 +367,12 @@ func TestSDK_Start_FailureReleasesResources(t *testing.T) {
 				sess.ReceiveReturns(make(chan *view.Message))
 				commMock.MasterSessionReturns(sess, nil)
 			}
-			tp, err := newTracerProvider(&disabled.Provider{}, cfg)
+			tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, cfg)
 			require.NoError(t, err)
 
 			gs := &fakeGRPCServer{}
 			tc.deps.grpcServer = gs
-			kvsInst, err := kvs.NewFromConfig(cfg, newMuxDriver(t, cfg, memory.NewNamedDriver(sqlite.NewDBProvider())))
+			kvsInst, err := kvs.NewFromConfig(t.Context(), cfg, newMuxDriver(t, cfg, memory.NewNamedDriver(sqlite.NewDBProvider())))
 			require.NoError(t, err)
 			tc.deps.kvs = kvsInst
 			if tc.deps.backends != nil {

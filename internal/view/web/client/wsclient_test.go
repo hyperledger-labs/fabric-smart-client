@@ -55,7 +55,7 @@ func TestOpenWSClientConn_Connects_To_Valid_Server(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(wsEchoHandler))
 	defer server.Close()
 
-	conn, err := OpenWSClientConn(toWsURL(server.URL, ""), nil)
+	conn, _, err := OpenWSClientConn(t.Context(), toWsURL(server.URL, ""), nil, 0)
 	require.NoError(t, err)
 	require.NotNil(t, conn)
 	defer func() { _ = conn.Close() }()
@@ -68,14 +68,14 @@ func TestOpenWSClientConn_Fails_When_Server_Unreachable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(wsEchoHandler))
 	server.Close()
 
-	conn, err := OpenWSClientConn(toWsURL(server.URL, ""), nil)
+	conn, _, err := OpenWSClientConn(t.Context(), toWsURL(server.URL, ""), nil, 0)
 	require.Error(t, err)
 	require.Nil(t, conn)
 }
 
-// Verifies that OpenWSClientConnContext times out when the context deadline expires while connecting
+// Verifies that OpenWSClientConn times out when the context deadline expires while connecting
 // to a server that accepts TCP connections but never completes the WebSocket handshake.
-func TestOpenWSClientConnContext_Deadline(t *testing.T) {
+func TestOpenWSClientConn_Deadline(t *testing.T) {
 	t.Parallel()
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -97,7 +97,7 @@ func TestOpenWSClientConnContext_Deadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 
-	conn, err := OpenWSClientConnContext(ctx, "ws://"+listener.Addr().String(), nil)
+	conn, _, err := OpenWSClientConn(ctx, "ws://"+listener.Addr().String(), nil, 0)
 	elapsed := time.Since(start)
 
 	require.Error(t, err)
@@ -106,14 +106,14 @@ func TestOpenWSClientConnContext_Deadline(t *testing.T) {
 	assert.Less(t, elapsed, 2*time.Second)
 }
 
-// Verifies that OpenWSClientConnContext returns an error immediately when called with a cancelled context.
-func TestOpenWSClientConnContext_Cancelled(t *testing.T) {
+// Verifies that OpenWSClientConn returns an error immediately when called with a cancelled context.
+func TestOpenWSClientConn_Cancelled(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	conn, err := OpenWSClientConnContext(ctx, "ws://127.0.0.1:0", nil)
+	conn, _, err := OpenWSClientConn(ctx, "ws://127.0.0.1:0", nil, 0)
 	require.Error(t, err)
 	require.Nil(t, conn)
 }

@@ -222,7 +222,7 @@ func (l *logger) logw(ctx context.Context, level Level, msg string, keysAndValue
 }
 
 // noCtx is the context of the methods without one: it carries no span and no values.
-var noCtx = context.Background()
+var noCtx = context.Background() //nolint:forbidigo // the context-less log methods (Infof, Debugw, ...) have no caller's context to pass on
 
 // write writes an enabled line to h, with the span event, the trace and span IDs and the
 // context fields of ctx.

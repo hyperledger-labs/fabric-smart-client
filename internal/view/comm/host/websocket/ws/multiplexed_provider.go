@@ -277,7 +277,7 @@ func (c *MultiplexedProvider) getClientConn(ctx context.Context, urlStr string, 
 	c.dialing[key] = inFlight
 	c.mu.Unlock()
 
-	wsConn, header, err := client.OpenWSClientConnWithHeader(ctx, urlStr, verifyServer(config, info.RemotePeerID), wireReadLimit(c.MaxRecvMsgSize))
+	wsConn, header, err := client.OpenWSClientConn(ctx, urlStr, verifyServer(config, info.RemotePeerID), wireReadLimit(c.MaxRecvMsgSize))
 	var serverPre *preamblepb.Preamble
 	if err == nil && config != nil {
 		err = verifyServerPeerID(wsConn, info.RemotePeerID)
@@ -466,9 +466,9 @@ func (c *multiplexedClientConn) newClientSubConn(ctx context.Context, src driver
 	// a protocol), so its lifetime must not be tied to the context of the call that happened
 	// to create it: cancelling that per-call context (e.g. on successful completion) would
 	// otherwise tear down the sub-connection out from under subsequent, unrelated calls that
-	// reuse the same stream. We only propagate the span, as a local parent, for tracing
-	// purposes.
-	s := newStreamWithLimit(trace.ContextWithSpanContext(context.Background(), spanContext), sc, info, c.maxSendMsgSize)
+	// reuse the same stream. The stream keeps ctx's values, such as the span, but not its
+	// cancellation; it serves one session, so they are that session's values.
+	s := newStreamWithLimit(context.WithoutCancel(ctx), sc, info, c.maxSendMsgSize)
 	s.preamble = c.preamble
 	return s, nil
 }
@@ -634,9 +634,10 @@ func (c *multiplexedServerConn) newServerSubConn(newStreamCallback func(pStream 
 		return
 	}
 	logger.Debugf("Read meta info: [%s,%s]: %s", meta.ContextID, meta.SessionID, meta.SpanContext)
-	// Propagating the request context will not make a difference (see comment in SimpleProvider.NewClientStream)
+	// The sub-connection opens on the read loop, which has no caller; its stream carries only
+	// the remote span.
 	spanContext := remoteSpanContext(&meta)
-	ctx, span := c.tracer.Start(trace.ContextWithRemoteSpanContext(context.Background(), spanContext), "IncomingViewInvocation", tracing.WithAttributes( //nolint:spancheck // span is handed off to subConnWithSpan, whose Close() ends it (see below)
+	ctx, span := c.tracer.Start(trace.ContextWithRemoteSpanContext(context.Background(), spanContext), "IncomingViewInvocation", tracing.WithAttributes( //nolint:spancheck,forbidigo // span is handed off to subConnWithSpan, whose Close() ends it (see below); a stream accepted on the read loop has no caller's context
 		tracing.String(contextIDLabel, defaultContextIDLabel)))
 
 	sc := c.newSubConn(mm.ID)

@@ -68,9 +68,9 @@ func (migratingGate) NotReady() (string, bool) { return "migrating", migrate.InP
 // defined: `node migrate` would prepare nothing that persists.
 var ErrMemoryFallback = errors.New("a store names no persistence and fsc.persistences.default is not defined, so it uses memory; define a persistence")
 
-// newViewStoreOpener opens the view stores: the KVS, binding, signer info and
-// audit info stores. dig builds each store once, so resolving them is opening
-// them. Each is resolved on its own, so every failing store is reported.
+// newViewStoreOpener reports the view stores: the KVS, binding, signer info and
+// audit info stores, which provideViewStores opened in Init. Each is resolved on
+// its own, so every failing store is reported.
 func newViewStoreOpener(c *dig.Container) StoreOpenerEntry {
 	return StoreOpenerEntry{Opener: StoreOpenerFunc(func(context.Context) error {
 		err := errors.Join(
@@ -88,28 +88,64 @@ func newViewStoreOpener(c *dig.Container) StoreOpenerEntry {
 	})}
 }
 
-// The store providers open their store on the persistence that fsc.<store>.persistence
-// names. They have no context: the SDK builds its stores in Install, which takes none.
-func newBindingStore(cfg vstore.Config, d multiplexed.Driver) (vstore.BindingStore, error) {
+// provideViewStores opens the KVS and the binding, signer info and audit info stores under
+// ctx and provides them in c. The view module's Init calls it first, so every service that
+// needs one of them, in any module's Init or Start, finds it open. A store that fails to open
+// is provided with its error, so every service that needs it, and the store opener, fail with
+// that error.
+func provideViewStores(ctx context.Context, c *dig.Container) error {
+	var (
+		kv                        *kvs.KVS
+		b                         vstore.BindingStore
+		si                        vstore.SignerInfoStore
+		ai                        vstore.AuditInfoStore
+		kvErr, bErr, siErr, aiErr error
+	)
+	if err := c.Invoke(func(cs driver.ConfigService, cfg vstore.Config, d multiplexed.Driver) {
+		kv, kvErr = kvs.NewFromConfig(ctx, cs, d)
+		b, bErr = newBindingStore(ctx, cfg, d)
+		si, siErr = newSignerInfoStore(ctx, cfg, d)
+		ai, aiErr = newAuditInfoStore(ctx, cfg, d)
+	}); err != nil {
+		return err
+	}
+	return errors.Join(
+		provideOpened(c, kv, kvErr),
+		provideOpened(c, b, bErr),
+		provideOpened(c, si, siErr),
+		provideOpened(c, ai, aiErr),
+	)
+}
+
+// provideOpened provides in c a constructor of T that returns v and err, the outcome of
+// building v in Init. It is provided outside the Invoke that built v, so that a dry-run
+// container, which calls no function, still finds T.
+func provideOpened[T any](c *dig.Container, v T, err error) error {
+	return c.Provide(func() (T, error) { return v, err })
+}
+
+// The store constructors open their store under ctx on the persistence that
+// fsc.<store>.persistence names.
+func newBindingStore(ctx context.Context, cfg vstore.Config, d multiplexed.Driver) (vstore.BindingStore, error) {
 	name, err := vstore.GetPersistenceName(cfg, "fsc.binding.persistence")
 	if err != nil {
 		return nil, err
 	}
-	return d.NewBinding(context.Background(), vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
+	return d.NewBinding(ctx, vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
 }
 
-func newSignerInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.SignerInfoStore, error) {
+func newSignerInfoStore(ctx context.Context, cfg vstore.Config, d multiplexed.Driver) (vstore.SignerInfoStore, error) {
 	name, err := vstore.GetPersistenceName(cfg, "fsc.signerinfo.persistence")
 	if err != nil {
 		return nil, err
 	}
-	return d.NewSignerInfo(context.Background(), vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
+	return d.NewSignerInfo(ctx, vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
 }
 
-func newAuditInfoStore(cfg vstore.Config, d multiplexed.Driver) (vstore.AuditInfoStore, error) {
+func newAuditInfoStore(ctx context.Context, cfg vstore.Config, d multiplexed.Driver) (vstore.AuditInfoStore, error) {
 	name, err := vstore.GetPersistenceName(cfg, "fsc.auditinfo.persistence")
 	if err != nil {
 		return nil, err
 	}
-	return d.NewAuditInfo(context.Background(), vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
+	return d.NewAuditInfo(ctx, vstore.StoreSpec{Persistence: name, Scope: []string{"default"}})
 }

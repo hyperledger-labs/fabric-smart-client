@@ -236,22 +236,6 @@ func TestServiceLifecycle(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "not running")
 	})
-
-	t.Run("start with nil context", func(t *testing.T) {
-		t.Parallel()
-		monitor, err := channelconfig.NewChannelConfigMonitor(
-			config, queryService, membershipService,
-			orderingService, configService, "testnet", "mychannel",
-		)
-		require.NoError(t, err)
-
-		err = monitor.Start(context.TODO())
-		require.NoError(t, err)
-		require.True(t, monitor.IsRunning())
-
-		err = monitor.Stop()
-		require.NoError(t, err)
-	})
 }
 
 func TestConfigurationUpdate(t *testing.T) {

@@ -167,7 +167,12 @@ post-start bottom-up, and stop top-down; [Modules and the
 SDK](../dev/architecture.md#modules-and-the-sdk) has the rules for each phase.
 `sdktest.DryRunWiring` (`platform/view/sdk/sdktest`) checks in a unit test
 that the modules of a node wire up:
-`sdktest.DryRunWiring([]driver.Module{&viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{}})`.
+
+```go
+err := sdktest.DryRunWiring(t.Context(), []driver.Module{
+	&viewsdk.Module{}, &fabricsdk.Module{}, &myapp.Module{},
+})
+```
 
 ## Extension points
 

@@ -30,7 +30,7 @@ func ReadPreamble(ctx context.Context, peerID driver.PeerID, address string, con
 		return nil, errors.New("websocket p2p requires TLS")
 	}
 	u := url.URL{Scheme: schemes[true], Host: address, Path: "/p2p"}
-	conn, header, err := client.OpenWSClientConnWithHeader(ctx, u.String(), verifyServer(config, peerID), 0)
+	conn, header, err := client.OpenWSClientConn(ctx, u.String(), verifyServer(config, peerID), 0)
 	if err != nil {
 		return nil, errors.Wrapf(err, "failed to open websocket to [%s]", address)
 	}

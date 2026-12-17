@@ -114,16 +114,12 @@ func NewChannelConfigMonitor(
 }
 
 // Start begins monitoring for configuration changes
-func (m *ChannelConfigMonitor) Start(ctx context.Context) error { //nolint:contextcheck // documented nil-ctx fallback below (nil is treated as context.Background), not an ignored inherited context
+func (m *ChannelConfigMonitor) Start(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	if m.running {
 		return errors.New("monitor is already running")
-	}
-
-	if ctx == nil {
-		ctx = context.Background()
 	}
 
 	m.ctx, m.cancel = context.WithCancel(ctx)

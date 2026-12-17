@@ -32,7 +32,7 @@ fsc:
 		namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
 		muxDriver := multiplexed.NewDriver(cs, namedDriver)
 
-		kvsInst, err := NewFromConfig(cs, muxDriver)
+		kvsInst, err := NewFromConfig(t.Context(), cs, muxDriver)
 		require.NoError(t, err)
 		assert.NotNil(t, kvsInst)
 	})
@@ -48,7 +48,7 @@ fsc:
 		namedDriver := memory.NewNamedDriver(sqlite.NewDBProvider())
 		muxDriver := multiplexed.NewDriver(cs, namedDriver)
 
-		_, err := NewFromConfig(cs, muxDriver)
+		_, err := NewFromConfig(t.Context(), cs, muxDriver)
 		require.ErrorContains(t, err, "invalid cache size configuration")
 	})
 }
