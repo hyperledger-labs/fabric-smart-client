@@ -100,7 +100,8 @@ const (
 func requireListenReturned(t *testing.T, listenErr <-chan error) {
 	t.Helper()
 	select {
-	case <-listenErr:
+	case err := <-listenErr:
+		t.Logf("listen() returned: %v", err)
 	case <-t.Context().Done():
 		t.Fatal("test context cancelled before listen() returned")
 	case <-time.After(listenReturnTimeout):

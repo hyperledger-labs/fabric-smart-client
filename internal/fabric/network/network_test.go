@@ -142,8 +142,8 @@ func TestNetworkClose_WaitsForChannelBeingOpened(t *testing.T) {
 	closed := make(chan error, 1)
 	go func() { closed <- n.Close() }()
 	select {
-	case <-closed:
-		t.Fatal("Close returned while channel [a] was still being opened")
+	case err := <-closed:
+		t.Fatalf("Close returned (%v) while channel [a] was still being opened", err)
 	case <-time.After(100 * time.Millisecond):
 	}
 	close(release)

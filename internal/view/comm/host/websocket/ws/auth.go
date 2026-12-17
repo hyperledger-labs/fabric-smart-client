@@ -78,7 +78,7 @@ func verifyServer(config *tls.Config, expected driver.PeerID) *tls.Config {
 	}
 	c := config.Clone()
 	roots := c.RootCAs
-	c.InsecureSkipVerify = true
+	c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection below checks the chain and the peer
 	c.VerifyConnection = func(cs tls.ConnectionState) error {
 		if len(cs.PeerCertificates) == 0 {
 			return errors.New("server presented no certificate")

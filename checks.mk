@@ -53,7 +53,7 @@ docs-links: ## Check that no page for people links into docs/agents/
 # toolchain. The files come from git, which skips untracked scratch files. Not part
 # of `checks`: CI runs the same version through markdownlint-cli2-action in
 # .github/workflows/git.yml; keep the two in step.
-MARKDOWNLINT_IMAGE ?= davidanson/markdownlint-cli2:v0.24.0@sha256:70ead7c0352d22d04bbe612cd96b54ec591538d8f4626cafe391bb2ecf3639ca
+MARKDOWNLINT_IMAGE ?= davidanson/markdownlint-cli2:v0.24.2@sha256:c768e94d8bb161c449bde28f60656929ca1f02c3010a405f65c9cac71563a889
 MARKDOWNLINT = docker run --rm -u $$(id -u):$$(id -g) -v "$(CURDIR)":/workdir $(MARKDOWNLINT_IMAGE)
 
 .PHONY: docs-lint

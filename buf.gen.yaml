@@ -1,0 +1,12 @@
+# make generate-protos runs buf generate with this template. Both plugins run through
+# go run, so their versions come from go.mod files: protoc-gen-go from the root module,
+# which keeps the generated code at the protobuf runtime version FSC builds against, and
+# protoc-gen-go-grpc from tools/.
+version: v2
+plugins:
+  - local: ["go", "run", "google.golang.org/protobuf/cmd/protoc-gen-go"]
+    out: .
+    opt: paths=source_relative
+  - local: ["go", "-C", "tools", "run", "google.golang.org/grpc/cmd/protoc-gen-go-grpc"]
+    out: .
+    opt: paths=source_relative

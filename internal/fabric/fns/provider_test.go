@@ -570,8 +570,8 @@ func TestStop_WaitsForNetworkBeingBuilt(t *testing.T) {
 	stopped := make(chan error, 1)
 	go func() { stopped <- provider.Stop() }()
 	select {
-	case <-stopped:
-		t.Fatal("Stop returned while network [default] was still being built")
+	case err := <-stopped:
+		t.Fatalf("Stop returned (%v) while network [default] was still being built", err)
 	case <-time.After(100 * time.Millisecond):
 	}
 	close(d.release)

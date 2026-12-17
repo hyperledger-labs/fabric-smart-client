@@ -16,7 +16,7 @@ make docs-lint      # markdownlint on every tracked .md (Docker, not in make che
 make lint           # golangci-lint (use make lint-auto-fix to autofix)
 make tidy           # go mod tidy across all modules
 make generate-protos     # regenerate protobuf files
-make install-tools       # install dev tools (source of truth: tools/tools.go)
+make install-tools       # install dev tools (pins: tools/go.mod; ginkgo: integration/go.mod)
 make unit-tests     # unit tests in every module, excluding Postgres (-race -cover -shuffle=on)
 make unit-tests-root     # one module only: -root, -integration, -extensions or -examples
 make integration-tests   # integration tests (need Fabric binaries + Docker)
