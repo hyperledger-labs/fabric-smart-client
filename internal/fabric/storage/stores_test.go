@@ -36,23 +36,21 @@ func TestMain(m *testing.M) { os.Exit(postgrestest.RunTests(m)) }
 // another store.
 func TestStoreWriteRules(t *testing.T) {
 	t.Parallel()
-	for name, open := range map[string]func(*testing.T) (vstore.Config, multiplexed.Driver, []string){
-		// The memory driver keeps every table of the process in one in-memory database, which
-		// the other tests of this package open too, so the stores get tables of their own.
-		"memory": func(*testing.T) (vstore.Config, multiplexed.Driver, []string) {
+	for name, open := range map[string]func(*testing.T) (vstore.Config, multiplexed.Driver){
+		"memory": func(*testing.T) (vstore.Config, multiplexed.Driver) {
 			cp := storagetest.MockTypeConfig(memory.Persistence, struct{}{})
-			return cp, multiplexed.NewDriver(cp, memory.NewNamedDriver(sqlite.NewDBProvider())), []string{rand.Text()}
+			return cp, multiplexed.NewDriver(cp, memory.NewNamedDriver(sqlite.NewDBProvider()))
 		},
-		"sqlite": func(t *testing.T) (vstore.Config, multiplexed.Driver, []string) {
+		"sqlite": func(t *testing.T) (vstore.Config, multiplexed.Driver) {
 			t.Helper()
 			cp := storagetest.MockTypeConfig(fsqlite.Persistence, sqlite.Config{DataSource: "file:" + filepath.Join(t.TempDir(), "stores.sqlite")})
-			return cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, sqlite.NewDBProvider())), nil
+			return cp, multiplexed.NewDriver(cp, fsqlite.NewNamedDriver(cp, sqlite.NewDBProvider()))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cp, d, params := open(t)
-			checkWriteRules(t, cp, d, params...)
+			cp, d := open(t)
+			checkWriteRules(t, cp, d)
 		})
 	}
 }
@@ -75,16 +73,19 @@ type writeRuleStore struct {
 // bytes returns nil, and that a put of different bytes keeps the first value and fails with
 // [vstore.ErrConflict] on a write-once store and returns nil on the first-wins metadata store.
 // The stores write different bytes under one key, so two stores opened on one table fail it.
-// params name the stores' tables, as they do for [NewEnvelopeStore].
-func checkWriteRules(t *testing.T, cp vstore.Config, d multiplexed.Driver, params ...string) {
+// The stores open their tables under a random scope: the memory driver keeps every table of
+// the process in one in-memory database, which the other tests of this package open too, each
+// on a pool of its own, and migrate does not serialize migrators on different pools.
+func checkWriteRules(t *testing.T, cp vstore.Config, d multiplexed.Driver) {
 	t.Helper()
 	ctx := t.Context()
+	scope := rand.Text()
 
-	env, err := NewEnvelopeStore(ctx, cp, d, params...)
+	env, err := NewEnvelopeStore(ctx, cp, d, scope)
 	require.NoError(t, err)
-	etx, err := NewEndorseTxStore(ctx, cp, d, params...)
+	etx, err := NewEndorseTxStore(ctx, cp, d, scope)
 	require.NoError(t, err)
-	meta, err := NewMetadataStore(ctx, cp, d, params...)
+	meta, err := NewMetadataStore(ctx, cp, d, scope)
 	require.NoError(t, err)
 
 	for name, s := range map[string]writeRuleStore{
