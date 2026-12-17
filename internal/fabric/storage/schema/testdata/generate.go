@@ -153,13 +153,13 @@ type stores struct {
 		PutAuditInfo(context.Context, view.Identity, []byte) error
 	}
 	etx interface {
-		PutEndorseTx(context.Context, string, []byte) error
+		PutData(context.Context, string, []byte) error
 	}
 	meta interface {
-		PutMetadata(context.Context, string, []byte) error
+		PutData(context.Context, string, []byte) error
 	}
 	env interface {
-		PutEnvelope(context.Context, string, []byte) error
+		PutData(context.Context, string, []byte) error
 	}
 	vault interface{ Close() error } // written by storeVault
 }
@@ -184,13 +184,13 @@ func write(ctx context.Context, open func() (stores, error)) error {
 	if err := s.aud.PutAuditInfo(ctx, view.Identity("audited"), []byte("audit-info")); err != nil {
 		return err
 	}
-	if err := s.etx.PutEndorseTx(ctx, "etx-key", []byte("etx")); err != nil {
+	if err := s.etx.PutData(ctx, "etx-key", []byte("etx")); err != nil {
 		return err
 	}
-	if err := s.meta.PutMetadata(ctx, "meta-key", []byte("meta")); err != nil {
+	if err := s.meta.PutData(ctx, "meta-key", []byte("meta")); err != nil {
 		return err
 	}
-	if err := s.env.PutEnvelope(ctx, "env-key", []byte("env")); err != nil {
+	if err := s.env.PutData(ctx, "env-key", []byte("env")); err != nil {
 		return err
 	}
 	if err := storeVault(ctx, s.vault, "tx1", "ns", vaultKeys); err != nil {

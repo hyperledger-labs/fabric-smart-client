@@ -9,7 +9,6 @@ package storage
 import (
 	"context"
 
-	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/multiplexed"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
@@ -17,29 +16,23 @@ import (
 // NewEnvelopeStore constructs the EnvelopeStore keyed by Key, using the persistence configured
 // under "fsc.envelope.persistence" and resolved through d and opened under ctx.
 func NewEnvelopeStore(ctx context.Context, cp vstore.Config, d multiplexed.Driver, params ...string) (*envelopeStore, error) {
-	name, err := vstore.GetPersistenceName(cp, "fsc.envelope.persistence")
+	s, err := openKeyDataStore(ctx, cp, "fsc.envelope.persistence", d.NewEnvelope, params...)
 	if err != nil {
 		return nil, err
 	}
-	e, err := d.NewEnvelope(ctx, name, params...)
-	if err != nil {
-		return nil, err
-	}
-	return &envelopeStore{e: e}, nil
+	return &envelopeStore{s}, nil
 }
 
-type envelopeStore struct {
-	e fstore.EnvelopeStore
-}
+type envelopeStore struct{ keyDataStore }
 
 func (s *envelopeStore) GetEnvelope(ctx context.Context, key Key) ([]byte, error) {
-	return s.e.GetEnvelope(ctx, key.UniqueKey())
+	return s.get(ctx, key)
 }
 
 func (s *envelopeStore) ExistsEnvelope(ctx context.Context, key Key) (bool, error) {
-	return s.e.ExistsEnvelope(ctx, key.UniqueKey())
+	return s.exists(ctx, key)
 }
 
-func (s *envelopeStore) PutEnvelope(ctx context.Context, key Key, etx []byte) error {
-	return s.e.PutEnvelope(ctx, key.UniqueKey(), etx)
+func (s *envelopeStore) PutEnvelope(ctx context.Context, key Key, env []byte) error {
+	return s.put(ctx, key, env)
 }
