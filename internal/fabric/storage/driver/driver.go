@@ -21,7 +21,9 @@ const DriversGroup = "fabric-db-drivers"
 type NamedDriver = vstore.NamedDriver[Driver]
 
 // KeyDataStore stores data by key. What PutData does when the key already has a value depends
-// on the store: see [MetadataStore], [EnvelopeStore] and [EndorseTxStore].
+// on the store: see [MetadataStore], [EnvelopeStore] and [EndorseTxStore]. The three are aliases
+// of KeyDataStore, so the type does not tell which rule a store follows; the godoc of each
+// [Driver] method names the rule of the store it returns.
 type KeyDataStore interface {
 	GetData(ctx context.Context, key string) ([]byte, error)
 	ExistData(ctx context.Context, key string) (bool, error)
@@ -44,11 +46,14 @@ type EnvelopeStore = KeyDataStore
 type EndorseTxStore = KeyDataStore
 
 type Driver interface {
-	// NewEndorseTx returns a new EndorseTxStore for the passed data source and config
+	// NewEndorseTx returns the write-once EndorseTxStore of the named persistence; params name
+	// its table.
 	NewEndorseTx(context.Context, vstore.PersistenceName, ...string) (EndorseTxStore, error)
-	// NewMetadata returns a new MetadataStore for the passed data source and config
+	// NewMetadata returns the MetadataStore of the named persistence, which keeps the first
+	// value written under a key; params name its table.
 	NewMetadata(context.Context, vstore.PersistenceName, ...string) (MetadataStore, error)
-	// NewEnvelope returns a new EnvelopeStore for the passed data source and config
+	// NewEnvelope returns the write-once EnvelopeStore of the named persistence; params name
+	// its table.
 	NewEnvelope(context.Context, vstore.PersistenceName, ...string) (EnvelopeStore, error)
 	// NewVault returns a new VaultStore for the passed data source and config.
 	NewVault(context.Context, vstore.PersistenceName, ...string) (VaultStore, error)

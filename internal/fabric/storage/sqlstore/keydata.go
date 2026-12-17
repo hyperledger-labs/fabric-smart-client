@@ -29,7 +29,8 @@ func NewFirstWinsStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, table string, 
 }
 
 // KeyDataStore stores data by key in one table. Its table name, store name and schema steps are
-// those of [isqlstore.SimpleKeyDataStore].
+// those of [isqlstore.SimpleKeyDataStore]. PutData applies the store's write rule; the embedded
+// store's PutDataStrict and PutData bypass it and are for this type only.
 type KeyDataStore struct {
 	*isqlstore.SimpleKeyDataStore
 	writeOnce bool

@@ -13,17 +13,20 @@ import (
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
-// openFunc opens a key-data store of the named persistence, as the methods of
-// [multiplexed.Driver] do.
-type openFunc func(context.Context, vstore.PersistenceName, ...string) (fstore.KeyDataStore, error)
-
 // keyDataStore keys a driver's [fstore.KeyDataStore] by [Key]; the Fabric stores share it.
 type keyDataStore struct {
 	s fstore.KeyDataStore
 }
 
-// openKeyDataStore opens with open the persistence configured under configKey.
-func openKeyDataStore(ctx context.Context, cp vstore.Config, configKey string, open openFunc, params ...string) (keyDataStore, error) {
+// openKeyDataStore opens with open, one of the store methods of [multiplexed.Driver], the
+// persistence configured under configKey.
+func openKeyDataStore(
+	ctx context.Context,
+	cp vstore.Config,
+	configKey string,
+	open func(context.Context, vstore.PersistenceName, ...string) (fstore.KeyDataStore, error),
+	params ...string,
+) (keyDataStore, error) {
 	name, err := vstore.GetPersistenceName(cp, configKey)
 	if err != nil {
 		return keyDataStore{}, err

@@ -56,10 +56,12 @@ type EndorseTxStore struct {
 	p *isqlstore.SimpleKeyDataStore
 }
 
+// GetData returns the data stored under key, or nil if key has none.
 func (s *EndorseTxStore) GetData(ctx context.Context, key string) ([]byte, error) {
 	return s.p.GetData(ctx, key)
 }
 
+// ExistData reports whether key has a value.
 func (s *EndorseTxStore) ExistData(ctx context.Context, key string) (bool, error) {
 	return s.p.ExistData(ctx, key)
 }

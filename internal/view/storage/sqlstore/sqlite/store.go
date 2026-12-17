@@ -13,8 +13,8 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore"
 )
 
-// NewStore returns the store build makes over the SQLite table that table names with suffix.
-// The store writes through a [RetryWriteDB] and maps errors with [ErrorMapper].
+// NewStore names the SQLite table with table(suffix) and returns the store build makes over it,
+// writing through a [RetryWriteDB] over the write DB of dbs, reading through its read DB and mapping errors with [ErrorMapper].
 func NewStore[V any](
 	dbs *sqlstore.RWDB,
 	table sqlstore.TableName,
