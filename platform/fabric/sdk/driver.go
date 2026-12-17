@@ -207,17 +207,18 @@ func newFabricChannelFactory(in struct {
 		true)
 }
 
-// The store providers have no context: the SDK builds its stores in Install, which takes none.
-func newEndorseTxStore(config vdriver.ConfigService, drivers multiplexed.Driver) (storage.EndorseTxStore, error) {
-	return storage.NewEndorseTxStore(context.Background(), config, drivers, "default")
+// The store constructors open their store under ctx; provideStores calls them in Init, and
+// the store opener calls them again under the context of node migrate.
+func newEndorseTxStore(ctx context.Context, config vdriver.ConfigService, drivers multiplexed.Driver) (storage.EndorseTxStore, error) {
+	return storage.NewEndorseTxStore(ctx, config, drivers, "default")
 }
 
-func newMetadataStore(config vdriver.ConfigService, drivers multiplexed.Driver) (storage.MetadataStore, error) {
-	return storage.NewMetadataStore(context.Background(), config, drivers, "default")
+func newMetadataStore(ctx context.Context, config vdriver.ConfigService, drivers multiplexed.Driver) (storage.MetadataStore, error) {
+	return storage.NewMetadataStore(ctx, config, drivers, "default")
 }
 
-func newEnvelopeStore(config vdriver.ConfigService, drivers multiplexed.Driver) (storage.EnvelopeStore, error) {
-	return storage.NewEnvelopeStore(context.Background(), config, drivers, "default")
+func newEnvelopeStore(ctx context.Context, config vdriver.ConfigService, drivers multiplexed.Driver) (storage.EnvelopeStore, error) {
+	return storage.NewEnvelopeStore(ctx, config, drivers, "default")
 }
 
 // newMultiplexedDriver builds the storage driver of the Fabric stores over the drivers of

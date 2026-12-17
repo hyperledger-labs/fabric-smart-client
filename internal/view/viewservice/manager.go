@@ -122,7 +122,7 @@ func NewManager(
 	contextFactory ContextFactory,
 	runner Runner,
 ) *Manager {
-	shutdown, cancelShutdown := context.WithCancelCause(context.Background())
+	shutdown, cancelShutdown := context.WithCancelCause(context.Background()) //nolint:forbidigo // the root of the manager's own shutdown signal, which no caller owns; it is never a parent, initiator contexts only watch it
 	return &Manager{
 		shutdown:         shutdown,
 		cancelShutdown:   cancelShutdown,

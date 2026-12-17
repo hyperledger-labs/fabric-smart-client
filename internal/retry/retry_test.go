@@ -21,7 +21,7 @@ func TestRunner_SucceedsImmediately(t *testing.T) {
 	t.Parallel()
 	r := NewRunner(3, 0, false)
 	calls := 0
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		calls++
 		return nil
 	})
@@ -33,7 +33,7 @@ func TestRunner_RetriesAndSucceeds(t *testing.T) {
 	t.Parallel()
 	r := NewRunner(5, 0, false)
 	calls := 0
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		calls++
 		if calls < 3 {
 			return errors.New("not yet")
@@ -48,48 +48,18 @@ func TestRunner_ExceedsMaxAttempts(t *testing.T) {
 	t.Parallel()
 	r := NewRunner(3, 0, false)
 	sentinelErr := errors.New("always fails")
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		return sentinelErr
 	})
 	require.Error(t, err)
 	require.ErrorIs(t, err, sentinelErr)
 }
 
-func TestRunner_ExceedsMaxAttempts_NoErrors(t *testing.T) {
-	t.Parallel()
-	// RunWithErrors returning (false, nil) means retry but no error to collect.
-	// After maxTimes, ErrMaxAttemptsExceeded is returned.
-	r := NewRunner(3, 0, false)
-	err := r.RunWithErrors(func() (bool, error) {
-		return false, nil
-	})
-	require.ErrorIs(t, err, ErrMaxAttemptsExceeded)
-}
-
-func TestRunner_RunWithErrors_TerminatesWithError(t *testing.T) {
-	t.Parallel()
-	r := NewRunner(3, 0, false)
-	sentinelErr := errors.New("terminal error")
-	err := r.RunWithErrors(func() (bool, error) {
-		return true, sentinelErr
-	})
-	require.ErrorIs(t, err, sentinelErr)
-}
-
-func TestRunner_RunWithErrors_TerminatesSuccessfully(t *testing.T) {
-	t.Parallel()
-	r := NewRunner(3, 0, false)
-	err := r.RunWithErrors(func() (bool, error) {
-		return true, nil
-	})
-	require.NoError(t, err)
-}
-
 func TestRunner_Infinitely(t *testing.T) {
 	t.Parallel()
 	r := NewRunner(Infinitely, 0, false)
 	calls := 0
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		calls++
 		if calls < 5 {
 			return errors.New("not yet")
@@ -104,7 +74,7 @@ func TestRunner_ExponentialBackoff(t *testing.T) {
 	t.Parallel()
 	r := NewRunner(3, time.Millisecond, true)
 	calls := 0
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		calls++
 		if calls < 3 {
 			return errors.New("not yet")
@@ -119,7 +89,7 @@ func TestProbabilisticRunner_Succeeds(t *testing.T) {
 	t.Parallel()
 	r := NewProbabilisticRunner(3, 1, false)
 	calls := 0
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		calls++
 		if calls < 2 {
 			return errors.New("not yet")
@@ -133,7 +103,7 @@ func TestProbabilisticRunner_Succeeds(t *testing.T) {
 func TestProbabilisticRunner_ExceedsMax(t *testing.T) {
 	t.Parallel()
 	r := NewProbabilisticRunner(2, 1, false)
-	err := r.Run(func() error {
+	err := r.Run(t.Context(), func() error {
 		return errors.New("always fails")
 	})
 	require.Error(t, err)
@@ -145,14 +115,6 @@ func TestRunner_ExponentialBackoffDoesNotOverflow(t *testing.T) {
 	for range 100 {
 		require.Positive(t, r.NextDelay())
 	}
-}
-
-func TestRunWithErrors_NoSleepAfterLastAttempt(t *testing.T) {
-	t.Parallel()
-	start := time.Now()
-	err := NewRunner(1, time.Second, false).Run(func() error { return errors.New("fail") })
-	require.Error(t, err)
-	require.Less(t, time.Since(start), 500*time.Millisecond)
 }
 
 func TestBackoff_CappedAndJittered(t *testing.T) {
@@ -199,35 +161,35 @@ func TestBackoff_NoOverflowAndZeroInitial(t *testing.T) {
 	require.Zero(t, NewBackoffRunner(1, 0, time.Second).NextDelay())
 }
 
-func TestRunContext_NoSleepAfterLastAttempt(t *testing.T) {
+func TestRun_NoSleepAfterLastAttempt(t *testing.T) {
 	t.Parallel()
 	start := time.Now()
 	// A non-jittered runner makes the skipped 1s wait deterministic.
 	err := NewRunner(1, time.Second, false).
-		RunContext(t.Context(), func() error { return errors.New("fail") })
+		Run(t.Context(), func() error { return errors.New("fail") })
 	require.ErrorIs(t, err, ErrMaxAttemptsExceeded)
 	require.Less(t, time.Since(start), 500*time.Millisecond)
 }
 
-func TestRunContext_StopsOnCancel(t *testing.T) {
+func TestRun_StopsOnCancel(t *testing.T) {
 	t.Parallel()
 	r := NewBackoffRunner(Infinitely, 10*time.Second, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(50*time.Millisecond, cancel)
 
 	start := time.Now()
-	err := r.RunContext(ctx, func() error { return errors.New("down") })
+	err := r.Run(ctx, func() error { return errors.New("down") })
 
 	require.Less(t, time.Since(start), time.Second, "wait was not interrupted")
 	require.ErrorIs(t, err, context.Canceled)
 }
 
-func TestRunContext_CancelledBeforeFirstAttempt(t *testing.T) {
+func TestRun_CancelledBeforeFirstAttempt(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	calls := 0
-	err := NewBackoffRunner(3, 0, 0).RunContext(ctx, func() error {
+	err := NewBackoffRunner(3, 0, 0).Run(ctx, func() error {
 		calls++
 		return nil
 	})
@@ -235,10 +197,10 @@ func TestRunContext_CancelledBeforeFirstAttempt(t *testing.T) {
 	require.Zero(t, calls)
 }
 
-func TestRunContext_KeepsLastErrorOnly(t *testing.T) {
+func TestRun_KeepsLastErrorOnly(t *testing.T) {
 	t.Parallel()
 	calls := 0
-	err := NewBackoffRunner(3, 0, 0).RunContext(t.Context(), func() error {
+	err := NewBackoffRunner(3, 0, 0).Run(t.Context(), func() error {
 		calls++
 		return errors.Errorf("attempt %d", calls)
 	})
@@ -249,11 +211,11 @@ func TestRunContext_KeepsLastErrorOnly(t *testing.T) {
 	require.NotContains(t, err.Error(), "attempt 2")
 }
 
-func TestRunContext_SucceedsAfterRetries(t *testing.T) {
+func TestRun_SucceedsAfterRetries(t *testing.T) {
 	t.Parallel()
 	calls := 0
 	r := NewBackoffRunner(Infinitely, time.Millisecond, 5*time.Millisecond)
-	err := r.RunContext(t.Context(), func() error {
+	err := r.Run(t.Context(), func() error {
 		calls++
 		if calls < 5 {
 			return errors.New("not yet")

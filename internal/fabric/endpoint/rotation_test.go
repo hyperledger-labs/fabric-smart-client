@@ -98,14 +98,14 @@ func startRotationNode(t *testing.T, store driver.BindingStore, ownCert, aliceCe
 	// view SDK Install
 	loader, err := iendpoint.NewResolversLoader(cs, es, defaultIdentity(own))
 	require.NoError(t, err)
-	require.NoError(t, loader.LoadResolvers())
+	require.NoError(t, loader.LoadResolvers(t.Context()))
 
 	// Fabric network start
 	fabricConfig, err := config.NewService(cs, "default")
 	require.NoError(t, err)
 	resolverService, err := endpoint.NewResolverService(fabricConfig, es)
 	require.NoError(t, err)
-	require.NoError(t, resolverService.LoadResolvers())
+	require.NoError(t, resolverService.LoadResolvers(t.Context()))
 
 	kvsStore, err := memory.NewDriver().NewKVS(t.Context(), driver.StoreSpec{})
 	require.NoError(t, err)

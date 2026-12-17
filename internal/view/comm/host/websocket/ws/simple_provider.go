@@ -92,10 +92,8 @@ func (p *SimpleProvider) NewClientStream(ctx context.Context, info driver.Stream
 	}
 	tlsEnabled := config != nil
 	u := url.URL{Scheme: schemes[tlsEnabled], Host: info.RemotePeerAddress, Path: "/p2p"}
-	// We use the background context instead of passing the existing context,
-	// because the net/http server doesn't monitor connections upgraded to WebSocket.
-	// Hence, when the connection is lost, the context will not be cancelled.
-	conn, err := client.OpenWSClientConn(u.String(), verifyServer(config, info.RemotePeerID))
+	// ctx bounds the dial and the handshake only, not the connection.
+	conn, _, err := client.OpenWSClientConn(ctx, u.String(), verifyServer(config, info.RemotePeerID), 0)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to open websocket")
 	}
@@ -130,9 +128,9 @@ func (p *SimpleProvider) NewClientStream(ctx context.Context, info driver.Stream
 	// protocol), so its lifetime must not be tied to the context of the call that happened
 	// to create it: cancelling that per-call context (e.g. on successful completion) would
 	// otherwise tear down the connection out from under subsequent, unrelated calls that
-	// reuse the same stream. We only propagate the span, as a local parent, for tracing
-	// purposes.
-	s := NewWSStream(trace.ContextWithSpanContext(context.Background(), spanContext), conn, info)
+	// reuse the same stream. The stream keeps ctx's values, such as the span, but not its
+	// cancellation; it serves one session, so they are that session's values.
+	s := NewWSStream(context.WithoutCancel(ctx), conn, info)
 	if err := p.track(s); err != nil {
 		return nil, err
 	}
@@ -169,10 +167,11 @@ func (p *SimpleProvider) NewServerStream(writer http.ResponseWriter, request *ht
 		return errors.Errorf("peer identity binding failed: claimed [%s], tls [%s]", meta.PeerID, expectedPeerID)
 	}
 	logger.Debugf("Read meta info: [%s,%s]: %s", meta.ContextID, meta.SessionID, meta.SpanContext)
-	// Propagating the request context will not make a difference (see comment in SimpleProvider.NewClientStream)
+	// The stream outlives the request: the net/http server does not watch a connection
+	// upgraded to a websocket, so the request's context would not end with the stream.
 	spanContext := remoteSpanContext(&meta)
 	logger.Debugf("Accepted stream with remote span context: %v", spanContext)
-	s := NewWSStream(trace.ContextWithRemoteSpanContext(context.Background(), spanContext), conn, driver.StreamInfo{
+	s := NewWSStream(trace.ContextWithRemoteSpanContext(context.WithoutCancel(request.Context()), spanContext), conn, driver.StreamInfo{
 		RemotePeerID:      meta.PeerID,
 		RemotePeerAddress: request.RemoteAddr,
 		ContextID:         meta.ContextID,

@@ -75,9 +75,9 @@ func newWebsocketSignedParty(
 	// Register both parties. The identity of each resolver is its certificate;
 	// the endpoint service indexes it by the synthesized PKID as well, which is
 	// what SessionInfo.RemotePKID carries.
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: name, Addresses: map[string]string{string(endpoint.P2PPort): self.Address}, ID: selfCert})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: name, Addresses: map[string]string{string(endpoint.P2PPort): self.Address}, ID: selfCert})
 	require.NoError(t, err)
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "remote-" + name, Addresses: map[string]string{string(endpoint.P2PPort): remote.Address}, ID: remoteCert})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "remote-" + name, Addresses: map[string]string{string(endpoint.P2PPort): remote.Address}, ID: remoteCert})
 	require.NoError(t, err)
 
 	// --- sig service --------------------------------------------------------

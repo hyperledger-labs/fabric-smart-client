@@ -22,7 +22,9 @@ finished:
   `Foo`/`FooWithContext` pair, and no `context.Background()` where a caller's
   context is at hand. Getters, builder options, pure computation, constructors
   without I/O and `Sign` take none
-  ([Contexts](../dev/conventions.md#contexts)).
+  ([Contexts](../dev/conventions.md#contexts)). `forbidigo` rejects
+  `context.Background()` and `context.TODO()` in framework code; do not add a
+  `//nolint:forbidigo` where a caller's context can be threaded through.
 - Every new exported identifier has a Godoc comment
   ([Conventions → Godoc](../dev/conventions.md#godoc)).
 - New code follows the [naming rules](../dev/conventions.md#naming). An

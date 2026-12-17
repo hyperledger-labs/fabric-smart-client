@@ -431,7 +431,7 @@ func TestCheckTLSConfigRejectsRemovedViewTimeout(t *testing.T) {
 func TestNewViewServiceServer(t *testing.T) {
 	t.Parallel()
 
-	tp, err := newTracerProvider(&disabled.Provider{}, configtest.ServiceFrom(t, ""))
+	tp, err := newTracerProvider(t.Context(), &disabled.Provider{}, configtest.ServiceFrom(t, ""))
 	require.NoError(t, err)
 
 	t.Run("with the default time window", func(t *testing.T) {

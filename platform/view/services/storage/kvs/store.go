@@ -25,15 +25,14 @@ func newKeyValueStore(ctx context.Context, cp vstore.Config, d multiplexed.Drive
 }
 
 // NewFromConfig returns the node's default KVS: the store fsc.kvs.persistence names, opened
-// through d, in the "_default" namespace, with the cache size of fsc.kvs.cache.size
+// through d under ctx, in the "_default" namespace, with the cache size of fsc.kvs.cache.size
 // (DefaultCacheSize if unset; an error if below 1).
-func NewFromConfig(c driver.ConfigService, d multiplexed.Driver) (*KVS, error) {
+func NewFromConfig(ctx context.Context, c driver.ConfigService, d multiplexed.Driver) (*KVS, error) {
 	size, err := cacheSizeFromConfig(c)
 	if err != nil {
 		return nil, err
 	}
-	// A dig provider has no context: the SDK builds its stores in Install, which takes none.
-	store, err := newKeyValueStore(context.Background(), c, d)
+	store, err := newKeyValueStore(ctx, c, d)
 	if err != nil {
 		return nil, err
 	}

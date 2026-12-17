@@ -49,16 +49,17 @@ type Service struct {
 	kms             driver.Driver
 }
 
-// NewService loads the default identity with kms from the configuration and the client
-// identities, and returns the service that holds them. It fails if any of them can't be loaded.
-func NewService(config driver.Config, sigService SigService, endpointService EndpointService, kms driver.Driver) (*Service, error) {
+// NewService loads the default identity with kms from the configuration under ctx, registers its
+// signer with sigService, loads the client identities of fsc.view.remote.clients, and returns
+// the service that holds them. It fails if any of them can't be loaded.
+func NewService(ctx context.Context, config driver.Config, sigService SigService, endpointService EndpointService, kms driver.Driver) (*Service, error) {
 	s := &Service{
 		config:          config,
 		sigService:      sigService,
 		endpointService: endpointService,
 		kms:             kms,
 	}
-	if err := s.Load(); err != nil {
+	if err := s.load(ctx); err != nil {
 		return nil, errors.Wrap(err, "failed loading identities")
 	}
 	return s, nil
@@ -69,10 +70,8 @@ func GetService(sp view.ServiceProvider) (*Service, error) {
 	return lookup.Get[*Service](sp)
 }
 
-// Load loads the default identity with the KMS driver, registers its signer with the signer
-// service, and loads the client identities of fsc.view.remote.clients. NewService calls it.
-func (s *Service) Load() error {
-	if err := s.loadDefaultIdentity(); err != nil {
+func (s *Service) load(ctx context.Context) error {
+	if err := s.loadDefaultIdentity(ctx); err != nil {
 		return errors.WithMessage(err, "failed loading default identity")
 	}
 
@@ -108,8 +107,7 @@ func (s *Service) Clients() []view.Identity {
 	return s.clients
 }
 
-func (s *Service) loadDefaultIdentity() error {
-	ctx := context.Background()
+func (s *Service) loadDefaultIdentity(ctx context.Context) error {
 	ident, err := s.kms.Load(ctx, s.config)
 	if err != nil {
 		return errors.Wrap(err, "failed loading default signer")

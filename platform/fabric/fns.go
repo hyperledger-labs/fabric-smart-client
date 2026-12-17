@@ -137,6 +137,10 @@ func (p *NetworkServiceProvider) DefaultName() string {
 	return p.fnsProvider.DefaultName()
 }
 
+// FabricNetworkService returns the [NetworkService] of the network named id, or of the
+// default network if id is empty. It returns an error if id names no configured network, or
+// one the Fabric module has not opened yet: the module opens the configured networks in its
+// Init.
 func (p *NetworkServiceProvider) FabricNetworkService(id string) (*NetworkService, error) {
 	return p.networkServices.Get(id)
 }
@@ -157,7 +161,8 @@ func GetFabricNetworkNames(sp view.ServiceProvider) ([]string, error) {
 }
 
 // GetFabricNetworkService returns the Fabric Network Service for the passed id; an empty id
-// selects the default network. It returns an error if id names no configured network.
+// selects the default network. It returns an error if id names no configured network, or one
+// the Fabric module has not opened yet: the module opens the configured networks in its Init.
 func GetFabricNetworkService(sp view.ServiceProvider, id string) (*NetworkService, error) {
 	provider, err := GetNetworkServiceProvider(sp)
 	if err != nil {

@@ -705,7 +705,7 @@ The following families have implementation caveats:
   is declared but never incremented, so it stays at zero.
 - `fsc_view_services_viewservice_client_client_*`: these are caller-process
   metrics. The standard integration harness creates its external view clients
-  with `tracing.NewProviderFromConfig(...)`, not with the metrics-wrapping
+  with `tracing.NewProviderFromConfig(ctx, ...)`, not with the metrics-wrapping
   tracing provider, so these families are not expected on the FSC node's
   `/metrics`.
 - `fsc_view_services_viewservice_client_node_view_client_*`: these are emitted

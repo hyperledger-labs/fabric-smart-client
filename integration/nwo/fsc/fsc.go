@@ -375,7 +375,7 @@ func startPostgres(p *Platform) {
 }
 
 func (p *Platform) PostRun(bool) {
-	tracerProvider, err := tracing.NewProviderFromConfig(tracing.Config{
+	tracerProvider, err := tracing.NewProviderFromConfig(context.Background(), tracing.Config{
 		Provider: p.Topology.Monitoring.TracingType,
 		File: tracing.FileConfig{
 			Path: "./client-trace.out",

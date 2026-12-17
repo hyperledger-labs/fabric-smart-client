@@ -20,5 +20,5 @@ import (
 // The module's host provider installs on top of the view SDK.
 func TestWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring([]driver.Module{&viewsdk.Module{}, sdk.Module{}}, sdktest.WithString("fsc.p2p.type", "libp2p")))
+	require.NoError(t, sdktest.DryRunWiring(t.Context(), []driver.Module{&viewsdk.Module{}, sdk.Module{}}, sdktest.WithString("fsc.p2p.type", "libp2p")))
 }

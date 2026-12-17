@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package fake
 
 import (
+	"context"
 	"maps"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/config"
@@ -53,7 +54,7 @@ type ResolverServiceBackend struct {
 	AddCalls       []AddResolverCall
 }
 
-func (r *ResolverServiceBackend) AddResolver(spec endpoint.ResolverSpec) (view.Identity, error) {
+func (r *ResolverServiceBackend) AddResolver(_ context.Context, spec endpoint.ResolverSpec) (view.Identity, error) {
 	name, domain, addresses, aliases, id := spec.Name, spec.Domain, spec.Addresses, spec.Aliases, spec.ID
 	call := AddResolverCall{
 		Name:      name,

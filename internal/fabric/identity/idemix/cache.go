@@ -88,11 +88,11 @@ func (c *IdentityCache) Identity(ctx context.Context) (view.Identity, []byte, er
 		return c.fetchIdentityFromBackend(ctx)
 	}
 
-	c.once.Do(func() { //nolint:contextcheck // provisioning outlives this request; Close ends it
+	c.once.Do(func() {
 		// Provisioning outlives the request that starts it and serves every later one,
-		// so it runs under its own context, which Close cancels.
+		// so it runs detached from that request, until Close cancels it.
 		var backgroundCtx context.Context
-		backgroundCtx, c.cancel = context.WithCancel(context.Background())
+		backgroundCtx, c.cancel = context.WithCancel(context.WithoutCancel(ctx))
 		c.done = make(chan struct{})
 		go c.provisionIdentities(backgroundCtx)
 	})

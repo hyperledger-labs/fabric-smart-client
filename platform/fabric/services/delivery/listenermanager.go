@@ -10,6 +10,7 @@ package delivery
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,7 +43,9 @@ type EventInfoMapper[T EventInfo] interface {
 	// MapTxData maps the envelope tx at position txNum of block blockNum. It is
 	// not called for an invalid envelope shadowed by a valid one with the same
 	// txID in the block, so a forged envelope cannot reach listeners ahead of the
-	// honest one.
+	// honest one. If it returns an error, the manager logs it and skips the
+	// transaction; the other transactions of the block still reach their
+	// listeners.
 	MapTxData(ctx context.Context, tx []byte, block *cb.BlockMetadata, blockNum driver.BlockNum, txNum driver.TxNum) (map[vstore.Namespace]T, error)
 	// MapProcessedTx maps tx, a transaction fetched from the ledger, to its
 	// events.
@@ -121,7 +124,6 @@ type ListenerManager[T EventInfo] struct {
 	events                     cache.Map[EventID, T]
 	delivery                   Delivery
 	blockProcessingParallelism int
-	ignoreBlockErrors          bool
 	sequential                 bool
 }
 
@@ -151,7 +153,6 @@ func NewListenerManager[T EventInfo](
 		mapper:                     &parallelBlockMapper[T]{logger: logger, cap: max(config.MapperParallelism, 1), mapper: mapper},
 		tracer:                     tracer,
 		events:                     events,
-		ignoreBlockErrors:          true,
 		blockProcessingParallelism: config.BlockProcessParallelism,
 		delivery:                   delivery,
 		permanentListeners:         make(map[EventID][]ListenerEntry[T]),
@@ -169,7 +170,7 @@ func NewListenerManager[T EventInfo](
 				logging.Keys(evicted),
 				lastBlockNum,
 			)
-			fetchTxs(flm.ctx, logger, lastBlockNum, evicted, queryService, config.Sequential)
+			fetchTxs(flm.ctx, logger, lastBlockNum, evicted, queryService, config.Sequential, flm.requeue)
 		})
 	} else {
 		listeners = cache.NewMapCache[EventID, []ListenerEntry[T]]()
@@ -189,32 +190,29 @@ func (m *ListenerManager[T]) start() {
 }
 
 func (m *ListenerManager[T]) newBlockCallback() driver.BlockCallback {
+	// The callback never stops delivery: a transaction the mapper rejects is
+	// skipped, so every later block still reaches the listeners.
 	if m.blockProcessingParallelism <= 1 {
 		return func(ctx context.Context, block *cb.Block) (bool, error) {
-			err := m.onBlock(ctx, block)
-			return !m.ignoreBlockErrors && err != nil, err
+			m.onBlock(ctx, block)
+			return false, nil
 		}
 	}
 	eg := errgroup.Group{}
 	eg.SetLimit(m.blockProcessingParallelism)
 	return func(ctx context.Context, block *cb.Block) (bool, error) {
 		eg.Go(func() error {
-			if err := m.onBlock(ctx, block); err != nil {
-				m.logger.Warnf("Mapping block [%d] errored: %v", block.Header.Number, err)
-			}
+			m.onBlock(ctx, block)
 			return nil
 		})
 		return false, nil
 	}
 }
 
-func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) error {
+func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) {
 	m.logger.Debugf("new block with %d buckets detected [%d]", len(block.Data.Data), block.Header.Number)
 
-	buckets, err := m.mapper.Map(ctx, block)
-	if err != nil {
-		return errors.Wrapf(err, "failed to process block [%d]", block.Header.Number)
-	}
+	buckets := m.mapper.Map(ctx, block)
 
 	invokedEventIDs := make([]EventID, 0)
 
@@ -267,8 +265,6 @@ func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) error
 
 	m.listeners.Delete(invokedEventIDs...)
 	m.logger.Debugf("removed listeners for %d invoked EventIDs: %v", len(invokedEventIDs), invokedEventIDs)
-
-	return nil
 }
 
 // AddEventListener registers e for the event with ID id. If the manager already
@@ -301,9 +297,9 @@ func (m *ListenerManager[T]) AddEventListener(id EventID, e ListenerEntry[T]) er
 	return nil
 }
 
-// AddPermanentEventListener registers e for every event with ID id; it cannot be
-// removed. If the manager already holds that event, it also notifies e of
-// it on a new goroutine.
+// AddPermanentEventListener registers e for every event with ID id, until
+// [ListenerManager.RemoveEventListener] removes it. If the manager already holds
+// that event, it also notifies e of it on a new goroutine.
 func (m *ListenerManager[T]) AddPermanentEventListener(id EventID, e ListenerEntry[T]) error {
 	m.mu.Lock()
 	m.logger.Debugf("checking if value has been added meanwhile for [%s]", id)
@@ -319,25 +315,45 @@ func (m *ListenerManager[T]) AddPermanentEventListener(id EventID, e ListenerEnt
 	return nil
 }
 
-// RemoveEventListener removes the listener registered with AddEventListener
-// for id that is [ListenerEntry.Equals] to e. It returns an error if no
-// listener was registered for id.
+// RemoveEventListener removes every listener for id that is [ListenerEntry.Equals]
+// to e, whether AddEventListener or AddPermanentEventListener registered it. It
+// returns an error if it removed none.
 func (m *ListenerManager[T]) RemoveEventListener(id EventID, e ListenerEntry[T]) error {
 	m.logger.Debugf("manually invoked listener removal for [%s]", id)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	ok := m.listeners.Update(id, func(_ bool, listeners []ListenerEntry[T]) (bool, []ListenerEntry[T]) {
-		for i, entry := range listeners {
-			if entry.Equals(e) {
-				listeners = append(listeners[:i], listeners[i+1:]...)
-			}
-		}
+	removed := false
+	without := func(listeners []ListenerEntry[T]) []ListenerEntry[T] {
+		n := len(listeners)
+		listeners = slices.DeleteFunc(listeners, e.Equals)
+		removed = removed || len(listeners) < n
+		return listeners
+	}
+	m.listeners.Update(id, func(_ bool, listeners []ListenerEntry[T]) (bool, []ListenerEntry[T]) {
+		listeners = without(listeners)
 		return len(listeners) > 0, listeners
 	})
-	if ok {
+	if pListeners, ok := m.permanentListeners[id]; ok {
+		if pListeners = without(pListeners); len(pListeners) > 0 {
+			m.permanentListeners[id] = pListeners
+		} else {
+			delete(m.permanentListeners, id)
+		}
+	}
+	if removed {
 		return nil
 	}
 	return errors.Errorf("could not find listener [%v] in eventID [%s]", e, id)
+}
+
+// requeue registers the listeners in evicted again, after their ledger lookup
+// failed, so the next block or the next timeout can still notify them.
+func (m *ListenerManager[T]) requeue(evicted map[EventID][]ListenerEntry[T]) {
+	for id, listeners := range evicted {
+		for _, listener := range listeners {
+			_ = m.AddEventListener(id, listener)
+		}
+	}
 }
 
 func fetchTxs[T EventInfo](
@@ -347,11 +363,13 @@ func fetchTxs[T EventInfo](
 	evicted map[EventID][]ListenerEntry[T],
 	queryService QueryByIDService[T],
 	sequential bool,
+	requeue func(map[EventID][]ListenerEntry[T]),
 ) {
 	go func() {
 		ch, err := queryService.QueryByID(ctx, lastBlock, evicted)
 		if err != nil {
-			logger.Errorf("failed scanning: %s", err.Error())
+			logger.Errorf("failed looking up timed-out listeners [%s] on the ledger, registering them again: %s", logging.Keys(evicted), err.Error())
+			requeue(evicted)
 			return
 		}
 		// Listener notifications carry no error to propagate, so a plain WaitGroup is
@@ -383,7 +401,9 @@ type parallelBlockMapper[T EventInfo] struct {
 	cap    int
 }
 
-func (m *parallelBlockMapper[T]) Map(ctx context.Context, block *cb.Block) ([]map[vstore.Namespace]T, error) {
+// Map maps the transactions of block to their events, one map per transaction.
+// A transaction the mapper rejects is logged and left nil.
+func (m *parallelBlockMapper[T]) Map(ctx context.Context, block *cb.Block) []map[vstore.Namespace]T {
 	m.logger.Debugf("mapping block [%d]", block.Header.Number)
 	eg := errgroup.Group{}
 	eg.SetLimit(m.cap)
@@ -396,14 +416,13 @@ func (m *parallelBlockMapper[T]) Map(ctx context.Context, block *cb.Block) ([]ma
 		eg.Go(func() error {
 			event, err := m.mapper.MapTxData(ctx, tx, block.Metadata, block.Header.Number, driver.TxNum(i))
 			if err != nil {
-				return err
+				m.logger.Warnf("skipping tx [%d] of block [%d], failed mapping it: %v", i, block.Header.Number, err)
+				return nil
 			}
 			results[i] = event
 			return nil
 		})
 	}
-	if err := eg.Wait(); err != nil {
-		return nil, err
-	}
-	return results, nil
+	_ = eg.Wait()
+	return results
 }

@@ -57,18 +57,18 @@ func TestNewEndorseTx_CRUD(t *testing.T) {
 	ctx := t.Context()
 	key := "tx1"
 
-	exists, err := store.ExistsEndorseTx(ctx, key)
+	exists, err := store.ExistData(ctx, key)
 	require.NoError(t, err)
 	require.False(t, exists)
 
-	err = store.PutEndorseTx(ctx, key, []byte("payload"))
+	err = store.PutData(ctx, key, []byte("payload"))
 	require.NoError(t, err)
 
-	exists, err = store.ExistsEndorseTx(ctx, key)
+	exists, err = store.ExistData(ctx, key)
 	require.NoError(t, err)
 	require.True(t, exists)
 
-	val, err := store.GetEndorseTx(ctx, key)
+	val, err := store.GetData(ctx, key)
 	require.NoError(t, err)
 	require.Equal(t, []byte("payload"), val)
 }
@@ -83,18 +83,18 @@ func TestNewMetadata_CRUD(t *testing.T) {
 	ctx := t.Context()
 	key := "meta1"
 
-	exists, err := store.ExistMetadata(ctx, key)
+	exists, err := store.ExistData(ctx, key)
 	require.NoError(t, err)
 	require.False(t, exists)
 
-	err = store.PutMetadata(ctx, key, []byte("meta-value"))
+	err = store.PutData(ctx, key, []byte("meta-value"))
 	require.NoError(t, err)
 
-	exists, err = store.ExistMetadata(ctx, key)
+	exists, err = store.ExistData(ctx, key)
 	require.NoError(t, err)
 	require.True(t, exists)
 
-	val, err := store.GetMetadata(ctx, key)
+	val, err := store.GetData(ctx, key)
 	require.NoError(t, err)
 	require.Equal(t, []byte("meta-value"), val)
 }
@@ -109,18 +109,18 @@ func TestNewEnvelope_CRUD(t *testing.T) {
 	ctx := t.Context()
 	key := "env1"
 
-	exists, err := store.ExistsEnvelope(ctx, key)
+	exists, err := store.ExistData(ctx, key)
 	require.NoError(t, err)
 	require.False(t, exists)
 
-	err = store.PutEnvelope(ctx, key, []byte("env-data"))
+	err = store.PutData(ctx, key, []byte("env-data"))
 	require.NoError(t, err)
 
-	exists, err = store.ExistsEnvelope(ctx, key)
+	exists, err = store.ExistData(ctx, key)
 	require.NoError(t, err)
 	require.True(t, exists)
 
-	val, err := store.GetEnvelope(ctx, key)
+	val, err := store.GetData(ctx, key)
 	require.NoError(t, err)
 	require.Equal(t, []byte("env-data"), val)
 }
@@ -163,14 +163,14 @@ func TestNewEndorseTx_MultipleInstances(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := t.Context()
-	require.NoError(t, store1.PutEndorseTx(ctx, "k", []byte("v1")))
-	require.NoError(t, store2.PutEndorseTx(ctx, "k", []byte("v2")))
+	require.NoError(t, store1.PutData(ctx, "k", []byte("v1")))
+	require.NoError(t, store2.PutData(ctx, "k", []byte("v2")))
 
-	val1, err := store1.GetEndorseTx(ctx, "k")
+	val1, err := store1.GetData(ctx, "k")
 	require.NoError(t, err)
 	require.Equal(t, []byte("v1"), val1)
 
-	val2, err := store2.GetEndorseTx(ctx, "k")
+	val2, err := store2.GetData(ctx, "k")
 	require.NoError(t, err)
 	require.Equal(t, []byte("v2"), val2)
 }

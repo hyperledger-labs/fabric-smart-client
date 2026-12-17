@@ -23,8 +23,9 @@ type ViewIdentityProvider interface {
 }
 
 // NewLocalMembership returns a new local membership whose configuration is
-// configService, with its local identities loaded.
+// configService, with its local identities loaded under ctx.
 func NewLocalMembership(
+	ctx context.Context,
 	configService fns.ConfigService,
 	kvss *kvs.KVS,
 	sigService driver.SignerService,
@@ -42,9 +43,7 @@ func NewLocalMembership(
 		deserializerManager,
 		configService.MSPCacheSize(),
 	)
-	// Driver.New, which builds the network, takes no context, so the local
-	// identities are loaded under the background one.
-	if err := mspService.Load(context.Background()); err != nil {
+	if err := mspService.Load(ctx); err != nil {
 		return nil, errors.Wrap(err, "failed loading local msp service")
 	}
 	return mspService, nil

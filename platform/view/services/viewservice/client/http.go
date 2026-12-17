@@ -172,7 +172,7 @@ func (t *httpTransport) ProcessCommand(ctx context.Context, sc *viewservicepb.Si
 }
 
 func (t *httpTransport) StreamCommand(ctx context.Context, _ ...grpc.CallOption) (viewservicepb.ViewService_StreamCommandClient, error) {
-	conn, err := webclient.OpenWSClientConnContextWithLimit(ctx, t.wsURL+viewservicepb.StreamCommandHTTPPath, t.tlsConfig, int64(t.maxRecvMsgSize))
+	conn, _, err := webclient.OpenWSClientConn(ctx, t.wsURL+viewservicepb.StreamCommandHTTPPath, t.tlsConfig, int64(t.maxRecvMsgSize))
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, status.FromContextError(ctx.Err()).Err()

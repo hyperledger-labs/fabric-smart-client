@@ -463,7 +463,7 @@ signer, err := client.NewX509SigningIdentity("client/cert.pem", "client/key.pem"
 if err != nil {
 	return nil, err
 }
-tracerProvider, err := tracing.NewProviderFromConfig(tracing.Config{Provider: tracing.None})
+tracerProvider, err := tracing.NewProviderFromConfig(context.Background(), tracing.Config{Provider: tracing.None})
 if err != nil {
 	return nil, err
 }

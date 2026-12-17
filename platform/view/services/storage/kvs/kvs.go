@@ -158,9 +158,8 @@ func (o *KVS) Put(ctx context.Context, id string, state any) error {
 		return errors.Wrapf(err, "cannot marshal state with id [%s]", id)
 	}
 
-	if err := retry.NewProbabilisticRunner(3, 200, true).RunWithErrors(func() (bool, error) {
-		err := o.store.SetState(ctx, o.namespace, id, raw)
-		return err == nil, err
+	if err := retry.NewProbabilisticRunner(3, 200, true).Run(ctx, func() error {
+		return o.store.SetState(ctx, o.namespace, id, raw)
 	}); err != nil {
 		return err
 	}

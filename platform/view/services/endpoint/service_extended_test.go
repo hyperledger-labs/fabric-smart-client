@@ -178,11 +178,11 @@ func TestUpdateResolver(t *testing.T) {
 
 		// Add initial resolver
 		id := []byte("alice-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"alice-alias"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"alice-alias"}, ID: id})
 		require.NoError(t, err)
 
 		// Update with new addresses
-		newID, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9090", "view": "localhost:9091"}, Aliases: []string{"alice-alias", "new-alias"}, ID: id})
+		newID, err := service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9090", "view": "localhost:9091"}, Aliases: []string{"alice-alias", "new-alias"}, ID: id})
 		require.NoError(t, err)
 		assert.Equal(t, view.Identity(id), newID)
 
@@ -201,11 +201,11 @@ func TestUpdateResolver(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("bob-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"bob-alias"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"bob-alias"}, ID: id})
 		require.NoError(t, err)
 
 		// Update with new alias
-		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"bob-alias", "bob-new-alias"}, ID: id})
+		_, err = service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"bob-alias", "bob-new-alias"}, ID: id})
 		require.NoError(t, err)
 
 		// Verify new alias works
@@ -220,15 +220,15 @@ func TestUpdateResolver(t *testing.T) {
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, Aliases: []string{"alice-alias"}, ID: aliceID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, Aliases: []string{"alice-alias"}, ID: aliceID})
 		require.NoError(t, err)
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:3030"}, ID: bobID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:3030"}, ID: bobID})
 		require.NoError(t, err)
 		stale, err := service.GetResolver(context.Background(), aliceID)
 		require.NoError(t, err)
 
-		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, Aliases: []string{"alice-alias", "alice2"}, ID: aliceID})
+		_, err = service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, Aliases: []string{"alice-alias", "alice2"}, ID: aliceID})
 		require.NoError(t, err)
 
 		// a resolver obtained before the update keeps the old address
@@ -265,9 +265,9 @@ func TestUpdateResolver(t *testing.T) {
 		service.SetPublicKeyIDSynthesizer(synthesizer)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: aliceID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: aliceID})
 		require.NoError(t, err)
-		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, ID: aliceID})
+		_, err = service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, ID: aliceID})
 		require.NoError(t, err)
 
 		id, err := service.GetIdentity("", []byte("alice-pki"))
@@ -281,13 +281,13 @@ func TestUpdateResolver(t *testing.T) {
 		require.NoError(t, err)
 
 		aliceID := []byte("alice-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: aliceID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: aliceID})
 		require.NoError(t, err)
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: bobID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:1010"}, ID: bobID})
 		require.NoError(t, err)
 
-		_, err = service.UpdateResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, ID: aliceID})
+		_, err = service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:2020"}, ID: aliceID})
 		require.NoError(t, err)
 
 		id, err := service.GetIdentity("localhost:1010", nil)
@@ -303,7 +303,7 @@ func TestUpdateResolver(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("charlie-id")
-		newID, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "charlie", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"charlie-alias"}, ID: id})
+		newID, err := service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "charlie", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"charlie-alias"}, ID: id})
 		require.NoError(t, err)
 		assert.Nil(t, newID)
 
@@ -340,7 +340,7 @@ func TestSetPublicKeyIDSynthesizer(t *testing.T) {
 
 		// Add a resolver and verify custom synthesizer is used
 		id := []byte("test-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		// The custom synthesizer should have been called
@@ -473,7 +473,7 @@ func TestResolveIdentities(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("alice-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		ids, err := service.ResolveIdentities("alice")
@@ -491,9 +491,9 @@ func TestResolveIdentities(t *testing.T) {
 		aliceID := []byte("alice-id")
 		bobID := []byte("bob-id")
 
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: aliceID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: aliceID})
 		require.NoError(t, err)
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8081"}, ID: bobID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8081"}, ID: bobID})
 		require.NoError(t, err)
 
 		ids, err := service.ResolveIdentities("alice", "bob")
@@ -521,7 +521,7 @@ func TestResolveIdentities(t *testing.T) {
 		require.NoError(t, err)
 
 		bobID := []byte("bob-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8081"}, ID: bobID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "bob", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8081"}, ID: bobID})
 		require.NoError(t, err)
 
 		_, err = service.ResolveIdentities("non-existent", "bob")
@@ -565,7 +565,7 @@ func TestResolveWithBinding(t *testing.T) {
 		ephemeralID := []byte("ephemeral-id")
 
 		// Add resolver for long-term identity
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: longTermID})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: longTermID})
 		require.NoError(t, err)
 
 		// Setup binding store to return long-term ID for ephemeral ID
@@ -613,7 +613,7 @@ func TestConcurrency(t *testing.T) {
 				defer wg.Done()
 				name := string(rune('a' + idx))
 				id := []byte(name + "-id")
-				_, err := service.AddResolver(endpoint.ResolverSpec{Name: name, Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
+				_, err := service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: name, Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 				assert.NoError(t, err)
 			}(i)
 		}
@@ -630,7 +630,7 @@ func TestConcurrency(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		var wg sync.WaitGroup
@@ -640,7 +640,7 @@ func TestConcurrency(t *testing.T) {
 		for i := range numGoroutines {
 			go func(_ int) {
 				defer wg.Done()
-				_, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9000"}, ID: id})
+				_, err := service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9000"}, ID: id})
 				assert.NoError(t, err)
 			}(i)
 		}
@@ -655,7 +655,7 @@ func TestConcurrency(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		var wg sync.WaitGroup
@@ -679,7 +679,7 @@ func TestConcurrency(t *testing.T) {
 				// Writer
 				go func() {
 					defer wg.Done()
-					_, err := service.UpdateResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9000"}, ID: id})
+					_, err := service.UpdateResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:9000"}, ID: id})
 					assert.NoError(t, err)
 				}()
 			}
@@ -719,7 +719,7 @@ func TestEdgeCases(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{}, ID: id})
 		require.NoError(t, err)
 
 		resolver, err := service.GetResolver(context.Background(), id)
@@ -734,7 +734,7 @@ func TestEdgeCases(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, ID: id})
 		require.NoError(t, err)
 
 		resolver, err := service.GetResolver(context.Background(), id)
@@ -749,7 +749,7 @@ func TestEdgeCases(t *testing.T) {
 		require.NoError(t, err)
 
 		id := []byte("test-id")
-		_, err = service.AddResolver(endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"", "valid-alias", ""}, ID: id})
+		_, err = service.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "test", Domain: "example.com", Addresses: map[string]string{"p2p": "localhost:8080"}, Aliases: []string{"", "valid-alias", ""}, ID: id})
 		require.NoError(t, err)
 
 		// Empty aliases should be ignored

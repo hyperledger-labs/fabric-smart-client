@@ -14,12 +14,12 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/tedsuo/ifrit"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/tlsgen"
 	vmock "github.com/hyperledger-labs/fabric-smart-client/internal/view/mock"
@@ -182,30 +182,40 @@ func TestServer(t *testing.T) {
 		require.ErrorContains(t, srv.Start(), "failed loading TLS key pair")
 	})
 
-	t.Run("supports ifrit", func(t *testing.T) {
+	t.Run("runs until signalled", func(t *testing.T) {
 		t.Parallel()
 		srv := newServer(t, newTLSFixture(t).options)
-		process := ifrit.Invoke(srv)
-		requireReceive(t, process.Ready())
+		signals, ready, done := runServer(srv)
+		requireReceive(t, ready)
 
-		process.Signal(syscall.SIGTERM)
-		require.NoError(t, requireReceive(t, process.Wait()))
+		signals <- syscall.SIGTERM
+		require.NoError(t, requireReceive(t, done))
 	})
 
-	t.Run("does not close the ready channel when start fails and ifrit is used", func(t *testing.T) {
+	t.Run("does not close the ready channel when start fails", func(t *testing.T) {
 		t.Parallel()
 		f := newTLSFixture(t)
 		f.options.TLS.Certificate = []byte("not a certificate")
 		srv := newServer(t, f.options)
-		process := ifrit.Invoke(srv)
+		_, ready, done := runServer(srv)
 
-		require.ErrorContains(t, requireReceive(t, process.Wait()), "failed loading TLS key pair")
+		require.ErrorContains(t, requireReceive(t, done), "failed loading TLS key pair")
 		select {
-		case <-process.Ready():
+		case <-ready:
 			t.Fatal("ready channel closed although start failed")
 		default:
 		}
 	})
+}
+
+// runServer calls srv.Run in a goroutine and returns its signal and ready
+// channels and a channel that receives what Run returns.
+func runServer(srv *server.Server) (chan<- os.Signal, <-chan struct{}, <-chan error) {
+	signals := make(chan os.Signal, 1)
+	ready := make(chan struct{})
+	done := make(chan error, 1)
+	go func() { done <- srv.Run(signals, ready) }()
+	return signals, ready, done
 }
 
 // requireReceive returns the next value from ch, or the zero value once ch is

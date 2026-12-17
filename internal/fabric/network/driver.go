@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package network
 
 import (
+	"context"
+
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/identity"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/metrics"
@@ -56,18 +58,21 @@ func NewDriver(
 	}
 }
 
-func (d *Driver) New(network string, _ bool) (driver.FabricNetworkService, error) {
+// New builds the network service of network, loading its endpoint resolvers and local
+// identities under ctx.
+func (d *Driver) New(ctx context.Context, network string, _ bool) (driver.FabricNetworkService, error) {
 	logger.Debugf("creating new fabric network service for network [%s]", network)
 
 	configService, err := d.configProvider.GetConfig(network)
 	if err != nil {
 		return nil, err
 	}
-	idProvider, err := identity.NewProvider(network, configService, d.endpointService)
+	idProvider, err := identity.NewProvider(ctx, network, configService, d.endpointService)
 	if err != nil {
 		return nil, err
 	}
 	localMembership, err := identity.NewLocalMembership(
+		ctx,
 		configService,
 		d.kvss,
 		d.sigService,

@@ -68,7 +68,7 @@ func TestOnBlockForgedEnvelope(t *testing.T) {
 			listener := newTestListener("l")
 			require.NoError(t, manager.AddEventListener("tx1", listener))
 
-			require.NoError(t, manager.onBlock(context.Background(), block))
+			manager.onBlock(context.Background(), block)
 			want := testEvent{id: "tx1", status: strconv.Itoa(tc.want)}
 			require.Equal(t, want, waitForEvent(t, listener.calls))
 			if tc.onlyOnce {

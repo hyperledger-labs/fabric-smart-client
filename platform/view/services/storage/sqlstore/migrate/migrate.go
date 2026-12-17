@@ -297,9 +297,9 @@ var (
 
 // SetProcessOptions makes every Migrate call of this process apply opts before
 // its own options, until restore is called. It exists for node.Node.Migrate,
-// which passes its options to the stores that the SDKs open, without a context,
-// while it runs; a long-running node must not call it, since it affects every
-// store the process opens meanwhile.
+// which passes its options to the stores that the SDKs open in their Init while
+// it runs; a long-running node must not call it, since it affects every store
+// the process opens meanwhile.
 func SetProcessOptions(opts ...Option) (restore func()) {
 	processOptionsMu.Lock()
 	defer processOptionsMu.Unlock()

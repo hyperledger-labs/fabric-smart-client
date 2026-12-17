@@ -25,14 +25,14 @@ type mockEndorseTxStore struct {
 	err  error
 }
 
-func (m *mockEndorseTxStore) GetEndorseTx(_ context.Context, key string) ([]byte, error) {
+func (m *mockEndorseTxStore) GetData(_ context.Context, key string) ([]byte, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
 	return m.data[key], nil
 }
 
-func (m *mockEndorseTxStore) ExistsEndorseTx(_ context.Context, key string) (bool, error) {
+func (m *mockEndorseTxStore) ExistData(_ context.Context, key string) (bool, error) {
 	if m.err != nil {
 		return false, m.err
 	}
@@ -40,7 +40,7 @@ func (m *mockEndorseTxStore) ExistsEndorseTx(_ context.Context, key string) (boo
 	return ok, nil
 }
 
-func (m *mockEndorseTxStore) PutEndorseTx(_ context.Context, key string, etx []byte) error {
+func (m *mockEndorseTxStore) PutData(_ context.Context, key string, etx []byte) error {
 	if m.err != nil {
 		return m.err
 	}
@@ -49,7 +49,7 @@ func (m *mockEndorseTxStore) PutEndorseTx(_ context.Context, key string, etx []b
 }
 
 func newEndorseTxTestStore() *endorseTxStore {
-	return &endorseTxStore{e: &mockEndorseTxStore{data: make(map[string][]byte)}}
+	return &endorseTxStore{keyDataStore{s: &mockEndorseTxStore{data: make(map[string][]byte)}}}
 }
 
 func TestEndorseTxPutAndGet(t *testing.T) {
@@ -102,7 +102,7 @@ func TestEndorseTxUniqueKeyRouting(t *testing.T) {
 func TestEndorseTxPropagatesErrors(t *testing.T) {
 	t.Parallel()
 	dbErr := errors.New("db error")
-	s := &endorseTxStore{e: &mockEndorseTxStore{data: make(map[string][]byte), err: dbErr}}
+	s := &endorseTxStore{keyDataStore{s: &mockEndorseTxStore{data: make(map[string][]byte), err: dbErr}}}
 	ctx := context.Background()
 	require.ErrorIs(t, s.PutEndorseTx(ctx, Key{TxID: "tx1"}, []byte("data")), dbErr)
 	_, err := s.GetEndorseTx(ctx, Key{TxID: "tx1"})

@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/hyperledger-labs/fabric-smart-client/examples/chat/views"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -32,8 +32,8 @@ func Run(mgr viewservice.Manager, inbox *views.Inbox, me string) error {
 	input := textinput.New()
 	input.Placeholder = "type a message or /join <channel>"
 	input.Focus()
-	m := &model{mgr: mgr, inbox: inbox, me: me, input: input, viewport: viewport.New(80, 20), jobs: make(chan job, 64)}
-	p := tea.NewProgram(m, tea.WithAltScreen())
+	m := &model{mgr: mgr, inbox: inbox, me: me, input: input, viewport: viewport.New(viewport.WithWidth(80), viewport.WithHeight(20)), jobs: make(chan job, 64)}
+	p := tea.NewProgram(m)
 	// One worker runs the view calls one after the other, in the order the user typed them,
 	// so that two lines typed quickly reach the other members in that order.
 	go func() {
@@ -80,18 +80,19 @@ func (m *model) Init() tea.Cmd {
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.viewport.Width, m.viewport.Height = msg.Width, max(msg.Height-3, 1)
-		m.input.Width = msg.Width - 4
+		m.viewport.SetWidth(msg.Width)
+		m.viewport.SetHeight(max(msg.Height-3, 1))
+		m.input.SetWidth(msg.Width - 4)
 		m.refresh()
 		return m, nil
-	case tea.KeyMsg:
-		switch msg.Type {
-		case tea.KeyCtrlC:
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "ctrl+c":
 			if m.quitting {
 				return m, tea.Quit
 			}
 			return m, m.logout()
-		case tea.KeyEnter:
+		case "enter":
 			line := m.input.Value()
 			m.input.Reset()
 			return m, m.run(line)
@@ -139,7 +140,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m *model) View() string {
+func (m *model) View() tea.View {
 	var header strings.Builder
 	for _, c := range m.channels {
 		if c == m.current {
@@ -152,7 +153,9 @@ func (m *model) View() string {
 	if m.org != "" {
 		fmt.Fprintf(&header, " (%s)", m.org)
 	}
-	return header.String() + "\n" + m.viewport.View() + "\n" + m.input.View()
+	v := tea.NewView(header.String() + "\n" + m.viewport.View() + "\n" + m.input.View())
+	v.AltScreen = true
+	return v
 }
 
 // run turns an input line into the command that carries it out.

@@ -27,14 +27,14 @@ type mockMetadataStore struct {
 	err  error
 }
 
-func (m *mockMetadataStore) GetMetadata(_ context.Context, key string) ([]byte, error) {
+func (m *mockMetadataStore) GetData(_ context.Context, key string) ([]byte, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
 	return m.data[key], nil
 }
 
-func (m *mockMetadataStore) ExistMetadata(_ context.Context, key string) (bool, error) {
+func (m *mockMetadataStore) ExistData(_ context.Context, key string) (bool, error) {
 	if m.err != nil {
 		return false, m.err
 	}
@@ -42,7 +42,7 @@ func (m *mockMetadataStore) ExistMetadata(_ context.Context, key string) (bool, 
 	return ok, nil
 }
 
-func (m *mockMetadataStore) PutMetadata(_ context.Context, key string, data []byte) error {
+func (m *mockMetadataStore) PutData(_ context.Context, key string, data []byte) error {
 	if m.err != nil {
 		return m.err
 	}
@@ -51,7 +51,7 @@ func (m *mockMetadataStore) PutMetadata(_ context.Context, key string, data []by
 }
 
 func newMetadataTestStore() *metadataStore {
-	return &metadataStore{m: &mockMetadataStore{data: make(map[string][]byte)}}
+	return &metadataStore{keyDataStore{s: &mockMetadataStore{data: make(map[string][]byte)}}}
 }
 
 func TestMetadataPutAndGet(t *testing.T) {
@@ -97,7 +97,7 @@ func TestMetadataJSONRoundTrip(t *testing.T) {
 	require.NoError(t, s.PutMetadata(ctx, key, meta))
 
 	// verify raw bytes are valid JSON
-	raw := s.m.(*mockMetadataStore).data[key.UniqueKey()]
+	raw := s.s.(*mockMetadataStore).data[key.UniqueKey()]
 	var decoded driver.TransientMap
 	require.NoError(t, json.Unmarshal(raw, &decoded))
 	require.Equal(t, meta, decoded)
@@ -106,7 +106,7 @@ func TestMetadataJSONRoundTrip(t *testing.T) {
 func TestMetadataPropagatesErrors(t *testing.T) {
 	t.Parallel()
 	dbErr := errors.New("db error")
-	s := &metadataStore{m: &mockMetadataStore{data: make(map[string][]byte), err: dbErr}}
+	s := &metadataStore{keyDataStore{s: &mockMetadataStore{data: make(map[string][]byte), err: dbErr}}}
 	ctx := context.Background()
 	require.ErrorIs(t, s.PutMetadata(ctx, Key{TxID: "tx1"}, driver.TransientMap{}), dbErr)
 	_, err := s.GetMetadata(ctx, Key{TxID: "tx1"})

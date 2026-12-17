@@ -18,8 +18,8 @@ import (
 
 func TestDryRunWiring(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sdktest.DryRunWiring(nil))
-	require.NoError(t, sdktest.DryRunWiring(
+	require.NoError(t, sdktest.DryRunWiring(t.Context(), nil))
+	require.NoError(t, sdktest.DryRunWiring(t.Context(),
 		[]driver.Module{&sdk.Module{}},
 		sdktest.WithBool("test.bool", true),
 		sdktest.WithString("test.string", "foo"),

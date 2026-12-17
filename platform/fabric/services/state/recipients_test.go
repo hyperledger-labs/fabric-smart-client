@@ -172,9 +172,9 @@ func newRecipientsEnv(t *testing.T, session *mockSession, nsp *fabric.NetworkSer
 	store := newTestBindingStore()
 	es, err := endpoint.NewService(store)
 	require.NoError(t, err)
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "other", ID: otherNodeID})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "other", ID: otherNodeID})
 	require.NoError(t, err)
-	idService, err := id.NewService(nopConfig{}, nopSigService{}, es, testKMS{})
+	idService, err := id.NewService(t.Context(), nopConfig{}, nopSigService{}, es, testKMS{})
 	require.NoError(t, err)
 	rc := &rejectionCounter{counts: map[string]float64{}}
 	rejections := security.NewRejections(rc)

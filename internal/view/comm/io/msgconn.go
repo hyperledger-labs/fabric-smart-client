@@ -31,11 +31,8 @@ type commSCCMsgConn struct {
 }
 
 // NewMsgConn returns a MsgConn that writes each message with session.Send and reads the
-// payloads of the messages session receives. A nil ctx is replaced by context.Background.
+// payloads of the messages session receives. Each Write sends under ctx.
 func NewMsgConn(ctx context.Context, index int, session view.Session) (MsgConn, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	conn := &commSCCMsgConn{
 		ctx:          ctx,
 		session:      session,

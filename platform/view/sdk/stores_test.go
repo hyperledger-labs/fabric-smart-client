@@ -17,11 +17,17 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/dig"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/config/configtest"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/disabled"
+	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/kvs"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/memory"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/multiplexed"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/migrate"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/sqlite"
 )
 
 // The view module's Init registers a store opener that calls every entry of the group,
@@ -121,4 +127,30 @@ func storeOpenersIn(t *testing.T, c *dig.Container) (s storeOpeners) {
 		s = in.Openers
 	}))
 	return s
+}
+
+// A view store that fails to open in Init does not fail Init: it is provided with its error, so
+// the services that need it and the store opener, which node migrate calls, report that error,
+// and the other stores still open.
+func TestProvideViewStoresKeepsTheOpenError(t *testing.T) {
+	t.Parallel()
+	cs := configtest.ServiceFrom(t, `
+fsc:
+  kvs:
+    cache:
+      size: -5
+`)
+	c := dig.New()
+	require.NoError(t, c.Provide(func() driver.ConfigService { return cs }))
+	require.NoError(t, c.Provide(func() vstore.Config { return cs }))
+	require.NoError(t, c.Provide(func() multiplexed.Driver {
+		return multiplexed.NewDriver(cs, memory.NewNamedDriver(sqlite.NewDBProvider()))
+	}))
+
+	require.NoError(t, provideViewStores(t.Context(), c))
+
+	require.ErrorContains(t, c.Invoke(func(*kvs.KVS) {}), "invalid cache size configuration")
+	require.NoError(t, c.Invoke(func(vstore.BindingStore) {}))
+	err := newViewStoreOpener(c).Opener.OpenStores(t.Context())
+	require.ErrorContains(t, err, "invalid cache size configuration")
 }

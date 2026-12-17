@@ -39,19 +39,19 @@ func TestKeyDataStoresPostgres(t *testing.T) {
 			t.Helper()
 			s, err := postgres.NewPersistence(t.Context(), cp, dbProvider, "", NewEnvelopeStore)
 			require.NoError(t, err)
-			return sqlstoretest.KeyDataStore{Get: s.GetEnvelope, Exists: s.ExistsEnvelope, Put: s.PutEnvelope}
+			return sqlstoretest.KeyDataStore{Get: s.GetData, Exists: s.ExistData, Put: s.PutData}
 		}},
 		"EndorseTx": {strict: true, open: func(t *testing.T) sqlstoretest.KeyDataStore {
 			t.Helper()
 			s, err := postgres.NewPersistence(t.Context(), cp, dbProvider, "", NewEndorseTxStore)
 			require.NoError(t, err)
-			return sqlstoretest.KeyDataStore{Get: s.GetEndorseTx, Exists: s.ExistsEndorseTx, Put: s.PutEndorseTx}
+			return sqlstoretest.KeyDataStore{Get: s.GetData, Exists: s.ExistData, Put: s.PutData}
 		}},
 		"Metadata": {open: func(t *testing.T) sqlstoretest.KeyDataStore {
 			t.Helper()
 			s, err := postgres.NewPersistence(t.Context(), cp, dbProvider, "", NewMetadataStore)
 			require.NoError(t, err)
-			return sqlstoretest.KeyDataStore{Get: s.GetMetadata, Exists: s.ExistMetadata, Put: s.PutMetadata}
+			return sqlstoretest.KeyDataStore{Get: s.GetData, Exists: s.ExistData, Put: s.PutData}
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -78,7 +78,7 @@ func openEndorseTxContract(t *testing.T) sqlstoretest.EndorseTxContract {
 
 	cp := postgres.NewConfigReader(storagetest.Persistences(postgres.Config{DataSource: ds}))
 	return sqlstoretest.EndorseTxContract{
-		Store:        sqlstoretest.KeyDataStore{Get: unversioned.GetEndorseTx, Exists: unversioned.ExistsEndorseTx, Put: unversioned.PutEndorseTx},
+		Store:        sqlstoretest.KeyDataStore{Get: unversioned.GetData, Exists: unversioned.ExistData, Put: unversioned.PutData},
 		DB:           rw.WriteDB,
 		Table:        unversioned.StoreName(),
 		Step:         unversioned.Steps()[1].Go,

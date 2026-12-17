@@ -54,7 +54,7 @@ func (m *mockEndpointService) AddResolver(id []byte) {
 	m.resolvers = append(m.resolvers, endpoint.ResolverInfo{ID: id})
 }
 
-func (m *mockEndpointService) UpdateResolver(spec endpoint.ResolverSpec) (view.Identity, error) {
+func (m *mockEndpointService) UpdateResolver(_ context.Context, spec endpoint.ResolverSpec) (view.Identity, error) {
 	name, domain, addresses, id := spec.Name, spec.Domain, spec.Addresses, spec.ID
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -375,7 +375,7 @@ func TestDynamicCAFromEndpointService(t *testing.T) {
 	_, err = open(newAlice(), "unknown")
 	require.ErrorContains(t, err, "unknown certificate authority")
 
-	_, err = es.AddResolver(endpoint.ResolverSpec{Name: "alice", ID: aliceCert})
+	_, err = es.AddResolver(t.Context(), endpoint.ResolverSpec{Name: "alice", ID: aliceCert})
 	require.NoError(t, err)
 	alice := newAlice()
 	aliceSession, err := open(alice, "added")

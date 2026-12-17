@@ -161,15 +161,15 @@ func TestStoreProviders(t *testing.T) {
 	cfg := fabricEnabledConfig(t)
 	d := fakeMultiplexedDriver(t, cfg)
 
-	endorseTxStore, err := newEndorseTxStore(cfg, d)
+	endorseTxStore, err := newEndorseTxStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 	require.NotNil(t, endorseTxStore)
 
-	metadataStore, err := newMetadataStore(cfg, d)
+	metadataStore, err := newMetadataStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 	require.NotNil(t, metadataStore)
 
-	envelopeStore, err := newEnvelopeStore(cfg, d)
+	envelopeStore, err := newEnvelopeStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 	require.NotNil(t, envelopeStore)
 }
@@ -208,13 +208,13 @@ func TestNewFabricChannelFactory(t *testing.T) {
 	cfg := fabricEnabledConfigWithNetwork(t)
 	d := fakeMultiplexedDriver(t, cfg)
 
-	endorseTxStore, err := newEndorseTxStore(cfg, d)
+	endorseTxStore, err := newEndorseTxStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 
-	metadataStore, err := newMetadataStore(cfg, d)
+	metadataStore, err := newMetadataStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 
-	envelopeStore, err := newEnvelopeStore(cfg, d)
+	envelopeStore, err := newEnvelopeStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 
 	configProvider := fns.NewProvider(cfg)
@@ -279,13 +279,13 @@ func TestNewFabricChannelFactory(t *testing.T) {
 func newTestChannelFactory(t *testing.T, cfg *config.Service, d multiplexed.Driver) (network.ChannelFactory, fconfig.Network) {
 	t.Helper()
 
-	endorseTxStore, err := newEndorseTxStore(cfg, d)
+	endorseTxStore, err := newEndorseTxStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 
-	metadataStore, err := newMetadataStore(cfg, d)
+	metadataStore, err := newMetadataStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 
-	envelopeStore, err := newEnvelopeStore(cfg, d)
+	envelopeStore, err := newEnvelopeStore(t.Context(), cfg, d)
 	require.NoError(t, err)
 
 	configProvider := fns.NewProvider(cfg)

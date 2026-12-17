@@ -82,15 +82,13 @@ func (m *Module) Install(c *dig.Container, cfg vdriver.ConfigService) error {
 		c.Provide(sqlite.NewNamedDriver, dig.Group(fstore.DriversGroup)),
 		c.Provide(memory.NewNamedDriver, dig.Group(fstore.DriversGroup)),
 		c.Provide(newMultiplexedDriver),
-		c.Provide(newMetadataStore),
-		c.Provide(newEnvelopeStore),
-		c.Provide(newEndorseTxStore),
 		c.Provide(func() vsdk.StoreOpenerEntry { return newStoreOpener(c) }),
 	)
 	return err
 }
 
-// Init checks that every Fabric store has an in-tree driver for its persistence type, registers
+// Init checks that every Fabric store has an in-tree driver for its persistence type, opens the
+// endorse tx, metadata and envelope stores under ctx, registers
 // the services that views look up in the registry, and opens the configured Fabric networks
 // under ctx: it sets the default processor of each network and opens its channels, which opens
 // their stores and replays their configuration. Modules initialize bottom-up and start
@@ -101,6 +99,9 @@ func (m *Module) Init(ctx context.Context, c *dig.Container) error {
 		return nil
 	}
 	if err := c.Invoke(checkStoreDrivers); err != nil {
+		return err
+	}
+	if err := provideStores(ctx, c); err != nil {
 		return err
 	}
 	if err := errors.Join(

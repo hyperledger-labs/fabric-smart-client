@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package fns
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -496,7 +497,7 @@ fabric:
 
 type fakeDriver struct{}
 
-func (*fakeDriver) New(string, bool) (driver.FabricNetworkService, error) {
+func (*fakeDriver) New(context.Context, string, bool) (driver.FabricNetworkService, error) {
 	return nil, nil
 }
 
@@ -526,7 +527,7 @@ fabric:
 	}
 	provider, err := NewFSNProvider(cs, []NamedDriver{{Name: "fabric", Driver: &fakeDriver{}}}, nil)
 	require.NoError(t, err)
-	_, err = provider.FabricNetworkService("old")
+	_, err = provider.networks.Get(networkInput{ctx: t.Context(), name: "old"})
 	require.NoError(t, err)
 
 	var warnings []string

@@ -252,8 +252,8 @@ func (b *BFTBroadcaster) createConnection(ctx context.Context, to *grpcconn.Conn
 	// The broadcast stream is shared by pooled sends, so it uses a connection-scoped
 	// context instead of the current request context. SendAndRecv cancels this
 	// context when a request times out so a blocked Recv cannot wedge the process.
-	streamCtx, cancel := context.WithCancel(context.Background())
-	stream, err := oClient.Broadcast(streamCtx) //nolint:contextcheck // documented above: the stream is shared by pooled sends
+	streamCtx, cancel := context.WithCancel(context.Background()) //nolint:forbidigo // the pooled stream outlives the request; the broadcaster has no lifetime context
+	stream, err := oClient.Broadcast(streamCtx)                   //nolint:contextcheck // documented above: the stream is shared by pooled sends
 	if err != nil {
 		cancel()
 		client.Close()

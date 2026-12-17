@@ -71,6 +71,10 @@ linters:
         - pattern: ^print(ln)?$
           pkg: ^$
           msg: log through pkg/logging
+        # Framework code takes its caller's context; a deliberate use, such as
+        # work with no caller, carries a //nolint:forbidigo comment with its reason.
+        - pattern: ^context\.(Background|TODO)$
+          msg: take the caller's context (docs/dev/conventions.md#contexts)
     goheader:
       # The header comment must carry the SPDX license line; goheader does not
       # check the text above it, so copyright lines are up to the author
@@ -139,11 +143,19 @@ linters:
       - (^|/)out/
     rules:
       # forbidigo guards framework code only: the release tools under scripts/,
-      # the integration module and tests print to stdout on purpose.
+      # the integration module and tests print to stdout and make their own
+      # contexts on purpose.
       - path-except: ^(internal|node|pkg|platform)/
         linters:
           - forbidigo
       - path: (_test\.go$|_test_utils\.go$)
+        linters:
+          - forbidigo
+      # Test kits are test code in non-test files: the comm conformance kit, the
+      # Postgres container helper, the SDK test node and fakes. They run under a
+      # test, which owns their lifetime.
+      - path: (^|/)(commtest|postgrestest|sdktest|fake)/
+        text: context\.(Background|TODO)
         linters:
           - forbidigo
       # The query chaincode is its own module without FSC logging; its stdout
@@ -184,11 +196,10 @@ linters:
       # run to completion regardless of the (already-cancelling) context that
       # triggered it, and connections cached and reused across many calls. See
       # internal/view/comm/host/websocket/ws/context_detachment_test.go,
-      # which regression-tests this decoupling directly. NewMsgConn's nil-ctx
-      # fallback (io/msgconn.go) is the same defensive-default idiom used
-      # elsewhere in the codebase. 24 of the 43 contextcheck findings measured
-      # when enabling the linter came from this cluster.
-      - path: ^internal/view/comm/(master\.go|p2p\.go|pingpong_test\.go|sig_exchange_test_utils\.go|test_utils\.go|io/msgconn\.go|host/websocket/ws/(multiplexed_provider(_test)?\.go|simple_provider(_test)?\.go|mtls_enforcement_test\.go))$
+      # which regression-tests this decoupling directly. 24 of the 43
+      # contextcheck findings measured when enabling the linter came from this
+      # cluster.
+      - path: ^internal/view/comm/(master\.go|p2p\.go|pingpong_test\.go|sig_exchange_test_utils\.go|test_utils\.go|host/websocket/ws/(multiplexed_provider(_test)?\.go|simple_provider(_test)?\.go|mtls_enforcement_test\.go))$
         linters:
           - contextcheck
       # unexported-return is excluded only where it still reports, and nowhere in the

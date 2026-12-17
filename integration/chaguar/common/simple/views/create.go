@@ -127,7 +127,7 @@ func (i *CreateView) Call(viewCtx view.Context) (any, error) {
 
 	// The block index lags finality -- see ledger.GetTransactionByID.
 	var pt fdriver.ProcessedTransaction
-	err = retry.NewRunner(30, 500*time.Millisecond, false).Run(func() (err error) {
+	err = retry.NewRunner(30, 500*time.Millisecond, false).Run(viewCtx.Context(), func() (err error) {
 		pt, err = l.GetTransactionByID(viewCtx.Context(), tx.ID())
 		return err
 	})

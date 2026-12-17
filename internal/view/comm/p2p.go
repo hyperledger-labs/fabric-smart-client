@@ -152,7 +152,7 @@ func (p *P2PNode) Stop(ctx context.Context) error {
 	if !p.isStopping {
 		p.isStopping = true
 		// The teardown outlives ctx: a Stop that gives up waiting leaves it running.
-		go p.teardown(context.WithoutCancel(ctx))
+		go p.teardown()
 	}
 	p.streamsMutex.Unlock()
 
@@ -164,7 +164,7 @@ func (p *P2PNode) Stop(ctx context.Context) error {
 	}
 }
 
-func (p *P2PNode) teardown(ctx context.Context) {
+func (p *P2PNode) teardown() {
 	defer close(p.stopped)
 	p.cancel()
 
@@ -173,7 +173,7 @@ func (p *P2PNode) teardown(ctx context.Context) {
 	p.streamsMutex.Lock()
 	for _, streams := range p.streams {
 		for _, stream := range streams {
-			stream.close(ctx)
+			stream.close()
 		}
 	}
 	p.streamsMutex.Unlock()
@@ -502,7 +502,7 @@ func (s *streamHandler) tryLease() bool {
 func (s *streamHandler) release() {
 	// A shared stream can still carry a reply to another session, so it is not closed here.
 	if s.refCtr.Add(-1) == 0 && !s.node.sharedStreams {
-		s.close(context.TODO())
+		s.close()
 	}
 }
 
@@ -603,7 +603,7 @@ func (s *streamHandler) handleIncoming() {
 	}
 	// Ensure stream is closed when we break out of the loop
 	if !s.isStopping() {
-		s.close(context.Background())
+		s.close()
 	}
 }
 
@@ -621,7 +621,7 @@ func (s *streamHandler) dropFromSessions() {
 	}
 }
 
-func (s *streamHandler) close(_ context.Context) {
+func (s *streamHandler) close() {
 	if s.closed.Swap(true) {
 		return
 	}

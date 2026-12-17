@@ -20,8 +20,8 @@ import (
 // error, when a runner exhausts its attempts without success.
 var ErrMaxAttemptsExceeded = errors.New("maximum number of retries exceeded")
 
-// Infinitely, passed as maxTimes, makes a runner retry until success or,
-// for RunContext, until the context ends.
+// Infinitely, passed as maxTimes, makes a runner retry until success or
+// until the context ends.
 const Infinitely = -1
 
 // runner runs a function up to maxTimes times, waiting between attempts.
@@ -88,50 +88,15 @@ func (f *runner) NextDelay() time.Duration {
 	return f.getNextDelay()
 }
 
-// Run retries runner until it returns nil or maxTimes attempts fail; see
-// RunWithErrors for the returned error.
-func (f *runner) Run(fn func() error) error {
-	return f.RunWithErrors(func() (bool, error) {
-		err := fn()
-		return err == nil, err
-	})
-}
-
-// RunWithErrors will retry until fn() returns true or until it returns maxTimes false.
-// If it returns true, then the error or nil will be returned.
-// If it returns maxTimes false, then it will always return an error: either a join of all errors it encountered or an ErrMaxAttemptsExceeded.
-// The wait between attempts cannot be interrupted; use RunContext when the caller must be able to stop.
-func (f *runner) RunWithErrors(fn func() (bool, error)) error {
-	errs := make([]error, 0)
-	for i := 0; f.maxTimes < 0 || i < f.maxTimes; i++ {
-		terminate, err := fn()
-		if terminate {
-			return err
-		}
-		if err != nil {
-			errs = append(errs, err)
-		}
-		if i+1 == f.maxTimes {
-			break
-		}
-		f.logger.Debugf("Will retry iteration [%d] after delay. %d errors returned so far", i+1, len(errs))
-		time.Sleep(f.getNextDelay())
-	}
-	if len(errs) == 0 {
-		return ErrMaxAttemptsExceeded
-	}
-	return errors.Join(errs...)
-}
-
-// RunContext retries fn until it returns nil, maxTimes attempts fail, or
-// ctx ends. The wait between attempts stops as soon as ctx is done.
+// Run retries fn until it returns nil, maxTimes attempts fail, or ctx ends.
+// The wait between attempts stops as soon as ctx is done.
 //
 // Only the last attempt's error is kept, so memory stays constant under
 // Infinitely. Once maxTimes is reached, the result is ErrMaxAttemptsExceeded
 // joined with that error. If ctx ends first, the result wraps ctx.Err(),
 // joined with the last attempt's error if there was one; errors.Is matches
 // context.Canceled or context.DeadlineExceeded.
-func (f *runner) RunContext(ctx context.Context, fn func() error) error {
+func (f *runner) Run(ctx context.Context, fn func() error) error {
 	var lastErr error
 	for i := 0; f.maxTimes < 0 || i < f.maxTimes; i++ {
 		if err := ctx.Err(); err != nil {
