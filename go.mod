@@ -3,7 +3,7 @@ module github.com/hyperledger-labs/fabric-smart-client
 go 1.27.5
 
 require (
-	github.com/Chaguar/common v0.2.18
+	github.com/Chaguar/common v0.2.19
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/IBM/idemix v0.4.0
 	github.com/IBM/mathlib v0.4.0
@@ -86,7 +86,7 @@ require (
 	github.com/moby/docker-image-spec v1.3.1 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
-	github.com/onsi/ginkgo/v2 v2.36.0 // indirect
+	github.com/onsi/ginkgo/v2 v2.37.0 // indirect
 	github.com/onsi/gomega v1.45.0 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect

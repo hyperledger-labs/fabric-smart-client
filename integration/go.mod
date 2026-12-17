@@ -9,7 +9,7 @@ replace (
 )
 
 require (
-	github.com/Chaguar/common v0.2.18
+	github.com/Chaguar/common v0.2.19
 	github.com/IBM/idemix v0.4.0
 	github.com/containerd/errdefs v1.0.0
 	github.com/hyperledger-labs/fabric-smart-client v0.32.0
@@ -26,7 +26,7 @@ require (
 	github.com/miekg/pkcs11 v1.1.2
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
-	github.com/onsi/ginkgo/v2 v2.36.0
+	github.com/onsi/ginkgo/v2 v2.37.0
 	github.com/onsi/gomega v1.45.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
