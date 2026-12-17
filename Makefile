@@ -27,7 +27,7 @@ EXPLORER_VERSION ?= 2.0.0
 BESU_VERSION ?= 24.3.0
 
 # Must match every `version:` in .github/workflows/golangci-lint.yml.
-GOLANGCI_LINT_VERSION ?= v2.14.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
 
 #########################
 # Paths
@@ -62,6 +62,8 @@ install-tools: ## Install all tools
 # Thanks for great inspiration https://marcofranssen.nl/manage-go-tools-via-go-modules
 	@echo Installing tools from tools/tools.go
 	@cd tools; cat tools.go | grep _ | awk -F'"' '{print $$2}' | xargs -tI % go install %
+	@echo Installing ginkgo at the version integration/go.mod pins
+	go -C integration install github.com/onsi/ginkgo/v2/ginkgo
 
 .PHONY: install-linter-tool
 install-linter-tool: ## Install linter in $(go env GOPATH)/bin
@@ -94,10 +96,12 @@ install-fsccli: ## Install fsccli
 #########################
 
 .PHONY: generate-protos
-generate-protos: ## Delete all protoc-generated files and regenerate via compile_proto.sh
+# --config replaces buf.yaml, whose module holds only the protos buf breaking checks, with a
+# module of every .proto in the repository.
+generate-protos: ## Delete all generated protobuf files and regenerate them with buf (buf.gen.yaml)
 	@./scripts/find-protos.sh > /dev/null
 	@./scripts/find-protos.sh --delete
-	./scripts/compile_proto.sh
+	buf generate --config '{"version":"v2"}'
 
 # The latest final release tag, not a release candidate. A proto file that is new since then
 # has nothing to compare against.

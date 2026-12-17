@@ -48,6 +48,17 @@ them using:
 make install-tools install-linter-tool pull-images-monitoring pull-images-database
 ```
 
+`make install-tools` installs the tools `tools/go.mod` pins (buf, counterfeiter,
+apidiff, govulncheck and protoc-gen-go-grpc), and the `ginkgo` CLI at the
+version `integration/go.mod` pins, so the CLI matches the Ginkgo library the
+suites build with. `make install-linter-tool` downloads the golangci-lint
+release that `GOLANGCI_LINT_VERSION` in the `Makefile` names.
+
+`make generate-protos` needs only buf, no `protoc`. buf runs the plugins in
+`buf.gen.yaml` through `go run`: protoc-gen-go at the version the root `go.mod`
+pins, which is the protobuf runtime FSC builds against, and protoc-gen-go-grpc
+from `tools/`.
+
 Platform-specific tools are also required for **Fabric** and **Chaguar**.
 
 ### Fabric

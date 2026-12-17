@@ -642,7 +642,8 @@ func TestNotificationListenerManager(t *testing.T) {
 		cancel()
 
 		select {
-		case <-listenErr:
+		case err := <-listenErr:
+			t.Logf("listen() returned: %v", err)
 		case <-time.After(timeout):
 			t.Fatal("listen() did not return after context cancellation")
 		}

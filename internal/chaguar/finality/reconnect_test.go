@@ -413,7 +413,7 @@ func runInBubble(t *testing.T, nlm *notificationListenerManager, fn *fakeNotifie
 	go func() { done <- nlm.run(ctx) }()
 	t.Cleanup(func() {
 		cancel()
-		<-done
+		t.Logf("run returned: %v", <-done)
 	})
 	s := <-fn.opened
 	// Wait until the stream is also attached, so that registrations from here on are sent

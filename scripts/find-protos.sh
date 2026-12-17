@@ -55,8 +55,7 @@ exit_code=0
 
 # Process each .proto file found in the directory tree
 while IFS= read -r proto_file; do
-    # Skip testdata directories to match compile_proto.sh behavior
-    # testdata dirs contain test fixtures that are not part of the build
+    # Skip testdata directories: they hold test fixtures that are not part of the build
     if [[ "$proto_file" == *"/testdata/"* ]]; then
         continue
     fi

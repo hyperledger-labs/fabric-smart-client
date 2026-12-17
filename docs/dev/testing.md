@@ -134,7 +134,7 @@ above. This is a per-call-site judgment, not a mechanical swap.
 
 Mocks are generated with
 [counterfeiter](https://github.com/maxbrunsfeld/counterfeiter) (pinned in
-`tools/tools.go`). Regenerate with `make generate-mocks` after changing a mocked
+`tools/go.mod`). Regenerate with `make generate-mocks` after changing a mocked
 interface. See [Mocks](mocks.md).
 
 ### Fake commands

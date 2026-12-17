@@ -259,7 +259,7 @@ func TestVerify_IncompleteContext(t *testing.T) {
 		VerifierNode: view.Identity("bob"),
 		Identity:     view.Identity("alice-recipient"),
 	}
-	for name, clear := range map[string]func(*ProofContext){
+	for name, unset := range map[string]func(*ProofContext){
 		"signer node":   func(p *ProofContext) { p.SignerNode = nil },
 		"verifier node": func(p *ProofContext) { p.VerifierNode = nil },
 		"session":       func(p *ProofContext) { p.SessionID = "" },
@@ -267,7 +267,7 @@ func TestVerify_IncompleteContext(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p := full
-			clear(&p)
+			unset(&p)
 			sig, err := SignRecipientProof(signer, p)
 			require.NoError(t, err)
 

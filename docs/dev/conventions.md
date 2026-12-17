@@ -38,8 +38,8 @@ Fabric, keeps its original copyright line, year included.
 Generated files carry the header too. counterfeiter prepends
 `scripts/mock-header.txt`, which holds the SPDX line and no copyright line, to
 every mock through its `-header` flag (see [Mocks](mocks.md#declaring-a-mock)).
-protoc copies the comment above a `.proto` file's `syntax` line into the
-generated Go code, so every `.proto` file starts with the same header.
+protoc-gen-go copies the comment above a `.proto` file's `syntax` line into
+the generated Go code, so every `.proto` file starts with the same header.
 
 `make checks` enforces the header in hand-written and generated files:
 golangci-lint's `goheader` checks that the header comment of a hand-written Go

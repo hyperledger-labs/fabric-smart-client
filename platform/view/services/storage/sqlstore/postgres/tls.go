@@ -79,21 +79,21 @@ func createTLSConnConfig(dataSource string, tlsCfg TLSConfig) (*pgx.ConnConfig, 
 	case "allow":
 		// Try a plaintext connection first; fall back to TLS without verifying
 		// the server certificate or hostname.
-		tlsConfig.InsecureSkipVerify = true
+		tlsConfig.InsecureSkipVerify = true //nolint:gosec // libpq sslmode semantics: this mode does not verify the server
 		order = []bool{false, true}
 	case "prefer":
 		// Try TLS without verification first; fall back to a plaintext connection.
-		tlsConfig.InsecureSkipVerify = true
+		tlsConfig.InsecureSkipVerify = true //nolint:gosec // libpq sslmode semantics: this mode does not verify the server
 		order = []bool{true, false}
 	case "require":
 		// Encrypt, but do not verify the server certificate or hostname.
-		tlsConfig.InsecureSkipVerify = true
+		tlsConfig.InsecureSkipVerify = true //nolint:gosec // libpq sslmode semantics: this mode does not verify the server
 		order = []bool{true}
 	case "verify-ca":
 		// Verify the certificate chain against the CA, but not the hostname. Go
 		// performs the default hostname check unless InsecureSkipVerify is set,
 		// so we skip it and delegate the chain check to VerifyConnection.
-		tlsConfig.InsecureSkipVerify = true
+		tlsConfig.InsecureSkipVerify = true //nolint:gosec // VerifyConnection checks the chain, as libpq does for verify-ca
 		tlsConfig.VerifyConnection = verifyChain(tlsConfig.RootCAs)
 		order = []bool{true}
 	case "verify-full", "":

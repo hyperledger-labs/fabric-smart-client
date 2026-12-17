@@ -55,7 +55,8 @@ func TestAddFinalityListenerRecoversAfterStreamFailure(t *testing.T) {
 	// failed), confirming the sender goroutine that drains requestQueue is
 	// gone.
 	select {
-	case <-listenErr:
+	case err := <-listenErr:
+		t.Logf("listen() returned: %v", err)
 		// listen() has exited; its internal goroutines (including the one
 		// that drains requestQueue) are gone.
 	case <-time.After(timeout):

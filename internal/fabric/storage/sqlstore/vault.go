@@ -759,7 +759,7 @@ func unmarshalMetadata(input []byte) (map[string][]byte, error) {
 	if len(input) == 0 {
 		return nil, nil
 	}
-	if input[0] == ProtoMetadataTag {
+	if input[0] == ProtoMetadataTag { //nolint:gosec // G602: input is not empty, checked above
 		var m fabricpb.VaultMetadata
 		if err := proto.Unmarshal(input, &m); err != nil {
 			return nil, err

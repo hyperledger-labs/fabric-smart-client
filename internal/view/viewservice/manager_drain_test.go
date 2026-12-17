@@ -71,8 +71,8 @@ func TestManagerDrain_WaitsForInflightViews(t *testing.T) {
 	close(release)
 	require.NoError(t, <-errs)
 	select {
-	case <-drained:
-		t.Fatal("Drain returned while a responder was running")
+	case err := <-drained:
+		t.Fatalf("Drain returned (%v) while a responder was running", err)
 	case <-time.After(50 * time.Millisecond):
 	}
 	releaseResponder()
@@ -226,8 +226,8 @@ func TestManagerTryTrack(t *testing.T) {
 	_, ok = m.TryTrack()
 	require.False(t, ok, "a drain refuses new work")
 	select {
-	case <-drained:
-		t.Fatal("Drain returned while admitted work ran")
+	case err := <-drained:
+		t.Fatalf("Drain returned (%v) while admitted work ran", err)
 	case <-time.After(20 * time.Millisecond):
 	}
 	done()
