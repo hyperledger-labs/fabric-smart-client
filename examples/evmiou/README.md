@@ -126,11 +126,10 @@ make examples-evmiou
 ```
 
 `nwo`, FSC's integration-test network orchestrator, starts a Besu development
-node (a single-validator QBFT chain with a block every second, chain id 1337;
-Besu 25.12.0 or later), generates a secp256k1 key per FSC node,
-funds the borrower, deploys `IOU.sol` with approver1 and approver2 as the
-approver set, and writes the endpoint, chain id, contract address and key path
-into each node's `core.yaml`, under `evm`. See
+node (a single-validator QBFT chain with a block every second, chain id 1337),
+generates a secp256k1 key per FSC node, funds the borrower, deploys `IOU.sol`
+with approver1 and approver2 as the approver set, and writes the endpoint, chain
+id, contract address and key path into each node's `core.yaml`, under `evm`. See
 [Development Guide → EVM](../../docs/dev/development.md#evm) and
 [Integration tests](../../docs/dev/integration-tests/README.md) for the
 target and what it covers.

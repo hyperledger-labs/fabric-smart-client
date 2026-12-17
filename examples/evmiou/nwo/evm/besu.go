@@ -29,8 +29,7 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// DefaultBesuImage is the image StartBesu boots. The development chain needs Besu 25.12.0 or
-// later, which runs it on QBFT; earlier releases mine it with proof of work instead.
+// DefaultBesuImage is the image StartBesu boots.
 const DefaultBesuImage = "hyperledger/besu:26.11.3"
 
 // DefaultChainID is the chain ID of the development chain StartBesu boots.
@@ -51,8 +50,13 @@ var (
 	besuValidatorKey []byte
 )
 
-// besuConfigDir is the directory of the container that holds the genesis and the validator key.
-const besuConfigDir = "/opt/besu-dev"
+// besuConfigDir is the directory of the container that holds the genesis and the validator key,
+// besuConfigName under besuConfigParent.
+const (
+	besuConfigParent = "/opt"
+	besuConfigName   = "besu-dev"
+	besuConfigDir    = besuConfigParent + "/" + besuConfigName
+)
 
 // besuReadyTimeout bounds how long StartBesu waits for the node to answer eth_chainId.
 const besuReadyTimeout = 2 * time.Minute
@@ -91,6 +95,11 @@ func StartBesu(ctx context.Context, cfg BesuConfig) (*Besu, error) {
 		return nil, errors.Wrapf(err, "evm nwo: the besu image [%s] is missing; pull it first", image)
 	}
 
+	config, err := besuConfigArchive()
+	if err != nil {
+		return nil, err
+	}
+
 	resp, err := d.Client.ContainerCreate(ctx, dcli.ContainerCreateOptions{
 		Name: cfg.Name,
 		Config: &container.Config{
@@ -109,11 +118,7 @@ func StartBesu(ctx context.Context, cfg BesuConfig) (*Besu, error) {
 		return nil, errors.Wrap(err, "evm nwo: failed to create the besu container")
 	}
 
-	config, err := besuConfigArchive()
-	if err != nil {
-		return nil, err
-	}
-	if _, err := d.Client.CopyToContainer(ctx, resp.ID, dcli.CopyToContainerOptions{DestinationPath: "/opt", Content: config}); err != nil {
+	if _, err := d.Client.CopyToContainer(ctx, resp.ID, dcli.CopyToContainerOptions{DestinationPath: besuConfigParent, Content: config}); err != nil {
 		_, _ = d.Client.ContainerRemove(ctx, resp.ID, dcli.ContainerRemoveOptions{Force: true})
 		return nil, errors.Wrap(err, "evm nwo: failed to copy the besu genesis into the container")
 	}
@@ -155,16 +160,15 @@ func (b *Besu) Stop(ctx context.Context) error {
 }
 
 // besuConfigArchive returns a tar archive of the directory besuConfigDir, holding the genesis and
-// the validator key, for CopyToContainer to extract under /opt.
+// the validator key, for CopyToContainer to extract under besuConfigParent.
 func besuConfigArchive() (*bytes.Buffer, error) {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
-	dir := besuConfigDir[len("/opt/"):]
-	if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: dir + "/", Mode: 0o755}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: besuConfigName + "/", Mode: 0o755}); err != nil {
 		return nil, errors.Wrap(err, "evm nwo: failed to archive the besu configuration")
 	}
 	for name, content := range map[string][]byte{"genesis.json": besuGenesis, "key": besuValidatorKey} {
-		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: dir + "/" + name, Mode: 0o644, Size: int64(len(content))}); err != nil {
+		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: besuConfigName + "/" + name, Mode: 0o644, Size: int64(len(content))}); err != nil {
 			return nil, errors.Wrap(err, "evm nwo: failed to archive the besu configuration")
 		}
 		if _, err := tw.Write(content); err != nil {
