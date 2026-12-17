@@ -372,7 +372,7 @@ A release candidate `v1.0.0-rc1` follows the same steps as a minor, from
   (`v1.1.0-rc1`), a candidate whose number is not the next one (`v1.0.0-rc2`
   before `v1.0.0-rc1`), and any candidate once `v1.0.0` is tagged.
 - All candidates and `v1.0.0` share one upgrade guide, measured against the
-  last final release: for v1.0.0 after v0.32.0, `docs/upgrade/v0.32-to-v1.0.md`.
+  last final release: for v1.0.0 after v0.33.0, `docs/upgrade/v0.33-to-v1.0.md`.
   It grows with each candidate, and each candidate's release PR may change it,
   as a minor's may. The release data and the schema checks compare with the
   same final release.
