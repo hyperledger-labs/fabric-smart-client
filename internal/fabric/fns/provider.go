@@ -267,7 +267,7 @@ func (p *FSNProvider) FabricNetworkService(network string) (driver.FabricNetwork
 	if _, err := p.config.Config(network); err != nil {
 		return nil, err
 	}
-	return nil, errors.Errorf("fabric network [%s] is not open yet", network)
+	return nil, errors.Errorf("fabric network [%s] is not open", network)
 }
 
 // newFNS builds the driver.FabricNetworkService of in.name under in.ctx by re-reading the

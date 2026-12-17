@@ -289,16 +289,16 @@ no invoked function.
 
 ```go
 func (Module) Init(ctx context.Context, c *dig.Container) error {
-    var (
-        s   *Store
-        err error
-    )
-    if ierr := c.Invoke(func(cfg driver.ConfigService) {
-        s, err = OpenStore(ctx, cfg)
-    }); ierr != nil {
-        return ierr
-    }
-    return c.Provide(func() (*Store, error) { return s, err })
+	var (
+		s   *Store
+		err error
+	)
+	if ierr := c.Invoke(func(cfg driver.ConfigService) {
+		s, err = OpenStore(ctx, cfg)
+	}); ierr != nil {
+		return ierr
+	}
+	return c.Provide(func() (*Store, error) { return s, err })
 }
 ```
 

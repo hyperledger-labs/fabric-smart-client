@@ -307,14 +307,14 @@ An entry whose stores use a `multiplexed.Driver` returns
 `viewsdk.ErrMemoryFallback` when `FellBackToMemory` reports that one of them
 uses memory by fallback. The modules composed into one SDK share one container,
 so an entry provided by any of them is reached. The entry gets the context
-of `Node.Migrate`, and only the stores it opens itself, such as the Fabric
-vaults, open under it. A store resolved from the container is built by its dig
-provider, often already during `Install`, which has no context, so cancelling
-the migration does not stop that store's open. Stores that are opened only
-after `Start`, such as the vault of a channel added at runtime, or that an
-application opens outside its entry, are not migrated by the command; they
-migrate when the node opens them, or refuse to open under
-`skipCreateTable: true`.
+of `Node.Migrate`. The view and Fabric modules open their stores in `Init`,
+which also runs under that context, and the Fabric entry opens its stores and
+the channel vaults again under it. An application store that its dig provider
+builds without a context does not stop opening when the migration is
+cancelled. Stores that are opened only after `Start`, such as the vault of a
+channel added at runtime, or that an application opens outside its entry, are
+not migrated by the command; they migrate when the node opens them, or refuse
+to open under `skipCreateTable: true`.
 
 ### Reporting store schemas
 

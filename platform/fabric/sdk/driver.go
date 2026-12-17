@@ -207,7 +207,8 @@ func newFabricChannelFactory(in struct {
 		true)
 }
 
-// The store constructors open their store under ctx; provideStores calls them in Init.
+// The store constructors open their store under ctx; provideStores calls them in Init, and
+// the store opener calls them again under the context of node migrate.
 func newEndorseTxStore(ctx context.Context, config vdriver.ConfigService, drivers multiplexed.Driver) (storage.EndorseTxStore, error) {
 	return storage.NewEndorseTxStore(ctx, config, drivers, "default")
 }

@@ -129,7 +129,7 @@ func (p *SimpleProvider) NewClientStream(ctx context.Context, info driver.Stream
 	// to create it: cancelling that per-call context (e.g. on successful completion) would
 	// otherwise tear down the connection out from under subsequent, unrelated calls that
 	// reuse the same stream. The stream keeps ctx's values, such as the span, but not its
-	// cancellation.
+	// cancellation; it serves one session, so they are that session's values.
 	s := NewWSStream(context.WithoutCancel(ctx), conn, info)
 	if err := p.track(s); err != nil {
 		return nil, err

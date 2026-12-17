@@ -192,7 +192,7 @@ func TestFabricNetworkService_ReturnsWhatOpenBuilt(t *testing.T) {
 	provider := newProviderWithDriver(t, d)
 
 	_, err := provider.FabricNetworkService("default")
-	require.ErrorContains(t, err, "fabric network [default] is not open yet")
+	require.ErrorContains(t, err, "fabric network [default] is not open")
 	assert.Empty(t, d.newCalls, "the getter builds nothing")
 
 	type key struct{}
@@ -242,7 +242,7 @@ func TestFabricNetworkService_DoesNotWaitForBuild(t *testing.T) {
 	<-d.entered
 
 	_, err := provider.FabricNetworkService("default")
-	require.ErrorContains(t, err, "not open yet")
+	require.ErrorContains(t, err, "is not open")
 
 	close(d.release)
 	require.NoError(t, <-opened)

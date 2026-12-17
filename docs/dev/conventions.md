@@ -360,12 +360,6 @@ The shape:
   runs on `context.WithoutCancel(ctx)`. It keeps the context's values, such as
   the trace span, and drops its cancellation and deadline.
 
-`make lint` enforces the first rule: `forbidigo` rejects `context.Background()`
-and `context.TODO()` in `internal/`, `node/`, `pkg/` and `platform/` outside
-tests and test kits. The few uses with no caller to take a context from, such as
-a stream a remote peer opens, carry a `//nolint:forbidigo` comment that names
-the reason.
-
 ```go
 // The shape:
 func (s *Store) Get(ctx context.Context, key string) ([]byte, error)
@@ -374,6 +368,12 @@ func (s *Store) Get(ctx context.Context, key string) ([]byte, error)
 func (s *Store) Get(key string) ([]byte, error)
 func (s *Store) GetWithContext(ctx context.Context, key string) ([]byte, error)
 ```
+
+`make lint` enforces the `context.Background()` part of the first rule:
+`forbidigo` rejects `context.Background()` and `context.TODO()` in `internal/`,
+`node/`, `pkg/` and `platform/` outside tests and test kits. The few uses with
+no caller to take a context from, such as a stream a remote peer opens, carry a
+`//nolint:forbidigo` comment that names the reason.
 
 A `Stop` that waits, for goroutines, in-flight requests or a flush, and that
 applications implement or replace takes a context, and its deadline bounds the

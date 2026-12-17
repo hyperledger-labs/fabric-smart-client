@@ -143,7 +143,8 @@ linters:
       - (^|/)out/
     rules:
       # forbidigo guards framework code only: the release tools under scripts/,
-      # the integration module and tests print to stdout on purpose.
+      # the integration module and tests print to stdout and make their own
+      # contexts on purpose.
       - path-except: ^(internal|node|pkg|platform)/
         linters:
           - forbidigo
@@ -198,7 +199,7 @@ linters:
       # which regression-tests this decoupling directly. 24 of the 43
       # contextcheck findings measured when enabling the linter came from this
       # cluster.
-      - path: ^internal/view/comm/(master\.go|p2p\.go|pingpong_test\.go|sig_exchange_test_utils\.go|test_utils\.go|io/msgconn\.go|host/websocket/ws/(multiplexed_provider(_test)?\.go|simple_provider(_test)?\.go|mtls_enforcement_test\.go))$
+      - path: ^internal/view/comm/(master\.go|p2p\.go|pingpong_test\.go|sig_exchange_test_utils\.go|test_utils\.go|host/websocket/ws/(multiplexed_provider(_test)?\.go|simple_provider(_test)?\.go|mtls_enforcement_test\.go))$
         linters:
           - contextcheck
       # unexported-return is excluded only where it still reports, and nowhere in the

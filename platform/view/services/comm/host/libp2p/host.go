@@ -49,6 +49,12 @@ type host struct {
 	// on every PeerID() call.
 	peerID  driver.PeerID
 	metrics *metrics
+	// ctx is the context Start was given, without its cancellation. Every stream, incoming
+	// or outgoing, carries it: the host shares streams between sessions (SharedStreams), so
+	// a stream must not carry the values of the session that happened to open it. Start sets
+	// it before the node opens any stream; a host that opens streams without Start, as some
+	// tests do, gives each the values of the call that opened it.
+	ctx context.Context //nolint:containedctx // the host's lifetime context, set by Start
 }
 
 // newLibP2PHost creates a host that listens on config.ListenAddress. It finds no peers on its
@@ -114,6 +120,7 @@ func (h *host) PeerID() driver.PeerID {
 func (h *host) Start(ctx context.Context, newStreamCallback func(stream driver.P2PStream)) error {
 	// The handlers run after Start returns, so they keep ctx's values but not its cancellation.
 	ctx = context.WithoutCancel(ctx)
+	h.ctx = ctx
 	handler := func(s network.Stream) {
 		logger.Debugf("libp2p: received new incoming stream from peer [%s] on [%s]", s.Conn().RemotePeer().String(), s.Protocol())
 		id := uuid.NewString()
@@ -200,7 +207,12 @@ func (h *host) NewStream(ctx context.Context, info driver.StreamInfo) (driver.P2
 	}
 	logger.Debugf("libp2p: successfully created new outgoing stream to peer [%s] on [%s]", ID, nwStream.Protocol())
 	info.RemotePeerID = nwStream.Conn().RemotePeer().String()
-	s := &stream{Stream: nwStream, info: info, ctx: context.WithoutCancel(ctx)}
+	streamCtx := h.ctx //nolint:contextcheck // a shared stream carries the host's lifetime context, not the caller's (see host.ctx)
+	if streamCtx == nil {
+		// Before Start the host has no lifetime context of its own.
+		streamCtx = context.WithoutCancel(ctx)
+	}
+	s := &stream{Stream: nwStream, info: info, ctx: streamCtx}
 	if err := h.openPreamble(ctx, s); err != nil {
 		return nil, errors.Wrapf(err, "failed to open stream to [%s]", ID)
 	}

@@ -29,8 +29,10 @@ import (
 // driver by fallback.
 func newStoreOpener(c *dig.Container) vsdk.StoreOpenerEntry {
 	return vsdk.StoreOpenerEntry{Opener: vsdk.StoreOpenerFunc(func(ctx context.Context) error {
-		// The opener opens the stores itself, under ctx: node migrate calls it even when an
-		// earlier module's Init failed, so the Fabric module's Init may not have provided them.
+		// The opener reopens the stores itself, under ctx, rather than resolving them: node
+		// migrate calls it even when an earlier module's Init failed, so the Fabric module's
+		// Init may not have provided them. The pools are shared, so reopening costs a schema
+		// check per store.
 		var errs []error
 		errs = append(errs, c.Invoke(func(config vdriver.ConfigService, drivers multiplexed.Driver) error {
 			_, etxErr := newEndorseTxStore(ctx, config, drivers)

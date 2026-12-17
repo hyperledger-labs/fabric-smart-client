@@ -18,8 +18,8 @@ import (
 type stream struct {
 	network.Stream
 	info driver.StreamInfo
-	// ctx carries the values, such as the span, of the context the stream was opened or
-	// accepted under, without its cancellation: the stream outlives it.
+	// ctx is the host's lifetime context (see host.ctx); the stream outlives the call that
+	// opened it.
 	ctx context.Context
 	// preamble is the peer's, read when the stream opened; nil on viewProtocol.
 	preamble *preamblepb.Preamble

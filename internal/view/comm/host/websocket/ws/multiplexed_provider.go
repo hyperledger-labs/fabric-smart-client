@@ -467,7 +467,7 @@ func (c *multiplexedClientConn) newClientSubConn(ctx context.Context, src driver
 	// to create it: cancelling that per-call context (e.g. on successful completion) would
 	// otherwise tear down the sub-connection out from under subsequent, unrelated calls that
 	// reuse the same stream. The stream keeps ctx's values, such as the span, but not its
-	// cancellation.
+	// cancellation; it serves one session, so they are that session's values.
 	s := newStreamWithLimit(context.WithoutCancel(ctx), sc, info, c.maxSendMsgSize)
 	s.preamble = c.preamble
 	return s, nil
