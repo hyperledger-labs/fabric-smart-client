@@ -119,12 +119,11 @@ func TestRemoveEventListenerAfterListenerAlreadyInvoked(t *testing.T) {
 			},
 		},
 	}
-	err := manager.onBlock(context.Background(), &cb.Block{
+	manager.onBlock(context.Background(), &cb.Block{
 		Header:   &cb.BlockHeader{Number: testBlockNumber},
 		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
 		Metadata: &cb.BlockMetadata{},
 	})
-	require.NoError(t, err)
 
 	// Wait for the listener to be invoked so we know onBlock has completed.
 	require.Equal(t, "tx1", waitForEvent(t, listener.calls).ID())
@@ -132,7 +131,7 @@ func TestRemoveEventListenerAfterListenerAlreadyInvoked(t *testing.T) {
 	// At this point, onBlock has already removed the listener from the internal
 	// map. A subsequent RemoveEventListener call must return an error because
 	// there is nothing left to remove.
-	err = manager.RemoveEventListener("tx1", listener)
+	err := manager.RemoveEventListener("tx1", listener)
 	require.ErrorContains(t, err, "could not find listener [")
 	require.ErrorContains(t, err, "listener-1")
 	require.ErrorContains(t, err, "in eventID [tx1]")
@@ -160,12 +159,11 @@ func TestOnBlockInvokesTransientAndPermanentListenersAndCachesEvent(t *testing.T
 		},
 	}
 
-	err := manager.onBlock(context.Background(), &cb.Block{
+	manager.onBlock(context.Background(), &cb.Block{
 		Header:   &cb.BlockHeader{Number: testBlockNumber},
 		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
 		Metadata: &cb.BlockMetadata{},
 	})
-	require.NoError(t, err)
 
 	require.Equal(t, "tx1", waitForEvent(t, transient.calls).ID())
 	require.Equal(t, "tx1", waitForEvent(t, permanent.calls).ID())
@@ -185,7 +183,7 @@ func TestNewListenerManagerStartsDeliveryAndRegistersListenersCache(t *testing.T
 
 	delivery := &recordingDelivery{called: make(chan driver.BlockCallback, 1)}
 	manager, err := NewListenerManager[testEvent](
-		context.Background(),
+		t.Context(),
 		testLogger(t),
 		ListenerManagerConfig{
 			ListenerTimeout: testListenerTimeout,
@@ -222,11 +220,10 @@ func TestNewListenerManagerSequentialFromConfig(t *testing.T) {
 	}
 }
 
-func TestNewBlockCallbackReturnsErrorWhenBlockProcessingFails(t *testing.T) {
+func TestNewBlockCallbackKeepsDeliveryRunningWhenMappingFails(t *testing.T) {
 	t.Parallel()
 
 	manager := newTestListenerManager(t)
-	manager.ignoreBlockErrors = false
 	manager.mapper = &parallelBlockMapper[testEvent]{
 		logger: manager.logger,
 		cap:    1,
@@ -238,8 +235,8 @@ func TestNewBlockCallbackReturnsErrorWhenBlockProcessingFails(t *testing.T) {
 		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
 		Metadata: &cb.BlockMetadata{},
 	})
-	require.True(t, stop)
-	require.ErrorContains(t, err, "failed to process block")
+	require.False(t, stop)
+	require.NoError(t, err)
 }
 
 func TestNewBlockCallbackWithParallelProcessingDoesNotBubbleErrors(t *testing.T) {
@@ -279,27 +276,131 @@ func TestFetchTxsNotifiesEvictedListeners(t *testing.T) {
 		},
 		service,
 		true,
+		func(map[EventID][]ListenerEntry[testEvent]) {
+			t.Error("listeners requeued although the lookup succeeded")
+		},
 	)
 
 	require.Equal(t, "tx1", waitForEvent(t, listener.calls).ID())
 	require.Equal(t, testBlockNumber, service.startingBlock)
 }
 
-func TestParallelBlockMapperMapReturnsError(t *testing.T) {
+func TestParallelBlockMapperMapSkipsRejectedTransactions(t *testing.T) {
 	t.Parallel()
 
 	mapper := &parallelBlockMapper[testEvent]{
 		logger: testLogger(t),
-		cap:    1,
-		mapper: staticMapper{err: errors.New("boom")},
+		cap:    2,
+		mapper: txIDMapper{},
 	}
 
-	_, err := mapper.Map(context.Background(), &cb.Block{
-		Header:   &cb.BlockHeader{Number: testBlockNumber},
-		Data:     &cb.BlockData{Data: [][]byte{[]byte("tx-1")}},
-		Metadata: &cb.BlockMetadata{},
-	})
-	require.EqualError(t, err, "boom")
+	events := mapper.Map(context.Background(), newBlock(testBlockNumber, "tx1", rejectedTx, "tx2"))
+	require.Equal(t, []map[vstore.Namespace]testEvent{
+		{"ns": {id: "tx1"}},
+		nil,
+		{"ns": {id: "tx2"}},
+	}, events)
+}
+
+// TestListenerManagerSkipsRejectedTransaction verifies that a transaction the
+// mapper rejects neither stops delivery nor hides the other transactions of
+// its block.
+func TestListenerManagerSkipsRejectedTransaction(t *testing.T) {
+	t.Parallel()
+
+	manager, callback := newDeliveredListenerManager(t)
+	sameBlock := newTestListener("same-block")
+	nextBlock := newTestListener("next-block")
+	require.NoError(t, manager.AddEventListener("tx1", sameBlock))
+	require.NoError(t, manager.AddEventListener("tx2", nextBlock))
+
+	stop, err := callback(context.Background(), newBlock(1, rejectedTx, "tx1"))
+	require.False(t, stop)
+	require.NoError(t, err)
+	require.Equal(t, "tx1", waitForEvent(t, sameBlock.calls).ID())
+
+	stop, err = callback(context.Background(), newBlock(2, "tx2"))
+	require.False(t, stop)
+	require.NoError(t, err)
+	require.Equal(t, "tx2", waitForEvent(t, nextBlock.calls).ID())
+}
+
+func TestRemoveEventListenerRemovesPermanentListener(t *testing.T) {
+	t.Parallel()
+
+	manager, callback := newDeliveredListenerManager(t)
+	permanent := newTestListener("permanent")
+	require.NoError(t, manager.AddPermanentEventListener("tx1", permanent))
+
+	_, err := callback(context.Background(), newBlock(1, "tx1"))
+	require.NoError(t, err)
+	require.Equal(t, "tx1", waitForEvent(t, permanent.calls).ID())
+
+	require.NoError(t, manager.RemoveEventListener("tx1", permanent))
+	require.ErrorContains(t, manager.RemoveEventListener("tx1", permanent), "could not find listener [")
+
+	_, err = callback(context.Background(), newBlock(2, "tx1"))
+	require.NoError(t, err)
+	require.Empty(t, permanent.calls)
+}
+
+func TestRemoveEventListenerReturnsErrorWhenNoListenerMatches(t *testing.T) {
+	t.Parallel()
+
+	manager := newTestListenerManager(t)
+	require.NoError(t, manager.AddEventListener("tx1", newTestListener("listener-1")))
+
+	err := manager.RemoveEventListener("tx1", newTestListener("listener-2"))
+	require.ErrorContains(t, err, "could not find listener [")
+	require.ErrorContains(t, err, "in eventID [tx1]")
+}
+
+func TestRemoveEventListenerRemovesAdjacentEqualListeners(t *testing.T) {
+	t.Parallel()
+
+	manager := newTestListenerManager(t)
+	listener := newTestListener("listener-1")
+	require.NoError(t, manager.AddEventListener("tx1", listener))
+	require.NoError(t, manager.AddEventListener("tx1", listener))
+	require.NoError(t, manager.AddPermanentEventListener("tx1", listener))
+	require.NoError(t, manager.AddPermanentEventListener("tx1", listener))
+
+	require.NoError(t, manager.RemoveEventListener("tx1", listener))
+
+	_, ok := manager.listeners.Get("tx1")
+	require.False(t, ok)
+	require.Empty(t, manager.permanentListeners["tx1"])
+}
+
+// TestFetchTxsRequeuesListenersWhenLookupFails verifies that a listener whose
+// ledger lookup fails stays registered and fires on the next block that
+// carries its event.
+func TestFetchTxsRequeuesListenersWhenLookupFails(t *testing.T) {
+	t.Parallel()
+
+	manager, callback := newDeliveredListenerManager(t)
+	listener := newTestListener("listener-1")
+
+	fetchTxs(
+		context.Background(),
+		testLogger(t),
+		testBlockNumber,
+		map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}},
+		&staticQueryService{err: errors.New("ledger unavailable")},
+		true,
+		manager.requeue,
+	)
+
+	require.Eventually(t, func() bool {
+		manager.mu.RLock()
+		defer manager.mu.RUnlock()
+		_, ok := manager.listeners.Get("tx1")
+		return ok
+	}, testListenerTimeout, 10*time.Millisecond)
+
+	_, err := callback(context.Background(), newBlock(1, "tx1"))
+	require.NoError(t, err)
+	require.Equal(t, "tx1", waitForEvent(t, listener.calls).ID())
 }
 
 // testEvent is a minimal EventInfo implementation used in tests.
@@ -393,6 +494,57 @@ func (s *staticQueryService) QueryByID(_ context.Context, startingBlock driver.B
 	ch <- s.events
 	close(ch)
 	return ch, nil
+}
+
+// rejectedTx is the transaction payload txIDMapper fails to map.
+const rejectedTx = "rejected"
+
+// txIDMapper is an EventInfoMapper stub that maps each transaction to the event
+// whose ID is the transaction payload, and rejects rejectedTx.
+type txIDMapper struct{}
+
+func (txIDMapper) MapTxData(_ context.Context, tx []byte, _ *cb.BlockMetadata, _ driver.BlockNum, _ driver.TxNum) (map[vstore.Namespace]testEvent, error) {
+	if string(tx) == rejectedTx {
+		return nil, errors.New("malformed transaction")
+	}
+	return map[vstore.Namespace]testEvent{"ns": {id: string(tx)}}, nil
+}
+
+func (txIDMapper) MapProcessedTx(_ *fabric.ProcessedTransaction) ([]testEvent, error) {
+	return nil, nil
+}
+
+// newBlock returns block number num carrying the transaction payloads txs.
+func newBlock(num driver.BlockNum, txs ...string) *cb.Block {
+	data := make([][]byte, len(txs))
+	for i, tx := range txs {
+		data[i] = []byte(tx)
+	}
+	return &cb.Block{
+		Header:   &cb.BlockHeader{Number: num},
+		Data:     &cb.BlockData{Data: data},
+		Metadata: &cb.BlockMetadata{},
+	}
+}
+
+// newDeliveredListenerManager starts a sequential ListenerManager with a
+// txIDMapper on a recordingDelivery and returns it with the block callback it
+// passed to the delivery.
+func newDeliveredListenerManager(t *testing.T) (*ListenerManager[testEvent], driver.BlockCallback) {
+	t.Helper()
+
+	delivery := &recordingDelivery{called: make(chan driver.BlockCallback, 1)}
+	manager, err := NewListenerManager[testEvent](
+		t.Context(),
+		testLogger(t),
+		ListenerManagerConfig{Sequential: true},
+		delivery,
+		&staticQueryService{},
+		nil,
+		txIDMapper{},
+	)
+	require.NoError(t, err)
+	return manager, waitForCallback(t, delivery.called)
 }
 
 // recordingDelivery is a Delivery stub that captures the BlockCallback passed
