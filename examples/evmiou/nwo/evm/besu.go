@@ -9,7 +9,10 @@ SPDX-License-Identifier: Apache-2.0
 package evm
 
 import (
+	"archive/tar"
+	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -26,17 +29,35 @@ import (
 
 var logger = logging.MustGetLogger()
 
-// DefaultBesuImage is the image StartBesu boots. Its version is shared with the EVM suite of
-// Panurus, so the two are bumped together.
-const DefaultBesuImage = "hyperledger/besu:24.3.0"
+// DefaultBesuImage is the image StartBesu boots. The development chain needs Besu 25.12.0 or
+// later, which runs it on QBFT; earlier releases mine it with proof of work instead.
+const DefaultBesuImage = "hyperledger/besu:26.11.3"
 
-// DefaultChainID is the chain ID Besu's development network runs with.
+// DefaultChainID is the chain ID of the development chain StartBesu boots.
 const DefaultChainID int64 = 1337
+
+// The development chain is a single-validator QBFT network that produces a block every second.
+// Its genesis, with chain ID DefaultChainID, pre-funds the account of DevFundedKey with 200 ether
+// and names the validator whose key besuValidatorKey holds. Both were made with
+//
+//	besu operator generate-blockchain-config --config-file=<config> --to=<dir>
+//
+// from a config with that chain ID, the alloc, London to Cancun at genesis and a QBFT block
+// period of one second. A new genesis needs a new validator key: the genesis names the validator.
+var (
+	//go:embed besu/genesis.json
+	besuGenesis []byte
+	//go:embed besu/validator.key
+	besuValidatorKey []byte
+)
+
+// besuConfigDir is the directory of the container that holds the genesis and the validator key.
+const besuConfigDir = "/opt/besu-dev"
 
 // besuReadyTimeout bounds how long StartBesu waits for the node to answer eth_chainId.
 const besuReadyTimeout = 2 * time.Minute
 
-// BesuConfig describes the Besu development node to boot.
+// BesuConfig describes the Besu node of the development chain to boot.
 type BesuConfig struct {
 	// Name is the container name.
 	Name string
@@ -45,7 +66,7 @@ type BesuConfig struct {
 	Port uint16
 }
 
-// Besu is a running Besu development node.
+// Besu is a running Besu node of the development chain.
 type Besu struct {
 	containerID string
 	endpoint    string
@@ -54,8 +75,8 @@ type Besu struct {
 // Endpoint returns the node's JSON-RPC URL as reachable from the host.
 func (b *Besu) Endpoint() string { return b.endpoint }
 
-// StartBesu boots a Besu node in development mode (instant mining, pre-funded dev accounts) and
-// waits until it answers eth_chainId.
+// StartBesu boots a Besu node on the development chain (a block every second, the account of
+// DevFundedKey pre-funded) and waits until it answers eth_chainId.
 func StartBesu(ctx context.Context, cfg BesuConfig) (*Besu, error) {
 	if cfg.Port == 0 {
 		return nil, errors.New("evm nwo: no host port assigned for besu")
@@ -86,6 +107,15 @@ func StartBesu(ctx context.Context, cfg BesuConfig) (*Besu, error) {
 	})
 	if err != nil {
 		return nil, errors.Wrap(err, "evm nwo: failed to create the besu container")
+	}
+
+	config, err := besuConfigArchive()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := d.Client.CopyToContainer(ctx, resp.ID, dcli.CopyToContainerOptions{DestinationPath: "/opt", Content: config}); err != nil {
+		_, _ = d.Client.ContainerRemove(ctx, resp.ID, dcli.ContainerRemoveOptions{Force: true})
+		return nil, errors.Wrap(err, "evm nwo: failed to copy the besu genesis into the container")
 	}
 
 	if _, err := d.Client.ContainerStart(ctx, resp.ID, dcli.ContainerStartOptions{}); err != nil {
@@ -124,18 +154,36 @@ func (b *Besu) Stop(ctx context.Context) error {
 	return nil
 }
 
-// besuMinerCoinbase is the beneficiary address Besu requires when mining is enabled. Development
-// mode pre-funds its own fixed set of accounts independently of this value, so any valid address
-// does; the dev network's genesis, not the coinbase, decides who starts funded.
-const besuMinerCoinbase = "0xf17f52151EbEF6C7334FAD080c5704D77216b732"
+// besuConfigArchive returns a tar archive of the directory besuConfigDir, holding the genesis and
+// the validator key, for CopyToContainer to extract under /opt.
+func besuConfigArchive() (*bytes.Buffer, error) {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	dir := besuConfigDir[len("/opt/"):]
+	if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: dir + "/", Mode: 0o755}); err != nil {
+		return nil, errors.Wrap(err, "evm nwo: failed to archive the besu configuration")
+	}
+	for name, content := range map[string][]byte{"genesis.json": besuGenesis, "key": besuValidatorKey} {
+		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: dir + "/" + name, Mode: 0o644, Size: int64(len(content))}); err != nil {
+			return nil, errors.Wrap(err, "evm nwo: failed to archive the besu configuration")
+		}
+		if _, err := tw.Write(content); err != nil {
+			return nil, errors.Wrap(err, "evm nwo: failed to archive the besu configuration")
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return nil, errors.Wrap(err, "evm nwo: failed to archive the besu configuration")
+	}
+	return &buf, nil
+}
 
-// besuArgs builds the development-mode command line: instant mining, JSON-RPC open on port, and
-// chain ID 1337.
+// besuArgs builds the command line of the development chain's only validator: the genesis and
+// key in besuConfigDir, no peer discovery, and JSON-RPC open on port.
 func besuArgs(port uint16) []string {
 	return []string{
-		"--network=dev",
-		"--miner-enabled",
-		"--miner-coinbase=" + besuMinerCoinbase,
+		"--genesis-file=" + besuConfigDir + "/genesis.json",
+		"--node-private-key-file=" + besuConfigDir + "/key",
+		"--discovery-enabled=false",
 		"--min-gas-price=0",
 		"--rpc-http-enabled",
 		"--rpc-http-host=0.0.0.0",
@@ -143,7 +191,6 @@ func besuArgs(port uint16) []string {
 		"--rpc-http-api=ETH,NET,WEB3,TXPOOL",
 		"--rpc-http-cors-origins=all",
 		"--host-allowlist=*",
-		fmt.Sprintf("--network-id=%d", DefaultChainID),
 	}
 }
 

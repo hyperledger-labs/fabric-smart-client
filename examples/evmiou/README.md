@@ -126,7 +126,8 @@ make examples-evmiou
 ```
 
 `nwo`, FSC's integration-test network orchestrator, starts a Besu development
-node (instant mining, chain id 1337), generates a secp256k1 key per FSC node,
+node (a single-validator QBFT chain with a block every second, chain id 1337;
+Besu 25.12.0 or later), generates a secp256k1 key per FSC node,
 funds the borrower, deploys `IOU.sol` with approver1 and approver2 as the
 approver set, and writes the endpoint, chain id, contract address and key path
 into each node's `core.yaml`, under `evm`. See
@@ -191,8 +192,8 @@ one CI job leaves out a few things a production integration would need:
 - The suite covers one network at a time, with no replicas, alternate
   databases, TLS or the metrics and tracing checks the Fabric IOU suite also
   runs.
-- There is no reorg handling, since Besu's dev mode finalizes a transaction
-  immediately, with no fork to roll back from.
+- There is no reorg handling, since QBFT finalizes a block as soon as it is
+  produced, with no fork to roll back from.
 
 Gas cost, privacy of the values the contract stores, key custody and rotating
 the approver set are out of scope.
