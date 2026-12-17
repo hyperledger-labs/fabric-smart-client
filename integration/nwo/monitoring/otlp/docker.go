@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	JaegerTracing       = "cr.jaegertracing.io/jaegertracing/jaeger:2.12.0"
+	JaegerTracing       = "cr.jaegertracing.io/jaegertracing/jaeger:2.23.0"
 	JaegerQueryPort     = 16685
 	JaegerCollectorPort = 4317
 	JaegerUIPort        = 16686

@@ -45,11 +45,11 @@ func StartStandby(primary, standby string) string {
 	removeStandby := func() { _ = exec.Command("docker", "rm", "-f", "-v", standby).Run() }
 	removeStandby()
 	ginkgo.DeferCleanup(removeStandby)
-	docker("run", "-d", "--name", standby, "-p", "127.0.0.1::5432",
+	docker("run", "-d", "--name", standby, "-p", "127.0.0.1::5432", "--user", "postgres",
 		"-e", "PGDATA=/var/lib/postgresql/standby", "-e", "POSTGRES_USER="+user, "-e", "POSTGRES_DB="+db, "--entrypoint", "sh", image, "-c",
-		`mkdir -p "$PGDATA" && chown postgres "$PGDATA" && chmod 700 "$PGDATA" && `+
-			`su-exec postgres pg_basebackup -h `+ip+` -U `+user+` -D "$PGDATA" -R -X stream && `+
-			`exec su-exec postgres postgres`)
+		`mkdir -p "$PGDATA" && chmod 700 "$PGDATA" && `+
+			`pg_basebackup -h `+ip+` -U `+user+` -D "$PGDATA" -R -X stream && `+
+			`exec postgres`)
 	gomega.Eventually(func() error {
 		return exec.Command("docker", "exec", standby, "pg_isready", "-q").Run()
 	}, time.Minute, time.Second).Should(gomega.Succeed(), func() string {

@@ -9,6 +9,7 @@ package jaeger
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jaegertracing/jaeger-idl/proto-gen/api_v2"
 	"google.golang.org/grpc"
@@ -20,6 +21,11 @@ import (
 )
 
 const defaultSearchDepth = 20
+
+// searchWindow is how far back FindTraces looks. Jaeger requires a start-time
+// range; nwo starts a fresh Jaeger for every test network, so an hour covers
+// every span it holds.
+const searchWindow = time.Hour
 
 type Reporter interface {
 	FindTraces(nodeName, operationName string) (iterators.Iterator[*api_v2.SpansResponseChunk], error)
@@ -67,7 +73,14 @@ func (c *reporter) FindTraces(nodeName, operationName string) (iterators.Iterato
 	if len(nodeName) == 0 {
 		return nil, errors.New("no node name passed")
 	}
-	params := &api_v2.TraceQueryParameters{ServiceName: nodeName, RawTraces: true, SearchDepth: defaultSearchDepth}
+	now := time.Now()
+	params := &api_v2.TraceQueryParameters{
+		ServiceName:  nodeName,
+		RawTraces:    true,
+		SearchDepth:  defaultSearchDepth,
+		StartTimeMin: now.Add(-searchWindow),
+		StartTimeMax: now,
+	}
 	if len(operationName) > 0 {
 		params.OperationName = operationName
 	}

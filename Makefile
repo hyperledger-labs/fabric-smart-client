@@ -6,7 +6,7 @@
 # Pinned versions
 #########################
 
-FABRIC_VERSION ?= 3.1.4
+FABRIC_VERSION ?= 3.1.5
 FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
 CHAGUAR_TOOLS_VERSION ?= v1.0.5
@@ -14,13 +14,13 @@ CHAGUAR_COMMITTER_VERSION ?= 1.0.9
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
-POSTGRES_VERSION ?= 16.2-alpine
+POSTGRES_VERSION ?= 18.7-alpine
 
 # Monitoring images. nwo runs the same refs; TestImagePins in integration/nwo fails
 # when the two disagree.
-JAEGER_VERSION ?= 2.12.0
-PROMETHEUS_VERSION ?= v3.15.1
-GRAFANA_VERSION ?= 13.3.0
+JAEGER_VERSION ?= 2.23.0
+PROMETHEUS_VERSION ?= v3.17.0
+GRAFANA_VERSION ?= 13.4.0
 EXPLORER_VERSION ?= 2.0.0
 
 # Shared with the EVM suite of Panurus; bump the two together.
