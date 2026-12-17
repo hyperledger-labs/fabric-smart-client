@@ -59,8 +59,10 @@ SPDX-License-Identifier: Apache-2.0
 //     its own transaction on that connection.
 //   - On SQLite, each step runs in its own BEGIN IMMEDIATE transaction on a
 //     dedicated connection from the pool it is given; pass the single-connection
-//     write pool. Within a process that pool serializes migrators; across
-//     processes the wait is bounded by the connection's busy_timeout.
+//     write pool. Within one pool that connection serializes migrators. Pools on
+//     one database, of several processes or of several nodes of one process on
+//     the memory driver, are serialized only per step, and each wait is bounded
+//     by the connection's busy_timeout.
 //
 // InProgress reports whether a Migrate call of this process waits for the lock or
 // runs steps; a node reports it on /readyz.
@@ -100,8 +102,10 @@ SPDX-License-Identifier: Apache-2.0
 // once the steps before it ran: it fails with ErrContractPending, which matches
 // ErrPending, names the step and node migrate --contract, and records no opener
 // row. A fresh store runs the step at once, so it is never refused; a binary
-// that finds the step pending first waits for the migration lock, in case
-// another migrator runs it on a fresh store.
+// that finds the step pending first waits, in case another migrator runs it on
+// a fresh store: on Postgres for the migration lock, on SQLite until the step
+// commits or the store has an opener row, which a migrator records only after
+// its steps, for at most the connection's busy_timeout.
 //
 // # Rules for steps
 //
@@ -411,6 +415,9 @@ var (
 	lockPollInterval = 500 * time.Millisecond
 	// lockLogInterval is how often a waiting Postgres migrator logs that it waits.
 	lockLogInterval = 10 * time.Second
+	// freshPollInterval is how often a SQLite migrator that waits for another
+	// migrator's fresh migration (see awaitFreshMigration) reads the store again.
+	freshPollInterval = 20 * time.Millisecond
 )
 
 var tableNames = db.NewTableNameCreator("fsc")
@@ -543,7 +550,52 @@ func Migrate(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, v Ver
 			}
 		}
 	}
+	// SQLite has no lock that spans a migration, so a required step that another
+	// migrator runs on a store that was fresh to it may still be pending, whether this
+	// migrator found the store at an earlier step or found it fresh and saw the other
+	// migrator apply a step meanwhile.
+	if !o.checkOnly && d == SQLite && required != nil {
+		if err := awaitFreshMigration(ctx, sqlDB, table, openers, store, len(steps), required.Version); err != nil {
+			return err
+		}
+	}
 	return recordOpener(ctx, sqlDB, d, table, openers, store, o, len(steps), required)
+}
+
+// awaitFreshMigration waits while the store's readable_by is below required and the openers
+// table holds no row of the store. A migrator records its opener row only after its steps
+// commit, so such a store is being migrated by another migrator that found it fresh and runs
+// the required step. The wait ends when the step commits, an opener row appears, ctx ends, or
+// the connection's busy_timeout elapses; recordOpener then decides. A store that awaits the
+// step for good, and that no binary opened since the openers table exists, waits for the
+// whole busy_timeout before recordOpener refuses it.
+func awaitFreshMigration(ctx context.Context, sqlDB *sql.DB, table, openers, store string, latest, required int) error {
+	var busyTimeout int
+	if err := sqlDB.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&busyTimeout); err != nil {
+		return errors.Wrapf(err, "store [%s]: failed to read busy_timeout", store)
+	}
+	deadline := time.Now().Add(time.Duration(busyTimeout) * time.Millisecond)
+	for {
+		_, readableBy, err := readRow(ctx, sqlDB, table, store, latest)
+		if err != nil {
+			return err
+		}
+		if readableBy >= required {
+			return nil
+		}
+		var opened bool
+		if err := sqlDB.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+openers+" WHERE store = $1)", store).Scan(&opened); err != nil { //nolint:gosec // table name comes from configuration, not user input
+			return errors.Wrapf(err, "store [%s]: failed to read [%s]", store, openers)
+		}
+		if opened || !time.Now().Before(deadline) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Wrapf(ctx.Err(), "store [%s]: waiting for a running migration", store)
+		case <-time.After(freshPollInterval):
+		}
+	}
 }
 
 // logHeldBack logs that the contract step held[0] waits for node migrate
@@ -756,9 +808,18 @@ func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store st
 		if err != nil {
 			return err
 		}
+		if hook, ok := stepCommitted.Load(store); ok {
+			if f, ok := hook.(func(int)); ok {
+				f(s.Version)
+			}
+		}
 	}
 	return nil
 }
+
+// stepCommitted maps a store name to a function run calls with the version of each step it
+// committed on that store. Only tests set it, to pause a migrator between two steps.
+var stepCommitted sync.Map
 
 // registeredKey identifies one version row: the drivers share one pool per
 // data source, so the pool stands for the database.

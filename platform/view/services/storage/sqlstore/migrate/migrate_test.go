@@ -361,6 +361,90 @@ func lockHolder(t *testing.T, db *sql.DB, table string) (*sql.Conn, int) {
 func testMigrate(t *testing.T, newBackend func(*testing.T) backend) {
 	t.Helper()
 
+	// A migrator that opens a store while another one migrates it from fresh, on another
+	// pool, finds the required contract step pending and waits for the other migrator
+	// instead of refusing the store. The first migrator pauses after step 1, outside any
+	// transaction, so the second reads the store between its steps.
+	t.Run("RequiredStepOnFreshStoreOfAnotherPool", func(t *testing.T) {
+		t.Parallel()
+		b := newBackend(t)
+		first, second := b.open(t), b.open(t)
+		ctx := t.Context()
+		name := "pools_" + string(b.dialect) // the hook is keyed by store name, and the other backend runs this test too
+		s := newStore(name, 2)
+		s.steps[1].Contract, s.steps[1].Required = true, true
+		paused, release := make(chan struct{}), make(chan struct{})
+		migrate.OnStepCommitted(t, name, func(version int) {
+			if version == 1 {
+				close(paused)
+				<-release
+			}
+		})
+		migrated := make(chan error, 1)
+		go func() { migrated <- migrate.Migrate(ctx, first, b.dialect, "pools", s, migrate.WithNode("first")) }()
+		<-paused
+
+		opened := make(chan error, 1)
+		go func() { opened <- migrate.Migrate(ctx, second, b.dialect, "pools", s, migrate.WithNode("second")) }()
+		select {
+		case err := <-opened:
+			t.Fatalf("the store opened, or was refused, while the first migrator ran its steps: %v", err)
+		case <-time.After(500 * time.Millisecond):
+		}
+		close(release)
+		require.NoError(t, <-migrated)
+		require.NoError(t, <-opened)
+	})
+
+	// The same race when the second migrator also finds the store fresh: the first one
+	// commits step 1 while the second waits to apply it, so the second sees the step
+	// applied meanwhile, holds the required step back, and waits for the first migrator.
+	t.Run("RequiredStepOnStoreFreshToBothPools", func(t *testing.T) {
+		t.Parallel()
+		b := newBackend(t)
+		first, second := b.open(t), b.open(t)
+		ctx := t.Context()
+		name := "bothfresh_" + string(b.dialect) // the hook is keyed by store name, and the other backend runs this test too
+		s := newStore(name, 2)
+		s.steps[1].Contract, s.steps[1].Required = true, true
+		inStep1, releaseStep1 := make(chan struct{}), make(chan struct{})
+		firstStep := s.steps[0]
+		firstStep.Go = func(context.Context, migrate.Execer) error {
+			close(inStep1)
+			<-releaseStep1
+			return nil
+		}
+		firstSteps := &store{name: name, steps: []migrate.Step{firstStep, s.steps[1]}}
+		paused, release := make(chan struct{}), make(chan struct{})
+		migrate.OnStepCommitted(t, name, func(version int) {
+			if version == 1 {
+				close(paused)
+				<-release
+			}
+		})
+		migrated := make(chan error, 1)
+		go func() {
+			migrated <- migrate.Migrate(ctx, first, b.dialect, "bothfresh", firstSteps, migrate.WithNode("first"))
+		}()
+		<-inStep1
+
+		// The second migrator reads no row and no table, so the store is fresh to it too,
+		// and it waits for the first migrator's step 1 transaction or lock.
+		opened := make(chan error, 1)
+		go func() { opened <- migrate.Migrate(ctx, second, b.dialect, "bothfresh", s, migrate.WithNode("second")) }()
+		time.Sleep(300 * time.Millisecond)
+		close(releaseStep1)
+		<-paused
+		select {
+		case err := <-opened:
+			t.Fatalf("the store opened, or was refused, while the first migrator ran its steps: %v", err)
+		case <-time.After(500 * time.Millisecond):
+		}
+		close(release)
+		require.NoError(t, <-migrated)
+		require.NoError(t, <-opened)
+	})
+
 	t.Run("StepsRunInOrderOnce", func(t *testing.T) {
 		t.Parallel()
 		b := newBackend(t)
