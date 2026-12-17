@@ -21,11 +21,12 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
-// Besu's development network pre-funds a fixed set of accounts. The funder has to pay for gas,
-// so GenerateArtifacts uses one of them in Besu mode rather than a freshly generated key that
-// would hold no ether.
+// The genesis of the development chain pre-funds one account. The funder has to pay for gas, so
+// GenerateArtifacts uses it in Besu mode rather than a freshly generated key that would hold no
+// ether.
 const (
-	// DevFundedKey is Besu dev mode's first pre-funded account's private key, hex-encoded.
+	// DevFundedKey is the hex-encoded private key of the account the development chain's genesis
+	// pre-funds.
 	DevFundedKey = "8f2a55949038a9610f50fb23b5883af3b4ecb3c3bb792cbcefbd1542c692be63"
 )
 

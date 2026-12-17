@@ -23,8 +23,7 @@ PROMETHEUS_VERSION ?= v3.17.0
 GRAFANA_VERSION ?= 13.4.0
 EXPLORER_VERSION ?= 2.0.0
 
-# Shared with the EVM suite of Panurus; bump the two together.
-BESU_VERSION ?= 24.3.0
+BESU_VERSION ?= 26.11.3
 
 # Must match every `version:` in .github/workflows/golangci-lint.yml.
 GOLANGCI_LINT_VERSION ?= v2.16.0
