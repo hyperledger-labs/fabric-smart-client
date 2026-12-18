@@ -1280,6 +1280,12 @@ A write outside a transaction that fails with `SQLITE_BUSY` is retried up to 3
 times; each attempt waits up to `busy_timeout` for the lock. Statements inside a
 transaction are not retried.
 
+When several processes, or several pools in one process, open the same new
+file at once, one of them switches it to WAL, and SQLite can refuse the others
+with `SQLITE_BUSY` without waiting for `busy_timeout`. FSC therefore retries
+the first connection of each pool while it fails with `SQLITE_BUSY`, and starts
+no new attempt once 5 seconds have passed since the pool began to open.
+
 ### Config example for postgres
 
 The same configuration flags as above apply, except `skipPragmas`. For Postgres

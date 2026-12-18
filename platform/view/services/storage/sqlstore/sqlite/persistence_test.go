@@ -9,6 +9,7 @@ package sqlite
 import (
 	"database/sql"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -37,6 +38,28 @@ func TestOpenSkipPragmas(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, dbs)
 	})
+}
+
+// TestOpenNewFileConcurrently checks two pools that open the same new file at
+// once both open: one of them switches the file to WAL, and SQLite can refuse
+// the other with SQLITE_BUSY without waiting for busy_timeout.
+func TestOpenNewFileConcurrently(t *testing.T) {
+	t.Parallel()
+
+	for range 100 {
+		opts := Opts{DataSource: "file:" + filepath.Join(t.TempDir(), "s.sqlite"), MaxOpenConns: 4}
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() {
+				dbs, err := open(t.Context(), opts)
+				if assert.NoError(t, err) {
+					_ = dbs.ReadDB.Close()
+					_ = dbs.WriteDB.Close()
+				}
+			})
+		}
+		wg.Wait()
+	}
 }
 
 // TestGetDirMalformedDataSource checks a data source that is not a parseable URL yields no
