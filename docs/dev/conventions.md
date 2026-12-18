@@ -196,8 +196,8 @@ selects it. Two entries of one name in a group fail the node at startup.
 provider.
 
 A package-level `RegisterX` registry holds only values that must exist before
-the SDK is built, such as `fabricpb.RegisterPlatformAlias`, and it panics on a
-duplicate.
+the SDK is built, such as `fabricpb.RegisterTransactionFormat`, and it panics on
+a duplicate.
 
 ### Protobuf packages
 
@@ -264,7 +264,7 @@ code that keeps Fabric's shape are not covered. `TestPublicParameters` in
 libp2p host module, matching an allowed pair by its exact parameter names.
 [`internal/layout/testdata/parameter-exceptions.txt`](../../internal/layout/testdata/parameter-exceptions.txt)
 lists the signatures excused from it: one-off pairs that read as a phrase
-(`RegisterComponentAlias(alias, name)`), compare symmetrically
+(`WithProtocol(component, name)`), compare symmetrically
 (`IsBoundTo(a, b)`) or follow the standard library (`errors.Is`), where an
 allowed pair would also excuse every later function with the same names. The
 list may only shrink.

@@ -137,5 +137,5 @@ func validConfigYAML(t *testing.T) string {
 		"fabric:\n" +
 		"  default:\n" +
 		"    default: true\n" +
-		"    driver: generic\n"
+		"    driver: fabric\n"
 }

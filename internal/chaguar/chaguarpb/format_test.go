@@ -180,7 +180,6 @@ func TestFabricxRefused(t *testing.T) {
 	msg.Platform = "fabricx"
 	old, err := proto.Marshal(&msg)
 	require.NoError(t, err)
-	require.Equal(t, "fabricx", fabricpb.CanonicalPlatform("fabricx"), "fabricx is no alias")
 	_, err = fabricpb.JSONFor(old, "")
 	require.ErrorIs(t, err, fabricpb.ErrNoFormat)
 	_, err = fabricpb.JSONFromEnvelope(old)

@@ -448,7 +448,7 @@ func TestLowercaseParserRejectsFlattenedCollisions(t *testing.T) {
 		},
 		{
 			name:    "dotted and nested maps",
-			yaml:    "fabric:\n  mynet:\n    driver: generic\nFabric.MyNet:\n  defaultChannel: ch1\n",
+			yaml:    "fabric:\n  mynet:\n    driver: fabric\nFabric.MyNet:\n  defaultChannel: ch1\n",
 			wantErr: `configuration keys ["Fabric.MyNet"] and [fabric.mynet] collide after flattening`,
 		},
 	} {

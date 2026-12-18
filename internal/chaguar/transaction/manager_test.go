@@ -236,12 +236,12 @@ func TestNewTransactionFromBytesRejectsOtherPlatform(t *testing.T) {
 	_, envRaw, m := endorsedChaguarTx(t)
 	env := &fabricpb.TransactionEnvelope{}
 	require.NoError(t, proto.Unmarshal(envRaw, env))
-	env.Platform = "generic"
+	env.Platform = "fabric"
 	other, err := proto.Marshal(env)
 	require.NoError(t, err)
 
 	_, err = m.NewTransactionFromBytes(t.Context(), "channel1", other)
-	require.ErrorContains(t, err, "transaction for platform [generic] on a [chaguar] network")
+	require.ErrorContains(t, err, "transaction for platform [fabric] on a [chaguar] network")
 }
 
 // A keyless Fabric envelope, which a node routes to its default network, is refused by a

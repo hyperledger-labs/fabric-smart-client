@@ -115,10 +115,6 @@ type EndorseTxContract struct {
 	Open func() error
 	// Step is the Go function of the contract step, for running it on a chosen Execer.
 	Step func(context.Context, migrate.Execer) error
-	// PlatformStep is the Go function of step 3, which renames platforms to their current names.
-	PlatformStep func(context.Context, migrate.Execer) error
-	// FabricStep is the Go function of step 4, which renames Fabric's alias "generic" to "fabric".
-	FabricStep func(context.Context, migrate.Execer) error
 	// MigrateSteps migrates the store as a binary that knows only its first n steps, with opts.
 	MigrateSteps func(n int, opts ...migrate.Option) error
 	// Concurrent, if set, writes rows from outside the step's transaction while it runs; if
@@ -165,7 +161,7 @@ func EndorseTxJSON(t *testing.T, i int) []byte {
 	require.NoError(t, err)
 	wrapper := map[string]any{"Type": int(driver.EndorserTransaction), "Raw": raw}
 	if i%2 == 1 {
-		wrapper["Key"] = driver.ChannelKey{Platform: "generic", Channel: "ch", GenesisHash: []byte("genesis")}
+		wrapper["Key"] = driver.ChannelKey{Platform: "fabric", Channel: "ch", GenesisHash: []byte("genesis")}
 	}
 	raw, err = json.Marshal(wrapper)
 	require.NoError(t, err)
@@ -379,7 +375,7 @@ func TestEndorseTxContractStep(t *testing.T, c EndorseTxContract) {
 	}
 	insertRows(t, c, rows)
 
-	requireContract(t, c.Open, c.Contract, 3)
+	requireContract(t, c.Open, c.Contract, 4)
 
 	for i, raw := range bytesRows {
 		got, err := c.Store.Get(ctx, fmt.Sprintf("b%d", i))
@@ -425,7 +421,7 @@ func TestEndorseTxWritesAfterContract(t *testing.T, c EndorseTxContract) {
 	before := EndorseTxJSON(t, 1)
 	insertRows(t, c, map[string][]byte{"before": before})
 
-	requireContract(t, c.Open, c.Contract, 3)
+	requireContract(t, c.Open, c.Contract, 4)
 
 	got, err := c.Store.Get(ctx, "before")
 	require.NoError(t, err)
@@ -453,15 +449,6 @@ func TestEndorseTxWritesAfterContract(t *testing.T, c EndorseTxContract) {
 	}
 }
 
-// Platform names TestEndorseTxPlatformStep registers: oldTestPlatform is an alias of
-// newTestPlatform.
-const (
-	oldTestPlatform = "old-test-platform"
-	newTestPlatform = "new-test-platform"
-)
-
-var registerTestPlatformAlias = sync.OnceFunc(func() { fabricpb.RegisterPlatformAlias(oldTestPlatform, newTestPlatform) })
-
 // platformEnvelope returns the envelope of a transaction of platform, with a payload no format
 // needs to read: the step renames the platform only.
 func platformEnvelope(t *testing.T, platform, txID string) []byte {
@@ -488,231 +475,98 @@ type firstSteps struct {
 
 func (f firstSteps) Steps() []migrate.Step { return f.Versioned.Steps()[:f.n] }
 
-// TestEndorseTxPlatformContract checks that step 3 is a contract step this binary requires:
-// after a binary of the release before v0.32 (steps 1 and 2) ran on the store, this binary
-// refuses it, naming step 3; node migrate --contract refuses while the older binary's opener row
-// is recorded, and renames the platform once that row is forgotten, after which this binary
-// opens the store.
-func TestEndorseTxPlatformContract(t *testing.T, c EndorseTxContract) {
+// TestEndorseTxFabricContract checks that steps 3 and 4 are contract steps this binary requires:
+// after a binary of v0.32 (steps 1 to 3) ran on the store, this binary refuses it, naming step 4;
+// node migrate --contract refuses while the older binary's opener row is recorded, and runs the
+// step once that row is forgotten, leaving a "fabric" row as it is, after which this binary opens
+// the store.
+func TestEndorseTxFabricContract(t *testing.T, c EndorseTxContract) {
 	t.Helper()
-	registerTestPlatformAlias()
 	ctx := t.Context()
-	insertRows(t, c, map[string][]byte{"k": platformEnvelope(t, oldTestPlatform, "tx1")})
-	require.NoError(t, c.MigrateSteps(2, migrate.WithContract(), migrate.WithNode("previous")))
+	row := platformEnvelope(t, "fabric", "tx1")
+	insertRows(t, c, map[string][]byte{"k": row})
+	require.NoError(t, c.MigrateSteps(3, migrate.WithContract(), migrate.WithNode("previous")))
 
 	err := c.Open()
-	require.ErrorIs(t, err, migrate.ErrContractPending, "this binary refuses the store with step 3 pending")
-	require.ErrorContains(t, err, "step 3 [platforms by their current names]")
+	require.ErrorIs(t, err, migrate.ErrContractPending, "this binary refuses the store with step 4 pending")
+	require.ErrorContains(t, err, "step 4 [Fabric by its current name]")
 
 	require.ErrorIs(t, c.Contract(), migrate.ErrOlderOpener, "a binary without the step still opens the store")
-	require.NoError(t, c.MigrateSteps(3, migrate.WithContract(), migrate.WithForgetOpeners("previous")))
+	require.NoError(t, c.MigrateSteps(4, migrate.WithContract(), migrate.WithForgetOpeners("previous")))
 	got, err := c.Store.Get(ctx, "k")
 	require.NoError(t, err)
-	require.Equal(t, platformEnvelope(t, newTestPlatform, "tx1"), got)
+	require.Equal(t, row, got)
 	require.NoError(t, c.Open())
 }
 
 // TestEndorseTxPlatformStepRetiredName checks that step 3, run by this binary, fails on a store
 // that holds an envelope or a JSON transaction naming "fabricx", the name of the Chaguar platform
-// up to v0.31, and says to run it with v0.32.0; it renames nothing and stays pending. Once those
-// rows are gone, a row of a platform without a registered format does not fail it.
+// up to v0.31, and says to run it with v0.32.0; it stays pending. Once those rows are gone, a row
+// of a platform without a registered format does not fail it.
 func TestEndorseTxPlatformStepRetiredName(t *testing.T, c EndorseTxContract) {
 	t.Helper()
-	registerTestPlatformAlias()
+	requireRetiredNameRefused(t, c, 3, "platforms by their current names", "fabricx", "v0.32.0")
+}
+
+// TestEndorseTxFabricStepRetiredName checks that step 4, run by this binary, fails on a store
+// that holds an envelope, a JSON transaction or a wrapped Fabric transaction naming "generic",
+// the name of the Fabric platform up to v0.32, and says to run it with v0.33.0; it stays pending.
+// Once those rows are gone, a row of a platform without a registered format does not fail it.
+func TestEndorseTxFabricStepRetiredName(t *testing.T, c EndorseTxContract) {
+	t.Helper()
+	// EndorseTxJSON gives the JSON this binary writes, whose channel key names "fabric".
+	wrapped := bytes.Replace(EndorseTxJSON(t, 1), []byte(`"platform":"fabric"`), []byte(`"platform":"generic"`), 1)
+	require.Contains(t, string(wrapped), `"platform":"generic"`, "the wrapper carries a channel key")
+	insertRows(t, c, map[string][]byte{"generic-wrapped": wrapped})
+	requireRetiredNameRefused(t, c, 4, "Fabric by its current name", "generic", "v0.33.0")
+}
+
+// requireRetiredNameRefused checks that contract step step, named name, fails while c's table
+// holds rows naming the retired platform, with an error naming release, changes no row and stays
+// pending, and that it runs once those rows, whose keys start with the platform, are gone.
+func requireRetiredNameRefused(t *testing.T, c EndorseTxContract, step int, name, platform, release string) {
+	t.Helper()
 	ctx := t.Context()
-	old := platformEnvelope(t, oldTestPlatform, "tx1")
 	insertRows(t, c, map[string][]byte{
-		"aliased":      old,
-		"fabricx-env":  platformEnvelope(t, "fabricx", "tx2"),
-		"fabricx-json": platformTxJSON("fabricx", "tx3"),
+		platform + "-env":  platformEnvelope(t, platform, "tx2"),
+		platform + "-json": platformTxJSON(platform, "tx3"),
 	})
-	require.NoError(t, c.MigrateSteps(2, migrate.WithContract(), migrate.WithNode("previous")))
+	var retired int
+	require.NoError(t, c.DB.QueryRowContext(ctx, "SELECT count(*) FROM "+c.Table+" WHERE key LIKE '"+platform+"-%'").Scan(&retired)) //nolint:gosec // test table name
+	require.NoError(t, c.MigrateSteps(step-1, migrate.WithContract(), migrate.WithNode("previous")))
+	before := tableRows(t, c)
 
-	err := c.MigrateSteps(3, migrate.WithContract(), migrate.WithForgetOpeners("previous"))
-	require.ErrorContains(t, err, "step 3 [platforms by their current names]")
-	require.ErrorContains(t, err, "2 transaction(s) name the retired platform [fabricx]; run node migrate --contract with v0.32.0 first")
-	got, err := c.Store.Get(ctx, "aliased")
-	require.NoError(t, err)
-	require.Equal(t, old, got, "the failed step renames nothing")
-	require.ErrorIs(t, c.Open(), migrate.ErrContractPending, "step 3 stays pending")
+	err := c.MigrateSteps(step, migrate.WithContract(), migrate.WithForgetOpeners("previous"))
+	require.ErrorContains(t, err, fmt.Sprintf("step %d [%s]", step, name))
+	require.ErrorContains(t, err, fmt.Sprintf("%d transaction(s) name the retired platform [%s]; run node migrate --contract with %s first", retired, platform, release))
+	require.Equal(t, before, tableRows(t, c), "the failed step changes no row")
+	require.ErrorIs(t, c.Open(), migrate.ErrContractPending, "the step stays pending")
 
-	_, err = c.DB.ExecContext(ctx, "DELETE FROM "+c.Table+" WHERE key LIKE 'fabricx-%'") //nolint:gosec // test table name
+	_, err = c.DB.ExecContext(ctx, "DELETE FROM "+c.Table+" WHERE key LIKE '"+platform+"-%'") //nolint:gosec // test table name
 	require.NoError(t, err)
 	unknown := platformEnvelope(t, "no-format-platform", "tx4")
 	insertRows(t, c, map[string][]byte{"unknown": unknown})
-	require.NoError(t, c.MigrateSteps(3, migrate.WithContract(), migrate.WithForgetOpeners("previous")))
-	got, err = c.Store.Get(ctx, "aliased")
-	require.NoError(t, err)
-	require.Equal(t, platformEnvelope(t, newTestPlatform, "tx1"), got)
-	got, err = c.Store.Get(ctx, "unknown")
+	require.NoError(t, c.MigrateSteps(step, migrate.WithContract(), migrate.WithForgetOpeners("previous")))
+	got, err := c.Store.Get(ctx, "unknown")
 	require.NoError(t, err)
 	require.Equal(t, unknown, got, "a platform without a format is left as it is")
 }
 
-// runPlatformStep runs c's platform step in its own transaction.
-func runPlatformStep(t *testing.T, c EndorseTxContract) {
+// tableRows returns every row of c's table by key.
+func tableRows(t *testing.T, c EndorseTxContract) map[string][]byte {
 	t.Helper()
-	tx, err := c.DB.BeginTx(t.Context(), nil)
+	rows, err := c.DB.QueryContext(t.Context(), "SELECT key, data FROM "+c.Table) //nolint:gosec // test table name
 	require.NoError(t, err)
-	defer func() { _ = tx.Rollback() }()
-	require.NoError(t, c.PlatformStep(t.Context(), tx))
-	require.NoError(t, tx.Commit())
-}
-
-// TestEndorseTxPlatformStep fills c's table with envelopes and JSON transactions that name
-// their platform by an alias or by its current name, more filler rows than one page of the
-// step, and values that are not transactions, and runs step 3 while another writer replaces
-// one of the aliased envelopes after the step read it. Every other aliased transaction then
-// names the current platform and is otherwise unchanged; the concurrent write and every other
-// row are kept; a second run changes nothing.
-func TestEndorseTxPlatformStep(t *testing.T, c EndorseTxContract) {
-	t.Helper()
-	registerTestPlatformAlias()
-	ctx := t.Context()
-	requireContract(t, c.Open, c.Contract, 3)
-
-	unchanged := map[string][]byte{
-		"current-env":  platformEnvelope(t, newTestPlatform, "tx1"),
-		"current-json": platformTxJSON(newTestPlatform, "tx2"),
-		"fabric-env":   envelopeOf(t, EndorseTxJSON(t, 1)),
-		"fabric-json":  EndorseTxJSON(t, 1),
-		"keyless":      KeylessFlatTxJSON,
-		"unknown-key":  UnregisteredTxJSON,
-		"bad":          []byte("{not a transaction"),
-		"bad-env":      {0x0a, 0xff},
-		"etx":          []byte("etx"),
+	defer func() { _ = rows.Close() }()
+	all := map[string][]byte{}
+	for rows.Next() {
+		var k string
+		var v []byte
+		require.NoError(t, rows.Scan(&k, &v))
+		all[k] = v
 	}
-	for i := range sqlstore.EnvelopePageSize {
-		unchanged[fmt.Sprintf("filler%04d", i)] = []byte("filler")
-	}
-	renamed := map[string][]byte{
-		"old-env":  platformEnvelope(t, newTestPlatform, "tx3"),
-		"old-json": platformTxJSON(newTestPlatform, "tx4"),
-	}
-	rows := maps.Clone(unchanged)
-	rows["old-env"] = platformEnvelope(t, oldTestPlatform, "tx3")
-	rows["old-json"] = platformTxJSON(oldTestPlatform, "tx4")
-	// The step reads "concurrent" in its first page, before the filler rows.
-	rows["concurrent"] = platformEnvelope(t, oldTestPlatform, "tx5")
-	insertRows(t, c, rows)
-
-	newer := platformEnvelope(t, newTestPlatform, "tx9")
-	runStepWithConcurrentWrite(t, c.DB, c.Concurrent, c.PlatformStep,
-		"UPDATE "+c.Table+" SET data = $1 WHERE key = $2", newer, "concurrent")
-
-	check := func(msg string) {
-		t.Helper()
-		for k, v := range unchanged {
-			got, err := c.Store.Get(ctx, k)
-			require.NoError(t, err)
-			require.Equal(t, v, got, "[%s] is unchanged %s", k, msg)
-		}
-		got, err := c.Store.Get(ctx, "old-env")
-		require.NoError(t, err)
-		require.Equal(t, renamed["old-env"], got, "the envelope names the current platform %s", msg)
-		got, err = c.Store.Get(ctx, "old-json")
-		require.NoError(t, err)
-		require.JSONEq(t, string(renamed["old-json"]), string(got), "the channel key names the current platform %s", msg)
-		got, err = c.Store.Get(ctx, "concurrent")
-		require.NoError(t, err)
-		require.Equal(t, newer, got, "the concurrent write is kept %s", msg)
-	}
-	check("after the step")
-	got, err := c.Store.Get(ctx, "old-json")
-	require.NoError(t, err)
-	runPlatformStep(t, c)
-	check("after a second run")
-	again, err := c.Store.Get(ctx, "old-json")
-	require.NoError(t, err)
-	require.Equal(t, got, again, "a second run does not encode the JSON again")
-}
-
-// TestEndorseTxFabricContract checks that step 4 is a contract step this binary does not
-// require: after a binary of the previous release (steps 1 to 3) ran on the store, which leaves
-// a "generic" envelope as it is, this binary opens the store with the step pending; node migrate
-// --contract refuses while the older binary's opener row is recorded, and renames the platform
-// to "fabric" once that row is forgotten.
-func TestEndorseTxFabricContract(t *testing.T, c EndorseTxContract) {
-	t.Helper()
-	ctx := t.Context()
-	old := platformEnvelope(t, "generic", "tx1")
-	insertRows(t, c, map[string][]byte{"k": old})
-	require.NoError(t, c.MigrateSteps(3, migrate.WithContract(), migrate.WithNode("previous")))
-
-	require.NoError(t, c.Open(), "this binary opens the store with step 4 pending")
-	got, err := c.Store.Get(ctx, "k")
-	require.NoError(t, err)
-	require.Equal(t, old, got, "step 3 keeps \"generic\", and step 4 waits for node migrate --contract")
-
-	require.ErrorIs(t, c.Contract(), migrate.ErrOlderOpener, "a binary without the step still opens the store")
-	require.NoError(t, c.MigrateSteps(4, migrate.WithContract(), migrate.WithForgetOpeners("previous")))
-	got, err = c.Store.Get(ctx, "k")
-	require.NoError(t, err)
-	require.Equal(t, platformEnvelope(t, "fabric", "tx1"), got)
-}
-
-// TestEndorseTxFabricStep fills c's table with Fabric envelopes and JSON transactions that name
-// their platform "generic" or "fabric", and runs step 4 while another writer replaces one of
-// the "generic" envelopes after the step read it. Every other "generic" transaction then names
-// "fabric" and is otherwise unchanged; the concurrent write and the "fabric" rows are kept; a
-// second run changes nothing.
-func TestEndorseTxFabricStep(t *testing.T, c EndorseTxContract) {
-	t.Helper()
-	ctx := t.Context()
-	requireContract(t, c.Open, c.Contract, 3)
-
-	unchanged := map[string][]byte{
-		"fabric-env":  platformEnvelope(t, "fabric", "tx1"),
-		"fabric-json": platformTxJSON("fabric", "tx2"),
-		"etx":         []byte("etx"),
-	}
-	// EndorseTxJSON gives the JSON this binary writes, whose channel key names "fabric".
-	wrapped := EndorseTxJSON(t, 1)
-	genericWrapped := bytes.Replace(wrapped, []byte(`"platform":"fabric"`), []byte(`"platform":"generic"`), 1)
-	require.NotEqual(t, wrapped, genericWrapped, "the wrapper carries a channel key naming fabric")
-	rows := maps.Clone(unchanged)
-	rows["generic-env"] = platformEnvelope(t, "generic", "tx3")
-	rows["generic-json"] = platformTxJSON("generic", "tx4")
-	rows["generic-wrapped"] = genericWrapped
-	rows["concurrent"] = platformEnvelope(t, "generic", "tx5")
-	insertRows(t, c, rows)
-
-	newer := platformEnvelope(t, "fabric", "tx9")
-	runStepWithConcurrentWrite(t, c.DB, c.Concurrent, c.FabricStep,
-		"UPDATE "+c.Table+" SET data = $1 WHERE key = $2", newer, "concurrent")
-
-	check := func(msg string) {
-		t.Helper()
-		for k, v := range unchanged {
-			got, err := c.Store.Get(ctx, k)
-			require.NoError(t, err)
-			require.Equal(t, v, got, "[%s] is unchanged %s", k, msg)
-		}
-		got, err := c.Store.Get(ctx, "generic-env")
-		require.NoError(t, err)
-		require.Equal(t, platformEnvelope(t, "fabric", "tx3"), got, "the envelope names fabric %s", msg)
-		got, err = c.Store.Get(ctx, "generic-json")
-		require.NoError(t, err)
-		require.JSONEq(t, string(platformTxJSON("fabric", "tx4")), string(got), "the channel key names fabric %s", msg)
-		got, err = c.Store.Get(ctx, "generic-wrapped")
-		require.NoError(t, err)
-		require.JSONEq(t, string(wrapped), string(got), "the wrapper's channel key names fabric %s", msg)
-		got, err = c.Store.Get(ctx, "concurrent")
-		require.NoError(t, err)
-		require.Equal(t, newer, got, "the concurrent write is kept %s", msg)
-	}
-	check("after the step")
-	before, err := c.Store.Get(ctx, "generic-json")
-	require.NoError(t, err)
-	tx, err := c.DB.BeginTx(ctx, nil)
-	require.NoError(t, err)
-	defer func() { _ = tx.Rollback() }()
-	require.NoError(t, c.FabricStep(ctx, tx))
-	require.NoError(t, tx.Commit())
-	check("after a second run")
-	again, err := c.Store.Get(ctx, "generic-json")
-	require.NoError(t, err)
-	require.Equal(t, before, again, "a second run does not encode the JSON again")
+	require.NoError(t, rows.Err())
+	return all
 }
 
 // VaultContract is a vault on tables that existed before the vault was versioned, so that its
