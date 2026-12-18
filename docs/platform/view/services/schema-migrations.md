@@ -288,11 +288,10 @@ A release can require a contract step that an earlier release shipped. Its
 binary then refuses a store on which the step has not run: it runs the steps
 before the contract step, fails with
 `step N [...]: required contract step has not run; run node migrate --contract`,
-and records no opener row. A binary that finds the step pending first waits for
-the other migrator, so a replica that starts while another one runs the step on
-a new store opens it once the step is done: on Postgres it waits for the
-migration lock, on SQLite until the step commits or the store has an opener row,
-for at most the connection's `busy_timeout`. `node migrate` and
+and records no opener row. A replica that starts while another one runs the
+step on a new store opens it once the step is done: on Postgres it first waits
+for the migration lock, and on SQLite a new store's steps commit together, so
+the replica finds the store either new or migrated. `node migrate` and
 `node migrate --check` exit 10 on such a store, and `node migrate --contract`
 runs the step. A new store runs the step at once, so a node never refuses it.
 The endorse-tx store and the vault require their step 2 (see the table below).

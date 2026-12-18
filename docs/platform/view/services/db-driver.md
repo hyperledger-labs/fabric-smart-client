@@ -269,8 +269,12 @@ transactions, so the migrating node needs a direct connection or a
 session-pooling proxy, not PgBouncer in transaction-pooling mode. SQLite runs
 each step in a `BEGIN IMMEDIATE` transaction on the write connection, so a
 second process on the same file waits at most for the connection's
-`busy_timeout`; after that its step fails with `SQLITE_BUSY` and the store does
-not open. A failed step rolls back and the store does not open. A database whose
+`busy_timeout`; after that it fails with `SQLITE_BUSY` and the store does
+not open. A new store, one with neither a row nor its table, whose pending steps
+include a contract step, runs all of them in one such transaction: another
+process, or another node on the in-memory database, finds it either new or
+migrated, never in between. A failed step rolls back and the store does not
+open; on such a new SQLite store, all its steps roll back. A database whose
 `readable_by` is above the highest step the binary knows fails with
 `migrate.ErrSchemaTooNew`.
 

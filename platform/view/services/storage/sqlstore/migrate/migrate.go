@@ -58,11 +58,19 @@ SPDX-License-Identifier: Apache-2.0
 //     or with an error naming the holder after WithLockTimeout. Each step runs in
 //     its own transaction on that connection.
 //   - On SQLite, each step runs in its own BEGIN IMMEDIATE transaction on a
-//     dedicated connection from the pool it is given; pass the single-connection
-//     write pool. Within one pool that connection serializes migrators. Pools on
-//     one database, of several processes or of several nodes of one process on
-//     the memory driver, are serialized only per step, and each wait is bounded
-//     by the connection's busy_timeout.
+//     dedicated connection from the pool it is given; pass the
+//     single-connection write pool. On a fresh store (see Contract steps) whose
+//     pending steps include a contract step, one such transaction holds all of
+//     them and the creation of the versions and openers tables, so a migrator
+//     on another pool finds the store either fresh or migrated, never in
+//     between, and a failed step leaves it fresh. If a binary that lacks the
+//     contract step opened the store meanwhile, the transaction stops before
+//     that step and commits the steps before it; WithContract instead fails
+//     with ErrOlderOpener and rolls all of them back. Within a process that
+//     pool serializes migrators. On a file, another pool reads the last commit
+//     and its own BEGIN IMMEDIATE waits for the transaction up to the
+//     connection's busy_timeout, once for the whole migration; on a
+//     shared-cache database its reads wait too, until ctx ends.
 //
 // InProgress reports whether a Migrate call of this process waits for the lock or
 // runs steps; a node reports it on /readyz.
@@ -70,7 +78,8 @@ SPDX-License-Identifier: Apache-2.0
 // Each step's transaction re-reads the row and skips the step if another
 // migrator applied it meanwhile, then runs the step's statements and updates the
 // row. A failed step rolls back, leaves the row at the previous version, and
-// stops the migration.
+// stops the migration; on a fresh SQLite store migrated in one transaction, all
+// its steps roll back.
 //
 // # Contract steps
 //
@@ -101,11 +110,10 @@ SPDX-License-Identifier: Apache-2.0
 // step Step.Required. Migrate then refuses the store while the step is pending,
 // once the steps before it ran: it fails with ErrContractPending, which matches
 // ErrPending, names the step and node migrate --contract, and records no opener
-// row. A fresh store runs the step at once, so it is never refused; a binary
-// that finds the step pending first waits, in case another migrator runs it on
-// a fresh store: on Postgres for the migration lock, on SQLite until the step
-// commits or the store has an opener row, which a migrator records only after
-// its steps, for at most the connection's busy_timeout.
+// row. A fresh store runs the step at once, so it is never refused. On
+// Postgres, a binary that finds the step pending first waits for the migration
+// lock, in case another migrator runs it on a fresh store; on SQLite no other
+// migrator sees a fresh store before all its steps commit.
 //
 // # Rules for steps
 //
@@ -228,7 +236,8 @@ type Step struct {
 	// Go, if set, runs after SQL, for changes SQL cannot express such as
 	// backfilling a value computed in Go. q runs statements in the step's
 	// transaction; Go must not run BEGIN, COMMIT or ROLLBACK. An error rolls
-	// the step back.
+	// the step back, and on a fresh SQLite store with a pending contract step
+	// every step before it; see the package documentation.
 	Go func(ctx context.Context, q Execer) error
 	// Contract marks a step that drops or rewrites what binaries without it
 	// read; see the package documentation.
@@ -415,9 +424,6 @@ var (
 	lockPollInterval = 500 * time.Millisecond
 	// lockLogInterval is how often a waiting Postgres migrator logs that it waits.
 	lockLogInterval = 10 * time.Second
-	// freshPollInterval is how often a SQLite migrator that waits for another
-	// migrator's fresh migration (see awaitFreshMigration) reads the store again.
-	freshPollInterval = 20 * time.Millisecond
 )
 
 var tableNames = db.NewTableNameCreator("fsc")
@@ -498,10 +504,12 @@ func Migrate(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, v Ver
 	pending := steps[min(version, len(steps)):]
 	contract := slices.IndexFunc(pending, func(s Step) bool { return s.Contract })
 	fresh := false
-	if version == 0 && (contract >= 0 && !o.contract || o.script != nil) {
+	if version == 0 && (contract >= 0 || o.script != nil) {
 		// A store without a row whose primary table exists was created by a
 		// binary without versioning, which may still read it. A script holds
-		// the Go steps of a fresh store only.
+		// the Go steps of a fresh store only. WithContract runs the contract
+		// step anyway, but on SQLite a fresh store still migrates in one
+		// transaction.
 		exists, err := tableExists(ctx, sqlDB, d, store)
 		if err != nil {
 			return errors.Wrapf(err, "store [%s]: failed to look up its table", store)
@@ -542,60 +550,17 @@ func Migrate(ctx context.Context, sqlDB *sql.DB, d Dialect, prefix string, v Ver
 			return errors.Wrapf(err, "store [%s]: failed to look up [%s]", store, openers)
 		}
 		// A required step that is pending may be running right now, on a store that
-		// was fresh to another migrator: waiting for its lock lets recordOpener see
-		// the step instead of refusing the store.
+		// was fresh to another migrator: on Postgres, waiting for its lock lets
+		// recordOpener see the step instead of refusing the store. On SQLite a fresh
+		// store is never seen half-migrated, so run waits for nothing there; it
+		// creates the openers table if it is missing.
 		if !ok || required != nil && required.Version > version {
 			if err := run(ctx, sqlDB, d, table, openers, store, nil, len(steps), o, false); err != nil {
 				return err
 			}
 		}
 	}
-	// SQLite has no lock that spans a migration, so a required step that another
-	// migrator runs on a store that was fresh to it may still be pending, whether this
-	// migrator found the store at an earlier step or found it fresh and saw the other
-	// migrator apply a step meanwhile.
-	if !o.checkOnly && d == SQLite && required != nil {
-		if err := awaitFreshMigration(ctx, sqlDB, table, openers, store, len(steps), required.Version); err != nil {
-			return err
-		}
-	}
 	return recordOpener(ctx, sqlDB, d, table, openers, store, o, len(steps), required)
-}
-
-// awaitFreshMigration waits while the store's readable_by is below required and the openers
-// table holds no row of the store. A migrator records its opener row only after its steps
-// commit, so such a store is being migrated by another migrator that found it fresh and runs
-// the required step. The wait ends when the step commits, an opener row appears, ctx ends, or
-// the connection's busy_timeout elapses; recordOpener then decides. A store that awaits the
-// step for good, and that no binary opened since the openers table exists, waits for the
-// whole busy_timeout before recordOpener refuses it.
-func awaitFreshMigration(ctx context.Context, sqlDB *sql.DB, table, openers, store string, latest, required int) error {
-	var busyTimeout int
-	if err := sqlDB.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&busyTimeout); err != nil {
-		return errors.Wrapf(err, "store [%s]: failed to read busy_timeout", store)
-	}
-	deadline := time.Now().Add(time.Duration(busyTimeout) * time.Millisecond)
-	for {
-		_, readableBy, err := readRow(ctx, sqlDB, table, store, latest)
-		if err != nil {
-			return err
-		}
-		if readableBy >= required {
-			return nil
-		}
-		var opened bool
-		if err := sqlDB.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+openers+" WHERE store = $1)", store).Scan(&opened); err != nil { //nolint:gosec // table name comes from configuration, not user input
-			return errors.Wrapf(err, "store [%s]: failed to read [%s]", store, openers)
-		}
-		if opened || !time.Now().Before(deadline) {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return errors.Wrapf(ctx.Err(), "store [%s]: waiting for a running migration", store)
-		case <-time.After(freshPollInterval):
-		}
-	}
 }
 
 // logHeldBack logs that the contract step held[0] waits for node migrate
@@ -671,7 +636,7 @@ func (sc *script) print(table, openers, store string, version, readableBy int, f
 				readableBy = s.Version
 			}
 			fmt.Fprintf(&b, "-- store [%s] step %d [%s]\nBEGIN;\n", store, s.Version, s.Name)
-			// As apply does: wait for the migration lock, and refuse a store that
+			// As applyStep does: wait for the migration lock, and refuse a store that
 			// moved on since the script was printed.
 			fmt.Fprintf(&b, "SELECT pg_advisory_xact_lock(%d);\n", lockKey(table))
 			fmt.Fprintf(&b, "DO $$ BEGIN IF coalesce((SELECT version FROM %s WHERE store = %s), 0) <> %d THEN RAISE EXCEPTION %s; END IF; END $$;\n",
@@ -762,14 +727,15 @@ func describe(steps []Step) string {
 	return strings.Join(names, ", ")
 }
 
-// run takes the migration lock, creates the versions and openers tables, and
-// runs pending in order. Postgres CREATE TABLE IF NOT EXISTS is not safe
-// against concurrent callers, so both tables are created under the lock. fresh
-// reports that Migrate found neither a row nor the store's table. A contract
-// step runs only with o.contract, or on a fresh store that no binary lacking
-// the step has opened since and on which no other migrator applied a step
-// meanwhile; otherwise run stops before it.
-func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store string, pending []Step, latest int, o options, fresh bool) error {
+// run takes the migration lock on Postgres, creates the versions and openers
+// tables, and runs pending in order. Postgres CREATE TABLE IF NOT EXISTS is not
+// safe against concurrent callers, so both tables are created under the lock.
+// fresh reports that Migrate found neither a row nor the store's table. A
+// contract step runs only with o.contract, or on a fresh store that no binary
+// lacking the step has opened since and on which no other migrator applied a
+// step meanwhile; otherwise run stops before it. On SQLite, a fresh store
+// migrates in one transaction; see the package documentation.
+func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store string, pending []Step, latest int, o options, fresh bool) (err error) {
 	inProgress.Add(1)
 	defer inProgress.Add(-1)
 
@@ -785,6 +751,15 @@ func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store st
 		}
 		defer unlock()
 	}
+	// Decided before the loop, which clears fresh once another migrator wrote.
+	step := apply
+	if d == SQLite && fresh {
+		if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+			return errors.Wrapf(err, "store [%s]: failed to begin the migration", store)
+		}
+		defer func() { err = finish(ctx, conn, err) }()
+		step = applyStep
+	}
 	for _, t := range [][2]string{
 		{table, versionsColumns},
 		{openers, openersColumns},
@@ -794,7 +769,7 @@ func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store st
 		}
 	}
 	for i, s := range pending {
-		err := apply(ctx, conn, d, table, openers, store, s, latest, o.contract, fresh)
+		err := step(ctx, conn, d, table, openers, store, s, latest, o.contract, fresh)
 		if errors.Is(err, errAppliedMeanwhile) {
 			// Another migrator wrote the store and may not know the contract
 			// step, and its opener row may not exist yet.
@@ -808,18 +783,9 @@ func run(ctx context.Context, sqlDB *sql.DB, d Dialect, table, openers, store st
 		if err != nil {
 			return err
 		}
-		if hook, ok := stepCommitted.Load(store); ok {
-			if f, ok := hook.(func(int)); ok {
-				f(s.Version)
-			}
-		}
 	}
 	return nil
 }
-
-// stepCommitted maps a store name to a function run calls with the version of each step it
-// committed on that store. Only tests set it, to pause a migrator between two steps.
-var stepCommitted sync.Map
 
 // registeredKey identifies one version row: the drivers share one pool per
 // data source, so the pool stands for the database.
@@ -889,14 +855,9 @@ func readRow(ctx context.Context, q Execer, table, store string, latest int) (ve
 	return version, readableBy, nil
 }
 
-// apply runs s in one transaction on conn and records it. It returns
-// errAppliedMeanwhile if the row shows that another migrator applied s. SQLite
-// uses BEGIN IMMEDIATE so the transaction holds the write lock from the start
-// and cannot fail on upgrading a read lock. A contract step first checks the openers table and raises
-// readable_by with the version. A contract step returns errHeldBack unless
-// contract is set or the store is fresh. On a fresh store it also returns
-// errHeldBack instead of ErrOlderOpener: another binary created the store
-// meanwhile, and it must not make this node fail to start.
+// apply runs applyStep in a transaction of its own on conn. SQLite uses BEGIN
+// IMMEDIATE so the transaction holds the write lock from the start and cannot
+// fail on upgrading a read lock.
 func apply(ctx context.Context, conn *sql.Conn, d Dialect, table, openers, store string, s Step, latest int, contract, fresh bool) (err error) {
 	begin := "BEGIN"
 	if d == SQLite {
@@ -905,17 +866,34 @@ func apply(ctx context.Context, conn *sql.Conn, d Dialect, table, openers, store
 	if _, err := conn.ExecContext(ctx, begin); err != nil {
 		return errors.Wrapf(err, "store [%s]: failed to begin step %d [%s]", store, s.Version, s.Name)
 	}
-	defer func() {
-		if err == nil {
-			_, err = conn.ExecContext(ctx, "COMMIT")
-		}
-		if err != nil {
-			if _, rbErr := conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK"); rbErr != nil {
-				discard(conn)
-			}
-		}
-	}()
+	defer func() { err = finish(ctx, conn, err) }()
+	return applyStep(ctx, conn, d, table, openers, store, s, latest, contract, fresh)
+}
 
+// finish commits the transaction open on conn if err is nil, and rolls it back
+// if err is set or the commit fails. It discards conn if the rollback fails,
+// and returns err or the commit's error.
+func finish(ctx context.Context, conn *sql.Conn, err error) error {
+	if err == nil {
+		_, err = conn.ExecContext(ctx, "COMMIT")
+	}
+	if err != nil {
+		if _, rbErr := conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK"); rbErr != nil {
+			discard(conn)
+		}
+	}
+	return err
+}
+
+// applyStep runs s and records it, in the transaction open on conn. It returns
+// errAppliedMeanwhile, having written nothing, if the row shows that another
+// migrator applied s. A contract step first checks the openers table and raises
+// readable_by with the version. A contract step returns errHeldBack, having
+// written nothing, unless contract is set or the store is fresh. On a fresh
+// store without contract it also returns errHeldBack instead of ErrOlderOpener:
+// another binary created the store meanwhile, and it must not make this node
+// fail to start.
+func applyStep(ctx context.Context, conn *sql.Conn, d Dialect, table, openers, store string, s Step, latest int, contract, fresh bool) error {
 	version, readableBy, err := readRow(ctx, conn, table, store, latest)
 	if err != nil {
 		return err
@@ -960,7 +938,7 @@ func apply(ctx context.Context, conn *sql.Conn, d Dialect, table, openers, store
 
 // checkOpeners fails with ErrOlderOpener, naming each row, if the openers table
 // records a binary that opens store and lacks the contract step s. A missing
-// openers table records none. apply runs it in the step's transaction after
+// openers table records none. applyStep runs it in the step's transaction after
 // locking the table; WithCheckOnly runs it without a lock, as a snapshot.
 func checkOpeners(ctx context.Context, q Execer, d Dialect, openers, store string, s Step) error {
 	ok, err := tableExists(ctx, q, d, openers)

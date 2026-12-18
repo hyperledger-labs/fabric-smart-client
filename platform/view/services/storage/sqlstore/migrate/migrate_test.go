@@ -72,7 +72,11 @@ type backend struct {
 
 func sqliteBackend(t *testing.T) backend {
 	t.Helper()
-	dsn := "file:" + filepath.Join(t.TempDir(), "m.db") + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	return sqliteBackendOn("file:" + filepath.Join(t.TempDir(), "m.db") + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+}
+
+// sqliteBackendOn is a SQLite backend on the data source dsn.
+func sqliteBackendOn(dsn string) backend {
 	return backend{dialect: migrate.SQLite, open: func(t *testing.T) *sql.DB {
 		t.Helper()
 		db, err := sql.Open("sqlite", dsn)
@@ -308,6 +312,98 @@ func testFilledMeanwhile(t *testing.T, b backend) {
 	require.NoError(t, migrate.Migrate(ctx, b.open(t), b.dialect, "race", newStore("race_s", 1), migrate.WithNode("old")))
 }
 
+// TestMigrateSQLiteFreshStoreAtOnce checks that a migrator on another pool,
+// as another process or another node on the memory driver has, never finds a
+// fresh store half-migrated, also when the first migrator runs WithContract.
+// While the first migrator runs step 2, the second does not finish, and on a
+// file it finds no versions table yet. On a shared cache, the memory driver's
+// database, its read waits for the first migrator instead; that case guards
+// that modernc's reads wait for the commit.
+// Then both open the store, whose step 3 is a Required contract step, instead
+// of the second refusing it.
+func TestMigrateSQLiteFreshStoreAtOnce(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name                  string
+		sharedCache, contract bool
+	}{
+		{name: "File"},
+		{name: "FileWithContract", contract: true},
+		{name: "SharedCache", sharedCache: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			sharedCache := c.sharedCache
+			ctx := t.Context()
+			b := sqliteBackend(t)
+			if sharedCache {
+				b = sqliteBackendOn(fmt.Sprintf("file:fresh%d?mode=memory&cache=shared&_pragma=busy_timeout(5000)", time.Now().UnixNano()))
+			}
+			running, release := make(chan struct{}), make(chan struct{})
+			var once sync.Once
+			unblock := func() { once.Do(func() { close(release) }) }
+			t.Cleanup(unblock)
+			newBinary := func(block bool) *store {
+				s := newStore("once_s", 3)
+				s.steps[2].Contract, s.steps[2].Required = true, true
+				if block {
+					s.steps[1].Go = func(context.Context, migrate.Execer) error {
+						close(running)
+						<-release
+						return nil
+					}
+				}
+				return s
+			}
+
+			firstDB, secondDB := b.open(t), b.open(t)
+			first, second := make(chan error, 1), make(chan error, 1)
+			go func() {
+				opts := []migrate.Option{migrate.WithNode("first")}
+				if c.contract {
+					opts = append(opts, migrate.WithContract())
+				}
+				first <- migrate.Migrate(ctx, firstDB, migrate.SQLite, "once", newBinary(true), opts...)
+			}()
+			recv(t, running)
+			if !sharedCache {
+				requireNoTable(t, secondDB, migrate.SQLite, "once_schema_versions")
+			}
+			go func() {
+				second <- migrate.Migrate(ctx, secondDB, migrate.SQLite, "once", newBinary(false), migrate.WithNode("second"))
+			}()
+			select {
+			case err := <-second:
+				t.Fatalf("the second migrator returned while the first ran step 2: %v", err)
+			case <-time.After(200 * time.Millisecond):
+			}
+			unblock()
+
+			require.NoError(t, recv(t, first))
+			require.NoError(t, recv(t, second))
+			requireRow(t, secondDB, "once_schema_versions", "once_s", 3, 3)
+			requireOpener(t, secondDB, "once_schema_openers", "once_s", "second", 3)
+		})
+	}
+
+	// A failed step rolls back every step of the fresh store, so it stays fresh
+	// and the next open runs the contract step.
+	t.Run("FailedStepLeavesStoreFresh", func(t *testing.T) {
+		t.Parallel()
+		db := sqliteBackend(t).open(t)
+		s := newStore("oncefail_s", 3)
+		s.steps[2].Contract, s.steps[2].Required = true, true
+		s.steps[1].SQL = []string{"CREATE TABLE oncefail_s_t1 (id INT)"} // exists already
+		require.ErrorContains(t, migrate.Migrate(t.Context(), db, migrate.SQLite, "oncefail", s), "step 2")
+		requireNoTable(t, db, migrate.SQLite, "oncefail_schema_versions")
+		requireNoTable(t, db, migrate.SQLite, "oncefail_s_t1")
+
+		s.steps[1].SQL = []string{"CREATE TABLE oncefail_s_t2 (id INT)"}
+		require.NoError(t, migrate.Migrate(t.Context(), db, migrate.SQLite, "oncefail", s))
+		requireRow(t, db, "oncefail_schema_versions", "oncefail_s", 3, 3)
+	})
+}
+
 // TestPostgresOpenerPrivilege checks that a role that may not write the openers
 // table fails to open a store, with an error naming the table, and that the
 // grant the docs give the node role is enough.
@@ -360,90 +456,6 @@ func lockHolder(t *testing.T, db *sql.DB, table string) (*sql.Conn, int) {
 
 func testMigrate(t *testing.T, newBackend func(*testing.T) backend) {
 	t.Helper()
-
-	// A migrator that opens a store while another one migrates it from fresh, on another
-	// pool, finds the required contract step pending and waits for the other migrator
-	// instead of refusing the store. The first migrator pauses after step 1, outside any
-	// transaction, so the second reads the store between its steps.
-	t.Run("RequiredStepOnFreshStoreOfAnotherPool", func(t *testing.T) {
-		t.Parallel()
-		b := newBackend(t)
-		first, second := b.open(t), b.open(t)
-		ctx := t.Context()
-		name := "pools_" + string(b.dialect) // the hook is keyed by store name, and the other backend runs this test too
-		s := newStore(name, 2)
-		s.steps[1].Contract, s.steps[1].Required = true, true
-		paused, release := make(chan struct{}), make(chan struct{})
-		migrate.OnStepCommitted(t, name, func(version int) {
-			if version == 1 {
-				close(paused)
-				<-release
-			}
-		})
-		migrated := make(chan error, 1)
-		go func() { migrated <- migrate.Migrate(ctx, first, b.dialect, "pools", s, migrate.WithNode("first")) }()
-		<-paused
-
-		opened := make(chan error, 1)
-		go func() { opened <- migrate.Migrate(ctx, second, b.dialect, "pools", s, migrate.WithNode("second")) }()
-		select {
-		case err := <-opened:
-			t.Fatalf("the store opened, or was refused, while the first migrator ran its steps: %v", err)
-		case <-time.After(500 * time.Millisecond):
-		}
-		close(release)
-		require.NoError(t, <-migrated)
-		require.NoError(t, <-opened)
-	})
-
-	// The same race when the second migrator also finds the store fresh: the first one
-	// commits step 1 while the second waits to apply it, so the second sees the step
-	// applied meanwhile, holds the required step back, and waits for the first migrator.
-	t.Run("RequiredStepOnStoreFreshToBothPools", func(t *testing.T) {
-		t.Parallel()
-		b := newBackend(t)
-		first, second := b.open(t), b.open(t)
-		ctx := t.Context()
-		name := "bothfresh_" + string(b.dialect) // the hook is keyed by store name, and the other backend runs this test too
-		s := newStore(name, 2)
-		s.steps[1].Contract, s.steps[1].Required = true, true
-		inStep1, releaseStep1 := make(chan struct{}), make(chan struct{})
-		firstStep := s.steps[0]
-		firstStep.Go = func(context.Context, migrate.Execer) error {
-			close(inStep1)
-			<-releaseStep1
-			return nil
-		}
-		firstSteps := &store{name: name, steps: []migrate.Step{firstStep, s.steps[1]}}
-		paused, release := make(chan struct{}), make(chan struct{})
-		migrate.OnStepCommitted(t, name, func(version int) {
-			if version == 1 {
-				close(paused)
-				<-release
-			}
-		})
-		migrated := make(chan error, 1)
-		go func() {
-			migrated <- migrate.Migrate(ctx, first, b.dialect, "bothfresh", firstSteps, migrate.WithNode("first"))
-		}()
-		<-inStep1
-
-		// The second migrator reads no row and no table, so the store is fresh to it too,
-		// and it waits for the first migrator's step 1 transaction or lock.
-		opened := make(chan error, 1)
-		go func() { opened <- migrate.Migrate(ctx, second, b.dialect, "bothfresh", s, migrate.WithNode("second")) }()
-		time.Sleep(300 * time.Millisecond)
-		close(releaseStep1)
-		<-paused
-		select {
-		case err := <-opened:
-			t.Fatalf("the store opened, or was refused, while the first migrator ran its steps: %v", err)
-		case <-time.After(500 * time.Millisecond):
-		}
-		close(release)
-		require.NoError(t, <-migrated)
-		require.NoError(t, <-opened)
-	})
 
 	t.Run("StepsRunInOrderOnce", func(t *testing.T) {
 		t.Parallel()
@@ -673,6 +685,8 @@ func testMigrate(t *testing.T, newBackend func(*testing.T) backend) {
 		t.Parallel()
 		b := newBackend(t)
 		db := b.open(t)
+		// Step 1 first: on SQLite a fresh store's steps would roll back together.
+		require.NoError(t, migrate.Migrate(t.Context(), db, b.dialect, "cf", newStore("cf_s", 1)))
 		s := newStore("cf_s", 1)
 		s.steps = append(s.steps, migrate.Step{Version: 2, Name: "broken", Contract: true, SQL: []string{
 			"DROP TABLE cf_s_t1",

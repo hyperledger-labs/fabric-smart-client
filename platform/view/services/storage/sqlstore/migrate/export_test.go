@@ -33,11 +33,3 @@ func RecordLogs(t *testing.T) *loggingtest.Recorder {
 
 // LockKey is lockKey.
 var LockKey = lockKey
-
-// OnStepCommitted makes every migrator of store call hook with the version of each step it
-// commits, until t ends.
-func OnStepCommitted(t *testing.T, store string, hook func(version int)) {
-	t.Helper()
-	stepCommitted.Store(store, hook)
-	t.Cleanup(func() { stepCommitted.Delete(store) })
-}
