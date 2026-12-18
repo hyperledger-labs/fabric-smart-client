@@ -127,7 +127,9 @@ A step whose change SQL cannot express sets `Go`, which runs after the step's
 `SQL` in the same transaction. Typical cases are a backfill computed in Go and a
 SQLite table rebuild. The function runs its statements through the
 `migrate.Execer` it receives and must not begin, commit or roll back a
-transaction. If it returns an error, the step rolls back, `SQL` included:
+transaction. If it returns an error, the step rolls back, `SQL` included. On a
+new SQLite store with a pending contract step, every step before it rolls back
+too (see [Database drivers](db-driver.md#schema-versions)):
 
 ```go
 {Version: 3, Name: "backfill orders.hash", SQL: []string{
