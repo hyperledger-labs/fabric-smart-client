@@ -12,9 +12,9 @@ require (
 	github.com/Chaguar/common v0.2.19
 	github.com/IBM/idemix v0.4.0
 	github.com/containerd/errdefs v1.0.0
-	github.com/hyperledger-labs/fabric-smart-client v0.32.0
-	github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/cc/query v0.32.0
-	github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p v0.32.0
+	github.com/hyperledger-labs/fabric-smart-client v0.33.0
+	github.com/hyperledger-labs/fabric-smart-client/platform/fabric/services/state/cc/query v0.33.0
+	github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/host/libp2p v0.33.0
 	github.com/hyperledger/fabric-chaincode-go/v2 v2.3.1-0.20260831054443-83a556592560
 	github.com/hyperledger/fabric-contract-api-go/v2 v2.2.4
 	github.com/hyperledger/fabric-lib-go v1.1.6
