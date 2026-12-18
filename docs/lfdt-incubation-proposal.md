@@ -79,17 +79,18 @@ the others, track whether a transaction committed, keep a local copy of the
 relevant state, and talk to the other parties off-chain, all while keeping
 identities and keys separate. Each team writes this code again for each ledger.
 
-FSC's main contribution is a higher-level programming model that moves this
-work into the framework and makes digital asset use cases simpler to build. A
+FSC's main contribution is a higher-level programming model that moves this work
+into the framework and makes digital asset use cases simpler to build. A
 business process, such as issuing, transferring or exchanging an asset between
 organizations, becomes a set of views: the initiator runs one view, and each
 responder runs a matching view, connected through a session. Developers write
-what each party checks, signs and agrees to. FSC turns that into ledger
-transactions, collects the approvals and tracks when they commit. The
-ledger-specific steps (endorsement on Fabric, submission to the Chaguar
+each party's view as ordinary sequential code that says what the party checks,
+signs and agrees to, and FSC follows the process across the organizations, turns
+it into ledger transactions, collects the approvals and tracks when they commit.
+The ledger-specific steps (endorsement on Fabric, submission to the Chaguar
 committer) sit behind a platform interface, so the same model works on more than
-one ledger. Panurus shows what the model enables: its token transfers, audits
-and atomic swaps are written as views on FSC.
+one ledger. Panurus writes its token transfers, audits and atomic swaps as views
+on FSC.
 
 New ledgers and new implementations of FSC's components, such as a database or a
 communication layer, plug in through the same modules and driver interfaces that
@@ -117,9 +118,8 @@ example shows the extension points, not an alternative to Paladin.
 
 Moving FSC into incubation would:
 
-- Give the programming model a home of its own, so that it can grow into a
-  shared foundation for digital asset applications beyond tokens, with its own
-  roadmap and community.
+- Let the programming model develop as a project of its own, with its own
+  roadmap and community, for digital asset applications beyond tokens.
 - Put FSC under the same lifecycle, security and annual-review requirements as
   the two LFDT projects that depend on it.
 - Make it easier for organizations to judge whether FSC is safe to build on,
@@ -200,7 +200,7 @@ The Eurosystem launched [Pontes][ecb-pontes] on 21 September 2026. It settles
 wholesale transactions in tokenised assets in central bank money. An initial
 group of banks and DLT operators, among them Deutsche Bank, Société Générale and
 Clearstream, completed onboarding at launch, and full implementation is expected
-by 2028. The Banque de France's Pontes implementation uses Panurus and FSC.
+by 2028. The Banque de France has built its part of Pontes on Panurus and FSC.
 
 [ecb-pontes]: https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.pr260921~e754847a7b.en.html
 
@@ -288,6 +288,15 @@ completes. Views can call other views, so a complex process is made of smaller,
 reusable steps. The [programming model
 guide](platform/view/programming-model.md) describes it in full.
 
+A business process between organizations is a state machine spread across them:
+in each state, a party waits for a message from another party, checks it, and
+answers or moves on. In FSC, each party's side is a view written as ordinary
+sequential code. It sends a message over a session, waits for the reply, checks
+it and continues, and FSC delivers each message to the view that waits for it.
+In the trading example, the buyer and seller negotiate a price over a session
+and then exchange a swap that both sign; the code of each view follows those
+steps in order.
+
 The diagram, from [Core concepts](core-concepts.md), shows a process between
 Alice and Bob on Fabric. They agree on a transaction over a session, approvers
 check it and sign it, and Alice submits it to the ordering service.
@@ -321,6 +330,11 @@ which the transaction is committed. On Chaguar, endorsements come from FSC
 endorser nodes and the transaction goes to the committer. Data shared between
 parties goes over sessions, not the ledger, so parties outside the process do
 not see it. Each node keeps its own identities and keys.
+
+FSC ships ready-made views for the common steps, such as collecting
+endorsements, endorsing a transaction as a responder, submitting it and waiting
+for finality, so an application builds its process from them and writes only its
+own business checks. The Chaguar examples use the same views as the Fabric ones.
 
 ### Other ledgers
 
