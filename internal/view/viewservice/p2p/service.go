@@ -413,10 +413,9 @@ func (s *Service) dispatch(ctx context.Context, msg *view.Message) {
 // for the first local component whose version is outside this node's range, naming the
 // component, the version (0 when the initiator found no common one) and the range, or for raw
 // that does not decode. It returns "" if this node supports every one. A component raw does
-// not state, under its name or its alias (see preamble.StatedVersion), counts as version 1
-// (preamble.DefaultRange), as on the session: its initiator runs a release older than the
-// component, or than version negotiation. A component this node does not have is not checked:
-// the responder cannot use it, so its version does not matter.
+// not state counts as version 1 (preamble.DefaultRange), as on the session: its initiator runs
+// a release older than the component, or than version negotiation. A component this node does
+// not have is not checked: the responder cannot use it, so its version does not matter.
 func unsupportedVersion(raw []byte) string {
 	versions, err := preamble.DecodeVersions(raw)
 	if err != nil {

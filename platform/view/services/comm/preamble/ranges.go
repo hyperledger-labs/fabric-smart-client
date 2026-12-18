@@ -129,7 +129,7 @@ func LocalRange(name string) (Range, bool) {
 }
 
 // PeerRange returns the range p, a peer's preamble, lists for the named component (see
-// ListedRange), and DefaultRange if p is nil or lists neither the name nor its alias.
+// ListedRange), and DefaultRange if p is nil or does not list it.
 func PeerRange(p *preamblepb.Preamble, name string) Range {
 	if r, ok := ListedRange(p, name); ok {
 		return r
@@ -137,73 +137,22 @@ func PeerRange(p *preamblepb.Preamble, name string) Range {
 	return DefaultRange
 }
 
-// ListedRange returns the range for the named component in p, a peer's preamble, or else the
-// range p lists for the component's alias (see RegisterComponentAlias), and false if p is nil
-// or lists neither.
+// ListedRange returns the range for the named component in p, a peer's preamble, and false if p
+// is nil or does not list it.
 func ListedRange(p *preamblepb.Preamble, name string) (Range, bool) {
-	alias, hasAlias := componentAlias(name)
-	var r Range
-	found := false
 	for _, c := range p.GetRanges() {
-		switch {
-		case c.GetComponent() == name:
+		if c.GetComponent() == name {
 			return Range{Min: c.GetMin(), Max: c.GetMax()}, true
-		case hasAlias && c.GetComponent() == alias:
-			r, found = Range{Min: c.GetMin(), Max: c.GetMax()}, true
 		}
 	}
-	return r, found
+	return Range{}, false
 }
 
 // StatedVersion returns the version versions, the ones an initiator stated, holds for the named
-// component, or else for the component's alias, and false if it holds neither.
+// component, and false if it holds none.
 func StatedVersion(versions map[string]uint32, name string) (uint32, bool) {
-	if v, ok := versions[name]; ok {
-		return v, true
-	}
-	if alias, ok := componentAlias(name); ok {
-		v, ok := versions[alias]
-		return v, ok
-	}
-	return 0, false
-}
-
-var (
-	// aliasMu guards aliases.
-	aliasMu sync.RWMutex
-	// aliases holds the alias of each component that has one, by component name.
-	aliases = map[string]string{}
-)
-
-// RegisterComponentAlias makes alias another name of the component name: a peer that lists or
-// states alias, and not name, is read as listing or stating name. It lets a component's name
-// change across releases while nodes of both run side by side; this binary keeps publishing and
-// stating name. The owner of the component registers it, before the node starts. It panics if
-// alias is invalid (see SetComponents) or equals name, name already has an alias, or alias is
-// already one: two parts of a binary claiming one name is a programming error.
-func RegisterComponentAlias(alias, name string) {
-	if !componentName.MatchString(alias) || len(alias) > MaxStringSize || alias == name {
-		panic("invalid alias [" + alias + "] of component [" + name + "]")
-	}
-	aliasMu.Lock()
-	defer aliasMu.Unlock()
-	if old, ok := aliases[name]; ok {
-		panic("component [" + name + "] already has alias [" + old + "]")
-	}
-	for n, a := range aliases {
-		if a == alias {
-			panic("component alias [" + alias + "] registered twice: for [" + n + "] and [" + name + "]")
-		}
-	}
-	aliases[name] = alias
-}
-
-// componentAlias returns the alias of the component name, and false if it has none.
-func componentAlias(name string) (string, bool) {
-	aliasMu.RLock()
-	defer aliasMu.RUnlock()
-	a, ok := aliases[name]
-	return a, ok
+	v, ok := versions[name]
+	return v, ok
 }
 
 // Highest returns the highest version in both ranges, and false if they do not overlap.

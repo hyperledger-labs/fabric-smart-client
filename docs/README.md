@@ -80,3 +80,4 @@ see [Rolling upgrades](upgrade/rolling-upgrade.md).
 - [Upgrading from v0.30 to v0.31](upgrade/v0.30-to-v0.31.md)
 - [Upgrading from v0.31 to v0.32](upgrade/v0.31-to-v0.32.md)
 - [Upgrading from v0.32 to v0.33](upgrade/v0.32-to-v0.33.md)
+- [Upgrading from v0.33 to v1.0](upgrade/v0.33-to-v1.0.md)

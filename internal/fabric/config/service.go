@@ -133,7 +133,6 @@ func NewService(configService vdriver.ConfigService, name string) (*Service, err
 	if len(driverName) == 0 {
 		driverName = fabricpb.Platform
 	}
-	driverName = fabricpb.CanonicalPlatform(driverName)
 	if err := checkSizes(configService, prefix); err != nil {
 		return nil, err
 	}
@@ -212,9 +211,8 @@ func (s *Service) NetworkClientTLS() grpcconn.SecureOptions {
 	return s.networkTLS
 }
 
-// DriverName returns the selected driver name, with a configured alias of a platform (see
-// fabricpb.RegisterPlatformAlias) replaced by the platform's driver name. When not set in the
-// configuration, NewService initializes it to fabricpb.Platform.
+// DriverName returns the selected driver name. When not set in the configuration, NewService
+// initializes it to fabricpb.Platform.
 func (s *Service) DriverName() string {
 	return s.driver
 }

@@ -7,16 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 package fns
 
 import (
-	"context"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
-	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging/loggingtest"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
 )
 
@@ -495,59 +491,20 @@ fabric:
 	assert.ElementsMatch(t, []string{"default"}, provider.Names())
 }
 
-type fakeDriver struct{}
-
-func (*fakeDriver) New(context.Context, string, bool) (driver.FabricNetworkService, error) {
-	return nil, nil
-}
-
-// A network configured with driver generic, the deprecated alias of fabric, gets the driver
-// fabric, and the node warns once.
-func TestNewConfig_DriverAlias(t *testing.T) { //nolint:paralleltest // swaps the package logger
-	rec := recordLogs(t)
-	warnedDriverAlias.Delete("old")
-	t.Cleanup(func() { warnedDriverAlias.Delete("old") })
-	cs := newTestService(t, `
+// A network configured with driver generic, the name of the Fabric driver up to v0.32, is
+// refused, at start and when added at runtime.
+func TestNewConfig_DriverGenericRefused(t *testing.T) {
+	t.Parallel()
+	_, err := NewConfig(newTestService(t, `
 fabric:
   enabled: true
   old:
     default: true
     driver: generic
-  new:
-    driver: fabric
-`)
-	for range 2 {
-		cfg, err := NewConfig(cs)
-		require.NoError(t, err)
-		for _, name := range []string{"old", "new"} {
-			c, err := cfg.Config(name)
-			require.NoError(t, err)
-			assert.Equal(t, "fabric", c.Driver, name)
-		}
-	}
-	provider, err := NewFSNProvider(cs, []NamedDriver{{Name: "fabric", Driver: &fakeDriver{}}}, nil)
-	require.NoError(t, err)
-	_, err = provider.networks.Get(networkInput{ctx: t.Context(), name: "old"})
-	require.NoError(t, err)
+`))
+	require.EqualError(t, err, "fabric network [old]: driver [generic] is no longer supported; set driver: fabric")
 
-	var warnings []string
-	for _, m := range rec.Messages() {
-		if strings.Contains(m, "deprecated") {
-			warnings = append(warnings, m)
-		}
-	}
-	require.Len(t, warnings, 1)
-	assert.Contains(t, warnings[0], "[old]")
-	assert.Contains(t, warnings[0], "[generic]")
-	assert.Contains(t, warnings[0], "set driver: fabric")
-}
-
-// recordLogs replaces the package logger for the rest of the test and returns what it records.
-func recordLogs(t *testing.T) *loggingtest.Recorder {
-	t.Helper()
-	l, rec := loggingtest.NewTestLogger(t)
-	old := logger
-	logger = l
-	t.Cleanup(func() { logger = old })
-	return rec
+	cfg, err := NewConfig(newTestService(t, "fabric:\n  enabled: true\n  default:\n    driver: fabric\n"))
+	require.NoError(t, err)
+	require.ErrorContains(t, cfg.AddNetwork([]byte("fabric:\n  added:\n    driver: generic\n")), "fabric network [added]: driver [generic] is no longer supported; set driver: fabric")
 }

@@ -176,7 +176,7 @@ func (k *keyedTransaction) ChannelKey(context.Context) (*driver.ChannelKey, erro
 // Both encodings carry the transaction type and the key of its channel.
 func TestWrappedTransaction_Bytes(t *testing.T) {
 	t.Parallel()
-	key := &driver.ChannelKey{Platform: "generic", Channel: "ch1", GenesisHash: []byte("genesis")}
+	key := &driver.ChannelKey{Platform: "fabric", Channel: "ch1", GenesisHash: []byte("genesis")}
 	mockTx := &fdrivermock.Transaction{}
 	mockTx.BytesReturns([]byte("raw transaction"), nil)
 	mockTx.BytesNoTransientReturns([]byte("raw no transient"), nil)

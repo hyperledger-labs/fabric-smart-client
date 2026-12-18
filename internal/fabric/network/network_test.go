@@ -26,7 +26,7 @@ type stubConfigService struct {
 	config.Network
 }
 
-func (stubConfigService) DriverName() string         { return "generic" }
+func (stubConfigService) DriverName() string         { return "fabric" }
 func (stubConfigService) IsChannelQuiet(string) bool { return false }
 func (stubConfigService) ChannelIDs() []string       { return []string{"a", "b"} }
 func (stubConfigService) DefaultChannel() string     { return "fast" }
