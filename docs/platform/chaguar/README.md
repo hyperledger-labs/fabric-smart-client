@@ -289,8 +289,8 @@ recovers its gRPC code.
 
 ## Integration tests
 
-The Chaguar integration tests run a mock orderer and one committer per
-organization in containers.
+The Chaguar integration tests run an orderer, the mock orderer or Arma, and one
+committer per organization in containers.
 [Chaguar committers in integration tests](../../dev/integration-tests/chaguar-committers.md)
 covers the committer containers, their settings and an example topology.
 

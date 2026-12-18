@@ -51,8 +51,9 @@ const (
 	// base values chosen so that every orderer ends up with a distinct host and
 	// distinct ports: a template that silently uses the wrong orderer therefore
 	// produces a different address instead of an accidentally matching one.
-	testListenPortBase  = 21100
-	testClusterPortBase = 21200
+	testListenPortBase    = 21100
+	testClusterPortBase   = 21200
+	testAssemblerPortBase = 21300
 )
 
 func testOrdererHost(i int) string { return fmt.Sprintf("10.0.0.%d", i+1) }
@@ -60,6 +61,8 @@ func testOrdererHost(i int) string { return fmt.Sprintf("10.0.0.%d", i+1) }
 func testListenPort(i int) uint16 { return uint16(testListenPortBase + i) }
 
 func testClusterPort(i int) uint16 { return uint16(testClusterPortBase + i) }
+
+func testAssemblerPort(i int) uint16 { return uint16(testAssemblerPortBase + i) }
 
 // generateConfigTx renders configtx.yaml for a network of testOrdererCount
 // orderers, each with its own host and its own ports, and returns the parsed
@@ -109,6 +112,8 @@ func generateConfigTx(t *testing.T, consensusType string, profileOrderers []stri
 		n.Context.SetPortsByOrdererID(n.Prefix, o.ID(), api.Ports{
 			ListenPort:  testListenPort(i),
 			ClusterPort: testClusterPort(i),
+			// The chaguar network reserves this port for an Arma party's assembler.
+			"ArmaAssembler": testAssemblerPort(i),
 		})
 		n.Context.SetHostByOrdererID(n.Prefix, o.ID(), testOrdererHost(i))
 	}
@@ -214,8 +219,8 @@ func TestConfigTxArmaSharedConfig(t *testing.T) { //nolint:paralleltest // gomeg
 }
 
 // TestConfigTxArmaWithoutSharedConfig checks that a network which does not run
-// Arma gets no Arma section at all. The fabric-x networks that order through the
-// mock service also set the arma consensus type, and configtxgen fails on a path
+// Arma gets no Arma section at all. The networks that order through a mock service
+// also set the arma consensus type, and configtxgen fails on a path
 // that points at nothing.
 func TestConfigTxArmaWithoutSharedConfig(t *testing.T) { //nolint:paralleltest // gomega.RegisterTestingT is process-wide
 	profile, ok := generateConfigTx(t, "arma", allOrderers()).Profiles["OrgsChannel"]
@@ -242,4 +247,22 @@ func TestConfigTxArmaPerPartyConsenters(t *testing.T) { //nolint:paralleltest //
 		require.Equal(t, int(testClusterPort(i)), c.Port, "a consenter sits on its own party's cluster port, leaving Listen to the router")
 		require.Contains(t, c.Identity, fmt.Sprintf("orderer%d.example.com-cert.pem", i+1))
 	}
+}
+
+// TestConfigTxArmaOrdererEndpoints checks that an Arma network publishes two endpoints
+// per party: its router on the Listen port for broadcast and its assembler for deliver.
+func TestConfigTxArmaOrdererEndpoints(t *testing.T) { //nolint:paralleltest // gomega.RegisterTestingT is process-wide
+	conf := generateConfigTx(t, "arma", allOrderers(), func(topo *topology.Topology) {
+		topo.Consensus.ArmaSharedConfig = "/network/arma.pb.bin"
+	})
+
+	want := make([]string, 0, 2*testOrdererCount)
+	for i := range testOrdererCount {
+		host := testOrdererHost(i)
+		want = append(want,
+			fmt.Sprintf("id=%d,broadcast,%s", i+1, net.JoinHostPort(host, strconv.Itoa(int(testListenPort(i))))),
+			fmt.Sprintf("id=%d,deliver,%s", i+1, net.JoinHostPort(host, strconv.Itoa(int(testAssemblerPort(i))))))
+	}
+	require.Len(t, conf.Organizations, 1)
+	require.Equal(t, want, conf.Organizations[0].OrdererEndpoints)
 }

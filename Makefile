@@ -125,7 +125,8 @@ generate-mocks: ## Delete all counterfeiter mock folders and regenerate them wit
 pull-images-fabric: fabric-baseos fabric-ccenv ## Pull fabric images
 
 .PHONY: pull-images-chaguar chaguar-committer-test-node chaguar-orderer-test-node
-pull-images-chaguar: chaguar-committer-test-node chaguar-orderer-test-node ## Pull Chaguar images
+# The orderer image serves only chaguar-faultrecovery-arma, so CI pulls it for that target alone.
+pull-images-chaguar: chaguar-committer-test-node ## Pull Chaguar images; chaguar-orderer-test-node pulls the Arma orderer
 
 .PHONY: pull-images-monitoring explorer-db explorer prometheus grafana jaeger
 pull-images-monitoring: explorer-db explorer prometheus grafana jaeger ## Pull images for monitoring

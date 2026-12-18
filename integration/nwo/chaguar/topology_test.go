@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/arma"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/extensions/scv2"
 )
 
 func committerNames(cs []CommitterConfig) []string {
@@ -80,13 +82,25 @@ func TestArmaOrdererOptions(t *testing.T) {
 
 	t.Run("a topology runs the mock orderer unless asked for Arma", func(t *testing.T) {
 		t.Parallel()
-		require.False(t, NewDefaultTopology().ArmaOrderer)
+		require.Empty(t, NewDefaultTopology().ArmaImage)
+	})
+
+	t.Run("the Arma orderer runs the pinned image unless told otherwise", func(t *testing.T) {
+		t.Parallel()
+		require.Equal(t, scv2.DefaultArmaImage, NewDefaultTopology().WithArmaOrderer().ArmaImage)
+		require.Equal(t, "img:arma", NewDefaultTopology().WithArmaImage("img:arma").WithArmaOrderer().ArmaImage)
+	})
+
+	t.Run("the shared configuration's batch size matches the config block's", func(t *testing.T) {
+		t.Parallel()
+		// Every Arma node checks this at startup and refuses to start on a mismatch.
+		blocks := NewDefaultTopology().Profiles[0].Blocks
+		require.Equal(t, arma.AbsoluteMaxBytes, blocks.AbsoluteMaxBytes*1024*1024)
 	})
 
 	t.Run("the image option turns the Arma orderer on", func(t *testing.T) {
 		t.Parallel()
 		topo := NewDefaultTopology().WithArmaImage("img:arma")
-		require.True(t, topo.ArmaOrderer)
 		require.Equal(t, "img:arma", topo.ArmaImage)
 	})
 }

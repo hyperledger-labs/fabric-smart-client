@@ -8,6 +8,8 @@ SPDX-License-Identifier: Apache-2.0
 package arma
 
 import (
+	"path/filepath"
+
 	"go.yaml.in/yaml/v3"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -17,44 +19,55 @@ import (
 // one batcher per party, from local_config_batcher1.yaml, so there is a single shard.
 const shardID = 1
 
-// Party is one Arma party: a router, a consenter, an assembler and a batcher, all four
+// AbsoluteMaxBytes is the largest batch, in bytes. Every Arma node checks at startup
+// that it equals the BatchSize.AbsoluteMaxBytes of the config block's orderer section,
+// which nwo's configtx template sets to 98 MB unless the profile sets Blocks.
+const AbsoluteMaxBytes = 98 * 1024 * 1024
+
+// Party is one Arma party: a router, a consenter, an assembler and a batcher, all
 // reached at Host on a port of their own.
 //
-// The four roles share the party's identity, which is the identity of the orderer
-// standing in for it. Arma accepts that: it asks only that each role's signing
-// certificate chain to the party's CACerts and its TLS certificate to the party's
-// TLSCACerts, and that a node's own certificates equal its entry here. One behaviour
-// follows from sharing, and is harmless for a test network: a consenter authorizes its
-// own party's router, assembler and batcher by exact TLS certificate match, so with a
-// shared certificate it cannot tell the three apart.
+// Each node signs with an identity of its own, because every Arma node rejects a
+// bootstrap block in which two nodes share a signing key. The four nodes share the
+// party's TLS certificate, as their server and as their client certificate.
 type Party struct {
 	// ID is the party's number, counting from one.
 	ID int
-	// Host is the name every role of the party is reached at. It must be a name the
-	// party's TLS certificate carries, because the other parties verify it.
+	// Host is the name every node of the party is reached at. It must be a name the
+	// party's TLS certificate carries, because the other nodes and the clients verify
+	// it.
 	Host string
-	// CACerts and TLSCACerts are the certificate authorities the party's signing and
+	// CACerts and TLSCACerts are the certificate authorities the nodes' signing and
 	// TLS certificates chain to. TLSCACerts must be exactly the TLS CA set of the MSP
 	// the party's ConsenterMapping entry names, so parties in one organization list
 	// the same authority.
 	CACerts    []string
 	TLSCACerts []string
-	// SignCert and TLSCert are the party's identity, shared by its four roles.
-	SignCert string
-	TLSCert  string
-	// RouterPort, ConsenterPort, AssemblerPort and BatcherPort are where each role
-	// listens. ConsenterPort must match the port of the party's ConsenterMapping entry
-	// in the config block, which every Arma node checks when it validates the
-	// bootstrap block at startup.
-	RouterPort    int
-	ConsenterPort int
-	AssemblerPort int
-	BatcherPort   int
+	// MSPID is the MSP every node of the party signs as, the one its ConsenterMapping
+	// entry names.
+	MSPID string
+	// TLSDir holds the party's server.crt and server.key, which all four nodes use.
+	TLSDir string
+	// Nodes holds one entry for each of the four roles.
+	Nodes map[Role]Node
 }
 
+// Node is one role of a party.
+type Node struct {
+	// Port is where the node listens. The consenter's must match the port of the
+	// party's ConsenterMapping entry in the config block.
+	Port int
+	// MSPDir is the node's local MSP, and SignCert its signing certificate in it. The
+	// consenter's must be the Identity of the party's ConsenterMapping entry.
+	MSPDir   string
+	SignCert string
+}
+
+// TLSCert is the certificate every node of the party presents.
+func (p Party) TLSCert() string { return filepath.Join(p.TLSDir, "server.crt") }
+
 // A node presents ServerTLSCert to the clients that connect to it and ClientTLSCert
-// when it connects to another node, which checks it against this entry. Both are the
-// party's TLSCert.
+// when it connects to another node, which checks it against this entry.
 type endpoint struct {
 	Host          string `yaml:"Host"`
 	Port          int    `yaml:"Port"`
@@ -69,9 +82,8 @@ type batcher struct {
 }
 
 // The role keys are the ones the orderer's own types declare, not the ones the sample
-// configuration in the image shows: the sample still carries the names from before the
-// shared configuration changed shape, and a name the orderer does not know reads as an
-// empty value rather than as an error.
+// configuration in the image shows: a name the orderer does not know reads as an empty
+// value rather than as an error.
 type party struct {
 	PartyID    int       `yaml:"PartyID"`
 	CACerts    []string  `yaml:"CACerts"`
@@ -82,18 +94,30 @@ type party struct {
 	Batchers   []batcher `yaml:"BatchersConfig"`
 }
 
+// smartBFT has lowercase keys: the orderer decodes this section into SmartBFT's own
+// Configuration, which declares no yaml tags, so only the lowercased field names match
+// and any other key is dropped without an error.
 type smartBFT struct {
-	RequestBatchMaxInterval   string `yaml:"RequestBatchMaxInterval"`
-	RequestForwardTimeout     string `yaml:"RequestForwardTimeout"`
-	RequestComplainTimeout    string `yaml:"RequestComplainTimeout"`
-	RequestAutoRemoveTimeout  string `yaml:"RequestAutoRemoveTimeout"`
-	ViewChangeResendInterval  string `yaml:"ViewChangeResendInterval"`
-	ViewChangeTimeout         string `yaml:"ViewChangeTimeout"`
-	LeaderHeartbeatTimeout    string `yaml:"LeaderHeartbeatTimeout"`
-	CollectTimeout            string `yaml:"CollectTimeout"`
-	IncomingMessageBufferSize int    `yaml:"IncomingMessageBufferSize"`
-	RequestPoolSize           int    `yaml:"RequestPoolSize"`
-	LeaderHeartbeatCount      int    `yaml:"LeaderHeartbeatCount"`
+	RequestBatchMaxCount          int    `yaml:"requestbatchmaxcount"`
+	RequestBatchMaxBytes          int    `yaml:"requestbatchmaxbytes"`
+	RequestBatchMaxInterval       string `yaml:"requestbatchmaxinterval"`
+	IncomingMessageBufferSize     int    `yaml:"incomingmessagebuffersize"`
+	RequestPoolSize               int    `yaml:"requestpoolsize"`
+	RequestForwardTimeout         string `yaml:"requestforwardtimeout"`
+	RequestComplainTimeout        string `yaml:"requestcomplaintimeout"`
+	RequestAutoRemoveTimeout      string `yaml:"requestautoremovetimeout"`
+	ViewChangeResendInterval      string `yaml:"viewchangeresendinterval"`
+	ViewChangeTimeout             string `yaml:"viewchangetimeout"`
+	LeaderHeartbeatTimeout        string `yaml:"leaderheartbeattimeout"`
+	LeaderHeartbeatCount          int    `yaml:"leaderheartbeatcount"`
+	NumOfTicksBehindBeforeSyncing int    `yaml:"numofticksbehindbeforesyncing"`
+	CollectTimeout                string `yaml:"collecttimeout"`
+	SyncOnStart                   bool   `yaml:"synconstart"`
+	SpeedUpViewChange             bool   `yaml:"speedupviewchange"`
+	LeaderRotation                bool   `yaml:"leaderrotation"`
+	DecisionsPerLeader            int    `yaml:"decisionsperleader"`
+	RequestMaxBytes               int    `yaml:"requestmaxbytes"`
+	RequestPoolSubmitTimeout      string `yaml:"requestpoolsubmittimeout"`
 }
 
 type consensus struct {
@@ -126,26 +150,35 @@ type sharedConfig struct {
 	MaxPartyID int       `yaml:"MaxPartyID"`
 }
 
-// The consensus and batching parameters of the release's own sample configuration.
-//
-// They are spelled out rather than left to the orderer, which applies no defaults when
-// it loads the configuration: a field left out arrives as zero, and a zero batch
-// timeout or request size is rejected when a node validates the bootstrap block. The
-// sample writes PreferredMaxBytes as "2 MB", which is not a number the orderer can
-// read, so it is written here as the byte count it means.
+// requestMaxBytes is the largest request. SmartBFT's limit must be at least the
+// batching one, or a node rejects the bootstrap block.
+const requestMaxBytes = 1024 * 1024
+
+// The consensus and batching parameters are written in full: the orderer applies no
+// defaults to the shared configuration, and a node rejects a bootstrap block with a
+// zero value. They follow the configuration armageddon generates for the release, with
+// two changes. requestmaxbytes is at least the batching limit, and synconstart is on,
+// so that a consenter that restarts catches up with the others at once rather than
+// after it has fallen numofticksbehindbeforesyncing heartbeats behind.
 func defaultConsensus() consensus {
 	return consensus{SmartBFT: smartBFT{
-		RequestBatchMaxInterval:   "200ms",
-		RequestForwardTimeout:     "5s",
-		RequestComplainTimeout:    "20s",
-		RequestAutoRemoveTimeout:  "3m0s",
-		ViewChangeResendInterval:  "5s",
-		ViewChangeTimeout:         "20s",
-		LeaderHeartbeatTimeout:    "1m0s",
-		CollectTimeout:            "1s",
-		IncomingMessageBufferSize: 200,
-		RequestPoolSize:           100000,
-		LeaderHeartbeatCount:      10,
+		RequestBatchMaxCount:          100,
+		RequestBatchMaxBytes:          10 * 1024 * 1024,
+		RequestBatchMaxInterval:       "500ms",
+		IncomingMessageBufferSize:     10000,
+		RequestPoolSize:               50000,
+		RequestForwardTimeout:         "10s",
+		RequestComplainTimeout:        "20s",
+		RequestAutoRemoveTimeout:      "3m0s",
+		ViewChangeResendInterval:      "5s",
+		ViewChangeTimeout:             "20s",
+		LeaderHeartbeatTimeout:        "1m0s",
+		LeaderHeartbeatCount:          10,
+		NumOfTicksBehindBeforeSyncing: 10,
+		CollectTimeout:                "1s",
+		SyncOnStart:                   true,
+		RequestMaxBytes:               requestMaxBytes,
+		RequestPoolSubmitTimeout:      "5s",
 	}}
 }
 
@@ -159,10 +192,10 @@ func defaultBatching() batching {
 		},
 		BatchSize: batchSize{
 			MaxMessageCount:   10000,
-			AbsoluteMaxBytes:  10485760,
+			AbsoluteMaxBytes:  AbsoluteMaxBytes,
 			PreferredMaxBytes: 2 * 1024 * 1024,
 		},
-		RequestMaxBytes: 1048576,
+		RequestMaxBytes: requestMaxBytes,
 	}
 }
 
@@ -184,20 +217,26 @@ func SharedConfigYAML(parties []Party) ([]byte, error) {
 		if p.ID < 1 {
 			return nil, errors.Errorf("party ids count from one, got %d", p.ID)
 		}
-		at := func(port int) endpoint {
+		at := func(r Role) endpoint {
+			n := p.Nodes[r]
 			return endpoint{
-				Host: p.Host, Port: port, SignCert: p.SignCert,
-				ServerTLSCert: p.TLSCert, ClientTLSCert: p.TLSCert,
+				Host: p.Host, Port: n.Port, SignCert: n.SignCert,
+				ServerTLSCert: p.TLSCert(), ClientTLSCert: p.TLSCert(),
+			}
+		}
+		for _, r := range Roles() {
+			if _, ok := p.Nodes[r]; !ok {
+				return nil, errors.Errorf("party %d has no %s", p.ID, r)
 			}
 		}
 		cfg.Parties = append(cfg.Parties, party{
 			PartyID:    p.ID,
 			CACerts:    p.CACerts,
 			TLSCACerts: p.TLSCACerts,
-			Consenter:  at(p.ConsenterPort),
-			Router:     at(p.RouterPort),
-			Assembler:  at(p.AssemblerPort),
-			Batchers:   []batcher{{ShardID: shardID, endpoint: at(p.BatcherPort)}},
+			Consenter:  at(RoleConsenter),
+			Router:     at(RoleRouter),
+			Assembler:  at(RoleAssembler),
+			Batchers:   []batcher{{ShardID: shardID, endpoint: at(RoleBatcher)}},
 		})
 	}
 

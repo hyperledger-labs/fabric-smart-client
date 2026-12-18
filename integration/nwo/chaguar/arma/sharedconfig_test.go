@@ -14,19 +14,32 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// testPorts are the ports of party 1's roles; party i adds (i-1)*100.
+var testPorts = map[Role]int{RoleRouter: 6022, RoleAssembler: 6023, RoleBatcher: 6024, RoleConsenter: 6025}
+
+func testParty(i int) Party {
+	nodes := map[Role]Node{}
+	for r, port := range testPorts {
+		nodes[r] = Node{
+			Port:     port + (i-1)*100,
+			MSPDir:   fmt.Sprintf("/crypto/orderer%d-%s/msp", i, r),
+			SignCert: fmt.Sprintf("/crypto/orderer%d-%s/cert.pem", i, r),
+		}
+	}
+	return Party{
+		ID: i, Host: "orderer.localhost",
+		CACerts:    []string{"/crypto/ca.pem"},
+		TLSCACerts: []string{"/crypto/tlsca.pem"},
+		MSPID:      "OrdererMSP",
+		TLSDir:     fmt.Sprintf("/crypto/orderer%d/tls", i),
+		Nodes:      nodes,
+	}
+}
+
 func testParties(n int) []Party {
 	parties := make([]Party, 0, n)
 	for i := 1; i <= n; i++ {
-		off := (i - 1) * 100
-		parties = append(parties, Party{
-			ID: i, Host: "orderer.localhost",
-			CACerts:    []string{"/crypto/ca.pem"},
-			TLSCACerts: []string{"/crypto/tlsca.pem"},
-			SignCert:   fmt.Sprintf("/crypto/orderer%d/cert.pem", i),
-			TLSCert:    fmt.Sprintf("/crypto/orderer%d/server.crt", i),
-			RouterPort: 6022 + off, AssemblerPort: 6023 + off,
-			BatcherPort: 6024 + off, ConsenterPort: 6025 + off,
-		})
+		parties = append(parties, testParty(i))
 	}
 	return parties
 }
@@ -44,14 +57,21 @@ func parse(t *testing.T, parties []Party) map[string]any {
 	return got
 }
 
+func section(t *testing.T, m map[string]any, key string) map[string]any {
+	t.Helper()
+	s, ok := m[key].(map[string]any)
+	require.True(t, ok, "no section %s in %v", key, m)
+	return s
+}
+
 func TestSharedConfigYAML(t *testing.T) {
 	t.Parallel()
 
-	t.Run("every party carries its four roles on their own ports", func(t *testing.T) {
-		t.Parallel()
-		got := parse(t, testParties(4))
+	roleKeys := map[Role]string{RoleRouter: "RouterConfig", RoleAssembler: "AssemblerConfig", RoleConsenter: "ConsenterConfig"}
 
-		parties, ok := got["Parties"].([]any)
+	t.Run("every node of a party has its own port and signing identity", func(t *testing.T) {
+		t.Parallel()
+		parties, ok := parse(t, testParties(4))["Parties"].([]any)
 		require.True(t, ok)
 		require.Len(t, parties, 4)
 
@@ -60,77 +80,67 @@ func TestSharedConfigYAML(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, i+1, p["PartyID"])
 
-			off := i * 100
-			for role, want := range map[string]int{
-				"RouterConfig": 6022 + off, "AssemblerConfig": 6023 + off,
-				"ConsenterConfig": 6025 + off,
-			} {
-				entry, ok := p[role].(map[string]any)
-				require.True(t, ok, "party %d has no %s", i+1, role)
-				require.Equal(t, want, entry["Port"], "%s of party %d", role, i+1)
-				require.Equal(t, "orderer.localhost", entry["Host"])
-			}
-		}
-	})
-
-	t.Run("a party runs one batcher, because the image starts one", func(t *testing.T) {
-		t.Parallel()
-		parties, _ := parse(t, testParties(4))["Parties"].([]any)
-
-		for i, raw := range parties {
-			p, _ := raw.(map[string]any)
 			batchers, ok := p["BatchersConfig"].([]any)
 			require.True(t, ok)
-			require.Len(t, batchers, 1, "party %d", i+1)
-
+			require.Len(t, batchers, 1, "the image starts one batcher per party")
 			b, ok := batchers[0].(map[string]any)
 			require.True(t, ok)
 			require.Equal(t, 1, b["ShardID"])
-			require.Equal(t, 6024+i*100, b["Port"])
-		}
-	})
 
-	t.Run("the roles of a party share its identity", func(t *testing.T) {
-		t.Parallel()
-		parties, _ := parse(t, testParties(2))["Parties"].([]any)
-		p, _ := parties[0].(map[string]any)
-
-		for _, role := range []string{"RouterConfig", "AssemblerConfig", "ConsenterConfig"} {
-			entry, _ := p[role].(map[string]any)
-			require.Equal(t, "/crypto/orderer1/cert.pem", entry["SignCert"], role)
-			require.Equal(t, "/crypto/orderer1/server.crt", entry["ServerTLSCert"], role)
-			require.Equal(t, "/crypto/orderer1/server.crt", entry["ClientTLSCert"], role)
+			entries := map[Role]map[string]any{RoleBatcher: b}
+			for r, key := range roleKeys {
+				entries[r] = section(t, p, key)
+			}
+			for r, entry := range entries {
+				require.Equal(t, testPorts[r]+i*100, entry["Port"], "%s of party %d", r, i+1)
+				require.Equal(t, "orderer.localhost", entry["Host"])
+				require.Equal(t, fmt.Sprintf("/crypto/orderer%d-%s/cert.pem", i+1, r), entry["SignCert"])
+				tlsCert := fmt.Sprintf("/crypto/orderer%d/tls/server.crt", i+1)
+				require.Equal(t, tlsCert, entry["ServerTLSCert"], "%s shares the party's TLS certificate", r)
+				require.Equal(t, tlsCert, entry["ClientTLSCert"], "%s shares the party's TLS certificate", r)
+			}
 		}
 	})
 
 	t.Run("MaxPartyID is a key of its own, not one of the batching options", func(t *testing.T) {
 		t.Parallel()
-		got := parse(t, testParties(4))
-		require.Equal(t, 4, got["MaxPartyID"])
+		require.Equal(t, 4, parse(t, testParties(4))["MaxPartyID"])
 	})
 
-	t.Run("the consensus and batching sections carry values", func(t *testing.T) {
-		// The orderer applies no defaults when it loads the configuration, and rejects
-		// a zero batch timeout or request size when it validates the bootstrap block.
+	t.Run("SmartBFT has every field, under the lowercase keys the orderer reads", func(t *testing.T) {
 		t.Parallel()
 		got := parse(t, testParties(4))
+		smartbft := section(t, section(t, got, "Consensus"), "SmartBFT")
 
-		bft, ok := got["Consensus"].(map[string]any)
-		require.True(t, ok)
-		smartbft, ok := bft["SmartBFT"].(map[string]any)
-		require.True(t, ok)
-		require.Equal(t, "5s", smartbft["RequestForwardTimeout"])
+		for _, key := range []string{
+			"requestbatchmaxcount", "requestbatchmaxbytes", "requestbatchmaxinterval",
+			"incomingmessagebuffersize", "requestpoolsize", "requestforwardtimeout",
+			"requestcomplaintimeout", "requestautoremovetimeout", "viewchangeresendinterval",
+			"viewchangetimeout", "leaderheartbeattimeout", "leaderheartbeatcount",
+			"numofticksbehindbeforesyncing", "collecttimeout", "synconstart",
+			"speedupviewchange", "leaderrotation", "decisionsperleader", "requestmaxbytes",
+			"requestpoolsubmittimeout",
+		} {
+			require.Contains(t, smartbft, key)
+		}
+		require.Equal(t, true, smartbft["synconstart"], "a restarted consenter catches up at once")
 
-		batching, ok := got["Batching"].(map[string]any)
-		require.True(t, ok)
+		batching := section(t, got, "Batching")
+		require.GreaterOrEqual(t, smartbft["requestmaxbytes"], batching["RequestMaxBytes"],
+			"a node rejects a SmartBFT request limit below the batching one")
+		require.LessOrEqual(t, smartbft["requestmaxbytes"], smartbft["requestbatchmaxbytes"])
+	})
+
+	t.Run("the batching section carries values", func(t *testing.T) {
+		// The orderer applies no defaults to the shared configuration, and rejects a
+		// zero batch timeout or request size when it validates the bootstrap block.
+		t.Parallel()
+		batching := section(t, parse(t, testParties(4)), "Batching")
 		require.Equal(t, 1048576, batching["RequestMaxBytes"])
+		require.Equal(t, "500ms", section(t, batching, "BatchTimeouts")["BatchCreationTimeout"])
 
-		timeouts, ok := batching["BatchTimeouts"].(map[string]any)
-		require.True(t, ok)
-		require.Equal(t, "500ms", timeouts["BatchCreationTimeout"])
-
-		size, ok := batching["BatchSize"].(map[string]any)
-		require.True(t, ok)
+		size := section(t, batching, "BatchSize")
+		require.Equal(t, AbsoluteMaxBytes, size["AbsoluteMaxBytes"])
 		require.Equal(t, 2*1024*1024, size["PreferredMaxBytes"], "a byte count, not the sample's \"2 MB\"")
 	})
 
@@ -144,5 +154,13 @@ func TestSharedConfigYAML(t *testing.T) {
 		t.Parallel()
 		_, err := SharedConfigYAML([]Party{{ID: 0, Host: "h"}})
 		require.ErrorContains(t, err, "count from one")
+	})
+
+	t.Run("a party needs all four roles", func(t *testing.T) {
+		t.Parallel()
+		p := testParty(1)
+		delete(p.Nodes, RoleBatcher)
+		_, err := SharedConfigYAML([]Party{p})
+		require.ErrorContains(t, err, "has no batcher")
 	})
 }

@@ -76,7 +76,7 @@ type Consensus struct {
 	// armageddon createSharedConfigProto writes. configtxgen puts it in the config
 	// block as the consensus metadata, which is what every Arma node, committer and
 	// FSC node then boots from. Empty for a network that does not run Arma, including
-	// the fabric-x networks that set the arma consensus type but order through the
+	// the networks that set the arma consensus type but order through a
 	// mock service: configtxgen fails on a path that points at nothing.
 	ArmaSharedConfig string `yaml:"arma_shared_config,omitempty"`
 }

@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package chaguar
 
 import (
-	"cmp"
 	"fmt"
 
 	"github.com/onsi/ginkgo/v2"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/arma"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/extensions/scv2"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
@@ -108,8 +108,7 @@ func (*PlatformFactory) New(registry api.Context, t api.Topology, builder api.Bu
 		first.Org,
 		first.Name,
 	)
-	n.ArmaOrderer = topo.ArmaOrderer
-	n.ArmaImage = cmp.Or(topo.ArmaImage, scv2.DefaultArmaImage)
+	n.ArmaImage = topo.ArmaImage
 
 	// create the platform
 	p := &Platform{
@@ -161,12 +160,39 @@ func (p *Platform) Members() []grouper.Member {
 
 // StopCommitter stops the services of the committers named names, every committer when
 // names is empty, and returns once they have exited; each committer's database and the
-// mock orderer keep running. The test fails if the platform runs no committer.
+// orderer keep running. The test fails if the platform runs no committer.
 func (p *Platform) StopCommitter(names ...string) { p.committer().StopCommitter(names...) }
 
 // StartCommitter starts the services of the committers named names, every committer when
 // names is empty, stopped by StopCommitter, and returns once they accept connections.
 func (p *Platform) StartCommitter(names ...string) { p.committer().StartCommitter(names...) }
+
+// StopOrdererParty stops the role's node of an Arma party, see scv2.Extension.StopOrdererParty.
+func (p *Platform) StopOrdererParty(party int, role arma.Role) {
+	p.committer().StopOrdererParty(party, role)
+}
+
+// StartOrdererParty starts the role's node of an Arma party, stopped by StopOrdererParty,
+// see scv2.Extension.StartOrdererParty.
+func (p *Platform) StartOrdererParty(party int, role arma.Role) {
+	p.committer().StartOrdererParty(party, role)
+}
+
+// PauseOrdererParty suspends the role's node of an Arma party, see
+// scv2.Extension.PauseOrdererParty.
+func (p *Platform) PauseOrdererParty(party int, role arma.Role) {
+	p.committer().PauseOrdererParty(party, role)
+}
+
+// ResumeOrdererParty resumes the role's node of an Arma party, suspended by
+// PauseOrdererParty.
+func (p *Platform) ResumeOrdererParty(party int, role arma.Role) {
+	p.committer().ResumeOrdererParty(party, role)
+}
+
+// DataBlockSource returns the Arma party the sidecar of the committer named name pulls
+// blocks from, see scv2.Extension.DataBlockSource.
+func (p *Platform) DataBlockSource(name string) int { return p.committer().DataBlockSource(name) }
 
 func (p *Platform) committer() *scv2.Extension {
 	for _, ext := range p.Network.Extensions {

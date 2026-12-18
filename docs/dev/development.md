@@ -119,6 +119,13 @@ Install Chaguar configuration tools and Docker images:
 make install-chaguar-tools pull-images-chaguar
 ```
 
+`chaguar-faultrecovery-arma` also needs the Arma orderer image, 1.6 GB, which
+`pull-images-chaguar` leaves out:
+
+```bash
+make chaguar-orderer-test-node
+```
+
 Chaguar ships a `configtxgen` and a `cryptogen` of its own, so the tools are
 installed into a `chaguar` subdirectory of `FAB_BINS` rather than next to
 fabric's binaries of the same name. Both toolchains can be installed at the same
