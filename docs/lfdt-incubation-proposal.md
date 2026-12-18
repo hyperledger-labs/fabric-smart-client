@@ -138,32 +138,32 @@ FSC is a Hyperledger Lab and requests to enter the _Incubation_ state.
 
 ### Project statistics
 
-Figures as of 2026-12-14, over the last 12 months unless noted.
+Figures as of 2026-12-18, over the last 12 months unless noted.
 
 | Metric | Value |
 | --- | --- |
 | First commit | 2021-05-28 |
-| Merged pull requests | 965 |
-| Commits on `main` | 977 |
-| Releases | 34 |
-| Tags since 2021, across all released modules | 119 |
-| Latest release | [v0.32.0](https://github.com/hyperledger-labs/fabric-smart-client/releases/tag/v0.32.0) (2026-12-14) |
+| Merged pull requests | 991 |
+| Commits on `main` | 1003 |
+| Releases | 35 |
+| Tags since 2021, across all released modules | 123 |
+| Latest release | [v0.33.0](https://github.com/hyperledger-labs/fabric-smart-client/releases/tag/v0.33.0) (2026-12-18) |
 | Stars / forks | 77 / 90 |
 | License | Apache-2.0 |
 
 Since September 2026 FSC has released a minor version roughly every week or two
-(v0.23.0 to v0.32.0), plus patch releases from release branches.
+(v0.23.0 to v0.33.0), plus patch releases from release branches.
 
 ### Contributors
 
 24 people authored merged pull requests in the last 12 months, and 52 people
 have contributed commits since the project started. By organization, as stated
 on the authors' GitHub profiles (Sign is the company of sponsor Evan Yan), and
-without the 49 pull requests by bots:
+without the 51 pull requests by bots:
 
 | Organization | Authors | Merged pull requests |
 | --- | --- | --- |
-| IBM | 4 | 732 |
+| IBM | 4 | 756 |
 | tripotreat | 1 | 29 |
 | Sign | 1 | 10 |
 | Supra | 1 | 8 |
