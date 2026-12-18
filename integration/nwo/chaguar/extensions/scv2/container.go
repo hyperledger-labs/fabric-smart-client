@@ -46,7 +46,8 @@ func (c *committer) sidecarPeer() *topology.Peer {
 	return c.ext.network.Peer(c.cfg.SidecarOrg, c.cfg.SidecarName)
 }
 
-// ordererContainerName is the name of the mock orderer container; it is unique per network.
+// ordererContainerName is the name of the orderer container, mock or Arma; it is unique
+// per network.
 func (e *Extension) ordererContainerName() string {
 	return fmt.Sprintf("%s-orderer", e.network.NetworkID)
 }
@@ -86,9 +87,10 @@ const committerProcesses = "$BINS_PATH/[c]ommitter start"
 
 // StopCommitter stops the services of the committers named names, every committer when
 // names is empty, and returns once they have exited. Each committer's database keeps
-// running, and the mock orderer, which runs in a container of its own, is not touched: it
-// holds its blocks in memory only, so restarting it would lose the blocks the sidecars
-// resume from. For the same reason nwo offers no way to restart the Chaguar orderer.
+// running, and the orderer, which runs in a container of its own, is not touched. The
+// mock orderer holds its blocks in memory only, so restarting it would lose the blocks
+// the sidecars resume from, and nwo offers no way to restart it. An Arma orderer keeps
+// its ledger, and StopOrdererParty stops one of its nodes.
 //
 // The test fails if a name matches no committer, or if a committer has no service
 // running, which is also how a change to the image that committerProcesses no longer
@@ -102,7 +104,7 @@ func (e *Extension) StopCommitter(names ...string) {
 // StartCommitter starts the services of the committers named names, every committer when
 // names is empty, stopped by StopCommitter, and returns once their sidecar and query
 // services accept connections. The services resume from their
-// database, and each sidecar fetches the blocks it has not processed yet from the mock
+// database, and each sidecar fetches the blocks it has not processed yet from the
 // orderer, so a transaction ordered after StartCommitter returns commits. The test fails
 // at once if the services exit before they are ready.
 func (e *Extension) StartCommitter(names ...string) {
@@ -156,21 +158,16 @@ func (e *Extension) launchContainers() {
 	crypto := mount.Mount{Type: mount.TypeBind, Source: rootCrypto(e.network), Target: "/root/artifacts/crypto"}
 	block := mount.Mount{Type: mount.TypeBind, Source: configBlockPath, Target: containerGenesisBlockPath, ReadOnly: true}
 
-	// The mock orderer runs in a container of its own, so that a committer can be stopped
-	// while the orderer keeps the blocks every other committer reads, and so that each
-	// organization can run a committer of its own against the one orderer. Committers reach
-	// it through its network alias, the orderer host in the config block, see
-	// network.OrdererHost.
-	logger.Infof("Run Chaguar mock orderer container on port %v", orderingServicePort)
-	// The orderer reads only its own settings from the first committer's configuration, and
-	// its env from the topology's orderer env rather than from the committer's.
-	ordererCfg := e.committers[0].containerConfig()
-	ordererCfg.EnvVarOverrides = e.ordererEnvVars
-	ordererCfg.OrdererYAML = ordererYAML(ordererConsenters(e.network))
-	e.runContainer(e.ordererContainerName(), []string{network.OrdererHost}, ordererCfg, []string{"orderer"},
-		[]int{orderingServicePort},
-		[]mount.Mount{crypto, block},
-	)
+	// The orderer, the mock or Arma, runs in a container of its own, so that a committer
+	// can be stopped while the orderer keeps the blocks every other committer reads, and so
+	// that each organization can run a committer of its own against the one orderer.
+	// Committers reach it through its network alias, the orderer host in the config block,
+	// see network.OrdererHost.
+	if e.network.ArmaImage != "" {
+		e.launchArma()
+	} else {
+		e.launchMockOrderer(orderingServicePort, crypto, block)
+	}
 
 	// Each committer runs in a container of its own, with its own database.
 	for _, c := range e.committers {
@@ -181,6 +178,20 @@ func (e *Extension) launchContainers() {
 			[]mount.Mount{crypto, block},
 		)
 	}
+}
+
+// launchMockOrderer runs the mock orderer in a container of its own on port.
+func (e *Extension) launchMockOrderer(port int, crypto, block mount.Mount) {
+	logger.Infof("Run Chaguar mock orderer container on port %v", port)
+	// The orderer reads only its own settings from the first committer's configuration, and
+	// its env from the topology's orderer env rather than from the committer's.
+	ordererCfg := e.committers[0].containerConfig()
+	ordererCfg.EnvVarOverrides = e.ordererEnvVars
+	ordererCfg.OrdererYAML = ordererYAML(ordererConsenters(e.network))
+	e.runContainer(e.ordererContainerName(), []string{network.OrdererHost}, ordererCfg, []string{"orderer"},
+		[]int{port},
+		[]mount.Mount{crypto, block},
+	)
 }
 
 // containerConfig returns the configuration of the committer's container.
@@ -205,10 +216,23 @@ func (c *committer) containerConfig() containerConfig {
 
 // runContainer creates and starts a container of the committer test image named name, running
 // the image's run script for ops, publishing ports on the host, with mounts, and waits until
-// every port in ports accepts connections on the host. It joins the network's Docker network
-// under aliases, and on Linux maps host.docker.internal to the host gateway, as Docker Desktop
-// does itself.
+// every port in ports accepts connections on the host.
 func (e *Extension) runContainer(name string, aliases []string, cfg containerConfig, ops []string, ports []int, mounts []mount.Mount) {
+	logs := e.startContainer(name, &container.Config{
+		Image: containerImage(cfg),
+		Env:   containerEnvVars(cfg),
+		Cmd:   containerCmd(cfg, ops...),
+	}, aliases, ports, mounts)
+	e.waitUntilReady(logs, ports...)
+}
+
+// startContainer creates and starts a container named name from cfg, with a TTY, publishing
+// ports on the host under the same numbers, with mounts, and forwards its output to
+// GinkgoWriter. The returned context ends when that output does, which is when the
+// container's main process exits. It joins the network's Docker network under aliases,
+// and on Linux maps host.docker.internal to the host gateway, as Docker Desktop does
+// itself.
+func (e *Extension) startContainer(name string, cfg *container.Config, aliases []string, ports []int, mounts []mount.Mount) context.Context {
 	var extraHosts []string
 	if runtime.GOOS == "linux" {
 		extraHosts = append(extraHosts, "host.docker.internal:host-gateway")
@@ -217,19 +241,15 @@ func (e *Extension) runContainer(name string, aliases []string, cfg containerCon
 	cli, err := dcli.New(dcli.FromEnv)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	ctx := context.TODO()
+	cfg.Tty = true
+	cfg.AttachStdout = true
+	cfg.AttachStderr = true
+	cfg.ExposedPorts = docker.PortSet(ports...)
 	resp, err := cli.ContainerCreate(
 		ctx,
 		dcli.ContainerCreateOptions{
-			Name: name,
-			Config: &container.Config{
-				Image:        containerImage(cfg),
-				Tty:          true,
-				AttachStdout: true,
-				AttachStderr: true,
-				ExposedPorts: docker.PortSet(ports...),
-				Env:          containerEnvVars(cfg),
-				Cmd:          containerCmd(cfg, ops...),
-			},
+			Name:   name,
+			Config: cfg,
 			HostConfig: &container.HostConfig{
 				ExtraHosts:   extraHosts,
 				Mounts:       mounts,
@@ -253,7 +273,7 @@ func (e *Extension) runContainer(name string, aliases []string, cfg containerCon
 		Follow:     true,
 	})
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	e.waitUntilReady(e.forwardLogs(name, logs), ports...)
+	return e.forwardLogs(name, logs)
 }
 
 // forwardLogs forwards r, the output of the container named containerName, which has a

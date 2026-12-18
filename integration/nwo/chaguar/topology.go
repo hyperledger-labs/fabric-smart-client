@@ -7,11 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package chaguar
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
 
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
+	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/extensions/scv2"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/topology"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/chaguar"
@@ -101,6 +103,9 @@ type Topology struct {
 	CommitterEnvVars map[string]string
 	Committers       []CommitterConfig
 	OrdererEnvVars   map[string]string
+	// ArmaImage is the image of the Arma orderer's container; empty runs the mock
+	// orderer. See WithArmaOrderer.
+	ArmaImage string
 }
 
 // AddCommitter adds a committer for the organization org, with its own container, database
@@ -181,12 +186,29 @@ func (t *Topology) WithCommitterEnv(key, value string) *Topology {
 // WithOrdererEnv sets or overrides a single env var of the mock orderer container, such as
 // SC_ORDERER_BLOCK_SIZE. Pass an empty value to remove a default var. SC_ORDERER_YAML carries
 // the orderer's consenters, and without SC_ORDERER_GENESIS_BLOCK_PATH the orderer starts from
-// a default config block instead of the channel's.
+// a default config block instead of the channel's. It has no effect on an Arma orderer.
 func (t *Topology) WithOrdererEnv(key, value string) *Topology {
 	if t.OrdererEnvVars == nil {
 		t.OrdererEnvVars = map[string]string{}
 	}
 	t.OrdererEnvVars[key] = value
+	return t
+}
+
+// WithArmaOrderer replaces the mock orderer with an Arma ordering service of four
+// parties, f = 1, run in a container of its own, of image scv2.DefaultArmaImage unless
+// WithArmaImage sets another. The committers and FSC nodes reach it through the
+// endpoints in the config block. The topology must keep its four orderers, which stand
+// in for the parties.
+func (t *Topology) WithArmaOrderer() *Topology {
+	t.ArmaImage = cmp.Or(t.ArmaImage, scv2.DefaultArmaImage)
+	return t
+}
+
+// WithArmaImage sets the Docker image of the Arma orderer's container and turns the
+// Arma orderer on, see WithArmaOrderer.
+func (t *Topology) WithArmaImage(image string) *Topology {
+	t.ArmaImage = image
 	return t
 }
 

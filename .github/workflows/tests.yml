@@ -200,6 +200,10 @@ jobs:
         run: |
           make -j4 install-chaguar-tools pull-images-chaguar pull-images-database
 
+      - name: Set up the Arma orderer
+        if: matrix.tests == 'chaguar-faultrecovery-arma'
+        run: make chaguar-orderer-test-node
+
       - name: Set up EVM
         if: steps.example.outputs.network == 'evm'
         run: make pull-images-evm

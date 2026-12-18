@@ -315,6 +315,7 @@ const (
 	testMakefile = `FABRIC_VERSION ?= 3.1.4
 CHAGUAR_TOOLS_VERSION ?= v1.0.3
 CHAGUAR_COMMITTER_VERSION ?= 1.0.7
+CHAGUAR_ORDERER_VERSION ?= 1.0.13
 POSTGRES_VERSION ?= 16.2-alpine
 JAEGER_VERSION ?= 2.12.0
 GOLANGCI_LINT_VERSION ?= v2.14.0
@@ -358,6 +359,7 @@ func TestTestedWith(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{
 		"chaguar_committer": "1.0.7",
+		"chaguar_orderer":   "1.0.13",
 		"chaguar_tools":     "v1.0.3",
 		"fabric":            "3.1.4",
 		"go":                "1.27.3",
@@ -486,7 +488,7 @@ func TestNotes(t *testing.T) {
 	require.Contains(t, fork, "(https://github.com/someone/fabric-smart-client/blob/main/docs/upgrade/v0.28-to-v0.29.md)")
 	require.Contains(t, fork, "(https://github.com/someone/fabric-smart-client/blob/v0.29.0/docs/upgrade/releases/v0.29.0.json)")
 	// Tested with is one row, in the order of tested.
-	require.Contains(t, got, "| Go | Hyperledger Fabric | Chaguar committer | Chaguar tools | PostgreSQL |\n|---|---|---|---|---|\n| 1.27.3 | 3.1.4 | 1.0.7 | v1.0.3 | 16.2 |\n")
+	require.Contains(t, got, "| Go | Hyperledger Fabric | Chaguar committer | Chaguar orderer | Chaguar tools | PostgreSQL |\n|---|---|---|---|---|---|\n| 1.27.3 | 3.1.4 | 1.0.7 | 1.0.13 | v1.0.3 | 16.2 |\n")
 	// The changelog follows unchanged.
 	require.True(t, strings.HasSuffix(got, strings.TrimSpace(string(changelog))+"\n"))
 
