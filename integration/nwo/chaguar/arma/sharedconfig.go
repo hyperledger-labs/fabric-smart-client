@@ -52,19 +52,20 @@ type Party struct {
 	BatcherPort   int
 }
 
+// A node presents ServerTLSCert to the clients that connect to it and ClientTLSCert
+// when it connects to another node, which checks it against this entry. Both are the
+// party's TLSCert.
 type endpoint struct {
-	Host     string `yaml:"Host"`
-	Port     int    `yaml:"Port"`
-	SignCert string `yaml:"SignCert"`
-	TLSCert  string `yaml:"TLSCert"`
+	Host          string `yaml:"Host"`
+	Port          int    `yaml:"Port"`
+	SignCert      string `yaml:"SignCert"`
+	ServerTLSCert string `yaml:"ServerTLSCert"`
+	ClientTLSCert string `yaml:"ClientTLSCert"`
 }
 
 type batcher struct {
-	ShardID  int    `yaml:"ShardID"`
-	Host     string `yaml:"Host"`
-	Port     int    `yaml:"Port"`
-	SignCert string `yaml:"SignCert"`
-	TLSCert  string `yaml:"TLSCert"`
+	ShardID  int `yaml:"ShardID"`
+	endpoint `yaml:",inline"`
 }
 
 // The role keys are the ones the orderer's own types declare, not the ones the sample
@@ -184,7 +185,10 @@ func SharedConfigYAML(parties []Party) ([]byte, error) {
 			return nil, errors.Errorf("party ids count from one, got %d", p.ID)
 		}
 		at := func(port int) endpoint {
-			return endpoint{Host: p.Host, Port: port, SignCert: p.SignCert, TLSCert: p.TLSCert}
+			return endpoint{
+				Host: p.Host, Port: port, SignCert: p.SignCert,
+				ServerTLSCert: p.TLSCert, ClientTLSCert: p.TLSCert,
+			}
 		}
 		cfg.Parties = append(cfg.Parties, party{
 			PartyID:    p.ID,
@@ -193,10 +197,7 @@ func SharedConfigYAML(parties []Party) ([]byte, error) {
 			Consenter:  at(p.ConsenterPort),
 			Router:     at(p.RouterPort),
 			Assembler:  at(p.AssemblerPort),
-			Batchers: []batcher{{
-				ShardID: shardID, Host: p.Host, Port: p.BatcherPort,
-				SignCert: p.SignCert, TLSCert: p.TLSCert,
-			}},
+			Batchers:   []batcher{{ShardID: shardID, endpoint: at(p.BatcherPort)}},
 		})
 	}
 

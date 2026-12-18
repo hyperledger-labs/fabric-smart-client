@@ -11,7 +11,7 @@ FABRIC_TWO_DIGIT_VERSION = $(shell echo $(FABRIC_VERSION) | cut -d '.' -f 1,2)
 
 CHAGUAR_TOOLS_VERSION ?= v1.0.5
 CHAGUAR_COMMITTER_VERSION ?= 1.0.9
-CHAGUAR_ORDERER_VERSION ?= 1.0.12
+CHAGUAR_ORDERER_VERSION ?= 1.0.13
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.

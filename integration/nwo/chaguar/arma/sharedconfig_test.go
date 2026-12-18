@@ -98,7 +98,8 @@ func TestSharedConfigYAML(t *testing.T) {
 		for _, role := range []string{"RouterConfig", "AssemblerConfig", "ConsenterConfig"} {
 			entry, _ := p[role].(map[string]any)
 			require.Equal(t, "/crypto/orderer1/cert.pem", entry["SignCert"], role)
-			require.Equal(t, "/crypto/orderer1/server.crt", entry["TLSCert"], role)
+			require.Equal(t, "/crypto/orderer1/server.crt", entry["ServerTLSCert"], role)
+			require.Equal(t, "/crypto/orderer1/server.crt", entry["ClientTLSCert"], role)
 		}
 	})
 

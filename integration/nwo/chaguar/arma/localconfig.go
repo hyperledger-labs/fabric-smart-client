@@ -98,16 +98,19 @@ type bootstrap struct {
 	File   string `yaml:"File"`
 }
 
+// cluster is the client side of a node's connections to other nodes. Every role sets
+// the client certificate, which each node checks at startup against its own
+// ClientTLSCert in the shared configuration; only the consenter sets the rest.
 type cluster struct {
-	SendBufferSize                 int    `yaml:"SendBufferSize"`
+	SendBufferSize                 int    `yaml:"SendBufferSize,omitempty"`
 	ClientCertificate              string `yaml:"ClientCertificate"`
 	ClientPrivateKey               string `yaml:"ClientPrivateKey"`
-	RPCTimeout                     string `yaml:"RPCTimeout"`
-	ReplicationBufferSize          int    `yaml:"ReplicationBufferSize"`
-	ReplicationMaxRetryInterval    string `yaml:"ReplicationMaxRetryInterval"`
-	ReplicationMinRetryInterval    string `yaml:"ReplicationMinRetryInterval"`
-	ReplicationMaxRetryDuration    string `yaml:"ReplicationMaxRetryDuration"`
-	CertExpirationWarningThreshold string `yaml:"CertExpirationWarningThreshold"`
+	RPCTimeout                     string `yaml:"RPCTimeout,omitempty"`
+	ReplicationBufferSize          int    `yaml:"ReplicationBufferSize,omitempty"`
+	ReplicationMaxRetryInterval    string `yaml:"ReplicationMaxRetryInterval,omitempty"`
+	ReplicationMinRetryInterval    string `yaml:"ReplicationMinRetryInterval,omitempty"`
+	ReplicationMaxRetryDuration    string `yaml:"ReplicationMaxRetryDuration,omitempty"`
+	CertExpirationWarningThreshold string `yaml:"CertExpirationWarningThreshold,omitempty"`
 }
 
 type bccspSW struct {
@@ -129,7 +132,7 @@ type general struct {
 	MaxRecvMsgSize int       `yaml:"MaxRecvMsgSize"`
 	MaxSendMsgSize int       `yaml:"MaxSendMsgSize"`
 	Bootstrap      bootstrap `yaml:"Bootstrap"`
-	Cluster        *cluster  `yaml:"Cluster,omitempty"`
+	Cluster        cluster   `yaml:"Cluster"`
 	LocalMSPDir    string    `yaml:"LocalMSPDir"`
 	LocalMSPID     string    `yaml:"LocalMSPID"`
 	BCCSP          bccsp     `yaml:"BCCSP"`
@@ -242,10 +245,14 @@ func LocalConfigYAML(n Node) ([]byte, error) {
 			MaxRecvMsgSize: 104857600,
 			MaxSendMsgSize: 104857600,
 			Bootstrap:      bootstrap{Method: "block", File: n.BootstrapBlock},
-			LocalMSPDir:    n.MSPDir,
-			LocalMSPID:     n.MSPID,
-			BCCSP:          bccsp{Default: "SW", SW: bccspSW{Security: 256, Hash: "SHA2"}},
-			LogSpec:        "info",
+			Cluster: cluster{
+				ClientCertificate: filepath.Join(n.TLSDir, "server.crt"),
+				ClientPrivateKey:  filepath.Join(n.TLSDir, "server.key"),
+			},
+			LocalMSPDir: n.MSPDir,
+			LocalMSPID:  n.MSPID,
+			BCCSP:       bccsp{Default: "SW", SW: bccspSW{Security: 256, Hash: "SHA2"}},
+			LogSpec:     "info",
 		},
 		FileStore: fileStore{Location: n.StorageDir},
 		Operations: operations{
@@ -268,17 +275,14 @@ func LocalConfigYAML(n Node) ([]byte, error) {
 			MemPoolMaxSize: 1000000, SubmitTimeout: "500ms",
 		}
 	case RoleConsenter:
-		cfg.General.Cluster = &cluster{
-			SendBufferSize:                 2000,
-			ClientCertificate:              filepath.Join(n.TLSDir, "server.crt"),
-			ClientPrivateKey:               filepath.Join(n.TLSDir, "server.key"),
-			RPCTimeout:                     "1m0s",
-			ReplicationBufferSize:          52428800,
-			ReplicationMaxRetryInterval:    "10s",
-			ReplicationMinRetryInterval:    "200ms",
-			ReplicationMaxRetryDuration:    "1m0s",
-			CertExpirationWarningThreshold: "168h0m0s",
-		}
+		c := &cfg.General.Cluster
+		c.SendBufferSize = 2000
+		c.RPCTimeout = "1m0s"
+		c.ReplicationBufferSize = 52428800
+		c.ReplicationMaxRetryInterval = "10s"
+		c.ReplicationMinRetryInterval = "200ms"
+		c.ReplicationMaxRetryDuration = "1m0s"
+		c.CertExpirationWarningThreshold = "168h0m0s"
 		cfg.Consensus = &consensusSection{WALDir: filepath.Join(n.StorageDir, "wal")}
 	case RoleAssembler:
 		cfg.Assembler = &assemblerSection{

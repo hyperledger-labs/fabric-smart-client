@@ -18,11 +18,11 @@ import (
 const DefaultCommitterImage = "ghcr.io/chaguar/committer-test-node:1.0.9"
 
 // DefaultArmaImage is the image nwo runs for the Arma orderer's container unless
-// WithArmaImage sets another one. The orderer and the committer are released apart,
-// so the pin follows the common version rather than the release number: this orderer
-// is built against the same fabric-x-common as DefaultCommitterImage and the configtx
-// tools, which is what lets the three read one another's config block.
-const DefaultArmaImage = "ghcr.io/chaguar/orderer-test-node:1.0.12"
+// WithArmaImage sets another one. The orderer is released apart from the committer, so
+// the pin follows the Chaguar/common version, not the release number: it is an orderer
+// release on the Chaguar/common line that FSC imports and the Chaguar tools are built
+// with, so that the orderer, the committers and configtxgen read the same config block.
+const DefaultArmaImage = "ghcr.io/chaguar/orderer-test-node:1.0.13"
 
 type containerConfig struct {
 	ChannelName           string
