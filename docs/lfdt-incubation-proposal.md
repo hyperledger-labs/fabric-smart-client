@@ -92,6 +92,12 @@ committer) sit behind a platform interface, so the same model works on more than
 one ledger. Panurus writes its token transfers, audits and atomic swaps as views
 on FSC.
 
+For example, two organizations that trade an asset can negotiate its price with
+a pair of views. Offers and counteroffers travel only between their two nodes,
+and neither side learns the other's limit. Once they agree, they build one
+transaction that both sign, and only that transaction goes on the ledger, so
+other participants see the agreed trade but not the negotiation.
+
 New ledgers and new implementations of FSC's components, such as a database or a
 communication layer, plug in through the same modules and driver interfaces that
 FSC uses for its own (see [Architecture](#architecture)), without changes to the
@@ -293,9 +299,8 @@ in each state, a party waits for a message from another party, checks it, and
 answers or moves on. In FSC, each party's side is a view written as ordinary
 sequential code. It sends a message over a session, waits for the reply, checks
 it and continues, and FSC delivers each message to the view that waits for it.
-In the trading example, the buyer and seller negotiate a price over a session
-and then exchange a swap that both sign; the code of each view follows those
-steps in order.
+In the price negotiation from [Motivation](#motivation), the two views follow
+the offers, the counteroffers and the final transaction step by step.
 
 The diagram, from [Core concepts](core-concepts.md), shows a process between
 Alice and Bob on Fabric. They agree on a transaction over a session, approvers
