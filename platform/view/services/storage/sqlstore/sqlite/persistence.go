@@ -30,6 +30,12 @@ import (
 const (
 	maxIdleConnsWrite               = 1
 	maxIdleTimeWrite  time.Duration = 0
+
+	// openBusyTimeout is how long after it starts opening a pool openDB still
+	// retries a first connection that SQLite refuses with SQLITE_BUSY, waiting
+	// openBusyInterval between attempts.
+	openBusyTimeout  = 5 * time.Second
+	openBusyInterval = 10 * time.Millisecond
 )
 
 // defaultPragmas are added to the data source unless skipPragmas is set. modernc
@@ -113,7 +119,17 @@ func openDB(ctx context.Context, dataSourceName string, maxOpenConns, maxIdleCon
 	db.SetMaxIdleConns(maxIdleConns)
 	db.SetConnMaxIdleTime(maxIdleTime)
 
-	if err = db.PingContext(ctx); err != nil {
+	// When several pools open a new file at once, one connection switches it to
+	// WAL and SQLite can refuse the others with SQLITE_BUSY without waiting for
+	// busy_timeout. A failed ping keeps no connection, so the next attempt runs
+	// the pragmas again, and journal_mode(WAL) is a no-op once the file is in WAL.
+	start := time.Now()
+	err = db.PingContext(ctx)
+	for isBusy(err) && time.Since(start) < openBusyTimeout {
+		time.Sleep(openBusyInterval)
+		err = db.PingContext(ctx)
+	}
+	if err != nil {
 		_ = db.Close()
 		if isCantOpen(err) {
 			return nil, errors.Wrapf(err, "can't open %s database file, check that its folder exists and is writable", driverName)
@@ -182,4 +198,11 @@ func getDir(dataSourceName string) string {
 func isCantOpen(err error) bool {
 	var sqliteErr *sqlite.Error
 	return errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_CANTOPEN
+}
+
+// isBusy reports whether err is a SQLite error with primary code SQLITE_BUSY,
+// extended codes included: another connection holds the lock it needs.
+func isBusy(err error) bool {
+	var sqliteErr *sqlite.Error
+	return errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_BUSY
 }
