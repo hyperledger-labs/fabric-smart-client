@@ -66,7 +66,6 @@ func routeReceived(ctx context.Context, sp view.ServiceProvider, sender string, 
 		}
 		return "", nil, nil
 	}
-	kb.Key.Platform = fabricpb.CanonicalPlatform(kb.Key.Platform)
 	network, err := routeKey(ctx, sp, kb.Key)
 	if err != nil {
 		return "", nil, err

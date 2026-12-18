@@ -77,12 +77,10 @@ func openEndorseTxContract(t *testing.T) sqlstoretest.EndorseTxContract {
 
 	cp := vsqlite.NewConfigReader(storagetest.Persistences(vsqlite.Config{DataSource: ds}))
 	return sqlstoretest.EndorseTxContract{
-		Store:        sqlstoretest.KeyDataStore{Get: unversioned.GetData, Exists: unversioned.ExistData, Put: unversioned.PutData},
-		DB:           rw.WriteDB,
-		Table:        unversioned.StoreName(),
-		Step:         unversioned.Steps()[1].Go,
-		PlatformStep: unversioned.Steps()[2].Go,
-		FabricStep:   unversioned.Steps()[3].Go,
+		Store: sqlstoretest.KeyDataStore{Get: unversioned.GetData, Exists: unversioned.ExistData, Put: unversioned.PutData},
+		DB:    rw.WriteDB,
+		Table: unversioned.StoreName(),
+		Step:  unversioned.Steps()[1].Go,
 		MigrateSteps: func(n int, opts ...migrate.Option) error {
 			// Its own pool: Migrate ties a store to one type per database handle, and an older
 			// binary is another process.
@@ -116,19 +114,9 @@ func TestEndorseTxContractStepSQLite(t *testing.T) {
 	sqlstoretest.TestEndorseTxContractStep(t, openEndorseTxContract(t))
 }
 
-func TestEndorseTxPlatformContractSQLite(t *testing.T) {
-	t.Parallel()
-	sqlstoretest.TestEndorseTxPlatformContract(t, openEndorseTxContract(t))
-}
-
 func TestEndorseTxPlatformStepRetiredNameSQLite(t *testing.T) {
 	t.Parallel()
 	sqlstoretest.TestEndorseTxPlatformStepRetiredName(t, openEndorseTxContract(t))
-}
-
-func TestEndorseTxPlatformStepSQLite(t *testing.T) {
-	t.Parallel()
-	sqlstoretest.TestEndorseTxPlatformStep(t, openEndorseTxContract(t))
 }
 
 func TestEndorseTxFabricContractSQLite(t *testing.T) {
@@ -136,9 +124,9 @@ func TestEndorseTxFabricContractSQLite(t *testing.T) {
 	sqlstoretest.TestEndorseTxFabricContract(t, openEndorseTxContract(t))
 }
 
-func TestEndorseTxFabricStepSQLite(t *testing.T) {
+func TestEndorseTxFabricStepRetiredNameSQLite(t *testing.T) {
 	t.Parallel()
-	sqlstoretest.TestEndorseTxFabricStep(t, openEndorseTxContract(t))
+	sqlstoretest.TestEndorseTxFabricStepRetiredName(t, openEndorseTxContract(t))
 }
 
 func TestEndorseTxWritesAfterContractSQLite(t *testing.T) {

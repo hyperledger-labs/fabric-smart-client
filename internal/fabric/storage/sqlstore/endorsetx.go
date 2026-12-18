@@ -32,8 +32,8 @@ func NewEndorseTxStore(writeDB vsqlstore.WriteDB, readDB *sql.DB, table string, 
 // envelopeStep is the contract step after which the store holds transactions as envelopes.
 const envelopeStep = 2
 
-// platformStep is the contract step that renames the platform of stored transactions to the
-// platform's current name, except Fabric's.
+// platformStep is the contract step that, in v0.32, renamed the Chaguar platform "fabricx" to
+// "chaguar".
 const platformStep = 3
 
 // retiredChaguarName is the name of the Chaguar platform up to v0.31. v0.32's step 3 renames it
@@ -41,11 +41,17 @@ const platformStep = 3
 // still holds it.
 const retiredChaguarName = "fabricx"
 
-// fabricStep is the contract step that renames Fabric's alias "generic" to "fabric".
+// fabricStep is the contract step that, in v0.33, renamed the Fabric platform "generic" to
+// "fabric".
 const fabricStep = 4
 
-// EnvelopePageSize is the number of rows the envelope and platform steps read and rewrite at a
-// time.
+// retiredFabricName is the name of the Fabric platform up to v0.32. v0.33's step 4 renames it to
+// "fabric"; this binary reads it as an unknown platform, so its step 4 refuses a store that still
+// holds it.
+const retiredFabricName = "generic"
+
+// EnvelopePageSize is the number of rows the contract steps read at a time; step 2 rewrites
+// them a page at a time too.
 const EnvelopePageSize = 1000
 
 // EndorseTxStore is a write-once store of endorsed transactions by key. It stores a transaction
@@ -123,15 +129,12 @@ func (s *EndorseTxStore) StoreName() string { return s.p.StoreName() }
 // Steps returns the store's schema steps. Step 1 creates the table if it does not exist. Step 2, a
 // required contract step, rewrites every JSON transaction that converts (see [toEnvelope]) as its
 // envelope; binaries that read only JSON refuse the store afterwards, and this binary refuses it
-// before. Steps 3 and 4 are contract steps; they rename the platform of stored transactions
-// that name it by an alias to its current name (see [EndorseTxStore.toCanonicalPlatforms]).
-// Step 3, of v0.32, leaves Fabric's names as they are, as v0.32 writes "generic"; step 4
-// renames "generic" to "fabric" and any other alias too. They are contract steps so that each
-// runs only once no binary that writes the old name opens the store, and leaves no row with it
-// behind. Step 3 is required: this binary refuses the store before it, as it does not read
-// "fabricx", the name step 3 of v0.32 renames, and its own step 3 fails on a row that still names
-// it (see [EndorseTxStore.platformStep]). Step 4 is not required: this binary reads both
-// "generic" and "fabric" before and after it.
+// before. Steps 3 and 4 are required contract steps that renamed a platform in the releases
+// that added them: step 3, of v0.32, renamed "fabricx" to "chaguar", and step 4, of v0.33,
+// "generic" to "fabric". This binary reads neither old name, so it refuses the store before
+// these steps, and runs them as checks that rename nothing: each fails on a row that still names
+// the old platform, and tells the operator to run node migrate --contract with the release that
+// renames it (see [refuseRetired]).
 func (s *EndorseTxStore) Steps() []migrate.Step {
 	return append(s.p.Steps(), migrate.Step{
 		Version:  envelopeStep,
@@ -142,16 +145,15 @@ func (s *EndorseTxStore) Steps() []migrate.Step {
 	}, migrate.Step{
 		Version:  platformStep,
 		Name:     "platforms by their current names",
-		Go:       s.platformStep,
+		Go:       s.refuseRetired(retiredChaguarName, "v0.32.0"),
 		Contract: true,
 		Required: true,
 	}, migrate.Step{
-		Version: fabricStep,
-		Name:    "Fabric by its current name",
-		Go: func(ctx context.Context, q migrate.Execer) error {
-			return s.toCanonicalPlatforms(ctx, q, fabricpb.CanonicalPlatform)
-		},
+		Version:  fabricStep,
+		Name:     "Fabric by its current name",
+		Go:       s.refuseRetired(retiredFabricName, "v0.33.0"),
 		Contract: true,
+		Required: true,
 	})
 }
 
@@ -216,125 +218,55 @@ func (s *EndorseTxStore) toEnvelopes(ctx context.Context, q migrate.Execer) erro
 	return nil
 }
 
-// platformStep is step 3: it fails if a stored transaction names the retired platform
-// "fabricx", which this binary does not rename, and renames platforms as v0.32 did otherwise
-// (see v032Platform). Rows of a platform this binary has no format for, such as "chaguar" in a
-// binary without the Chaguar platform, do not fail it.
-func (s *EndorseTxStore) platformStep(ctx context.Context, q migrate.Execer) error {
-	retired := 0
-	err := forEachPage(ctx, q, s.p.StoreName(), func(page []envelopeRow) error {
-		for _, r := range page {
-			// withPlatform only reads here: the rename keeps every name.
-			withPlatform(r.data, func(p string) string {
-				if p == retiredChaguarName {
+// refuseRetired returns the Go function of a step that fails if a stored transaction names
+// platform, a name this binary does not read, in the platform field of an envelope or the
+// channel key of a JSON transaction. The error says to run node migrate --contract with release,
+// whose step renames platform. Every other row, including one of a platform this binary has no
+// format for, does not fail it.
+func (s *EndorseTxStore) refuseRetired(platform, release string) func(context.Context, migrate.Execer) error {
+	return func(ctx context.Context, q migrate.Execer) error {
+		retired := 0
+		err := forEachPage(ctx, q, s.p.StoreName(), func(page []envelopeRow) error {
+			for _, r := range page {
+				if platformOf(r.data) == platform {
 					retired++
 				}
-				return p
-			})
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if retired > 0 {
+			return errors.Errorf("%d transaction(s) name the retired platform [%s]; run node migrate --contract with %s first", retired, platform, release)
 		}
 		return nil
-	})
-	if err != nil {
-		return err
 	}
-	if retired > 0 {
-		return errors.Errorf("%d transaction(s) name the retired platform [%s]; run node migrate --contract with v0.32.0 first", retired, retiredChaguarName)
-	}
-	return s.toCanonicalPlatforms(ctx, q, v032Platform)
 }
 
-// v032Platform is the name step 3 renames platform to, as v0.32 released the step: the
-// platform's current name (fabricpb.CanonicalPlatform), except that Fabric's names stay as they
-// are. A released step must not change what it does to the rows of its release, and v0.32 rows
-// name Fabric "generic".
-func v032Platform(platform string) string {
-	if p := fabricpb.CanonicalPlatform(platform); p != fabricpb.Platform {
-		return p
-	}
-	return platform
-}
-
-// toCanonicalPlatforms renames the platform of every stored transaction to rename of it: the
-// platform field of an envelope, and the platform of the top-level channel key of a JSON
-// transaction, which step 2 leaves as JSON when it does not convert. It reads and rewrites as
-// toEnvelopes does, in pages, and only rows that still hold the bytes it read; the other fields
-// of a row keep their values. Other rows, and rows that do not decode, stay unchanged. A binary
-// without a platform's alias registered leaves the platform's rows as they are.
-func (s *EndorseTxStore) toCanonicalPlatforms(ctx context.Context, q migrate.Execer, rename func(string) string) error {
-	table := s.p.StoreName()
-	read, renamed, changed := 0, 0, 0
-	err := forEachPage(ctx, q, table, func(page []envelopeRow) error {
-		for _, r := range page {
-			data, ok := withPlatform(r.data, rename)
-			if !ok {
-				continue
-			}
-			ok, err := replaceIfSame(ctx, q, table, r, data)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				changed++
-				continue
-			}
-			renamed++
-		}
-		read += len(page)
-		logger.Infof("store [%s]: read %d row(s), renamed the platform of %d, %d changed meanwhile and left as is, so far", table, read, renamed, changed)
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	logger.Infof("store [%s]: renamed the platform of %d transaction(s) to its current name; %d changed meanwhile and were left as is", table, renamed, changed)
-	return nil
-}
-
-// withPlatform returns data, a stored transaction, with its platform renamed to rename of it,
-// and false if rename leaves the platform as it is or data does not decode. An envelope (first
-// byte 0x0a) is marshaled again deterministically, keeping its other fields and unknown ones. A JSON object (first byte '{') keeps the values of its other members;
-// it is encoded again by encoding/json, compact, with its members in key order and HTML
-// characters in strings escaped, so its bytes change beyond the platform.
-func withPlatform(data []byte, rename func(string) string) ([]byte, bool) {
+// platformOf returns the platform data, a stored transaction, names: the platform field of an
+// envelope (first byte 0x0a) or the platform of the top-level channel key of a JSON object (first
+// byte '{'), and "" if data names none or does not decode.
+func platformOf(data []byte) string {
 	if len(data) == 0 {
-		return nil, false
+		return ""
 	}
 	switch data[0] {
 	case 0x0a:
 		env := &fabricpb.TransactionEnvelope{}
 		if proto.Unmarshal(data, env) != nil {
-			return nil, false
+			return ""
 		}
-		p := rename(env.GetPlatform())
-		if p == env.GetPlatform() {
-			return nil, false
-		}
-		env.Platform = p
-		out, err := proto.MarshalOptions{Deterministic: true}.Marshal(env)
-		return out, err == nil
+		return env.GetPlatform()
 	case '{':
 		var tx map[string]json.RawMessage
-		if json.Unmarshal(data, &tx) != nil || tx["Key"] == nil {
-			return nil, false
-		}
 		var key driver.ChannelKey
-		if json.Unmarshal(tx["Key"], &key) != nil {
-			return nil, false
+		if json.Unmarshal(data, &tx) != nil || tx["Key"] == nil || json.Unmarshal(tx["Key"], &key) != nil {
+			return ""
 		}
-		p := rename(key.Platform)
-		if p == key.Platform {
-			return nil, false
-		}
-		key.Platform = p
-		raw, err := json.Marshal(&key)
-		if err != nil {
-			return nil, false
-		}
-		tx["Key"] = raw
-		out, err := json.Marshal(tx)
-		return out, err == nil
+		return key.Platform
 	}
-	return nil, false
+	return ""
 }
 
 // forEachPage calls f with the rows of table in pages of EnvelopePageSize rows in key order.
@@ -359,8 +291,8 @@ func forEachPage(ctx context.Context, q migrate.Execer, table string, f func([]e
 }
 
 // replaceIfSame writes data under r's key if the row still holds r.data, and reports false if
-// it no longer does: the steps never overwrite a value another node wrote after they read it
-// (on Postgres they run in READ COMMITTED without locking the table).
+// it no longer does: step 2 never overwrites a value another node wrote after it read it (on
+// Postgres it runs in READ COMMITTED without locking the table).
 func replaceIfSame(ctx context.Context, q migrate.Execer, table string, r envelopeRow, data []byte) (bool, error) {
 	res, err := q.ExecContext(ctx, "UPDATE "+table+" SET data = $1 WHERE key = $2 AND data = $3", data, r.key, r.data) //nolint:gosec // table name comes from configuration
 	if err != nil {

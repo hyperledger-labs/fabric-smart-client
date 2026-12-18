@@ -209,7 +209,7 @@ fabric:
 	}
 }
 
-// configWithNetwork builds a *fns.Config that has a network named "testnet" with driver "generic".
+// configWithNetwork builds a *fns.Config that has a network named "testnet" with driver "fabric".
 func configWithNetwork(t *testing.T) *fns.Config {
 	t.Helper()
 	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
@@ -217,7 +217,7 @@ fabric:
   enabled: true
   testnet:
     default: true
-    driver: generic
+    driver: fabric
 `))
 	require.NoError(t, err)
 	cfg, err := fns.NewConfig(cs)
@@ -257,7 +257,7 @@ func (f *fakeProcessorManager) SetDefaultProcessor(p driver.Processor) error {
 
 func (*fakeProcessorManager) ProcessByID(context.Context, string, string) error { return nil }
 
-// configWithTwoGenericNetworks builds a *fns.Config with two networks both using generic driver.
+// configWithTwoGenericNetworks builds a *fns.Config with two networks both using the fabric driver.
 func configWithTwoGenericNetworks(t *testing.T) *fns.Config {
 	t.Helper()
 	cs, err := (&config.Service{}).ProvideFromRaw([]byte(`
@@ -265,9 +265,9 @@ fabric:
   enabled: true
   net1:
     default: true
-    driver: generic
+    driver: fabric
   net2:
-    driver: generic
+    driver: fabric
 `))
 	require.NoError(t, err)
 	cfg, err := fns.NewConfig(cs)
@@ -352,16 +352,16 @@ fabric:
   enabled: true
   net1:
     default: true
-    driver: generic
+    driver: fabric
   net2:
-    driver: generic
+    driver: fabric
 `,
 		"other driver": `
 fabric:
   enabled: true
   net1:
     default: true
-    driver: generic
+    driver: fabric
   net2:
     driver: other
 `,

@@ -19,12 +19,11 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
-// A Fabric node writes "fabric" into the transactions it sends and stores, and reads
-// "generic", the name v0.32 and older nodes write, as "fabric".
+// A Fabric node writes "fabric" into the transactions it sends and stores, and refuses
+// "generic", the name v0.32 and older nodes write, as an unknown platform.
 func TestFabricWireName(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, "fabric", fabric.DriverName)
-	require.Equal(t, fabric.DriverName, fabricpb.CanonicalPlatform("generic"))
 
 	sender := newFabricNode(t)
 	local := &driver.ChannelKey{Platform: fabric.DriverName, Channel: "channel", GenesisHash: []byte("genesis")}
@@ -44,20 +43,21 @@ func TestFabricWireName(t *testing.T) {
 	require.NoError(t, err)
 	requireWireKey(t, back)
 
-	// An envelope and a channel key that say "generic" read the same.
+	// An envelope and a channel key that say "generic" are refused.
 	msg.Platform = "generic"
 	renamed, err := proto.Marshal(msg)
 	require.NoError(t, err)
-	back, err = fabricpb.JSONFor(renamed, fabric.DriverName)
-	require.NoError(t, err)
-	requireWireKey(t, back)
+	_, err = fabricpb.JSONFor(renamed, fabric.DriverName)
+	require.EqualError(t, err, "transaction for platform [generic] on a [fabric] network")
+	_, err = fabricpb.JSONFromEnvelope(renamed)
+	require.ErrorIs(t, err, fabricpb.ErrNoFormat)
 	var outer transaction.SerializedTransaction
 	require.NoError(t, json.Unmarshal(raw, &outer))
 	outer.Key.Platform = "generic"
 	renamedJSON, err := json.Marshal(&outer)
 	require.NoError(t, err)
 	_, err = fabricpb.EnvelopeFromJSONFor(renamedJSON, fabric.DriverName)
-	require.NoError(t, err)
+	require.EqualError(t, err, "wrapped transaction carries a channel key of platform [generic]")
 }
 
 // requireWireKey checks that raw, a serialized Fabric transaction, names its platform "fabric".

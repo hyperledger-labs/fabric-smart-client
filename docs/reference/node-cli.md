@@ -254,9 +254,8 @@ A component the peer does not announce counts as version 1, and so does every
 component of a peer of a release without preambles, as in a session: the check
 fails if version 1 is outside this binary's range, such as for `fabric` and
 `chaguar`. A v0.31 peer announces `chaguar` only as `fabricx`, so the check
-fails on `chaguar` for it. A component the peer announces under the component's
-alias (see `preamble.RegisterComponentAlias`) counts as announced. Run the new
-binary with the node's configuration and key material.
+fails on `chaguar` for it. Run the new binary with the node's configuration and
+key material.
 Only `fsc.p2p.type: websocket` is supported; with libp2p the command exits 1.
 
 | Exit code | Meaning                                                                                         |

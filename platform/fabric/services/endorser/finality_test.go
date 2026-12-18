@@ -78,15 +78,14 @@ func TestFinalityViewFactory_ProtoMatchingKeyPicksNetwork(t *testing.T) {
 	require.Zero(t, fin1.IsFinalCallCount())
 }
 
-func init() { fabricpb.RegisterPlatformAlias("fabric-alias", "fabric") }
-
-// A request that names its platform by an alias finds the network of the platform.
-func TestFinalityViewFactory_ProtoPlatformAliasPicksNetwork(t *testing.T) {
+// A request that names its platform "generic", the name of the Fabric platform up to v0.32,
+// finds no network.
+func TestFinalityViewFactory_ProtoGenericPlatformRefused(t *testing.T) {
 	t.Parallel()
 	f, fin1, fin2 := newFinalityFixture(t)
 	in, err := proto.Marshal(&fabricpb.FinalityRequest{
 		TxId:               "tx1",
-		Platform:           "fabric-alias",
+		Platform:           "generic",
 		ChannelGenesisHash: net2Key.GenesisHash,
 		Channel:            "ch1",
 	})
@@ -95,9 +94,9 @@ func TestFinalityViewFactory_ProtoPlatformAliasPicksNetwork(t *testing.T) {
 	v, err := (&FinalityViewFactory{}).NewView(in)
 	require.NoError(t, err)
 	_, err = v.Call(f.ctx)
-	require.NoError(t, err)
-	require.Equal(t, 1, fin2.IsFinalCallCount())
+	require.ErrorContains(t, err, "no local network matches channel [ch1] with genesis hash [67656e6573697332] on platform [generic]")
 	require.Zero(t, fin1.IsFinalCallCount())
+	require.Zero(t, fin2.IsFinalCallCount())
 }
 
 func TestFinalityViewFactory_ProtoNoGenesisHashUsesDefaultNetwork(t *testing.T) {

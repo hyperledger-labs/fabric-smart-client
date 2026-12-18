@@ -90,7 +90,7 @@ func TestChannelKey(t *testing.T) {
 	t.Parallel()
 	header := &cb.BlockHeader{Number: 0, DataHash: []byte("data")}
 	ledger := &blockLedger{err: errors.New("unavailable")}
-	c := &Channel{ChannelName: "ch1", Platform: "generic", LedgerService: ledger}
+	c := &Channel{ChannelName: "ch1", Platform: "fabric", LedgerService: ledger}
 
 	_, err := c.ChannelKey(t.Context())
 	require.ErrorContains(t, err, "failed reading block 0 of channel [ch1]: unavailable")
@@ -108,7 +108,7 @@ func TestChannelKey(t *testing.T) {
 	require.NoError(t, err)
 	hash, err := protoutil.BlockHeaderHash(header)
 	require.NoError(t, err)
-	require.Equal(t, &driver.ChannelKey{Platform: "generic", Channel: "ch1", GenesisHash: hash}, key)
+	require.Equal(t, &driver.ChannelKey{Platform: "fabric", Channel: "ch1", GenesisHash: hash}, key)
 
 	// The key is read once, and callers get a copy.
 	key.GenesisHash[0] ^= 0xff

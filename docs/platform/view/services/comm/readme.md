@@ -201,12 +201,6 @@ each other's sessions, whichever opens them.
   node. A name registered twice panics, naming both ranges. Names match
   `[a-z0-9-]+`. The components belong to the process: every node it runs
   publishes the same.
-- **Aliases**: `preamble.RegisterComponentAlias(alias, name)` gives a component
-  a second name, so that a component can be renamed across releases. A peer
-  that lists or states `alias` and not `name` counts as listing or stating
-  `name`; the node itself keeps publishing and stating `name`. A component has
-  at most one alias, and an alias registered twice panics. FSC's components have
-  none. A responder checks a stated version under its name or its alias.
 - **Choosing**: an initiator session (one this node opened with `NewSession`)
   chooses, per local component, the highest version in both ranges, from the
   preamble of the stream its first message goes on, and states

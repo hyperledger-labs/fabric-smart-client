@@ -395,43 +395,6 @@ func TestRegisterTransactionFormatDuplicatePanics(t *testing.T) {
 	require.False(t, ok)
 }
 
-// testAlias is a name that envelopes may carry for testFlat.
-const testAlias = "testalias"
-
-func init() { fabricpb.RegisterPlatformAlias(testAlias, testFlat) }
-
-func TestCanonicalPlatform(t *testing.T) {
-	t.Parallel()
-	require.Equal(t, testFlat, fabricpb.CanonicalPlatform(testAlias))
-	require.Equal(t, testFlat, fabricpb.CanonicalPlatform(testFlat))
-	require.Equal(t, "unregistered", fabricpb.CanonicalPlatform("unregistered"))
-	require.Panics(t, func() { fabricpb.RegisterPlatformAlias(testAlias, "generic") }, "an alias registered twice")
-	require.Panics(t, func() { fabricpb.RegisterPlatformAlias("", testFlat) })
-	require.Panics(t, func() { fabricpb.RegisterPlatformAlias("testself", "testself") })
-}
-
-// An envelope that names its platform by an alias converts as one that names the platform.
-func TestEnvelopeWithPlatformAlias(t *testing.T) {
-	t.Parallel()
-	keyed := []byte(`{"TTxID":"tx","TChannel":"channel","Key":{"platform":"testflat","channel":"channel","genesisHash":"Zw=="}}`)
-	raw, err := fabricpb.EnvelopeFromJSONFor(keyed, testFlat)
-	require.NoError(t, err)
-	env := &fabricpb.TransactionEnvelope{}
-	require.NoError(t, proto.Unmarshal(raw, env))
-	env.Platform = testAlias
-	aliased, err := proto.Marshal(env)
-	require.NoError(t, err)
-
-	require.Equal(t, testFlat, fabricpb.EnvelopeKey(env).Platform)
-	back, err := fabricpb.JSONFor(aliased, testFlat)
-	require.NoError(t, err)
-	var flat flatJSON
-	require.NoError(t, json.Unmarshal(back, &flat))
-	require.Equal(t, testFlat, flat.Key.Platform)
-	_, err = fabricpb.JSONFor(aliased, "generic")
-	require.ErrorContains(t, err, "transaction for platform [testalias] on a [fabric] network")
-}
-
 func TestRegisterTransactionFormatNilFuncsPanics(t *testing.T) {
 	t.Parallel()
 	toPayload := func(raw []byte) ([]byte, *driver.ChannelKey, error) { return raw, nil, nil }
@@ -491,7 +454,7 @@ func TestEnvelopeFromJSONForKeyless(t *testing.T) {
 	require.Nil(t, flat.Key)
 
 	keyed := []byte(`{"TTxID":"tx","TChannel":"channel","Key":{"platform":"testflat","channel":"channel","genesisHash":"Zw=="}}`)
-	_, err = fabricpb.EnvelopeFromJSONFor(keyed, "generic")
+	_, err = fabricpb.EnvelopeFromJSONFor(keyed, fabricpb.Platform)
 	require.ErrorContains(t, err, "transaction of platform [testflat] on a [fabric] network")
 	env, err = fabricpb.EnvelopeFromJSONFor(keyed, testFlat)
 	require.NoError(t, err)
@@ -499,7 +462,7 @@ func TestEnvelopeFromJSONForKeyless(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, env, again)
 
-	_, err = fabricpb.JSONFor(env, "generic")
+	_, err = fabricpb.JSONFor(env, fabricpb.Platform)
 	require.ErrorContains(t, err, "transaction for platform [testflat] on a [fabric] network")
 }
 
@@ -554,15 +517,4 @@ func TestSameTransactionJSON(t *testing.T) {
 	}
 	require.True(t, fabricpb.SameTransactionJSON([]byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[""]}`), []byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[""]}`)))
 	require.False(t, fabricpb.SameTransactionJSON([]byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[""]}`), []byte(`{"TTxID":"tx","TChannel":"ch","TParameters":[null]}`)), "an empty parameter is not a null one")
-}
-
-// JSON whose channel key names its platform by an alias converts to an envelope of the platform.
-func TestJSONWithPlatformAlias(t *testing.T) {
-	t.Parallel()
-	keyed := []byte(`{"TTxID":"tx","TChannel":"channel","Key":{"platform":"testalias","channel":"channel","genesisHash":"Zw=="}}`)
-	raw, err := fabricpb.EnvelopeFromJSONFor(keyed, testFlat)
-	require.NoError(t, err)
-	env := &fabricpb.TransactionEnvelope{}
-	require.NoError(t, proto.Unmarshal(raw, env))
-	require.Equal(t, testFlat, env.GetPlatform())
 }
