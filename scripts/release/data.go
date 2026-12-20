@@ -168,6 +168,7 @@ var (
 		{"go", "", "Go"},
 		{"fabric", "FABRIC_VERSION", "Hyperledger Fabric"},
 		{"chaguar_committer", "CHAGUAR_COMMITTER_VERSION", "Chaguar committer"},
+		{"chaguar_orderer", "CHAGUAR_ORDERER_VERSION", "Chaguar orderer"},
 		{"chaguar_tools", "CHAGUAR_TOOLS_VERSION", "Chaguar tools"},
 		{"postgres", "POSTGRES_VERSION", "PostgreSQL"},
 	}

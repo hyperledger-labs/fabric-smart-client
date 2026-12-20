@@ -37,8 +37,8 @@ type CommitterConfig struct {
 	EnvVars      map[string]string
 }
 
-// Extension contributes the Chaguar committers of a network: the mock orderer, in a
-// container of its own, and one container per committer, each with its own sidecar identity,
+// Extension contributes the Chaguar committers of a network: the orderer, mock or Arma,
+// in a container of its own, and one container per committer, each with its own sidecar identity,
 // database and ports, all reading the same blocks from that orderer.
 type Extension struct {
 	channel *fabrictopology.Channel
@@ -101,7 +101,7 @@ func (e *Extension) GenerateArtifacts() {
 	generateNSExtension(e)
 }
 
-// PostRun starts the mock orderer and every committer once the network is up.
+// PostRun starts the orderer and every committer once the network is up.
 func (e *Extension) PostRun(_ bool) {
 	e.launchContainers()
 }

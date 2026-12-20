@@ -90,6 +90,7 @@
   "dropped_next": [],
   "tested_with": {
     "chaguar_committer": "1.0.7",
+    "chaguar_orderer": "1.0.13",
     "chaguar_tools": "v1.0.3",
     "fabric": "3.1.4",
     "go": "1.27.3",

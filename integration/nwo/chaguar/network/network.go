@@ -50,6 +50,10 @@ type Network struct {
 	*network.Network
 	CommitterOrg  string
 	CommitterName string
+	// ArmaImage is the image of the Arma ordering service the network orders through,
+	// in a container of its own. Empty for a network that orders through the mock
+	// orderer.
+	ArmaImage string
 }
 
 func New(reg api.Context, topology *topology.Topology, builderClient network.BuilderClient, ccps []network.ChaincodeProcessor, networkID, committerOrg, committerName string) *Network {
@@ -73,6 +77,14 @@ func (n *Network) GenerateConfigTree() {
 	n.CheckTopology()
 	n.OrdererHostOverride = OrdererHost
 	n.Network.CheckTopology()
+	if n.ArmaImage != "" {
+		// These run here rather than with the artifacts: the ports belong to the
+		// orderers' own, which were just reserved, and the crypto config and configtx
+		// written below carry the nodes' identities and the shared configuration's path.
+		n.CheckArmaTopology()
+		n.ReserveArmaPorts()
+		n.Consensus.ArmaSharedConfig = n.ArmaSharedConfigPath()
+	}
 	n.GenerateCryptoConfig()
 	n.GenerateConfigTxConfig()
 }
@@ -89,6 +101,12 @@ func (n *Network) GenerateArtifacts() {
 
 	bootstrapIdemix(n)
 	bootstrapExtraIdentities(n)
+
+	if n.ArmaImage != "" {
+		// After the crypto it points at, and before the channel blocks that carry it.
+		n.GenerateArmaSharedConfig()
+		n.GenerateArmaLocalConfigs()
+	}
 
 	// create channels
 	for _, c := range n.Channels {

@@ -17,6 +17,13 @@ import (
 // unless WithCommitterImage sets another one.
 const DefaultCommitterImage = "ghcr.io/chaguar/committer-test-node:1.0.9"
 
+// DefaultArmaImage is the image nwo runs for the Arma orderer's container unless
+// WithArmaImage sets another one. The orderer is released apart from the committer, so
+// the pin follows the Chaguar/common version: orderer 1.0.13 is built on Chaguar/common
+// v0.2.18, as are the Chaguar tools whose configtxgen writes the config block, and FSC
+// imports v0.2.19 of the same line.
+const DefaultArmaImage = "ghcr.io/chaguar/orderer-test-node:1.0.13"
+
 type containerConfig struct {
 	ChannelName           string
 	SidecarMSPDir         string

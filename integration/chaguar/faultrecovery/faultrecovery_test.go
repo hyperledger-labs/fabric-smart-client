@@ -21,10 +21,13 @@ import (
 	cviews "github.com/hyperledger-labs/fabric-smart-client/integration/fabric/common/views"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/api"
 	nwochaguar "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar"
+	nwoarma "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/chaguar/arma"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/common"
+	fabricnetwork "github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fabric/network"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/fsc"
 	chaguarqs "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/committer/queryservice"
 	chaguarfinality "github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/finality"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ordering"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/connstate"
 )
 
@@ -41,6 +44,9 @@ const (
 	// rotation labels the spec that rotates a node's identity, which changes the network for
 	// good and runs in a target of its own.
 	rotation = "rotation"
+
+	// The specs that order through an Arma ordering service rather than the mock one.
+	arma = "arma"
 )
 
 var (
@@ -426,4 +432,114 @@ var _ = Describe("Fault Recovery with Chaguar after an identity rotation", Order
 	})
 	ffaultrecovery.ShareNetwork(s)
 	ffaultrecovery.RotationSpecs(s)
+})
+
+// The specs that order through a real Arma ordering service. They share a network of
+// their own, because it orders through a container the other networks do not run.
+var _ = Describe("Fault Recovery with Chaguar and the Arma orderer", Ordered, ContinueOnFailure, Label(fsc.WebSocket, arma), func() {
+	s := integration.NewTestSuite(func() (*integration.Infrastructure, error) {
+		return newInfrastructure(faultrecovery.ArmaTopology(dbPrefix)...)
+	})
+	ffaultrecovery.ShareNetwork(s)
+
+	// The router and consenter specs fault party 4. Party 1 leads consensus in view 0 and party 2 runs the
+	// primary batcher in term 0, so faulting either would also test a leader change,
+	// which Arma's own tests cover.
+	const party = 4
+
+	It("keeps ordering while a router is down", func() {
+		p := nwochaguar.GetPlatform(s.II)
+		routerOf := func(party int) fsc.Connection {
+			return fsc.Connection{
+				Component: ordering.ComponentOrderer,
+				Endpoint:  p.Network.OrdererAddress(p.Network.Orderers[party-1], fabricnetwork.ListenPort),
+			}
+		}
+		router := routerOf(party)
+		// Alice holds a stream to every router once she has broadcast.
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		s.II.EventuallyConnectionState("alice", router, connstate.Connected, time.Minute)
+
+		// Starting a running node does nothing, so the cleanup is safe after the restart.
+		DeferCleanup(p.StartOrdererParty, party, nwoarma.RoleRouter)
+		p.StopOrdererParty(party, nwoarma.RoleRouter)
+		// Three of four routers make the BFT threshold.
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 3)).To(HaveLen(3))
+		s.II.EventuallyConnectionState("alice", router, connstate.Reconnecting, time.Minute)
+		for other := 1; other < party; other++ {
+			s.II.EventuallyConnectionState("alice", routerOf(other), connstate.Connected, time.Minute)
+		}
+
+		p.StartOrdererParty(party, nwoarma.RoleRouter)
+		// Alice dials the router again only when she broadcasts, and the first dial may
+		// fail while the router is still starting.
+		Eventually(func(g Gomega) {
+			_, err := ffaultrecovery.TrySubmit(s.II, 1)
+			g.Expect(err).NotTo(HaveOccurred())
+			families, err := s.II.WebClient("alice").Metrics()
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(fsc.ParseConnectionState(families, router)).To(HaveEach(connstate.Connected))
+		}).WithTimeout(ffaultrecovery.RecoveryTimeout).WithPolling(time.Second).Should(Succeed(),
+			"alice never reconnected to the restarted router")
+	})
+
+	It("does not wait for a hung router", func() {
+		// Below the broadcaster's 10 s send timeout, so a broadcast that waited for the
+		// hung router would fail the spec.
+		const maxBroadcast = 5 * time.Second
+		p := nwochaguar.GetPlatform(s.II)
+		// Resuming a running node does nothing, so the cleanup is safe after the resume.
+		DeferCleanup(p.ResumeOrdererParty, party, nwoarma.RoleRouter)
+		p.PauseOrdererParty(party, nwoarma.RoleRouter)
+
+		txIDs := make([]string, 10)
+		for i := range txIDs {
+			tx := ffaultrecovery.Endorse(s.II, i)
+			start := time.Now()
+			txIDs[i] = ffaultrecovery.Broadcast(s.II, tx)
+			Expect(time.Since(start)).To(BeNumerically("<", maxBroadcast), "broadcast %d waited for the hung router", i)
+		}
+		ffaultrecovery.WaitFinal(s.II, txIDs...)
+
+		p.ResumeOrdererParty(party, nwoarma.RoleRouter)
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+	})
+
+	It("keeps ordering while a consenter is down", func() {
+		p := nwochaguar.GetPlatform(s.II)
+		// Party 3 is neither leader nor primary batcher either, see party.
+		const other = 3
+		DeferCleanup(p.StartOrdererParty, party, nwoarma.RoleConsenter)
+		p.StopOrdererParty(party, nwoarma.RoleConsenter)
+		// Three of four consenters make a SmartBFT quorum.
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 3)).To(HaveLen(3))
+
+		// The restarted consenter catches up on the decisions it missed. With another
+		// consenter down, the quorum needs it, so ordering shows that it did.
+		p.StartOrdererParty(party, nwoarma.RoleConsenter)
+		DeferCleanup(p.StartOrdererParty, other, nwoarma.RoleConsenter)
+		p.StopOrdererParty(other, nwoarma.RoleConsenter)
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+		p.StartOrdererParty(other, nwoarma.RoleConsenter)
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+	})
+
+	It("keeps delivering blocks while the assembler a sidecar pulls from is down", func() {
+		p := nwochaguar.GetPlatform(s.II)
+		// Org2's sidecar pulls blocks from one assembler it picks at random, and only
+		// headers from the others. Stopping that one assembler, whichever party it
+		// belongs to, leaves consensus alone.
+		source := p.DataBlockSource(faultrecovery.Org2Committer)
+		DeferCleanup(p.StartOrdererParty, source, nwoarma.RoleAssembler)
+		p.StopOrdererParty(source, nwoarma.RoleAssembler)
+
+		// Bob settles the txs only once Org2's sidecar pulls blocks from another assembler.
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 3)).To(HaveLen(3))
+		Expect(p.DataBlockSource(faultrecovery.Org2Committer)).NotTo(Equal(source))
+		s.II.EventuallyConnectionState("alice", notification, connstate.Connected, time.Minute)
+		s.II.EventuallyConnectionState("bob", notification, connstate.Connected, time.Minute)
+
+		p.StartOrdererParty(source, nwoarma.RoleAssembler)
+		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
+	})
 })
