@@ -167,8 +167,7 @@ jaeger:
 	docker pull cr.jaegertracing.io/jaegertracing/jaeger:$(JAEGER_VERSION)
 
 postgres:
-	docker pull postgres:$(POSTGRES_VERSION)
-	docker tag postgres:$(POSTGRES_VERSION) fsc.itests/postgres:latest
+	docker pull docker.io/library/postgres:$(POSTGRES_VERSION)
 
 besu:
 	docker pull docker.io/hyperledger/besu:$(BESU_VERSION)

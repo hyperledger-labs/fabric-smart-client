@@ -43,11 +43,10 @@ import (
 )
 
 const (
-	// postgres:latest will not work on Podman, because Podman automatically prefixes it with localhost/
-	// docker.io/postgres:latest will not work on Docker, because Docker omits the default repo docker.io
-	// itests will not be recognized as a domain, so Podman will still prefix it with localhost
-	// Hence we use fsc.itests as domain
-	defaultImage         = "fsc.itests/postgres:latest"
+	// defaultImage is the image `make pull-images-database` pulls, under its fully qualified
+	// name: Docker and Podman both run it from the local image, while Podman would prefix a
+	// short name such as postgres:18.7-alpine with localhost/. StartPostgres pulls no image.
+	defaultImage         = "docker.io/library/postgres:18.7-alpine"
 	defaultContainerName = "" // we let the container runtime select a name
 	defaultDBName        = "fsc-postgres"
 	defaultUser          = "pgx_md5"
