@@ -17,8 +17,7 @@ import (
 )
 
 // DriverName is the name of the Fabric driver, the default of a network's
-// fabric.<network>.driver key. A network configured with driver "generic", its deprecated
-// alias, uses this driver too.
+// fabric.<network>.driver key.
 const DriverName = fabricpb.Platform
 
 // NetworkService models a Fabric Network

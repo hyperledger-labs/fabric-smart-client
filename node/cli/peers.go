@@ -226,8 +226,7 @@ func checkPeers(ctx context.Context, w io.Writer, peers []peer, dial readPreambl
 
 // compareRange describes how c, a local component, compares with its range in remote, the
 // peer's preamble, and reports false if they do not overlap. Two overlapping ranges use the
-// highest version in both. A component remote announces under its alias has that range (see
-// preamble.ListedRange); one remote announces under neither name, or every component of a nil
+// highest version in both. A component remote does not announce, or every component of a nil
 // remote, has preamble.DefaultRange.
 func compareRange(c preamble.Component, remote *preamblepb.Preamble) (string, bool) {
 	r, announced := preamble.DefaultRange, ", not announced by the peer, so"

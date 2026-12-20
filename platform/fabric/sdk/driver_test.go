@@ -58,7 +58,7 @@ fabric:
   enabled: true
   testnet:
     default: true
-    driver: generic
+    driver: fabric
     channels:
       - name: default-channel
         default: true

@@ -10,8 +10,8 @@ API implementation deals with the technicality of a given Fabric version.
 ## The Fabric driver
 
 The [Fabric driver](../../../internal/fabric/network) works with any Fabric
-version from v2 on. A network selects it with `driver: fabric`, the default;
-`driver: generic` selects it too, as a deprecated alias. The
+version from v2 on. A network selects it with `driver: fabric`, the default.
+`driver: generic`, its name up to v0.32, fails the node at start. The
 [Chaguar platform](../chaguar/README.md) is the other implementation of the
 Driver API, selected with `driver: chaguar`.
 

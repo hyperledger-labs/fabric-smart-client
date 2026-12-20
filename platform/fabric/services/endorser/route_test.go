@@ -71,16 +71,12 @@ func TestNewTransactionFromBytes_ManagerReceivesEnvelope(t *testing.T) {
 	require.Equal(t, env, got)
 }
 
-// JSON whose channel key names the platform by an alias routes as one that names the platform,
-// and the key returned names the platform.
-func TestRouteReceivedPlatformAlias(t *testing.T) {
+// JSON whose channel key names its platform "generic", the name of the Fabric platform up to
+// v0.32, routes to no network.
+func TestRouteReceivedGenericPlatformRefused(t *testing.T) {
 	t.Parallel()
 	f := newReceiveFixture(t, []byte("bob"))
-	aliased := &driver.ChannelKey{Platform: "fabric-alias", Channel: net2Key.Channel, GenesisHash: net2Key.GenesisHash}
-	wantNet, wantKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, net2Key))
-	require.NoError(t, err)
-	gotNet, gotKey, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, aliased))
-	require.NoError(t, err)
-	require.Equal(t, wantNet, gotNet)
-	require.Equal(t, wantKey, gotKey)
+	generic := &driver.ChannelKey{Platform: "generic", Channel: net2Key.Channel, GenesisHash: net2Key.GenesisHash}
+	_, _, err := routeReceived(t.Context(), f.ctx, "", keyedRaw(t, generic))
+	require.ErrorContains(t, err, "no local network matches channel [ch1] with genesis hash [67656e6573697332] on platform [generic]")
 }

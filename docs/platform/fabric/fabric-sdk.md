@@ -136,8 +136,9 @@ A `TransactionEnvelope` carries what the receiver needs to pick the local
 network and channel before it decodes the transaction:
 
 - `platform`: the name of the sender's platform, `fabric` for Fabric and
-  `chaguar` for Chaguar. A node also reads `generic`, the name v0.32 and older
-  nodes write, as Fabric. It selects the format of `payload`.
+  `chaguar` for Chaguar. It selects the format of `payload`. A node refuses an
+  envelope that names `generic`, the name v0.32 and older nodes write for
+  Fabric, as one of an unknown platform.
 - `channel_genesis_hash` and `channel`: the channel key. The receiver routes the
   transaction to the local network that has a channel with this name and genesis
   hash, as it does for the key in a JSON transaction. Without a genesis hash it
@@ -155,12 +156,7 @@ network and channel before it decodes the transaction:
 Each platform owns its payload format: `internal/fabric/fabricpb` holds the
 Fabric format and a registry (`RegisterTransactionFormat`), and
 `internal/chaguar/chaguarpb` registers the Chaguar format in an `init` function.
-A platform may register a second name for itself with `RegisterPlatformAlias`; a
-receiver reads an envelope, a finality request or the channel key of a JSON
-transaction that carries the alias as one that carries the platform's driver
-name (`CanonicalPlatform`); `generic` is the alias of `fabric`. A network's
-`driver` may name an alias too: the node reads it as the platform's driver name
-and logs a deprecation warning once per network. A receiver refuses an envelope
+A receiver refuses an envelope
 whose platform has no registered format, whose `channel` differs from the
 channel header of the signed proposal, or whose platform differs from the driver
 of the network that decodes it.

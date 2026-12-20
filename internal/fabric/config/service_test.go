@@ -757,10 +757,10 @@ func TestNewService_vaultPersistenceFromEnv(t *testing.T) { //nolint:paralleltes
 	assert.NotContains(t, err.Error(), "SECRET")
 }
 
-// DriverName returns the platform a configured alias names, and any other driver as configured.
-func TestNewService_driverAlias(t *testing.T) {
+// DriverName returns the configured driver, and fabric when none is configured.
+func TestNewService_driverName(t *testing.T) {
 	t.Parallel()
-	for configured, want := range map[string]string{"generic": "fabric", "fabric": "fabric", "": "fabric", "other": "other"} {
+	for configured, want := range map[string]string{"fabric": "fabric", "": "fabric", "other": "other"} {
 		m := &vmock.ConfigService{}
 		m.IsSetReturnsOnCall(0, true)
 		m.GetStringReturnsOnCall(0, configured)
