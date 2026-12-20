@@ -45,12 +45,16 @@ func (pt *ProcessedTransaction) ValidationCode() int32 {
 }
 
 // ReadWriteSet parses Results as a Fabric endorser transaction's TxReadWriteSet and returns
-// the reads with the versions they were read at, the writes and the metadata writes of
-// every namespace. It applies to Fabric transactions only: the results of a Chaguar
+// it as a read-only [ReadWriteSet]: the reads with the versions they were read at, the
+// writes and the metadata writes of every namespace. It applies to Fabric transactions only: the results of a Chaguar
 // transaction are not a TxReadWriteSet, and for them ReadWriteSet returns an unmarshal
 // error or a set that does not match the transaction.
-func (pt *ProcessedTransaction) ReadWriteSet() (driver.ReadWriteSet, error) {
-	return vault.NewPopulator().Populate(pt.Results())
+func (pt *ProcessedTransaction) ReadWriteSet() (ReadWriteSet, error) {
+	rws, err := vault.NewPopulator().Populate(pt.Results())
+	if err != nil {
+		return ReadWriteSet{}, err
+	}
+	return ReadWriteSet{rws: rws}, nil
 }
 
 // Ledger models the ledger of the channel's network. Each method queries the

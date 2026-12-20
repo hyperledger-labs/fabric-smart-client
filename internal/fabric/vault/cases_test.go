@@ -16,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/iterators"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -283,12 +284,12 @@ func TTestShardLikeCommit(t *testing.T, ddb fstore.VaultStore, vp artifactsProvi
 
 	// SCENARIO 1: there is a read conflict in the proposed rwset
 	// create the read-write set
-	rwsb := &driver.ReadWriteSet{
-		Reads:         map[vstore.Namespace]driver.NamespaceReads{},
+	rwsb := &frwset.ReadWriteSet{
+		Reads:         map[vstore.Namespace]frwset.NamespaceReads{},
 		OrderedReads:  map[string][]string{},
-		Writes:        map[string]driver.NamespaceWrites{},
+		Writes:        map[string]frwset.NamespaceWrites{},
 		OrderedWrites: map[string][]string{},
-		MetaWrites:    map[string]driver.KeyedMetaWrites{},
+		MetaWrites:    map[string]frwset.KeyedMetaWrites{},
 	}
 	rwsb.ReadSet.Add(ns, k1, versionBlockTxNumToBytes(35, 1))
 	rwsb.ReadSet.Add(ns, k2, versionBlockTxNumToBytes(37, 2))
@@ -321,12 +322,12 @@ func TTestShardLikeCommit(t *testing.T, ddb fstore.VaultStore, vp artifactsProvi
 
 	// SCENARIO 2: there is no read conflict
 	// create the read-write set
-	rwsb = &driver.ReadWriteSet{
-		Reads:         map[vstore.Namespace]driver.NamespaceReads{},
+	rwsb = &frwset.ReadWriteSet{
+		Reads:         map[vstore.Namespace]frwset.NamespaceReads{},
 		OrderedReads:  map[string][]string{},
-		Writes:        map[string]driver.NamespaceWrites{},
+		Writes:        map[string]frwset.NamespaceWrites{},
 		OrderedWrites: map[string][]string{},
-		MetaWrites:    map[string]driver.KeyedMetaWrites{},
+		MetaWrites:    map[string]frwset.KeyedMetaWrites{},
 	}
 	rwsb.ReadSet.Add(ns, k1, versionBlockTxNumToBytes(35, 1))
 	rwsb.ReadSet.Add(ns, k2, versionBlockTxNumToBytes(37, 3))
@@ -380,8 +381,8 @@ func TTestVaultErr(t *testing.T, ddb fstore.VaultStore, vp artifactsProvider) {
 	err = vault1.DiscardTx(context.Background(), "non-existent", "")
 	require.EqualError(t, err, "read-write set for txids [[non-existent]] could not be found")
 
-	rws := &driver.ReadWriteSet{
-		Reads:        map[vstore.Namespace]driver.NamespaceReads{},
+	rws := &frwset.ReadWriteSet{
+		Reads:        map[vstore.Namespace]frwset.NamespaceReads{},
 		OrderedReads: map[string][]string{},
 	}
 	rws.ReadSet.Add("pineapple", "key", versionBlockTxNumToBytes(35, 1))

@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package vault
 
 import (
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -15,8 +16,8 @@ import (
 )
 
 type VersionBuilder interface {
-	VersionedValues(rws *driver.ReadWriteSet, ns vstore.Namespace, writes driver.NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]driver.VaultValue, error)
-	VersionedMetaValues(rws *driver.ReadWriteSet, ns vstore.Namespace, writes driver.KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]fstore.VaultMetadataValue, error)
+	VersionedValues(rws *rwset.ReadWriteSet, ns vstore.Namespace, writes rwset.NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]driver.VaultValue, error)
+	VersionedMetaValues(rws *rwset.ReadWriteSet, ns vstore.Namespace, writes rwset.KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]fstore.VaultMetadataValue, error)
 }
 
 type rwSetMapper struct {

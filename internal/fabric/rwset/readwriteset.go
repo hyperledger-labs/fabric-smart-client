@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package driver
+package rwset
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"sort"
 
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -169,7 +170,7 @@ func (w *WriteSet) Clear(ns string) {
 }
 
 // NamespaceReads maps each key read in a namespace to the version read.
-type NamespaceReads map[string]RawVersion
+type NamespaceReads map[string]driver.RawVersion
 
 // Equals returns nil if r and o hold the same keys and versions, and otherwise an
 // error naming the first key that differs.
@@ -194,10 +195,10 @@ type ReadSet struct {
 }
 
 // Add records that key was read in ns at version, replacing any earlier version.
-func (r *ReadSet) Add(ns vstore.Namespace, key string, version RawVersion) {
+func (r *ReadSet) Add(ns vstore.Namespace, key string, version driver.RawVersion) {
 	nsMap, in := r.Reads[ns]
 	if !in {
-		nsMap = make(map[vstore.Namespace]RawVersion)
+		nsMap = make(map[vstore.Namespace]driver.RawVersion)
 
 		r.Reads[ns] = nsMap
 		r.OrderedReads[ns] = make([]string, 0, 8)
@@ -211,7 +212,7 @@ func (r *ReadSet) Add(ns vstore.Namespace, key string, version RawVersion) {
 }
 
 // Get returns the version read for key in ns, and false if key was not read.
-func (r *ReadSet) Get(ns vstore.Namespace, key string) (RawVersion, bool) {
+func (r *ReadSet) Get(ns vstore.Namespace, key string) (driver.RawVersion, bool) {
 	entry, in := r.Reads[ns][key]
 	return entry, in
 }
@@ -229,7 +230,7 @@ func (r *ReadSet) GetAt(ns vstore.Namespace, i int) (string, bool) {
 
 // Clear removes the reads of ns.
 func (r *ReadSet) Clear(ns vstore.Namespace) {
-	r.Reads[ns] = map[string]RawVersion{}
+	r.Reads[ns] = map[string]driver.RawVersion{}
 	r.OrderedReads[ns] = []string{}
 }
 

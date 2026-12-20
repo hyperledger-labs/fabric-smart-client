@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/vault/fake"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
@@ -25,7 +26,7 @@ func TestConcurrency(t *testing.T) {
 	qe := fake.NewQE()
 	idsr := fake.TxStatusStore{}
 
-	i := newVaultInterceptor(logging.MustGetLogger(), driver.EmptyRWSet(), qe, idsr, "1")
+	i := newVaultInterceptor(logging.MustGetLogger(), rwset.EmptyRWSet(), qe, idsr, "1")
 	s, err := i.GetState(t.Context(), "ns", "key")
 	require.NoError(t, err)
 	require.Equal(t, qe.State.Raw, s, "with no opts, getstate should return the FromStorage value (query executor)")
@@ -70,7 +71,7 @@ func TestAddReadAt(t *testing.T) {
 	t.Parallel()
 	qe := fake.QE{}
 	idsr := fake.TxStatusStore{}
-	i := newVaultInterceptor(logging.MustGetLogger(), driver.EmptyRWSet(), qe, idsr, "1")
+	i := newVaultInterceptor(logging.MustGetLogger(), rwset.EmptyRWSet(), qe, idsr, "1")
 
 	require.NoError(t, i.AddReadAt(t.Context(), "ns", "key", []byte("version")))
 	require.Len(t, i.RWs().Reads, 1)
@@ -128,7 +129,7 @@ func (nilStateQE) Done() error { return nil }
 func newTestInterceptor(qe VersionedQueryExecutor) *Interceptor {
 	return NewInterceptor(
 		logging.MustGetLogger(),
-		driver.EmptyRWSet(),
+		rwset.EmptyRWSet(),
 		qe,
 		fake.TxStatusStore{},
 		"tx1",
@@ -315,7 +316,7 @@ func TestInterceptorEquals(t *testing.T) {
 	require.NoError(t, other.SetState(t.Context(), "ns", "k1", []byte("different")))
 	require.ErrorContains(t, a.Equals(other), "writes do not match")
 
-	inspector := &Inspector{Rws: driver.EmptyRWSet()}
+	inspector := &Inspector{Rws: rwset.EmptyRWSet()}
 	require.NoError(t, inspector.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 	require.NoError(t, a.Equals(inspector))
 
@@ -333,16 +334,16 @@ func TestInterceptorEquals(t *testing.T) {
 	require.ErrorContains(t, a.Equals(metaMismatch), "meta writes do not match")
 
 	// The same three comparisons run against an Inspector.
-	inspectorReads := &Inspector{Rws: driver.EmptyRWSet()}
+	inspectorReads := &Inspector{Rws: rwset.EmptyRWSet()}
 	require.NoError(t, inspectorReads.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 	inspectorReads.Rws.ReadSet.Add("ns", "k1", []byte("version"))
 	require.ErrorContains(t, a.Equals(inspectorReads), "reads do not match")
 
-	inspectorWrites := &Inspector{Rws: driver.EmptyRWSet()}
+	inspectorWrites := &Inspector{Rws: rwset.EmptyRWSet()}
 	require.NoError(t, inspectorWrites.Rws.WriteSet.Add("ns", "k1", []byte("different")))
 	require.ErrorContains(t, a.Equals(inspectorWrites), "writes do not match")
 
-	inspectorMeta := &Inspector{Rws: driver.EmptyRWSet()}
+	inspectorMeta := &Inspector{Rws: rwset.EmptyRWSet()}
 	require.NoError(t, inspectorMeta.Rws.WriteSet.Add("ns", "k1", []byte("v1")))
 	require.NoError(t, inspectorMeta.Rws.MetaWriteSet.Add("ns", "k1", map[string][]byte{"md": []byte("m")}))
 	require.ErrorContains(t, a.Equals(inspectorMeta), "meta writes do not match")

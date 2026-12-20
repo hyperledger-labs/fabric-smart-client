@@ -20,8 +20,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/logging"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 )
 
 const (
@@ -33,10 +33,10 @@ const (
 //   - "mixed": every key gets both a write and a read (read-write entries)
 //   - "reads-only": every key gets only a read, no writes at all
 //   - "writes-only": every key gets only a write (blind write), no reads at all
-func buildRWSet(t *testing.T, mode string) (driver.ReadWriteSet, map[string][]byte) {
+func buildRWSet(t *testing.T, mode string) (rwset.ReadWriteSet, map[string][]byte) {
 	t.Helper()
 
-	rws := driver.EmptyRWSet()
+	rws := rwset.EmptyRWSet()
 	nsInfo := map[string][]byte{}
 
 	for n := range numNamespaces {
@@ -112,7 +112,7 @@ func withUnknownField[M proto.Message](m M) M {
 func TestMarshal_DoesNotLogRawValues(t *testing.T) { //nolint:paralleltest // swaps the package logger
 	logs := vault.RecordLogs(t)
 	secret := []byte("secret-value")
-	rws := driver.EmptyRWSet()
+	rws := rwset.EmptyRWSet()
 	require.NoError(t, rws.WriteSet.Add("ns", "blind", secret))
 	require.NoError(t, rws.WriteSet.Add("ns", "rw", append([]byte(nil), secret...)))
 	rws.ReadSet.Add("ns", "rw", vault.MarshalVersion(1))
@@ -203,7 +203,7 @@ func TestRWSetFromBytes_AcceptsKnownFields(t *testing.T) {
 func TestRWSetFromBytes_DoesNotKeepInsertionOrder(t *testing.T) {
 	t.Parallel()
 
-	rws := driver.EmptyRWSet()
+	rws := rwset.EmptyRWSet()
 	// "a" is read and written, "z" only read, "y" only written.
 	rws.ReadSet.Add("ns", "a", nil)
 	rws.ReadSet.Add("ns", "z", nil)

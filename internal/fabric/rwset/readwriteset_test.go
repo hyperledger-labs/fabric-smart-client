@@ -4,7 +4,7 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package driver
+package rwset
 
 import (
 	"encoding/base64"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
 )
 
@@ -56,12 +57,12 @@ func TestEqualsWrappers(t *testing.T) {
 	require.NoError(t, NamespaceWrites{"k": []byte("v")}.Equals(NamespaceWrites{"k": []byte("v")}))
 	require.Error(t, NamespaceWrites{"k": []byte("v")}.Equals(NamespaceWrites{"k": []byte("x")}))
 
-	require.NoError(t, NamespaceReads{"k": RawVersion("v")}.Equals(NamespaceReads{"k": RawVersion("v")}))
-	require.Error(t, NamespaceReads{"k": RawVersion("v")}.Equals(NamespaceReads{"k": RawVersion("x")}))
+	require.NoError(t, NamespaceReads{"k": driver.RawVersion("v")}.Equals(NamespaceReads{"k": driver.RawVersion("v")}))
+	require.Error(t, NamespaceReads{"k": driver.RawVersion("v")}.Equals(NamespaceReads{"k": driver.RawVersion("x")}))
 
-	reads := Reads{"ns": NamespaceReads{"k": RawVersion("v")}}
-	require.NoError(t, reads.Equals(Reads{"ns": NamespaceReads{"k": RawVersion("v")}}))
-	require.Error(t, reads.Equals(Reads{"ns": NamespaceReads{"k": RawVersion("x")}}))
+	reads := Reads{"ns": NamespaceReads{"k": driver.RawVersion("v")}}
+	require.NoError(t, reads.Equals(Reads{"ns": NamespaceReads{"k": driver.RawVersion("v")}}))
+	require.Error(t, reads.Equals(Reads{"ns": NamespaceReads{"k": driver.RawVersion("x")}}))
 
 	meta := KeyedMetaWrites{"k": vstore.Metadata{"m": []byte("v")}}
 	require.NoError(t, meta.Equals(KeyedMetaWrites{"k": vstore.Metadata{"m": []byte("v")}}))
@@ -139,8 +140,8 @@ func TestReadSetClear(t *testing.T) {
 	t.Parallel()
 
 	rws := EmptyRWSet()
-	rws.ReadSet.Add("ns1", "k1", RawVersion("v1"))
-	rws.ReadSet.Add("ns2", "k2", RawVersion("v2"))
+	rws.ReadSet.Add("ns1", "k1", driver.RawVersion("v1"))
+	rws.ReadSet.Add("ns2", "k2", driver.RawVersion("v2"))
 
 	rws.ReadSet.Clear("ns1")
 
@@ -194,16 +195,16 @@ func TestSetAddIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	rws := EmptyRWSet()
-	rws.ReadSet.Add("ns", "k1", RawVersion("v1"))
-	rws.ReadSet.Add("ns", "k1", RawVersion("v2"))
-	rws.ReadSet.Add("ns", "k2", RawVersion("v3"))
+	rws.ReadSet.Add("ns", "k1", driver.RawVersion("v1"))
+	rws.ReadSet.Add("ns", "k1", driver.RawVersion("v2"))
+	rws.ReadSet.Add("ns", "k2", driver.RawVersion("v3"))
 
 	require.Equal(t, []string{"k1", "k2"}, rws.OrderedReads["ns"])
 	require.Len(t, rws.Reads["ns"], len(rws.OrderedReads["ns"]))
 
 	version, in := rws.ReadSet.Get("ns", "k1")
 	require.True(t, in)
-	require.Equal(t, RawVersion("v2"), version, "the later read wins")
+	require.Equal(t, driver.RawVersion("v2"), version, "the later read wins")
 
 	// WriteSet.Add already behaved this way; assert it so the two stay aligned.
 	require.NoError(t, rws.WriteSet.Add("ns", "k1", []byte("v1")))

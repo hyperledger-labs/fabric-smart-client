@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/binary"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -26,7 +27,7 @@ func (*BlockTxIndexVersionComparator) Equal(a, c driver.RawVersion) bool {
 
 type BlockTxIndexVersionBuilder struct{}
 
-func (*BlockTxIndexVersionBuilder) VersionedValues(_ *driver.ReadWriteSet, _ vstore.Namespace, writes driver.NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]driver.VaultValue, error) {
+func (*BlockTxIndexVersionBuilder) VersionedValues(_ *rwset.ReadWriteSet, _ vstore.Namespace, writes rwset.NamespaceWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]driver.VaultValue, error) {
 	vals := make(map[vstore.PKey]driver.VaultValue, len(writes))
 	for pkey, val := range writes {
 		vals[pkey] = driver.VaultValue{Raw: val, Version: BlockTxIndexToBytes(block, indexInBloc)}
@@ -34,7 +35,7 @@ func (*BlockTxIndexVersionBuilder) VersionedValues(_ *driver.ReadWriteSet, _ vst
 	return vals, nil
 }
 
-func (*BlockTxIndexVersionBuilder) VersionedMetaValues(_ *driver.ReadWriteSet, _ vstore.Namespace, writes driver.KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]fstore.VaultMetadataValue, error) {
+func (*BlockTxIndexVersionBuilder) VersionedMetaValues(_ *rwset.ReadWriteSet, _ vstore.Namespace, writes rwset.KeyedMetaWrites, block driver.BlockNum, indexInBloc driver.TxNum) (map[vstore.PKey]fstore.VaultMetadataValue, error) {
 	vals := make(map[vstore.PKey]fstore.VaultMetadataValue, len(writes))
 	for pkey, val := range writes {
 		vals[pkey] = fstore.VaultMetadataValue{Metadata: val, Version: BlockTxIndexToBytes(block, indexInBloc)}

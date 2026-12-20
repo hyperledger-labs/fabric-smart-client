@@ -11,6 +11,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fstore "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/driver"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
@@ -23,7 +24,7 @@ var errReadOnly = errors.New("an inspected rwset is read-only")
 // Inspector is the read-only RWSet of Vault.InspectRWSet. Its GetState and
 // GetStateMetadata read the write set, whatever the option.
 type Inspector struct {
-	Rws driver.ReadWriteSet
+	Rws rwset.ReadWriteSet
 }
 
 func (*Inspector) IsClosed() bool {

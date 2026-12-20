@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/chaguar/vault"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	fdriver "github.com/hyperledger-labs/fabric-smart-client/platform/fabric/driver"
 	vstore "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/driver"
@@ -544,12 +545,12 @@ func TestMarshal_RequiresNamespaceInfo(t *testing.T) {
 	t.Parallel()
 	m := vault.NewMarshaller()
 
-	writes := fdriver.EmptyRWSet()
+	writes := rwset.EmptyRWSet()
 	require.NoError(t, writes.WriteSet.Add("ns1", "key1", []byte("val1")))
 	_, err := m.Marshal("tx1", &writes, nil)
 	require.ErrorContains(t, err, "nsInfo does not contain entry for ns = [ns1]")
 
-	reads := fdriver.EmptyRWSet()
+	reads := rwset.EmptyRWSet()
 	reads.ReadSet.Add("ns1", "key1", vault.MarshalVersion(1))
 	_, err = m.Marshal("tx1", &reads, nil)
 	require.ErrorContains(t, err, "nsInfo does not contain entry for ns = [ns1]")

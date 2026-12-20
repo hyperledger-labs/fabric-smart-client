@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/ledger/kvledger/rwsetutil"
+	frwset "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/rwset"
 	fvault "github.com/hyperledger-labs/fabric-smart-client/internal/fabric/storage/vault"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/collections/sets"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
@@ -35,7 +36,7 @@ func NewVault(vaultStore fvault.CachedVaultStore, metricsProvider metrics.Provid
 	)
 }
 
-func newFabricInterceptor(logger logging.Logger, rwSet driver.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txID string) TxInterceptor {
+func newFabricInterceptor(logger logging.Logger, rwSet frwset.ReadWriteSet, qe VersionedQueryExecutor, vaultStore TxStatusStore, txID string) TxInterceptor {
 	return NewInterceptor(
 		logger,
 		rwSet,
@@ -55,19 +56,19 @@ func NewPopulator() *populator {
 	return &populator{}
 }
 
-func (p *populator) Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) (driver.ReadWriteSet, error) {
+func (p *populator) Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) (frwset.ReadWriteSet, error) {
 	txRWSet := &rwset.TxReadWriteSet{}
 	err := proto.Unmarshal(rwsetBytes, txRWSet)
 	if err != nil {
-		return driver.ReadWriteSet{}, errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")
+		return frwset.ReadWriteSet{}, errors.Wrap(err, "provided invalid read-write set bytes, unmarshal failed")
 	}
 
 	rwsIn, err := rwsetutil.TxRwSetFromProtoMsg(txRWSet)
 	if err != nil {
-		return driver.ReadWriteSet{}, errors.Wrap(err, "provided invalid read-write set bytes, TxRwSetFromProtoMsg failed")
+		return frwset.ReadWriteSet{}, errors.Wrap(err, "provided invalid read-write set bytes, TxRwSetFromProtoMsg failed")
 	}
 
-	rws := driver.EmptyRWSet()
+	rws := frwset.EmptyRWSet()
 	namespaceSet := sets.New(namespaces...)
 	for _, nsrws := range rwsIn.NsRwSets {
 		ns := nsrws.NameSpace
@@ -89,7 +90,7 @@ func (p *populator) Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) 
 
 		for _, write := range nsrws.KvRwSet.Writes {
 			if err := rws.WriteSet.Add(ns, write.Key, write.Value); err != nil {
-				return driver.ReadWriteSet{}, err
+				return frwset.ReadWriteSet{}, err
 			}
 		}
 
@@ -100,7 +101,7 @@ func (p *populator) Populate(rwsetBytes []byte, namespaces ...vstore.Namespace) 
 			}
 
 			if err := rws.MetaWriteSet.Add(ns, metaWrite.Key, metadata); err != nil {
-				return driver.ReadWriteSet{}, err
+				return frwset.ReadWriteSet{}, err
 			}
 		}
 	}
@@ -112,7 +113,7 @@ type marshaller struct {
 	versionMarshaller BlockTxIndexVersionMarshaller
 }
 
-func (m *marshaller) Marshal(_ string, rws *driver.ReadWriteSet) ([]byte, error) {
+func (m *marshaller) Marshal(_ string, rws *frwset.ReadWriteSet) ([]byte, error) {
 	rwsb := rwsetutil.NewRWSetBuilder()
 
 	for ns, keyMap := range rws.Reads {
@@ -147,7 +148,7 @@ func (m *marshaller) Marshal(_ string, rws *driver.ReadWriteSet) ([]byte, error)
 	return proto.Marshal(simRes.PubSimulationResults)
 }
 
-func (m *marshaller) Append(destination *driver.ReadWriteSet, raw []byte, nss ...string) error {
+func (m *marshaller) Append(destination *frwset.ReadWriteSet, raw []byte, nss ...string) error {
 	txRWSet := &rwset.TxReadWriteSet{}
 	err := proto.Unmarshal(raw, txRWSet)
 	if err != nil {
