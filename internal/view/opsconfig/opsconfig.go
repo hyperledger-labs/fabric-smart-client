@@ -4,7 +4,9 @@ Copyright IBM Corp. All Rights Reserved.
 SPDX-License-Identifier: Apache-2.0
 */
 
-package operations
+// Package opsconfig resolves the listener and the client-certificate requirement of the
+// operations endpoints (fsc.metrics) from a node's configuration.
+package opsconfig
 
 import (
 	"fmt"
@@ -40,7 +42,7 @@ func ResolveListener(c driver.ConfigService) (string, grpcconn.SecureOptions, er
 }
 
 // ResolveClientAuth resolves fsc.metrics.clientAuthRequired, required when absent, and returns the
-// warning operations.NewOptionsFromConfig logs, empty when there is none. A value strconv.ParseBool
+// warning the node logs, empty when there is none. A value strconv.ParseBool
 // rejects, including null, is an error, so a typo cannot disable the check. When the listener
 // serving the operations endpoints never requests a client certificate, they reject every
 // request: an explicit true is then an error, and a defaulted one is returned with a warning

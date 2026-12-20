@@ -11,11 +11,11 @@ import (
 	"strings"
 
 	"github.com/hyperledger-labs/fabric-smart-client/internal/fabric/fns"
+	"github.com/hyperledger-labs/fabric-smart-client/internal/view/opsconfig"
 	"github.com/hyperledger-labs/fabric-smart-client/node"
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 	sdk "github.com/hyperledger-labs/fabric-smart-client/platform/view/sdk"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
-	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/metrics/operations"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/tracing"
 )
 
@@ -75,7 +75,7 @@ func ValidateConfig(confPath string) (Report, error) {
 			report.Checks = append(report.Checks, fmt.Sprintf("validated %s server configuration", surface))
 		}
 	}
-	_, warning, err := operations.ResolveClientAuth(configService)
+	_, warning, err := opsconfig.ResolveClientAuth(configService)
 	if err != nil {
 		return report, errors.Wrap(err, "invalid fsc.metrics configuration")
 	}
