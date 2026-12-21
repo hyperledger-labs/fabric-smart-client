@@ -33,7 +33,7 @@ type Discovery struct {
 	QueryForPeers       bool
 
 	// excluded holds the identities of the peers GetEndorsers leaves out.
-	excluded map[string]struct{}
+	excluded []view.Identity
 
 	discoveryResultsCacheLock sync.RWMutex
 	discoveryResultsCache     cache.Map[string, discovery.Response]
@@ -464,22 +464,11 @@ func ccCall(ccNames ...string) []*pb.ChaincodeCall {
 	return call
 }
 
-// exclude makes GetEndorsers leave out the peers of ids, so that discovery picks the
-// endorsers of a layout without them.
-func (d *Discovery) exclude(ids ...view.Identity) {
-	if d.excluded == nil {
-		d.excluded = make(map[string]struct{}, len(ids))
-	}
-	for _, id := range ids {
-		d.excluded[string(id)] = struct{}{}
-	}
-}
-
 // byMSPIDs keeps the endorsers of mspIDs, every endorser if mspIDs is empty, except those
 // whose identity is in excluded.
 type byMSPIDs struct {
 	mspIDs   []string
-	excluded map[string]struct{}
+	excluded []view.Identity
 }
 
 func (b *byMSPIDs) Filter(endorsers discovery.Endorsers) discovery.Endorsers {
@@ -489,7 +478,7 @@ func (b *byMSPIDs) Filter(endorsers discovery.Endorsers) discovery.Endorsers {
 
 	var filteredEndorsers discovery.Endorsers
 	for _, endorser := range endorsers {
-		if _, ok := b.excluded[string(endorser.Identity)]; ok {
+		if slices.ContainsFunc(b.excluded, func(id view.Identity) bool { return id.Equal(endorser.Identity) }) {
 			continue
 		}
 		if len(b.mspIDs) > 0 && !slices.Contains(b.mspIDs, endorser.MSPID) {

@@ -36,8 +36,8 @@ type ChaincodeInvocation interface {
 	// cannot be reached, or fails to process the proposal, is replaced within the
 	// same attempt: discovery picks a layout without it, and only the peers of that
 	// layout that have not endorsed yet receive the proposal. Endorse fails if no
-	// such layout is left. Peers named with WithEndorsersByConnConfig are not
-	// replaced.
+	// such layout is left, or if the endorsers of three replacement layouts fail
+	// too. Peers named with WithEndorsersByConnConfig are not replaced.
 	Endorse(ctx context.Context) (Envelope, error)
 
 	// Query evaluates the invocation on the endorsers and returns the payload of

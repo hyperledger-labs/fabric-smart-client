@@ -354,7 +354,7 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 		// An endorsement replaces an endorser that fails with another layout discovery picks,
 		// which still satisfies the endorsement policy; the replacements' clients are closed
 		// with the others.
-		responses, err = i.endorseReplacing(ctx, discovery, endorsers, signedProp, &endorsers)
+		responses, err = i.endorseReplacing(ctx, discovery, signedProp, &endorsers)
 	} else {
 		responses, err = collectResponses(ctx, endorsers, signedProp, query)
 	}
@@ -465,15 +465,17 @@ func (i *Invoke) peerEndorsers(peers []driver.DiscoveredPeer, known []endorser) 
 // layout after endorsers failed.
 const maxEndorserReplacements = 3
 
-// endorseReplacing sends signedProposal to endorsers, the peers of a layout d picked, and
-// returns the response of each. An endorser that cannot be dialled or fails to process the
-// proposal is excluded from d, which picks another layout without it, and the proposal goes
-// only to the peers of that layout that have not answered yet. The responses are those of
-// every peer of the last layout, so they satisfy the endorsement policy as each layout does.
-// A peer that answers, with an error status too, is not replaced. It fails with the endorsers'
-// failures when d finds no layout without the failed peers or after maxEndorserReplacements
-// replacements. The clients it opens are appended to opened for the caller to close.
-func (i *Invoke) endorseReplacing(ctx context.Context, d *Discovery, endorsers []endorser, signedProposal *pb.SignedProposal, opened *[]endorser) ([]*pb.ProposalResponse, error) {
+// endorseReplacing sends signedProposal to the endorsers in opened, the peers of a layout d
+// picked, and returns the response of each. An endorser that cannot be dialled or fails to
+// process the proposal is excluded from d, which picks another layout without it, and the
+// proposal goes only to the peers of that layout that have not answered yet. The responses are
+// those of every peer of the last layout, so they satisfy the endorsement policy as each layout
+// does. A peer that answers, with an error status too, is not replaced. It fails with the
+// endorsers' failures, joined with the reason it stopped: ctx ended, d found no layout without
+// the failed peers, or maxEndorserReplacements replacements failed too. The clients of the
+// replacements are appended to opened, for the caller to close.
+func (i *Invoke) endorseReplacing(ctx context.Context, d *Discovery, signedProposal *pb.SignedProposal, opened *[]endorser) ([]*pb.ProposalResponse, error) {
+	endorsers := slices.Clone(*opened)
 	answered := map[string]*pb.ProposalResponse{}
 	var failures []error
 	for round := 0; ; round++ {
@@ -500,11 +502,15 @@ func (i *Invoke) endorseReplacing(ctx context.Context, d *Discovery, endorsers [
 			}
 			return result, nil
 		}
+		// Once ctx ends every send fails with it, so a replacement would exclude healthy peers.
+		if err := ctx.Err(); err != nil {
+			return nil, errors.Join(append(failures, errors.Wrap(err, "stopped replacing endorsers"))...)
+		}
 		if round == maxEndorserReplacements {
-			return nil, errors.Join(failures...)
+			return nil, errors.Join(append(failures, errors.Errorf("gave up after replacing failed endorsers %d times", maxEndorserReplacements))...)
 		}
 
-		d.exclude(failed...)
+		d.excluded = append(d.excluded, failed...)
 		peers, err := d.GetEndorsers(ctx)
 		if err != nil {
 			return nil, errors.Join(append(failures, errors.WithMessage(err, "no endorsers to replace the failed ones"))...)

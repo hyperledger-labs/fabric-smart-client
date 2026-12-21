@@ -1203,3 +1203,38 @@ func TestInvoke_NoReplacementForUnreachableEndorser(t *testing.T) {
 	require.ErrorContains(t, err, "connection refused by peer0.org1:7051")
 	require.ErrorContains(t, err, "no endorsers to replace the failed ones")
 }
+
+// The endorsement gives up after the endorsers of maxEndorserReplacements replacement layouts
+// failed too: the first layout and three replacements, four proposals in all.
+func TestInvoke_GivesUpReplacingEndorsers(t *testing.T) {
+	t.Parallel()
+
+	endpoints := []string{"peer0.org1:7051", "peer1.org1:7051", "peer2.org1:7051", "peer3.org1:7051", "peer4.org1:7051"}
+	fix, peers := replacementFixture(t, map[string]int{"Org1MSP": 1}, map[string][]string{"Org1MSP": endpoints}, endpoints...)
+
+	_, err := newReplacementInvoke(fix).Endorse(t.Context())
+	require.ErrorContains(t, err, "gave up after replacing failed endorsers 3 times")
+	calls := 0
+	for _, p := range peers {
+		calls += p.endorser.ProcessProposalCallCount()
+	}
+	require.Equal(t, 4, calls)
+}
+
+// Once the context ends, a failed endorser is not replaced: every send would fail with the
+// context, and replacing would only exclude healthy peers.
+func TestInvoke_StopsReplacingWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
+
+	fix, peers := replacementFixture(t, map[string]int{"Org1MSP": 1}, map[string][]string{"Org1MSP": {"peer0.org1:7051", "peer1.org1:7051"}}, "peer0.org1:7051")
+	ctx, cancel := context.WithCancel(t.Context())
+	peers["peer0.org1:7051"].endorser.ProcessProposalCalls(func(context.Context, *pb.SignedProposal, ...grpc.CallOption) (*pb.ProposalResponse, error) {
+		cancel()
+		return nil, errors.New("connection refused by peer0.org1:7051")
+	})
+
+	_, err := newReplacementInvoke(fix).Endorse(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "stopped replacing endorsers")
+	require.Zero(t, peers["peer1.org1:7051"].endorser.ProcessProposalCallCount(), "no replacement once the context ended")
+}
