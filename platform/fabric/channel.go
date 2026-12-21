@@ -13,6 +13,8 @@ import (
 	vdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
+// Channel gives access to the services of one channel of a Fabric network. Get
+// it from [NetworkService.Channel].
 type Channel struct {
 	subscriber vdriver.Subscriber
 	fns        driver.FabricNetworkService
@@ -31,18 +33,22 @@ func NewChannel(
 	return &Channel{subscriber: subscriber, fns: fns, ch: ch, committer: newCommitter(ch)}
 }
 
+// Name returns the name of the channel.
 func (c *Channel) Name() string {
 	return c.ch.Name()
 }
 
+// Vault returns the vault of the channel.
 func (c *Channel) Vault() *Vault {
 	return newVault(c.ch)
 }
 
+// Ledger returns the ledger of the channel.
 func (c *Channel) Ledger() *Ledger {
 	return &Ledger{l: c.ch.Ledger()}
 }
 
+// MSPManager returns the MSPs of the channel.
 func (c *Channel) MSPManager() *MSPManager {
 	return &MSPManager{ch: c.ch.ChannelMembership()}
 }
@@ -69,14 +75,18 @@ func (c *Channel) ACLChecker() *ACLChecker {
 	return newACLChecker(c.ch.ChannelMembership())
 }
 
+// Committer returns the committer of the channel.
 func (c *Channel) Committer() *Committer {
 	return c.committer
 }
 
+// Finality returns the finality service of the channel.
 func (c *Channel) Finality() *Finality {
 	return &Finality{finality: c.ch.Finality()}
 }
 
+// Chaincode returns the chaincode called name on the channel. A Chaguar channel has
+// no chaincodes; do not call it on a Chaguar network.
 func (c *Channel) Chaincode(name string) *Chaincode {
 	return &Chaincode{
 		fns:           c.fns,
@@ -85,10 +95,12 @@ func (c *Channel) Chaincode(name string) *Chaincode {
 	}
 }
 
+// Delivery returns the delivery service of the channel.
 func (c *Channel) Delivery() *Delivery {
 	return &Delivery{delivery: c.ch.Delivery()}
 }
 
+// MetadataService returns the store of the channel's transient data.
 func (c *Channel) MetadataService() *MetadataService {
 	return &MetadataService{ms: c.ch.MetadataService()}
 }

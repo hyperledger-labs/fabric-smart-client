@@ -8,12 +8,16 @@ package endorser
 
 import "slices"
 
+// Namespaces is a list of namespace names.
 type Namespaces []string
 
+// Count returns the number of namespaces.
 func (n Namespaces) Count() int {
 	return len(n)
 }
 
+// Match reports whether n and keys have the same length and every namespace of
+// n is in keys.
 func (n Namespaces) Match(keys Namespaces) bool {
 	if len(n) != len(keys) {
 		return false
@@ -28,6 +32,7 @@ func (n Namespaces) Match(keys Namespaces) bool {
 	return true
 }
 
+// Filter returns the namespaces for which f returns true, in order.
 func (n Namespaces) Filter(f func(k string) bool) Namespaces {
 	var filtered Namespaces
 	for _, output := range n {

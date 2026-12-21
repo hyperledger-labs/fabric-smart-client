@@ -15,6 +15,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/pkg/errors"
 )
 
+// MarshalContext encodes c as JSON, for [UnmarshalContext] to decode.
 func MarshalContext(c trace.SpanContext) ([]byte, error) {
 	return json.Marshal(&spanContext{
 		TraceID:    c.TraceID().String(),
@@ -25,6 +26,8 @@ func MarshalContext(c trace.SpanContext) ([]byte, error) {
 	})
 }
 
+// UnmarshalContext decodes a span context encoded by [MarshalContext]. An
+// encoded empty span context decodes to the zero [trace.SpanContext].
 func UnmarshalContext(data []byte) (trace.SpanContext, error) {
 	var sc spanContext
 	if err := json.Unmarshal(data, &sc); err != nil {

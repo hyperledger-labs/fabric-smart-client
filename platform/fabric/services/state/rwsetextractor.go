@@ -22,10 +22,15 @@ type Network interface {
 	Channel(name string) (*fabric.Channel, error)
 }
 
+// RWSetProcessor is the read-write set processor that, for a transaction whose
+// transient data this node stores, copies each write's field mapping from that
+// transient data into the write's state metadata; see [RWSetProcessor.Process].
 type RWSetProcessor struct {
 	network Network
 }
 
+// NewRWSetProcessor returns an [RWSetProcessor] that looks up channels in
+// network.
 func NewRWSetProcessor(network Network) *RWSetProcessor {
 	return &RWSetProcessor{network: network}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/driver"
 )
 
+// SignerService gives the signers and verifiers of identities on a network.
 type SignerService struct {
 	sigService driver.SigService
 }

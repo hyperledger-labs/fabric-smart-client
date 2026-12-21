@@ -43,6 +43,9 @@ type Command struct {
 	IDs Identities `json:"Ids"`
 }
 
+// Namespace is the namespace of a state-based [Transaction]: the commands it
+// carries and the states it reads, writes and deletes. Use it through the
+// Transaction that embeds it; the zero value is not usable.
 type Namespace struct {
 	tx              *endorser.Transaction
 	metaHandlers    []metaHandler
@@ -516,6 +519,8 @@ func (n *Namespace) RWSet(ctx context.Context) (*fabric.RWSet, error) {
 	return n.tx.RWSet(ctx)
 }
 
+// GetService returns the service matching v from the transaction's service
+// provider, as [view.ServiceProvider.GetService] describes.
 func (n *Namespace) GetService(v any) (any, error) {
 	return n.tx.GetService(v)
 }

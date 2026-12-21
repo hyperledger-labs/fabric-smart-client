@@ -11,6 +11,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view"
 )
 
+// IdentityProvider gives the identities the node knows on a network.
 type IdentityProvider struct {
 	localMembership driver.LocalMembership
 	ip              driver.IdentityProvider

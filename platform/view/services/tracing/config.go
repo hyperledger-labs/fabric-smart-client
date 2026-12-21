@@ -24,8 +24,12 @@ const (
 	labelNamesKey = "label_names"
 )
 
+// LabelName is the name of a metric label.
 type LabelName = string
 
+// MetricsOpts names the metrics a tracer records for its spans: Namespace and
+// Subsystem prefix the metric names, and LabelNames are the labels the metrics
+// carry.
 type MetricsOpts struct {
 	Namespace  string
 	Subsystem  string
@@ -49,6 +53,9 @@ func replacersSnapshot() map[string]string {
 	return replacers.Snapshot()
 }
 
+// WithMetricsOpts returns a tracer option that sets the metrics of the tracer to
+// o. An empty Namespace or Subsystem is taken from the package path of the
+// caller.
 func WithMetricsOpts(o MetricsOpts) trace.TracerOption {
 	namespace, subsystem := metrics.Namespace(getPackageName(), replacersSnapshot())
 	if len(o.Namespace) == 0 {

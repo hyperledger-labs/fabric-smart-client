@@ -28,6 +28,7 @@ func NewEnvelope(e driver.Envelope) *Envelope {
 	return &Envelope{Envelope: e}
 }
 
+// MarshalJSON encodes the serialized envelope as a JSON string, base64 like any []byte.
 func (e *Envelope) MarshalJSON() ([]byte, error) {
 	raw, err := e.Bytes()
 	if err != nil {
@@ -36,6 +37,7 @@ func (e *Envelope) MarshalJSON() ([]byte, error) {
 	return json.Marshal(raw)
 }
 
+// UnmarshalJSON sets the envelope from JSON written by [Envelope.MarshalJSON].
 func (e *Envelope) UnmarshalJSON(raw []byte) error {
 	var r []byte
 	err := json.Unmarshal(raw, &r)
@@ -49,6 +51,8 @@ func (e *Envelope) String() string {
 	return e.Envelope.String()
 }
 
+// Chaincode invokes, queries and discovers the endorsers of a chaincode on a channel. Get
+// it with [Channel.Chaincode]. The EventListener field receives the chaincode's events.
 type Chaincode struct {
 	chaincode     driver.Chaincode
 	fns           driver.FabricNetworkService
@@ -57,25 +61,31 @@ type Chaincode struct {
 
 // Invoke returns a chaincode invocation proxy struct for the passed function and arguments.
 // The invocation is signed by the default identity of the network unless
-// WithInvokerIdentity sets another one.
+// [ChaincodeInvocation.WithInvokerIdentity] sets another one.
 func (c *Chaincode) Invoke(function string, args ...any) *ChaincodeInvocation {
 	ci := &ChaincodeInvocation{invocation: c.chaincode.NewInvocation(function, args...)}
 	ci.WithInvokerIdentity(c.fns.LocalMembership().DefaultIdentity())
 	return ci
 }
 
+// Query returns a query of the chaincode function with args. The query is signed by the
+// default identity of the network unless [ChaincodeQuery.WithInvokerIdentity] sets another one.
 func (c *Chaincode) Query(function string, args ...any) *ChaincodeQuery {
 	ci := &ChaincodeQuery{invocation: c.chaincode.NewInvocation(function, args...)}
 	ci.WithInvokerIdentity(c.fns.LocalMembership().DefaultIdentity())
 	return ci
 }
 
+// Endorse returns an invocation of the chaincode function with args whose endorsements
+// are collected but not submitted. It is signed by the default identity of the network
+// unless [ChaincodeEndorse.WithInvokerIdentity] sets another one.
 func (c *Chaincode) Endorse(function string, args ...any) *ChaincodeEndorse {
 	ci := &ChaincodeEndorse{invocation: c.chaincode.NewInvocation(function, args...)}
 	ci.WithInvokerIdentity(c.fns.LocalMembership().DefaultIdentity())
 	return ci
 }
 
+// Discover returns a discovery of the chaincode's endorsers.
 func (c *Chaincode) Discover() *ChaincodeDiscover {
 	return &ChaincodeDiscover{ChaincodeDiscover: c.chaincode.NewDiscover()}
 }
@@ -101,6 +111,8 @@ func DiscoveredIdentities(d []driver.DiscoveredPeer) []view.Identity {
 	return ids
 }
 
+// ChaincodeDiscover discovers the endorsers of a chaincode. Get it with
+// [Chaincode.Discover].
 type ChaincodeDiscover struct {
 	driver.ChaincodeDiscover
 }
@@ -111,6 +123,7 @@ func (d *ChaincodeDiscover) Call(ctx context.Context) ([]driver.DiscoveredPeer, 
 	return d.ChaincodeDiscover.Call(ctx)
 }
 
+// WithFilterByMSPIDs restricts the discovered peers to those of the given MSPs.
 func (d *ChaincodeDiscover) WithFilterByMSPIDs(mspIDs ...string) *ChaincodeDiscover {
 	d.ChaincodeDiscover.WithFilterByMSPIDs(mspIDs...)
 	return d
@@ -162,11 +175,14 @@ func (i *ChaincodeInvocation) WithTransientEntry(k string, v any) *ChaincodeInvo
 	return i
 }
 
+// WithEndorsersByMSPIDs restricts the endorsers to peers of the given MSPs.
 func (i *ChaincodeInvocation) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeInvocation {
 	i.invocation.WithEndorsersByMSPIDs(mspIDs...)
 	return i
 }
 
+// WithEndorsersFromMyOrg restricts the endorsers to peers of the signer's MSP, unless
+// [ChaincodeInvocation.WithEndorsersByMSPIDs] names the MSPs.
 func (i *ChaincodeInvocation) WithEndorsersFromMyOrg() *ChaincodeInvocation {
 	i.invocation.WithEndorsersFromMyOrg()
 	return i
@@ -266,11 +282,14 @@ func (q *ChaincodeQuery) WithTransientEntry(k string, v any) *ChaincodeQuery {
 	return q
 }
 
+// WithEndorsersByMSPIDs restricts the endorsers to peers of the given MSPs.
 func (q *ChaincodeQuery) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeQuery {
 	q.invocation.WithEndorsersByMSPIDs(mspIDs...)
 	return q
 }
 
+// WithEndorsersFromMyOrg restricts the endorsers to peers of the signer's MSP, unless
+// [ChaincodeQuery.WithEndorsersByMSPIDs] names the MSPs.
 func (q *ChaincodeQuery) WithEndorsersFromMyOrg() *ChaincodeQuery {
 	q.invocation.WithEndorsersFromMyOrg()
 	return q
@@ -363,11 +382,14 @@ func (e *ChaincodeEndorse) WithTransientEntries(entries map[string]any) *Chainco
 	return e
 }
 
+// WithEndorsersByMSPIDs restricts the endorsers to peers of the given MSPs.
 func (e *ChaincodeEndorse) WithEndorsersByMSPIDs(mspIDs ...string) *ChaincodeEndorse {
 	e.invocation.WithEndorsersByMSPIDs(mspIDs...)
 	return e
 }
 
+// WithEndorsersFromMyOrg restricts the endorsers to peers of the signer's MSP, unless
+// [ChaincodeEndorse.WithEndorsersByMSPIDs] names the MSPs.
 func (e *ChaincodeEndorse) WithEndorsersFromMyOrg() *ChaincodeEndorse {
 	e.invocation.WithEndorsersFromMyOrg()
 	return e
@@ -385,6 +407,9 @@ func (e *ChaincodeEndorse) WithTxID(id driver.TxIDComponents) *ChaincodeEndorse 
 	return e
 }
 
+// WithImplicitCollections selects as endorsers the peers of the given MSPs, as the
+// implicit collections of those organizations require; it takes precedence over
+// [ChaincodeEndorse.WithEndorsersByMSPIDs].
 func (e *ChaincodeEndorse) WithImplicitCollections(mspIDs ...string) *ChaincodeEndorse {
 	e.invocation.WithImplicitCollections(mspIDs...)
 	return e

@@ -22,6 +22,8 @@ func versionGauge(provider metrics.Provider) metrics.Gauge {
 	return provider.NewGauge(fscVersion)
 }
 
+// NewMetricsProvider returns a Prometheus [metrics.Provider] if m.Provider is
+// "prometheus", and a provider whose metrics record nothing otherwise.
 func NewMetricsProvider(m MetricsOptions) metrics.Provider {
 	switch m.Provider {
 	case "prometheus":

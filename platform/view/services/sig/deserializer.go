@@ -17,11 +17,15 @@ import (
 
 var logger = logging.MustGetLogger()
 
+// MultiplexDeserializer is a [driver.SigDeserializer] that tries the
+// deserializers added with [MultiplexDeserializer.AddDeserializer] in turn. It is safe for concurrent
+// use.
 type MultiplexDeserializer struct {
 	deserializersMutex sync.RWMutex
 	deserializers      []driver.SigDeserializer
 }
 
+// NewMultiplexDeserializer returns a MultiplexDeserializer with no deserializers.
 func NewMultiplexDeserializer() *MultiplexDeserializer {
 	return &MultiplexDeserializer{
 		deserializers: []driver.SigDeserializer{},
@@ -78,6 +82,8 @@ func (d *MultiplexDeserializer) DeserializeSigner(raw []byte) (view.Signer, erro
 	return nil, errors.Errorf("failed signer deserialization [%v]", errs)
 }
 
+// Info returns the info of the first deserializer that reads raw and auditInfo,
+// or an error listing the error of each deserializer.
 func (d *MultiplexDeserializer) Info(raw, auditInfo []byte) (string, error) {
 	var errs []error
 
