@@ -215,6 +215,12 @@ value: a hash, for hash-hidden states. So each node stores the preimages of the
 transactions it endorses, and reads an agreement or an asset's private
 properties from that store.
 
+The Chaguar specs run the flow twice: once with dlog idemix credentials on
+FP256BN_AMCL, and once with Aries (BBS+) credentials on BLS12_381_BBS, set with
+the `IdemixAries` field of the idemix organization. Fabric 3.1 orderers and
+peers reject a channel configuration that holds an Aries Idemix MSP, so the
+Fabric specs use dlog only.
+
 ## Limits
 
 - The approver checks the shape of a transaction, its signatures and which

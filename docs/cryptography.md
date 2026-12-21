@@ -24,6 +24,23 @@ Every signature FSC makes or checks goes through BCCSP, the software provider of
 Idemix identities are pairing-based and are not post-quantum. ECDSA identities
 are not post-quantum either.
 
+A node's Idemix MSP takes its scheme from the key material, dlog or Aries
+(BBS+), and its curve from `user/SignerConfig`, where `idemixgen --curve` wrote
+it. Without a curve there, dlog uses FP256BN_AMCL and Aries uses BLS12_381_BBS.
+
+FSC verifies the Idemix identity of a channel organization with that
+organization's MSP in the channel configuration, built with idemix v0.4.0. The
+MSP uses the curve the channel configuration names. The organization directory
+given to configtxgen holds no `user/`, since a `user/SignerConfig` there would
+put the user's secret key into the channel configuration, so the channel
+configuration names no curve. The MSP then accepts dlog on FP256BN_AMCL and
+Aries on BLS12-381 (BLS12_381_BBS or BLS12_381_BBS_GURVY). The Chaguar
+committer v1.0.9 builds Idemix MSPs with the same idemix version. Fabric 3.1
+orderers and peers build them for dlog on FP256BN_AMCL only, and reject a
+channel configuration that holds an Aries Idemix MSP. On Chaguar, an Idemix MSP
+generated with `idemixgen --aries --curve BLS12_381_BBS` avoids the AMCL
+library that FP256BN_AMCL runs on.
+
 ### FSC node identity
 
 The node identity, `fsc.identity.cert.file` and `fsc.identity.key.file` loaded

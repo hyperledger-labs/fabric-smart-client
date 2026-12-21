@@ -259,6 +259,16 @@ has a variant whose organizations use `mldsa65`; see
 [Signature schemes and post-quantum cryptography](../../cryptography.md) for
 what the network accepts.
 
+### Choosing an Idemix scheme
+
+`EnableIdemix()` adds the organization `IdemixOrg`, whose issuer and users
+idemixgen generates as dlog credentials on FP256BN_AMCL. Set its
+`IdemixAries` field (`topology.Organization`) to generate Aries (BBS+)
+credentials on BLS12_381_BBS instead. FSC nodes verify both schemes; Fabric
+3.1 orderers and peers reject a channel configuration that holds an Aries
+Idemix MSP, so use it on Chaguar. `examples/assettransfer` runs its Chaguar
+flow with both schemes.
+
 ### Choosing a p2p comm type
 
 New suites use `fsc.WebSocket`. Add a `fsc.LibP2P` variant only when the suite

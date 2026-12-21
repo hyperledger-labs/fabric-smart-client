@@ -60,12 +60,65 @@ type Provider struct {
 }
 
 // NewProviderWithKVS returns a provider whose crypto keys are stored in kvs.
+// Like the Idemix MSP, it takes the scheme under which the issuer public key
+// imports, dlog first and then Aries (BBS+), on the curve the config names in
+// its curve ID, as idemixgen writes it into the signer config. A config
+// without one uses FP256BN_AMCL for dlog and BLS12_381_BBS for Aries.
 func NewProviderWithKVS(conf1 *msppb.MSPConfig, kvs KVS, sp driver.SignerService) (*Provider, error) {
-	cryptoProvider, err := NewKSVBCCSP(&kvsAdapter{kvs}, math.FP256BN_AMCL, false)
-	if err != nil {
-		return nil, err
+	if conf1 == nil {
+		return nil, errors.New("setup error: nil conf reference")
 	}
-	return NewProvider(conf1, sp, cryptoProvider)
+	var conf config.IdemixMSPConfig
+	if err := proto.Unmarshal(conf1.Config, protoadapt.MessageV2Of(&conf)); err != nil {
+		return nil, errors.Wrap(err, "failed unmarshalling idemix provider config")
+	}
+	named := math.CurveID(-1)
+	if conf.CurveId != "" {
+		// mathlib's own curves only: math.CurveIDToString panics on a curve
+		// another package appends to math.Curves.
+		for id := math.FP256BN_AMCL; id <= math.BLS12_381_BBS_GURVY; id++ {
+			if math.CurveIDToString(id) == conf.CurveId {
+				named = id
+			}
+		}
+		if named < 0 {
+			return nil, errors.Errorf("unsupported curve [%s]", conf.CurveId)
+		}
+	}
+	// The schemes and default curves of tryScheme in github.com/IBM/idemix/msp;
+	// TestProvider_Curves fails if the channel's MSP stops agreeing.
+	var errs []error
+	for _, scheme := range []struct {
+		name  string
+		aries bool
+		curve math.CurveID
+	}{{"dlog", false, math.FP256BN_AMCL}, {"aries", true, math.BLS12_381_BBS}} {
+		if named >= 0 {
+			scheme.curve = named
+		}
+		cryptoProvider, err := NewKSVBCCSP(&kvsAdapter{kvs}, scheme.curve, scheme.aries)
+		if err == nil {
+			if _, err = cryptoProvider.KeyImport(conf.Ipk, issuerPublicKeyImportOpts()); err == nil {
+				return NewProvider(conf1, sp, cryptoProvider)
+			}
+		}
+		errs = append(errs, errors.WithMessage(err, scheme.name))
+	}
+	return nil, errors.WithMessage(errors.Join(errs...), "issuer public key imports under no scheme")
+}
+
+// issuerPublicKeyImportOpts returns the options that import an issuer public
+// key with the attributes of an MSP credential.
+func issuerPublicKeyImportOpts() *types.IdemixIssuerPublicKeyImportOpts {
+	return &types.IdemixIssuerPublicKeyImportOpts{
+		Temporary: true,
+		AttributeNames: []string{
+			msp.AttributeNameOU,
+			msp.AttributeNameRole,
+			msp.AttributeNameEnrollmentId,
+			msp.AttributeNameRevocationHandle,
+		},
+	}
 }
 
 func NewProvider(conf1 *msppb.MSPConfig, signerService driver.SignerService, cryptoProvider types.BCCSP) (*Provider, error) {
@@ -85,17 +138,7 @@ func NewProvider(conf1 *msppb.MSPConfig, signerService driver.SignerService, cry
 	logger.Debugf("Setting up Idemix MSP instance %s", conf.Name)
 
 	// Import Issuer Public Key
-	issuerPublicKey, err := cryptoProvider.KeyImport(
-		conf.Ipk,
-		&types.IdemixIssuerPublicKeyImportOpts{
-			Temporary: true,
-			AttributeNames: []string{
-				msp.AttributeNameOU,
-				msp.AttributeNameRole,
-				msp.AttributeNameEnrollmentId,
-				msp.AttributeNameRevocationHandle,
-			},
-		})
+	issuerPublicKey, err := cryptoProvider.KeyImport(conf.Ipk, issuerPublicKeyImportOpts())
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +190,11 @@ func NewProvider(conf1 *msppb.MSPConfig, signerService driver.SignerService, cry
 				},
 			},
 		)
-		if err != nil || !valid {
+		if err != nil {
 			return nil, errors.WithMessage(err, "credential is not cryptographically valid")
+		}
+		if !valid {
+			return nil, errors.New("credential is not cryptographically valid")
 		}
 	} else {
 		logger.Debugf("the signer does not contain full key material [cred=%d,sk=%d]", len(conf.Signer.Cred), len(conf.Signer.Sk))

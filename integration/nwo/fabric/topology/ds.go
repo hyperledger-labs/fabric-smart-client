@@ -52,6 +52,11 @@ type Organization struct {
 	// CA, peers and users, with the same values. An ML-DSA TLS certificate needs
 	// TLS 1.3.
 	TLSPublicKeyAlgorithm string `yaml:"tls_public_key_algorithm,omitempty"`
+	// IdemixAries makes an Idemix organization issue Aries (BBS+) credentials
+	// on BLS12_381_BBS instead of dlog credentials on FP256BN_AMCL. FSC nodes
+	// verify both; Fabric 3.1 orderers and peers reject a channel configuration
+	// that holds an Aries Idemix MSP.
+	IdemixAries bool `yaml:"idemix_aries,omitempty"`
 }
 
 type CA struct {

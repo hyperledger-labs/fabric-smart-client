@@ -18,7 +18,17 @@ import (
 
 var _ = Describe("EndToEnd", func() {
 	Describe("Asset transfer with views on Chaguar", Label(nwofsc.WebSocket, "chaguar"), func() {
-		s := newChaguarSuite()
+		s := newChaguarSuite(false)
+		BeforeEach(s.Setup)
+		AfterEach(s.TearDown)
+		It("issues an asset and transfers it after a sell and buy agreement", s.TestSucceeded)
+	})
+
+	// alice and bob hold Aries (BBS+) credentials on BLS12_381_BBS. The
+	// approver verifies their signatures with the channel's Idemix MSP, which
+	// names no curve.
+	Describe("Asset transfer with views on Chaguar with Idemix Aries identities", Label(nwofsc.WebSocket, "chaguar"), func() {
+		s := newChaguarSuite(true)
 		BeforeEach(s.Setup)
 		AfterEach(s.TearDown)
 		It("issues an asset and transfers it after a sell and buy agreement", s.TestSucceeded)
@@ -29,9 +39,19 @@ type chaguarSuite struct {
 	*integration.TestSuite
 }
 
-func newChaguarSuite() *chaguarSuite {
+// newChaguarSuite runs ChaguarTopology; with aries, its Idemix organization
+// issues Aries credentials.
+func newChaguarSuite(aries bool) *chaguarSuite {
 	return &chaguarSuite{integration.NewTestSuite(func() (*integration.Infrastructure, error) {
-		ii, err := integration.New(examples.AssetTransferPort.StartPortForNode(), "", assettransfer.ChaguarTopology()...)
+		topologies := assettransfer.ChaguarTopology()
+		for _, t := range topologies {
+			if ct, ok := t.(*nwochaguar.Topology); ok {
+				for _, org := range ct.Organizations {
+					org.IdemixAries = aries && org.MSPType == "idemix"
+				}
+			}
+		}
+		ii, err := integration.New(examples.AssetTransferPort.StartPortForNode(), "", topologies...)
 		if err != nil {
 			return nil, err
 		}

@@ -9,6 +9,9 @@ package commands
 type CAKeyGen struct {
 	NetworkPrefix string
 	Output        string
+	// Aries generates the Aries (BBS+) issuer on BLS12_381_BBS instead of the
+	// dlog issuer on FP256BN_AMCL.
+	Aries bool
 }
 
 func (c CAKeyGen) SessionName() string {
@@ -16,10 +19,18 @@ func (c CAKeyGen) SessionName() string {
 }
 
 func (c CAKeyGen) Args() []string {
-	return []string{
+	return append([]string{
 		"ca-keygen",
 		"--output", c.Output,
+	}, ariesArgs(c.Aries)...)
+}
+
+// ariesArgs returns the idemixgen flags that select Aries on BLS12_381_BBS.
+func ariesArgs(aries bool) []string {
+	if !aries {
+		return nil
 	}
+	return []string{"--aries", "--curve", "BLS12_381_BBS"}
 }
 
 type SignerConfig struct {
@@ -30,6 +41,8 @@ type SignerConfig struct {
 	Admin            bool
 	EnrollmentID     string
 	RevocationHandle string
+	// Aries matches CAKeyGen.Aries of the issuer in CAInput.
+	Aries bool
 }
 
 func (c SignerConfig) SessionName() string {
@@ -50,5 +63,5 @@ func (c SignerConfig) Args() []string {
 		"-e", c.EnrollmentID,
 		"-r", c.RevocationHandle,
 	)
-	return args
+	return append(args, ariesArgs(c.Aries)...)
 }
