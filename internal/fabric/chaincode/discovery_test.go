@@ -446,3 +446,36 @@ func TestToDiscoveredPeersResolvesMSPManagerOncePerCall(t *testing.T) {
 	require.Equal(t, 1, fix.MSPProvider.MSPManagerCallCount(),
 		"MSPManager must be resolved once per toDiscoveredPeers call, not once per peer")
 }
+
+// GetPeers for several implicit collections returns the peers of exactly those organizations.
+func TestGetPeersForSeveralImplicitCollections(t *testing.T) {
+	t.Parallel()
+
+	fix := setupDiscoveryTest(t)
+	mgr := &fdrivermock.MSPManager{}
+	mgr.DeserializeIdentityStub = func(serialized []byte) (driver.MSPIdentity, error) {
+		id := &fdrivermock.MSPIdentity{}
+		id.GetMSPIdentifierReturns(strings.SplitN(string(serialized), "-", 2)[0])
+		id.ValidateReturns(nil)
+		return id, nil
+	}
+	fix.MSPProvider.MSPManagerReturns(mgr)
+	fix.MSPProvider.TLSRootCertsByMSPIDReturns([][]byte{[]byte("trusted-root")}, nil)
+	fix.ChannelResponse.PeersReturns([]*discovery.Peer{
+		newPeerFixture(t, "Org1MSP", "peer0.org1:7051", []byte("Org1MSP-peer0")),
+		newPeerFixture(t, "Org2MSP", "peer0.org2:7051", []byte("Org2MSP-peer0")),
+		newPeerFixture(t, "Org3MSP", "peer0.org3:7051", []byte("Org3MSP-peer0")),
+	}, nil)
+
+	d := chaincode.NewDiscovery(fix.Chaincode)
+	d.QueryForPeers = true
+	d.WithImplicitCollections("Org1MSP", "Org2MSP")
+	peers, err := d.GetPeers(t.Context())
+	require.NoError(t, err)
+
+	mspIDs := make([]string, 0, len(peers))
+	for _, p := range peers {
+		mspIDs = append(mspIDs, p.MSPID)
+	}
+	require.ElementsMatch(t, []string{"Org1MSP", "Org2MSP"}, mspIDs)
+}
