@@ -29,7 +29,6 @@ type Resolver struct {
 
 func (p *Platform) GenerateResolverMap() {
 	resolvers := make([]*Resolver, len(p.Peers))
-	routing := make(map[string][]string)
 	for i, peer := range p.Peers {
 		org := p.Organization(peer.Organization)
 
@@ -41,11 +40,6 @@ func (p *Platform) GenerateResolverMap() {
 		}
 		if lb, ok := p.loadBalancers[peer.Name]; ok {
 			addresses[P2PPort] = lb
-		}
-		if peerRoutes, ok := routing[peer.Name]; ok {
-			routing[peer.Name] = append(peerRoutes, p2pEndpoint)
-		} else {
-			routing[peer.Name] = []string{p2pEndpoint}
 		}
 		resolvers[i] = &Resolver{
 			Name: peer.Name,
@@ -60,7 +54,4 @@ func (p *Platform) GenerateResolverMap() {
 		}
 	}
 	p.Resolvers = resolvers
-	if p.P2PCommunicationType() == WebSocket {
-		p.Routing = routing
-	}
 }

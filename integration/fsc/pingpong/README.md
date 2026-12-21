@@ -601,8 +601,7 @@ file.
 
 Let's start from the configuration file. Here is the annotated configuration
 file used for the `initiator`, Alice, in the node-based and "loaded artifacts"
-specs, without its unused `fsc.p2p.opts` section. You can find it
-[`here`](testdata/fsc/nodes/initiator.0/core.yaml) too.
+specs. You can find it [`here`](testdata/fsc/nodes/initiator.0/core.yaml) too.
 
 ```yaml
 ---
