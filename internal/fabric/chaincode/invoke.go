@@ -269,10 +269,10 @@ func (i *Invoke) WithRetrySleep(duration time.Duration) driver.ChaincodeInvocati
 }
 
 func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal, []*pb.ProposalResponse, view.SerializableSigner, error) {
-	var peerClients []peerclient.PeerClient
+	var endorsers []endorser
 	defer func() {
-		for _, pCli := range peerClients {
-			pCli.Close()
+		for _, e := range endorsers {
+			e.client.Close()
 		}
 	}()
 
@@ -283,18 +283,17 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 		return "", nil, nil, nil, errors.New("no chaincode specified")
 	}
 
-	// load endorser clients
-	var endorserClients []pb.EndorserClient
+	// load endorsers
 	var discoveredPeers []driver.DiscoveredPeer
 	switch {
 	case len(i.EndorsersByConnConfig) != 0:
-		// get a peer client for each connection config
+		// get a peer client for each connection config; the peers form one group
 		for _, config := range i.EndorsersByConnConfig {
 			peerClient, err := i.Chaincode.Services.PeerClient(*config)
 			if err != nil {
 				return "", nil, nil, nil, err
 			}
-			peerClients = append(peerClients, peerClient)
+			endorsers = append(endorsers, endorser{client: peerClient})
 		}
 	default:
 		if i.EndorsersFromMyOrg && len(i.EndorsersMSPIDs) == 0 {
@@ -340,18 +339,9 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 		if err != nil {
 			return "", nil, nil, nil, errors.WithMessagef(err, "error getting endorser client for %s", peer.Endpoint)
 		}
-		peerClients = append(peerClients, peerClient)
+		endorsers = append(endorsers, endorser{client: peerClient, mspID: peer.MSPID})
 	}
-
-	// get endorser clients
-	for _, client := range peerClients {
-		endorserClient, err := client.EndorserClient(ctx)
-		if err != nil {
-			return "", nil, nil, nil, errors.WithMessagef(err, "error getting endorser client for %s", client.Address())
-		}
-		endorserClients = append(endorserClients, endorserClient)
-	}
-	if len(endorserClients) == 0 {
+	if len(endorsers) == 0 {
 		return "", nil, nil, nil, errors.New("no endorser clients retrieved with the current filters")
 	}
 
@@ -368,7 +358,7 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 	}
 
 	// collect responses
-	responses, err := i.collectResponses(ctx, endorserClients, signedProp)
+	responses, err := collectResponses(ctx, endorsers, signedProp, query)
 	if err != nil {
 		return "", nil, nil, nil, errors.Wrap(err, "failed collecting proposal responses")
 	}
@@ -435,34 +425,68 @@ func (i *Invoke) createChaincodeProposalWithTxIDAndTransient(typ cb.HeaderType, 
 	return protoutil.CreateChaincodeProposalWithTxIDNonceAndTransient(txID, typ, channelID, cis, nonce, creator, transientMap)
 }
 
-// collectResponses sends a signed proposal to a set of peers, and gathers all the responses.
-func (*Invoke) collectResponses(ctx context.Context, endorserClients []pb.EndorserClient, signedProposal *pb.SignedProposal) ([]*pb.ProposalResponse, error) {
-	responsesCh := make(chan *pb.ProposalResponse, len(endorserClients))
-	errorCh := make(chan error, len(endorserClients))
-	wg := sync.WaitGroup{}
-	for _, endorser := range endorserClients {
-		wg.Add(1)
-		go func(endorser pb.EndorserClient) {
-			defer wg.Done()
-			proposalResp, err := endorser.ProcessProposal(ctx, signedProposal)
+// endorser is a peer a proposal is sent to. mspID groups the peers whose answers
+// can stand in for each other: the peer's MSP for a discovered peer, empty for a
+// peer named by its connection.
+type endorser struct {
+	client peerclient.PeerClient
+	mspID  string
+}
+
+// collectResponses sends the signed proposal to every endorser and returns the
+// responses in the order of endorsers. An endorser that returns no response, because
+// it cannot be dialled or its call fails, fails the call, unless skipUnreachable is
+// set and another endorser with the same mspID answered; skipped endorsers are logged.
+// The error joins the failures of every endorser that was not skipped.
+//
+// It waits for every endorser, since a query compares all answers. A peer that
+// refuses the connection fails fast; an address that never answers, or a failing TLS
+// handshake, costs the client connection timeout, and a peer that dies behind an open
+// connection holds the call until keepalive notices or ctx ends.
+func collectResponses(ctx context.Context, endorsers []endorser, signedProposal *pb.SignedProposal, skipUnreachable bool) ([]*pb.ProposalResponse, error) {
+	responses := make([]*pb.ProposalResponse, len(endorsers))
+	errs := make([]error, len(endorsers))
+	var wg sync.WaitGroup
+	for k, e := range endorsers {
+		wg.Go(func() {
+			client, err := e.client.EndorserClient(ctx)
 			if err != nil {
-				errorCh <- err
+				errs[k] = errors.WithMessagef(err, "error getting endorser client for %s", e.client.Address())
 				return
 			}
-			responsesCh <- proposalResp
-		}(endorser)
+			responses[k], err = client.ProcessProposal(ctx, signedProposal)
+			if err != nil {
+				errs[k] = errors.WithMessagef(err, "error processing proposal on %s", e.client.Address())
+			}
+		})
 	}
 	wg.Wait()
-	close(responsesCh)
-	close(errorCh)
-	for err := range errorCh {
-		return nil, err
+
+	answered := map[string]bool{}
+	for k, e := range endorsers {
+		if errs[k] == nil {
+			answered[e.mspID] = true
+		}
 	}
-	var responses []*pb.ProposalResponse
-	for response := range responsesCh {
-		responses = append(responses, response)
+	var kept []*pb.ProposalResponse
+	var failed, skipped []error
+	for k, e := range endorsers {
+		switch {
+		case errs[k] == nil:
+			kept = append(kept, responses[k])
+		case skipUnreachable && answered[e.mspID]:
+			skipped = append(skipped, errs[k])
+		default:
+			failed = append(failed, errs[k])
+		}
 	}
-	return responses, nil
+	if len(failed) > 0 {
+		return nil, errors.Join(failed...)
+	}
+	if len(skipped) > 0 {
+		logger.Warnf("query proceeds without unreachable peers: %v", errors.Join(skipped...))
+	}
+	return kept, nil
 }
 
 // getChaincodeSpec get chaincode spec
