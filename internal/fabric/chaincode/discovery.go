@@ -110,8 +110,7 @@ func (d *Discovery) GetPeers(ctx context.Context) ([]driver.DiscoveredPeer, erro
 	// filter
 	switch {
 	case len(d.ImplicitCollections) > 0:
-		// One pass with every collection's MSP: the peers of each collection, not of all of
-		// them at once.
+		// Peers of any of the collections' MSPs.
 		peers = (&byMSPIDs{mspIDs: d.ImplicitCollections}).Filter(peers)
 	default:
 		peers = (&byMSPIDs{mspIDs: d.FilterByMSPIDs}).Filter(peers)

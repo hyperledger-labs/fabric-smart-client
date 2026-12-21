@@ -447,9 +447,7 @@ func TestToDiscoveredPeersResolvesMSPManagerOncePerCall(t *testing.T) {
 		"MSPManager must be resolved once per toDiscoveredPeers call, not once per peer")
 }
 
-// GetPeers for several implicit collections returns the peers of each collection's
-// organization: filtering once per collection, each pass on the previous one's output, kept
-// no peer as soon as two collections were asked for.
+// GetPeers for several implicit collections returns the peers of exactly those organizations.
 func TestGetPeersForSeveralImplicitCollections(t *testing.T) {
 	t.Parallel()
 
