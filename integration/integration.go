@@ -117,7 +117,7 @@ outer:
 		if ft, ok := t.(*fsc.Topology); ok {
 			for _, n := range ft.Nodes {
 				fo := fabric.Options(n.Options)
-				if fo.DefaultIdentityByHSM() || len(fo.X509IdentitiesByHSM()) > 0 {
+				if fo.DefaultIdentityByHSM() || len(fo.X509IdentitiesByHSM()) > 0 || n.Options.IdentityInHSM() {
 					params = append(params, "-tags", "pkcs11")
 					break outer
 				}
@@ -233,10 +233,11 @@ func (i *Infrastructure) ViewCmd(node *nwonode.Replica) commands.View {
 	p, ok := platform.(*fsc.Platform)
 	gomega.Expect(ok).To(gomega.BeTrue(), "expected the fsc platform to be a *fsc.Platform")
 
+	userCert, userKey := p.ClientIdentity(node.Peer)
 	return commands.View{
 		TLSCA:         path.Join(p.NodeLocalTLSDir(node.Peer), "ca.crt"),
-		UserCert:      p.LocalMSPIdentityCert(node.Peer),
-		UserKey:       p.LocalMSPPrivateKey(node.Peer),
+		UserCert:      userCert,
+		UserKey:       userKey,
 		NetworkPrefix: p.NetworkID,
 		Server:        p.Context.ConnectionConfig(node.UniqueName).Address,
 	}

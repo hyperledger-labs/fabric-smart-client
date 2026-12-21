@@ -30,9 +30,9 @@ type WebClient struct {
 }
 
 // NewWebClient returns a WebClient for the FSC node whose configuration directory is
-// confDir. Its view calls are signed by the node's own identity (fsc.identity), which the
-// node always authorizes, and present the node's TLS certificate.
-func NewWebClient(confDir string, tracerProvider tracing.Provider) (*WebClient, error) {
+// confDir. Its view calls are signed by the identity in the PEM files certPath and keyPath,
+// which the node must authorize, and present the node's TLS certificate.
+func NewWebClient(confDir, certPath, keyPath string, tracerProvider tracing.Provider) (*WebClient, error) {
 	mc, err := NewMetricsClientConfigFromFSC(confDir)
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func NewWebClient(confDir string, tracerProvider tracing.Provider) (*WebClient, 
 	if err != nil {
 		return nil, err
 	}
-	view, err := NewHTTPViewClient(confDir, tracerProvider)
+	view, err := httpViewClientSignedBy(confDir, certPath, keyPath, tracerProvider)
 	if err != nil {
 		return nil, err
 	}
@@ -60,18 +60,22 @@ func NewWebClient(confDir string, tracerProvider tracing.Provider) (*WebClient, 
 // whose configuration directory is confDir over HTTP, signed by the node's own identity
 // (fsc.identity) and presenting the node's TLS certificate.
 func NewHTTPViewClient(confDir string, tracerProvider tracing.Provider) (*viewclient.Client, error) {
-	cc, err := NewWebConnectionConfigFromFSC(confDir)
-	if err != nil {
-		return nil, err
-	}
 	configService, err := config.NewService(confDir)
 	if err != nil {
 		return nil, err
 	}
-	signer, err := viewclient.NewX509SigningIdentity(
-		configService.GetPath("fsc.identity.cert.file"), configService.GetPath("fsc.identity.key.file"))
+	return httpViewClientSignedBy(confDir, configService.GetPath("fsc.identity.cert.file"), configService.GetPath("fsc.identity.key.file"), tracerProvider)
+}
+
+// httpViewClientSignedBy is NewHTTPViewClient, signed by the identity in certPath and keyPath.
+func httpViewClientSignedBy(confDir, certPath, keyPath string, tracerProvider tracing.Provider) (*viewclient.Client, error) {
+	cc, err := NewWebConnectionConfigFromFSC(confDir)
 	if err != nil {
-		return nil, errors.WithMessage(err, "failed loading fsc.identity")
+		return nil, err
+	}
+	signer, err := viewclient.NewX509SigningIdentity(certPath, keyPath)
+	if err != nil {
+		return nil, errors.WithMessagef(err, "failed loading the client identity [%s]", certPath)
 	}
 	return viewclient.NewClient(&viewclient.Config{ConnectionConfig: cc, Transport: viewclient.TransportHTTP}, signer, tracerProvider)
 }

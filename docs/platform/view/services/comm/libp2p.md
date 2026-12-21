@@ -97,7 +97,8 @@ In libp2p mode, the `PeerID` is the primary identifier.
 - **TLS Identity**: The transport uses the node's main identity key (configured
   via `fsc.identity.key.file`) for the security handshake. The key must be
   ECDSA; `NewHost` fails at startup for any other key type, including
-  ML-DSA.
+  ML-DSA. A node whose identity key is in an HSM (`fsc.identity.type: pkcs11`)
+  cannot use the libp2p host: the host fails at startup.
 - **Handshake**: libp2p performs its own security handshake (Noise or TLS).
 - **Identity Binding**: The `PeerID` used by libp2p is cryptographically linked
   to the public key used during the handshake. The Comm layer uses

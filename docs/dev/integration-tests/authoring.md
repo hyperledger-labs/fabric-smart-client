@@ -245,6 +245,12 @@ presents for mutual TLS. `alg` is `ecdsa`, `mldsa44`, `mldsa65` or `mldsa87`;
 leaving it unset defaults to `ecdsa`. It does not change the node's Fabric or
 Chaguar identity.
 
+The node option `fsc.WithIdentityInHSM()` generates the node's identity key in
+the SoftHSM token instead and runs the node with `fsc.identity.type: pkcs11`.
+The harness then calls the node's views as the node's admin, because it has no
+key file to sign with. It needs the `pkcs11` build tag and SoftHSM
+(`make install-softhsm`); `integration/fabric/iouhsm` uses it.
+
 The `PublicKeyAlgorithm` field of a Fabric or Chaguar topology organization
 (`topology.Organization`) takes the same values and sets the signing-key
 algorithm of the organization's signing CA, peers and users, the `Admin`

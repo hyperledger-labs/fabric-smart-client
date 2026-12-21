@@ -428,8 +428,10 @@ that `fsc.p2p.type` names, compared case-insensitively. The host providers are
 A module adds a type by providing an entry in its `Install`; only the
 constructor of the configured type runs. Install fails on an `fsc.p2p.type` no
 entry has, and on two entries of one type. The constructor gets the node's
-configuration, endpoint, metrics and tracing services in a `viewsdk.HostDeps`
-and returns a `driver.HostFactory` of `platform/view/services/comm/driver`,
+configuration, endpoint, metrics and tracing services in a `viewsdk.HostDeps`,
+together with `IdentityKey`, the node identity's private key when the KMS driver
+keeps it out of `fsc.identity.key.file` (such as in an HSM), and returns a
+`driver.HostFactory` of `platform/view/services/comm/driver`,
 whose `NewHost` builds the host. Before the constructor runs, the view module
 adds the public key extractor of PEM-encoded x509 certificates to the endpoint
 service, so a host for x509 identities sets only its public key ID synthesizer.

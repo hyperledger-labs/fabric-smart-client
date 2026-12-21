@@ -37,6 +37,9 @@ PeerOrgs:{{ range .PeerOrgs }}
     {{- if .Options.PublicKeyAlgorithm }}
     PublicKeyAlgorithm: {{ .Options.PublicKeyAlgorithm }}
     {{- end }}
+    {{- if .Options.IdentityInHSM }}
+    HSM: true
+    {{- end }}
     SANS:
 {{- range $w.GetReplicas . }}
     - {{ $w.PeerHost . }}

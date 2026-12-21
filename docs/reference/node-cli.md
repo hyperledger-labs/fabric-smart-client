@@ -257,6 +257,10 @@ fails if version 1 is outside this binary's range, such as for `fabric` and
 fails on `chaguar` for it. Run the new binary with the node's configuration and
 key material.
 Only `fsc.p2p.type: websocket` is supported; with libp2p the command exits 1.
+The command loads the node's identity with the KMS driver that
+`fsc.identity.type` names, `file` or `pkcs11`, and signs the TLS handshake with
+its key, also with a key in an HSM. A `pkcs11` identity needs a binary built
+with `-tags pkcs11`. For a driver an application adds, the command exits 1.
 
 | Exit code | Meaning                                                                                         |
 | --------- | ----------------------------------------------------------------------------------------------- |

@@ -19,12 +19,24 @@ fsc:
   id: {{ Peer.ID }}
   # Identity of this node, used to connect to other nodes
   identity:
+    {{- if Peer.Options.IdentityInHSM }}
+    # The private key of this node's identity is in an HSM, reached through PKCS#11
+    type: pkcs11
+    pkcs11:
+      {{- with .IdentityPKCS11 }}
+      library: {{ .Library }}
+      label: "{{ .Label }}"
+      pin: "{{ .Pin }}"
+      {{- end }}
+    {{- end }}
     # X.509 certificate used as identity of this node
     cert:
       file: {{ .NodeLocalCertPath Peer }}
+    {{- if not Peer.Options.IdentityInHSM }}
     # Private key matching the X.509 certificate
     key:
       file: {{ .NodeLocalPrivateKeyPath Peer }}
+    {{- end }}
   # The remote view API: the view service on the gRPC listener and, when the web server is
   # enabled, on its HTTP binding. clients are the identities, besides the node's own,
   # allowed to call views.

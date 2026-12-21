@@ -70,7 +70,7 @@ func ResolveServer(src ConfigSource, key string) (grpcconn.SecureOptions, error)
 	if err != nil {
 		return grpcconn.SecureOptions{}, err
 	}
-	return buildServer(src, key, mergeServer(parent, child), false)
+	return buildServer(src, key, mergeServer(parent, child), false, false)
 }
 
 // ResolveClient resolves the client half of key.
@@ -84,7 +84,7 @@ func ResolveClient(src ConfigSource, key string) (grpcconn.SecureOptions, error)
 	if err != nil {
 		return grpcconn.SecureOptions{}, err
 	}
-	return buildClient(src, key, c)
+	return buildClient(src, key, c, false)
 }
 
 // ResolveWebsocketP2P resolves the websocket P2P block, returning the SERVER direction first
@@ -97,7 +97,9 @@ func ResolveClient(src ConfigSource, key string) (grpcconn.SecureOptions, error)
 //
 // identityCert and identityKey are the fsc.identity keypair both directions present: the peer
 // ID a host announces is derived from the public key of the certificate it presents, so the
-// transport keypair has to be the node's identity.
+// transport keypair has to be the node's identity. A nil identityKey says that the identity key
+// is not in a file, such as a key in an HSM: the returned options then carry no Key, the
+// caller supplies it, and the block may not set key or clientKey.
 //
 // It returns an error when the identity keypair is not configured, when the block sets enabled,
 // clientAuthRequired or clientAuthEnabled to false, or when cert or clientCert names a file
@@ -118,9 +120,18 @@ func ResolveWebsocketP2P(src ConfigSource, key string, identityCert, identityKey
 		}
 	}
 
-	if identityCert == nil || identityCert.File == "" || identityKey == nil || identityKey.File == "" {
+	keyless := identityKey == nil
+	if identityCert == nil || identityCert.File == "" || (!keyless && identityKey.File == "") {
+		want := "fsc.identity.cert.file and fsc.identity.key.file"
+		if keyless {
+			want = "fsc.identity.cert.file"
+		}
 		return server, client, errors.Errorf("[%s] websocket P2P presents the node identity: "+
-			"set fsc.identity.cert.file and fsc.identity.key.file", key)
+			"set %s", key, want)
+	}
+	if keyless && (t.Key != nil || t.ClientKey != nil) {
+		return server, client, errors.Errorf("[%s] key and clientKey cannot be set: the "+
+			"fsc.identity key is not in a file", key)
 	}
 	// The peer ID comes from the first certificate of the identity file, so cert and
 	// clientCert are compared on that one, whatever the encoding or any chain after it.
@@ -136,7 +147,7 @@ func ResolveWebsocketP2P(src ConfigSource, key string, identityCert, identityKey
 		Key:                cmp.Or(t.Key, identityKey),
 		ClientAuthRequired: new(true),
 		ClientRootCAs:      t.ClientRootCAs,
-	}, true)
+	}, true, keyless)
 	if err != nil {
 		return server, client, err
 	}
@@ -147,7 +158,7 @@ func ResolveWebsocketP2P(src ConfigSource, key string, identityCert, identityKey
 		ClientCert:         cmp.Or(t.ClientCert, identityCert),
 		ClientKey:          cmp.Or(t.ClientKey, identityKey),
 		ServerNameOverride: t.ServerNameOverride,
-	})
+	}, keyless)
 	if err != nil {
 		return server, client, err
 	}
@@ -182,7 +193,8 @@ func decode[T any](key string, raw map[string]any) (T, error) {
 // buildServer loads and validates the server direction. dynamicClientRootCAs records that
 // trust anchors arrive at handshake time rather than from configuration, which makes the
 // "clientAuthRequired with an empty pool" check unsound: it holds only for a static pool.
-func buildServer(src ConfigSource, key string, s ServerTLS, dynamicClientRootCAs bool) (grpcconn.SecureOptions, error) {
+// keyless records that the caller supplies the private key, so no key file is required.
+func buildServer(src ConfigSource, key string, s ServerTLS, dynamicClientRootCAs, keyless bool) (grpcconn.SecureOptions, error) {
 	out := grpcconn.SecureOptions{
 		UseTLS:            deref(s.Enabled, false),
 		RequireClientCert: deref(s.ClientAuthRequired, false),
@@ -202,10 +214,12 @@ func buildServer(src ConfigSource, key string, s ServerTLS, dynamicClientRootCAs
 	if out.ClientRootCAs, err = readFiles(src, key, "clientRootCAs", s.ClientRootCAs); err != nil {
 		return out, err
 	}
-	return out, validateServer(key, out, dynamicClientRootCAs)
+	return out, validateServer(key, out, dynamicClientRootCAs, keyless)
 }
 
-func buildClient(src ConfigSource, key string, c ClientTLS) (grpcconn.SecureOptions, error) {
+// buildClient loads and validates the client direction. keyless records that the caller
+// supplies the private key, so no clientKey file is required.
+func buildClient(src ConfigSource, key string, c ClientTLS, keyless bool) (grpcconn.SecureOptions, error) {
 	out := grpcconn.SecureOptions{
 		UseTLS:             deref(c.Enabled, false),
 		ServerNameOverride: deref(c.ServerNameOverride, ""),
@@ -231,7 +245,7 @@ func buildClient(src ConfigSource, key string, c ClientTLS) (grpcconn.SecureOpti
 	if !out.RequireClientCert {
 		out.Certificate, out.Key = nil, nil
 	}
-	return out, validateClient(key, out, c.ClientCert, c.ClientKey)
+	return out, validateClient(key, out, c.ClientCert, c.ClientKey, keyless)
 }
 
 func deref[T any](p *T, fallback T) T {

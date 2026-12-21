@@ -9,14 +9,17 @@ package cli
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/tls"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gwebsocket "github.com/gorilla/websocket"
@@ -28,6 +31,7 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/comm/preamble/preamblepb"
 	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/config"
+	kmsdriver "github.com/hyperledger-labs/fabric-smart-client/platform/view/services/id/kms/driver"
 )
 
 func encoded(t *testing.T, mutate func(p *preamblepb.Preamble)) []byte {
@@ -210,7 +214,7 @@ fsc:
 `))
 	cfg, err := config.NewService(dir)
 	require.NoError(t, err)
-	peers, dial, err := configuredPeers(cfg)
+	peers, dial, err := configuredPeers(t.Context(), cfg, kmsDrivers(cfg)...)
 	require.NoError(t, err)
 	require.Len(t, peers, 2)
 	require.Equal(t, "responder", peers[0].name)
@@ -290,7 +294,7 @@ fsc:
 `), 0o600))
 			cfg, err := config.NewService(dir)
 			require.NoError(t, err)
-			peers, dial, err := configuredPeers(cfg)
+			peers, dial, err := configuredPeers(t.Context(), cfg, kmsDrivers(cfg)...)
 			require.NoError(t, err)
 			require.Len(t, peers, 1)
 
@@ -299,6 +303,93 @@ fsc:
 			require.Equal(t, want, <-sni)
 		})
 	}
+}
+
+// node peers loads the identity with the KMS driver fsc.identity.type names, as the node does,
+// and signs its TLS handshake with the driver's key when the key is not in a file. It refuses an
+// identity type it has no driver for.
+func TestConfiguredPeersSignWithKMSKey(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	identity := func(name string) tls.Certificate {
+		cert, key, err := websocket.GenerateTestCert(name)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".crt"), cert, 0o600))
+		pair, err := tls.X509KeyPair(cert, key)
+		require.NoError(t, err)
+		return pair
+	}
+	self, responder := identity("self"), identity("responder")
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if conn, err := (&gwebsocket.Upgrader{}).Upgrade(w, r, nil); err == nil {
+			_ = conn.Close()
+		}
+	}))
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{responder}, ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS13}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+
+	key, ok := self.PrivateKey.(crypto.Signer)
+	require.True(t, ok)
+	signer := &countingSigner{Signer: key}
+	stub := kmsdriver.NamedDriver{Name: "stub", Driver: keyDriver{key: signer}}
+	core := func(identityType string) driver.ConfigService {
+		return rawConfig(t, `
+fsc:
+  identity:
+    type: `+identityType+`
+    cert: {file: `+filepath.Join(dir, "self.crt")+`}
+  p2p:
+    type: websocket
+    listenAddress: /ip4/127.0.0.1/tcp/9000
+    opts:
+      websocket:
+        tls:
+          enabled: true
+          clientRootCAs: {files: [`+filepath.Join(dir, "self.crt")+`]}
+  endpoint:
+    resolvers:
+    - {name: responder, identity: {path: `+filepath.Join(dir, "responder.crt")+`}, addresses: {P2P: "`+strings.TrimPrefix(srv.URL, "https://")+`"}}
+`)
+	}
+
+	peers, dial, err := configuredPeers(t.Context(), core("stub"), stub)
+	require.NoError(t, err)
+	require.Len(t, peers, 1)
+	_, err = dial(t.Context(), peers[0].id, peers[0].address)
+	require.NoError(t, err)
+	require.Positive(t, signer.n.Load(), "the KMS key signs the handshake")
+
+	_, _, err = configuredPeers(t.Context(), core("other"), stub)
+	require.ErrorContains(t, err, "unknown fsc.identity.type [other]")
+}
+
+// node peers knows the KMS drivers the view SDK installs.
+func TestKMSDrivers(t *testing.T) {
+	t.Parallel()
+	var names []kmsdriver.Name
+	for _, d := range kmsDrivers(rawConfig(t, "fsc: {}\n")) {
+		names = append(names, d.Name)
+	}
+	require.Equal(t, []kmsdriver.Name{"file", "pkcs11"}, names)
+}
+
+// keyDriver is a KMS driver whose identity key is key, as for a key in an HSM.
+type keyDriver struct{ key crypto.Signer }
+
+func (d keyDriver) Load(context.Context, kmsdriver.Config) (*kmsdriver.Identity, error) {
+	return &kmsdriver.Identity{Key: d.key}, nil
+}
+
+// countingSigner counts the signatures of Signer.
+type countingSigner struct {
+	crypto.Signer
+	n atomic.Int32
+}
+
+func (s *countingSigner) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	s.n.Add(1)
+	return s.Signer.Sign(rand, digest, opts)
 }
 
 // configuredPeers refuses the resolver entries the node's resolver loader refuses. Address keys
@@ -333,7 +424,7 @@ fsc:
     resolvers:
     - `+entry+`
 `)
-		_, _, err := configuredPeers(cfg)
+		_, _, err := configuredPeers(t.Context(), cfg, kmsDrivers(cfg)...)
 		require.ErrorContains(t, err, want, entry)
 	}
 }
