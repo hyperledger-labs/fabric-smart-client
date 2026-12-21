@@ -427,6 +427,40 @@ func TestRemoveEventListenerRemovesAdjacentEqualListeners(t *testing.T) {
 	require.Empty(t, manager.permanentListeners["tx1"])
 }
 
+// TestRequeueNotifiesListenerOfEventCommittedDuringLookup covers a
+// transaction committed by a block while its lookup runs: the lookup misses it,
+// and the listener, which the block could not reach, is notified from the
+// events cache when it is registered again instead of waiting for a later
+// block.
+func TestRequeueNotifiesListenerOfEventCommittedDuringLookup(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		manager := newTestListenerManager(t)
+		manager.mapper = &parallelBlockMapper[testEvent]{logger: manager.logger, cap: 1, mapper: txIDMapper{}}
+		listener := newTestListener("listener-1")
+		lookup := &blockingQueryService{release: make(chan struct{})}
+
+		manager.fetchTxs(testBlockNumber, map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}}, lookup)
+		synctest.Wait()
+		manager.onBlock(t.Context(), newBlock(testBlockNumber+1, "tx1"))
+		require.Empty(t, listener.calls, "block reached a listener in flight")
+
+		close(lookup.release)
+		synctest.Wait()
+
+		select {
+		case event := <-listener.calls:
+			require.Equal(t, "tx1", event.ID())
+		default:
+			t.Fatal("listener not notified from the events cache")
+		}
+		_, ok := manager.listeners.Get("tx1")
+		require.False(t, ok, "listener registered although its event is cached")
+		require.Empty(t, manager.inflight)
+	})
+}
+
 // TestOverlappingLookupsKeepTheirOwnListeners covers a listener removed during
 // its lookup and an Equals one added for the same ID that times out into a
 // second lookup: the first lookup finding the ID must not take the second
