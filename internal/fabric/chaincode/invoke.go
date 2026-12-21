@@ -285,6 +285,7 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 
 	// load endorsers
 	var discoveredPeers []driver.DiscoveredPeer
+	var discovery *Discovery
 	switch {
 	case len(i.EndorsersByConnConfig) != 0:
 		// get a peer client for each connection config; the peers form one group
@@ -307,7 +308,7 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 
 		// discover
 		var err error
-		discovery := NewDiscovery(
+		discovery = NewDiscovery(
 			i.Chaincode,
 		)
 		discovery.WithFilterByMSPIDs(
@@ -326,20 +327,10 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 	}
 
 	// get a peer client for all discovered peers
-	for _, peer := range discoveredPeers {
-		// A discovered peer's own TLS roots augment the network's configured pool; the file
-		// cannot remove what discovery supplies, and discovery cannot remove the bootstrap
-		// anchor.
-		peerTLS := i.Chaincode.ConfigService.NetworkClientTLS()
-		peerTLS.ServerRootCAs = append(slices.Clone(peerTLS.ServerRootCAs), peer.TLSRootCerts...)
-		peerClient, err := i.Chaincode.Services.PeerClient(grpcconn.ConnectionConfig{
-			Address: peer.Endpoint,
-			TLS:     peerTLS,
-		})
-		if err != nil {
-			return "", nil, nil, nil, errors.WithMessagef(err, "error getting endorser client for %s", peer.Endpoint)
-		}
-		endorsers = append(endorsers, endorser{client: peerClient, mspID: peer.MSPID})
+	discovered, err := i.peerEndorsers(discoveredPeers, nil)
+	endorsers = append(endorsers, discovered...)
+	if err != nil {
+		return "", nil, nil, nil, err
 	}
 	if len(endorsers) == 0 {
 		return "", nil, nil, nil, errors.New("no endorser clients retrieved with the current filters")
@@ -358,7 +349,15 @@ func (i *Invoke) prepare(ctx context.Context, query bool) (string, *pb.Proposal,
 	}
 
 	// collect responses
-	responses, err := collectResponses(ctx, endorsers, signedProp, query)
+	var responses []*pb.ProposalResponse
+	if discovery != nil && !query {
+		// An endorsement replaces an endorser that fails with another layout discovery picks,
+		// which still satisfies the endorsement policy; the replacements' clients are closed
+		// with the others.
+		responses, err = i.endorseReplacing(ctx, discovery, signedProp, &endorsers)
+	} else {
+		responses, err = collectResponses(ctx, endorsers, signedProp, query)
+	}
 	if err != nil {
 		return "", nil, nil, nil, errors.Wrap(err, "failed collecting proposal responses")
 	}
@@ -431,6 +430,103 @@ func (i *Invoke) createChaincodeProposalWithTxIDAndTransient(typ cb.HeaderType, 
 type endorser struct {
 	client peerclient.PeerClient
 	mspID  string
+	// identity is the identity of a discovered peer, empty for a peer of a connection config.
+	identity view.Identity
+}
+
+// peerEndorsers returns an endorser for each of peers, reusing the one of known with the same
+// identity and opening a peer client for the others. It returns the endorsers built before
+// the first failure with the error, so that the caller closes their clients.
+func (i *Invoke) peerEndorsers(peers []driver.DiscoveredPeer, known []endorser) ([]endorser, error) {
+	var endorsers []endorser
+	for _, peer := range peers {
+		if k := slices.IndexFunc(known, func(e endorser) bool { return e.identity.Equal(peer.Identity) }); k >= 0 {
+			endorsers = append(endorsers, known[k])
+			continue
+		}
+		// A discovered peer's own TLS roots augment the network's configured pool; the file
+		// cannot remove what discovery supplies, and discovery cannot remove the bootstrap
+		// anchor.
+		peerTLS := i.Chaincode.ConfigService.NetworkClientTLS()
+		peerTLS.ServerRootCAs = append(slices.Clone(peerTLS.ServerRootCAs), peer.TLSRootCerts...)
+		peerClient, err := i.Chaincode.Services.PeerClient(grpcconn.ConnectionConfig{
+			Address: peer.Endpoint,
+			TLS:     peerTLS,
+		})
+		if err != nil {
+			return endorsers, errors.WithMessagef(err, "error getting endorser client for %s", peer.Endpoint)
+		}
+		endorsers = append(endorsers, endorser{client: peerClient, mspID: peer.MSPID, identity: peer.Identity})
+	}
+	return endorsers, nil
+}
+
+// maxEndorserReplacements bounds how many times an endorsement asks discovery for another
+// layout after endorsers failed.
+const maxEndorserReplacements = 3
+
+// endorseReplacing sends signedProposal to the endorsers in opened, the peers of a layout d
+// picked, and returns the response of each. An endorser that cannot be dialled or fails to
+// process the proposal is excluded from d, which picks another layout without it, and the
+// proposal goes only to the peers of that layout that have not answered yet. The responses are
+// those of every peer of the last layout, so they satisfy the endorsement policy as each layout
+// does. A peer that answers, with an error status too, is not replaced. It fails with the
+// endorsers' failures, joined with the reason it stopped: ctx ended, d found no layout without
+// the failed peers, or maxEndorserReplacements replacements failed too. The clients of the
+// replacements are appended to opened, for the caller to close.
+func (i *Invoke) endorseReplacing(ctx context.Context, d *Discovery, signedProposal *pb.SignedProposal, opened *[]endorser) ([]*pb.ProposalResponse, error) {
+	endorsers := slices.Clone(*opened)
+	answered := map[string]*pb.ProposalResponse{}
+	var failures []error
+	for round := 0; ; round++ {
+		var pending []endorser
+		for _, e := range endorsers {
+			if _, ok := answered[string(e.identity)]; !ok {
+				pending = append(pending, e)
+			}
+		}
+		responses, errs := sendProposal(ctx, pending, signedProposal)
+		var failed []view.Identity
+		for k, e := range pending {
+			if errs[k] != nil {
+				failed = append(failed, e.identity)
+				failures = append(failures, errs[k])
+				continue
+			}
+			answered[string(e.identity)] = responses[k]
+		}
+		if len(failed) == 0 {
+			result := make([]*pb.ProposalResponse, len(endorsers))
+			for k, e := range endorsers {
+				result[k] = answered[string(e.identity)]
+			}
+			return result, nil
+		}
+		// Once ctx ends every send fails with it, so a replacement would exclude healthy peers.
+		if err := ctx.Err(); err != nil {
+			return nil, errors.Join(append(failures, errors.Wrap(err, "stopped replacing endorsers"))...)
+		}
+		if round == maxEndorserReplacements {
+			return nil, errors.Join(append(failures, errors.Errorf("gave up after replacing failed endorsers %d times", maxEndorserReplacements))...)
+		}
+
+		d.excluded = append(d.excluded, failed...)
+		peers, err := d.GetEndorsers(ctx)
+		if err != nil {
+			return nil, errors.Join(append(failures, errors.WithMessage(err, "no endorsers to replace the failed ones"))...)
+		}
+		replacement, err := i.peerEndorsers(peers, *opened)
+		for _, e := range replacement {
+			if !slices.ContainsFunc(*opened, func(o endorser) bool { return o.identity.Equal(e.identity) }) {
+				*opened = append(*opened, e)
+			}
+		}
+		if err != nil {
+			return nil, errors.Join(append(failures, err)...)
+		}
+		logger.Warnf("replacing endorsers that failed: %v", errors.Join(failures...))
+		endorsers = replacement
+	}
 }
 
 // collectResponses sends the signed proposal to every endorser and returns the
@@ -444,23 +540,7 @@ type endorser struct {
 // handshake, costs the client connection timeout, and a peer that dies behind an open
 // connection holds the call until keepalive notices or ctx ends.
 func collectResponses(ctx context.Context, endorsers []endorser, signedProposal *pb.SignedProposal, skipUnreachable bool) ([]*pb.ProposalResponse, error) {
-	responses := make([]*pb.ProposalResponse, len(endorsers))
-	errs := make([]error, len(endorsers))
-	var wg sync.WaitGroup
-	for k, e := range endorsers {
-		wg.Go(func() {
-			client, err := e.client.EndorserClient(ctx)
-			if err != nil {
-				errs[k] = errors.WithMessagef(err, "error getting endorser client for %s", e.client.Address())
-				return
-			}
-			responses[k], err = client.ProcessProposal(ctx, signedProposal)
-			if err != nil {
-				errs[k] = errors.WithMessagef(err, "error processing proposal on %s", e.client.Address())
-			}
-		})
-	}
-	wg.Wait()
+	responses, errs := sendProposal(ctx, endorsers, signedProposal)
 
 	answered := map[string]bool{}
 	for k, e := range endorsers {
@@ -487,6 +567,29 @@ func collectResponses(ctx context.Context, endorsers []endorser, signedProposal 
 		logger.Warnf("query proceeds without unreachable peers: %v", errors.Join(skipped...))
 	}
 	return kept, nil
+}
+
+// sendProposal sends signedProposal to every endorser at once and returns, in the order of
+// endorsers, the response of each or the error that kept it from answering.
+func sendProposal(ctx context.Context, endorsers []endorser, signedProposal *pb.SignedProposal) ([]*pb.ProposalResponse, []error) {
+	responses := make([]*pb.ProposalResponse, len(endorsers))
+	errs := make([]error, len(endorsers))
+	var wg sync.WaitGroup
+	for k, e := range endorsers {
+		wg.Go(func() {
+			client, err := e.client.EndorserClient(ctx)
+			if err != nil {
+				errs[k] = errors.WithMessagef(err, "error getting endorser client for %s", e.client.Address())
+				return
+			}
+			responses[k], err = client.ProcessProposal(ctx, signedProposal)
+			if err != nil {
+				errs[k] = errors.WithMessagef(err, "error processing proposal on %s", e.client.Address())
+			}
+		})
+	}
+	wg.Wait()
+	return responses, errs
 }
 
 // getChaincodeSpec get chaincode spec

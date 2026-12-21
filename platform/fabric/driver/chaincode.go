@@ -31,7 +31,13 @@ type TxIDComponents struct {
 // Implemented by FSC only; methods may be added in minor releases.
 type ChaincodeInvocation interface {
 	// Endorse collects the endorsements of the invocation and returns the signed
-	// transaction envelope without submitting it.
+	// transaction envelope without submitting it. The endorsers are the peers of a
+	// layout discovery picks to satisfy the endorsement policy. An endorser that
+	// cannot be reached, or fails to process the proposal, is replaced within the
+	// same attempt: discovery picks a layout without it, and only the peers of that
+	// layout that have not endorsed yet receive the proposal. Endorse fails if no
+	// such layout is left, or if the endorsers of three replacement layouts fail
+	// too. Peers named with WithEndorsersByConnConfig are not replaced.
 	Endorse(ctx context.Context) (Envelope, error)
 
 	// Query evaluates the invocation on the endorsers and returns the payload of
@@ -39,12 +45,13 @@ type ChaincodeInvocation interface {
 	// all answers must have the same status, message and payload. An endorser that
 	// cannot be reached, or returns no response, is left out if another endorser of
 	// its organization answers; peers named with WithEndorsersByConnConfig count as
-	// one organization. With WithMatchEndorsementPolicy every endorser must answer.
+	// one organization. With WithMatchEndorsementPolicy the endorsers are those of
+	// Endorse, replaced the same way, and every one of them must answer.
 	Query(ctx context.Context) ([]byte, error)
 
-	// Submit endorses the invocation, submits the transaction for ordering and waits
-	// until it is final. It returns the transaction ID and the payload of the
-	// endorsers' response.
+	// Submit endorses the invocation as Endorse does, submits the transaction for
+	// ordering and waits until it is final. It returns the transaction ID and the
+	// payload of the endorsers' response.
 	Submit(ctx context.Context) (string, []byte, error)
 
 	// WithTransientEntry adds the transient entry k with value v to the proposal. v

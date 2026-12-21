@@ -32,6 +32,9 @@ type Discovery struct {
 	ImplicitCollections []string
 	QueryForPeers       bool
 
+	// excluded holds the identities of the peers GetEndorsers leaves out.
+	excluded []view.Identity
+
 	discoveryResultsCacheLock sync.RWMutex
 	discoveryResultsCache     cache.Map[string, discovery.Response]
 }
@@ -73,7 +76,7 @@ func (d *Discovery) GetEndorsers(ctx context.Context) ([]driver.DiscoveredPeer, 
 		for _, collection := range d.ImplicitCollections {
 			discoveredEndorsers, err := cr.Endorsers(
 				ccCall(d.chaincode.name),
-				&byMSPIDs{mspIDs: []string{collection}},
+				&byMSPIDs{mspIDs: []string{collection}, excluded: d.excluded},
 			)
 			if err != nil {
 				return nil, errors.WithMessage(err, "failed to get endorsers")
@@ -83,7 +86,7 @@ func (d *Discovery) GetEndorsers(ctx context.Context) ([]driver.DiscoveredPeer, 
 	default:
 		endorsers, err = cr.Endorsers(
 			ccCall(d.chaincode.name),
-			&byMSPIDs{mspIDs: d.FilterByMSPIDs},
+			&byMSPIDs{mspIDs: d.FilterByMSPIDs, excluded: d.excluded},
 		)
 	}
 	if err != nil {
@@ -461,20 +464,24 @@ func ccCall(ccNames ...string) []*pb.ChaincodeCall {
 	return call
 }
 
+// byMSPIDs keeps the endorsers of mspIDs, every endorser if mspIDs is empty, except those
+// whose identity is in excluded.
 type byMSPIDs struct {
-	mspIDs []string
+	mspIDs   []string
+	excluded []view.Identity
 }
 
 func (b *byMSPIDs) Filter(endorsers discovery.Endorsers) discovery.Endorsers {
-	if len(b.mspIDs) == 0 {
+	if len(b.mspIDs) == 0 && len(b.excluded) == 0 {
 		return endorsers
 	}
 
 	var filteredEndorsers discovery.Endorsers
 	for _, endorser := range endorsers {
-		endorserMSPID := endorser.MSPID
-		found := slices.Contains(b.mspIDs, endorserMSPID)
-		if !found {
+		if slices.ContainsFunc(b.excluded, func(id view.Identity) bool { return id.Equal(endorser.Identity) }) {
+			continue
+		}
+		if len(b.mspIDs) > 0 && !slices.Contains(b.mspIDs, endorser.MSPID) {
 			continue
 		}
 		filteredEndorsers = append(filteredEndorsers, endorser)

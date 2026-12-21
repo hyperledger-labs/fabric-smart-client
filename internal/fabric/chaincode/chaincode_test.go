@@ -11,6 +11,9 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -72,8 +75,9 @@ type discoveryTestFixture struct {
 
 type invokeTestFixture struct {
 	*chaincodeTestFixture
-	EndorserClient *mock.EndorserClient
-	PrpBytes       []byte
+	EndorserClient  *mock.EndorserClient
+	ChannelResponse *mock.ChannelResponse
+	PrpBytes        []byte
 }
 
 // setupTestChaincode builds a Chaincode fixture. Since NewChaincode now reads
@@ -288,6 +292,7 @@ func setupInvokeTest(t *testing.T) *invokeTestFixture {
 	return &invokeTestFixture{
 		chaincodeTestFixture: fix,
 		EndorserClient:       mockEndorserClient,
+		ChannelResponse:      mockChanResp,
 		PrpBytes:             prpBytes,
 	}
 }
@@ -1075,4 +1080,161 @@ func TestDiscovery_FollowsTheCallersContext(t *testing.T) {
 			require.True(t, ok, "the discovery timeout bounds the query")
 		})
 	}
+}
+
+// endorserPeer is a discovered peer of a replacement test, with the endorser client it answers on.
+type endorserPeer struct {
+	peer     *discovery.Peer
+	endorser *mock.EndorserClient
+}
+
+// replacementFixture serves the endorsement policy layout, the peers each group of it needs,
+// from groups: discovery picks the first peers of each group its filter keeps, as it picks the
+// first of a filtered layout. down names the endpoints whose ProcessProposal fails.
+func replacementFixture(t *testing.T, layout map[string]int, groups map[string][]string, down ...string) (*invokeTestFixture, map[string]*endorserPeer) {
+	t.Helper()
+	fix := setupInvokeTest(t)
+
+	mgr := &fdrivermock.MSPManager{}
+	mgr.DeserializeIdentityStub = func(raw []byte) (driver.MSPIdentity, error) {
+		return &mockMSPIdentity{mspID: strings.SplitN(string(raw), "/", 2)[0]}, nil
+	}
+	fix.MSPProvider.MSPManagerReturns(mgr)
+
+	peers := map[string]*endorserPeer{}
+	byGroup := map[string][]*discovery.Peer{}
+	for group, endpoints := range groups {
+		for _, endpoint := range endpoints {
+			ec := &mock.EndorserClient{}
+			if slices.Contains(down, endpoint) {
+				ec.ProcessProposalReturns(nil, errors.New("connection refused by "+endpoint))
+			} else {
+				ec.ProcessProposalReturns(&pb.ProposalResponse{
+					Response:    &pb.Response{Status: 200, Payload: []byte("success-payload")},
+					Payload:     fix.PrpBytes,
+					Endorsement: &pb.Endorsement{Endorser: []byte(group + "/" + endpoint)},
+				}, nil)
+			}
+			p := &discovery.Peer{
+				MSPID:    group,
+				Identity: []byte(group + "/" + endpoint),
+				AliveMessage: &discovery.SignedGossipMessage{GossipMessage: &gossip.GossipMessage{
+					Content: &gossip.GossipMessage_AliveMsg{AliveMsg: &gossip.AliveMessage{Membership: &gossip.Member{Endpoint: endpoint}}},
+				}},
+			}
+			peers[endpoint] = &endorserPeer{peer: p, endorser: ec}
+			byGroup[group] = append(byGroup[group], p)
+		}
+	}
+	fix.ChannelResponse.EndorsersStub = func(_ discovery.InvocationChain, f discovery.Filter) (discovery.Endorsers, error) {
+		var endorsers discovery.Endorsers
+		for _, group := range slices.Sorted(maps.Keys(layout)) {
+			kept := f.Filter(byGroup[group])
+			if len(kept) < layout[group] {
+				return nil, errors.New("no endorsement combination can be satisfied")
+			}
+			endorsers = append(endorsers, kept[:layout[group]]...)
+		}
+		return endorsers, nil
+	}
+
+	discoveryPeer, err := fix.Services.PeerClient(grpcconn.ConnectionConfig{})
+	require.NoError(t, err)
+	fix.Services.PeerClientStub = func(cfg grpcconn.ConnectionConfig) (peerclient.PeerClient, error) {
+		p, ok := peers[cfg.Address]
+		if !ok {
+			return discoveryPeer, nil
+		}
+		pc := &mock.PeerClient{}
+		pc.AddressReturns(cfg.Address)
+		pc.EndorserClientReturns(p.endorser, nil)
+		return pc, nil
+	}
+	return fix, peers
+}
+
+func newReplacementInvoke(fix *invokeTestFixture) *chaincode.Invoke {
+	inv := chaincode.NewInvoke(fix.Chaincode, "my-func", "arg1")
+	inv.WithSignerIdentity(view.Identity("user1"))
+	inv.WithNumRetries(1)
+	return inv
+}
+
+// An endorser that cannot be reached is replaced, within the attempt, by another peer of its
+// organization that discovery picks.
+func TestInvoke_ReplacesUnreachableEndorser(t *testing.T) {
+	t.Parallel()
+
+	fix, peers := replacementFixture(t, map[string]int{"Org1MSP": 1}, map[string][]string{"Org1MSP": {"peer0.org1:7051", "peer1.org1:7051"}}, "peer0.org1:7051")
+
+	env, err := newReplacementInvoke(fix).Endorse(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, env)
+	require.Equal(t, 1, peers["peer0.org1:7051"].endorser.ProcessProposalCallCount())
+	require.Equal(t, 1, peers["peer1.org1:7051"].endorser.ProcessProposalCallCount())
+}
+
+// When the policy needs several organizations, only the failed endorser is replaced: the
+// endorsers that answered are not asked again, and their endorsements are kept.
+func TestInvoke_ReplacesOnlyTheFailedEndorser(t *testing.T) {
+	t.Parallel()
+
+	fix, peers := replacementFixture(t,
+		map[string]int{"Org1MSP": 1, "Org2MSP": 1},
+		map[string][]string{"Org1MSP": {"peer0.org1:7051", "peer1.org1:7051"}, "Org2MSP": {"peer0.org2:7051"}},
+		"peer0.org1:7051")
+
+	txID, _, err := newReplacementInvoke(fix).Submit(t.Context())
+	require.NoError(t, err)
+	require.NotEmpty(t, txID)
+	require.Equal(t, 1, peers["peer0.org1:7051"].endorser.ProcessProposalCallCount())
+	require.Equal(t, 1, peers["peer1.org1:7051"].endorser.ProcessProposalCallCount())
+	require.Equal(t, 1, peers["peer0.org2:7051"].endorser.ProcessProposalCallCount(), "an endorser that answered is not asked again")
+}
+
+// Without another peer to replace the failed one, the endorsement fails with the endorser's
+// error and says that no replacement was found.
+func TestInvoke_NoReplacementForUnreachableEndorser(t *testing.T) {
+	t.Parallel()
+
+	fix, _ := replacementFixture(t, map[string]int{"Org1MSP": 1}, map[string][]string{"Org1MSP": {"peer0.org1:7051"}}, "peer0.org1:7051")
+
+	_, err := newReplacementInvoke(fix).Endorse(t.Context())
+	require.ErrorContains(t, err, "connection refused by peer0.org1:7051")
+	require.ErrorContains(t, err, "no endorsers to replace the failed ones")
+}
+
+// The endorsement gives up after the endorsers of maxEndorserReplacements replacement layouts
+// failed too: the first layout and three replacements, four proposals in all.
+func TestInvoke_GivesUpReplacingEndorsers(t *testing.T) {
+	t.Parallel()
+
+	endpoints := []string{"peer0.org1:7051", "peer1.org1:7051", "peer2.org1:7051", "peer3.org1:7051", "peer4.org1:7051"}
+	fix, peers := replacementFixture(t, map[string]int{"Org1MSP": 1}, map[string][]string{"Org1MSP": endpoints}, endpoints...)
+
+	_, err := newReplacementInvoke(fix).Endorse(t.Context())
+	require.ErrorContains(t, err, "gave up after replacing failed endorsers 3 times")
+	calls := 0
+	for _, p := range peers {
+		calls += p.endorser.ProcessProposalCallCount()
+	}
+	require.Equal(t, 4, calls)
+}
+
+// Once the context ends, a failed endorser is not replaced: every send would fail with the
+// context, and replacing would only exclude healthy peers.
+func TestInvoke_StopsReplacingWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
+
+	fix, peers := replacementFixture(t, map[string]int{"Org1MSP": 1}, map[string][]string{"Org1MSP": {"peer0.org1:7051", "peer1.org1:7051"}}, "peer0.org1:7051")
+	ctx, cancel := context.WithCancel(t.Context())
+	peers["peer0.org1:7051"].endorser.ProcessProposalCalls(func(context.Context, *pb.SignedProposal, ...grpc.CallOption) (*pb.ProposalResponse, error) {
+		cancel()
+		return nil, errors.New("connection refused by peer0.org1:7051")
+	})
+
+	_, err := newReplacementInvoke(fix).Endorse(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "stopped replacing endorsers")
+	require.Zero(t, peers["peer1.org1:7051"].endorser.ProcessProposalCallCount(), "no replacement once the context ended")
 }
