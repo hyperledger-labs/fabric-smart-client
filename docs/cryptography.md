@@ -1,9 +1,10 @@
-# Signature schemes and post-quantum cryptography
+# Signatures, hashes and post-quantum cryptography
 
 FSC signs and verifies with ECDSA and with ML-DSA, the post-quantum signature
 scheme of FIPS 204. Its TLS connections offer hybrid post-quantum key exchanges.
 This page describes which identities and connections support which scheme, and
-on which networks ML-DSA can be used.
+on which networks ML-DSA can be used. It also lists the hashes FSC computes and
+who decides each one.
 
 ## Signatures
 
@@ -12,11 +13,18 @@ verifies with the type of the key in the certificate. No configuration key
 selects the scheme. ECDSA is the default, and ML-DSA is supported next to it in
 all three parameter sets: ML-DSA-44, ML-DSA-65 and ML-DSA-87.
 
-Every signature FSC makes or checks goes through BCCSP, the software provider of
-`fabric-lib-go` v1.1.6, by way of `platform/view/services/sig`.
+Signing with a Fabric or Chaguar MSP identity, and verifying through a channel
+MSP, go through that MSP and the BCCSP it is configured with: the software
+provider of `fabric-lib-go` v1.1.6, or PKCS11 (see [HSM
+support](configuration.md#hsm-support)). A node identity held by the `pkcs11`
+key-management driver signs in the HSM directly, and the libp2p host signs and
+checks its handshakes with the ECDSA code of go-libp2p. Every other ECDSA and
+ML-DSA signature and check goes through the software provider by way of
+`platform/view/services/sig`. Idemix signatures go through the Idemix BCCSP.
 
 - ECDSA signatures are DER encoded, low-S, and computed over SHA-256 for every
-  curve.
+  curve. A channel MSP verifies them with the hash of its `SignatureHashFamily`
+  (see [Hashes](#hashes)).
 - ML-DSA is the pure variant with an empty context: it signs the full message,
   with no pre-hash. Its signatures interoperate with the BCCSP of
   `fabric-lib-go` and with [Panurus](https://github.com/LFDT-Panurus/panurus).
@@ -108,7 +116,7 @@ sessions over the WebSocket host.
 
 | Identity or component                    | ML-DSA                                   |
 | ---------------------------------------- | ---------------------------------------- |
-| FSC node identity (`fsc.identity`)       | yes                                      |
+| FSC node identity (`fsc.identity`)       | yes, with the `file` driver              |
 | View client signing identity             | yes                                      |
 | WebSocket comm host                      | yes, over TLS 1.3                        |
 | libp2p comm host                         | no, the node fails at startup            |
@@ -120,6 +128,47 @@ sessions over the WebSocket host.
 | Chaguar, TLS to the committer            | yes, over TLS 1.3                        |
 | Idemix identities                        | no, pairing-based and not post-quantum   |
 | FSC releases before v0.31                | no, they reject ML-DSA identities        |
+
+## Hashes
+
+Each security-relevant hash FSC computes is decided by a ledger protocol, a
+channel MSP, the Idemix scheme, go-libp2p, or FSC itself. Fabric and Chaguar
+carry a `HashingAlgorithm` in the channel configuration, `SHA256` by default,
+but their peers and committers compute the protocol hashes with SHA-256 whatever
+it says. FSC checks only that a channel names `SHA256` or `SHA3_256`, and
+computes the protocol hashes with SHA-256 too, following the ledgers. The hashes
+FSC decides change only with a change to FSC.
+
+| Decided by       | Hashes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Algorithm                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Fabric protocol  | txID, proposal hash, private-data read-write set hashes, client TLS certificate hash sent to the deliver service and to discovery                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | SHA-256                                            |
+| Chaguar protocol | txID, from `protoutil.ComputeTxID` of Chaguar common; client TLS certificate hash sent to the deliver service, as on Fabric                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | SHA-256                                            |
+| Channel MSP      | identifiers of channel members' identities and certification chains, including the Chaguar certificate IDs (the digest of the low-S certificate, which goes into the txID of every transaction with an X.509 creator), and the hash a channel MSP verifies ECDSA signatures with (`IdentityIdentifierHashFunction` and `SignatureHashFamily` of the MSP crypto configuration)                                                                                                                                                                                                                                                                            | from the channel configuration, SHA-256 by default |
+| Idemix scheme    | Idemix signatures and pseudonyms                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | fixed by the scheme and its curve                  |
+| go-libp2p        | signatures of the libp2p host's handshakes, libp2p peer IDs of ECDSA keys                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | fixed by go-libp2p                                 |
+| FSC              | ECDSA pre-hash of the signatures FSC makes through `sig`, the `pkcs11` driver and the local MSP and of the verifiers `sig` builds from an X.509 certificate's public key (ML-DSA has no pre-hash); local MSP identity identifiers; genesis block header hash that names a channel, computed as Fabric hashes a block header; hash-hidden states; PKI IDs, except the libp2p peer IDs of ECDSA keys; identity IDs (`view.Identity` `UniqueID` and `Hash`, X.509 revocation handles); comm session keys; view command hash; TLS certificate binding of the view service; Chaguar field-mapping key; proposal hash of Chaguar transactions, checked locally | SHA-256                                            |
+
+Some hashes cross the wire, so both ends must agree on them: the ECDSA pre-hash,
+which every verifier of an FSC signature computes again; the genesis block
+header hash that names the channel of a transaction envelope or a finality
+request, which only FSC nodes compare; the PKI IDs that nodes derive from each
+other's keys; the command hash and TLS certificate binding that the view client
+and the view service check; and hash-hidden states, whose preimage every reader
+hashes again. Others key stored data: `UniqueID` keys the identity store, and
+applications can use it in their own keys; X.509 revocation handles are part of
+the audit information the identity store keeps; the endorser transactions FSC
+stores carry the genesis block header hash of their channel; and the
+field-mapping key keys the Chaguar field-mapping rows. Changing a hash that
+crosses the wire needs every node to upgrade together, and changing a stored one
+needs a migration. A hash-hidden state stays on the ledger, so readers must keep
+accepting SHA-256 for the states already written.
+
+FSC's local MSP fixes `SignatureHashFamily` at `SHA2` and
+`IdentityIdentifierHashFunction` at `SHA256`, so every ECDSA signature FSC makes
+is over SHA-256. The verifiers that `sig` builds from the public key of an X.509
+certificate, as FSC's identity deserializers and discovery do, use SHA-256 too.
+A channel MSP whose `SignatureHashFamily` is `SHA3` rejects these ECDSA
+signatures. ML-DSA signs the message without a pre-hash, so it is not affected.
 
 ## TLS
 
@@ -163,3 +212,6 @@ FSC does not support:
 - Ed25519 signatures.
 - Hybrid or composite signatures.
 - TLS keys backed by BCCSP.
+- Computing FSC's own hashes through BCCSP or an HSM, except those of the local
+  MSP, which hashes through the BCCSP it is configured with.
+- Following the channel's `HashingAlgorithm`.

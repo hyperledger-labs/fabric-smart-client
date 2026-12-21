@@ -149,7 +149,7 @@ otherwise choose the MSPs that verify it.
   certificate, is verified with the signature service and never needs the
   channel. It deserializes to a verifier for its public key if that key is an
   ECDSA or ML-DSA key; any other key gives `no verifier` (see
-  [Signature schemes and post-quantum cryptography](../../cryptography.md)).
+  [Signatures, hashes and post-quantum cryptography](../../cryptography.md)).
   It is not checked against any MSP, so a verified proof shows that the sender
   holds the key for X, not that X belongs to an MSP. Anything that needs
   membership must check it separately. The same holds for bytes that are not

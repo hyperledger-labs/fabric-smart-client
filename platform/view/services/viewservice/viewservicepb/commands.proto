@@ -72,8 +72,7 @@ message CommandResponseHeader {
     // was created as  defined by the sender
     google.protobuf.Timestamp timestamp = 1;
 
-    // CommandHash is the hash computed on the concatenation of the SignedCommand's command and signature fields.
-    // If not specified differently, SHA256 is used
+    // CommandHash is the SHA-256 of the SignedCommand's command field.
     // The hash is used to link a response with its request, both for bookkeeping purposes on an
     // asynchronous system and for security reasons (accountability, non-repudiation)
     bytes command_hash = 2;

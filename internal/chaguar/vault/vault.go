@@ -353,6 +353,9 @@ func (r *rwSetWrapper) GetStateMetadata(ctx context.Context, namespace vstore.Na
 	if committed == nil || len(committed.Raw) == 0 {
 		return nil, nil
 	}
+	// Transaction.persistFieldMappings in internal/chaguar/transaction stores the
+	// mapping under the same SHA-256. Changing the hash orphans the stored rows
+	// unless a migration rewrites them.
 	digest := sha256.Sum256(committed.Raw)
 	// GetFieldMapping returns an error both on a genuine failure and on a miss (the
 	// underlying KVS read returns no row and unmarshalling the empty result fails) -

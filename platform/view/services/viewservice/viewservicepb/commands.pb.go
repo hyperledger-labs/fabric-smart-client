@@ -341,8 +341,7 @@ type CommandResponseHeader struct {
 	// Timestamp is the time that the message
 	// was created as  defined by the sender
 	Timestamp *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	// CommandHash is the hash computed on the concatenation of the SignedCommand's command and signature fields.
-	// If not specified differently, SHA256 is used
+	// CommandHash is the SHA-256 of the SignedCommand's command field.
 	// The hash is used to link a response with its request, both for bookkeeping purposes on an
 	// asynchronous system and for security reasons (accountability, non-repudiation)
 	CommandHash []byte `protobuf:"bytes,2,opt,name=command_hash,json=commandHash,proto3" json:"command_hash,omitempty"`

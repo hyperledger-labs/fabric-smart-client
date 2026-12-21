@@ -161,6 +161,8 @@ func decodeResponse(sc *viewservicepb.SignedCommand, scr *viewservicepb.SignedCo
 	if err := proto.Unmarshal(scr.Response, commandResp); err != nil {
 		return nil, errors.Wrap(err, "failed to unmarshal command response")
 	}
+	// ResponseMarshaler.computeHash in internal/view/viewservice/grpc/server
+	// computes CommandHash with the same SHA-256.
 	want := sha256.Sum256(sc.Command)
 	if !bytes.Equal(commandResp.GetHeader().GetCommandHash(), want[:]) {
 		return nil, errors.New("response does not answer the command sent")

@@ -1212,7 +1212,7 @@ application with `CGO_ENABLED=1 go build -tags pkcs11` and configure the PKCS11
 settings as described above. The PKCS11 BCCSP does not support ML-DSA, so an
 MSP identity signing with ML-DSA fails at startup under a PKCS11 BCCSP; use the
 SW BCCSP for it instead. See
-[Signature schemes and post-quantum cryptography](cryptography.md) for where
+[Signatures, hashes and post-quantum cryptography](cryptography.md) for where
 ML-DSA is supported.
 
 The FSC node identity can keep its private key in an HSM as well. Set

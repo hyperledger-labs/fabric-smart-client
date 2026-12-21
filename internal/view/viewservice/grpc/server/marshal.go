@@ -96,6 +96,10 @@ func (s *ResponseMarshaler) createSignedCommandResponse(cr *viewservicepb.Comman
 	}, nil
 }
 
+// computeHash returns the CommandHash a response carries: the SHA-256 of the
+// command it answers. decodeResponse in
+// platform/view/services/viewservice/client checks it with the same SHA-256, so
+// the hash is part of the client/server protocol.
 func (*ResponseMarshaler) computeHash(data []byte) (hash []byte) {
 	h := sha256.Sum256(data)
 	return h[:]
