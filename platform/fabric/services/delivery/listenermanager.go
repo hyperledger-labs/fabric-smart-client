@@ -64,12 +64,23 @@ type ListenerEntry[T EventInfo] interface {
 
 // QueryByIDService looks up on the ledger the events whose listeners timed out
 // in a [ListenerManager].
+//
+// The manager registers the listeners of every ID the lookup sends no event for
+// again, whatever the reason: the next block notifies them, or the next timeout
+// looks them up again, so the same IDs may be looked up more than once. An
+// implementation looks only at what is on the ledger and does not wait for
+// later blocks. It sends an event for every ID it can resolve, including a final
+// one for an ID that can never be delivered: an ID it leaves out is looked up
+// again at every timeout until its listeners are removed.
 type QueryByIDService[T EventInfo] interface {
-	// QueryByID looks up the events of the IDs in evicted and sends them on
-	// the returned channel in batches; the manager notifies the listeners in
-	// evicted of each event it receives, until the channel is closed.
-	// startingBlock is the last block the manager has processed; the events
-	// may be in earlier blocks.
+	// QueryByID looks up the events of the IDs in evicted, sends them on the
+	// returned channel in batches and closes it. The manager notifies every
+	// listener of an ID in evicted of each event with that ID; an ID counts as
+	// found once any of its events arrives. If QueryByID returns an error, the
+	// manager registers every listener of evicted again. A listener removed
+	// during the lookup is not registered again. QueryByID must not modify
+	// evicted. startingBlock is the last block the manager has processed; the
+	// events may be in earlier blocks.
 	QueryByID(ctx context.Context, startingBlock driver.BlockNum, evicted map[EventID][]ListenerEntry[T]) (<-chan []T, error)
 }
 
@@ -125,6 +136,17 @@ type ListenerManager[T EventInfo] struct {
 	delivery                   Delivery
 	blockProcessingParallelism int
 	sequential                 bool
+	// inflight holds the listeners handed to a ledger lookup, guarded by
+	// inflightMu. The timeout cache adds to it under its own lock, so code
+	// holding inflightMu never takes mu or that lock.
+	inflightMu sync.Mutex
+	inflight   map[EventID][]inflightEntry[T]
+}
+
+// inflightEntry is a listener handed to the ledger lookup identified by lookup.
+type inflightEntry[T EventInfo] struct {
+	lookup   *byte
+	listener ListenerEntry[T]
 }
 
 // NewListenerManager returns a [ListenerManager] configured by config and starts
@@ -156,6 +178,7 @@ func NewListenerManager[T EventInfo](
 		blockProcessingParallelism: config.BlockProcessParallelism,
 		delivery:                   delivery,
 		permanentListeners:         make(map[EventID][]ListenerEntry[T]),
+		inflight:                   make(map[EventID][]inflightEntry[T]),
 		sequential:                 config.Sequential,
 	}
 	var listeners cache.Map[EventID, []ListenerEntry[T]]
@@ -170,7 +193,7 @@ func NewListenerManager[T EventInfo](
 				logging.Keys(evicted),
 				lastBlockNum,
 			)
-			fetchTxs(flm.ctx, logger, lastBlockNum, evicted, queryService, config.Sequential, flm.requeue)
+			flm.fetchTxs(lastBlockNum, evicted, queryService)
 		})
 	} else {
 		listeners = cache.NewMapCache[EventID, []ListenerEntry[T]]()
@@ -272,7 +295,8 @@ func (m *ListenerManager[T]) onBlock(ctx context.Context, block *cb.Block) {
 // otherwise e is notified once, for the next event with that ID, and then
 // removed. If the manager's configuration sets a ListenerTimeout and no event
 // arrives in time, e is notified of the event its [QueryByIDService] finds
-// instead.
+// instead, or registered again if it finds none. A caller that stops waiting
+// removes e with [ListenerManager.RemoveEventListener].
 func (m *ListenerManager[T]) AddEventListener(id EventID, e ListenerEntry[T]) error {
 	m.mu.RLock()
 	if event, ok := m.events.Get(id); ok {
@@ -283,18 +307,23 @@ func (m *ListenerManager[T]) AddEventListener(id EventID, e ListenerEntry[T]) er
 	}
 	m.mu.RUnlock()
 	m.mu.Lock()
-	m.logger.Debugf("checking if value has been added meanwhile for [%s]", id)
 	defer m.mu.Unlock()
+	m.addEventListenerLocked(id, e)
+	return nil
+}
+
+// addEventListenerLocked is AddEventListener for a caller holding mu.
+func (m *ListenerManager[T]) addEventListenerLocked(id EventID, e ListenerEntry[T]) {
+	m.logger.Debugf("checking if value has been added meanwhile for [%s]", id)
 	if event, ok := m.events.Get(id); ok {
 		m.logger.Debugf("found event [%s]! Invoking listener directly", id)
 		go e.OnStatus(m.ctx, event)
-		return nil
+		return
 	}
 	m.logger.Debugf("value not found. Appending listener for [%s]", id)
 	m.listeners.Update(id, func(_ bool, listeners []ListenerEntry[T]) (bool, []ListenerEntry[T]) {
 		return true, append(listeners, e)
 	})
-	return nil
 }
 
 // AddPermanentEventListener registers e for every event with ID id, until
@@ -316,8 +345,10 @@ func (m *ListenerManager[T]) AddPermanentEventListener(id EventID, e ListenerEnt
 }
 
 // RemoveEventListener removes every listener for id that is [ListenerEntry.Equals]
-// to e, whether AddEventListener or AddPermanentEventListener registered it. It
-// returns an error if it removed none.
+// to e, whether AddEventListener or AddPermanentEventListener registered it. A
+// listener removed while its ledger lookup runs is not registered again, but is
+// still notified of an event that lookup finds. It returns an error if it
+// removed none.
 func (m *ListenerManager[T]) RemoveEventListener(id EventID, e ListenerEntry[T]) error {
 	m.logger.Debugf("manually invoked listener removal for [%s]", id)
 	m.mu.Lock()
@@ -340,57 +371,110 @@ func (m *ListenerManager[T]) RemoveEventListener(id EventID, e ListenerEntry[T])
 			delete(m.permanentListeners, id)
 		}
 	}
+	m.inflightMu.Lock()
+	if entries, ok := m.inflight[id]; ok {
+		n := len(entries)
+		entries = slices.DeleteFunc(entries, func(entry inflightEntry[T]) bool { return e.Equals(entry.listener) })
+		removed = removed || len(entries) < n
+		if len(entries) > 0 {
+			m.inflight[id] = entries
+		} else {
+			delete(m.inflight, id)
+		}
+	}
+	m.inflightMu.Unlock()
 	if removed {
 		return nil
 	}
 	return errors.Errorf("could not find listener [%v] in eventID [%s]", e, id)
 }
 
-// requeue registers the listeners in evicted again, after their ledger lookup
-// failed, so the next block or the next timeout can still notify them.
-func (m *ListenerManager[T]) requeue(evicted map[EventID][]ListenerEntry[T]) {
+// addInflight records the listeners in evicted as handed to lookup.
+func (m *ListenerManager[T]) addInflight(lookup *byte, evicted map[EventID][]ListenerEntry[T]) {
+	m.inflightMu.Lock()
+	defer m.inflightMu.Unlock()
 	for id, listeners := range evicted {
 		for _, listener := range listeners {
-			_ = m.AddEventListener(id, listener)
+			m.inflight[id] = append(m.inflight[id], inflightEntry[T]{lookup: lookup, listener: listener})
 		}
 	}
 }
 
-func fetchTxs[T EventInfo](
-	ctx context.Context,
-	logger logging.Logger,
-	lastBlock driver.BlockNum,
-	evicted map[EventID][]ListenerEntry[T],
-	queryService QueryByIDService[T],
-	sequential bool,
-	requeue func(map[EventID][]ListenerEntry[T]),
-) {
+// requeue ends lookup, which looked up the IDs of evicted. It registers the
+// listeners still in flight for lookup whose ID is not in found again, so the
+// next block or the next timeout can notify them; a listener removed during the
+// lookup stays removed. It holds mu throughout, so a concurrent
+// RemoveEventListener finds each listener either in flight or registered again.
+func (m *ListenerManager[T]) requeue(lookup *byte, evicted map[EventID][]ListenerEntry[T], found map[EventID]struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	missing := make(map[EventID][]ListenerEntry[T])
+	m.inflightMu.Lock()
+	for id := range evicted {
+		entries := slices.DeleteFunc(m.inflight[id], func(entry inflightEntry[T]) bool {
+			if entry.lookup != lookup {
+				return false
+			}
+			if _, ok := found[id]; !ok {
+				missing[id] = append(missing[id], entry.listener)
+			}
+			return true
+		})
+		if len(entries) > 0 {
+			m.inflight[id] = entries
+		} else {
+			delete(m.inflight, id)
+		}
+	}
+	m.inflightMu.Unlock()
+	if len(missing) == 0 {
+		return
+	}
+	m.logger.Debugf("registering the listeners of [%s] again, their lookup found no event", logging.Keys(missing))
+	for id, listeners := range missing {
+		for _, listener := range listeners {
+			m.addEventListenerLocked(id, listener)
+		}
+	}
+}
+
+// fetchTxs looks up the events of evicted with queryService on a new goroutine,
+// notifies their listeners, and then registers the listeners of the IDs it
+// found no event for again. The timeout cache calls it under its lock, so the
+// listeners are in flight before the cache releases them and
+// RemoveEventListener finds each one either in the cache or in flight.
+func (m *ListenerManager[T]) fetchTxs(lastBlock driver.BlockNum, evicted map[EventID][]ListenerEntry[T], queryService QueryByIDService[T]) {
+	lookup := new(byte) // non-zero size, so every lookup gets a distinct pointer
+	m.addInflight(lookup, evicted)
 	go func() {
-		ch, err := queryService.QueryByID(ctx, lastBlock, evicted)
+		ch, err := queryService.QueryByID(m.ctx, lastBlock, evicted)
 		if err != nil {
-			logger.Errorf("failed looking up timed-out listeners [%s] on the ledger, registering them again: %s", logging.Keys(evicted), err.Error())
-			requeue(evicted)
+			m.logger.Errorf("failed looking up timed-out listeners [%s] on the ledger, registering them again: %s", logging.Keys(evicted), err.Error())
+			m.requeue(lookup, evicted, nil)
 			return
 		}
+		found := make(map[EventID]struct{})
 		// Listener notifications carry no error to propagate, so a plain WaitGroup is
 		// enough; it exists only so this goroutine outlives the notifications it fans
 		// out, rather than leaving them unowned.
 		var wg sync.WaitGroup
 		for events := range ch {
-			logger.DebugfContext(ctx, "received [%d] events", len(events))
+			m.logger.DebugfContext(m.ctx, "received [%d] events", len(events))
 			for _, event := range events {
-				logger.DebugfContext(ctx, "evicted event [%s], notify [%d] listeners", event.ID(), len(evicted[event.ID()]))
+				found[event.ID()] = struct{}{}
+				m.logger.DebugfContext(m.ctx, "evicted event [%s], notify [%d] listeners", event.ID(), len(evicted[event.ID()]))
 
 				for i, listener := range evicted[event.ID()] {
-					logger.DebugfContext(ctx, "calling listener [%d], event [%s]", i, event.ID())
-					if sequential {
-						listener.OnStatus(ctx, event)
+					m.logger.DebugfContext(m.ctx, "calling listener [%d], event [%s]", i, event.ID())
+					if m.sequential {
+						listener.OnStatus(m.ctx, event)
 					} else {
-						wg.Go(func() { listener.OnStatus(ctx, event) })
+						wg.Go(func() { listener.OnStatus(m.ctx, event) })
 					}
 				}
 			}
 		}
+		m.requeue(lookup, evicted, found)
 		wg.Wait()
 	}()
 }
