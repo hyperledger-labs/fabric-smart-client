@@ -152,8 +152,10 @@ and `events` holds the event bus behind the event contracts of
 `platform/view/driver`. `lookup` gets a service from a `view.ServiceProvider` by
 its type. `certreload` reloads the TLS certificates of the gRPC and web
 listeners, `tlsconfig` turns the `tls` blocks of the configuration into
-`grpcconn.SecureOptions`, `connstatetest` records connection states in tests,
-and `mock` holds fakes of public contracts.
+`grpcconn.SecureOptions`, `opsconfig` resolves the listener and the
+client-certificate requirement of the operations endpoints (`fsc.metrics`),
+`connstatetest` records connection states in tests, and `mock` holds fakes of
+public contracts.
 
 A new platform follows the same rule: its implementation goes under root
 `internal/<platform>`, flat, as its own layer in the table above.
