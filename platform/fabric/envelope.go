@@ -37,7 +37,7 @@ func EndorserTransactionReadWriteSet(network string, payl *cb.Payload, chdr *cb.
 	}
 	rws, err := vault.NewPopulator().Populate(upe.Results)
 	if err != nil {
-		return ReadWriteSet{}, err
+		return ReadWriteSet{}, errors.WithMessagef(err, "failed populating read-write set [%s]", chdr.TxId)
 	}
 	return ReadWriteSet{rws: rws}, nil
 }

@@ -87,6 +87,8 @@ func TestReadWriteSet(t *testing.T) {
 		}
 		_, _, err := s.GetWriteAt("ns2", 3)
 		require.Error(t, err)
+		_, _, err = s.GetWriteAt("ns2", -1)
+		require.Error(t, err)
 		value, err := s.GetWrite("ns2", "w1")
 		require.NoError(t, err)
 		require.Equal(t, []byte("x1"), value)
