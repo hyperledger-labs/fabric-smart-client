@@ -510,7 +510,8 @@ exits. A Ctrl-C while `make release-prepare` generates the fixtures can leave
 the Postgres container it started running:
 
 ```bash
-docker ps --filter ancestor=fsc.itests/postgres:latest   # the container, with a random name
+pg=docker.io/library/postgres:$(sed -n 's/^POSTGRES_VERSION ?= //p' Makefile)
+docker ps --filter ancestor="$pg"   # the container, with a random name
 docker rm -f <container>
 ```
 

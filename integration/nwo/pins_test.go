@@ -17,9 +17,10 @@ import (
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring/hle"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring/monitoring"
 	"github.com/hyperledger-labs/fabric-smart-client/integration/nwo/monitoring/otlp"
+	"github.com/hyperledger-labs/fabric-smart-client/platform/view/services/storage/sqlstore/postgres/postgrestest"
 )
 
-// TestImagePins checks that every image nwo runs is one the Makefile pulls.
+// TestImagePins checks that every image nwo and the Postgres tests run is one the Makefile pulls.
 func TestImagePins(t *testing.T) {
 	t.Parallel()
 
@@ -45,6 +46,7 @@ func TestImagePins(t *testing.T) {
 		"monitoring.GrafanaImg":      monitoring.GrafanaImg,
 		"hle.Explorer":               hle.Explorer,
 		"hle.ExplorerDB":             hle.ExplorerDB,
+		"postgrestest.DefaultConfig": postgrestest.DefaultConfig().Image,
 	}
 	for name, ref := range images {
 		require.Contains(t, pulled, ref, "%s is not an image the Makefile pulls", name)

@@ -33,6 +33,13 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 rel=${here#"$root"/} # this directory, relative to the repository root
 module=github.com/hyperledger-labs/fabric-smart-client
 
+# Postgres runs the image make pull-images-database pulls, unless POSTGRES_IMAGE
+# names another.
+if [[ -z "${POSTGRES_IMAGE:-}" ]]; then
+  pg=$(sed -n 's/^POSTGRES_VERSION ?= //p' "$root/Makefile")
+  export POSTGRES_IMAGE="docker.io/library/postgres:${pg:?generate.sh: no POSTGRES_VERSION in $root/Makefile}"
+fi
+
 work=$(mktemp -d)
 worktree=""
 cleanup() {
