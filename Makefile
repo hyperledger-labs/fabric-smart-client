@@ -15,6 +15,8 @@ CHAGUAR_ORDERER_VERSION ?= 1.0.13
 
 # scripts/release reports the pins listed in the table tested of
 # scripts/release/data.go as the versions a release was tested with.
+# postgrestest's defaultImage names the same tag; TestImagePins in
+# integration/nwo fails when the two disagree.
 POSTGRES_VERSION ?= 18.7-alpine
 
 # Monitoring images. nwo runs the same refs; TestImagePins in integration/nwo fails

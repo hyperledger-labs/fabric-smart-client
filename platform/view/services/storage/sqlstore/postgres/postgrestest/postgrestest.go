@@ -43,9 +43,9 @@ import (
 )
 
 const (
-	// defaultImage is the image `make pull-images-database` pulls, under its fully qualified
-	// name: Docker and Podman both run it from the local image, while Podman would prefix a
-	// short name such as postgres:18.7-alpine with localhost/. StartPostgres pulls no image.
+	// defaultImage is the image `make pull-images-database` pulls, at the Makefile's
+	// POSTGRES_VERSION (TestImagePins in integration/nwo checks they match), under its fully
+	// qualified name, which Docker and Podman both run from the local image.
 	defaultImage         = "docker.io/library/postgres:18.7-alpine"
 	defaultContainerName = "" // we let the container runtime select a name
 	defaultDBName        = "fsc-postgres"
@@ -85,6 +85,7 @@ func (c *DBConfig) DataSource() string {
 }
 
 // DefaultConfig returns a Postgres container configuration. The configuration entries can be set via option parameters.
+// Its image is the Postgres image FSC tests against, under its fully qualified name; [StartPostgres] does not pull it.
 func DefaultConfig(opts ...Option) *ContainerConfig {
 	cfg := &ContainerConfig{
 		Image:     defaultImage,
@@ -227,7 +228,8 @@ func ConfigFromEnv() *ContainerConfig {
 	)
 }
 
-// ConfigFromDataSource returns a Postgres container configuration based on a given postgres connection string.
+// ConfigFromDataSource returns a Postgres container configuration based on a given postgres connection string,
+// with the image of [DefaultConfig].
 func ConfigFromDataSource(s string) (*ContainerConfig, error) {
 	cfg := make(map[string]string, 6)
 	for prop := range strings.SplitSeq(s, " ") {
@@ -257,6 +259,7 @@ func ConfigFromDataSource(s string) (*ContainerConfig, error) {
 // StartPostgres spawns a Postgres container with the given ContainerConfig and Logger.
 // It returns a function to terminate and cleanup the spawned Postgres container, a datasource string that
 // allows to connect to the database. If an error occurs, the closeF is nil and the datasource string is empty.
+// StartPostgres pulls no image: c.Image must already be present in the local container runtime.
 //
 // A test that only needs empty tables uses [NewTestDB] instead, which gives it a database of
 // its own on a container its package shares. StartPostgres is for a test that needs a server
