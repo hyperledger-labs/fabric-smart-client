@@ -54,6 +54,7 @@ func newChaguarNode(t *testing.T) *chaguarNode {
 	vault.NewRWSetFromBytesReturns(rwset, nil)
 	n.channel.VaultReturns(vault)
 	n.channel.MetadataServiceReturns(&fdrivermock.MetadataService{})
+	n.channel.ChannelMembershipReturns(certIDs{ChannelMembership: &fdrivermock.ChannelMembership{}})
 	signer := &vmock.Signer{}
 	signer.SignReturns([]byte("sig"), nil)
 	sigService := &vmock.SigService{}
@@ -67,6 +68,11 @@ func newChaguarNode(t *testing.T) *chaguarNode {
 	n.manager.AddTransactionFactory(driver.EndorserTransaction, transaction.NewFactory(fns))
 	return n
 }
+
+// certIDs is a channel membership that gives every certificate the ID "cert-id".
+type certIDs struct{ *fdrivermock.ChannelMembership }
+
+func (certIDs) CertificateID([]byte) (string, error) { return "cert-id", nil }
 
 func x509Identity(t *testing.T, mspID string) []byte {
 	t.Helper()

@@ -182,13 +182,15 @@ func TestEndorsementVerificationBypassIsRejectedEndToEnd(t *testing.T) {
 // TestVerifyEndorsementRejectsMismatchedClaimedIdentity checks the second,
 // independent gate: VerifyEndorsement resolves the cryptographic
 // verifier from the ProposalResponse's OWN endorser identity
-// (p.pr.Endorsement.Endorser), and also cross-checks that the identity
-// claimed by the single EndorsementWithIdentity entry actually corresponds to
-// that same endorser, rather than accepting it at face value.
+// (p.pr.Endorsement.Endorser), and also checks that the MSP claimed by the
+// single EndorsementWithIdentity entry is that endorser's MSP, rather than
+// accepting it at face value.
 //
 // Without this check, a single malicious (or compromised) endorser, using
 // nothing but its own genuine signing key, could unilaterally mislabel its
-// own valid signature as having come from a different organization.
+// own valid signature as having come from a different organization. The full
+// claimed identity, certificate ID included, is checked when the envelope is
+// built (TestCreateSCEnvelopeRejectsMislabelledEndorsement).
 func TestVerifyEndorsementRejectsMismatchedClaimedIdentity(t *testing.T) {
 	t.Parallel()
 
@@ -229,6 +231,7 @@ func TestVerifyEndorsementRejectsMismatchedClaimedIdentity(t *testing.T) {
 	err = pr.VerifyEndorsement(fakeProvider)
 	require.Error(t, err, "verification must reject a signature whose claimed identity does not match the actual endorser")
 	require.Contains(t, err.Error(), "does not correspond to endorser")
+	require.Contains(t, err.Error(), "MSP [Org2MSP] is not the endorser's MSP [Org1MSP]")
 
 	// The verifier provider was still asked to resolve a verifier for
 	// Org1MSP (the true endorser)...

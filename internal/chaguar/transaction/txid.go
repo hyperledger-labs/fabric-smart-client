@@ -27,13 +27,13 @@ func computeTxID(ch driver.Channel, nonce, creator []byte) (string, error) {
 
 // envelopeCreator returns creator, a serialized MSP identity, as a Chaguar envelope's
 // SignatureHeader carries it: see toMSPSignerIdentityWithCertificateID. The membership of
-// ch tells whether creator's MSP is Idemix.
+// ch tells whether creator's MSP is Idemix and gives the certificate ID.
 func envelopeCreator(ch driver.Channel, creator []byte) ([]byte, error) {
-	membership := ch.ChannelMembership()
-	if membership == nil {
-		return nil, errors.Errorf("no channel membership for channel [%s]", ch.Name())
+	ids, err := channelCertificateIDs(ch)
+	if err != nil {
+		return nil, err
 	}
-	c, err := toMSPSignerIdentityWithCertificateID(creator, membership.IsIdemixMSP)
+	c, err := toMSPSignerIdentityWithCertificateID(creator, ids)
 	if err != nil {
 		return nil, errors.Wrap(err, "converting creator to cached identity")
 	}

@@ -217,6 +217,44 @@ func (s *Service) GetVerifier(identity view.Identity) (view.Verifier, error) {
 	return id, nil
 }
 
+// CertificateID returns the ID the channel MSP gives the X.509 identity
+// serializedIdentity: the hex digest, under the MSP's
+// IdentityIdentifierHashFunction, of the certificate after low-S sanitizing.
+// Chaguar committers look a certificate up by this ID. An identity whose MSP is
+// not on the channel or is not an X.509 MSP gives an error, and so does one the
+// MSP cannot deserialize, such as an ECDSA-signed certificate that does not
+// chain to its CAs.
+func (s *Service) CertificateID(serializedIdentity []byte) (string, error) {
+	res, err := s.config.Get()
+	if err != nil {
+		return "", err
+	}
+
+	sid, err := toMSPIdentity(serializedIdentity)
+	if err != nil {
+		return "", errors.Wrap(err, "unmarshal serialized identity")
+	}
+
+	msps, err := res.MSPManager().GetMSPs()
+	if err != nil {
+		return "", errors.Wrapf(err, "getting the MSPs of channel [%s]", s.channelID)
+	}
+	m, ok := msps[sid.GetMspId()]
+	if !ok {
+		return "", errors.Errorf("MSP [%s] is not defined on channel [%s]", sid.GetMspId(), s.channelID)
+	}
+	if m.GetType() != msp.FABRIC {
+		return "", errors.Errorf("MSP [%s] is not an X.509 MSP", sid.GetMspId())
+	}
+
+	id, err := res.MSPManager().DeserializeIdentity(sid)
+	if err != nil {
+		return "", errors.Wrapf(err, "deserializing identity of MSP [%s]", sid.GetMspId())
+	}
+
+	return id.GetIdentifier().Id, nil
+}
+
 func (s *Service) OrdererConfig(cs config.Network) (string, []*grpcconn.ConnectionConfig, error) {
 	res, err := s.config.Get()
 	if err != nil {

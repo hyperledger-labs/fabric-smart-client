@@ -55,7 +55,7 @@ func TestGetProposalResponse_CrossNodePayloadEquality(t *testing.T) {
 	issuerRWS, err := newVaultWithNsVersion(7).NewRWSet(ctx, txID)
 	require.NoError(t, err)
 	require.NoError(t, issuerRWS.SetState(ctx, "ns1", "key1", []byte("value1")))
-	issuerResp, err := (&Transaction{TTxID: txID, signedProposal: sp, rwSetHandle: issuerRWS}).getProposalResponse(ctx, signer)
+	issuerResp, err := (&Transaction{TTxID: txID, signedProposal: sp, rwSetHandle: issuerRWS, channel: endorsingChannel()}).getProposalResponse(ctx, signer)
 	require.NoError(t, err)
 
 	rawRWSet, err := issuerRWS.Bytes()
@@ -64,7 +64,7 @@ func TestGetProposalResponse_CrossNodePayloadEquality(t *testing.T) {
 	// Approver: sees ns1 at version 9 and rebuilds the RWSet from the issuer's bytes.
 	approverRWS, err := newVaultWithNsVersion(9).NewRWSetFromBytes(ctx, txID, rawRWSet)
 	require.NoError(t, err)
-	approverResp, err := (&Transaction{TTxID: txID, signedProposal: sp, rwSetHandle: approverRWS}).getProposalResponse(ctx, signer)
+	approverResp, err := (&Transaction{TTxID: txID, signedProposal: sp, rwSetHandle: approverRWS, channel: endorsingChannel()}).getProposalResponse(ctx, signer)
 	require.NoError(t, err)
 
 	require.Equal(t, issuerResp.Payload, approverResp.Payload,

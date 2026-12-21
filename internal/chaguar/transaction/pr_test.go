@@ -31,7 +31,7 @@ import (
 func mustEndorserAndIdentity(t *testing.T, mspID string) ([]byte, *msppb.Identity) {
 	t.Helper()
 	_, serialized := mustSerializedIdentityWithRealCert(t, mspID)
-	identity, err := toEndorserIdentityWithCertID(view.Identity(serialized))
+	identity, err := toEndorserIdentityWithCertID(view.Identity(serialized), newSHA256CertIDs())
 	require.NoError(t, err)
 	return serialized, identity
 }
