@@ -515,8 +515,15 @@ var _ = Describe("Fault Recovery with Chaguar and the Arma orderer", Ordered, Co
 		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 3)).To(HaveLen(3))
 
 		// The restarted consenter catches up on the decisions it missed. With another
-		// consenter down, the quorum needs it, so ordering shows that it did.
+		// consenter down, the quorum needs it, so ordering shows that it did. It takes part
+		// only once the leader reaches it again, which can take more than one decision, so
+		// the other consenter goes down only after the restarted one has committed one.
+		restarted := time.Now()
 		p.StartOrdererParty(party, nwoarma.RoleConsenter)
+		Eventually(func() bool {
+			ffaultrecovery.SubmitAndWaitFinal(s.II, 1)
+			return p.ConsenterCommittedSince(party, restarted)
+		}).WithTimeout(2*time.Minute).WithPolling(time.Second).Should(BeTrue(), "the restarted consenter of party %d committed no decision", party)
 		DeferCleanup(p.StartOrdererParty, other, nwoarma.RoleConsenter)
 		p.StopOrdererParty(other, nwoarma.RoleConsenter)
 		Expect(ffaultrecovery.SubmitAndWaitFinal(s.II, 1)).To(HaveLen(1))
