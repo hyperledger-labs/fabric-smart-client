@@ -192,7 +192,7 @@ func (p *Platform) ResumeOrdererParty(party int, role arma.Role) {
 }
 
 // ConsenterCommittedSince reports whether the consenter of an Arma party has committed a
-// decision since since, see scv2.Extension.ConsenterCommittedSince.
+// decision since the time since, see scv2.Extension.ConsenterCommittedSince.
 func (p *Platform) ConsenterCommittedSince(party int, since time.Time) bool {
 	return p.committer().ConsenterCommittedSince(party, since)
 }

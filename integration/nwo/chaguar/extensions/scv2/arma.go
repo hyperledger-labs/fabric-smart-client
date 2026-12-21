@@ -156,10 +156,10 @@ func consenterCommitted(party int) *regexp.Regexp {
 }
 
 // ConsenterCommittedSince reports whether the consenter of party has committed a decision
-// since since, which shows that the leader reaches it. A restarted consenter can be healthy
-// and caught up on blocks while the leader still sends to its old, broken stream; it takes
-// part in consensus only from the first decision it commits. The test fails if the network
-// does not order through Arma.
+// since the time since, which shows that the leader reaches it. A restarted consenter can
+// be healthy and caught up on blocks while the leader still sends to its old, broken
+// stream; it takes part in consensus only from the first decision it commits. The test
+// fails if the network does not order through Arma.
 func (e *Extension) ConsenterCommittedSince(party int, since time.Time) bool {
 	c := e.armaNode(party, arma.RoleConsenter)
 	d, err := docker.GetInstance()
