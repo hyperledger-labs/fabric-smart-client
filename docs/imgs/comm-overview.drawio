@@ -1,0 +1,26 @@
+<mxfile>
+  <diagram name="Comm overview" id="comm-overview">
+    <mxGraphModel background="#FFFFFF" grid="0" page="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="view" value="View" style="rounded=0;html=0;shadow=0;fillColor=#D5E8D4;strokeColor=#82B366;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="160" height="40" as="geometry"/></mxCell>
+        <mxCell id="vctx" value="View context" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="240" y="0" width="180" height="40" as="geometry"/></mxCell>
+        <mxCell id="ep" value="EndpointService" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="520" y="0" width="220" height="40" as="geometry"/></mxCell>
+        <mxCell id="comm" value="Comm service" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="240" y="110" width="180" height="40" as="geometry"/></mxCell>
+        <mxCell id="sess" value="NetworkStreamSession&#xa;(view.Session)" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="240" y="220" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="p2p" value="P2PNode&#xa;stream cache, dispatchMessages" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="520" y="220" width="220" height="50" as="geometry"/></mxCell>
+        <mxCell id="host" value="P2PHost&#xa;WebSocket, libp2p" style="rounded=0;html=0;shadow=0;fillColor=#FFF2CC;strokeColor=#D6B656;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="520" y="330" width="220" height="50" as="geometry"/></mxCell>
+        <mxCell id="rem" value="Remote FSC node" style="rounded=0;html=0;shadow=0;fillColor=#F5F5F5;strokeColor=#666666;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="520" y="440" width="220" height="40" as="geometry"/></mxCell>
+        <mxCell id="e1" value="GetSession" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="view" target="vctx"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="resolve party" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="vctx" target="ep"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="NewSession" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="vctx" target="comm"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="NewSession: creates the session" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="comm" target="p2p"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="Send, Receive" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="view" target="sess"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="ViewPackets" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="sess" target="p2p"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="streams" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="p2p" target="host"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="connection" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1;fontFamily=Helvetica;fontSize=12;fontColor=#333333;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="host" target="rem"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

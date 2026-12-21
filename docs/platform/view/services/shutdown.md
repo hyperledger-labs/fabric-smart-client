@@ -42,10 +42,31 @@ node's binary one node at a time relies on this; see
    provider, which exports the spans it still holds within five seconds. The
    comm service runs on a context of its own until then, so cancelled
    responders can still send their replies. Each server waits for its in-flight
-   handlers until the context ends; the web listener first gives them five
-   seconds before it cancels their contexts. Once the context ends, the SDKs get
-   one more second to release what they hold; an SDK still stopping then is
-   logged and left running.
+   handlers until the context ends; the web and metrics listeners first give
+   them five seconds before they cancel their contexts, and the gRPC server
+   cancels the contexts of its in-flight RPCs at once. Once the context ends,
+   the SDKs get one more second to release what they hold; an SDK still
+   stopping then is logged and left running.
+
+```mermaid
+sequenceDiagram
+    accTitle: Graceful shutdown order
+    accDescr: On SIGTERM, SIGINT or Node.Stop the node drains: GET /readyz answers 503, gRPC health reports NOT_SERVING, and the view API and P2P refuse new work. Running views get up to fsc.shutdown.drainTimeout to finish. If views are still running at the deadline, the initiator views are cancelled with view.ErrCancelledByShutdown, with one second to return. The node context is cancelled, which cancels the responders, and Stop runs on every SDK in reverse install order; with Compose(view, fabric) that stops the Fabric networks first, then the web, metrics, gRPC and operations servers, the comm service, the KVS and the tracer provider, until fsc.shutdown.teardownTimeout, with one more second of grace.
+    participant N as Node
+    participant I as View API and P2P
+    participant R as Running views
+    participant S as SDKs
+    N->>I: Drain: /readyz 503, gRPC NOT_SERVING
+    I-->>I: Refuse new view-API commands and new protocols
+    N->>R: Wait up to fsc.shutdown.drainTimeout
+    opt Views still running at the deadline
+        N->>R: Cancel initiator views (ErrCancelledByShutdown), 1 s grace
+    end
+    N->>R: Cancel the node context: responders end
+    N->>S: Stop, reverse install order, until fsc.shutdown.teardownTimeout
+    Note over S: With Compose(view, fabric): Fabric<br/>networks, then the web,<br/>metrics, gRPC and operations servers,<br/>comm, KVS, tracer
+    S-->>N: Stopped, or logged and left running after 1 s more
+```
 
 The context passed to `Node.Stop` bounds the whole shutdown. When it is
 cancelled, the drain ends at once and the view SDK stops without waiting for

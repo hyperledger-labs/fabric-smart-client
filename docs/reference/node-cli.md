@@ -401,20 +401,10 @@ The FSC node handles these signals for graceful shutdown:
 | `SIGINT` (Ctrl+C) | Graceful shutdown |
 | `SIGTERM`         | Graceful shutdown |
 
-**Graceful shutdown:**
-
-1. Stop the servers one after another (web, metrics, gRPC). Each stops accepting
-   new requests and waits for its in-flight ones:
-   - web and metrics: requests get 5s to finish, then their contexts are
-     cancelled and the server waits up to 10s more for its handlers to return
-   - gRPC: requests are cancelled at once, and the server waits up to 10s for
-     its handlers to return
-2. Close storage, once those handlers have returned or the waits have timed out
-3. Exit cleanly
-
-Views that observe their context (`ctx.Done()`) return promptly once it is
-cancelled. A view that ignores it can still find storage closed if it outlives
-the wait.
+A graceful shutdown drains the node, gives running views up to
+`fsc.shutdown.drainTimeout` to finish, and then stops its components within
+`fsc.shutdown.teardownTimeout`. [Graceful shutdown](../platform/view/services/shutdown.md#order)
+gives the order and what each step waits for.
 
 > [!NOTE]
 > The node listens for both signals with Go's `signal.Notify`. A second SIGINT
