@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	cb "github.com/hyperledger/fabric-protos-go-apiv2/common"
@@ -262,27 +263,81 @@ func TestNewBlockCallbackWithParallelProcessingDoesNotBubbleErrors(t *testing.T)
 func TestFetchTxsNotifiesEvictedListeners(t *testing.T) {
 	t.Parallel()
 
-	listener := newTestListener("listener-1")
-	service := &staticQueryService{
-		events: []testEvent{{id: "tx1"}},
-	}
+	synctest.Test(t, func(t *testing.T) {
+		manager := newTestListenerManager(t)
+		listener := newTestListener("listener-1")
+		evicted := map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}}
+		service := &staticQueryService{events: []testEvent{{id: "tx1"}}}
 
-	fetchTxs(
-		context.Background(),
-		testLogger(t),
-		testBlockNumber,
-		map[EventID][]ListenerEntry[testEvent]{
-			"tx1": {listener},
-		},
-		service,
-		true,
-		func(map[EventID][]ListenerEntry[testEvent]) {
-			t.Error("listeners requeued although the lookup succeeded")
-		},
-	)
+		manager.fetchTxs(testBlockNumber, evicted, service)
+		synctest.Wait()
 
-	require.Equal(t, "tx1", waitForEvent(t, listener.calls).ID())
-	require.Equal(t, testBlockNumber, service.startingBlock)
+		require.Equal(t, "tx1", (<-listener.calls).ID())
+		require.Equal(t, testBlockNumber, service.startingBlock)
+		_, ok := manager.listeners.Get("tx1")
+		require.False(t, ok, "listener registered again although the lookup found its event")
+		require.Empty(t, manager.inflight)
+	})
+}
+
+func TestListenerManagerRegistersListenersTheLookupDidNotFindAgain(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		delivery := &recordingDelivery{called: make(chan driver.BlockCallback, 1)}
+		service := &staticQueryService{events: []testEvent{{id: "tx1"}}}
+		manager, err := NewListenerManager[testEvent](
+			t.Context(),
+			testLogger(t),
+			ListenerManagerConfig{Sequential: true, ListenerTimeout: testListenerTimeout},
+			delivery,
+			service,
+			nil,
+			txIDMapper{},
+		)
+		require.NoError(t, err)
+		callback := <-delivery.called
+		found, missing := newTestListener("found"), newTestListener("missing")
+		require.NoError(t, manager.AddEventListener("tx1", found))
+		require.NoError(t, manager.AddEventListener("tx2", missing))
+
+		// The first tick evicts both listeners; the lookup finds only tx1.
+		time.Sleep(testListenerTimeout)
+		synctest.Wait()
+
+		require.Equal(t, "tx1", (<-found.calls).ID())
+		require.Len(t, service.evictedLookups, 2)
+		manager.mu.RLock()
+		_, ok := manager.listeners.Get("tx2")
+		manager.mu.RUnlock()
+		require.True(t, ok, "listener of tx2 not registered again")
+
+		_, err = callback(t.Context(), newBlock(1, "tx2"))
+		require.NoError(t, err)
+		require.Equal(t, "tx2", (<-missing.calls).ID())
+	})
+}
+
+func TestRemoveEventListenerDuringLookup(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		manager := newTestListenerManager(t)
+		listener := newTestListener("listener-1")
+		evicted := map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}}
+		service := &blockingQueryService{release: make(chan struct{})}
+
+		manager.fetchTxs(testBlockNumber, evicted, service)
+		synctest.Wait()
+
+		require.NoError(t, manager.RemoveEventListener("tx1", listener))
+		close(service.release)
+		synctest.Wait()
+
+		_, ok := manager.listeners.Get("tx1")
+		require.False(t, ok, "removed listener registered again")
+		require.Empty(t, manager.inflight)
+	})
 }
 
 func TestParallelBlockMapperMapSkipsRejectedTransactions(t *testing.T) {
@@ -372,35 +427,95 @@ func TestRemoveEventListenerRemovesAdjacentEqualListeners(t *testing.T) {
 	require.Empty(t, manager.permanentListeners["tx1"])
 }
 
+// TestRequeueNotifiesListenerOfEventCommittedDuringLookup covers a
+// transaction committed by a block while its lookup runs: the lookup misses it,
+// and the listener, which the block could not reach, is notified from the
+// events cache when it is registered again instead of waiting for a later
+// block.
+func TestRequeueNotifiesListenerOfEventCommittedDuringLookup(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		manager := newTestListenerManager(t)
+		manager.mapper = &parallelBlockMapper[testEvent]{logger: manager.logger, cap: 1, mapper: txIDMapper{}}
+		listener := newTestListener("listener-1")
+		lookup := &blockingQueryService{release: make(chan struct{})}
+
+		manager.fetchTxs(testBlockNumber, map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}}, lookup)
+		synctest.Wait()
+		manager.onBlock(t.Context(), newBlock(testBlockNumber+1, "tx1"))
+		require.Empty(t, listener.calls, "block reached a listener in flight")
+
+		close(lookup.release)
+		synctest.Wait()
+
+		select {
+		case event := <-listener.calls:
+			require.Equal(t, "tx1", event.ID())
+		default:
+			t.Fatal("listener not notified from the events cache")
+		}
+		_, ok := manager.listeners.Get("tx1")
+		require.False(t, ok, "listener registered although its event is cached")
+		require.Empty(t, manager.inflight)
+	})
+}
+
+// TestOverlappingLookupsKeepTheirOwnListeners covers a listener removed during
+// its lookup and an Equals one added for the same ID that times out into a
+// second lookup: the first lookup finding the ID must not take the second
+// lookup's listener, which is registered again when the second finds nothing.
+func TestOverlappingLookupsKeepTheirOwnListeners(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		manager := newTestListenerManager(t)
+		first, second := newTestListener("listener"), newTestListener("listener")
+		lookupA := &blockingQueryService{release: make(chan struct{}), events: []testEvent{{id: "tx1"}}}
+		lookupB := &blockingQueryService{release: make(chan struct{})}
+
+		manager.fetchTxs(testBlockNumber, map[EventID][]ListenerEntry[testEvent]{"tx1": {first}}, lookupA)
+		synctest.Wait()
+		require.NoError(t, manager.RemoveEventListener("tx1", first))
+		manager.fetchTxs(testBlockNumber, map[EventID][]ListenerEntry[testEvent]{"tx1": {second}}, lookupB)
+		synctest.Wait()
+
+		close(lookupA.release)
+		synctest.Wait()
+		close(lookupB.release)
+		synctest.Wait()
+
+		listeners, ok := manager.listeners.Get("tx1")
+		require.True(t, ok, "listener of the second lookup lost")
+		require.Len(t, listeners, 1)
+		require.Same(t, second, listeners[0])
+		require.Empty(t, manager.inflight)
+	})
+}
+
 // TestFetchTxsRequeuesListenersWhenLookupFails verifies that a listener whose
 // ledger lookup fails stays registered and fires on the next block that
 // carries its event.
 func TestFetchTxsRequeuesListenersWhenLookupFails(t *testing.T) {
 	t.Parallel()
 
-	manager, callback := newDeliveredListenerManager(t)
-	listener := newTestListener("listener-1")
+	synctest.Test(t, func(t *testing.T) {
+		manager, callback := newDeliveredListenerManager(t)
+		listener := newTestListener("listener-1")
+		evicted := map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}}
 
-	fetchTxs(
-		context.Background(),
-		testLogger(t),
-		testBlockNumber,
-		map[EventID][]ListenerEntry[testEvent]{"tx1": {listener}},
-		&staticQueryService{err: errors.New("ledger unavailable")},
-		true,
-		manager.requeue,
-	)
+		manager.fetchTxs(testBlockNumber, evicted, &staticQueryService{err: errors.New("ledger unavailable")})
+		synctest.Wait()
 
-	require.Eventually(t, func() bool {
 		manager.mu.RLock()
-		defer manager.mu.RUnlock()
 		_, ok := manager.listeners.Get("tx1")
-		return ok
-	}, testListenerTimeout, 10*time.Millisecond)
+		manager.mu.RUnlock()
+		require.True(t, ok)
 
-	_, err := callback(context.Background(), newBlock(1, "tx1"))
-	require.NoError(t, err)
-	require.Equal(t, "tx1", waitForEvent(t, listener.calls).ID())
+		_, err := callback(t.Context(), newBlock(1, "tx1"))
+		require.NoError(t, err)
+		require.Equal(t, "tx1", (<-listener.calls).ID())
+	})
 }
 
 // testEvent is a minimal EventInfo implementation used in tests.
@@ -496,6 +611,25 @@ func (s *staticQueryService) QueryByID(_ context.Context, startingBlock driver.B
 	return ch, nil
 }
 
+// blockingQueryService is a QueryByIDService stub that, once release is
+// closed, sends events and closes its channel.
+type blockingQueryService struct {
+	release chan struct{}
+	events  []testEvent
+}
+
+func (s *blockingQueryService) QueryByID(_ context.Context, _ driver.BlockNum, _ map[EventID][]ListenerEntry[testEvent]) (<-chan []testEvent, error) {
+	ch := make(chan []testEvent, 1)
+	go func() {
+		<-s.release
+		if len(s.events) > 0 {
+			ch <- s.events
+		}
+		close(ch)
+	}()
+	return ch, nil
+}
+
 // rejectedTx is the transaction payload txIDMapper fails to map.
 const rejectedTx = "rejected"
 
@@ -573,6 +707,7 @@ func newTestListenerManager(t *testing.T) *ListenerManager[testEvent] {
 		mapper:             &parallelBlockMapper[testEvent]{logger: logger, cap: 1, mapper: staticMapper{}},
 		listeners:          cache.NewMapCache[EventID, []ListenerEntry[testEvent]](),
 		permanentListeners: map[EventID][]ListenerEntry[testEvent]{},
+		inflight:           map[EventID][]inflightEntry[testEvent]{},
 		events:             cache.NewMapCache[EventID, testEvent](),
 		sequential:         true,
 	}
