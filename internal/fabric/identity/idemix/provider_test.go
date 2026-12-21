@@ -400,6 +400,12 @@ func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key 
 		})
 	}
 
+	t.Run("credential rejected without an error", func(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
+		p, err := idemix.NewProvider(validConfig, sigService, rejectingVerifier{cryptoProvider})
+		require.EqualError(t, err, "credential is not cryptographically valid")
+		require.Nil(t, p)
+	})
+
 	for name, tc := range map[string]struct { //nolint:paralleltest // idemix key import races inside fabric-amcl
 		conf    *msppb.MSPConfig
 		wantErr string
@@ -425,6 +431,14 @@ func TestNewProvider_Errors(t *testing.T) { //nolint:paralleltest // idemix key 
 		require.ErrorContains(t, err, "unsupported curve [NOPE]")
 		require.Nil(t, p)
 	})
+}
+
+// rejectingVerifier reports every signature and credential as invalid,
+// without an error.
+type rejectingVerifier struct{ types.BCCSP }
+
+func (rejectingVerifier) Verify(types.Key, []byte, []byte, types.SignerOpts) (bool, error) {
+	return false, nil
 }
 
 func TestProvider_Remote(t *testing.T) { //nolint:paralleltest // idemix key import races inside fabric-amcl
