@@ -247,7 +247,6 @@ func (p *Provider) Identity(ctx context.Context) (view.Identity, []byte, error) 
 		CertifiersIdentifier:         p.IssuerPublicKey.SKI(),
 	}
 
-	enrollmentID := p.conf.Signer.EnrollmentId
 	// Create the cryptographic evidence that this identity is valid
 	sigOpts := &types.IdemixSignerOpts{
 		Credential: p.conf.Signer.Cred,
@@ -274,16 +273,16 @@ func (p *Provider) Identity(ctx context.Context) (view.Identity, []byte, error) 
 	}
 
 	// Set up default signer
-	id, err := NewMSPIdentityWithVerType(p.Idemix, NymPublicKey, role, ou, proof, p.VerType)
-	if err != nil {
-		return nil, nil, err
-	}
 	sID := &MSPSigningIdentity{
-		MSPIdentity:  id,
-		Cred:         p.conf.Signer.Cred,
-		UserKey:      p.userKey,
-		NymKey:       nymKey,
-		EnrollmentId: enrollmentID,
+		MSPIdentity: &MSPIdentity{
+			NymPublicKey:     NymPublicKey,
+			Idemix:           p.Idemix,
+			Role:             role,
+			OU:               ou,
+			AssociationProof: proof,
+		},
+		UserKey: p.userKey,
+		NymKey:  nymKey,
 	}
 	raw, err := sID.Serialize()
 	if err != nil {
@@ -314,17 +313,15 @@ func (p *Provider) DeserializeSigner(raw []byte) (view.Signer, error) {
 		return nil, err
 	}
 
-	nymKey, err := p.Csp.GetKey(r.NymPublicKey.SKI())
+	nymKey, err := p.Csp.GetKey(r.Identity.NymPublicKey.SKI())
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot find nym secret key")
 	}
 
 	si := &MSPSigningIdentity{
-		MSPIdentity:  r.Identity,
-		Cred:         p.conf.Signer.Cred,
-		UserKey:      p.userKey,
-		NymKey:       nymKey,
-		EnrollmentId: p.conf.Signer.EnrollmentId,
+		MSPIdentity: r.Identity,
+		UserKey:     p.userKey,
+		NymKey:      nymKey,
 	}
 	msg := []byte("hello world!!!")
 	sigma, err := si.Sign(msg)
@@ -343,11 +340,11 @@ func (p *Provider) Info(raw, _ []byte) (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf("MSP.Idemix: [%s][%s][%s][%s]", view.Identity(raw).UniqueID(), r.SerializedIdentity.Mspid, r.OU.OrganizationalUnitIdentifier, r.Role.Role.String()), nil
+	return fmt.Sprintf("MSP.Idemix: [%s][%s][%s][%s]", view.Identity(raw).UniqueID(), r.SerializedIdentity.Mspid, r.Identity.OU.OrganizationalUnitIdentifier, r.Identity.Role.Role.String()), nil
 }
 
 func (p *Provider) String() string {
-	return fmt.Sprintf("Idemix Provider [%s]", logging.SHA256Base64(p.Ipk))
+	return fmt.Sprintf("Idemix Provider [%s]", logging.SHA256Base64(p.conf.Ipk))
 }
 
 func (p *Provider) EnrollmentID() string {

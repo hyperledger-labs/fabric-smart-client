@@ -16,15 +16,11 @@ import (
 
 type Identity struct {
 	Identity           *MSPIdentity
-	NymPublicKey       types.Key
 	SerializedIdentity *msppb.SerializedIdentity
-	OU                 *msppb.OrganizationUnit
-	Role               *msppb.MSPRole
 }
 
 type Idemix struct {
 	Name            string
-	Ipk             []byte
 	Csp             types.BCCSP
 	IssuerPublicKey types.Key
 	RevocationPK    types.Key
@@ -81,16 +77,12 @@ func (i *Idemix) Deserialize(raw []byte, checkValidity bool) (*Identity, error) 
 		return nil, errors.Wrap(err, "cannot deserialize the role of the identity")
 	}
 
-	id, err := NewMSPIdentityWithVerType(
-		i,
-		NymPublicKey,
-		role,
-		ou,
-		serialized.Proof,
-		i.VerType,
-	)
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot deserialize")
+	id := &MSPIdentity{
+		NymPublicKey:     NymPublicKey,
+		Idemix:           i,
+		Role:             role,
+		OU:               ou,
+		AssociationProof: serialized.Proof,
 	}
 	if checkValidity {
 		if err := id.Validate(); err != nil {
@@ -100,27 +92,6 @@ func (i *Idemix) Deserialize(raw []byte, checkValidity bool) (*Identity, error) 
 
 	return &Identity{
 		Identity:           id,
-		NymPublicKey:       NymPublicKey,
 		SerializedIdentity: si,
-		OU:                 ou,
-		Role:               role,
 	}, nil
-}
-
-type NymSignatureVerifier struct {
-	CSP   types.BCCSP
-	IPK   types.Key
-	NymPK types.Key
-}
-
-func (v *NymSignatureVerifier) Verify(message, sigma []byte) error {
-	_, err := v.CSP.Verify(
-		v.NymPK,
-		sigma,
-		message,
-		&types.IdemixNymSignerOpts{
-			IssuerPK: v.IPK,
-		},
-	)
-	return err
 }
