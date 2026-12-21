@@ -371,6 +371,11 @@ formats, and a failed nightly run opens or comments on the issue
 [Integration Tests](integration-tests/README.md#in-ci)). Start one by hand from
 the Actions tab when a change affects them.
 
+The OpenSSF Scorecard workflow runs weekly; start it by hand from the Actions
+tab to rescore sooner, for example after changing a branch ruleset. It
+publishes the scores shown by the README badge and reports its findings to
+code scanning; it gates no pull request.
+
 If your pull request only touches unit-tested code, `make checks` plus a
 targeted `make unit-tests` is usually the fastest high-signal validation pass
 before pushing. Before pushing for review, read
