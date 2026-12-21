@@ -63,6 +63,27 @@ every party applies (the hash check, the choice of the winner and the audit)
 are plain functions in [`views/rules.go`](views/rules.go), unit tested without
 a network.
 
+```mermaid
+sequenceDiagram
+    accTitle: A sealed-bid auction
+    accDescr: The house creates the auction as open. A bidder builds a bid that reads the auction and carries only the bid's hash, its commitment, with the bid itself as transient data; it keeps its own bid in its local store, signs the transaction and sends it to the house, which records the bid in its local store and endorses. The bidder submits the bid. The house closes the auction, so a bid that read the open auction fails at commit, and then reveals the winner and the winning bid. The bidder audits the result against the commitments on the ledger and gets won, lost or house-misbehaved.
+    participant B as Bidder
+    participant H as House
+    participant L as Chaguar network
+    H->>L: Create: the auction, open
+    Note over B: Keep its own bid in its local store
+    Note over B: Sign the bid transaction
+    B->>H: Bid transaction: reads the auction,<br/>writes the commitment; the bid as transient data
+    Note over H: Record the bid in its local store
+    H-->>B: Endorsement
+    B->>L: Submit the bid
+    H->>L: Close: the auction, closed
+    Note over L: A bid that read the open<br/>auction fails at commit
+    H->>L: Reveal: ended, the winner and the winning bid
+    B->>L: Audit: read the auction and the commitments
+    Note over B: won, lost or house-misbehaved
+```
+
 ### Create an auction
 
 Before the first auction, `InitView` registers the `auction` namespace with the

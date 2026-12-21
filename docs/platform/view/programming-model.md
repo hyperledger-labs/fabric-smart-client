@@ -352,7 +352,10 @@ party over `GetSession(viewCtx.Initiator(), party)`. As a result:
   starts the responder registered for the initiator.
 
 The responder handles both steps: after the last message of the exchange, it
-waits for the transaction on its own session and signs it.
+waits for the transaction on its own session and signs it. The trade in the
+[trading example](../../../examples/trading/README.md#2-negotiate) runs this way:
+the buyer negotiates with the seller and then has it sign the swap over the
+same session.
 
 ```go
 // Initiator: negotiate with the seller, then collect its signature over the same session.

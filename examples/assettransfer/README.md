@@ -169,6 +169,28 @@ that the transfer consumes the two agreements of the asset it moves, that the
 outputs have the keys of the inputs, and that the old and the new owner both
 signed.
 
+```mermaid
+sequenceDiagram
+    accTitle: Transferring an asset
+    accDescr: alice asks bob's node for the identity that will own the asset. She adds her agreement to sell and the asset as certified inputs, writes the asset with bob as owner and deletes her agreement, then sends the transaction to bob. bob checks it, adds his agreement to buy as a certified input, deletes it and sends the transaction back. alice checks bob's agreement against hers, signs, and collects the signatures of bob, who checks that his reads and writes are unchanged, and of the approver, which checks the transfer. Then alice has the transaction ordered and waits for finality.
+    participant A as alice (seller)
+    participant B as bob (buyer)
+    participant P as Approver
+    participant N as Fabric or Chaguar
+    A->>B: Request the new owner's identity
+    B-->>A: Identity
+    Note over A: Certified inputs: agreement to sell, asset.<br/>Write the asset for bob, delete the agreement
+    A->>B: Transaction
+    Note over B: Check it, add his agreement to buy<br/>as a certified input, delete it
+    B-->>A: Transaction back
+    Note over A: Check bob's agreement against hers, sign
+    A->>B: Transaction to sign
+    B-->>A: Signature, if his reads and writes are unchanged
+    A->>P: Transaction to sign
+    P-->>A: Signature, after the transfer checks
+    A->>N: Order it, wait for finality
+```
+
 `ReadAssetView` ([`views/read.go`](views/read.go)) reads an asset from a
 node's vault and tells whether the node owns it; the specs use it to check the
 owner after the transfer.

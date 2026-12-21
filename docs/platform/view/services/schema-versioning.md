@@ -54,6 +54,21 @@ binaries that still read the old form. Split such a change in two:
    }},
    ```
 
+```mermaid
+flowchart TD
+    accTitle: Expand and contract across releases
+    accDescr: Release N reads and writes the old form. Release N+1 ships the expand step, which runs at startup; its store code writes both forms and reads the new one, falling back to the old. Release N+2 ships the contract step, which does not run at startup on an existing store. Once every replica runs N+2, the operator runs node migrate --contract, which copies the rows still only in the old form, drops it and raises readable_by, so binaries without the step refuse the store. Release N+3 or later can mark the step Required and then refuses a store on which it has not run.
+    N[Release N<br/>reads and writes the old form]
+    N1[Release N+1: expand step, run at startup<br/>writes both forms, reads the new one]
+    N2[Release N+2: ships the contract step<br/>it waits on an existing store]
+    C[Contract step ran: old form dropped,<br/>binaries without the step refuse the store]
+    L[Release N+3 or later: Required<br/>refuses a store on which the step has not run]
+    N -->|upgrade| N1
+    N1 -->|upgrade| N2
+    N2 -->|every replica on N+2:<br/>node migrate --contract| C
+    N2 -->|later release| L
+```
+
 Backfill before dropping: until the operator runs the step, replicas of the
 previous release may have kept writing the old form. On a store that existed
 before, a node does not run a contract step at startup, only

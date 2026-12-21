@@ -137,6 +137,25 @@ the same time, it endorses both. Both transactions read the seat while it did
 not exist. The ledger commits the first and rejects the second, because its
 read is out of date.
 
+```mermaid
+sequenceDiagram
+    accTitle: Two resellers racing for one seat
+    accDescr: Reseller A and reseller B each build a sale of the same seat, which reads the seat key while it does not exist. The promoter keeps no seat locks and endorses both, after reading the event and the seat from the ledger itself. A submits first and its sale commits. B's sale is rejected at commit because its read of the seat is out of date; B asks the ledger for the status, finds the seat held by A, and answers 409 lost_race.
+    participant A as Reseller A
+    participant B as Reseller B
+    participant P as Promoter
+    participant L as Chaguar network
+    A->>P: Sale of seat 12, reads the missing seat key
+    P-->>A: Endorsement, after its own ledger reads
+    B->>P: Sale of seat 12, reads the missing seat key
+    P-->>B: Endorsement: no seat locks
+    A->>L: Submit
+    L-->>A: Committed
+    B->>L: Submit
+    L-->>B: Rejected: the seat read is out of date
+    Note over B: Status and seat lookup:<br/>409 lost_race
+```
+
 If waiting for the commit fails, the reseller asks the ledger for the
 transaction's status. A sale that committed anyway succeeds. A rejected sale
 is `409 lost_race` when another reseller now holds the seat, and
