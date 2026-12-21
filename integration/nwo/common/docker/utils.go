@@ -55,20 +55,18 @@ func GetInstance() (*Docker, error) {
 	return singleInstance, instanceError
 }
 
-// CheckImagesExist returns an error if a given container images is not available, returns an error in case of a failure.
-// It receives a list of container image names that are checked.
+// CheckImagesExist returns an error naming the first of requiredImages that is not present
+// locally, or the error of the container runtime when it cannot tell. An image is found by any
+// name the runtime resolves to it: a fully qualified name such as docker.io/grafana/grafana:<tag>
+// or its short form grafana/grafana:<tag>.
 func (d *Docker) CheckImagesExist(requiredImages ...string) error {
 	ctx := context.TODO()
 	for _, imageName := range requiredImages {
-		images, err := d.Client.ImageList(ctx, dcli.ImageListOptions{
-			Filters: make(dcli.Filters).Add("reference", imageName),
-		})
-		if err != nil {
-			return err
-		}
-
-		if len(images.Items) == 0 {
-			return errors.Errorf("missing required image: %s", imageName)
+		if _, err := d.Client.ImageInspect(ctx, imageName); err != nil {
+			if errdefs.IsNotFound(err) {
+				return errors.Errorf("missing required image: %s", imageName)
+			}
+			return errors.Wrapf(err, "failed to inspect image %s", imageName)
 		}
 	}
 	return nil

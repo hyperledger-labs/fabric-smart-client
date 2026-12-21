@@ -28,13 +28,13 @@ option has a default, so a standard test needs none of them.
 
 ### Settings for every committer
 
-| Method                                | Default                                                                    | Description                                                                                                                                                |
-| ------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `WithCommitterImage(image string)`    | `ghcr.io/chaguar/committer-test-node:1.0.9` (`scv2.DefaultCommitterImage`) | Docker image for every committer container and the mock orderer container.                                                                                 |
-| `WithCommitterEnv(key, value string)` | _(see below)_                                                              | Set an environment variable of every committer container; an empty value removes a default.                                                                |
-| `WithOrdererEnv(key, value string)`   | _(see below)_                                                              | Set an environment variable of the mock orderer container, such as `SC_ORDERER_BLOCK_SIZE`; an empty value removes a default.                              |
-| `WithArmaOrderer()`                   | _(mock orderer)_                                                           | Order through an Arma ordering service of four parties in place of the mock orderer; the topology keeps its four orderers, which stand in for the parties. |
-| `WithArmaImage(image string)`         | `ghcr.io/chaguar/orderer-test-node:1.0.13` (`scv2.DefaultArmaImage`)       | Docker image of the Arma container; turns Arma on.                                                                                                         |
+| Method                                | Default                      | Description                                                                                                                                                |
+| ------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WithCommitterImage(image string)`    | `scv2.DefaultCommitterImage` | Docker image for every committer container and the mock orderer container.                                                                                 |
+| `WithCommitterEnv(key, value string)` | _(see below)_                | Set an environment variable of every committer container; an empty value removes a default.                                                                |
+| `WithOrdererEnv(key, value string)`   | _(see below)_                | Set an environment variable of the mock orderer container, such as `SC_ORDERER_BLOCK_SIZE`; an empty value removes a default.                              |
+| `WithArmaOrderer()`                   | _(mock orderer)_             | Order through an Arma ordering service of four parties in place of the mock orderer; the topology keeps its four orderers, which stand in for the parties. |
+| `WithArmaImage(image string)`         | `scv2.DefaultArmaImage`      | Docker image of the Arma container; turns Arma on.                                                                                                         |
 
 ### Adding committers
 

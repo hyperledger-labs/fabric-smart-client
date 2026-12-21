@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	dcli "github.com/moby/moby/client"
 	"github.com/onsi/ginkgo/v2"
@@ -23,14 +24,25 @@ import (
 )
 
 // fakeAPIClient embeds the (nil) interface so it satisfies dcli.APIClient
-// without implementing every one of its methods; only ContainerInspect and
-// ContainerLogs are overridden, matching what StartLogs actually calls.
+// without implementing every one of its methods; only ContainerInspect,
+// ContainerLogs and ImageInspect are overridden, matching what StartLogs and
+// CheckImagesExist call.
 type fakeAPIClient struct {
 	dcli.APIClient
 	tty        bool
 	inspectErr error
 	logs       dcli.ContainerLogsResult
 	logsErr    error
+	// images is what ImageInspect returns per name; a name not in it is not found.
+	images map[string]error
+}
+
+func (f *fakeAPIClient) ImageInspect(_ context.Context, name string, _ ...dcli.ImageInspectOption) (dcli.ImageInspectResult, error) {
+	err, ok := f.images[name]
+	if !ok {
+		return dcli.ImageInspectResult{}, errdefs.ErrNotFound
+	}
+	return dcli.ImageInspectResult{}, err
 }
 
 func (f *fakeAPIClient) ContainerInspect(context.Context, string, dcli.ContainerInspectOptions) (dcli.ContainerInspectResult, error) {
@@ -143,4 +155,32 @@ func TestStartLogsDemultiplexesWithoutTTY(t *testing.T) { //nolint:paralleltest 
 	// The reader is closed once the copy has ended.
 	waitClosed(t, r.closed, "the reader")
 	require.Equal(t, "[c2] line one\n[c2] line two\n", buf.String())
+}
+
+func TestCheckImagesExist(t *testing.T) {
+	t.Parallel()
+
+	t.Run("present", func(t *testing.T) {
+		t.Parallel()
+		d := &Docker{Client: &fakeAPIClient{images: map[string]error{
+			"docker.io/grafana/grafana:1":     nil,
+			"hyperledger/fabric-ccenv:latest": nil,
+		}}}
+		require.NoError(t, d.CheckImagesExist("docker.io/grafana/grafana:1", "hyperledger/fabric-ccenv:latest"))
+	})
+
+	t.Run("missing", func(t *testing.T) {
+		t.Parallel()
+		d := &Docker{Client: &fakeAPIClient{images: map[string]error{"a:1": nil}}}
+		require.EqualError(t, d.CheckImagesExist("a:1", "b:2"), "missing required image: b:2")
+	})
+
+	t.Run("daemon error", func(t *testing.T) {
+		t.Parallel()
+		d := &Docker{Client: &fakeAPIClient{images: map[string]error{"a:1": errors.New("daemon down")}}}
+		err := d.CheckImagesExist("a:1")
+		require.ErrorContains(t, err, "failed to inspect image a:1")
+		require.ErrorContains(t, err, "daemon down")
+		require.NotContains(t, err.Error(), "missing required image")
+	})
 }

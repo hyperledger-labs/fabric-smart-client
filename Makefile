@@ -26,6 +26,8 @@ PROMETHEUS_VERSION ?= v3.17.0
 GRAFANA_VERSION ?= 13.4.0
 EXPLORER_VERSION ?= 2.0.0
 
+# The EVM example runs the same ref; TestImagePins in examples/evmiou/nwo/evm
+# fails when the two disagree.
 BESU_VERSION ?= 26.11.3
 
 # Must match every `version:` in .github/workflows/golangci-lint.yml.
@@ -163,7 +165,7 @@ prometheus:
 	docker pull ghcr.io/prometheus/prometheus:$(PROMETHEUS_VERSION)
 
 grafana:
-	docker pull grafana/grafana:$(GRAFANA_VERSION)
+	docker pull docker.io/grafana/grafana:$(GRAFANA_VERSION)
 
 jaeger:
 	docker pull cr.jaegertracing.io/jaegertracing/jaeger:$(JAEGER_VERSION)
