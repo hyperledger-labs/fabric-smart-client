@@ -125,7 +125,6 @@ type Platform struct {
 	Organizations            []*nwonode.Organization
 	Peers                    []*nwonode.Replica
 	Resolvers                []*Resolver
-	Routing                  map[string][]string
 	colorIndex               uint
 	metricsAggregatorProcess ifrit.Process
 	cleanDB                  func()
@@ -186,9 +185,6 @@ func (p *Platform) GenerateArtifacts() {
 		p.setIdentities(address, peer)
 
 		p.GenerateCoreConfig(peer)
-		if p.P2PCommunicationType() == WebSocket {
-			p.GenerateRoutingConfig()
-		}
 
 		c := viewclient.Config{
 			Version: 0,
@@ -597,10 +593,6 @@ func (p *Platform) P2PCommunicationType() P2PCommunicationType {
 	return WebSocket
 }
 
-func (p *Platform) RoutingConfigPath() string {
-	return filepath.Join(p.Context.RootDir(), "fsc", "routing-config.yaml")
-}
-
 func (p *Platform) GenerateCryptoConfig() {
 	gomega.Expect(os.MkdirAll(p.CryptoPath(), 0o755)).NotTo(gomega.HaveOccurred())
 
@@ -612,17 +604,6 @@ func (p *Platform) GenerateCryptoConfig() {
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 
 	gomega.Expect(t.Execute(io.MultiWriter(crypto), p)).NotTo(gomega.HaveOccurred())
-}
-
-func (p *Platform) GenerateRoutingConfig() {
-	routing, err := os.Create(p.RoutingConfigPath())
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-	defer func() { _ = routing.Close() }()
-
-	t, err := template.New("routing").Parse(nwonode.RoutingTemplate)
-	gomega.Expect(err).NotTo(gomega.HaveOccurred())
-
-	gomega.Expect(t.Execute(io.MultiWriter(routing), p)).NotTo(gomega.HaveOccurred())
 }
 
 func (p *Platform) GenerateCoreConfig(peer *nwonode.Replica) {

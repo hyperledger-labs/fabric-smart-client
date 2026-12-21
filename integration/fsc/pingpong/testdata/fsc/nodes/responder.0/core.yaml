@@ -46,16 +46,10 @@ fsc:
     # and this fixture exists to exercise exactly that path.
   # P2P configuration
   p2p:
-    # Type of p2p communication. Currently supported: libp2p (default), rest
+    # Type of p2p communication: websocket or libp2p
     type: libp2p
     # Listening address
     listenAddress: /ip4/127.0.0.1/tcp/21004
-    opts:
-      # Only needed when type == rest
-      # Defines how to fetch a router
-      routing:
-        # The path to the file that contains the routing, if the routing is static
-        path: ./../../routing-config.yaml
   persistences:
     default:
       type: memory
