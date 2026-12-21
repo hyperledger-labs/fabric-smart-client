@@ -8,6 +8,7 @@ package transaction
 
 import (
 	"encoding/json"
+	"encoding/pem"
 
 	"github.com/Chaguar/common/api/applicationpb"
 	fmsppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
@@ -78,9 +79,10 @@ func (p *ProposalResponse) Bytes() ([]byte, error) {
 	return raw, nil
 }
 
-// VerifyEndorsement checks that the response carries exactly one endorsement per
-// namespace, that each endorsement claims the endorser's MSP, and that each
-// signature verifies under the verifier that provider gives for the endorser. It
+// VerifyEndorsement checks that the endorser is an X.509 identity, that the
+// response carries exactly one endorsement per namespace, that each endorsement
+// claims the endorser's MSP, and that each signature verifies under the verifier
+// that provider gives for the endorser. It
 // does not check the claimed certificate ID, which needs the channel MSP: the
 // transaction checks it when it builds the envelope.
 func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) error {
@@ -121,6 +123,9 @@ func (p *ProposalResponse) VerifyEndorsement(provider driver.VerifierProvider) e
 		return errors.Wrapf(err, "unmarshal endorser identity [%s]", endorser)
 	}
 	endorserMSPID := sID.GetMspid()
+	if block, _ := pem.Decode(sID.GetIdBytes()); block == nil {
+		return errors.Errorf("endorser of MSP [%s] is not an X.509 identity", endorserMSPID)
+	}
 
 	// check each namespace signature with the corresponding signature using the endorser verifier
 	for idx, ns := range tx.GetNamespaces() {
