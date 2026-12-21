@@ -1,0 +1,19 @@
+<mxfile>
+  <diagram name="Fabric SDK" id="fabric-sdk">
+    <mxGraphModel background="#FFFFFF" grid="0" page="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="sdk" value="Fabric SDK" style="rounded=0;html=0;shadow=0;fillColor=none;strokeColor=#999999;dashed=1;fontFamily=Helvetica;fontSize=14;fontStyle=1;fontColor=#333333;verticalAlign=top;align=left;spacingLeft=8;spacingTop=4;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="660" height="330" as="geometry"/></mxCell>
+        <mxCell id="s1" value="Endorser&#xa;transactions&#xa;services/endorser" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="20" y="40" width="140" height="70" as="geometry"/></mxCell>
+        <mxCell id="s2" value="State-based&#xa;transactions&#xa;services/state" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="180" y="40" width="140" height="70" as="geometry"/></mxCell>
+        <mxCell id="s3" value="Chaincode&#xa;services/chaincode" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="340" y="40" width="140" height="70" as="geometry"/></mxCell>
+        <mxCell id="s4" value="Delivery&#xa;services/delivery" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="500" y="40" width="140" height="70" as="geometry"/></mxCell>
+        <mxCell id="api" value="Fabric API&#xa;platform/fabric" style="rounded=0;html=0;shadow=0;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="20" y="125" width="620" height="45" as="geometry"/></mxCell>
+        <mxCell id="dapi" value="Driver API&#xa;platform/fabric/driver" style="rounded=0;html=0;shadow=0;fillColor=#FFF2CC;strokeColor=#D6B656;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="20" y="185" width="620" height="45" as="geometry"/></mxCell>
+        <mxCell id="d1" value="Fabric driver&#xa;driver: fabric (default)" style="rounded=0;html=0;shadow=0;fillColor=#FFF2CC;strokeColor=#D6B656;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="20" y="245" width="305" height="65" as="geometry"/></mxCell>
+        <mxCell id="d2" value="Chaguar driver (Chaguar platform)&#xa;driver: chaguar" style="rounded=0;html=0;shadow=0;fillColor=#FFF2CC;strokeColor=#D6B656;fontFamily=Helvetica;fontSize=12;fontColor=#333333;" vertex="1" parent="1"><mxGeometry x="335" y="245" width="305" height="65" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

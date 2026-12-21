@@ -48,6 +48,17 @@ module keeps state between the phases, so each SDK gets its own module values.
 built; `Compose(r, a, b)` is `Wrap(Wrap(NewBase(dig.New(), r), a), b)`, so both
 run the phases in the same order.
 
+![main.go calls n.InstallSDK with viewsdk.Compose(n, view, fabric, chaguar,
+app), which builds the SDK: the base, NewBase(dig.New(), n), wrapped by the view
+module (platform/view/sdk), the Fabric module (platform/fabric/sdk), the Chaguar
+module (platform/chaguar/sdk) and the application module, each wrapping the one
+below it. The node runs Install, Init, Start, PostStart and Stop on every module
+that implements it. In Install the modules provide their services into one dig
+container, and in Init they look services up in it. The container also holds the
+extension groups the view module reads: HostProvidersGroup, PolicyCheckersGroup,
+ReadinessGatesGroup, StoreOpenersGroup, DBDriversGroup and
+KMSDriversGroup](../imgs/sdk-composition.svg)
+
 ## Platform modules
 
 This project provides the following modules:

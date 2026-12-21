@@ -12,6 +12,16 @@ sessions that protect a node from remote parties, and how to deploy a node with
 that in mind. The checks the Fabric platform applies to transactions and
 identities received from peers are in [Fabric security](../fabric/security.md).
 
+![Three areas. The FSC node process is the trusted computing base: views and
+their dependencies and the services, not isolated from each other, so every
+view can reach every service. Untrusted: FSC nodes and peers of other
+organizations. Between them, the checks on what remote parties send: P2P
+messages pass transport authentication, resolvers (who is known), authorizers
+(who may start a responder) and responder limits; transactions from peers pass
+transaction validation, and write-once stores and identity bindings protect
+stored data. Only accepted input reaches the trusted computing
+base](../../imgs/view-trust-boundary.svg)
+
 ## Security model
 
 ### Trusted computing base (TCB)
